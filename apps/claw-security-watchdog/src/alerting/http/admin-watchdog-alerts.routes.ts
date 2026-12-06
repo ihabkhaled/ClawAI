@@ -1,3 +1,8 @@
+import {
+  DASHBOARD_DOMAINS,
+  getWatcherSnapshot,
+  type WatcherSnapshot,
+} from '../../self-protection/index';
 import { toAlertSummary } from '../utilities/alert-record-mapper.utility';
 import type { WatchdogAlertSummary } from '../types/alerting.types';
 import type { WatchdogAlertStorePort, WatchdogDashboardReaderPort } from '../types/ports.types';
@@ -47,14 +52,55 @@ export async function handleAckAlert(
   return { statusCode: 200, body: toAlertSummary(updated) };
 }
 
-/** `GET /api/admin/watchdog/heartbeats` — the last event each watcher domain recorded. */
+/** One dashboard domain's row of `GET /api/admin/watchdog/heartbeats` (bare array, no envelope). */
+export interface WatchdogHeartbeatRow {
+  domain: string;
+  state: 'active' | 'idle' | 'silenced';
+  reason: string | null;
+  message: string;
+  lastHeartbeatAt: string | null;
+  lastEventAt: string | null;
+  /** `lastHeartbeatAt ?? lastEventAt`, kept for dashboards written before the watcher registry. */
+  lastSeenAt: string | null;
+}
+
+/** Merges the watcher registry (liveness + declared status) with the last event per domain. */
+export function buildHeartbeatRows(
+  snapshot: readonly WatcherSnapshot[],
+  lastEvents: readonly { domain: string; lastSeenAt: string | null }[],
+): WatchdogHeartbeatRow[] {
+  const eventByDomain = new Map(lastEvents.map((row) => [row.domain, row.lastSeenAt]));
+  const snapshotByDomain = new Map(snapshot.map((row) => [row.domain, row]));
+  const domains = [
+    ...DASHBOARD_DOMAINS.map(String),
+    ...[...snapshotByDomain.keys()].filter((d) => !DASHBOARD_DOMAINS.some((x) => x === d)),
+  ];
+  return domains.map((domain) => {
+    const row = snapshotByDomain.get(domain);
+    const lastEventAt = eventByDomain.get(domain) ?? null;
+    const lastHeartbeatAt = row?.lastHeartbeatAt ? row.lastHeartbeatAt.toISOString() : null;
+    return {
+      domain,
+      state: row?.state ?? 'silenced',
+      reason: row ? row.reason : 'not-reporting',
+      message: row?.message ?? `No watcher reports for ${domain}.`,
+      lastHeartbeatAt,
+      lastEventAt,
+      lastSeenAt: lastHeartbeatAt ?? lastEventAt,
+    };
+  });
+}
+
+/** `GET /api/admin/watchdog/heartbeats` — per dashboard domain: watcher state plus last event. */
 export async function handleListHeartbeats(
   authorizationHeader: string | undefined,
   reader: WatchdogDashboardReaderPort,
   sessions: SessionStateLookup = lookupSessionState,
+  snapshotProvider: () => WatcherSnapshot[] = getWatcherSnapshot,
 ): Promise<RouteResult> {
   await authenticateLiveAdmin(authorizationHeader, sessions);
-  return { statusCode: 200, body: await reader.listHeartbeats() };
+  const lastEvents = await reader.listHeartbeats();
+  return { statusCode: 200, body: buildHeartbeatRows(snapshotProvider(), lastEvents) };
 }
 
 /** `GET /api/admin/watchdog/actions` — what auto-action did, or would have done in a dry run. */

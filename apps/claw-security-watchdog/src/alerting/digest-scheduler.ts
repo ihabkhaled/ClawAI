@@ -47,8 +47,8 @@ export class DigestScheduler {
     }
     const summaries = claimed.map(toAlertSummary);
     try {
-      await this.mailer.sendDigest(summaries);
-      await this.store.markDigestSent(digestBatchId);
+      const sent = await this.mailer.sendDigest(summaries);
+      await this.store.markDigestSent(digestBatchId, sent);
       logger.info({ digestBatchId, count: claimed.length }, 'DigestScheduler.runOnce: digest sent');
     } catch (error) {
       // Left in 'digesting' deliberately: the batch stays visible/ack-able on the dashboard

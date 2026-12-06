@@ -15,6 +15,9 @@ vi.mock('@/hooks/admin/use-admin-security-watchdog-page', () => ({
 }));
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
+const T = (key: string, params?: Record<string, string | number>): string =>
+  params ? `${key}|${Object.values(params).join('|')}` : key;
+
 const sampleAlert = {
   id: 'alert-1',
   domain: WatchdogDomain.CERT,
@@ -35,20 +38,28 @@ const sampleAction = {
 
 function controller(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    t: (key: string) => key,
+    t: T,
     canAcknowledge: true,
     heartbeats: {
       rows: [
-        { domain: WatchdogDomain.LOG, lastSeenAt: null, status: WatchdogHeartbeatStatus.UNKNOWN },
+        {
+          domain: WatchdogDomain.LOG,
+          status: WatchdogHeartbeatStatus.ACTIVE,
+          reason: null,
+          message: '',
+          lastHeartbeatAt: '2026-12-05T11:59:00.000Z',
+        },
       ],
       isLoading: false,
       isError: false,
+      error: null,
       retry: vi.fn(),
     },
     alerts: {
       alerts: [],
       isLoading: false,
       isError: false,
+      error: null,
       retry: vi.fn(),
       acknowledgingId: null,
       onAcknowledge: vi.fn(),
@@ -57,6 +68,7 @@ function controller(overrides: Record<string, unknown> = {}): Record<string, unk
       actions: [],
       isLoading: false,
       isError: false,
+      error: null,
       retry: vi.fn(),
     },
     ...overrides,
@@ -89,11 +101,153 @@ describe('AdminSecurityWatchdogPage', () => {
 
   it('shows the heartbeat load failure instead of the strip', () => {
     mockHook.mockReturnValue(
-      controller({ heartbeats: { rows: [], isLoading: false, isError: true, retry: vi.fn() } }),
+      controller({
+        heartbeats: { rows: [], isLoading: false, isError: true, error: null, retry: vi.fn() },
+      }),
     );
     render(<AdminSecurityWatchdogPage />);
-    expect(screen.getByRole('alert')).toHaveTextContent('adminWatchdog.heartbeats.loadFailed');
+    expect(screen.getByText('adminWatchdog.heartbeats.loadFailed')).toBeInTheDocument();
     expect(screen.queryByTestId('watchdog-heartbeat-LOG')).not.toBeInTheDocument();
+  });
+
+  it('shows a loading state, not ten unknown pills, while the heartbeats load', () => {
+    mockHook.mockReturnValue(
+      controller({
+        heartbeats: { rows: [], isLoading: true, isError: false, error: null, retry: vi.fn() },
+      }),
+    );
+    render(<AdminSecurityWatchdogPage />);
+    expect(screen.getByText('adminWatchdog.heartbeats.loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('watchdog-heartbeat-LOG')).not.toBeInTheDocument();
+  });
+
+  it('retries the heartbeats on error and names the error code from the service', async () => {
+    const retry = vi.fn();
+    mockHook.mockReturnValue(
+      controller({
+        heartbeats: {
+          rows: [],
+          isLoading: false,
+          isError: true,
+          error: {
+            messageKey: 'adminWatchdog.errors.sessionRevoked',
+            detail: '401 SESSION_REVOKED',
+          },
+          retry,
+        },
+      }),
+    );
+    render(<AdminSecurityWatchdogPage />);
+    expect(screen.getByText('adminWatchdog.errors.sessionRevoked')).toBeInTheDocument();
+    expect(screen.getByText('adminWatchdog.errors.detail|401 SESSION_REVOKED')).toBeInTheDocument();
+    const user = userEvent.setup();
+    const buttons = screen.getAllByRole('button', { name: 'common.retry' });
+    await user.click(buttons[0] as HTMLElement);
+    expect(retry).toHaveBeenCalled();
+  });
+
+  it('says all-clear only when every domain is active', () => {
+    mockHook.mockReturnValue(controller());
+    render(<AdminSecurityWatchdogPage />);
+    expect(screen.getByText('adminWatchdog.alerts.emptyDescription')).toBeInTheDocument();
+    expect(screen.queryByTestId('watchdog-not-monitoring')).not.toBeInTheDocument();
+  });
+
+  it('replaces the all-clear with a warning naming the idle domain and its message', () => {
+    mockHook.mockReturnValue(
+      controller({
+        heartbeats: {
+          rows: [
+            {
+              domain: WatchdogDomain.CONTAINER,
+              status: WatchdogHeartbeatStatus.IDLE,
+              reason: 'docker-unreachable',
+              message: 'Docker is not reachable.',
+              lastHeartbeatAt: null,
+            },
+          ],
+          isLoading: false,
+          isError: false,
+          error: null,
+          retry: vi.fn(),
+        },
+      }),
+    );
+    render(<AdminSecurityWatchdogPage />);
+    const notice = screen.getByTestId('watchdog-not-monitoring');
+    expect(notice).toHaveTextContent('adminWatchdog.heartbeats.domains.CONTAINER');
+    expect(notice).toHaveTextContent('Docker is not reachable.');
+    expect(notice).toHaveTextContent('adminWatchdog.alerts.noneButNotMonitored');
+    expect(screen.queryByText('adminWatchdog.alerts.emptyDescription')).not.toBeInTheDocument();
+    expect(screen.queryByText('adminWatchdog.alerts.empty')).not.toBeInTheDocument();
+  });
+
+  it('uses a title without "No alerts" when alerts are listed beside the warning', () => {
+    mockHook.mockReturnValue(
+      controller({
+        heartbeats: {
+          rows: [
+            {
+              domain: WatchdogDomain.CONTAINER,
+              status: WatchdogHeartbeatStatus.SILENCED,
+              reason: 'heartbeat-stale',
+              message: 'Stopped reporting.',
+              lastHeartbeatAt: null,
+            },
+          ],
+          isLoading: false,
+          isError: false,
+          error: null,
+          retry: vi.fn(),
+        },
+        alerts: {
+          alerts: [sampleAlert],
+          isLoading: false,
+          isError: false,
+          error: null,
+          retry: vi.fn(),
+          acknowledgingId: null,
+          onAcknowledge: vi.fn(),
+        },
+      }),
+    );
+    render(<AdminSecurityWatchdogPage />);
+    const notice = screen.getByTestId('watchdog-not-monitoring');
+    expect(notice).toHaveTextContent('adminWatchdog.alerts.someNotMonitoring');
+    expect(notice).not.toHaveTextContent('adminWatchdog.alerts.noneButNotMonitored');
+    expect(screen.getByTestId('watchdog-alert-row')).toBeInTheDocument();
+  });
+
+  it('does not claim all-clear when the heartbeat status could not be loaded', () => {
+    mockHook.mockReturnValue(
+      controller({
+        heartbeats: { rows: [], isLoading: false, isError: true, error: null, retry: vi.fn() },
+      }),
+    );
+    render(<AdminSecurityWatchdogPage />);
+    expect(screen.getByText('adminWatchdog.alerts.emptyUnverified')).toBeInTheDocument();
+    expect(screen.queryByText('adminWatchdog.alerts.emptyDescription')).not.toBeInTheDocument();
+  });
+
+  it('shows the alerts error code sentence', () => {
+    mockHook.mockReturnValue(
+      controller({
+        alerts: {
+          alerts: [],
+          isLoading: false,
+          isError: true,
+          error: {
+            messageKey: 'adminWatchdog.errors.passwordChangeRequired',
+            detail: '403 PASSWORD_CHANGE_REQUIRED',
+          },
+          retry: vi.fn(),
+          acknowledgingId: null,
+          onAcknowledge: vi.fn(),
+        },
+      }),
+    );
+    render(<AdminSecurityWatchdogPage />);
+    expect(screen.getByText('adminWatchdog.errors.passwordChangeRequired')).toBeInTheDocument();
   });
 
   it('shows the alerts loading state', () => {
@@ -147,6 +301,7 @@ describe('AdminSecurityWatchdogPage', () => {
           alerts: [],
           isLoading: false,
           isError: true,
+          error: null,
           retry,
           acknowledgingId: null,
           onAcknowledge: vi.fn(),

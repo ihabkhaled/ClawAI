@@ -13,6 +13,7 @@ import {
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseAdminWatchdogAlertsResult } from '@/types/security-watchdog.types';
 import { showToast } from '@/utilities';
+import { resolveWatchdogLoadError } from '@/utilities/watchdog-load-error.utility';
 
 /** Unread watchdog alerts, with acknowledge. Acking removes the row from the list on the next refetch —
  * the server is the source of truth for "unread", never a client-side dismissal. */
@@ -54,6 +55,7 @@ export function useAdminWatchdogAlerts(): UseAdminWatchdogAlertsResult {
     alerts: query.data ?? [],
     isLoading: query.isLoading,
     isError: query.isError,
+    error: resolveWatchdogLoadError(query.error),
     retry: () => void query.refetch(),
     acknowledgingId,
     onAcknowledge,

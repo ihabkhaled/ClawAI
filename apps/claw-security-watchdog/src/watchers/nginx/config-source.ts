@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
-import type { CommandRunner } from './types';
-
 /** Sha256 of a config file's content, used to compare committed vs. running config cheaply. */
 export function hashConfigContent(content: string): string {
   return createHash('sha256').update(content).digest('hex');
@@ -26,18 +24,10 @@ export async function readCommittedConfigFile(filePath: string): Promise<string 
 }
 
 /**
- * Reads a config file as nginx's running process actually sees it, via `docker exec cat <path>`.
- * This is the only way to catch the stale-single-file-bind-mount incident
- * (`docs/11-runbooks/runbook-nginx-stale-config.md`): the host file and the git checkout can both
- * already be correct while the container is still attached to an old, unlinked inode. Returns
- * `null` (never throws) when the container is unreachable or the exec fails.
+ * Reads the running side from a file mounted into this container (the watchdog has no docker
+ * CLI, so `docker exec cat` is not an option). Same contract as the committed read: `null`
+ * when unreadable, never throws.
  */
-export async function readRunningConfigFile(
-  run: CommandRunner,
-  containerName: string,
-  pathInContainer: string,
-): Promise<string | null> {
-  const result = await run('docker', ['exec', containerName, 'cat', pathInContainer]);
-  if (result.exitCode !== 0) return null;
-  return result.stdout;
+export async function readRunningConfigFile(filePath: string): Promise<string | null> {
+  return readCommittedConfigFile(filePath);
 }

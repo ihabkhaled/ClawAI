@@ -9,6 +9,8 @@ export * from './config';
 export * from './hash-chain';
 export * from './chain-logging';
 export * from './watcher-heartbeats';
+export * from './watcher-domains.constants';
+export * from './watcher-reporter';
 export * from './self-throttle';
 export * from './self-fail2ban';
 export * from './silencing-detection';

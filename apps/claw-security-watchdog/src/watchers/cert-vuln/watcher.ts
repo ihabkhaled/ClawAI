@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent } from '../../shared/event-bus.js';
+import { reportWatcherActive } from '../../self-protection/watcher-reporter.js';
 import { logger } from '../../shared/logger.js';
 
 import { assessCertExpiry } from './cert-expiry.js';
@@ -135,8 +136,16 @@ async function guardedPass(label: string, pass: () => Promise<void>): Promise<vo
   }
 }
 
+/** How often the watcher proves it is alive. Its scan passes run hours apart, far beyond the silence limit. */
+const CERT_VULN_HEARTBEAT_MS = 60_000;
+
 /** Starts the periodic cert-check and vuln-scan timers, running one pass of each immediately. */
 export function startCertVulnWatcher(deps: CertVulnWatcherDeps): CertVulnWatcherHandle {
+  const beat = (): void =>
+    reportWatcherActive('cert-vuln', 'Certificate and vulnerability checks are scheduled.');
+  const heartbeatTimer = setInterval(beat, CERT_VULN_HEARTBEAT_MS);
+  heartbeatTimer.unref?.();
+  beat();
   const certPass = (): void => void guardedPass('cert check', () => runCertCheck(deps));
   const vulnPass = (): void => void guardedPass('vulnerability scan', () => runVulnScan(deps));
   const certTimer =
@@ -152,6 +161,7 @@ export function startCertVulnWatcher(deps: CertVulnWatcherDeps): CertVulnWatcher
     stop: (): void => {
       if (certTimer) clearInterval(certTimer);
       clearInterval(vulnTimer);
+      clearInterval(heartbeatTimer);
     },
     runCertCheckOnce: (): Promise<void> => runCertCheck(deps),
     runVulnScanOnce: (): Promise<void> => runVulnScan(deps),

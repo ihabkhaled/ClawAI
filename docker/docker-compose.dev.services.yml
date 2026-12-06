@@ -467,11 +467,20 @@ services:
       CONTACT_SMTP_HOST: ${CONTACT_SMTP_HOST:-}
       CONTACT_SMTP_USER: ${CONTACT_SMTP_USER:-}
       CONTACT_SMTP_PASS: ${CONTACT_SMTP_PASS:-}
+      # Read-only inputs. Dev has no host nginx log tap and no host auth.log on Windows Docker, so the log
+      # watchers stay idle here; the committed nginx config and the dev TLS leaf are mounted below.
+      WATCHDOG_NGINX_RUNNING_NGINX_CONF_PATH: /srv/clawai/infra/nginx/nginx.conf
+      WATCHDOG_NGINX_RUNNING_LOCATIONS_CONF_PATH: /srv/clawai/infra/nginx/locations.conf
+      WATCHDOG_NGINX_COMMITTED_NGINX_CONF_PATH: /srv/clawai/infra/nginx/nginx.conf
+      WATCHDOG_NGINX_COMMITTED_LOCATIONS_CONF_PATH: /srv/clawai/infra/nginx/locations.conf
+      WATCHDOG_NGINX_TLS_CERT_PATH: /certs/claw.crt
     volumes:
       - watchdog-archive-data:/var/lib/watchdog/archive
       - ../certs:/certs:ro
+      - ../infra/nginx:/srv/clawai/infra/nginx:ro
     # Container health = GET /api/v1/health answers 200 (the same URL health-service probes). The heartbeat body (200 or 503)
-    # is the watchers' own verdict for the external uptime checker and stays 503 while watchers are idle.
+    # is the watchers' own verdict for the external uptime checker: 503 when a watcher that reported has gone silent;
+    # an idle-by-design watcher (declared reason, shown on the dashboard) does not fail it.
     healthcheck:
       test:
         [

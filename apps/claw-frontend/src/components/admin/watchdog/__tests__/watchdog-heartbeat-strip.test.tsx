@@ -9,36 +9,48 @@ import type { WatchdogHeartbeatRow } from '@/types/security-watchdog.types';
 const ROWS: WatchdogHeartbeatRow[] = [
   {
     domain: WatchdogDomain.LOG,
-    lastSeenAt: '2026-12-05T11:59:00.000Z',
-    status: WatchdogHeartbeatStatus.GREEN,
+    status: WatchdogHeartbeatStatus.ACTIVE,
+    reason: null,
+    message: 'Reporting.',
+    lastHeartbeatAt: new Date().toISOString(),
   },
   {
-    domain: WatchdogDomain.CERT,
-    lastSeenAt: '2026-12-05T11:00:00.000Z',
-    status: WatchdogHeartbeatStatus.STALE,
+    domain: WatchdogDomain.CONTAINER,
+    status: WatchdogHeartbeatStatus.IDLE,
+    reason: 'docker-unreachable',
+    message: 'Docker is not reachable.',
+    lastHeartbeatAt: '2026-12-05T11:00:00.000Z',
   },
   {
     domain: WatchdogDomain.VULN,
-    lastSeenAt: '2026-12-04T00:00:00.000Z',
-    status: WatchdogHeartbeatStatus.DEAD,
+    status: WatchdogHeartbeatStatus.SILENCED,
+    reason: 'heartbeat-stale',
+    message: 'The watcher stopped reporting.',
+    lastHeartbeatAt: '2026-12-04T00:00:00.000Z',
   },
-  { domain: WatchdogDomain.MCP, lastSeenAt: null, status: WatchdogHeartbeatStatus.UNKNOWN },
+  {
+    domain: WatchdogDomain.MCP,
+    status: WatchdogHeartbeatStatus.UNKNOWN,
+    reason: null,
+    message: '',
+    lastHeartbeatAt: null,
+  },
 ];
 
 describe('WatchdogHeartbeatStrip', () => {
   it('renders one entry per row, each naming its domain', () => {
     render(<WatchdogHeartbeatStrip rows={ROWS} t={(key) => key} />);
     expect(screen.getByTestId('watchdog-heartbeat-LOG')).toBeInTheDocument();
-    expect(screen.getByTestId('watchdog-heartbeat-CERT')).toBeInTheDocument();
+    expect(screen.getByTestId('watchdog-heartbeat-CONTAINER')).toBeInTheDocument();
     expect(screen.getByTestId('watchdog-heartbeat-VULN')).toBeInTheDocument();
     expect(screen.getByTestId('watchdog-heartbeat-MCP')).toBeInTheDocument();
   });
 
   it('pairs every status colour with a status word, never colour alone', () => {
     render(<WatchdogHeartbeatStrip rows={ROWS} t={(key) => key} />);
-    expect(screen.getByText('adminWatchdog.heartbeats.status.GREEN')).toBeInTheDocument();
-    expect(screen.getByText('adminWatchdog.heartbeats.status.STALE')).toBeInTheDocument();
-    expect(screen.getByText('adminWatchdog.heartbeats.status.DEAD')).toBeInTheDocument();
+    expect(screen.getByText('adminWatchdog.heartbeats.status.ACTIVE')).toBeInTheDocument();
+    expect(screen.getByText('adminWatchdog.heartbeats.status.IDLE')).toBeInTheDocument();
+    expect(screen.getByText('adminWatchdog.heartbeats.status.SILENCED')).toBeInTheDocument();
     expect(screen.getByText('adminWatchdog.heartbeats.status.UNKNOWN')).toBeInTheDocument();
   });
 
@@ -48,6 +60,19 @@ describe('WatchdogHeartbeatStrip', () => {
     expect(mcpItem).toHaveAttribute(
       'title',
       expect.stringContaining('adminWatchdog.heartbeats.never'),
+    );
+  });
+
+  it('shows the last heartbeat age for an active watcher and the message and reason for an idle one', () => {
+    render(<WatchdogHeartbeatStrip rows={ROWS} t={(key) => key} />);
+    expect(screen.getByTestId('watchdog-heartbeat-LOG')).toHaveTextContent(
+      'adminWatchdog.heartbeats.lastHeartbeat',
+    );
+    const idle = screen.getByTestId('watchdog-heartbeat-CONTAINER');
+    expect(idle).toHaveTextContent('Docker is not reachable.');
+    expect(idle).toHaveTextContent('docker-unreachable');
+    expect(screen.getByTestId('watchdog-heartbeat-VULN')).toHaveTextContent(
+      'The watcher stopped reporting.',
     );
   });
 

@@ -117,6 +117,18 @@ describe('the combined watchdog HTTP server', () => {
     expect(body.chain).toBeDefined();
   });
 
+  it('reads the process singleton registry, so a real heartbeat reaches /health/heartbeat', async () => {
+    const { reportWatcherActive, loadSelfProtectionConfig } =
+      await import('../../self-protection/index.js');
+    for (const name of loadSelfProtectionConfig().expectedWatchers) {
+      reportWatcherActive(name);
+    }
+    const response = await fetch(`${baseUrl}/health/heartbeat`);
+    const body = (await response.json()) as { watchers: { silenced: boolean }[] };
+    expect(body.watchers.length).toBeGreaterThan(0);
+    expect(body.watchers.every((w) => !w.silenced)).toBe(true);
+  });
+
   it('answers GET /api/v1/health with 200 and no data, even while every watcher is silent', async () => {
     const response = await fetch(`${baseUrl}/api/v1/health`);
 

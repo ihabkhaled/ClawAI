@@ -21,7 +21,7 @@ import {
   createHeartbeatThrottle,
   loadSelfProtectionConfig,
   MongoHashChainStore,
-  WatcherHeartbeatRegistry,
+  getWatcherHeartbeatRegistry,
   type HashChainEntry,
   type HashChainEntryKind,
   type HashChainStore,
@@ -105,9 +105,8 @@ function createMountedHeartbeatHandler(): (
   response: ServerResponse,
 ) => Promise<void> {
   const config = loadSelfProtectionConfig();
-  const heartbeatRegistry = new WatcherHeartbeatRegistry({
-    maxSilenceMs: config.maxWatcherSilenceMs,
-  });
+  // The process singleton the watchers report into, never a private empty registry.
+  const heartbeatRegistry = getWatcherHeartbeatRegistry();
   const chainStore = new LazyWatchdogHashChainStore();
   const throttle = createHeartbeatThrottle(config);
   const handler = createHeartbeatRequestHandler(

@@ -1,9 +1,10 @@
-/** Derived in the browser from a domain's last-seen timestamp (see `utilities/watchdog-heartbeat.utility.ts`).
- * UNKNOWN is a domain the server has never reported a heartbeat for — distinct from DEAD (it reported once,
- * then stopped), because the operator needs to tell "never wired up" apart from "silently died". */
+/** Mapped from the service's per-domain heartbeat `state` (see `utilities/watchdog-heartbeat.utility.ts`):
+ * ACTIVE = the watcher reported a fresh heartbeat; IDLE = it is alive but has no input to watch (a feed
+ * not wired, a source not configured); SILENCED = it stopped reporting or never started. UNKNOWN is a domain
+ * the server did not mention at all, which is never shown as healthy. */
 export enum WatchdogHeartbeatStatus {
-  GREEN = 'GREEN',
-  STALE = 'STALE',
-  DEAD = 'DEAD',
+  ACTIVE = 'ACTIVE',
+  IDLE = 'IDLE',
+  SILENCED = 'SILENCED',
   UNKNOWN = 'UNKNOWN',
 }

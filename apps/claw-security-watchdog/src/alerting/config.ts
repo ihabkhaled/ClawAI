@@ -1,5 +1,6 @@
 import type { SmtpConfig } from '@claw/shared-utilities/email';
 import {
+  WATCHDOG_ALERT_BACKLOG_RETENTION_DAYS_DEFAULT,
   WATCHDOG_ALERT_DIGEST_INTERVAL_MS_DEFAULT,
   WATCHDOG_ALERTING_HTTP_PORT_DEFAULT,
 } from './constants/alerting.constants';
@@ -94,4 +95,13 @@ export function getAuthServiceUrl(): string | null {
 export function getInterServiceAuthToken(): string | null {
   const token = process.env['INTER_SERVICE_AUTH_TOKEN'];
   return token === undefined || token.trim() === '' ? null : token;
+}
+
+/** Backlog horizon for the events poller: the same `WATCHDOG_RETENTION_DAYS` retention uses. */
+export function getAlertBacklogRetentionDays(): number {
+  const raw = process.env['WATCHDOG_RETENTION_DAYS'];
+  const parsed = raw === undefined || raw === '' ? Number.NaN : Number(raw);
+  return Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : WATCHDOG_ALERT_BACKLOG_RETENTION_DAYS_DEFAULT;
 }

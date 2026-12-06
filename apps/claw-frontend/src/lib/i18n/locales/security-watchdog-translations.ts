@@ -24,10 +24,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           "Every watcher's last heartbeat, so one that stopped reporting stands out at a glance.",
         loadFailed: 'The watcher status could not be loaded.',
         never: 'Never reported',
+        loading: 'Loading watcher status…',
+        lastHeartbeat: 'Last heartbeat {time}',
         status: {
-          GREEN: 'Active',
-          STALE: 'Stale',
-          DEAD: 'Dead',
+          ACTIVE: 'Active',
+          IDLE: 'Not receiving input',
+          SILENCED: 'Silenced',
           UNKNOWN: 'Unknown',
         },
         domains: {
@@ -48,6 +50,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'The alerts could not be loaded.',
         empty: 'No active alerts',
         emptyDescription: 'Every watcher is quiet right now.',
+        emptyUnverified:
+          'The watcher status could not be checked, so this does not confirm that everything is monitored.',
+        noneButNotMonitored: 'No alerts, but some watchers are not monitoring',
+        someNotMonitoring: 'Some watchers are not monitoring',
+        notMonitoringLine: 'Not monitoring: {domain} - {message}',
+        occurrence: 'x{count} · last seen {time}',
+        status: {
+          stored: 'Kept here, email is off',
+          emailFailed: 'Email failed',
+        },
         severity: {
           LOW: 'Low',
           MEDIUM: 'Medium',
@@ -59,11 +71,21 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'Alert acknowledged.',
         ackFailed: 'Could not acknowledge the alert.',
       },
+      errors: {
+        sessionRevoked: 'Your session was revoked. Sign in again.',
+        passwordChangeRequired: 'You must change your password before you can view this page.',
+        sessionCheckUnavailable:
+          'The session check is unavailable right now. Try again in a moment.',
+        unauthorized: 'You are not signed in, or your session expired.',
+        forbidden: 'You do not have permission to view this.',
+        detail: 'Details: {detail}',
+      },
       actions: {
         loading: 'Loading actions…',
         loadFailed: 'The recent actions could not be loaded.',
         empty: 'No actions recorded yet',
-        emptyDescription: 'Nothing for the auto-action pipeline to show yet, dry runs included.',
+        emptyDescription:
+          'Auto-action is off by design (WATCHDOG_AUTO_ACTION_ENABLED=false), so no actions run.',
         dryRun: 'Dry run',
         outcome: {
           SIMULATED: 'Simulated',
@@ -88,10 +110,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         description: 'آخر نبضة من كل راصد، حتى يبرز فورًا راصد توقف عن الإرسال.',
         loadFailed: 'تعذّر تحميل حالة الراصدين.',
         never: 'لم يُرسِل قط',
+        loading: 'جارٍ تحميل حالة الراصدين…',
+        lastHeartbeat: 'آخر نبضة {time}',
         status: {
-          GREEN: 'نشط',
-          STALE: 'متأخر',
-          DEAD: 'متوقف',
+          ACTIVE: 'نشط',
+          IDLE: 'لا يتلقى مدخلات',
+          SILENCED: 'مكتوم',
           UNKNOWN: 'غير معروف',
         },
         domains: {
@@ -112,6 +136,15 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'تعذّر تحميل التنبيهات.',
         empty: 'لا توجد تنبيهات نشطة',
         emptyDescription: 'كل الراصدين هادئون الآن.',
+        emptyUnverified: 'تعذّر فحص حالة الراصدين، لذا لا يؤكد هذا أن كل شيء مراقَب.',
+        noneButNotMonitored: 'لا توجد تنبيهات، لكن بعض الراصدين لا يراقبون',
+        someNotMonitoring: 'بعض الراصدين لا يراقبون',
+        notMonitoringLine: 'لا مراقبة: {domain} - {message}',
+        occurrence: '×{count} · آخر ظهور {time}',
+        status: {
+          stored: 'محفوظ هنا، والبريد متوقف',
+          emailFailed: 'فشل البريد',
+        },
         severity: {
           LOW: 'منخفضة',
           MEDIUM: 'متوسطة',
@@ -123,11 +156,20 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'تم الإقرار بالتنبيه.',
         ackFailed: 'تعذّر الإقرار بالتنبيه.',
       },
+      errors: {
+        sessionRevoked: 'تم إلغاء جلستك. سجّل الدخول مجددًا.',
+        passwordChangeRequired: 'يجب تغيير كلمة المرور قبل عرض هذه الصفحة.',
+        sessionCheckUnavailable: 'فحص الجلسة غير متاح الآن. حاول مرة أخرى بعد قليل.',
+        unauthorized: 'لم تسجّل الدخول أو انتهت جلستك.',
+        forbidden: 'ليست لديك صلاحية عرض هذا.',
+        detail: 'التفاصيل: {detail}',
+      },
       actions: {
         loading: 'جارٍ تحميل الإجراءات…',
         loadFailed: 'تعذّر تحميل الإجراءات الأخيرة.',
         empty: 'لا توجد إجراءات مسجَّلة بعد',
-        emptyDescription: 'لا شيء لتُظهره خطوط الإجراء التلقائي بعد، بما فيها المحاكاة.',
+        emptyDescription:
+          'الإجراء التلقائي متوقف عمدًا (WATCHDOG_AUTO_ACTION_ENABLED=false)، لذا لا تُنفَّذ أي إجراءات.',
         dryRun: 'محاكاة',
         outcome: {
           SIMULATED: 'محاكاة',
@@ -153,10 +195,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           "Le dernier signal de chaque sentinelle, pour qu'une sentinelle arrêtée ressorte au premier coup d'œil.",
         loadFailed: "L'état des sentinelles n'a pas pu être chargé.",
         never: 'Jamais signalé',
+        loading: "Chargement de l'état des sentinelles…",
+        lastHeartbeat: 'Dernier signal de vie {time}',
         status: {
-          GREEN: 'En ligne',
-          STALE: 'Retardée',
-          DEAD: 'Arrêtée',
+          ACTIVE: 'En ligne',
+          IDLE: 'Aucune entrée reçue',
+          SILENCED: 'Réduit au silence',
           UNKNOWN: 'Inconnue',
         },
         domains: {
@@ -177,6 +221,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: "Les alertes n'ont pas pu être chargées.",
         empty: 'Aucune alerte active',
         emptyDescription: 'Toutes les sentinelles sont calmes pour le moment.',
+        emptyUnverified:
+          "L'état des sentinelles n'a pas pu être vérifié, donc cela ne confirme pas que tout est surveillé.",
+        noneButNotMonitored: 'Aucune alerte, mais certaines sentinelles ne surveillent pas',
+        someNotMonitoring: 'Certaines sentinelles ne surveillent pas',
+        notMonitoringLine: 'Pas de surveillance : {domain} - {message}',
+        occurrence: 'x{count} · dernière fois {time}',
+        status: {
+          stored: "Conservée ici, l'e-mail est désactivé",
+          emailFailed: "Échec de l'e-mail",
+        },
         severity: {
           LOW: 'Faible',
           MEDIUM: 'Moyenne',
@@ -188,12 +242,21 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: "L'alerte a été prise en compte.",
         ackFailed: "Impossible d'accuser réception de l'alerte.",
       },
+      errors: {
+        sessionRevoked: 'Votre session a été révoquée. Reconnectez-vous.',
+        passwordChangeRequired: 'Vous devez changer votre mot de passe avant de voir cette page.',
+        sessionCheckUnavailable:
+          'La vérification de session est indisponible pour le moment. Réessayez dans un instant.',
+        unauthorized: "Vous n'êtes pas connecté, ou votre session a expiré.",
+        forbidden: "Vous n'avez pas la permission de voir ceci.",
+        detail: 'Détails : {detail}',
+      },
       actions: {
         loading: 'Chargement des actions…',
         loadFailed: "Les actions récentes n'ont pas pu être chargées.",
         empty: 'Aucune action enregistrée pour le moment',
         emptyDescription:
-          'Rien à montrer pour le moment côté actions automatiques, essais à blanc inclus.',
+          "L'action automatique est désactivée par conception (WATCHDOG_AUTO_ACTION_ENABLED=false), donc aucune action ne s'exécute.",
         dryRun: 'Essai à blanc',
         outcome: {
           SIMULATED: 'Simulée',
@@ -219,10 +282,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           "L'ultimo segnale di ogni osservatore, così uno che ha smesso di rispondere risalta subito.",
         loadFailed: 'Non è stato possibile caricare lo stato degli osservatori.',
         never: 'Mai segnalato',
+        loading: 'Caricamento dello stato degli osservatori…',
+        lastHeartbeat: 'Ultimo heartbeat {time}',
         status: {
-          GREEN: 'Attivo',
-          STALE: 'Ritardato',
-          DEAD: 'Fermo',
+          ACTIVE: 'Attivo',
+          IDLE: 'Nessun input ricevuto',
+          SILENCED: 'Silenziato',
           UNKNOWN: 'Sconosciuto',
         },
         domains: {
@@ -243,6 +308,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'Non è stato possibile caricare gli avvisi.',
         empty: 'Nessun avviso attivo',
         emptyDescription: 'Al momento tutti gli osservatori sono tranquilli.',
+        emptyUnverified:
+          'Lo stato degli osservatori non è stato verificato, quindi questo non conferma che tutto sia monitorato.',
+        noneButNotMonitored: 'Nessun avviso, ma alcuni osservatori non stanno monitorando',
+        someNotMonitoring: 'Alcuni osservatori non stanno monitorando',
+        notMonitoringLine: 'Nessun monitoraggio: {domain} - {message}',
+        occurrence: 'x{count} · ultima volta {time}',
+        status: {
+          stored: "Conservato qui, l'e-mail è disattivata",
+          emailFailed: 'E-mail non riuscita',
+        },
         severity: {
           LOW: 'Basso',
           MEDIUM: 'Medio',
@@ -254,12 +329,21 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: "L'avviso è stato preso in carico.",
         ackFailed: "Non è stato possibile confermare la presa visione dell'avviso.",
       },
+      errors: {
+        sessionRevoked: 'La tua sessione è stata revocata. Accedi di nuovo.',
+        passwordChangeRequired: 'Devi cambiare la password prima di vedere questa pagina.',
+        sessionCheckUnavailable:
+          'Il controllo della sessione non è disponibile al momento. Riprova tra poco.',
+        unauthorized: "Non hai effettuato l'accesso, oppure la sessione è scaduta.",
+        forbidden: 'Non hai il permesso di vedere questo.',
+        detail: 'Dettagli: {detail}',
+      },
       actions: {
         loading: 'Caricamento azioni…',
         loadFailed: 'Non è stato possibile caricare le azioni recenti.',
         empty: 'Nessuna azione registrata finora',
         emptyDescription:
-          'Ancora nulla da mostrare per le azioni automatiche, simulazioni comprese.',
+          "L'azione automatica è disattivata per scelta (WATCHDOG_AUTO_ACTION_ENABLED=false), quindi non viene eseguita alcuna azione.",
         dryRun: 'Simulazione',
         outcome: {
           SIMULATED: 'Simulata',
@@ -285,10 +369,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           'Der letzte Lebenszeichen jedes Beobachters, damit einer, der aufgehört hat zu melden, sofort auffällt.',
         loadFailed: 'Der Beobachterstatus konnte nicht geladen werden.',
         never: 'Nie gemeldet',
+        loading: 'Status der Beobachter wird geladen…',
+        lastHeartbeat: 'Letzter Herzschlag {time}',
         status: {
-          GREEN: 'Aktiv',
-          STALE: 'Veraltet',
-          DEAD: 'Ausgefallen',
+          ACTIVE: 'Aktiv',
+          IDLE: 'Empfängt keine Eingaben',
+          SILENCED: 'Stummgeschaltet',
           UNKNOWN: 'Unbekannt',
         },
         domains: {
@@ -309,6 +395,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'Die Warnungen konnten nicht geladen werden.',
         empty: 'Keine aktiven Warnungen',
         emptyDescription: 'Alle Beobachter sind derzeit ruhig.',
+        emptyUnverified:
+          'Der Status der Beobachter konnte nicht geprüft werden, das bestätigt also nicht, dass alles überwacht wird.',
+        noneButNotMonitored: 'Keine Warnungen, aber einige Beobachter überwachen nicht',
+        someNotMonitoring: 'Einige Beobachter überwachen nicht',
+        notMonitoringLine: 'Keine Überwachung: {domain} - {message}',
+        occurrence: 'x{count} · zuletzt {time}',
+        status: {
+          stored: 'Hier gespeichert, E-Mail ist aus',
+          emailFailed: 'E-Mail fehlgeschlagen',
+        },
         severity: {
           LOW: 'Niedrig',
           MEDIUM: 'Mittel',
@@ -320,12 +416,22 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'Warnung bestätigt.',
         ackFailed: 'Die Warnung konnte nicht bestätigt werden.',
       },
+      errors: {
+        sessionRevoked: 'Ihre Sitzung wurde widerrufen. Melden Sie sich erneut an.',
+        passwordChangeRequired:
+          'Sie müssen Ihr Passwort ändern, bevor Sie diese Seite sehen können.',
+        sessionCheckUnavailable:
+          'Die Sitzungsprüfung ist gerade nicht verfügbar. Versuchen Sie es gleich noch einmal.',
+        unauthorized: 'Sie sind nicht angemeldet, oder Ihre Sitzung ist abgelaufen.',
+        forbidden: 'Sie haben keine Berechtigung, dies zu sehen.',
+        detail: 'Einzelheiten: {detail}',
+      },
       actions: {
         loading: 'Aktionen werden geladen…',
         loadFailed: 'Die letzten Aktionen konnten nicht geladen werden.',
         empty: 'Noch keine Aktionen aufgezeichnet',
         emptyDescription:
-          'Noch nichts für die automatische Aktionskette zu zeigen, Testläufe eingeschlossen.',
+          'Die automatische Aktion ist absichtlich aus (WATCHDOG_AUTO_ACTION_ENABLED=false), daher läuft keine Aktion.',
         dryRun: 'Testlauf',
         outcome: {
           SIMULATED: 'Simuliert',
@@ -351,10 +457,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           'La última señal de cada vigía, para que uno que dejó de informar resalte de un vistazo.',
         loadFailed: 'No se pudo cargar el estado de los vigías.',
         never: 'Nunca informó',
+        loading: 'Cargando el estado de los vigías…',
+        lastHeartbeat: 'Último latido {time}',
         status: {
-          GREEN: 'Activo',
-          STALE: 'Retrasado',
-          DEAD: 'Detenido',
+          ACTIVE: 'Activo',
+          IDLE: 'No recibe entrada',
+          SILENCED: 'Silenciado',
           UNKNOWN: 'Desconocido',
         },
         domains: {
@@ -375,6 +483,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'No se pudieron cargar las alertas.',
         empty: 'Sin alertas activas',
         emptyDescription: 'Todos los vigías están tranquilos por ahora.',
+        emptyUnverified:
+          'No se pudo comprobar el estado de los vigías, así que esto no confirma que todo esté vigilado.',
+        noneButNotMonitored: 'Sin alertas, pero algunos vigías no están vigilando',
+        someNotMonitoring: 'Algunos vigías no están vigilando',
+        notMonitoringLine: 'Sin vigilancia: {domain} - {message}',
+        occurrence: 'x{count} · visto por última vez {time}',
+        status: {
+          stored: 'Guardada aquí, el correo está desactivado',
+          emailFailed: 'Falló el correo',
+        },
         severity: {
           LOW: 'Baja',
           MEDIUM: 'Media',
@@ -386,12 +504,21 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'Alerta confirmada.',
         ackFailed: 'No se pudo confirmar la alerta.',
       },
+      errors: {
+        sessionRevoked: 'Tu sesión fue revocada. Inicia sesión de nuevo.',
+        passwordChangeRequired: 'Debes cambiar tu contraseña antes de ver esta página.',
+        sessionCheckUnavailable:
+          'La comprobación de sesión no está disponible ahora. Inténtalo de nuevo en un momento.',
+        unauthorized: 'No has iniciado sesión, o tu sesión caducó.',
+        forbidden: 'No tienes permiso para ver esto.',
+        detail: 'Detalles: {detail}',
+      },
       actions: {
         loading: 'Cargando acciones…',
         loadFailed: 'No se pudieron cargar las acciones recientes.',
         empty: 'Aún no hay acciones registradas',
         emptyDescription:
-          'Todavía nada que mostrar de la canalización de acciones automáticas, incluidas las simulaciones.',
+          'La acción automática está desactivada a propósito (WATCHDOG_AUTO_ACTION_ENABLED=false), así que no se ejecuta ninguna acción.',
         dryRun: 'Simulación',
         outcome: {
           SIMULATED: 'Simulada',
@@ -417,10 +544,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           'Последний сигнал от каждого наблюдателя, чтобы перестающий отвечать сразу был заметен.',
         loadFailed: 'Не удалось загрузить состояние наблюдателей.',
         never: 'Не отвечал никогда',
+        loading: 'Загрузка состояния наблюдателей…',
+        lastHeartbeat: 'Последний сигнал {time}',
         status: {
-          GREEN: 'Активен',
-          STALE: 'Задержка',
-          DEAD: 'Не отвечает',
+          ACTIVE: 'Активен',
+          IDLE: 'Не получает данные',
+          SILENCED: 'Заглушён',
           UNKNOWN: 'Неизвестно',
         },
         domains: {
@@ -441,6 +570,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'Не удалось загрузить предупреждения.',
         empty: 'Нет активных предупреждений',
         emptyDescription: 'Сейчас все наблюдатели спокойны.',
+        emptyUnverified:
+          'Не удалось проверить состояние наблюдателей, поэтому это не подтверждает, что всё под наблюдением.',
+        noneButNotMonitored: 'Оповещений нет, но некоторые наблюдатели не ведут наблюдение',
+        someNotMonitoring: 'Некоторые наблюдатели не ведут наблюдение',
+        notMonitoringLine: 'Не наблюдает: {domain} - {message}',
+        occurrence: 'x{count} · последний раз {time}',
+        status: {
+          stored: 'Сохранено здесь, почта отключена',
+          emailFailed: 'Не удалось отправить письмо',
+        },
         severity: {
           LOW: 'Низкая',
           MEDIUM: 'Средняя',
@@ -452,12 +591,21 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'Предупреждение подтверждено.',
         ackFailed: 'Не удалось подтвердить предупреждение.',
       },
+      errors: {
+        sessionRevoked: 'Ваша сессия отозвана. Войдите снова.',
+        passwordChangeRequired: 'Перед просмотром этой страницы нужно сменить пароль.',
+        sessionCheckUnavailable:
+          'Проверка сессии сейчас недоступна. Повторите попытку через минуту.',
+        unauthorized: 'Вы не вошли в систему, или сессия истекла.',
+        forbidden: 'У вас нет прав на просмотр этого.',
+        detail: 'Подробности: {detail}',
+      },
       actions: {
         loading: 'Загрузка действий…',
         loadFailed: 'Не удалось загрузить последние действия.',
         empty: 'Действия пока не зафиксированы',
         emptyDescription:
-          'Конвейеру автоматических действий пока нечего показать, включая тестовые прогоны.',
+          'Автодействия отключены намеренно (WATCHDOG_AUTO_ACTION_ENABLED=false), поэтому никакие действия не выполняются.',
         dryRun: 'Тестовый прогон',
         outcome: {
           SIMULATED: 'Смоделировано',
@@ -483,10 +631,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           'O último sinal de cada sentinela, para que uma que parou de reportar se destaque de imediato.',
         loadFailed: 'Não foi possível carregar o estado das sentinelas.',
         never: 'Nunca reportou',
+        loading: 'Carregando o estado das sentinelas…',
+        lastHeartbeat: 'Último sinal de vida {time}',
         status: {
-          GREEN: 'Ativa',
-          STALE: 'Atrasada',
-          DEAD: 'Parada',
+          ACTIVE: 'Ativa',
+          IDLE: 'Sem receber entrada',
+          SILENCED: 'Silenciado',
           UNKNOWN: 'Desconhecida',
         },
         domains: {
@@ -507,6 +657,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'Não foi possível carregar os alertas.',
         empty: 'Sem alertas ativos',
         emptyDescription: 'Todas as sentinelas estão tranquilas por agora.',
+        emptyUnverified:
+          'Não foi possível verificar o estado das sentinelas, então isto não confirma que tudo está monitorado.',
+        noneButNotMonitored: 'Sem alertas, mas algumas sentinelas não estão monitorando',
+        someNotMonitoring: 'Algumas sentinelas não estão monitorando',
+        notMonitoringLine: 'Sem monitoramento: {domain} - {message}',
+        occurrence: 'x{count} · visto por último {time}',
+        status: {
+          stored: 'Guardado aqui, o e-mail está desativado',
+          emailFailed: 'Falha no e-mail',
+        },
         severity: {
           LOW: 'Baixa',
           MEDIUM: 'Média',
@@ -518,12 +678,21 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'Alerta confirmado.',
         ackFailed: 'Não foi possível confirmar o alerta.',
       },
+      errors: {
+        sessionRevoked: 'Sua sessão foi revogada. Entre novamente.',
+        passwordChangeRequired: 'Você precisa alterar a senha antes de ver esta página.',
+        sessionCheckUnavailable:
+          'A verificação de sessão está indisponível agora. Tente de novo em instantes.',
+        unauthorized: 'Você não entrou na conta, ou a sessão expirou.',
+        forbidden: 'Você não tem permissão para ver isto.',
+        detail: 'Detalhes: {detail}',
+      },
       actions: {
         loading: 'A carregar ações…',
         loadFailed: 'Não foi possível carregar as ações recentes.',
         empty: 'Ainda sem ações registadas',
         emptyDescription:
-          'Ainda nada para mostrar do fluxo de ações automáticas, incluindo simulações.',
+          'A ação automática está desligada de propósito (WATCHDOG_AUTO_ACTION_ENABLED=false), então nenhuma ação é executada.',
         dryRun: 'Simulação',
         outcome: {
           SIMULATED: 'Simulada',
@@ -548,10 +717,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         description: 'हर प्रेक्षक की आख़िरी धड़कन, ताकि रिपोर्ट करना बंद कर चुका प्रेक्षक एक नज़र में दिख जाए।',
         loadFailed: 'प्रेक्षकों की स्थिति लोड नहीं हो सकी।',
         never: 'कभी रिपोर्ट नहीं की',
+        loading: 'प्रेक्षकों की स्थिति लोड हो रही है…',
+        lastHeartbeat: 'आख़िरी हार्टबीट {time}',
         status: {
-          GREEN: 'सक्रिय',
-          STALE: 'विलंबित',
-          DEAD: 'बंद',
+          ACTIVE: 'सक्रिय',
+          IDLE: 'इनपुट नहीं मिल रहा',
+          SILENCED: 'मौन किया गया',
           UNKNOWN: 'अज्ञात',
         },
         domains: {
@@ -572,6 +743,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'चेतावनियाँ लोड नहीं हो सकीं।',
         empty: 'कोई सक्रिय चेतावनी नहीं',
         emptyDescription: 'अभी सभी प्रेक्षक शांत हैं।',
+        emptyUnverified:
+          'प्रेक्षकों की स्थिति जाँची नहीं जा सकी, इसलिए यह पुष्टि नहीं करता कि सब कुछ निगरानी में है।',
+        noneButNotMonitored: 'कोई अलर्ट नहीं, लेकिन कुछ प्रेक्षक निगरानी नहीं कर रहे',
+        someNotMonitoring: 'कुछ प्रेक्षक निगरानी नहीं कर रहे',
+        notMonitoringLine: 'निगरानी नहीं हो रही: {domain} - {message}',
+        occurrence: 'x{count} · आख़िरी बार {time}',
+        status: {
+          stored: 'यहाँ रखा गया, ईमेल बंद है',
+          emailFailed: 'ईमेल विफल',
+        },
         severity: {
           LOW: 'कम',
           MEDIUM: 'मध्यम',
@@ -583,11 +764,20 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'चेतावनी स्वीकार कर ली गई।',
         ackFailed: 'चेतावनी स्वीकार नहीं की जा सकी।',
       },
+      errors: {
+        sessionRevoked: 'आपका सत्र रद्द कर दिया गया है। फिर से साइन इन करें।',
+        passwordChangeRequired: 'यह पेज देखने से पहले आपको पासवर्ड बदलना होगा।',
+        sessionCheckUnavailable: 'सत्र जाँच अभी उपलब्ध नहीं है। थोड़ी देर में फिर कोशिश करें।',
+        unauthorized: 'आप साइन इन नहीं हैं, या आपका सत्र समाप्त हो गया।',
+        forbidden: 'इसे देखने की आपको अनुमति नहीं है।',
+        detail: 'विवरण: {detail}',
+      },
       actions: {
         loading: 'कार्रवाइयाँ लोड हो रही हैं…',
         loadFailed: 'हाल की कार्रवाइयाँ लोड नहीं हो सकीं।',
         empty: 'अभी तक कोई कार्रवाई दर्ज नहीं हुई',
-        emptyDescription: 'स्वचालित-कार्रवाई पाइपलाइन के पास अभी दिखाने के लिए कुछ नहीं, ड्राई-रन सहित।',
+        emptyDescription:
+          'स्वचालित कार्रवाई जानबूझकर बंद है (WATCHDOG_AUTO_ACTION_ENABLED=false), इसलिए कोई कार्रवाई नहीं चलती।',
         dryRun: 'ड्राई रन',
         outcome: {
           SIMULATED: 'सिम्युलेट की गई',
@@ -612,10 +802,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         description: '各監視対象の最新のハートビート。報告が止まった監視対象が一目でわかります。',
         loadFailed: '監視対象の状態を読み込めませんでした。',
         never: '報告なし',
+        loading: '監視対象の状態を読み込み中…',
+        lastHeartbeat: '最後のハートビート {time}',
         status: {
-          GREEN: 'アクティブ',
-          STALE: '遅延',
-          DEAD: '停止',
+          ACTIVE: 'アクティブ',
+          IDLE: '入力を受信していません',
+          SILENCED: 'サイレンス中',
           UNKNOWN: '不明',
         },
         domains: {
@@ -636,6 +828,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'アラートを読み込めませんでした。',
         empty: 'アクティブなアラートはありません',
         emptyDescription: '現在、すべての監視対象は静かです。',
+        emptyUnverified:
+          '監視対象の状態を確認できなかったため、すべて監視されているとは言えません。',
+        noneButNotMonitored: 'アラートはありませんが、監視していない監視対象があります',
+        someNotMonitoring: '監視していない監視対象があります',
+        notMonitoringLine: '監視していません: {domain} - {message}',
+        occurrence: 'x{count} · 最終検知 {time}',
+        status: {
+          stored: 'ここに保存済み、メールはオフです',
+          emailFailed: 'メール送信に失敗',
+        },
         severity: {
           LOW: '低',
           MEDIUM: '中',
@@ -647,12 +849,21 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'アラートを確認済みにしました。',
         ackFailed: 'アラートを確認済みにできませんでした。',
       },
+      errors: {
+        sessionRevoked: 'セッションが取り消されました。もう一度サインインしてください。',
+        passwordChangeRequired: 'このページを見る前にパスワードを変更する必要があります。',
+        sessionCheckUnavailable:
+          'セッション確認が現在利用できません。しばらくしてからもう一度お試しください。',
+        unauthorized: 'サインインしていないか、セッションの有効期限が切れています。',
+        forbidden: 'これを表示する権限がありません。',
+        detail: '詳細: {detail}',
+      },
       actions: {
         loading: 'アクションを読み込み中…',
         loadFailed: '最近のアクションを読み込めませんでした。',
         empty: 'まだ記録されたアクションはありません',
         emptyDescription:
-          '自動アクションのパイプラインにはまだ表示するものがありません（ドライランを含む）。',
+          '自動アクションは仕様上オフです (WATCHDOG_AUTO_ACTION_ENABLED=false)。そのため実行されるアクションはありません。',
         dryRun: 'ドライラン',
         outcome: {
           SIMULATED: 'シミュレーション',
@@ -677,10 +888,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         description: 'สัญญาณล่าสุดของตัวตรวจจับทุกตัว เพื่อให้ตัวที่หยุดรายงานเด่นชัดในทันที',
         loadFailed: 'ไม่สามารถโหลดสถานะตัวตรวจจับได้',
         never: 'ไม่เคยรายงาน',
+        loading: 'กำลังโหลดสถานะตัวตรวจจับ…',
+        lastHeartbeat: 'สัญญาณล่าสุด {time}',
         status: {
-          GREEN: 'ทำงานอยู่',
-          STALE: 'ล่าช้า',
-          DEAD: 'หยุดทำงาน',
+          ACTIVE: 'ทำงานอยู่',
+          IDLE: 'ไม่ได้รับข้อมูลนำเข้า',
+          SILENCED: 'ถูกปิดเสียง',
           UNKNOWN: 'ไม่ทราบ',
         },
         domains: {
@@ -701,6 +914,15 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'ไม่สามารถโหลดการแจ้งเตือนได้',
         empty: 'ไม่มีการแจ้งเตือนที่ยังทำงานอยู่',
         emptyDescription: 'ตอนนี้ตัวตรวจจับทุกตัวสงบดี',
+        emptyUnverified: 'ตรวจสอบสถานะตัวตรวจจับไม่ได้ จึงยืนยันไม่ได้ว่าทุกอย่างถูกเฝ้าระวังอยู่',
+        noneButNotMonitored: 'ไม่มีการแจ้งเตือน แต่ตัวตรวจจับบางตัวไม่ได้เฝ้าระวัง',
+        someNotMonitoring: 'ตัวตรวจจับบางตัวไม่ได้เฝ้าระวัง',
+        notMonitoringLine: 'ไม่ได้เฝ้าระวัง: {domain} - {message}',
+        occurrence: 'x{count} · พบล่าสุด {time}',
+        status: {
+          stored: 'เก็บไว้ที่นี่ อีเมลปิดอยู่',
+          emailFailed: 'ส่งอีเมลไม่สำเร็จ',
+        },
         severity: {
           LOW: 'ต่ำ',
           MEDIUM: 'กลาง',
@@ -712,11 +934,20 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'รับทราบการแจ้งเตือนแล้ว',
         ackFailed: 'ไม่สามารถรับทราบการแจ้งเตือนได้',
       },
+      errors: {
+        sessionRevoked: 'เซสชันของคุณถูกเพิกถอนแล้ว โปรดเข้าสู่ระบบอีกครั้ง',
+        passwordChangeRequired: 'คุณต้องเปลี่ยนรหัสผ่านก่อนจึงจะดูหน้านี้ได้',
+        sessionCheckUnavailable: 'ขณะนี้ตรวจสอบเซสชันไม่ได้ โปรดลองอีกครั้งในอีกสักครู่',
+        unauthorized: 'คุณยังไม่ได้เข้าสู่ระบบ หรือเซสชันหมดอายุแล้ว',
+        forbidden: 'คุณไม่มีสิทธิ์ดูส่วนนี้',
+        detail: 'รายละเอียด: {detail}',
+      },
       actions: {
         loading: 'กำลังโหลดการกระทำ…',
         loadFailed: 'ไม่สามารถโหลดการกระทำล่าสุดได้',
         empty: 'ยังไม่มีการกระทำที่บันทึกไว้',
-        emptyDescription: 'ยังไม่มีอะไรให้แสดงจากกระบวนการกระทำอัตโนมัติ รวมถึงการทดลองจำลอง',
+        emptyDescription:
+          'การดำเนินการอัตโนมัติถูกปิดโดยตั้งใจ (WATCHDOG_AUTO_ACTION_ENABLED=false) จึงไม่มีการดำเนินการใดทำงาน',
         dryRun: 'การทดลองจำลอง',
         outcome: {
           SIMULATED: 'จำลองแล้ว',
@@ -742,10 +973,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           'آخرین ضربان هر دیده‌بان، تا دیده‌بانی که گزارش‌دادن را متوقف کرده فوراً دیده شود.',
         loadFailed: 'وضعیت دیده‌بان‌ها بار نشد.',
         never: 'هرگز گزارش نداده',
+        loading: 'در حال بارگذاری وضعیت دیده‌بان‌ها…',
+        lastHeartbeat: 'آخرین ضربان {time}',
         status: {
-          GREEN: 'فعال',
-          STALE: 'دیرکرد',
-          DEAD: 'متوقف',
+          ACTIVE: 'فعال',
+          IDLE: 'ورودی دریافت نمی‌کند',
+          SILENCED: 'بی‌صدا شده',
           UNKNOWN: 'نامعلوم',
         },
         domains: {
@@ -766,6 +999,16 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: 'هشدارها بار نشدند.',
         empty: 'هیچ هشدار فعالی نیست',
         emptyDescription: 'در حال حاضر همهٔ دیده‌بان‌ها آرام‌اند.',
+        emptyUnverified:
+          'وضعیت دیده‌بان‌ها بررسی نشد، پس این تأیید نمی‌کند که همه‌چیز پایش می‌شود.',
+        noneButNotMonitored: 'هشداری نیست، اما برخی دیده‌بان‌ها پایش نمی‌کنند',
+        someNotMonitoring: 'برخی دیده‌بان‌ها پایش نمی‌کنند',
+        notMonitoringLine: 'پایش نمی‌شود: {domain} - {message}',
+        occurrence: 'x{count} · آخرین بار {time}',
+        status: {
+          stored: 'اینجا نگه‌داری شد، ایمیل خاموش است',
+          emailFailed: 'ارسال ایمیل ناموفق بود',
+        },
         severity: {
           LOW: 'کم',
           MEDIUM: 'متوسط',
@@ -777,12 +1020,20 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: 'هشدار تأیید شد.',
         ackFailed: 'تأیید هشدار ممکن نشد.',
       },
+      errors: {
+        sessionRevoked: 'نشست شما لغو شد. دوباره وارد شوید.',
+        passwordChangeRequired: 'پیش از دیدن این صفحه باید گذرواژه را عوض کنید.',
+        sessionCheckUnavailable: 'بررسی نشست اکنون در دسترس نیست. کمی بعد دوباره تلاش کنید.',
+        unauthorized: 'وارد نشده‌اید یا نشست شما منقضی شده است.',
+        forbidden: 'اجازه دیدن این را ندارید.',
+        detail: 'جزئیات: {detail}',
+      },
       actions: {
         loading: 'در حال بار کردن اقدام‌ها…',
         loadFailed: 'اقدام‌های اخیر بار نشدند.',
         empty: 'هنوز هیچ اقدامی ثبت نشده است',
         emptyDescription:
-          'خطوط اقدام خودکار هنوز چیزی برای نشان دادن ندارد، از جمله اجراهای آزمایشی.',
+          'اقدام خودکار عمداً خاموش است (WATCHDOG_AUTO_ACTION_ENABLED=false)، پس هیچ اقدامی اجرا نمی‌شود.',
         dryRun: 'اجرای آزمایشی',
         outcome: {
           SIMULATED: 'شبیه‌سازی‌شده',
@@ -807,10 +1058,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         description: '每个监视对象的最近一次心跳，让已经停止上报的对象一目了然。',
         loadFailed: '无法加载监视对象状态。',
         never: '从未上报',
+        loading: '正在加载监视对象状态…',
+        lastHeartbeat: '最近一次心跳 {time}',
         status: {
-          GREEN: '活跃',
-          STALE: '滞后',
-          DEAD: '已停止',
+          ACTIVE: '活跃',
+          IDLE: '未收到输入',
+          SILENCED: '已静默',
           UNKNOWN: '未知',
         },
         domains: {
@@ -831,6 +1084,15 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         loadFailed: '无法加载告警。',
         empty: '当前没有活跃告警',
         emptyDescription: '目前所有监视对象都很安静。',
+        emptyUnverified: '无法检查监视对象状态，因此不能确认一切都在被监控。',
+        noneButNotMonitored: '没有警报，但有些监视对象没有在监控',
+        someNotMonitoring: '有些监视对象没有在监控',
+        notMonitoringLine: '未监控：{domain} - {message}',
+        occurrence: 'x{count} · 最近一次 {time}',
+        status: {
+          stored: '已保存在此，邮件已关闭',
+          emailFailed: '邮件发送失败',
+        },
         severity: {
           LOW: '低',
           MEDIUM: '中',
@@ -842,11 +1104,20 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         acknowledged: '已确认该告警。',
         ackFailed: '无法确认该告警。',
       },
+      errors: {
+        sessionRevoked: '你的会话已被撤销，请重新登录。',
+        passwordChangeRequired: '查看此页面前必须先修改密码。',
+        sessionCheckUnavailable: '会话检查暂时不可用，请稍后再试。',
+        unauthorized: '你尚未登录，或会话已过期。',
+        forbidden: '你无权查看此内容。',
+        detail: '详情：{detail}',
+      },
       actions: {
         loading: '正在加载操作…',
         loadFailed: '无法加载最近的操作。',
         empty: '目前还没有记录任何操作',
-        emptyDescription: '自动操作流程目前还没有可展示的内容，包括演练操作。',
+        emptyDescription:
+          '自动操作按设计处于关闭状态 (WATCHDOG_AUTO_ACTION_ENABLED=false)，因此不会执行任何操作。',
         dryRun: '演练',
         outcome: {
           SIMULATED: '已模拟',

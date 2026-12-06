@@ -1,0 +1,284 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AlertDispatcher } from '../alert-dispatcher';
+import type { WatchdogEvent } from '../types/alerting.types';
+import { FakeAlertMailer } from './support/fake-alert-mailer';
+import { FakeAlertStore } from './support/fake-alert-store';
+
+const { getEventsCollectionMock } = vi.hoisted(() => ({ getEventsCollectionMock: vi.fn() }));
+vi.mock('../../shared/mongo-client', () => ({
+  getWatchdogEventsCollection: getEventsCollectionMock,
+  getWatchdogFindingsCollection: vi.fn(),
+}));
+
+function event(overrides: Partial<WatchdogEvent> = {}): WatchdogEvent {
+  return {
+    id: 'e-1',
+    domain: 'network',
+    severity: 'confirmed-threat',
+    source: 'nginx',
+    detectedAt: '2026-12-05T10:00:00.000Z',
+    summary: 'same thing',
+    rawEvidence: {},
+    ...overrides,
+  };
+}
+
+/** Minimal in-memory events collection honouring severity, detectedAt floor/cursor, sort, limit. */
+function fakeEventsCollection(events: WatchdogEvent[]) {
+  return {
+    find: (filter: Record<string, unknown>) => {
+      const severities = (filter['severity'] as { $in: string[] }).$in;
+      const at = filter['detectedAt'] as { $gte?: string } | undefined;
+      const or = filter['$or'] as Array<Record<string, unknown>> | undefined;
+      let rows = events.filter((e) => severities.includes(e.severity));
+      if (at?.$gte !== undefined) {
+        rows = rows.filter((e) => e.detectedAt >= (at.$gte as string));
+      }
+      if (or !== undefined) {
+        const [after, tie] = or as [
+          { detectedAt: { $gt: string } },
+          { detectedAt: string; id: { $gt: string } },
+        ];
+        rows = rows.filter(
+          (e) =>
+            e.detectedAt > after.detectedAt.$gt ||
+            (e.detectedAt === tie.detectedAt && e.id > tie.id.$gt),
+        );
+      }
+      rows.sort((a, b) => a.detectedAt.localeCompare(b.detectedAt) || a.id.localeCompare(b.id));
+      const chain = {
+        sort: () => chain,
+        limit: (n: number) => {
+          rows = rows.slice(0, n);
+          return chain;
+        },
+        toArray: async () => rows,
+      };
+      return chain;
+    },
+  };
+}
+
+describe('events become alerts (poller + dispatcher)', () => {
+  beforeEach(() => {
+    getEventsCollectionMock.mockReset();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-05T10:10:00.000Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function run(events: WatchdogEvent[], store: FakeAlertStore, mailer: FakeAlertMailer) {
+    getEventsCollectionMock.mockResolvedValue(fakeEventsCollection(events));
+    const { WatchdogEventsPoller } = await import('../mongo/watchdog-events-poller');
+    const dispatcher = new AlertDispatcher(store, mailer);
+    const poller = new WatchdogEventsPoller(
+      (e) => dispatcher.handleEvent(e),
+      90,
+      () => new Date('2026-12-06T00:00:00.000Z'),
+    );
+    await poller.pollOnce();
+    return poller;
+  }
+
+  it('collapses 320 identical confirmed-threat events into ONE alert with a count and one email', async () => {
+    const events = Array.from({ length: 320 }, (_, i) =>
+      event({
+        id: `e-${String(i).padStart(4, '0')}`,
+        detectedAt: new Date(Date.UTC(2026, 11, 5, 10, 0, i)).toISOString(),
+      }),
+    );
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    const poller = await run(events, store, mailer);
+
+    expect(store.records.size).toBe(1);
+    const alert = [...store.records.values()][0];
+    expect(alert?.occurrenceCount).toBe(320);
+    expect(alert?.severity).toBe('high');
+    expect(alert?.lastSeenAt?.toISOString()).toBe(events[319]?.detectedAt);
+    expect(mailer.immediateSends).toHaveLength(1);
+
+    // Restart: a fresh poller re-reads the whole backlog; nothing is counted twice.
+    await run(events, store, mailer);
+    await poller.pollOnce();
+    expect([...store.records.values()][0]?.occurrenceCount).toBe(320);
+    expect(mailer.immediateSends).toHaveLength(1);
+  });
+
+  it('suspicious goes to the digest (no email), info and pre-retention events are ignored', async () => {
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    await run(
+      [
+        event({ id: 'a', severity: 'suspicious', summary: 'config-source-unavailable' }),
+        event({ id: 'b', severity: 'info', summary: 'noise' }),
+        event({ id: 'c', detectedAt: '2025-01-01T00:00:00.000Z', summary: 'ancient' }),
+      ],
+      store,
+      mailer,
+    );
+    expect(store.records.size).toBe(1);
+    const alert = [...store.records.values()][0];
+    expect(alert?.severity).toBe('low');
+    expect(alert?.status).toBe('pending');
+    expect(mailer.immediateSends).toHaveLength(0);
+  });
+
+  it('different summaries stay separate alerts', async () => {
+    const store = new FakeAlertStore();
+    await run(
+      [event({ id: 'a', summary: 'one' }), event({ id: 'b', summary: 'two' })],
+      store,
+      new FakeAlertMailer(),
+    );
+    expect(store.records.size).toBe(2);
+  });
+
+  it('does not claim emailed when email is disabled, or when the send throws', async () => {
+    const disabledStore = new FakeAlertStore();
+    const disabled = new FakeAlertMailer();
+    disabled.emailDisabled = true;
+    await run([event()], disabledStore, disabled);
+    const stored = [...disabledStore.records.values()][0];
+    expect(stored?.status).toBe('stored');
+    expect(stored?.emailSentAt).toBeNull();
+
+    const failStore = new FakeAlertStore();
+    const failing = new FakeAlertMailer();
+    failing.failNextImmediateSend = true;
+    await run([event()], failStore, failing);
+    expect([...failStore.records.values()][0]?.status).toBe('email-failed');
+  });
+
+  it('digest with email disabled leaves alerts stored, not digested', async () => {
+    const store = new FakeAlertStore();
+    await run([event({ severity: 'suspicious' })], store, new FakeAlertMailer());
+    const { DigestScheduler } = await import('../digest-scheduler');
+    const mailer = new FakeAlertMailer();
+    mailer.emailDisabled = true;
+    await new DigestScheduler(store, mailer).runOnce();
+    expect([...store.records.values()][0]?.status).toBe('stored');
+  });
+});
+
+describe('monitoring-gap auto-resolve', () => {
+  const NOW = new Date('2026-12-06T00:00:00.000Z');
+
+  async function seed(events: WatchdogEvent[]): Promise<FakeAlertStore> {
+    const store = new FakeAlertStore();
+    const dispatcher = new AlertDispatcher(store, new FakeAlertMailer());
+    for (const e of events) {
+      await dispatcher.handleEvent(e);
+    }
+    return store;
+  }
+
+  it('classifies by rawEvidence.kind or the self-protection source', async () => {
+    const store = await seed([
+      event({ id: 'a', source: 'nginx', summary: 'gap', rawEvidence: { kind: 'monitoring-gap' } }),
+      event({ id: 'b', source: 'watchdog-self-protection', summary: 'silenced' }),
+      event({ id: 'c', source: 'nginx', summary: 'real', rawEvidence: { kind: 'config-drift' } }),
+    ]);
+    const byExplanation = new Map(
+      [...store.records.values()].map((r) => [r.explanation, r.category]),
+    );
+    expect(byExplanation.get('gap')).toBe('monitoring-gap');
+    expect(byExplanation.get('silenced')).toBe('monitoring-gap');
+    expect(byExplanation.get('real')).toBe('threat');
+  });
+
+  it('closes quiet gaps after 6h as system, never closes threats, and a recurrence reopens', async () => {
+    const old = '2026-12-05T10:00:00.000Z';
+    const store = await seed([
+      event({
+        id: 'g',
+        source: 'nginx',
+        summary: 'gap',
+        detectedAt: old,
+        rawEvidence: { kind: 'monitoring-gap' },
+      }),
+      event({ id: 't', source: 'nginx', summary: 'threat', detectedAt: old }),
+    ]);
+    const { AlertResolutionSweeper } = await import('../alert-resolution-sweeper');
+    const sweeper = new AlertResolutionSweeper(store, () => NOW);
+    expect(await sweeper.runOnce()).toBe(1);
+    const rows = [...store.records.values()];
+    const gap = rows.find((r) => r.explanation === 'gap');
+    const threat = rows.find((r) => r.explanation === 'threat');
+    expect(gap).toMatchObject({
+      acknowledged: true,
+      acknowledgedByUserId: 'system',
+      resolvedReason: 'not-seen-for-6h',
+    });
+    expect(threat?.acknowledged).toBe(false);
+
+    // Backlog re-read does not reopen; a genuinely newer event does and clears the reason.
+    const dispatcher = new AlertDispatcher(store, new FakeAlertMailer());
+    await dispatcher.handleEvent(
+      event({
+        id: 'g',
+        source: 'nginx',
+        summary: 'gap',
+        detectedAt: old,
+        rawEvidence: { kind: 'monitoring-gap' },
+      }),
+    );
+    expect(store.records.get(gap?._id ?? '')?.acknowledged).toBe(true);
+    await dispatcher.handleEvent(
+      event({
+        id: 'g2',
+        source: 'nginx',
+        summary: 'gap',
+        detectedAt: '2026-12-05T23:59:00.000Z',
+        rawEvidence: { kind: 'monitoring-gap' },
+      }),
+    );
+    expect(store.records.get(gap?._id ?? '')).toMatchObject({
+      acknowledged: false,
+      resolvedReason: null,
+    });
+  });
+
+  it('keeps a gap seen within 6h active', async () => {
+    const store = await seed([
+      event({
+        id: 'g',
+        source: 'nginx',
+        summary: 'gap',
+        detectedAt: '2026-12-05T20:00:00.000Z',
+        rawEvidence: { kind: 'monitoring-gap' },
+      }),
+    ]);
+    const { AlertResolutionSweeper } = await import('../alert-resolution-sweeper');
+    expect(await new AlertResolutionSweeper(store, () => NOW).runOnce()).toBe(0);
+  });
+});
+
+describe('no email for monitoring gaps or stale backlog', () => {
+  it('sends zero emails for old confirmed-threat self-protection events and a fresh gap', async () => {
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    const dispatcher = new AlertDispatcher(store, mailer);
+    await dispatcher.handleEvent(
+      event({
+        id: 'old',
+        source: 'watchdog-self-protection',
+        detectedAt: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+    await dispatcher.handleEvent(
+      event({
+        id: 'fresh-gap',
+        source: 'nginx',
+        summary: 'gap',
+        detectedAt: new Date().toISOString(),
+        rawEvidence: { kind: 'monitoring-gap' },
+      }),
+    );
+    expect(mailer.immediateSends).toHaveLength(0);
+    expect([...store.records.values()].map((r) => r.status)).toEqual(['stored', 'stored']);
+  });
+});

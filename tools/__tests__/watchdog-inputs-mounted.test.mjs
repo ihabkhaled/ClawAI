@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { test } from 'node:test';
+
+import { repoPath } from '../lib/repo.mjs';
+
+// ADR-101 / rules/75 item 4: the watchdog's host access is read-only mounts of exactly the paths it
+// needs. No docker.sock, no root, no added capability, no published port. Each env path must sit
+// inside a mount, or the watcher is blind (ENOENT) again.
+
+function block(file) {
+  const compose = fs
+    .readFileSync(repoPath(`docker/docker-compose.${file}.services.yml`), 'utf8')
+    .replaceAll('\r\n', '\n');
+  const start = compose.indexOf('\n  security-watchdog:');
+  assert.ok(start > 0, `${file}: the service exists`);
+  const text = compose.slice(start + 1).split(/\n {2}[a-z]/u)[0] ?? '';
+  assert.match(text, /container_name: claw-security-watchdog/u, `${file}: whole block read`);
+  const volumes = text.split('\n    volumes:\n')[1]?.split(/\n {4}\S/u)[0] ?? '';
+  const mounts = [...volumes.matchAll(/^\s+- ([^:\s]+):([^:\s]+)(?::(\w+))?$/gmu)].map((m) => ({
+    source: m[1],
+    target: m[2],
+    mode: m[3],
+  }));
+  const env = Object.fromEntries(
+    [...text.matchAll(/^ {6}(WATCHDOG_[A-Z_]+): (\S+)$/gmu)].map((m) => [m[1], m[2]]),
+  );
+  return { text, mounts, env };
+}
+
+const insideMount = (mounts, p) => mounts.some((m) => p === m.target || p.startsWith(`${m.target}/`));
+
+for (const file of ['dev', 'prod']) {
+  test(`${file}: least privilege, no socket, no port, no root, no added capability`, () => {
+    const { text, mounts } = block(file);
+    assert.doesNotMatch(text, /docker\.sock/u);
+    assert.doesNotMatch(text, /\n\s+ports:/u);
+    assert.doesNotMatch(text, /privileged/u);
+    assert.doesNotMatch(text, /user:\s*['"]?(root|0)\b/u);
+    assert.doesNotMatch(text, /cap_add/u);
+    assert.doesNotMatch(text, /network_mode|pid:\s*host/u);
+    assert.match(text, /cap_drop:\s*\n\s+- ALL/u);
+    assert.match(text, /no-new-privileges:true/u);
+    for (const m of mounts) {
+      if (m.target === '/var/lib/watchdog/archive') continue; // its own named volume
+      assert.equal(m.mode, 'ro', `${file}: ${m.source} -> ${m.target} must be read-only`);
+    }
+  });
+
+  test(`${file}: the nginx config and TLS paths point inside a mount`, () => {
+    const { mounts, env } = block(file);
+    for (const key of [
+      'WATCHDOG_NGINX_RUNNING_NGINX_CONF_PATH',
+      'WATCHDOG_NGINX_RUNNING_LOCATIONS_CONF_PATH',
+      'WATCHDOG_NGINX_COMMITTED_NGINX_CONF_PATH',
+      'WATCHDOG_NGINX_COMMITTED_LOCATIONS_CONF_PATH',
+      'WATCHDOG_NGINX_TLS_CERT_PATH',
+    ]) {
+      assert.ok(env[key], `${file}: ${key} is set`);
+      assert.ok(insideMount(mounts, env[key]), `${file}: ${key}=${env[key]} is inside a mount`);
+    }
+    assert.equal(env.WATCHDOG_NGINX_TLS_CERT_PATH, '/certs/claw.crt');
+  });
+}
+
+test('prod: log inputs, adm group and monitored domain are wired', () => {
+  const { text, mounts, env } = block('prod');
+  for (const key of [
+    'WATCHDOG_NGINX_ACCESS_LOG_PATHS',
+    'WATCHDOG_NGINX_ERROR_LOG_PATHS',
+    'WATCHDOG_OS_AUTH_LOG_PATHS',
+  ]) {
+    assert.ok(env[key], `${key} is set`);
+    assert.ok(insideMount(mounts, env[key]), `${key}=${env[key]} is inside a mount`);
+  }
+  assert.ok(
+    mounts.some((m) => m.source === '/var/log/claw-nginx' && m.mode === 'ro'),
+    'nginx log tap directory mounted read-only',
+  );
+  assert.ok(
+    mounts.some((m) => m.source === '/var/log/auth.log' && m.mode === 'ro'),
+    'host auth.log mounted read-only',
+  );
+  assert.match(text, /group_add:\s*\n\s+- '4'/u, 'adm group, not root');
+  assert.match(env.WATCHDOG_MONITORED_DOMAINS, /claw-ai\.co/u);
+});

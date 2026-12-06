@@ -13,7 +13,7 @@
  * testable without a framework dependency.
  */
 
-import { runSilencingCheck } from './silencing-detection';
+import { runSilencingCheck, SilencingStateTracker } from './silencing-detection';
 import type { SelfRequestThrottle } from './self-throttle';
 import { verifyChainIntegrityFromStore, type HashChainStore } from './hash-chain';
 import type { WatcherHeartbeatRegistry } from './watcher-heartbeats';
@@ -32,6 +32,8 @@ export interface HeartbeatHealthDeps {
    */
   emitSilencingEvents?: boolean;
   emit?: (event: WatchdogEvent) => void;
+  /** Dedupes silencing events across calls. `createHeartbeatRequestHandler` makes one when absent. */
+  silencingTracker?: SilencingStateTracker;
 }
 
 /** Computes the full health result. Pure async function — no HTTP concerns here. */
@@ -44,7 +46,13 @@ export async function getHeartbeatHealth(
   const silencedWatchers = watchers.filter((w) => w.silenced).map((w) => w.name);
 
   if (deps.emitSilencingEvents) {
-    runSilencingCheck({ chainIntegrity: chain, silencedWatchers, now, emit: deps.emit });
+    runSilencingCheck({
+      chainIntegrity: chain,
+      silencedWatchers,
+      tracker: deps.silencingTracker,
+      now,
+      emit: deps.emit,
+    });
   }
 
   const healthy = chain.valid && silencedWatchers.length === 0;
@@ -85,6 +93,10 @@ export function createHeartbeatRequestHandler(
   deps: HeartbeatHealthDeps,
   throttle?: SelfRequestThrottle,
 ): HeartbeatRequestHandler {
+  const deduped: HeartbeatHealthDeps = {
+    ...deps,
+    silencingTracker: deps.silencingTracker ?? new SilencingStateTracker(),
+  };
   return async (req, res) => {
     const throttleKey = req.ip ?? 'unknown';
     if (throttle) {
@@ -99,7 +111,7 @@ export function createHeartbeatRequestHandler(
       }
     }
 
-    const health = await getHeartbeatHealth(deps);
+    const health = await getHeartbeatHealth(deduped);
     res.status(health.healthy ? 200 : 503).json(health);
   };
 }

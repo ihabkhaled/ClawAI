@@ -7,6 +7,7 @@ import type { WatchdogFindingDocument } from '../../auto-action/types';
 // `auto-action/types.ts` already depends on this exact shape; importing it here (read-only, type
 // positions only) keeps alerting in lockstep with it instead of risking a silently-drifted copy.
 export type { WatchdogFindingDocument };
+export type { WatchdogEvent } from '../../shared/event-bus';
 
 /** `recommendedAction` values the AI-analysis verdict can carry. */
 export type RecommendedAction = 'none' | 'alert' | 'auto-act';
@@ -14,9 +15,17 @@ export type RecommendedAction = 'none' | 'alert' | 'auto-act';
 /** The two recommended actions alerting ever reacts to. 'none' never reaches this module. */
 export type QualifyingRecommendedAction = 'alert' | 'auto-act';
 
+export type AlertCategory = 'monitoring-gap' | 'threat';
+
 export type AlertSeverity = 'high' | 'low';
 
-export type AlertStatus = 'pending' | 'emailed' | 'digesting' | 'digested';
+/**
+ * `stored`: kept on the dashboard but NO email was sent (email disabled / not configured).
+ * `email-failed`: an immediate send was attempted and threw. Only `emailed` / `digested` mean a
+ * message really left.
+ */
+export type AlertStatus =
+  'pending' | 'emailed' | 'digesting' | 'digested' | 'stored' | 'email-failed';
 
 /** What `WatchdogAlertStore.createIfNew` persists for a newly-seen qualifying finding. */
 export interface WatchdogAlertRecordInput {
@@ -29,6 +38,18 @@ export interface WatchdogAlertRecordInput {
   domain: string | null;
   source: string | null;
   detectedAt: Date | null;
+  /**
+   * Event-sourced alerts only (absent on finding-sourced rows, so old rows and the dashboard
+   * reader stay valid): the (domain, source, summary) hash identical events collapse onto, how
+   * many events were folded in, when the first/last one was detected, and the last folded event.
+   */
+  dedupeKey?: string;
+  occurrenceCount?: number;
+  firstSeenAt?: Date;
+  lastSeenAt?: Date;
+  lastEventId?: string;
+  /** 'monitoring-gap' alerts auto-resolve when quiet; 'threat' alerts never do. */
+  category?: AlertCategory;
 }
 
 /** The Mongo document this module's own `watchdog_alerts` collection stores. */
@@ -41,6 +62,14 @@ export interface WatchdogAlertRecordDocument extends WatchdogAlertRecordInput {
   acknowledgedAt: Date | null;
   acknowledgedByUserId: string | null;
   createdAt: Date;
+  /** Set by the auto-resolve sweep ('not-seen-for-6h'); cleared when the alert recurs. */
+  resolvedReason?: string | null;
+}
+
+/** Result of folding one event into its alert: `created` is true only for the first occurrence. */
+export interface WatchdogEventAlertOutcome {
+  document: WatchdogAlertRecordDocument;
+  created: boolean;
 }
 
 /** The API/email-facing view of a stored alert — a plain object, never a raw Mongo document. */
@@ -62,6 +91,11 @@ export interface WatchdogAlertSummary {
   acknowledgedAt: Date | null;
   acknowledgedByUserId: string | null;
   createdAt: Date;
+  occurrenceCount?: number;
+  firstSeenAt?: Date;
+  lastSeenAt?: Date;
+  category?: AlertCategory;
+  resolvedReason?: string | null;
 }
 
 /**

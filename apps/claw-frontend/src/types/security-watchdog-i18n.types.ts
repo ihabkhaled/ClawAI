@@ -11,10 +11,12 @@ export type AdminWatchdogTranslation = {
     description: string;
     loadFailed: string;
     never: string;
+    loading: string;
+    lastHeartbeat: string;
     status: {
-      GREEN: string;
-      STALE: string;
-      DEAD: string;
+      ACTIVE: string;
+      IDLE: string;
+      SILENCED: string;
       UNKNOWN: string;
     };
     domains: {
@@ -35,6 +37,15 @@ export type AdminWatchdogTranslation = {
     loadFailed: string;
     empty: string;
     emptyDescription: string;
+    emptyUnverified: string;
+    noneButNotMonitored: string;
+    someNotMonitoring: string;
+    notMonitoringLine: string;
+    occurrence: string;
+    status: {
+      stored: string;
+      emailFailed: string;
+    };
     severity: {
       LOW: string;
       MEDIUM: string;
@@ -45,6 +56,14 @@ export type AdminWatchdogTranslation = {
     acknowledging: string;
     acknowledged: string;
     ackFailed: string;
+  };
+  errors: {
+    sessionRevoked: string;
+    passwordChangeRequired: string;
+    sessionCheckUnavailable: string;
+    unauthorized: string;
+    forbidden: string;
+    detail: string;
   };
   actions: {
     loading: string;

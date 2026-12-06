@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent, type WatchdogDomain, type WatchdogEvent } from '../../shared/event-bus';
+import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
 import { logger } from '../../shared/logger';
 
 import { ALLOWED_EGRESS_SERVICES } from './allowed-egress.config';
@@ -64,7 +65,13 @@ function buildEvent(
 /** Runs one full network check (ports, fail2ban, outbound) and publishes any resulting events. */
 export async function runNetworkCheckOnce(options: NetworkWatcherOptions = {}): Promise<void> {
   const config = { ...loadNetworkWatcherConfig(), ...options.config };
-  const run = options.run ?? createDefaultCommandRunner();
+  const baseRun = options.run ?? createDefaultCommandRunner();
+  const collectorState = { portScanFailed: false };
+  const run: CommandRunner = async (command, args) => {
+    const result = await baseRun(command, args);
+    if (command === 'ss' && result.exitCode !== 0) collectorState.portScanFailed = true;
+    return result;
+  };
   const expectedPorts = options.expectedPorts ?? EXPECTED_OPEN_PORTS;
   const publish = options.publish ?? emitWatchdogEvent;
 
@@ -102,6 +109,15 @@ export async function runNetworkCheckOnce(options: NetworkWatcherOptions = {}): 
   }
 
   const connections = await listContainerOutboundConnections(run, config.monitoredContainers);
+  if (collectorState.portScanFailed) {
+    reportWatcherIdle(
+      'network',
+      'host-collector-missing',
+      'The host tools the network watcher reads (ss, fail2ban) are not available here.',
+    );
+  } else {
+    reportWatcherActive('network', 'Scanning ports, bans and outbound connections.');
+  }
   for (const connection of detectOutboundAnomalies(connections, ALLOWED_EGRESS_SERVICES)) {
     publish(
       buildEvent(

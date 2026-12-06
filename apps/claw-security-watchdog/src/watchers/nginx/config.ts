@@ -1,3 +1,5 @@
+import path from 'node:path';
+
 /**
  * Default configuration for the nginx watcher. Every path/threshold is overridable via env var
  * — this is the ONLY file in this watcher that reads `process.env` (backend-service-baseline).
@@ -16,11 +18,14 @@
  *    (`infra/nginx/locations.conf`, rule 73).
  */
 export interface NginxWatcherConfig {
-  /** Container nginx runs in, used for `docker exec`. */
+  /** Container nginx runs in (informational; the watchdog has no docker CLI). */
   nginxContainerName: string;
-  /** Paths read inside the running container (the "live" config). */
-  runningNginxConfPath: string;
-  runningLocationsConfPath: string;
+  /**
+   * Files the running nginx actually serves, as mounted into this container. `null` = no
+   * running-side source configured: drift is reported idle, never fabricated.
+   */
+  runningNginxConfPath: string | null;
+  runningLocationsConfPath: string | null;
   /** Paths read on the host/deploy-root checkout (the "committed", source-of-truth config). */
   committedNginxConfPath: string;
   committedLocationsConfPath: string;
@@ -96,24 +101,37 @@ function envFloat(name: string, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/** An explicit file path, else `<dir>/<fileName>` when the dir env is set, else `null` (not configured). */
+function optionalPath(name: string, dir: string | null, fileName: string): string | null {
+  // eslint-disable-next-line security/detect-object-injection
+  const raw = process.env[name];
+  if (raw && raw.trim().length > 0) return raw;
+  return dir ? path.posix.join(dir, fileName) : null;
+}
+
 export function loadNginxWatcherConfig(): NginxWatcherConfig {
+  const committedDir = envString('WATCHDOG_NGINX_COMMITTED_CONFIG_DIR', '/srv/clawai/infra/nginx');
+  const runningRaw = process.env['WATCHDOG_NGINX_RUNNING_CONFIG_DIR'];
+  const runningDir = runningRaw && runningRaw.trim().length > 0 ? runningRaw : null;
   return {
     nginxContainerName: envString('WATCHDOG_NGINX_CONTAINER_NAME', 'claw-nginx'),
-    runningNginxConfPath: envString(
+    runningNginxConfPath: optionalPath(
       'WATCHDOG_NGINX_RUNNING_NGINX_CONF_PATH',
-      '/etc/nginx/nginx.conf',
+      runningDir,
+      'nginx.conf',
     ),
-    runningLocationsConfPath: envString(
+    runningLocationsConfPath: optionalPath(
       'WATCHDOG_NGINX_RUNNING_LOCATIONS_CONF_PATH',
-      '/etc/nginx/claw/locations.conf',
+      runningDir,
+      'locations.conf',
     ),
     committedNginxConfPath: envString(
       'WATCHDOG_NGINX_COMMITTED_NGINX_CONF_PATH',
-      '/srv/clawai/infra/nginx/nginx.conf',
+      path.posix.join(committedDir, 'nginx.conf'),
     ),
     committedLocationsConfPath: envString(
       'WATCHDOG_NGINX_COMMITTED_LOCATIONS_CONF_PATH',
-      '/srv/clawai/infra/nginx/locations.conf',
+      path.posix.join(committedDir, 'locations.conf'),
     ),
     configDriftDebounceMs: envInt('WATCHDOG_NGINX_CONFIG_DRIFT_DEBOUNCE_MS', 2_000),
     configDriftConfirmAfterChecks: envInt('WATCHDOG_NGINX_CONFIG_DRIFT_CONFIRM_AFTER_CHECKS', 2),

@@ -43,6 +43,7 @@ const DEFAULT_EXPECTED_WATCHERS: readonly string[] = [
   'db-redis-mongo',
   'mcp',
   'cert-vuln',
+  'nginx',
 ];
 
 export function loadSelfProtectionConfig(): SelfProtectionConfig {

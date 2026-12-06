@@ -57,3 +57,18 @@ npm test
 Root [`CLAUDE.md`](../../CLAUDE.md) and [`AGENTS.md`](../../AGENTS.md) for monorepo-wide rules
 (QA evidence, security pass, git/hooks, docs-move-with-code). This file adds only what is
 specific to `claw-security-watchdog`.
+
+## Alerting: events become alerts (no AI needed)
+
+`src/alerting` reads **`watchdog_events`** (severity `suspicious` / `confirmed-threat`) through
+`WatchdogEventsPoller` (backlog newer than `WATCHDOG_RETENTION_DAYS` once at start, then a 5 s poll;
+Mongo is standalone, no change streams) and, as before, `watchdog_findings`. Identical events
+collapse into ONE alert per (domain, source, summary) (`dedupeKey`, `occurrenceCount`, `lastSeenAt`);
+the counter is idempotent by event order, so a restart never double counts. confirmed-threat is
+high (one immediate email), suspicious is low (digest). Alert status `stored` = kept, no email sent
+(email disabled); `email-failed` = send threw; only `emailed`/`digested` mean a message left.
+
+Alerts carry `category`: `monitoring-gap` (`rawEvidence.kind` in monitoring-gap / config-source-unavailable /
+watchers-silenced / heartbeat-silenced, or source `watchdog-self-protection`) or `threat`. `AlertResolutionSweeper`
+(on start, then every 10 min) auto-acknowledges gap alerts not seen for 6 h (`acknowledgedByUserId: 'system'`,
+`resolvedReason: 'not-seen-for-6h'`); threats are never auto-closed; a newer event reopens a closed gap alert.

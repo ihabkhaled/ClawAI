@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent } from '../../shared/event-bus';
+import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
+import { NullPostgresMetadataDataSource } from './data-source';
 import {
   DEFAULT_AUTH_FAILURE_THRESHOLDS,
   DEFAULT_CONNECTION_SPIKE_THRESHOLDS,
@@ -87,6 +89,15 @@ export class DbPostgresWatcher {
 
   /** Runs one detection pass. Exposed (not private) so tests can drive it deterministically. */
   async tick(): Promise<void> {
+    if (this.options.dataSource instanceof NullPostgresMetadataDataSource) {
+      reportWatcherIdle(
+        'db-postgres',
+        'source-not-configured',
+        'No Postgres metadata source is configured, so nothing is read.',
+      );
+    } else {
+      reportWatcherActive('db-postgres', 'Reading Postgres metadata.');
+    }
     await Promise.all([
       this.checkConnectionSpikes(),
       this.checkAuthFailures(),

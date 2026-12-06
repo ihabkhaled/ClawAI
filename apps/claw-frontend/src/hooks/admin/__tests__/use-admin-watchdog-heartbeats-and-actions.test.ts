@@ -30,19 +30,32 @@ describe('useAdminWatchdogHeartbeats', () => {
 
   it('builds the fixed ten-domain strip from whatever the server sends', async () => {
     mockListWatchdogHeartbeats.mockResolvedValue([
-      { domain: WatchdogDomain.LOG, lastSeenAt: new Date().toISOString() },
+      {
+        domain: WatchdogDomain.LOG,
+        state: 'ACTIVE',
+        reason: null,
+        message: 'ok',
+        lastHeartbeatAt: new Date().toISOString(),
+        lastEventAt: null,
+      },
     ]);
     const { result } = renderHook(() => useAdminWatchdogHeartbeats(), { wrapper: makeWrapper() });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.rows).toHaveLength(10);
     const logRow = result.current.rows.find((row) => row.domain === WatchdogDomain.LOG);
-    expect(logRow?.status).toBe(WatchdogHeartbeatStatus.GREEN);
+    expect(logRow?.status).toBe(WatchdogHeartbeatStatus.ACTIVE);
   });
 
   it('still renders all ten domains, as UNKNOWN, when the request fails', async () => {
-    mockListWatchdogHeartbeats.mockRejectedValue(new Error('not-found'));
+    mockListWatchdogHeartbeats.mockRejectedValue(
+      Object.assign(new Error('revoked'), { status: 401, code: 'SESSION_REVOKED' }),
+    );
     const { result } = renderHook(() => useAdminWatchdogHeartbeats(), { wrapper: makeWrapper() });
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toEqual({
+      messageKey: 'adminWatchdog.errors.sessionRevoked',
+      detail: '401 SESSION_REVOKED',
+    });
     expect(result.current.rows).toHaveLength(10);
     expect(result.current.rows.every((row) => row.status === WatchdogHeartbeatStatus.UNKNOWN)).toBe(
       true,

@@ -1,8 +1,16 @@
+import { createHash } from 'node:crypto';
+import {
+  WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX,
+  WATCHDOG_MONITORING_GAP_KINDS,
+  WATCHDOG_SELF_PROTECTION_SOURCE,
+} from '../constants/alerting.constants';
 import { classifyAlertSeverity, isQualifyingAction } from './alert-severity.utility';
 import type {
+  AlertCategory,
   WatchdogAlertRecordDocument,
   WatchdogAlertRecordInput,
   WatchdogAlertSummary,
+  WatchdogEvent,
   WatchdogFindingDocument,
 } from '../types/alerting.types';
 
@@ -47,6 +55,56 @@ export function toAlertRecordInput(
   };
 }
 
+/** One key per (domain, source, summary): identical events collapse onto one alert. */
+export function eventDedupeKey(event: WatchdogEvent): string {
+  return createHash('sha256')
+    .update(JSON.stringify([event.domain, event.source, event.summary]))
+    .digest('hex');
+}
+
+/** A monitoring gap (watcher blind, config unreadable, silenced) vs a genuine detection. */
+export function classifyEventCategory(event: WatchdogEvent): AlertCategory {
+  const kind = event.rawEvidence['kind'];
+  const isGapKind =
+    typeof kind === 'string' && (WATCHDOG_MONITORING_GAP_KINDS as readonly string[]).includes(kind);
+  return isGapKind || event.source === WATCHDOG_SELF_PROTECTION_SOURCE
+    ? 'monitoring-gap'
+    : 'threat';
+}
+
+/**
+ * Builds the alert input for one event, or null for 'info' / an unparseable timestamp.
+ * confirmed-threat is HIGH (immediate email), suspicious is LOW (digest).
+ */
+export function toEventAlertInput(event: WatchdogEvent): WatchdogAlertRecordInput | null {
+  if (event.severity === 'info') {
+    return null;
+  }
+  const seenAt = new Date(event.detectedAt);
+  if (Number.isNaN(seenAt.getTime())) {
+    return null;
+  }
+  const confirmed = event.severity === 'confirmed-threat';
+  const dedupeKey = eventDedupeKey(event);
+  return {
+    findingId: `${WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX}${dedupeKey}`,
+    recommendedAction: 'alert',
+    severity: confirmed ? 'high' : 'low',
+    explanation: event.summary,
+    confidence: confirmed ? 1 : 0.5,
+    isLikelyRealThreat: confirmed ? true : null,
+    domain: event.domain,
+    source: event.source,
+    detectedAt: seenAt,
+    dedupeKey,
+    occurrenceCount: 1,
+    firstSeenAt: seenAt,
+    lastSeenAt: seenAt,
+    lastEventId: event.id,
+    category: classifyEventCategory(event),
+  };
+}
+
 /** Projects a stored Mongo document to the plain object the API and email layers use. */
 export function toAlertSummary(document: WatchdogAlertRecordDocument): WatchdogAlertSummary {
   return {
@@ -67,5 +125,12 @@ export function toAlertSummary(document: WatchdogAlertRecordDocument): WatchdogA
     acknowledgedAt: document.acknowledgedAt,
     acknowledgedByUserId: document.acknowledgedByUserId,
     createdAt: document.createdAt,
+    ...(document.occurrenceCount === undefined
+      ? {}
+      : { occurrenceCount: document.occurrenceCount }),
+    ...(document.firstSeenAt === undefined ? {} : { firstSeenAt: document.firstSeenAt }),
+    ...(document.category === undefined ? {} : { category: document.category }),
+    ...(document.resolvedReason === undefined ? {} : { resolvedReason: document.resolvedReason }),
+    ...(document.lastSeenAt === undefined ? {} : { lastSeenAt: document.lastSeenAt }),
   };
 }

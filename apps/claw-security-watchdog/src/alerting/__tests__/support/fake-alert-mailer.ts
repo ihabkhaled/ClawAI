@@ -7,11 +7,16 @@ export class FakeAlertMailer implements WatchdogAlertMailerPort {
   readonly digestSends: (readonly WatchdogAlertSummary[])[] = [];
   failNextImmediateSend = false;
   failNextDigestSend = false;
+  /** Mirrors the real mailer returning false when email is not configured. */
+  emailDisabled = false;
 
   async sendImmediateAlert(alert: WatchdogAlertSummary): Promise<boolean> {
     if (this.failNextImmediateSend) {
       this.failNextImmediateSend = false;
       throw new Error('simulated SMTP failure');
+    }
+    if (this.emailDisabled) {
+      return false;
     }
     this.immediateSends.push(alert);
     return true;
@@ -21,6 +26,9 @@ export class FakeAlertMailer implements WatchdogAlertMailerPort {
     if (this.failNextDigestSend) {
       this.failNextDigestSend = false;
       throw new Error('simulated SMTP failure');
+    }
+    if (this.emailDisabled) {
+      return false;
     }
     this.digestSends.push(alerts);
     return true;

@@ -59,13 +59,17 @@ describe('security-watchdog repository', () => {
         { id: 'a', domain: 'db-postgres', severity: 'high', explanation: 'x', createdAt: 't' },
       ],
     });
-    mockGet.mockResolvedValueOnce({ data: [{ domain: 'log', lastSeenAt: null }] });
+    mockGet.mockResolvedValueOnce({
+      data: [{ domain: 'log', state: 'idle', reason: 'feed-not-wired', message: 'm' }],
+    });
     mockGet.mockResolvedValueOnce({ data: [{ id: 'x', domain: 'nginx', outcome: 'SIMULATED' }] });
 
     expect(await listWatchdogAlerts(10)).toMatchObject([
       { domain: 'DB_POSTGRES', severity: 'HIGH' },
     ]);
-    expect(await listWatchdogHeartbeats()).toEqual([{ domain: 'LOG', lastSeenAt: null }]);
+    expect(await listWatchdogHeartbeats()).toEqual([
+      { domain: 'LOG', state: 'IDLE', reason: 'feed-not-wired', message: 'm' },
+    ]);
     expect(await listWatchdogActions({})).toMatchObject([{ domain: 'NGINX' }]);
   });
 });

@@ -13,7 +13,7 @@ vi.mock('node:crypto', async (importOriginal) => {
       if (text === 'UNPARSEABLE') {
         throw new Error('not a certificate');
       }
-      const match = /VALID_TO=(.+)$/.exec(text);
+      const match = /VALID_TO=([^\n]+)/.exec(text);
       this.validTo = match?.[1] ?? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
     }
   }
@@ -62,7 +62,7 @@ describe('checkTlsBasics', () => {
     expect(findings[0]).toMatchObject({ severity: 'confirmed-threat', kind: 'tls-cert-expired' });
   });
 
-  it('flags a missing/unreadable cert file as confirmed-threat', async () => {
+  it('flags a missing/unreadable cert file as a suspicious monitoring-gap', async () => {
     const findings = await checkTlsBasics({
       tlsCertPath: '/etc/nginx/certs/claw.crt',
       tlsExpiryWarningDays: 14,
@@ -71,7 +71,21 @@ describe('checkTlsBasics', () => {
       },
     });
     expect(findings).toHaveLength(1);
-    expect(findings[0]).toMatchObject({ severity: 'confirmed-threat', kind: 'tls-cert-missing' });
+    expect(findings[0]).toMatchObject({ severity: 'suspicious', kind: 'monitoring-gap' });
+  });
+
+  it('uses the first certificate of a PEM bundle as the leaf', async () => {
+    const bundle = [
+      `-----BEGIN CERTIFICATE-----\n${certValidUntil(5 * DAY_MS)}\n-----END CERTIFICATE-----`,
+      `-----BEGIN CERTIFICATE-----\n${certValidUntil(900 * DAY_MS)}\n-----END CERTIFICATE-----`,
+    ].join('\n');
+    const findings = await checkTlsBasics({
+      tlsCertPath: '/certs/claw.crt',
+      tlsExpiryWarningDays: 14,
+      readCertFile: async () => bundle,
+    });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ kind: 'tls-cert-expiring-soon' });
   });
 
   it('flags a file that is not a parseable certificate as confirmed-threat', async () => {

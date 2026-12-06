@@ -111,3 +111,25 @@ This workspace is still a Claw backend service for everything that is not Nest-s
 `src/shared/logger.ts`), no `!` non-null assertion, no `process.env` outside a dedicated config
 reader, every function an explicit return type, no default exports, every third-party library
 wrapped in its own utility file. Full workspace rules: `apps/claw-security-watchdog/CLAUDE.md`.
+
+## Heartbeats, idle vs silenced, alerts (2026-12-06)
+
+`GET /api/admin/watchdog/heartbeats` (admin JWT plus live session) returns a bare JSON array, one object per dashboard domain (container, db-postgres, db-redis, db-mongo, log, network, nginx, cert, vuln, mcp):
+
+```json
+{
+  "domain": "nginx",
+  "state": "idle",
+  "reason": "input-missing:cert",
+  "message": "The nginx watcher cannot read its cert file; mount it read-only into the watchdog.",
+  "lastHeartbeatAt": "2026-12-06T10:00:00.000Z",
+  "lastEventAt": null,
+  "lastSeenAt": "2026-12-06T10:00:00.000Z"
+}
+```
+
+`state` is `active`, `idle` (alive, no input, by design or missing setup) or `silenced` (stopped reporting). `lastEventAt` is the newest `watchdog_events.detectedAt` for the domain; `lastSeenAt = lastHeartbeatAt ?? lastEventAt` (backward compatible). A domain with no registry row is `silenced` with reason `not-reporting`.
+
+`GET /api/admin/watchdog/alerts` rows may carry `occurrenceCount`, `firstSeenAt`, `lastSeenAt` (absent on legacy rows) and the statuses `stored` and `email-failed`. Events collapse into one alert per (domain, source, summary).
+
+The mounted `/health/heartbeat` handler uses the process-wide registry the watchers report into. The nginx watcher calls `reportWatcherActive`/`reportWatcherIdle('nginx', ...)` on every drift, traffic and TLS pass; its inputs are read-only files.

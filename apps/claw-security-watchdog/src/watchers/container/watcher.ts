@@ -1,5 +1,6 @@
 import { emitWatchdogEvent, type WatchdogEvent } from '../../shared/event-bus';
 import { logger } from '../../shared/logger';
+import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
 import { RestartTracker, RollingBaseline } from './baseline';
 import { loadContainerWatcherConfig, type ContainerWatcherConfig } from './config';
 import {
@@ -95,7 +96,7 @@ export class ContainerWatcher {
     if (this.polling) return [];
     this.polling = true;
     try {
-      const containers = await this.inspector.listContainers();
+      const containers = await this.listContainersReporting();
       this.pollFailureReported = false;
       const now = this.now();
       const seenIds = new Set<string>();
@@ -114,6 +115,22 @@ export class ContainerWatcher {
       return findings;
     } finally {
       this.polling = false;
+    }
+  }
+
+  /** Lists containers and tells the heartbeat registry whether Docker could be reached. */
+  private async listContainersReporting(): Promise<ContainerSummary[]> {
+    try {
+      const containers = await this.inspector.listContainers();
+      reportWatcherActive('container', 'Docker is reachable and containers are being inspected.');
+      return containers;
+    } catch (error) {
+      reportWatcherIdle(
+        'container',
+        'docker-unreachable',
+        'Docker is not reachable from the watchdog, so containers are not inspected.',
+      );
+      throw error;
     }
   }
 

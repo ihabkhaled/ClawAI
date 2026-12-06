@@ -1,9 +1,11 @@
 import { logger } from '../shared/logger';
 import { AlertDispatcher } from './alert-dispatcher';
-import { getAlertingHttpPort } from './config';
+import { getAlertBacklogRetentionDays, getAlertingHttpPort } from './config';
+import { AlertResolutionSweeper } from './alert-resolution-sweeper';
 import { DigestScheduler } from './digest-scheduler';
 import { startWatchdogAlertingServer } from './http/server';
 import { WatchdogAlertStore } from './mongo/watchdog-alert-store';
+import { WatchdogEventsPoller } from './mongo/watchdog-events-poller';
 import { WatchdogFindingsWatcher } from './mongo/watchdog-findings-watcher';
 
 export { AlertDispatcher } from './alert-dispatcher';
@@ -12,6 +14,7 @@ export { DigestScheduler } from './digest-scheduler';
 export { handleWatchdogAlertingRequest, startWatchdogAlertingServer } from './http/server';
 export { WatchdogAlertMailer } from './mailer/watchdog-alert-mailer';
 export { WatchdogAlertStore } from './mongo/watchdog-alert-store';
+export { WatchdogEventsPoller } from './mongo/watchdog-events-poller';
 export { WatchdogFindingsWatcher } from './mongo/watchdog-findings-watcher';
 export type {
   AlertSeverity,
@@ -51,6 +54,17 @@ export async function start(options: AlertingStartOptions = {}): Promise<void> {
     dispatcher.handleFinding(finding),
   );
   await findingsWatcher.start();
+
+  // Events are the source of truth: alert from them directly (backlog first, then poll) so the
+  // dashboard works with no AI model configured and no change-stream support.
+  const eventsPoller = new WatchdogEventsPoller(
+    (event) => dispatcher.handleEvent(event),
+    getAlertBacklogRetentionDays(),
+  );
+  await eventsPoller.start();
+  // After the backlog pass, so stale historic gap alerts it just created close right away.
+  const resolutionSweeper = new AlertResolutionSweeper(store);
+  await resolutionSweeper.start();
 
   const digestScheduler = new DigestScheduler(store);
   digestScheduler.start();

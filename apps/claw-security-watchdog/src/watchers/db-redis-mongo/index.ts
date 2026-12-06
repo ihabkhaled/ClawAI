@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent, type WatchdogEvent } from '../../shared/event-bus';
+import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
 import { loadDbRedisMongoWatcherConfig, type DbRedisMongoWatcherConfig } from './config';
 import { NullMongoDataSource, NullRedisDataSource } from './data-source';
 import { MongoWatcherEvaluator } from './mongo-watcher';
@@ -70,7 +71,20 @@ export function start(deps: DbRedisMongoWatcherDeps = {}): void {
   const redisEvaluator = new RedisWatcherEvaluator(config);
   const mongoEvaluator = new MongoWatcherEvaluator(config);
 
+  const bothUnconfigured =
+    redisDataSource instanceof NullRedisDataSource &&
+    mongoDataSource instanceof NullMongoDataSource;
+
   const tick = async (): Promise<void> => {
+    if (bothUnconfigured) {
+      reportWatcherIdle(
+        'db-redis-mongo',
+        'source-not-configured',
+        'No Redis or Mongo data source is configured, so nothing is read.',
+      );
+    } else {
+      reportWatcherActive('db-redis-mongo', 'Reading Redis and Mongo activity.');
+    }
     try {
       const poll = await redisDataSource.poll();
       for (const finding of redisEvaluator.evaluate(poll)) {

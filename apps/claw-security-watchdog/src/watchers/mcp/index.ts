@@ -5,6 +5,7 @@ import {
   type WatchdogDomain,
   type WatchdogEvent,
 } from '../../shared/event-bus.js';
+import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter.js';
 import { logger } from '../../shared/logger.js';
 import { loadMcpWatcherConfig, type McpWatcherConfig } from './config.js';
 import { detectSuspiciousArguments } from './detectors/suspicious-arguments.detector.js';
@@ -65,6 +66,15 @@ function findingToWatchdogEvent(finding: McpDetectorFinding): WatchdogEvent {
 
 /** Runs one poll: pulls events, runs every detector, publishes every finding. Exported for tests. */
 export async function runOnePoll(context: McpPollContext): Promise<number> {
+  if (context.source instanceof NotWiredMcpActivitySource) {
+    reportWatcherIdle(
+      'mcp',
+      'feed-not-wired',
+      'No MCP activity feed is connected yet, so nothing is read.',
+    );
+  } else {
+    reportWatcherActive('mcp', 'Reading MCP activity.');
+  }
   const events = await context.source.pull();
   if (events.length === 0) return 0;
 

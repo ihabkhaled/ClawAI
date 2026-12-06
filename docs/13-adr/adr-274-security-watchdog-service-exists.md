@@ -137,3 +137,11 @@ route" stays true for everything except one path:
 
 Rejected: routing through auth-service (a new proxy hop and a second place that must stay in step with the service's
 own admin check) and publishing the port (exposes the heartbeat and settings surfaces too).
+
+## Amendment 2026-12-06: events become alerts, and watchers report idle vs silenced
+
+- Events become alerts without AI. `watchdog_events` rows of severity `suspicious` or `confirmed-threat` are folded into ONE alert per (domain, source, summary) (`dedupeKey`, `occurrenceCount`, `firstSeenAt`, `lastSeenAt`, `lastEventId`). Rows written before this change lack those fields and stay valid.
+- Alert statuses: `stored` (kept, no email sent because email is off) and `email-failed` (the send threw) join `pending`, `emailed`, `digesting`, `digested`. Only `emailed` and `digested` mean a message left.
+- Idle is not silenced. A watcher that is alive but has no input reports `idle` with a reason (`input-missing:<name>`, `source-not-configured`, ...). `silenced` means it stopped reporting (or never did after the startup grace) and is the tamper signal.
+- `GET /health/heartbeat` and the dashboard read the one process registry (`getWatcherHeartbeatRegistry()`), never a private copy.
+- The nginx watcher reads its inputs (access log, committed config, certificate) read-only from mounted files and reports on every pass.

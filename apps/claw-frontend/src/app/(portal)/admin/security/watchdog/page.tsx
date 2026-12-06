@@ -6,11 +6,13 @@ import type { ReactElement } from 'react';
 import { WatchdogActionRow } from '@/components/admin/watchdog/watchdog-action-row';
 import { WatchdogAlertRow } from '@/components/admin/watchdog/watchdog-alert-row';
 import { WatchdogHeartbeatStrip } from '@/components/admin/watchdog/watchdog-heartbeat-strip';
+import { WatchdogNotMonitoringNotice } from '@/components/admin/watchdog/watchdog-not-monitoring-notice';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
 import { useAdminSecurityWatchdogPage } from '@/hooks/admin/use-admin-security-watchdog-page';
+import { getWatchdogNotMonitoringRows } from '@/utilities/watchdog-heartbeat.utility';
 
 /**
  * `/admin/security/watchdog` — the operator surface for apps/claw-security-watchdog. Three independent
@@ -21,25 +23,51 @@ export default function AdminSecurityWatchdogPage(): ReactElement {
   const page = useAdminSecurityWatchdogPage();
   const { t } = page;
 
+  const loadFailure = (
+    failedKey: string,
+    error: { messageKey: string; detail: string } | null,
+  ): { title: string; description?: string } => ({
+    title: error === null ? t(failedKey) : t(error.messageKey),
+    description:
+      error === null ? undefined : t('adminWatchdog.errors.detail', { detail: error.detail }),
+  });
+
   let heartbeatsContent: ReactElement;
-  if (page.heartbeats.isError) {
+  if (page.heartbeats.isLoading) {
+    heartbeatsContent = <LoadingSpinner label={t('adminWatchdog.heartbeats.loading')} />;
+  } else if (page.heartbeats.isError) {
+    const failure = loadFailure('adminWatchdog.heartbeats.loadFailed', page.heartbeats.error);
     heartbeatsContent = (
-      <p role="alert" className="text-destructive text-sm">
-        {t('adminWatchdog.heartbeats.loadFailed')}
-      </p>
+      <EmptyState
+        icon={AlertTriangle}
+        title={failure.title}
+        description={failure.description}
+        action={
+          <Button variant="outline" onClick={page.heartbeats.retry}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
     );
   } else {
     heartbeatsContent = <WatchdogHeartbeatStrip rows={page.heartbeats.rows} t={t} />;
   }
 
-  let alertsContent: ReactElement;
+  const notMonitoring = getWatchdogNotMonitoringRows(page.heartbeats.rows);
+  const monitoringUnverified = page.heartbeats.isLoading || page.heartbeats.isError;
+
+  const showNotice = !monitoringUnverified && notMonitoring.length > 0;
+
+  let alertsContent: ReactElement | null;
   if (page.alerts.isLoading) {
     alertsContent = <LoadingSpinner label={t('adminWatchdog.alerts.loading')} />;
   } else if (page.alerts.isError) {
+    const failure = loadFailure('adminWatchdog.alerts.loadFailed', page.alerts.error);
     alertsContent = (
       <EmptyState
         icon={AlertTriangle}
-        title={t('adminWatchdog.alerts.loadFailed')}
+        title={failure.title}
+        description={failure.description}
         action={
           <Button variant="outline" onClick={page.alerts.retry}>
             {t('common.retry')}
@@ -47,12 +75,18 @@ export default function AdminSecurityWatchdogPage(): ReactElement {
         }
       />
     );
+  } else if (page.alerts.alerts.length === 0 && showNotice) {
+    alertsContent = null;
   } else if (page.alerts.alerts.length === 0) {
     alertsContent = (
       <EmptyState
         icon={ShieldCheck}
         title={t('adminWatchdog.alerts.empty')}
-        description={t('adminWatchdog.alerts.emptyDescription')}
+        description={t(
+          monitoringUnverified
+            ? 'adminWatchdog.alerts.emptyUnverified'
+            : 'adminWatchdog.alerts.emptyDescription',
+        )}
       />
     );
   } else {
@@ -76,10 +110,12 @@ export default function AdminSecurityWatchdogPage(): ReactElement {
   if (page.actions.isLoading) {
     actionsContent = <LoadingSpinner label={t('adminWatchdog.actions.loading')} />;
   } else if (page.actions.isError) {
+    const failure = loadFailure('adminWatchdog.actions.loadFailed', page.actions.error);
     actionsContent = (
       <EmptyState
         icon={AlertTriangle}
-        title={t('adminWatchdog.actions.loadFailed')}
+        title={failure.title}
+        description={failure.description}
         action={
           <Button variant="outline" onClick={page.actions.retry}>
             {t('common.retry')}
@@ -121,6 +157,13 @@ export default function AdminSecurityWatchdogPage(): ReactElement {
         <h2 id="watchdog-alerts-heading" className="text-lg font-semibold">
           {t('adminWatchdog.sections.alerts')}
         </h2>
+        {showNotice && !page.alerts.isLoading && !page.alerts.isError ? (
+          <WatchdogNotMonitoringNotice
+            rows={notMonitoring}
+            hasAlerts={page.alerts.alerts.length > 0}
+            t={t}
+          />
+        ) : null}
         {alertsContent}
       </section>
 

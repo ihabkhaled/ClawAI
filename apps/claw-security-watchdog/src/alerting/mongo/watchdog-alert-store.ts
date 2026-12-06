@@ -6,14 +6,19 @@ import {
   MONGO_DUPLICATE_KEY_ERROR_CODE,
   WATCHDOG_ALERT_DIGEST_MAX_BATCH_SIZE,
   WATCHDOG_ALERT_STATUS_DIGESTED,
+  WATCHDOG_ALERT_STATUS_EMAIL_FAILED,
+  WATCHDOG_ALERT_STATUS_STORED,
   WATCHDOG_ALERT_STATUS_DIGESTING,
   WATCHDOG_ALERT_STATUS_EMAILED,
   WATCHDOG_ALERT_STATUS_PENDING,
   WATCHDOG_ALERTS_OWN_COLLECTION,
+  WATCHDOG_MONITORING_GAP_RESOLVED_REASON,
+  WATCHDOG_SYSTEM_USER_ID,
 } from '../constants/alerting.constants';
 import type {
   WatchdogAlertRecordDocument,
   WatchdogAlertRecordInput,
+  WatchdogEventAlertOutcome,
 } from '../types/alerting.types';
 import type { WatchdogAlertStorePort } from '../types/ports.types';
 
@@ -46,6 +51,7 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
   async ensureIndexes(): Promise<void> {
     const collection = await getAlertsCollection();
     await collection.createIndex({ findingId: 1 }, { unique: true });
+    await collection.createIndex({ dedupeKey: 1 }, { sparse: true });
     await collection.createIndex({ status: 1, severity: 1, createdAt: 1 });
     await collection.createIndex({ acknowledged: 1, createdAt: -1 });
     logger.debug('WatchdogAlertStore.ensureIndexes: indexes ensured');
@@ -92,6 +98,47 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
       );
       throw error;
     }
+  }
+
+  /**
+   * Folds one event into the single alert for its dedupe key. Idempotent by event order: a bump
+   * only applies when the event sorts strictly after the alert's (lastSeenAt, lastEventId), so a
+   * restart re-reading the backlog cannot double count. A recurrence reopens an acknowledged alert.
+   */
+  async recordEventOccurrence(
+    input: WatchdogAlertRecordInput,
+  ): Promise<WatchdogEventAlertOutcome | null> {
+    const { dedupeKey, lastSeenAt, lastEventId } = input;
+    if (dedupeKey === undefined || lastSeenAt === undefined || lastEventId === undefined) {
+      throw new Error('recordEventOccurrence: input is not event-sourced');
+    }
+    const collection = await getAlertsCollection();
+    const bumped = await collection.findOneAndUpdate(
+      {
+        dedupeKey,
+        $or: [
+          { lastSeenAt: { $lt: lastSeenAt } },
+          { lastSeenAt, lastEventId: { $lt: lastEventId } },
+        ],
+      },
+      {
+        $inc: { occurrenceCount: 1 },
+        $set: {
+          lastSeenAt,
+          lastEventId,
+          acknowledged: false,
+          acknowledgedAt: null,
+          acknowledgedByUserId: null,
+          resolvedReason: null,
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (bumped !== null) {
+      return { document: bumped, created: false };
+    }
+    const created = await this.createIfNew(input);
+    return created === null ? null : { document: created, created: true };
   }
 
   /**
@@ -142,11 +189,41 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
     return claimed;
   }
 
-  async markDigestSent(digestBatchId: string): Promise<void> {
+  async resolveStaleMonitoringGaps(olderThan: Date): Promise<number> {
+    const collection = await getAlertsCollection();
+    const result = await collection.updateMany(
+      { category: 'monitoring-gap', acknowledged: false, lastSeenAt: { $lt: olderThan } },
+      {
+        $set: {
+          acknowledged: true,
+          acknowledgedAt: new Date(),
+          acknowledgedByUserId: WATCHDOG_SYSTEM_USER_ID,
+          resolvedReason: WATCHDOG_MONITORING_GAP_RESOLVED_REASON,
+        },
+      },
+    );
+    return result.modifiedCount;
+  }
+
+  async markEmailOutcome(id: string, status: 'stored' | 'email-failed'): Promise<void> {
+    const collection = await getAlertsCollection();
+    await collection.updateOne(
+      { _id: id, status: WATCHDOG_ALERT_STATUS_EMAILED },
+      {
+        $set: {
+          status:
+            status === 'stored' ? WATCHDOG_ALERT_STATUS_STORED : WATCHDOG_ALERT_STATUS_EMAIL_FAILED,
+          emailSentAt: null,
+        },
+      },
+    );
+  }
+
+  async markDigestSent(digestBatchId: string, sent = true): Promise<void> {
     const collection = await getAlertsCollection();
     await collection.updateMany(
       { digestBatchId, status: WATCHDOG_ALERT_STATUS_DIGESTING },
-      { $set: { status: WATCHDOG_ALERT_STATUS_DIGESTED } },
+      { $set: { status: sent ? WATCHDOG_ALERT_STATUS_DIGESTED : WATCHDOG_ALERT_STATUS_STORED } },
     );
     logger.info({ digestBatchId }, 'markDigestSent: batch marked digested');
   }

@@ -21,6 +21,7 @@ export async function listWatchdogAlerts(limit: number): Promise<WatchdogAlert[]
   return response.data.map((alert) => ({
     ...withWatchdogDomain(alert),
     severity: toWatchdogEnumValue(alert.severity),
+    status: alert.status === undefined ? undefined : alert.status.trim().toLowerCase(),
   })) as WatchdogAlert[];
 }
 
@@ -32,8 +33,13 @@ export async function acknowledgeWatchdogAlert(id: string): Promise<WatchdogAler
 }
 
 export async function listWatchdogHeartbeats(): Promise<WatchdogHeartbeat[]> {
-  const response = await apiClient.get<WatchdogHeartbeat[]>(`${BASE}/heartbeats`);
-  return response.data.map(withWatchdogDomain) as WatchdogHeartbeat[];
+  const response = await apiClient.get<Array<WatchdogHeartbeat & { state: string }>>(
+    `${BASE}/heartbeats`,
+  );
+  return response.data.map((heartbeat) => ({
+    ...withWatchdogDomain(heartbeat),
+    state: toWatchdogEnumValue(heartbeat.state),
+  })) as WatchdogHeartbeat[];
 }
 
 export async function listWatchdogActions(
