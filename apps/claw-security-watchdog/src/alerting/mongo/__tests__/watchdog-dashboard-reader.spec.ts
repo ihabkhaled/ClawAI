@@ -47,6 +47,8 @@ describe('toActionSummary', () => {
       dryRun: true,
       outcome: 'SIMULATED',
       createdAt: '2026-12-06T01:02:03.000Z',
+      source: 'auto-action',
+      target: '203.0.113.9',
     });
   });
 });

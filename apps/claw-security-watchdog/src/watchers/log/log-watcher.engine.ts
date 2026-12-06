@@ -10,6 +10,12 @@ import { detectUnexpectedAdminAccess } from './detectors/admin-route-access.dete
 import { AuthFailureBurstDetector } from './detectors/auth-failure-burst.detector';
 import { ErrorRateSpikeDetector } from './detectors/error-rate-spike.detector';
 import { LogTamperDetector } from './detectors/log-tamper.detector';
+import { HostAuthDetector } from './detectors/host-auth.detector';
+import {
+  InMemoryAuthSourceBaselineStore,
+  type AuthSourceBaselineStore,
+} from './auth-source-baseline';
+import { logger } from '../../shared/logger';
 import type { DetectorFinding, LogLineSource, ParsedLogLine, RawLogLine } from './types';
 
 export type EmitFn = (event: WatchdogEvent) => void;
@@ -25,14 +31,44 @@ export class LogWatcherEngine {
   private readonly authBurst: AuthFailureBurstDetector;
   private readonly errorSpike: ErrorRateSpikeDetector;
   private readonly tamper: LogTamperDetector;
+  private readonly hostAuth: HostAuthDetector;
 
   constructor(
     private readonly config: LogWatcherConfig = loadLogWatcherConfig(),
     private readonly emit: EmitFn = emitWatchdogEvent,
+    private readonly authBaseline: AuthSourceBaselineStore = new InMemoryAuthSourceBaselineStore(),
   ) {
     this.authBurst = new AuthFailureBurstDetector(config);
     this.errorSpike = new ErrorRateSpikeDetector(config);
     this.tamper = new LogTamperDetector(config);
+    this.hostAuth = new HostAuthDetector(config);
+    this.hostAuth.seed(null, Date.now());
+  }
+
+  /** Loads the persisted ssh-source baseline once, before any line is read; a failure learns in memory only. */
+  async initAuthBaseline(): Promise<void> {
+    let stored: Set<string> | null = null;
+    try {
+      stored = await this.authBaseline.load();
+    } catch (error) {
+      logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'auth ssh baseline could not be loaded; learning in memory only',
+      );
+    }
+    this.hostAuth.seed(stored, Date.now());
+    if (stored === null) await this.persistAuthSources([]);
+  }
+
+  private async persistAuthSources(keys: readonly string[]): Promise<void> {
+    try {
+      await this.authBaseline.add(keys);
+    } catch (error) {
+      logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'auth ssh baseline could not be saved; kept in memory',
+      );
+    }
   }
 
   /** Call once per line read off disk, in file order. */
@@ -146,6 +182,10 @@ export class LogWatcherEngine {
       const finding = this.authBurst.observeAuthSuccess(sourceKey, atMs);
       if (finding) this.publish(finding, filePath);
     }
+
+    const observation = this.hostAuth.observe(parsed, atMs);
+    if (observation.finding) this.publish(observation.finding, filePath);
+    if (observation.learnedKey !== null) void this.persistAuthSources([observation.learnedKey]);
   }
 
   private publish(finding: DetectorFinding, filePath: string): void {

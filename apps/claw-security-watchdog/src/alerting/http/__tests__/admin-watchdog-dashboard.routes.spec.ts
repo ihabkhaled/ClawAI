@@ -83,6 +83,7 @@ describe('GET /api/admin/watchdog/heartbeats shape', () => {
     reason: null,
     message: 'ok',
     lastHeartbeatAt: new Date('2026-12-06T10:00:00.000Z'),
+    intervalSeconds: 5,
     ...over,
   });
 
@@ -111,7 +112,7 @@ describe('GET /api/admin/watchdog/heartbeats shape', () => {
       () => snapshot,
     );
     const body = result.body as Record<string, unknown>[];
-    expect(body).toHaveLength(10);
+    expect(body).toHaveLength(12);
     expect(body.find((r) => r['domain'] === 'log')).toEqual({
       domain: 'log',
       state: 'active',
@@ -120,15 +121,19 @@ describe('GET /api/admin/watchdog/heartbeats shape', () => {
       lastHeartbeatAt: '2026-12-06T10:00:00.000Z',
       lastEventAt: '2026-12-06T00:00:00.000Z',
       lastSeenAt: '2026-12-06T10:00:00.000Z',
+      severity: 'low',
+      intervalSeconds: 5,
     });
     expect(body.find((r) => r['domain'] === 'nginx')).toMatchObject({
       state: 'idle',
       reason: 'input-missing:cert',
+      severity: 'medium',
       lastHeartbeatAt: '2026-12-06T10:00:00.000Z',
       lastEventAt: null,
     });
     expect(body.find((r) => r['domain'] === 'mcp')).toMatchObject({
       state: 'silenced',
+      severity: 'critical',
       lastHeartbeatAt: null,
     });
   });

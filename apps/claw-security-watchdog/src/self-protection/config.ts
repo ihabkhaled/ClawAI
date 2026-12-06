@@ -44,6 +44,8 @@ const DEFAULT_EXPECTED_WATCHERS: readonly string[] = [
   'mcp',
   'cert-vuln',
   'nginx',
+  'fail2ban',
+  'host',
 ];
 
 export function loadSelfProtectionConfig(): SelfProtectionConfig {

@@ -21,7 +21,7 @@ test('exactly one location reaches the security watchdog, and it is the admin da
   assert.equal(locations.length, 1, 'one location block names the watchdog');
   assert.match(
     locations[0][0],
-    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
     'an anchored regex of the four endpoints, never a prefix',
   );
   assert.match(
@@ -61,7 +61,7 @@ test('the distributed edge routes the same four endpoints and nothing else of th
   assert.equal(locations.length, 1, 'one location names the watchdog origin');
   assert.match(
     locations[0][0],
-    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
   );
   assert.match(
     template,

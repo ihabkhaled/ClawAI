@@ -46,11 +46,17 @@ export interface WatcherSnapshot {
   reason: string | null;
   message: string;
   lastHeartbeatAt: Date | null;
+  /** Smoothed seconds between this watcher's heartbeats; null until it has beaten twice. */
+  intervalSeconds: number | null;
 }
+
+/** Weight of the newest gap in the smoothed heartbeat interval. */
+const INTERVAL_SMOOTHING = 0.3;
 
 export class WatcherHeartbeatRegistry {
   private readonly lastHeartbeatAt = new Map<string, Date>();
   private readonly maxSilenceMs: number;
+  private readonly intervalMs = new Map<string, number>();
   private readonly declared = new Map<string, WatcherStatusDeclaration>();
   private readonly startupGraceMs: number;
   private readonly createdAt: Date;
@@ -75,7 +81,22 @@ export class WatcherHeartbeatRegistry {
 
   /** Call this from a watcher's main loop to prove it is still alive. */
   recordHeartbeat(watcherName: string, at: Date = this.now()): void {
+    const previous = this.lastHeartbeatAt.get(watcherName);
+    if (previous !== undefined && at.getTime() > previous.getTime()) {
+      const gap = at.getTime() - previous.getTime();
+      const smoothed = this.intervalMs.get(watcherName);
+      this.intervalMs.set(
+        watcherName,
+        smoothed === undefined ? gap : smoothed + INTERVAL_SMOOTHING * (gap - smoothed),
+      );
+    }
     this.lastHeartbeatAt.set(watcherName, at);
+  }
+
+  /** Smoothed seconds between this watcher's heartbeats, or null before two heartbeats. */
+  getIntervalSeconds(watcherName: string): number | null {
+    const ms = this.intervalMs.get(watcherName);
+    return ms === undefined ? null : Math.round(ms / 100) / 10;
   }
 
   getLastHeartbeat(watcherName: string): Date | null {
@@ -123,6 +144,7 @@ export class WatcherHeartbeatRegistry {
         domain,
         ...base,
         lastHeartbeatAt: last,
+        intervalSeconds: this.getIntervalSeconds(name),
       }));
     });
   }

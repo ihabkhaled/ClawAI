@@ -1,5 +1,4 @@
-import type { JailStatus } from './fail2ban-client';
-import type { EgressAllowRule, OutboundConnection } from './types';
+import type { EgressAllowRule, JailStatus, OutboundConnection } from './types';
 
 export interface PortAnomaly {
   port: number;

@@ -1,4 +1,4 @@
-import type { ParsedOsAuthLine } from '../types';
+import type { OsAccountAction, ParsedOsAuthLine } from '../types';
 
 /**
  * Parses an OS auth log line in the standard syslog shape used by
@@ -13,6 +13,9 @@ import type { ParsedOsAuthLine } from '../types';
 // general, so it is avoided here on principle even though this particular case is bounded. Three
 // sibling, non-nested quantifiers match the same optional "[pid]" shape.
 const SYSLOG_PREFIX_RE = /^(\w{3}\s+\d{1,2} \d{2}:\d{2}:\d{2}) (\S+) (\w+)\[?\d*\]?: (.*)$/;
+
+// Ubuntu 24.04+ (rsyslog RSYSLOG_FileFormat) writes an ISO-8601 timestamp instead of the classic one.
+const ISO_PREFIX_RE = /^(\d{4}-\d{2}-\d{2}T\S+) (\S+) (\w+)\[?\d*\]?: (.*)$/;
 
 const MONTHS: Record<string, number> = {
   Jan: 0,
@@ -61,8 +64,41 @@ function parseSyslogTimestamp(value: string, referenceYear: number): Date | null
 }
 
 const FAILED_PASSWORD_RE = /^Failed password for (?:invalid user )?(\S+) from (\S+) port \d+/;
-const ACCEPTED_PASSWORD_RE = /^Accepted (?:password|publickey) for (\S+) from (\S+) port \d+/;
+const ACCEPTED_RE = /^Accepted (\S+) for (\S+) from (\S+) port \d+/;
 const SUDO_COMMAND_RE = /^\s*(\S+)\s*:.*COMMAND=(.*)$/;
+const SUDO_RUN_AS_RE = /;\s*USER=(\S+)/;
+const SUDO_INCORRECT_RE = /^\s*(\S+)\s*:\s*(\d+) incorrect password attempts?\b/;
+const SUDO_NOT_IN_SUDOERS_RE = /^\s*(\S+)\s*:\s*user NOT in sudoers\b/;
+const SUDO_PAM_FAILURE_RE = /^pam_unix\(sudo:auth\): authentication failure;.*\buser=(\S+)/;
+const SESSION_OPENED_RE =
+  /^pam_unix\(\w+(?:-l)?:session\): session opened for user (\w+)\S* by (\S+?)\(uid=\d+\)/;
+const SU_SUCCESS_RE = /^(?:Successful su for (\S+) by (\S+)|\(to (\S+)\) (\S+) on \S+)/;
+const CRONTAB_RE = /^\(([^)]+)\) (BEGIN EDIT|REPLACE|DELETE)\b/;
+
+/** Programs that change accounts, groups or passwords. */
+const ACCOUNT_PROGRAMS: ReadonlySet<string> = new Set([
+  'useradd',
+  'adduser',
+  'usermod',
+  'userdel',
+  'deluser',
+  'groupadd',
+  'groupmod',
+  'groupdel',
+  'gpasswd',
+  'passwd',
+  'chpasswd',
+  'chsh',
+]);
+
+const MAX_FIELD_LENGTH = 64;
+const MAX_COMMAND_LENGTH = 128;
+
+/** Strips control characters (log-injection, terminal escapes) and caps the length of a value that reaches an event. */
+export function defang(value: string, maxLength: number = MAX_FIELD_LENGTH): string {
+  // eslint-disable-next-line no-control-regex
+  return value.replace(/[\u0000-\u001f\u007f-\u009f]/g, '?').slice(0, maxLength);
+}
 
 /** Extracts the `(user, sourceIp)` pair from a 2-capture-group auth regex match, or null if either is missing. */
 function extractUserAndSource(
@@ -74,87 +110,250 @@ function extractUserAndSource(
   return { user, sourceIp };
 }
 
-export function parseOsAuthLine(line: string, now: Date = new Date()): ParsedOsAuthLine | null {
-  const prefixMatch = SYSLOG_PREFIX_RE.exec(line);
-  if (!prefixMatch) return null;
-  const [, timestamp, host, program, message] = prefixMatch;
-  if (
-    timestamp === undefined ||
-    host === undefined ||
-    program === undefined ||
-    message === undefined
-  ) {
-    return null;
+function accountChange(
+  programName: string,
+  message: string,
+): { action: OsAccountAction; target: string } | null {
+  const pick = (
+    re: RegExp,
+    action: OsAccountAction,
+  ): { action: OsAccountAction; target: string } | null => {
+    const target = re.exec(message)?.[1];
+    return target === undefined ? null : { action, target: defang(target) };
+  };
+  switch (programName) {
+    case 'useradd':
+    case 'adduser':
+      return (
+        pick(/^new user: name=([^,\s]+)/, 'new-user') ??
+        pick(/^new group: name=([^,\s]+)/, 'new-group') ??
+        pick(/^add '([^']+)' to (?:shadow )?group/, 'user-modified')
+      );
+    case 'usermod':
+      return (
+        pick(/^(?:change|lock|unlock) user '([^']+)'/, 'user-modified') ??
+        pick(/^(?:add|delete) '([^']+)' (?:to|from) /, 'user-modified') ??
+        pick(/^change user name '([^']+)'/, 'user-modified')
+      );
+    case 'gpasswd':
+      return pick(/^user (\S+) (?:added|removed)\b/, 'user-modified');
+    case 'userdel':
+    case 'deluser':
+      return (
+        pick(/^delete user '([^']+)'/, 'user-deleted') ??
+        pick(/^removed group '([^']+)'/, 'group-modified')
+      );
+    case 'groupadd':
+      return pick(/^(?:new group|group added to \S+): name=([^,\s]+)/, 'new-group');
+    case 'groupmod':
+    case 'groupdel':
+      return pick(/(?:name=|group ')([^,\s']+)/, 'group-modified');
+    case 'passwd':
+    case 'chpasswd':
+      return (
+        pick(/password changed for (\S+)/, 'password-changed') ??
+        pick(/^password for '([^']+)' changed/, 'password-changed')
+      );
+    case 'chsh':
+      return pick(/^changed user '([^']+)' shell/, 'shell-changed');
+    default:
+      return null;
   }
-  const time = parseSyslogTimestamp(timestamp, now.getUTCFullYear());
+}
 
-  if (program === 'sshd') {
-    const failed = extractUserAndSource(FAILED_PASSWORD_RE.exec(message));
-    if (failed) {
-      return {
-        kind: 'os-auth',
-        time,
-        program: 'sshd',
-        host,
-        event: 'auth-failure',
-        user: failed.user,
-        sourceIp: failed.sourceIp,
-        message,
-        raw: line,
-      };
-    }
-    const accepted = extractUserAndSource(ACCEPTED_PASSWORD_RE.exec(message));
-    if (accepted) {
-      return {
-        kind: 'os-auth',
-        time,
-        program: 'sshd',
-        host,
-        event: 'auth-success',
-        user: accepted.user,
-        sourceIp: accepted.sourceIp,
-        message,
-        raw: line,
-      };
-    }
+type Base = Omit<ParsedOsAuthLine, 'program' | 'event' | 'user' | 'sourceIp'>;
+
+function other(base: Base, program: ParsedOsAuthLine['program']): ParsedOsAuthLine {
+  return { ...base, program, event: 'other', user: null, sourceIp: null };
+}
+
+function parseSshd(base: Base, message: string): ParsedOsAuthLine {
+  const failed = extractUserAndSource(FAILED_PASSWORD_RE.exec(message));
+  if (failed) {
     return {
-      kind: 'os-auth',
-      time,
+      ...base,
       program: 'sshd',
-      host,
-      event: 'other',
-      user: null,
-      sourceIp: null,
-      message,
-      raw: line,
+      event: 'auth-failure',
+      user: failed.user,
+      sourceIp: failed.sourceIp,
     };
   }
-
-  if (program === 'sudo') {
-    const sudoMatch = SUDO_COMMAND_RE.exec(message);
-    const sudoUser = sudoMatch?.[1];
+  const accepted = ACCEPTED_RE.exec(message);
+  const [, method, user, sourceIp] = accepted ?? [];
+  if (method !== undefined && user !== undefined && sourceIp !== undefined) {
     return {
-      kind: 'os-auth',
-      time,
-      program: 'sudo',
-      host,
-      event: sudoUser !== undefined ? 'sudo-command' : 'other',
-      user: sudoUser ?? null,
-      sourceIp: null,
-      message,
-      raw: line,
+      ...base,
+      program: 'sshd',
+      event: 'auth-success',
+      user,
+      sourceIp,
+      authMethod: defang(method, 32),
     };
   }
+  return other(base, 'sshd');
+}
 
+function sudoCommandFields(base: Base, match: RegExpExecArray, message: string): ParsedOsAuthLine {
+  const args = match[2] ?? '';
+  const firstToken = args.trim().split(/\s+/)[0] ?? '';
   return {
-    kind: 'os-auth',
-    time,
-    program: 'unknown',
-    host,
-    event: 'other',
-    user: null,
+    ...base,
+    program: 'sudo',
+    event: 'sudo-command',
+    user: defang(match[1] ?? ''),
     sourceIp: null,
+    runAs: defang(SUDO_RUN_AS_RE.exec(message)?.[1] ?? '') || null,
+    command: defang(firstToken, MAX_COMMAND_LENGTH) || null,
+    touchesSudoers: args.includes('/etc/sudoers'),
+  };
+}
+
+function parseSudo(base: Base, message: string): ParsedOsAuthLine {
+  const incorrect = SUDO_INCORRECT_RE.exec(message);
+  if (incorrect?.[1] !== undefined) {
+    return {
+      ...base,
+      program: 'sudo',
+      event: 'sudo-failure',
+      user: defang(incorrect[1]),
+      sourceIp: null,
+      failureCount: Math.min(Number.parseInt(incorrect[2] ?? '1', 10) || 1, 20),
+    };
+  }
+  const notInSudoers = SUDO_NOT_IN_SUDOERS_RE.exec(message);
+  if (notInSudoers?.[1] !== undefined) {
+    return {
+      ...base,
+      program: 'sudo',
+      event: 'sudo-failure',
+      user: defang(notInSudoers[1]),
+      sourceIp: null,
+      failureCount: 100,
+    };
+  }
+  const pamFailure = SUDO_PAM_FAILURE_RE.exec(message);
+  if (pamFailure?.[1] !== undefined) {
+    return {
+      ...base,
+      program: 'sudo',
+      event: 'sudo-failure',
+      user: defang(pamFailure[1]),
+      sourceIp: null,
+      failureCount: 1,
+    };
+  }
+  const command = SUDO_COMMAND_RE.exec(message);
+  if (command) return sudoCommandFields(base, command, message);
+  return parseSessionOrOther(base, message, 'sudo');
+}
+
+function parseSessionOrOther(
+  base: Base,
+  message: string,
+  program: 'sudo' | 'su',
+): ParsedOsAuthLine {
+  const session = SESSION_OPENED_RE.exec(message);
+  const target = session?.[1];
+  const invoker = session?.[2];
+  if (target === 'root' && invoker !== undefined && !invoker.startsWith('(')) {
+    return {
+      ...base,
+      program,
+      event: 'root-session',
+      user: defang(invoker),
+      sourceIp: null,
+      target: 'root',
+    };
+  }
+  return other(base, program);
+}
+
+function parseSu(base: Base, message: string): ParsedOsAuthLine {
+  const success = SU_SUCCESS_RE.exec(message);
+  if (success) {
+    const target = success[1] ?? success[3];
+    const invoker = success[2] ?? success[4];
+    if (target === 'root' && invoker !== undefined) {
+      return {
+        ...base,
+        program: 'su',
+        event: 'su-root',
+        user: defang(invoker),
+        sourceIp: null,
+        target: 'root',
+      };
+    }
+    return other(base, 'su');
+  }
+  return parseSessionOrOther(base, message, 'su');
+}
+
+function parseCrontab(base: Base, message: string): ParsedOsAuthLine {
+  const match = CRONTAB_RE.exec(message);
+  if (match?.[1] === undefined) return other(base, 'crontab');
+  return {
+    ...base,
+    program: 'crontab',
+    event: 'cron-edit',
+    user: defang(match[1]),
+    sourceIp: null,
+    target: defang(match[2] ?? ''),
+  };
+}
+
+export function parseOsAuthLine(line: string, now: Date = new Date()): ParsedOsAuthLine | null {
+  let timeValue: Date | null;
+  let host: string | undefined;
+  let programName: string | undefined;
+  let message: string | undefined;
+  const prefixMatch = SYSLOG_PREFIX_RE.exec(line);
+  if (prefixMatch) {
+    const [, timestamp, h, p, m] = prefixMatch;
+    host = h;
+    programName = p;
+    message = m;
+    timeValue =
+      timestamp === undefined ? null : parseSyslogTimestamp(timestamp, now.getUTCFullYear());
+    if (timestamp === undefined) return null;
+  } else {
+    const isoMatch = ISO_PREFIX_RE.exec(line);
+    if (!isoMatch) return null;
+    const [, timestamp, h, p, m] = isoMatch;
+    host = h;
+    programName = p;
+    message = m;
+    const parsedDate = new Date(timestamp ?? '');
+    timeValue = Number.isNaN(parsedDate.getTime()) ? null : parsedDate;
+  }
+  if (host === undefined || programName === undefined || message === undefined) return null;
+
+  const base: Base = {
+    kind: 'os-auth',
+    time: timeValue,
+    programName: defang(programName),
+    host,
     message,
     raw: line,
   };
+
+  if (programName === 'sshd') return parseSshd(base, message);
+  if (programName === 'sudo') return parseSudo(base, message);
+  if (programName === 'su') return parseSu(base, message);
+  if (programName === 'crontab') return parseCrontab(base, message);
+  if (ACCOUNT_PROGRAMS.has(programName)) {
+    const change = accountChange(programName, message);
+    if (change) {
+      return {
+        ...base,
+        program: 'account',
+        event: 'account-change',
+        user: null,
+        sourceIp: null,
+        accountAction: change.action,
+        target: change.target,
+      };
+    }
+    return other(base, 'account');
+  }
+  return other(base, 'unknown');
 }

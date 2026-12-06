@@ -4,6 +4,15 @@ import { runOnePoll, start, stop, type McpPollContext } from '../index.js';
 import { createMcpWatcherState, type McpActivityEvent } from '../types.js';
 import type { McpActivitySource } from '../source.js';
 
+const DETECTOR_DEFAULTS = {
+  spikeThreshold: 60,
+  spikeWindowMs: 60_000,
+  deniedBurstThreshold: 10,
+  deniedBurstWindowMs: 60_000,
+  registrationBurstThreshold: 3,
+  registrationWindowMs: 600_000,
+};
+
 function fakeSource(batches: McpActivityEvent[][]): McpActivitySource {
   let callIndex = 0;
   return {
@@ -40,6 +49,7 @@ describe('runOnePoll', () => {
         probingFailureThreshold: 5,
         probingWindowMs: 60_000,
         extraBlockedHostSubstrings: [],
+        ...DETECTOR_DEFAULTS,
       },
       publish: (event) => published.push(event),
       state: createMcpWatcherState(),
@@ -61,6 +71,7 @@ describe('runOnePoll', () => {
         probingFailureThreshold: 5,
         probingWindowMs: 60_000,
         extraBlockedHostSubstrings: [],
+        ...DETECTOR_DEFAULTS,
       },
       publish: (event) => published.push(event),
       state: createMcpWatcherState(),
@@ -158,5 +169,37 @@ describe('start/stop', () => {
 
     expect(firstPublished).toHaveLength(0);
     expect(secondPublished).toHaveLength(1);
+  });
+});
+
+describe('runOnePoll feed health', () => {
+  it('reports feed-unreachable and publishes nothing when the feed cannot be read', async () => {
+    const { McpFeedUnreachableError } = await import('../source.js');
+    const { getWatcherHeartbeatRegistry, resetWatcherHeartbeatRegistry } =
+      await import('../../../self-protection/watcher-reporter.js');
+    resetWatcherHeartbeatRegistry();
+    const published: unknown[] = [];
+    const context: McpPollContext = {
+      source: {
+        pull: (): Promise<McpActivityEvent[]> =>
+          Promise.reject(new McpFeedUnreachableError('feed timed out')),
+      },
+      config: {
+        pollIntervalMs: 1_000,
+        probingFailureThreshold: 5,
+        probingWindowMs: 60_000,
+        extraBlockedHostSubstrings: [],
+        ...DETECTOR_DEFAULTS,
+      },
+      publish: (event) => published.push(event),
+      state: createMcpWatcherState(),
+    };
+
+    expect(await runOnePoll(context)).toBe(0);
+    expect(published).toHaveLength(0);
+    const row = getWatcherHeartbeatRegistry()
+      .snapshot(['mcp'])
+      .find((entry) => entry.name === 'mcp');
+    expect(row).toMatchObject({ state: 'idle', reason: 'feed-unreachable' });
   });
 });

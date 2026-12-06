@@ -8,6 +8,7 @@ import type { DbWatcherFinding, MongoPoll } from './types';
  */
 export class MongoWatcherEvaluator {
   private readonly authFailureBurst: BurstTracker;
+  private readonly knownUsersByTarget = new Map<string, Set<string>>();
 
   constructor(private readonly config: DbRedisMongoWatcherConfig) {
     this.authFailureBurst = new BurstTracker(
@@ -34,9 +35,50 @@ export class MongoWatcherEvaluator {
       });
     }
 
+    findings.push(...this.evaluatePosture(poll));
     findings.push(...this.evaluateConnections(poll));
     findings.push(...this.evaluateOperations(poll));
 
+    return findings;
+  }
+
+  private evaluatePosture(poll: MongoPoll): DbWatcherFinding[] {
+    const findings: DbWatcherFinding[] = [];
+    const at = poll.exposure.checkedAt;
+    for (const posture of poll.posture ?? []) {
+      if (posture.authorizationEnabled === false) {
+        findings.push({
+          domain: 'db-mongo',
+          severity: 'confirmed-threat',
+          kind: 'auth-disabled',
+          source: posture.target,
+          summary: `Mongo ${posture.target} runs without access control: any client can read and write.`,
+          evidence: { target: posture.target },
+          detectedAt: at,
+        });
+      }
+      if (posture.users === null) continue;
+      const known = this.knownUsersByTarget.get(posture.target);
+      const names = new Set(posture.users.map((user) => `${user.db}.${user.name}`));
+      if (known !== undefined) {
+        for (const user of posture.users) {
+          if (known.has(`${user.db}.${user.name}`)) continue;
+          const privileged = user.roles.some((role) =>
+            ['root', 'dbOwner', 'userAdminAnyDatabase', 'readWriteAnyDatabase'].includes(role),
+          );
+          findings.push({
+            domain: 'db-mongo',
+            severity: privileged ? 'confirmed-threat' : 'suspicious',
+            kind: 'new-user',
+            source: posture.target,
+            summary: `A new Mongo user "${user.name}" appeared on ${posture.target}${privileged ? ' with a powerful role' : ''}.`,
+            evidence: { target: posture.target, user: user.name, db: user.db, roles: user.roles },
+            detectedAt: at,
+          });
+        }
+      }
+      this.knownUsersByTarget.set(posture.target, names);
+    }
     return findings;
   }
 

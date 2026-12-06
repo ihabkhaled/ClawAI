@@ -3,6 +3,8 @@ import {
   getWatcherSnapshot,
   type WatcherSnapshot,
 } from '../../self-protection/index';
+import { classifyHeartbeatSeverity } from '../../explorer/classify-severity';
+import type { SeverityClass } from '../../explorer/severity.constants';
 import { toAlertSummary } from '../utilities/alert-record-mapper.utility';
 import type { WatchdogAlertSummary } from '../types/alerting.types';
 import type { WatchdogAlertStorePort, WatchdogDashboardReaderPort } from '../types/ports.types';
@@ -62,6 +64,10 @@ export interface WatchdogHeartbeatRow {
   lastEventAt: string | null;
   /** `lastHeartbeatAt ?? lastEventAt`, kept for dashboards written before the watcher registry. */
   lastSeenAt: string | null;
+  /** Display class of the watcher's state: silenced is critical, a real gap medium, else low. */
+  severity: SeverityClass;
+  /** Observed seconds between this watcher's heartbeats (smoothed); null before two heartbeats. */
+  intervalSeconds: number | null;
 }
 
 /** Merges the watcher registry (liveness + declared status) with the last event per domain. */
@@ -73,20 +79,24 @@ export function buildHeartbeatRows(
   const snapshotByDomain = new Map(snapshot.map((row) => [row.domain, row]));
   const domains = [
     ...DASHBOARD_DOMAINS.map(String),
-    ...[...snapshotByDomain.keys()].filter((d) => !DASHBOARD_DOMAINS.some((x) => x === d)),
+    ...[...snapshotByDomain.keys()].filter((d) => !DASHBOARD_DOMAINS.includes(d)),
   ];
   return domains.map((domain) => {
     const row = snapshotByDomain.get(domain);
     const lastEventAt = eventByDomain.get(domain) ?? null;
     const lastHeartbeatAt = row?.lastHeartbeatAt ? row.lastHeartbeatAt.toISOString() : null;
+    const state = row?.state ?? 'silenced';
+    const reason = row ? row.reason : 'not-reporting';
     return {
       domain,
-      state: row?.state ?? 'silenced',
-      reason: row ? row.reason : 'not-reporting',
+      state,
+      reason,
       message: row?.message ?? `No watcher reports for ${domain}.`,
       lastHeartbeatAt,
       lastEventAt,
       lastSeenAt: lastHeartbeatAt ?? lastEventAt,
+      severity: classifyHeartbeatSeverity({ state, reason }),
+      intervalSeconds: row?.intervalSeconds ?? null,
     };
   });
 }

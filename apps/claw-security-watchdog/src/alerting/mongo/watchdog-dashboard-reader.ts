@@ -17,6 +17,12 @@ export function toActionOutcome(
   return record.status === 'executed' || record.status === 'undo-executed' ? 'SUCCEEDED' : 'FAILED';
 }
 
+/** Rows written by other recorders (fail2ban, host collector) carry `actionSource`; auto-action rows do not. */
+export function toActionSource(record: object): WatchdogActionSummary['source'] {
+  const raw = (record as { actionSource?: unknown }).actionSource;
+  return raw === 'fail2ban' || raw === 'host' ? raw : 'auto-action';
+}
+
 export function toActionSummary(record: AutoActionAuditRecord): WatchdogActionSummary {
   return {
     id: record.id,
@@ -26,6 +32,8 @@ export function toActionSummary(record: AutoActionAuditRecord): WatchdogActionSu
     dryRun: record.dryRun,
     outcome: toActionOutcome(record),
     createdAt: new Date(record.decidedAt).toISOString(),
+    source: toActionSource(record),
+    target: typeof record.target === 'string' && record.target !== '' ? record.target : null,
   };
 }
 

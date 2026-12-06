@@ -1,3 +1,7 @@
+/* eslint-disable security/detect-non-literal-fs-filename -- fixtures are written under the test's own temp directory. */
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getWatcherHeartbeatRegistry, resetWatcherHeartbeatRegistry } from '../watcher-reporter';
 import { ContainerWatcher } from '../../watchers/container/watcher';
@@ -11,6 +15,10 @@ import { NullPostgresMetadataDataSource } from '../../watchers/db-postgres/data-
 
 afterEach(() => resetWatcherHeartbeatRegistry());
 
+function freshSnapshot(body: Record<string, unknown>): string {
+  return JSON.stringify({ collectedAt: new Date().toISOString(), collectorVersion: '1', ...body });
+}
+
 function row(name: string) {
   return getWatcherHeartbeatRegistry()
     .snapshot([name])
@@ -18,19 +26,14 @@ function row(name: string) {
 }
 
 describe('watchers report status on every pass', () => {
-  it('container: idle docker-unreachable when Docker cannot be reached, active when it can', async () => {
-    const failing = new ContainerWatcher({
-      inspector: {
-        listContainers: async () => {
-          throw new Error('spawn docker ENOENT');
-        },
-      },
-    });
-    await expect(failing.poll()).rejects.toThrow();
-    expect(row('container')).toMatchObject({ state: 'idle', reason: 'docker-unreachable' });
+  it('container: idle host-collector-missing without a snapshot, active with a fresh one', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'wd-container-'));
+    const watcher = new ContainerWatcher({ config: { collectorDir: dir }, emit: () => {} });
+    await watcher.poll();
+    expect(row('container')).toMatchObject({ state: 'idle', reason: 'host-collector-missing' });
 
-    const ok = new ContainerWatcher({ inspector: { listContainers: async () => [] } });
-    await ok.poll();
+    await writeFile(join(dir, 'docker.json'), freshSnapshot({ containers: [] }));
+    await watcher.poll();
     expect(row('container')).toMatchObject({ state: 'active', reason: null });
   });
 
@@ -44,17 +47,17 @@ describe('watchers report status on every pass', () => {
     expect(row('mcp')).toMatchObject({ state: 'idle', reason: 'feed-not-wired' });
   });
 
-  it('network: idle host-collector-missing when ss fails, active when it works', async () => {
-    await runNetworkCheckOnce({
-      run: async () => ({ stdout: '', stderr: 'not found', exitCode: 1 }),
-      publish: () => {},
-    });
+  it('network: idle host-collector-missing without files, active with fresh ones', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'wd-network-'));
+    await runNetworkCheckOnce({ collectorDir: dir, publish: () => {} });
     expect(row('network')).toMatchObject({ state: 'idle', reason: 'host-collector-missing' });
 
-    await runNetworkCheckOnce({
-      run: async () => ({ stdout: 'State Recv-Q Send-Q Local\n', stderr: '', exitCode: 0 }),
-      publish: () => {},
-    });
+    await writeFile(
+      join(dir, 'network.json'),
+      freshSnapshot({ listening: [], establishedCount: 0, outbound: [] }),
+    );
+    await writeFile(join(dir, 'fail2ban.json'), freshSnapshot({ jails: [] }));
+    await runNetworkCheckOnce({ collectorDir: dir, publish: () => {} });
     expect(row('network')).toMatchObject({ state: 'active' });
   });
 

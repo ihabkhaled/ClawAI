@@ -10,7 +10,7 @@ import {
 afterEach(() => resetWatcherHeartbeatRegistry());
 
 describe('watcher reporter', () => {
-  it('serves the shared snapshot for the ten dashboard domains', () => {
+  it('serves the shared snapshot for the twelve dashboard domains', () => {
     reportWatcherActive('log');
     reportWatcherIdle('container', 'docker-unreachable', 'Docker is not reachable.');
     reportWatcherHeartbeat('network');
@@ -22,6 +22,8 @@ describe('watcher reporter', () => {
         'db-mongo',
         'db-postgres',
         'db-redis',
+        'fail2ban',
+        'host',
         'log',
         'mcp',
         'network',

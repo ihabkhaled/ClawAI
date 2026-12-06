@@ -5,6 +5,7 @@ import { access } from 'node:fs/promises';
 import { emitWatchdogEvent } from '../../shared/event-bus';
 import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
 import { loadLogWatcherConfig } from './config';
+import { MongoAuthSourceBaselineStore } from './auth-source-baseline';
 import { LogWatcherEngine } from './log-watcher.engine';
 import { createTailErrorHandler, isPermissionError } from './tail-errors';
 import { tailFile, type TailHandle } from './tail-file';
@@ -125,7 +126,12 @@ export async function start(): Promise<void> {
   if (state.engine) return; // already running
 
   const config = loadLogWatcherConfig();
-  const engine = new LogWatcherEngine(config);
+  const engine = new LogWatcherEngine(
+    config,
+    emitWatchdogEvent,
+    new MongoAuthSourceBaselineStore(),
+  );
+  await engine.initAuthBaseline();
   state.engine = engine;
 
   const sources: [LogLineSource, string[]][] = [

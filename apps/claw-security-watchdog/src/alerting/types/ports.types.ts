@@ -54,6 +54,10 @@ export interface WatchdogActionSummary {
   dryRun: boolean;
   outcome: 'SIMULATED' | 'SUCCEEDED' | 'FAILED';
   createdAt: string;
+  /** Who acted: the watchdog's own auto-action, fail2ban, or a host-level tool. */
+  source: 'auto-action' | 'fail2ban' | 'host';
+  /** What it acted on (e.g. the IP); null when the row has no target. */
+  target: string | null;
 }
 
 /** Read-only view of events and actions for the admin dashboard — never written through here. */

@@ -109,7 +109,7 @@ describe('LogWatcherEngine', () => {
       authRaw(
         '/var/log/auth.log',
         6,
-        'Dec  5 13:45:06 prod-host sshd[1]: Accepted password for root from 198.51.100.9 port 51515 ssh2',
+        'Dec  5 13:45:06 prod-host sshd[1]: Accepted password for deploy from 198.51.100.9 port 51515 ssh2',
       ),
     );
 
@@ -117,6 +117,21 @@ describe('LogWatcherEngine', () => {
     const secondEvent = nth(events, 1);
     expect(secondEvent.severity).toBe('confirmed-threat');
     expect(rawKind(secondEvent)).toBe('auth-failure-burst-then-success');
+  });
+
+  it('publishes host-auth events through the engine and keeps ordinary sudo quiet', () => {
+    const { engine, events } = buildEngine();
+    const lines = [
+      'Dec  5 13:50:00 prod-host sudo:    deploy : TTY=pts/0 ; PWD=/srv ; USER=root ; COMMAND=/usr/bin/apt update',
+      'Dec  5 13:50:01 prod-host sshd[1]: Accepted publickey for root from 203.0.113.7 port 22 ssh2',
+      'Dec  5 13:50:02 prod-host useradd[2]: new user: name=eve, UID=1002, GID=1002',
+    ];
+    for (const [i, text] of lines.entries())
+      engine.processLine(authRaw('/var/log/auth.log', i + 1, text));
+
+    expect(events.map(rawKind)).toEqual(['auth-compromise-ssh-root', 'auth-new-user']);
+    expect(nth(events, 0).severity).toBe('confirmed-threat');
+    expect(JSON.stringify(events)).not.toContain('apt update');
   });
 
   it('emits a suspicious event for an attack-signature match in an access log line', () => {

@@ -41,18 +41,59 @@ export interface McpToolInvocation {
   targetId: string;
   toolName: string;
   riskLevel: 'READ' | 'WRITE' | 'DESTRUCTIVE';
+  /** Always `{}` from the live feed: it carries metadata only, never arguments. */
   args: Record<string, unknown>;
   surface: string;
   occurredAt: Date;
+  /** Set by the live feed (plugin-service `activity-feed`). */
+  outcome?: McpInvocationOutcome;
+  errorCode?: string | null;
+  durationMs?: number | null;
+  /** Short digest of the user id; the feed never sends the id itself. */
+  userHash?: string;
+  serverName?: string | null;
+  /** Host only, never a path, query or credentials. */
+  urlHost?: string | null;
 }
 
-export type McpActivityEvent = McpConnectionAttempt | McpToolInvocation;
+/** The audit status of one call, as plugin-service stores it. */
+export type McpInvocationOutcome =
+  | 'OK'
+  | 'ERROR'
+  | 'TIMEOUT'
+  | 'DENIED'
+  | 'CONSENT_DECLINED'
+  | 'CONSENT_TIMEOUT'
+  | 'RATE_LIMITED'
+  | 'QUOTA_EXCEEDED'
+  | 'BLOCKED';
+
+/** A user registered an MCP server of their own (a new `mcp_servers` row). Metadata only. */
+export interface McpServerRegistration {
+  kind: 'server-registered';
+  serverId: string;
+  userHash: string;
+  name: string;
+  urlHost: string;
+  transport: string;
+  status: string;
+  occurredAt: Date;
+}
+
+export type McpActivityEvent = McpConnectionAttempt | McpToolInvocation | McpServerRegistration;
 
 /** A single finding a detector produced for one or more activity events. */
 export interface McpDetectorFinding {
-  /** 'suspicious' for one signal, 'confirmed-threat' only for a clearer multi-signal or known-bad match. */
-  severity: 'suspicious' | 'confirmed-threat';
-  kind: 'suspicious-tool-argument' | 'unexpected-connection-source' | 'connection-probing';
+  /** 'info' for a fact worth recording, 'suspicious' for one signal, 'confirmed-threat' only for a clearer multi-signal or known-bad match. */
+  severity: 'info' | 'suspicious' | 'confirmed-threat';
+  kind:
+    | 'suspicious-tool-argument'
+    | 'unexpected-connection-source'
+    | 'connection-probing'
+    | 'tool-call-spike'
+    | 'denied-call-burst'
+    | 'mcp-server-registered'
+    | 'suspicious-mcp-server';
   /** Source identity the finding is about: a server id, a user id, or a host. */
   source: string;
   summary: string;
@@ -65,8 +106,23 @@ export interface McpWatcherState {
   lastHostByServer: Map<string, string>;
   /** Recent failed-connection timestamps per source (serverId, falling back to ownerUserId), for probing detection. */
   failureTimestamps: Map<string, number[]>;
+  /** Recent call timestamps per `server:<id>` and `user:<hash>`, for the spike detector. */
+  callTimestamps: Map<string, number[]>;
+  /** Recent denied or failed call timestamps per `server:<id>` and `user:<hash>`. */
+  deniedTimestamps: Map<string, number[]>;
+  /** Recent server registrations per user hash. */
+  registrationTimestamps: Map<string, number[]>;
+  /** When a spike or burst last fired per key, so one burst is one finding, not one per poll. */
+  lastFlaggedAt: Map<string, number>;
 }
 
 export function createMcpWatcherState(): McpWatcherState {
-  return { lastHostByServer: new Map(), failureTimestamps: new Map() };
+  return {
+    lastHostByServer: new Map(),
+    failureTimestamps: new Map(),
+    callTimestamps: new Map(),
+    deniedTimestamps: new Map(),
+    registrationTimestamps: new Map(),
+    lastFlaggedAt: new Map(),
+  };
 }

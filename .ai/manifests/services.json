@@ -504,7 +504,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-plugin-service",
-      "endpointCount": 59,
+      "endpointCount": 60,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -538,7 +538,7 @@
         "PluginToolConsent",
         "PluginVersion"
       ],
-      "testFiles": 98,
+      "testFiles": 99,
       "testRunner": "vitest"
     },
     {

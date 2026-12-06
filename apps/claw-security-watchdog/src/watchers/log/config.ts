@@ -18,6 +18,21 @@ export interface LogWatcherConfig {
   authFailureBurstThreshold: number;
   authFailureBurstWindowMs: number;
 
+  /** Host-auth detectors (sshd/sudo/account/cron lines of the OS auth log). */
+  /** Users allowed to log in over ssh; a successful login by anyone else is a confirmed threat. */
+  authAllowedSshUsers: string[];
+  /** Users expected to use sudo/su; defaults to the ssh list. */
+  authAllowedSudoUsers: string[];
+  /** One event per distinct (kind, user, source) per this window. */
+  authDedupeWindowMs: number;
+  /** Sudo authentication failures by one user within the window trip 'suspicious'. */
+  authSudoFailureThreshold: number;
+  authSudoFailureWindowMs: number;
+  /** After a first-ever start (no persisted baseline), new ssh sources of allowed users are learned silently this long. */
+  authLearnWindowMs: number;
+  /** Cap on remembered `user@source` ssh logins (oldest dropped first). */
+  authMaxKnownSources: number;
+
   /** Error-rate spike detection: compares a short window's error count against a rolling baseline. */
   errorRateSpikeWindowMs: number;
   errorRateSpikeBaselineWindowMs: number;
@@ -66,6 +81,7 @@ function envFloat(name: string, fallback: number): number {
 }
 
 export function loadLogWatcherConfig(): LogWatcherConfig {
+  const authAllowedSshUsers = envList('WATCHDOG_AUTH_ALLOWED_SSH_USERS', ['ihabkhaled', 'deploy']);
   return {
     appLogPaths: envList('WATCHDOG_APP_LOG_PATHS', []),
     nginxAccessLogPaths: envList('WATCHDOG_NGINX_ACCESS_LOG_PATHS', ['/var/log/nginx/access.log']),
@@ -74,6 +90,14 @@ export function loadLogWatcherConfig(): LogWatcherConfig {
 
     authFailureBurstThreshold: envInt('WATCHDOG_AUTH_FAILURE_BURST_THRESHOLD', 5),
     authFailureBurstWindowMs: envInt('WATCHDOG_AUTH_FAILURE_BURST_WINDOW_MS', 60_000),
+
+    authAllowedSshUsers,
+    authAllowedSudoUsers: envList('WATCHDOG_AUTH_ALLOWED_SUDO_USERS', authAllowedSshUsers),
+    authDedupeWindowMs: envInt('WATCHDOG_AUTH_DEDUPE_WINDOW_MS', 600_000),
+    authSudoFailureThreshold: envInt('WATCHDOG_AUTH_SUDO_FAILURE_THRESHOLD', 3),
+    authSudoFailureWindowMs: envInt('WATCHDOG_AUTH_SUDO_FAILURE_WINDOW_MS', 300_000),
+    authLearnWindowMs: envInt('WATCHDOG_AUTH_LEARN_WINDOW_MS', 3_600_000),
+    authMaxKnownSources: envInt('WATCHDOG_AUTH_MAX_KNOWN_SOURCES', 500),
 
     errorRateSpikeWindowMs: envInt('WATCHDOG_ERROR_RATE_WINDOW_MS', 60_000),
     errorRateSpikeBaselineWindowMs: envInt('WATCHDOG_ERROR_RATE_BASELINE_WINDOW_MS', 600_000),

@@ -1,36 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { RestartTracker, RollingBaseline } from '../baseline';
-
-describe('RollingBaseline', () => {
-  it('reports zero mean/stddev with no samples', () => {
-    const baseline = new RollingBaseline(5);
-    expect(baseline.sampleCount).toBe(0);
-    expect(baseline.mean).toBe(0);
-    expect(baseline.stddev).toBe(0);
-  });
-
-  it('computes mean and stddev over recorded samples', () => {
-    const baseline = new RollingBaseline(10);
-    for (const value of [2, 4, 4, 4, 5, 5, 7, 9]) baseline.record(value);
-
-    expect(baseline.sampleCount).toBe(8);
-    expect(baseline.mean).toBeCloseTo(5, 5);
-    expect(baseline.stddev).toBeCloseTo(2, 5);
-  });
-
-  it('drops the oldest sample once past capacity', () => {
-    const baseline = new RollingBaseline(3);
-    baseline.record(1);
-    baseline.record(1);
-    baseline.record(1);
-    expect(baseline.mean).toBeCloseTo(1, 5);
-
-    baseline.record(100); // pushes the first `1` out
-    expect(baseline.sampleCount).toBe(3);
-    expect(baseline.mean).toBeCloseTo((1 + 1 + 100) / 3, 5);
-  });
-});
+import { RestartTracker } from '../baseline';
 
 describe('RestartTracker', () => {
   it('counts zero restarts on the first observation (no previous reading to compare against)', () => {

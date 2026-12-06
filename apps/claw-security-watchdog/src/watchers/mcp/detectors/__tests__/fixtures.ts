@@ -1,4 +1,8 @@
-import type { McpConnectionAttempt, McpToolInvocation } from '../../types.js';
+import type {
+  McpConnectionAttempt,
+  McpServerRegistration,
+  McpToolInvocation,
+} from '../../types.js';
 
 let callIdSeq = 0;
 
@@ -29,6 +33,22 @@ export function makeConnectionAttempt(
     host: 'mcp.example.com',
     origin: 'invoke-handshake',
     outcome: 'ok',
+    occurredAt: new Date('2026-12-05T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+export function makeServerRegistration(
+  overrides: Partial<McpServerRegistration> = {},
+): McpServerRegistration {
+  return {
+    kind: 'server-registered',
+    serverId: 'server-1',
+    userHash: 'aaaaaaaaaaaaaaaa',
+    name: 'Docs search',
+    urlHost: 'mcp.example.com',
+    transport: 'streamable-http',
+    status: 'APPROVED',
     occurredAt: new Date('2026-12-05T00:00:00.000Z'),
     ...overrides,
   };

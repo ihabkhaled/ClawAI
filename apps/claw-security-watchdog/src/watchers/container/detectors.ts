@@ -1,144 +1,287 @@
-import type { ContainerFinding, ContainerSummary } from './types';
+import type { ContainerFinding, ContainerFindingKind, ContainerSummary } from './types';
 
-/**
- * An unexpected container running at all — a name/service not on the known
- * allow-list. This is the only detector that reaches 'confirmed-threat':
- * everything else is a judgment call about one of our own known
- * containers; this one is "something is running that has no business
- * being here at all".
- */
+/** The allow-lists and limits the pure detectors read; a subset of `ContainerWatcherConfig`. */
+export interface ContainerPolicy {
+  knownComposeServices: ReadonlySet<string>;
+  backendComposeServices: ReadonlySet<string>;
+  rootAllowedComposeServices: ReadonlySet<string>;
+  privilegedAllowedComposeServices: ReadonlySet<string>;
+  hostNetworkAllowedComposeServices: ReadonlySet<string>;
+  sensitiveMountAllowedComposeServices: ReadonlySet<string>;
+  expectedBackendImagePrefixes: readonly string[];
+  crashLoopRestartThreshold: number;
+}
+
+function finding(
+  container: ContainerSummary,
+  kind: ContainerFindingKind,
+  severity: ContainerFinding['severity'],
+  summary: string,
+  evidence: Record<string, unknown>,
+  discriminator = '',
+): ContainerFinding {
+  return {
+    kind,
+    severity,
+    containerId: container.id,
+    containerName: container.name,
+    composeService: container.composeService,
+    dedupeKey: discriminator === '' ? kind : `${kind}:${discriminator}`,
+    summary,
+    evidence,
+  };
+}
+
+/** A container whose service is not on the allow-list: the only detector that always says "threat". */
 export function detectUnknownContainer(
   container: ContainerSummary,
-  knownComposeServices: ReadonlySet<string>,
+  policy: ContainerPolicy,
 ): ContainerFinding | null {
-  if (knownComposeServices.has(container.composeService)) return null;
-
-  return {
-    kind: 'unknown-container',
-    severity: 'confirmed-threat',
-    containerId: container.id,
-    containerName: container.name,
-    composeService: container.composeService,
-    summary: `Unexpected container "${container.name}" (resolved service "${container.composeService}") is not on the known-service list.`,
-    evidence: { image: container.image, state: container.state, status: container.status },
-  };
+  if (policy.knownComposeServices.has(container.composeService)) return null;
+  return finding(
+    container,
+    'unknown-container',
+    'confirmed-threat',
+    `Unexpected container "${container.name}" (resolved service "${container.composeService}") is not on the known-service list.`,
+    { image: container.image, state: container.state, status: container.status },
+  );
 }
 
-/**
- * One of our own backend-service containers running as root when it is not
- * on the root-allowed list (docs/08-runtime-devops/docker-guide.md). Never
- * applied to third-party/vendor containers (postgres, redis, nginx, ...) —
- * their own root conventions aren't ours to police.
- */
+/** One of our own backend containers running as root when it is not on the root-allowed list. */
 export function detectRootProcess(
   container: ContainerSummary,
-  backendComposeServices: ReadonlySet<string>,
-  rootAllowedComposeServices: ReadonlySet<string>,
+  policy: ContainerPolicy,
 ): ContainerFinding | null {
-  if (!backendComposeServices.has(container.composeService)) return null;
+  if (!policy.backendComposeServices.has(container.composeService)) return null;
   if (!container.runningAsRoot) return null;
-  if (rootAllowedComposeServices.has(container.composeService)) return null;
+  if (policy.rootAllowedComposeServices.has(container.composeService)) return null;
+  return finding(
+    container,
+    'root-process',
+    'suspicious',
+    `Container "${container.name}" (service "${container.composeService}") is running as root, which is not on the root-allowed list.`,
+    { user: container.user },
+  );
+}
 
-  return {
-    kind: 'root-process',
-    severity: 'suspicious',
-    containerId: container.id,
-    containerName: container.name,
-    composeService: container.composeService,
-    summary: `Container "${container.name}" (service "${container.composeService}") is running as root, which is not on the root-allowed list.`,
-    evidence: { user: container.user },
-  };
+export function detectPrivileged(
+  container: ContainerSummary,
+  policy: ContainerPolicy,
+): ContainerFinding | null {
+  if (!container.privileged) return null;
+  if (policy.privilegedAllowedComposeServices.has(container.composeService)) return null;
+  return finding(
+    container,
+    'privileged-container',
+    'confirmed-threat',
+    `Container "${container.name}" runs privileged: it has full access to the host.`,
+    { image: container.image },
+  );
+}
+
+export function detectHostNetwork(
+  container: ContainerSummary,
+  policy: ContainerPolicy,
+): ContainerFinding | null {
+  if (container.networkMode.toLowerCase() !== 'host') return null;
+  if (policy.hostNetworkAllowedComposeServices.has(container.composeService)) return null;
+  return finding(
+    container,
+    'host-network',
+    'suspicious',
+    `Container "${container.name}" uses the host network namespace.`,
+    { networkMode: container.networkMode },
+  );
+}
+
+const DOCKER_SOCKET_NAMES: ReadonlySet<string> = new Set(['docker.sock', 'podman.sock']);
+const SENSITIVE_PREFIXES: readonly string[] = [
+  '/etc',
+  '/root',
+  '/proc',
+  '/sys',
+  '/boot',
+  '/dev',
+  '/var/lib/docker',
+  '/var/run/docker',
+  '/run/docker',
+];
+
+function normalizePath(source: string): string {
+  const trimmed = source.trim().replace(/\/+$/, '');
+  return trimmed === '' ? '/' : trimmed;
+}
+
+function isSensitivePath(source: string): boolean {
+  return SENSITIVE_PREFIXES.some((prefix) => source === prefix || source.startsWith(`${prefix}/`));
 }
 
 /**
- * Too many restarts too close together — restart-count bookkeeping (what
- * counts as "too many/too close") lives in `RestartTracker`; this function
- * just applies the threshold so it stays trivially unit-testable.
+ * Dangerous bind mounts: the docker socket and the host root are escape-grade (confirmed-threat);
+ * other sensitive host paths (/etc, /root, /proc, /sys, /boot, /dev, docker's data dir) are
+ * suspicious. Returns one finding per mount.
  */
+export function detectDangerousMounts(
+  container: ContainerSummary,
+  policy: ContainerPolicy,
+): ContainerFinding[] {
+  if (policy.sensitiveMountAllowedComposeServices.has(container.composeService)) return [];
+  const findings: ContainerFinding[] = [];
+  for (const mount of container.mounts) {
+    const source = normalizePath(mount.source);
+    const base = source.split('/').pop() ?? '';
+    const evidence = { source, destination: mount.destination, rw: mount.rw };
+    if (DOCKER_SOCKET_NAMES.has(base)) {
+      findings.push(
+        finding(
+          container,
+          'docker-socket-mount',
+          'confirmed-threat',
+          `Container "${container.name}" mounts the container-engine socket ${source}: whoever controls it controls the host.`,
+          evidence,
+          source,
+        ),
+      );
+    } else if (source === '/') {
+      findings.push(
+        finding(
+          container,
+          'host-root-mount',
+          'confirmed-threat',
+          `Container "${container.name}" mounts the whole host filesystem (/) at ${mount.destination}.`,
+          evidence,
+          mount.destination,
+        ),
+      );
+    } else if (isSensitivePath(source)) {
+      findings.push(
+        finding(
+          container,
+          'sensitive-mount',
+          'suspicious',
+          `Container "${container.name}" mounts the sensitive host path ${source}${mount.rw ? ' read-write' : ''}.`,
+          evidence,
+          source,
+        ),
+      );
+    }
+  }
+  return findings;
+}
+
+function repositoryName(image: string): string {
+  const withoutDigest = image.split('@')[0] ?? image;
+  const lastSegment = withoutDigest.split('/').pop() ?? withoutDigest;
+  return (lastSegment.split(':')[0] ?? lastSegment).toLowerCase();
+}
+
+/** A backend service whose image repository does not look like one we build (default prefix `claw`). */
+export function detectUnexpectedImage(
+  container: ContainerSummary,
+  policy: ContainerPolicy,
+): ContainerFinding | null {
+  if (!policy.backendComposeServices.has(container.composeService)) return null;
+  if (policy.expectedBackendImagePrefixes.length === 0) return null;
+  const repository = repositoryName(container.image);
+  if (
+    policy.expectedBackendImagePrefixes.some((prefix) =>
+      repository.startsWith(prefix.toLowerCase()),
+    )
+  ) {
+    return null;
+  }
+  return finding(
+    container,
+    'unexpected-image',
+    'suspicious',
+    `Backend service "${container.composeService}" runs image "${container.image}", which is not one of our builds.`,
+    { image: container.image, expectedPrefixes: policy.expectedBackendImagePrefixes },
+  );
+}
+
+/** `restartsInWindow` comes from the `RestartTracker` (restartCount growth between snapshots). */
 export function detectCrashLoop(
   container: ContainerSummary,
   restartsInWindow: number,
-  restartThreshold: number,
+  policy: ContainerPolicy,
 ): ContainerFinding | null {
-  if (restartsInWindow < restartThreshold) return null;
-
-  return {
-    kind: 'crash-loop',
-    severity: 'suspicious',
-    containerId: container.id,
-    containerName: container.name,
-    composeService: container.composeService,
-    summary: `Container "${container.name}" (service "${container.composeService}") restarted ${restartsInWindow} times recently — possible crash loop.`,
-    evidence: {
+  if (restartsInWindow < policy.crashLoopRestartThreshold) return null;
+  return finding(
+    container,
+    'crash-loop',
+    'suspicious',
+    `Container "${container.name}" (service "${container.composeService}") restarted ${restartsInWindow} times recently: possible crash loop.`,
+    {
       restartCount: container.restartCount,
       restartsInWindow,
       state: container.state,
       status: container.status,
+      exitCode: container.exitCode,
     },
-  };
+  );
 }
 
-export interface ResourceSpikeCheck {
-  metric: 'cpu' | 'memory';
-  current: number;
-  mean: number;
-  stddev: number;
-  sampleCount: number;
+export function detectOomKilled(container: ContainerSummary): ContainerFinding | null {
+  if (!container.oomKilled) return null;
+  return finding(
+    container,
+    'oom-killed',
+    'suspicious',
+    `Container "${container.name}" was killed for running out of memory (OOM).`,
+    { restartCount: container.restartCount, state: container.state, exitCode: container.exitCode },
+  );
 }
 
-export interface ResourceSpikeThresholds {
-  resourceBaselineMinSamples: number;
-  resourceSpikeStddevMultiplier: number;
-  resourceSpikeMinCpuPercent: number;
-  resourceSpikeMinMemBytes: number;
+export function detectUnhealthy(container: ContainerSummary): ContainerFinding | null {
+  if (container.health !== 'unhealthy') return null;
+  return finding(
+    container,
+    'unhealthy',
+    'suspicious',
+    `Container "${container.name}" fails its health check.`,
+    { status: container.status, state: container.state },
+  );
 }
 
 /**
- * CPU or memory usage far outside the container's own recent baseline.
- * Self-relative on purpose (there is no one safe absolute number across
- * services as different as `ollama-service` and `health-service`) but
- * gated by an absolute floor so an idle container's baseline noise (e.g.
- * 0.1% CPU drifting to 0.3%) never trips it.
+ * A known container that is not running: exited with a failure code, dead, or paused. A clean
+ * exit (code 0) is a finished one-shot job, never reported.
  */
-export function detectResourceSpike(
+export function detectNotRunning(
   container: ContainerSummary,
-  checks: readonly ResourceSpikeCheck[],
-  thresholds: ResourceSpikeThresholds,
+  policy: ContainerPolicy,
 ): ContainerFinding | null {
-  for (const check of checks) {
-    if (check.sampleCount < thresholds.resourceBaselineMinSamples) continue;
+  if (!policy.knownComposeServices.has(container.composeService)) return null;
+  const failedExit = container.state === 'exited' && container.exitCode !== 0;
+  if (!failedExit && container.state !== 'dead' && container.state !== 'paused') return null;
+  return finding(
+    container,
+    'not-running',
+    'suspicious',
+    `Container "${container.name}" is ${container.state}${container.exitCode === null ? '' : ` (exit code ${container.exitCode})`} and should be running.`,
+    { state: container.state, exitCode: container.exitCode, status: container.status },
+  );
+}
 
-    const floor =
-      check.metric === 'cpu'
-        ? thresholds.resourceSpikeMinCpuPercent
-        : thresholds.resourceSpikeMinMemBytes;
-    if (check.current < floor) continue;
-
-    // max(...) guards against a near-zero stddev baseline (a container that
-    // has been perfectly flat) making every tiny wobble look like a spike.
-    const threshold = Math.max(
-      check.mean + thresholds.resourceSpikeStddevMultiplier * check.stddev,
-      check.mean * 1.5,
-      floor,
-    );
-    if (check.current <= threshold) continue;
-
-    return {
-      kind: 'resource-spike',
-      severity: 'suspicious',
-      containerId: container.id,
-      containerName: container.name,
-      composeService: container.composeService,
-      summary: `Container "${container.name}" (service "${container.composeService}") ${check.metric} usage (${check.current.toFixed(2)}) is far outside its normal baseline (mean ${check.mean.toFixed(2)}, stddev ${check.stddev.toFixed(2)}).`,
-      evidence: {
-        metric: check.metric,
-        current: check.current,
-        mean: check.mean,
-        stddev: check.stddev,
-        sampleCount: check.sampleCount,
-      },
-    };
-  }
-
-  return null;
+/** Every per-container detector except crash-loop (it needs restart history) and missing-container. */
+export function detectContainerFindings(
+  container: ContainerSummary,
+  restartsInWindow: number,
+  policy: ContainerPolicy,
+): ContainerFinding[] {
+  const single: Array<ContainerFinding | null> = [
+    detectUnknownContainer(container, policy),
+    detectRootProcess(container, policy),
+    detectPrivileged(container, policy),
+    detectHostNetwork(container, policy),
+    detectUnexpectedImage(container, policy),
+    detectCrashLoop(container, restartsInWindow, policy),
+    detectOomKilled(container),
+    detectUnhealthy(container),
+    detectNotRunning(container, policy),
+  ];
+  return [
+    ...single.filter((entry): entry is ContainerFinding => entry !== null),
+    ...detectDangerousMounts(container, policy),
+  ];
 }

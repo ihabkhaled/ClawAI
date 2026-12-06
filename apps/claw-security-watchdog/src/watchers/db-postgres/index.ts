@@ -1,4 +1,6 @@
+import { loadPostgresTargetsConfig } from './config';
 import { NullPostgresMetadataDataSource } from './data-source';
+import { PostgresLiveDataSource } from './live-data-source';
 import { DbPostgresWatcher, type DbPostgresWatcherOptions } from './watcher';
 
 export type { DbPostgresWatcherOptions } from './watcher';
@@ -12,6 +14,7 @@ export type {
   PostgresMetadataDataSource,
 } from './types';
 export { FakePostgresMetadataDataSource, NullPostgresMetadataDataSource } from './data-source';
+export { PostgresLiveDataSource } from './live-data-source';
 
 export type StartDbPostgresWatcherOptions = Partial<DbPostgresWatcherOptions>;
 
@@ -31,8 +34,14 @@ function createDbPostgresWatcherController(): DbPostgresWatcherController {
     if (activeWatcher) {
       return activeWatcher;
     }
+    const targetsConfig = loadPostgresTargetsConfig();
     const watcher = new DbPostgresWatcher({
-      dataSource: options.dataSource ?? new NullPostgresMetadataDataSource(),
+      dataSource:
+        options.dataSource ??
+        (targetsConfig.targets.length > 0
+          ? new PostgresLiveDataSource(targetsConfig.targets)
+          : new NullPostgresMetadataDataSource()),
+      postureThresholds: options.postureThresholds ?? { longQueryMs: targetsConfig.longQueryMs },
       intervalMs: options.intervalMs,
       connectionSpikeThresholds: options.connectionSpikeThresholds,
       authFailureThresholds: options.authFailureThresholds,

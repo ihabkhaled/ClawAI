@@ -98,7 +98,7 @@ export function runSilencingCheck(input: SilencingCheckInput): WatchdogEvent[] {
       source: 'watchdog-self-protection',
       detectedAt: now().toISOString(),
       summary: `Watcher(s) stopped emitting heartbeats, possible silencing: ${silencedWatchers.join(', ')}`,
-      rawEvidence: { silencedWatchers },
+      rawEvidence: { kind: 'watchers-silenced', silencedWatchers },
     };
     emit(event);
     events.push(event);

@@ -1,0 +1,41 @@
+[Unit]
+Description=ClawAI watchdog host collector (read-only snapshots for the security watchdog container)
+Documentation=file:///srv/clawai/docs/11-runbooks/runbook-watchdog-host-collector.md
+After=docker.service fail2ban.service
+Wants=docker.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /srv/clawai/infra/host/claw-watchdog-collector.py
+Restart=always
+RestartSec=5
+Nice=10
+
+# Root is needed for `ss -p`, /proc/<pid>/net, the docker socket and the fail2ban socket; everything else is closed.
+# It never modifies what it observes: the only writable path is its own output directory.
+User=root
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/claw-watchdog-host
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
+UMask=0022
+MemoryMax=256M
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

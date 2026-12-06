@@ -4,6 +4,13 @@
 // on the internal docker network, never a published port (README.md).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { logger } from '../../shared/logger';
+import {
+  handleInsights,
+  handleSearchEvents,
+  handleSearchHeartbeatHistory,
+} from '../../explorer/explorer.routes';
+import { MongoExplorerReader } from '../../explorer/mongo-explorer';
+import type { ExplorerReaderPort } from '../../explorer/explorer.types';
 import { WatchdogAlertStore } from '../mongo/watchdog-alert-store';
 import { WatchdogDashboardReader } from '../mongo/watchdog-dashboard-reader';
 import type { WatchdogAlertStorePort, WatchdogDashboardReaderPort } from '../types/ports.types';
@@ -31,6 +38,7 @@ async function routeRequest(
   request: IncomingMessage,
   store: WatchdogAlertStorePort,
   reader: WatchdogDashboardReaderPort,
+  explorer: ExplorerReaderPort,
 ): Promise<RouteResult | null> {
   const method = request.method ?? 'GET';
   const url = new URL(request.url ?? '/', 'http://watchdog-alerting.internal');
@@ -44,6 +52,15 @@ async function routeRequest(
   }
   if (matched.kind === 'heartbeats') {
     return handleListHeartbeats(authorizationHeader, reader);
+  }
+  if (matched.kind === 'events') {
+    return handleSearchEvents(authorizationHeader, url.searchParams, explorer);
+  }
+  if (matched.kind === 'heartbeat-history') {
+    return handleSearchHeartbeatHistory(authorizationHeader, url.searchParams, explorer);
+  }
+  if (matched.kind === 'insights') {
+    return handleInsights(authorizationHeader, url.searchParams, explorer);
   }
   if (matched.kind === 'actions') {
     return handleListActions(authorizationHeader, url.searchParams.get('limit'), reader);
@@ -65,16 +82,21 @@ export async function handleWatchdogAlertingRequest(
   response: ServerResponse,
   store: WatchdogAlertStorePort = new WatchdogAlertStore(),
   reader: WatchdogDashboardReaderPort = new WatchdogDashboardReader(),
+  explorer: ExplorerReaderPort = new MongoExplorerReader(),
 ): Promise<boolean> {
   try {
-    const result = await routeRequest(request, store, reader);
+    const result = await routeRequest(request, store, reader, explorer);
     if (result === null) {
       return false;
     }
     sendJson(response, result.statusCode, result.body);
   } catch (error) {
     if (error instanceof HttpError) {
-      sendJson(response, error.statusCode, { message: error.message, errorCode: error.errorCode });
+      sendJson(response, error.statusCode, {
+        code: error.errorCode,
+        message: error.message,
+        errorCode: error.errorCode,
+      });
       return true;
     }
     logger.error({ error: describeError(error) }, 'watchdog alerting HTTP: unhandled error');

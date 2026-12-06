@@ -5,23 +5,42 @@ import {
   type WatchdogDomain,
   type WatchdogEvent,
 } from '../../shared/event-bus.js';
-import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter.js';
+import {
+  reportWatcherActive,
+  reportWatcherIdle,
+  type WatcherIdleReason,
+} from '../../self-protection/watcher-reporter.js';
 import { logger } from '../../shared/logger.js';
-import { loadMcpWatcherConfig, type McpWatcherConfig } from './config.js';
+import { loadMcpFeedConfig, loadMcpWatcherConfig, type McpWatcherConfig } from './config.js';
 import { detectSuspiciousArguments } from './detectors/suspicious-arguments.detector.js';
 import { detectUnexpectedSource } from './detectors/unexpected-source.detector.js';
 import { detectProbing } from './detectors/probing.detector.js';
-import { NotWiredMcpActivitySource, type McpActivitySource } from './source.js';
-import { createMcpWatcherState, type McpDetectorFinding, type McpWatcherState } from './types.js';
+import { MongoMcpCursorStore } from './feed/cursor-store.js';
+import { HttpMcpActivitySource } from './feed/feed-client.js';
+import { detectDeniedBurst } from './detectors/denied-burst.detector.js';
+import { detectServerRegistration } from './detectors/server-registration.detector.js';
+import { detectToolCallSpike } from './detectors/tool-call-spike.detector.js';
+import {
+  McpFeedUnreachableError,
+  NotWiredMcpActivitySource,
+  type McpActivitySource,
+} from './source.js';
+import {
+  createMcpWatcherState,
+  type McpActivityEvent,
+  type McpDetectorFinding,
+  type McpWatcherState,
+} from './types.js';
 
 export type {
   McpActivityEvent,
+  McpServerRegistration,
   McpConnectionAttempt,
   McpToolInvocation,
   McpDetectorFinding,
 } from './types.js';
 export type { McpActivitySource } from './source.js';
-export { NotWiredMcpActivitySource } from './source.js';
+export { McpFeedUnreachableError, NotWiredMcpActivitySource } from './source.js';
 export type { McpWatcherConfig } from './config.js';
 
 const WATCHDOG_DOMAIN: WatchdogDomain = 'mcp';
@@ -52,7 +71,7 @@ function findingToWatchdogEvent(finding: McpDetectorFinding): WatchdogEvent {
   return {
     id: randomUUID(),
     domain: WATCHDOG_DOMAIN,
-    severity: finding.severity === 'confirmed-threat' ? 'confirmed-threat' : 'suspicious',
+    severity: finding.severity,
     source: WATCHDOG_SOURCE,
     detectedAt: new Date().toISOString(),
     summary: finding.summary,
@@ -64,24 +83,51 @@ function findingToWatchdogEvent(finding: McpDetectorFinding): WatchdogEvent {
   };
 }
 
+/** `feed-unreachable` is declared in the watcher-reporter union by the lead; see the feed doc. */
+const FEED_UNREACHABLE = 'feed-unreachable' as unknown as WatcherIdleReason;
+
+/** The source for this process: the live feed when both URL and token are set, else the empty one. */
+function buildSource(): McpActivitySource {
+  const feed = loadMcpFeedConfig();
+  if (feed.url === null || feed.token === null) return new NotWiredMcpActivitySource();
+  return new HttpMcpActivitySource({
+    feed: { ...feed, url: feed.url, token: feed.token },
+    cursorStore: new MongoMcpCursorStore(),
+  });
+}
+
 /** Runs one poll: pulls events, runs every detector, publishes every finding. Exported for tests. */
 export async function runOnePoll(context: McpPollContext): Promise<number> {
+  let events: McpActivityEvent[];
+  try {
+    events = await context.source.pull();
+  } catch (error) {
+    if (!(error instanceof McpFeedUnreachableError)) throw error;
+    reportWatcherIdle(
+      'mcp',
+      FEED_UNREACHABLE,
+      `The MCP activity feed cannot be read: ${error.message}.`,
+    );
+    return 0;
+  }
   if (context.source instanceof NotWiredMcpActivitySource) {
     reportWatcherIdle(
       'mcp',
       'feed-not-wired',
-      'No MCP activity feed is connected yet, so nothing is read.',
+      'The MCP activity feed is not configured (WATCHDOG_MCP_FEED_URL), so nothing is read.',
     );
   } else {
     reportWatcherActive('mcp', 'Reading MCP activity.');
   }
-  const events = await context.source.pull();
   if (events.length === 0) return 0;
 
   const findings: McpDetectorFinding[] = [
     ...detectSuspiciousArguments(events),
     ...detectUnexpectedSource(events, context.state, context.config),
     ...detectProbing(events, context.state, context.config),
+    ...detectToolCallSpike(events, context.state, context.config),
+    ...detectDeniedBurst(events, context.state, context.config),
+    ...detectServerRegistration(events, context.state, context.config),
   ];
 
   for (const finding of findings) {
@@ -100,7 +146,7 @@ export function start(options: McpWatcherOptions = {}): void {
 
   const config: McpWatcherConfig = { ...loadMcpWatcherConfig(), ...options.config };
   const context: McpPollContext = {
-    source: options.source ?? new NotWiredMcpActivitySource(),
+    source: options.source ?? buildSource(),
     config,
     publish: options.publish ?? emitWatchdogEvent,
     state: createMcpWatcherState(),

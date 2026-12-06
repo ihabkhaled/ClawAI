@@ -323,6 +323,13 @@ services:
       WATCHDOG_NGINX_COMMITTED_LOCATIONS_CONF_PATH: /srv/clawai/infra/nginx/locations.conf
       WATCHDOG_NGINX_TLS_CERT_PATH: /certs/claw.crt
       WATCHDOG_MONITORED_DOMAINS: claw-ai.co
+      # Read-only monitoring identities (infra/watchdog-db-provision/provision.sh writes the URLs into .env).
+      # Empty = that database watcher stays idle (source-not-configured), honestly.
+      WATCHDOG_POSTGRES_URL: ${WATCHDOG_POSTGRES_URL:-}
+      WATCHDOG_REDIS_URL: ${WATCHDOG_REDIS_URL:-}
+      WATCHDOG_MONGO_TARGETS_URL: ${WATCHDOG_MONGO_TARGETS_URL:-}
+      # MCP activity feed: plugin-service's metadata-only internal endpoint (the service token is already set above).
+      WATCHDOG_MCP_FEED_URL: ${WATCHDOG_MCP_FEED_URL:-https://plugin-service:4021/api/v1/internal/plugins/activity-feed}
     volumes:
       - watchdog-archive-data:/var/lib/watchdog/archive
       - ../certs:/certs:ro
@@ -330,6 +337,9 @@ services:
       # Single-file mount of the host auth log; goes stale when logrotate replaces the file (see security-watchdog-infra.md).
       - /var/log/auth.log:/var/log/host-auth.log:ro
       - ../infra/nginx:/srv/clawai/infra/nginx:ro
+      # Snapshots of the host's docker, ports, fail2ban and disk, written every 15 s by claw-watchdog-collector.service
+      # (infra/host/). Read-only; without it the network, host and fail2ban watchers idle as host-collector-missing.
+      - /var/lib/claw-watchdog-host:/host-collector:ro
     # Container health = GET /api/v1/health answers 200 (the same URL health-service probes). The heartbeat body (200 or 503)
     # is the watchers' own verdict for the external uptime checker: 503 when a watcher that reported has gone silent;
     # an idle-by-design watcher (declared reason, shown on the dashboard) does not fail it.

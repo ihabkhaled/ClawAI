@@ -3762,6 +3762,11 @@
         "source": "apps/claw-plugin-service/src/modules/health/controllers/health.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/internal/plugins/activity-feed",
+        "source": "apps/claw-plugin-service/src/modules/activity-feed/controllers/activity-feed.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/internal/plugins/consent-requests/:id/wait",
         "source": "apps/claw-plugin-service/src/modules/consent-requests/controllers/internal-consent-requests.controller.ts"
@@ -5586,5 +5591,5 @@
     ]
   },
   "generated": true,
-  "total": 1108
+  "total": 1109
 }

@@ -22,12 +22,18 @@ import {
   loadSelfProtectionConfig,
   MongoHashChainStore,
   getWatcherHeartbeatRegistry,
+  getWatcherSnapshot,
   type HashChainEntry,
   type HashChainEntryKind,
   type HashChainStore,
   type MinimalHeartbeatRequest,
   type MinimalHeartbeatResponse,
 } from '../self-protection/index.js';
+import {
+  HeartbeatHistoryRecorder,
+  MongoHeartbeatHistoryWriter,
+  startHeartbeatHistoryRecorder,
+} from '../explorer/index.js';
 
 /** Fixed path of the self-protection heartbeat endpoint — see `admin-settings`'s
  *  `WATCHDOG_HEARTBEAT_PATH`, kept as a local literal here too so this file never has to import
@@ -211,6 +217,7 @@ export function createWatchdogHttpRequestListener(): WatchdogHttpRequestListener
 export function startWatchdogHttpServer(
   port: number = getAlertingHttpPort(),
   host: string = '0.0.0.0',
+  recordHeartbeatHistory: boolean = true,
 ): Promise<Server> {
   const server = createServer(createWatchdogHttpRequestListener());
 
@@ -218,6 +225,14 @@ export function startWatchdogHttpServer(
     server.once('error', reject);
     server.listen(port, host, () => {
       logger.info({ port, host }, 'watchdog HTTP server listening');
+      if (recordHeartbeatHistory) {
+        const stop = startHeartbeatHistoryRecorder(
+          new HeartbeatHistoryRecorder(new MongoHeartbeatHistoryWriter(), getWatcherSnapshot),
+          (error: unknown) =>
+            logger.warn({ error: describeError(error) }, 'heartbeat history tick failed'),
+        );
+        server.once('close', stop);
+      }
       resolve(server);
     });
   });

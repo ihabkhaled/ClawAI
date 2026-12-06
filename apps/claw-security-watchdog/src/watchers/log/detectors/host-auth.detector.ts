@@ -1,0 +1,289 @@
+import type { LogWatcherConfig } from '../config';
+import type { DetectorFinding, ParsedOsAuthLine } from '../types';
+
+export type HostAuthConfig = Pick<
+  LogWatcherConfig,
+  | 'authAllowedSshUsers'
+  | 'authAllowedSudoUsers'
+  | 'authDedupeWindowMs'
+  | 'authSudoFailureThreshold'
+  | 'authSudoFailureWindowMs'
+  | 'authLearnWindowMs'
+  | 'authMaxKnownSources'
+>;
+
+/** What one auth line produced: an optional finding, and an ssh `user@source` key to persist when it was newly learned. */
+export interface HostAuthObservation {
+  finding: DetectorFinding | null;
+  learnedKey: string | null;
+}
+
+const NONE: HostAuthObservation = { finding: null, learnedKey: null };
+
+const SHELL_NAMES: ReadonlySet<string> = new Set([
+  'sh',
+  'bash',
+  'dash',
+  'zsh',
+  'fish',
+  'ksh',
+  'csh',
+  'tcsh',
+  'su',
+]);
+
+const MAX_DEDUPE_ENTRIES = 1_000;
+
+function baseName(command: string): string {
+  const parts = command.split('/');
+  return parts[parts.length - 1] ?? command;
+}
+
+/**
+ * Detectors over the OS auth log beyond the auth-failure burst: ssh logins (new source, root, unexpected
+ * user), sudo/su to root, sudoers edits, account/group/password changes, sudo failure bursts and cron edits.
+ *
+ * An ordinary sudo COMMAND by an allowed user is NOT an event, it only bumps `counters.sudoCommands`.
+ * One event per distinct (kind, user, source) per dedupe window. Evidence never carries a sudo argument
+ * past the first token, a password or the raw line.
+ */
+export class HostAuthDetector {
+  readonly counters = { sudoCommands: 0, sshLogins: 0, sudoSessions: 0 };
+  private knownSources = new Set<string>();
+  private learningUntilMs = 0;
+  private readonly lastEmitted = new Map<string, number>();
+  private readonly sudoFailures = new Map<string, number[]>();
+
+  constructor(private readonly config: HostAuthConfig) {}
+
+  /**
+   * Seeds the ssh baseline. `null` means nothing was ever persisted (first run): new sources of allowed
+   * users are then learned silently until `nowMs + authLearnWindowMs`. A persisted baseline never learns silently.
+   */
+  seed(known: ReadonlySet<string> | null, nowMs: number): void {
+    this.knownSources = new Set(known ?? []);
+    this.learningUntilMs = known === null ? nowMs + this.config.authLearnWindowMs : 0;
+  }
+
+  observe(parsed: ParsedOsAuthLine, atMs: number): HostAuthObservation {
+    switch (parsed.event) {
+      case 'auth-success':
+        return this.observeSshLogin(parsed, atMs);
+      case 'sudo-command':
+        return this.observeSudoCommand(parsed, atMs);
+      case 'sudo-failure':
+        return this.observeSudoFailure(parsed, atMs);
+      case 'root-session':
+        return this.observeRootSession(parsed, atMs);
+      case 'su-root':
+        return this.emit(
+          parsed,
+          atMs,
+          'suspicious',
+          'auth-su-root',
+          `su to root by "${parsed.user ?? 'unknown'}"`,
+        );
+      case 'account-change':
+        return this.observeAccountChange(parsed, atMs);
+      case 'cron-edit':
+        return this.emit(
+          parsed,
+          atMs,
+          'suspicious',
+          'auth-cron-edit',
+          `Crontab ${(parsed.target ?? 'edited').toLowerCase()} for "${parsed.user ?? 'unknown'}"`,
+        );
+      default:
+        return NONE;
+    }
+  }
+
+  private observeSshLogin(parsed: ParsedOsAuthLine, atMs: number): HostAuthObservation {
+    this.counters.sshLogins += 1;
+    const user = parsed.user ?? 'unknown';
+    const sourceIp = parsed.sourceIp ?? 'unknown';
+    if (user === 'root') {
+      return this.emit(
+        parsed,
+        atMs,
+        'confirmed-threat',
+        'auth-compromise-ssh-root',
+        `ssh login as root from "${sourceIp}"`,
+      );
+    }
+    if (
+      this.config.authAllowedSshUsers.length > 0 &&
+      !this.config.authAllowedSshUsers.includes(user)
+    ) {
+      return this.emit(
+        parsed,
+        atMs,
+        'confirmed-threat',
+        'auth-compromise-ssh-user',
+        `ssh login by non-allowed user "${user}" from "${sourceIp}"`,
+      );
+    }
+    const key = `${user}@${sourceIp}`;
+    if (this.knownSources.has(key)) return NONE;
+    this.rememberSource(key);
+    if (atMs <= this.learningUntilMs) return { finding: null, learnedKey: key };
+    const observation = this.emit(
+      parsed,
+      atMs,
+      'suspicious',
+      'auth-ssh-new-source',
+      `First ssh login of "${user}" from "${sourceIp}"`,
+    );
+    return { finding: observation.finding, learnedKey: key };
+  }
+
+  private rememberSource(key: string): void {
+    this.knownSources.add(key);
+    while (this.knownSources.size > this.config.authMaxKnownSources) {
+      const oldest = this.knownSources.values().next();
+      if (oldest.done) break;
+      this.knownSources.delete(oldest.value);
+    }
+  }
+
+  private observeSudoCommand(parsed: ParsedOsAuthLine, atMs: number): HostAuthObservation {
+    this.counters.sudoCommands += 1;
+    const user = parsed.user ?? 'unknown';
+    const command = parsed.command ?? '';
+    const name = baseName(command);
+    if (parsed.touchesSudoers === true || name === 'visudo' || name === 'sudoedit') {
+      return this.emit(
+        parsed,
+        atMs,
+        'confirmed-threat',
+        'auth-sudoers-edit',
+        `sudoers edited through sudo by "${user}"`,
+        { command },
+      );
+    }
+    if (SHELL_NAMES.has(name) && (parsed.runAs ?? 'root') === 'root') {
+      return this.emit(
+        parsed,
+        atMs,
+        'suspicious',
+        'auth-sudo-root-shell',
+        `"${user}" opened a root shell through sudo`,
+        { command },
+      );
+    }
+    if (!this.config.authAllowedSudoUsers.includes(user)) {
+      return this.emit(
+        parsed,
+        atMs,
+        'suspicious',
+        'auth-sudo-unexpected-user',
+        `sudo used by "${user}", who is not in the allowed list`,
+        { command },
+      );
+    }
+    return NONE;
+  }
+
+  private observeSudoFailure(parsed: ParsedOsAuthLine, atMs: number): HostAuthObservation {
+    const user = parsed.user ?? 'unknown';
+    const windowStart = atMs - this.config.authSudoFailureWindowMs;
+    const recent = (this.sudoFailures.get(user) ?? []).filter((t) => t >= windowStart);
+    for (let i = 0; i < (parsed.failureCount ?? 1); i += 1) recent.push(atMs);
+    this.sudoFailures.set(user, recent);
+    if (this.sudoFailures.size > MAX_DEDUPE_ENTRIES) this.sudoFailures.clear();
+    if (recent.length < this.config.authSudoFailureThreshold) return NONE;
+    return this.emit(
+      parsed,
+      atMs,
+      'suspicious',
+      'auth-sudo-failure-burst',
+      `${recent.length} sudo authentication failures by "${user}" within ${this.config.authSudoFailureWindowMs}ms`,
+      { failures: recent.length, windowMs: this.config.authSudoFailureWindowMs },
+    );
+  }
+
+  private observeRootSession(parsed: ParsedOsAuthLine, atMs: number): HostAuthObservation {
+    this.counters.sudoSessions += 1;
+    const invoker = parsed.user ?? 'unknown';
+    if (invoker === 'root' || this.config.authAllowedSudoUsers.includes(invoker)) return NONE;
+    return this.emit(
+      parsed,
+      atMs,
+      'suspicious',
+      'auth-root-session-unexpected',
+      `A root session was opened by "${invoker}", who is not in the allowed list`,
+    );
+  }
+
+  private observeAccountChange(parsed: ParsedOsAuthLine, atMs: number): HostAuthObservation {
+    const target = parsed.target ?? 'unknown';
+    const action = parsed.accountAction ?? 'user-modified';
+    const kinds: Record<string, string> = {
+      'new-user': 'auth-new-user',
+      'new-group': 'auth-new-group',
+      'user-modified': 'auth-user-modified',
+      'group-modified': 'auth-group-modified',
+      'user-deleted': 'auth-user-deleted',
+      'password-changed': 'auth-password-changed',
+      'shell-changed': 'auth-shell-changed',
+    };
+    // `action` is a closed union produced by the parser, never raw input.
+    // eslint-disable-next-line security/detect-object-injection
+    const kind = kinds[action] ?? 'auth-user-modified';
+    return this.emit(
+      parsed,
+      atMs,
+      'suspicious',
+      kind,
+      `${action} "${target}" through ${parsed.programName} on ${parsed.host}`,
+      { target, action },
+      target,
+    );
+  }
+
+  /** Builds the finding unless the same (kind, user, source) already fired inside the dedupe window. */
+  private emit(
+    parsed: ParsedOsAuthLine,
+    atMs: number,
+    severity: DetectorFinding['severity'],
+    kind: string,
+    summary: string,
+    extra: Record<string, unknown> = {},
+    userOverride?: string,
+  ): HostAuthObservation {
+    const user = userOverride ?? parsed.user ?? 'unknown';
+    const source = parsed.sourceIp ?? parsed.host;
+    const key = `${kind}|${user}|${source}`;
+    const last = this.lastEmitted.get(key);
+    if (last !== undefined && atMs - last >= 0 && atMs - last < this.config.authDedupeWindowMs) {
+      return NONE;
+    }
+    this.lastEmitted.set(key, atMs);
+    if (this.lastEmitted.size > MAX_DEDUPE_ENTRIES) this.prune(atMs);
+    return {
+      finding: {
+        severity,
+        kind,
+        source,
+        summary,
+        evidence: {
+          user,
+          sourceIp: parsed.sourceIp,
+          host: parsed.host,
+          program: parsed.programName,
+          ...(parsed.authMethod === undefined ? {} : { authMethod: parsed.authMethod }),
+          ...extra,
+          atMs,
+        },
+      },
+      learnedKey: null,
+    };
+  }
+
+  private prune(atMs: number): void {
+    for (const [key, at] of this.lastEmitted) {
+      if (atMs - at >= this.config.authDedupeWindowMs) this.lastEmitted.delete(key);
+    }
+    if (this.lastEmitted.size > MAX_DEDUPE_ENTRIES) this.lastEmitted.clear();
+  }
+}

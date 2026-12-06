@@ -52,12 +52,29 @@ export interface RedisStatsSnapshot {
   timestamp: Date;
 }
 
+/** One ACL user as seen by `ACL LIST`; password hashes are dropped before this is built. */
+export interface RedisAclUser {
+  name: string;
+  enabled: boolean;
+  /** `nopass`: any client may log in as this user without a password. */
+  noPassword: boolean;
+  /** `+@all` with `~*` or `allkeys`: unrestricted. */
+  unrestricted: boolean;
+}
+
+/** Access-control posture of one Redis instance. */
+export interface RedisPosture {
+  aclUsers: RedisAclUser[];
+}
+
 /** Everything the Redis watcher needs for one evaluation pass. */
 export interface RedisPoll {
   exposure: ExposureCheckResult;
   clientObservations: RedisClientObservation[];
   commandObservations: RedisCommandObservation[];
   stats: RedisStatsSnapshot;
+  /** Absent for sources that cannot read the ACL. */
+  posture?: RedisPosture;
 }
 
 /** Injectable Redis data source. The real implementation talks to Redis; tests inject a fake. */
@@ -89,11 +106,30 @@ export interface MongoOperationObservation {
   timestamp: Date;
 }
 
+/** One Mongo user and the roles it holds (no credentials). */
+export interface MongoUserInfo {
+  name: string;
+  db: string;
+  roles: string[];
+}
+
+/** Authentication posture of one Mongo instance. */
+export interface MongoPosture {
+  /** Instance label used in events. */
+  target: string;
+  /** `null` when the monitoring user may not read the start-up options. */
+  authorizationEnabled: boolean | null;
+  /** `null` when the monitoring user may not list users. */
+  users: MongoUserInfo[] | null;
+}
+
 /** Everything the Mongo watcher needs for one evaluation pass. */
 export interface MongoPoll {
   exposure: ExposureCheckResult;
   connectionObservations: MongoConnectionObservation[];
   operationObservations: MongoOperationObservation[];
+  /** One entry per instance; absent for sources that cannot read it. */
+  posture?: MongoPosture[];
 }
 
 /** Injectable Mongo data source. The real implementation talks to Mongo; tests inject a fake. */

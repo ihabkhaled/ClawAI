@@ -120,3 +120,24 @@ export function loadDbRedisMongoWatcherConfig(): DbRedisMongoWatcherConfig {
     },
   };
 }
+
+export interface DbTargetsConfig {
+  /** `WATCHDOG_REDIS_URL`: `redis://watchdog_monitor:<password>@redis:6379` (ACL user, no key access). */
+  redisUrl: string | null;
+  /** `WATCHDOG_MONGO_TARGETS_URL`: comma-separated mongodb:// URLs of `clusterMonitor` users. */
+  mongoUrls: string[];
+}
+
+/** Reads where the Redis and Mongo monitoring users connect; unset means "not configured". */
+export function loadDbTargetsConfig(
+  env: Record<string, string | undefined> = process.env,
+): DbTargetsConfig {
+  const redisUrl = (env['WATCHDOG_REDIS_URL'] ?? '').trim();
+  return {
+    redisUrl: redisUrl === '' ? null : redisUrl,
+    mongoUrls: (env['WATCHDOG_MONGO_TARGETS_URL'] ?? '')
+      .split(',')
+      .map((entry) => entry.trim())
+      .filter(Boolean),
+  };
+}

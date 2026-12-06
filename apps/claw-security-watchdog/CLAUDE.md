@@ -6,7 +6,7 @@ Watches the production host (server logs, network, nginx, containers, MCP, Postg
 TLS certs, known vulnerabilities), runs AI models to analyze and safely verify suspicious events,
 and alerts an admin via dashboard + email. Full contract and env vars: [`README.md`](README.md).
 
-**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/:id/ack,heartbeats,actions}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
+**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/:id/ack,heartbeats,heartbeats/history,events,insights,actions}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
 
 **This is not a NestJS service** — unlike every other `apps/claw-*-service`, it has no DI
 container. Each watcher is a plain module under `src/watchers/<domain>/index.ts` exporting a
@@ -83,3 +83,19 @@ email on every restart (found on production 2026-12-06).
 
 The log watcher's admin-route detector flags a 401/403 under `WATCHDOG_ADMIN_ROUTE_PREFIXES`, except under
 `WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES` (default `/api/v1/users/me`): a signed-out browser pinging its own routes is not an attack.
+
+## Host collector, explorer and fail2ban (ADR-276)
+
+- The network, container, host and fail2ban watchers read `docker.json`, `network.json`, `fail2ban.json`, `host.json` and
+  `fail2ban-events.jsonl` from `WATCHDOG_HOST_COLLECTOR_DIR` (default `/host-collector`, read-only), written by the root
+  `claw-watchdog-collector.service` (`infra/host/`). Never add the docker socket or a host tool to this container. A stale or missing
+  snapshot is an idle reason (`host-collector-stale` / `host-collector-missing`), never "all fine".
+- fail2ban acts, this service records: a ban or unban is an event (`fail2ban-ban` / `fail2ban-unban`, domain `network`) plus an actions
+  row (`actionSource: 'fail2ban'`). It never bans on its own.
+- Severity classes (low, medium, high, critical) are derived by `src/explorer/classify-severity.ts` and mirrored in
+  `severity-expression.ts`; change both together, the parity test fails otherwise. Search is Mongo-powered (no Elasticsearch).
+- Database watchers use read-only identities (`WATCHDOG_POSTGRES_URL`, `WATCHDOG_REDIS_URL`, `WATCHDOG_MONGO_TARGETS_URL`); the MCP
+  watcher polls `WATCHDOG_MCP_FEED_URL` (plugin-service, metadata only). Heartbeat domains are twelve: the ten dashboard domains plus
+  `fail2ban` and `host`.
+- Admin-route exemption (`WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES`) applies to a 401 only, on a path-segment boundary, never to a path with
+  dot segments, doubled or encoded slashes or backslashes.

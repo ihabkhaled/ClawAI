@@ -24,16 +24,19 @@ no Docker socket, auto-action off. What runs and what is idle:
 
 - **Live:** its own Mongo, the retention job, the combined HTTP server and `GET /health/heartbeat`, alerting findings and
   the email digest (when `CONTACT_EMAIL_ENABLED=true`).
-- **Idle (built, no real input yet):** the log, nginx and network watchers (no log files, `auth.log` or `fail2ban-client`
-  inside the container), the container watcher (no `docker` CLI or socket; granting one is root-equivalent and needs an
-  ADR), and the Postgres, Redis and Mongo watchers (in-memory data sources, no connections wired).
+- **Fed by the host (ADR-276):** the network, container, host-health and fail2ban watchers read snapshots written every 15 s by
+  `claw-watchdog-collector.service` (read-only mount `/host-collector`). Without a fresh snapshot they say `host-collector-missing`
+  or `host-collector-stale`, never "all fine".
+- **Needs credentials:** the Postgres, Redis and Mongo watchers read through read-only identities provisioned by
+  `infra/watchdog-db-provision/provision.sh`; the MCP watcher polls plugin-service's metadata-only activity feed. Unset = idle
+  `source-not-configured` / `feed-not-wired`, said on the dashboard.
 - **Dashboard:** `/admin/security/watchdog` reaches the service through one nginx path, `/api/v1/admin/watchdog/*`
-  (ADR-274 amendment). The service verifies the admin JWT and serves `GET alerts`, `POST alerts/:id/ack`, `GET heartbeats`
-  (last event per domain, from `watchdog_events`) and `GET actions` (the auto-action audit log). Idle watchers have no
+  (ADR-274 amendment). The service verifies the admin JWT and serves `GET alerts`, `POST alerts/:id/ack`, `GET heartbeats`,
+  `GET heartbeats/history`, `GET events`, `GET insights` (search, filters, pagination, facets, classes: [explorer API](watchdog-explorer-api.md)) and `GET actions` (the auto-action audit log and fail2ban bans). Idle watchers have no
   events, so they read as never reported. Each call also checks the session live: auth-service's internal
   `GET /api/v1/internal/sessions/:id/state` says whether it was revoked or its password change is still pending, and the
   routes answer 401, 403 or 503 (fails closed). The container sets `NODE_EXTRA_CA_CERTS` so that call verifies TLS.
-  nginx matches exactly those four endpoints, and the service itself refuses any raw path containing `..`, a backslash or an
+  nginx matches exactly those endpoints, and the service itself refuses any raw path containing `..`, a backslash or an
   encoded dot, slash or backslash (`isPathEscapeAttempt` in `src/http/server.ts`), so a routed path cannot be walked to
   `/health/heartbeat` or `/watchdog/admin/*`.
 
@@ -50,7 +53,7 @@ it queues in memory and persists to `watchdog_events` in the background, retryin
 briefly down.
 
 Shipped watcher domains: `log`, `network`, `nginx`, `container`, `mcp`, `db-postgres`,
-`db-redis-mongo`, `cert-vuln`.
+`db-redis-mongo`, `cert-vuln`, `fail2ban`, `host`.
 
 Cross-cutting jobs that are **not** per-domain watchers, started directly by `src/main.ts`
 alongside the watcher loop:

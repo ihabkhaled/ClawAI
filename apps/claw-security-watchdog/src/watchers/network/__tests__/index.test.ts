@@ -1,137 +1,243 @@
+/* eslint-disable security/detect-non-literal-fs-filename -- fixtures are written under the test's own temp directory. */
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  getWatcherSnapshot,
+  resetWatcherHeartbeatRegistry,
+} from '../../../self-protection/watcher-reporter';
 import type { WatchdogEvent } from '../../../shared/event-bus';
 import { runNetworkCheckOnce, start, stop } from '../index';
-import type { CommandRunner } from '../types';
 
-const PORT_OUTPUT = (extraPort?: number): string =>
-  [
-    'State Recv-Q Send-Q Local Address:Port Peer Address:Port',
-    'LISTEN 0 128 0.0.0.0:22 0.0.0.0:*',
-    'LISTEN 0 128 0.0.0.0:80 0.0.0.0:*',
-    'LISTEN 0 128 0.0.0.0:443 0.0.0.0:*',
-    ...(extraPort ? [`LISTEN 0 128 0.0.0.0:${extraPort} 0.0.0.0:*`] : []),
-  ].join('\n');
+const NOW = Date.parse('2026-12-06T12:00:00.000Z');
+const FRESH = '2026-12-06T11:59:50.000Z';
 
-const F2B_STATUS = ['Status', '`- Jail list:\tclaw-nginx-scan'].join('\n');
-
-const f2bJailStatus = (totalBanned: number): string =>
-  [
-    'Status for the jail: claw-nginx-scan',
-    '|- Filter',
-    '|  |- Currently failed:\t0',
-    '|  |- Total failed:\t0',
-    '`- Actions',
-    '   |- Currently banned:\t0',
-    `   |- Total banned:\t${totalBanned}`,
-    '   `- Banned IP list:\t',
-  ].join('\n');
-
-const EMPTY_SS = 'State Recv-Q Send-Q Local Address:Port Peer Address:Port';
-
-function makeRunner(options: { extraPort?: number; totalBanned: number }): CommandRunner {
-  return vi.fn(async (command: string, args: readonly string[]) => {
-    if (command === 'ss' && args[0] === '-ltn') {
-      return { stdout: PORT_OUTPUT(options.extraPort), stderr: '', exitCode: 0 };
-    }
-    if (command === 'fail2ban-client' && args.length === 1) {
-      return { stdout: F2B_STATUS, stderr: '', exitCode: 0 };
-    }
-    if (command === 'fail2ban-client') {
-      return { stdout: f2bJailStatus(options.totalBanned), stderr: '', exitCode: 0 };
-    }
-    if (command === 'docker') {
-      return { stdout: EMPTY_SS, stderr: '', exitCode: 0 };
-    }
-    throw new Error(`unexpected command: ${command} ${args.join(' ')}`);
-  });
+interface Fixture {
+  listening?: Array<{ proto: string; localAddress: string; port: number }>;
+  outbound?: Array<Record<string, unknown>>;
+  totalBanned?: number;
 }
 
+let dir = '';
+
+async function writeSnapshots(fixture: Fixture, collectedAt = FRESH): Promise<void> {
+  await writeFile(
+    path.join(dir, 'network.json'),
+    JSON.stringify({
+      collectedAt,
+      collectorVersion: '1.0.0',
+      listening: fixture.listening ?? [
+        { proto: 'tcp', localAddress: '0.0.0.0', port: 22 },
+        { proto: 'tcp', localAddress: '::', port: 443 },
+      ],
+      establishedCount: 1,
+      outbound: fixture.outbound ?? [],
+    }),
+  );
+  await writeFile(
+    path.join(dir, 'fail2ban.json'),
+    JSON.stringify({
+      collectedAt,
+      collectorVersion: '1.0.0',
+      jails: [
+        {
+          name: 'claw-nginx-scan',
+          currentlyFailed: 0,
+          totalFailed: 0,
+          currentlyBanned: 0,
+          totalBanned: fixture.totalBanned ?? 0,
+          bannedIPs: [],
+        },
+      ],
+    }),
+  );
+}
+
+function heartbeat(): { state: string; reason: string | null } | undefined {
+  return getWatcherSnapshot().find((row) => row.name === 'network');
+}
+
+async function check(
+  publish: (event: WatchdogEvent) => void,
+  config: { banSpikeThreshold?: number; monitoredContainers?: string[] } = {},
+): Promise<void> {
+  await runNetworkCheckOnce({ collectorDir: dir, now: () => NOW, publish, config });
+}
+
+beforeEach(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), 'net-collector-'));
+  resetWatcherHeartbeatRegistry();
+  stop();
+});
+
+afterEach(async () => {
+  stop();
+  await rm(dir, { recursive: true, force: true });
+});
+
 describe('runNetworkCheckOnce', () => {
-  afterEach(() => {
-    stop();
+  it('is active and silent when ports are expected and nothing is anomalous', async () => {
+    await writeSnapshots({});
+    const publish = vi.fn<(event: WatchdogEvent) => void>();
+    await check(publish);
+    expect(publish).not.toHaveBeenCalled();
+    expect(heartbeat()).toMatchObject({ state: 'active', reason: null });
   });
 
-  it('publishes a suspicious event for a port outside the allow-list', async () => {
+  it('flags a public port outside the allow-list but not a loopback one nor a udp one', async () => {
+    await writeSnapshots({
+      listening: [
+        { proto: 'tcp', localAddress: '0.0.0.0', port: 2224 },
+        { proto: 'tcp', localAddress: '127.0.0.54', port: 53 },
+        { proto: 'udp', localAddress: '0.0.0.0', port: 5353 },
+      ],
+    });
     const publish = vi.fn<(event: WatchdogEvent) => void>();
-    await runNetworkCheckOnce({ run: makeRunner({ extraPort: 3000, totalBanned: 0 }), publish });
-
-    const portEvent = publish.mock.calls
-      .map(([event]) => event)
-      .find((event) => event.source.endsWith('/port-scanner'));
-    expect(portEvent).toMatchObject({ domain: 'network', severity: 'suspicious' });
-    expect(portEvent?.summary).toContain('3000');
-    expect(portEvent?.rawEvidence).toEqual({ port: 3000 });
-    expect(typeof portEvent?.detectedAt).toBe('string');
+    await check(publish);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0]?.[0]).toMatchObject({
+      domain: 'network',
+      severity: 'suspicious',
+      summary: 'Unexpected open port 2224',
+      rawEvidence: { port: 2224 },
+    });
   });
 
-  it('publishes nothing for ports when every open port is expected', async () => {
+  it('reports a standing open port once, then again only after six hours', async () => {
+    await writeSnapshots({ listening: [{ proto: 'tcp', localAddress: '0.0.0.0', port: 2999 }] });
     const publish = vi.fn<(event: WatchdogEvent) => void>();
-    await runNetworkCheckOnce({ run: makeRunner({ totalBanned: 0 }), publish });
-    expect(publish.mock.calls.some(([event]) => event.source.endsWith('/port-scanner'))).toBe(
-      false,
+    const start = NOW;
+    const portEvents = (): number =>
+      publish.mock.calls.filter(([e]) => e.summary === 'Unexpected open port 2999').length;
+    await runNetworkCheckOnce({ collectorDir: dir, publish, now: () => start });
+    await runNetworkCheckOnce({ collectorDir: dir, publish, now: () => start + 30_000 });
+    expect(portEvents()).toBe(1);
+    const later = start + 6 * 3_600_000 + 1;
+    await writeSnapshots(
+      { listening: [{ proto: 'tcp', localAddress: '0.0.0.0', port: 2999 }] },
+      new Date(later).toISOString(),
     );
+    await runNetworkCheckOnce({ collectorDir: dir, publish, now: () => later });
+    expect(portEvents()).toBe(2);
   });
 
-  it('publishes a confirmed-threat ban-spike event once the delta across checks clears the threshold', async () => {
+  it('publishes a confirmed-threat ban spike when totalBanned jumps across two snapshots', async () => {
     const publish = vi.fn<(event: WatchdogEvent) => void>();
-    await runNetworkCheckOnce({
-      run: makeRunner({ totalBanned: 5 }),
-      publish,
-      config: { banSpikeThreshold: 10 },
+    await writeSnapshots({ totalBanned: 5 });
+    await check(publish, { banSpikeThreshold: 10 });
+    await writeSnapshots({ totalBanned: 20 });
+    await check(publish, { banSpikeThreshold: 10 });
+    const spike = publish.mock.calls.map(([e]) => e).find((e) => e.source.endsWith('/fail2ban'));
+    expect(spike).toMatchObject({ severity: 'confirmed-threat' });
+    expect(spike?.rawEvidence).toEqual({
+      kind: 'fail2ban-ban-spike',
+      totalDelta: 15,
+      byJail: { 'claw-nginx-scan': 15 },
     });
-    publish.mockClear();
-    await runNetworkCheckOnce({
-      run: makeRunner({ totalBanned: 20 }),
-      publish,
-      config: { banSpikeThreshold: 10 },
-    });
-
-    const spikeEvent = publish.mock.calls
-      .map(([event]) => event)
-      .find((event) => event.source.endsWith('/fail2ban'));
-    expect(spikeEvent).toMatchObject({ domain: 'network', severity: 'confirmed-threat' });
-    expect(spikeEvent?.rawEvidence).toEqual({ totalDelta: 15, byJail: { 'claw-nginx-scan': 15 } });
   });
 
-  it('publishes a suspicious outbound-anomaly event for a connection from an internal-only container', async () => {
-    const run: CommandRunner = vi.fn(async (command: string, args: readonly string[]) => {
-      if (command === 'ss') return { stdout: PORT_OUTPUT(), stderr: '', exitCode: 0 };
-      if (command === 'fail2ban-client' && args.length === 1)
-        return { stdout: F2B_STATUS, stderr: '', exitCode: 0 };
-      if (command === 'fail2ban-client')
-        return { stdout: f2bJailStatus(0), stderr: '', exitCode: 0 };
-      if (command === 'docker' && args[1] === 'claw-memory-service') {
-        return {
-          stdout: [
-            'State Recv-Q Send-Q Local Address:Port Peer Address:Port',
-            'ESTAB 0 0 172.19.0.5:1 93.184.216.34:443',
-          ].join('\n'),
-          stderr: '',
-          exitCode: 0,
-        };
-      }
-      return { stdout: EMPTY_SS, stderr: '', exitCode: 0 };
+  it('flags a monitored container talking to the internet, ignores host processes and allowed rows', async () => {
+    await writeSnapshots({
+      outbound: [
+        {
+          remoteAddress: '93.184.216.34',
+          remotePort: 443,
+          process: 'claw-memory-service',
+          container: 'claw-memory-service',
+        },
+        { remoteAddress: '93.184.216.34', remotePort: 443, process: 'curl' },
+        {
+          remoteAddress: '10.0.0.4',
+          remotePort: 5432,
+          process: 'x',
+          container: 'claw-memory-service',
+        },
+        {
+          remoteAddress: '93.184.216.34',
+          remotePort: 443,
+          process: 'other',
+          container: 'unmonitored',
+        },
+      ],
     });
-
     const publish = vi.fn<(event: WatchdogEvent) => void>();
-    await runNetworkCheckOnce({
-      run,
-      publish,
-      config: { monitoredContainers: ['claw-memory-service'] },
-    });
-
-    const outboundEvent = publish.mock.calls
-      .map(([event]) => event)
-      .find((event) => event.source.endsWith('/outbound-monitor'));
-    expect(outboundEvent).toMatchObject({ domain: 'network', severity: 'suspicious' });
-    expect(outboundEvent?.summary).toContain('claw-memory-service');
-    expect(outboundEvent?.rawEvidence).toEqual({
+    await check(publish, { monitoredContainers: ['claw-memory-service'] });
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0]?.[0].rawEvidence).toEqual({
+      kind: 'unexpected-outbound',
       containerName: 'claw-memory-service',
       remoteAddress: '93.184.216.34',
       remotePort: 443,
       protocol: 'tcp',
     });
+  });
+
+  it('goes idle host-collector-missing when the directory or files are absent, and reads nothing', async () => {
+    const publish = vi.fn<(event: WatchdogEvent) => void>();
+    await runNetworkCheckOnce({ collectorDir: path.join(dir, 'nope'), now: () => NOW, publish });
+    expect(publish).not.toHaveBeenCalled();
+    expect(heartbeat()).toMatchObject({ state: 'idle', reason: 'host-collector-missing' });
+  });
+
+  it('goes idle host-collector-stale for a snapshot older than 120 s, even with an alarming port in it', async () => {
+    await writeSnapshots(
+      { listening: [{ proto: 'tcp', localAddress: '0.0.0.0', port: 6379 }] },
+      '2026-12-06T11:50:00.000Z',
+    );
+    const publish = vi.fn<(event: WatchdogEvent) => void>();
+    await check(publish);
+    expect(publish).not.toHaveBeenCalled();
+    expect(heartbeat()).toMatchObject({ state: 'idle', reason: 'host-collector-stale' });
+  });
+
+  it('goes idle input-unreadable for garbage and still treats a half-good pair honestly', async () => {
+    await writeSnapshots({});
+    await writeFile(path.join(dir, 'network.json'), '{not json');
+    const publish = vi.fn<(event: WatchdogEvent) => void>();
+    await check(publish);
+    expect(heartbeat()).toMatchObject({ state: 'idle', reason: 'input-unreadable:network.json' });
+
+    await writeSnapshots({});
+    await writeFile(
+      path.join(dir, 'fail2ban.json'),
+      JSON.stringify({ collectedAt: FRESH, jails: 'x' }),
+    );
+    await check(publish);
+    expect(heartbeat()).toMatchObject({ state: 'idle', reason: 'input-unreadable:fail2ban.json' });
+  });
+
+  it('keeps scanning ports when only fail2ban.json is stale, but reports the gap', async () => {
+    await writeSnapshots({ listening: [{ proto: 'tcp', localAddress: '0.0.0.0', port: 3000 }] });
+    await writeFile(
+      path.join(dir, 'fail2ban.json'),
+      JSON.stringify({ collectedAt: '2026-12-06T11:00:00.000Z', jails: [] }),
+    );
+    const publish = vi.fn<(event: WatchdogEvent) => void>();
+    await check(publish);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(heartbeat()).toMatchObject({ state: 'idle', reason: 'host-collector-stale' });
+  });
+
+  it('drops malformed rows instead of throwing', async () => {
+    await writeFile(
+      path.join(dir, 'network.json'),
+      JSON.stringify({
+        collectedAt: FRESH,
+        listening: [null, 5, { proto: 'tcp' }, { proto: 'tcp', localAddress: 1, port: 'x' }],
+        outbound: 'no',
+      }),
+    );
+    await writeFile(
+      path.join(dir, 'fail2ban.json'),
+      JSON.stringify({ collectedAt: FRESH, jails: [null, { name: 1 }] }),
+    );
+    const publish = vi.fn<(event: WatchdogEvent) => void>();
+    await check(publish);
+    expect(publish).not.toHaveBeenCalled();
+    expect(heartbeat()).toMatchObject({ state: 'active' });
   });
 });
 
@@ -139,39 +245,17 @@ describe('start/stop', () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
-
   afterEach(() => {
     stop();
     vi.useRealTimers();
   });
 
-  it('runs a check on every interval and stop() cancels further checks', async () => {
-    const run = makeRunner({ totalBanned: 0 });
-    const publish = vi.fn<(event: WatchdogEvent) => void>();
-
-    start({ config: { intervalMs: 1000 }, run, publish });
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(run).toHaveBeenCalled();
-
-    const callsBeforeStop = (run as unknown as { mock: { calls: unknown[][] } }).mock.calls.length;
+  it('stop() is safe when not running and start() twice does not stack timers', () => {
     stop();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect((run as unknown as { mock: { calls: unknown[][] } }).mock.calls.length).toBe(
-      callsBeforeStop,
-    );
-  });
-
-  it('calling start() twice restarts rather than stacking a second interval', async () => {
-    const run = makeRunner({ totalBanned: 0 });
-    const publish = vi.fn<(event: WatchdogEvent) => void>();
-
-    start({ config: { intervalMs: 1000 }, run, publish });
-    start({ config: { intervalMs: 1000 }, run, publish }); // must stop() the first run, not add a second timer
-    await vi.advanceTimersByTimeAsync(1000);
-
-    // One check cycle: 1 `ss` call + 1 `fail2ban-client status` + 1 per-jail status (one jail in
-    // F2B_STATUS) + 1 `docker exec` per default monitored container (8) = 11. A phantom second
-    // interval would double this.
-    expect((run as unknown as { mock: { calls: unknown[][] } }).mock.calls.length).toBe(11);
+    start({ config: { intervalMs: 1000 }, collectorDir: dir });
+    start({ config: { intervalMs: 1000 }, collectorDir: dir });
+    expect(vi.getTimerCount()).toBe(1);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

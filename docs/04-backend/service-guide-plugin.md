@@ -454,3 +454,11 @@ the loop is a safeguard.
 
 A resolved address in `2002::/16` is refused even when the IPv4 address inside it is public, matching the other
 outbound guards. Before this only a non-public embedded address was refused.
+
+## The activity feed for the security watchdog (2026-12-06)
+
+`GET /api/v1/internal/plugins/activity-feed` (service token only, never routed by nginx) returns plugin and MCP
+activity as metadata for `claw-security-watchdog`: server registrations, invocations and refusals, with the user id
+hashed and no arguments or results. The watchdog polls it with a persisted cursor; an unreachable feed makes its MCP
+watcher idle with `feed-unreachable`. Code: `src/modules/activity-feed/`. Contract and detectors:
+[watchdog MCP feed](../08-runtime-devops/watchdog-mcp-feed.md).

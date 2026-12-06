@@ -3789,6 +3789,11 @@
           "source": "apps/claw-plugin-service/src/modules/health/controllers/health.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/internal/plugins/activity-feed",
+          "source": "apps/claw-plugin-service/src/modules/activity-feed/controllers/activity-feed.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/internal/plugins/consent-requests/:id/wait",
           "source": "apps/claw-plugin-service/src/modules/consent-requests/controllers/internal-consent-requests.controller.ts"
@@ -14106,7 +14111,7 @@
       },
       "claw-plugin-service": {
         "runner": "vitest",
-        "testFiles": 98
+        "testFiles": 99
       },
       "claw-research-service": {
         "runner": "vitest",
@@ -14118,7 +14123,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 95
+        "testFiles": 109
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -15036,7 +15041,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 66,
-    "endpointCount": 1108,
+    "endpointCount": 1109,
     "envVarCount": 426,
     "eventCount": 193,
     "frontendRouteCount": 205,
@@ -15048,7 +15053,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4057,
+    "totalTestFiles": 4072,
     "workspaceCount": 30
   }
 }

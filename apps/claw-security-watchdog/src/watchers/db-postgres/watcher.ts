@@ -16,6 +16,12 @@ import {
   trackWindowedEvent,
 } from './detectors';
 import {
+  DEFAULT_POSTURE_THRESHOLDS,
+  emptyPostureMemory,
+  evaluatePosture,
+  type PostureMemory,
+} from './posture';
+import {
   matchInjectionShapedQuery,
   matchSensitiveIdentifiers,
   severityForInjectionMatches,
@@ -25,6 +31,7 @@ import type {
   ConnectionSpikeThresholds,
   PgAuthFailureEvent,
   PgQueryEvent,
+  PosturePostgresThresholds,
   PostgresMetadataDataSource,
 } from './types';
 
@@ -35,6 +42,7 @@ export interface DbPostgresWatcherOptions {
   intervalMs?: number;
   connectionSpikeThresholds?: ConnectionSpikeThresholds;
   authFailureThresholds?: AuthFailureThresholds;
+  postureThresholds?: PosturePostgresThresholds;
   /** Override for tests; defaults to reading the admin flag in `./config`. */
   isRowLevelFlaggingEnabled?: () => boolean;
   /** Override for tests. */
@@ -64,6 +72,7 @@ export class DbPostgresWatcher {
   private readonly connectionHistoryByDatabase = new Map<string, number[]>();
   private readonly authFailureHistoryByKey = new Map<string, Date[]>();
   private readonly lastAuthAlertAtByKey = new Map<string, number>();
+  private readonly postureMemoryByTarget = new Map<string, PostureMemory>();
 
   constructor(private readonly options: DbPostgresWatcherOptions) {}
 
@@ -89,20 +98,63 @@ export class DbPostgresWatcher {
 
   /** Runs one detection pass. Exposed (not private) so tests can drive it deterministically. */
   async tick(): Promise<void> {
+    await Promise.all([
+      this.guarded(() => this.checkConnectionSpikes()),
+      this.guarded(() => this.checkAuthFailures()),
+      this.guarded(() => this.checkQueryEvents()),
+      this.guarded(() => this.checkPosture()),
+    ]);
+    this.reportHeartbeat();
+  }
+
+  /** One failing check must never stop the others or surface as an unhandled rejection. */
+  private async guarded(check: () => Promise<void>): Promise<void> {
+    try {
+      await check();
+    } catch {
+      // The data source records which target failed; `reportHeartbeat` names it.
+    }
+  }
+
+  private reportHeartbeat(): void {
     if (this.options.dataSource instanceof NullPostgresMetadataDataSource) {
       reportWatcherIdle(
         'db-postgres',
         'source-not-configured',
         'No Postgres metadata source is configured, so nothing is read.',
       );
-    } else {
-      reportWatcherActive('db-postgres', 'Reading Postgres metadata.');
+      return;
     }
-    await Promise.all([
-      this.checkConnectionSpikes(),
-      this.checkAuthFailures(),
-      this.checkQueryEvents(),
-    ]);
+    const unreadable = this.options.dataSource.unreadableTargets?.() ?? [];
+    if (unreadable.length > 0) {
+      reportWatcherIdle(
+        'db-postgres',
+        'input-unreadable:postgres',
+        `Cannot read ${unreadable.length} Postgres instance(s): ${unreadable.join('; ')}`.slice(
+          0,
+          300,
+        ),
+      );
+      return;
+    }
+    reportWatcherActive('db-postgres', 'Reading Postgres metadata.');
+  }
+
+  private async checkPosture(): Promise<void> {
+    const thresholds = this.options.postureThresholds ?? DEFAULT_POSTURE_THRESHOLDS;
+    const snapshots = (await this.options.dataSource.pollPosture?.()) ?? [];
+    for (const snapshot of snapshots) {
+      const memory = this.postureMemoryByTarget.get(snapshot.target) ?? emptyPostureMemory();
+      this.postureMemoryByTarget.set(snapshot.target, memory);
+      for (const finding of evaluatePosture(snapshot, memory, thresholds)) {
+        this.emit({
+          severity: finding.severity,
+          source: `db-postgres:${snapshot.target}`,
+          summary: finding.summary,
+          rawEvidence: { kind: finding.kind, ...finding.evidence },
+        });
+      }
+    }
   }
 
   private now(): Date {

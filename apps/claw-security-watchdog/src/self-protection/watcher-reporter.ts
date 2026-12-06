@@ -13,6 +13,8 @@ export type WatcherIdleReason =
   | 'feed-not-wired'
   | 'source-not-configured'
   | 'host-collector-missing'
+  | 'host-collector-stale'
+  | 'feed-unreachable'
   | `input-missing:${string}`
   | `input-unreadable:${string}`;
 

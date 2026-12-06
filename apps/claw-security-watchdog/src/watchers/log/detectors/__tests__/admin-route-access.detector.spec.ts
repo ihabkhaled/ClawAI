@@ -41,4 +41,33 @@ describe('detectUnexpectedAdminAccess', () => {
       detectUnexpectedAdminAccess(accessLine('/api/v1/users/other', 403)!, config),
     ).not.toBeNull();
   });
+
+  it('keeps flagging a 403 under an exempt prefix', () => {
+    expect(
+      detectUnexpectedAdminAccess(accessLine('/api/v1/users/me/heartbeat', 403)!, config),
+    ).not.toBeNull();
+  });
+
+  it('exempts only on a segment boundary', () => {
+    expect(
+      detectUnexpectedAdminAccess(accessLine('/api/v1/users/medical', 401)!, config),
+    ).not.toBeNull();
+  });
+
+  it('never exempts a path with dot segments, doubled or encoded slashes', () => {
+    for (const path of [
+      '/api/v1/users/me/../admin',
+      '/api/v1/users/me/%2e%2e/admin',
+      '/api/v1/users/me%2f..%2fadmin',
+      '/api/v1/users/me//x',
+    ]) {
+      expect(detectUnexpectedAdminAccess(accessLine(path, 401)!, config)).not.toBeNull();
+    }
+  });
+
+  it('exempts a plain path with a query string', () => {
+    expect(
+      detectUnexpectedAdminAccess(accessLine('/api/v1/users/me/heartbeat?x=1', 401)!, config),
+    ).toBeNull();
+  });
 });

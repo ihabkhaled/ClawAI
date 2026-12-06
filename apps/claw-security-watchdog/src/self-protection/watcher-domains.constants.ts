@@ -5,9 +5,8 @@
  * watcher's one heartbeat and status fan out to every domain it owns. This is the single place
  * that mapping lives.
  */
-import type { WatchdogDomain } from '../shared/event-bus';
 
-export const WATCHER_DOMAINS: Readonly<Record<string, readonly WatchdogDomain[]>> = {
+export const WATCHER_DOMAINS: Readonly<Record<string, readonly string[]>> = {
   container: ['container'],
   'db-postgres': ['db-postgres'],
   'db-redis-mongo': ['db-redis', 'db-mongo'],
@@ -16,10 +15,12 @@ export const WATCHER_DOMAINS: Readonly<Record<string, readonly WatchdogDomain[]>
   nginx: ['nginx'],
   'cert-vuln': ['cert', 'vuln'],
   mcp: ['mcp'],
+  fail2ban: ['fail2ban'],
+  host: ['host'],
 };
 
 /** Every dashboard domain, in the order the dashboard lists them. */
-export const DASHBOARD_DOMAINS: readonly WatchdogDomain[] = [
+export const DASHBOARD_DOMAINS: readonly string[] = [
   'container',
   'db-postgres',
   'db-redis',
@@ -30,6 +31,8 @@ export const DASHBOARD_DOMAINS: readonly WatchdogDomain[] = [
   'cert',
   'vuln',
   'mcp',
+  'fail2ban',
+  'host',
 ];
 
 /** A watcher this module does not know maps to a domain named after itself. */

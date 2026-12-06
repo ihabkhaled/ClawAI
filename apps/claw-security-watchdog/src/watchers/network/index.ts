@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent, type WatchdogDomain, type WatchdogEvent } from '../../shared/event-bus';
-import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
+import { reportWatcherActive } from '../../self-protection/watcher-reporter';
 import { logger } from '../../shared/logger';
 
 import { ALLOWED_EGRESS_SERVICES } from './allowed-egress.config';
-import { createDefaultCommandRunner } from './command-runner';
+import {
+  loadHostCollectorDir,
+  readCollectorFile,
+  reportCollectorProblem,
+  type CollectorReadResult,
+} from './collector-reader';
 import { loadNetworkWatcherConfig, type NetworkWatcherConfig } from './config';
 import {
   type BanCounts,
@@ -15,10 +20,11 @@ import {
   toBanCounts,
 } from './detectors';
 import { EXPECTED_OPEN_PORTS } from './expected-ports.config';
-import { getAllJailStatuses } from './fail2ban-client';
-import { listContainerOutboundConnections } from './outbound-monitor';
-import { scanListeningPorts } from './port-scanner';
-import type { CommandRunner } from './types';
+import {
+  getPubliclyListeningPorts,
+  parseFail2banSnapshot,
+  parseNetworkSnapshot,
+} from './snapshot-parsers';
 
 const WATCHDOG_DOMAIN: WatchdogDomain = 'network';
 const WATCHDOG_SOURCE_PREFIX = 'claw-security-watchdog/watchers/network';
@@ -26,8 +32,10 @@ const WATCHDOG_SOURCE_PREFIX = 'claw-security-watchdog/watchers/network';
 export interface NetworkWatcherOptions {
   /** Overrides on top of `loadNetworkWatcherConfig()`. */
   config?: Partial<NetworkWatcherConfig>;
-  /** Injected for tests; defaults to a real shell-out runner. */
-  run?: CommandRunner;
+  /** Host collector directory; defaults to `WATCHDOG_HOST_COLLECTOR_DIR` or `/host-collector`. */
+  collectorDir?: string;
+  /** Clock for the staleness check. Test hook. */
+  now?: () => number;
   /** Overridable allow-list; defaults to `EXPECTED_OPEN_PORTS` (expected-ports.config.ts). */
   expectedPorts?: readonly number[];
   /** Overrides how a finding is published. Defaults to `emitWatchdogEvent`. Test hook. */
@@ -40,10 +48,26 @@ interface RunningWatcher {
   checking: boolean;
 }
 
-const watcherState: { running: RunningWatcher | null; previousBanCounts: BanCounts | undefined } = {
+/** A standing condition (an open port, an outbound connection) is one event, repeated at most this often while it persists. */
+const REPEAT_REPORT_MS = 6 * 60 * 60 * 1000;
+
+const watcherState: {
+  running: RunningWatcher | null;
+  previousBanCounts: BanCounts | undefined;
+  lastReportedAt: Map<string, number>;
+} = {
   running: null,
   previousBanCounts: undefined,
+  lastReportedAt: new Map<string, number>(),
 };
+
+/** True when this condition has not been reported in the last `REPEAT_REPORT_MS`; records the report. */
+function shouldReport(key: string, nowMs: number): boolean {
+  const last = watcherState.lastReportedAt.get(key);
+  if (last !== undefined && nowMs - last < REPEAT_REPORT_MS) return false;
+  watcherState.lastReportedAt.set(key, nowMs);
+  return true;
+}
 
 function buildEvent(
   source: string,
@@ -62,77 +86,100 @@ function buildEvent(
   };
 }
 
-/** Runs one full network check (ports, fail2ban, outbound) and publishes any resulting events. */
+/**
+ * Runs one network check from the host collector's `network.json` and `fail2ban.json` (the container has no
+ * ss or fail2ban-client). A missing, stale or unreadable snapshot makes the watcher idle with the reason, never
+ * "all fine".
+ */
 export async function runNetworkCheckOnce(options: NetworkWatcherOptions = {}): Promise<void> {
   const config = { ...loadNetworkWatcherConfig(), ...options.config };
-  const baseRun = options.run ?? createDefaultCommandRunner();
-  const collectorState = { portScanFailed: false };
-  const run: CommandRunner = async (command, args) => {
-    const result = await baseRun(command, args);
-    if (command === 'ss' && result.exitCode !== 0) collectorState.portScanFailed = true;
-    return result;
-  };
+  const dir = options.collectorDir ?? loadHostCollectorDir();
+  const nowMs = (options.now ?? Date.now)();
   const expectedPorts = options.expectedPorts ?? EXPECTED_OPEN_PORTS;
   const publish = options.publish ?? emitWatchdogEvent;
 
-  const openPorts = await scanListeningPorts(run);
-  for (const anomaly of detectUnexpectedPorts(openPorts, expectedPorts)) {
-    publish(
-      buildEvent(
-        `${WATCHDOG_SOURCE_PREFIX}/port-scanner`,
-        'suspicious',
-        `Unexpected open port ${anomaly.port}`,
-        {
-          port: anomaly.port,
-        },
-      ),
-    );
+  const [networkFile, fail2banFile] = await Promise.all([
+    readCollectorFile(dir, 'network.json', nowMs),
+    readCollectorFile(dir, 'fail2ban.json', nowMs),
+  ]);
+  const networkUsable = networkFile.status === 'ok';
+  let fail2banProblem: CollectorReadResult | null =
+    fail2banFile.status === 'ok' ? null : fail2banFile;
+
+  if (networkFile.status === 'ok') {
+    const snapshot = parseNetworkSnapshot(networkFile.data);
+    const openPorts = getPubliclyListeningPorts(snapshot.listening);
+    for (const anomaly of detectUnexpectedPorts(openPorts, expectedPorts)) {
+      if (!shouldReport(`port:${anomaly.port}`, nowMs)) continue;
+      publish(
+        buildEvent(
+          `${WATCHDOG_SOURCE_PREFIX}/port-scanner`,
+          'suspicious',
+          `Unexpected open port ${anomaly.port}`,
+          { kind: 'unexpected-open-port', port: anomaly.port },
+        ),
+      );
+    }
+    for (const connection of detectOutboundAnomalies(
+      snapshot.connections.filter((c) => config.monitoredContainers.includes(c.containerName)),
+      ALLOWED_EGRESS_SERVICES,
+    )) {
+      const key = `out:${connection.containerName}:${connection.remoteAddress}:${connection.remotePort}`;
+      if (!shouldReport(key, nowMs)) continue;
+      publish(
+        buildEvent(
+          `${WATCHDOG_SOURCE_PREFIX}/outbound-monitor`,
+          'suspicious',
+          `Unexpected outbound connection from ${connection.containerName} to ${connection.remoteAddress}:${connection.remotePort}`,
+          {
+            kind: 'unexpected-outbound',
+            containerName: connection.containerName,
+            remoteAddress: connection.remoteAddress,
+            remotePort: connection.remotePort,
+            protocol: connection.protocol,
+          },
+        ),
+      );
+    }
   }
 
-  const jailStatuses = await getAllJailStatuses(run);
-  const currentBanCounts = toBanCounts(jailStatuses);
-  const spike = detectBanSpike(
-    watcherState.previousBanCounts,
-    currentBanCounts,
-    config.banSpikeThreshold,
-  );
-  watcherState.previousBanCounts = currentBanCounts;
-  if (spike) {
-    publish(
-      buildEvent(
-        `${WATCHDOG_SOURCE_PREFIX}/fail2ban`,
-        'confirmed-threat',
-        `fail2ban ban spike: ${spike.totalDelta} new ban(s) across ${Object.keys(spike.byJail).length} jail(s)`,
-        { totalDelta: spike.totalDelta, byJail: spike.byJail },
-      ),
-    );
+  if (fail2banFile.status === 'ok') {
+    const jails = parseFail2banSnapshot(fail2banFile.data);
+    if (jails === null) {
+      fail2banProblem = {
+        status: 'unreadable',
+        fileName: 'fail2ban.json',
+        message: 'fail2ban.json has no jails list.',
+      };
+    } else {
+      const currentBanCounts = toBanCounts(jails);
+      const spike = detectBanSpike(
+        watcherState.previousBanCounts,
+        currentBanCounts,
+        config.banSpikeThreshold,
+      );
+      watcherState.previousBanCounts = currentBanCounts;
+      if (spike) {
+        publish(
+          buildEvent(
+            `${WATCHDOG_SOURCE_PREFIX}/fail2ban`,
+            'confirmed-threat',
+            `fail2ban ban spike: ${spike.totalDelta} new ban(s) across ${Object.keys(spike.byJail).length} jail(s)`,
+            { kind: 'fail2ban-ban-spike', totalDelta: spike.totalDelta, byJail: spike.byJail },
+          ),
+        );
+      }
+    }
   }
 
-  const connections = await listContainerOutboundConnections(run, config.monitoredContainers);
-  if (collectorState.portScanFailed) {
-    reportWatcherIdle(
+  // The first problem wins the heartbeat message; the half that still works keeps running above.
+  if (!networkUsable) reportCollectorProblem('network', networkFile);
+  else if (fail2banProblem) reportCollectorProblem('network', fail2banProblem);
+  else
+    reportWatcherActive(
       'network',
-      'host-collector-missing',
-      'The host tools the network watcher reads (ss, fail2ban) are not available here.',
+      'Reading ports, bans and outbound connections from the host collector.',
     );
-  } else {
-    reportWatcherActive('network', 'Scanning ports, bans and outbound connections.');
-  }
-  for (const connection of detectOutboundAnomalies(connections, ALLOWED_EGRESS_SERVICES)) {
-    publish(
-      buildEvent(
-        `${WATCHDOG_SOURCE_PREFIX}/outbound-monitor`,
-        'suspicious',
-        `Unexpected outbound connection from ${connection.containerName} to ${connection.remoteAddress}:${connection.remotePort}`,
-        {
-          containerName: connection.containerName,
-          remoteAddress: connection.remoteAddress,
-          remotePort: connection.remotePort,
-          protocol: connection.protocol,
-        },
-      ),
-    );
-  }
 }
 
 /**
@@ -145,6 +192,7 @@ export function start(options: NetworkWatcherOptions = {}): void {
 
   const config = { ...loadNetworkWatcherConfig(), ...options.config };
   watcherState.previousBanCounts = undefined;
+  watcherState.lastReportedAt.clear();
 
   const watcher: RunningWatcher = {
     timer: null as unknown as ReturnType<typeof setInterval>,
@@ -176,4 +224,5 @@ export function stop(): void {
   clearInterval(watcherState.running.timer);
   watcherState.running = null;
   watcherState.previousBanCounts = undefined;
+  watcherState.lastReportedAt.clear();
 }
