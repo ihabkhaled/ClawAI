@@ -58,6 +58,21 @@ describe('parseOsAuthLine', () => {
     expect(parsed?.runAs).toBe('root');
   });
 
+  it('takes the first COMMAND= as the command and marks a repeated field ambiguous', () => {
+    const forged = parseOsAuthLine(
+      'Dec  5 13:46:00 prod-host sudo:    ihab : TTY=pts/0 ; PWD=/tmp ; USER=root ; COMMAND=/bin/vi /etc/sudoers ; COMMAND=/bin/ls',
+      REFERENCE_NOW,
+    );
+    expect(forged?.command).toBe('/bin/vi');
+    expect(forged?.touchesSudoers).toBe(true);
+    expect(forged?.ambiguous).toBe(true);
+    const plain = parseOsAuthLine(
+      'Dec  5 13:46:00 prod-host sudo:    ihab : TTY=pts/0 ; PWD=/root ; USER=root ; COMMAND=/bin/ls',
+      REFERENCE_NOW,
+    );
+    expect(plain?.ambiguous).toBe(false);
+  });
+
   it('parses accepted logins of other methods and a su, a crontab and an account line', () => {
     expect(
       parseOsAuthLine(

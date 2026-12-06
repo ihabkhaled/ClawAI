@@ -65,8 +65,10 @@ function parseSyslogTimestamp(value: string, referenceYear: number): Date | null
 
 const FAILED_PASSWORD_RE = /^Failed password for (?:invalid user )?(\S+) from (\S+) port \d+/;
 const ACCEPTED_RE = /^Accepted (\S+) for (\S+) from (\S+) port \d+/;
-const SUDO_COMMAND_RE = /^\s*(\S+)\s*:.*COMMAND=(.*)$/;
+// Non-greedy: the FIRST `COMMAND=` starts the command. A later one can only be text the user typed.
+const SUDO_COMMAND_RE = /^\s*(\S+)\s*:.*?;\s*COMMAND=(.*)$/;
 const SUDO_RUN_AS_RE = /;\s*USER=(\S+)/;
+const SUDO_RUN_AS_ALL_RE = /;\s*USER=/g;
 const SUDO_INCORRECT_RE = /^\s*(\S+)\s*:\s*(\d+) incorrect password attempts?\b/;
 const SUDO_NOT_IN_SUDOERS_RE = /^\s*(\S+)\s*:\s*user NOT in sudoers\b/;
 const SUDO_PAM_FAILURE_RE = /^pam_unix\(sudo:auth\): authentication failure;.*\buser=(\S+)/;
@@ -193,9 +195,16 @@ function parseSshd(base: Base, message: string): ParsedOsAuthLine {
   return other(base, 'sshd');
 }
 
+/**
+ * Fields of a sudo command line. The TTY, PWD and command arguments are typed by the user, so a line may
+ * carry a forged `; USER=` or `COMMAND=` of its own. Such a line is flagged `ambiguous` (the detector
+ * alerts on it), and `/etc/sudoers` is looked for in the whole line, so forged text can only add alerts.
+ */
 function sudoCommandFields(base: Base, match: RegExpExecArray, message: string): ParsedOsAuthLine {
   const args = match[2] ?? '';
   const firstToken = args.trim().split(/\s+/)[0] ?? '';
+  const ambiguous =
+    message.split('COMMAND=').length > 2 || (message.match(SUDO_RUN_AS_ALL_RE) ?? []).length > 1;
   return {
     ...base,
     program: 'sudo',
@@ -204,7 +213,8 @@ function sudoCommandFields(base: Base, match: RegExpExecArray, message: string):
     sourceIp: null,
     runAs: defang(SUDO_RUN_AS_RE.exec(message)?.[1] ?? '') || null,
     command: defang(firstToken, MAX_COMMAND_LENGTH) || null,
-    touchesSudoers: args.includes('/etc/sudoers'),
+    touchesSudoers: message.includes('/etc/sudoers'),
+    ambiguous,
   };
 }
 

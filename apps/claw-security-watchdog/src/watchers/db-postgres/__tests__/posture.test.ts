@@ -49,6 +49,31 @@ describe('normalizeQueryText', () => {
     expect(normalized).not.toContain('secret');
     expect(matchInjectionShapedQuery(normalized)).toContain('always-true-quote');
   });
+
+  it('redacts dollar-quoted strings, tagged or not', () => {
+    expect(normalizeQueryText('SELECT $$top secret$$, $tag$more secret$tag$ FROM t')).toBe(
+      "SELECT '?', '?' FROM t",
+    );
+  });
+
+  it('keeps a backslash-escaped quote inside an E string redacted', () => {
+    const normalized = normalizeQueryText("SELECT E'it\\'s secret' AS a, 'plain' AS b");
+    expect(normalized).not.toContain('secret');
+    expect(normalized).toBe("SELECT E'?' AS a, '?' AS b");
+  });
+
+  it('redacts everything after an unclosed quote or dollar quote', () => {
+    expect(normalizeQueryText("SELECT 1 WHERE name = 'leaks everything after")).toBe(
+      "SELECT $1 WHERE name = '?'",
+    );
+    expect(normalizeQueryText('SELECT $$never closed secret')).toBe("SELECT '?'");
+  });
+
+  it('leaves positional parameters and identifiers containing a dollar alone', () => {
+    expect(normalizeQueryText('SELECT a$b FROM t WHERE id = $1')).toBe(
+      'SELECT a$b FROM t WHERE id = $1',
+    );
+  });
 });
 
 describe('evaluatePosture', () => {

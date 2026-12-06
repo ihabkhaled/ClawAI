@@ -90,6 +90,8 @@ export interface ParsedOsAuthLine {
   command?: string | null;
   /** sudo: whether the command line mentioned /etc/sudoers (arguments themselves are never kept). */
   touchesSudoers?: boolean;
+  /** sudo: the line carries more than one `COMMAND=` or `; USER=` field, so a part of it may be forged. */
+  ambiguous?: boolean;
   /** sudo-failure: how many failed attempts the line reports. */
   failureCount?: number;
   /** account-change: what changed and which account/group it concerns. */

@@ -99,3 +99,4 @@ The log watcher's admin-route detector flags a 401/403 under `WATCHDOG_ADMIN_ROU
   `fail2ban` and `host`.
 - Admin-route exemption (`WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES`) applies to a 401 only, on a path-segment boundary, never to a path with
   dot segments, doubled or encoded slashes or backslashes.
+- Text a user types reaches the logs and the database views the watchers read (sudo TTY, PWD and arguments, Postgres literals). The sudo parser takes the first `; COMMAND=`, searches the whole line for `/etc/sudoers` and flags a repeated `COMMAND=` or `; USER=` (`auth-sudo-ambiguous-line`); the query shape redacts plain, `E''` and dollar-quoted strings and everything after an unclosed quote.

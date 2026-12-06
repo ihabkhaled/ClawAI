@@ -120,6 +120,36 @@ describe('HostAuthDetector sudo and su', () => {
     expect(JSON.stringify(result.finding?.evidence)).not.toContain('-i');
   });
 
+  it('flags a line that repeats COMMAND= or USER= as possible forged log text, not as fine', () => {
+    const forgedArgs = observe(
+      seeded(),
+      line(
+        'sudo',
+        '   ihabkhaled : TTY=pts/0 ; PWD=/tmp ; USER=root ; COMMAND=/bin/sh -c echo ; COMMAND=/bin/ls',
+      ),
+    );
+    expect(forgedArgs.finding?.kind).toBe('auth-sudo-ambiguous-line');
+    const forgedPwd = observe(
+      seeded(),
+      line(
+        'sudo',
+        '   ihabkhaled : TTY=pts/0 ; PWD=/x ; USER=bob ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/bash',
+      ),
+    );
+    expect(forgedPwd.finding?.kind).toBe('auth-sudo-ambiguous-line');
+  });
+
+  it('still catches /etc/sudoers when forged text hides it behind a second COMMAND=', () => {
+    const result = observe(
+      seeded(),
+      line(
+        'sudo',
+        '   deploy : TTY=pts/1 ; PWD=/tmp ; USER=root ; COMMAND=/usr/bin/vi /etc/sudoers ; COMMAND=/bin/ls',
+      ),
+    );
+    expect(result.finding?.kind).toBe('auth-sudoers-edit');
+  });
+
   it('flags a sudoers edit as a confirmed threat, by tool or by path', () => {
     const viaTool = observe(
       seeded(),

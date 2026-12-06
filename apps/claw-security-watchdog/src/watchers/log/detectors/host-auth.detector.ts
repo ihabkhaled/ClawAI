@@ -161,6 +161,16 @@ export class HostAuthDetector {
         { command },
       );
     }
+    if (parsed.ambiguous === true) {
+      return this.emit(
+        parsed,
+        atMs,
+        'suspicious',
+        'auth-sudo-ambiguous-line',
+        `sudo line of "${user}" repeats a COMMAND= or USER= field, possible forged log text`,
+        { command },
+      );
+    }
     if (SHELL_NAMES.has(name) && (parsed.runAs ?? 'root') === 'root') {
       return this.emit(
         parsed,
