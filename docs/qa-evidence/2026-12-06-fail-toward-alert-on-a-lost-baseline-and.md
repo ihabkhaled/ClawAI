@@ -36,6 +36,8 @@ the watchdog explorer batch (see 2026-12-06-watchdog-explorer-host-collector-and
 
 - CI on the pushed batch failed twice and was fixed: CodeQL flagged the md5 password hash in the Postgres client (now scram-sha-256 only, refusal tested), and a flaky tailer test where a recreated file reused its inode (now also compares birth time; 5 repeat runs green).
 
+- CI then failed on the coverage gate (statements 77.73% against 78%): new unit tests for the nginx config loader, the alert mailer and the RESP client lift the watchdog to 80.14% statements, 73.76% branches, 76.64% functions (111 files passed, thresholds enforced locally with the CI flags).
+
 ## Open gaps
 
 - L08 live forged-line test on a host and L15 CI and deploy: close after the deploy (owner: lead).
