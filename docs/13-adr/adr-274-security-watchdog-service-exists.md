@@ -122,6 +122,14 @@ route" stays true for everything except one path:
   are the only endpoints behind it.
 - The service verifies the admin JWT itself (signature, issuer, audience, expiry, `ADMIN` role) on every call and
   answers 401 or 403 otherwise. Nginx adds no trust of its own.
+- A signature is not a live session. After the local JWT check, every one of the four routes asks auth-service
+  `GET /api/v1/internal/sessions/:id/state` (service token, never routed by nginx) and refuses a revoked session
+  (401 `SESSION_REVOKED`), a token minted with a pending password change that was not satisfied (403
+  `PASSWORD_CHANGE_REQUIRED`) and an unanswerable check (503 `SESSION_CHECK_UNAVAILABLE`). This is the same pair of
+  facts every other service's `SessionRevocationGuard` reads from Redis; the watchdog has no Redis access and gets
+  none (least privilege), and unlike that guard it fails closed. Added after an automated security review found a
+  logged-out admin token worked until it expired. The watchdog container also needs `NODE_EXTRA_CA_CERTS` to trust
+  auth-service's TLS certificate; it had been missing, so the settings lookups would have failed in production too.
 - `GET /health/heartbeat`, `/watchdog/admin/*`, the service's Mongo and its port stay unrouted and unpublished. A
   guard test (`tools/__tests__/watchdog-admin-route-only.test.mjs`) fails if any other path or a host port appears.
 - The route is not in `nginx.distributed.conf.template`: the watchdog does not run in the distributed (Vercel origin)

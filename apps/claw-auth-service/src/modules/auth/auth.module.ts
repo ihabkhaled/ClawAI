@@ -3,6 +3,7 @@ import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { AuthController } from './controllers/auth.controller';
 import { VscodeAuthorizationController } from './controllers/vscode-authorization.controller';
 import { BotCheckController } from './controllers/bot-check.controller';
+import { SessionStateInternalController } from './controllers/session-state-internal.controller';
 import { AbuseDefenseModule } from '../abuse-defense/abuse-defense.module';
 import { AntiAbuseModule } from '../anti-abuse/anti-abuse.module';
 import { AuthService } from './services/auth.service';
@@ -34,7 +35,12 @@ import { AuthRateLimitSuccessInterceptor } from './interceptors/auth-rate-limit-
 
 @Module({
   imports: [RolesModule, PlansModule, RedisModule, AntiAbuseModule, AbuseDefenseModule],
-  controllers: [AuthController, VscodeAuthorizationController, BotCheckController],
+  controllers: [
+    AuthController,
+    VscodeAuthorizationController,
+    BotCheckController,
+    SessionStateInternalController,
+  ],
   providers: [
     AuthService,
     VscodeAuthorizationService,

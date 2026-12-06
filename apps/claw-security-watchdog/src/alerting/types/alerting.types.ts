@@ -74,4 +74,8 @@ export interface AuthenticatedAdmin {
   id: string;
   email: string;
   role: string;
+  /** The session the token belongs to, which auth-service can say was revoked. */
+  sessionId: string;
+  /** The token was minted while the account still has to change its password. */
+  mustChangePassword: boolean;
 }

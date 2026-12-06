@@ -1,9 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '@claw/shared-types';
 import { handleListActions, handleListHeartbeats } from '../admin-watchdog-alerts.routes';
 import { HttpError } from '../http-error';
 import type { WatchdogDashboardReaderPort } from '../../types/ports.types';
 import { TEST_JWT_SECRET, signTestAccessToken } from './support/sign-test-token';
+
+// These specs prove each route's own behaviour. The live session check is answered "valid"
+// here and proven on its own in authenticate-live-admin.spec.ts.
+vi.mock('../session-state-lookup', () => ({
+  lookupSessionState: vi.fn(async () => ({ revoked: false, passwordChangeSatisfied: false })),
+}));
 
 const reader: WatchdogDashboardReaderPort & { lastLimit: number | null } = {
   lastLimit: null,

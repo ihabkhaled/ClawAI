@@ -30,7 +30,9 @@ no Docker socket, auto-action off. What runs and what is idle:
 - **Dashboard:** `/admin/security/watchdog` reaches the service through one nginx path, `/api/v1/admin/watchdog/*`
   (ADR-274 amendment). The service verifies the admin JWT and serves `GET alerts`, `POST alerts/:id/ack`, `GET heartbeats`
   (last event per domain, from `watchdog_events`) and `GET actions` (the auto-action audit log). Idle watchers have no
-  events, so they read as never reported.
+  events, so they read as never reported. Each call also checks the session live: auth-service's internal
+  `GET /api/v1/internal/sessions/:id/state` says whether it was revoked or its password change is still pending, and the
+  routes answer 401, 403 or 503 (fails closed). The container sets `NODE_EXTRA_CA_CERTS` so that call verifies TLS.
   nginx matches exactly those four endpoints, and the service itself refuses any raw path containing `..`, a backslash or an
   encoded dot, slash or backslash (`isPathEscapeAttempt` in `src/http/server.ts`), so a routed path cannot be walked to
   `/health/heartbeat` or `/watchdog/admin/*`.

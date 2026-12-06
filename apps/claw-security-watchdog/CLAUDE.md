@@ -6,7 +6,7 @@ Watches the production host (server logs, network, nginx, containers, MCP, Postg
 TLS certs, known vulnerabilities), runs AI models to analyze and safely verify suspicious events,
 and alerts an admin via dashboard + email. Full contract and env vars: [`README.md`](README.md).
 
-**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/:id/ack,heartbeats,actions}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
+**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/:id/ack,heartbeats,actions}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
 
 **This is not a NestJS service** — unlike every other `apps/claw-*-service`, it has no DI
 container. Each watcher is a plain module under `src/watchers/<domain>/index.ts` exporting a

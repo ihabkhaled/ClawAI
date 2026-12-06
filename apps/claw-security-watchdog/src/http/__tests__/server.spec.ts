@@ -44,6 +44,11 @@ const settingsCollectionMock = {
   })),
 };
 
+const sessionStateMock = vi.hoisted(() => ({
+  lookupSessionState: vi.fn(async () => ({ revoked: false, passwordChangeSatisfied: false })),
+}));
+vi.mock('../../alerting/http/session-state-lookup.js', () => sessionStateMock);
+
 vi.mock('../../shared/mongo-client.js', () => ({
   getWatchdogLogChainCollection: vi.fn(async () => logChainCollectionMock),
   getWatchdogEventsCollection: vi.fn(async () => eventsCollectionMock),
@@ -124,6 +129,35 @@ describe('the combined watchdog HTTP server', () => {
     expect(unauthenticated.status).toBe(401);
     const body = (await unauthenticated.json()) as { errorCode: string };
     expect(body.errorCode).toBe('UNAUTHORIZED');
+  });
+
+  it.each([
+    ['GET', '/api/admin/watchdog/alerts'],
+    ['POST', '/api/admin/watchdog/alerts/abc/ack'],
+    ['GET', '/api/admin/watchdog/heartbeats'],
+    ['GET', '/api/admin/watchdog/actions'],
+  ])('refuses a revoked session with 401 on %s %s', async (method, path) => {
+    sessionStateMock.lookupSessionState.mockResolvedValueOnce({
+      revoked: true,
+      passwordChangeSatisfied: false,
+    });
+    const response = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${adminToken()}` },
+    });
+    expect(response.status).toBe(401);
+    expect(((await response.json()) as { errorCode: string }).errorCode).toBe('SESSION_REVOKED');
+  });
+
+  it('refuses with 503 when the session cannot be checked', async () => {
+    const { HttpError } = await import('../../alerting/http/http-error.js');
+    sessionStateMock.lookupSessionState.mockRejectedValueOnce(
+      new HttpError(503, 'SESSION_CHECK_UNAVAILABLE', 'down'),
+    );
+    const response = await fetch(`${baseUrl}/api/admin/watchdog/heartbeats`, {
+      headers: { Authorization: `Bearer ${adminToken()}` },
+    });
+    expect(response.status).toBe(503);
   });
 
   it('serves GET /watchdog/admin/settings end to end (admin-settings)', async () => {

@@ -76,3 +76,22 @@ export function getContactEmailConfig(): WatchdogAlertEmailConfig | null {
     to: env['CONTACT_EMAIL_TO'],
   };
 }
+
+/** auth-service's base URL, without a trailing slash. Shared platform-wide var; null when unset. */
+export function getAuthServiceUrl(): string | null {
+  const raw = process.env['AUTH_SERVICE_URL'];
+  if (raw === undefined || raw.trim() === '') {
+    return null;
+  }
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '/') {
+    end -= 1;
+  }
+  return raw.slice(0, end);
+}
+
+/** The shared service-to-service secret. Null when unset, so callers fail closed. */
+export function getInterServiceAuthToken(): string | null {
+  const token = process.env['INTER_SERVICE_AUTH_TOKEN'];
+  return token === undefined || token.trim() === '' ? null : token;
+}

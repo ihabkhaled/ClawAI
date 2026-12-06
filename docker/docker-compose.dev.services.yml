@@ -456,6 +456,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       INTER_SERVICE_AUTH_TOKEN: ${INTER_SERVICE_AUTH_TOKEN:-}
       AUTH_SERVICE_URL: https://auth-service:4001
+      # Verifies auth-service's TLS certificate for the entitlements and session-state calls (the root CA
+      # is in the ../certs mount below). Without it every dashboard request would answer 503.
+      NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       CONTACT_EMAIL_ENABLED: ${CONTACT_EMAIL_ENABLED:-false}
       CONTACT_EMAIL_PROVIDER: ${CONTACT_EMAIL_PROVIDER:-none}

@@ -1,9 +1,10 @@
 import { toAlertSummary } from '../utilities/alert-record-mapper.utility';
 import type { WatchdogAlertSummary } from '../types/alerting.types';
 import type { WatchdogAlertStorePort, WatchdogDashboardReaderPort } from '../types/ports.types';
-import { authenticateAdminRequest } from './authenticate-admin-request';
+import { authenticateLiveAdmin } from './authenticate-admin-request';
 import { HttpError } from './http-error';
 import { parseListLimit } from './parse-list-limit.utility';
+import { lookupSessionState, type SessionStateLookup } from './session-state-lookup';
 
 export interface RouteResult {
   statusCode: number;
@@ -19,8 +20,9 @@ export async function handleListAlerts(
   authorizationHeader: string | undefined,
   rawLimit: string | null,
   store: WatchdogAlertStorePort,
+  sessions: SessionStateLookup = lookupSessionState,
 ): Promise<RouteResult> {
-  authenticateAdminRequest(authorizationHeader);
+  await authenticateLiveAdmin(authorizationHeader, sessions);
   const limit = parseListLimit(rawLimit);
   const documents = await store.listUnread(limit);
   const body: WatchdogAlertSummary[] = documents.map(toAlertSummary);
@@ -32,8 +34,9 @@ export async function handleAckAlert(
   authorizationHeader: string | undefined,
   id: string,
   store: WatchdogAlertStorePort,
+  sessions: SessionStateLookup = lookupSessionState,
 ): Promise<RouteResult> {
-  const admin = authenticateAdminRequest(authorizationHeader);
+  const admin = await authenticateLiveAdmin(authorizationHeader, sessions);
   if (id.trim() === '') {
     throw new HttpError(400, 'INVALID_ALERT_ID', 'Alert id is required');
   }
@@ -48,8 +51,9 @@ export async function handleAckAlert(
 export async function handleListHeartbeats(
   authorizationHeader: string | undefined,
   reader: WatchdogDashboardReaderPort,
+  sessions: SessionStateLookup = lookupSessionState,
 ): Promise<RouteResult> {
-  authenticateAdminRequest(authorizationHeader);
+  await authenticateLiveAdmin(authorizationHeader, sessions);
   return { statusCode: 200, body: await reader.listHeartbeats() };
 }
 
@@ -58,7 +62,8 @@ export async function handleListActions(
   authorizationHeader: string | undefined,
   rawLimit: string | null,
   reader: WatchdogDashboardReaderPort,
+  sessions: SessionStateLookup = lookupSessionState,
 ): Promise<RouteResult> {
-  authenticateAdminRequest(authorizationHeader);
+  await authenticateLiveAdmin(authorizationHeader, sessions);
   return { statusCode: 200, body: await reader.listActions(parseListLimit(rawLimit)) };
 }

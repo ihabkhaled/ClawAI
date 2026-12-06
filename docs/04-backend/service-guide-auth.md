@@ -133,6 +133,8 @@ price at the current subscription period end.
 Payment-service consumes the service-token-only internal endpoints below;
 neither route is exposed through nginx:
 
+- `GET /api/v1/internal/sessions/:id/state` (security-watchdog's admin routes): `{ revoked,
+passwordChangeSatisfied }` read from the revocation cache; 503 when Redis cannot answer, so the caller refuses.
 - `GET /api/v1/internal/plans/retirement-migrations/pending?limit=50`
 - `POST /api/v1/internal/plans/retirement-migrations/:id/outcome`
 

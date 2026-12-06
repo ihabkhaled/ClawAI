@@ -1363,6 +1363,11 @@
           "source": "apps/claw-auth-service/src/modules/entitlements/controllers/runtime-admission-internal.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/internal/sessions/:sessionId/state",
+          "source": "apps/claw-auth-service/src/modules/auth/controllers/session-state-internal.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/internal/threads/budgets/calls/finalize",
           "source": "apps/claw-auth-service/src/modules/entitlements/controllers/thread-job-budget-internal.controller.ts"
@@ -14036,7 +14041,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 299
+        "testFiles": 300
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -14104,7 +14109,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 88
+        "testFiles": 90
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -15022,7 +15027,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 66,
-    "endpointCount": 1106,
+    "endpointCount": 1107,
     "envVarCount": 426,
     "eventCount": 193,
     "frontendRouteCount": 205,
@@ -15034,7 +15039,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4022,
+    "totalTestFiles": 4025,
     "workspaceCount": 30
   }
 }
