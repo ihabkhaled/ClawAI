@@ -317,3 +317,9 @@ Copy: `researchNotice.*` in `research-notice-translations.ts` (13 locales).
 `GENERATION_CONCURRENCY_LIMIT_EXCEEDED` (chat-service, per-user cap on replies in progress) is in `ApiErrorCode` and mapped in
 `chat-stream-error.constants.ts` and `api-error-message.utility.ts`, so the composer shows "too many AI replies in
 progress" instead of the raw server text.
+
+## Watchdog wire format (2026-12-06)
+
+`watchdog-wire.utility.ts` translates the security-watchdog service's words (`db-postgres`, `high`) into the admin page's
+enums (`DB_POSTGRES`, `HIGH`). `security-watchdog.repository.ts` calls it once per response (alerts, heartbeats, actions), so
+no page, hook or table ever sees the service's spelling. The API is reached through nginx at `/api/v1/admin/watchdog/*`.

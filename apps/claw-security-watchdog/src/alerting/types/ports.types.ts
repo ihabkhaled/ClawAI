@@ -28,3 +28,26 @@ export interface WatchdogAlertMailerPort {
   sendImmediateAlert(alert: WatchdogAlertSummary): Promise<boolean>;
   sendDigest(alerts: readonly WatchdogAlertSummary[]): Promise<boolean>;
 }
+
+/** One watcher domain's last recorded event. `lastSeenAt: null` means the domain never reported. */
+export interface WatchdogHeartbeatSummary {
+  domain: string;
+  lastSeenAt: string | null;
+}
+
+/** One row of the auto-action audit log, in the shape the admin dashboard lists. */
+export interface WatchdogActionSummary {
+  id: string;
+  domain: string;
+  actionType: string;
+  description: string;
+  dryRun: boolean;
+  outcome: 'SIMULATED' | 'SUCCEEDED' | 'FAILED';
+  createdAt: string;
+}
+
+/** Read-only view of events and actions for the admin dashboard — never written through here. */
+export interface WatchdogDashboardReaderPort {
+  listHeartbeats(): Promise<WatchdogHeartbeatSummary[]>;
+  listActions(limit: number): Promise<WatchdogActionSummary[]>;
+}

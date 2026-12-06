@@ -52,4 +52,20 @@ describe('security-watchdog repository', () => {
     await listWatchdogActions({ limit: 10 });
     expect(mockGet).toHaveBeenCalledWith('/admin/watchdog/actions?limit=10');
   });
+
+  it('translates the service words to the page enums, for alerts, heartbeats and actions', async () => {
+    mockGet.mockResolvedValueOnce({
+      data: [
+        { id: 'a', domain: 'db-postgres', severity: 'high', explanation: 'x', createdAt: 't' },
+      ],
+    });
+    mockGet.mockResolvedValueOnce({ data: [{ domain: 'log', lastSeenAt: null }] });
+    mockGet.mockResolvedValueOnce({ data: [{ id: 'x', domain: 'nginx', outcome: 'SIMULATED' }] });
+
+    expect(await listWatchdogAlerts(10)).toMatchObject([
+      { domain: 'DB_POSTGRES', severity: 'HIGH' },
+    ]);
+    expect(await listWatchdogHeartbeats()).toEqual([{ domain: 'LOG', lastSeenAt: null }]);
+    expect(await listWatchdogActions({})).toMatchObject([{ domain: 'NGINX' }]);
+  });
 });

@@ -11227,6 +11227,12 @@
         "source": "infra/nginx/locations.conf"
       },
       {
+        "location": "/api/v1/admin/watchdog",
+        "port": 4100,
+        "service": "security-watchdog",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
         "location": "/api/v1/agent",
         "port": 4015,
         "service": "agent-service",
@@ -14098,7 +14104,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 86
+        "testFiles": 88
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -15021,14 +15027,14 @@
     "eventCount": 193,
     "frontendRouteCount": 205,
     "localeCount": 13,
-    "nginxRouteCount": 84,
+    "nginxRouteCount": 85,
     "permissionCount": 99,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4020,
+    "totalTestFiles": 4022,
     "workspaceCount": 30
   }
 }

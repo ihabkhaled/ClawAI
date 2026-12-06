@@ -17,6 +17,16 @@ describe('matchWatchdogAlertsRoute', () => {
     expect(matchWatchdogAlertsRoute('GET', '/api/admin/watchdog/alerts/abc/ack')).toBeNull();
   });
 
+  it('matches GET heartbeats and actions, and no other method', () => {
+    expect(matchWatchdogAlertsRoute('GET', '/api/admin/watchdog/heartbeats')).toEqual({
+      kind: 'heartbeats',
+    });
+    expect(matchWatchdogAlertsRoute('GET', '/api/admin/watchdog/actions')).toEqual({
+      kind: 'actions',
+    });
+    expect(matchWatchdogAlertsRoute('POST', '/api/admin/watchdog/actions')).toBeNull();
+  });
+
   it('does not match an unrelated path', () => {
     expect(matchWatchdogAlertsRoute('GET', '/api/admin/other')).toBeNull();
   });

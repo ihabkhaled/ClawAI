@@ -23,7 +23,8 @@ and why it must never be reachable from outside the host. Decision record: [ADR-
    network traffic and database activity is the single highest-value target on the host if it
    answers a request from outside it. See
    [nginx-reference.md, "Never-exposed services"](nginx-reference.md#never-exposed-services-security-watchdog)
-   — there is no `/api/v1/security-watchdog/*` route anywhere, on purpose, forever. One carve-out
+   — there is no `/api/v1/security-watchdog/*` route anywhere, on purpose, forever; the single exception is the admin
+   dashboard path `/api/v1/admin/watchdog/*` (ADR-274 amendment, 2026-12-06). One carve-out
    the infra wiring must still resolve: the self-protection design (`src/self-protection/types.ts`)
    calls for a free _external_ uptime checker polling `GET /health/heartbeat`, but that endpoint is
    mounted on the same combined HTTP server and port as the ADMIN-only alerting and admin-settings
@@ -74,7 +75,8 @@ No port is published to the host or the public network: this service's own Mongo
 combined HTTP server (`src/http/server.ts`, `WATCHDOG_ALERTING_HTTP_PORT`, default `4100` — the
 self-protection heartbeat, the alerting admin routes and the admin-settings admin routes, all
 mounted on the same socket), bind only on the internal docker network, enforced at the nginx layer
-by having no route at all rather than a closed one. See "Why this service is different", item 2
+by having no route at all rather than a closed one, except `/api/v1/admin/watchdog/*` (the dashboard API, admin JWT checked by
+the service). See "Why this service is different", item 2
 above, for the one open question that wiring must still resolve before the heartbeat's external
 uptime checker can reach it.
 
@@ -124,7 +126,7 @@ deleted from Mongo if and only if its archive write was confirmed first.
 ## What is live in production and what is not (2026-12-06)
 
 Deployed with least privilege (rules/75): its own Mongo, an explicit environment (not `env_file: ../.env`), `cap_drop: ALL`,
-`no-new-privileges`, no host port, no nginx route, auto-action off, no Docker socket, no host network.
+`no-new-privileges`, no host port, one nginx route (the admin dashboard API only), auto-action off, no Docker socket, no host network.
 
 | Part                                                                                                     | State                                                                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -134,7 +136,7 @@ Deployed with least privilege (rules/75): its own Mongo, an explicit environment
 | Log, nginx and network watchers                                                                          | **Idle**: they read files and commands the container is not given (nginx logs are not a shared volume, no host `auth.log`, no `fail2ban-client`)                                                                                                                         |
 | Container watcher                                                                                        | **Idle**: needs the `docker` CLI and a socket; neither is in the image. Granting the socket is root-equivalent and needs its own ADR                                                                                                                                     |
 | Postgres, Redis, Mongo watchers                                                                          | **Idle**: their data sources are the in-memory defaults; no real connections are wired                                                                                                                                                                                   |
-| Admin dashboard (`/admin/security/watchdog`)                                                             | **Not reachable**: there is deliberately no nginx route (ADR-274). The page shows its error state until an authenticated path to the service is decided                                                                                                                  |
+| Admin dashboard (`/admin/security/watchdog`)                                                             | **Reachable** through nginx `/api/v1/admin/watchdog/*` (one path, admin JWT checked by the service). Alerts, acknowledge, heartbeats and actions are served; heartbeats read the last event per domain, so idle watchers show as never reported                          |
 | Registration in `health-service` and the public status page                                              | Not done on purpose: the service reports its own heartbeat and a container health check                                                                                                                                                                                  |
 
 Each "Idle" row is the next piece of work, with an explicit decision on which host access to grant.

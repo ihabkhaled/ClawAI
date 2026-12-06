@@ -24,7 +24,8 @@ clear-cut case. The full owner brief and design Q&A live in
 
 `apps/claw-security-watchdog` — a new, independent backend workspace with its own MongoDB
 (`claw_security_watchdog`), never shared with another service, never reachable from outside the
-host at any layer (no nginx route exists for it, and none ever should — see
+host at any layer (the only nginx route is the admin dashboard API, `/api/v1/admin/watchdog/*`, and the service checks the
+admin token itself; nothing else is routed — see
 [nginx-reference.md, "Never-exposed services"](../../08-runtime-devops/nginx-reference.md#never-exposed-services-security-watchdog)).
 Unlike every other `apps/claw-*-service`, it has no NestJS DI container: each subsystem (log
 watching, network, nginx, containers, MCP, the three database watchers, cert expiry, vulnerability

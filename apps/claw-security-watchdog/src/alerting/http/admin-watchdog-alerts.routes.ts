@@ -1,6 +1,6 @@
 import { toAlertSummary } from '../utilities/alert-record-mapper.utility';
 import type { WatchdogAlertSummary } from '../types/alerting.types';
-import type { WatchdogAlertStorePort } from '../types/ports.types';
+import type { WatchdogAlertStorePort, WatchdogDashboardReaderPort } from '../types/ports.types';
 import { authenticateAdminRequest } from './authenticate-admin-request';
 import { HttpError } from './http-error';
 import { parseListLimit } from './parse-list-limit.utility';
@@ -42,4 +42,23 @@ export async function handleAckAlert(
     throw new HttpError(404, 'WATCHDOG_ALERT_NOT_FOUND', 'Alert not found');
   }
   return { statusCode: 200, body: toAlertSummary(updated) };
+}
+
+/** `GET /api/admin/watchdog/heartbeats` — the last event each watcher domain recorded. */
+export async function handleListHeartbeats(
+  authorizationHeader: string | undefined,
+  reader: WatchdogDashboardReaderPort,
+): Promise<RouteResult> {
+  authenticateAdminRequest(authorizationHeader);
+  return { statusCode: 200, body: await reader.listHeartbeats() };
+}
+
+/** `GET /api/admin/watchdog/actions` — what auto-action did, or would have done in a dry run. */
+export async function handleListActions(
+  authorizationHeader: string | undefined,
+  rawLimit: string | null,
+  reader: WatchdogDashboardReaderPort,
+): Promise<RouteResult> {
+  authenticateAdminRequest(authorizationHeader);
+  return { statusCode: 200, body: await reader.listActions(parseListLimit(rawLimit)) };
 }

@@ -111,3 +111,21 @@ do by default.
 - **Relying on the hash chain's own storage as the "offsite" copy.** Rejected: the hash chain lives
   in the same Mongo deployment, on the same host, so it protects against tampering, not against
   losing the host entirely.
+
+## Amendment 2026-12-06 — the admin dashboard is reachable, through one nginx path
+
+The owner ruled that the admin dashboard (`/admin/security/watchdog`) must reach the service. Decision 1's "no
+route" stays true for everything except one path:
+
+- nginx routes `/api/v1/admin/watchdog/*` to `security-watchdog:4100` and rewrites it to `/api/admin/watchdog/*`
+  (`infra/nginx/locations.conf`, with the shared per-address budgets). Alerts, acknowledge, heartbeats and actions
+  are the only endpoints behind it.
+- The service verifies the admin JWT itself (signature, issuer, audience, expiry, `ADMIN` role) on every call and
+  answers 401 or 403 otherwise. Nginx adds no trust of its own.
+- `GET /health/heartbeat`, `/watchdog/admin/*`, the service's Mongo and its port stay unrouted and unpublished. A
+  guard test (`tools/__tests__/watchdog-admin-route-only.test.mjs`) fails if any other path or a host port appears.
+- The route is not in `nginx.distributed.conf.template`: the watchdog does not run in the distributed (Vercel origin)
+  mode.
+
+Rejected: routing through auth-service (a new proxy hop and a second place that must stay in step with the service's
+own admin check) and publishing the port (exposes the heartbeat and settings surfaces too).

@@ -26,9 +26,9 @@ export type WatchdogAlertAckResult = {
 
 /**
  * One row of `GET /admin/watchdog/heartbeats` — the last event the service recorded for a domain, from
- * `watchdog_events`. `lastSeenAt: null` means the domain has never reported. Not yet built on the backend
- * at the time this page shipped; the frontend defines this shape for the alerting agent's endpoint to match,
- * and treats a domain missing from the response the same as `lastSeenAt: null`.
+ * `watchdog_events`. `lastSeenAt: null` means the domain has never reported. Served by
+ * apps/claw-security-watchdog through nginx (`/api/v1/admin/watchdog/heartbeats`); a domain missing from the
+ * response is treated the same as `lastSeenAt: null`.
  */
 export type WatchdogHeartbeat = {
   domain: WatchdogDomain;

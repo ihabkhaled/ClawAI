@@ -5,8 +5,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { logger } from '../../shared/logger';
 import { WatchdogAlertStore } from '../mongo/watchdog-alert-store';
-import type { WatchdogAlertStorePort } from '../types/ports.types';
-import { handleAckAlert, handleListAlerts, type RouteResult } from './admin-watchdog-alerts.routes';
+import { WatchdogDashboardReader } from '../mongo/watchdog-dashboard-reader';
+import type { WatchdogAlertStorePort, WatchdogDashboardReaderPort } from '../types/ports.types';
+import {
+  handleAckAlert,
+  handleListActions,
+  handleListAlerts,
+  handleListHeartbeats,
+  type RouteResult,
+} from './admin-watchdog-alerts.routes';
 import { HttpError } from './http-error';
 import { matchWatchdogAlertsRoute } from './match-route.utility';
 
@@ -23,6 +30,7 @@ function sendJson(response: ServerResponse, statusCode: number, body: unknown): 
 async function routeRequest(
   request: IncomingMessage,
   store: WatchdogAlertStorePort,
+  reader: WatchdogDashboardReaderPort,
 ): Promise<RouteResult | null> {
   const method = request.method ?? 'GET';
   const url = new URL(request.url ?? '/', 'http://watchdog-alerting.internal');
@@ -33,6 +41,12 @@ async function routeRequest(
   const authorizationHeader = request.headers.authorization;
   if (matched.kind === 'list') {
     return handleListAlerts(authorizationHeader, url.searchParams.get('limit'), store);
+  }
+  if (matched.kind === 'heartbeats') {
+    return handleListHeartbeats(authorizationHeader, reader);
+  }
+  if (matched.kind === 'actions') {
+    return handleListActions(authorizationHeader, url.searchParams.get('limit'), reader);
   }
   return handleAckAlert(authorizationHeader, matched.id, store);
 }
@@ -50,9 +64,10 @@ export async function handleWatchdogAlertingRequest(
   request: IncomingMessage,
   response: ServerResponse,
   store: WatchdogAlertStorePort = new WatchdogAlertStore(),
+  reader: WatchdogDashboardReaderPort = new WatchdogDashboardReader(),
 ): Promise<boolean> {
   try {
-    const result = await routeRequest(request, store);
+    const result = await routeRequest(request, store, reader);
     if (result === null) {
       return false;
     }

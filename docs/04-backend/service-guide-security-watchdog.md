@@ -27,9 +27,10 @@ no Docker socket, auto-action off. What runs and what is idle:
 - **Idle (built, no real input yet):** the log, nginx and network watchers (no log files, `auth.log` or `fail2ban-client`
   inside the container), the container watcher (no `docker` CLI or socket; granting one is root-equivalent and needs an
   ADR), and the Postgres, Redis and Mongo watchers (in-memory data sources, no connections wired).
-- **Not reachable:** the admin dashboard has no route to the service by design, so `/admin/security/watchdog` shows its
-  error state. `GET /admin/watchdog/heartbeats` and `/actions` are still shapes the frontend defines ahead of the backend.
-  An authenticated path to the service is an open decision for the owner.
+- **Dashboard:** `/admin/security/watchdog` reaches the service through one nginx path, `/api/v1/admin/watchdog/*`
+  (ADR-274 amendment). The service verifies the admin JWT and serves `GET alerts`, `POST alerts/:id/ack`, `GET heartbeats`
+  (last event per domain, from `watchdog_events`) and `GET actions` (the auto-action audit log). Idle watchers have no
+  events, so they read as never reported.
 
 Full table and rationale: [security-watchdog-infra.md](../08-runtime-devops/security-watchdog-infra.md).
 

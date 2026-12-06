@@ -185,8 +185,15 @@ connection, and a job page loads up to 30 thumbnails at once. The global `per_ip
 
 ### Never-exposed services (security-watchdog)
 
-`claw-security-watchdog` has **no route in `locations.conf`, `nginx.distributed.conf.template`, or any other
-nginx config, and must never get one.** Every other internal-only surface in this file (`/api/v1/internal/*`,
+**One path is routed (ADR-274 amendment, 2026-12-06):** `location /api/v1/admin/watchdog` in `locations.conf` rewrites to
+`/api/admin/watchdog/*` on `security-watchdog:4100` (plain http, 4 KB body cap, the shared per-address budgets). It is the
+admin dashboard's API: alerts, acknowledge, heartbeats, actions. The service checks the admin JWT itself and answers
+401/403 to anyone else. Everything below still holds for every other path:
+`tools/__tests__/watchdog-admin-route-only.test.mjs` fails on any other route, any route in `nginx.conf` or the
+distributed template, or a published port.
+
+Apart from that one path, `claw-security-watchdog` has **no route in `locations.conf`, `nginx.distributed.conf.template`, or any
+other nginx config, and must never get one.** Every other internal-only surface in this file (`/api/v1/internal/*`,
 the Highlight worker gateway) is still _reachable at the edge and closed by the 404 block_; this service is a
 level stricter — a watcher that watches the host's logs, network and databases for intrusions would itself be
 the single highest-value target on that host if it answered a request from the internet, so it gets no block to
