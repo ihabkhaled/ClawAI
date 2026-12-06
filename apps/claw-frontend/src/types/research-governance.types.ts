@@ -19,6 +19,8 @@ export type ResearchGovernanceSettings = {
   level5Enabled: boolean;
   /** Speech to text for linked audio and video (ADR-251); absent on an older service. */
   mediaTranscriptionEnabled?: boolean;
+  /** Public pages of known platforms (platform-content); absent on an older service. */
+  platformContentEnabled?: boolean;
   fallbackMaxDepth: number;
   levelBudgets: ResearchLevelBudget[];
   unitCosts: ResearchUnitCosts;
@@ -46,6 +48,7 @@ export type ResearchGovernanceView = {
 export type UpdateResearchGovernanceRequest = {
   level5Enabled?: boolean;
   mediaTranscriptionEnabled?: boolean;
+  platformContentEnabled?: boolean;
   fallbackMaxDepth?: number;
   levelBudgets?: ResearchLevelBudget[] | null;
   unitCosts?: ResearchUnitCosts;
@@ -122,6 +125,7 @@ export type ResearchSettingsDraft = {
   level5Enabled: boolean;
   /** Undefined = the service has no such setting: nothing is shown or sent. */
   mediaTranscriptionEnabled?: boolean;
+  platformContentEnabled?: boolean;
   fallbackMaxDepth: number;
   levels: ResearchLevelDraft[];
   searchPrices: Partial<Record<ResearchProviderKind, string>>;

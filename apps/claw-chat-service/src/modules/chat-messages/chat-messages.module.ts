@@ -29,6 +29,7 @@ import { SurfaceLongIoManager } from './managers/surface-long-io.manager';
 import { SurfacePromisedSearchManager } from './managers/surface-promised-search.manager';
 import { ContextAssemblyManager } from './managers/context-assembly.manager';
 import { MediaLinkClient } from './clients/media-link.client';
+import { PlatformContentClient } from './clients/platform-content.client';
 import { MediaLinkManager } from './managers/media-link.manager';
 import { SaveToContextManager } from './managers/save-to-context.manager';
 import { ContextSaveOrchestratorManager } from './managers/context-save-orchestrator.manager';
@@ -217,6 +218,7 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     ResearchEnricherManager,
     // Platform video, post and image links (ADR-271): every surface reads them through this one manager.
     MediaLinkClient,
+    PlatformContentClient,
     MediaLinkManager,
     MediaLinkClaimStore,
     QualityCheckManager,

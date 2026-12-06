@@ -24,6 +24,9 @@ export const researchGovernanceDe: ResearchGovernanceLocaleTranslation = {
     speech: 'Verlinkte Audio- und Videodateien transkribieren',
     speechHint:
       'Verlinkt jemand eine Audio- oder Videodatei, darf die Recherche sie per Spracherkennung lesen. Die Kosten trägt die Plattform, dem Nutzer wird nichts berechnet. Grenzen: 10 Minuten und 20 MB pro Datei, 0,15 $ pro Datei und 1 $ pro Tag für alle zusammen sowie die Minuten des Tarifs oben.',
+    platformContent: 'Öffentliche Seiten bekannter Plattformen lesen',
+    platformContentHint:
+      'Verlinkt ein Nutzer eine öffentliche Seite einer unterstützten Plattform oder findet die Recherche eine, wird sie über den eigenen Adapter der Plattform gelesen. Aus: Diese Seiten werden wie jede andere Seite gelesen.',
     fallback: 'Tiefste Stufe für Tarife ohne eigene Grenzen',
     queries: 'Anfragen',
     pages: 'Seiten',

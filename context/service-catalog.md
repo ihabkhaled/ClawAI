@@ -139,6 +139,7 @@ research, and workspace add `@claw/shared-auth`. All 17 non-health services publ
 - **Path:** `apps/claw-research-service` · **Gateway:** `/api/v1/research`
 - **Owns:** SearchProvider, SearchRun, ResearchRun, FetchJob, PageCache
 - **Responsibility:** dynamic search/fetch/scrape/clone + evidence orchestration (Tavily, SearXNG, Ollama Web). Imports `@claw/shared-auth`.
+- **Platform content:** `POST /internal/platform-content/read` reads one public post, video or page of about 60 platforms through adapters (public only, scanned, Wayback/snippet fallback; ADR-275).
 
 ## claw-llamacpp-service — :4017 · PostgreSQL (Debian base)
 

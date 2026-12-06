@@ -298,7 +298,7 @@
       "file": "rules/49-qa-team-discipline-and-test-evidence.md"
     },
     {
-      "bytes": 20078,
+      "bytes": 20860,
       "file": "rules/50-agentic-research-loop-and-narration.md"
     },
     {
@@ -408,7 +408,7 @@
   ],
   "skills": [
     {
-      "bytes": 41586,
+      "bytes": 41908,
       "file": "skills/00-index.md"
     },
     {
@@ -486,6 +486,10 @@
     {
       "bytes": 4137,
       "file": "skills/add-a-payment-gateway-flow.md"
+    },
+    {
+      "bytes": 3932,
+      "file": "skills/add-a-platform-adapter.md"
     },
     {
       "bytes": 2839,

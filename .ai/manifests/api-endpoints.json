@@ -4060,6 +4060,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/platform-content/read",
+        "source": "apps/claw-research-service/src/modules/platform-content/controllers/platform-content-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/research/citations/verify",
         "source": "apps/claw-research-service/src/modules/validation/controllers/citations-internal.controller.ts"
       },
@@ -5581,5 +5586,5 @@
     ]
   },
   "generated": true,
-  "total": 1107
+  "total": 1108
 }

@@ -24,6 +24,9 @@ export const researchGovernancePt: ResearchGovernanceLocaleTranslation = {
     speech: 'Transcrever áudio e vídeo vinculados',
     speechHint:
       'Quando um usuário envia o link de um arquivo de áudio ou vídeo, a pesquisa pode lê-lo com conversão de fala em texto. O custo é seu; o usuário não é cobrado. Limites: 10 minutos e 20 MB por arquivo, US$ 0,15 por arquivo e US$ 1 por dia para todos juntos, além dos minutos do plano acima.',
+    platformContent: 'Ler páginas públicas de plataformas conhecidas',
+    platformContentHint:
+      'Quando um usuário vincula uma página pública de uma plataforma compatível, ou a pesquisa encontra uma, ela é lida pelo adaptador próprio da plataforma. Desativado: essas páginas são lidas como qualquer outra.',
     fallback: 'Nível máximo de um plano sem limites próprios',
     queries: 'Consultas',
     pages: 'Páginas',

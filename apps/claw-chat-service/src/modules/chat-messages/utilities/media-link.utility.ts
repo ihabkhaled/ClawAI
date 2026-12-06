@@ -6,11 +6,12 @@ import { MediaLinkOrigin } from '../../../common/enums/media-link-origin.enum';
 import {
   EVIDENCE_SOURCE_URL_PATTERN,
   MEDIA_LINK_MAX_CARRIED,
-  MEDIA_LINK_MAX_PASTED,
+  MEDIA_LINK_MAX_PASTED_READ,
   MEDIA_LINK_MAX_SEARCH_DESCRIBED,
   MEDIA_LINK_STORED_CAPTION_MAX_CHARS,
   MEDIA_LINK_STORED_DESCRIPTION_MAX_CHARS,
   MEDIA_LINK_STORED_TITLE_MAX_CHARS,
+  PLATFORM_CONTENT_SITE_NAMES,
   SEARCHED_VIDEOS_NOTE,
 } from '../constants/media-link.constants';
 import type { AssembledContext } from '../types/context.types';
@@ -22,7 +23,7 @@ export function pastedMediaCandidates(text: string): string[] {
   const direct = new Set(userTypedMediaUrls(text));
   return detectPromptUrls(text)
     .filter((url) => !direct.has(url))
-    .slice(0, MEDIA_LINK_MAX_PASTED);
+    .slice(0, MEDIA_LINK_MAX_PASTED_READ);
 }
 
 /** The first result pages of a search, never one the user pasted. */
@@ -70,7 +71,11 @@ export function urlsOfEvidenceBlock(evidence: string): string[] {
  * internal platform code (`YOUTUBE`, `GOOGLE_DRIVE`), which neither may see.
  */
 export function mediaLinkSiteName(address: string): string {
-  return URL.canParse(address) ? new URL(address).hostname.replace(/^www\./u, '') : '';
+  // Not an address: a platform's display name (research-service sends no address with a refusal).
+  return URL.canParse(address)
+    ? new URL(address).hostname.replace(/^www\./u, '')
+    : (new Map(Object.entries(PLATFORM_CONTENT_SITE_NAMES)).get(address.trim().toLowerCase()) ??
+        '');
 }
 
 export function storedLinkFrom(
@@ -292,7 +297,7 @@ export function searchedVideosContext(context: AssembledContext): AssembledConte
 
 /** Neither downloaded nor refused by live-service: it may still be watched. */
 export function isUnwatchedLink(link: StoredMediaLink): boolean {
-  return link.fileId === undefined && link.failureCode === undefined;
+  return link.fileId === undefined && link.failureCode === undefined && link.content === undefined;
 }
 
 /**

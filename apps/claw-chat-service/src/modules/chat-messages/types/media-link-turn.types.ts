@@ -3,8 +3,10 @@ import type { MediaLinkCaptionCue, MediaLinkFailureCode } from '@claw/shared-typ
 import type { MediaLinkOrigin } from '../../../common/enums/media-link-origin.enum';
 import type { MediaTranscriptRefusal } from '../../../common/enums/media-transcript-refusal.enum';
 import type { MediaWatchRefusal } from '../../../common/enums/media-watch-refusal.enum';
+import type { PlatformContentBlockedReason } from '../../../common/enums/platform-content-blocked-reason.enum';
 import type { AssembledContext, FileIngestionState } from './context.types';
 import type { ThreadSettings } from './execution.types';
+import type { StoredPlatformContent } from './platform-content.types';
 
 /**
  * One platform link of a turn as stored on the USER message (`metadata.mediaLinks`). Every text field was written by a
@@ -32,6 +34,13 @@ export type StoredMediaLink = {
    * together with `failureCode`.
    */
   captionsUnread?: boolean;
+  /**
+   * A page read as text by research-service (a post, article, thread or video page): title, text, comments. Never
+   * downloaded; `title`, `description` and `uploader` carry its title, text and author.
+   */
+  content?: StoredPlatformContent;
+  /** research-service could not read the page: nothing of it is known. Set together with `failureCode`. */
+  blockedReason?: PlatformContentBlockedReason;
   /** chat refused to download it (plan, privacy). */
   refusal?: MediaWatchRefusal;
   /** Downloaded, but the user's credit refused its transcription. */

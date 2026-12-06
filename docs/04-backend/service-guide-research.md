@@ -786,6 +786,7 @@ change; change them on `/research/governance`. A new plan slug has no row: it ge
 **Tables:** `research_governance_config` (singleton `default`), `research_plan_limits`, `research_cost_entries`
 (one row per run `run:<id>`, one per user per UTC day `direct:<userId>:<date>`; swept after 400 days).
 Migration `20261130120000_research_governance` is additive.
+`research_governance_config` columns of note: `level5Enabled`, `fallbackMaxDepth`, `mediaTranscriptionEnabled` (ADR-251), `platformContentEnabled` (default true; the admin switch of the platform-content module, toggled on `/research/governance` -> Depth levels; a missing or unreadable value reads as ON, logged once; migration `20261206100000_research_platform_content_switch`, additive), `levelBudgets`, `unitCosts`, `claimCheckDailyCapMicroUsd`.
 
 **Admin page:** Research -> Research budgets (`/research/governance`): limits per plan (plans are picked from billing),
 depth rows, level 5, unit prices, cost by user and by Thread, provider health. A chat thread is shown by its id; a
@@ -943,3 +944,29 @@ read`. A row without an `http(s)` address is skipped; a field of the wrong type 
   `SEARCH_BREAKER_QUOTA_COOLDOWN_MS` (15 minutes), not 30 s. HTTP 429 gets the 30 s first; a 429 on the retry opens it
   for 15 minutes. Redis holds `openedAt:cooldownMs` for a long one. It is the AUTO breaker only: a picked
   `providerId` (including SerpApi's deeper result pages) and the "all breakers open" case still call the provider.
+
+## Platform content adapters
+
+[ADR-275](../13-adr/adr-275-chat-reads-one-public-platform-page-as-text-through-adapters.md) · skill
+[`add-a-platform-adapter.md`](../../skills/add-a-platform-adapter.md) · module `src/modules/platform-content/`.
+
+- **What.** Chat reads ONE public post, video or page from about 60 platforms: title, author, date, caption or text,
+  transcript where public, image alt notes, up to 20 public comments, provenance `live | archived | snippet`. Public only:
+  no login, cookie, captcha solving, paywall bypass, proxy or PO token. Nothing is stored.
+- **Route.** `POST /api/v1/internal/platform-content/read` (`PlatformContentInternalController`, service token, never
+  routed by nginx). Outcomes `OK`, `BLOCKED`, `UNSUPPORTED`, `DISABLED`. The caller applies the plan gate.
+- **Adapters.** `PlatformContentAdapter {id, hosts, capabilities, match, read}` in `adapters/*.adapters.ts`, registered in
+  `adapters/index.ts` through five family files (`video-oembed`, `social-api`, `forum-dev`, `blog-feed`, `misc-public`);
+  first match wins. `match` is pure; `read` fetches only through `ctx.fetchPublic`.
+- **Fetch.** `PlatformContentFetchService` refuses a host outside the adapter's `hosts`, calls `platformApiGet` (https,
+  SSRF pinning, 1 MiB, 2 redirects, host on `PLATFORM_API_FIXED_HOSTS`), then scans the body with file-service
+  (`/internal/files/scan`) before any parser sees it. No verdict = `scan-refused`, final.
+- **Block policy.** Reasons `login-wall`, `captcha`, `rate-limited`, `forbidden`, `js-only`, `not-found`,
+  `unsupported`, `unavailable`, `scan-refused`. Then Wayback (`PlatformContentFallbackService.archived`), then a search
+  snippet, else `BLOCKED` with the platform and reason. Timeout 15 s default (1 to 30 s).
+- **Switch.** `platformContentEnabled` (see the governance columns above). No per-adapter switch.
+- **Probe 2026-12-06 (datacenter-like IP).** Clean: oEmbed hosts, Kick, Bilibili, Bluesky, Mastodon, Tumblr, Medium,
+  Substack, dev.to, WordPress.com, Blogger, GitHub, GitLab, Stack Exchange, Hacker News, Lobsters, Wikipedia, Steam,
+  Telegram, Discord, Apple Podcasts, Goodreads. Metadata only: Facebook, Instagram, Threads, LinkedIn, Twitch.
+  Blocked, so they fall back: Reddit `.json`, Rumble, Quora, IMDb, Epic news, Hashnode.
+- **Known gaps.** No robots.txt check, no per-host rate limiter, no per-adapter kill switch.

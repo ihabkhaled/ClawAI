@@ -19,6 +19,8 @@ export type ResearchGovernanceLocaleTranslation = {
     level5Hint: string;
     speech: string;
     speechHint: string;
+    platformContent: string;
+    platformContentHint: string;
     fallback: string;
     queries: string;
     pages: string;

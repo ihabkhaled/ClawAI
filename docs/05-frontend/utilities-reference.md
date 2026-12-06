@@ -331,3 +331,9 @@ missing) and the reason a watcher is idle. `watchdog-heartbeat.utility.ts` and `
 the strip pill and the "not monitoring" notice; the page never says "every watcher is quiet" while a watcher is idle, silenced or
 unknown. `watchdog-load-error.utility.ts` maps a failed load (401, 403, 5xx, network) to a plain message instead of an empty list.
 Alert rows show an occurrence count and first/last seen; the 13-locale copy is in `security-watchdog-translations.ts`.
+
+### Research governance: the platform-content switch (2026-12-06)
+
+`research-governance.utility.ts` carries `platformContentEnabled` (default on) between the research-depth card toggle and the
+governance API. The toggle turns off reading one public post, video or page as text in chat; the research service answers
+`disabled` after its settings cache (60 s) expires. Copy is in `locales/research-governance/*` (13 locales).

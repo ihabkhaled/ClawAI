@@ -137,6 +137,17 @@ describe('ResearchGovernanceSettingsService writes', () => {
     expect(configs.upsert).toHaveBeenCalledWith({ level5Enabled: true, updatedBy: 'admin-1' });
   });
 
+  it('persists the platform content switch', async () => {
+    const { service, configs } = stores();
+
+    await service.update({ platformContentEnabled: false }, 'admin-1');
+
+    expect(configs.upsert).toHaveBeenCalledWith({
+      platformContentEnabled: false,
+      updatedBy: 'admin-1',
+    });
+  });
+
   it('puts the built-in depth table back with a database null', async () => {
     const { service, configs } = stores();
 

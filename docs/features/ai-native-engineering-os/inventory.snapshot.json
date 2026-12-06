@@ -4087,6 +4087,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/platform-content/read",
+          "source": "apps/claw-research-service/src/modules/platform-content/controllers/platform-content-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/research/citations/verify",
           "source": "apps/claw-research-service/src/modules/validation/controllers/citations-internal.controller.ts"
         },
@@ -10540,7 +10545,7 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 20078,
+          "bytes": 20860,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
@@ -10650,7 +10655,7 @@
       ],
       "skills": [
         {
-          "bytes": 41586,
+          "bytes": 41908,
           "file": "skills/00-index.md"
         },
         {
@@ -10728,6 +10733,10 @@
         {
           "bytes": 4137,
           "file": "skills/add-a-payment-gateway-flow.md"
+        },
+        {
+          "bytes": 3932,
+          "file": "skills/add-a-platform-adapter.md"
         },
         {
           "bytes": 2839,
@@ -14045,7 +14054,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 454
+        "testFiles": 457
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14065,7 +14074,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1302
+        "testFiles": 1303
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14101,7 +14110,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 157
+        "testFiles": 177
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15027,7 +15036,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 66,
-    "endpointCount": 1107,
+    "endpointCount": 1108,
     "envVarCount": 426,
     "eventCount": 193,
     "frontendRouteCount": 205,
@@ -15039,7 +15048,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4033,
+    "totalTestFiles": 4057,
     "workspaceCount": 30
   }
 }

@@ -9,16 +9,20 @@ import {
   PLATFORM_API_FIXED_HOSTS,
   PLATFORM_API_MAX_BYTES,
   PLATFORM_API_MAX_REDIRECTS,
+  PLATFORM_API_SUFFIX_APEXES,
   PLATFORM_WIKIPEDIA_HOST_PATTERN,
 } from '../constants/platform-api.constants';
 import { PlatformHostRefusedError } from '../errors/platform-host-refused.error';
 import type { PlatformHttpOptions } from '../types/platform.types';
+import { isSingleLabelSubdomain } from './platform-host-rule.utility';
 
 /** Whether a host may be called by a platform adapter: the fixed list or a Wikipedia edition. */
 export function isPlatformApiHost(host: string): boolean {
   const normalized = host.toLowerCase();
   return (
-    PLATFORM_API_FIXED_HOSTS.has(normalized) || PLATFORM_WIKIPEDIA_HOST_PATTERN.test(normalized)
+    PLATFORM_API_FIXED_HOSTS.has(normalized) ||
+    PLATFORM_WIKIPEDIA_HOST_PATTERN.test(normalized) ||
+    PLATFORM_API_SUFFIX_APEXES.some((apex) => isSingleLabelSubdomain(normalized, apex))
   );
 }
 

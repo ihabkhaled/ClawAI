@@ -8,6 +8,9 @@ import { MediaWatchRefusal } from '../../../common/enums/media-watch-refusal.enu
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { RESEARCH_PLANNER_MIN_OUTPUT_TOKENS } from '../../../common/constants/research-gate.constants';
 import { MediaLinkClient } from '../clients/media-link.client';
+import { PlatformContentClient } from '../clients/platform-content.client';
+import { PlatformContentProvenance } from '../../../common/enums/platform-content-provenance.enum';
+import { PlatformContentStatus } from '../../../common/enums/platform-content-status.enum';
 import {
   MEDIA_LINK_CLAIM_PENDING,
   MEDIA_LINK_CLAIM_POLL_MS,
@@ -15,10 +18,12 @@ import {
 import { MediaLinkClaimStore } from '../repositories/media-link-claim.store';
 import {
   MEDIA_LINK_MAX_PASTED,
+  MEDIA_LINK_MAX_PASTED_READ,
   MEDIA_LINK_MAX_SEARCH_WATCHED,
   MEDIA_LINK_TRANSCRIPT_POLL_MS,
   MEDIA_LINK_TURN_BUDGET_MS,
   MEDIA_LINK_WATCH_CAP_SECONDS,
+  PLATFORM_CONTENT_RETRY_AFTER_LIVE,
 } from '../constants/media-link.constants';
 import { AccessControlService } from '../services/access-control.service';
 import { NarrationService } from '../services/narration.service';
@@ -47,6 +52,11 @@ import {
   withPaidFile,
 } from '../utilities/media-link.utility';
 import {
+  blockedPlatformLinkFrom,
+  isPlatformContentCandidate,
+  platformContentLinkFrom,
+} from '../utilities/platform-content-link.utility';
+import {
   buildMediaWatchPrompt,
   parseMediaWatchDecision,
 } from '../utilities/media-watch-decision.utility';
@@ -70,6 +80,8 @@ export class MediaLinkManager {
     @Optional() private readonly cancellation?: StreamCancellationService,
     /** One download per video across replicas; optional for the same reason. */
     @Optional() private readonly claims?: MediaLinkClaimStore,
+    /** Social, blog, forum and developer pages as text (ADR-271 addendum); optional so older specs run without it. */
+    @Optional() private readonly platformContent?: PlatformContentClient,
   ) {}
 
   async prepare(input: MediaLinkTurnInput): Promise<MediaLinkTurn> {
@@ -81,7 +93,7 @@ export class MediaLinkManager {
         ? deadline
         : AbortSignal.any([stop.controller.signal, deadline]);
     try {
-      const earlier = await this.read(input, links);
+      const earlier = await this.read(input, links, signal);
       await this.watchWhatIsNeeded(input, links, earlier, signal);
     } catch (error: unknown) {
       this.logger.warn(`prepare: ${error instanceof Error ? error.message : 'unknown'}`);
@@ -110,6 +122,7 @@ export class MediaLinkManager {
   private async read(
     input: MediaLinkTurnInput,
     links: StoredMediaLink[],
+    signal: AbortSignal,
   ): Promise<StoredMediaLink[]> {
     const written = pastedMediaCandidates(input.text);
     const search = searchMediaCandidates(input.searchUrls ?? [], written);
@@ -127,12 +140,14 @@ export class MediaLinkManager {
       links,
       pasted.filter((url) => !known.has(url)),
       MediaLinkOrigin.PASTED,
+      signal,
     );
     await this.describeInto(
       input,
       links,
       search.filter((url) => !known.has(url)),
       MediaLinkOrigin.SEARCH,
+      signal,
     );
     links.splice(
       0,
@@ -153,14 +168,85 @@ export class MediaLinkManager {
     links: StoredMediaLink[],
     urls: readonly string[],
     origin: MediaLinkOrigin,
+    signal: AbortSignal,
   ): Promise<void> {
     const items = await this.client.describe(input.userId, urls);
+    const pages = await this.readPages(input, items, origin, signal);
     for (const item of items) {
+      const page = pages.get(item.url);
+      if (page !== undefined) {
+        links.push(page);
+        continue;
+      }
       const link = await this.toLink(input.threadId, item, origin);
       if (link !== null) {
         links.push(link);
       }
     }
+  }
+
+  /**
+   * A pasted link live-service did not read (a site it does not know, or a video platform whose live path refused) is a
+   * social, blog, forum or developer page for research-service: its text, captions and comments, never a download. A
+   * link live-service gave no answer for (switched off, unreachable) is left alone, so that switch covers these too.
+   * The reads run together (at most the turn's pasted links), each within its own time and the turn's Stop and budget.
+   * A link nothing answers for keeps the behaviour it had before.
+   */
+  private async readPages(
+    input: MediaLinkTurnInput,
+    items: readonly MediaLinkDescribeItem[],
+    origin: MediaLinkOrigin,
+    signal: AbortSignal,
+  ): Promise<Map<string, StoredMediaLink>> {
+    const pages = new Map<string, StoredMediaLink>();
+    const client = this.platformContent;
+    const asked = items.filter(
+      (item) =>
+        !item.ok &&
+        item.description === undefined &&
+        PLATFORM_CONTENT_RETRY_AFTER_LIVE.has(item.code) &&
+        isPlatformContentCandidate(item.url),
+    );
+    if (client === undefined || origin !== MediaLinkOrigin.PASTED || asked.length === 0) {
+      return pages;
+    }
+    const outcomes = await Promise.all(
+      asked.slice(0, MEDIA_LINK_MAX_PASTED_READ).map(async (item) => ({
+        url: item.url,
+        outcome: signal.aborted ? null : await client.read(input.userId, item.url, signal),
+      })),
+    );
+    for (const { url, outcome } of outcomes) {
+      if (signal.aborted || outcome === null) {
+        continue;
+      }
+      if (outcome.status === PlatformContentStatus.OK) {
+        const link = platformContentLinkFrom(url, outcome.record);
+        pages.set(url, link);
+        await this.narration.append(input.threadId, {
+          kind: NarrationKind.MEDIA_LINK_READ,
+          params: {
+            title: link.title,
+            platform: mediaLinkSiteName(link.canonicalUrl),
+            // A param, not a new kind: an older web client keeps showing its sentence.
+            ...(outcome.record.provenance === PlatformContentProvenance.LIVE
+              ? {}
+              : { provenance: outcome.record.provenance }),
+          },
+        });
+      } else if (outcome.status === PlatformContentStatus.BLOCKED) {
+        pages.set(url, blockedPlatformLinkFrom(url, outcome.platform, outcome.reason));
+        await this.narration.append(input.threadId, {
+          kind: NarrationKind.MEDIA_LINK_FAILED,
+          params: {
+            code: MediaLinkFailureCode.BLOCKED_BY_PLATFORM,
+            host: mediaLinkSiteName(url) || mediaLinkSiteName(outcome.platform),
+            blockedReason: outcome.reason,
+          },
+        });
+      }
+    }
+    return pages;
   }
 
   /**

@@ -612,6 +612,8 @@ model ResearchGovernanceConfig {
   fallbackMaxDepth Int      @default(3)
   /// Speech to text for audio and video the user links, at the platform's cost (ADR-251).
   mediaTranscriptionEnabled Boolean @default(true)
+  /// Platform content (public pages of known platforms read through their own adapters) in research and chat. Admin switch; on by default.
+  platformContentEnabled Boolean @default(true)
   /// Six `{queries, pages}` rows (depth 0-5). Null = the built-in table.
   levelBudgets     Json?
   /// Admin-set ESTIMATED price per call in micro-USD:

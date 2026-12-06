@@ -158,7 +158,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 454,
+      "testFiles": 457,
       "testRunner": "vitest"
     },
     {
@@ -544,7 +544,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 50,
+      "endpointCount": 51,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -581,7 +581,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 157,
+      "testFiles": 177,
       "testRunner": "vitest"
     },
     {

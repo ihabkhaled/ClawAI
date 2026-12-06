@@ -23,6 +23,9 @@ export const researchGovernanceEn: ResearchGovernanceLocaleTranslation = {
     speech: 'Transcribe linked audio and video',
     speechHint:
       'When a user links an audio or video file, research may read it with speech to text. You pay for it, the user is not charged. Limits: 10 minutes and 20 MB per file, $0.15 per file and $1 per day for everyone together, and the minutes of the plan above.',
+    platformContent: 'Read public pages of known platforms',
+    platformContentHint:
+      "When a user links a public page of a supported platform, or research finds one, it is read through the platform's own adapter. Off: those pages are read like any other page.",
     fallback: 'Deepest level for a plan with no limits below',
     queries: 'Queries',
     pages: 'Pages',

@@ -61,6 +61,9 @@ export function settingsToDraft(settings: ResearchGovernanceSettings): ResearchS
     ...(settings.mediaTranscriptionEnabled === undefined
       ? {}
       : { mediaTranscriptionEnabled: settings.mediaTranscriptionEnabled }),
+    ...(settings.platformContentEnabled === undefined
+      ? {}
+      : { platformContentEnabled: settings.platformContentEnabled }),
     fallbackMaxDepth: settings.fallbackMaxDepth,
     levels: levelsToDraft(settings.levelBudgets),
     searchPrices: Object.fromEntries(
@@ -155,6 +158,9 @@ export function draftToSettingsRequest(
         ...(draft.mediaTranscriptionEnabled === undefined
           ? {}
           : { mediaTranscriptionEnabled: draft.mediaTranscriptionEnabled }),
+        ...(draft.platformContentEnabled === undefined
+          ? {}
+          : { platformContentEnabled: draft.platformContentEnabled }),
       };
 }
 

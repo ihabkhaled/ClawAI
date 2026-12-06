@@ -121,6 +121,7 @@ export const configRow = (
   level5Enabled: false,
   fallbackMaxDepth: 3,
   mediaTranscriptionEnabled: true,
+  platformContentEnabled: true,
   claimCheckDailyCapMicroUsd: 1_000_000,
   levelBudgets: null,
   unitCosts: {

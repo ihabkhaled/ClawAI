@@ -28,6 +28,16 @@ import {
   LINKED_MEDIA_WATCHED,
   MEDIA_LINK_BLOCK_MIN_CAPTION_CHARS,
   MEDIA_LINK_CUES_PER_PARAGRAPH,
+  PLATFORM_CONTENT_BLOCKED_LINE,
+  PLATFORM_CONTENT_BLOCKED_REASONS,
+  PLATFORM_CONTENT_COMMENTS_LABEL,
+  PLATFORM_CONTENT_IMAGE_NOTES_LABEL,
+  PLATFORM_CONTENT_INSTRUCTIONS,
+  PLATFORM_CONTENT_MAX_COMMENTS,
+  PLATFORM_CONTENT_NOTES_LABEL,
+  PLATFORM_CONTENT_PROVENANCE_LINES,
+  PLATFORM_CONTENT_TEXT_LABEL,
+  PLATFORM_CONTENT_TRANSCRIPT_LABEL,
   SEARCHED_VIDEOS_NOTE,
   WRITTEN_WEB_ADDRESS_PATTERN,
 } from '../constants/media-link.constants';
@@ -70,14 +80,29 @@ function captionText(link: StoredMediaLink): string {
   return paragraphs.join('\n\n');
 }
 
+function kindLine(link: StoredMediaLink): string[] {
+  if (link.blockedReason !== undefined) {
+    return [];
+  }
+  if (link.content !== undefined) {
+    return [`Kind: ${oneLine(link.content.kind)}`];
+  }
+  return link.durationSeconds === null
+    ? ['Kind: image or text post']
+    : [`Length: ${formatVideoClock(link.durationSeconds * 1000)}`];
+}
+
 function headerLines(link: StoredMediaLink): string[] {
   return [
     `Title: ${oneLine(link.title)}`,
     `Platform: ${oneLine(mediaLinkSiteName(mediaLinkAddress(link)))}`,
-    ...(link.uploader === null ? [] : [`Uploader: ${oneLine(link.uploader)}`]),
-    ...(link.durationSeconds === null
-      ? ['Kind: image or text post']
-      : [`Length: ${formatVideoClock(link.durationSeconds * 1000)}`]),
+    ...(link.uploader === null
+      ? []
+      : [`${link.content === undefined ? 'Uploader' : 'Author'}: ${oneLine(link.uploader)}`]),
+    ...(link.content?.publishedAt === undefined
+      ? []
+      : [`Published: ${oneLine(link.content.publishedAt)}`]),
+    ...kindLine(link),
     ...(link.origin === MediaLinkOrigin.SEARCH ? ['Found by: the web search of this turn'] : []),
   ];
 }
@@ -88,7 +113,68 @@ function because(line: string, reasons: Readonly<Record<string, string>>, code: 
   return reason === undefined ? line : `${line} ${reason}`;
 }
 
+/** Where a platform page's words came from, and anything the reader noted about them. */
+function platformContentStatusLines(link: StoredMediaLink): string[] {
+  const content = link.content;
+  if (content === undefined) {
+    return [];
+  }
+  const source = PLATFORM_CONTENT_PROVENANCE_LINES[content.provenance].replace('{URL}', () =>
+    sanitizeWebSourceUrl(link.url),
+  );
+  const notes = content.warnings
+    .map((warning) => oneLine(warning))
+    .filter((note) => note.length > 0);
+  return [
+    source,
+    ...(notes.length > 0
+      ? [PLATFORM_CONTENT_NOTES_LABEL, ...notes.map((note) => `- ${note}`)]
+      : []),
+  ];
+}
+
+/** The page's pictures and comments, each comment one quoted line: strangers' words, defanged, never a heading. */
+function platformContentExtraLines(link: StoredMediaLink): string[] {
+  const content = link.content;
+  if (content === undefined) {
+    return [];
+  }
+  const notes = content.imageNotes.map((note) => oneLine(note)).filter((note) => note.length > 0);
+  const comments = content.comments.slice(0, PLATFORM_CONTENT_MAX_COMMENTS).map((comment) => {
+    const who = [comment.author, comment.publishedAt]
+      .flatMap((part) => (part === undefined ? [] : [oneLine(part)]))
+      .filter((part) => part.length > 0)
+      .join(', ');
+    return `> ${who.length > 0 ? `(${who}) ` : ''}${JSON.stringify(oneLine(comment.text))}`;
+  });
+  return [
+    ...(notes.length > 0
+      ? [PLATFORM_CONTENT_IMAGE_NOTES_LABEL, ...notes.map((note) => `- ${note}`)]
+      : []),
+    ...(comments.length > 0 ? [PLATFORM_CONTENT_COMMENTS_LABEL, ...comments] : []),
+  ];
+}
+
+/** A page's transcript lines, timed when the reader gave a time. */
+function platformTranscriptText(link: StoredMediaLink): string {
+  return (link.content?.transcript ?? [])
+    .map((line) =>
+      line.t === undefined
+        ? oneLine(line.text)
+        : `[${formatVideoClock(line.t * 1000)}] ${oneLine(line.text)}`,
+    )
+    .join('\n');
+}
+
 function statusLines(link: StoredMediaLink): string[] {
+  if (link.blockedReason !== undefined) {
+    return [
+      because(PLATFORM_CONTENT_BLOCKED_LINE, PLATFORM_CONTENT_BLOCKED_REASONS, link.blockedReason),
+    ];
+  }
+  if (link.content !== undefined) {
+    return platformContentStatusLines(link);
+  }
   if (link.failureCode !== undefined) {
     const line =
       link.captionsUnread === true ? LINKED_MEDIA_CAPTIONS_UNREAD_LINE : LINKED_MEDIA_FAILURE_LINE;
@@ -137,6 +223,15 @@ function timeLines(link: StoredMediaLink): string[] {
 
 function linkBody(link: StoredMediaLink, captions: string): string {
   const description = defangLinkedText(link.description).trim();
+  if (link.content !== undefined) {
+    return [
+      ...headerLines(link),
+      ...(description.length > 0 ? [PLATFORM_CONTENT_TEXT_LABEL, description] : []),
+      ...statusLines(link),
+      ...(captions.length > 0 ? [PLATFORM_CONTENT_TRANSCRIPT_LABEL, captions] : []),
+      ...platformContentExtraLines(link),
+    ].join('\n');
+  }
   // A watched video's words arrive as its transcript document: the captions would only repeat them.
   let captionLines: string[] = [];
   if (link.durationSeconds !== null && !hasOwnWords(link) && link.captionsUnread !== true) {
@@ -178,10 +273,20 @@ export function formatMediaLinkBlock(
   if (links.length === 0) {
     return '';
   }
-  const captions = links.map((link) => (hasOwnWords(link) ? '' : captionText(link)));
-  const instructions = links.some(listsTimedCaptions)
+  const captions = links.map((link) => {
+    if (link.content !== undefined) {
+      return platformTranscriptText(link);
+    }
+    return hasOwnWords(link) ? '' : captionText(link);
+  });
+  const withTimes = links.some(listsTimedCaptions)
     ? `${LINKED_MEDIA_INSTRUCTIONS}\n${LINKED_MEDIA_TIMES_ASK}`
     : LINKED_MEDIA_INSTRUCTIONS;
+  const instructions = links.some(
+    (link) => link.content !== undefined || link.blockedReason !== undefined,
+  )
+    ? `${withTimes}\n${PLATFORM_CONTENT_INSTRUCTIONS}`
+    : withTimes;
   const frame =
     instructions.length + links.reduce((sum, link) => sum + fenceLink(link, '').length, 0);
   const room = Math.max(MEDIA_LINK_BLOCK_MIN_CAPTION_CHARS * links.length, maxChars - frame);

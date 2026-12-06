@@ -16,6 +16,7 @@ export const defaultLevelBudgets = (): LevelBudget[] =>
 export const defaultGovernanceSettings = (): GovernanceSettings => ({
   level5Enabled: false,
   mediaTranscriptionEnabled: true,
+  platformContentEnabled: true,
   fallbackMaxDepth: SAFE_MAX_DEPTH,
   levelBudgets: defaultLevelBudgets(),
   unitCosts: NO_UNIT_COSTS,
@@ -35,6 +36,7 @@ export const toGovernanceSettings = (row: ResearchGovernanceConfig | null): Gove
   return {
     level5Enabled: row.level5Enabled,
     mediaTranscriptionEnabled: row.mediaTranscriptionEnabled,
+    platformContentEnabled: row.platformContentEnabled,
     fallbackMaxDepth: Math.min(row.fallbackMaxDepth, SAFE_MAX_DEPTH),
     levelBudgets: budgets.success ? budgets.data : defaults.levelBudgets,
     unitCosts: prices.success
