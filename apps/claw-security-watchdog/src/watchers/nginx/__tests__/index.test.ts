@@ -25,7 +25,8 @@ function baseConfig(dir: string, overrides: Partial<NginxWatcherConfig> = {}): N
     committedLocationsConfPath: path.join(dir, 'locations.conf'),
     configDriftDebounceMs: 10,
     configDriftConfirmAfterChecks: 2,
-    nginxAccessLogPaths: ['/var/log/nginx/access.log'],
+    // Under the temp dir, never a system path: a CI runner may really have /var/log/nginx.
+    nginxAccessLogPaths: [path.join(dir, 'absent-access.log')],
     trafficCheckIntervalMs: 1000,
     trafficWindowMs: 60_000,
     trafficBaselineWindowMs: 600_000,
@@ -34,7 +35,7 @@ function baseConfig(dir: string, overrides: Partial<NginxWatcherConfig> = {}): N
     errorRateMinCount: 3,
     errorRateThresholdRatio: 0.5,
     internalOnlyPathPrefixes: ['/api/v1/internal/'],
-    tlsCertPath: '/etc/nginx/certs/claw.crt',
+    tlsCertPath: path.join(dir, 'absent.crt'),
     tlsExpiryWarningDays: 14,
     tlsCheckIntervalMs: 1000,
     ...overrides,
