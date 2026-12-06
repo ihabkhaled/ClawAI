@@ -148,6 +148,26 @@ describe('HostAuthDetector failure counter cap', () => {
   });
 });
 
+describe('HostAuthDetector counter memory ceiling', () => {
+  it('keeps the failure map bounded even when every account is protected', () => {
+    const detector = seeded();
+    for (let i = 0; i < 6_000; i += 1) {
+      for (let n = 0; n < 2; n += 1) {
+        observe(
+          detector,
+          line(
+            'sudo',
+            `   u${i} : 1 incorrect password attempt ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/ls`,
+          ),
+          T0 + i,
+        );
+      }
+    }
+    const size = (detector as unknown as { sudoFailures: Map<string, number[]> }).sudoFailures.size;
+    expect(size).toBeLessThanOrEqual(5_000);
+  });
+});
+
 describe('HostAuthDetector sudo and su', () => {
   it('does not raise an event for an ordinary sudo command by an allowed user, it only counts', () => {
     const detector = seeded();

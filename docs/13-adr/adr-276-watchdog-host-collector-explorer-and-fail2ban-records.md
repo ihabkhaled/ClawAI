@@ -42,3 +42,4 @@ saw a ban. The admin page showed cards only: no search, no filters, no history.
 - No failed-login detection for Postgres or Mongo (those only appear in server logs); not claimed.
 - Not covered yet, written down on purpose: file integrity (AIDE), kernel/rootkit, backup success checks.
 - Residual risk, accepted: the auth log is plain text, so a local user can write a forged `sshd` line (`logger -t sshd`) that pre-learns an `ssh user@source` baseline entry. It needs a shell on the host already, and it can only hide one low-severity new-source event; journald trusted fields would close it.
+- Residual risk, accepted: sudo failures are counted per username. Accounts at threshold-1 are never evicted and the map is hard-capped at five times its size; a flood of many distinct usernames is not counted as one burst (the sshd failure-burst detector covers the network side).

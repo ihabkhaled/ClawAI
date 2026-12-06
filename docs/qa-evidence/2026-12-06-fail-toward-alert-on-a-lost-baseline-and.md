@@ -31,6 +31,7 @@ the watchdog explorer batch (see 2026-12-06-watchdog-explorer-host-collector-and
 - A sudo line carries user-typed text; the first `; COMMAND=` is the command, the whole line is searched for `/etc/sudoers`, and a repeated field is flagged `auth-sudo-ambiguous-line` without narrowing any other check.
 - A failed baseline load used to open the silent learning window; it now seeds an empty baseline.
 - `$1` became `$$1` in the query shape; fixed.
+- The failure map has a hard memory ceiling (five times the cap) so protected counters cannot grow it without bound (test: 6,000 protected accounts stay under 5,000).
 - The sudo failure counters never evict an account one failure short of the threshold; a flood of one-off usernames is evicted first (test: 3,000 fake users, the real counter still fires).
 
 ## Open gaps

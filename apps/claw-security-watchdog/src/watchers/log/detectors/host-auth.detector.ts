@@ -33,6 +33,8 @@ const SHELL_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 const MAX_DEDUPE_ENTRIES = 1_000;
+/** Protected counters may exceed the cap, but never by more than this factor. */
+const HARD_CAP_FACTOR = 5;
 
 function baseName(command: string): string {
   const parts = command.split('/');
@@ -326,6 +328,11 @@ export class HostAuthDetector {
       .sort((a, b) => a[1].length - b[1].length || (b[1][0] ?? 0) - (a[1][0] ?? 0));
     for (const [name] of evictable) {
       if (this.sudoFailures.size <= MAX_DEDUPE_ENTRIES * 0.9) return;
+      this.sudoFailures.delete(name);
+    }
+    // Hard memory ceiling: only protected accounts are left and there are far too many, so the oldest go.
+    for (const name of this.sudoFailures.keys()) {
+      if (this.sudoFailures.size <= MAX_DEDUPE_ENTRIES * HARD_CAP_FACTOR) return;
       this.sudoFailures.delete(name);
     }
   }
