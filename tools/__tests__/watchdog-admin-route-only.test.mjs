@@ -19,7 +19,11 @@ const proxyTargets = [...edge.matchAll(/security-watchdog[^\s;]*/gu)].map((match
 test('exactly one location reaches the security watchdog, and it is the admin dashboard path', () => {
   const locations = [...edge.matchAll(/location\s+[^{]*\{[^}]*security-watchdog[^}]*\}/gu)];
   assert.equal(locations.length, 1, 'one location block names the watchdog');
-  assert.match(locations[0][0], /location\s+\/api\/v1\/admin\/watchdog\s*\{/u);
+  assert.match(
+    locations[0][0],
+    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+    'an anchored regex of the four endpoints, never a prefix',
+  );
   assert.match(
     locations[0][0],
     /rewrite \^\/api\/v1\/admin\/watchdog\/\(\.\*\)\$ \/api\/admin\/watchdog\/\$1 break;/u,

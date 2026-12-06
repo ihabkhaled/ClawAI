@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, request as httpRequest, type Server } from 'node:http';
 import jwt from 'jsonwebtoken';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -127,6 +127,29 @@ describe('the combined watchdog HTTP server', () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { rowLevelFlaggingEnabled: boolean };
     expect(body.rowLevelFlaggingEnabled).toBe(false);
+  });
+
+  it.each([
+    '/api/admin/watchdog/../../health/heartbeat',
+    '/api/admin/watchdog/%2e%2e/%2e%2e/health/heartbeat',
+    '/api/admin/watchdog/..%2fhealth/heartbeat',
+    '/api/admin/watchdog/..%5cwatchdog/admin/settings',
+    '/api/admin/watchdog/\\..\\health/heartbeat',
+  ])('refuses a path that climbs out of its prefix: %s', async (rawPath) => {
+    // fetch() would normalise the dots away on the client; send the raw path as nginx could.
+    const status = await new Promise<number>((resolve, reject) => {
+      const url = new URL(baseUrl);
+      const req = httpRequest(
+        { host: url.hostname, port: url.port, path: rawPath, method: 'GET' },
+        (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        },
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    expect(status).toBe(404);
   });
 
   it('answers 404 for a path none of the three mounted surfaces own', async () => {

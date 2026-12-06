@@ -121,6 +121,18 @@ function createMountedHeartbeatHandler(): (
   };
 }
 
+/**
+ * A path that tries to climb out of the prefix nginx routed it under (`..`, a backslash, or the encoded
+ * dot, slash or backslash) is refused before routing, so one routed dashboard path can never be walked
+ * to the heartbeat or settings surfaces. Checked on the raw URL, before `new URL` would normalise it.
+ */
+const PATH_ESCAPE_PATTERN = /\.\.|\\|%2e|%2f|%5c/iu;
+
+export function isPathEscapeAttempt(rawUrl: string): boolean {
+  const queryStart = rawUrl.indexOf('?');
+  return PATH_ESCAPE_PATTERN.test(queryStart === -1 ? rawUrl : rawUrl.slice(0, queryStart));
+}
+
 function writeNotFound(response: ServerResponse): void {
   response.statusCode = 404;
   response.setHeader('Content-Type', 'application/json');
@@ -143,6 +155,10 @@ export function createWatchdogHttpRequestListener(): WatchdogHttpRequestListener
   return (request, response) => {
     void (async () => {
       const method = request.method ?? 'GET';
+      if (isPathEscapeAttempt(request.url ?? '/')) {
+        writeNotFound(response);
+        return;
+      }
       const pathname = new URL(request.url ?? '/', 'http://watchdog.internal').pathname;
 
       try {
