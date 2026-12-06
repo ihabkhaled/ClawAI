@@ -76,3 +76,7 @@ that reopens an ACKNOWLEDGED alert is a new occurrence: the alert goes back to p
 stale backlog). `AlertResolutionSweeper`
 (on start, then every 10 min) auto-acknowledges gap alerts not seen for 6 h (`acknowledgedByUserId: 'system'`,
 `resolvedReason: 'not-seen-for-6h'`); threats are never auto-closed; a newer event reopens a closed gap alert.
+
+The nginx traffic tailer (`createFileTailer`) starts at the END of an access log that already exists (`tail -f`), and at the first
+line of one that appears later. Reading the history from byte 0 counted it as one burst and raised false "baseline 0" spikes and an
+email on every restart (found on production 2026-12-06).

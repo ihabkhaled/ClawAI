@@ -24,11 +24,29 @@ describe('createFileTailer', () => {
     expect(await tailer.readNewLines()).toEqual([]);
   });
 
+  it('starts at the end of an existing file, so old history is never counted as a burst', async () => {
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    await writeFile(filePath, 'old-1\nold-2\n');
+    const tailer = createFileTailer(filePath);
+    expect(await tailer.readNewLines()).toEqual([]);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    await appendFile(filePath, 'new-1\n');
+    expect(await tailer.readNewLines()).toEqual(['new-1']);
+  });
+
+  it('reads a file that appears after the tailer started from its first line', async () => {
+    const tailer = createFileTailer(filePath);
+    expect(await tailer.readNewLines()).toEqual([]);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    await writeFile(filePath, 'first\n');
+    expect(await tailer.readNewLines()).toEqual(['first']);
+  });
+
   it('reads only the lines appended since the previous call', async () => {
     // `filePath` is always this test's own `mkdtemp` fixture file, never user/network input.
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await writeFile(filePath, 'line-1\nline-2\n');
-    const tailer = createFileTailer(filePath);
+    const tailer = createFileTailer(filePath, { fromEnd: false });
 
     expect(await tailer.readNewLines()).toEqual(['line-1', 'line-2']);
     expect(await tailer.readNewLines()).toEqual([]);
@@ -42,7 +60,7 @@ describe('createFileTailer', () => {
     // `filePath` is always this test's own `mkdtemp` fixture file, never user/network input.
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await writeFile(filePath, 'line-1\npartial-line-sta');
-    const tailer = createFileTailer(filePath);
+    const tailer = createFileTailer(filePath, { fromEnd: false });
     expect(await tailer.readNewLines()).toEqual(['line-1']);
 
     // eslint-disable-next-line security/detect-non-literal-fs-filename
@@ -54,7 +72,7 @@ describe('createFileTailer', () => {
     // `filePath` is always this test's own `mkdtemp` fixture file, never user/network input.
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await writeFile(filePath, 'old-line-1\nold-line-2\n');
-    const tailer = createFileTailer(filePath);
+    const tailer = createFileTailer(filePath, { fromEnd: false });
     expect(await tailer.readNewLines()).toEqual(['old-line-1', 'old-line-2']);
 
     // eslint-disable-next-line security/detect-non-literal-fs-filename
