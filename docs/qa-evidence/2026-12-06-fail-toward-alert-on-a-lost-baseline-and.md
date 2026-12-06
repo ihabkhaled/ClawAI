@@ -34,6 +34,8 @@ the watchdog explorer batch (see 2026-12-06-watchdog-explorer-host-collector-and
 - The failure map has a hard memory ceiling (five times the cap) so protected counters cannot grow it without bound (test: 6,000 protected accounts stay under 5,000).
 - The sudo failure counters never evict an account one failure short of the threshold; a flood of one-off usernames is evicted first (test: 3,000 fake users, the real counter still fires).
 
+- CI on the pushed batch failed twice and was fixed: CodeQL flagged the md5 password hash in the Postgres client (now scram-sha-256 only, refusal tested), and a flaky tailer test where a recreated file reused its inode (now also compares birth time; 5 repeat runs green).
+
 ## Open gaps
 
 - L08 live forged-line test on a host and L15 CI and deploy: close after the deploy (owner: lead).

@@ -6,6 +6,8 @@ export interface EventsTailer {
 
 interface TailerState {
   inode: number | null;
+  /** Creation time: a deleted and recreated file can reuse its inode, but not its birth time. */
+  birth: number;
   offset: number;
   carry: string;
   started: boolean;
@@ -37,10 +39,10 @@ function splitLines(carry: string, text: string): { lines: string[]; carry: stri
  * - Never throws; a missing file just yields no lines.
  */
 export function createEventsTailer(filePath: string): EventsTailer {
-  const state: TailerState = { inode: null, offset: 0, carry: '', started: false };
+  const state: TailerState = { inode: null, birth: 0, offset: 0, carry: '', started: false };
 
   async function readNewLines(): Promise<string[]> {
-    let info: { size: number; ino: number };
+    let info: { size: number; ino: number; birthtimeMs: number };
     try {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- config-derived collector path.
       info = await stat(filePath);
@@ -54,10 +56,13 @@ export function createEventsTailer(filePath: string): EventsTailer {
       if (!state.started) {
         state.started = true;
         state.inode = info.ino;
+        state.birth = info.birthtimeMs;
         state.offset = info.size;
         return [];
       }
-      if (state.inode !== null && info.ino !== state.inode) {
+      const replaced =
+        info.ino !== state.inode || (state.birth > 0 && info.birthtimeMs !== state.birth);
+      if (state.inode !== null && replaced) {
         try {
           // eslint-disable-next-line security/detect-non-literal-fs-filename -- the same path plus `.1`.
           const old = await stat(`${filePath}.1`);
@@ -79,6 +84,7 @@ export function createEventsTailer(filePath: string): EventsTailer {
         state.carry = '';
       }
       state.inode = info.ino;
+      state.birth = info.birthtimeMs;
       if (info.size > state.offset) {
         const split = splitLines(state.carry, await readRange(filePath, state.offset, info.size));
         state.offset = info.size;

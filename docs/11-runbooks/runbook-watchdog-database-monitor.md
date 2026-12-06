@@ -76,3 +76,7 @@ stdin, never in a file or an argument (see the header of the file).
 Postgres: `DROP OWNED BY watchdog_monitor; DROP ROLE watchdog_monitor;` in each instance's application database.
 Redis: `ACL DELUSER watchdog_monitor`. Mongo: `db.getSiblingDB('admin').dropUser('watchdog_monitor')` and
 `dropRole('watchdogUserViewer')`. Then delete the four `.env` keys; the watchers fall back to `source-not-configured`.
+
+## Password method (2026-12-06)
+
+The watchdog's Postgres client supports `scram-sha-256` only. A server that asks for md5 or a cleartext password is refused with `unsupported postgres authentication method (only scram-sha-256 is supported)`, and that watcher goes idle. Set `password_encryption = scram-sha-256` and `host all all all scram-sha-256` in `pg_hba.conf`, then re-run `provision.sh` so the monitoring role's password is stored as a SCRAM verifier.

@@ -4,8 +4,9 @@ import net from 'node:net';
 /**
  * A deliberately tiny, read-only Postgres client (simple-query protocol, text results, no TLS).
  * The watchdog needs only `SELECT`s against catalog views over the docker-internal network, and
- * adding a driver to this service would widen its supply chain for no gain. It supports the three
- * password methods Postgres can ask for (scram-sha-256, md5, cleartext) and nothing else.
+ * adding a driver to this service would widen its supply chain for no gain. It supports
+ * scram-sha-256 only: md5 and cleartext password methods are refused, so the watchdog never hashes or sends a
+ * password in a weak or readable form (every ClawAI Postgres uses `scram-sha-256` in pg_hba.conf).
  */
 
 export interface PgConnectionTarget {
@@ -228,16 +229,7 @@ export class PgConnection {
       if (code === 0) {
         continue;
       }
-      if (code === 3) {
-        this.write(frame('p', cstring(this.target.password)));
-      } else if (code === 5) {
-        const salt = message.payload.subarray(4, 8);
-        const inner = createHash('md5')
-          .update(this.target.password + this.target.user)
-          .digest('hex');
-        const outer = createHash('md5').update(inner).update(salt).digest('hex');
-        this.write(frame('p', cstring(`md5${outer}`)));
-      } else if (code === 10) {
+      if (code === 10) {
         scram = startScram();
         const initial = Buffer.from(scram.clientFirst, 'utf8');
         this.write(
@@ -257,7 +249,9 @@ export class PgConnection {
           throw new Error('postgres server signature mismatch');
         }
       } else {
-        throw new Error(`unsupported postgres authentication method ${code}`);
+        throw new Error(
+          `unsupported postgres authentication method ${code} (only scram-sha-256 is supported)`,
+        );
       }
     }
   }
