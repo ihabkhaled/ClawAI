@@ -2,7 +2,7 @@
 
 Batch: fail-toward-alert-on-a-lost-baseline-and
 Date: 2026-12-06
-Commits: df547a132, a69d82d5a, 3bfb39e42
+Commits: df547a132, a69d82d5a, 3bfb39e42, the counter-cap follow-up of the same batch
 Verdict: PARTIAL
 
 Hardening of the watchdog host-auth detectors and the Postgres query redaction after the automated security reviews of
@@ -31,6 +31,7 @@ the watchdog explorer batch (see 2026-12-06-watchdog-explorer-host-collector-and
 - A sudo line carries user-typed text; the first `; COMMAND=` is the command, the whole line is searched for `/etc/sudoers`, and a repeated field is flagged `auth-sudo-ambiguous-line` without narrowing any other check.
 - A failed baseline load used to open the silent learning window; it now seeds an empty baseline.
 - `$1` became `$$1` in the query shape; fixed.
+- The sudo failure counters never evict an account one failure short of the threshold; a flood of one-off usernames is evicted first (test: 3,000 fake users, the real counter still fires).
 
 ## Open gaps
 

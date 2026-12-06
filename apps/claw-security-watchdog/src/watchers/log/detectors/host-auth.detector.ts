@@ -310,8 +310,9 @@ export class HostAuthDetector {
   }
 
   /**
-   * Past the cap, drops entries with no failure in the window first, then those with the FEWEST failures
-   * (a flood of one-off usernames), so a real account's counter survives a flood of fake ones.
+   * Past the cap, drops entries with no failure in the window first, then the youngest of those with the
+   * FEWEST failures. An account at threshold-1 or above is never evicted: when only such accounts are left,
+   * the cap is allowed to stand, so a flood of fake usernames can neither reset nor push out a real counter.
    */
   private evictSudoFailures(windowStart: number): void {
     if (this.sudoFailures.size <= MAX_DEDUPE_ENTRIES) return;
@@ -319,8 +320,11 @@ export class HostAuthDetector {
       if (!times.some((t) => t >= windowStart)) this.sudoFailures.delete(name);
     }
     if (this.sudoFailures.size <= MAX_DEDUPE_ENTRIES) return;
-    const byFewest = [...this.sudoFailures.entries()].sort((a, b) => a[1].length - b[1].length);
-    for (const [name] of byFewest) {
+    const protectedFrom = Math.max(1, this.config.authSudoFailureThreshold - 1);
+    const evictable = [...this.sudoFailures.entries()]
+      .filter(([, times]) => times.length < protectedFrom)
+      .sort((a, b) => a[1].length - b[1].length || (b[1][0] ?? 0) - (a[1][0] ?? 0));
+    for (const [name] of evictable) {
       if (this.sudoFailures.size <= MAX_DEDUPE_ENTRIES * 0.9) return;
       this.sudoFailures.delete(name);
     }

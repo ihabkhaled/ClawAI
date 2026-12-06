@@ -129,6 +129,25 @@ describe('HostAuthDetector forged lines and floods', () => {
   });
 });
 
+describe('HostAuthDetector failure counter cap', () => {
+  it('never evicts an account that is one failure short of the threshold', () => {
+    const detector = seeded();
+    const fail = (user: string, at: number) =>
+      observe(
+        detector,
+        line(
+          'sudo',
+          `   ${user} : 1 incorrect password attempt ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/ls`,
+        ),
+        at,
+      );
+    fail('near', T0);
+    fail('near', T0 + 1);
+    for (let i = 0; i < 3_000; i += 1) fail(`one-off-${i}`, T0 + 2 + i);
+    expect(fail('near', T0 + 5_000).finding?.kind).toBe('auth-sudo-failure-burst');
+  });
+});
+
 describe('HostAuthDetector sudo and su', () => {
   it('does not raise an event for an ordinary sudo command by an allowed user, it only counts', () => {
     const detector = seeded();
