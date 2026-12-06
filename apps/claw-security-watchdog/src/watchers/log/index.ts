@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access } from 'node:fs/promises';
 
+import { emitWatchdogEvent } from '../../shared/event-bus';
 import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
 import { loadLogWatcherConfig } from './config';
 import { LogWatcherEngine } from './log-watcher.engine';
@@ -12,13 +14,20 @@ interface RunningState {
   engine: LogWatcherEngine | null;
   handles: TailHandle[];
   heartbeat: ReturnType<typeof setInterval> | null;
+  /** Source kinds that had a readable file on the last pass: losing one is a tamper signal. */
+  readableKinds: Set<LogLineSource>;
 }
 
 /** How often the log watcher proves it is alive; tailing is event-driven and has no pass of its own. */
 const LOG_HEARTBEAT_MS = 60_000;
 
 /** Module-scoped state is held as one mutable object so no binding here needs `let`. */
-const state: RunningState = { engine: null, handles: [], heartbeat: null };
+const state: RunningState = {
+  engine: null,
+  handles: [],
+  heartbeat: null,
+  readableKinds: new Set(),
+};
 
 type PathState = 'readable' | 'missing' | 'unreadable';
 
@@ -52,11 +61,35 @@ async function checkLogInputs(sources: readonly (readonly [LogLineSource, string
   return { missingKinds, unreadableKinds, readableFiles: counts.readableFiles };
 }
 
+/**
+ * A log source that WAS readable and is not any more (deleted, rotated away, chmod-ed) is how an attacker
+ * blinds this watcher, so it is reported as an event, not only as an idle state. A source that was never
+ * readable (not mounted yet) stays a quiet idle.
+ */
+function reportLostInputs(lostKinds: readonly LogLineSource[]): void {
+  if (lostKinds.length === 0) return;
+  emitWatchdogEvent({
+    id: randomUUID(),
+    domain: 'log',
+    severity: 'suspicious',
+    source: 'log-watcher',
+    detectedAt: new Date().toISOString(),
+    summary: `A log source that was readable stopped being readable: ${lostKinds.join(', ')}`,
+    rawEvidence: { kind: 'log-input-lost', lostKinds },
+  });
+}
+
 /** One heartbeat: active when any log file can be read, otherwise idle naming the missing kinds. */
 async function reportLogHealth(
   sources: readonly (readonly [LogLineSource, string[]])[],
 ): Promise<void> {
   const { missingKinds, unreadableKinds, readableFiles } = await checkLogInputs(sources);
+  const notReadable = new Set<LogLineSource>([...missingKinds, ...unreadableKinds]);
+  const readableNow = new Set(
+    sources.map(([kind]) => kind).filter((kind) => !notReadable.has(kind)),
+  );
+  reportLostInputs([...state.readableKinds].filter((kind) => !readableNow.has(kind)));
+  state.readableKinds = readableNow;
   if (readableFiles === 0 && unreadableKinds.length > 0) {
     reportWatcherIdle(
       'log',
@@ -134,4 +167,5 @@ export async function stop(): Promise<void> {
   state.engine = null;
   if (state.heartbeat) clearInterval(state.heartbeat);
   state.heartbeat = null;
+  state.readableKinds = new Set();
 }

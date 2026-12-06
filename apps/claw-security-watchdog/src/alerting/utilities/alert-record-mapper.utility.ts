@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import {
   WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX,
   WATCHDOG_MONITORING_GAP_KINDS,
-  WATCHDOG_SELF_PROTECTION_SOURCE,
 } from '../constants/alerting.constants';
 import { classifyAlertSeverity, isQualifyingAction } from './alert-severity.utility';
 import type {
@@ -62,14 +61,15 @@ export function eventDedupeKey(event: WatchdogEvent): string {
     .digest('hex');
 }
 
-/** A monitoring gap (watcher blind, config unreadable, silenced) vs a genuine detection. */
+/**
+ * A monitoring gap (a watcher declared itself blind, config unreadable) vs a detection. Tamper signals
+ * from the self-protection source (broken log chain, a watcher silenced) are ALWAYS threats.
+ */
 export function classifyEventCategory(event: WatchdogEvent): AlertCategory {
   const kind = event.rawEvidence['kind'];
   const isGapKind =
     typeof kind === 'string' && (WATCHDOG_MONITORING_GAP_KINDS as readonly string[]).includes(kind);
-  return isGapKind || event.source === WATCHDOG_SELF_PROTECTION_SOURCE
-    ? 'monitoring-gap'
-    : 'threat';
+  return isGapKind ? 'monitoring-gap' : 'threat';
 }
 
 /**

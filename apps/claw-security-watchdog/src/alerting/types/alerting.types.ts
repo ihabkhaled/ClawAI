@@ -70,6 +70,8 @@ export interface WatchdogAlertRecordDocument extends WatchdogAlertRecordInput {
 export interface WatchdogEventAlertOutcome {
   document: WatchdogAlertRecordDocument;
   created: boolean;
+  /** True when a recurrence reopened an acknowledged alert: it may notify again. */
+  reopened: boolean;
 }
 
 /** The API/email-facing view of a stored alert — a plain object, never a raw Mongo document. */

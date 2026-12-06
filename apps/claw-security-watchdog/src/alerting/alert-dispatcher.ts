@@ -50,7 +50,8 @@ export class AlertDispatcher {
 
   /**
    * Reacts to one `watchdog_events` document ('suspicious' / 'confirmed-threat'): folds it into
-   * the one alert for its (domain, source, summary), and only the FIRST occurrence can email.
+   * the one alert for its (domain, source, summary). The FIRST occurrence can email, and so can a
+   * recurrence that reopens an acknowledged alert; every other repeat only bumps the counter.
    */
   async handleEvent(event: WatchdogEvent): Promise<void> {
     const input = toEventAlertInput(event);
@@ -58,7 +59,7 @@ export class AlertDispatcher {
       return;
     }
     const outcome = await this.store.recordEventOccurrence(input);
-    if (!outcome?.created) {
+    if (outcome === null || (!outcome.created && !outcome.reopened)) {
       return;
     }
     const doc = outcome.document;

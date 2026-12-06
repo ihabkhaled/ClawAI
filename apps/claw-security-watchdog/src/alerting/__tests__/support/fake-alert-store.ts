@@ -48,7 +48,7 @@ export class FakeAlertStore implements WatchdogAlertStorePort {
     );
     if (existing === undefined) {
       const created = await this.createIfNew(input);
-      return created === null ? null : { document: created, created: true };
+      return created === null ? null : { document: created, created: true, reopened: false };
     }
     const seenAt = input.lastSeenAt?.getTime() ?? 0;
     const lastAt = existing.lastSeenAt?.getTime() ?? 0;
@@ -58,8 +58,10 @@ export class FakeAlertStore implements WatchdogAlertStorePort {
     if (!newer) {
       return null;
     }
+    const reopened = existing.acknowledged;
     const updated: WatchdogAlertRecordDocument = {
       ...existing,
+      ...(reopened ? { status: 'pending' as const, emailSentAt: null, digestBatchId: null } : {}),
       occurrenceCount: (existing.occurrenceCount ?? 1) + 1,
       ...(input.lastSeenAt === undefined ? {} : { lastSeenAt: input.lastSeenAt }),
       ...(input.lastEventId === undefined ? {} : { lastEventId: input.lastEventId }),
@@ -67,7 +69,7 @@ export class FakeAlertStore implements WatchdogAlertStorePort {
       resolvedReason: null,
     };
     this.records.set(existing._id, updated);
-    return { document: updated, created: false };
+    return { document: updated, created: false, reopened };
   }
 
   async claimForImmediateEmail(id: string): Promise<WatchdogAlertRecordDocument | null> {

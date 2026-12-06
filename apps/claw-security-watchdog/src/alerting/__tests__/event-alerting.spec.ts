@@ -176,7 +176,7 @@ describe('monitoring-gap auto-resolve', () => {
     return store;
   }
 
-  it('classifies by rawEvidence.kind or the self-protection source', async () => {
+  it('classifies only declared gap kinds as gaps; tamper signals are threats', async () => {
     const store = await seed([
       event({ id: 'a', source: 'nginx', summary: 'gap', rawEvidence: { kind: 'monitoring-gap' } }),
       event({ id: 'b', source: 'watchdog-self-protection', summary: 'silenced' }),
@@ -186,7 +186,7 @@ describe('monitoring-gap auto-resolve', () => {
       [...store.records.values()].map((r) => [r.explanation, r.category]),
     );
     expect(byExplanation.get('gap')).toBe('monitoring-gap');
-    expect(byExplanation.get('silenced')).toBe('monitoring-gap');
+    expect(byExplanation.get('silenced')).toBe('threat');
     expect(byExplanation.get('real')).toBe('threat');
   });
 
@@ -254,6 +254,57 @@ describe('monitoring-gap auto-resolve', () => {
     ]);
     const { AlertResolutionSweeper } = await import('../alert-resolution-sweeper');
     expect(await new AlertResolutionSweeper(store, () => NOW).runOnce()).toBe(0);
+  });
+});
+
+describe('tamper signals and recurrences after an acknowledgement', () => {
+  it('emails a fresh confirmed-threat from self-protection and never auto-closes it', async () => {
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    await new AlertDispatcher(store, mailer).handleEvent(
+      event({
+        id: 'chain',
+        source: 'watchdog-self-protection',
+        summary: 'chain broken',
+        detectedAt: new Date().toISOString(),
+      }),
+    );
+    expect(mailer.immediateSends).toHaveLength(1);
+    const { AlertResolutionSweeper } = await import('../alert-resolution-sweeper');
+    const later = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    expect(await new AlertResolutionSweeper(store, () => later).runOnce()).toBe(0);
+  });
+
+  it('emails again when a recurrence reopens an acknowledged threat, but not for a plain repeat', async () => {
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    const dispatcher = new AlertDispatcher(store, mailer);
+    const at = (offsetMs: number): string => new Date(Date.now() + offsetMs).toISOString();
+    await dispatcher.handleEvent(event({ id: 'a', summary: 'probe', detectedAt: at(-3000) }));
+    await dispatcher.handleEvent(event({ id: 'b', summary: 'probe', detectedAt: at(-2000) }));
+    expect(mailer.immediateSends).toHaveLength(1);
+    const alert = [...store.records.values()][0];
+    await store.acknowledge(alert?._id ?? '', 'admin-1');
+    await dispatcher.handleEvent(event({ id: 'c', summary: 'probe', detectedAt: at(-1000) }));
+    expect(mailer.immediateSends).toHaveLength(2);
+  });
+
+  it('does not email when a quiet monitoring gap recurs after being closed', async () => {
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    const dispatcher = new AlertDispatcher(store, mailer);
+    const gap = (id: string, offsetMs: number): WatchdogEvent =>
+      event({
+        id,
+        source: 'nginx',
+        summary: 'gap',
+        detectedAt: new Date(Date.now() + offsetMs).toISOString(),
+        rawEvidence: { kind: 'monitoring-gap' },
+      });
+    await dispatcher.handleEvent(gap('g1', -2000));
+    await store.acknowledge([...store.records.values()][0]?._id ?? '', 'system');
+    await dispatcher.handleEvent(gap('g2', -1000));
+    expect(mailer.immediateSends).toHaveLength(0);
   });
 });
 

@@ -68,7 +68,11 @@ the counter is idempotent by event order, so a restart never double counts. conf
 high (one immediate email), suspicious is low (digest). Alert status `stored` = kept, no email sent
 (email disabled); `email-failed` = send threw; only `emailed`/`digested` mean a message left.
 
-Alerts carry `category`: `monitoring-gap` (`rawEvidence.kind` in monitoring-gap / config-source-unavailable /
-watchers-silenced / heartbeat-silenced, or source `watchdog-self-protection`) or `threat`. `AlertResolutionSweeper`
+Alerts carry `category`: `monitoring-gap` (ONLY `rawEvidence.kind` monitoring-gap / config-source-unavailable, which
+a watcher declares for a gap in its own inputs) or `threat`. Tamper signals (source `watchdog-self-protection`: a broken
+log chain, a silenced watcher) are always threats: they email and never auto-close. A log source that WAS readable and
+stops being readable emits a `suspicious` `log-input-lost` event (a source never readable stays a quiet idle). A recurrence
+that reopens an ACKNOWLEDGED alert is a new occurrence: the alert goes back to pending and can email again (not for gaps or
+stale backlog). `AlertResolutionSweeper`
 (on start, then every 10 min) auto-acknowledges gap alerts not seen for 6 h (`acknowledgedByUserId: 'system'`,
 `resolvedReason: 'not-seen-for-6h'`); threats are never auto-closed; a newer event reopens a closed gap alert.

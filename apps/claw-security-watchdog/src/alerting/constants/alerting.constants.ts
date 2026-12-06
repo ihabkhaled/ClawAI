@@ -51,14 +51,11 @@ export const MONGO_DUPLICATE_KEY_ERROR_CODE = 11_000;
 /** Event severities that become alerts. 'info' never does. */
 export const WATCHDOG_ALERT_EVENT_SEVERITIES = ['suspicious', 'confirmed-threat'] as const;
 export const WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX = 'event-key:';
-/** rawEvidence.kind values that mean the monitoring itself had a gap, not an attack. */
+/** rawEvidence.kind values a watcher declares for a gap in its own inputs, not an attack. Silencing is never one. */
 export const WATCHDOG_MONITORING_GAP_KINDS = [
   'monitoring-gap',
   'config-source-unavailable',
-  'watchers-silenced',
-  'heartbeat-silenced',
 ] as const;
-export const WATCHDOG_SELF_PROTECTION_SOURCE = 'watchdog-self-protection';
 export const WATCHDOG_MONITORING_GAP_RESOLVE_AFTER_MS = 6 * 60 * 60 * 1000;
 export const WATCHDOG_MONITORING_GAP_RESOLVED_REASON = 'not-seen-for-6h';
 export const WATCHDOG_ALERT_SWEEP_INTERVAL_MS = 10 * 60 * 1000;

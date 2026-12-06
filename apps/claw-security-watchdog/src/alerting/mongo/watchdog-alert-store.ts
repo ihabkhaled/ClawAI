@@ -132,13 +132,36 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
           resolvedReason: null,
         },
       },
-      { returnDocument: 'after' },
+      { returnDocument: 'before' },
     );
     if (bumped !== null) {
-      return { document: bumped, created: false };
+      // An acknowledged alert that recurs is a NEW notifiable occurrence: back to PENDING so the
+      // dispatcher can email it again (never silenced for good by one ack).
+      const reopened = bumped.acknowledged === true;
+      if (reopened) {
+        await collection.updateOne(
+          { _id: bumped._id },
+          {
+            $set: { status: WATCHDOG_ALERT_STATUS_PENDING, emailSentAt: null, digestBatchId: null },
+          },
+        );
+      }
+      const document: WatchdogAlertRecordDocument = {
+        ...bumped,
+        occurrenceCount: (bumped.occurrenceCount ?? 1) + 1,
+        lastSeenAt,
+        lastEventId,
+        acknowledged: false,
+        acknowledgedAt: null,
+        acknowledgedByUserId: null,
+        ...(reopened
+          ? { status: WATCHDOG_ALERT_STATUS_PENDING, emailSentAt: null, digestBatchId: null }
+          : {}),
+      };
+      return { document, created: false, reopened };
     }
     const created = await this.createIfNew(input);
-    return created === null ? null : { document: created, created: true };
+    return created === null ? null : { document: created, created: true, reopened: false };
   }
 
   /**
