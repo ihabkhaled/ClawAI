@@ -70,4 +70,6 @@ Rejected: a code rule that skips research whenever earlier evidence exists (it c
 question on the same site", and the project forbids keyword and shape heuristics for this decision); raising the
 assistant-turn character cap (more tokens on every gate call for a case the prompt already covers).
 
-Not covered: the single-model fallback gate (used only when no council is configured) still reads the message alone.
+The single-model fallback gate (used only when no council is configured) now reads the chat too: `buildGatePrompt` fences
+it as data like the planner, and `RESEARCH_GATE_SYSTEM_PROMPT` carries the same check-the-chat-first clause. Not covered:
+`ResearchEnricherManager` (Compare/labs) still calls `needsWeb(query)` with no chat.

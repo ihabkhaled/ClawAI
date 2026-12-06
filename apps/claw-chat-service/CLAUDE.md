@@ -2029,8 +2029,8 @@ conversation first; when it already holds what the answer needs and the user ask
 it, no research, even for a topic that changes often; an ordered search or refresh, or something the chat does not
 cover, still researches. `ResearchGateService.needsWeb(message, conversation)` gives the council the chat (history in the
 cache key, `gateCacheKey`), and `ContextAssemblyManager` builds it for AUTO turns only (`autoGateConversation`). The
-decision is model-judged, never a keyword or "earlier evidence exists" rule. The single-model fallback gate still reads the
-message alone. Pinned by `harness-council.spec.ts` and `context-assembly-auto-gate-conversation.spec.ts`.
+decision is model-judged, never a keyword or "earlier evidence exists" rule. The single-model fallback gate reads the same
+fenced chat (`buildGatePrompt`). Pinned by `harness-council.spec.ts` and `context-assembly-auto-gate-conversation.spec.ts`.
 
 ## AUTO research markers (2026-10-03)
 

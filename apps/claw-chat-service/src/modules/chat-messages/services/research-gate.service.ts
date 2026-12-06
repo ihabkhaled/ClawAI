@@ -12,7 +12,6 @@ import {
   RESEARCH_GATE_CANDIDATES_PATH,
   RESEARCH_GATE_CANDIDATES_TIMEOUT_MS,
   RESEARCH_GATE_CANDIDATES_TTL_MS,
-  RESEARCH_GATE_SYSTEM_PROMPT,
   RESEARCH_PLANNER_ATTACHMENT_DIGEST_LABEL,
   RESEARCH_PLANNER_CONVERSATION_LABEL,
   RESEARCH_PLANNER_DEFAULT_MAX_PAGES,
@@ -43,6 +42,7 @@ import { CLOUD_FORWARDED_MODEL_TAG } from '../constants/local-only.constants';
 import { RESEARCH_GAP_CHECK_FAILED_CLOSED } from '../constants/research-gap-check.constants';
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import {
+  buildGatePrompt,
   buildPlatformQuestionPrompt,
   gateCacheKey,
   parsePlatformQuestion,
@@ -144,7 +144,7 @@ export class ResearchGateService {
       return verdict;
     }
     for (const candidate of candidates) {
-      const verdict = await this.ask(candidate, message);
+      const verdict = await this.ask(candidate, message, conversation);
       if (verdict !== null) {
         this.logger.log(
           `needsWeb=${String(verdict.needsWeb)} model=${candidate.modelAlias} reason="${verdict.reason}"`,
@@ -505,13 +505,11 @@ ${summary}`,
   private async ask(
     candidate: ResearchGateCandidate,
     message: string,
+    conversation = '',
   ): Promise<ResearchGateVerdict | null> {
     const raw = await this.generate(
       candidate,
-      `${RESEARCH_GATE_SYSTEM_PROMPT}
-
-User message:
-${message}`,
+      buildGatePrompt(message, conversation),
       candidate.maxTokens,
     );
     return raw === null ? null : parseResearchGateVerdict(raw);
