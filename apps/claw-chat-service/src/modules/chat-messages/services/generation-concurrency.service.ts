@@ -13,7 +13,7 @@ import { resolveMaxConcurrentGenerationsPerUser } from '../utilities/generation-
 
 /**
  * The per-user concurrency cap on simultaneous AI generation calls
- * (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3). One Redis sorted-set slot
+ * (docs/11-runbooks/dos-resilience-controls.md §3). One Redis sorted-set slot
  * per in-flight call: `acquire` takes a slot or refuses, `release` gives it back. Keyed per user, not
  * per IP — chat-service's `AuthGuard` requires a signed-in session on every route this guards, so the
  * user id is the stable identity (an IP changes across a mobile connection; a user id does not).

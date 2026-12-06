@@ -6,7 +6,7 @@ of the production host's logs, network, nginx, containers, MCP, databases, certs
 vulnerabilities. This page is its infra reference — the Docker shape, the database, the env vars,
 and why it must never be reachable from outside the host. Decision record: [ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md).
 
-> **Status (2026-12-05): code complete, not yet deployed.** The shared skeleton, every per-domain
+> **Status (2026-12-06): deployed to production in a least-privilege shape; several watchers are idle (see "What is live").** Earlier note, 2026-12-05: code complete. The shared skeleton, every per-domain
 > watcher (log, network, nginx, containers, MCP, the three database watchers, cert/vuln), the
 > AI-analysis pipeline, alerting, auto-action, sandboxed reproduction, retention and
 > self-protection (including its `GET /health/heartbeat` endpoint) are all built and unit-tested.
@@ -117,16 +117,27 @@ Promise<ArchiveResult>`) that uploads directly to S3, GCS, Backblaze B2, or any 
 Either way, the one invariant that must hold is the one the unit tests already check: a batch is
 deleted from Mongo if and only if its archive write was confirmed first.
 
-## Compose, nginx, TLS, health-service: not yet wired
+## Compose and installers (wired 2026-12-06)
 
-Per the Dockerfile's own comment, the compose wiring ("a follow-up infra agent adds") — the
-`docker-compose.{dev,prod}.databases.yml` Mongo container, the `docker-compose.{dev,prod}.services.yml`
-application entry, TLS host registration, and `claw-health-service`'s aggregated `/health`
-registration — has not landed. When it does, it must follow the monorepo's standard new-service
-checklist (`skills/add-a-new-service.md`) with one deliberate exception at every step that would
-otherwise add an nginx route or a public bind: this service gets none. See
-[nginx-reference.md](nginx-reference.md#never-exposed-services-security-watchdog)
-for the explicit statement of that exception.
+`docker-compose.{dev,prod}.databases.yml` gain `mongo-security-watchdog` (container `claw-mongo-security-watchdog`, volume `mongo-security-watchdog-data`, no published port). `docker-compose.{dev,prod}.services.yml` gain `security-watchdog` (Dockerfile build, internal port 4100, health check on `/health/heartbeat`, archive volume `watchdog-archive-data`). `.env.example`, `scripts/install.sh`, `scripts/install.ps1` generate and preserve `WATCHDOG_MONGO_PASSWORD` and `WATCHDOG_MONGO_URI`; `scripts/prod-required-env.manifest` has the three rules (`password`, `derived`, `database`); `scripts/claw.sh` lists the volume. `tools/__tests__/every-service-wired-for-production.test.mjs` keeps it that way (rule 75).
+
+## What is live in production and what is not (2026-12-06)
+
+Deployed with least privilege (rules/75): its own Mongo, an explicit environment (not `env_file: ../.env`), `cap_drop: ALL`,
+`no-new-privileges`, no host port, no nginx route, auto-action off, no Docker socket, no host network.
+
+| Part                                                                                                     | State                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Own Mongo (`claw-mongo-security-watchdog`), retention job, combined HTTP server, `GET /health/heartbeat` | **Live**                                                                                                                                                                                                                                                                 |
+| `GET /health/heartbeat` body                                                                             | Answers **503** with every watcher "silenced": no watcher records a heartbeat yet, so the self-protection verdict is unhealthy. Container health only needs the server to answer; the external uptime checker must not be pointed at it until watchers record heartbeats |
+| Alerting (findings, email digest through the shared `CONTACT_*` mail settings)                           | **Live**, sends only when `CONTACT_EMAIL_ENABLED=true`                                                                                                                                                                                                                   |
+| Log, nginx and network watchers                                                                          | **Idle**: they read files and commands the container is not given (nginx logs are not a shared volume, no host `auth.log`, no `fail2ban-client`)                                                                                                                         |
+| Container watcher                                                                                        | **Idle**: needs the `docker` CLI and a socket; neither is in the image. Granting the socket is root-equivalent and needs its own ADR                                                                                                                                     |
+| Postgres, Redis, Mongo watchers                                                                          | **Idle**: their data sources are the in-memory defaults; no real connections are wired                                                                                                                                                                                   |
+| Admin dashboard (`/admin/security/watchdog`)                                                             | **Not reachable**: there is deliberately no nginx route (ADR-274). The page shows its error state until an authenticated path to the service is decided                                                                                                                  |
+| Registration in `health-service` and the public status page                                              | Not done on purpose: the service reports its own heartbeat and a container health check                                                                                                                                                                                  |
+
+Each "Idle" row is the next piece of work, with an explicit decision on which host access to grant.
 
 ## See also
 

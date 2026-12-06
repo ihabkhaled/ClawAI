@@ -787,6 +787,8 @@ for pg_key in $PG_DB_KEYS; do
 done
 
 MONGO_PASS=$(gen_password)
+# The security watchdog's own Mongo: 48 hex characters (the production manifest wants 24 or more).
+WATCHDOG_MONGO_PASS=$(gen_secret_hex | head -c 48)
 # Redis password (incident 2026-11-27: Redis was reachable with none). Hex keeps the URL safe.
 REDIS_PASS=$(gen_secret_hex)
 RABBIT_PASS=$(gen_password)
@@ -849,6 +851,7 @@ if [ -f "$ENV_FILE" ]; then
   done
 
   PREV_MONGO_PASS="$(get_env_value "MONGO_PASSWORD" "$ENV_FILE")"
+  PREV_WATCHDOG_MONGO_PASS="$(get_env_value "WATCHDOG_MONGO_PASSWORD" "$ENV_FILE")"
   PREV_REDIS_PASS="$(get_env_value "REDIS_PASSWORD" "$ENV_FILE")"
   PREV_RABBIT_PASS="$(get_env_value "RABBITMQ_PASSWORD" "$ENV_FILE")"
   PREV_FIRECRAWL_POSTGRES_PASSWORD="$(get_env_value "FIRECRAWL_POSTGRES_PASSWORD" "$ENV_FILE")"
@@ -885,6 +888,11 @@ if [ -f "$ENV_FILE" ]; then
   if [ -n "$PREV_MONGO_PASS" ]; then
     MONGO_PASS="$PREV_MONGO_PASS"
     ok "Preserved MONGO_PASSWORD from existing .env"
+  fi
+  if [ -n "$PREV_WATCHDOG_MONGO_PASS" ]; then
+    # Its volume was created with this value; a fresh one would lock the watchdog out of its own database.
+    WATCHDOG_MONGO_PASS="$PREV_WATCHDOG_MONGO_PASS"
+    ok "Preserved WATCHDOG_MONGO_PASSWORD from existing .env"
   fi
   if [ -n "$PREV_FIRECRAWL_POSTGRES_PASSWORD" ]; then
     # Its volume was created with this value; a fresh one would lock Firecrawl out of its own database.
@@ -1368,6 +1376,13 @@ MONGO_USER=claw
 MONGO_PASSWORD=${MONGO_PASS}
 MONGO_DB=claw_audit
 MONGO_PORT=27018
+
+# =============================================================================
+# Security Watchdog (ADR-274): its own Mongo, never shared. Internal network only, no published port.
+# =============================================================================
+WATCHDOG_MONGO_PASSWORD=${WATCHDOG_MONGO_PASS}
+WATCHDOG_MONGO_URI=mongodb://watchdog:${WATCHDOG_MONGO_PASS}@mongo-security-watchdog:27017/claw_security_watchdog?authSource=admin
+WATCHDOG_AUTO_ACTION_ENABLED=false
 
 # =============================================================================
 # Redis

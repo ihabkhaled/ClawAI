@@ -267,6 +267,65 @@ services:
     networks:
       - claw-network
 
+  # ---------------------------------------------------------------------------
+  # Security Watchdog (ADR-274, rules/75). NOT a NestJS service and NEVER exposed: no host
+  # port, no nginx route, internal network only. It gets an explicit environment instead of
+  # `env_file: ../.env` so it never sees the other services' secrets, and no Docker socket,
+  # no host network and no added capability. Auto-action stays off.
+  # ---------------------------------------------------------------------------
+  security-watchdog:
+    labels:
+      claw.service: security-watchdog
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-security-watchdog/Dockerfile
+    container_name: claw-security-watchdog
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      WATCHDOG_MONGO_URI: ${WATCHDOG_MONGO_URI:?WATCHDOG_MONGO_URI is required (scripts/ensure-prod-env.sh)}
+      WATCHDOG_MONGO_DB: claw_security_watchdog
+      WATCHDOG_AUTO_ACTION_ENABLED: 'false'
+      WATCHDOG_LOG_LEVEL: ${WATCHDOG_LOG_LEVEL:-info}
+      WATCHDOG_ALERTING_HTTP_PORT: '4100'
+      WATCHDOG_OFFSITE_ARCHIVE_PATH: /var/lib/watchdog/archive
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      INTER_SERVICE_AUTH_TOKEN: ${INTER_SERVICE_AUTH_TOKEN:?INTER_SERVICE_AUTH_TOKEN is required}
+      AUTH_SERVICE_URL: https://auth-service:4001
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
+      CONTACT_EMAIL_ENABLED: ${CONTACT_EMAIL_ENABLED:-false}
+      CONTACT_EMAIL_PROVIDER: ${CONTACT_EMAIL_PROVIDER:-none}
+      CONTACT_EMAIL_FROM: ${CONTACT_EMAIL_FROM:-}
+      CONTACT_EMAIL_TO: ${CONTACT_EMAIL_TO:-}
+      CONTACT_SMTP_HOST: ${CONTACT_SMTP_HOST:-}
+      CONTACT_SMTP_USER: ${CONTACT_SMTP_USER:-}
+      CONTACT_SMTP_PASS: ${CONTACT_SMTP_PASS:-}
+    volumes:
+      - watchdog-archive-data:/var/lib/watchdog/archive
+      - ../certs:/certs:ro
+    # Container health = the HTTP server answers. The heartbeat body (200 or 503) is the watchers' own verdict for the
+    # external uptime checker and stays 503 while watchers are idle, so it must not decide container health.
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'node -e "fetch(''http://127.0.0.1:4100/health/heartbeat'').then(()=>process.exit(0)).catch(()=>process.exit(1))"',
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      mongo-security-watchdog:
+        condition: service_healthy
+    networks:
+      - claw-network
+
   ollama-service:
     labels:
       claw.service: ollama-service
@@ -1457,6 +1516,9 @@ services:
       - claw-scrapers
 
 volumes:
+  # The watchdog's 90-day archive (rules/75): point WATCHDOG_OFFSITE_ARCHIVE_PATH at a synced path to make it offsite.
+  watchdog-archive-data:
+    driver: local
   firecrawl-postgres-data:
     driver: local
   grafana-data:

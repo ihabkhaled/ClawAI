@@ -285,3 +285,29 @@ describe('ContainerWatcher.start/stop', () => {
     vi.useRealTimers();
   });
 });
+
+describe('ContainerWatcher.start — Docker not reachable', () => {
+  it('a failing poll is logged, never an unhandled rejection that stops the service', async () => {
+    vi.useFakeTimers();
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const inspector: ContainerInspector = {
+      listContainers: async (): Promise<ContainerSummary[]> => {
+        throw new Error('spawn docker ENOENT');
+      },
+    };
+    const watcher = new ContainerWatcher({
+      inspector,
+      config: { ...TEST_CONFIG_OVERRIDES, pollIntervalMs: 10 },
+    });
+
+    watcher.start();
+    await vi.advanceTimersByTimeAsync(50);
+    watcher.stop();
+    vi.useRealTimers();
+    await new Promise((resolve) => setImmediate(resolve));
+    process.off('unhandledRejection', unhandled);
+
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+});

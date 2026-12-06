@@ -520,6 +520,31 @@ services:
       - claw-network
 
   # ---------------------------------------------------------------------------
+  # MongoDB (Security Watchdog) - its OWN container, password and volume. Never the
+  # shared claw-mongodb, never a published port (ADR-274, rules/75).
+  # ---------------------------------------------------------------------------
+  mongo-security-watchdog:
+    labels:
+      claw.service: mongo-security-watchdog
+    logging: *claw-logging
+    image: mongo:7
+    container_name: claw-mongo-security-watchdog
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: watchdog
+      MONGO_INITDB_ROOT_PASSWORD: ${WATCHDOG_MONGO_PASSWORD:?WATCHDOG_MONGO_PASSWORD is required - production never starts a data store without its own password}
+      MONGO_INITDB_DATABASE: claw_security_watchdog
+    volumes:
+      - mongo-security-watchdog-data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', 'db.runCommand("ping").ok', '--quiet']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - claw-network
+
+  # ---------------------------------------------------------------------------
   # Redis
   # ---------------------------------------------------------------------------
   redis:
@@ -672,6 +697,7 @@ volumes:
   pg-file-generations-data:
     driver: local
   mongo-data:
+  mongo-security-watchdog-data:
     driver: local
   redis-data:
     driver: local

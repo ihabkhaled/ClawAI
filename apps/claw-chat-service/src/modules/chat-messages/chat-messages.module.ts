@@ -202,7 +202,7 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     ProviderCircuitBreakerManager,
     ProviderBreakerAdminService,
     // Per-user concurrency cap on simultaneous AI generation calls
-    // (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3).
+    // (docs/11-runbooks/dos-resilience-controls.md §3).
     GenerationConcurrencyService,
     MessageSpeechService,
     ChatContextGatewayManager,

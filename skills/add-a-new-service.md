@@ -22,7 +22,14 @@ task_keywords:
     installers,
   ]
 applies_to: [backend, infra, apps/claw-<service>-service]
-required_rules: [02-backend-rules, 05-infra-rules, 08-security-rules, 63-docs-move-with-code]
+required_rules:
+  [
+    02-backend-rules,
+    05-infra-rules,
+    08-security-rules,
+    63-docs-move-with-code,
+    75-a-new-service-is-not-done-until-it-runs-in-production,
+  ]
 required_context: [service-catalog, port-and-service-map, environment-ownership-map]
 affected_workspaces:
   [
@@ -313,6 +320,28 @@ git grep -nE '20 (NestJS |backend )?(services|microservices)' -- '*.md' ':!docs/
 - [ ] `git add <explicit paths>`, `git commit` with a `Docs:` trailer, `git push`; read GitHub CI to green.
 - [ ] After the deploy: container healthy, health service `ok`, public route status, `/api/v1/internal/*` is 404.
 
+## 17. Prove it runs in production (rule 75: "built" is not "deployed")
+
+The security-watchdog service was code-complete for days with no compose entry, installer, `.env` rule or deploy
+naming it. `tools/__tests__/every-service-wired-for-production.test.mjs` now fails the build for that, but the host
+still has to be checked by a person (or agent) who can reach it.
+
+- [ ] Guard green: `node --test tools/__tests__/every-service-wired-for-production.test.mjs`.
+- [ ] Before the push, on the server (names only, no secret printed). `.env` is owned by `deploy`, so use sudo:
+      `ssh <host> 'cd /srv/clawai && sudo bash scripts/ensure-prod-env.sh --check --env /srv/clawai/.env --manifest scripts/prod-required-env.manifest'`;
+      use the helper copy from the TARGET commit (runbook step "Order matters"), then run it without `--check` to append
+      only what is missing.
+- [ ] Start the new database container once (the deploy never does):
+      `docker compose --env-file /srv/clawai/.env -p claw -f <databases.yml from the target commit> up -d <db service>`, wait for `healthy`.
+- [ ] Push; the deploy preflight re-checks the manifest and refuses to build if a rule fails.
+- [ ] After the deploy: `docker ps` shows the service `healthy`, its logs show a clean boot, `nginx -t` passes and nginx was
+      recreated if its config changed, and the public site and `/api/v1/health` answer 200.
+- [ ] A service that must not be reachable (no nginx route) still passes every box above; prove it binds no host port
+      (`docker port <container>` prints nothing).
+- [ ] Host access is least privilege (rule 75.4): explicit `environment:` instead of `env_file: ../.env`, `cap_drop: ALL`,
+      `no-new-privileges`, read-only mounts for exactly the files it reads, no Docker socket.
+- [ ] Say in the service guide what is built but not live (idle watchers, unreachable dashboard). Never report it as covered.
+
 ## Verification script idea (text only, not built)
 
 A root test could compute, for the newest service, the set of files that name the reference service
@@ -328,3 +357,6 @@ for intentional exceptions. The ripgrep patterns above are the whole algorithm.
 - Installer regenerated the encryption key: every stored credential is orphaned (preserve it).
 - nginx reloaded instead of restarted after a bind-mounted config change: stale route.
 - Dockerfile missing a `@claw/shared-*` build: the host's stale `dist` runs.
+- Service built and tested but never added to a compose file: nothing runs it (security-watchdog, 2026-12). The guard in section 17 catches it.
+- A generated database password shorter than 24 characters: the manifest check rejects it. Generate 48 hex characters.
+- `env_file: ../.env` on a service that needs five variables: it can read every secret in the stack. Use an explicit `environment:`.

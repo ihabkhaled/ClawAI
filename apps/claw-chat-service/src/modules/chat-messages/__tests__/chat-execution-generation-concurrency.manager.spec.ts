@@ -13,7 +13,7 @@ import { createFakePaygAccessControl } from './helpers/fake-payg-access-control.
 
 // Mirrors the mocking pattern of `chat-execution.manager.spec.ts`: these are
 // genuine unit tests of the concurrency gate added for
-// docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3, not
+// docs/11-runbooks/dos-resilience-controls.md §3, not
 // an integration test of the whole candidate chain.
 vi.mock('../clients/model-exposure.client', () => ({
   ModelExposureClient: vi.fn(function () {

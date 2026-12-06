@@ -41,7 +41,7 @@ export interface RedisThrottlerStorageOptions {
 /**
  * A `ThrottlerStorage` backed by Redis, so the hit counter is shared across every replica of a
  * service instead of living in each replica's own process memory
- * (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §1).
+ * (docs/11-runbooks/dos-resilience-controls.md §1).
  *
  * Fails OPEN on a Redis error: this is a resilience/availability guard, not a money or auth gate
  * (same stance as the generation-concurrency cap and the provider circuit breaker) — the real

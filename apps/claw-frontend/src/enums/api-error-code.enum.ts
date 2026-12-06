@@ -147,7 +147,7 @@ export enum ApiErrorCode {
   // workspace-service: a chain run that is not FAILED (any more) cannot be resumed.
   RUN_NOT_RESUMABLE = 'RUN_NOT_RESUMABLE',
   // chat-service: the caller already has the maximum number of AI generations in
-  // flight at once (concurrency cap, pentest-findings-2026-12-05-local-dos-resilience).
+  // flight at once (concurrency cap, dos-resilience-controls).
   // 429, Retry-After. Never queued — refused so the caller retries once a slot frees.
   GENERATION_CONCURRENCY_LIMIT_EXCEEDED = 'GENERATION_CONCURRENCY_LIMIT_EXCEEDED',
 }

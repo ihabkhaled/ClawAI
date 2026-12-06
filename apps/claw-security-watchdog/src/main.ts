@@ -14,6 +14,11 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+// A rejected promise inside one watcher must never stop the whole monitor: log it and keep running.
+process.on('unhandledRejection', (reason: unknown): void => {
+  logger.error({ error: describeError(reason) }, 'unhandled rejection');
+});
+
 async function importWatcherEntryPoint(entryFilePath: string): Promise<WatcherEntryPoint> {
   const moduleUrl = pathToFileURL(entryFilePath).href;
   return (await import(moduleUrl)) as WatcherEntryPoint;

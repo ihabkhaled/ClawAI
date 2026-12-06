@@ -62,7 +62,7 @@
       "file": "rules/00-master-rules.md"
     },
     {
-      "bytes": 9566,
+      "bytes": 10123,
       "file": "rules/00-non-negotiable-rules.md"
     },
     {
@@ -394,7 +394,15 @@
       "file": "rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md"
     },
     {
-      "bytes": 11958,
+      "bytes": 1811,
+      "file": "rules/74-pentest-reports-stay-local.md"
+    },
+    {
+      "bytes": 2348,
+      "file": "rules/75-a-new-service-is-not-done-until-it-runs-in-production.md"
+    },
+    {
+      "bytes": 12628,
       "file": "rules/README.md"
     }
   ],
@@ -472,7 +480,7 @@
       "file": "skills/add-a-media-generation-provider.md"
     },
     {
-      "bytes": 19467,
+      "bytes": 21858,
       "file": "skills/add-a-new-service.md"
     },
     {

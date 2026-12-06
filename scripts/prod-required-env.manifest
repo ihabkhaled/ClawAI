@@ -59,3 +59,6 @@ file-service|CLAMAV_ENABLED|literal|true
 # Firecrawl's own stores (ADR-232): no default guest user, no passwordless Redis.
 firecrawl-api|FIRECRAWL_REDIS_PASSWORD|password|
 firecrawl-api|FIRECRAWL_RABBITMQ_PASSWORD|password|
+security-watchdog|WATCHDOG_MONGO_PASSWORD|password|
+security-watchdog|WATCHDOG_MONGO_URI|derived|mongodb://watchdog:{WATCHDOG_MONGO_PASSWORD}@mongo-security-watchdog:27017/claw_security_watchdog?authSource=admin
+security-watchdog|-|database|claw-mongo-security-watchdog

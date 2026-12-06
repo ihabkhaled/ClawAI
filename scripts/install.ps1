@@ -731,6 +731,13 @@ foreach ($pgKey in $pgDbKeys) {
 # it rather than mint a new one.
 $mongoPass = Get-EnvValue -Path $envFile -Key 'MONGO_PASSWORD'
 if ([string]::IsNullOrWhiteSpace($mongoPass)) { $mongoPass = New-Password }
+# The security watchdog's own Mongo (ADR-274): 48 hex characters, kept on a re-run like the passwords above.
+$watchdogMongoPass = Get-EnvValue -Path $envFile -Key 'WATCHDOG_MONGO_PASSWORD'
+if ([string]::IsNullOrWhiteSpace($watchdogMongoPass)) {
+    $watchdogBytes = [byte[]]::new(24)
+    [System.Security.Cryptography.RandomNumberGenerator]::Fill($watchdogBytes)
+    $watchdogMongoPass = ([System.BitConverter]::ToString($watchdogBytes) -replace '-', '').ToLower()
+}
 # Redis password (incident 2026-11-27: Redis was reachable with none). Hex keeps the URL safe.
 $redisPass = Get-EnvValue -Path $envFile -Key 'REDIS_PASSWORD'
 if ([string]::IsNullOrWhiteSpace($redisPass)) { $redisPass = New-SecretHex }
@@ -1178,6 +1185,13 @@ MONGO_USER=claw
 MONGO_PASSWORD=$mongoPass
 MONGO_DB=claw_audit
 MONGO_PORT=27018
+
+# =============================================================================
+# Security Watchdog (ADR-274): its own Mongo, never shared. Internal network only, no published port.
+# =============================================================================
+WATCHDOG_MONGO_PASSWORD=$watchdogMongoPass
+WATCHDOG_MONGO_URI=mongodb://watchdog:$($watchdogMongoPass)@mongo-security-watchdog:27017/claw_security_watchdog?authSource=admin
+WATCHDOG_AUTO_ACTION_ENABLED=false
 
 # =============================================================================
 # Redis

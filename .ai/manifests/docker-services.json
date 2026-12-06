@@ -215,6 +215,13 @@
         "docker/docker-compose.dev.databases.yml",
         "docker/docker-compose.prod.databases.yml"
       ],
+      "name": "mongo-security-watchdog"
+    },
+    {
+      "files": [
+        "docker/docker-compose.dev.databases.yml",
+        "docker/docker-compose.prod.databases.yml"
+      ],
       "name": "mongodb"
     },
     {
@@ -414,6 +421,13 @@
         "docker/docker-compose.prod.services.yml"
       ],
       "name": "routing-service"
+    },
+    {
+      "files": [
+        "docker/docker-compose.dev.services.yml",
+        "docker/docker-compose.prod.services.yml"
+      ],
+      "name": "security-watchdog"
     },
     {
       "files": [

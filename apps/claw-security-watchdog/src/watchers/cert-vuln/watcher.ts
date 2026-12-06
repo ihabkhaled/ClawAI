@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent } from '../../shared/event-bus.js';
+import { logger } from '../../shared/logger.js';
 
 import { assessCertExpiry } from './cert-expiry.js';
 import { loadCertVulnWatcherConfig, type CertVulnWatcherConfig } from './config.js';
@@ -122,16 +123,30 @@ export async function runVulnScan(deps: CertVulnWatcherDeps): Promise<void> {
   await deps.baselineRepository.recordNewFindings(newFindings);
 }
 
+/** A failed pass (Mongo briefly down, a missing auditor) is logged and retried on the next tick; it never escapes as an unhandled rejection that would stop the service. */
+async function guardedPass(label: string, pass: () => Promise<void>): Promise<void> {
+  try {
+    await pass();
+  } catch (error) {
+    logger.warn(
+      { error: error instanceof Error ? error.message : String(error) },
+      `${label} failed`,
+    );
+  }
+}
+
 /** Starts the periodic cert-check and vuln-scan timers, running one pass of each immediately. */
 export function startCertVulnWatcher(deps: CertVulnWatcherDeps): CertVulnWatcherHandle {
+  const certPass = (): void => void guardedPass('cert check', () => runCertCheck(deps));
+  const vulnPass = (): void => void guardedPass('vulnerability scan', () => runVulnScan(deps));
   const certTimer =
     deps.config.monitoredDomains.length > 0
-      ? setInterval((): void => void runCertCheck(deps), deps.config.certCheckIntervalMs)
+      ? setInterval(certPass, deps.config.certCheckIntervalMs)
       : undefined;
-  const vulnTimer = setInterval((): void => void runVulnScan(deps), deps.config.vulnScanIntervalMs);
+  const vulnTimer = setInterval(vulnPass, deps.config.vulnScanIntervalMs);
 
-  void runCertCheck(deps);
-  void runVulnScan(deps);
+  certPass();
+  vulnPass();
 
   return {
     stop: (): void => {

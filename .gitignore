@@ -159,3 +159,6 @@ apps/claw-frontend/scripts/responsive-audit/out/
 # Python bytecode caches (akinator tools run locally)
 __pycache__/
 *.pyc
+# Pentest reports stay local (rule 74)
+**/pentest-findings-*
+**/pentest-report*

@@ -102,7 +102,7 @@ import { ContextPreviewModule } from '../modules/context-preview/context-preview
     ContextPreviewModule,
     // Redis-backed so the budget is shared across every chat-service replica (4 in production)
     // instead of each replica keeping its own in-memory counter
-    // (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §1, ADR-077).
+    // (docs/11-runbooks/dos-resilience-controls.md §1, ADR-077).
     ThrottlerModule.forRootAsync({
       imports: [RedisModule],
       inject: [RedisService],

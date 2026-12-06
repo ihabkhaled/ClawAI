@@ -8,7 +8,7 @@ import {
 
 /**
  * The caller already has the maximum generations in flight
- * (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3). 429, not 503: the caller's own
+ * (docs/11-runbooks/dos-resilience-controls.md §3). 429, not 503: the caller's own
  * concurrency, not an outage, is why this one is refused — the next request, once a slot frees up, succeeds.
  */
 export class GenerationConcurrencyExceededException extends BusinessException {

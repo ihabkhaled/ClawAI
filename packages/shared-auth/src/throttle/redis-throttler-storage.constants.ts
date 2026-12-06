@@ -1,6 +1,6 @@
 /**
  * Shared store for `@nestjs/throttler`'s `ThrottlerGuard`
- * (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §1): without it NestJS's
+ * (docs/11-runbooks/dos-resilience-controls.md §1): without it NestJS's
  * default `ThrottlerStorageService` keeps the hit counter in process memory, so a service running
  * several replicas (chat-service runs 4 in production) gives each replica its own independent
  * budget — the effective limit behind a load balancer is up to N× the documented one.

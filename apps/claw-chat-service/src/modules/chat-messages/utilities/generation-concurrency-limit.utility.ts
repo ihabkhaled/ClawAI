@@ -6,7 +6,7 @@ import {
 /**
  * Reads the per-user AI-generation concurrency cap from its env override, falling back to the
  * default for anything unset, non-numeric or non-positive
- * (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3).
+ * (docs/11-runbooks/dos-resilience-controls.md §3).
  */
 export function resolveMaxConcurrentGenerationsPerUser(): number {
   // The key is always this file's own literal constant above, never attacker/request-derived.

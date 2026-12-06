@@ -14,6 +14,8 @@ and `mongodb` containers).
   via **Prisma 7.8**.
 - **1 MongoDB** serving three services (audit, client-logs, server-logs) via
   **Mongoose**.
+- **1 more MongoDB, `mongo-security-watchdog`**, owned only by `security-watchdog` (plain `mongodb` driver, own
+  password and volume, no published port; ADR-274).
 - **Redis** (caching) and **RabbitMQ** (bus) are shared infrastructure, not
   owned application data.
 - `health-service` has **no database**.

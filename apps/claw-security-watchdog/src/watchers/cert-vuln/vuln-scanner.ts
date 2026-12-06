@@ -197,5 +197,18 @@ export async function createVulnScanner(cwd: string, service: string): Promise<V
   if (await isExecutableAvailable('osv-scanner', ['--version'])) {
     return new OsvScannerVulnScanner(cwd, service);
   }
-  return new NpmAuditVulnScanner(cwd, service);
+  // The production image ships no npm (ADR-246): spawning it would reject on every pass.
+  if (await isExecutableAvailable('npm', ['--version'])) {
+    return new NpmAuditVulnScanner(cwd, service);
+  }
+  return new UnavailableVulnScanner();
+}
+
+/** Used when no auditor is installed: reports nothing instead of failing every scan. */
+export class UnavailableVulnScanner implements VulnScanner {
+  readonly name = 'unavailable';
+
+  async scan(): Promise<VulnFinding[]> {
+    return [];
+  }
 }

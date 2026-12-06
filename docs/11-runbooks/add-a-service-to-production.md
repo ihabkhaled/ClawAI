@@ -215,5 +215,18 @@ CI matrices, the image scan and the release/deploy workflows are derived from th
 workspace list by `tools/affected`, so they need no edit — adding the workspace
 is the edit.
 
+## Worked example: security-watchdog (2026-12-06)
+
+A non-NestJS service with its own Mongo and no nginx route. The manifest holds three rules (`password`,
+`derived` URI, `database` container `claw-mongo-security-watchdog`), no `cert-san` because it serves no TLS and is
+never called by nginx. Server steps, in order, all from `/srv/clawai` (`.env` is root/`deploy` owned: use `sudo`):
+
+1. `sudo bash "$HELPERS/ensure-prod-env.sh" --check --env /srv/clawai/.env --manifest "$HELPERS/prod-required-env.manifest"`
+2. the same without `--check` to append `WATCHDOG_MONGO_PASSWORD` and `WATCHDOG_MONGO_URI` (names are printed, values never).
+3. start the one database: `docker compose --env-file .env -p claw -f "$HELPERS/databases.yml" up -d mongo-security-watchdog`, wait for `healthy`.
+4. push / deploy, then confirm `claw-security-watchdog` is `healthy` and publishes no port.
+
+Rule: [rules/75](../../rules/75-a-new-service-is-not-done-until-it-runs-in-production.md).
+
 See also [add-a-new-service](../../skills/add-a-new-service.md) and
 [rules/05](../../rules/05-infra-rules.md).

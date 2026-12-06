@@ -466,7 +466,7 @@ export class ChatExecutionManager implements OnModuleInit {
   // chokepoint (a plugin tool-loop round, a media tool-loop round, the vision helper's own call) never
   // takes a second concurrency slot for what is still one user-initiated generation. A genuinely
   // sibling call — each Compare lane's own `callProvider` — runs on its own async chain and still gets
-  // its own slot (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3).
+  // its own slot (docs/11-runbooks/dos-resilience-controls.md §3).
   private readonly generationConcurrencyContext = new AsyncLocalStorage<boolean>();
 
   constructor(
@@ -523,7 +523,7 @@ export class ChatExecutionManager implements OnModuleInit {
 
   /**
    * The per-user concurrency cap on simultaneous AI generation calls
-   * (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3). Acquires a slot only for
+   * (docs/11-runbooks/dos-resilience-controls.md §3). Acquires a slot only for
    * the outermost call of this chokepoint on this async chain; a nested re-entry (plugin/media tool
    * loop round, the vision helper's own call) reuses the outer slot instead of taking a second one.
    */

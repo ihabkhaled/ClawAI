@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { runCertCheck, runVulnScan, type CertVulnWatcherDeps } from '../watcher.js';
+import {
+  runCertCheck,
+  runVulnScan,
+  startCertVulnWatcher,
+  type CertVulnWatcherDeps,
+} from '../watcher.js';
 
 import type {
   CertExpiryCheck,
@@ -195,5 +200,25 @@ describe('runVulnScan', () => {
     ];
     expect(emitted.severity).toBe('confirmed-threat');
     expect(emitted.summary).toContain('actively exploited');
+  });
+});
+
+describe('startCertVulnWatcher', () => {
+  it('a scanner that throws is logged and never escapes as an unhandled rejection', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const failing: VulnScanner = {
+      name: 'failing',
+      scan: async (): Promise<VulnFinding[]> => {
+        throw new Error('spawn npm ENOENT');
+      },
+    };
+    const handle = startCertVulnWatcher(baseDeps({ vulnScanner: failing }));
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    handle.stop();
+    process.off('unhandledRejection', unhandled);
+
+    expect(unhandled).not.toHaveBeenCalled();
   });
 });

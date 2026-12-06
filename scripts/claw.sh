@@ -378,6 +378,7 @@ case "$1" in
     echo "Removing credential-bearing volumes..."
     for vol in \
       claw_mongo-data \
+      claw_mongo-security-watchdog-data \
       claw_rabbitmq-data \
       claw_pg-auth-data \
       claw_pg-chat-data \

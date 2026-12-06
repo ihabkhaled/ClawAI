@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { findingsFromNpmAudit, findingsFromOsvScanner } from '../vuln-scanner.js';
+import {
+  findingsFromNpmAudit,
+  findingsFromOsvScanner,
+  UnavailableVulnScanner,
+} from '../vuln-scanner.js';
 
 describe('findingsFromNpmAudit', () => {
   it('keeps only critical/high advisories and normalizes them', () => {
@@ -65,5 +69,11 @@ describe('findingsFromOsvScanner', () => {
 
   it('returns nothing for a report with no results', () => {
     expect(findingsFromOsvScanner({}, 'claw-security-watchdog')).toEqual([]);
+  });
+});
+
+describe('UnavailableVulnScanner', () => {
+  it('reports nothing when no auditor is installed, instead of failing every pass', async () => {
+    await expect(new UnavailableVulnScanner().scan()).resolves.toEqual([]);
   });
 });

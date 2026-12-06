@@ -82,6 +82,14 @@ Every workspace — every `apps/claw-*` service, `apps/claw-frontend`, every
     a scanner that is down or unsure refuses; a new entry point is listed in the
     guard with its scan site in the same change
     ([rules/73](73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
+20. **A pentest report is never committed.** Raw reports (hostnames, requests,
+    keys, missing defences) live in the git-ignored `.clawai-lab/`; only the control
+    that was built is documented
+    ([rules/74](74-pentest-reports-stay-local.md)).
+21. **A new service is not done until it runs in production.** Compose files,
+    the production `.env` manifest, the installers, its database started once, and
+    a healthy container on the server are all verified, not assumed
+    ([rules/75](75-a-new-service-is-not-done-until-it-runs-in-production.md)).
 
 ## Prohibited patterns
 

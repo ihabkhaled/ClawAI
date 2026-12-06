@@ -6,12 +6,7 @@ You are installing or re-installing the security watchdog service — the always
 2026-11-27 incident (`docs/security/incident-2026-11-27-open-ports-and-signup-farm.md`) led to.
 This covers a fresh dev setup and, where it differs, a production install.
 
-**Status (2026-12-05): code complete, not yet deployed.** The shared skeleton, every per-domain
-watcher, the AI-analysis pipeline, alerting, auto-action, sandboxed reproduction, retention and
-self-protection (including its `GET /health/heartbeat` endpoint) are built and unit-tested. The
-compose/nginx/TLS/health-service wiring a production deploy needs is separate, still-landing work
-(see [security-watchdog-infra.md](../08-runtime-devops/security-watchdog-infra.md)). Steps below
-that depend on that wiring say so explicitly; do them when it ships, not before.
+**Status (2026-12-06): deployed to production, least privilege.** The compose, installer and `.env` manifest wiring has landed; see [security-watchdog-infra.md](../08-runtime-devops/security-watchdog-infra.md) for what is live and what is idle. Production order: `.env` values (`scripts/ensure-prod-env.sh`), start `claw-mongo-security-watchdog` once, deploy, check `docker ps` shows `claw-security-watchdog` healthy.
 
 ## 1. Generate this service's own Mongo credentials
 

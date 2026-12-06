@@ -1,4 +1,5 @@
 import { emitWatchdogEvent, type WatchdogEvent } from '../../shared/event-bus';
+import { logger } from '../../shared/logger';
 import { RestartTracker, RollingBaseline } from './baseline';
 import { loadContainerWatcherConfig, type ContainerWatcherConfig } from './config';
 import {
@@ -48,6 +49,7 @@ export class ContainerWatcher {
 
   private timer: ReturnType<typeof setInterval> | null = null;
   private polling = false;
+  private pollFailureReported = false;
 
   constructor(deps: ContainerWatcherDeps) {
     this.inspector = deps.inspector;
@@ -61,8 +63,18 @@ export class ContainerWatcher {
   start(): void {
     if (this.timer) return;
     this.timer = setInterval(() => {
-      void this.poll();
+      this.poll().catch((error: unknown) => this.reportPollFailure(error));
     }, this.config.pollIntervalMs);
+  }
+
+  /** A poll that cannot reach Docker (no CLI or socket in this container) is logged once, then quiet until it works again. */
+  private reportPollFailure(error: unknown): void {
+    if (this.pollFailureReported) return;
+    this.pollFailureReported = true;
+    logger.warn(
+      { error: error instanceof Error ? error.message : String(error) },
+      'container watcher cannot poll Docker; staying idle until it can',
+    );
   }
 
   /** Stops polling. Safe to call even if never started. */
@@ -84,6 +96,7 @@ export class ContainerWatcher {
     this.polling = true;
     try {
       const containers = await this.inspector.listContainers();
+      this.pollFailureReported = false;
       const now = this.now();
       const seenIds = new Set<string>();
       const findings: ContainerFinding[] = [];

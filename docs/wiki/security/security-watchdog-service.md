@@ -37,7 +37,7 @@ Decision record: [ADR-274](../../13-adr/adr-274-security-watchdog-service-exists
 [security-watchdog-infra.md](../../08-runtime-devops/security-watchdog-infra.md). Setup:
 [runbook-security-watchdog-setup.md](../../11-runbooks/runbook-security-watchdog-setup.md).
 
-## Status (2026-12-05): code complete, not yet deployed
+## Status (2026-12-06): deployed in a least-privilege shape; some watchers idle
 
 - **Built and unit-tested:** the shared skeleton (`src/shared/event-bus.ts`, `mongo-client.ts`,
   `feature-flags.ts`, `logger.ts`), `src/main.ts`'s glob-and-start loader, the retention module
@@ -57,14 +57,7 @@ db-postgres,db-redis-mongo,cert-vuln}/`), the AI-analysis pipeline (`src/ai-anal
   `ADMIN_SECURITY_WATCHDOG_MANAGE` permission via entitlements); the heartbeat route is
   intentionally unauthenticated. The admin dashboard that calls the alerting/admin-settings routes
   lives in the frontend (`apps/claw-frontend/src/app/(portal)/admin/security/watchdog/`).
-- **Not started:** the Docker Compose / nginx / TLS / health-service production wiring (see
-  `security-watchdog-infra.md`), and the dual public standalone GitHub repo the owner asked for (a
-  DRAFT scaffold for that repo's README/LICENSE/install docs exists at
-  `apps/claw-security-watchdog/standalone-repo-scaffold/`, explicitly not published — this repo
-  stays private until the owner approves going public). That wiring must also resolve a real open
-  question: the heartbeat endpoint needs some reachability for a free external uptime checker,
-  while it shares a socket with the ADMIN-only alerting/admin-settings routes that must never be
-  internet-reachable — publishing the whole port would expose both.
+- **Wired 2026-12-06:** Docker Compose (own Mongo, no published port), installers and the production `.env` manifest. Still deliberately not done: an nginx route, the Docker socket and the health-service registration. Which watchers are live or idle: [security-watchdog-infra.md](../../08-runtime-devops/security-watchdog-infra.md).
 - **Auto-action defaults OFF, hard-coded** (`WATCHDOG_AUTO_ACTION_ENABLED`, default `false`) and
   must stay that way until an admin-approval flow exists on the dashboard. A watchdog whose false
   positive can take a real action on production is a bigger risk than the incident it exists to

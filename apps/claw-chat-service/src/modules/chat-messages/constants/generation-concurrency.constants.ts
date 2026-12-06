@@ -1,5 +1,5 @@
 // Per-user cap on simultaneous in-flight AI generation calls
-// (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §3). Nothing bounded how many
+// (docs/11-runbooks/dos-resilience-controls.md §3). Nothing bounded how many
 // DIFFERENT, concurrently-issued generation calls one user could have running at once — only the
 // token-quota $ budget and nginx's 100-connections-per-IP cap did, and neither is a concurrency limit.
 //

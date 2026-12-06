@@ -487,7 +487,7 @@ previous copy. The nightly refresh is [runbook section 7](../11-runbooks/runbook
 These three new zones key on `$binary_remote_addr` directly — they do **not** inherit `claw_general`'s
 private-address exemption, because the exemption exists for ordinary page-load traffic, and these three
 routes are exactly the ones a same-network or Docker-proxied attacker could flood without it. See
-[pentest-findings-2026-12-05-local-dos-resilience.md](../11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md).
+[dos-resilience-controls.md](../11-runbooks/dos-resilience-controls.md).
 
 Nginx's per-zone limits above cap request _rate_; they do not cap concurrent in-flight AI generation
 calls per user, since a slow upstream response doesn't repeat a request. That cap lives in the app layer

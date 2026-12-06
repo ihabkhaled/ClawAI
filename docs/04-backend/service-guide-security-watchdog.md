@@ -8,7 +8,7 @@
 | Database     | Its own MongoDB (`claw_security_watchdog`), never shared with any other service's Mongo, Postgres or Redis                                                                        |
 | Framework    | No DI container — **not NestJS**, unlike every other `apps/claw-*-service`. Each watcher is a plain module exporting `start()`, auto-discovered by `src/main.ts` via `fs.readdir` |
 | Env prefix   | `WATCHDOG_`                                                                                                                                                                       |
-| Nginx routes | **None yet.** Not wired into any `docker/docker-compose.*.yml` or nginx config — see "Not yet deployed" below.                                                                    |
+| Nginx routes | **None, on purpose** (ADR-274). In the dev and prod compose files since 2026-12-06 — see "Production status" below.                                                               |
 
 Watches the production host — server logs, network traffic, nginx, containers, MCP, the
 Postgres/Redis/Mongo databases, TLS certs and known vulnerabilities — runs AI models to analyze
@@ -16,24 +16,22 @@ and safely verify suspicious events, and alerts an admin through a dashboard and
 contract, env vars and the "adding a new watcher" steps: [`README.md`](../../apps/claw-security-watchdog/README.md).
 Why this service exists as its own isolated service, and why remediation defaults off: [ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md).
 
-## Not yet deployed (honest status)
+## Production status (2026-12-06)
 
-This service, its Dockerfile and its admin dashboard (`apps/claw-frontend` —
-`/admin/security/watchdog`) are code-complete and gated, but as of 2026-12-05 **nothing runs
-them**: no `docker/docker-compose.*.yml` declares a `security-watchdog` service or its own
-`mongo-security-watchdog`, and no nginx config exposes a route to it. The Dockerfile itself
-says so: "the compose wiring a follow-up infra agent adds must bind both to 127.0.0.1 / the
-internal network only, never `0.0.0.0`." Wiring it into dev and prod compose, giving it its own
-Mongo container and (if the dashboard needs browser reachability) an nginx route is tracked as
-a separate, explicit follow-up — see [skills/add-a-new-service.md](../../skills/add-a-new-service.md)
-and [rules/05](../../rules/05-infra-rules.md).
+In `docker-compose.{dev,prod}.services.yml` and `*.databases.yml` (its own `mongo-security-watchdog`), the installers and
+the production `.env` manifest. Least privilege: explicit environment, `cap_drop: ALL`, `no-new-privileges`, no host port,
+no Docker socket, auto-action off. What runs and what is idle:
 
-The frontend dashboard's own repository note is equally honest: `GET /admin/watchdog/alerts`
-and `POST /admin/watchdog/alerts/:id/ack` are implemented; `GET /admin/watchdog/heartbeats` and
-`GET /admin/watchdog/actions` are shapes the frontend defines ahead of the backend and currently
-answer a plain 404 (`apps/claw-frontend/src/repositories/admin/security-watchdog.repository.ts`).
-The dashboard's heartbeat strip and actions list render their existing error-plus-retry state for
-that until those two routes ship.
+- **Live:** its own Mongo, the retention job, the combined HTTP server and `GET /health/heartbeat`, alerting findings and
+  the email digest (when `CONTACT_EMAIL_ENABLED=true`).
+- **Idle (built, no real input yet):** the log, nginx and network watchers (no log files, `auth.log` or `fail2ban-client`
+  inside the container), the container watcher (no `docker` CLI or socket; granting one is root-equivalent and needs an
+  ADR), and the Postgres, Redis and Mongo watchers (in-memory data sources, no connections wired).
+- **Not reachable:** the admin dashboard has no route to the service by design, so `/admin/security/watchdog` shows its
+  error state. `GET /admin/watchdog/heartbeats` and `/actions` are still shapes the frontend defines ahead of the backend.
+  An authenticated path to the service is an open decision for the owner.
+
+Full table and rationale: [security-watchdog-infra.md](../08-runtime-devops/security-watchdog-infra.md).
 
 ## Architecture: watchers, not controllers
 

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { repoPath } from '../lib/repo.mjs';
 
-// Local pentest 2026-12-05 (docs/11-runbooks/pentest-findings-2026-12-05-local-dos-resilience.md §1):
+// Local pentest 2026-12-05 (docs/11-runbooks/dos-resilience-controls.md §1):
 // chat-messages, in-thread search and the AI-backed deep-research job queue had no endpoint-specific
 // rate-limit zone, and at up to 200 req/s sustained for 20s not one request was throttled. These
 // tests pin the fix: a dedicated zone per route, keyed UNCONDITIONALLY on $binary_remote_addr (never
