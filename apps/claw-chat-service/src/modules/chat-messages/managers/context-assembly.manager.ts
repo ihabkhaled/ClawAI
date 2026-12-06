@@ -1,6 +1,7 @@
 import type { OversizedFile } from '../types/oversized-file.types';
 import { randomUUID } from 'node:crypto';
 
+import { buildResearchConversation } from '../utilities/research-conversation.utility';
 import { withQuotedContext } from '../utilities/quoted-turn.utility';
 import { withSaveTurnNote } from '../utilities/context-save-note.utility';
 import {
@@ -241,8 +242,7 @@ export class ContextAssemblyManager {
       contextPackIds,
       fileIds,
       research,
-      lastUserMessage: threadMessages.at(-1),
-      threadId: threadMessages.at(-1)?.threadId,
+      threadMessages,
       useMemory: threadSettings?.useMemory !== false,
       useContext: threadSettings?.useContext !== false,
       // Retrieval's own budget, not the prompt's. It bounds how much memory
@@ -656,6 +656,20 @@ ${citation.snippet ?? ''}`);
       : ((bundle.warnings as string[] | undefined) ?? []);
   }
 
+  /**
+   * The chat so far, for the AUTO gate only (the other modes never ask it): an answer already in the chat is not
+   * researched again.
+   */
+  private autoGateConversation(args: {
+    research: ResearchOptions | undefined;
+    threadMessages: ChatMessage[];
+    lastUserContent: string;
+  }): string {
+    return args.research?.mode === ResearchMode.AUTO
+      ? buildResearchConversation([...args.threadMessages].reverse(), args.lastUserContent)
+      : '';
+  }
+
   private async fetchAssembledInputs(args: {
     userId: string;
     lastUserContent: string;
@@ -665,25 +679,21 @@ ${citation.snippet ?? ''}`);
     earlierFileIds: string[];
     rememberedFrames: ReadonlyMap<string, StoredVideoFrame[]>;
     research: ResearchOptions | undefined;
-    lastUserMessage: ChatMessage | undefined;
-    threadId: string | undefined;
+    threadMessages: ChatMessage[];
     memoryTokenBudget: number;
     useMemory: boolean;
     useContext: boolean;
   }): Promise<FetchedContextInputs> {
+    const lastUserMessage = args.threadMessages.at(-1);
+    const threadId = lastUserMessage?.threadId;
     const [memories, contextPackItems, fileContents, workspaceCitations, researchRun] =
       await Promise.all([
         args.skipExpensiveContext || !args.useMemory
           ? Promise.resolve([])
-          : this.fetchMemories(
-              args.userId,
-              args.lastUserContent,
-              args.threadId,
-              args.memoryTokenBudget,
-            ),
+          : this.fetchMemories(args.userId, args.lastUserContent, threadId, args.memoryTokenBudget),
         args.skipExpensiveContext || !args.useContext
           ? Promise.resolve([])
-          : this.fetchContextPackItems(args.userId, args.threadId, args.contextPackIds ?? []),
+          : this.fetchContextPackItems(args.userId, threadId, args.contextPackIds ?? []),
         this.fetchFileContents(args.fileIds ?? [], args.userId),
         args.skipExpensiveContext
           ? Promise.resolve([])
@@ -692,8 +702,9 @@ ${citation.snippet ?? ''}`);
           args.userId,
           args.lastUserContent,
           args.research,
-          args.lastUserMessage,
-          args.threadId,
+          lastUserMessage,
+          threadId,
+          this.autoGateConversation(args),
         ),
       ]);
     const earlierFileContents = await this.fetchEarlierFileContents(
@@ -761,6 +772,7 @@ ${citation.snippet ?? ''}`);
     mode: ResearchMode | undefined,
     intent: string,
     hasCrawlTarget: boolean,
+    conversation: string,
   ): Promise<ResearchMode> {
     if (mode !== ResearchMode.AUTO) {
       return mode ?? ResearchMode.NONE;
@@ -776,7 +788,7 @@ ${citation.snippet ?? ''}`);
     if (!(await this.accessControl.hasResearchAccess(userId))) {
       return ResearchMode.NONE;
     }
-    const verdict = await this.researchGate.needsWeb(intent);
+    const verdict = await this.researchGate.needsWeb(intent, conversation);
     return verdict.needsWeb ? ResearchMode.SEARCH : ResearchMode.NONE;
   }
 
@@ -786,6 +798,7 @@ ${citation.snippet ?? ''}`);
     research: ResearchOptions | undefined,
     lastUserMessage: ChatMessage | undefined,
     threadId: string | undefined,
+    conversation: string,
   ): Promise<ResearchRunResponse | null> {
     // Primary path: the research bundle was attached to the user message
     // when it was created (with the caller's bearer token). Re-use it.
@@ -830,6 +843,7 @@ ${citation.snippet ?? ''}`);
       research.mode,
       intent,
       hasCrawlTarget,
+      conversation,
     );
     if (effectiveMode === ResearchMode.NONE && !hasCrawlTarget) {
       return null;

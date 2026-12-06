@@ -86,6 +86,15 @@ The planner and the council read the conversation and the user's memories (fence
 self-contained ("search again" is never a query). A text lookup (lyrics, a quote, an error message) searches the exact
 words first, always researches (models invent lyrics), and a near-identical line in the evidence is a match.
 
+8e2. **The chat is checked before the web** ([ADR-226](../docs/13-adr/adr-226-every-turn-sees-the-users-whole-context.md) addendum 2026-12-06).
+AUTO is smart, not forced: when the earlier conversation (an earlier answer, a video or page summary, listed search
+results) already holds what the answer needs and the user asks to explain, list, shorten or rewrite it, the council
+votes `needsWeb` false and the planner chooses "answer", even for a topic that changes often. A search or a refresh the
+user orders, or something the chat does not cover, still researches. Every AUTO gate reads the chat: the council and
+planner in `runAutoResearch`, and `ContextAssemblyManager.resolveResearchMode` (`needsWeb(intent, conversation)`, the
+history is in the cache key). Pinned by `harness-council.spec.ts` and `context-assembly-auto-gate-conversation.spec.ts`.
+It is model-judged on purpose (no keyword list); the single-model fallback gate still reads the message alone.
+
 8f. **A promised search is finished** ([ADR-227](../docs/13-adr/adr-227-a-promised-search-is-finished-not-stored.md)).
 A reply that only says it will search, or asks for a web tool normal chat did not offer, is never stored as the
 answer: the promise becomes its own message, the search runs once when the user and the plan allow it, and the model

@@ -53,3 +53,8 @@ export function parseResearchGateVerdict(raw: string): ResearchGateVerdict {
     return { needsWeb: false, reason: 'invalid json' };
   }
 }
+
+/** The same words mean different things after different turns ("search again"), so the history is in the key. */
+export function gateCacheKey(message: string, conversation: string): string {
+  return conversation.length > 0 ? `${message}\u0000${conversation}` : message;
+}

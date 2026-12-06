@@ -2022,6 +2022,16 @@ no angle brackets inside). Read it with `researchClaimsOf` (lenient; an older re
 - Specs: `research-plan-provenance.utility.spec.ts`, `research-url-provenance.utility.spec.ts`,
   `research-gate-provenance.spec.ts`, `research-enricher-auto.manager.spec.ts`.
 
+## AUTO checks the chat before the web (2026-12-06, ADR-226 addendum, rule 50 item 8e2)
+
+The council and planner prompts (`harness-council.constants.ts`, `research-gate.constants.ts`) say: check the
+conversation first; when it already holds what the answer needs and the user asks to explain, list, shorten or rewrite
+it, no research, even for a topic that changes often; an ordered search or refresh, or something the chat does not
+cover, still researches. `ResearchGateService.needsWeb(message, conversation)` gives the council the chat (history in the
+cache key, `gateCacheKey`), and `ContextAssemblyManager` builds it for AUTO turns only (`autoGateConversation`). The
+decision is model-judged, never a keyword or "earlier evidence exists" rule. The single-model fallback gate still reads the
+message alone. Pinned by `harness-council.spec.ts` and `context-assembly-auto-gate-conversation.spec.ts`.
+
 ## AUTO research markers (2026-10-03)
 
 `AUTO_RESEARCH_RECENCY_MARKERS` / `AUTO_RESEARCH_REQUEST_MARKERS` now cover the 13 locales and match whole words

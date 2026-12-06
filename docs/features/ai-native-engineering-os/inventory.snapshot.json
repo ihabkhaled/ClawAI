@@ -10540,7 +10540,7 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 19114,
+          "bytes": 20078,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
@@ -14045,7 +14045,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 452
+        "testFiles": 453
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -15039,7 +15039,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4025,
+    "totalTestFiles": 4026,
     "workspaceCount": 30
   }
 }

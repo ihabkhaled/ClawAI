@@ -44,6 +44,7 @@ import { RESEARCH_GAP_CHECK_FAILED_CLOSED } from '../constants/research-gap-chec
 import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import {
   buildPlatformQuestionPrompt,
+  gateCacheKey,
   parsePlatformQuestion,
   parseResearchGateVerdict,
 } from '../utilities/research-gate.utility';
@@ -111,14 +112,20 @@ export class ResearchGateService {
    */
   constructor(@Optional() private readonly council?: HarnessCouncilService) {}
 
-  async needsWeb(message: string): Promise<ResearchGateVerdict> {
-    const cached = this.readCache(message);
+  /**
+   * `conversation` is the chat so far (`buildResearchConversation`): the council reads it, so a turn whose answer is
+   * already in front of the model is not researched again. The same words after different turns are different
+   * questions, so the history is in the cache key.
+   */
+  async needsWeb(message: string, conversation = ''): Promise<ResearchGateVerdict> {
+    const key = gateCacheKey(message, conversation);
+    const cached = this.readCache(key);
     if (cached !== null) {
       return cached;
     }
-    const councilVerdict = await this.askCouncil(message);
+    const councilVerdict = await this.askCouncil(message, conversation);
     if (councilVerdict !== null) {
-      this.writeCache(message, councilVerdict);
+      this.writeCache(key, councilVerdict);
       return councilVerdict;
     }
     const candidates = await this.resolveCandidates();
@@ -133,7 +140,7 @@ export class ResearchGateService {
             unanswered: true,
           }
         : { needsWeb: false, reason: 'no classifier configured', unanswered: true };
-      this.writeCache(message, verdict);
+      this.writeCache(key, verdict);
       return verdict;
     }
     for (const candidate of candidates) {
@@ -142,7 +149,7 @@ export class ResearchGateService {
         this.logger.log(
           `needsWeb=${String(verdict.needsWeb)} model=${candidate.modelAlias} reason="${verdict.reason}"`,
         );
-        this.writeCache(message, verdict);
+        this.writeCache(key, verdict);
         return verdict;
       }
     }
@@ -162,7 +169,7 @@ export class ResearchGateService {
     // Cached too: if no classifier is reachable for this message, the second
     // caller in the same turn will not reach one either, and re-proving that
     // costs another full round of timeouts.
-    this.writeCache(message, verdict);
+    this.writeCache(key, verdict);
     return verdict;
   }
 
@@ -198,7 +205,7 @@ export class ResearchGateService {
     conversation: string,
   ): Promise<ResearchGateVerdict | null> {
     // The same words mean different things after different turns ("search again"), so the history is in the key.
-    const key = conversation.length > 0 ? `${message}\u0000${conversation}` : message;
+    const key = gateCacheKey(message, conversation);
     const cached = this.readCache(key);
     if (cached?.council !== undefined) {
       return cached;
