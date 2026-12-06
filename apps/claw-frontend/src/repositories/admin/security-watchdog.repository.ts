@@ -1,3 +1,5 @@
+import { WatchdogFilterField } from '../../enums/watchdog-filter-field.enum';
+import type { WatchdogInsightsWindow } from '../../enums/watchdog-insights-window.enum';
 import { apiClient } from '../../services/shared/api-client';
 import type {
   ListWatchdogActionsQuery,
@@ -6,6 +8,14 @@ import type {
   WatchdogAlertAckResult,
   WatchdogHeartbeat,
 } from '../../types/security-watchdog.types';
+import type {
+  WatchdogEvent,
+  WatchdogHistoryItem,
+  WatchdogInsights,
+  WatchdogListPage,
+  WatchdogQueryValue,
+} from '../../types/watchdog-explorer.types';
+import { buildWatchdogQueryString } from '../../utilities/watchdog-explorer-query.utility';
 import { toWatchdogEnumValue, withWatchdogDomain } from '../../utilities/watchdog-wire.utility';
 
 /**
@@ -48,4 +58,62 @@ export async function listWatchdogActions(
   const limit = query.limit ?? 50;
   const response = await apiClient.get<WatchdogAction[]>(`${BASE}/actions?limit=${limit}`);
   return response.data.map(withWatchdogDomain) as WatchdogAction[];
+}
+
+/** A list answer with every part defaulted, so a thin or older answer never crashes the table. */
+function normaliseListPage<T>(
+  raw: Partial<WatchdogListPage<T>> | null | undefined,
+): WatchdogListPage<T> {
+  const items = Array.isArray(raw?.items) ? raw.items : [];
+  const facets = raw?.facets ?? {};
+  return {
+    items,
+    total: typeof raw?.total === 'number' ? raw.total : items.length,
+    page: typeof raw?.page === 'number' ? raw.page : 1,
+    pageSize: typeof raw?.pageSize === 'number' ? raw.pageSize : items.length,
+    totalPages: typeof raw?.totalPages === 'number' ? raw.totalPages : 1,
+    facets: Object.fromEntries(
+      Object.values(WatchdogFilterField).map((field) => [
+        field,
+        Array.isArray(facets[field]) ? facets[field] : [],
+      ]),
+    ),
+  };
+}
+
+/** `GET /admin/watchdog/events` — the events explorer (search, filters, sort, paging, facets). */
+export async function listWatchdogEvents(
+  query: Readonly<Record<string, WatchdogQueryValue>>,
+): Promise<WatchdogListPage<WatchdogEvent>> {
+  const response = await apiClient.get<Partial<WatchdogListPage<WatchdogEvent>>>(
+    `${BASE}/events?${buildWatchdogQueryString(query)}`,
+  );
+  return normaliseListPage(response.data);
+}
+
+/** `GET /admin/watchdog/heartbeats/history` — a row per state change plus a sample every 5 minutes. */
+export async function listWatchdogHeartbeatHistory(
+  query: Readonly<Record<string, WatchdogQueryValue>>,
+): Promise<WatchdogListPage<WatchdogHistoryItem>> {
+  const response = await apiClient.get<Partial<WatchdogListPage<WatchdogHistoryItem>>>(
+    `${BASE}/heartbeats/history?${buildWatchdogQueryString(query)}`,
+  );
+  return normaliseListPage(response.data);
+}
+
+/** `GET /admin/watchdog/insights?window=` — totals, timeline, top lists and anomalies. */
+export async function getWatchdogInsights(
+  window: WatchdogInsightsWindow,
+): Promise<WatchdogInsights> {
+  const response = await apiClient.get<WatchdogInsights>(
+    `${BASE}/insights?${buildWatchdogQueryString({ window })}`,
+  );
+  return {
+    ...response.data,
+    timeline: response.data.timeline ?? [],
+    topSources: response.data.topSources ?? [],
+    topKinds: response.data.topKinds ?? [],
+    topDomains: response.data.topDomains ?? [],
+    anomalies: response.data.anomalies ?? [],
+  };
 }

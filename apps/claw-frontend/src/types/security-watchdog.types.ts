@@ -44,6 +44,10 @@ export type WatchdogHeartbeat = {
   message: string;
   lastHeartbeatAt: string | null;
   lastEventAt: string | null;
+  /** Severity class of the watcher's current state (`low` | `medium` | `high` | `critical`). */
+  severity?: string | null;
+  /** How often the watcher is expected to report, in seconds; null when it has no fixed rhythm. */
+  intervalSeconds?: number | null;
 };
 
 /** One row of the heartbeat strip: the server's heartbeat merged onto the fixed domain list. */
@@ -53,6 +57,8 @@ export type WatchdogHeartbeatRow = {
   reason: string | null;
   message: string;
   lastHeartbeatAt: string | null;
+  severity: string | null;
+  intervalSeconds: number | null;
 };
 
 /** A failed request, explained: an i18n key plus the HTTP status and service error code for the operator. */
@@ -75,6 +81,10 @@ export type WatchdogAction = {
   dryRun: boolean;
   outcome: WatchdogActionOutcome;
   createdAt: string;
+  /** Who acted: `auto-action`, `fail2ban` or `host`. Absent on rows written before the field existed. */
+  source?: string | null;
+  /** What the action was aimed at (for example the banned IP). */
+  target?: string | null;
 };
 
 export type ListWatchdogActionsQuery = {
@@ -130,12 +140,4 @@ export type UseAdminWatchdogActionsResult = {
   isError: boolean;
   error: WatchdogLoadError | null;
   retry: () => void;
-};
-
-export type UseAdminSecurityWatchdogPageResult = {
-  t: TranslateFunction;
-  canAcknowledge: boolean;
-  alerts: UseAdminWatchdogAlertsResult;
-  heartbeats: UseAdminWatchdogHeartbeatsResult;
-  actions: UseAdminWatchdogActionsResult;
 };

@@ -45,6 +45,14 @@ describe('security-watchdog translations', () => {
         'admin.heartbeats.domains.DB_POSTGRES',
         'admin.heartbeats.domains.DB_REDIS',
         'admin.heartbeats.domains.DB_MONGO',
+        // fail2ban is a product name; the rest are words several languages share with English.
+        'admin.explorer.actions.sourceName.fail2ban',
+        'admin.explorer.actions.sourceName.host',
+        'admin.explorer.col.message',
+        'admin.explorer.col.source',
+        'admin.explorer.col.status',
+        'admin.explorer.facet.source',
+        'admin.explorer.table.pagination',
       ]);
       const copied = Object.entries(flat)
         .filter(([key, value]) => !technicalKeys.has(key) && value === english[key])

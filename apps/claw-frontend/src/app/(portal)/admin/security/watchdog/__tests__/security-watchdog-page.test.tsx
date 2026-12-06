@@ -3,9 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import AdminSecurityWatchdogPage from '@/app/(portal)/admin/security/watchdog/page';
+import {
+  makeEventsView,
+  makeHistoryView,
+  makeInsightsView,
+} from '@/components/admin/watchdog/__tests__/watchdog-explorer.fixtures';
 import { WatchdogActionOutcome } from '@/enums/watchdog-action-outcome.enum';
 import { WatchdogDomain } from '@/enums/watchdog-domain.enum';
 import { WatchdogHeartbeatStatus } from '@/enums/watchdog-heartbeat-status.enum';
+import { WatchdogHeartbeatView } from '@/enums/watchdog-heartbeat-view.enum';
 import { WatchdogSeverity } from '@/enums/watchdog-severity.enum';
 
 const mockHook = vi.fn();
@@ -40,6 +46,12 @@ function controller(overrides: Record<string, unknown> = {}): Record<string, unk
   return {
     t: T,
     canAcknowledge: true,
+    explorer: {
+      heartbeatView: { view: WatchdogHeartbeatView.CURRENT, setView: vi.fn() },
+      history: makeHistoryView(),
+      events: makeEventsView(),
+      insights: makeInsightsView(),
+    },
     heartbeats: {
       rows: [
         {
@@ -91,6 +103,16 @@ describe('AdminSecurityWatchdogPage', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: 'adminWatchdog.sections.actions' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows the events explorer and the insights panel', () => {
+    mockHook.mockReturnValue(controller());
+    render(<AdminSecurityWatchdogPage />);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'adminWatchdog.explorer.sections.events' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('watchdog-table-ev')).toBeInTheDocument();
+    expect(screen.getByTestId('watchdog-insights')).toBeInTheDocument();
   });
 
   it('shows the heartbeat strip', () => {

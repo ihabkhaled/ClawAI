@@ -5,7 +5,9 @@ import type { ReactElement } from 'react';
 
 import { WatchdogActionRow } from '@/components/admin/watchdog/watchdog-action-row';
 import { WatchdogAlertRow } from '@/components/admin/watchdog/watchdog-alert-row';
-import { WatchdogHeartbeatStrip } from '@/components/admin/watchdog/watchdog-heartbeat-strip';
+import { WatchdogEventsTable } from '@/components/admin/watchdog/watchdog-events-table';
+import { WatchdogHeartbeatsSection } from '@/components/admin/watchdog/watchdog-heartbeats-section';
+import { WatchdogInsightsPanel } from '@/components/admin/watchdog/watchdog-insights-panel';
 import { WatchdogNotMonitoringNotice } from '@/components/admin/watchdog/watchdog-not-monitoring-notice';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
@@ -31,27 +33,6 @@ export default function AdminSecurityWatchdogPage(): ReactElement {
     description:
       error === null ? undefined : t('adminWatchdog.errors.detail', { detail: error.detail }),
   });
-
-  let heartbeatsContent: ReactElement;
-  if (page.heartbeats.isLoading) {
-    heartbeatsContent = <LoadingSpinner label={t('adminWatchdog.heartbeats.loading')} />;
-  } else if (page.heartbeats.isError) {
-    const failure = loadFailure('adminWatchdog.heartbeats.loadFailed', page.heartbeats.error);
-    heartbeatsContent = (
-      <EmptyState
-        icon={AlertTriangle}
-        title={failure.title}
-        description={failure.description}
-        action={
-          <Button variant="outline" onClick={page.heartbeats.retry}>
-            {t('common.retry')}
-          </Button>
-        }
-      />
-    );
-  } else {
-    heartbeatsContent = <WatchdogHeartbeatStrip rows={page.heartbeats.rows} t={t} />;
-  }
 
   const notMonitoring = getWatchdogNotMonitoringRows(page.heartbeats.rows);
   const monitoringUnverified = page.heartbeats.isLoading || page.heartbeats.isError;
@@ -150,7 +131,12 @@ export default function AdminSecurityWatchdogPage(): ReactElement {
           {t('adminWatchdog.sections.heartbeats')}
         </h2>
         <p className="text-muted-foreground text-sm">{t('adminWatchdog.heartbeats.description')}</p>
-        {heartbeatsContent}
+        <WatchdogHeartbeatsSection
+          heartbeats={page.heartbeats}
+          view={page.explorer.heartbeatView}
+          history={page.explorer.history}
+          t={t}
+        />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="watchdog-alerts-heading">
@@ -165,6 +151,20 @@ export default function AdminSecurityWatchdogPage(): ReactElement {
           />
         ) : null}
         {alertsContent}
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="watchdog-events-heading">
+        <h2 id="watchdog-events-heading" className="text-lg font-semibold">
+          {t('adminWatchdog.explorer.sections.events')}
+        </h2>
+        <WatchdogEventsTable view={page.explorer.events} t={t} />
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="watchdog-insights-heading">
+        <h2 id="watchdog-insights-heading" className="sr-only">
+          {t('adminWatchdog.explorer.insights.title')}
+        </h2>
+        <WatchdogInsightsPanel insights={page.explorer.insights} t={t} />
       </section>
 
       <section className="flex flex-col gap-3" aria-labelledby="watchdog-actions-heading">

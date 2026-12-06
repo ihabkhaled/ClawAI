@@ -1,4 +1,5 @@
 import { Locale } from '@/enums/locale.enum';
+import { WATCHDOG_EXPLORER_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-explorer-translations';
 import type { SecurityWatchdogLocaleTranslation } from '@/types/security-watchdog-i18n.types';
 
 /**
@@ -38,6 +39,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'Containers',
           MCP: 'MCP',
+          FAIL2BAN: 'fail2ban bans',
+          HOST: 'Host health',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -93,6 +96,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'Failed',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.EN],
     },
   },
   [Locale.AR]: {
@@ -124,6 +128,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'الحاويات',
           MCP: 'MCP',
+          FAIL2BAN: 'حظر fail2ban',
+          HOST: 'سلامة المضيف',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -177,6 +183,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'فشل',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.AR],
     },
   },
   [Locale.FR]: {
@@ -209,6 +216,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'Conteneurs',
           MCP: 'MCP',
+          FAIL2BAN: 'Bannissements fail2ban',
+          HOST: 'Santé de l’hôte',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -264,6 +273,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'Échouée',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.FR],
     },
   },
   [Locale.IT]: {
@@ -296,6 +306,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'Contenitori',
           MCP: 'MCP',
+          FAIL2BAN: 'Ban di fail2ban',
+          HOST: 'Salute dell’host',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -351,6 +363,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'Non riuscita',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.IT],
     },
   },
   [Locale.DE]: {
@@ -383,6 +396,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'Container',
           MCP: 'MCP',
+          FAIL2BAN: 'fail2ban-Sperren',
+          HOST: 'Host-Zustand',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -439,6 +454,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'Fehlgeschlagen',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.DE],
     },
   },
   [Locale.ES]: {
@@ -471,6 +487,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'Contenedores',
           MCP: 'MCP',
+          FAIL2BAN: 'Bloqueos de fail2ban',
+          HOST: 'Salud del host',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -526,6 +544,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'Fallida',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.ES],
     },
   },
   [Locale.RU]: {
@@ -558,6 +577,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'Контейнеры',
           MCP: 'MCP',
+          FAIL2BAN: 'Баны fail2ban',
+          HOST: 'Состояние хоста',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -613,6 +634,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'Неудачно',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.RU],
     },
   },
   [Locale.PT]: {
@@ -645,6 +667,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'Contentores',
           MCP: 'MCP',
+          FAIL2BAN: 'Banimentos do fail2ban',
+          HOST: 'Saúde do host',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -700,6 +724,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'Falhou',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.PT],
     },
   },
   [Locale.HI]: {
@@ -731,6 +756,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'कंटेनर',
           MCP: 'MCP',
+          FAIL2BAN: 'fail2ban प्रतिबंध',
+          HOST: 'होस्ट की सेहत',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -785,6 +812,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'विफल',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.HI],
     },
   },
   [Locale.JA]: {
@@ -816,6 +844,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'コンテナ',
           MCP: 'MCP',
+          FAIL2BAN: 'fail2ban のBAN',
+          HOST: 'ホストの状態',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -871,6 +901,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: '失敗',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.JA],
     },
   },
   [Locale.TH]: {
@@ -902,6 +933,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'คอนเทนเนอร์',
           MCP: 'MCP',
+          FAIL2BAN: 'การแบนของ fail2ban',
+          HOST: 'สุขภาพของโฮสต์',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -955,6 +988,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'ล้มเหลว',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.TH],
     },
   },
   [Locale.FA]: {
@@ -987,6 +1021,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: 'کانتینرها',
           MCP: 'MCP',
+          FAIL2BAN: 'مسدودسازی‌های fail2ban',
+          HOST: 'سلامت میزبان',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -1041,6 +1077,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: 'ناموفق',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.FA],
     },
   },
   [Locale.ZH]: {
@@ -1072,6 +1109,8 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           NGINX: 'Nginx',
           CONTAINER: '容器',
           MCP: 'MCP',
+          FAIL2BAN: 'fail2ban 封禁',
+          HOST: '主机健康',
           DB_POSTGRES: 'Postgres',
           DB_REDIS: 'Redis',
           DB_MONGO: 'Mongo',
@@ -1125,6 +1164,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
           FAILED: '失败',
         },
       },
+      explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.ZH],
     },
   },
 };

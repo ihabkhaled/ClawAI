@@ -1,5 +1,8 @@
+import type { WatchdogExplorerTranslation } from './watchdog-explorer-i18n.types';
+
 /** `adminWatchdog.*`: the admin "Security watchdog" page (`/admin/security/watchdog`). */
 export type AdminWatchdogTranslation = {
+  explorer: WatchdogExplorerTranslation;
   title: string;
   description: string;
   sections: {
@@ -25,6 +28,8 @@ export type AdminWatchdogTranslation = {
       NGINX: string;
       CONTAINER: string;
       MCP: string;
+      FAIL2BAN: string;
+      HOST: string;
       DB_POSTGRES: string;
       DB_REDIS: string;
       DB_MONGO: string;

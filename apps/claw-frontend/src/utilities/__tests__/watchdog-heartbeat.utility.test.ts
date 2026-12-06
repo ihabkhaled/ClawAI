@@ -48,6 +48,8 @@ describe('buildWatchdogHeartbeatRows', () => {
       WatchdogDomain.NGINX,
       WatchdogDomain.CONTAINER,
       WatchdogDomain.MCP,
+      WatchdogDomain.FAIL2BAN,
+      WatchdogDomain.HOST,
       WatchdogDomain.DB_POSTGRES,
       WatchdogDomain.DB_REDIS,
       WatchdogDomain.DB_MONGO,
@@ -74,6 +76,8 @@ describe('buildWatchdogHeartbeatRows', () => {
       reason: 'docker-unreachable',
       message: 'Docker is not reachable.',
       lastHeartbeatAt: '2026-12-05T11:59:00.000Z',
+      severity: null,
+      intervalSeconds: null,
     });
     expect(rows.find((row) => row.domain === WatchdogDomain.NGINX)).toEqual({
       domain: WatchdogDomain.NGINX,
@@ -81,6 +85,8 @@ describe('buildWatchdogHeartbeatRows', () => {
       reason: null,
       message: '',
       lastHeartbeatAt: null,
+      severity: null,
+      intervalSeconds: null,
     });
   });
 
@@ -104,7 +110,7 @@ describe('buildWatchdogHeartbeatRows', () => {
       },
     ]);
     const notMonitoring = getWatchdogNotMonitoringRows(rows);
-    expect(notMonitoring).toHaveLength(9);
+    expect(notMonitoring).toHaveLength(11);
     expect(notMonitoring.some((row) => row.domain === WatchdogDomain.LOG)).toBe(false);
     expect(notMonitoring.some((row) => row.domain === WatchdogDomain.CERT)).toBe(true);
   });

@@ -28,7 +28,7 @@ function makeWrapper(): (props: { children: ReactNode }) => ReactElement {
 describe('useAdminWatchdogHeartbeats', () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it('builds the fixed ten-domain strip from whatever the server sends', async () => {
+  it('builds the fixed twelve-domain strip from whatever the server sends', async () => {
     mockListWatchdogHeartbeats.mockResolvedValue([
       {
         domain: WatchdogDomain.LOG,
@@ -41,12 +41,12 @@ describe('useAdminWatchdogHeartbeats', () => {
     ]);
     const { result } = renderHook(() => useAdminWatchdogHeartbeats(), { wrapper: makeWrapper() });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.rows).toHaveLength(10);
+    expect(result.current.rows).toHaveLength(12);
     const logRow = result.current.rows.find((row) => row.domain === WatchdogDomain.LOG);
     expect(logRow?.status).toBe(WatchdogHeartbeatStatus.ACTIVE);
   });
 
-  it('still renders all ten domains, as UNKNOWN, when the request fails', async () => {
+  it('still renders all twelve domains, as UNKNOWN, when the request fails', async () => {
     mockListWatchdogHeartbeats.mockRejectedValue(
       Object.assign(new Error('revoked'), { status: 401, code: 'SESSION_REVOKED' }),
     );
@@ -56,7 +56,7 @@ describe('useAdminWatchdogHeartbeats', () => {
       messageKey: 'adminWatchdog.errors.sessionRevoked',
       detail: '401 SESSION_REVOKED',
     });
-    expect(result.current.rows).toHaveLength(10);
+    expect(result.current.rows).toHaveLength(12);
     expect(result.current.rows.every((row) => row.status === WatchdogHeartbeatStatus.UNKNOWN)).toBe(
       true,
     );

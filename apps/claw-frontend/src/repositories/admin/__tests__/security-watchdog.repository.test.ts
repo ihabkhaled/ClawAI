@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { WatchdogInsightsWindow } from '@/enums/watchdog-insights-window.enum';
 import {
   acknowledgeWatchdogAlert,
+  getWatchdogInsights,
+  listWatchdogEvents,
+  listWatchdogHeartbeatHistory,
   listWatchdogActions,
   listWatchdogAlerts,
   listWatchdogHeartbeats,
@@ -71,5 +75,42 @@ describe('security-watchdog repository', () => {
       { domain: 'LOG', state: 'IDLE', reason: 'feed-not-wired', message: 'm' },
     ]);
     expect(await listWatchdogActions({})).toMatchObject([{ domain: 'NGINX' }]);
+  });
+});
+
+describe('security-watchdog repository: explorer endpoints', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('asks events with the encoded query and defaults a thin answer', async () => {
+    mockGet.mockResolvedValue({ data: { items: [{ id: 'e1' }] } });
+    const page = await listWatchdogEvents({
+      q: 'a b',
+      severity: ['low', 'high'],
+      page: 2,
+      pageSize: 25,
+      from: '',
+    });
+    const url = mockGet.mock.calls[0]?.[0] as string;
+    expect(url.startsWith('/admin/watchdog/events?')).toBe(true);
+    const params = new URLSearchParams(url.split('?')[1]);
+    expect(params.get('q')).toBe('a b');
+    expect(params.get('severity')).toBe('low,high');
+    expect(params.has('from')).toBe(false);
+    expect(page.items).toHaveLength(1);
+    expect(page.total).toBe(1);
+    expect(page.facets.severity).toEqual([]);
+  });
+
+  it('asks the heartbeat history and the insights window', async () => {
+    mockGet.mockResolvedValue({
+      data: { items: [], total: 0, page: 1, pageSize: 25, totalPages: 1, facets: {} },
+    });
+    await listWatchdogHeartbeatHistory({ state: ['idle'] });
+    expect(mockGet).toHaveBeenCalledWith('/admin/watchdog/heartbeats/history?state=idle');
+    mockGet.mockResolvedValue({ data: { window: '7d', totals: { events: 0, bySeverity: {} } } });
+    const insights = await getWatchdogInsights(WatchdogInsightsWindow.DAYS_7);
+    expect(mockGet).toHaveBeenLastCalledWith('/admin/watchdog/insights?window=7d');
+    expect(insights.timeline).toEqual([]);
+    expect(insights.anomalies).toEqual([]);
   });
 });

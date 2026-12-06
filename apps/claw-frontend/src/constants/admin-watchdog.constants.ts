@@ -14,6 +14,8 @@ export const WATCHDOG_DOMAIN_ORDER: readonly WatchdogDomain[] = [
   WatchdogDomain.NGINX,
   WatchdogDomain.CONTAINER,
   WatchdogDomain.MCP,
+  WatchdogDomain.FAIL2BAN,
+  WatchdogDomain.HOST,
   WatchdogDomain.DB_POSTGRES,
   WatchdogDomain.DB_REDIS,
   WatchdogDomain.DB_MONGO,

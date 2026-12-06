@@ -59,4 +59,34 @@ describe('WatchdogActionRow', () => {
       unmount();
     }
   });
+
+  it('shows who acted and on what (a fail2ban ban of an IP)', () => {
+    render(
+      <WatchdogActionRow
+        action={makeAction({
+          source: 'fail2ban',
+          target: '1.2.3.4',
+          description: 'IP 1.2.3.4 banned',
+        })}
+        t={(key, params) => (params ? `${key}|${Object.values(params).join('|')}` : key)}
+      />,
+    );
+    const origin = screen.getByTestId('watchdog-action-origin');
+    expect(origin).toHaveTextContent(
+      'adminWatchdog.explorer.actions.source|adminWatchdog.explorer.actions.sourceName.fail2ban',
+    );
+    expect(origin).toHaveTextContent('adminWatchdog.explorer.actions.target|1.2.3.4');
+  });
+
+  it('prints an unknown source as the service wrote it and omits the line when there is none', () => {
+    const { rerender } = render(
+      <WatchdogActionRow
+        action={makeAction({ source: 'custom-tool', target: null })}
+        t={(key, params) => (params ? `${key}|${Object.values(params).join('|')}` : key)}
+      />,
+    );
+    expect(screen.getByTestId('watchdog-action-origin')).toHaveTextContent('custom-tool');
+    rerender(<WatchdogActionRow action={makeAction()} t={(key) => key} />);
+    expect(screen.queryByTestId('watchdog-action-origin')).not.toBeInTheDocument();
+  });
 });

@@ -36,6 +36,8 @@ export function buildWatchdogHeartbeatRows(
       reason: heartbeat?.reason ?? null,
       message: heartbeat?.message ?? '',
       lastHeartbeatAt: heartbeat?.lastHeartbeatAt ?? null,
+      severity: heartbeat?.severity ?? null,
+      intervalSeconds: heartbeat?.intervalSeconds ?? null,
     };
   });
 }
