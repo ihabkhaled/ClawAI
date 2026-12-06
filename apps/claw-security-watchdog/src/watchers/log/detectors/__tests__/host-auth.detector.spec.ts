@@ -125,7 +125,7 @@ describe('HostAuthDetector sudo and su', () => {
       seeded(),
       line(
         'sudo',
-        '   ihabkhaled : TTY=pts/0 ; PWD=/tmp ; USER=root ; COMMAND=/bin/sh -c echo ; COMMAND=/bin/ls',
+        '   ihabkhaled : TTY=pts/0 ; PWD=/tmp ; USER=root ; COMMAND=/bin/echo hi ; COMMAND=/bin/ls',
       ),
     );
     expect(forgedArgs.finding?.kind).toBe('auth-sudo-ambiguous-line');
@@ -133,10 +133,22 @@ describe('HostAuthDetector sudo and su', () => {
       seeded(),
       line(
         'sudo',
-        '   ihabkhaled : TTY=pts/0 ; PWD=/x ; USER=bob ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/bash',
+        '   ihabkhaled : TTY=pts/0 ; PWD=/x ; USER=bob ; COMMAND=/bin/true ; USER=root ; COMMAND=/bin/ls',
       ),
     );
     expect(forgedPwd.finding?.kind).toBe('auth-sudo-ambiguous-line');
+  });
+
+  it('does not let a forged USER= hide a root shell: ambiguity widens the check', () => {
+    const result = observe(
+      seeded(),
+      line(
+        'sudo',
+        '   deploy : TTY=pts/1 ; PWD=/x ; USER=bob ; COMMAND=/bin/true ; USER=root ; COMMAND=/usr/bin/bash',
+      ),
+    );
+    expect(result.finding?.kind).toBe('auth-sudo-root-shell');
+    expect(result.finding?.evidence).toMatchObject({ ambiguous: true });
   });
 
   it('still catches /etc/sudoers when forged text hides it behind a second COMMAND=', () => {

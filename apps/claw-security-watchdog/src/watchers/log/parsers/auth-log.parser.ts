@@ -200,6 +200,16 @@ function parseSshd(base: Base, message: string): ParsedOsAuthLine {
  * carry a forged `; USER=` or `COMMAND=` of its own. Such a line is flagged `ambiguous` (the detector
  * alerts on it), and `/etc/sudoers` is looked for in the whole line, so forged text can only add alerts.
  */
+/** First token of every `COMMAND=` field in the line (capped), so a forged field cannot hide the real command.
+ */
+function allCommandTokens(message: string): string[] {
+  return message
+    .split('COMMAND=')
+    .slice(1, 9)
+    .map((part) => defang(part.trim().split(/\s+/)[0] ?? '', MAX_COMMAND_LENGTH))
+    .filter((token) => token !== '');
+}
+
 function sudoCommandFields(base: Base, match: RegExpExecArray, message: string): ParsedOsAuthLine {
   const args = match[2] ?? '';
   const firstToken = args.trim().split(/\s+/)[0] ?? '';
@@ -215,6 +225,7 @@ function sudoCommandFields(base: Base, match: RegExpExecArray, message: string):
     command: defang(firstToken, MAX_COMMAND_LENGTH) || null,
     touchesSudoers: message.includes('/etc/sudoers'),
     ambiguous,
+    allCommands: ambiguous ? allCommandTokens(message) : undefined,
   };
 }
 

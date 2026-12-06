@@ -37,7 +37,9 @@ function redactStrings(query: string): string {
     const char = query.charAt(index);
     const previous = query.charAt(index - 1);
     if (char === "'") {
-      const isEscapeString = previous === 'E' || previous === 'e';
+      // E'..' only when the E is a token of its own: LIKE'..', date'..' and ELSE'..' are plain strings.
+      const isEscapeString =
+        (previous === 'E' || previous === 'e') && !IDENTIFIER_CHAR.test(query.charAt(index - 2));
       const end = endOfQuoted(query, index, isEscapeString);
       output += "'?'";
       if (end === -1) return output;

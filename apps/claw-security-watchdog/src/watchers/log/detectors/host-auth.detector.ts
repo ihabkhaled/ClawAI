@@ -151,6 +151,9 @@ export class HostAuthDetector {
     const user = parsed.user ?? 'unknown';
     const command = parsed.command ?? '';
     const name = baseName(command);
+    // A line with a repeated field may carry forged text: never let it narrow a check, only add to it.
+    const ambiguous = parsed.ambiguous === true;
+    const evidence = { command, ambiguous };
     if (parsed.touchesSudoers === true || name === 'visudo' || name === 'sudoedit') {
       return this.emit(
         parsed,
@@ -158,27 +161,31 @@ export class HostAuthDetector {
         'confirmed-threat',
         'auth-sudoers-edit',
         `sudoers edited through sudo by "${user}"`,
-        { command },
+        evidence,
       );
     }
-    if (parsed.ambiguous === true) {
-      return this.emit(
-        parsed,
-        atMs,
-        'suspicious',
-        'auth-sudo-ambiguous-line',
-        `sudo line of "${user}" repeats a COMMAND= or USER= field, possible forged log text`,
-        { command },
-      );
-    }
-    if (SHELL_NAMES.has(name) && (parsed.runAs ?? 'root') === 'root') {
+    const namesToCheck = ambiguous ? [name, ...(parsed.allCommands ?? []).map(baseName)] : [name];
+    if (
+      namesToCheck.some((n) => SHELL_NAMES.has(n)) &&
+      (ambiguous || (parsed.runAs ?? 'root') === 'root')
+    ) {
       return this.emit(
         parsed,
         atMs,
         'suspicious',
         'auth-sudo-root-shell',
         `"${user}" opened a root shell through sudo`,
-        { command },
+        evidence,
+      );
+    }
+    if (ambiguous) {
+      return this.emit(
+        parsed,
+        atMs,
+        'suspicious',
+        'auth-sudo-ambiguous-line',
+        `sudo line of "${user}" repeats a COMMAND= or USER= field, possible forged log text`,
+        evidence,
       );
     }
     if (!this.config.authAllowedSudoUsers.includes(user)) {
@@ -188,7 +195,7 @@ export class HostAuthDetector {
         'suspicious',
         'auth-sudo-unexpected-user',
         `sudo used by "${user}", who is not in the allowed list`,
-        { command },
+        evidence,
       );
     }
     return NONE;

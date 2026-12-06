@@ -92,6 +92,8 @@ export interface ParsedOsAuthLine {
   touchesSudoers?: boolean;
   /** sudo: the line carries more than one `COMMAND=` or `; USER=` field, so a part of it may be forged. */
   ambiguous?: boolean;
+  /** sudo, only when ambiguous: the first token of every `COMMAND=` field. */
+  allCommands?: string[];
   /** sudo-failure: how many failed attempts the line reports. */
   failureCount?: number;
   /** account-change: what changed and which account/group it concerns. */

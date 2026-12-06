@@ -62,6 +62,16 @@ describe('normalizeQueryText', () => {
     expect(normalized).toBe("SELECT E'?' AS a, '?' AS b");
   });
 
+  it('treats a quote after a word ending in e as a plain string, not an E string', () => {
+    // LIKE'a\\' is a complete plain string: the backslash does not escape the closing quote.
+    expect(normalizeQueryText("SELECT 1 WHERE a LIKE'x\\' OR b = 'secret'")).not.toContain(
+      'secret',
+    );
+    expect(normalizeQueryText("SELECT CASE WHEN a THEN 1 ELSE'p\\' END, 'secret'")).not.toContain(
+      'secret',
+    );
+  });
+
   it('redacts everything after an unclosed quote or dollar quote', () => {
     expect(normalizeQueryText("SELECT 1 WHERE name = 'leaks everything after")).toBe(
       "SELECT $1 WHERE name = '?'",
