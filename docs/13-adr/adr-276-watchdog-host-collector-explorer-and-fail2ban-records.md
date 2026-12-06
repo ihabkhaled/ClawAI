@@ -41,3 +41,4 @@ saw a ban. The admin page showed cards only: no search, no filters, no history.
 - Redis ACL users are runtime-only on this Redis: after a Redis restart `provision.sh` must run again, until then that watcher says so.
 - No failed-login detection for Postgres or Mongo (those only appear in server logs); not claimed.
 - Not covered yet, written down on purpose: file integrity (AIDE), kernel/rootkit, backup success checks.
+- Residual risk, accepted: the auth log is plain text, so a local user can write a forged `sshd` line (`logger -t sshd`) that pre-learns an `ssh user@source` baseline entry. It needs a shell on the host already, and it can only hide one low-severity new-source event; journald trusted fields would close it.

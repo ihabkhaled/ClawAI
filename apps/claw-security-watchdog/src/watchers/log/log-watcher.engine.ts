@@ -45,16 +45,20 @@ export class LogWatcherEngine {
     this.hostAuth.seed(null, Date.now());
   }
 
-  /** Loads the persisted ssh-source baseline once, before any line is read; a failure learns in memory only. */
+  /** Loads the persisted ssh-source baseline once, before any line is read; a failed load alerts on every new source. */
   async initAuthBaseline(): Promise<void> {
     let stored: Set<string> | null = null;
     try {
       stored = await this.authBaseline.load();
     } catch (error) {
+      // A failed load is NOT a first run: seed an empty baseline (every new source alerts) and never open
+      // the silent learning window, which would let an attacker's first logins be learned unannounced.
       logger.warn(
         { error: error instanceof Error ? error.message : String(error) },
-        'auth ssh baseline could not be loaded; learning in memory only',
+        'auth ssh baseline could not be loaded; every new ssh source will alert until it can be',
       );
+      this.hostAuth.seed(new Set(), Date.now());
+      return;
     }
     this.hostAuth.seed(stored, Date.now());
     if (stored === null) await this.persistAuthSources([]);

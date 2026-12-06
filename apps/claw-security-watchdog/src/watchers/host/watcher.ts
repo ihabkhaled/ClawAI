@@ -116,8 +116,11 @@ export class HostWatcher {
     } catch (error) {
       logger.warn(
         { error: error instanceof Error ? error.message : String(error) },
-        'host login baseline could not be loaded; learning in memory only',
+        'host login baseline could not be loaded; every current login will alert until it can be',
       );
+      // A failed load is not a first run: start empty (every login alerts), never learn the current ones silently.
+      this.knownLogins = new Set();
+      return this.knownLogins;
     }
     const learned = new Set(stored ?? current.map((login) => loginKey(login.user, login.from)));
     this.knownLogins = learned;

@@ -96,6 +96,39 @@ describe('HostAuthDetector ssh logins', () => {
   });
 });
 
+describe('HostAuthDetector forged lines and floods', () => {
+  it('a forged line cannot silence a different command by the same user', () => {
+    const detector = seeded();
+    const forged = line(
+      'sudo',
+      '   ihabkhaled : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/usr/bin/bash',
+    );
+    const real = line(
+      'sudo',
+      '   ihabkhaled : TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/usr/bin/zsh',
+    );
+    expect(observe(detector, forged).finding?.kind).toBe('auth-sudo-root-shell');
+    expect(observe(detector, real, T0 + 1).finding?.kind).toBe('auth-sudo-root-shell');
+  });
+
+  it('a flood of new usernames does not reset the failure counter of a real one', () => {
+    const detector = seeded();
+    const fail = (user: string, at: number) =>
+      observe(
+        detector,
+        line(
+          'sudo',
+          `   ${user} : 1 incorrect password attempt ; TTY=pts/0 ; PWD=/ ; USER=root ; COMMAND=/bin/ls`,
+        ),
+        at,
+      );
+    fail('victim', T0);
+    fail('victim', T0 + 1);
+    for (let i = 0; i < 1_500; i += 1) fail(`bot${i}`, T0 + 2 + i);
+    expect(fail('victim', T0 + 2_000).finding?.kind).toBe('auth-sudo-failure-burst');
+  });
+});
+
 describe('HostAuthDetector sudo and su', () => {
   it('does not raise an event for an ordinary sudo command by an allowed user, it only counts', () => {
     const detector = seeded();

@@ -207,7 +207,7 @@ export class HostAuthDetector {
     const recent = (this.sudoFailures.get(user) ?? []).filter((t) => t >= windowStart);
     for (let i = 0; i < (parsed.failureCount ?? 1); i += 1) recent.push(atMs);
     this.sudoFailures.set(user, recent);
-    if (this.sudoFailures.size > MAX_DEDUPE_ENTRIES) this.sudoFailures.clear();
+    this.evictSudoFailures(windowStart);
     if (recent.length < this.config.authSudoFailureThreshold) return NONE;
     return this.emit(
       parsed,
@@ -270,7 +270,12 @@ export class HostAuthDetector {
   ): HostAuthObservation {
     const user = userOverride ?? parsed.user ?? 'unknown';
     const source = parsed.sourceIp ?? parsed.host;
-    const key = `${kind}|${user}|${source}`;
+    // The key carries what the finding is about (command or target), so a forged line can only silence a
+    // finding with the same content, never a different command or target by the same user.
+    const subject = [extra['command'], extra['target']]
+      .filter((v) => typeof v === 'string')
+      .join(',');
+    const key = `${kind}|${user}|${source}|${subject}`;
     const last = this.lastEmitted.get(key);
     if (last !== undefined && atMs - last >= 0 && atMs - last < this.config.authDedupeWindowMs) {
       return NONE;
@@ -301,6 +306,31 @@ export class HostAuthDetector {
     for (const [key, at] of this.lastEmitted) {
       if (atMs - at >= this.config.authDedupeWindowMs) this.lastEmitted.delete(key);
     }
-    if (this.lastEmitted.size > MAX_DEDUPE_ENTRIES) this.lastEmitted.clear();
+    this.evictOldest(this.lastEmitted);
+  }
+
+  /**
+   * Past the cap, drops entries with no failure in the window first, then those with the FEWEST failures
+   * (a flood of one-off usernames), so a real account's counter survives a flood of fake ones.
+   */
+  private evictSudoFailures(windowStart: number): void {
+    if (this.sudoFailures.size <= MAX_DEDUPE_ENTRIES) return;
+    for (const [name, times] of this.sudoFailures) {
+      if (!times.some((t) => t >= windowStart)) this.sudoFailures.delete(name);
+    }
+    if (this.sudoFailures.size <= MAX_DEDUPE_ENTRIES) return;
+    const byFewest = [...this.sudoFailures.entries()].sort((a, b) => a[1].length - b[1].length);
+    for (const [name] of byFewest) {
+      if (this.sudoFailures.size <= MAX_DEDUPE_ENTRIES * 0.9) return;
+      this.sudoFailures.delete(name);
+    }
+  }
+
+  /** Drops the oldest entries past the cap instead of clearing the map, so a flood of new keys cannot reset every counter. */
+  private evictOldest<V>(map: Map<string, V>): void {
+    for (const key of map.keys()) {
+      if (map.size <= MAX_DEDUPE_ENTRIES) return;
+      map.delete(key);
+    }
   }
 }

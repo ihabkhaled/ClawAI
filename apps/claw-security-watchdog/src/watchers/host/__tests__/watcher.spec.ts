@@ -104,4 +104,13 @@ describe('HostWatcher (reads host.json from the collector dir)', () => {
     await watcher.poll();
     expect(emit).toHaveBeenCalledTimes(1);
   });
+
+  it('a baseline that cannot be loaded alerts on every login instead of learning them silently', async () => {
+    const store = new InMemoryLoginBaselineStore();
+    vi.spyOn(store, 'load').mockRejectedValue(new Error('mongo down'));
+    await write(hostJson({ loggedInUsers: [{ user: 'eve', from: '198.51.100.7' }] }));
+    const { watcher, emit } = make(store);
+    await watcher.poll();
+    expect(emit).toHaveBeenCalledTimes(1);
+  });
 });
