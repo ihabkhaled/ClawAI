@@ -11,10 +11,11 @@ import type { LogWatcherConfig } from '../config';
  */
 export function detectUnexpectedAdminAccess(
   line: ParsedNginxAccessLine,
-  config: Pick<LogWatcherConfig, 'adminRoutePrefixes'>,
+  config: Pick<LogWatcherConfig, 'adminRoutePrefixes' | 'adminRouteExemptPrefixes'>,
 ): DetectorFinding | null {
   const isAdminRoute = config.adminRoutePrefixes.some((prefix) => line.path.startsWith(prefix));
   if (!isAdminRoute) return null;
+  if (config.adminRouteExemptPrefixes.some((prefix) => line.path.startsWith(prefix))) return null;
   if (line.status !== 401 && line.status !== 403) return null;
 
   return {

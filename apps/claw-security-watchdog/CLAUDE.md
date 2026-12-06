@@ -80,3 +80,6 @@ stale backlog). `AlertResolutionSweeper`
 The nginx traffic tailer (`createFileTailer`) starts at the END of an access log that already exists (`tail -f`), and at the first
 line of one that appears later. Reading the history from byte 0 counted it as one burst and raised false "baseline 0" spikes and an
 email on every restart (found on production 2026-12-06).
+
+The log watcher's admin-route detector flags a 401/403 under `WATCHDOG_ADMIN_ROUTE_PREFIXES`, except under
+`WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES` (default `/api/v1/users/me`): a signed-out browser pinging its own routes is not an attack.

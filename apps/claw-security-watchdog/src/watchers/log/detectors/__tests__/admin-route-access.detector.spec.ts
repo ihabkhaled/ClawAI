@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { detectUnexpectedAdminAccess } from '../admin-route-access.detector';
 import { parseNginxAccessLine } from '../../parsers/nginx-access-log.parser';
 
-const config = { adminRoutePrefixes: ['/api/v1/admin', '/api/v1/users'] };
+const config = {
+  adminRoutePrefixes: ['/api/v1/admin', '/api/v1/users'],
+  adminRouteExemptPrefixes: ['/api/v1/users/me'],
+};
 
 function accessLine(path: string, status: number): ReturnType<typeof parseNginxAccessLine> {
   const line = `203.0.113.7 - - [05/Dec/2026:13:45:01 +0000] "GET ${path} HTTP/1.1" ${status} 1 "-" "curl/8.0" crawler= verdict=none`;
@@ -28,5 +31,14 @@ describe('detectUnexpectedAdminAccess', () => {
   it('flags a 401 on an admin route as suspicious', () => {
     const finding = detectUnexpectedAdminAccess(accessLine('/api/v1/users', 401)!, config);
     expect(finding).not.toBeNull();
+  });
+
+  it('ignores a 401 on a route every signed-in user owns (a signed-out browser, not an attack)', () => {
+    expect(
+      detectUnexpectedAdminAccess(accessLine('/api/v1/users/me/heartbeat', 401)!, config),
+    ).toBeNull();
+    expect(
+      detectUnexpectedAdminAccess(accessLine('/api/v1/users/other', 403)!, config),
+    ).not.toBeNull();
   });
 });

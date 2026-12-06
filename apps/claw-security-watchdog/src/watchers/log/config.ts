@@ -29,6 +29,8 @@ export interface LogWatcherConfig {
 
   /** Path prefixes considered admin/privileged routes for the unexpected-admin-access detector. */
   adminRoutePrefixes: string[];
+  /** Paths under an admin prefix that every signed-in user owns (`/users/me/...`): a 401 there is a signed-out browser, not an attack. */
+  adminRouteExemptPrefixes: string[];
 }
 
 function envList(name: string, fallback: string[]): string[] {
@@ -87,5 +89,6 @@ export function loadLogWatcherConfig(): LogWatcherConfig {
       '/api/v1/plugins/admin',
       '/api/v1/highlights/admin',
     ]),
+    adminRouteExemptPrefixes: envList('WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES', ['/api/v1/users/me']),
   };
 }
