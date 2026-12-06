@@ -10,6 +10,8 @@ import {
   PLUGIN_SERVICE,
   PLUGIN_SERVICE_PORT,
   RABBITMQ_QUEUE_PREFIX,
+  SECURITY_WATCHDOG_HTTP_PORT,
+  SECURITY_WATCHDOG_SERVICE,
   THREAD_GENERATION_SERVICE_PORT,
   THREADS_SERVICE_PORT,
 } from './index';
@@ -43,6 +45,7 @@ describe('shared-constants', () => {
     expect(THREAD_GENERATION_SERVICE_PORT).toBe(4020);
     expect(PLUGIN_SERVICE_PORT).toBe(4021);
     expect(LIVE_SERVICE_PORT).toBe(4022);
+    expect(SECURITY_WATCHDOG_HTTP_PORT).toBe(4100);
   });
 
   it('names the plugin service like its compose service', () => {
@@ -51,5 +54,6 @@ describe('shared-constants', () => {
 
   it('names the live service like its compose service', () => {
     expect(LIVE_SERVICE).toBe('live-service');
+    expect(SECURITY_WATCHDOG_SERVICE).toBe('security-watchdog');
   });
 });

@@ -16,14 +16,14 @@ copies with imports (extend-don't-parallelize).
 
 ## The 6 packages
 
-| Package                         | Owns                                                                                                                                       | Internal deps                  |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| **`@claw/shared-types`**        | TypeScript types, enums, event payloads, the `EventPattern` union, the `Permission` enum                                                   | none (leaf)                    |
-| **`@claw/shared-constants`**    | ports (`*_SERVICE_PORT`), exchange name (`claw.events`), API prefix, service-name constants, pagination defaults                           | none (leaf)                    |
-| **`@claw/shared-utilities`**    | domain-neutral functions: jwt verify, http-client (retry/backoff), crypto primitives, url-safety, regex/time/encoding helpers              | shared-constants, shared-types |
-| **`@claw/shared-auth`**         | AuthGuard, RolesGuard, `@Public`, `@Roles`, `@CurrentUser` decorators                                                                      | shared-types, shared-utilities |
-| **`@claw/shared-rabbitmq`**     | RabbitMQModule, RabbitMQService (publish/consume with retry + DLQ), StructuredLogger                                                       | shared-constants, shared-types |
-| **`@claw/shared-entitlements`** | plan feature gates (`allowCompareMode`, `allowJudgeMode`, `allowMemory`, …) enforced by chat `AccessControlService` + FE `useFeatureGates` | shared-types                   |
+| Package                         | Owns                                                                                                                                                                                                            | Internal deps                  |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| **`@claw/shared-types`**        | TypeScript types, enums, event payloads, the `EventPattern` union, the `Permission` enum                                                                                                                        | none (leaf)                    |
+| **`@claw/shared-constants`**    | ports (`*_SERVICE_PORT`; the security watchdog's `SECURITY_WATCHDOG_HTTP_PORT` 4100 is deliberately outside that range), exchange name (`claw.events`), API prefix, service-name constants, pagination defaults | none (leaf)                    |
+| **`@claw/shared-utilities`**    | domain-neutral functions: jwt verify, http-client (retry/backoff), crypto primitives, url-safety, regex/time/encoding helpers                                                                                   | shared-constants, shared-types |
+| **`@claw/shared-auth`**         | AuthGuard, RolesGuard, `@Public`, `@Roles`, `@CurrentUser` decorators                                                                                                                                           | shared-types, shared-utilities |
+| **`@claw/shared-rabbitmq`**     | RabbitMQModule, RabbitMQService (publish/consume with retry + DLQ), StructuredLogger                                                                                                                            | shared-constants, shared-types |
+| **`@claw/shared-entitlements`** | plan feature gates (`allowCompareMode`, `allowJudgeMode`, `allowMemory`, …) enforced by chat `AccessControlService` + FE `useFeatureGates`                                                                      | shared-types                   |
 
 Recent additions to the leaf packages (2026-10-13): `shared-types` gained the `PLUGINS_*` permissions and the owner-only Thread generation
 progress, save-proposal and observability page contracts; `shared-constants` gained `PLUGIN_SERVICE` / `PLUGIN_SERVICE_PORT` (4021);

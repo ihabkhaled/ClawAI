@@ -340,6 +340,8 @@ still has to be checked by a person (or agent) who can reach it.
       (`docker port <container>` prints nothing).
 - [ ] Host access is least privilege (rule 75.4): explicit `environment:` instead of `env_file: ../.env`, `cap_drop: ALL`,
       `no-new-privileges`, read-only mounts for exactly the files it reads, no Docker socket.
+- [ ] The service is also in every place of sections 2, 4, 8 and 9 even when it has no TLS or no user route: `SERVICE_URLS` + status-page group in health-service (a plain-http service also needs `<NAME>_SERVICE_URL` in health-service's compose `environment:` for its outbound-request guard), the distributed nginx template when it has a route, a Dependabot entry and `tools/coverage/thresholds.json` + `vitest.config.ts` thresholds. `every-service-wired-for-production.test.mjs` checks the health, Dependabot and coverage ones.
+- [ ] A feature that connects the frontend to a service is not done until the service is registered everywhere above (health, nginx, coverage, docs), in the same change: the dashboard of the security watchdog was connected first and registered later (2026-12-06).
 - [ ] Say in the service guide what is built but not live (idle watchers, unreachable dashboard). Never report it as covered.
 
 ## Verification script idea (text only, not built)
@@ -359,4 +361,5 @@ for intentional exceptions. The ripgrep patterns above are the whole algorithm.
 - Dockerfile missing a `@claw/shared-*` build: the host's stale `dist` runs.
 - Service built and tested but never added to a compose file: nothing runs it (security-watchdog, 2026-12). The guard in section 17 catches it.
 - A generated database password shorter than 24 characters: the manifest check rejects it. Generate 48 hex characters.
+- Frontend connected to a service that health-service does not probe, the distributed nginx edge does not route, and CI does not measure (security-watchdog, 2026-12-06): the guard now fails for the health, Dependabot and coverage parts.
 - `env_file: ../.env` on a service that needs five variables: it can read every secret in the stack. Use an explicit `environment:`.

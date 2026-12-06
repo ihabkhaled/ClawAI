@@ -328,3 +328,11 @@ After a system reboot, Docker volumes persist but containers need to start fresh
 | RabbitMQ         | 10s      | 5s      | 5       | 0s           | 50s              |
 | Ollama           | 30s      | 10s     | 5       | 30s          | 180s             |
 | Backend services | 15s      | 10s     | 10      | 45s          | 195s             |
+
+### Security watchdog (plain http)
+
+`claw-security-watchdog` answers `GET /api/v1/health` (200 `{status:'ok'}`) on port 4100 and its container check calls
+exactly that. health-service probes the same URL (`SERVICE_URLS['security-watchdog']`, group Platform on the status page;
+the host is declared to its outbound-request guard by `SECURITY_WATCHDOG_SERVICE_URL` in the compose `environment:`).
+The self-protection `GET /health/heartbeat` is a different thing: the watchers' own verdict, 503 while they are idle, never
+used as container health.

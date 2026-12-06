@@ -14,7 +14,9 @@ const devServices = read('docker/docker-compose.dev.services.yml');
 const manifest = read('scripts/prod-required-env.manifest');
 
 // A workspace that is not a backend service of this stack, with the reason.
-const NOT_A_STACK_SERVICE = new Map([['claw-coding-agent', 'a separate extension repository (submodule)']]);
+const NOT_A_STACK_SERVICE = new Map([
+  ['claw-coding-agent', 'a separate extension repository (submodule)'],
+]);
 
 const servicesWithDockerfile = fs
   .readdirSync(appsDir, { withFileTypes: true })
@@ -29,11 +31,52 @@ test('there is at least one service to check', () => {
 
 for (const name of servicesWithDockerfile) {
   test(`${name} is in the dev and prod services compose files`, () => {
-    assert.ok(prodServices.includes(`apps/${name}/`), `${name} is missing from docker-compose.prod.services.yml`);
-    assert.ok(devServices.includes(`apps/${name}/`), `${name} is missing from docker-compose.dev.services.yml`);
+    assert.ok(
+      prodServices.includes(`apps/${name}/`),
+      `${name} is missing from docker-compose.prod.services.yml`,
+    );
+    assert.ok(
+      devServices.includes(`apps/${name}/`),
+      `${name} is missing from docker-compose.dev.services.yml`,
+    );
   });
 }
 
 test('the security watchdog has its own datastore password rule in the production env manifest', () => {
   assert.match(manifest, /^security-watchdog\|WATCHDOG_MONGO_PASSWORD\|password/m);
 });
+
+// The rest of the places a running service must be known to (skills/add-a-new-service.md sections 8, 9, 2).
+const healthConstants = read(
+  'apps/claw-health-service/src/modules/health/constants/health.constants.ts',
+);
+const statusPageConstants = read(
+  'apps/claw-health-service/src/modules/health/constants/status-page.constants.ts',
+);
+const dependabot = read('.github/dependabot.yml');
+const coverageFloors = JSON.parse(read('tools/coverage/thresholds.json')).floors;
+// Not probed by health-service: the checker itself and the web app.
+const NOT_HEALTH_PROBED = new Set(['claw-health-service', 'claw-frontend']);
+
+for (const name of servicesWithDockerfile) {
+  const key = name.replace(/^claw-/u, '');
+  if (!NOT_HEALTH_PROBED.has(name)) {
+    test(`${name} is probed by health-service and shown on the status page`, () => {
+      assert.ok(healthConstants.includes(`'${key}':`), `${key} is missing from SERVICE_URLS`);
+      assert.ok(
+        statusPageConstants.includes(`'${key}'`),
+        `${key} is missing from the status page groups`,
+      );
+    });
+  }
+  test(`${name} has a Dependabot docker entry and a coverage floor`, () => {
+    assert.ok(
+      dependabot.includes(`directory: /apps/${name}`),
+      `${name} is missing from .github/dependabot.yml`,
+    );
+    assert.ok(
+      coverageFloors[name] !== undefined,
+      `${name} is missing from tools/coverage/thresholds.json`,
+    );
+  });
+}

@@ -34,6 +34,10 @@ import {
  *  across into `admin-settings/constants` just for one string. */
 const HEARTBEAT_PATH = '/health/heartbeat';
 
+/** Liveness for health-service and the container check: 200 while the process serves requests. No data,
+ *  no auth; never routed by nginx. Unlike the heartbeat it does not turn 503 when watchers are idle. */
+const HEALTH_PATH = '/api/v1/health';
+
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -162,6 +166,12 @@ export function createWatchdogHttpRequestListener(): WatchdogHttpRequestListener
       const pathname = new URL(request.url ?? '/', 'http://watchdog.internal').pathname;
 
       try {
+        if (method === 'GET' && pathname === HEALTH_PATH) {
+          response.setHeader('Content-Type', 'application/json');
+          response.end(JSON.stringify({ status: 'ok', service: 'security-watchdog' }));
+          return;
+        }
+
         if (method === 'GET' && pathname === HEARTBEAT_PATH) {
           await heartbeatHandler(request, response);
           return;

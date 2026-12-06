@@ -58,7 +58,7 @@ db-postgres,db-redis-mongo,cert-vuln}/`), the AI-analysis pipeline (`src/ai-anal
   `ADMIN_SECURITY_WATCHDOG_MANAGE` permission via entitlements); the heartbeat route is
   intentionally unauthenticated. The admin dashboard that calls the alerting/admin-settings routes
   lives in the frontend (`apps/claw-frontend/src/app/(portal)/admin/security/watchdog/`).
-- **Wired 2026-12-06:** Docker Compose (own Mongo, no published port), installers and the production `.env` manifest. Still deliberately not done: an nginx route, the Docker socket and the health-service registration. Which watchers are live or idle: [security-watchdog-infra.md](../../08-runtime-devops/security-watchdog-infra.md).
+- **Wired 2026-12-06:** Docker Compose (own Mongo, no published port), installers and the production `.env` manifest. Also done: the admin dashboard nginx path (four endpoints), health-service probing, Dependabot, coverage floors and the distributed edge. Still deliberately not done: TLS and the Docker socket. Which watchers are live or idle: [security-watchdog-infra.md](../../08-runtime-devops/security-watchdog-infra.md).
 - **Auto-action defaults OFF, hard-coded** (`WATCHDOG_AUTO_ACTION_ENABLED`, default `false`) and
   must stay that way until an admin-approval flow exists on the dashboard. A watchdog whose false
   positive can take a real action on production is a bigger risk than the incident it exists to

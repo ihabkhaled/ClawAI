@@ -51,3 +51,23 @@ test('the watchdog container still publishes no host port', () => {
     assert.doesNotMatch(rest, /\n\s+ports:/u, `${file}: no ports key on security-watchdog`);
   }
 });
+
+test('the distributed edge routes the same four endpoints and nothing else of the watchdog', () => {
+  const template = fs
+    .readFileSync(repoPath('infra/nginx/nginx.distributed.conf.template'), 'utf8')
+    .replaceAll('\r\n', '\n')
+    .replaceAll(/^\s*#.*$/gmu, '');
+  const locations = [...template.matchAll(/location\s+[^{]*\{[^}]*origin_watchdog[^}]*\}/gu)];
+  assert.equal(locations.length, 1, 'one location names the watchdog origin');
+  assert.match(
+    locations[0][0],
+    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+  );
+  assert.match(
+    template,
+    /map \$host \$origin_watchdog\s*\{ default "\$\{CLAW_WATCHDOG_ORIGIN\}"; \}/u,
+  );
+  const example = fs.readFileSync(repoPath('infra/nginx/.env.distributed.example'), 'utf8');
+  assert.match(example, /^CLAW_WATCHDOG_ORIGIN=\S+:\d+$/mu);
+  assert.doesNotMatch(template, /\/health\/heartbeat|\/watchdog\/admin/u);
+});

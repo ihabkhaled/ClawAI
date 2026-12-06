@@ -10,10 +10,9 @@ and why it must never be reachable from outside the host. Decision record: [ADR-
 > watcher (log, network, nginx, containers, MCP, the three database watchers, cert/vuln), the
 > AI-analysis pipeline, alerting, auto-action, sandboxed reproduction, retention and
 > self-protection (including its `GET /health/heartbeat` endpoint) are all built and unit-tested.
-> The actual Docker Compose / nginx / TLS / health-service wiring below is **not yet landed** — the
-> service's own `Dockerfile` exists and builds, but nothing in `docker/docker-compose.*.yml` names
-> it yet. This page describes the shape that wiring must follow when it lands, not a claim that it
-> already has.
+> The Docker Compose, nginx (one dashboard path), health-service, installer and CI wiring **landed on
+> 2026-12-06**: see "Compose and installers" and "What is live in production and what is not" below. Only
+> TLS and the Docker socket are deliberately not done.
 
 ## Why this service is different from every other `apps/claw-*-service`
 
@@ -121,7 +120,9 @@ deleted from Mongo if and only if its archive write was confirmed first.
 
 ## Compose and installers (wired 2026-12-06)
 
-`docker-compose.{dev,prod}.databases.yml` gain `mongo-security-watchdog` (container `claw-mongo-security-watchdog`, volume `mongo-security-watchdog-data`, no published port). `docker-compose.{dev,prod}.services.yml` gain `security-watchdog` (Dockerfile build, internal port 4100, health check on `/health/heartbeat`, archive volume `watchdog-archive-data`). `.env.example`, `scripts/install.sh`, `scripts/install.ps1` generate and preserve `WATCHDOG_MONGO_PASSWORD` and `WATCHDOG_MONGO_URI`; `scripts/prod-required-env.manifest` has the three rules (`password`, `derived`, `database`); `scripts/claw.sh` lists the volume. `tools/__tests__/every-service-wired-for-production.test.mjs` keeps it that way (rule 75).
+`docker-compose.{dev,prod}.databases.yml` gain `mongo-security-watchdog` (container `claw-mongo-security-watchdog`, volume `mongo-security-watchdog-data`, no published port). `docker-compose.{dev,prod}.services.yml` gain `security-watchdog` (Dockerfile build, internal port 4100, health check on `/api/v1/health`, archive volume `watchdog-archive-data`). `.env.example`, `scripts/install.sh`, `scripts/install.ps1` generate and preserve `WATCHDOG_MONGO_PASSWORD` and `WATCHDOG_MONGO_URI`; `scripts/prod-required-env.manifest` has the three rules (`password`, `derived`, `database`); `scripts/claw.sh` lists the volume.
+
+**Every other place (rule 75, completed 2026-12-06 after the owner pointed out the first pass stopped at the dashboard):** `SECURITY_WATCHDOG_HTTP_PORT` / `SECURITY_WATCHDOG_SERVICE` in `packages/shared-constants`; `SERVICE_URLS['security-watchdog']` (plain http) and the Platform status-page group in health-service, with `SECURITY_WATCHDOG_SERVICE_URL` in the health-service compose `environment:` so its outbound-request guard allows the host; the dashboard route in both nginx edges (`locations.conf`, and `nginx.distributed.conf.template` with `CLAW_WATCHDOG_ORIGIN` in `.env.distributed*`); a `.github/dependabot.yml` docker entry; `vitest.config.ts` coverage thresholds and the `tools/coverage/thresholds.json` entries; the services index, port map, dependency map, README tree, wiki catalog and routing pages. `tools/__tests__/every-service-wired-for-production.test.mjs` and `watchdog-admin-route-only.test.mjs` fail if any of these is removed. **Deliberately not done:** no TLS (`install-tls` HOSTS, `cert-san` rule): re-issuing the production certificate is a maintenance window, so the admin bearer token crosses only the internal docker bridge in plain http until the owner schedules it. `tools/__tests__/every-service-wired-for-production.test.mjs` keeps it that way (rule 75).
 
 ## What is live in production and what is not (2026-12-06)
 
@@ -137,7 +138,7 @@ Deployed with least privilege (rules/75): its own Mongo, an explicit environment
 | Container watcher                                                                                        | **Idle**: needs the `docker` CLI and a socket; neither is in the image. Granting the socket is root-equivalent and needs its own ADR                                                                                                                                     |
 | Postgres, Redis, Mongo watchers                                                                          | **Idle**: their data sources are the in-memory defaults; no real connections are wired                                                                                                                                                                                   |
 | Admin dashboard (`/admin/security/watchdog`)                                                             | **Reachable** through nginx `/api/v1/admin/watchdog/*` (one path, admin JWT checked by the service). Alerts, acknowledge, heartbeats and actions are served; heartbeats read the last event per domain, so idle watchers show as never reported                          |
-| Registration in `health-service` and the public status page                                              | Not done on purpose: the service reports its own heartbeat and a container health check                                                                                                                                                                                  |
+| Registration in `health-service` and the public status page                                              | **Done**: probed at `http://security-watchdog:4100/api/v1/health`, listed under Platform; the container check calls the same URL                                                                                                                                         |
 
 Each "Idle" row is the next piece of work, with an explicit decision on which host access to grant.
 

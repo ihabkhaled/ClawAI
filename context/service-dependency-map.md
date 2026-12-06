@@ -21,6 +21,8 @@ Every service imports `@claw/shared-constants`, `@claw/shared-types`,
 - **`@claw/shared-rabbitmq`** — all services except `health`.
 - **`@claw/shared-entitlements`** — audit, chat, connector, file, llamacpp,
   memory, ollama, payment, plugin, research, routing, server-logs, workspace.
+- **security-watchdog** uses `@claw/shared-constants`, `shared-types` and `shared-utilities` only, its own MongoDB, and verifies the
+  admin JWT locally with `JWT_SECRET`. Callers: nginx (the four dashboard endpoints) and health-service (`/api/v1/health`).
 - **`@claw/shared-auth`** — agent, payment, research, workspace, and both Threads
   services. Both Threads services also use shared constants, types, and utilities.
 - **`health`** — depends on `@claw/shared-utilities` **only**.

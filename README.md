@@ -301,6 +301,7 @@ claw/
 │   ├── claw-thread-generation-service/ # Durable Threads generation jobs (:4020)
 │   ├── claw-plugin-service/          # Plugin and MCP catalog, installs, consent (:4021)
 │   ├── claw-live-service/            # Live Intelligence: live-stream analysis (:4022)
+│   ├── claw-security-watchdog/       # Security watchdog: AI-assisted host monitoring, admin dashboard API (:4100, internal)
 │   └── claw-coding-agent/            # VS Code Coding Agent (submodule, separate repository)
 ├── packages/
 │   ├── shared-types/                 # @claw/shared-types

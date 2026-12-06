@@ -222,3 +222,9 @@ StatusPageController (AuthGuard + SessionRevocationGuard + RolesGuard(ADMIN), th
   `SERVICE_URLS`, declared to the SSRF guard with `declaredHost`.
 
 Degraded and don't know why: [runbook-status-page-degraded](../11-runbooks/runbook-status-page-degraded.md).
+
+## Plain-http member: security-watchdog (2026-12-06)
+
+`SERVICE_URLS['security-watchdog']` is `http://security-watchdog:4100/api/v1/health` (the only plain-http entry: the service
+has no TLS, ADR-274) and the status page lists it under Platform. The outbound-request guard allows the host because compose
+sets `SECURITY_WATCHDOG_SERVICE_URL` on health-service. A spec pins the URL and the status-page spec enforces the group.

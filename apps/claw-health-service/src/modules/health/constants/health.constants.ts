@@ -22,6 +22,8 @@ export const SERVICE_URLS: Record<string, string> = {
   'thread-generation-service': 'https://thread-generation-service:4020/api/v1/health',
   'plugin-service': 'https://plugin-service:4021/api/v1/health',
   'live-service': 'https://live-service:4022/api/v1/health',
+  // Plain http: the watchdog has no TLS and no shared packages (ADR-274). `/api/v1/health` is 200 while it serves.
+  'security-watchdog': 'http://security-watchdog:4100/api/v1/health',
 };
 
 export const HEALTH_CHECK_TIMEOUT_MS = 5000;

@@ -112,6 +112,13 @@ describe('the combined watchdog HTTP server', () => {
     expect(body.chain).toBeDefined();
   });
 
+  it('answers GET /api/v1/health with 200 and no data, even while every watcher is silent', async () => {
+    const response = await fetch(`${baseUrl}/api/v1/health`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: 'ok', service: 'security-watchdog' });
+  });
+
   it('serves GET /api/admin/watchdog/alerts end to end (alerting)', async () => {
     const unauthenticated = await fetch(`${baseUrl}/api/admin/watchdog/alerts`);
     expect(unauthenticated.status).toBe(401);

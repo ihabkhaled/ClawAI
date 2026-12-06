@@ -12,4 +12,8 @@ describe('SERVICE_URLS', () => {
     expect(SERVICE_URLS['plugin-service']).toBe('https://plugin-service:4021/api/v1/health');
     expect(SERVICE_URLS['live-service']).toBe('https://live-service:4022/api/v1/health');
   });
+
+  it('registers the security watchdog on its plain-http health route', () => {
+    expect(SERVICE_URLS['security-watchdog']).toBe('http://security-watchdog:4100/api/v1/health');
+  });
 });

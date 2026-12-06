@@ -25,6 +25,9 @@ export const THREADS_SERVICE_PORT = 4019;
 export const THREAD_GENERATION_SERVICE_PORT = 4020;
 export const PLUGIN_SERVICE_PORT = 4021;
 export const LIVE_SERVICE_PORT = 4022;
+/** Deliberately not `*_SERVICE_PORT`: it sits outside the contiguous 4001-4022 range of the Nest services.
+ * Plain HTTP on the internal network only; its admin API is the one nginx path /api/v1/admin/watchdog/* (ADR-274). */
+export const SECURITY_WATCHDOG_HTTP_PORT = 4100;
 
 // ---- Service Names ----
 
@@ -48,6 +51,7 @@ export const THREADS_SERVICE = 'threads-service';
 export const THREAD_GENERATION_SERVICE = 'thread-generation-service';
 export const PLUGIN_SERVICE = 'plugin-service';
 export const LIVE_SERVICE = 'live-service';
+export const SECURITY_WATCHDOG_SERVICE = 'security-watchdog';
 
 // ---- API ----
 

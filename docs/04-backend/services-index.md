@@ -33,6 +33,7 @@ Rules every backend service shares (commands, absolute rules, Docker rebuild, ch
 | 20  | [Thread Generation](service-guide-thread-generation.md) | `claw-thread-generation-service` | 4020 | PostgreSQL (`claw_thread_generation`) | Durable isolated generation jobs and review pipeline          |
 | 21  | [Plugin](service-guide-plugin.md)                       | `claw-plugin-service`            | 4021 | PostgreSQL (`claw_plugin`)            | Plugin and MCP catalog, installs, consent                     |
 | 22  | [Live](service-guide-live.md)                           | `claw-live-service`              | 4022 | PostgreSQL (`claw_live`) + Redis      | Live Intelligence: shared live-stream analysis, usage billing |
+| 23  | [Security Watchdog](service-guide-security-watchdog.md) | `claw-security-watchdog`         | 4100 | MongoDB (`claw_security_watchdog`)    | AI-assisted host monitoring; admin dashboard API (internal)   |
 
 ---
 

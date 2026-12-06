@@ -145,6 +145,10 @@ updates:
     directory: /apps/claw-live-service
     schedule:
       interval: weekly
+  - package-ecosystem: docker
+    directory: /apps/claw-security-watchdog
+    schedule:
+      interval: weekly
 
   # GitHub Actions used by .github/workflows/*.yml
   - package-ecosystem: github-actions

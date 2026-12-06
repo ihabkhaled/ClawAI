@@ -467,13 +467,13 @@ services:
     volumes:
       - watchdog-archive-data:/var/lib/watchdog/archive
       - ../certs:/certs:ro
-    # Container health = the HTTP server answers. The heartbeat body (200 or 503) is the watchers' own verdict for the
-    # external uptime checker and stays 503 while watchers are idle, so it must not decide container health.
+    # Container health = GET /api/v1/health answers 200 (the same URL health-service probes). The heartbeat body (200 or 503)
+    # is the watchers' own verdict for the external uptime checker and stays 503 while watchers are idle.
     healthcheck:
       test:
         [
           'CMD-SHELL',
-          'node -e "fetch(''http://127.0.0.1:4100/health/heartbeat'').then(()=>process.exit(0)).catch(()=>process.exit(1))"',
+          'node -e "fetch(''http://127.0.0.1:4100/api/v1/health'').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
         ]
       interval: 15s
       timeout: 10s
@@ -627,6 +627,8 @@ services:
     env_file: ../.env
     environment:
       <<: *development-watch-environment
+      # Names the watchdog's host to the outbound-request guard so health-service may probe it.
+      SECURITY_WATCHDOG_SERVICE_URL: http://security-watchdog:4100
     ports:
       - '4009:4009'
     volumes:
