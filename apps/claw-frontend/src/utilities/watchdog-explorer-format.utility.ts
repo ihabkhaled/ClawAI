@@ -1,10 +1,13 @@
 import {
+  WATCHDOG_ALERT_STATUS_LABEL_KEYS,
   WATCHDOG_EVIDENCE_MAX_CHARS,
   WATCHDOG_SEVERITY_LABEL_KEYS,
   WATCHDOG_STATE_LABEL_KEYS,
+  WATCHDOG_VERDICT_LABEL_KEYS,
 } from '@/constants/watchdog-explorer.constants';
 import type { WatchdogExplorerSeverity } from '@/enums/watchdog-explorer-severity.enum';
 import { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
+import type { WatchdogVerdict } from '@/enums/watchdog-verdict.enum';
 import type { TranslateFunction } from '@/types/i18n.types';
 import { toWatchdogEnumValue } from '@/utilities/watchdog-wire.utility';
 
@@ -62,6 +65,14 @@ export function getWatchdogFacetLabel(
       const key = WATCHDOG_STATE_LABEL_KEYS[value];
       return key === undefined ? value : t(key);
     }
+    case WatchdogFilterField.VERDICT: {
+      const key = WATCHDOG_VERDICT_LABEL_KEYS[value as WatchdogVerdict];
+      return key === undefined ? value : t(key);
+    }
+    case WatchdogFilterField.STATUS:
+      return translateWatchdogMapped(t, WATCHDOG_ALERT_STATUS_LABEL_KEYS, value);
+    case WatchdogFilterField.OUTCOME:
+      return translateWatchdogValue(t, 'adminWatchdog.actions.outcome', value);
     case WatchdogFilterField.DOMAIN:
       return translateWatchdogValue(t, 'adminWatchdog.heartbeats.domains', value);
     default:

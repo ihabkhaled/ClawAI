@@ -4,12 +4,26 @@ import type { AuthFailureThresholds, ConnectionSpikeThresholds } from './types';
 
 export const DEFAULT_WATCH_INTERVAL_MS = 15_000;
 
+/** A Prisma pool filling from 1 to 7 connections is normal: below this floor nothing is a spike. */
+export const DEFAULT_SPIKE_MIN_CONNECTIONS = 40;
+
 export const DEFAULT_CONNECTION_SPIKE_THRESHOLDS: ConnectionSpikeThresholds = {
   minBaselineSamples: 3,
   spikeMultiplier: 2.5,
-  minAbsoluteJump: 5,
+  minAbsoluteJump: DEFAULT_SPIKE_MIN_CONNECTIONS,
   historySize: 20,
 };
+
+/** `WATCHDOG_POSTGRES_SPIKE_MIN_CONNECTIONS` overrides the floor; anything but a positive integer keeps 40. */
+export function loadConnectionSpikeThresholds(
+  env: Record<string, string | undefined> = process.env,
+): ConnectionSpikeThresholds {
+  const parsed = Number.parseInt(env['WATCHDOG_POSTGRES_SPIKE_MIN_CONNECTIONS'] ?? '', 10);
+  return {
+    ...DEFAULT_CONNECTION_SPIKE_THRESHOLDS,
+    minAbsoluteJump: Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_SPIKE_MIN_CONNECTIONS,
+  };
+}
 
 export const DEFAULT_AUTH_FAILURE_THRESHOLDS: AuthFailureThresholds = {
   windowMs: 5 * 60_000,

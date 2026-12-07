@@ -1,10 +1,15 @@
+import { WatchdogAcknowledgedFilter } from '@/enums/watchdog-acknowledged-filter.enum';
 import { WatchdogExplorerSeverity } from '@/enums/watchdog-explorer-severity.enum';
+import { WatchdogExportFormat } from '@/enums/watchdog-export-format.enum';
 import { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
 import { WatchdogHeartbeatView } from '@/enums/watchdog-heartbeat-view.enum';
 import { WatchdogInsightsWindow } from '@/enums/watchdog-insights-window.enum';
 import { WatchdogSortField } from '@/enums/watchdog-sort-field.enum';
 import { WatchdogSortOrder } from '@/enums/watchdog-sort-order.enum';
 import { WatchdogTableKind } from '@/enums/watchdog-table-kind.enum';
+import { WatchdogVerdict } from '@/enums/watchdog-verdict.enum';
+
+import { ROUTES } from './routes.constants';
 
 export const WATCHDOG_SEARCH_DEBOUNCE_MS = 300;
 export const WATCHDOG_PAGE_SIZES: readonly number[] = [10, 25, 50, 100];
@@ -45,6 +50,8 @@ export const WATCHDOG_DEFAULT_INSIGHTS_WINDOW = WatchdogInsightsWindow.HOURS_24;
 export const WATCHDOG_DEFAULT_SORT: Readonly<Record<WatchdogTableKind, WatchdogSortField>> = {
   [WatchdogTableKind.EVENTS]: WatchdogSortField.DETECTED_AT,
   [WatchdogTableKind.HISTORY]: WatchdogSortField.AT,
+  [WatchdogTableKind.ALERTS]: WatchdogSortField.CREATED_AT,
+  [WatchdogTableKind.ACTIONS]: WatchdogSortField.CREATED_AT,
 };
 
 export const WATCHDOG_DEFAULT_ORDER = WatchdogSortOrder.DESC;
@@ -58,12 +65,20 @@ export const WATCHDOG_TABLE_FILTER_FIELDS: Readonly<
     WatchdogFilterField.DOMAIN,
     WatchdogFilterField.SOURCE,
     WatchdogFilterField.KIND,
+    WatchdogFilterField.VERDICT,
   ],
   [WatchdogTableKind.HISTORY]: [
     WatchdogFilterField.SEVERITY,
     WatchdogFilterField.DOMAIN,
     WatchdogFilterField.STATE,
   ],
+  [WatchdogTableKind.ALERTS]: [
+    WatchdogFilterField.SEVERITY,
+    WatchdogFilterField.STATUS,
+    WatchdogFilterField.DOMAIN,
+    WatchdogFilterField.VERDICT,
+  ],
+  [WatchdogTableKind.ACTIONS]: [WatchdogFilterField.DOMAIN, WatchdogFilterField.OUTCOME],
 };
 
 /** Sort columns each table offers, in display order. */
@@ -76,6 +91,12 @@ export const WATCHDOG_TABLE_SORT_FIELDS: Readonly<
     WatchdogSortField.DOMAIN,
     WatchdogSortField.SEVERITY,
   ],
+  [WatchdogTableKind.ALERTS]: [
+    WatchdogSortField.CREATED_AT,
+    WatchdogSortField.SEVERITY,
+    WatchdogSortField.LAST_SEEN_AT,
+  ],
+  [WatchdogTableKind.ACTIONS]: [WatchdogSortField.CREATED_AT],
 };
 
 export const WATCHDOG_SORT_LABEL_KEYS: Readonly<Record<WatchdogSortField, string>> = {
@@ -83,6 +104,8 @@ export const WATCHDOG_SORT_LABEL_KEYS: Readonly<Record<WatchdogSortField, string
   [WatchdogSortField.AT]: 'adminWatchdog.explorer.col.time',
   [WatchdogSortField.SEVERITY]: 'adminWatchdog.explorer.col.severity',
   [WatchdogSortField.DOMAIN]: 'adminWatchdog.explorer.col.domain',
+  [WatchdogSortField.CREATED_AT]: 'adminWatchdog.explorer.col.time',
+  [WatchdogSortField.LAST_SEEN_AT]: 'adminWatchdog.pages.alerts.lastSeen',
 };
 
 export const WATCHDOG_FACET_LABEL_KEYS: Readonly<Record<WatchdogFilterField, string>> = {
@@ -91,6 +114,9 @@ export const WATCHDOG_FACET_LABEL_KEYS: Readonly<Record<WatchdogFilterField, str
   [WatchdogFilterField.SOURCE]: 'adminWatchdog.explorer.facet.source',
   [WatchdogFilterField.KIND]: 'adminWatchdog.explorer.facet.kind',
   [WatchdogFilterField.STATE]: 'adminWatchdog.explorer.facet.state',
+  [WatchdogFilterField.VERDICT]: 'adminWatchdog.pages.facet.verdict',
+  [WatchdogFilterField.STATUS]: 'adminWatchdog.pages.facet.status',
+  [WatchdogFilterField.OUTCOME]: 'adminWatchdog.pages.facet.outcome',
 };
 
 export const WATCHDOG_SEVERITY_LABEL_KEYS: Readonly<Record<WatchdogExplorerSeverity, string>> = {
@@ -129,3 +155,71 @@ export const WATCHDOG_SEGMENT_CLASSES: Readonly<Record<WatchdogExplorerSeverity,
   [WatchdogExplorerSeverity.HIGH]: 'bg-destructive/70',
   [WatchdogExplorerSeverity.CRITICAL]: 'bg-destructive',
 };
+
+/** The sub-routes of the watchdog page, in tab order. */
+export const WATCHDOG_NAV_TABS: ReadonlyArray<{ href: string; labelKey: string }> = [
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG, labelKey: 'adminWatchdog.pages.nav.overview' },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_ALERTS, labelKey: 'adminWatchdog.pages.nav.alerts' },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_EVENTS, labelKey: 'adminWatchdog.pages.nav.events' },
+  {
+    href: ROUTES.ADMIN_SECURITY_WATCHDOG_HEARTBEATS,
+    labelKey: 'adminWatchdog.pages.nav.heartbeats',
+  },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_INSIGHTS, labelKey: 'adminWatchdog.pages.nav.insights' },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_ACTIONS, labelKey: 'adminWatchdog.pages.nav.actions' },
+];
+
+export const WATCHDOG_VERDICT_ORDER: readonly WatchdogVerdict[] = Object.values(WatchdogVerdict);
+
+export const WATCHDOG_VERDICT_LABEL_KEYS: Readonly<Record<WatchdogVerdict, string>> = {
+  [WatchdogVerdict.INCIDENT]: 'adminWatchdog.pages.verdict.incident',
+  [WatchdogVerdict.ATTACK]: 'adminWatchdog.pages.verdict.attack',
+  [WatchdogVerdict.POSTURE]: 'adminWatchdog.pages.verdict.posture',
+  [WatchdogVerdict.OPERATIONAL]: 'adminWatchdog.pages.verdict.operational',
+  [WatchdogVerdict.ACTIVITY]: 'adminWatchdog.pages.verdict.activity',
+};
+
+export const WATCHDOG_ALERT_STATUS_LABEL_KEYS: Readonly<Record<string, string>> = {
+  pending: 'adminWatchdog.pages.deliveryStatus.pending',
+  emailed: 'adminWatchdog.pages.deliveryStatus.emailed',
+  digesting: 'adminWatchdog.pages.deliveryStatus.digesting',
+  digested: 'adminWatchdog.pages.deliveryStatus.digested',
+  stored: 'adminWatchdog.pages.deliveryStatus.stored',
+  'email-failed': 'adminWatchdog.pages.deliveryStatus.emailFailed',
+};
+
+export const WATCHDOG_ACKNOWLEDGED_LABEL_KEYS: Readonly<
+  Record<WatchdogAcknowledgedFilter, string>
+> = {
+  [WatchdogAcknowledgedFilter.OPEN]: 'adminWatchdog.pages.alerts.ackOpen',
+  [WatchdogAcknowledgedFilter.ACKNOWLEDGED]: 'adminWatchdog.pages.alerts.ackAcknowledged',
+  [WatchdogAcknowledgedFilter.ALL]: 'adminWatchdog.pages.alerts.ackAll',
+};
+
+export const WATCHDOG_TABLE_EXPORT_FORMATS: readonly WatchdogExportFormat[] = [
+  WatchdogExportFormat.CSV,
+  WatchdogExportFormat.JSON,
+];
+
+export const WATCHDOG_REPORT_EXPORT_FORMATS: readonly WatchdogExportFormat[] = [
+  WatchdogExportFormat.MARKDOWN,
+  WatchdogExportFormat.JSON,
+];
+
+export const WATCHDOG_EXPORT_LABEL_KEYS: Readonly<Record<WatchdogExportFormat, string>> = {
+  [WatchdogExportFormat.CSV]: 'adminWatchdog.pages.export.csv',
+  [WatchdogExportFormat.JSON]: 'adminWatchdog.pages.export.json',
+  [WatchdogExportFormat.MARKDOWN]: 'adminWatchdog.pages.export.markdown',
+};
+
+export const WATCHDOG_EXPORT_TRUNCATED_HEADER = 'x-watchdog-export-truncated';
+
+export const WATCHDOG_WINDOW_MS: Readonly<Record<WatchdogInsightsWindow, number>> = {
+  [WatchdogInsightsWindow.HOURS_24]: 24 * 60 * 60 * 1000,
+  [WatchdogInsightsWindow.DAYS_7]: 7 * 24 * 60 * 60 * 1000,
+  [WatchdogInsightsWindow.DAYS_30]: 30 * 24 * 60 * 60 * 1000,
+};
+
+export const WATCHDOG_REPORT_WINDOW_PARAM = 'report';
+
+export const WATCHDOG_LIST_CLASSES = 'flex flex-col gap-2';

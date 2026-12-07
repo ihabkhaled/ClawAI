@@ -3,6 +3,7 @@ import {
   WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX,
   WATCHDOG_MONITORING_GAP_KINDS,
 } from '../constants/alerting.constants';
+import { effectiveKind } from '../../explorer/classify-verdict';
 import { classifyAlertSeverity, isQualifyingAction } from './alert-severity.utility';
 import type {
   AlertCategory,
@@ -86,7 +87,9 @@ export function toEventAlertInput(event: WatchdogEvent): WatchdogAlertRecordInpu
   }
   const confirmed = event.severity === 'confirmed-threat';
   const dedupeKey = eventDedupeKey(event);
+  const kind = effectiveKind(event.rawEvidence);
   return {
+    ...(kind === '' ? {} : { kind }),
     findingId: `${WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX}${dedupeKey}`,
     recommendedAction: 'alert',
     severity: confirmed ? 'high' : 'low',

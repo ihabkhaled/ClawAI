@@ -21,8 +21,8 @@ test('exactly one location reaches the security watchdog, and it is the admin da
   assert.equal(locations.length, 1, 'one location block names the watchdog');
   assert.match(
     locations[0][0],
-    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
-    'an anchored regex of the four endpoints, never a prefix',
+    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|alerts\/search\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|actions\/search\|export\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+    'an anchored regex of the listed endpoints, never a prefix',
   );
   assert.match(
     locations[0][0],
@@ -52,7 +52,7 @@ test('the watchdog container still publishes no host port', () => {
   }
 });
 
-test('the distributed edge routes the same four endpoints and nothing else of the watchdog', () => {
+test('the distributed edge routes the same endpoints and nothing else of the watchdog', () => {
   const template = fs
     .readFileSync(repoPath('infra/nginx/nginx.distributed.conf.template'), 'utf8')
     .replaceAll('\r\n', '\n')
@@ -61,7 +61,7 @@ test('the distributed edge routes the same four endpoints and nothing else of th
   assert.equal(locations.length, 1, 'one location names the watchdog origin');
   assert.match(
     locations[0][0],
-    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|alerts\/search\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|actions\/search\|export\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
   );
   assert.match(
     template,

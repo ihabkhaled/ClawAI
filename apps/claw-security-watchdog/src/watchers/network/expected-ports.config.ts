@@ -13,3 +13,9 @@
  * but the file stays the single source of truth for "what does a fresh host expect".
  */
 export const EXPECTED_OPEN_PORTS: readonly number[] = [22, 80, 443];
+
+/**
+ * Ports that are expected ONLY while one named process holds them. 2224 is the hosting provider's
+ * (GoDaddy) required agent. Any other process on it, or an unreadable owner, is still reported.
+ */
+export const PROCESS_BOUND_PORTS: ReadonlyMap<number, string> = new Map([[2224, 'nydus-ex-api']]);

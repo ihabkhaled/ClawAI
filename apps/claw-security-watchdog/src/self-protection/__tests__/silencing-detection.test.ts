@@ -35,6 +35,7 @@ describe('runSilencingCheck', () => {
     expect(result[0]).toMatchObject({ domain: 'network', severity: 'confirmed-threat' });
     expect(result[0]?.summary).toMatch(/log chain is broken/i);
     expect(result[0]?.summary).toMatch(/tampered/i);
+    expect(result[0]?.rawEvidence['kind']).toBe('log-chain-broken');
   });
 
   it('emits a confirmed-threat network-domain event when a watcher is silenced', () => {

@@ -50,6 +50,8 @@ export interface WatchdogAlertRecordInput {
   lastEventId?: string;
   /** 'monitoring-gap' alerts auto-resolve when quiet; 'threat' alerts never do. */
   category?: AlertCategory;
+  /** The event's detector kind, kept so the verdict survives the event's retention. Absent on old rows. */
+  kind?: string;
 }
 
 /** The Mongo document this module's own `watchdog_alerts` collection stores. */

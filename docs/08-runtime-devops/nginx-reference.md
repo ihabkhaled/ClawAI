@@ -186,7 +186,7 @@ connection, and a job page loads up to 30 thumbnails at once. The global `per_ip
 ### Never-exposed services (security-watchdog)
 
 **One path is routed (ADR-274 amendment, 2026-12-06):** an anchored regex `location` in `locations.conf` (exactly `alerts`,
-`alerts/<id>/ack`, `heartbeats`, `heartbeats/history`, `events`, `insights`, `actions` under `/api/v1/admin/watchdog/`) rewrites to
+`alerts/<id>/ack`, `heartbeats`, `heartbeats/history`, `events`, `insights`, `actions`, `alerts/search`, `actions/search`, `export` under `/api/v1/admin/watchdog/`) rewrites to
 `/api/admin/watchdog/*` on `security-watchdog:4100` (plain http, 4 KB body cap, the shared per-address budgets). It is the
 admin dashboard's API: alerts, acknowledge, heartbeats (+ history), the Mongo-powered events search, insights, actions. The service checks the admin JWT itself and answers
 401/403 to anyone else. Everything below still holds for every other path:

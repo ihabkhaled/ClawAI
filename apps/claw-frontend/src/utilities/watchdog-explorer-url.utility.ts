@@ -1,3 +1,4 @@
+import { ROUTES } from '@/constants/routes.constants';
 import {
   WATCHDOG_DEFAULT_HEARTBEAT_VIEW,
   WATCHDOG_DEFAULT_INSIGHTS_WINDOW,
@@ -9,15 +10,18 @@ import {
   WATCHDOG_INSIGHTS_WINDOWS,
   WATCHDOG_MAX_PAGE,
   WATCHDOG_PAGE_SIZES,
+  WATCHDOG_REPORT_WINDOW_PARAM,
   WATCHDOG_SEARCH_MAX_LENGTH,
   WATCHDOG_TABLE_FILTER_FIELDS,
   WATCHDOG_TABLE_SORT_FIELDS,
+  WATCHDOG_WINDOW_MS,
 } from '@/constants/watchdog-explorer.constants';
+import { WatchdogAcknowledgedFilter } from '@/enums/watchdog-acknowledged-filter.enum';
 import { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
 import { WatchdogHeartbeatView } from '@/enums/watchdog-heartbeat-view.enum';
 import type { WatchdogInsightsWindow } from '@/enums/watchdog-insights-window.enum';
 import { WatchdogSortOrder } from '@/enums/watchdog-sort-order.enum';
-import type { WatchdogTableKind } from '@/enums/watchdog-table-kind.enum';
+import { WatchdogTableKind } from '@/enums/watchdog-table-kind.enum';
 import type { WatchdogTableState } from '@/types/watchdog-explorer.types';
 
 const SHORT_NAMES: Readonly<Record<WatchdogFilterField, string>> = {
@@ -26,6 +30,9 @@ const SHORT_NAMES: Readonly<Record<WatchdogFilterField, string>> = {
   [WatchdogFilterField.SOURCE]: 'src',
   [WatchdogFilterField.KIND]: 'kind',
   [WatchdogFilterField.STATE]: 'state',
+  [WatchdogFilterField.VERDICT]: 'verdict',
+  [WatchdogFilterField.STATUS]: 'status',
+  [WatchdogFilterField.OUTCOME]: 'out',
 };
 
 const ALL_FIELDS = Object.values(WatchdogFilterField);
@@ -49,13 +56,30 @@ function readPositiveInt(raw: string | null, fallback: number, max: number): num
 }
 
 function readDate(raw: string | null): string {
-  return raw !== null && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
+  // A day from the date inputs, or a full UTC instant from a "last 24 hours" link.
+  if (raw === null) {
+    return '';
+  }
+  const [day = '', time] = raw.split('T');
+  const isDay = /^\d{4}-\d{2}-\d{2}$/.test(day);
+  const isTime = time === undefined || !Number.isNaN(Date.parse(raw));
+  return isDay && isTime ? raw : '';
 }
 
 export function createWatchdogTableState(kind: WatchdogTableKind): WatchdogTableState {
   return {
     q: '',
-    filters: { severity: [], domain: [], source: [], kind: [], state: [] },
+    filters: {
+      severity: [],
+      domain: [],
+      source: [],
+      kind: [],
+      state: [],
+      verdict: [],
+      status: [],
+      outcome: [],
+    },
+    acknowledged: WatchdogAcknowledgedFilter.OPEN,
     from: '',
     to: '',
     sort: WATCHDOG_DEFAULT_SORT[kind],
@@ -81,6 +105,9 @@ export function parseWatchdogTableState(
   return {
     q: (get('q') ?? '').slice(0, WATCHDOG_SEARCH_MAX_LENGTH),
     filters,
+    acknowledged:
+      Object.values(WatchdogAcknowledgedFilter).find((value) => value === get('ack')) ??
+      base.acknowledged,
     from: readDate(get('from')),
     to: readDate(get('to')),
     sort: sort ?? base.sort,
@@ -112,6 +139,7 @@ export function writeWatchdogTableState(
       state.filters[field].length === 0 ? null : state.filters[field].join(','),
     );
   }
+  set('ack', state.acknowledged === base.acknowledged ? null : state.acknowledged);
   set('from', state.from);
   set('to', state.to);
   set('sort', state.sort === base.sort ? null : state.sort);
@@ -131,4 +159,62 @@ export function parseWatchdogHeartbeatView(params: URLSearchParams): WatchdogHea
   return params.get(WATCHDOG_HEARTBEAT_VIEW_PARAM) === WatchdogHeartbeatView.HISTORY
     ? WatchdogHeartbeatView.HISTORY
     : WATCHDOG_DEFAULT_HEARTBEAT_VIEW;
+}
+
+/**
+ * Where a link to the old one-page watchdog (`/admin/security/watchdog?view=...&ev_...`) belongs now, or
+ * null when the URL carries none of the old page's state and the overview should simply render.
+ */
+export function resolveWatchdogLegacyTarget(params: URLSearchParams): string | null {
+  const keys = [...params.keys()];
+  const view = params.get(WATCHDOG_HEARTBEAT_VIEW_PARAM);
+  const to = (route: string): string => `${route}?${params.toString()}`;
+  if (view === WatchdogHeartbeatView.HISTORY) {
+    return to(ROUTES.ADMIN_SECURITY_WATCHDOG_HEARTBEATS);
+  }
+  if (keys.some((key) => key.startsWith(`${WatchdogTableKind.EVENTS}_`))) {
+    return to(ROUTES.ADMIN_SECURITY_WATCHDOG_EVENTS);
+  }
+  if (keys.some((key) => key.startsWith(`${WatchdogTableKind.HISTORY}_`))) {
+    const next = new URLSearchParams(params);
+    next.set(WATCHDOG_HEARTBEAT_VIEW_PARAM, WatchdogHeartbeatView.HISTORY);
+    return `${ROUTES.ADMIN_SECURITY_WATCHDOG_HEARTBEATS}?${next.toString()}`;
+  }
+  if (view !== null) {
+    return to(ROUTES.ADMIN_SECURITY_WATCHDOG_HEARTBEATS);
+  }
+  return params.has(WATCHDOG_INSIGHTS_WINDOW_PARAM)
+    ? to(ROUTES.ADMIN_SECURITY_WATCHDOG_INSIGHTS)
+    : null;
+}
+
+/** The events route narrowed to one filter value, from a given instant. */
+export function buildWatchdogEventsLink(
+  field: WatchdogFilterField,
+  value: string,
+  from: string,
+): string {
+  const params = new URLSearchParams();
+  const state = createWatchdogTableState(WatchdogTableKind.EVENTS);
+  writeWatchdogTableState(params, WatchdogTableKind.EVENTS, {
+    ...state,
+    filters: { ...state.filters, [field]: [value] },
+    from,
+  });
+  return `${ROUTES.ADMIN_SECURITY_WATCHDOG_EVENTS}?${params.toString()}`;
+}
+
+export function parseWatchdogReportWindow(params: URLSearchParams): WatchdogInsightsWindow {
+  const raw = params.get(WATCHDOG_REPORT_WINDOW_PARAM);
+  return (
+    WATCHDOG_INSIGHTS_WINDOWS.find((window) => window === raw) ?? WATCHDOG_DEFAULT_INSIGHTS_WINDOW
+  );
+}
+
+/** The instant a "last N" window starts, as the ISO text the service expects. */
+export function getWatchdogWindowStart(
+  window: WatchdogInsightsWindow,
+  now: number = Date.now(),
+): string {
+  return new Date(now - WATCHDOG_WINDOW_MS[window]).toISOString();
 }

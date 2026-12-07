@@ -5,9 +5,13 @@ import { HIGHLIGHT_HOURS_PER_DAY } from '../../contracts/constants/highlight-pol
 import { HIGHLIGHT_DEFAULT_FAILED_UPLOAD_RETENTION_HOURS } from '../../contracts/constants/highlight-retry.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
-import type { HighlightKeptUploadPolicyFacts } from '../../contracts/types/highlight-upload.types';
+import type {
+  HighlightKeptUploadPolicyFacts,
+  HighlightPartialUploadPolicyFacts,
+} from '../../contracts/types/highlight-upload.types';
 import { HIGHLIGHT_UPLOAD_HOUR_MS } from '../constants/highlight-upload.constants';
 import type { HighlightUploadJob } from '../types/highlight-upload.types';
+import { highlightPartialUploadHours } from '../utilities/highlight-upload-rules.utility';
 
 /**
  * How long the uploaded file of an unsuccessful job stays usable for a retry (ADR-270): the
@@ -34,6 +38,13 @@ export class HighlightUploadKeepService {
     if (job === null) return true;
     const until = await this.keptUntil(job);
     return until !== null && until > now;
+  }
+
+  /** Hours a partly received upload waits for the rest (`partialUploadRetentionHours`). */
+  async partialHours(): Promise<number> {
+    return highlightPartialUploadHours(
+      (await this.activeConfig()) as HighlightPartialUploadPolicyFacts | null,
+    );
   }
 
   private async hours(): Promise<number> {

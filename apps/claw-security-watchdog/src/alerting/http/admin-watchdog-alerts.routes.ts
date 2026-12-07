@@ -16,6 +16,8 @@ import { lookupSessionState, type SessionStateLookup } from './session-state-loo
 export interface RouteResult {
   statusCode: number;
   body: unknown;
+  /** Present when `body` is a ready-made file (a string) to download instead of JSON. */
+  file?: { contentType: string; filename: string; truncated: boolean };
 }
 
 /**

@@ -28,6 +28,10 @@
     "./url-guard": {
       "types": "./dist/http-client/request-url.utility.d.ts",
       "default": "./dist/http-client/request-url.utility.js"
+    },
+    "./content-disposition": {
+      "types": "./dist/content-disposition/index.d.ts",
+      "default": "./dist/content-disposition/index.js"
     }
   },
   "scripts": {

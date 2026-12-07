@@ -6,7 +6,7 @@ Watches the production host (server logs, network, nginx, containers, MCP, Postg
 TLS certs, known vulnerabilities), runs AI models to analyze and safely verify suspicious events,
 and alerts an admin via dashboard + email. Full contract and env vars: [`README.md`](README.md).
 
-**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/:id/ack,heartbeats,heartbeats/history,events,insights,actions}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
+**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/search,alerts/:id/ack,heartbeats,heartbeats/history,events,insights,actions,actions/search,export}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
 
 **This is not a NestJS service** — unlike every other `apps/claw-*-service`, it has no DI
 container. Each watcher is a plain module under `src/watchers/<domain>/index.ts` exporting a
@@ -83,6 +83,28 @@ email on every restart (found on production 2026-12-06).
 
 The log watcher's admin-route detector flags a 401/403 under `WATCHDOG_ADMIN_ROUTE_PREFIXES`, except under
 `WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES` (default `/api/v1/users/me`): a signed-out browser pinging its own routes is not an attack.
+A 403 reports on the first hit. A 401 reports only when one source reaches 10 in 5 minutes with no 2xx on an admin route in the
+last 30 minutes (OPTIONS, HEAD and exempt paths never count as that 2xx); a tricky path or a same-line attack signature reports at once.
+
+## Detector allow-lists and limits (production triage 2026-12-07)
+
+Every event carries `rawEvidence.kind`; add it with any new emitter. An allow-list entry stays as narrow as these, and an error or an
+unknown value fails toward alerting. Per-source maps are bounded (`src/watchers/bounded-map.ts`).
+
+- Container: `/var/lib/docker/volumes/<name>/_data` is normal. Intended binds are normal only read-only: `claw-nginx` ->
+  `/etc/letsencrypt`, `claw-log-shipper` -> `/var/lib/docker/containers`. A compose recreate name (`<12 hex>_claw-<service>`) is known
+  only while `created`. `claw-crawler-ranges-refresh` (named by `infra/host/refresh-crawler-ranges.sh`) is expected only with a
+  `node:*-alpine` image.
+- Postgres `connection-spike` needs `WATCHDOG_POSTGRES_SPIKE_MIN_CONNECTIONS` (default 40) AND 2.5x the baseline, once per database per 6 h.
+- Network: port 2224 is expected only while every public listener on it is `nydus-ex-api` (the hosting agent). A monitored service may
+  reach port 443 of the hosts in `network/egress-hosts.config.ts` (only hosts its code calls; add one with the code that calls it).
+  Addresses are the bounded union of DNS answers over 24 h; a host that does not resolve on this pass allows nothing.
+- nginx: the spike threshold default is 600. An address with a 2xx on `/api/v1/admin` in the last 30 minutes stays `suspicious` for
+  spike-plus-errors, never `confirmed-threat`.
+- `probe-succeeded` (confirmed-threat): a secret path (`.env*`, `.git/`, `.aws/`, `.ssh/`, SSH keys, `wp-config.php`, `phpinfo.php`,
+  `.sql`/`.bak`) answered 200 or 206. `/api/v1/` is excluded (user file names).
+- `credential-attack-succeeded` (confirmed-threat): a 2xx on `POST /api/v1/auth/login` from an address with 5 failed logins or an
+  attack signature in the last 15 minutes.
 
 ## Host collector, explorer and fail2ban (ADR-276)
 

@@ -6,7 +6,9 @@ import { parseNginxAccessLine } from './parsers/nginx-access-log.parser';
 import { parseNginxErrorLine } from './parsers/nginx-error-log.parser';
 import { parseOsAuthLine } from './parsers/auth-log.parser';
 import { detectAttackSignatures } from './detectors/attack-signature.detector';
-import { detectUnexpectedAdminAccess } from './detectors/admin-route-access.detector';
+import { AdminRouteAccessGate } from './detectors/admin-route-access.detector';
+import { CredentialAttackDetector } from './detectors/credential-attack.detector';
+import { detectProbeSucceeded } from './detectors/probe-succeeded.detector';
 import { AuthFailureBurstDetector } from './detectors/auth-failure-burst.detector';
 import { ErrorRateSpikeDetector } from './detectors/error-rate-spike.detector';
 import { LogTamperDetector } from './detectors/log-tamper.detector';
@@ -32,9 +34,11 @@ export class LogWatcherEngine {
   private readonly errorSpike: ErrorRateSpikeDetector;
   private readonly tamper: LogTamperDetector;
   private readonly hostAuth: HostAuthDetector;
+  private readonly adminGate: AdminRouteAccessGate;
+  private readonly credentialAttack = new CredentialAttackDetector();
 
   constructor(
-    private readonly config: LogWatcherConfig = loadLogWatcherConfig(),
+    config: LogWatcherConfig = loadLogWatcherConfig(),
     private readonly emit: EmitFn = emitWatchdogEvent,
     private readonly authBaseline: AuthSourceBaselineStore = new InMemoryAuthSourceBaselineStore(),
   ) {
@@ -42,6 +46,7 @@ export class LogWatcherEngine {
     this.errorSpike = new ErrorRateSpikeDetector(config);
     this.tamper = new LogTamperDetector(config);
     this.hostAuth = new HostAuthDetector(config);
+    this.adminGate = new AdminRouteAccessGate(config);
     this.hostAuth.seed(null, Date.now());
   }
 
@@ -145,8 +150,15 @@ export class LogWatcherEngine {
     const attack = detectAttackSignatures(parsed);
     if (attack) findings.push(attack);
 
-    const admin = detectUnexpectedAdminAccess(parsed, this.config);
+    const atMs = parsed.time?.getTime() ?? Date.now();
+    const admin = this.adminGate.observe(parsed, atMs, attack !== null);
     if (admin) findings.push(admin);
+
+    // Published on their own, never merged into a combined kind: the kind is what classifies them.
+    const probe = detectProbeSucceeded(parsed);
+    if (probe) this.publish(probe, filePath);
+    const credential = this.credentialAttack.observe(parsed, atMs, attack !== null);
+    if (credential) this.publish(credential, filePath);
 
     if (findings.length === 0) return;
 

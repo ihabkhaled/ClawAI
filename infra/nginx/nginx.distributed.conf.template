@@ -527,7 +527,7 @@ http {
 
         # Security-watchdog admin dashboard API (ADR-274 amendment): the four endpoints only. The origin is host:port
         # of the watchdog (plain http, no TLS; it is not a Vercel function). It checks the admin JWT itself.
-        location ~ ^/api/v1/admin/watchdog/(alerts|heartbeats|heartbeats/history|events|insights|actions|alerts/[A-Za-z0-9_-]+/ack)$ {
+        location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[A-Za-z0-9_-]+/ack)$ {
             set $backend http://$origin_watchdog;
             rewrite ^/api/v1/admin/watchdog/(.*)$ /api/admin/watchdog/$1 break;
             proxy_pass $backend;

@@ -1,4 +1,7 @@
+import { WATCHDOG_TABLE_FILTER_FIELDS } from '@/constants/watchdog-explorer.constants';
+import { WatchdogAcknowledgedFilter } from '@/enums/watchdog-acknowledged-filter.enum';
 import type { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
+import { WatchdogTableKind } from '@/enums/watchdog-table-kind.enum';
 import type { WatchdogQueryValue, WatchdogTableState } from '@/types/watchdog-explorer.types';
 
 function joinWatchdogQueryValue(value: string | number | readonly string[]): string {
@@ -25,10 +28,13 @@ export function buildWatchdogQueryString(
   return params.toString();
 }
 
-/** A `from`/`to` day as the ISO instant the service expects (start of the day, end of the day, UTC). */
+/** A `from`/`to` day as the ISO instant the service expects (start/end of day, UTC); an instant passes. */
 export function watchdogDayToIso(day: string, endOfDay: boolean): string | undefined {
   if (day === '') {
     return undefined;
+  }
+  if (day.includes('T')) {
+    return day;
   }
   return `${day}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
 }
@@ -53,11 +59,38 @@ export function buildWatchdogListQuery(
   return query;
 }
 
+/** The query of one list view: alerts add `acknowledged`; actions are sorted by time only, so no `sort`. */
+export function buildWatchdogTableQuery(
+  kind: WatchdogTableKind,
+  state: WatchdogTableState,
+): Record<string, WatchdogQueryValue> {
+  const query = buildWatchdogListQuery(state, WATCHDOG_TABLE_FILTER_FIELDS[kind]);
+  if (kind === WatchdogTableKind.ACTIONS) {
+    return omitWatchdogQueryKeys(query, ['sort']);
+  }
+  return kind === WatchdogTableKind.ALERTS ? { ...query, acknowledged: state.acknowledged } : query;
+}
+
+export function omitWatchdogQueryKeys(
+  query: Readonly<Record<string, WatchdogQueryValue>>,
+  keys: readonly string[],
+): Record<string, WatchdogQueryValue> {
+  return Object.fromEntries(Object.entries(query).filter(([key]) => !keys.includes(key)));
+}
+
+/** An export covers every matching row, so paging is dropped from the list query. */
+export function toWatchdogExportQuery(
+  query: Readonly<Record<string, WatchdogQueryValue>>,
+): Record<string, WatchdogQueryValue> {
+  return omitWatchdogQueryKeys(query, ['page', 'pageSize']);
+}
+
 export function hasWatchdogActiveFilters(state: WatchdogTableState): boolean {
   return (
     state.q !== '' ||
     state.from !== '' ||
     state.to !== '' ||
+    state.acknowledged !== WatchdogAcknowledgedFilter.OPEN ||
     Object.values(state.filters).some((values) => values.length > 0)
   );
 }

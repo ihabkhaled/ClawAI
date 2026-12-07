@@ -3,6 +3,8 @@
 import { ErrorBoundary } from '@/components/common/error-boundary';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { FeedbackReporter } from '@/components/feedback/feedback-reporter';
+import { HighlightResumePrompt } from '@/components/highlights/highlight-resume-prompt';
+import { HighlightUploadWidget } from '@/components/highlights/highlight-upload-widget';
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
 import { PasswordRotationBanner } from '@/components/layout/password-rotation-banner';
 import { PortalContent } from '@/components/layout/portal-content';
@@ -87,6 +89,8 @@ export function PortalShell({ children }: { children: React.ReactNode }): React.
       </div>
       <MobileBottomNav />
       <FeedbackReporter />
+      <HighlightUploadWidget />
+      <HighlightResumePrompt />
       <TourHost />
       <TourOffer />
     </div>

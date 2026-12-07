@@ -110,7 +110,7 @@ function buildEvent(finding: NginxFinding): WatchdogEvent {
     source: finding.source,
     detectedAt: new Date().toISOString(),
     summary: finding.summary,
-    rawEvidence: { kind: finding.kind, ...finding.evidence },
+    rawEvidence: { ...finding.evidence, kind: finding.kind },
   };
 }
 

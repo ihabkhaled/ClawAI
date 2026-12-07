@@ -64,7 +64,13 @@ async function check(
   publish: (event: WatchdogEvent) => void,
   config: { banSpikeThreshold?: number; monitoredContainers?: string[] } = {},
 ): Promise<void> {
-  await runNetworkCheckOnce({ collectorDir: dir, now: () => NOW, publish, config });
+  await runNetworkCheckOnce({
+    collectorDir: dir,
+    now: () => NOW,
+    publish,
+    config,
+    resolveHost: async () => [], // never real DNS in a test
+  });
 }
 
 beforeEach(async () => {

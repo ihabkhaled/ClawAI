@@ -27,6 +27,10 @@ export const CRITICAL_THREAT_KINDS: readonly string[] = [
   'auth-compromise-ssh-root',
   'auth-compromise-ssh-user',
   'auth-sudoers-edit',
+  'probe-succeeded',
+  'credential-attack-succeeded',
+  // The log watcher joins two signals on one request into one kind.
+  'attack-signature+unexpected-admin-access',
 ];
 
 /** Kinds that are high even when the stored severity is only `suspicious`. */

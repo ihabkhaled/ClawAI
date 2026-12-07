@@ -56,6 +56,9 @@ export function WatchdogEventsTable({ view, t }: WatchdogEventsTableProps): Reac
               />
             </th>
             <th scope="col" className={th}>
+              {t('adminWatchdog.pages.facet.verdict')}
+            </th>
+            <th scope="col" className={th}>
               {t('adminWatchdog.explorer.col.domain')}
             </th>
             <th scope="col" className={th}>

@@ -1,5 +1,6 @@
 import { Locale } from '@/enums/locale.enum';
 import { WATCHDOG_EXPLORER_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-explorer-translations';
+import { WATCHDOG_PAGES_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-pages-translations';
 import type { SecurityWatchdogLocaleTranslation } from '@/types/security-watchdog-i18n.types';
 
 /**
@@ -97,6 +98,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.EN],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.EN],
     },
   },
   [Locale.AR]: {
@@ -184,6 +186,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.AR],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.AR],
     },
   },
   [Locale.FR]: {
@@ -274,6 +277,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.FR],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.FR],
     },
   },
   [Locale.IT]: {
@@ -364,6 +368,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.IT],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.IT],
     },
   },
   [Locale.DE]: {
@@ -455,6 +460,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.DE],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.DE],
     },
   },
   [Locale.ES]: {
@@ -545,6 +551,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.ES],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.ES],
     },
   },
   [Locale.RU]: {
@@ -635,6 +642,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.RU],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.RU],
     },
   },
   [Locale.PT]: {
@@ -725,6 +733,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.PT],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.PT],
     },
   },
   [Locale.HI]: {
@@ -813,6 +822,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.HI],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.HI],
     },
   },
   [Locale.JA]: {
@@ -902,6 +912,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.JA],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.JA],
     },
   },
   [Locale.TH]: {
@@ -989,6 +1000,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.TH],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.TH],
     },
   },
   [Locale.FA]: {
@@ -1078,6 +1090,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.FA],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.FA],
     },
   },
   [Locale.ZH]: {
@@ -1165,6 +1178,7 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
         },
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.ZH],
+      pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.ZH],
     },
   },
 };

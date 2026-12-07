@@ -4,7 +4,7 @@ import type { JailStatus, OutboundConnection } from './types';
 
 export interface NetworkSnapshot {
   /** TCP listen ports with the address they are bound to (loopback filtering happens in the scanner helpers). */
-  listening: Array<{ address: string; port: number }>;
+  listening: Array<{ address: string; port: number; process: string | null }>;
   connections: OutboundConnection[];
 }
 
@@ -19,7 +19,10 @@ export function parseNetworkSnapshot(data: Record<string, unknown>): NetworkSnap
     if (!isRecord(row) || row['proto'] !== 'tcp') continue;
     const port = num(row['port']);
     const address = row['localAddress'];
-    if (port !== null && typeof address === 'string') listening.push({ address, port });
+    const owner = typeof row['process'] === 'string' ? row['process'] : null;
+    if (port !== null && typeof address === 'string') {
+      listening.push({ address, port, process: owner });
+    }
   }
   const connections: OutboundConnection[] = [];
   for (const row of Array.isArray(data['outbound']) ? data['outbound'] : []) {
@@ -66,4 +69,15 @@ export function getPubliclyListeningPorts(listening: NetworkSnapshot['listening'
     if (!isLoopbackAddress(socket.address)) ports.add(socket.port);
   }
   return [...ports].sort((a, b) => a - b);
+}
+
+/** The distinct owners of a port's non-loopback sockets; null stands for "owner unknown". */
+export function getPublicPortOwners(
+  listening: NetworkSnapshot['listening'],
+  port: number,
+): Array<string | null> {
+  const owners = listening
+    .filter((socket) => socket.port === port && !isLoopbackAddress(socket.address))
+    .map((socket) => socket.process);
+  return [...new Set(owners)];
 }

@@ -140,7 +140,7 @@ export function loadNginxWatcherConfig(): NginxWatcherConfig {
     trafficCheckIntervalMs: envInt('WATCHDOG_NGINX_TRAFFIC_CHECK_INTERVAL_MS', 30_000),
     trafficWindowMs: envInt('WATCHDOG_NGINX_TRAFFIC_WINDOW_MS', 60_000),
     trafficBaselineWindowMs: envInt('WATCHDOG_NGINX_TRAFFIC_BASELINE_WINDOW_MS', 600_000),
-    trafficSpikeAbsoluteThreshold: envInt('WATCHDOG_NGINX_TRAFFIC_SPIKE_ABSOLUTE_THRESHOLD', 200),
+    trafficSpikeAbsoluteThreshold: envInt('WATCHDOG_NGINX_TRAFFIC_SPIKE_ABSOLUTE_THRESHOLD', 600),
     trafficSpikeMultiplier: envFloat('WATCHDOG_NGINX_TRAFFIC_SPIKE_MULTIPLIER', 5),
     errorRateMinCount: envInt('WATCHDOG_NGINX_ERROR_RATE_MIN_COUNT', 20),
     errorRateThresholdRatio: envFloat('WATCHDOG_NGINX_ERROR_RATE_THRESHOLD_RATIO', 0.5),

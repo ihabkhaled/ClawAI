@@ -929,8 +929,8 @@ and the next section.
   `max(diskBudgetBytes x (freeUploadSharePercent ?? 50) / 100, the largest upload)`, summed under one lock (ADR-259
   decisions 20 to 22); an idle upload is replaced only
   after the new one is created, and a policy cap below the largest upload is refused); an upload that never
-  received a chunk is dropped after 10 minutes (others after 1 hour idle, and one still receiving 24 hours after it
-  began is dropped whatever its last chunk); open uploads must fit `diskBudgetBytes` and the volume's free space
+  received a chunk is dropped after 10 minutes; a partly received one after `partialUploadRetentionHours` idle
+  (24 by default, 1 to 72), and at most `max(24 h, that window)` after it began; a checked file no job took after 1 hour; open uploads must fit `diskBudgetBytes` and the volume's free space
   (`503 HIGHLIGHT_DISK_UNAVAILABLE`); throttles 10 creates and 20 completes a minute, 600 chunks, 240 status reads.
 - **Complete** (`HighlightUploadRouteService.seal`, serialized with chunk writes): the file is the recorded size and
   within the cap, flushed, renamed to `source.bin`, and the check is QUEUED (`highlight_uploads.status = VALIDATING` with

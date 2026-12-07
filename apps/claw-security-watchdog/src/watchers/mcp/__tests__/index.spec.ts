@@ -59,7 +59,11 @@ describe('runOnePoll', () => {
 
     expect(findingCount).toBe(1);
     expect(published).toHaveLength(1);
-    expect(published[0]).toMatchObject({ domain: 'mcp', severity: 'suspicious' });
+    expect(published[0]).toMatchObject({
+      domain: 'mcp',
+      severity: 'suspicious',
+      rawEvidence: { kind: 'suspicious-tool-argument' },
+    });
   });
 
   it('publishes nothing when the source has no new events', async () => {

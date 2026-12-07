@@ -119,3 +119,9 @@ as on when absent. A saved policy that holds it is refused by an older image, so
   live-service (reads and fetches platform videos) and its callers, chat-service and research-service. Additive.
   A failed describe item may carry an optional `description` (captions could not be read): a caller never downloads or
   charges for such an item. An older caller ignores it; an older live-service never sends it.
+
+## Highlight upload limits (2026-12-07)
+
+`HighlightLimitsView` carries `maxSourceHeight` and `maxSourcePixels` so the browser can refuse a video before sending it (absent
+from an older server). The policy gains the optional `partialUploadRetentionHours` (default 24): how long an unfinished upload with
+at least one part waits for the rest ([ADR-254](../../docs/13-adr/adr-254-highlight-video-file-source.md)).

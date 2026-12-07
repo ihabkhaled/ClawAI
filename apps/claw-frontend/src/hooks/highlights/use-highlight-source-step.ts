@@ -3,9 +3,10 @@ import { useState } from 'react';
 
 import { HIGHLIGHT_UPLOAD_INSTEAD_CODES } from '@/constants/highlight-upload.constants';
 import { HIGHLIGHT_URL_LIMIT_CHARS } from '@/constants/highlight.constants';
-import { HighlightSourceTab } from '@/enums/highlight.enum';
+import { HighlightSourceTab, HighlightUploadPhase } from '@/enums/highlight.enum';
 import { useHighlightUpload } from '@/hooks/highlights/use-highlight-upload';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
+import { useHighlightUploadStore } from '@/stores/highlight-upload.store';
 import type { TranslateFunction } from '@/types';
 import type {
   HighlightFormPatch,
@@ -29,11 +30,20 @@ export function useHighlightSourceStep(
   limits: HighlightSourceStepInput = {},
 ): UseHighlightSourceStepResult {
   const [checkedUrl, setCheckedUrl] = useState('');
-  const [tab, setTab] = useState(HighlightSourceTab.LINK);
+  // Until the user picks a tab, an upload that exists (started on another visit) opens the file tab.
+  const [pickedTab, setTab] = useState<HighlightSourceTab | null>(null);
+  const hasUpload = useHighlightUploadStore((state) => state.phase !== HighlightUploadPhase.IDLE);
+  // Once shown, the file tab stays: clearing the upload must not jump back to the link tab.
+  if (hasUpload && pickedTab === null) {
+    setTab(HighlightSourceTab.FILE);
+  }
+  const tab = pickedTab ?? HighlightSourceTab.LINK;
   const fileSourceAvailable = limits.fileSourceEnabled !== false;
   const upload = useHighlightUpload({
     configuredMaxBytes: limits.maxUploadBytes ?? null,
     configuredMaxSeconds: limits.maxSourceSeconds ?? null,
+    configuredMaxHeight: limits.maxSourceHeight ?? null,
+    configuredMaxPixels: limits.maxSourcePixels ?? null,
     t,
   });
   const probe = useMutation({

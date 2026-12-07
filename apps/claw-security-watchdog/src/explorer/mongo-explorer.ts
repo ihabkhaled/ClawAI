@@ -1,10 +1,19 @@
 /* eslint-disable security/detect-object-injection -- keys are constants or validated integers, never raw user input */
 import { randomUUID } from 'node:crypto';
 import type { Collection, Document } from 'mongodb';
-import { getDatabase, getWatchdogEventsCollection } from '../shared/mongo-client';
+import {
+  getDatabase,
+  getWatchdogActionsCollection,
+  getWatchdogEventsCollection,
+} from '../shared/mongo-client';
 import { logger } from '../shared/logger';
 import { loadRetentionConfig } from '../retention/config';
-import { buildEventsPipeline, buildTextSearchPhrase, TEXT_MATCH_LIMIT } from './events-query';
+import {
+  buildEventsPipeline,
+  buildTextSearchPhrase,
+  textPhaseTerm,
+  TEXT_MATCH_LIMIT,
+} from './events-query';
 import { buildHistoryPipeline } from './history-query';
 import { assembleInsights, buildInsightsPipeline, type InsightsRaw } from './insights';
 import type {
@@ -28,11 +37,11 @@ export const HISTORY_TTL_INDEX_NAME = 'watchdog_heartbeat_history_ttl';
 const INDEX_CONFLICT_CODES = [85, 86];
 const SECONDS_PER_DAY = 86_400;
 
-interface HistoryDocument extends HeartbeatHistoryRecord {
+export interface HistoryDocument extends HeartbeatHistoryRecord {
   _id: string;
 }
 
-interface FacetPage<TItem> {
+export interface FacetPage<TItem> {
   items: TItem[];
   total: { n: number }[];
   [facet: string]: unknown;
@@ -50,7 +59,7 @@ function errorCode(error: unknown): number | null {
   return null;
 }
 
-function facetList(page: FacetPage<unknown>, name: string): FacetCount[] {
+export function facetList(page: FacetPage<unknown>, name: string): FacetCount[] {
   const raw = page[name];
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((entry: unknown) => {
@@ -70,7 +79,7 @@ function totalPages(total: number, pageSize: number): number {
   return Math.ceil(total / pageSize);
 }
 
-async function getHistoryCollection(): Promise<Collection<HistoryDocument>> {
+export async function getHistoryCollection(): Promise<Collection<HistoryDocument>> {
   const database = await getDatabase();
   return database.collection<HistoryDocument>(HEARTBEAT_HISTORY_COLLECTION);
 }
@@ -97,6 +106,8 @@ async function createIndexes(): Promise<void> {
     { summary: 'text', source: 'text', 'rawEvidence.kind': 'text' },
     { name: EVENTS_TEXT_INDEX_NAME, default_language: 'none' },
   );
+  const actions = await getWatchdogActionsCollection();
+  await actions.createIndex({ decidedAt: -1 });
   const history = await getHistoryCollection();
   const ttlSeconds = loadRetentionConfig().retentionDays * SECONDS_PER_DAY;
   try {
@@ -119,12 +130,47 @@ async function createIndexes(): Promise<void> {
   logger.debug('watchdog explorer indexes ensured');
 }
 
+/** The text-index phase for a single free-text term; on failure the substring match still answers. */
+export async function findTextMatchedIds(
+  events: Collection<Document>,
+  q: string | null,
+): Promise<string[]> {
+  const text = textPhaseTerm(q);
+  if (text === null) return [];
+  try {
+    const rows = await events
+      .find({ $text: { $search: buildTextSearchPhrase(text) } }, { projection: { _id: 0, id: 1 } })
+      .limit(TEXT_MATCH_LIMIT)
+      .maxTimeMS(5_000)
+      .toArray();
+    return rows.flatMap((row) => (typeof row['id'] === 'string' ? [row['id']] : []));
+  } catch (error) {
+    // The substring fallback still answers; the text index only adds word-level matches.
+    logger.warn({ error: describeError(error) }, 'watchdog explorer: text phase failed');
+    return [];
+  }
+}
+
+export function toHistoryItem(
+  row: Pick<HistoryDocument, '_id' | 'at' | 'domain' | 'state' | 'reason' | 'message' | 'severity'>,
+): HeartbeatHistoryItem {
+  return {
+    id: row._id,
+    at: new Date(row.at).toISOString(),
+    domain: row.domain,
+    state: row.state,
+    reason: row.reason,
+    message: row.message,
+    severity: row.severity,
+  };
+}
+
 /** Read side of the explorer: "Mongo-powered search" (text index + escaped substring fallback + aggregation). */
 export class MongoExplorerReader implements ExplorerReaderPort {
   async searchEvents(query: EventsQuery): Promise<EventsResult> {
     await ensureExplorerIndexes();
     const events = await getWatchdogEventsCollection();
-    const textIds = query.q === null ? [] : await this.findTextMatchedIds(events, query.q);
+    const textIds = await findTextMatchedIds(events, query.q);
     const [page] = await events
       .aggregate<FacetPage<ExplorerEventItem>>(buildEventsPipeline(query, textIds), {
         maxTimeMS: 15_000,
@@ -143,26 +189,9 @@ export class MongoExplorerReader implements ExplorerReaderPort {
         domain: page ? facetList(page, 'domain') : [],
         source: page ? facetList(page, 'source') : [],
         kind: page ? facetList(page, 'kind') : [],
+        verdict: page ? facetList(page, 'verdict') : [],
       },
     };
-  }
-
-  private async findTextMatchedIds(events: Collection<Document>, text: string): Promise<string[]> {
-    try {
-      const rows = await events
-        .find(
-          { $text: { $search: buildTextSearchPhrase(text) } },
-          { projection: { _id: 0, id: 1 } },
-        )
-        .limit(TEXT_MATCH_LIMIT)
-        .maxTimeMS(5_000)
-        .toArray();
-      return rows.flatMap((row) => (typeof row['id'] === 'string' ? [row['id']] : []));
-    } catch (error) {
-      // The substring fallback still answers; the text index only adds word-level matches.
-      logger.warn({ error: describeError(error) }, 'watchdog explorer: text phase failed');
-      return [];
-    }
   }
 
   async searchHistory(query: HistoryQuery): Promise<HistoryResult> {
@@ -179,15 +208,7 @@ export class MongoExplorerReader implements ExplorerReaderPort {
       >(buildHistoryPipeline(query), { maxTimeMS: 15_000 })
       .toArray();
     const total = page?.total[0]?.n ?? 0;
-    const items: HeartbeatHistoryItem[] = (page?.items ?? []).map((row) => ({
-      id: row._id,
-      at: new Date(row.at).toISOString(),
-      domain: row.domain,
-      state: row.state,
-      reason: row.reason,
-      message: row.message,
-      severity: row.severity,
-    }));
+    const items = (page?.items ?? []).map(toHistoryItem);
     return {
       items,
       total,

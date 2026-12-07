@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HighlightSourceTab, HighlightUploadPhase } from '@/enums/highlight.enum';
 import { useHighlightSourceStep } from '@/hooks/highlights/use-highlight-source-step';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
+import { useHighlightUploadStore } from '@/stores/highlight-upload.store';
 import { englishT } from '@/utilities/__tests__/highlight-ui.fixture';
 
 import { createHighlightWrapper } from './highlight-query-wrapper';
@@ -157,5 +158,16 @@ describe('useHighlightSourceStep.pickVideo (ADR-260)', () => {
     await waitFor(() => expect(result.current.step.canUploadInstead).toBe(true));
     act(() => result.current.step.uploadInstead());
     expect(result.current.step.tab).toBe(HighlightSourceTab.FILE);
+  });
+});
+
+// Found in the browser: "Choose another file" cleared the upload and jumped to the link tab.
+describe('the tab after an upload is cleared', () => {
+  it('stays on the file tab', () => {
+    useHighlightUploadStore.getState().patch({ phase: HighlightUploadPhase.FAILED });
+    const { result } = mount();
+    expect(result.current.tab).toBe(HighlightSourceTab.FILE);
+    act(() => useHighlightUploadStore.getState().clear());
+    expect(result.current.tab).toBe(HighlightSourceTab.FILE);
   });
 });

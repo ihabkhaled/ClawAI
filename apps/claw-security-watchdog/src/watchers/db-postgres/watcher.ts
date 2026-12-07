@@ -5,7 +5,7 @@ import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/wa
 import { NullPostgresMetadataDataSource } from './data-source';
 import {
   DEFAULT_AUTH_FAILURE_THRESHOLDS,
-  DEFAULT_CONNECTION_SPIKE_THRESHOLDS,
+  loadConnectionSpikeThresholds,
   DEFAULT_WATCH_INTERVAL_MS,
   isRowLevelFlaggingEnabled,
 } from './config';
@@ -51,6 +51,9 @@ export interface DbPostgresWatcherOptions {
   idGenerator?: () => string;
 }
 
+/** One connection-spike event per database per this window. */
+const SPIKE_REPEAT_MS = 6 * 60 * 60 * 1000;
+
 type EmitArgs = Pick<
   Parameters<typeof emitWatchdogEvent>[0],
   'severity' | 'source' | 'summary' | 'rawEvidence'
@@ -72,6 +75,7 @@ export class DbPostgresWatcher {
   private readonly connectionHistoryByDatabase = new Map<string, number[]>();
   private readonly authFailureHistoryByKey = new Map<string, Date[]>();
   private readonly lastAuthAlertAtByKey = new Map<string, number>();
+  private readonly lastSpikeAlertAtByDatabase = new Map<string, number>();
   private readonly postureMemoryByTarget = new Map<string, PostureMemory>();
 
   constructor(private readonly options: DbPostgresWatcherOptions) {}
@@ -151,7 +155,7 @@ export class DbPostgresWatcher {
           severity: finding.severity,
           source: `db-postgres:${snapshot.target}`,
           summary: finding.summary,
-          rawEvidence: { kind: finding.kind, ...finding.evidence },
+          rawEvidence: { ...finding.evidence, kind: finding.kind },
         });
       }
     }
@@ -162,17 +166,23 @@ export class DbPostgresWatcher {
   }
 
   private async checkConnectionSpikes(): Promise<void> {
-    const thresholds =
-      this.options.connectionSpikeThresholds ?? DEFAULT_CONNECTION_SPIKE_THRESHOLDS;
+    const thresholds = this.options.connectionSpikeThresholds ?? loadConnectionSpikeThresholds();
     const snapshots = await this.options.dataSource.pollConnectionSnapshots();
     for (const snapshot of snapshots) {
       const history = this.connectionHistoryByDatabase.get(snapshot.database) ?? [];
-      if (detectConnectionSpike(history, snapshot.activeConnections, thresholds)) {
+      const nowMs = this.now().getTime();
+      const lastAlertAt = this.lastSpikeAlertAtByDatabase.get(snapshot.database);
+      if (
+        detectConnectionSpike(history, snapshot.activeConnections, thresholds) &&
+        (lastAlertAt === undefined || nowMs - lastAlertAt >= SPIKE_REPEAT_MS)
+      ) {
+        this.lastSpikeAlertAtByDatabase.set(snapshot.database, nowMs);
         this.emit({
           severity: 'suspicious',
           source: `db-postgres:${snapshot.database}`,
           summary: `Connection count spike on "${snapshot.database}": ${snapshot.activeConnections} active connections`,
           rawEvidence: {
+            kind: 'connection-spike',
             database: snapshot.database,
             activeConnections: snapshot.activeConnections,
             baseline: history,
@@ -213,6 +223,7 @@ export class DbPostgresWatcher {
           failure.remoteAddress ? ` from ${failure.remoteAddress}` : ''
         } (${updated.length} in ${thresholds.windowMs}ms)`,
         rawEvidence: {
+          kind: 'repeated-auth-failure',
           database: failure.database,
           username: failure.username,
           remoteAddress: failure.remoteAddress,
@@ -248,6 +259,7 @@ export class DbPostgresWatcher {
       source: `db-postgres:${event.database}`,
       summary: `Injection-shaped query pattern detected on "${event.database}": ${matches.join(', ')}`,
       rawEvidence: {
+        kind: 'injection-shaped-query',
         database: event.database,
         queryId: event.queryId,
         matchedPatterns: matches,
@@ -272,6 +284,7 @@ export class DbPostgresWatcher {
       source: `db-postgres:${event.database}`,
       summary: `Query touched sensitive-looking identifier(s) on "${event.database}": ${sensitiveMatches.join(', ')}`,
       rawEvidence: {
+        kind: 'sensitive-table-access',
         database: event.database,
         queryId: event.queryId,
         matchedIdentifiers: sensitiveMatches,

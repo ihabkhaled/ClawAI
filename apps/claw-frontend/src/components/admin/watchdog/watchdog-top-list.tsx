@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import type { WatchdogTopListProps } from '@/types/watchdog-explorer.types';
 import { getWatchdogFacetLabel } from '@/utilities/watchdog-explorer-format.utility';
 
-/** A top-N list; each value is a button that applies it as a filter on the events table. */
+/** A top-N list; each value is a button that opens the events filtered to it. */
 export function WatchdogTopList({
   title,
   field,
@@ -14,7 +14,7 @@ export function WatchdogTopList({
 }: WatchdogTopListProps): ReactElement {
   return (
     <section className="min-w-0" aria-label={title}>
-      <h4 className="mb-1 text-sm font-semibold">{title}</h4>
+      <h3 className="mb-1 text-sm font-semibold">{title}</h3>
       {items.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           {t('adminWatchdog.explorer.insights.noData')}

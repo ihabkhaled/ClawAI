@@ -1,45 +1,70 @@
-# Watchdog explorer UI (`/admin/security/watchdog`)
+# Watchdog UI (`/admin/security/watchdog`)
 
-Front end of the watchdog v2 contract (`GET /api/v1/admin/watchdog/{events,heartbeats,heartbeats/history,insights,actions}`).
-There is no Elasticsearch: search, facets and insights are MongoDB indexes and aggregation in the service; this page only
-sends a query and draws the answer.
+Front end of the watchdog contract (`/api/v1/admin/watchdog/*`). There is no Elasticsearch: search, facets and
+insights are MongoDB queries in the service; the pages only send a query and draw the answer.
 
-## What the page shows
+## Routes
 
-| Section                         | Data                                                      | Notes                                                                                           |
-| ------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Watcher status, tab **Current** | `heartbeats` (12 domains, `fail2ban` and `host` included) | status word + severity class word + reason code + message; `intervalSeconds` printed when known |
-| Watcher status, tab **History** | `heartbeats/history`                                      | search, severity / domain / state filters, date range, sort, paging                             |
-| Alerts                          | `alerts` (unchanged)                                      |                                                                                                 |
-| **Events**                      | `events`                                                  | columns time, severity, domain, source, kind, summary; a row expands to its evidence            |
-| **Insights**                    | `insights?window=24h                                      | 7d                                                                                              | 30d` | severity totals, CSS bar chart, anomalies, top sources / kinds / domains; a top value becomes the events filter |
-| Recent actions                  | `actions`                                                 | row also shows `source` (auto-action, fail2ban, host) and `target` (for example the banned IP)  |
+One shared `layout.tsx` holds the header and a link tab bar (`aria-current="page"`, scrolls sideways on a phone,
+follows the writing direction). Each route calls only its own hooks, so nothing else is fetched. The parent entry in
+`ROUTE_PERMISSIONS`, the sidebar item and the breadcrumb match sub-paths by prefix.
+
+| Route                  | Data                                    | Notes                                                                                              |
+| ---------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `/watchdog` (overview) | `heartbeats`, `events`, `alerts/search` | monitoring-gap notice, watcher counts, last-24h counts per verdict (links), open alerts, report    |
+| `/watchdog/alerts`     | `alerts/search`, `POST alerts/:id/ack`  | search, severity / status / domain / verdict, acknowledged, dates, sort, paging, expandable detail |
+| `/watchdog/events`     | `events`                                | verdict column, pill and filter; a row expands to its evidence                                     |
+| `/watchdog/heartbeats` | `heartbeats`, `heartbeats/history`      | `?view=current\|history`; history is fetched only on its own view                                  |
+| `/watchdog/insights`   | `insights?window=24h\|7d\|30d`          | the chart is a lazy chunk; a top value opens the events filtered to it, from the window start      |
+| `/watchdog/actions`    | `actions/search`                        | search, domain / outcome filters, dates, order, paging                                             |
+
+An empty alerts list never claims "all clear"; that sentence appears only on the overview, and only when every
+watcher is known to be watching.
+
+### Old links
+
+The overview forwards a one-page link (`resolveWatchdogLegacyTarget`): `view=history` to heartbeats, `ev_*` to
+events, `hb_*` to the history view, `view=current` to heartbeats, `win` to insights.
+
+## Verdicts
+
+`incident`, `attack`, `posture`, `operational`, `activity`. An unknown word is printed as it came.
+
+## Export
+
+CSV or JSON on alerts, events, heartbeat history and actions, with the filters on screen (paging dropped); Markdown or
+JSON incident report on the overview for 24h / 7d / 30d. `GET /admin/watchdog/export` is fetched as a blob through
+`apiClient.getDownload` (Authorization header, never a token in a URL) and saved with `saveBlobDownload`.
+`X-Watchdog-Export-Truncated: true` shows a notice. A `Content-Disposition` name that is not a bare file name is
+replaced by `watchdog-<dataset>.<format>`. A cross-origin API (`NEXT_PUBLIC_API_URL`) must expose both headers.
 
 ## State lives in the URL
 
-One shared URL, `router.replace` (typing in a filter must not fill the Back button), `scroll: false`.
-Events use the prefix `ev_`, history `hb_`: `ev_q`, `ev_sev`, `ev_dom`, `ev_src`, `ev_kind`, `ev_from`, `ev_to`,
-`ev_sort`, `ev_order`, `ev_page`, `ev_size`. Lists are comma separated. Also `view=current|history` and `win=24h|7d|30d`.
-Defaults are never written, so a clean URL is a clean view. Unreadable values fall back to the default
-(`utilities/watchdog-explorer-url.utility.ts`, round trip tested). The search box is debounced 300 ms
-(`use-watchdog-search-input.ts`); any filter change returns to page 1.
+`router.replace` (typing in a filter must not fill the Back button), `scroll: false`. Prefixes: events `ev_`, history
+`hb_`, alerts `al_`, actions `ac_`; then `q`, `sev`, `dom`, `src`, `kind`, `state`, `verdict`, `status`, `out`, `ack`,
+`from`, `to`, `sort`, `order`, `page`, `size`. Lists are comma separated. Also `view`, `win` and `report` (report
+window). `from` / `to` take a day or a UTC instant (the "last 24 hours" links use an instant; the date input shows
+its day). Defaults are never written. Unreadable values fall back to the default. The search box is debounced 300 ms
+and shows the syntax: words, `"phrase"`, `ip:`, `kind:`, `verdict:`, `-term`.
 
 ## Layers
 
-- Enums: `watchdog-explorer-severity`, `watchdog-filter-field`, `watchdog-insights-window`, `watchdog-sort-field`, `watchdog-sort-order`, `watchdog-table-kind`, `watchdog-heartbeat-view`.
-- Constants: `constants/watchdog-explorer.constants.ts` (page sizes 10/25/50/100, debounce, evidence limit, class strings of the card layout).
-- Types: `types/watchdog-explorer.types.ts`; copy type `types/watchdog-explorer-i18n.types.ts`.
-- Repository: `listWatchdogEvents`, `listWatchdogHeartbeatHistory`, `getWatchdogInsights` (a thin answer is defaulted, never crashes a table).
-- Query keys: `queryKeys.watchdogEvents`, `watchdogHeartbeatHistory`, `watchdogInsights`. Lists use `placeholderData: keepPreviousData`, so paging never flashes.
-- Hooks (`hooks/admin/`): `use-watchdog-url-params`, `use-watchdog-table-url-state`, `use-watchdog-table-controls`, `use-watchdog-events-table`, `use-watchdog-history-table`, `use-watchdog-insights`, composed by `use-watchdog-explorer` into `useAdminSecurityWatchdogPage`.
-- Components: `components/admin/watchdog/` (`watchdog-table-section`, `-toolbar`, `-pager`, `-events-table`, `-event-row`, `-history-table`, `-current-heartbeats-table`, `-insights-panel`, `-insights-chart`, `-top-list`, `-severity-pill`, `-sort-header`, `-facet-filter`).
+- Enums: `enums/watchdog-*.enum.ts`. Constants: `constants/watchdog-explorer.constants.ts`.
+- Types: `types/watchdog-explorer.types.ts`, `types/security-watchdog.types.ts`; copy types `types/watchdog-*-i18n.types.ts`.
+- Repository: `repositories/admin/security-watchdog.repository.ts` (a thin list answer is defaulted, never crashes).
+- Hooks (`hooks/admin/`): one `use-watchdog-<route>-page` (or `-overview`) controller per route; the four lists share
+  `use-watchdog-list-table` (URL state, query with `keepPreviousData`, export); `use-watchdog-nav` drives the tabs.
+- Components: `components/admin/watchdog/`. Copy: `lib/i18n/locales/watchdog-pages-translations.ts` and the two
+  older watchdog translation files.
 
 ## Mobile, RTL, accessibility
 
-- One markup, two layouts: a real `<table>` on a pointer device; under `touch:` (phone, also landscape) the table, rows and cells are blocks and each cell prints its column name from `data-label`, so a row reads as a stacked card and never scrolls sideways. Sorting on touch uses toggle buttons in the toolbar because the header is hidden.
-- Logical properties only (`ps-`, `me-`, `start-`), `rtl:rotate-180` on chevrons, `dir="auto"` on text that comes from logs.
-- Colour is never the only signal: severity pills print the class word (critical also gets a ring and capitals), the status dot always has its word.
-- Filters are native `<details>` with labelled checkboxes; sort headers are buttons with `aria-sort`; the page-size and window choices are `aria-pressed` buttons; the range text is `aria-live`.
+- Events and history are one `<table>`; under `touch:` rows become stacked cards that print the column name from
+  `data-label`. Alerts and actions are lists, so their sort buttons are visible on every screen.
+- Logical properties only, `rtl:rotate-180` on chevrons, `dir="auto"` on text that comes from logs.
+- Colour is never the only signal: severity, verdict and status are always written as words.
+- Filters are native `<details>` with labelled checkboxes; table sort headers are buttons with `aria-sort`; toggle
+  groups use `aria-pressed`; the range and export notices are `aria-live`.
 
 ## Evidence is untrusted text
 
@@ -49,5 +74,4 @@ The service defangs evidence; the page still renders it only as a text node insi
 ## Known limits
 
 - Insights chart is plain CSS (no chart library exists in the app, none was added).
-- The history query runs while the other tab is open (the tab content is not mounted, the query is). It is one small request every 10 s.
-- Written against the contract before the backend landed; mocked in tests. A live check needs an admin session.
+- Written against the contract while the backend was being built; mocked in tests. A live check needs an admin session.

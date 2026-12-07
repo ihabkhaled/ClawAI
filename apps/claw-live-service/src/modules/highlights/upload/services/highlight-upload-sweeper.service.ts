@@ -19,6 +19,7 @@ import { HighlightKeyedQueueService } from '../../shared/services/highlight-keye
 import { HighlightUploadFilesAdapter } from '../adapters/highlight-upload-files.adapter';
 import {
   HIGHLIGHT_UPLOAD_ABANDON_MS,
+  HIGHLIGHT_UPLOAD_HOUR_MS,
   HIGHLIGHT_UPLOAD_MAX_AGE_MS,
   HIGHLIGHT_UPLOAD_ORPHAN_MIN_AGE_MS,
   HIGHLIGHT_UPLOAD_ROW_KEEP_MS,
@@ -36,8 +37,9 @@ import { HighlightUploadKeepService } from './highlight-upload-keep.service';
  * Keeps the upload volume honest (LIVE_ROLE api and all; every step is idempotent, so two replicas
  * running it at once only do the same work twice):
  *  - an upload that never received a chunk is dropped after 10 minutes;
- *  - an upload nobody touched for an hour, and a checked file no job took in an hour, is dropped;
- *  - an upload still receiving a day after it began is dropped;
+ *  - a partly received upload nobody touched for `partialUploadRetentionHours` (24 by default), and a
+ *    checked file no job took in an hour, is dropped;
+ *  - an upload still receiving past its age limit (a day, or that window when longer) is dropped;
  *  - a check no worker finished (none alive, or one a day old) is refused;
  *  - the file of a refused upload (an infected one included) is deleted: the worker's volume is read-only, so
  *    this is the only place a refused file is removed;
@@ -117,9 +119,12 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
     return dropped;
   }
 
-  /** Uploads still receiving that nobody touched for an hour. Checked files: `releaseUsedFiles`. */
+  /**
+   * Partly received uploads nobody touched for the kept window (an empty one went after ten minutes).
+   * Checked files: `releaseUsedFiles`.
+   */
   private async dropAbandoned(now: Date): Promise<number> {
-    const cutoff = new Date(now.getTime() - HIGHLIGHT_UPLOAD_ABANDON_MS);
+    const cutoff = new Date(now.getTime() - (await this.partialMs()));
     const rows = await this.repository.idleSince(
       [HighlightUploadStatus.UPLOADING],
       cutoff,
@@ -131,10 +136,15 @@ export class HighlightUploadSweeperService implements OnModuleInit, OnModuleDest
 
   /** A slow trickle of chunks keeps an upload "touched" for ever; its age does not. */
   private async dropTooOld(now: Date): Promise<number> {
-    const cutoff = new Date(now.getTime() - HIGHLIGHT_UPLOAD_MAX_AGE_MS);
+    const ageMs = Math.max(HIGHLIGHT_UPLOAD_MAX_AGE_MS, await this.partialMs());
+    const cutoff = new Date(now.getTime() - ageMs);
     const rows = await this.repository.uploadingStartedBefore(cutoff, HIGHLIGHT_UPLOAD_SWEEP_BATCH);
     for (const row of rows) await this.end(row, HighlightUploadStatus.EXPIRED);
     return rows.length;
+  }
+
+  private async partialMs(): Promise<number> {
+    return (await this.keep.partialHours()) * HIGHLIGHT_UPLOAD_HOUR_MS;
   }
 
   private async refuseStuckChecks(now: Date): Promise<number> {

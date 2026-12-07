@@ -15,6 +15,7 @@ import {
 } from '../../contracts/constants/highlight-limits.constants';
 import { HIGHLIGHT_RIGHTS_VERSION } from '../../contracts/constants/highlight-policy.constants';
 import { highlightUploadMaxBytes } from '../../contracts/utilities/highlight-upload-limit.utility';
+import { HIGHLIGHT_MAX_PIXELS } from '../../media/constants/highlight-ffmpeg.constants';
 import { HIGHLIGHT_NO_LIMITS } from '../constants/highlight-config.constants';
 import { highlightMaxPicks } from './highlight-picks.utility';
 
@@ -42,6 +43,9 @@ export function toHighlightLimits(
     userNoteMaxChars: HIGHLIGHT_USER_NOTE_MAX_CHARS,
     maxUploadBytes: highlightUploadMaxBytes(config),
     fileSourceEnabled: config.fileSourceEnabled !== false,
+    // So the browser can refuse a file before sending it; the upload check stays the authority.
+    maxSourceHeight: config.maxSourceHeight,
+    maxSourcePixels: HIGHLIGHT_MAX_PIXELS,
   };
 }
 

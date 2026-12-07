@@ -1,8 +1,10 @@
+import { WATCHDOG_EXPORT_TRUNCATED_HEADER } from '../../constants/watchdog-explorer.constants';
+import type { WatchdogExportDataset } from '../../enums/watchdog-export-dataset.enum';
+import type { WatchdogExportFormat } from '../../enums/watchdog-export-format.enum';
 import { WatchdogFilterField } from '../../enums/watchdog-filter-field.enum';
 import type { WatchdogInsightsWindow } from '../../enums/watchdog-insights-window.enum';
 import { apiClient } from '../../services/shared/api-client';
 import type {
-  ListWatchdogActionsQuery,
   WatchdogAction,
   WatchdogAlert,
   WatchdogAlertAckResult,
@@ -10,12 +12,14 @@ import type {
 } from '../../types/security-watchdog.types';
 import type {
   WatchdogEvent,
+  WatchdogExportFile,
   WatchdogHistoryItem,
   WatchdogInsights,
   WatchdogListPage,
   WatchdogQueryValue,
 } from '../../types/watchdog-explorer.types';
 import { buildWatchdogQueryString } from '../../utilities/watchdog-explorer-query.utility';
+import { resolveWatchdogExportFilename } from '../../utilities/watchdog-export.utility';
 import { toWatchdogEnumValue, withWatchdogDomain } from '../../utilities/watchdog-wire.utility';
 
 /**
@@ -25,15 +29,6 @@ import { toWatchdogEnumValue, withWatchdogDomain } from '../../utilities/watchdo
  * page's enums once, here.
  */
 const BASE = '/admin/watchdog';
-
-export async function listWatchdogAlerts(limit: number): Promise<WatchdogAlert[]> {
-  const response = await apiClient.get<WatchdogAlert[]>(`${BASE}/alerts?limit=${limit}`);
-  return response.data.map((alert) => ({
-    ...withWatchdogDomain(alert),
-    severity: toWatchdogEnumValue(alert.severity),
-    status: alert.status === undefined ? undefined : alert.status.trim().toLowerCase(),
-  })) as WatchdogAlert[];
-}
 
 export async function acknowledgeWatchdogAlert(id: string): Promise<WatchdogAlertAckResult> {
   const response = await apiClient.post<WatchdogAlertAckResult>(
@@ -50,14 +45,6 @@ export async function listWatchdogHeartbeats(): Promise<WatchdogHeartbeat[]> {
     ...withWatchdogDomain(heartbeat),
     state: toWatchdogEnumValue(heartbeat.state),
   })) as WatchdogHeartbeat[];
-}
-
-export async function listWatchdogActions(
-  query: ListWatchdogActionsQuery,
-): Promise<WatchdogAction[]> {
-  const limit = query.limit ?? 50;
-  const response = await apiClient.get<WatchdogAction[]>(`${BASE}/actions?limit=${limit}`);
-  return response.data.map(withWatchdogDomain) as WatchdogAction[];
 }
 
 /** A list answer with every part defaulted, so a thin or older answer never crashes the table. */
@@ -115,5 +102,54 @@ export async function getWatchdogInsights(
     topKinds: response.data.topKinds ?? [],
     topDomains: response.data.topDomains ?? [],
     anomalies: response.data.anomalies ?? [],
+  };
+}
+
+/** `GET /admin/watchdog/alerts/search` — search, filters, sort, paging and facets over every alert. */
+export async function searchWatchdogAlerts(
+  query: Readonly<Record<string, WatchdogQueryValue>>,
+): Promise<WatchdogListPage<WatchdogAlert>> {
+  const response = await apiClient.get<Partial<WatchdogListPage<WatchdogAlert>>>(
+    `${BASE}/alerts/search?${buildWatchdogQueryString(query)}`,
+  );
+  const page = normaliseListPage(response.data);
+  return {
+    ...page,
+    items: page.items.map((alert) => ({
+      ...withWatchdogDomain(alert),
+      severity: toWatchdogEnumValue(alert.severity),
+      status: alert.status === undefined ? undefined : alert.status.trim().toLowerCase(),
+    })) as WatchdogAlert[],
+  };
+}
+
+/** `GET /admin/watchdog/actions/search` — what the auto-action pipeline did or would have done. */
+export async function searchWatchdogActions(
+  query: Readonly<Record<string, WatchdogQueryValue>>,
+): Promise<WatchdogListPage<WatchdogAction>> {
+  const response = await apiClient.get<Partial<WatchdogListPage<WatchdogAction>>>(
+    `${BASE}/actions/search?${buildWatchdogQueryString(query)}`,
+  );
+  const page = normaliseListPage(response.data);
+  return { ...page, items: page.items.map(withWatchdogDomain) as WatchdogAction[] };
+}
+
+/** `GET /admin/watchdog/export` — a file, fetched with the session header (never a token in a link). */
+export async function downloadWatchdogExport(
+  dataset: WatchdogExportDataset,
+  format: WatchdogExportFormat,
+  filters: Readonly<Record<string, WatchdogQueryValue>>,
+): Promise<WatchdogExportFile> {
+  const response = await apiClient.getDownload(
+    `${BASE}/export?${buildWatchdogQueryString({ dataset, format, ...filters })}`,
+  );
+  return {
+    blob: response.data,
+    filename: resolveWatchdogExportFilename(
+      response.headers['content-disposition'] ?? null,
+      dataset,
+      format,
+    ),
+    truncated: response.headers[WATCHDOG_EXPORT_TRUNCATED_HEADER] === 'true',
   };
 }

@@ -84,7 +84,7 @@ export function runSilencingCheck(input: SilencingCheckInput): WatchdogEvent[] {
       source: 'watchdog-self-protection',
       detectedAt: now().toISOString(),
       summary: `Watchdog's own tamper-evident log chain is broken: ${input.chainIntegrity.reason ?? 'unknown reason'}`,
-      rawEvidence: { ...input.chainIntegrity },
+      rawEvidence: { ...input.chainIntegrity, kind: 'log-chain-broken' },
     };
     emit(event);
     events.push(event);

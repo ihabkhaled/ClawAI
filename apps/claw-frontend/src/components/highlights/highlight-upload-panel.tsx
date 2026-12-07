@@ -1,19 +1,27 @@
 'use client';
 
-import { useRef, useState } from 'react';
-
+import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { UploadProgressIndicator } from '@/components/files/upload-progress-indicator';
 import { Button } from '@/components/ui/button';
+import {
+  HIGHLIGHT_UPLOAD_PAUSABLE_PHASES,
+  HIGHLIGHT_UPLOAD_STOPPABLE_PHASES,
+} from '@/constants/highlight-upload-state.constants';
 import { HIGHLIGHT_UPLOAD_ACCEPT } from '@/constants/highlight-upload.constants';
 import { HighlightUploadPhase } from '@/enums/highlight.enum';
+import { useHighlightUploadPanel } from '@/hooks/highlights/use-highlight-upload-panel';
 import type { HighlightUploadPanelProps } from '@/types/highlight-upload.types';
+import {
+  formatHighlightKeptUntil,
+  highlightUploadStatusText,
+} from '@/utilities/highlight-upload-message.utility';
 import { formatHighlightUploadBytes } from '@/utilities/highlight-upload.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /**
  * Step 1, "Upload a file" (ADR-254): a picker and a drop zone, the plan's longest video and the
- * largest file before and after choosing, progress, cancel and retry. A refusal is shown by its code
- * as a sentence about a file. The chosen file's name is shown here only and is never sent.
+ * largest file before and after choosing, progress, pause, resume, stop and retry. A refusal is shown
+ * by its code as a sentence about a file. The chosen file's name is shown here only and is never sent.
  */
 export function HighlightUploadPanel({
   upload,
@@ -21,13 +29,17 @@ export function HighlightUploadPanel({
   maxSeconds,
   maxBytes,
 }: HighlightUploadPanelProps): React.ReactElement {
-  const input = useRef<HTMLInputElement>(null);
-  const [isOver, setIsOver] = useState(false);
+  const panel = useHighlightUploadPanel(upload);
   const { phase } = upload;
-  const isBusy =
-    phase === HighlightUploadPhase.STARTING ||
+  const isNeedsFile = phase === HighlightUploadPhase.NEEDS_FILE;
+  const isFailed = phase === HighlightUploadPhase.FAILED;
+  const isStoppable = HIGHLIGHT_UPLOAD_STOPPABLE_PHASES.has(phase);
+  const hasDropZone = phase === HighlightUploadPhase.IDLE || isFailed || isNeedsFile;
+  const hasStatusLine = isStoppable && !isNeedsFile && phase !== HighlightUploadPhase.UPLOADING;
+  const hasProgress =
     phase === HighlightUploadPhase.UPLOADING ||
-    phase === HighlightUploadPhase.CHECKING;
+    phase === HighlightUploadPhase.PAUSED ||
+    phase === HighlightUploadPhase.WAITING;
   const limits = [
     maxSeconds === null
       ? null
@@ -37,17 +49,10 @@ export function HighlightUploadPanel({
       : t('highlights.upload.limitSize', { size: formatHighlightUploadBytes(maxBytes) }),
   ].filter((line): line is string => line !== null);
 
-  function pick(files: FileList | null): void {
-    const chosen = files?.[0];
-    if (chosen !== undefined) {
-      upload.choose(chosen);
-    }
-  }
-
   return (
     <div className="flex flex-col gap-3" data-testid="highlight-upload-panel">
       <input
-        ref={input}
+        ref={panel.inputRef}
         id="highlight-upload-input"
         type="file"
         accept={HIGHLIGHT_UPLOAD_ACCEPT}
@@ -56,33 +61,40 @@ export function HighlightUploadPanel({
         aria-hidden="true"
         data-testid="highlight-upload-input"
         onChange={(event) => {
-          pick(event.target.files);
+          panel.pick(event.target.files);
           // The same file may be chosen again after a failure.
           event.target.value = '';
         }}
       />
-      {isBusy || phase === HighlightUploadPhase.READY ? null : (
+      {hasDropZone ? (
         <div
-          className={`border-border flex flex-col items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center transition-colors ${isOver ? 'bg-accent' : 'bg-card'}`}
+          className={`border-border flex flex-col items-center gap-3 rounded-lg border-2 border-dashed p-6 text-center transition-colors ${panel.isOver ? 'bg-accent' : 'bg-card'}`}
           data-testid="highlight-upload-drop"
           onDragOver={(event) => {
             event.preventDefault();
-            setIsOver(true);
+            panel.setIsOver(true);
           }}
-          onDragLeave={() => setIsOver(false)}
+          onDragLeave={() => panel.setIsOver(false)}
           onDrop={(event) => {
             event.preventDefault();
-            setIsOver(false);
-            pick(event.dataTransfer.files);
+            panel.setIsOver(false);
+            panel.drop(event.dataTransfer);
           }}
         >
-          <p className="text-sm font-medium">{t('highlights.upload.dropTitle')}</p>
-          <Button type="button" onClick={() => input.current?.click()}>
-            {t('highlights.upload.choose')}
+          <p className="text-sm font-medium">
+            {t(isNeedsFile ? 'highlights.upload.needsFile' : 'highlights.upload.dropTitle')}
+          </p>
+          {isNeedsFile && upload.hasHandle ? (
+            <Button type="button" onClick={upload.continueUpload}>
+              {t('highlights.upload.continue')}
+            </Button>
+          ) : null}
+          <Button type="button" onClick={panel.openPicker}>
+            {t(isNeedsFile ? 'highlights.upload.chooseSame' : 'highlights.upload.choose')}
           </Button>
           <p className="text-muted-foreground text-xs">{t('highlights.upload.formats')}</p>
         </div>
-      )}
+      ) : null}
       {limits.length === 0 ? null : (
         <ul className="text-muted-foreground list-none space-y-1 text-xs">
           {limits.map((line) => (
@@ -104,18 +116,21 @@ export function HighlightUploadPanel({
           )}
         </p>
       )}
-      {phase === HighlightUploadPhase.STARTING ? (
+      {hasStatusLine ? (
         <p role="status" className="text-muted-foreground text-sm">
-          {t('highlights.upload.starting')}
+          {highlightUploadStatusText({ phase, progress: upload.progress, percent: null }, t)}
         </p>
       ) : null}
-      {phase === HighlightUploadPhase.UPLOADING && upload.progress !== null ? (
+      {upload.keptUntil === null ? null : (
+        <p className="text-muted-foreground text-xs" data-testid="highlight-upload-kept-until">
+          {t('highlights.upload.keptUntil', { time: formatHighlightKeptUntil(upload.keptUntil) })}
+        </p>
+      )}
+      {upload.lengthUnchecked && isStoppable ? (
+        <p className="text-muted-foreground text-xs">{t('highlights.upload.lengthUnchecked')}</p>
+      ) : null}
+      {hasProgress && upload.progress !== null ? (
         <UploadProgressIndicator progress={upload.progress} />
-      ) : null}
-      {phase === HighlightUploadPhase.CHECKING ? (
-        <p role="status" className="text-muted-foreground text-sm">
-          {t('highlights.upload.checking')}
-        </p>
       ) : null}
       {upload.error === null ? null : (
         <p role="alert" className="text-destructive text-sm" data-testid="highlight-upload-error">
@@ -123,22 +138,41 @@ export function HighlightUploadPanel({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {isBusy ? (
-          <Button type="button" variant="outline" onClick={upload.cancel}>
-            {t('highlights.upload.cancel')}
+        {HIGHLIGHT_UPLOAD_PAUSABLE_PHASES.has(phase) ? (
+          <Button type="button" variant="outline" onClick={upload.pause}>
+            {t('highlights.upload.pause')}
           </Button>
         ) : null}
-        {phase === HighlightUploadPhase.FAILED && upload.canRetry ? (
+        {phase === HighlightUploadPhase.PAUSED ? (
+          <Button type="button" onClick={upload.resume}>
+            {t('highlights.upload.resume')}
+          </Button>
+        ) : null}
+        {isStoppable ? (
+          <Button type="button" variant="outline" onClick={() => panel.setConfirming(true)}>
+            {t('highlights.upload.stop')}
+          </Button>
+        ) : null}
+        {isFailed && upload.canRetry ? (
           <Button type="button" onClick={upload.retry}>
             {t('highlights.upload.retry')}
           </Button>
         ) : null}
-        {phase === HighlightUploadPhase.READY || phase === HighlightUploadPhase.FAILED ? (
+        {phase === HighlightUploadPhase.READY || isFailed ? (
           <Button type="button" variant="outline" onClick={upload.reset}>
             {t('highlights.upload.another')}
           </Button>
         ) : null}
       </div>
+      <ConfirmDialog
+        open={panel.isConfirming}
+        onOpenChange={panel.setConfirming}
+        title={t('highlights.upload.stopTitle')}
+        description={t('highlights.upload.stopBody')}
+        confirmLabel={t('highlights.upload.stop')}
+        cancelLabel={t('highlights.upload.keep')}
+        onConfirm={panel.confirmStop}
+      />
     </div>
   );
 }

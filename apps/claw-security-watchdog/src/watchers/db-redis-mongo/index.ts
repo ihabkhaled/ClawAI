@@ -53,7 +53,7 @@ function toWatchdogEvent(finding: DbWatcherFinding, idFactory: () => string): Wa
     source: finding.source,
     detectedAt: finding.detectedAt.toISOString(),
     summary: finding.summary,
-    rawEvidence: finding.evidence,
+    rawEvidence: { ...finding.evidence, kind: finding.kind },
   };
 }
 

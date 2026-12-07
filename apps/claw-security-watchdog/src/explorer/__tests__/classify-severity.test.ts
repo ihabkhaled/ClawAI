@@ -20,6 +20,15 @@ const event = (
 });
 
 const CASES: { name: string; input: ClassifiableEvent; expected: string }[] = [
+  ...[
+    'probe-succeeded',
+    'credential-attack-succeeded',
+    'attack-signature+unexpected-admin-access',
+  ].map((kind) => ({
+    name: `confirmed ${kind}`,
+    input: event('confirmed-threat', kind),
+    expected: 'critical',
+  })),
   {
     name: 'tamper source',
     input: event('suspicious', 'x', {}, TAMPER_SOURCE),

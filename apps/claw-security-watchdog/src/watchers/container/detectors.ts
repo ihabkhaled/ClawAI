@@ -1,3 +1,4 @@
+import { isRecreateTempName } from './docker-snapshot';
 import type { ContainerFinding, ContainerFindingKind, ContainerSummary } from './types';
 
 /** The allow-lists and limits the pure detectors read; a subset of `ContainerWatcherConfig`. */
@@ -32,12 +33,21 @@ function finding(
   };
 }
 
+/** The nightly crawler-range refresh (infra/host/refresh-crawler-ranges.sh) runs a throwaway Node container. */
+const CRAWLER_REFRESH_NAME = 'claw-crawler-ranges-refresh';
+const CRAWLER_REFRESH_IMAGE = /^node:[a-z0-9.]+-alpine$/;
+
+function isCrawlerRefreshJob(container: ContainerSummary): boolean {
+  return container.name === CRAWLER_REFRESH_NAME && CRAWLER_REFRESH_IMAGE.test(container.image);
+}
+
 /** A container whose service is not on the allow-list: the only detector that always says "threat". */
 export function detectUnknownContainer(
   container: ContainerSummary,
   policy: ContainerPolicy,
 ): ContainerFinding | null {
   if (policy.knownComposeServices.has(container.composeService)) return null;
+  if (isCrawlerRefreshJob(container)) return null;
   return finding(
     container,
     'unknown-container',
@@ -116,6 +126,24 @@ function isSensitivePath(source: string): boolean {
   return SENSITIVE_PREFIXES.some((prefix) => source === prefix || source.startsWith(`${prefix}/`));
 }
 
+/** The data directory of one named volume, as docker reports an ordinary volume mount. */
+const VOLUME_DATA_DIR = /^\/var\/lib\/docker\/volumes\/[A-Za-z0-9][A-Za-z0-9_.-]*\/_data$/;
+
+/** Host binds the compose files declare on purpose. Each is normal ONLY read-only, for that one service. */
+const INTENDED_READ_ONLY_BINDS: ReadonlyMap<string, string> = new Map([
+  ['nginx', '/etc/letsencrypt'],
+  ['log-shipper', '/var/lib/docker/containers'],
+]);
+
+function isIntendedReadOnlyBind(container: ContainerSummary, source: string, rw: boolean): boolean {
+  const service = container.composeService;
+  if (rw || INTENDED_READ_ONLY_BINDS.get(service) !== source) return false;
+  const name = isRecreateTempName(container.name)
+    ? container.name.slice(container.name.indexOf('_') + 1)
+    : container.name;
+  return name.replace(/-\d+$/, '') === `claw-${service}`;
+}
+
 /**
  * Dangerous bind mounts: the docker socket and the host root are escape-grade (confirmed-threat);
  * other sensitive host paths (/etc, /root, /proc, /sys, /boot, /dev, docker's data dir) are
@@ -153,7 +181,11 @@ export function detectDangerousMounts(
           mount.destination,
         ),
       );
-    } else if (isSensitivePath(source)) {
+    } else if (
+      isSensitivePath(source) &&
+      !VOLUME_DATA_DIR.test(source) &&
+      !isIntendedReadOnlyBind(container, source, mount.rw)
+    ) {
       findings.push(
         finding(
           container,

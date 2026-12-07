@@ -6,6 +6,9 @@ export type MatchedWatchdogAlertsRoute =
   | { kind: 'events' }
   | { kind: 'heartbeat-history' }
   | { kind: 'insights' }
+  | { kind: 'alerts-search' }
+  | { kind: 'actions-search' }
+  | { kind: 'export' }
   | null;
 
 const ACK_PATH_PATTERN = /^\/api\/admin\/watchdog\/alerts\/([^/]+)\/ack$/;
@@ -32,6 +35,15 @@ export function matchWatchdogAlertsRoute(
   }
   if (method === 'GET' && pathname === '/api/admin/watchdog/insights') {
     return { kind: 'insights' };
+  }
+  if (method === 'GET' && pathname === '/api/admin/watchdog/alerts/search') {
+    return { kind: 'alerts-search' };
+  }
+  if (method === 'GET' && pathname === '/api/admin/watchdog/actions/search') {
+    return { kind: 'actions-search' };
+  }
+  if (method === 'GET' && pathname === '/api/admin/watchdog/export') {
+    return { kind: 'export' };
   }
   const ackMatch = ACK_PATH_PATTERN.exec(pathname);
   if (method === 'POST' && ackMatch !== null) {

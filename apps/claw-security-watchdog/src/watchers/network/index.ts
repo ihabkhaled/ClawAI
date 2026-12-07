@@ -19,8 +19,10 @@ import {
   detectUnexpectedPorts,
   toBanCounts,
 } from './detectors';
-import { EXPECTED_OPEN_PORTS } from './expected-ports.config';
+import { EgressAllowCache, resolveWithDns, type HostResolver } from './egress-resolver';
+import { EXPECTED_OPEN_PORTS, PROCESS_BOUND_PORTS } from './expected-ports.config';
 import {
+  getPublicPortOwners,
   getPubliclyListeningPorts,
   parseFail2banSnapshot,
   parseNetworkSnapshot,
@@ -38,6 +40,8 @@ export interface NetworkWatcherOptions {
   now?: () => number;
   /** Overridable allow-list; defaults to `EXPECTED_OPEN_PORTS` (expected-ports.config.ts). */
   expectedPorts?: readonly number[];
+  /** DNS lookup for the per-service allowed destinations. Test hook. */
+  resolveHost?: HostResolver;
   /** Overrides how a finding is published. Defaults to `emitWatchdogEvent`. Test hook. */
   publish?: (event: WatchdogEvent) => void;
 }
@@ -55,10 +59,12 @@ const watcherState: {
   running: RunningWatcher | null;
   previousBanCounts: BanCounts | undefined;
   lastReportedAt: Map<string, number>;
+  egressAllowed: EgressAllowCache;
 } = {
   running: null,
   previousBanCounts: undefined,
   lastReportedAt: new Map<string, number>(),
+  egressAllowed: new EgressAllowCache(),
 };
 
 /** True when this condition has not been reported in the last `REPEAT_REPORT_MS`; records the report. */
@@ -110,21 +116,26 @@ export async function runNetworkCheckOnce(options: NetworkWatcherOptions = {}): 
     const snapshot = parseNetworkSnapshot(networkFile.data);
     const openPorts = getPubliclyListeningPorts(snapshot.listening);
     for (const anomaly of detectUnexpectedPorts(openPorts, expectedPorts)) {
+      const owners = getPublicPortOwners(snapshot.listening, anomaly.port);
+      const requiredOwner = PROCESS_BOUND_PORTS.get(anomaly.port);
+      if (requiredOwner !== undefined && owners.every((owner) => owner === requiredOwner)) continue;
       if (!shouldReport(`port:${anomaly.port}`, nowMs)) continue;
       publish(
         buildEvent(
           `${WATCHDOG_SOURCE_PREFIX}/port-scanner`,
           'suspicious',
           `Unexpected open port ${anomaly.port}`,
-          { kind: 'unexpected-open-port', port: anomaly.port },
+          { kind: 'unexpected-open-port', port: anomaly.port, processes: owners },
         ),
       );
     }
+    await watcherState.egressAllowed.refresh(options.resolveHost ?? resolveWithDns, nowMs);
     for (const connection of detectOutboundAnomalies(
       snapshot.connections.filter((c) => config.monitoredContainers.includes(c.containerName)),
       ALLOWED_EGRESS_SERVICES,
     )) {
       const key = `out:${connection.containerName}:${connection.remoteAddress}:${connection.remotePort}`;
+      if (watcherState.egressAllowed.allows(connection)) continue;
       if (!shouldReport(key, nowMs)) continue;
       publish(
         buildEvent(

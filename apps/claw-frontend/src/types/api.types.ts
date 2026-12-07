@@ -13,6 +13,11 @@ export type ApiResponse<T> = {
   status: number;
 };
 
+export type ApiDownloadResponse = ApiResponse<Blob> & {
+  /** Response headers by lower-case name. */
+  headers: Readonly<Record<string, string>>;
+};
+
 export type ApiError = {
   message: string;
   status: number;

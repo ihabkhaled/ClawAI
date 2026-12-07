@@ -1,8 +1,10 @@
 import type { WatchdogExplorerTranslation } from './watchdog-explorer-i18n.types';
+import type { WatchdogPagesTranslation } from './watchdog-pages-i18n.types';
 
 /** `adminWatchdog.*`: the admin "Security watchdog" page (`/admin/security/watchdog`). */
 export type AdminWatchdogTranslation = {
   explorer: WatchdogExplorerTranslation;
+  pages: WatchdogPagesTranslation;
   title: string;
   description: string;
   sections: {

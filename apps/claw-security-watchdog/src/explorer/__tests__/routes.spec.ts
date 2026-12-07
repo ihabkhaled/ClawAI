@@ -30,7 +30,7 @@ const emptyEvents: EventsResult = {
   page: 1,
   pageSize: 25,
   totalPages: 0,
-  facets: { severity: [], domain: [], source: [], kind: [] },
+  facets: { severity: [], domain: [], source: [], kind: [], verdict: [] },
 };
 const emptyHistory: HistoryResult = {
   items: [],

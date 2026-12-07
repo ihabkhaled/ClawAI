@@ -22,6 +22,11 @@ export type WatchdogAlert = {
   occurrenceCount?: number;
   firstSeenAt?: string;
   lastSeenAt?: string;
+  /** `incident` | `attack` | `posture` | `operational` | `activity`. */
+  verdict?: string | null;
+  kind?: string | null;
+  /** Set once acknowledged, when the service sends it. */
+  acknowledgedAt?: string | null;
 };
 
 /** `POST /admin/watchdog/alerts/:id/ack` — returns the row so the client can confirm the id it acked. */
@@ -87,15 +92,20 @@ export type WatchdogAction = {
   target?: string | null;
 };
 
-export type ListWatchdogActionsQuery = {
-  limit?: number;
-};
-
 export type WatchdogAlertRowProps = {
   alert: WatchdogAlert;
   onAcknowledge: (id: string) => void;
   isAcknowledging: boolean;
   disabled: boolean;
+  t: TranslateFunction;
+  isExpanded?: boolean;
+  /** Given by the alerts list; without it the row has no detail toggle. */
+  onToggle?: (id: string) => void;
+};
+
+export type WatchdogAlertDetailProps = {
+  alert: WatchdogAlert;
+  id: string;
   t: TranslateFunction;
 };
 
@@ -116,26 +126,8 @@ export type WatchdogActionRowProps = {
   t: TranslateFunction;
 };
 
-export type UseAdminWatchdogAlertsResult = {
-  alerts: WatchdogAlert[];
-  isLoading: boolean;
-  isError: boolean;
-  error: WatchdogLoadError | null;
-  retry: () => void;
-  acknowledgingId: string | null;
-  onAcknowledge: (id: string) => void;
-};
-
 export type UseAdminWatchdogHeartbeatsResult = {
   rows: WatchdogHeartbeatRow[];
-  isLoading: boolean;
-  isError: boolean;
-  error: WatchdogLoadError | null;
-  retry: () => void;
-};
-
-export type UseAdminWatchdogActionsResult = {
-  actions: WatchdogAction[];
   isLoading: boolean;
   isError: boolean;
   error: WatchdogLoadError | null;

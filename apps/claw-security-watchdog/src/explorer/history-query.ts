@@ -1,6 +1,17 @@
 import { SEVERITY_RANK } from './severity.constants';
 import type { HistoryQuery } from './explorer.types';
-import { FACET_LIMIT, literalMatch, type MongoStage } from './events-query';
+import { FACET_LIMIT, type MongoStage } from './events-query';
+import { buildSearchClauses, type SearchSchema } from './search-query';
+
+export const HISTORY_SEARCH_SCHEMA: SearchSchema = {
+  text: ['domain', 'reason', 'message'],
+  fields: {
+    kind: { paths: ['reason'], exact: false },
+    domain: { paths: ['domain'], exact: true },
+    severity: { paths: ['severity'], exact: true },
+    status: { paths: ['state'], exact: true },
+  },
+};
 
 export function buildHistoryMatch(query: HistoryQuery): Record<string, unknown> {
   const clauses: Record<string, unknown>[] = [];
@@ -15,10 +26,7 @@ export function buildHistoryMatch(query: HistoryQuery): Record<string, unknown> 
   if (query.domain.length > 0) clauses.push({ domain: { $in: query.domain } });
   if (query.state !== null) clauses.push({ state: query.state });
   if (query.severity.length > 0) clauses.push({ severity: { $in: query.severity } });
-  if (query.q !== null) {
-    const match = literalMatch(query.q);
-    clauses.push({ $or: [{ domain: match }, { reason: match }, { message: match }] });
-  }
+  clauses.push(...buildSearchClauses(query.q, HISTORY_SEARCH_SCHEMA));
   return clauses.length === 0 ? {} : { $and: clauses };
 }
 
@@ -31,7 +39,7 @@ function facet(field: string): MongoStage[] {
   ];
 }
 
-export function buildHistoryPipeline(query: HistoryQuery): MongoStage[] {
+function historyOrder(query: HistoryQuery): MongoStage[] {
   const direction = query.order === 'asc' ? 1 : -1;
   const rank = {
     $switch: {
@@ -48,26 +56,41 @@ export function buildHistoryPipeline(query: HistoryQuery): MongoStage[] {
     at: { at: direction, _id: direction },
   };
   const sort = sortByField[query.sort];
+  return [...(query.sort === 'severity' ? [{ $addFields: { _rank: rank } }] : []), { $sort: sort }];
+}
+
+const HISTORY_PROJECTION: MongoStage = {
+  $project: {
+    _id: 1,
+    at: 1,
+    domain: 1,
+    state: 1,
+    reason: { $ifNull: ['$reason', null] },
+    message: 1,
+    severity: 1,
+  },
+};
+
+/** Filtered rows without `$facet`, for exports. */
+export function buildHistoryRowsPipeline(query: HistoryQuery, limit: number): MongoStage[] {
   return [
     { $match: buildHistoryMatch(query) },
-    ...(query.sort === 'severity' ? [{ $addFields: { _rank: rank } }] : []),
+    ...historyOrder(query),
+    { $limit: limit },
+    HISTORY_PROJECTION,
+  ];
+}
+
+export function buildHistoryPipeline(query: HistoryQuery): MongoStage[] {
+  return [
+    { $match: buildHistoryMatch(query) },
     {
       $facet: {
         items: [
-          { $sort: sort },
+          ...historyOrder(query),
           { $skip: (query.page - 1) * query.pageSize },
           { $limit: query.pageSize },
-          {
-            $project: {
-              _id: 1,
-              at: 1,
-              domain: 1,
-              state: 1,
-              reason: { $ifNull: ['$reason', null] },
-              message: 1,
-              severity: 1,
-            },
-          },
+          HISTORY_PROJECTION,
         ],
         total: [{ $count: 'n' }],
         domain: facet('$domain'),

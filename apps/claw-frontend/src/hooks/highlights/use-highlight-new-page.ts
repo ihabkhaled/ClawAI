@@ -34,6 +34,8 @@ export function useHighlightNewPage(): UseHighlightNewPageResult {
     fileSourceEnabled: limits?.fileSourceEnabled,
     maxUploadBytes: limits?.maxUploadBytes,
     maxSourceSeconds: limits?.maxSourceSeconds,
+    maxSourceHeight: limits?.maxSourceHeight,
+    maxSourcePixels: limits?.maxSourcePixels,
   });
   const models = useHighlightModelStep(
     wizardForm.form.models,

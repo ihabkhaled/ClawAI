@@ -3,6 +3,7 @@ import {
   extractIsLikelyRealThreat,
   toAlertRecordInput,
   toAlertSummary,
+  toEventAlertInput,
 } from '../alert-record-mapper.utility';
 import type {
   WatchdogAlertRecordDocument,
@@ -94,5 +95,23 @@ describe('toAlertSummary', () => {
       acknowledgedByUserId: null,
       createdAt: document.createdAt,
     });
+  });
+});
+
+describe('toEventAlertInput kind', () => {
+  const event = {
+    id: 'e1',
+    domain: 'log' as const,
+    severity: 'suspicious' as const,
+    source: '203.0.113.7',
+    detectedAt: '2026-12-01T00:00:00.000Z',
+    summary: 's',
+  };
+
+  it('keeps the detector kind for the verdict, and none when the event has none', () => {
+    expect(toEventAlertInput({ ...event, rawEvidence: { kind: 'attack-signature' } })?.kind).toBe(
+      'attack-signature',
+    );
+    expect(toEventAlertInput({ ...event, rawEvidence: {} })).not.toHaveProperty('kind');
   });
 });

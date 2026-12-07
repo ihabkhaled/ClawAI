@@ -136,6 +136,11 @@ export type HighlightPolicyAddedSettings = {
   freeUploadSharePercent?: number;
   /** Hours the uploaded file of an unsuccessful job is kept for a retry. Default 24; 0 keeps none. */
   failedUploadRetentionHours?: number;
+  /**
+   * Hours an unfinished upload that holds at least one part waits for the rest after its last part.
+   * Default 24. An empty upload and a checked file keep their own shorter windows.
+   */
+  partialUploadRetentionHours?: number;
   /** Uploads a user may always start in a UTC day, whatever the plan's jobs. Default 5. */
   uploadsPerDayFloor?: number;
   /** YouTube channels one user may have connected. Default 5. */

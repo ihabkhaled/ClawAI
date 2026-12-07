@@ -5,4 +5,7 @@ export enum WatchdogFilterField {
   SOURCE = 'source',
   KIND = 'kind',
   STATE = 'state',
+  VERDICT = 'verdict',
+  STATUS = 'status',
+  OUTCOME = 'outcome',
 }

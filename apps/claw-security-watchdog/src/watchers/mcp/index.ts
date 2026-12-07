@@ -76,6 +76,7 @@ function findingToWatchdogEvent(finding: McpDetectorFinding): WatchdogEvent {
     detectedAt: new Date().toISOString(),
     summary: finding.summary,
     rawEvidence: {
+      kind: finding.kind,
       detectorKind: finding.kind,
       detectorSource: finding.source,
       evidence: finding.evidence,

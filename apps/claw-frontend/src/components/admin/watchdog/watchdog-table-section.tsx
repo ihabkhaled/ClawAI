@@ -1,15 +1,17 @@
 import { AlertTriangle, SearchX } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { WatchdogExportControls } from '@/components/admin/watchdog/watchdog-export-controls';
 import { WatchdogTablePager } from '@/components/admin/watchdog/watchdog-table-pager';
 import { WatchdogTableToolbar } from '@/components/admin/watchdog/watchdog-table-toolbar';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Button } from '@/components/ui/button';
+import { WATCHDOG_TABLE_EXPORT_FORMATS } from '@/constants/watchdog-explorer.constants';
 import type { WatchdogTableSectionProps } from '@/types/watchdog-explorer.types';
 
 /**
- * Toolbar + loading / error / empty / table + pager, shared by both explorer tables. While a new page
+ * Toolbar + loading / error / empty / table + pager, shared by every watchdog list. While a new page
  * loads the previous rows stay (`isFetching`, not `isLoading`) so paging never flashes.
  */
 export function WatchdogTableSection({
@@ -18,16 +20,22 @@ export function WatchdogTableSection({
   view,
   t,
   children,
+  loadingLabel,
+  failedTitle,
+  emptyTitle,
+  emptyDescription,
 }: WatchdogTableSectionProps): ReactElement {
   let body: ReactElement;
   if (view.isLoading) {
-    body = <LoadingSpinner label={t('adminWatchdog.explorer.table.loading')} />;
+    body = <LoadingSpinner label={loadingLabel ?? t('adminWatchdog.explorer.table.loading')} />;
   } else if (view.isError && view.rows.length === 0) {
     body = (
       <EmptyState
         icon={AlertTriangle}
         title={
-          view.error === null ? t('adminWatchdog.explorer.table.failed') : t(view.error.messageKey)
+          view.error === null
+            ? (failedTitle ?? t('adminWatchdog.explorer.table.failed'))
+            : t(view.error.messageKey)
         }
         description={
           view.error === null
@@ -45,11 +53,12 @@ export function WatchdogTableSection({
     body = (
       <EmptyState
         icon={SearchX}
-        title={t(
+        title={
           view.controls.hasActiveFilters
-            ? 'adminWatchdog.explorer.table.emptyFiltered'
-            : 'adminWatchdog.explorer.table.empty',
-        )}
+            ? t('adminWatchdog.explorer.table.emptyFiltered')
+            : (emptyTitle ?? t('adminWatchdog.explorer.table.empty'))
+        }
+        description={view.controls.hasActiveFilters ? undefined : emptyDescription}
       />
     );
   } else {
@@ -57,11 +66,18 @@ export function WatchdogTableSection({
   }
   return (
     <div className="flex flex-col gap-3" data-testid={`watchdog-table-${view.kind}`}>
-      <div>
-        <h3 className="text-base font-semibold">{title}</h3>
-        {description === undefined ? null : (
-          <p className="text-muted-foreground text-sm">{description}</p>
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {description === undefined ? null : (
+            <p className="text-muted-foreground text-sm">{description}</p>
+          )}
+        </div>
+        <WatchdogExportControls
+          exporter={view.exporter}
+          formats={WATCHDOG_TABLE_EXPORT_FORMATS}
+          t={t}
+        />
       </div>
       <WatchdogTableToolbar view={view} t={t} />
       {body}

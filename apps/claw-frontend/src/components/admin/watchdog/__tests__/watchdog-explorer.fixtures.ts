@@ -6,6 +6,7 @@ import { WatchdogTableKind } from '@/enums/watchdog-table-kind.enum';
 import type {
   WatchdogEvent,
   WatchdogEventsView,
+  WatchdogExportController,
   WatchdogHistoryItem,
   WatchdogInsights,
   WatchdogInsightsView,
@@ -27,6 +28,7 @@ export function makeControls(
     onSearchText: vi.fn(),
     toggleFilter: vi.fn(),
     setRange: vi.fn(),
+    setAcknowledged: vi.fn(),
     setSort: vi.fn(),
     setPage: vi.fn(),
     setPageSize: vi.fn(),
@@ -34,6 +36,12 @@ export function makeControls(
     hasActiveFilters: false,
     ...overrides,
   };
+}
+
+export function makeExporter(
+  overrides: Partial<WatchdogExportController> = {},
+): WatchdogExportController {
+  return { isExporting: false, isTruncated: false, download: vi.fn(), ...overrides };
 }
 
 export const sampleEvent: WatchdogEvent = {
@@ -44,6 +52,7 @@ export const sampleEvent: WatchdogEvent = {
   kind: 'fail2ban-ban',
   severity: 'low',
   summary: 'fail2ban banned 1.2.3.4 in jail claw-nginx-scan',
+  verdict: 'attack',
   evidence: { jail: 'claw-nginx-scan', note: '<script>alert(1)</script>' },
 };
 
@@ -79,6 +88,7 @@ function baseView<T>(rows: T[], kind: WatchdogTableKind): WatchdogTableView<T> {
     isError: false,
     error: null,
     retry: vi.fn(),
+    exporter: makeExporter(),
   };
 }
 

@@ -64,6 +64,7 @@ describe('db-redis-mongo watcher start()/stop()', () => {
     expect(emitted).toContainEqual(
       expect.objectContaining({ domain: 'db-redis', severity: 'confirmed-threat', id: 'fixed-id' }),
     );
+    expect(emitted.map((event) => event.rawEvidence['kind'])).toContain('internet-exposed');
   });
 
   it('stop() prevents further polling', async () => {

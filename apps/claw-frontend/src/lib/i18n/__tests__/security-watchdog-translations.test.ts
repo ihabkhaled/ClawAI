@@ -53,6 +53,12 @@ describe('security-watchdog translations', () => {
         'admin.explorer.col.status',
         'admin.explorer.facet.source',
         'admin.explorer.table.pagination',
+        // Same word as English in some of these languages.
+        'admin.pages.verdict.incident',
+        'admin.pages.nav.actions',
+        'admin.pages.facet.verdict',
+        'admin.pages.nav.alerts',
+        'admin.pages.alerts.occurrences',
       ]);
       const copied = Object.entries(flat)
         .filter(([key, value]) => !technicalKeys.has(key) && value === english[key])

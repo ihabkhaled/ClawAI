@@ -33,6 +33,7 @@ export function useWatchdogTableControls(
         page: 1,
       }),
     setRange: (range) => patch({ ...range, page: 1 }),
+    setAcknowledged: (acknowledged) => patch({ acknowledged, page: 1 }),
     setSort: (sort) =>
       patch({
         sort,

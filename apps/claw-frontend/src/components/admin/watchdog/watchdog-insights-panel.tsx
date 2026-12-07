@@ -1,7 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import { WatchdogInsightsChart } from '@/components/admin/watchdog/watchdog-insights-chart';
+import { WatchdogInsightsChartLazy } from '@/components/admin/watchdog/watchdog-insights-chart.lazy';
 import { WatchdogSeverityPill } from '@/components/admin/watchdog/watchdog-severity-pill';
 import { WatchdogTopList } from '@/components/admin/watchdog/watchdog-top-list';
 import { EmptyState } from '@/components/common/empty-state';
@@ -62,21 +62,21 @@ export function WatchdogInsightsPanel({ insights, t }: WatchdogInsightsPanelProp
           ))}
         </ul>
         <div>
-          <h4 className="mb-1 text-sm font-semibold">
+          <h3 className="mb-1 text-sm font-semibold">
             {t('adminWatchdog.explorer.insights.timeline')}
-          </h4>
+          </h3>
           {data.timeline.length === 0 ? (
             <p className="text-muted-foreground text-sm">
               {t('adminWatchdog.explorer.insights.noData')}
             </p>
           ) : (
-            <WatchdogInsightsChart data={data} t={t} />
+            <WatchdogInsightsChartLazy data={data} t={t} />
           )}
         </div>
         <div>
-          <h4 className="mb-1 text-sm font-semibold">
+          <h3 className="mb-1 text-sm font-semibold">
             {t('adminWatchdog.explorer.insights.anomalies')}
-          </h4>
+          </h3>
           {data.anomalies.length === 0 ? (
             <p className="text-muted-foreground text-sm">
               {t('adminWatchdog.explorer.insights.noAnomalies')}
@@ -127,7 +127,7 @@ export function WatchdogInsightsPanel({ insights, t }: WatchdogInsightsPanelProp
     <div className="flex flex-col gap-3" data-testid="watchdog-insights">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-semibold">{t('adminWatchdog.explorer.insights.title')}</h3>
+          <h2 className="text-lg font-semibold">{t('adminWatchdog.explorer.insights.title')}</h2>
           <p className="text-muted-foreground text-sm">
             {t('adminWatchdog.explorer.insights.description')}
           </p>

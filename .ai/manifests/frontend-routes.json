@@ -417,6 +417,31 @@
       "route": "/admin/security/sign-up"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/actions/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/actions"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/alerts/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/alerts"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/events/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/events"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/heartbeats/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/heartbeats"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/insights/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/insights"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/page.tsx",
       "kind": "page",
       "route": "/admin/security/watchdog"

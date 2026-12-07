@@ -9,15 +9,11 @@ import {
   HIGHLIGHT_UPLOAD_POLLS_PER_WINDOW,
   HIGHLIGHT_UPLOAD_SCAN_WINDOW_BYTES,
   HIGHLIGHT_UPLOAD_SCAN_WINDOW_STEP_BYTES,
-  HIGHLIGHT_UPLOAD_SESSION_KEY,
   HIGHLIGHT_UPLOAD_SINGLE_SCAN_MAX_BYTES,
 } from '@/constants/highlight-upload.constants';
 import type { TranslateFunction } from '@/types';
 import { formatBytes } from '@/utilities/format-bytes.utility';
-import {
-  highlightErrorCodeOf,
-  highlightRequestErrorMessage,
-} from '@/utilities/highlight-format.utility';
+import { highlightRequestErrorMessage } from '@/utilities/highlight-format.utility';
 
 /** `mp4` from `Holiday.MP4`; null when the name has no extension this feature takes. */
 export function highlightUploadExtension(fileName: string): string | null {
@@ -68,15 +64,6 @@ export function highlightUploadErrorMessage(
   return highlightRequestErrorMessage({ code }, t, 'highlights.upload.errors.failed');
 }
 
-/** The message of a failed call: a network error has no code and means the connection dropped. */
-export function highlightUploadErrorFromCall(
-  error: unknown,
-  t: TranslateFunction,
-  maxSeconds: number | null,
-): string {
-  return highlightUploadErrorMessage(highlightErrorCodeOf(error), t, maxSeconds);
-}
-
 /** A code that ends the upload for good: the file will never pass, so a retry is pointless. */
 export function isHighlightUploadRefusal(code: string | null): boolean {
   return (
@@ -88,24 +75,4 @@ export function isHighlightUploadRefusal(code: string | null): boolean {
     code === HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE ||
     code === HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED
   );
-}
-
-export function readHighlightUploadSession(): string | null {
-  try {
-    return window.sessionStorage.getItem(HIGHLIGHT_UPLOAD_SESSION_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function writeHighlightUploadSession(uploadId: string | null): void {
-  try {
-    if (uploadId === null) {
-      window.sessionStorage.removeItem(HIGHLIGHT_UPLOAD_SESSION_KEY);
-    } else {
-      window.sessionStorage.setItem(HIGHLIGHT_UPLOAD_SESSION_KEY, uploadId);
-    }
-  } catch {
-    // Private windows may refuse storage: a reload then simply cannot cancel the old upload.
-  }
 }

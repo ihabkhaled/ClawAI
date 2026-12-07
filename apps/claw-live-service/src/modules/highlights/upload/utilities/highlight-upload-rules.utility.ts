@@ -6,8 +6,12 @@ import {
   type HighlightPolicyAddedSettings,
 } from '@claw/shared-types';
 
-import { HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR } from '../../contracts/constants/highlight-policy.constants';
+import {
+  HIGHLIGHT_DEFAULT_PARTIAL_UPLOAD_RETENTION_HOURS,
+  HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR,
+} from '../../contracts/constants/highlight-policy.constants';
 import type { HighlightMediaFileInfo } from '../../contracts/types/highlight-media.types';
+import type { HighlightPartialUploadPolicyFacts } from '../../contracts/types/highlight-upload.types';
 import {
   HIGHLIGHT_UPLOAD_CHUNK_BYTES,
   HIGHLIGHT_UPLOAD_EXTENSIONS,
@@ -18,6 +22,13 @@ import {
   HIGHLIGHT_UPLOADS_PER_JOB_FACTOR,
 } from '../constants/highlight-upload.constants';
 import type { HighlightUploadVerdict } from '../types/highlight-upload.types';
+
+/** Hours a partly received upload waits for the rest; an unreadable policy means the default. */
+export function highlightPartialUploadHours(
+  config: HighlightPartialUploadPolicyFacts | null,
+): number {
+  return config?.partialUploadRetentionHours ?? HIGHLIGHT_DEFAULT_PARTIAL_UPLOAD_RETENTION_HOURS;
+}
 
 /** Uploads one user may start in a UTC day: three per job of the plan, never below the floor. */
 export function highlightUploadDailyCap(

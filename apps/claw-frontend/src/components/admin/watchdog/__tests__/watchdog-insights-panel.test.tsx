@@ -11,10 +11,11 @@ import { echoT, makeInsightsView } from './watchdog-explorer.fixtures';
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 describe('WatchdogInsightsPanel', () => {
-  it('shows totals, a described chart with one bar per bucket, and the anomaly badge', () => {
+  it('shows totals, a described chart with one bar per bucket, and the anomaly badge', async () => {
     render(<WatchdogInsightsPanel insights={makeInsightsView()} t={echoT} />);
     expect(screen.getByTestId('watchdog-insights-total')).toHaveTextContent('4');
-    expect(screen.getByTestId('watchdog-insights-chart')).toHaveAttribute(
+    // The chart is a lazy chunk, so it arrives after the numbers.
+    expect(await screen.findByTestId('watchdog-insights-chart')).toHaveAttribute(
       'aria-label',
       'adminWatchdog.explorer.insights.chartLabel|4|2',
     );

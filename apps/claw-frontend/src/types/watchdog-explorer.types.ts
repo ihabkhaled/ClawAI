@@ -1,18 +1,22 @@
 import type { ReactNode } from 'react';
 
+import type { WatchdogAcknowledgedFilter } from '@/enums/watchdog-acknowledged-filter.enum';
 import type { WatchdogExplorerSeverity } from '@/enums/watchdog-explorer-severity.enum';
+import type { WatchdogExportDataset } from '@/enums/watchdog-export-dataset.enum';
+import type { WatchdogExportFormat } from '@/enums/watchdog-export-format.enum';
 import type { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
 import type { WatchdogHeartbeatView } from '@/enums/watchdog-heartbeat-view.enum';
 import type { WatchdogInsightsWindow } from '@/enums/watchdog-insights-window.enum';
 import type { WatchdogSortField } from '@/enums/watchdog-sort-field.enum';
 import type { WatchdogSortOrder } from '@/enums/watchdog-sort-order.enum';
 import type { WatchdogTableKind } from '@/enums/watchdog-table-kind.enum';
+import type { WatchdogVerdict } from '@/enums/watchdog-verdict.enum';
 
 import type { TranslateFunction } from './i18n.types';
 import type {
-  UseAdminWatchdogActionsResult,
-  UseAdminWatchdogAlertsResult,
   UseAdminWatchdogHeartbeatsResult,
+  WatchdogAction,
+  WatchdogAlert,
   WatchdogHeartbeatRow,
   WatchdogLoadError,
 } from './security-watchdog.types';
@@ -33,6 +37,7 @@ export type WatchdogEvent = {
   rawSeverity?: string | null;
   summary: string;
   evidence: unknown;
+  verdict?: string | null;
 };
 
 /** One row of `GET /admin/watchdog/heartbeats/history`. */
@@ -58,6 +63,7 @@ export type WatchdogListPage<T> = {
 export type WatchdogTableState = {
   q: string;
   filters: Record<WatchdogFilterField, string[]>;
+  acknowledged: WatchdogAcknowledgedFilter;
   from: string;
   to: string;
   sort: WatchdogSortField;
@@ -103,11 +109,36 @@ export type WatchdogTableControls = {
   onSearchText: (value: string) => void;
   toggleFilter: (field: WatchdogFilterField, value: string) => void;
   setRange: (range: { from?: string; to?: string }) => void;
+  setAcknowledged: (value: WatchdogAcknowledgedFilter) => void;
   setSort: (field: WatchdogSortField) => void;
   setPage: (page: number) => void;
   setPageSize: (pageSize: number) => void;
   clear: () => void;
   hasActiveFilters: boolean;
+};
+
+export type WatchdogExportController = {
+  isExporting: boolean;
+  /** The last file came back cut short (`X-Watchdog-Export-Truncated: true`). */
+  isTruncated: boolean;
+  download: (format: WatchdogExportFormat) => void;
+};
+
+export type WatchdogExportFile = { blob: Blob; filename: string; truncated: boolean };
+
+export type WatchdogExportRequest = {
+  dataset: WatchdogExportDataset;
+  /** Read at click time, so "last 24 hours" is measured from the click. */
+  getFilters: () => Readonly<Record<string, WatchdogQueryValue>>;
+};
+
+export type WatchdogListTableOptions<T> = {
+  kind: WatchdogTableKind;
+  dataset: WatchdogExportDataset;
+  queryKeyOf: (query: Record<string, WatchdogQueryValue>) => readonly unknown[];
+  fetchPage: (query: Record<string, WatchdogQueryValue>) => Promise<WatchdogListPage<T>>;
+  /** False while the view is not on screen, so its data is not fetched. */
+  enabled?: boolean;
 };
 
 export type WatchdogTableView<T> = {
@@ -125,6 +156,7 @@ export type WatchdogTableView<T> = {
   isError: boolean;
   error: WatchdogLoadError | null;
   retry: () => void;
+  exporter: WatchdogExportController;
 };
 
 export type WatchdogInsightsView = {
@@ -148,12 +180,19 @@ export type WatchdogEventsView = WatchdogTableView<WatchdogEvent> & {
   toggleExpanded: (id: string) => void;
 };
 
-export type WatchdogExplorerController = {
-  heartbeatView: WatchdogHeartbeatViewState;
-  history: WatchdogTableView<WatchdogHistoryItem>;
-  events: WatchdogEventsView;
-  insights: WatchdogInsightsView;
+export type WatchdogAlertAckController = {
+  acknowledgingId: string | null;
+  onAcknowledge: (id: string) => void;
 };
+
+export type WatchdogAlertsView = WatchdogTableView<WatchdogAlert> &
+  WatchdogAlertAckController & {
+    expandedId: string | null;
+    toggleExpanded: (id: string) => void;
+    canAcknowledge: boolean;
+  };
+
+export type WatchdogActionsView = WatchdogTableView<WatchdogAction>;
 
 export type WatchdogTableSectionProps = {
   title: string;
@@ -161,6 +200,10 @@ export type WatchdogTableSectionProps = {
   view: WatchdogTableView<unknown>;
   t: TranslateFunction;
   children: ReactNode;
+  loadingLabel?: string;
+  failedTitle?: string;
+  emptyTitle?: string;
+  emptyDescription?: string;
 };
 
 export type WatchdogTableToolbarProps = {
@@ -227,13 +270,49 @@ export type WatchdogTopListProps = {
   t: TranslateFunction;
 };
 
-export type UseAdminSecurityWatchdogPageResult = {
+export type WatchdogVerdictCount = { verdict: WatchdogVerdict; count: number; href: string };
+
+export type WatchdogOverviewController = {
   t: TranslateFunction;
-  canAcknowledge: boolean;
-  alerts: UseAdminWatchdogAlertsResult;
+  /** True while an old one-page link is being sent to its new route. */
+  isRedirecting: boolean;
   heartbeats: UseAdminWatchdogHeartbeatsResult;
-  actions: UseAdminWatchdogActionsResult;
-  explorer: WatchdogExplorerController;
+  openAlerts: { count: number | null; isError: boolean; retry: () => void };
+  verdicts: {
+    items: WatchdogVerdictCount[];
+    isLoading: boolean;
+    isError: boolean;
+    error: WatchdogLoadError | null;
+    retry: () => void;
+  };
+  report: WatchdogExportController & {
+    window: WatchdogInsightsWindow;
+    setWindow: (window: WatchdogInsightsWindow) => void;
+  };
+};
+
+export type WatchdogNavTab = { href: string; label: string; isCurrent: boolean };
+
+export type WatchdogNavTabsProps = { tabs: readonly WatchdogNavTab[]; label: string };
+
+export type WatchdogExportControlsProps = {
+  exporter: WatchdogExportController;
+  formats: readonly WatchdogExportFormat[];
+  t: TranslateFunction;
+};
+
+export type WatchdogVerdictPillProps = {
+  verdict: string | null | undefined;
+  t: TranslateFunction;
+};
+
+export type WatchdogAlertsListProps = { view: WatchdogAlertsView; t: TranslateFunction };
+
+export type WatchdogActionsListProps = { view: WatchdogActionsView; t: TranslateFunction };
+
+export type WatchdogOverviewSectionProps = {
+  overview: WatchdogOverviewController;
+  t: TranslateFunction;
 };
 
 export type WatchdogUrlParams = {

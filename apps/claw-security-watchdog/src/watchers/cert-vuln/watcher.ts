@@ -52,6 +52,12 @@ export async function defaultCertVulnWatcherDeps(
   };
 }
 
+/** `daysRemaining` is NaN when the certificate could not be read at all. */
+function certEventKind(daysRemaining: number): string {
+  if (Number.isNaN(daysRemaining)) return 'tls-cert-unreadable';
+  return daysRemaining < 0 ? 'tls-cert-expired' : 'tls-cert-expiring-soon';
+}
+
 /**
  * Runs TLS-expiry checks for every configured domain and emits a `cert`
  * event per domain that is at or past a warning threshold (30/14/3 days, or
@@ -70,6 +76,7 @@ export async function runCertCheck(deps: CertVulnWatcherDeps): Promise<void> {
       detectedAt: deps.now().toISOString(),
       summary: assessment.summary,
       rawEvidence: {
+        kind: certEventKind(assessment.daysRemaining),
         domain: check.domain,
         expiresAt: check.expiresAt === null ? null : check.expiresAt.toISOString(),
         checkedAt: check.checkedAt.toISOString(),
@@ -111,6 +118,7 @@ export async function runVulnScan(deps: CertVulnWatcherDeps): Promise<void> {
           ? `${finding.summary} — correlates with recent suspicious activity on ${finding.service}; may be actively exploited`
           : finding.summary,
       rawEvidence: {
+        kind: 'new-vulnerability',
         key: finding.key,
         advisoryId: finding.advisoryId,
         packageName: finding.packageName,

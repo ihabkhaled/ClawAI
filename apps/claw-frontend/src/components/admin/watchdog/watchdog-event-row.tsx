@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { WatchdogSeverityPill } from '@/components/admin/watchdog/watchdog-severity-pill';
+import { WatchdogVerdictPill } from '@/components/admin/watchdog/watchdog-verdict-pill';
 import { Button } from '@/components/ui/button';
 import {
   WATCHDOG_EVIDENCE_MAX_CHARS,
@@ -14,7 +15,7 @@ import {
   translateWatchdogValue,
 } from '@/utilities/watchdog-explorer-format.utility';
 
-/** One event: six cells and, when expanded, its evidence as plain text (never markup, cut to a fixed length). */
+/** One event: seven cells and, when expanded, its evidence as plain text (never markup, cut to a fixed length). */
 export function WatchdogEventRow({
   event,
   isExpanded,
@@ -33,6 +34,9 @@ export function WatchdogEventRow({
         </td>
         <td className={cell} data-label={t('adminWatchdog.explorer.col.severity')}>
           <WatchdogSeverityPill severity={event.severity} t={t} />
+        </td>
+        <td className={cell} data-label={t('adminWatchdog.pages.facet.verdict')}>
+          <WatchdogVerdictPill verdict={event.verdict} t={t} />
         </td>
         <td className={cell} data-label={t('adminWatchdog.explorer.col.domain')}>
           {translateWatchdogValue(t, 'adminWatchdog.heartbeats.domains', event.domain)}
@@ -77,7 +81,7 @@ export function WatchdogEventRow({
       </tr>
       {isExpanded ? (
         <tr className={WATCHDOG_TABLE_CLASSES.detailRow} data-testid="watchdog-event-evidence">
-          <td colSpan={6} className={WATCHDOG_TABLE_CLASSES.detailCell} id={panelId}>
+          <td colSpan={7} className={WATCHDOG_TABLE_CLASSES.detailCell} id={panelId}>
             <p className="text-muted-foreground mb-1 text-xs font-semibold">
               {t('adminWatchdog.explorer.table.evidence')}
             </p>

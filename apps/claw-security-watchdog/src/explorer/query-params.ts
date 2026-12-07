@@ -1,6 +1,13 @@
 import { HttpError } from '../alerting/http/http-error';
+import { parseSearchTerms } from './search-query';
 import { SEVERITY_CLASSES, type SeverityClass } from './severity.constants';
+import { VERDICTS, type Verdict } from './verdict.constants';
 import type {
+  AcknowledgedFilter,
+  ActionOutcome,
+  ActionsQuery,
+  AlertSortField,
+  AlertsQuery,
   EventsQuery,
   EventSortField,
   HeartbeatState,
@@ -9,6 +16,7 @@ import type {
   InsightsWindow,
   SortOrder,
 } from './explorer.types';
+import type { AlertSeverity, AlertStatus } from '../alerting/types/alerting.types';
 
 export const MAX_QUERY_LENGTH = 200;
 export const MAX_PAGE_SIZE = 100;
@@ -22,6 +30,18 @@ const HISTORY_SORTS: readonly HistorySortField[] = ['at', 'domain', 'severity'];
 const STATES: readonly HeartbeatState[] = ['active', 'idle', 'silenced'];
 const WINDOWS: readonly InsightsWindow[] = ['24h', '7d', '30d'];
 const CATEGORIES = ['threat', 'monitoring-gap'] as const;
+const ALERT_SEVERITIES: readonly AlertSeverity[] = ['high', 'low'];
+const ALERT_STATUSES: readonly AlertStatus[] = [
+  'pending',
+  'emailed',
+  'digesting',
+  'digested',
+  'stored',
+  'email-failed',
+];
+const ALERT_SORTS: readonly AlertSortField[] = ['createdAt', 'severity', 'lastSeenAt'];
+const ACKNOWLEDGED: readonly AcknowledgedFilter[] = ['false', 'true', 'all'];
+const ACTION_OUTCOMES: readonly ActionOutcome[] = ['SIMULATED', 'SUCCEEDED', 'FAILED'];
 /** Domains, sources (IPs, names) and kinds: a conservative token alphabet, no regex or operator characters. */
 const TOKEN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@-]*$/;
 /** Characters of an ISO date or date-time only; the value is then parsed by `Date.parse`. */
@@ -64,16 +84,25 @@ function parseCsv(params: URLSearchParams, name: string): string[] {
   return [...new Set(parts)];
 }
 
-function parseSeverityList(params: URLSearchParams): SeverityClass[] {
-  const values = parseCsv(params, 'severity');
-  return values.map((value) => {
-    const found = SEVERITY_CLASSES.find((name) => name === value);
+function parseEnumList<TValue extends string>(
+  params: URLSearchParams,
+  name: string,
+  allowed: readonly TValue[],
+): TValue[] {
+  return parseCsv(params, name).map((value) => {
+    const found = allowed.find((candidate) => candidate === value);
     if (found === undefined) {
-      throw bad('INVALID_QUERY', `severity must be one or more of: ${SEVERITY_CLASSES.join(', ')}`);
+      throw bad('INVALID_QUERY', `${name} must be one or more of: ${allowed.join(', ')}`);
     }
     return found;
   });
 }
+
+const parseSeverityList = (params: URLSearchParams): SeverityClass[] =>
+  parseEnumList(params, 'severity', SEVERITY_CLASSES);
+
+const parseVerdictList = (params: URLSearchParams): Verdict[] =>
+  parseEnumList(params, 'verdict', VERDICTS);
 
 function parseToken(params: URLSearchParams, name: string): string | null {
   const raw = params.get(name);
@@ -95,6 +124,7 @@ export function parseSearchText(params: URLSearchParams): string | null {
   if (cleaned.length > MAX_QUERY_LENGTH) {
     throw bad('INVALID_QUERY', `q must be at most ${MAX_QUERY_LENGTH} characters`);
   }
+  parseSearchTerms(cleaned); // refuses more than the allowed number of terms.
   return cleaned;
 }
 
@@ -108,7 +138,7 @@ function parseDate(params: URLSearchParams, name: string): Date | null {
   return parsed;
 }
 
-function parseRange(params: URLSearchParams): { from: Date | null; to: Date | null } {
+export function parseRange(params: URLSearchParams): { from: Date | null; to: Date | null } {
   const from = parseDate(params, 'from');
   const to = parseDate(params, 'to');
   if (from !== null && to !== null && from.getTime() > to.getTime()) {
@@ -154,6 +184,7 @@ export function parseEventsQuery(params: URLSearchParams): EventsQuery {
   return {
     q: parseSearchText(params),
     severity: parseSeverityList(params),
+    verdict: parseVerdictList(params),
     domain: parseCsv(params, 'domain'),
     source: parseToken(params, 'source'),
     kind: parseToken(params, 'kind'),
@@ -178,6 +209,32 @@ export function parseHistoryQuery(params: URLSearchParams): HistoryQuery {
     from,
     to,
     sort: pick(params, 'sort', HISTORY_SORTS, 'at'),
+    ...parsePaging(params),
+  };
+}
+
+export function parseAlertsQuery(params: URLSearchParams): AlertsQuery {
+  const raw = params.get('acknowledged');
+  return {
+    q: parseSearchText(params),
+    severity: parseEnumList(params, 'severity', ALERT_SEVERITIES),
+    status: parseEnumList(params, 'status', ALERT_STATUSES),
+    domain: parseCsv(params, 'domain'),
+    verdict: parseVerdictList(params),
+    acknowledged:
+      raw === null || raw === '' ? 'false' : pick(params, 'acknowledged', ACKNOWLEDGED, 'false'),
+    ...parseRange(params),
+    sort: pick(params, 'sort', ALERT_SORTS, 'createdAt'),
+    ...parsePaging(params),
+  };
+}
+
+export function parseActionsQuery(params: URLSearchParams): ActionsQuery {
+  return {
+    q: parseSearchText(params),
+    domain: parseCsv(params, 'domain'),
+    outcome: parseEnumList(params, 'outcome', ACTION_OUTCOMES),
+    ...parseRange(params),
     ...parsePaging(params),
   };
 }

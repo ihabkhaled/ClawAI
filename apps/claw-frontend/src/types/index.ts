@@ -351,6 +351,7 @@ export type {
 } from './service-status-component.types';
 export type {
   ApiRequestConfig,
+  ApiDownloadResponse,
   ApiResponse,
   ApiError,
   ApiClientRequestOptions,

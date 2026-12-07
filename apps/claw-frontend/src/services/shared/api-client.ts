@@ -5,8 +5,14 @@ import {
 import { RETRY_AFTER_HEADER } from '@/constants/rate-limit.constants';
 import { ApiErrorCode } from '@/enums/api-error-code.enum';
 import { httpClient } from '@/lib/http-client';
-import type { ApiClientDeleteOptions, ApiClientRequestOptions, ApiResponse } from '@/types';
+import type {
+  ApiClientDeleteOptions,
+  ApiClientRequestOptions,
+  ApiDownloadResponse,
+  ApiResponse,
+} from '@/types';
 import { parseRetryAfterSeconds } from '@/utilities/rate-limit.utility';
+import { toTextHeaders } from '@/utilities/response-headers.utility';
 
 export class ApiClientError extends Error {
   status: number;
@@ -88,6 +94,20 @@ export const apiClient = {
     try {
       const response = await httpClient.get<Blob>(path, { responseType: 'blob' });
       return { data: response.data, status: response.status };
+    } catch (error) {
+      throw toApiClientError(error);
+    }
+  },
+
+  /** A GET whose answer is a file, with the response headers (its name, "was it cut short"). */
+  async getDownload(path: string): Promise<ApiDownloadResponse> {
+    try {
+      const response = await httpClient.get<Blob>(path, { responseType: 'blob' });
+      return {
+        data: response.data,
+        status: response.status,
+        headers: toTextHeaders(response.headers),
+      };
     } catch (error) {
       throw toApiClientError(error);
     }

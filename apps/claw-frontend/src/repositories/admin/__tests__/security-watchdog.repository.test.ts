@@ -1,35 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { WatchdogExportDataset } from '@/enums/watchdog-export-dataset.enum';
+import { WatchdogExportFormat } from '@/enums/watchdog-export-format.enum';
 import { WatchdogInsightsWindow } from '@/enums/watchdog-insights-window.enum';
 import {
   acknowledgeWatchdogAlert,
   getWatchdogInsights,
   listWatchdogEvents,
   listWatchdogHeartbeatHistory,
-  listWatchdogActions,
-  listWatchdogAlerts,
   listWatchdogHeartbeats,
+  downloadWatchdogExport,
+  searchWatchdogActions,
+  searchWatchdogAlerts,
 } from '@/repositories/admin/security-watchdog.repository';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
+const mockGetDownload = vi.fn();
 
 vi.mock('@/services/shared/api-client', () => ({
   apiClient: {
     get: (...args: unknown[]) => mockGet(...args),
     post: (...args: unknown[]) => mockPost(...args),
+    getDownload: (...args: unknown[]) => mockGetDownload(...args),
   },
 }));
 
 describe('security-watchdog repository', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it('lists alerts with the requested limit', async () => {
-    mockGet.mockResolvedValue({ data: [] });
-    await listWatchdogAlerts(100);
-    expect(mockGet).toHaveBeenCalledWith('/admin/watchdog/alerts?limit=100');
   });
 
   it('acknowledges an alert at its encoded path', async () => {
@@ -45,37 +44,89 @@ describe('security-watchdog repository', () => {
     expect(mockGet).toHaveBeenCalledWith('/admin/watchdog/heartbeats');
   });
 
-  it('lists actions with the default limit when none is given', async () => {
-    mockGet.mockResolvedValue({ data: [] });
-    await listWatchdogActions({});
-    expect(mockGet).toHaveBeenCalledWith('/admin/watchdog/actions?limit=50');
-  });
-
-  it('lists actions with a given limit', async () => {
-    mockGet.mockResolvedValue({ data: [] });
-    await listWatchdogActions({ limit: 10 });
-    expect(mockGet).toHaveBeenCalledWith('/admin/watchdog/actions?limit=10');
-  });
-
-  it('translates the service words to the page enums, for alerts, heartbeats and actions', async () => {
-    mockGet.mockResolvedValueOnce({
-      data: [
-        { id: 'a', domain: 'db-postgres', severity: 'high', explanation: 'x', createdAt: 't' },
-      ],
+  it('searches alerts and translates the service words to the page enums', async () => {
+    mockGet.mockResolvedValue({
+      data: {
+        items: [{ id: 'a', domain: 'db-postgres', severity: 'high', status: 'Stored' }],
+        total: 7,
+        page: 1,
+        pageSize: 25,
+        totalPages: 1,
+        facets: { verdict: [{ value: 'attack', count: 7 }] },
+      },
     });
+    const page = await searchWatchdogAlerts({
+      q: '-noise',
+      severity: ['high', 'low'],
+      acknowledged: 'all',
+    });
+    expect(mockGet).toHaveBeenCalledWith(
+      '/admin/watchdog/alerts/search?q=-noise&severity=high%2Clow&acknowledged=all',
+    );
+    expect(page.items).toMatchObject([
+      { domain: 'DB_POSTGRES', severity: 'HIGH', status: 'stored' },
+    ]);
+    expect(page.total).toBe(7);
+    expect(page.facets.verdict).toEqual([{ value: 'attack', count: 7 }]);
+    expect(page.facets.status).toEqual([]);
+  });
+
+  it('searches actions and translates heartbeats', async () => {
+    mockGet.mockResolvedValueOnce({ data: { items: [{ id: 'x', domain: 'nginx' }] } });
+    const page = await searchWatchdogActions({ outcome: ['FAILED'], page: 2 });
+    expect(mockGet).toHaveBeenCalledWith('/admin/watchdog/actions/search?outcome=FAILED&page=2');
+    expect(page.items).toMatchObject([{ domain: 'NGINX' }]);
     mockGet.mockResolvedValueOnce({
       data: [{ domain: 'log', state: 'idle', reason: 'feed-not-wired', message: 'm' }],
     });
-    mockGet.mockResolvedValueOnce({ data: [{ id: 'x', domain: 'nginx', outcome: 'SIMULATED' }] });
-
-    expect(await listWatchdogAlerts(10)).toMatchObject([
-      { domain: 'DB_POSTGRES', severity: 'HIGH' },
-    ]);
     expect(await listWatchdogHeartbeats()).toEqual([
       { domain: 'LOG', state: 'IDLE', reason: 'feed-not-wired', message: 'm' },
     ]);
-    expect(await listWatchdogActions({})).toMatchObject([{ domain: 'NGINX' }]);
   });
+});
+
+describe('security-watchdog repository: export', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it('downloads through the authenticated client with the filters, name and truncation flag', async () => {
+    const blob = new Blob(['a,b']);
+    mockGetDownload.mockResolvedValue({
+      data: blob,
+      status: 200,
+      headers: {
+        'content-disposition': 'attachment; filename="watchdog-events-20261207.csv"',
+        'x-watchdog-export-truncated': 'true',
+      },
+    });
+    const file = await downloadWatchdogExport(
+      WatchdogExportDataset.EVENTS,
+      WatchdogExportFormat.CSV,
+      { q: 'ssh', verdict: ['incident'] },
+    );
+    expect(mockGetDownload).toHaveBeenCalledWith(
+      '/admin/watchdog/export?dataset=events&format=csv&q=ssh&verdict=incident',
+    );
+    expect(String(mockGetDownload.mock.calls[0]?.[0])).not.toMatch(/token/i);
+    expect(file).toEqual({ blob, filename: 'watchdog-events-20261207.csv', truncated: true });
+  });
+
+  it.each([null, 'attachment; filename="../../evil.sh"', 'attachment'])(
+    'falls back to its own file name for %s',
+    async (disposition) => {
+      mockGetDownload.mockResolvedValue({
+        data: new Blob(),
+        status: 200,
+        headers: disposition === null ? {} : { 'content-disposition': disposition },
+      });
+      const file = await downloadWatchdogExport(
+        WatchdogExportDataset.REPORT,
+        WatchdogExportFormat.MARKDOWN,
+        {},
+      );
+      expect(file.filename).toBe('watchdog-report.md');
+      expect(file.truncated).toBe(false);
+    },
+  );
 });
 
 describe('security-watchdog repository: explorer endpoints', () => {

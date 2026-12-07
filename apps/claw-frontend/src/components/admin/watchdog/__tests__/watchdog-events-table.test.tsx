@@ -12,11 +12,12 @@ import { echoT, makeControls, makeEventsView, sampleEvent } from './watchdog-exp
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 describe('WatchdogEventsTable', () => {
-  it('renders the six columns for a row and prints the severity word', () => {
+  it('renders the seven columns for a row and prints the severity word', () => {
     render(<WatchdogEventsTable view={makeEventsView()} t={echoT} />);
     const row = screen.getByTestId('watchdog-event-row');
     expect(within(row).getByText('adminWatchdog.explorer.severity.low')).toBeInTheDocument();
     expect(within(row).getByText('network')).toBeInTheDocument();
+    expect(within(row).getByText('adminWatchdog.pages.verdict.attack')).toBeInTheDocument();
     expect(within(row).getByText('1.2.3.4')).toBeInTheDocument();
     expect(within(row).getByText('fail2ban-ban')).toBeInTheDocument();
     expect(within(row).getByText(sampleEvent.summary)).toBeInTheDocument();
@@ -25,9 +26,11 @@ describe('WatchdogEventsTable', () => {
   it('gives every cell a data-label and switches to stacked cards on touch', () => {
     render(<WatchdogEventsTable view={makeEventsView()} t={echoT} />);
     const cells = within(screen.getByTestId('watchdog-event-row')).getAllByRole('cell');
-    expect(cells).toHaveLength(6);
+    expect(cells).toHaveLength(7);
     for (const cell of cells) {
-      expect(cell.getAttribute('data-label')).toMatch(/^adminWatchdog\.explorer\.col\./);
+      expect(cell.getAttribute('data-label')).toMatch(
+        /^adminWatchdog\.(explorer\.col|pages\.facet)\./,
+      );
       expect(cell.className).toContain('touch:flex');
     }
     expect(screen.getByRole('table').className).toContain('touch:block');

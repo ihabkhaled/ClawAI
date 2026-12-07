@@ -32,7 +32,8 @@ no Docker socket, auto-action off. What runs and what is idle:
   `source-not-configured` / `feed-not-wired`, said on the dashboard.
 - **Dashboard:** `/admin/security/watchdog` reaches the service through one nginx path, `/api/v1/admin/watchdog/*`
   (ADR-274 amendment). The service verifies the admin JWT and serves `GET alerts`, `POST alerts/:id/ack`, `GET heartbeats`,
-  `GET heartbeats/history`, `GET events`, `GET insights` (search, filters, pagination, facets, classes: [explorer API](watchdog-explorer-api.md)) and `GET actions` (the auto-action audit log and fail2ban bans). Idle watchers have no
+  `GET heartbeats/history`, `GET events`, `GET insights`, `GET alerts/search`, `GET actions/search` and `GET export` (search syntax,
+  filters, pagination, facets, severity classes, verdicts and file export: [explorer API](watchdog-explorer-api.md)) and `GET actions` (the auto-action audit log and fail2ban bans). Idle watchers have no
   events, so they read as never reported. Each call also checks the session live: auth-service's internal
   `GET /api/v1/internal/sessions/:id/state` says whether it was revoked or its password change is still pending, and the
   routes answer 401, 403 or 503 (fails closed). The container sets `NODE_EXTRA_CA_CERTS` so that call verifies TLS.

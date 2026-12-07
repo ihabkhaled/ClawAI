@@ -1,18 +1,9 @@
+import { setBounded } from '../../bounded-map';
+import { isAdminSuccess, isTrickyPath, isUnderPrefix } from '../../request-path';
 import type { DetectorFinding, ParsedNginxAccessLine } from '../types';
 import type { LogWatcherConfig } from '../config';
 
-const TRICKY_PATH = /\.\.|\/\/|\\|%2e|%2f|%5c|%00/iu;
-
-/**
- * True only for a plain path under an exempt prefix, on a segment boundary. A path with dot segments,
- * doubled or encoded slashes, backslashes or a NUL is never exempt, so it cannot hide an admin route.
- */
-function isExemptPath(rawPath: string, prefixes: readonly string[]): boolean {
-  const queryStart = rawPath.indexOf('?');
-  const path = queryStart === -1 ? rawPath : rawPath.slice(0, queryStart);
-  if (TRICKY_PATH.test(path)) return false;
-  return prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
-}
+type AdminRouteConfig = Pick<LogWatcherConfig, 'adminRoutePrefixes' | 'adminRouteExemptPrefixes'>;
 
 /**
  * Flags an unauthorized attempt to reach an admin/privileged route (401/403
@@ -24,12 +15,15 @@ function isExemptPath(rawPath: string, prefixes: readonly string[]): boolean {
  */
 export function detectUnexpectedAdminAccess(
   line: ParsedNginxAccessLine,
-  config: Pick<LogWatcherConfig, 'adminRoutePrefixes' | 'adminRouteExemptPrefixes'>,
+  config: AdminRouteConfig,
 ): DetectorFinding | null {
   const isAdminRoute = config.adminRoutePrefixes.some((prefix) => line.path.startsWith(prefix));
   if (!isAdminRoute) return null;
   if (line.status !== 401 && line.status !== 403) return null;
-  if (line.status === 401 && isExemptPath(line.path, config.adminRouteExemptPrefixes)) return null;
+  // Only a plain path under an exempt prefix: a tricky one can never hide an admin route.
+  const exempt =
+    !isTrickyPath(line.path) && isUnderPrefix(line.path, config.adminRouteExemptPrefixes);
+  if (line.status === 401 && exempt) return null;
 
   return {
     severity: 'suspicious',
@@ -43,4 +37,60 @@ export function detectUnexpectedAdminAccess(
       userAgent: line.userAgent,
     },
   };
+}
+
+const REJECTION_THRESHOLD = 10;
+const REJECTION_WINDOW_MS = 5 * 60_000;
+const SUCCESS_MEMORY_MS = 30 * 60_000;
+const MAX_TRACKED_SOURCES = 5_000;
+
+interface Rejections {
+  times: number[];
+  reportedAtMs: number | null;
+}
+
+/**
+ * Decides which rejections are worth an event. A 403 reports at once. A 401 is usually a browser with
+ * an expired token, so it reports only when one source collects 10 in 5 minutes and had no successful
+ * admin request in the last 30 minutes. A tricky path, or a request that also matched another detector
+ * (`immediate`), reports at once.
+ */
+export class AdminRouteAccessGate {
+  private readonly rejections = new Map<string, Rejections>();
+  private readonly lastSuccess = new Map<string, number>();
+
+  constructor(private readonly config: AdminRouteConfig) {}
+
+  observe(line: ParsedNginxAccessLine, atMs: number, immediate = false): DetectorFinding | null {
+    const { adminRoutePrefixes, adminRouteExemptPrefixes } = this.config;
+    if (isAdminSuccess(line, adminRoutePrefixes, adminRouteExemptPrefixes)) {
+      setBounded(this.lastSuccess, line.remoteAddr, atMs, MAX_TRACKED_SOURCES);
+      return null;
+    }
+    const finding = detectUnexpectedAdminAccess(line, this.config);
+    if (!finding || line.status !== 401 || immediate || isTrickyPath(line.path)) return finding;
+
+    const entry = this.countRejection(line.remoteAddr, atMs);
+    if (entry.times.length < REJECTION_THRESHOLD) return null;
+    const success = this.lastSuccess.get(line.remoteAddr);
+    if (success !== undefined && atMs - success < SUCCESS_MEMORY_MS) return null;
+    if (entry.reportedAtMs !== null && atMs - entry.reportedAtMs < REJECTION_WINDOW_MS) return null;
+    entry.reportedAtMs = atMs;
+    return {
+      ...finding,
+      summary: `${REJECTION_THRESHOLD} unauthorized admin-route requests within 5 minutes, latest "${line.method} ${line.path}" -> 401`,
+    };
+  }
+
+  private countRejection(source: string, atMs: number): Rejections {
+    const previous = this.rejections.get(source);
+    const times = (previous?.times ?? []).filter((t) => atMs - t < REJECTION_WINDOW_MS);
+    times.push(atMs);
+    const entry: Rejections = {
+      times: times.slice(-REJECTION_THRESHOLD),
+      reportedAtMs: previous?.reportedAtMs ?? null,
+    };
+    setBounded(this.rejections, source, entry, MAX_TRACKED_SOURCES);
+    return entry;
+  }
 }

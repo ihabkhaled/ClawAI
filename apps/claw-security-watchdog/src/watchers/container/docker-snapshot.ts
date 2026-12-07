@@ -45,6 +45,23 @@ export function resolveComposeService(name: string, known: ReadonlySet<string>):
   return bare.replace(/^claw-/, '') || bare;
 }
 
+/** Compose names a replacement container `<12 hex>_claw-<service>` until it renames it. */
+const RECREATE_TEMP_NAME = /^[0-9a-f]{12}_(claw-.+)$/;
+
+export function isRecreateTempName(name: string): boolean {
+  return RECREATE_TEMP_NAME.test(name);
+}
+
+/**
+ * The service of one container. A recreate temp name counts as its service only while the container
+ * is still `created`; any other `..._claw-...` name keeps its full name, so it stays unknown.
+ */
+function serviceOf(name: string, state: ContainerState, known: ReadonlySet<string>): string {
+  if (!name.includes('_claw-')) return resolveComposeService(name, known);
+  const target = RECREATE_TEMP_NAME.exec(name)?.[1];
+  return state === 'created' && target !== undefined ? resolveComposeService(target, known) : name;
+}
+
 function parseMounts(value: unknown): ContainerMount[] {
   return asArray(value).flatMap((entry) =>
     isRecord(entry)
@@ -80,7 +97,7 @@ export function parseDockerSnapshot(
       {
         id,
         name,
-        composeService: resolveComposeService(name, knownServices),
+        composeService: serviceOf(name, toState(asString(entry['state'])), knownServices),
         image: asString(entry['image'], 'unknown'),
         state: toState(asString(entry['state'])),
         status: asString(entry['status']),

@@ -63,7 +63,8 @@ if [ "$RUNNER" = node ] || { [ "$RUNNER" = auto ] && command -v node >/dev/null 
 else
   # The host has no Node: run the dependency-free updater in a throwaway container.
   [ "$DRY_RUN" -eq 1 ] && UPDATER_ARGS+=(/out/ranges.conf --dry-run) || UPDATER_ARGS+=(/out/ranges.conf)
-  docker run --rm -v "$ROOT/tools/crawlers:/app:ro" -v "$DIR:/out" -w /app "$NODE_IMAGE" \
+  # The fixed name is what the security watchdog expects (with a node:*-alpine image only).
+  docker run --rm --name claw-crawler-ranges-refresh -v "$ROOT/tools/crawlers:/app:ro" -v "$DIR:/out" -w /app "$NODE_IMAGE" \
     node /app/update-verified-crawler-ranges.mjs "${UPDATER_ARGS[@]}" || STATUS=$?
 fi
 [ "$STATUS" -eq 0 ] || [ "$STATUS" -eq 3 ] || { log "the updater refused (exit $STATUS); the previous ranges stay in place"; exit 1; }

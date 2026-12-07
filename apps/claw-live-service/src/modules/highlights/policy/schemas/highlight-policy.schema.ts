@@ -89,6 +89,7 @@ const policyShapeSchema = z.strictObject({
   freeMaxOpenUploadBytesPerUser: within(added.freeMaxOpenUploadBytesPerUser).optional(),
   freeUploadSharePercent: within(added.freeUploadSharePercent).optional(),
   failedUploadRetentionHours: within(added.failedUploadRetentionHours).optional(),
+  partialUploadRetentionHours: within(added.partialUploadRetentionHours).optional(),
   uploadsPerDayFloor: within(added.uploadsPerDayFloor).optional(),
   youtubeMaxAccountsPerUser: within(added.youtubeMaxAccountsPerUser).optional(),
   youtubeOpenPublicationsPerUser: within(added.youtubeOpenPublicationsPerUser).optional(),

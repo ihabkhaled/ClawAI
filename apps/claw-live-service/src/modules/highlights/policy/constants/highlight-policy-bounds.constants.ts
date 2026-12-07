@@ -25,6 +25,7 @@ import {
   HIGHLIGHT_KEPT_UPLOAD_HOURS_CEILING,
   HIGHLIGHT_OPEN_PUBLICATIONS_CEILING,
   HIGHLIGHT_OUTPUT_HEIGHTS,
+  HIGHLIGHT_PARTIAL_UPLOAD_HOURS_CEILING,
   HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD,
   HIGHLIGHT_POLICY_BLOCK_MINUTES,
   HIGHLIGHT_PROBES_PER_DAY_CEILING,
@@ -61,6 +62,8 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     freeMaxOpenUploadBytesPerUser: between(1, HIGHLIGHT_DISK_BYTES_CEILING),
     freeUploadSharePercent: between(1, 100),
     failedUploadRetentionHours: between(0, HIGHLIGHT_KEPT_UPLOAD_HOURS_CEILING),
+    // At least an hour (the idle window it replaces), at most three days of held space.
+    partialUploadRetentionHours: between(1, HIGHLIGHT_PARTIAL_UPLOAD_HOURS_CEILING),
     // Abuse guards: each has a floor of one and a ceiling, so none can be switched off.
     uploadsPerDayFloor: between(1, HIGHLIGHT_UPLOADS_PER_DAY_FLOOR_CEILING),
     youtubeMaxAccountsPerUser: between(1, HIGHLIGHT_YOUTUBE_ACCOUNTS_CEILING),

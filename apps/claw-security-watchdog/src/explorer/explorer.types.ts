@@ -1,4 +1,11 @@
+import type {
+  AlertSeverity,
+  AlertStatus,
+  WatchdogAlertSummary,
+} from '../alerting/types/alerting.types';
+import type { WatchdogActionSummary } from '../alerting/types/ports.types';
 import type { SeverityClass } from './severity.constants';
+import type { Verdict } from './verdict.constants';
 
 export type SortOrder = 'asc' | 'desc';
 export type EventSortField = 'detectedAt' | 'severity';
@@ -14,6 +21,7 @@ export interface FacetCount {
 export interface EventsQuery {
   q: string | null;
   severity: SeverityClass[];
+  verdict: Verdict[];
   domain: string[];
   source: string | null;
   kind: string | null;
@@ -47,6 +55,7 @@ export interface ExplorerEventItem {
   kind: string | null;
   severity: SeverityClass;
   rawSeverity: string;
+  verdict: Verdict;
   summary: string;
   evidence: Record<string, unknown>;
 }
@@ -62,7 +71,13 @@ export interface PagedResult<TItem, TFacets> {
 
 export type EventsResult = PagedResult<
   ExplorerEventItem,
-  { severity: FacetCount[]; domain: FacetCount[]; source: FacetCount[]; kind: FacetCount[] }
+  {
+    severity: FacetCount[];
+    domain: FacetCount[];
+    source: FacetCount[];
+    kind: FacetCount[];
+    verdict: FacetCount[];
+  }
 >;
 
 export interface HeartbeatHistoryItem {
@@ -126,4 +141,76 @@ export interface ExplorerReaderPort {
 
 export interface HeartbeatHistoryWriterPort {
   write(records: readonly HeartbeatHistoryRecord[]): Promise<void>;
+}
+
+export type AlertSortField = 'createdAt' | 'severity' | 'lastSeenAt';
+export type AcknowledgedFilter = 'false' | 'true' | 'all';
+export type ActionOutcome = WatchdogActionSummary['outcome'];
+
+export interface AlertsQuery {
+  q: string | null;
+  severity: AlertSeverity[];
+  status: AlertStatus[];
+  domain: string[];
+  verdict: Verdict[];
+  acknowledged: AcknowledgedFilter;
+  /** `from`/`to` filter on `createdAt`. */
+  from: Date | null;
+  to: Date | null;
+  sort: AlertSortField;
+  order: SortOrder;
+  page: number;
+  pageSize: number;
+}
+
+export interface ActionsQuery {
+  q: string | null;
+  domain: string[];
+  outcome: ActionOutcome[];
+  from: Date | null;
+  to: Date | null;
+  order: SortOrder;
+  page: number;
+  pageSize: number;
+}
+
+export type AlertSearchItem = WatchdogAlertSummary & { verdict: Verdict; kind: string | null };
+
+export type AlertsResult = PagedResult<
+  AlertSearchItem,
+  { severity: FacetCount[]; domain: FacetCount[]; status: FacetCount[]; verdict: FacetCount[] }
+>;
+
+export type ActionsResult = PagedResult<
+  WatchdogActionSummary,
+  { domain: FacetCount[]; outcome: FacetCount[] }
+>;
+
+export interface ReportData {
+  totals: {
+    events: number;
+    byVerdict: FacetCount[];
+    bySeverity: FacetCount[];
+    byDomain: FacetCount[];
+    byKind: FacetCount[];
+  };
+  topSources: FacetCount[];
+  incidents: ExplorerEventItem[];
+  topAttacks: ExplorerEventItem[];
+  openAlerts: number;
+}
+
+export interface SearchReaderPort {
+  searchAlerts(query: AlertsQuery): Promise<AlertsResult>;
+  searchActions(query: ActionsQuery): Promise<ActionsResult>;
+}
+
+/** Unpaged reads for the export route: each returns at most `limit` rows. */
+export interface ExportReaderPort {
+  eventRows(query: EventsQuery, limit: number): Promise<ExplorerEventItem[]>;
+  historyRows(query: HistoryQuery, limit: number): Promise<HeartbeatHistoryItem[]>;
+  alertRows(query: AlertsQuery, limit: number): Promise<AlertSearchItem[]>;
+  actionRows(query: ActionsQuery, limit: number): Promise<WatchdogActionSummary[]>;
+  /** `query` carries only the range; the limits bound the incident and attack rows. */
+  report(query: EventsQuery, incidentLimit: number, attackLimit: number): Promise<ReportData>;
 }

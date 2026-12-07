@@ -5,7 +5,7 @@ import { readCollectorFile, reportCollectorProblem } from '../host/collector-rea
 import { RestartTracker } from './baseline';
 import { loadContainerWatcherConfig, type ContainerWatcherConfig } from './config';
 import { detectContainerFindings } from './detectors';
-import { parseDockerSnapshot } from './docker-snapshot';
+import { isRecreateTempName, parseDockerSnapshot } from './docker-snapshot';
 import type { ContainerFinding, ContainerSummary } from './types';
 
 type EmitFn = (event: WatchdogEvent) => void;
@@ -131,6 +131,8 @@ export class ContainerWatcher {
       this.restartTracker.forget(entry.id);
       const gone =
         entry.missingStreak >= this.config.missingSnapshotsThreshold &&
+        // A recreate temp name disappears because compose renames it, not because it died.
+        !isRecreateTempName(name) &&
         this.config.knownComposeServices.has(entry.composeService)
           ? [this.missingFinding(name, entry)]
           : [];

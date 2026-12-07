@@ -9616,6 +9616,36 @@
         "route": "/admin/security/sign-up"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/actions/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/actions"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/alerts/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/alerts"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/events/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/events"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/heartbeats/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/heartbeats"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/insights/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/insights"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/layout.tsx",
+        "kind": "layout",
+        "route": "/admin/security/watchdog"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/page.tsx",
         "kind": "page",
         "route": "/admin/security/watchdog"
@@ -14079,7 +14109,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1307
+        "testFiles": 1311
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14123,7 +14153,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 113
+        "testFiles": 123
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -15044,7 +15074,7 @@
     "endpointCount": 1109,
     "envVarCount": 426,
     "eventCount": 193,
-    "frontendRouteCount": 205,
+    "frontendRouteCount": 210,
     "localeCount": 13,
     "nginxRouteCount": 85,
     "permissionCount": 99,
@@ -15053,7 +15083,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4080,
+    "totalTestFiles": 4094,
     "workspaceCount": 30
   }
 }

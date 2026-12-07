@@ -37,6 +37,9 @@ describe('watchdog explorer URL state', () => {
         source: [],
         kind: ['x'],
         state: [],
+        verdict: [],
+        status: [],
+        outcome: [],
       },
       from: '2026-12-01',
       to: '2026-12-06',
@@ -83,7 +86,16 @@ describe('watchdog explorer API query', () => {
     const state = {
       ...createWatchdogTableState(WatchdogTableKind.EVENTS),
       q: ' ssh ',
-      filters: { severity: ['low', 'high'], domain: [], source: ['1.2.3.4'], kind: [], state: [] },
+      filters: {
+        severity: ['low', 'high'],
+        domain: [],
+        source: ['1.2.3.4'],
+        kind: [],
+        state: [],
+        verdict: [],
+        status: [],
+        outcome: [],
+      },
       from: '2026-12-01',
       to: '2026-12-02',
     };

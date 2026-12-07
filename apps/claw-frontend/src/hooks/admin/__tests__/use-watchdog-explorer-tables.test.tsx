@@ -13,13 +13,15 @@ import { useWatchdogUrlParams } from '@/hooks/admin/use-watchdog-url-params';
 const mockListEvents = vi.fn();
 const mockInsights = vi.fn();
 const mockReplace = vi.fn();
+const mockPush = vi.fn();
 let currentSearch = '';
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ replace: mockReplace, push: mockPush }),
   usePathname: () => '/admin/security/watchdog',
   useSearchParams: () => new URLSearchParams(currentSearch),
 }));
+vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@/repositories/admin/security-watchdog.repository', () => ({
   listWatchdogEvents: (...args: unknown[]) => mockListEvents(...args),
   getWatchdogInsights: (...args: unknown[]) => mockInsights(...args),
@@ -176,14 +178,17 @@ describe('useWatchdogInsights', () => {
     expect(lastUrl().get('win')).toBe('30d');
   });
 
-  it('applies a top value as the single filter of the events table, page 1', () => {
-    currentSearch = 'ev_page=5&ev_src=old';
+  it('opens the events route filtered to a top value, from the start of the window', () => {
+    currentSearch = 'win=7d';
     const { result } = renderHook(() => useWatchdogInsights(useWatchdogUrlParams()), {
       wrapper: wrapper(),
     });
     act(() => result.current.applyFilter(WatchdogFilterField.SOURCE, '9.9.9.9'));
-    const url = lastUrl();
+    const target = mockPush.mock.calls.at(-1)?.[0] as string;
+    expect(target.startsWith('/admin/security/watchdog/events?')).toBe(true);
+    const url = new URLSearchParams(target.split('?')[1]);
     expect(url.get('ev_src')).toBe('9.9.9.9');
+    expect(url.get('ev_from')).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(url.has('ev_page')).toBe(false);
   });
 });

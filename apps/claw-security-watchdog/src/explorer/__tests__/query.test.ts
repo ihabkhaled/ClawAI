@@ -22,6 +22,7 @@ describe('parseEventsQuery', () => {
     expect(parseEventsQuery(params(''))).toEqual({
       q: null,
       severity: [],
+      verdict: [],
       domain: [],
       source: null,
       kind: null,
@@ -177,7 +178,15 @@ describe('events pipeline', () => {
       string,
       Record<string, unknown>[]
     >;
-    expect(Object.keys(facet)).toEqual(['items', 'total', 'severity', 'domain', 'source', 'kind']);
+    expect(Object.keys(facet)).toEqual([
+      'items',
+      'total',
+      'severity',
+      'domain',
+      'source',
+      'kind',
+      'verdict',
+    ]);
     expect(facet['items']).toContainEqual({ $skip: 20 });
     expect(facet['items']).toContainEqual({ $limit: 10 });
     expect(facet['items']?.[0]).toEqual({ $match: { _sev: { $in: ['high'] } } });

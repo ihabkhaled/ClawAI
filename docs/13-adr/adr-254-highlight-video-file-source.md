@@ -16,6 +16,9 @@
 > **Amended 2026-12-04 by [ADR-270](adr-270-highlight-retry-style-request-visibility-and-kept-upload.md):** decision 7.
 > The file stays until its job ends; an unsuccessful job keeps it 24 hours by default for a retry.
 
+> **Amended 2026-12-07** (owner report: a 3 GB file past the 240-minute limit uploaded in full before being refused,
+> and leaving the page cancelled an upload): decisions 3 and 7. See "Amendment 2026-12-07" at the end.
+
 ## Context
 
 YouTube blocks our datacenter address ("bot check", seen in production logs). The owner decided (2026-12-02) that we
@@ -113,3 +116,28 @@ policy.maxSourceBytes)`; the declared sizes of open uploads must fit `diskBudget
   `max(2 x size, size + scratch)` as for a download.
 - Every limit an administrator can change is policy data (`fileSourceEnabled`, `maxUploadBytes`, the plan's length
   and `jobsPerDay`); the chunk size, the 1-hour and 2-minute windows and the 500 bytes a second are code constants.
+
+## Amendment 2026-12-07: refused before sending, survives navigation, resumes after a restart
+
+1. **Pre-flight in the browser.** Before `createUpload`, the frontend mirrors the server's refusals: extension, size,
+   container signature, length (same tolerance, `max(5 s, 0.5%)`), a video track, the smaller side and the pixel count.
+   It reads MP4/MOV and Matroska headers by slicing the file (bounded; `<video preload=metadata>` as a fallback). A
+   value it cannot read never blocks: the upload goes and the UI says the length is checked afterwards. The server is
+   unchanged and stays the authority. `HighlightLimitsView` gains optional `maxSourceHeight` and `maxSourcePixels`, so
+   no policy number lives in the frontend. Not mirrored: the frame-rate cap and the 500 bytes a second rule.
+2. **The upload is not a page's.** `services/highlights/highlight-upload-manager.ts` holds the File and the abort
+   signal, a zustand store holds what is shown, and a floating widget in the portal shell shows it on every portal
+   page (Pause, Resume, Stop, Dispose). Leaving a page cancels nothing. `beforeunload` warns only while bytes are
+   being sent. Offline waits are bounded (30 s each, 55 minutes in all).
+3. **After a reload or a restart** the app asks "Continue uploading?" (Continue, Later, Discard). The browser stores
+   the upload id, owner, size, extension, last change and name (never sent to the server) in `localStorage`, and where
+   the File System Access API exists the file handle in IndexedDB; elsewhere the user picks the same file again. Only
+   a matching file continues, with the parts the server lacks. Signing out removes both; a session that merely expires
+   keeps them for the same user; another user never sees them.
+4. **One tab sends** (Web Lock). A browser without Web Locks relies on the server's one-active-upload rule.
+5. **A partly received upload waits 24 hours**, not 1 (`partialUploadRetentionHours`, optional policy key, 1 to 72,
+   absent = 24, no migration; an older image refuses a version naming it). It still ends at most
+   `max(24 h, that window)` after it began. An upload that received nothing (10 minutes) and a checked file no job
+   took (1 hour) are unchanged. The disk budget, per-user cap, Free share, free-disk floor and one-active-upload
+   rules are unchanged and still count it, so an abandoned one can now hold that room for up to a day. The view's
+   `expiresAt` is what the UI shows; for an empty upload it now says 10 minutes, as the sweeper always did.
