@@ -127,7 +127,7 @@ policy.maxSourceBytes)`; the declared sizes of open uploads must fit `diskBudget
    no policy number lives in the frontend. Not mirrored: the frame-rate cap and the 500 bytes a second rule.
 2. **The upload is not a page's.** `services/highlights/highlight-upload-manager.ts` holds the File and the abort
    signal, a zustand store holds what is shown, and a floating widget in the portal shell shows it on every portal
-   page (Pause, Resume, Stop, Dispose). Leaving a page cancels nothing. `beforeunload` warns only while bytes are
+   page (Pause, Resume, Stop, Dispose), which the user can drag anywhere and minimize. Leaving a page cancels nothing. `beforeunload` warns only while bytes are
    being sent. Offline waits are bounded (30 s each, 55 minutes in all).
 3. **After a reload or a restart** the app asks "Continue uploading?" (Continue, Later, Discard). The browser stores
    the upload id, owner, size, extension, last change and name (never sent to the server) in `localStorage`, and where

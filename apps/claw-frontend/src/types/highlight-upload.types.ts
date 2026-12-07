@@ -134,6 +134,13 @@ export type HighlightUploadTransfer = {
   onProgress: (progress: UploadProgressSnapshot, expiresAt: string) => void;
 };
 
+export type HighlightUploadBubbleProps = {
+  phase: HighlightUploadPhase;
+  percent: number | null;
+  label: string;
+  onExpand: () => void;
+};
+
 export type HighlightUploadWidgetModel = {
   isVisible: boolean;
   state: HighlightUploadState;

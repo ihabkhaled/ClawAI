@@ -164,6 +164,9 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     startAgain: 'Начать заново',
     widgetLabel: 'Загрузка видео',
     open: 'Открыть загрузку',
+    move: 'Переместить окно загрузки',
+    minimize: 'Свернуть',
+    expand: 'Показать загрузку: {name}',
     duration: {
       minutes: '{minutes} мин',
       hours: '{hours} ч',

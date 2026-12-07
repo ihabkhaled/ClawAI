@@ -95,6 +95,11 @@ Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's 
   on dispose and sign-out. A partly received upload is kept 24 hours (`partialUploadRetentionHours`). Browsers cannot
   upload while closed, may ask again for file permission, and throttle timers in background tabs (parts are sent on
   each answer, so sending continues). A kept upload of a failed job is held by the page only and never cancelled.
+- **Move and shrink (2026-12-07).** The widget starts under the top bar. The user drags it anywhere (its body, or the
+  four-arrow button, which also takes the arrow keys) and "Minimize" turns it into a round percent button that drags the
+  same way and opens on a press. `useFloatingPanel` keeps the place and size in `localStorage`
+  (`claw-highlight-upload-widget`) and always shows it inside the screen. It sits above the mobile bottom navigation
+  (`z-50`); dialogs stay above it.
 - **Result.** A checked file is shown like a checked link (`platform` reads "Uploaded file", no title) and its token
   feeds the same estimate, rights and start. `useHighlightSourceStep` keeps one answer per tab and only the chosen
   tab's counts.

@@ -152,6 +152,9 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     startAgain: 'เริ่มใหม่',
     widgetLabel: 'การอัปโหลดวิดีโอ',
     open: 'เปิดการอัปโหลด',
+    move: 'ย้ายหน้าต่างอัปโหลด',
+    minimize: 'ย่อ',
+    expand: 'แสดงการอัปโหลด: {name}',
     duration: {
       minutes: '{minutes} นาที',
       hours: '{hours} ชม.',

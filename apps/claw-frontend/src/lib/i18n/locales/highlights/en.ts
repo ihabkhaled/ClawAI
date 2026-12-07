@@ -160,6 +160,9 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     startAgain: 'Start again',
     widgetLabel: 'Video upload',
     open: 'Open the upload',
+    move: 'Move the upload window',
+    minimize: 'Minimize',
+    expand: 'Show the upload: {name}',
     duration: {
       minutes: '{minutes}m',
       hours: '{hours}h',

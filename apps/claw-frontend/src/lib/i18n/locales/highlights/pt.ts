@@ -165,6 +165,9 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     startAgain: 'Começar de novo',
     widgetLabel: 'Envio de vídeo',
     open: 'Abrir o envio',
+    move: 'Mover a janela de envio',
+    minimize: 'Minimizar',
+    expand: 'Mostrar o envio: {name}',
     duration: {
       minutes: '{minutes} min',
       hours: '{hours} h',

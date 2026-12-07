@@ -165,6 +165,9 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     startAgain: 'Empezar de nuevo',
     widgetLabel: 'Subida de vídeo',
     open: 'Abrir la subida',
+    move: 'Mover la ventana de subida',
+    minimize: 'Minimizar',
+    expand: 'Mostrar la subida: {name}',
     duration: {
       minutes: '{minutes} min',
       hours: '{hours} h',

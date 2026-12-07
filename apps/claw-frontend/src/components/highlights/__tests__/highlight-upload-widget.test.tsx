@@ -121,6 +121,86 @@ describe('the floating upload widget', () => {
   });
 });
 
+describe('moving and shrinking the widget', () => {
+  const widget = () => screen.getByTestId('highlight-upload-widget');
+  const drag = (from: Element, dx: number, dy: number) => {
+    fireEvent.pointerDown(from, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 100 + dx, clientY: 100 + dy });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 100 + dx, clientY: 100 + dy });
+  };
+  const open = () => {
+    show({ phase: HighlightUploadPhase.PAUSED, percent: 43 });
+    return render(<HighlightUploadWidget />);
+  };
+
+  it('moves when dragged by its body, and remembers the place', () => {
+    const first = open();
+    drag(widget(), 120, 60);
+    expect(widget().style.left).toBe('120px');
+    expect(widget().style.top).toBe('60px');
+    first.unmount();
+    render(<HighlightUploadWidget />);
+    expect(widget().style.left).toBe('120px');
+  });
+
+  it('moves by the move button, by pointer and by arrow keys', () => {
+    open();
+    const handle = button('Move the upload window');
+    drag(handle, 200, 100);
+    expect(widget().style.left).toBe('200px');
+    fireEvent.keyDown(handle, { key: 'ArrowRight' });
+    fireEvent.keyDown(handle, { key: 'ArrowDown' });
+    expect(widget().style.left).toBe('216px');
+    expect(widget().style.top).toBe('116px');
+  });
+
+  it('never leaves the screen', () => {
+    open();
+    drag(widget(), 5000, -5000);
+    expect(widget().style.left).toBe(`${String(window.innerWidth - 8)}px`);
+    expect(widget().style.top).toBe('8px');
+  });
+
+  it('does not move from an ordinary button or a tiny jitter', () => {
+    open();
+    drag(button('Stop'), 100, 100);
+    expect(widget().style.left).toBe('');
+    drag(widget(), 2, 2);
+    expect(widget().style.left).toBe('');
+  });
+
+  it('does not follow a link after a drag, only after a plain press', () => {
+    open();
+    const link = screen.getByRole('link');
+    drag(link, 80, 80);
+    expect(fireEvent.click(link)).toBe(false);
+    fireEvent.pointerDown(link, { pointerId: 2, button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(window, { pointerId: 2, clientX: 0, clientY: 0 });
+    const followed = vi.fn((event: Event) => event.preventDefault());
+    link.addEventListener('click', followed);
+    fireEvent.click(link);
+    expect(followed).toHaveBeenCalledTimes(1);
+  });
+
+  it('shrinks to a small bubble, stays small, drags, and opens again', () => {
+    const first = open();
+    fireEvent.click(button('Minimize'));
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    first.unmount();
+    render(<HighlightUploadWidget />);
+    const bubble = button('Show the upload: holiday.mp4');
+    expect(bubble).toHaveTextContent('43%');
+    drag(bubble, 90, 40);
+    fireEvent.click(bubble);
+    expect(widget().style.left).toBe('90px');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    fireEvent.pointerDown(bubble, { pointerId: 3, button: 0, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(window, { pointerId: 3, clientX: 0, clientY: 0 });
+    fireEvent.click(bubble);
+    expect(screen.getByRole('link')).toBeInTheDocument();
+  });
+});
+
 describe('the resume prompt', () => {
   const ask = (hasHandle: boolean) => {
     show({

@@ -156,6 +156,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     startAgain: 'شروع دوباره',
     widgetLabel: 'بارگذاری ویدیو',
     open: 'باز کردن بارگذاری',
+    move: 'جابه‌جا کردن پنجره بارگذاری',
+    minimize: 'کوچک کردن',
+    expand: 'نمایش بارگذاری: {name}',
     duration: {
       minutes: '{minutes} دقیقه',
       hours: '{hours} ساعت',

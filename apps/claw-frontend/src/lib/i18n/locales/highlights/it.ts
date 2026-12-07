@@ -164,6 +164,9 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     startAgain: 'Ricomincia',
     widgetLabel: 'Caricamento video',
     open: 'Apri il caricamento',
+    move: 'Sposta la finestra di caricamento',
+    minimize: 'Riduci a icona',
+    expand: 'Mostra il caricamento: {name}',
     duration: {
       minutes: '{minutes} min',
       hours: '{hours} h',

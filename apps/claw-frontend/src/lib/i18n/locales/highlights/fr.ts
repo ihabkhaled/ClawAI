@@ -164,6 +164,9 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     startAgain: 'Recommencer',
     widgetLabel: 'Envoi de vidéo',
     open: 'Ouvrir l’envoi',
+    move: 'Déplacer la fenêtre d’envoi',
+    minimize: 'Réduire',
+    expand: 'Afficher l’envoi : {name}',
     duration: {
       minutes: '{minutes} min',
       hours: '{hours} h',

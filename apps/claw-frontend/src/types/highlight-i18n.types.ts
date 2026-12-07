@@ -167,6 +167,9 @@ export type HighlightsLocaleTranslation = {
     startAgain: string;
     widgetLabel: string;
     open: string;
+    move: string;
+    minimize: string;
+    expand: string;
     duration: {
       minutes: string;
       hours: string;

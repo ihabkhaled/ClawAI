@@ -152,6 +152,9 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     startAgain: '重新开始',
     widgetLabel: '视频上传',
     open: '打开上传',
+    move: '移动上传窗口',
+    minimize: '最小化',
+    expand: '显示上传：{name}',
     duration: {
       minutes: '{minutes}分钟',
       hours: '{hours}小时',

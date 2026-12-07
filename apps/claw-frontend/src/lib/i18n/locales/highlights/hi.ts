@@ -157,6 +157,9 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     startAgain: 'नए सिरे से शुरू करें',
     widgetLabel: 'वीडियो अपलोड',
     open: 'अपलोड खोलें',
+    move: 'अपलोड विंडो खिसकाएँ',
+    minimize: 'छोटा करें',
+    expand: 'अपलोड दिखाएँ: {name}',
     duration: {
       minutes: '{minutes} मिनट',
       hours: '{hours} घंटे',

@@ -158,6 +158,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     startAgain: '最初からやり直す',
     widgetLabel: '動画のアップロード',
     open: 'アップロードを開く',
+    move: 'アップロードウィンドウを移動',
+    minimize: '最小化',
+    expand: 'アップロードを表示: {name}',
     duration: {
       minutes: '{minutes}分',
       hours: '{hours}時間',

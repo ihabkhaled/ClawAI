@@ -165,6 +165,9 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     startAgain: 'ابدأ من جديد',
     widgetLabel: 'رفع الفيديو',
     open: 'افتح الرفع',
+    move: 'تحريك نافذة الرفع',
+    minimize: 'تصغير',
+    expand: 'إظهار الرفع: {name}',
     duration: {
       minutes: '{minutes} د',
       hours: '{hours} س',
