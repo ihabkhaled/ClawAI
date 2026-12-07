@@ -42,12 +42,11 @@ export function matchYoutube(url: URL): OembedUrlMatch | null {
   if (bareHost(url) === 'youtu.be') {
     id = parts[0];
   } else if (hostIs(url, 'youtube.com', 'youtube-nocookie.com')) {
-    id =
-      parts[0] === 'watch'
-        ? (url.searchParams.get('v') ?? undefined)
-        : ['shorts', 'live', 'embed', 'v'].includes(parts[0] ?? '')
-          ? parts[1]
-          : undefined;
+    if (parts[0] === 'watch') {
+      id = url.searchParams.get('v') ?? undefined;
+    } else if (['shorts', 'live', 'embed', 'v'].includes(parts[0] ?? '')) {
+      id = parts[1];
+    }
   }
   return id === undefined || !YOUTUBE_ID.test(id)
     ? null
@@ -57,12 +56,12 @@ export function matchYoutube(url: URL): OembedUrlMatch | null {
 export function matchVimeo(url: URL): OembedUrlMatch | null {
   const host = bareHost(url);
   const parts = pathSegments(url);
-  const id =
-    host === 'player.vimeo.com' && parts[0] === 'video'
-      ? parts[1]
-      : host === 'vimeo.com'
-        ? parts.find((part) => DIGITS.test(part))
-        : undefined;
+  let id: string | undefined;
+  if (host === 'player.vimeo.com' && parts[0] === 'video') {
+    id = parts[1];
+  } else if (host === 'vimeo.com') {
+    id = parts.find((part) => DIGITS.test(part));
+  }
   return id === undefined || !DIGITS.test(id)
     ? null
     : { canonicalUrl: `https://vimeo.com/${id}`, params: { id } };
@@ -70,12 +69,12 @@ export function matchVimeo(url: URL): OembedUrlMatch | null {
 
 export function matchDailymotion(url: URL): OembedUrlMatch | null {
   const parts = pathSegments(url);
-  const id =
-    bareHost(url) === 'dai.ly'
-      ? parts[0]
-      : hostIs(url, 'dailymotion.com') && parts[0] === 'video'
-        ? parts[1]
-        : undefined;
+  let id: string | undefined;
+  if (bareHost(url) === 'dai.ly') {
+    id = parts[0];
+  } else if (hostIs(url, 'dailymotion.com') && parts[0] === 'video') {
+    id = parts[1];
+  }
   return id === undefined || !DAILYMOTION_ID.test(id)
     ? null
     : { canonicalUrl: `https://www.dailymotion.com/video/${id}`, params: { id } };

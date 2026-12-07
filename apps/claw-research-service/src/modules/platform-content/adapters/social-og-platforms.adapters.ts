@@ -149,11 +149,10 @@ function matchFacebook(url: URL): SocialOgUrlMatch | null {
     pathSegments(new URL(canonicalUrl)).length === 1 &&
     !path.includes('?') &&
     !/^\/(?:reel|watch|permalink)/u.test(path);
-  const kind = isVideo
-    ? PlatformContentKind.VIDEO
-    : isPage
-      ? PlatformContentKind.ARTICLE
-      : PlatformContentKind.POST;
+  let kind = isPage ? PlatformContentKind.ARTICLE : PlatformContentKind.POST;
+  if (isVideo) {
+    kind = PlatformContentKind.VIDEO;
+  }
   return { canonicalUrl, kind, params: { fetchUrl: canonicalUrl } };
 }
 

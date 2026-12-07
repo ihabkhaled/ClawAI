@@ -57,7 +57,10 @@ export function matchMastodon(url: URL): PlatformContentMatch | null {
   const byHandle = MASTODON_ACCOUNT.test(first) && parts.length === 2;
   const byUsers =
     first === 'users' && MASTODON_USER.test(second) && third === 'statuses' && parts.length === 4;
-  const id = byHandle ? second : byUsers ? fourth : '';
+  let id = byUsers ? fourth : '';
+  if (byHandle) {
+    id = second;
+  }
   if (!(byHandle || byUsers) || !MASTODON_ID.test(id)) {
     return null;
   }

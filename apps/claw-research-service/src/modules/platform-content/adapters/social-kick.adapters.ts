@@ -26,8 +26,10 @@ export function matchKick(url: URL): PlatformContentMatch | null {
   }
   const slug = channel.toLowerCase();
   const queryClip = url.searchParams.get('clip') ?? '';
-  const clipId =
-    parts.length === 3 && second === 'clips' ? clip : parts.length === 1 ? queryClip : '';
+  let clipId = parts.length === 1 ? queryClip : '';
+  if (parts.length === 3 && second === 'clips') {
+    clipId = clip;
+  }
   if (clipId.length > 0) {
     return KICK_CLIP.test(clipId)
       ? {

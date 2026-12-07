@@ -70,6 +70,7 @@ export const steamAdapter: PlatformContentAdapter = {
           ),
         );
     const price = str(pick(data, 'price_overview', 'final_formatted'));
+    const priceLine = price === undefined ? '' : `Price: ${price}.`;
     const facts = [
       `Developers: ${names(data.developers).join(', ') || 'n/a'}; publishers: ${names(data.publishers).join(', ') || 'n/a'}.`,
       `Genres: ${
@@ -78,7 +79,7 @@ export const steamAdapter: PlatformContentAdapter = {
           .filter((g) => g !== undefined)
           .join(', ') || 'n/a'
       }.`,
-      data.is_free === true ? 'Free to play.' : price === undefined ? '' : `Price: ${price}.`,
+      data.is_free === true ? 'Free to play.' : priceLine,
     ];
     const release = asObject(data.release_date);
     return buildRecord(match, {
