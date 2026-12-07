@@ -1,5 +1,6 @@
 import { HIGHLIGHT_PREFLIGHT_VIDEO_TIMEOUT_MS } from '@/constants/highlight-upload.constants';
 import type { HighlightMediaFacts } from '@/types/highlight-upload.types';
+import { toSafePreviewBlob } from '@/utilities/safe-preview-blob.utility';
 
 /**
  * The browser's own answer, from `<video preload=metadata>` on an object URL (the file is not loaded
@@ -13,12 +14,15 @@ export function probeHighlightWithVideoElement(file: Blob): Promise<HighlightMed
     height: null,
     hasVideo: null,
   };
-  if (typeof URL.createObjectURL !== 'function') {
+  let url: string;
+  try {
+    // Retyped like every blob URL in the app, so nothing but media can ever be opened from it.
+    url = URL.createObjectURL(toSafePreviewBlob(file));
+  } catch {
     return Promise.resolve(unknown);
   }
   return new Promise((resolve) => {
     const video = document.createElement('video');
-    const url = URL.createObjectURL(file);
     let timer = 0;
     const finish = (facts: HighlightMediaFacts): void => {
       window.clearTimeout(timer);
