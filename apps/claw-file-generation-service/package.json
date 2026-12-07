@@ -1,6 +1,6 @@
 {
   "name": "claw-file-generation-service",
-  "version": "1.277.0",
+  "version": "1.278.0",
   "private": true,
   "description": "Claw File Generation Service - format conversion and file export",
   "license": "UNLICENSED",
