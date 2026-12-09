@@ -24,6 +24,9 @@ export const researchGovernanceFr: ResearchGovernanceLocaleTranslation = {
     speech: 'Transcrire les fichiers audio et vidéo liés',
     speechHint:
       'Quand un utilisateur partage le lien d’un fichier audio ou vidéo, la recherche peut le lire par reconnaissance vocale. C’est vous qui payez ; l’utilisateur n’est pas facturé. Limites : 10 minutes et 20 Mo par fichier, 0,15 $ par fichier et 1 $ par jour pour tous, ainsi que les minutes du forfait ci-dessus.',
+    platformContent: 'Lire les pages publiques des plateformes connues',
+    platformContentHint:
+      "Lorsqu'un utilisateur lie une page publique d'une plateforme prise en charge, ou que la recherche en trouve une, elle est lue par l'adaptateur propre à la plateforme. Désactivé : ces pages sont lues comme n'importe quelle autre page.",
     fallback: 'Niveau maximal d’un forfait sans limites propres',
     queries: 'Requêtes',
     pages: 'Pages lues',

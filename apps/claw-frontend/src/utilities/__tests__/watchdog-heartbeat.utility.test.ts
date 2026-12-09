@@ -4,61 +4,52 @@ import { WatchdogDomain } from '@/enums/watchdog-domain.enum';
 import { WatchdogHeartbeatStatus } from '@/enums/watchdog-heartbeat-status.enum';
 import {
   buildWatchdogHeartbeatRows,
+  getWatchdogNotMonitoringRows,
   resolveWatchdogHeartbeatStatus,
 } from '@/utilities/watchdog-heartbeat.utility';
 
-const NOW = new Date('2026-12-05T12:00:00.000Z').getTime();
-
 describe('resolveWatchdogHeartbeatStatus', () => {
-  it('is UNKNOWN when never seen', () => {
-    expect(resolveWatchdogHeartbeatStatus(null, NOW)).toBe(WatchdogHeartbeatStatus.UNKNOWN);
+  it.each([
+    ['ACTIVE', WatchdogHeartbeatStatus.ACTIVE],
+    ['IDLE', WatchdogHeartbeatStatus.IDLE],
+    ['SILENCED', WatchdogHeartbeatStatus.SILENCED],
+    ['active', WatchdogHeartbeatStatus.ACTIVE],
+  ])('maps the service state %s to its status', (state, expected) => {
+    expect(resolveWatchdogHeartbeatStatus(state)).toBe(expected);
   });
 
-  it('is UNKNOWN for an unparsable timestamp', () => {
-    expect(resolveWatchdogHeartbeatStatus('not-a-date', NOW)).toBe(WatchdogHeartbeatStatus.UNKNOWN);
+  it('is UNKNOWN for a missing or unrecognised state, never healthy', () => {
+    expect(resolveWatchdogHeartbeatStatus(null)).toBe(WatchdogHeartbeatStatus.UNKNOWN);
+    expect(resolveWatchdogHeartbeatStatus(undefined)).toBe(WatchdogHeartbeatStatus.UNKNOWN);
+    expect(resolveWatchdogHeartbeatStatus('whatever')).toBe(WatchdogHeartbeatStatus.UNKNOWN);
   });
 
-  it('is GREEN right at the moment of the heartbeat', () => {
-    expect(resolveWatchdogHeartbeatStatus(new Date(NOW).toISOString(), NOW)).toBe(
-      WatchdogHeartbeatStatus.GREEN,
-    );
-  });
-
-  it('is GREEN just inside the stale threshold', () => {
-    const lastSeenAt = new Date(NOW - 4 * 60_000).toISOString();
-    expect(resolveWatchdogHeartbeatStatus(lastSeenAt, NOW)).toBe(WatchdogHeartbeatStatus.GREEN);
-  });
-
-  it('is STALE just past the stale threshold', () => {
-    const lastSeenAt = new Date(NOW - 6 * 60_000).toISOString();
-    expect(resolveWatchdogHeartbeatStatus(lastSeenAt, NOW)).toBe(WatchdogHeartbeatStatus.STALE);
-  });
-
-  it('is STALE right at the dead threshold', () => {
-    const lastSeenAt = new Date(NOW - 15 * 60_000).toISOString();
-    expect(resolveWatchdogHeartbeatStatus(lastSeenAt, NOW)).toBe(WatchdogHeartbeatStatus.STALE);
-  });
-
-  it('is DEAD past the dead threshold', () => {
-    const lastSeenAt = new Date(NOW - 16 * 60_000).toISOString();
-    expect(resolveWatchdogHeartbeatStatus(lastSeenAt, NOW)).toBe(WatchdogHeartbeatStatus.DEAD);
-  });
-
-  it('is GREEN for a clock-skewed future timestamp, never DEAD', () => {
-    const lastSeenAt = new Date(NOW + 60_000).toISOString();
-    expect(resolveWatchdogHeartbeatStatus(lastSeenAt, NOW)).toBe(WatchdogHeartbeatStatus.GREEN);
+  it('does not depend on how old the last event is: a quiet active watcher stays active', () => {
+    const [row] = buildWatchdogHeartbeatRows([
+      {
+        domain: WatchdogDomain.LOG,
+        state: 'ACTIVE',
+        reason: null,
+        message: 'ok',
+        lastHeartbeatAt: new Date().toISOString(),
+        lastEventAt: '2020-01-01T00:00:00.000Z',
+      },
+    ]);
+    expect(row?.status).toBe(WatchdogHeartbeatStatus.ACTIVE);
   });
 });
 
 describe('buildWatchdogHeartbeatRows', () => {
   it('returns one row per known domain, in the fixed display order', () => {
-    const rows = buildWatchdogHeartbeatRows([], NOW);
+    const rows = buildWatchdogHeartbeatRows([]);
     expect(rows.map((row) => row.domain)).toEqual([
       WatchdogDomain.LOG,
       WatchdogDomain.NETWORK,
       WatchdogDomain.NGINX,
       WatchdogDomain.CONTAINER,
       WatchdogDomain.MCP,
+      WatchdogDomain.FAIL2BAN,
+      WatchdogDomain.HOST,
       WatchdogDomain.DB_POSTGRES,
       WatchdogDomain.DB_REDIS,
       WatchdogDomain.DB_MONGO,
@@ -68,27 +59,59 @@ describe('buildWatchdogHeartbeatRows', () => {
     expect(rows.every((row) => row.status === WatchdogHeartbeatStatus.UNKNOWN)).toBe(true);
   });
 
-  it('a domain the server never mentions still renders, as UNKNOWN', () => {
-    const rows = buildWatchdogHeartbeatRows(
-      [{ domain: WatchdogDomain.LOG, lastSeenAt: new Date(NOW).toISOString() }],
-      NOW,
-    );
-    const nginxRow = rows.find((row) => row.domain === WatchdogDomain.NGINX);
-    expect(nginxRow).toEqual({
-      domain: WatchdogDomain.NGINX,
-      lastSeenAt: null,
-      status: WatchdogHeartbeatStatus.UNKNOWN,
+  it('carries reason, message and heartbeat time through, and fills a missing domain as UNKNOWN', () => {
+    const rows = buildWatchdogHeartbeatRows([
+      {
+        domain: WatchdogDomain.CONTAINER,
+        state: 'IDLE',
+        reason: 'docker-unreachable',
+        message: 'Docker is not reachable.',
+        lastHeartbeatAt: '2026-12-05T11:59:00.000Z',
+        lastEventAt: null,
+      },
+    ]);
+    expect(rows.find((row) => row.domain === WatchdogDomain.CONTAINER)).toEqual({
+      domain: WatchdogDomain.CONTAINER,
+      status: WatchdogHeartbeatStatus.IDLE,
+      reason: 'docker-unreachable',
+      message: 'Docker is not reachable.',
+      lastHeartbeatAt: '2026-12-05T11:59:00.000Z',
+      severity: null,
+      intervalSeconds: null,
     });
-    const logRow = rows.find((row) => row.domain === WatchdogDomain.LOG);
-    expect(logRow?.status).toBe(WatchdogHeartbeatStatus.GREEN);
+    expect(rows.find((row) => row.domain === WatchdogDomain.NGINX)).toEqual({
+      domain: WatchdogDomain.NGINX,
+      status: WatchdogHeartbeatStatus.UNKNOWN,
+      reason: null,
+      message: '',
+      lastHeartbeatAt: null,
+      severity: null,
+      intervalSeconds: null,
+    });
   });
 
-  it('a dead watcher is reported dead, not folded into unknown', () => {
-    const rows = buildWatchdogHeartbeatRows(
-      [{ domain: WatchdogDomain.CERT, lastSeenAt: new Date(NOW - 20 * 60_000).toISOString() }],
-      NOW,
-    );
-    const certRow = rows.find((row) => row.domain === WatchdogDomain.CERT);
-    expect(certRow?.status).toBe(WatchdogHeartbeatStatus.DEAD);
+  it('getWatchdogNotMonitoringRows keeps every domain that is not active', () => {
+    const rows = buildWatchdogHeartbeatRows([
+      {
+        domain: WatchdogDomain.LOG,
+        state: 'ACTIVE',
+        reason: null,
+        message: '',
+        lastHeartbeatAt: null,
+        lastEventAt: null,
+      },
+      {
+        domain: WatchdogDomain.CERT,
+        state: 'SILENCED',
+        reason: 'heartbeat-stale',
+        message: 'Stopped reporting.',
+        lastHeartbeatAt: null,
+        lastEventAt: null,
+      },
+    ]);
+    const notMonitoring = getWatchdogNotMonitoringRows(rows);
+    expect(notMonitoring).toHaveLength(11);
+    expect(notMonitoring.some((row) => row.domain === WatchdogDomain.LOG)).toBe(false);
+    expect(notMonitoring.some((row) => row.domain === WatchdogDomain.CERT)).toBe(true);
   });
 });

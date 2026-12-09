@@ -162,6 +162,7 @@ beforeEach(async () => {
   paidUsers.clear();
   config.diskBudgetBytes = 100 * GIB;
   config.killSwitch = false;
+  config.minFreeDiskBytes = 0;
   const testing = await Test.createTestingModule({
     controllers: [HighlightUploadController],
     providers: [
@@ -973,6 +974,86 @@ describe('many accounts cannot fill the shared upload space', () => {
     const stored = repository.rows.get(made.body.id);
     if (stored) stored.updatedAt = new Date(Date.now() - 3 * 60_000);
     expect((await create(2 * MIB, 'alice', 'webm')).status).toBe(201);
+  });
+});
+
+// A partly received upload now waits a day (not an hour): it keeps holding its room, and every limit
+// on that room still applies.
+describe('the limits around a partly received upload kept for a day', () => {
+  async function paused(user: string, size: number): Promise<string> {
+    const made = await create(size, user);
+    expect(made.status).toBe(201);
+    await call('POST', `/${made.body.id}/chunks/0`, {
+      user,
+      body: content(size).subarray(0, HIGHLIGHT_UPLOAD_CHUNK_BYTES),
+    });
+    const stored = repository.rows.get(made.body.id);
+    if (stored) stored.updatedAt = new Date(Date.now() - 20 * 3_600_000);
+    return made.body.id;
+  }
+
+  it('still counts it against the disk budget and the Free share', async () => {
+    config.maxUploadBytes = 8 * MIB;
+    config.diskBudgetBytes = 12 * MIB;
+    paidUsers.add('paid');
+    await paused('alice', 5 * MIB);
+    // The Free share is never below one largest file (8 MiB here): 5 held and 4 more pass it.
+    expect(await create(4 * MIB, 'bob')).toMatchObject({
+      status: 503,
+      body: { errorCode: HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE },
+    });
+    expect((await create(8 * MIB, 'paid')).status).toBe(503);
+  });
+
+  it('still counts it against the per-user cap of open bytes', async () => {
+    config.maxUploadBytes = 8 * MIB;
+    config.maxOpenUploadBytesPerUser = 8 * MIB;
+    const done = await upload(5 * MIB);
+    repository.jobs.set(done.id, {
+      id: 'job-held',
+      isEnded: false,
+      isDeleting: false,
+      isRetryable: false,
+      finishedAt: null,
+    });
+    await paused('alice', 3 * MIB);
+    expect((await create(4 * MIB)).status).toBe(429);
+  });
+
+  it('still refuses a create when the volume is below the free-disk floor', async () => {
+    config.maxUploadBytes = 8 * MIB;
+    await paused('alice', 5 * MIB);
+    config.minFreeDiskBytes = Number.MAX_SAFE_INTEGER;
+    expect(await create(MIB, 'bob')).toMatchObject({
+      status: 503,
+      body: { errorCode: HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE },
+    });
+  });
+
+  it('still refuses a second file while it is receiving, and replaces it only once idle', async () => {
+    config.maxUploadBytes = 8 * MIB;
+    const id = await paused('alice', 5 * MIB);
+    const stored = repository.rows.get(id);
+    if (stored) stored.updatedAt = new Date();
+    expect(await create(MIB, 'alice', 'webm')).toMatchObject({
+      body: { errorCode: HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT },
+    });
+    if (stored) stored.updatedAt = new Date(Date.now() - 3 * 60_000);
+    expect((await create(MIB, 'alice', 'webm')).status).toBe(201);
+    expect(repository.rows.get(id)?.status).toBe(DbStatus.CANCELLED);
+  });
+
+  it('answers a day for it and the policy value when named', async () => {
+    config.maxUploadBytes = 8 * MIB;
+    const made = await create(5 * MIB);
+    const sent = await call<HighlightUploadView>('POST', `/${made.body.id}/chunks/0`, {
+      body: content(5 * MIB).subarray(0, HIGHLIGHT_UPLOAD_CHUNK_BYTES),
+    });
+    const hours = (value: string): number =>
+      Math.round((new Date(value).getTime() - Date.now()) / 3_600_000);
+    expect(hours(sent.body.expiresAt)).toBe(24);
+    const read = await call<HighlightUploadView>('GET', `/${made.body.id}`);
+    expect(hours(read.body.expiresAt)).toBe(24);
   });
 });
 

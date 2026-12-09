@@ -27,8 +27,81 @@ export const HIGHLIGHT_UPLOAD_REFRESH_MIN_MS = 5000;
 /** Failures of one chunk before the whole upload stops with a Retry button. */
 export const HIGHLIGHT_UPLOAD_CHUNK_RETRIES = 4;
 
-/** `sessionStorage`: the id of the upload in progress, so a reload can cancel it. */
-export const HIGHLIGHT_UPLOAD_SESSION_KEY = 'highlight-upload-id';
+/**
+ * `localStorage`: what a reload or a reopened browser needs to continue an upload (ADR-254): its id,
+ * owner, size, extension, last-modified time and the name (shown to its owner only). Never the bytes,
+ * never a token.
+ */
+export const HIGHLIGHT_UPLOAD_RECORD_KEY = 'claw-highlight-upload';
+/** IndexedDB: the file handle (Chromium), so "Continue" needs a permission and not a new pick. */
+export const HIGHLIGHT_UPLOAD_HANDLE_DB = 'claw-highlight-upload';
+export const HIGHLIGHT_UPLOAD_HANDLE_STORE = 'handles';
+/** Web Lock held by the tab that is sending, so two tabs never upload at once. */
+export const HIGHLIGHT_UPLOAD_LOCK_NAME = 'claw-highlight-upload';
+
+/** What `showOpenFilePicker` offers. */
+export const HIGHLIGHT_UPLOAD_PICKER_ACCEPT: Readonly<Record<string, string[]>> = {
+  'video/mp4': ['.mp4'],
+  'video/quicktime': ['.mov'],
+  'video/webm': ['.webm'],
+  'video/x-matroska': ['.mkv'],
+};
+
+/** Offline: how long one wait for the connection lasts, how many waits, and the total (never endless). */
+export const HIGHLIGHT_UPLOAD_OFFLINE_WAIT_MS = 30_000;
+export const HIGHLIGHT_UPLOAD_OFFLINE_MAX_WAITS = 100;
+/** Under an hour: after this an offline upload stops with a Retry button. */
+export const HIGHLIGHT_UPLOAD_OFFLINE_BUDGET_MS = 55 * 60_000;
+/** Failed token renewals (network) before a ready upload is shown as no longer available. */
+export const HIGHLIGHT_UPLOAD_REFRESH_RETRIES = 3;
+
+/** The container signatures, mirrored from the server's `highlightUploadSniff`. */
+export const HIGHLIGHT_UPLOAD_SNIFF_BYTES = 16;
+export const HIGHLIGHT_UPLOAD_FIRST_ATOMS: readonly string[] = [
+  'ftyp',
+  'moov',
+  'mdat',
+  'free',
+  'skip',
+  'wide',
+  'pnot',
+  'junk',
+];
+export const HIGHLIGHT_UPLOAD_EBML_MAGIC: readonly number[] = [0x1a, 0x45, 0xdf, 0xa3];
+
+/** The server's completeness tolerance (`highlightCompletenessToleranceMs`): 5 s or 0.5%, the larger. */
+export const HIGHLIGHT_UPLOAD_TOLERANCE_MIN_MS = 5000;
+export const HIGHLIGHT_UPLOAD_TOLERANCE_PER_MILLE = 5;
+
+/** Bounds of the pre-flight header reading: hostile or truncated input can never make it loop. */
+export const HIGHLIGHT_PREFLIGHT_MAX_ELEMENTS = 4000;
+export const HIGHLIGHT_PREFLIGHT_MAX_DEPTH = 8;
+/** How long the `<video preload=metadata>` fallback may take. */
+export const HIGHLIGHT_PREFLIGHT_VIDEO_TIMEOUT_MS = 8000;
+
+export const HIGHLIGHT_MP4_HEADER_BYTES = 8;
+export const HIGHLIGHT_MP4_LARGE_HEADER_BYTES = 16;
+/** Enough of any `mvhd`, `hdlr` or `stsd` box for the fields read from it. */
+export const HIGHLIGHT_MP4_FIELD_BYTES = 64;
+export const HIGHLIGHT_MP4_CONTAINERS: readonly string[] = ['moov', 'mdia', 'minf', 'stbl'];
+
+export const HIGHLIGHT_MKV_ID = {
+  SEGMENT: 0x18538067,
+  INFO: 0x1549a966,
+  TIMECODE_SCALE: 0x2ad7b1,
+  DURATION: 0x4489,
+  TRACKS: 0x1654ae6b,
+  TRACK_ENTRY: 0xae,
+  TRACK_TYPE: 0x83,
+  VIDEO: 0xe0,
+  PIXEL_WIDTH: 0xb0,
+  PIXEL_HEIGHT: 0xba,
+  CLUSTER: 0x1f43b675,
+} as const;
+export const HIGHLIGHT_MKV_VIDEO_TRACK_TYPE = 1;
+/** An element header: at most 4 id bytes and 8 size bytes. */
+export const HIGHLIGHT_MKV_HEADER_BYTES = 12;
+export const HIGHLIGHT_MKV_DEFAULT_TIMECODE_SCALE = 1_000_000;
 
 /** `HIGHLIGHT_SOURCE_SERVER_BLOCKED` and `HIGHLIGHT_SOURCE_TIMEOUT` mean "upload the file instead". */
 export const HIGHLIGHT_UPLOAD_INSTEAD_CODES: ReadonlySet<string> = new Set([

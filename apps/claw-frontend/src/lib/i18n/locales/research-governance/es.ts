@@ -24,6 +24,9 @@ export const researchGovernanceEs: ResearchGovernanceLocaleTranslation = {
     speech: 'Transcribir audio y vídeo enlazados',
     speechHint:
       'Cuando un usuario enlaza un archivo de audio o vídeo, la investigación puede leerlo con voz a texto. Lo pagas tú; al usuario no se le cobra. Límites: 10 minutos y 20 MB por archivo, 0,15 $ por archivo y 1 $ al día entre todos, y los minutos del plan de arriba.',
+    platformContent: 'Leer páginas públicas de plataformas conocidas',
+    platformContentHint:
+      'Cuando un usuario enlaza una página pública de una plataforma compatible, o la investigación encuentra una, se lee con el adaptador propio de la plataforma. Desactivado: esas páginas se leen como cualquier otra.',
     fallback: 'Nivel máximo para un plan sin límites propios',
     queries: 'Consultas',
     pages: 'Páginas',

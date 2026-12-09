@@ -208,6 +208,8 @@ export type HighlightSourceStepInput = {
   fileSourceEnabled?: boolean;
   maxUploadBytes?: number;
   maxSourceSeconds?: number;
+  maxSourceHeight?: number;
+  maxSourcePixels?: number;
 };
 
 export type UseHighlightSourceStepResult = {

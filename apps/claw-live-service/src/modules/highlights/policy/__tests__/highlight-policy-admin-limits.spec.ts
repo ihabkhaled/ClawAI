@@ -10,6 +10,7 @@ const RANGES = {
   youtubeOpenPublicationsPerUser: [1, 500],
   uploadsPerDayFloor: [1, 100],
   maxSearchesPerJob: [1, 100],
+  partialUploadRetentionHours: [1, 72],
 } as const;
 
 const seed = () => seededPolicy({ featureEnabled: false });

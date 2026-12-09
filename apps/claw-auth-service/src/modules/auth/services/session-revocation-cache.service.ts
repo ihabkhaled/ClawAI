@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import {
   PASSWORD_CHANGE_REQUIRED_TTL_SECONDS,
   passwordChangeRequiredKey,
@@ -13,6 +13,7 @@ import {
   DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
   REVOCATION_WRITE_TIMEOUT_MS,
 } from '../constants/token-session.constants';
+import { type SessionState } from '../types/session-state.types';
 import { expirySeconds } from '../utilities/expiry-seconds.utility';
 
 /**
@@ -157,6 +158,25 @@ export class SessionRevocationCacheService {
       }
     }
     return written;
+  }
+
+  /**
+   * What a service without Redis access needs to know about a session (the watchdog's admin routes,
+   * through the internal state endpoint). Unlike the shared guard's check, which fails open, this
+   * answers 503 when Redis cannot: the caller refuses, never admits.
+   */
+  async readSessionState(sessionId: string): Promise<SessionState> {
+    try {
+      const [revoked, satisfied] = await this.bounded(
+        Promise.all([
+          this.redis.get(revokedSessionKey(sessionId)),
+          this.redis.get(passwordChangeSatisfiedKey(sessionId)),
+        ]),
+      );
+      return { revoked: revoked !== null, passwordChangeSatisfied: satisfied !== null };
+    } catch {
+      throw new ServiceUnavailableException('Session state unavailable');
+    }
   }
 
   private async bounded<T>(write: Promise<T>): Promise<T> {

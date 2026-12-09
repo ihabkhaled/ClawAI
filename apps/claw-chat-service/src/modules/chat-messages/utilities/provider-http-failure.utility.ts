@@ -16,6 +16,8 @@ import {
 } from '../constants/sampling-parameter.constants';
 import { OUTPUT_BOUNDS_SAFETY_MARGIN } from '../constants/output-token-bounds.constants';
 import {
+  DATABASE_FAILURE_MESSAGE,
+  DATABASE_FAILURE_PATTERN,
   PROVIDER_ACCOUNT_EXHAUSTED_PATTERN,
   PROVIDER_AFFORDABLE_TOKENS_PATTERN,
   PROVIDER_CONTEXT_OVERRUN_PATTERN,
@@ -218,6 +220,8 @@ export function redactProviderText(body: unknown): string {
  * provider's billing sentence; the fallback is a sentence we wrote.
  */
 export function sanitizeUserFacingErrorMessage(message: string, fallback: string): string {
+  // Our own database refusing a write is not the provider's fault and its text names tables.
+  if (DATABASE_FAILURE_PATTERN.test(message)) return DATABASE_FAILURE_MESSAGE;
   const trimmed = message.trimStart();
   return carriesUrl(message) || trimmed.startsWith('{') || trimmed.startsWith('[')
     ? fallback

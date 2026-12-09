@@ -44,6 +44,10 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
   'highlight-clamav',
   'highlight-worker',
 
+  // Security watchdog and its own database (ADR-274)
+  'security-watchdog',
+  'mongo-security-watchdog',
+
   // Observability
   'prometheus',
   'grafana',

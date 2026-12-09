@@ -50,3 +50,14 @@ describe('the pick count of a plan whose models ClawAI pays', () => {
     expect(toHighlightLimits(CONFIG, PLAN, 0, null)).toMatchObject({ maxModels: 5 });
   });
 });
+
+// The browser refuses a file before sending it with these (the upload check stays the authority).
+describe('the source picture limits in the config', () => {
+  it("says the policy's height and the decoder's pixel cap", () => {
+    const config = { ...(CONFIG as object), maxSourceHeight: 1440 } as typeof CONFIG;
+    expect(toHighlightLimits(config, PLAN, 0, 'pro')).toMatchObject({
+      maxSourceHeight: 1440,
+      maxSourcePixels: 4096 * 2304,
+    });
+  });
+});

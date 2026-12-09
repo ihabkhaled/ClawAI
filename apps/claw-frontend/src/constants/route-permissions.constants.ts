@@ -30,6 +30,7 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<RoutePermission> = [
   { prefix: ROUTES.ADMIN_SECURITY_ABUSE, permission: Permission.ADMIN_SYSTEM_VIEW },
   // Security watchdog (apps/claw-security-watchdog): same read gate as every other admin security page.
   // Acknowledging an alert needs no extra permission, same as a webhook-delivery replay.
+  // The prefix also gates every sub-route (/alerts, /events, /heartbeats, /insights, /actions).
   { prefix: ROUTES.ADMIN_SECURITY_WATCHDOG, permission: Permission.ADMIN_SYSTEM_VIEW },
   // Reuses the routing-service's existing ADMIN_ROUTING_MANAGE permission —
   // the router-configuration-admin API is gated by the same permission as

@@ -98,4 +98,47 @@ describe('WatchdogAlertRow', () => {
       unmount();
     }
   });
+
+  function renderRow(overrides: Partial<WatchdogAlert>): void {
+    render(
+      <WatchdogAlertRow
+        alert={makeAlert(overrides)}
+        onAcknowledge={vi.fn()}
+        isAcknowledging={false}
+        disabled={false}
+        t={(key, params) => (params ? `${key}|${JSON.stringify(params)}` : key)}
+      />,
+    );
+  }
+
+  it('shows the occurrence count and last-seen age only when it fired more than once', () => {
+    renderRow({ occurrenceCount: 4, lastSeenAt: '2026-12-05T09:00:00.000Z' });
+    const line = screen.getByTestId('watchdog-alert-occurrence');
+    expect(line).toHaveTextContent('adminWatchdog.alerts.occurrence');
+    expect(line).toHaveTextContent('"count":4');
+  });
+
+  it('hides the occurrence line for a single occurrence', () => {
+    renderRow({ occurrenceCount: 1 });
+    expect(screen.queryByTestId('watchdog-alert-occurrence')).not.toBeInTheDocument();
+  });
+
+  it('labels the stored and email-failed delivery statuses, and nothing for others', () => {
+    renderRow({ status: 'stored' });
+    expect(screen.getByTestId('watchdog-alert-status')).toHaveTextContent(
+      'adminWatchdog.alerts.status.stored',
+    );
+  });
+
+  it('labels an email-failed alert', () => {
+    renderRow({ status: 'email-failed' });
+    expect(screen.getByTestId('watchdog-alert-status')).toHaveTextContent(
+      'adminWatchdog.alerts.status.emailFailed',
+    );
+  });
+
+  it('shows no status badge for a plain sent alert', () => {
+    renderRow({ status: 'sent' });
+    expect(screen.queryByTestId('watchdog-alert-status')).not.toBeInTheDocument();
+  });
 });

@@ -133,11 +133,41 @@ describe('runCertCheck', () => {
 
     expect(emitWatchdogEventMock).toHaveBeenCalledTimes(1);
     const [emitted] = emitWatchdogEventMock.mock.calls[0] as [
-      { domain: string; source: string; severity: string },
+      { domain: string; source: string; severity: string; rawEvidence: { kind: string } },
     ];
+    expect(emitted.rawEvidence.kind).toBe('tls-cert-expiring-soon');
     expect(emitted.domain).toBe('cert');
     expect(emitted.source).toBe('soon.example.com');
     expect(emitted.severity).toBe('suspicious');
+  });
+});
+
+describe('event kinds', () => {
+  it('names an expired certificate, an unreadable one and a new vulnerability', async () => {
+    const now = new Date('2026-12-05T00:00:00.000Z');
+    await runCertCheck(
+      baseDeps({
+        config: { ...baseDeps().config, monitoredDomains: ['old.example.com', 'gone.example.com'] },
+        certExpiryFetcher: new FakeCertExpiryFetcher({
+          'old.example.com': {
+            domain: 'old.example.com',
+            expiresAt: new Date('2026-12-01T00:00:00.000Z'),
+            checkedAt: now,
+          },
+          'gone.example.com': {
+            domain: 'gone.example.com',
+            expiresAt: null,
+            checkedAt: now,
+            error: 'refused',
+          },
+        }),
+      }),
+    );
+    await runVulnScan(baseDeps({ vulnScanner: new FakeVulnScanner([finding()]) }));
+    const kinds = emitWatchdogEventMock.mock.calls.map(
+      ([event]) => (event as { rawEvidence: { kind: string } }).rawEvidence.kind,
+    );
+    expect(kinds).toEqual(['tls-cert-expired', 'tls-cert-unreadable', 'new-vulnerability']);
   });
 });
 

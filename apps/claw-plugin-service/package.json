@@ -1,6 +1,6 @@
 {
   "name": "claw-plugin-service",
-  "version": "1.274.0",
+  "version": "1.279.0",
   "private": true,
   "description": "ClawAI plugin catalog service",
   "license": "UNLICENSED",
@@ -48,7 +48,7 @@
     "eslint": "^10.16.0",
     "nodemon": "^3.1.14",
     "pg": "^8.23.1",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "prisma": "^7.10.1",
     "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",

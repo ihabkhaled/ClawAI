@@ -16,6 +16,7 @@ export function signTestAccessToken(overrides: {
   email?: string;
   role?: UserRole;
   sessionId?: string;
+  mustChangePassword?: boolean;
 }): string {
   return jwt.sign(
     {
@@ -24,6 +25,7 @@ export function signTestAccessToken(overrides: {
       role: overrides.role ?? UserRole.ADMIN,
       tokenKind: USER_TOKEN_KIND,
       sessionId: overrides.sessionId ?? 'session-1',
+      ...(overrides.mustChangePassword === true ? { mustChangePassword: true } : {}),
     },
     TEST_JWT_SECRET,
     {

@@ -1,31 +1,22 @@
-import {
-  WATCHDOG_DOMAIN_ORDER,
-  WATCHDOG_HEARTBEAT_DEAD_AFTER_MS,
-  WATCHDOG_HEARTBEAT_STALE_AFTER_MS,
-} from '@/constants/admin-watchdog.constants';
+import { WATCHDOG_DOMAIN_ORDER } from '@/constants/admin-watchdog.constants';
 import { WatchdogHeartbeatStatus } from '@/enums/watchdog-heartbeat-status.enum';
 import type { WatchdogHeartbeat, WatchdogHeartbeatRow } from '@/types/security-watchdog.types';
 
-/** Never seen -> UNKNOWN; otherwise GREEN/STALE/DEAD by age against the two thresholds. */
+const STATUS_BY_STATE: Readonly<Record<string, WatchdogHeartbeatStatus>> = {
+  ACTIVE: WatchdogHeartbeatStatus.ACTIVE,
+  IDLE: WatchdogHeartbeatStatus.IDLE,
+  SILENCED: WatchdogHeartbeatStatus.SILENCED,
+};
+
+/**
+ * The service decides a watcher's state (active / idle / silenced) from its heartbeat, not from the last
+ * event, so a quiet healthy watcher is never painted dead here. A missing or unrecognised state is UNKNOWN,
+ * never green.
+ */
 export function resolveWatchdogHeartbeatStatus(
-  lastSeenAt: string | null,
-  now: number,
+  state: string | null | undefined,
 ): WatchdogHeartbeatStatus {
-  if (lastSeenAt === null) {
-    return WatchdogHeartbeatStatus.UNKNOWN;
-  }
-  const seenAtMs = new Date(lastSeenAt).getTime();
-  if (Number.isNaN(seenAtMs)) {
-    return WatchdogHeartbeatStatus.UNKNOWN;
-  }
-  const ageMs = now - seenAtMs;
-  if (ageMs < 0 || ageMs <= WATCHDOG_HEARTBEAT_STALE_AFTER_MS) {
-    return WatchdogHeartbeatStatus.GREEN;
-  }
-  if (ageMs <= WATCHDOG_HEARTBEAT_DEAD_AFTER_MS) {
-    return WatchdogHeartbeatStatus.STALE;
-  }
-  return WatchdogHeartbeatStatus.DEAD;
+  return STATUS_BY_STATE[(state ?? '').toUpperCase()] ?? WatchdogHeartbeatStatus.UNKNOWN;
 }
 
 /**
@@ -35,15 +26,25 @@ export function resolveWatchdogHeartbeatStatus(
  */
 export function buildWatchdogHeartbeatRows(
   heartbeats: readonly WatchdogHeartbeat[],
-  now: number,
 ): WatchdogHeartbeatRow[] {
   const byDomain = new Map(heartbeats.map((heartbeat) => [heartbeat.domain, heartbeat]));
   return WATCHDOG_DOMAIN_ORDER.map((domain) => {
-    const lastSeenAt = byDomain.get(domain)?.lastSeenAt ?? null;
+    const heartbeat = byDomain.get(domain);
     return {
       domain,
-      lastSeenAt,
-      status: resolveWatchdogHeartbeatStatus(lastSeenAt, now),
+      status: resolveWatchdogHeartbeatStatus(heartbeat?.state),
+      reason: heartbeat?.reason ?? null,
+      message: heartbeat?.message ?? '',
+      lastHeartbeatAt: heartbeat?.lastHeartbeatAt ?? null,
+      severity: heartbeat?.severity ?? null,
+      intervalSeconds: heartbeat?.intervalSeconds ?? null,
     };
   });
+}
+
+/** Rows that are not actively monitoring: idle, silenced, or unknown. */
+export function getWatchdogNotMonitoringRows(
+  rows: readonly WatchdogHeartbeatRow[],
+): WatchdogHeartbeatRow[] {
+  return rows.filter((row) => row.status !== WatchdogHeartbeatStatus.ACTIVE);
 }

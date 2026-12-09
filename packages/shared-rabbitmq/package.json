@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-rabbitmq",
-  "version": "1.274.0",
+  "version": "1.279.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -16,7 +16,7 @@
   "dependencies": {
     "@claw/shared-constants": "*",
     "@claw/shared-types": "*",
-    "amqplib": "^2.4.2",
+    "amqplib": "^2.4.3",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {

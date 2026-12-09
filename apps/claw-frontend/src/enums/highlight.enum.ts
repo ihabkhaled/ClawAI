@@ -30,13 +30,42 @@ export enum HighlightOwnVideoFilter {
 
 export enum HighlightUploadPhase {
   IDLE = 'IDLE',
+  /** The browser reads the file's own headers before anything is sent. */
+  PREFLIGHT = 'PREFLIGHT',
   /** The server is making room for the file. */
   STARTING = 'STARTING',
   UPLOADING = 'UPLOADING',
+  /** The user stopped the sending for now; the server keeps what it holds for a while. */
+  PAUSED = 'PAUSED',
+  /** The browser is offline; sending continues when the connection returns. */
+  WAITING = 'WAITING',
+  /** The page was reloaded: the upload waits for the user to continue it. */
+  NEEDS_FILE = 'NEEDS_FILE',
   /** Every part is there; the server is checking the file. */
   CHECKING = 'CHECKING',
   READY = 'READY',
   FAILED = 'FAILED',
+}
+
+/** Why an upload stopped; the message is made from it where it is shown. */
+export enum HighlightUploadProblemKind {
+  /** A code the server answered (null: the connection dropped). */
+  SERVER_CODE = 'SERVER_CODE',
+  WRONG_TYPE = 'WRONG_TYPE',
+  FILE_TOO_BIG = 'FILE_TOO_BIG',
+  UNSUPPORTED = 'UNSUPPORTED',
+  TOO_LONG = 'TOO_LONG',
+  TOO_TALL = 'TOO_TALL',
+  TOO_MANY_PIXELS = 'TOO_MANY_PIXELS',
+  /** The file on the device can no longer be read (moved, deleted, changed). */
+  FILE_GONE = 'FILE_GONE',
+  /** The server dropped the upload (expired or removed). */
+  SERVER_GONE = 'SERVER_GONE',
+  /** A checked file waited too long for a job. */
+  EXPIRED = 'EXPIRED',
+  WRONG_FILE = 'WRONG_FILE',
+  /** Another tab of this browser is sending an upload. */
+  OTHER_TAB = 'OTHER_TAB',
 }
 
 /** What the wizard says about the video of a retried upload job (`highlights.retry.*`). */

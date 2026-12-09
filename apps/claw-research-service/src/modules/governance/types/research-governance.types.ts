@@ -25,6 +25,8 @@ export type GovernanceSettings = {
   level5Enabled: boolean;
   /** Speech to text for audio and video the user links (ADR-251). */
   mediaTranscriptionEnabled: boolean;
+  /** Public pages of known platforms read in research and chat (platform-content module). */
+  platformContentEnabled: boolean;
   fallbackMaxDepth: number;
   /** Six rows, depth 0-5. */
   levelBudgets: LevelBudget[];

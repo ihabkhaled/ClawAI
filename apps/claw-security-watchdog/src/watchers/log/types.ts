@@ -47,18 +47,58 @@ export interface ParsedNginxErrorLine {
   raw: string;
 }
 
-/** Fields parsed out of an OS auth log line (sshd / sudo via syslog format). */
+/** What an OS auth line means to the host-auth detectors. */
+export type OsAuthEvent =
+  | 'auth-failure'
+  | 'auth-success'
+  | 'sudo-command'
+  | 'sudo-failure'
+  | 'root-session'
+  | 'su-root'
+  | 'account-change'
+  | 'cron-edit'
+  | 'other';
+
+/** The kind of account/group/password change an account tool logged. */
+export type OsAccountAction =
+  | 'new-user'
+  | 'new-group'
+  | 'user-modified'
+  | 'group-modified'
+  | 'user-deleted'
+  | 'password-changed'
+  | 'shell-changed';
+
+/** Fields parsed out of an OS auth log line (sshd / sudo / su / account tools / cron via syslog format). */
 export interface ParsedOsAuthLine {
   kind: 'os-auth';
   time: Date | null;
-  program: 'sshd' | 'sudo' | 'unknown';
+  program: 'sshd' | 'sudo' | 'su' | 'account' | 'crontab' | 'unknown';
+  /** The program name exactly as logged (sanitized), e.g. 'useradd'. */
+  programName: string;
   host: string;
-  /** 'auth-failure' | 'auth-success' | 'sudo-command' | 'other' */
-  event: 'auth-failure' | 'auth-success' | 'sudo-command' | 'other';
+  event: OsAuthEvent;
   user: string | null;
   sourceIp: string | null;
   message: string;
   raw: string;
+  /** sshd: login method (password, publickey, ...). */
+  authMethod?: string;
+  /** sudo: the account the command ran as (`USER=`). */
+  runAs?: string | null;
+  /** sudo: ONLY the first token of the command (never its arguments), sanitized. */
+  command?: string | null;
+  /** sudo: whether the command line mentioned /etc/sudoers (arguments themselves are never kept). */
+  touchesSudoers?: boolean;
+  /** sudo: the line carries more than one `COMMAND=` or `; USER=` field, so a part of it may be forged. */
+  ambiguous?: boolean;
+  /** sudo, only when ambiguous: the first token of every `COMMAND=` field. */
+  allCommands?: string[];
+  /** sudo-failure: how many failed attempts the line reports. */
+  failureCount?: number;
+  /** account-change: what changed and which account/group it concerns. */
+  accountAction?: OsAccountAction;
+  target?: string | null;
 }
 
 export type ParsedLogLine =

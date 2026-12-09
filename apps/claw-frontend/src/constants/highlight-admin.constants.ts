@@ -86,6 +86,11 @@ export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
     labelKey: 'highlights.admin.failedUploadRetentionHours',
     kind: INTEGER,
   },
+  {
+    key: 'partialUploadRetentionHours',
+    labelKey: 'highlights.admin.partialUploadRetentionHours',
+    kind: INTEGER,
+  },
   { key: 'uploadsPerDayFloor', labelKey: 'highlights.admin.uploadsPerDayFloor', kind: INTEGER },
   {
     key: 'youtubeMaxAccountsPerUser',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runSilencingCheck } from '../silencing-detection';
+import { runSilencingCheck, SilencingStateTracker } from '../silencing-detection';
 import type { ChainIntegrityResult, WatchdogEvent } from '../types';
 
 const healthyChain: ChainIntegrityResult = { valid: true, entryCount: 3 };
@@ -35,6 +35,7 @@ describe('runSilencingCheck', () => {
     expect(result[0]).toMatchObject({ domain: 'network', severity: 'confirmed-threat' });
     expect(result[0]?.summary).toMatch(/log chain is broken/i);
     expect(result[0]?.summary).toMatch(/tampered/i);
+    expect(result[0]?.rawEvidence['kind']).toBe('log-chain-broken');
   });
 
   it('emits a confirmed-threat network-domain event when a watcher is silenced', () => {
@@ -73,5 +74,28 @@ describe('runSilencingCheck', () => {
       },
     });
     expect(result[0]?.detectedAt).toBe(now.toISOString());
+  });
+});
+
+describe('runSilencingCheck with a tracker', () => {
+  const intact = healthyChain;
+  it('emits once per silencing, not once per check, and again after a recovery', () => {
+    const emitted: unknown[] = [];
+    const tracker = new SilencingStateTracker();
+    const run = (silenced: string[]) =>
+      runSilencingCheck({
+        chainIntegrity: intact,
+        silencedWatchers: silenced,
+        tracker,
+        emit: (e) => emitted.push(e),
+      });
+    run(['log']);
+    run(['log']);
+    expect(emitted).toHaveLength(1);
+    run(['log', 'mcp']);
+    expect(emitted).toHaveLength(2);
+    run([]);
+    run(['log']);
+    expect(emitted).toHaveLength(3);
   });
 });

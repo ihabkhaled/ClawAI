@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent, type WatchdogEvent } from '../../shared/event-bus';
-import { loadDbRedisMongoWatcherConfig, type DbRedisMongoWatcherConfig } from './config';
+import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
+import {
+  loadDbRedisMongoWatcherConfig,
+  loadDbTargetsConfig,
+  type DbRedisMongoWatcherConfig,
+} from './config';
+import { MongoLiveDataSource } from './mongo-live-data-source';
+import { RedisLiveDataSource } from './redis-live-data-source';
 import { NullMongoDataSource, NullRedisDataSource } from './data-source';
 import { MongoWatcherEvaluator } from './mongo-watcher';
 import { RedisWatcherEvaluator } from './redis-watcher';
@@ -15,6 +22,8 @@ export type {
   DbWatcherFinding,
 } from './types';
 export type { DbRedisMongoWatcherConfig } from './config';
+export { MongoLiveDataSource } from './mongo-live-data-source';
+export { RedisLiveDataSource } from './redis-live-data-source';
 export {
   FakeMongoDataSource,
   FakeRedisDataSource,
@@ -44,8 +53,16 @@ function toWatchdogEvent(finding: DbWatcherFinding, idFactory: () => string): Wa
     source: finding.source,
     detectedAt: finding.detectedAt.toISOString(),
     summary: finding.summary,
-    rawEvidence: finding.evidence,
+    rawEvidence: { ...finding.evidence, kind: finding.kind },
   };
+}
+
+function buildRedisSource(url: string): RedisDataSource {
+  try {
+    return new RedisLiveDataSource(url);
+  } catch {
+    return new NullRedisDataSource();
+  }
 }
 
 /** Module-scoped state is held as one mutable object so no binding here needs `let`. */
@@ -64,20 +81,59 @@ export function start(deps: DbRedisMongoWatcherDeps = {}): void {
   const config = deps.config ?? loadDbRedisMongoWatcherConfig();
   const emit = deps.emit ?? emitWatchdogEvent;
   const idFactory = deps.idFactory ?? randomUUID;
-  const redisDataSource = deps.redisDataSource ?? new NullRedisDataSource();
-  const mongoDataSource = deps.mongoDataSource ?? new NullMongoDataSource();
+  const targets = loadDbTargetsConfig();
+  const redisDataSource =
+    deps.redisDataSource ??
+    (targets.redisUrl === null ? new NullRedisDataSource() : buildRedisSource(targets.redisUrl));
+  const mongoDataSource =
+    deps.mongoDataSource ??
+    (targets.mongoUrls.length === 0
+      ? new NullMongoDataSource()
+      : new MongoLiveDataSource(targets.mongoUrls));
 
   const redisEvaluator = new RedisWatcherEvaluator(config);
   const mongoEvaluator = new MongoWatcherEvaluator(config);
 
+  const bothUnconfigured =
+    redisDataSource instanceof NullRedisDataSource &&
+    mongoDataSource instanceof NullMongoDataSource;
+
+  const failures = new Map<'redis' | 'mongo', string>();
+  const onError = (source: 'redis' | 'mongo', error: unknown): void => {
+    failures.set(source, error instanceof Error ? error.message : String(error));
+    deps.onPollError?.(source, error);
+  };
+
+  const reportHeartbeat = (): void => {
+    if (bothUnconfigured) {
+      reportWatcherIdle(
+        'db-redis-mongo',
+        'source-not-configured',
+        'No Redis or Mongo data source is configured, so nothing is read.',
+      );
+    } else if (failures.size > 0) {
+      reportWatcherIdle(
+        'db-redis-mongo',
+        'input-unreadable:redis-mongo',
+        `Cannot read: ${[...failures.entries()].map(([name, why]) => `${name} (${why})`).join('; ')}`.slice(
+          0,
+          300,
+        ),
+      );
+    } else {
+      reportWatcherActive('db-redis-mongo', 'Reading Redis and Mongo activity.');
+    }
+  };
+
   const tick = async (): Promise<void> => {
+    failures.clear();
     try {
       const poll = await redisDataSource.poll();
       for (const finding of redisEvaluator.evaluate(poll)) {
         emit(toWatchdogEvent(finding, idFactory));
       }
     } catch (error) {
-      deps.onPollError?.('redis', error);
+      onError('redis', error);
     }
 
     try {
@@ -86,8 +142,9 @@ export function start(deps: DbRedisMongoWatcherDeps = {}): void {
         emit(toWatchdogEvent(finding, idFactory));
       }
     } catch (error) {
-      deps.onPollError?.('mongo', error);
+      onError('mongo', error);
     }
+    reportHeartbeat();
   };
 
   watcherState.timer = setInterval(() => {

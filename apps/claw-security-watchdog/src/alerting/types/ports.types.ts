@@ -2,6 +2,7 @@ import type {
   WatchdogAlertRecordDocument,
   WatchdogAlertRecordInput,
   WatchdogAlertSummary,
+  WatchdogEventAlertOutcome,
 } from './alerting.types';
 
 /**
@@ -13,12 +14,21 @@ import type {
 export interface WatchdogAlertStorePort {
   ensureIndexes(): Promise<void>;
   createIfNew(input: WatchdogAlertRecordInput): Promise<WatchdogAlertRecordDocument | null>;
+  /**
+   * Folds one event into its alert (one per dedupe key): inserts on first sight, else bumps the
+   * counter. Returns null when this exact event was already counted (restart / re-poll).
+   */
+  recordEventOccurrence(input: WatchdogAlertRecordInput): Promise<WatchdogEventAlertOutcome | null>;
   claimForImmediateEmail(id: string): Promise<WatchdogAlertRecordDocument | null>;
   claimLowSeverityDigestBatch(
     digestBatchId: string,
     maxBatchSize?: number,
   ): Promise<WatchdogAlertRecordDocument[]>;
-  markDigestSent(digestBatchId: string): Promise<void>;
+  markDigestSent(digestBatchId: string, sent?: boolean): Promise<void>;
+  /** Auto-closes unacknowledged 'monitoring-gap' alerts last seen before `olderThan`. */
+  resolveStaleMonitoringGaps(olderThan: Date): Promise<number>;
+  /** Corrects an alert claimed as 'emailed' when the send was skipped or failed. */
+  markEmailOutcome(id: string, status: 'stored' | 'email-failed'): Promise<void>;
   listUnread(limit: number): Promise<WatchdogAlertRecordDocument[]>;
   acknowledge(id: string, userId: string): Promise<WatchdogAlertRecordDocument | null>;
 }
@@ -44,6 +54,10 @@ export interface WatchdogActionSummary {
   dryRun: boolean;
   outcome: 'SIMULATED' | 'SUCCEEDED' | 'FAILED';
   createdAt: string;
+  /** Who acted: the watchdog's own auto-action, fail2ban, or a host-level tool. */
+  source: 'auto-action' | 'fail2ban' | 'host';
+  /** What it acted on (e.g. the IP); null when the row has no target. */
+  target: string | null;
 }
 
 /** Read-only view of events and actions for the admin dashboard — never written through here. */

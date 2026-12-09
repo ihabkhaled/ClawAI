@@ -1363,6 +1363,11 @@
           "source": "apps/claw-auth-service/src/modules/entitlements/controllers/runtime-admission-internal.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/internal/sessions/:sessionId/state",
+          "source": "apps/claw-auth-service/src/modules/auth/controllers/session-state-internal.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/internal/threads/budgets/calls/finalize",
           "source": "apps/claw-auth-service/src/modules/entitlements/controllers/thread-job-budget-internal.controller.ts"
@@ -3784,6 +3789,11 @@
           "source": "apps/claw-plugin-service/src/modules/health/controllers/health.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/internal/plugins/activity-feed",
+          "source": "apps/claw-plugin-service/src/modules/activity-feed/controllers/activity-feed.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/internal/plugins/consent-requests/:id/wait",
           "source": "apps/claw-plugin-service/src/modules/consent-requests/controllers/internal-consent-requests.controller.ts"
@@ -4079,6 +4089,11 @@
           "method": "GET",
           "route": "/health",
           "source": "apps/claw-research-service/src/modules/health/health.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/platform-content/read",
+          "source": "apps/claw-research-service/src/modules/platform-content/controllers/platform-content-internal.controller.ts"
         },
         {
           "method": "POST",
@@ -9601,6 +9616,36 @@
         "route": "/admin/security/sign-up"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/actions/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/actions"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/alerts/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/alerts"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/events/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/events"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/heartbeats/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/heartbeats"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/insights/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/insights"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/layout.tsx",
+        "kind": "layout",
+        "route": "/admin/security/watchdog"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/page.tsx",
         "kind": "page",
         "route": "/admin/security/watchdog"
@@ -10535,7 +10580,7 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 19114,
+          "bytes": 20860,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
@@ -10645,7 +10690,7 @@
       ],
       "skills": [
         {
-          "bytes": 41586,
+          "bytes": 41908,
           "file": "skills/00-index.md"
         },
         {
@@ -10723,6 +10768,10 @@
         {
           "bytes": 4137,
           "file": "skills/add-a-payment-gateway-flow.md"
+        },
+        {
+          "bytes": 3932,
+          "file": "skills/add-a-platform-adapter.md"
         },
         {
           "bytes": 2839,
@@ -14036,11 +14085,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 299
+        "testFiles": 300
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 452
+        "testFiles": 457
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14060,7 +14109,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1301
+        "testFiles": 1312
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14092,11 +14141,11 @@
       },
       "claw-plugin-service": {
         "runner": "vitest",
-        "testFiles": 98
+        "testFiles": 99
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 157
+        "testFiles": 177
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -14104,7 +14153,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 88
+        "testFiles": 123
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -15022,10 +15071,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 66,
-    "endpointCount": 1106,
+    "endpointCount": 1109,
     "envVarCount": 426,
     "eventCount": 193,
-    "frontendRouteCount": 205,
+    "frontendRouteCount": 210,
     "localeCount": 13,
     "nginxRouteCount": 85,
     "permissionCount": 99,
@@ -15034,7 +15083,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4022,
+    "totalTestFiles": 4095,
     "workspaceCount": 30
   }
 }

@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent } from '../../shared/event-bus';
+import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
+import { NullPostgresMetadataDataSource } from './data-source';
 import {
   DEFAULT_AUTH_FAILURE_THRESHOLDS,
-  DEFAULT_CONNECTION_SPIKE_THRESHOLDS,
+  loadConnectionSpikeThresholds,
   DEFAULT_WATCH_INTERVAL_MS,
   isRowLevelFlaggingEnabled,
 } from './config';
@@ -14,6 +16,12 @@ import {
   trackWindowedEvent,
 } from './detectors';
 import {
+  DEFAULT_POSTURE_THRESHOLDS,
+  emptyPostureMemory,
+  evaluatePosture,
+  type PostureMemory,
+} from './posture';
+import {
   matchInjectionShapedQuery,
   matchSensitiveIdentifiers,
   severityForInjectionMatches,
@@ -23,6 +31,7 @@ import type {
   ConnectionSpikeThresholds,
   PgAuthFailureEvent,
   PgQueryEvent,
+  PosturePostgresThresholds,
   PostgresMetadataDataSource,
 } from './types';
 
@@ -33,6 +42,7 @@ export interface DbPostgresWatcherOptions {
   intervalMs?: number;
   connectionSpikeThresholds?: ConnectionSpikeThresholds;
   authFailureThresholds?: AuthFailureThresholds;
+  postureThresholds?: PosturePostgresThresholds;
   /** Override for tests; defaults to reading the admin flag in `./config`. */
   isRowLevelFlaggingEnabled?: () => boolean;
   /** Override for tests. */
@@ -40,6 +50,9 @@ export interface DbPostgresWatcherOptions {
   /** Override for tests. */
   idGenerator?: () => string;
 }
+
+/** One connection-spike event per database per this window. */
+const SPIKE_REPEAT_MS = 6 * 60 * 60 * 1000;
 
 type EmitArgs = Pick<
   Parameters<typeof emitWatchdogEvent>[0],
@@ -62,6 +75,8 @@ export class DbPostgresWatcher {
   private readonly connectionHistoryByDatabase = new Map<string, number[]>();
   private readonly authFailureHistoryByKey = new Map<string, Date[]>();
   private readonly lastAuthAlertAtByKey = new Map<string, number>();
+  private readonly lastSpikeAlertAtByDatabase = new Map<string, number>();
+  private readonly postureMemoryByTarget = new Map<string, PostureMemory>();
 
   constructor(private readonly options: DbPostgresWatcherOptions) {}
 
@@ -88,10 +103,62 @@ export class DbPostgresWatcher {
   /** Runs one detection pass. Exposed (not private) so tests can drive it deterministically. */
   async tick(): Promise<void> {
     await Promise.all([
-      this.checkConnectionSpikes(),
-      this.checkAuthFailures(),
-      this.checkQueryEvents(),
+      this.guarded(() => this.checkConnectionSpikes()),
+      this.guarded(() => this.checkAuthFailures()),
+      this.guarded(() => this.checkQueryEvents()),
+      this.guarded(() => this.checkPosture()),
     ]);
+    this.reportHeartbeat();
+  }
+
+  /** One failing check must never stop the others or surface as an unhandled rejection. */
+  private async guarded(check: () => Promise<void>): Promise<void> {
+    try {
+      await check();
+    } catch {
+      // The data source records which target failed; `reportHeartbeat` names it.
+    }
+  }
+
+  private reportHeartbeat(): void {
+    if (this.options.dataSource instanceof NullPostgresMetadataDataSource) {
+      reportWatcherIdle(
+        'db-postgres',
+        'source-not-configured',
+        'No Postgres metadata source is configured, so nothing is read.',
+      );
+      return;
+    }
+    const unreadable = this.options.dataSource.unreadableTargets?.() ?? [];
+    if (unreadable.length > 0) {
+      reportWatcherIdle(
+        'db-postgres',
+        'input-unreadable:postgres',
+        `Cannot read ${unreadable.length} Postgres instance(s): ${unreadable.join('; ')}`.slice(
+          0,
+          300,
+        ),
+      );
+      return;
+    }
+    reportWatcherActive('db-postgres', 'Reading Postgres metadata.');
+  }
+
+  private async checkPosture(): Promise<void> {
+    const thresholds = this.options.postureThresholds ?? DEFAULT_POSTURE_THRESHOLDS;
+    const snapshots = (await this.options.dataSource.pollPosture?.()) ?? [];
+    for (const snapshot of snapshots) {
+      const memory = this.postureMemoryByTarget.get(snapshot.target) ?? emptyPostureMemory();
+      this.postureMemoryByTarget.set(snapshot.target, memory);
+      for (const finding of evaluatePosture(snapshot, memory, thresholds)) {
+        this.emit({
+          severity: finding.severity,
+          source: `db-postgres:${snapshot.target}`,
+          summary: finding.summary,
+          rawEvidence: { ...finding.evidence, kind: finding.kind },
+        });
+      }
+    }
   }
 
   private now(): Date {
@@ -99,17 +166,23 @@ export class DbPostgresWatcher {
   }
 
   private async checkConnectionSpikes(): Promise<void> {
-    const thresholds =
-      this.options.connectionSpikeThresholds ?? DEFAULT_CONNECTION_SPIKE_THRESHOLDS;
+    const thresholds = this.options.connectionSpikeThresholds ?? loadConnectionSpikeThresholds();
     const snapshots = await this.options.dataSource.pollConnectionSnapshots();
     for (const snapshot of snapshots) {
       const history = this.connectionHistoryByDatabase.get(snapshot.database) ?? [];
-      if (detectConnectionSpike(history, snapshot.activeConnections, thresholds)) {
+      const nowMs = this.now().getTime();
+      const lastAlertAt = this.lastSpikeAlertAtByDatabase.get(snapshot.database);
+      if (
+        detectConnectionSpike(history, snapshot.activeConnections, thresholds) &&
+        (lastAlertAt === undefined || nowMs - lastAlertAt >= SPIKE_REPEAT_MS)
+      ) {
+        this.lastSpikeAlertAtByDatabase.set(snapshot.database, nowMs);
         this.emit({
           severity: 'suspicious',
           source: `db-postgres:${snapshot.database}`,
           summary: `Connection count spike on "${snapshot.database}": ${snapshot.activeConnections} active connections`,
           rawEvidence: {
+            kind: 'connection-spike',
             database: snapshot.database,
             activeConnections: snapshot.activeConnections,
             baseline: history,
@@ -150,6 +223,7 @@ export class DbPostgresWatcher {
           failure.remoteAddress ? ` from ${failure.remoteAddress}` : ''
         } (${updated.length} in ${thresholds.windowMs}ms)`,
         rawEvidence: {
+          kind: 'repeated-auth-failure',
           database: failure.database,
           username: failure.username,
           remoteAddress: failure.remoteAddress,
@@ -185,6 +259,7 @@ export class DbPostgresWatcher {
       source: `db-postgres:${event.database}`,
       summary: `Injection-shaped query pattern detected on "${event.database}": ${matches.join(', ')}`,
       rawEvidence: {
+        kind: 'injection-shaped-query',
         database: event.database,
         queryId: event.queryId,
         matchedPatterns: matches,
@@ -209,6 +284,7 @@ export class DbPostgresWatcher {
       source: `db-postgres:${event.database}`,
       summary: `Query touched sensitive-looking identifier(s) on "${event.database}": ${sensitiveMatches.join(', ')}`,
       rawEvidence: {
+        kind: 'sensitive-table-access',
         database: event.database,
         queryId: event.queryId,
         matchedIdentifiers: sensitiveMatches,

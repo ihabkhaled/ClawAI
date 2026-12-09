@@ -156,6 +156,44 @@ describe('ResearchGateService', () => {
     expect(mockedHttpRequest).toHaveBeenCalledTimes(2);
   });
 
+  it('sends the fenced conversation to the single-model gate', async () => {
+    mockedHttpRequest.mockResolvedValueOnce(candidatesReply() as never);
+    mockedHttpRequest.mockResolvedValueOnce(reply(false) as never);
+
+    await service.needsWeb('make it a script', 'AI: the video summary');
+
+    const body = (mockedHttpRequest.mock.calls[1]?.[0] as { body: { prompt: string } }).body;
+    expect(body.prompt).toContain('<<<\nAI: the video summary\n>>>');
+    expect(body.prompt.indexOf('AI: the video summary')).toBeLessThan(
+      body.prompt.indexOf('User message:'),
+    );
+  });
+
+  it('asks again when the same message follows a different history', async () => {
+    mockedHttpRequest.mockResolvedValueOnce(candidatesReply() as never);
+    mockedHttpRequest.mockResolvedValue(reply(false) as never);
+
+    await service.needsWeb('search again', 'history A');
+    await service.needsWeb('search again', 'history B');
+
+    // one configuration lookup per ask is not guaranteed; count classifier calls by prompt
+    const prompts = mockedHttpRequest.mock.calls
+      .map((c) => (c[0] as { body?: { prompt?: string } }).body?.prompt)
+      .filter((p): p is string => typeof p === 'string');
+    expect(prompts.filter((p) => p.includes('history A'))).toHaveLength(1);
+    expect(prompts.filter((p) => p.includes('history B'))).toHaveLength(1);
+  });
+
+  it('keeps the prompt without a history block when the conversation is empty', async () => {
+    mockedHttpRequest.mockResolvedValueOnce(candidatesReply() as never);
+    mockedHttpRequest.mockResolvedValueOnce(reply(false) as never);
+
+    await service.needsWeb('hello');
+
+    const body = (mockedHttpRequest.mock.calls[1]?.[0] as { body: { prompt: string } }).body;
+    expect(body.prompt).not.toContain('<<<');
+  });
+
   it('caches the fail-closed verdict too, so a dead runtime is not re-proved', async () => {
     mockedHttpRequest.mockResolvedValueOnce(candidatesReply() as never);
     mockedHttpRequest.mockRejectedValue(new Error('unreachable'));

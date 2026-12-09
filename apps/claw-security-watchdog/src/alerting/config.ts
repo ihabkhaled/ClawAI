@@ -1,5 +1,6 @@
 import type { SmtpConfig } from '@claw/shared-utilities/email';
 import {
+  WATCHDOG_ALERT_BACKLOG_RETENTION_DAYS_DEFAULT,
   WATCHDOG_ALERT_DIGEST_INTERVAL_MS_DEFAULT,
   WATCHDOG_ALERTING_HTTP_PORT_DEFAULT,
 } from './constants/alerting.constants';
@@ -75,4 +76,32 @@ export function getContactEmailConfig(): WatchdogAlertEmailConfig | null {
     from: env['CONTACT_EMAIL_FROM'],
     to: env['CONTACT_EMAIL_TO'],
   };
+}
+
+/** auth-service's base URL, without a trailing slash. Shared platform-wide var; null when unset. */
+export function getAuthServiceUrl(): string | null {
+  const raw = process.env['AUTH_SERVICE_URL'];
+  if (raw === undefined || raw.trim() === '') {
+    return null;
+  }
+  let end = raw.length;
+  while (end > 0 && raw[end - 1] === '/') {
+    end -= 1;
+  }
+  return raw.slice(0, end);
+}
+
+/** The shared service-to-service secret. Null when unset, so callers fail closed. */
+export function getInterServiceAuthToken(): string | null {
+  const token = process.env['INTER_SERVICE_AUTH_TOKEN'];
+  return token === undefined || token.trim() === '' ? null : token;
+}
+
+/** Backlog horizon for the events poller: the same `WATCHDOG_RETENTION_DAYS` retention uses. */
+export function getAlertBacklogRetentionDays(): number {
+  const raw = process.env['WATCHDOG_RETENTION_DAYS'];
+  const parsed = raw === undefined || raw === '' ? Number.NaN : Number(raw);
+  return Number.isFinite(parsed) && parsed > 0
+    ? parsed
+    : WATCHDOG_ALERT_BACKLOG_RETENTION_DAYS_DEFAULT;
 }

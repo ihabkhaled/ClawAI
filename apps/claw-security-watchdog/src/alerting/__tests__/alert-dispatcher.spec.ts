@@ -105,7 +105,7 @@ describe('AlertDispatcher — dedupe (never more than one email per unique findi
     expect(mailer.immediateSends).toHaveLength(0);
   });
 
-  it('leaves the alert EMAILED (never reverts to pending) when the send itself throws', async () => {
+  it('marks the alert email-failed (never reverts to pending, never re-sent) when the send itself throws', async () => {
     const store = new FakeAlertStore();
     const mailer = new FakeAlertMailer();
     mailer.failNextImmediateSend = true;
@@ -114,7 +114,7 @@ describe('AlertDispatcher — dedupe (never more than one email per unique findi
     await dispatcher.handleFinding(finding({ recommendedAction: 'alert', confidence: 0.9 }));
 
     const [record] = [...store.records.values()];
-    expect(record?.status).toBe('emailed');
+    expect(record?.status).toBe('email-failed');
 
     // A retry of the same finding must still never send a second email.
     await dispatcher.handleFinding(finding({ recommendedAction: 'alert', confidence: 0.9 }));

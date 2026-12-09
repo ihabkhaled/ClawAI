@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-auth",
-  "version": "1.274.0",
+  "version": "1.279.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -17,7 +17,7 @@
     "@claw/shared-constants": "*",
     "@claw/shared-types": "*",
     "@claw/shared-utilities": "*",
-    "ioredis": "^6.1.0"
+    "ioredis": "^6.1.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

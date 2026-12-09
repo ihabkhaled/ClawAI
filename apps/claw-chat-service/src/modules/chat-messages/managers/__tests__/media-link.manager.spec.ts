@@ -225,7 +225,7 @@ describe('MediaLinkManager', () => {
       searchUrls: [url('s1'), url('s2')],
     });
 
-    expect(h.describe.mock.calls[0]?.[1]).toEqual([url(1), url(2)]);
+    expect(h.describe.mock.calls[0]?.[1]).toEqual([url(1), url(2), url(3)]);
     expect(h.fetch.mock.calls.map(([request]) => (request as { url: string }).url)).toEqual([
       url(1),
       url(2),

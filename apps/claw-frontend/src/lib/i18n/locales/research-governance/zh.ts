@@ -21,6 +21,9 @@ export const researchGovernanceZh: ResearchGovernanceLocaleTranslation = {
     speech: '转写链接中的音频和视频',
     speechHint:
       '当用户提供音频或视频文件链接时,研究功能可以通过语音转文字读取内容。费用由平台承担,不向用户收费。限制:每个文件最长 10 分钟、最大 20 MB,每个文件最多 0.15 美元,所有用户合计每天最多 1 美元,并受上方套餐分钟数限制。',
+    platformContent: '读取已知平台的公开页面',
+    platformContentHint:
+      '当用户链接受支持平台的公开页面，或研究发现此类页面时，会通过该平台专用的适配器读取。关闭后，这些页面与其他页面一样读取。',
     fallback: '未单独设限的套餐可用的最高级别',
     queries: '查询数',
     pages: '页面数',

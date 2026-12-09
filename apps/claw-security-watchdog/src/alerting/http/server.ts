@@ -3,7 +3,26 @@
 // brings its own minimal HTTP surface for the two admin routes the task calls for — binding only
 // on the internal docker network, never a published port (README.md).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+
+import {
+  contentDispositionHeader,
+  ContentDispositionType,
+} from '@claw/shared-utilities/content-disposition';
 import { logger } from '../../shared/logger';
+import {
+  handleInsights,
+  handleSearchEvents,
+  handleSearchHeartbeatHistory,
+} from '../../explorer/explorer.routes';
+import { handleExport } from '../../explorer/export.routes';
+import { MongoExplorerReader } from '../../explorer/mongo-explorer';
+import { MongoSearchReader } from '../../explorer/mongo-search';
+import { handleSearchActions, handleSearchAlerts } from '../../explorer/search.routes';
+import type {
+  ExplorerReaderPort,
+  ExportReaderPort,
+  SearchReaderPort,
+} from '../../explorer/explorer.types';
 import { WatchdogAlertStore } from '../mongo/watchdog-alert-store';
 import { WatchdogDashboardReader } from '../mongo/watchdog-dashboard-reader';
 import type { WatchdogAlertStorePort, WatchdogDashboardReaderPort } from '../types/ports.types';
@@ -27,10 +46,30 @@ function sendJson(response: ServerResponse, statusCode: number, body: unknown): 
   response.end(payload);
 }
 
+function sendResult(response: ServerResponse, result: RouteResult): void {
+  if (result.file === undefined) {
+    sendJson(response, result.statusCode, result.body);
+    return;
+  }
+  response.writeHead(result.statusCode, {
+    'content-type': result.file.contentType,
+    'content-disposition': contentDispositionHeader(
+      ContentDispositionType.ATTACHMENT,
+      result.file.filename,
+    ),
+    'x-watchdog-export-truncated': String(result.file.truncated),
+    'x-content-type-options': 'nosniff',
+    'cache-control': 'no-store',
+  });
+  response.end(String(result.body));
+}
+
 async function routeRequest(
   request: IncomingMessage,
   store: WatchdogAlertStorePort,
   reader: WatchdogDashboardReaderPort,
+  explorer: ExplorerReaderPort,
+  search: SearchReaderPort & ExportReaderPort,
 ): Promise<RouteResult | null> {
   const method = request.method ?? 'GET';
   const url = new URL(request.url ?? '/', 'http://watchdog-alerting.internal');
@@ -45,6 +84,24 @@ async function routeRequest(
   if (matched.kind === 'heartbeats') {
     return handleListHeartbeats(authorizationHeader, reader);
   }
+  if (matched.kind === 'events') {
+    return handleSearchEvents(authorizationHeader, url.searchParams, explorer);
+  }
+  if (matched.kind === 'heartbeat-history') {
+    return handleSearchHeartbeatHistory(authorizationHeader, url.searchParams, explorer);
+  }
+  if (matched.kind === 'insights') {
+    return handleInsights(authorizationHeader, url.searchParams, explorer);
+  }
+  if (matched.kind === 'alerts-search') {
+    return handleSearchAlerts(authorizationHeader, url.searchParams, search);
+  }
+  if (matched.kind === 'actions-search') {
+    return handleSearchActions(authorizationHeader, url.searchParams, search);
+  }
+  if (matched.kind === 'export') {
+    return handleExport(authorizationHeader, url.searchParams, search);
+  }
   if (matched.kind === 'actions') {
     return handleListActions(authorizationHeader, url.searchParams.get('limit'), reader);
   }
@@ -52,8 +109,8 @@ async function routeRequest(
 }
 
 /**
- * Mountable dispatcher for the alerting admin HTTP surface: `GET /api/admin/watchdog/alerts` and
- * `POST /api/admin/watchdog/alerts/:id/ack`. Same contract as the admin-settings module's
+ * Mountable dispatcher for the alerting admin HTTP surface: every `/api/admin/watchdog/*` route of
+ * `match-route.utility.ts`. Same contract as the admin-settings module's
  * `handleWatchdogAdminSettingsRequest` — returns `true` when it handled the request (and has
  * already written the response), `false` when the path/method matched nothing here, so a
  * combined dispatcher (`src/http/server.ts`) can fall through to its own routes. This is what
@@ -65,16 +122,22 @@ export async function handleWatchdogAlertingRequest(
   response: ServerResponse,
   store: WatchdogAlertStorePort = new WatchdogAlertStore(),
   reader: WatchdogDashboardReaderPort = new WatchdogDashboardReader(),
+  explorer: ExplorerReaderPort = new MongoExplorerReader(),
+  search: SearchReaderPort & ExportReaderPort = new MongoSearchReader(),
 ): Promise<boolean> {
   try {
-    const result = await routeRequest(request, store, reader);
+    const result = await routeRequest(request, store, reader, explorer, search);
     if (result === null) {
       return false;
     }
-    sendJson(response, result.statusCode, result.body);
+    sendResult(response, result);
   } catch (error) {
     if (error instanceof HttpError) {
-      sendJson(response, error.statusCode, { message: error.message, errorCode: error.errorCode });
+      sendJson(response, error.statusCode, {
+        code: error.errorCode,
+        message: error.message,
+        errorCode: error.errorCode,
+      });
       return true;
     }
     logger.error({ error: describeError(error) }, 'watchdog alerting HTTP: unhandled error');

@@ -31,6 +31,10 @@ export type HighlightLimitsView = {
   maxUploadBytes?: number;
   /** False when an administrator switched video-file uploads off. Absent reads as on. */
   fileSourceEnabled?: boolean;
+  /** The largest smaller side of a source video, in pixels (policy). Absent from an older server. */
+  maxSourceHeight?: number;
+  /** The most pixels one frame of a source video may have. Absent from an older server. */
+  maxSourcePixels?: number;
 };
 
 /**

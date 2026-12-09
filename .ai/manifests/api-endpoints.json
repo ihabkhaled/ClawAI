@@ -1336,6 +1336,11 @@
         "source": "apps/claw-auth-service/src/modules/entitlements/controllers/runtime-admission-internal.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/internal/sessions/:sessionId/state",
+        "source": "apps/claw-auth-service/src/modules/auth/controllers/session-state-internal.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/internal/threads/budgets/calls/finalize",
         "source": "apps/claw-auth-service/src/modules/entitlements/controllers/thread-job-budget-internal.controller.ts"
@@ -3757,6 +3762,11 @@
         "source": "apps/claw-plugin-service/src/modules/health/controllers/health.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/internal/plugins/activity-feed",
+        "source": "apps/claw-plugin-service/src/modules/activity-feed/controllers/activity-feed.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/internal/plugins/consent-requests/:id/wait",
         "source": "apps/claw-plugin-service/src/modules/consent-requests/controllers/internal-consent-requests.controller.ts"
@@ -4052,6 +4062,11 @@
         "method": "GET",
         "route": "/health",
         "source": "apps/claw-research-service/src/modules/health/health.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/platform-content/read",
+        "source": "apps/claw-research-service/src/modules/platform-content/controllers/platform-content-internal.controller.ts"
       },
       {
         "method": "POST",
@@ -5576,5 +5591,5 @@
     ]
   },
   "generated": true,
-  "total": 1106
+  "total": 1109
 }

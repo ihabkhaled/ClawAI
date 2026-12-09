@@ -74,7 +74,7 @@ Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's 
 - **The file tab** (`HighlightUploadPanel`): a picker and a drop zone for mp4, mov, webm and mkv, the plan's longest
   video and the largest file shown before and after choosing (from `limits.maxSourceSeconds` and
   `limits.maxUploadBytes`, then the server's answer), progress with speed and time left (the shared
-  `UploadProgressIndicator`), Cancel, Try again and "Choose another file". The tab is hidden when
+  `UploadProgressIndicator`), Pause, Resume, Stop (asks first), Try again and "Choose another file". The tab is hidden when
   `limits.fileSourceEnabled` is false.
 - **How it sends** (`useHighlightUpload`): `POST /highlights/uploads` with the size and the extension (**the file name is
   never sent**), then raw parts of the size the server names (`chunkBytes`, 4 MiB) with `postRaw`, each tried up to four
@@ -82,11 +82,24 @@ Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's 
   from `receivedChunks`; a refusal by the server (wrong part, closed or unknown upload) is not asked again; a file the
   check refused offers no retry. Sizes and extension are checked in the browser first, and the server checks again.
   The progress bar shows 0% as soon as the sending starts, before the first part has finished.
-  The id of the running upload is kept in `sessionStorage` so a reload can cancel it; leaving the page cancels it too
-  (an upload a job was made from is forgotten as soon as
-  the job is created, so leaving then cancels nothing; creating a job reloads only the job list and the limits, never
-  the estimate asked with the used source token). While the checked file waits, the 10-minute source
+  An upload a job was made from is forgotten as soon as the job is created (creating a job reloads only the job list
+  and the limits, never the estimate asked with the used source token). While the checked file waits, the 10-minute source
   token is renewed a minute before it ends; if the file is gone the step says so.
+- **Checked before sending (2026-12-07).** `runHighlightPreflight` refuses what the server would refuse (signature,
+  length with the server's tolerance, video track, smaller side, pixels) with the file's value and the limit, before
+  `createUpload`. A value it cannot read does not block.
+- **Outside the page (2026-12-07).** `highlightUploadManager` (File, abort, Web Lock) and
+  `stores/highlight-upload.store.ts` (state); `useHighlightUpload` is only the page's view. `HighlightUploadWidget`
+  (portal shell, hidden on `/highlights/new`) and `HighlightResumePrompt` (after a reload: Continue, Later, Discard).
+  Record in `localStorage` (`claw-highlight-upload`), file handle in IndexedDB where the browser has one; both removed
+  on dispose and sign-out. A partly received upload is kept 24 hours (`partialUploadRetentionHours`). Browsers cannot
+  upload while closed, may ask again for file permission, and throttle timers in background tabs (parts are sent on
+  each answer, so sending continues). A kept upload of a failed job is held by the page only and never cancelled.
+- **Move and shrink (2026-12-07).** The widget starts under the top bar. The user drags it anywhere (its body, or the
+  four-arrow button, which also takes the arrow keys) and "Minimize" turns it into a round percent button that drags the
+  same way and opens on a press. `useFloatingPanel` keeps the place and size in `localStorage`
+  (`claw-highlight-upload-widget`) and always shows it inside the screen. It sits above the mobile bottom navigation
+  (`z-50`); dialogs stay above it.
 - **Result.** A checked file is shown like a checked link (`platform` reads "Uploaded file", no title) and its token
   feeds the same estimate, rights and start. `useHighlightSourceStep` keeps one answer per tab and only the chosen
   tab's counts.

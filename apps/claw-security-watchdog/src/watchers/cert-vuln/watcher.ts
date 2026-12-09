@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent } from '../../shared/event-bus.js';
+import { reportWatcherActive } from '../../self-protection/watcher-reporter.js';
 import { logger } from '../../shared/logger.js';
 
 import { assessCertExpiry } from './cert-expiry.js';
@@ -51,6 +52,12 @@ export async function defaultCertVulnWatcherDeps(
   };
 }
 
+/** `daysRemaining` is NaN when the certificate could not be read at all. */
+function certEventKind(daysRemaining: number): string {
+  if (Number.isNaN(daysRemaining)) return 'tls-cert-unreadable';
+  return daysRemaining < 0 ? 'tls-cert-expired' : 'tls-cert-expiring-soon';
+}
+
 /**
  * Runs TLS-expiry checks for every configured domain and emits a `cert`
  * event per domain that is at or past a warning threshold (30/14/3 days, or
@@ -69,6 +76,7 @@ export async function runCertCheck(deps: CertVulnWatcherDeps): Promise<void> {
       detectedAt: deps.now().toISOString(),
       summary: assessment.summary,
       rawEvidence: {
+        kind: certEventKind(assessment.daysRemaining),
         domain: check.domain,
         expiresAt: check.expiresAt === null ? null : check.expiresAt.toISOString(),
         checkedAt: check.checkedAt.toISOString(),
@@ -110,6 +118,7 @@ export async function runVulnScan(deps: CertVulnWatcherDeps): Promise<void> {
           ? `${finding.summary} — correlates with recent suspicious activity on ${finding.service}; may be actively exploited`
           : finding.summary,
       rawEvidence: {
+        kind: 'new-vulnerability',
         key: finding.key,
         advisoryId: finding.advisoryId,
         packageName: finding.packageName,
@@ -135,8 +144,16 @@ async function guardedPass(label: string, pass: () => Promise<void>): Promise<vo
   }
 }
 
+/** How often the watcher proves it is alive. Its scan passes run hours apart, far beyond the silence limit. */
+const CERT_VULN_HEARTBEAT_MS = 60_000;
+
 /** Starts the periodic cert-check and vuln-scan timers, running one pass of each immediately. */
 export function startCertVulnWatcher(deps: CertVulnWatcherDeps): CertVulnWatcherHandle {
+  const beat = (): void =>
+    reportWatcherActive('cert-vuln', 'Certificate and vulnerability checks are scheduled.');
+  const heartbeatTimer = setInterval(beat, CERT_VULN_HEARTBEAT_MS);
+  heartbeatTimer.unref?.();
+  beat();
   const certPass = (): void => void guardedPass('cert check', () => runCertCheck(deps));
   const vulnPass = (): void => void guardedPass('vulnerability scan', () => runVulnScan(deps));
   const certTimer =
@@ -152,6 +169,7 @@ export function startCertVulnWatcher(deps: CertVulnWatcherDeps): CertVulnWatcher
     stop: (): void => {
       if (certTimer) clearInterval(certTimer);
       clearInterval(vulnTimer);
+      clearInterval(heartbeatTimer);
     },
     runCertCheckOnce: (): Promise<void> => runCertCheck(deps),
     runVulnScanOnce: (): Promise<void> => runVulnScan(deps),

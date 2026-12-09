@@ -56,6 +56,57 @@ export interface PostgresMetadataDataSource {
   pollConnectionSnapshots(): Promise<PgConnectionSnapshot[]>;
   pollAuthFailures(): Promise<PgAuthFailureEvent[]>;
   pollQueryEvents(): Promise<PgQueryEvent[]>;
+  /** Roles, extensions, settings, hba rules and long queries of each instance. Optional: a fake may omit it. */
+  pollPosture?(): Promise<PgPostureSnapshot[]>;
+  /** Targets that could not be read on the last poll (label + short reason), for the idle heartbeat. */
+  unreadableTargets?(): readonly string[];
+}
+
+export interface PgRoleInfo {
+  name: string;
+  superuser: boolean;
+  canLogin: boolean;
+  createRole: boolean;
+  createDb: boolean;
+  replication: boolean;
+  bypassRls: boolean;
+}
+
+export interface PgHbaRule {
+  type: string;
+  databases: string[];
+  users: string[];
+  address: string | null;
+  method: string;
+}
+
+export interface PgLongQuery {
+  pid: number;
+  user: string;
+  database: string;
+  durationMs: number;
+  state: string;
+  /** Normalized (literals replaced), never the raw statement. */
+  normalizedQuery: string;
+}
+
+/** Posture of one Postgres instance, read with `pg_monitor` only. */
+export interface PgPostureSnapshot {
+  timestamp: Date;
+  /** Instance label, e.g. `pg-auth/claw_auth`. */
+  target: string;
+  roles: PgRoleInfo[];
+  extensions: string[];
+  passwordEncryption: string | null;
+  listenAddresses: string | null;
+  /** `null` when the monitoring role may not read pg_hba_file_rules. */
+  hbaRules: PgHbaRule[] | null;
+  longQueries: PgLongQuery[];
+}
+
+export interface PosturePostgresThresholds {
+  /** A client query running at least this long is reported. */
+  longQueryMs: number;
 }
 
 export interface ConnectionSpikeThresholds {

@@ -5,6 +5,7 @@ import { listWatchdogHeartbeats } from '@/repositories/admin/security-watchdog.r
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseAdminWatchdogHeartbeatsResult } from '@/types/security-watchdog.types';
 import { buildWatchdogHeartbeatRows } from '@/utilities/watchdog-heartbeat.utility';
+import { resolveWatchdogLoadError } from '@/utilities/watchdog-load-error.utility';
 
 /**
  * The status strip. Polls so a watcher that dies between page loads still turns red while the admin is
@@ -20,9 +21,10 @@ export function useAdminWatchdogHeartbeats(): UseAdminWatchdogHeartbeatsResult {
   });
 
   return {
-    rows: buildWatchdogHeartbeatRows(query.data ?? [], Date.now()),
+    rows: buildWatchdogHeartbeatRows(query.data ?? []),
     isLoading: query.isLoading,
     isError: query.isError,
+    error: resolveWatchdogLoadError(query.error),
     retry: () => void query.refetch(),
   };
 }

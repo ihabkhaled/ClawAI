@@ -1,9 +1,15 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserRole } from '@claw/shared-types';
 import { handleAckAlert, handleListAlerts } from '../admin-watchdog-alerts.routes';
 import { HttpError } from '../http-error';
 import { FakeAlertStore } from '../../__tests__/support/fake-alert-store';
 import { TEST_JWT_SECRET, signTestAccessToken } from './support/sign-test-token';
+
+// These specs prove each route's own behaviour. The live session check is answered "valid"
+// here and proven on its own in authenticate-live-admin.spec.ts.
+vi.mock('../session-state-lookup', () => ({
+  lookupSessionState: vi.fn(async () => ({ revoked: false, passwordChangeSatisfied: false })),
+}));
 
 const ADMIN_TOKEN_HEADER = () =>
   `Bearer ${signTestAccessToken({ role: UserRole.ADMIN, sub: 'admin-7' })}`;
@@ -55,6 +61,46 @@ describe('GET /api/admin/watchdog/alerts', () => {
     const body = result.body as { findingId: string }[];
     expect(body).toHaveLength(1);
     expect(body[0]?.findingId).toBe('f1');
+  });
+
+  it('passes the collapse fields and new statuses through, and tolerates legacy rows', async () => {
+    const store = new FakeAlertStore();
+    const base = {
+      recommendedAction: 'alert' as const,
+      severity: 'low' as const,
+      confidence: 0.5,
+      isLikelyRealThreat: null,
+      domain: 'nginx',
+      source: 's',
+      detectedAt: new Date('2026-12-01T00:00:00.000Z'),
+    };
+    const legacy = await store.createIfNew({ ...base, findingId: 'legacy', explanation: 'old' });
+    const collapsed = await store.createIfNew({
+      ...base,
+      findingId: 'new',
+      explanation: 'many',
+      occurrenceCount: 7,
+      firstSeenAt: new Date('2026-12-01T00:00:00.000Z'),
+      lastSeenAt: new Date('2026-12-02T00:00:00.000Z'),
+    });
+    for (const [alert, outcome] of [
+      [legacy, 'email-failed'],
+      [collapsed, 'stored'],
+    ] as const) {
+      if (alert === null) continue;
+      await store.claimForImmediateEmail(alert._id);
+      await store.markEmailOutcome(alert._id, outcome);
+    }
+
+    const result = await handleListAlerts(ADMIN_TOKEN_HEADER(), null, store);
+    const body = result.body as Record<string, unknown>[];
+    const old = body.find((a) => a['findingId'] === 'legacy');
+    const fresh = body.find((a) => a['findingId'] === 'new');
+    expect(old?.['status']).toBe('email-failed');
+    expect(old).not.toHaveProperty('occurrenceCount');
+    expect(fresh?.['status']).toBe('stored');
+    expect(fresh).toMatchObject({ occurrenceCount: 7 });
+    expect(JSON.parse(JSON.stringify(fresh))['lastSeenAt']).toBe('2026-12-02T00:00:00.000Z');
   });
 
   it('refuses an out-of-range limit', async () => {

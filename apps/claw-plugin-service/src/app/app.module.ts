@@ -15,6 +15,7 @@ import { EntitlementsModule, PermissionGuard } from '@claw/shared-entitlements';
 import { AppConfig } from './config/app.config';
 import { HealthModule } from '../modules/health/health.module';
 import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
+import { ActivityFeedModule } from '../modules/activity-feed/activity-feed.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 import { AdminModule } from '../modules/admin/admin.module';
 import { AdminCurationModule } from '../modules/admin-curation/admin-curation.module';
@@ -74,6 +75,7 @@ import { SeedingModule } from '../modules/seeding/seeding.module';
     AdminModule,
     AdminCurationModule,
     AccountDeletionModule,
+    ActivityFeedModule,
     SeedingModule,
   ],
   providers: [

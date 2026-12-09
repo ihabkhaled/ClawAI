@@ -286,6 +286,9 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # adm (gid 4) may read /var/log/auth.log (root:adm 640); the process stays uid 1001, never root.
+    group_add:
+      - '4'
     environment:
       NODE_ENV: production
       WATCHDOG_MONGO_URI: ${WATCHDOG_MONGO_URI:?WATCHDOG_MONGO_URI is required (scripts/ensure-prod-env.sh)}
@@ -297,6 +300,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       INTER_SERVICE_AUTH_TOKEN: ${INTER_SERVICE_AUTH_TOKEN:?INTER_SERVICE_AUTH_TOKEN is required}
       AUTH_SERVICE_URL: https://auth-service:4001
+      # Verifies auth-service's TLS certificate for the entitlements and session-state calls (the root CA
+      # is in the ../certs mount below). Without it every dashboard request would answer 503.
+      NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
       CONTACT_EMAIL_ENABLED: ${CONTACT_EMAIL_ENABLED:-false}
       CONTACT_EMAIL_PROVIDER: ${CONTACT_EMAIL_PROVIDER:-none}
@@ -305,11 +311,38 @@ services:
       CONTACT_SMTP_HOST: ${CONTACT_SMTP_HOST:-}
       CONTACT_SMTP_USER: ${CONTACT_SMTP_USER:-}
       CONTACT_SMTP_PASS: ${CONTACT_SMTP_PASS:-}
+      # Read-only inputs (ADR-101, rules/75): nginx log tap, host auth.log, committed nginx config, TLS leaf.
+      # The tap (claw-nginx-logtap.service) merges nginx error lines into access.log (2>&1), so both vars name it.
+      WATCHDOG_NGINX_ACCESS_LOG_PATHS: /var/log/claw-nginx/access.log
+      WATCHDOG_NGINX_ERROR_LOG_PATHS: /var/log/claw-nginx/access.log
+      WATCHDOG_OS_AUTH_LOG_PATHS: /var/log/host-auth.log
+      # claw-nginx bind-mounts these same host files, so running and committed read the one copy here.
+      WATCHDOG_NGINX_RUNNING_NGINX_CONF_PATH: /srv/clawai/infra/nginx/nginx.conf
+      WATCHDOG_NGINX_RUNNING_LOCATIONS_CONF_PATH: /srv/clawai/infra/nginx/locations.conf
+      WATCHDOG_NGINX_COMMITTED_NGINX_CONF_PATH: /srv/clawai/infra/nginx/nginx.conf
+      WATCHDOG_NGINX_COMMITTED_LOCATIONS_CONF_PATH: /srv/clawai/infra/nginx/locations.conf
+      WATCHDOG_NGINX_TLS_CERT_PATH: /certs/claw.crt
+      WATCHDOG_MONITORED_DOMAINS: claw-ai.co
+      # Read-only monitoring identities (infra/watchdog-db-provision/provision.sh writes the URLs into .env).
+      # Empty = that database watcher stays idle (source-not-configured), honestly.
+      WATCHDOG_POSTGRES_URL: ${WATCHDOG_POSTGRES_URL:-}
+      WATCHDOG_REDIS_URL: ${WATCHDOG_REDIS_URL:-}
+      WATCHDOG_MONGO_TARGETS_URL: ${WATCHDOG_MONGO_TARGETS_URL:-}
+      # MCP activity feed: plugin-service's metadata-only internal endpoint (the service token is already set above).
+      WATCHDOG_MCP_FEED_URL: ${WATCHDOG_MCP_FEED_URL:-https://plugin-service:4021/api/v1/internal/plugins/activity-feed}
     volumes:
       - watchdog-archive-data:/var/lib/watchdog/archive
       - ../certs:/certs:ro
+      - /var/log/claw-nginx:/var/log/claw-nginx:ro
+      # Single-file mount of the host auth log; goes stale when logrotate replaces the file (see security-watchdog-infra.md).
+      - /var/log/auth.log:/var/log/host-auth.log:ro
+      - ../infra/nginx:/srv/clawai/infra/nginx:ro
+      # Snapshots of the host's docker, ports, fail2ban and disk, written every 15 s by claw-watchdog-collector.service
+      # (infra/host/). Read-only; without it the network, host and fail2ban watchers idle as host-collector-missing.
+      - /var/lib/claw-watchdog-host:/host-collector:ro
     # Container health = GET /api/v1/health answers 200 (the same URL health-service probes). The heartbeat body (200 or 503)
-    # is the watchers' own verdict for the external uptime checker and stays 503 while watchers are idle.
+    # is the watchers' own verdict for the external uptime checker: 503 when a watcher that reported has gone silent;
+    # an idle-by-design watcher (declared reason, shown on the dashboard) does not fail it.
     healthcheck:
       test:
         [

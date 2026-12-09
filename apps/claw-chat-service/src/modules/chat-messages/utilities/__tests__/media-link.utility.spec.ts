@@ -37,10 +37,14 @@ const link = (overrides: Partial<StoredMediaLink> = {}): StoredMediaLink => ({
 });
 
 describe('media link candidates', () => {
-  it('takes at most two typed pages and leaves direct media files to research', () => {
+  it('takes at most three typed pages and leaves direct media files to research', () => {
     const text = `https://cdn.example.test/a.mp4 ${PAGE} https://x.example.test/2 https://x.example.test/3`;
 
-    expect(pastedMediaCandidates(text)).toEqual([PAGE, 'https://x.example.test/2']);
+    expect(pastedMediaCandidates(text)).toEqual([
+      PAGE,
+      'https://x.example.test/2',
+      'https://x.example.test/3',
+    ]);
   });
 
   it('reads result pages from a run and from a lab evidence block', () => {

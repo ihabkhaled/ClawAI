@@ -12,6 +12,7 @@ import { HighlightUploadKeepService } from '../services/highlight-upload-keep.se
 import { HighlightUploadPortService } from '../services/highlight-upload-port.service';
 import { HighlightUploadSweeperService } from '../services/highlight-upload-sweeper.service';
 import type { HighlightUploadJob } from '../types/highlight-upload.types';
+import { toHighlightUploadView } from '../utilities/highlight-upload-view.utility';
 import { createUploadRoot, FakeUploadRepository } from './support/highlight-upload-world';
 
 const HOUR = 3_600_000;
@@ -347,5 +348,73 @@ describe('the cleanup port', () => {
     for (const id of mine) expect(repository.rows.has(id)).toBe(false);
     expect(repository.rows.has(theirs)).toBe(true);
     await expect(port().purgeUser('gone')).resolves.toBeUndefined();
+  });
+});
+
+describe('a partly received upload', () => {
+  /** An upload holding one part, started and last written `ageMs` ago. */
+  async function partial(userId: string, ageMs: number): Promise<string> {
+    const id = await row(userId, HighlightUploadStatus.UPLOADING);
+    await repository.markReceived(userId, id, 0);
+    const stored = repository.rows.get(id);
+    if (stored) {
+      stored.updatedAt = new Date(Date.now() - ageMs);
+      stored.createdAt = stored.updatedAt;
+    }
+    return id;
+  }
+
+  it('survives 23 hours without a part and is dropped after 24 by default', async () => {
+    const kept = await partial('a', 23 * HOUR);
+    const gone = await partial('b', 25 * HOUR);
+    await sweeper().tick();
+    expect(await folders()).toEqual([kept]);
+    expect(repository.rows.get(gone)?.status).toBe(HighlightUploadStatus.EXPIRED);
+  });
+
+  it('follows the policy, in both directions', async () => {
+    const short = await partial('a', 3 * HOUR);
+    await sweeper({ partialUploadRetentionHours: 2 }).tick();
+    expect(repository.rows.get(short)?.status).toBe(HighlightUploadStatus.EXPIRED);
+    const long = await partial('b', 60 * HOUR);
+    await sweeper({ partialUploadRetentionHours: 72 }).tick();
+    expect(repository.rows.get(long)?.status).toBe(HighlightUploadStatus.UPLOADING);
+  });
+
+  it('leaves the windows of an empty upload and of a checked file as they were', async () => {
+    const empty = await row('a', HighlightUploadStatus.UPLOADING, 11 * MINUTE);
+    const ready = await row('b', HighlightUploadStatus.READY, HOUR + MINUTE);
+    await sweeper({ partialUploadRetentionHours: 72 }).tick();
+    expect(repository.rows.get(empty)?.status).toBe(HighlightUploadStatus.EXPIRED);
+    expect(repository.rows.get(ready)?.status).toBe(HighlightUploadStatus.EXPIRED);
+  });
+});
+
+describe('until when the server says an upload is kept', () => {
+  const view = async (userId: string, id: string, partialHours?: number): Promise<number> => {
+    const stored = await repository.findOwned(userId, id);
+    if (stored === null) throw new Error('missing');
+    const { expiresAt } = toHighlightUploadView(stored, null, partialHours);
+    // Hours, to the minute.
+    return Math.round((new Date(expiresAt).getTime() - Date.now()) / (HOUR / 60)) / 60;
+  };
+
+  it('is a day for a partly received upload, ten minutes for an empty one, an hour for a checked one', async () => {
+    const empty = await row('a', HighlightUploadStatus.UPLOADING);
+    const ready = await row('a', HighlightUploadStatus.READY);
+    const started = await row('a', HighlightUploadStatus.UPLOADING);
+    await repository.markReceived('a', started, 0);
+    expect(await view('a', empty)).toBe(10 / 60);
+    expect(await view('a', ready)).toBe(1);
+    expect(await view('a', started)).toBe(24);
+    expect(await view('a', started, 48)).toBe(48);
+  });
+
+  it('never promises more than the age limit the sweeper applies', async () => {
+    const id = await row('a', HighlightUploadStatus.UPLOADING);
+    await repository.markReceived('a', id, 0);
+    const stored = repository.rows.get(id);
+    if (stored) stored.createdAt = new Date(Date.now() - 20 * HOUR);
+    expect(await view('a', id)).toBe(4);
   });
 });

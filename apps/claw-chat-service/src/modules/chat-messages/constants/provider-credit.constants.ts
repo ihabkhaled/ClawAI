@@ -82,6 +82,16 @@ export const PROVIDER_TEXT_MAX_CHARS = 300;
 export const PROVIDER_REQUEST_FAILED_MESSAGE =
   'The AI provider could not complete this request. Please try again shortly.';
 
+// What a user reads when OUR database refused a write. The driver text names tables,
+// columns and queries, so it is never repeated (rule 8 / rule 19).
+export const DATABASE_FAILURE_MESSAGE =
+  'We could not save this answer. Please try again; if it keeps happening, tell support.';
+
+// Shapes of Prisma and Postgres error text. Matching the text, not the class, covers
+// errors that were re-thrown as plain Error or serialised on the way up.
+export const DATABASE_FAILURE_PATTERN =
+  /\bprisma\b|PrismaClient|Invalid `|invalid input (syntax|value)|violates (unique|foreign key|check|not-null)|duplicate key value|relation "|column "|SQLSTATE|\bP20\d\d\b/iu;
+
 // connector-service: the executing key's remaining provider credit.
 export const PROVIDER_CREDIT_HEADROOM_PATH = '/api/v1/internal/connectors/credit-headroom';
 

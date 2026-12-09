@@ -72,7 +72,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 174,
+      "endpointCount": 175,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -127,7 +127,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 299,
+      "testFiles": 300,
       "testRunner": "vitest"
     },
     {
@@ -158,7 +158,7 @@
         "MessageAttachment",
         "PromptTemplate"
       ],
-      "testFiles": 452,
+      "testFiles": 457,
       "testRunner": "vitest"
     },
     {
@@ -504,7 +504,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-plugin-service",
-      "endpointCount": 59,
+      "endpointCount": 60,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -538,13 +538,13 @@
         "PluginToolConsent",
         "PluginVersion"
       ],
-      "testFiles": 98,
+      "testFiles": 99,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 50,
+      "endpointCount": 51,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -581,7 +581,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 157,
+      "testFiles": 177,
       "testRunner": "vitest"
     },
     {

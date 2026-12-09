@@ -1,5 +1,7 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { vi } from 'vitest';
 
+import { passwordChangeSatisfiedKey } from '@claw/shared-auth';
 import { AppConfig } from '../../../../app/config/app.config';
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
 import { SessionRevocationCacheService } from '../session-revocation-cache.service';
@@ -119,5 +121,32 @@ describe('SessionRevocationCacheService', () => {
 
     await expect(service.revoke(['session-1'])).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalledOnce();
+  });
+  describe('readSessionState', () => {
+    const readable = (values: Record<string, string | null>) => ({
+      set: vi.fn(),
+      get: vi.fn(async (key: string) => values[key] ?? null),
+    });
+
+    it('reports a revoked session and a satisfied password change from their keys', async () => {
+      const redis = readable({
+        'auth:revoked-session:s1': '1',
+        [passwordChangeSatisfiedKey('s1')]: '1',
+      });
+      const state = await build(redis as never).readSessionState('s1');
+      expect(state).toEqual({ revoked: true, passwordChangeSatisfied: true });
+    });
+
+    it('reports a live session when no key exists', async () => {
+      const state = await build(readable({}) as never).readSessionState('s1');
+      expect(state).toEqual({ revoked: false, passwordChangeSatisfied: false });
+    });
+
+    it('answers 503, never guesses, when Redis cannot answer', async () => {
+      const redis = { set: vi.fn(), get: vi.fn().mockRejectedValue(new Error('down')) };
+      await expect(build(redis as never).readSessionState('s1')).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+    });
   });
 });

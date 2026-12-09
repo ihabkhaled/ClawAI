@@ -68,6 +68,21 @@ export function ResearchDepthCard({
             />
           </div>
         )}
+        {draft.platformContentEnabled === undefined ? null : (
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{t('researchGovernance.depth.platformContent')}</p>
+              <p className="text-muted-foreground text-xs">
+                {t('researchGovernance.depth.platformContentHint')}
+              </p>
+            </div>
+            <Switch
+              aria-label={t('researchGovernance.depth.platformContent')}
+              checked={draft.platformContentEnabled}
+              onCheckedChange={(checked) => controller.change({ platformContentEnabled: checked })}
+            />
+          </div>
+        )}
         <div className="flex max-w-xs flex-col gap-1">
           <label htmlFor="research-fallback-depth" className="text-sm font-medium">
             {t('researchGovernance.depth.fallback')}

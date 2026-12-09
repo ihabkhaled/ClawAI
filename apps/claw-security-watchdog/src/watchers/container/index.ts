@@ -1,27 +1,27 @@
-import { DockerCliContainerInspector } from './inspector';
 import { ContainerWatcher } from './watcher';
 
 /** Holds the lazily-created singleton. A `const` wrapper so no `let` sits at module scope. */
 const singleton: { watcher: ContainerWatcher | null } = { watcher: null };
 
 /**
- * Starts the container/service watcher (idempotent — calling this again
- * while already running just (re)starts the same instance's timer). Polls
- * Docker every `WATCHDOG_CONTAINER_INTERVAL_MS` (default 20000ms).
+ * Starts the container watcher (idempotent). It reads `docker.json` from the host collector
+ * directory every `WATCHDOG_CONTAINER_INTERVAL_MS` (default 20000 ms); the watchdog has no docker
+ * socket.
  */
 export function start(): void {
-  singleton.watcher ??= new ContainerWatcher({ inspector: new DockerCliContainerInspector() });
+  singleton.watcher ??= new ContainerWatcher();
   singleton.watcher.start();
 }
 
-/** Stops the container/service watcher. Safe to call even if `start()` was never called. */
+/** Stops the container watcher. Safe to call even if `start()` was never called. */
 export function stop(): void {
   singleton.watcher?.stop();
 }
 
 export { ContainerWatcher, type ContainerWatcherDeps } from './watcher';
-export { DockerCliContainerInspector } from './inspector';
+export { parseDockerSnapshot, resolveComposeService } from './docker-snapshot';
 export { loadContainerWatcherConfig, type ContainerWatcherConfig } from './config';
+export * from './detectors';
 export {
   DEFAULT_BACKEND_COMPOSE_SERVICES,
   DEFAULT_KNOWN_COMPOSE_SERVICES,
@@ -30,7 +30,6 @@ export {
 export type {
   ContainerFinding,
   ContainerFindingKind,
-  ContainerInspector,
   ContainerState,
   ContainerSummary,
 } from './types';

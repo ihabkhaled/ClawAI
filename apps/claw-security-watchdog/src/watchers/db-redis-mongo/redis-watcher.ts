@@ -1,6 +1,6 @@
 import type { DbRedisMongoWatcherConfig } from './config';
 import { BurstTracker } from './burst-tracker';
-import type { DbWatcherFinding, RedisPoll, RedisStatsSnapshot } from './types';
+import type { DbWatcherFinding, RedisAclUser, RedisPoll, RedisStatsSnapshot } from './types';
 
 /**
  * Stateful evaluator for one Redis instance. Holds just enough state across
@@ -10,6 +10,7 @@ import type { DbWatcherFinding, RedisPoll, RedisStatsSnapshot } from './types';
  */
 export class RedisWatcherEvaluator {
   private previousStats: RedisStatsSnapshot | null = null;
+  private knownAclUsers: Map<string, RedisAclUser> | null = null;
   private readonly unauthBurst: BurstTracker;
 
   constructor(private readonly config: DbRedisMongoWatcherConfig) {
@@ -37,11 +38,58 @@ export class RedisWatcherEvaluator {
       });
     }
 
+    findings.push(...this.evaluateAcl(poll));
     findings.push(...this.evaluateUnauthenticatedAttempts(poll));
     findings.push(...this.evaluateRiskyCommands(poll));
     findings.push(...this.evaluateStatsSpike(poll.stats));
 
     this.previousStats = poll.stats;
+    return findings;
+  }
+
+  /** Reads the ACL posture: no-password users now, new or newly powerful users since the first pass. */
+  private evaluateAcl(poll: RedisPoll): DbWatcherFinding[] {
+    const users = poll.posture?.aclUsers;
+    if (users === undefined) return [];
+    const findings: DbWatcherFinding[] = [];
+    const at = poll.stats.timestamp;
+    for (const user of users) {
+      if (user.enabled && user.noPassword && user.unrestricted) {
+        findings.push({
+          domain: 'db-redis',
+          severity: 'confirmed-threat',
+          kind: 'no-authentication',
+          source: `redis-acl:${user.name}`,
+          summary: `Redis user "${user.name}" is enabled with no password and full access.`,
+          evidence: { user: user.name },
+          detectedAt: at,
+        });
+      }
+      const before = this.knownAclUsers?.get(user.name);
+      if (this.knownAclUsers === null) continue;
+      if (before === undefined) {
+        findings.push({
+          domain: 'db-redis',
+          severity: user.unrestricted ? 'confirmed-threat' : 'suspicious',
+          kind: 'new-acl-user',
+          source: `redis-acl:${user.name}`,
+          summary: `A new Redis ACL user "${user.name}" appeared${user.unrestricted ? ' with full access' : ''}.`,
+          evidence: { user: user.name, unrestricted: user.unrestricted },
+          detectedAt: at,
+        });
+      } else if (user.unrestricted && !before.unrestricted) {
+        findings.push({
+          domain: 'db-redis',
+          severity: 'confirmed-threat',
+          kind: 'acl-user-escalated',
+          source: `redis-acl:${user.name}`,
+          summary: `Redis ACL user "${user.name}" was given full access.`,
+          evidence: { user: user.name },
+          detectedAt: at,
+        });
+      }
+    }
+    this.knownAclUsers = new Map(users.map((user) => [user.name, user]));
     return findings;
   }
 

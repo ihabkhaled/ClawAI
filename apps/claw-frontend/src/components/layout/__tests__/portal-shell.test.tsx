@@ -31,6 +31,13 @@ vi.mock('@/components/layout/password-rotation-banner', () => ({
 vi.mock('@/components/layout/mobile-bottom-nav', () => ({
   MobileBottomNav: () => <div data-testid="mobile-nav" />,
 }));
+// The upload widget and its resume question have their own tests and need the app router.
+vi.mock('@/components/highlights/highlight-upload-widget', () => ({
+  HighlightUploadWidget: () => null,
+}));
+vi.mock('@/components/highlights/highlight-resume-prompt', () => ({
+  HighlightResumePrompt: () => null,
+}));
 vi.mock('@/components/layout/skip-to-content', () => ({
   SkipToContent: () => (
     <a data-testid="skip-link" href="#main-content">

@@ -3,7 +3,7 @@ import {
   HighlightSourceKind,
   HighlightYoutubeAvailability,
 } from '@claw/shared-types';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HighlightJobRow } from '@/components/highlights/highlight-job-row';
@@ -42,12 +42,17 @@ function upload(overrides: Partial<UseHighlightUploadResult> = {}): UseHighlight
     progress: null,
     error: null,
     canRetry: false,
+    lengthUnchecked: false,
+    keptUntil: null,
+    hasHandle: false,
+    continueUpload: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
     maxSourceSeconds: 1800,
     maxUploadBytes: 4 * 1024 ** 3,
     choose: vi.fn(),
     adopt: vi.fn(),
     retry: vi.fn(),
-    cancel: vi.fn(),
     reset: vi.fn(),
     markUsed: vi.fn(),
     ...overrides,
@@ -229,7 +234,7 @@ describe('the upload panel', () => {
     expect(screen.getByText('Files up to 1.0 GB.')).toBeInTheDocument();
   });
 
-  it('shows progress and a cancel button while sending, and cancels', () => {
+  it('shows progress while sending, pauses, and stops only after a confirmation', () => {
     const value = upload({
       phase: HighlightUploadPhase.UPLOADING,
       fileName: 'a.mp4',
@@ -246,8 +251,40 @@ describe('the upload panel', () => {
     panel(value);
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '40');
     expect(screen.queryByTestId('highlight-upload-drop')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel upload' }));
-    expect(value.cancel).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(value.pause).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(value.reset).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Stop' }));
+    expect(value.reset).toHaveBeenCalledTimes(1);
+  });
+
+  it('says until when a paused upload is kept, and that the length is checked later', () => {
+    const value = upload({
+      phase: HighlightUploadPhase.PAUSED,
+      fileName: 'a.mp4',
+      lengthUnchecked: true,
+      keptUntil: '2026-12-08T12:00:00.000Z',
+    });
+    panel(value);
+    expect(screen.getByTestId('highlight-upload-kept-until')).toHaveTextContent(
+      'Kept on our server until',
+    );
+    expect(screen.getByText(englishT('highlights.upload.lengthUnchecked'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(value.resume).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the same file after a reload, with Continue only when a handle was kept', () => {
+    const value = upload({
+      phase: HighlightUploadPhase.NEEDS_FILE,
+      fileName: 'a.mp4',
+      hasHandle: true,
+    });
+    panel(value);
+    expect(screen.getByRole('button', { name: 'Choose the same file' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(value.continueUpload).toHaveBeenCalledTimes(1);
   });
 
   it('says the check is running', () => {

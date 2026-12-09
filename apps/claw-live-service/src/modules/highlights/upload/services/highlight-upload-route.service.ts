@@ -43,6 +43,7 @@ import {
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
 import type { HighlightUploadLimits, HighlightUploadRow } from '../types/highlight-upload.types';
 import {
+  highlightPartialUploadHours,
   highlightUploadChunkCount,
   highlightUploadChunkLength,
   highlightUploadChunkOffset,
@@ -144,13 +145,21 @@ export class HighlightUploadRouteService {
         throw new HighlightError(HighlightErrorCode.HIGHLIGHT_UPLOAD_CHUNK_INVALID);
       }
       // A chunk that is already stored is not written again: a replay changes nothing.
-      if (highlightUploadHasChunk(row.received, index)) return toHighlightUploadView(row, null);
+      const partialHours = highlightPartialUploadHours(active.config);
+      if (highlightUploadHasChunk(row.received, index)) {
+        return toHighlightUploadView(row, null, partialHours);
+      }
       const part = highlightUploadPartPath(this.root, row.id);
       if (part === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
       await this.write(part, highlightUploadChunkOffset(index, row.chunkBytes), body);
       const received = await this.repository.markReceived(userId, uploadId, index);
       if (received === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);
-      return toHighlightUploadView({ ...row, received: new Uint8Array(received) }, null);
+      // The write restarted the idle clock: the answer says until when the upload is now kept.
+      return toHighlightUploadView(
+        { ...row, received: new Uint8Array(received), updatedAt: new Date() },
+        null,
+        partialHours,
+      );
     });
   }
 
@@ -212,7 +221,7 @@ export class HighlightUploadRouteService {
     const source: HighlightProbeResponse | null = free
       ? await this.tokens.sourceFor(userId, row)
       : null;
-    return toHighlightUploadView(row, source);
+    return toHighlightUploadView(row, source, await this.keep.partialHours());
   }
 
   private requireFileSource(config: HighlightPolicySettings): void {

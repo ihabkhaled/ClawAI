@@ -86,6 +86,15 @@ The planner and the council read the conversation and the user's memories (fence
 self-contained ("search again" is never a query). A text lookup (lyrics, a quote, an error message) searches the exact
 words first, always researches (models invent lyrics), and a near-identical line in the evidence is a match.
 
+8e2. **The chat is checked before the web** ([ADR-226](../docs/13-adr/adr-226-every-turn-sees-the-users-whole-context.md) addendum 2026-12-06).
+AUTO is smart, not forced: when the earlier conversation (an earlier answer, a video or page summary, listed search
+results) already holds what the answer needs and the user asks to explain, list, shorten or rewrite it, the council
+votes `needsWeb` false and the planner chooses "answer", even for a topic that changes often. A search or a refresh the
+user orders, or something the chat does not cover, still researches. Every AUTO gate reads the chat: the council and
+planner in `runAutoResearch`, and `ContextAssemblyManager.resolveResearchMode` (`needsWeb(intent, conversation)`, the
+history is in the cache key). Pinned by `harness-council.spec.ts` and `context-assembly-auto-gate-conversation.spec.ts`.
+It is model-judged on purpose (no keyword list); the single-model fallback gate reads the same fenced chat (`buildGatePrompt`).
+
 8f. **A promised search is finished** ([ADR-227](../docs/13-adr/adr-227-a-promised-search-is-finished-not-stored.md)).
 A reply that only says it will search, or asks for a web tool normal chat did not offer, is never stored as the
 answer: the promise becomes its own message, the search runs once when the user and the plan allow it, and the model
@@ -110,6 +119,13 @@ an intent.
 Official free APIs on a host allow-list, or `site:` through expansion providers: public pages only, no login, CAPTCHA or
 paywall bypass, no caption or private endpoint a robots.txt disallows. A new platform is a registry row; a new API kind
 is an adapter with its host on the allow-list and a parser test.
+
+8f. **A pasted platform link is read by an adapter, public only, scanned, and a block is said plainly** ([ADR-275](../docs/13-adr/adr-275-chat-reads-one-public-platform-page-as-text-through-adapters.md)).
+`POST /internal/platform-content/read` reads ONE link through a `PlatformContentAdapter` (strict pure `match`, host on the
+fixed allow-list, one label before `substack.com`, `tumblr.com`, `blogspot.com`); every body is scanned before it is parsed
+(rule 73). A login wall, captcha, rate limit, 403 or script shell is never worked around: the answer says so, then a
+Wayback copy (`archived`), then a search snippet (`snippet`), else `blocked`. Up to 20 comments. A new platform follows
+[`skills/add-a-platform-adapter.md`](../skills/add-a-platform-adapter.md).
 
 9. **Say how a page was read, from what was measured.** A page an escalated fetch tier
    served is narrated (`PAGE_READ`, built by `pageReadNarrations` from `EvidenceItem.fetch`),

@@ -13,6 +13,7 @@ import {
   PROVIDER_MODEL_UNAVAILABLE_MESSAGE_KEY,
 } from '../../constants/provider-model-unavailable.constants';
 import {
+  DATABASE_FAILURE_MESSAGE,
   PROVIDER_CREDIT_EXHAUSTED_CODE,
   PROVIDER_CREDIT_EXHAUSTED_MESSAGE_KEY,
   PROVIDER_CREDIT_MIN_OUTPUT_TOKENS,
@@ -568,6 +569,22 @@ describe('sanitizeUserFacingErrorMessage', () => {
   it('replaces any message carrying a URL with the fallback', () => {
     expect(sanitizeUserFacingErrorMessage(JSON.stringify(OPENROUTER_402), 'fallback')).toBe(
       'fallback',
+    );
+  });
+  // 2026-12-06: a user read "Invalid `prisma.chatMessage.create()` invocation" as the reply.
+  it.each([
+    'Invalid `prisma.chatMessage.create()` invocation: Invalid input value: invalid input syntax for type json',
+    'invalid input syntax for type json',
+    'duplicate key value violates unique constraint "x"',
+    'P2002 something',
+    'relation "chat_messages" does not exist',
+  ])('never repeats database error text: %s', (text) => {
+    expect(sanitizeUserFacingErrorMessage(text, 'fallback')).toBe(DATABASE_FAILURE_MESSAGE);
+  });
+
+  it('does not mistake an ordinary sentence for a database error', () => {
+    expect(sanitizeUserFacingErrorMessage('Value 2024 is invalid', 'fallback')).toBe(
+      'Value 2024 is invalid',
     );
   });
 });

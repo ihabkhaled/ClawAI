@@ -21,8 +21,8 @@ test('exactly one location reaches the security watchdog, and it is the admin da
   assert.equal(locations.length, 1, 'one location block names the watchdog');
   assert.match(
     locations[0][0],
-    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
-    'an anchored regex of the four endpoints, never a prefix',
+    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|alerts\/search\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|actions\/search\|export\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+    'an anchored regex of the listed endpoints, never a prefix',
   );
   assert.match(
     locations[0][0],
@@ -46,13 +46,13 @@ test('the watchdog container still publishes no host port', () => {
     const compose = fs.readFileSync(repoPath(`docker/docker-compose.${file}.services.yml`), 'utf8');
     const start = compose.indexOf('\n  security-watchdog:');
     assert.ok(start > 0, `${file}: the service exists`);
-    const next = compose.indexOf('\n  ', start + 20);
-    const rest = compose.slice(start).split(/\n {2}[a-z]/u)[0] ?? compose.slice(start, next);
+    const rest = compose.slice(start + 1).split(/\n {2}[a-z]/u)[0] ?? '';
+    assert.match(rest, /container_name: claw-security-watchdog/u, `${file}: the whole block was read`);
     assert.doesNotMatch(rest, /\n\s+ports:/u, `${file}: no ports key on security-watchdog`);
   }
 });
 
-test('the distributed edge routes the same four endpoints and nothing else of the watchdog', () => {
+test('the distributed edge routes the same endpoints and nothing else of the watchdog', () => {
   const template = fs
     .readFileSync(repoPath('infra/nginx/nginx.distributed.conf.template'), 'utf8')
     .replaceAll('\r\n', '\n')
@@ -61,7 +61,7 @@ test('the distributed edge routes the same four endpoints and nothing else of th
   assert.equal(locations.length, 1, 'one location names the watchdog origin');
   assert.match(
     locations[0][0],
-    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|heartbeats\|actions\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|alerts\/search\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|actions\/search\|export\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
   );
   assert.match(
     template,
@@ -70,4 +70,15 @@ test('the distributed edge routes the same four endpoints and nothing else of th
   const example = fs.readFileSync(repoPath('infra/nginx/.env.distributed.example'), 'utf8');
   assert.match(example, /^CLAW_WATCHDOG_ORIGIN=\S+:\d+$/mu);
   assert.doesNotMatch(template, /\/health\/heartbeat|\/watchdog\/admin/u);
+});
+
+test('the watchdog trusts the internal root CA, or its calls to auth-service would all fail', () => {
+  for (const file of ['dev', 'prod']) {
+    const compose = fs.readFileSync(repoPath(`docker/docker-compose.${file}.services.yml`), 'utf8');
+    const start = compose.indexOf('\n  security-watchdog:');
+    const block = compose.slice(start + 1).split(/\n {2}[a-z]/u)[0] ?? '';
+    assert.match(block, /AUTH_SERVICE_URL: https:\/\/auth-service:4001/u, `${file}: https upstream`);
+    assert.match(block, /NODE_EXTRA_CA_CERTS: \/certs\/rootCA\.pem/u, `${file}: root CA set`);
+    assert.match(block, /- \.\.\/certs:\/certs:ro/u, `${file}: certs mounted read-only`);
+  }
 });

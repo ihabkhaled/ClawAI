@@ -1,18 +1,19 @@
-import {
-  HighlightErrorCode,
-  HighlightUploadStatus,
-  HighlightYoutubeAvailability,
-  type HighlightProbeResponse,
-  type HighlightUploadView,
-} from '@claw/shared-types';
+import { HighlightErrorCode, HighlightUploadStatus } from '@claw/shared-types';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HIGHLIGHT_UPLOAD_SESSION_KEY } from '@/constants/highlight-upload.constants';
 import { HighlightUploadPhase } from '@/enums/highlight.enum';
 import { useHighlightUpload } from '@/hooks/highlights/use-highlight-upload';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
 import { englishT } from '@/utilities/__tests__/highlight-ui.fixture';
+import {
+  createdUpload,
+  resetHighlightUpload,
+  uploadSource as source,
+  uploadView as view,
+  videoFile as file,
+} from '@/utilities/__tests__/highlight-upload.fixture';
+import { readHighlightUploadRecord } from '@/utilities/highlight-upload-record.utility';
 import { isHighlightUploadRefusal } from '@/utilities/highlight-upload.utility';
 
 vi.mock('@/repositories/highlights/highlight.repository', () => ({
@@ -24,6 +25,11 @@ vi.mock('@/repositories/highlights/highlight.repository', () => ({
     cancelUpload: vi.fn(),
   },
 }));
+// jsdom never loads media: the browser's player answers "unknown" here.
+vi.mock('@/utilities/highlight-video-element-probe.utility', () => ({
+  probeHighlightWithVideoElement: () =>
+    Promise.resolve({ durationMs: null, width: null, height: null, hasVideo: null }),
+}));
 // A retry waits in real time otherwise.
 vi.mock('@/utilities/chunked-upload.utility', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -31,39 +37,6 @@ vi.mock('@/utilities/chunked-upload.utility', async (importOriginal) => ({
 }));
 
 const repo = vi.mocked(highlightRepository);
-
-const source: HighlightProbeResponse = {
-  probeToken: 'token-1',
-  expiresAt: new Date(Date.now() + 600_000).toISOString(),
-  platform: 'UPLOAD',
-  watchUrl: '',
-  title: null,
-  durationMs: 600_000,
-  width: 1920,
-  height: 1080,
-  youtubeUpload: HighlightYoutubeAvailability.AVAILABLE,
-};
-
-function view(overrides: Partial<HighlightUploadView> = {}): HighlightUploadView {
-  return {
-    id: 'up1',
-    status: HighlightUploadStatus.UPLOADING,
-    sizeBytes: 10,
-    chunkBytes: 4,
-    totalChunks: 3,
-    receivedChunks: [],
-    errorCode: null,
-    source: null,
-    expiresAt: '2026-12-02T12:00:00.000Z',
-    ...overrides,
-  };
-}
-
-const created = { ...view(), maxSourceSeconds: 1800, maxUploadBytes: 1000 };
-
-function file(name = 'holiday.mp4', size = 10): File {
-  return new File([new Uint8Array(size)], name, { type: 'video/mp4' });
-}
 
 function mount(max: number | null = 1000) {
   return renderHook(() =>
@@ -76,8 +49,8 @@ function refusal(code: string): Error & { code: string } {
 }
 
 beforeEach(() => {
-  window.sessionStorage.clear();
-  repo.createUpload.mockResolvedValue(created);
+  resetHighlightUpload();
+  repo.createUpload.mockResolvedValue(createdUpload);
   repo.sendUploadChunk.mockResolvedValue(view());
   repo.completeUpload.mockResolvedValue(view({ status: HighlightUploadStatus.VALIDATING }));
   repo.getUpload.mockResolvedValue(view({ status: HighlightUploadStatus.READY, source }));
@@ -92,10 +65,7 @@ describe('useHighlightUpload', () => {
     act(() => result.current.choose(file()));
     await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.READY));
 
-    expect(repo.createUpload).toHaveBeenCalledWith(
-      { sizeBytes: 10, extension: 'mp4' },
-      expect.anything(),
-    );
+    expect(repo.createUpload).toHaveBeenCalledWith({ sizeBytes: 10, extension: 'mp4' });
     const sent = repo.sendUploadChunk.mock.calls.map(([, index, blob]) => [
       index,
       (blob as Blob).size,
@@ -110,7 +80,7 @@ describe('useHighlightUpload', () => {
     // The file name stays in the browser: no repository call carries it.
     expect(JSON.stringify(repo.createUpload.mock.calls)).not.toContain('holiday');
     expect(result.current.fileName).toBe('holiday.mp4');
-    expect(window.sessionStorage.getItem(HIGHLIGHT_UPLOAD_SESSION_KEY)).toBe('up1');
+    expect(readHighlightUploadRecord()?.uploadId).toBe('up1');
   });
 
   it('refuses a wrong extension and a file above the cap before asking the server', () => {
@@ -170,7 +140,7 @@ describe('useHighlightUpload', () => {
       expect(result.current.error).toBe(englishT(key));
       expect(result.current.probe).toBeNull();
       expect(result.current.canRetry).toBe(false);
-      expect(window.sessionStorage.getItem(HIGHLIGHT_UPLOAD_SESSION_KEY)).toBeNull();
+      expect(readHighlightUploadRecord()).toBeNull();
     },
   );
 
@@ -239,16 +209,16 @@ describe('useHighlightUpload', () => {
     expect(englishT('highlights.upload.checking')).toBe('Checking the file for safety…');
   });
 
-  it('cancels: stops sending, asks the server to drop the upload and forgets it', async () => {
-    let release: (value: HighlightUploadView) => void = () => undefined;
+  it('stops: stops sending, asks the server to drop the upload and forgets it', async () => {
+    let release: (value: ReturnType<typeof view>) => void = () => undefined;
     repo.sendUploadChunk.mockReturnValue(new Promise((resolve) => (release = resolve)));
     const { result } = mount();
     act(() => result.current.choose(file()));
     await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.UPLOADING));
-    act(() => result.current.cancel());
+    act(() => result.current.reset());
     expect(result.current.phase).toBe(HighlightUploadPhase.IDLE);
     expect(repo.cancelUpload).toHaveBeenCalledWith('up1');
-    expect(window.sessionStorage.getItem(HIGHLIGHT_UPLOAD_SESSION_KEY)).toBeNull();
+    expect(readHighlightUploadRecord()).toBeNull();
     release(view());
     await act(() => Promise.resolve());
     expect(repo.completeUpload).not.toHaveBeenCalled();
@@ -263,44 +233,43 @@ describe('useHighlightUpload', () => {
     expect(result.current.progress).toMatchObject({ percent: 0, bytesUploaded: 0, totalBytes: 10 });
   });
 
-  it('forgets an upload a job was made from, so leaving the page does not cancel it', async () => {
-    const { result, unmount } = mount();
-    act(() => result.current.choose(file()));
-    await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.READY));
-    act(() => result.current.markUsed('token-1'));
-    expect(window.sessionStorage.getItem(HIGHLIGHT_UPLOAD_SESSION_KEY)).toBeNull();
-    unmount();
-    expect(repo.cancelUpload).not.toHaveBeenCalled();
-  });
-
-  it('still cancels on leaving when the job was made from another source', async () => {
-    const { result, unmount } = mount();
+  it('forgets an upload a job was made from without cancelling it', async () => {
+    const { result } = mount();
     act(() => result.current.choose(file()));
     await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.READY));
     act(() => result.current.markUsed('a-link-token'));
-    unmount();
-    expect(repo.cancelUpload).toHaveBeenCalledWith('up1');
+    expect(result.current.phase).toBe(HighlightUploadPhase.READY);
+    act(() => result.current.markUsed('token-1'));
+    expect(result.current.phase).toBe(HighlightUploadPhase.IDLE);
+    expect(readHighlightUploadRecord()).toBeNull();
+    expect(repo.cancelUpload).not.toHaveBeenCalled();
   });
 
-  it('drops an upload left by an earlier page load, and the running one when it unmounts', async () => {
-    window.sessionStorage.setItem(HIGHLIGHT_UPLOAD_SESSION_KEY, 'old-upload');
-    const { result, unmount } = mount();
-    expect(repo.cancelUpload).toHaveBeenCalledWith('old-upload');
-    act(() => result.current.choose(file()));
-    await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.READY));
-    unmount();
-    expect(repo.cancelUpload).toHaveBeenCalledWith('up1');
+  it('keeps uploading when the page is left, and shows the same upload on return', async () => {
+    let release: (value: ReturnType<typeof view>) => void = () => undefined;
+    repo.sendUploadChunk.mockReturnValueOnce(new Promise((resolve) => (release = resolve)));
+    const first = mount();
+    act(() => first.result.current.choose(file()));
+    await waitFor(() => expect(first.result.current.phase).toBe(HighlightUploadPhase.UPLOADING));
+    first.unmount();
+    const second = mount();
+    expect(second.result.current.phase).toBe(HighlightUploadPhase.UPLOADING);
+    release(view());
+    await waitFor(() => expect(second.result.current.phase).toBe(HighlightUploadPhase.READY));
+    expect(repo.cancelUpload).not.toHaveBeenCalled();
   });
 
-  it('starts afresh when the server no longer knows the upload', async () => {
+  it('says the server no longer has the upload and starts afresh on the next choice', async () => {
     repo.sendUploadChunk
       .mockResolvedValueOnce(view())
       .mockRejectedValueOnce(refusal(HighlightErrorCode.HIGHLIGHT_NOT_FOUND));
     const { result } = mount();
     act(() => result.current.choose(file()));
     await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.FAILED));
+    expect(result.current.error).toBe(englishT('highlights.upload.errors.serverGone'));
+    expect(result.current.canRetry).toBe(false);
     repo.sendUploadChunk.mockResolvedValue(view());
-    act(() => result.current.retry());
+    act(() => result.current.choose(file()));
     await waitFor(() => expect(result.current.phase).toBe(HighlightUploadPhase.READY));
     expect(repo.createUpload).toHaveBeenCalledTimes(2);
   });
@@ -360,7 +329,7 @@ describe('an upload kept from a failed job', () => {
     expect(result.current.phase).toBe(HighlightUploadPhase.READY);
     expect(result.current.probe).toEqual(source);
     expect(repo.createUpload).not.toHaveBeenCalled();
-    expect(window.sessionStorage.getItem(HIGHLIGHT_UPLOAD_SESSION_KEY)).toBeNull();
+    expect(readHighlightUploadRecord()).toBeNull();
   });
 
   it('is never cancelled when the page is left or another file is chosen', () => {

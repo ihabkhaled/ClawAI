@@ -17,6 +17,7 @@ import type {
 import type { LoginBotCheckHooks } from '@/types/bot-check.types';
 import { clearBrowserSessionMarker, markBrowserSession } from '@/utilities';
 import { isBotCheckRequiredError } from '@/utilities/bot-check.utility';
+import { clearHighlightUploadRecord } from '@/utilities/highlight-upload-record.utility';
 
 export const authService = {
   async login(data: LoginRequest): Promise<LoginResponse> {
@@ -65,6 +66,8 @@ export const authService = {
     } finally {
       useAuthStore.getState().clearAuth();
       clearBrowserSessionMarker();
+      // Signing out on purpose: nothing about an unfinished upload stays on this device.
+      clearHighlightUploadRecord();
     }
   },
 
@@ -85,6 +88,7 @@ export const authService = {
     await authRepository.deleteOwnAccount(data);
     useAuthStore.getState().clearAuth();
     clearBrowserSessionMarker();
+    clearHighlightUploadRecord();
   },
 
   async requestPasswordReset(

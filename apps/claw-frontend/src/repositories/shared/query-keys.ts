@@ -463,15 +463,33 @@ export const queryKeys = {
   },
   watchdogAlerts: {
     all: ['watchdogAlerts'] as const,
-    list: () => [...queryKeys.watchdogAlerts.all, 'list'] as const,
+    search: (query: Record<string, unknown>) =>
+      [...queryKeys.watchdogAlerts.all, 'search', query] as const,
+    openCount: () => [...queryKeys.watchdogAlerts.all, 'openCount'] as const,
   },
   watchdogHeartbeats: {
     all: ['watchdogHeartbeats'] as const,
     list: () => [...queryKeys.watchdogHeartbeats.all, 'list'] as const,
   },
+  watchdogEvents: {
+    all: ['watchdogEvents'] as const,
+    list: (query: Record<string, unknown>) =>
+      [...queryKeys.watchdogEvents.all, 'list', query] as const,
+    verdictCounts: () => [...queryKeys.watchdogEvents.all, 'verdictCounts'] as const,
+  },
+  watchdogHeartbeatHistory: {
+    all: ['watchdogHeartbeatHistory'] as const,
+    list: (query: Record<string, unknown>) =>
+      [...queryKeys.watchdogHeartbeatHistory.all, 'list', query] as const,
+  },
+  watchdogInsights: {
+    all: ['watchdogInsights'] as const,
+    window: (window: string) => [...queryKeys.watchdogInsights.all, window] as const,
+  },
   watchdogActions: {
     all: ['watchdogActions'] as const,
-    list: () => [...queryKeys.watchdogActions.all, 'list'] as const,
+    search: (query: Record<string, unknown>) =>
+      [...queryKeys.watchdogActions.all, 'search', query] as const,
   },
   routerModels: {
     all: ['routerModels'] as const,

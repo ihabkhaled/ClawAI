@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   WatchdogAlertRecordDocument,
   WatchdogAlertRecordInput,
+  WatchdogEventAlertOutcome,
 } from '../../types/alerting.types';
 import type { WatchdogAlertStorePort } from '../../types/ports.types';
 
@@ -39,6 +40,38 @@ export class FakeAlertStore implements WatchdogAlertStorePort {
     return document;
   }
 
+  async recordEventOccurrence(
+    input: WatchdogAlertRecordInput,
+  ): Promise<WatchdogEventAlertOutcome | null> {
+    const existing = [...this.records.values()].find(
+      (record) => record.dedupeKey !== undefined && record.dedupeKey === input.dedupeKey,
+    );
+    if (existing === undefined) {
+      const created = await this.createIfNew(input);
+      return created === null ? null : { document: created, created: true, reopened: false };
+    }
+    const seenAt = input.lastSeenAt?.getTime() ?? 0;
+    const lastAt = existing.lastSeenAt?.getTime() ?? 0;
+    const newer =
+      seenAt > lastAt ||
+      (seenAt === lastAt && (input.lastEventId ?? '') > (existing.lastEventId ?? ''));
+    if (!newer) {
+      return null;
+    }
+    const reopened = existing.acknowledged;
+    const updated: WatchdogAlertRecordDocument = {
+      ...existing,
+      ...(reopened ? { status: 'pending' as const, emailSentAt: null, digestBatchId: null } : {}),
+      occurrenceCount: (existing.occurrenceCount ?? 1) + 1,
+      ...(input.lastSeenAt === undefined ? {} : { lastSeenAt: input.lastSeenAt }),
+      ...(input.lastEventId === undefined ? {} : { lastEventId: input.lastEventId }),
+      acknowledged: false,
+      resolvedReason: null,
+    };
+    this.records.set(existing._id, updated);
+    return { document: updated, created: false, reopened };
+  }
+
   async claimForImmediateEmail(id: string): Promise<WatchdogAlertRecordDocument | null> {
     const record = this.records.get(id);
     if (record?.status !== 'pending') {
@@ -74,10 +107,38 @@ export class FakeAlertStore implements WatchdogAlertStorePort {
     return claimed;
   }
 
-  async markDigestSent(digestBatchId: string): Promise<void> {
+  async resolveStaleMonitoringGaps(olderThan: Date): Promise<number> {
+    let count = 0;
+    for (const record of this.records.values()) {
+      if (
+        record.category === 'monitoring-gap' &&
+        !record.acknowledged &&
+        (record.lastSeenAt?.getTime() ?? Number.POSITIVE_INFINITY) < olderThan.getTime()
+      ) {
+        this.records.set(record._id, {
+          ...record,
+          acknowledged: true,
+          acknowledgedAt: new Date(),
+          acknowledgedByUserId: 'system',
+          resolvedReason: 'not-seen-for-6h',
+        });
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  async markEmailOutcome(id: string, status: 'stored' | 'email-failed'): Promise<void> {
+    const record = this.records.get(id);
+    if (record?.status === 'emailed') {
+      this.records.set(id, { ...record, status, emailSentAt: null });
+    }
+  }
+
+  async markDigestSent(digestBatchId: string, sent = true): Promise<void> {
     for (const record of this.records.values()) {
       if (record.digestBatchId === digestBatchId && record.status === 'digesting') {
-        this.records.set(record._id, { ...record, status: 'digested' });
+        this.records.set(record._id, { ...record, status: sent ? 'digested' : 'stored' });
       }
     }
   }

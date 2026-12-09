@@ -100,3 +100,6 @@ for a BEGIN line. Detection uses the pattern; anything that hides a key uses the
 published key bodies in threads-service). Linear, timed on 250,000-character hostile inputs. Used by threads, chat, file
 (artifacts), workspace (handoff) and agent (risk score). memory-service still has its own copy of the span finder.
 Rebuild this package before restarting a dev service that imports it.
+
+`./content-disposition` re-exports `contentDispositionHeader` and `ContentDispositionType` alone, for a service that must not load the
+root barrel (security-watchdog export downloads, ADR-277).

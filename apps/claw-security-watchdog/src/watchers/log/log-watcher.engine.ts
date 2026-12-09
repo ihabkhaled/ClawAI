@@ -6,10 +6,18 @@ import { parseNginxAccessLine } from './parsers/nginx-access-log.parser';
 import { parseNginxErrorLine } from './parsers/nginx-error-log.parser';
 import { parseOsAuthLine } from './parsers/auth-log.parser';
 import { detectAttackSignatures } from './detectors/attack-signature.detector';
-import { detectUnexpectedAdminAccess } from './detectors/admin-route-access.detector';
+import { AdminRouteAccessGate } from './detectors/admin-route-access.detector';
+import { CredentialAttackDetector } from './detectors/credential-attack.detector';
+import { detectProbeSucceeded } from './detectors/probe-succeeded.detector';
 import { AuthFailureBurstDetector } from './detectors/auth-failure-burst.detector';
 import { ErrorRateSpikeDetector } from './detectors/error-rate-spike.detector';
 import { LogTamperDetector } from './detectors/log-tamper.detector';
+import { HostAuthDetector } from './detectors/host-auth.detector';
+import {
+  InMemoryAuthSourceBaselineStore,
+  type AuthSourceBaselineStore,
+} from './auth-source-baseline';
+import { logger } from '../../shared/logger';
 import type { DetectorFinding, LogLineSource, ParsedLogLine, RawLogLine } from './types';
 
 export type EmitFn = (event: WatchdogEvent) => void;
@@ -25,14 +33,51 @@ export class LogWatcherEngine {
   private readonly authBurst: AuthFailureBurstDetector;
   private readonly errorSpike: ErrorRateSpikeDetector;
   private readonly tamper: LogTamperDetector;
+  private readonly hostAuth: HostAuthDetector;
+  private readonly adminGate: AdminRouteAccessGate;
+  private readonly credentialAttack = new CredentialAttackDetector();
 
   constructor(
-    private readonly config: LogWatcherConfig = loadLogWatcherConfig(),
+    config: LogWatcherConfig = loadLogWatcherConfig(),
     private readonly emit: EmitFn = emitWatchdogEvent,
+    private readonly authBaseline: AuthSourceBaselineStore = new InMemoryAuthSourceBaselineStore(),
   ) {
     this.authBurst = new AuthFailureBurstDetector(config);
     this.errorSpike = new ErrorRateSpikeDetector(config);
     this.tamper = new LogTamperDetector(config);
+    this.hostAuth = new HostAuthDetector(config);
+    this.adminGate = new AdminRouteAccessGate(config);
+    this.hostAuth.seed(null, Date.now());
+  }
+
+  /** Loads the persisted ssh-source baseline once, before any line is read; a failed load alerts on every new source. */
+  async initAuthBaseline(): Promise<void> {
+    let stored: Set<string> | null = null;
+    try {
+      stored = await this.authBaseline.load();
+    } catch (error) {
+      // A failed load is NOT a first run: seed an empty baseline (every new source alerts) and never open
+      // the silent learning window, which would let an attacker's first logins be learned unannounced.
+      logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'auth ssh baseline could not be loaded; every new ssh source will alert until it can be',
+      );
+      this.hostAuth.seed(new Set(), Date.now());
+      return;
+    }
+    this.hostAuth.seed(stored, Date.now());
+    if (stored === null) await this.persistAuthSources([]);
+  }
+
+  private async persistAuthSources(keys: readonly string[]): Promise<void> {
+    try {
+      await this.authBaseline.add(keys);
+    } catch (error) {
+      logger.warn(
+        { error: error instanceof Error ? error.message : String(error) },
+        'auth ssh baseline could not be saved; kept in memory',
+      );
+    }
   }
 
   /** Call once per line read off disk, in file order. */
@@ -105,8 +150,15 @@ export class LogWatcherEngine {
     const attack = detectAttackSignatures(parsed);
     if (attack) findings.push(attack);
 
-    const admin = detectUnexpectedAdminAccess(parsed, this.config);
+    const atMs = parsed.time?.getTime() ?? Date.now();
+    const admin = this.adminGate.observe(parsed, atMs, attack !== null);
     if (admin) findings.push(admin);
+
+    // Published on their own, never merged into a combined kind: the kind is what classifies them.
+    const probe = detectProbeSucceeded(parsed);
+    if (probe) this.publish(probe, filePath);
+    const credential = this.credentialAttack.observe(parsed, atMs, attack !== null);
+    if (credential) this.publish(credential, filePath);
 
     if (findings.length === 0) return;
 
@@ -146,6 +198,10 @@ export class LogWatcherEngine {
       const finding = this.authBurst.observeAuthSuccess(sourceKey, atMs);
       if (finding) this.publish(finding, filePath);
     }
+
+    const observation = this.hostAuth.observe(parsed, atMs);
+    if (observation.finding) this.publish(observation.finding, filePath);
+    if (observation.learnedKey !== null) void this.persistAuthSources([observation.learnedKey]);
   }
 
   private publish(finding: DetectorFinding, filePath: string): void {

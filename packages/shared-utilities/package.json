@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-utilities",
-  "version": "1.274.0",
+  "version": "1.279.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -28,6 +28,10 @@
     "./url-guard": {
       "types": "./dist/http-client/request-url.utility.d.ts",
       "default": "./dist/http-client/request-url.utility.js"
+    },
+    "./content-disposition": {
+      "types": "./dist/content-disposition/index.d.ts",
+      "default": "./dist/content-disposition/index.js"
     }
   },
   "scripts": {
@@ -40,12 +44,12 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@claw/shared-constants": "1.274.0",
-    "@claw/shared-types": "1.274.0",
+    "@claw/shared-constants": "1.279.0",
+    "@claw/shared-types": "1.279.0",
     "@nestjs/common": "^12.6.3",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "jsonwebtoken": "^9.0.3",
-    "nodemailer": "^10.6.0"
+    "nodemailer": "^10.6.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",

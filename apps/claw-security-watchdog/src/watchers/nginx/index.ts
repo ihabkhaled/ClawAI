@@ -1,25 +1,65 @@
 import { randomUUID } from 'node:crypto';
 import { watch, type FSWatcher } from 'node:fs';
+import { access } from 'node:fs/promises';
 
 import { emitWatchdogEvent, type WatchdogEvent } from '../../shared/event-bus.js';
 import { logger } from '../../shared/logger.js';
+import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
 
 import { parseNginxAccessLine } from './access-log-parser';
-import { createDefaultCommandRunner } from './command-runner';
 import { loadNginxWatcherConfig, type NginxWatcherConfig } from './config';
 import { ConfigDriftDetector } from './config-drift.detector';
 import { readCommittedConfigFile, readRunningConfigFile } from './config-source';
+import { FindingDedupe } from './finding-dedupe';
 import { detectInternalPathLeak } from './internal-path-leak.detector';
 import { createFileTailer, type FileTailer } from './log-tail-reader';
 import { checkTlsBasics, type TlsBasicsCheckOptions } from './tls-basics.checker';
 import { TrafficAnomalyDetector } from './traffic-anomaly.detector';
-import type { CommandRunner, NginxFinding } from './types';
+import type { NginxFinding } from './types';
+
+/** Name the drift check reports its status under. */
+const DRIFT_STATUS_NAME = 'nginx.config-drift';
+
+/** Name this watcher reports under in the heartbeat registry (one of `expectedWatchers`). */
+const WATCHER_NAME = 'nginx';
+
+/** Structural subset of the heartbeat registry's `setStatus`, so it can be wired later. */
+export interface WatcherStatusSink {
+  setStatus(
+    name: string,
+    status: { state: 'ok' | 'idle' | 'degraded'; reason: string; message: string },
+  ): void;
+}
+
+/**
+ * Adapts the local status vocabulary to the real heartbeat reporter: ok becomes active, idle and
+ * degraded become idle (with the reason). Only a status reported under the watcher's own name
+ * reaches the registry; a sub-check's status (the drift check) is a detail of one check and must
+ * not flip the whole watcher's state, so it is only logged.
+ */
+export function createReporterStatusSink(): WatcherStatusSink {
+  return {
+    setStatus(name, status) {
+      if (name !== WATCHER_NAME) {
+        logger.debug({ check: name, ...status }, '[watchdog:nginx] sub-check status');
+        return;
+      }
+      if (status.state === 'ok') {
+        reportWatcherActive(WATCHER_NAME, status.message);
+      } else {
+        reportWatcherIdle(WATCHER_NAME, 'source-not-configured', status.message);
+      }
+    },
+  };
+}
 
 export interface NginxWatcherOptions {
   /** Injected for tests; defaults to `loadNginxWatcherConfig()`. */
   config?: NginxWatcherConfig;
-  /** Injected for tests; defaults to a real `docker exec` runner. */
-  run?: CommandRunner;
+  /** Receives the drift check's idle/ok status; wired to the heartbeat registry by the caller. */
+  statusSink?: WatcherStatusSink;
+  /** Injected for tests; defaults to `Date.now`. */
+  now?: () => number;
   /** Injected for tests; defaults to a real incremental file tailer. */
   createTailer?: (filePath: string) => FileTailer;
   /** Injected for tests; defaults to reading the real certificate file off disk. */
@@ -31,11 +71,12 @@ export interface NginxWatcherOptions {
 interface WatchedConfigFile {
   key: string;
   committedPath: string;
-  runningPath: string;
+  runningPath: string | null;
 }
 
 interface NginxWatcherState {
   started: boolean;
+  dedupe: FindingDedupe;
   configDriftDetector: ConfigDriftDetector | undefined;
   trafficDetector: TrafficAnomalyDetector | undefined;
   tailers: Map<string, FileTailer>;
@@ -47,6 +88,7 @@ interface NginxWatcherState {
 
 const state: NginxWatcherState = {
   started: false,
+  dedupe: new FindingDedupe(),
   configDriftDetector: undefined,
   trafficDetector: undefined,
   tailers: new Map(),
@@ -68,13 +110,92 @@ function buildEvent(finding: NginxFinding): WatchdogEvent {
     source: finding.source,
     detectedAt: new Date().toISOString(),
     summary: finding.summary,
-    rawEvidence: { kind: finding.kind, ...finding.evidence },
+    rawEvidence: { ...finding.evidence, kind: finding.kind },
   };
 }
 
 function emitFinding(finding: NginxFinding | null): void {
   if (!finding) return;
   emitWatchdogEvent(buildEvent(finding));
+}
+
+/** Emits a finding only when its condition changed or the 6 h re-emit window has passed. */
+function emitDeduped(key: string, finding: NginxFinding | null, nowMs: number): void {
+  if (!finding) {
+    state.dedupe.clear(key);
+    return;
+  }
+  if (state.dedupe.shouldEmit(key, finding, nowMs)) {
+    emitFinding(finding);
+  }
+}
+
+async function isReadable(filePath: string): Promise<boolean> {
+  try {
+    // Paths are this watcher's own config values (config.ts), never user or network input.
+    await access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The first missing read-only input (`access-log`, `config`, `cert`), or null when all exist. */
+async function findMissingInput(
+  config: NginxWatcherConfig,
+  options: NginxWatcherOptions,
+): Promise<string | null> {
+  const logReadable = await Promise.all(config.nginxAccessLogPaths.map(isReadable));
+  if (!logReadable.some(Boolean)) return 'access-log';
+  const configReadable = await Promise.all(
+    [config.committedNginxConfPath, config.committedLocationsConfPath].map(isReadable),
+  );
+  if (!configReadable.every(Boolean)) return 'config';
+  if (options.readCertFile) {
+    try {
+      await options.readCertFile(config.tlsCertPath);
+      return null;
+    } catch {
+      return 'cert';
+    }
+  }
+  return (await isReadable(config.tlsCertPath)) ? null : 'cert';
+}
+
+/**
+ * Tells the heartbeat registry, on every pass, that the watcher is alive: active when its inputs
+ * (access log, committed config, certificate, all read from files) are readable, idle with the
+ * missing input otherwise. Never throws.
+ */
+export async function reportNginxHeartbeat(
+  config: NginxWatcherConfig,
+  options: NginxWatcherOptions = {},
+): Promise<void> {
+  try {
+    if (config.nginxAccessLogPaths.length === 0) {
+      reportWatcherIdle(
+        WATCHER_NAME,
+        'source-not-configured',
+        'No nginx access log is configured, so traffic is not watched.',
+      );
+      return;
+    }
+    const missing = await findMissingInput(config, options);
+    if (missing === null) {
+      reportWatcherActive(
+        WATCHER_NAME,
+        'The nginx watcher is reading the access log, config and certificate.',
+      );
+    } else {
+      reportWatcherIdle(
+        WATCHER_NAME,
+        `input-missing:${missing}`,
+        `The nginx watcher cannot read its ${missing} file; mount it read-only into the watchdog.`,
+      );
+    }
+  } catch (error) {
+    logger.warn({ error: describeError(error) }, '[watchdog:nginx] heartbeat report failed');
+  }
 }
 
 function watchedConfigFiles(config: NginxWatcherConfig): WatchedConfigFile[] {
@@ -99,7 +220,8 @@ function watchedConfigFiles(config: NginxWatcherConfig): WatchedConfigFile[] {
  */
 export async function runConfigDriftCheckOnce(options: NginxWatcherOptions = {}): Promise<void> {
   const config = options.config ?? loadNginxWatcherConfig();
-  const run = options.run ?? createDefaultCommandRunner();
+  const statusSink = options.statusSink ?? createReporterStatusSink();
+  const nowMs = (options.now ?? Date.now)();
   const detector =
     state.configDriftDetector ??
     new ConfigDriftDetector({
@@ -107,13 +229,34 @@ export async function runConfigDriftCheckOnce(options: NginxWatcherOptions = {})
     });
   state.configDriftDetector = detector;
 
+  let checked = 0;
   for (const file of watchedConfigFiles(config)) {
+    if (file.runningPath === null) continue;
+    checked += 1;
     const [committed, running] = await Promise.all([
       readCommittedConfigFile(file.committedPath),
-      readRunningConfigFile(run, config.nginxContainerName, file.runningPath),
+      readRunningConfigFile(file.runningPath),
     ]);
-    emitFinding(detector.observe(file.key, committed, running));
+    emitDeduped(`config:${file.key}`, detector.observe(file.key, committed, running), nowMs);
   }
+
+  if (checked === 0) {
+    // No running-side source: the files are bind-mounted from the same place, so a diff would
+    // only ever compare a file with itself or fabricate drift. Say so once instead.
+    statusSink.setStatus(DRIFT_STATUS_NAME, {
+      state: 'idle',
+      reason: 'running-config-source-not-configured',
+      message:
+        'No running-side nginx config source is configured (WATCHDOG_NGINX_RUNNING_CONFIG_DIR); config drift is not checked',
+    });
+  } else {
+    statusSink.setStatus(DRIFT_STATUS_NAME, {
+      state: 'ok',
+      reason: 'checked',
+      message: `Compared ${checked} nginx config file(s) against the running copy`,
+    });
+  }
+  await reportNginxHeartbeat(config, options);
 }
 
 /**
@@ -156,6 +299,7 @@ export async function runTrafficCheckOnce(options: NginxWatcherOptions = {}): Pr
       );
     }
   }
+  await reportNginxHeartbeat(config, options);
 }
 
 /** Verifies the TLS certificate nginx's config points at is present and not expired/expiring. */
@@ -166,9 +310,10 @@ export async function runTlsCheckOnce(options: NginxWatcherOptions = {}): Promis
     tlsExpiryWarningDays: config.tlsExpiryWarningDays,
     readCertFile: options.readCertFile,
   });
-  for (const finding of findings) {
-    emitFinding(finding);
-  }
+  const nowMs = (options.now ?? Date.now)();
+  // The checker yields at most one finding per run, so one dedupe key covers the certificate.
+  emitDeduped('tls', findings[0] ?? null, nowMs);
+  await reportNginxHeartbeat(config, options);
 }
 
 function scheduleDebouncedDriftCheck(
@@ -202,6 +347,7 @@ export function start(options: NginxWatcherOptions = {}): void {
   state.configDriftDetector = new ConfigDriftDetector({
     configDriftConfirmAfterChecks: config.configDriftConfirmAfterChecks,
   });
+  state.dedupe = new FindingDedupe();
   state.trafficDetector = new TrafficAnomalyDetector({
     trafficWindowMs: config.trafficWindowMs,
     trafficBaselineWindowMs: config.trafficBaselineWindowMs,
@@ -284,6 +430,7 @@ export function stop(): void {
 
   state.configDriftDetector = undefined;
   state.trafficDetector = undefined;
+  state.dedupe = new FindingDedupe();
   state.tailers = new Map();
   state.started = false;
 }

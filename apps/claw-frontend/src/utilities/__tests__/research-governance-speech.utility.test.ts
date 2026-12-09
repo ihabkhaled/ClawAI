@@ -37,6 +37,16 @@ describe('research budgets: speech to text for linked media (ADR-251)', () => {
     );
   });
 
+  it('sends the platform content switch, and leaves it alone on an older service', () => {
+    const draft = settingsToDraft({ ...settings, platformContentEnabled: true });
+    expect(draftToSettingsRequest({ ...draft, platformContentEnabled: false })).toMatchObject({
+      platformContentEnabled: false,
+    });
+    expect(draftToSettingsRequest(settingsToDraft(settings))).not.toHaveProperty(
+      'platformContentEnabled',
+    );
+  });
+
   it('round-trips a plan’s media minutes and sees a change', () => {
     const draft = planToDraft(plan);
     expect(draft.mediaMinutes).toBe('60');

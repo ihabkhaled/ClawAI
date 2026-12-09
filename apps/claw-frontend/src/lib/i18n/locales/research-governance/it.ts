@@ -24,6 +24,9 @@ export const researchGovernanceIt: ResearchGovernanceLocaleTranslation = {
     speech: 'Trascrivi audio e video collegati',
     speechHint:
       'Quando un utente inserisce il link di un file audio o video, la ricerca può leggerlo con il riconoscimento vocale. Il costo è a tuo carico, all’utente non viene addebitato nulla. Limiti: 10 minuti e 20 MB per file, 0,15 $ per file e 1 $ al giorno per tutti insieme, più i minuti del piano qui sopra.',
+    platformContent: 'Leggi le pagine pubbliche delle piattaforme note',
+    platformContentHint:
+      "Quando un utente collega una pagina pubblica di una piattaforma supportata, o la ricerca ne trova una, viene letta con l'adattatore proprio della piattaforma. Disattivato: queste pagine sono lette come qualsiasi altra pagina.",
     fallback: 'Livello massimo per un piano senza limiti propri',
     queries: 'Query',
     pages: 'Pagine',

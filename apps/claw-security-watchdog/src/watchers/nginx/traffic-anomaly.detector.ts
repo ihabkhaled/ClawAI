@@ -1,3 +1,6 @@
+import { setBounded } from '../bounded-map';
+import { isAdminSuccess } from '../request-path';
+
 import type { NginxFinding, ParsedNginxAccessLine } from './types';
 
 export interface TrafficAnomalyDetectorOptions {
@@ -22,6 +25,11 @@ export interface TrafficAnomalyDetectorOptions {
   resolveAsn?: (remoteAddr: string) => string | null;
 }
 
+const ADMIN_PREFIXES: readonly string[] = ['/api/v1/admin'];
+const ADMIN_SUCCESS_MEMORY_MS = 30 * 60_000;
+const MAX_TRACKED_SOURCES = 5_000;
+const MAX_RECORDS_PER_SOURCE = 5_000;
+
 interface RequestRecord {
   atMs: number;
   status: number;
@@ -32,6 +40,7 @@ interface SourceState {
   lastSpikeEmittedAtMs: number | undefined;
   lastErrorRateEmittedAtMs: number | undefined;
   lastCombinedEmittedAtMs: number | undefined;
+  lastAdminSuccessAtMs: number | undefined;
 }
 
 /**
@@ -42,7 +51,8 @@ interface SourceState {
  *  - a high rate of 4xx/5xx from one source;
  *  - both at once from the same source in the same window, which is escalated straight to
  *    'confirmed-threat' — a burst of mostly-failing requests is the signature of a scan or a
- *    credential-stuffing/abuse run, not a popular page.
+ *    credential-stuffing/abuse run, not a popular page. An address with a successful admin request in
+ *    the last 30 minutes is a signed-in operator, so for it this stays 'suspicious'.
  *
  * Each finding kind is debounced to at most once per `trafficWindowMs` per source so a sustained
  * anomaly does not emit a finding per request.
@@ -55,6 +65,10 @@ export class TrafficAnomalyDetector {
   observeRequest(line: ParsedNginxAccessLine, nowMs: number = Date.now()): NginxFinding[] {
     const findings: NginxFinding[] = [];
     for (const sourceKey of this.sourceKeysFor(line.remoteAddr)) {
+      // Only the address itself earns this: one admin must not cover a whole network (ASN).
+      if (sourceKey.startsWith('ip:') && isAdminSuccess(line, ADMIN_PREFIXES)) {
+        this.stateFor(sourceKey).lastAdminSuccessAtMs = nowMs;
+      }
       const finding = this.observeForSource(sourceKey, line.status, nowMs);
       if (finding) findings.push(finding);
     }
@@ -73,7 +87,9 @@ export class TrafficAnomalyDetector {
     state.records.push({ atMs: nowMs, status });
 
     const baselineStart = nowMs - this.options.trafficBaselineWindowMs;
-    state.records = state.records.filter((record) => record.atMs >= baselineStart);
+    state.records = state.records
+      .filter((record) => record.atMs >= baselineStart)
+      .slice(-MAX_RECORDS_PER_SOURCE);
 
     const recentStart = nowMs - this.options.trafficWindowMs;
     const recent = state.records.filter((record) => record.atMs >= recentStart);
@@ -103,8 +119,11 @@ export class TrafficAnomalyDetector {
       state.lastCombinedEmittedAtMs = nowMs;
       state.lastSpikeEmittedAtMs = nowMs;
       state.lastErrorRateEmittedAtMs = nowMs;
+      const knownAdmin =
+        state.lastAdminSuccessAtMs !== undefined &&
+        nowMs - state.lastAdminSuccessAtMs < ADMIN_SUCCESS_MEMORY_MS;
       return {
-        severity: 'confirmed-threat',
+        severity: knownAdmin ? 'suspicious' : 'confirmed-threat',
         kind: 'traffic-spike-with-high-error-rate',
         source: sourceKey,
         summary: `"${sourceKey}" sent ${recentCount} requests in ${this.options.trafficWindowMs}ms (baseline ~${baselinePerWindow.toFixed(2)}/window), ${errorCount} of them 4xx/5xx — a scan or abuse burst, not a spike of legitimate traffic`,
@@ -113,6 +132,7 @@ export class TrafficAnomalyDetector {
           errorCount,
           baselinePerWindow,
           windowMs: this.options.trafficWindowMs,
+          recentAdminSuccess: knownAdmin,
         },
       };
     }
@@ -153,14 +173,15 @@ export class TrafficAnomalyDetector {
 
   private stateFor(sourceKey: string): SourceState {
     const existing = this.stateBySource.get(sourceKey);
-    if (existing) return existing;
-    const created: SourceState = {
+    const state: SourceState = existing ?? {
       records: [],
       lastSpikeEmittedAtMs: undefined,
       lastErrorRateEmittedAtMs: undefined,
       lastCombinedEmittedAtMs: undefined,
+      lastAdminSuccessAtMs: undefined,
     };
-    this.stateBySource.set(sourceKey, created);
-    return created;
+    // Re-inserted on every request, so the least recently seen source is the one dropped.
+    setBounded(this.stateBySource, sourceKey, state, MAX_TRACKED_SOURCES);
+    return state;
   }
 }

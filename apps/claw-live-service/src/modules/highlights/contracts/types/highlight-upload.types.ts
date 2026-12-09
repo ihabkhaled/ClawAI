@@ -29,3 +29,9 @@ export type HighlightKeptUploadPolicyFacts = Pick<
   HighlightPolicyAddedSettings,
   'failedUploadRetentionHours'
 >;
+
+/** Optional: how long a partly received upload waits for its remaining parts. Absent means 24 hours. */
+export type HighlightPartialUploadPolicyFacts = Pick<
+  HighlightPolicyAddedSettings,
+  'partialUploadRetentionHours'
+>;

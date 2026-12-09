@@ -1,5 +1,10 @@
+import type { WatchdogExplorerTranslation } from './watchdog-explorer-i18n.types';
+import type { WatchdogPagesTranslation } from './watchdog-pages-i18n.types';
+
 /** `adminWatchdog.*`: the admin "Security watchdog" page (`/admin/security/watchdog`). */
 export type AdminWatchdogTranslation = {
+  explorer: WatchdogExplorerTranslation;
+  pages: WatchdogPagesTranslation;
   title: string;
   description: string;
   sections: {
@@ -11,10 +16,12 @@ export type AdminWatchdogTranslation = {
     description: string;
     loadFailed: string;
     never: string;
+    loading: string;
+    lastHeartbeat: string;
     status: {
-      GREEN: string;
-      STALE: string;
-      DEAD: string;
+      ACTIVE: string;
+      IDLE: string;
+      SILENCED: string;
       UNKNOWN: string;
     };
     domains: {
@@ -23,6 +30,8 @@ export type AdminWatchdogTranslation = {
       NGINX: string;
       CONTAINER: string;
       MCP: string;
+      FAIL2BAN: string;
+      HOST: string;
       DB_POSTGRES: string;
       DB_REDIS: string;
       DB_MONGO: string;
@@ -35,6 +44,15 @@ export type AdminWatchdogTranslation = {
     loadFailed: string;
     empty: string;
     emptyDescription: string;
+    emptyUnverified: string;
+    noneButNotMonitored: string;
+    someNotMonitoring: string;
+    notMonitoringLine: string;
+    occurrence: string;
+    status: {
+      stored: string;
+      emailFailed: string;
+    };
     severity: {
       LOW: string;
       MEDIUM: string;
@@ -45,6 +63,14 @@ export type AdminWatchdogTranslation = {
     acknowledging: string;
     acknowledged: string;
     ackFailed: string;
+  };
+  errors: {
+    sessionRevoked: string;
+    passwordChangeRequired: string;
+    sessionCheckUnavailable: string;
+    unauthorized: string;
+    forbidden: string;
+    detail: string;
   };
   actions: {
     loading: string;

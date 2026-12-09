@@ -51,6 +51,7 @@ export const updateResearchGovernanceSchema = z
   .object({
     level5Enabled: z.boolean(),
     mediaTranscriptionEnabled: z.boolean(),
+    platformContentEnabled: z.boolean(),
     fallbackMaxDepth: z.number().int().min(PLAN_MIN_DEPTH).max(SAFE_MAX_DEPTH),
     /** Null puts the built-in table back. */
     levelBudgets: levelBudgetsSchema.nullable(),

@@ -240,6 +240,40 @@ describe('ResearchGateService with a council', () => {
   ): HarnessCouncilService =>
     ({ decide: vi.fn().mockResolvedValue(verdict) }) as unknown as HarnessCouncilService;
 
+  // Owner report 2026-12-06: "explain the feature" was researched again although an earlier answer in the same chat
+  // already held it. The council read the chat only to resolve references; AUTO is meant to be smart, not forced.
+  it('gives the council the chat so far, and keeps the same words after different chats apart', async () => {
+    const decide = vi
+      .fn()
+      .mockResolvedValueOnce(mergeCouncilVotes([vote('a', false), vote('b', false)], 2))
+      .mockResolvedValueOnce(mergeCouncilVotes([vote('a', true), vote('b', true)], 2));
+    const gate = new ResearchGateService({ decide } as unknown as HarnessCouncilService);
+
+    const known = await gate.needsWeb(
+      'explain it in bullets',
+      'ASSISTANT: Infinite Runs is a mode...',
+    );
+    const unknown = await gate.needsWeb('explain it in bullets', 'USER: hi');
+    const again = await gate.needsWeb(
+      'explain it in bullets',
+      'ASSISTANT: Infinite Runs is a mode...',
+    );
+
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(decide.mock.calls[0]?.[2]).toBe('ASSISTANT: Infinite Runs is a mode...');
+    expect(known.needsWeb).toBe(false);
+    expect(unknown.needsWeb).toBe(true);
+    expect(again.needsWeb).toBe(false);
+  });
+
+  it('tells the council and the planner to check the conversation before the web', () => {
+    for (const prompt of [HARNESS_COUNCIL_SYSTEM_PROMPT, RESEARCH_PLANNER_SYSTEM_PROMPT]) {
+      expect(prompt).toContain('Check the conversation BEFORE the web');
+      expect(prompt).toContain('even for a topic that changes often');
+      expect(prompt).toContain('orders a search or a refresh');
+    }
+  });
+
   it('uses the council verdict and never calls the single-model chain', async () => {
     const council = councilAnswering(
       mergeCouncilVotes([vote('a', true, { depth: 4 }), vote('b', true)], 2),

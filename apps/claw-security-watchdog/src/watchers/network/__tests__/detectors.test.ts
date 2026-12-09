@@ -6,8 +6,7 @@ import {
   detectUnexpectedPorts,
   toBanCounts,
 } from '../detectors';
-import type { JailStatus } from '../fail2ban-client';
-import type { EgressAllowRule, OutboundConnection } from '../types';
+import type { EgressAllowRule, JailStatus, OutboundConnection } from '../types';
 
 describe('detectUnexpectedPorts', () => {
   it('flags a port outside the allow-list', () => {

@@ -323,3 +323,17 @@ progress" instead of the raw server text.
 `watchdog-wire.utility.ts` translates the security-watchdog service's words (`db-postgres`, `high`) into the admin page's
 enums (`DB_POSTGRES`, `HIGH`). `security-watchdog.repository.ts` calls it once per response (alerts, heartbeats, actions), so
 no page, hook or table ever sees the service's spelling. The API is reached through nginx at `/api/v1/admin/watchdog/*`.
+
+### Watchdog watcher state and load errors (2026-12-06)
+
+The heartbeat endpoint now returns one row per domain with a state (`active`, `idle`, `silenced`, or `unknown` when the row is
+missing) and the reason a watcher is idle. `watchdog-heartbeat.utility.ts` and `watchdog-heartbeat-style.utility.ts` turn that into
+the strip pill and the "not monitoring" notice; the page never says "every watcher is quiet" while a watcher is idle, silenced or
+unknown. `watchdog-load-error.utility.ts` maps a failed load (401, 403, 5xx, network) to a plain message instead of an empty list.
+Alert rows show an occurrence count and first/last seen; the 13-locale copy is in `security-watchdog-translations.ts`.
+
+### Research governance: the platform-content switch (2026-12-06)
+
+`research-governance.utility.ts` carries `platformContentEnabled` (default on) between the research-depth card toggle and the
+governance API. The toggle turns off reading one public post, video or page as text in chat; the research service answers
+`disabled` after its settings cache (60 s) expires. Copy is in `locales/research-governance/*` (13 locales).

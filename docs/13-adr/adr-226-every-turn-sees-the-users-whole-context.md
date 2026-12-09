@@ -54,3 +54,22 @@ The causes were five independent filters, all silent:
 - Planning calls are larger (up to ~19,000 characters of context); the same models and timeouts handle it.
 - Remaining limits: Compare, Consensus, Escalation and the labs still plan research from markers (rule 59 known gap);
   cross-chat recall is word-based, not semantic.
+
+## Addendum 2026-12-06 — the chat is checked before the web
+
+Owner report: a user asked to explain a Fortnite feature and write a short script from what the chat already held;
+AUTO still crawled 21 sources over two rounds. The council and planner prompts said the conversation was only for
+resolving references ("search again", "that band"), and the council's list of research triggers includes anything that
+may have changed, so a game feature always voted yes. The prompts now say: check the conversation before the web; when
+it already holds what the answer needs and the user asks to explain, list, shorten, rewrite or reuse it, research is not
+needed, unless the user orders a search or a refresh or asks about something the chat does not cover.
+`ContextAssemblyManager` also asked the gate with the message alone (it never saw the chat); it now passes the chat
+(`needsWeb(intent, conversation)`, history in the cache key), built only for AUTO turns.
+
+Rejected: a code rule that skips research whenever earlier evidence exists (it cannot tell "same topic" from "new
+question on the same site", and the project forbids keyword and shape heuristics for this decision); raising the
+assistant-turn character cap (more tokens on every gate call for a case the prompt already covers).
+
+The single-model fallback gate (used only when no council is configured) now reads the chat too: `buildGatePrompt` fences
+it as data like the planner, and `RESEARCH_GATE_SYSTEM_PROMPT` carries the same check-the-chat-first clause. Not covered:
+`ResearchEnricherManager` (Compare/labs) still calls `needsWeb(query)` with no chat.

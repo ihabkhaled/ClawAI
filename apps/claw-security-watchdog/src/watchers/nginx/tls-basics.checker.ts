@@ -25,6 +25,15 @@ async function defaultReadCertFile(certPath: string): Promise<Buffer> {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
+const PEM_CERTIFICATE_BLOCK = /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/;
+
+/** The leaf of a PEM bundle is its first CERTIFICATE block; non-PEM input is passed through. */
+function firstPemCertificate(raw: Buffer | string): Buffer | string {
+  const text = typeof raw === 'string' ? raw : raw.toString('latin1');
+  const match = PEM_CERTIFICATE_BLOCK.exec(text);
+  return match ? match[0] : raw;
+}
+
 /**
  * Verifies the TLS basics this watcher is responsible for: the certificate file nginx's config
  * points at is present, parses as a real X.509 certificate, and is not already expired or about
@@ -46,18 +55,24 @@ export async function checkTlsBasics(options: TlsBasicsCheckOptions): Promise<Ng
   } catch (error) {
     return [
       {
-        severity: 'confirmed-threat',
-        kind: 'tls-cert-missing',
+        // The watcher cannot see the file: that is a hole in monitoring (usually a missing mount),
+        // not evidence of tampering.
+        severity: 'suspicious',
+        kind: 'monitoring-gap',
         source: options.tlsCertPath,
-        summary: `TLS certificate file "${options.tlsCertPath}" is missing or unreadable — nginx cannot serve TLS with this config`,
-        evidence: { certPath: options.tlsCertPath, error: describeError(error) },
+        summary: `TLS certificate file "${options.tlsCertPath}" is missing or unreadable by the watchdog — the certificate cannot be monitored`,
+        evidence: {
+          certPath: options.tlsCertPath,
+          reason: 'tls-cert-unreadable',
+          error: describeError(error),
+        },
       },
     ];
   }
 
   let certificate: X509Certificate;
   try {
-    certificate = new X509Certificate(raw);
+    certificate = new X509Certificate(firstPemCertificate(raw));
   } catch (error) {
     return [
       {

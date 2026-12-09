@@ -2022,6 +2022,16 @@ no angle brackets inside). Read it with `researchClaimsOf` (lenient; an older re
 - Specs: `research-plan-provenance.utility.spec.ts`, `research-url-provenance.utility.spec.ts`,
   `research-gate-provenance.spec.ts`, `research-enricher-auto.manager.spec.ts`.
 
+## AUTO checks the chat before the web (2026-12-06, ADR-226 addendum, rule 50 item 8e2)
+
+The council and planner prompts (`harness-council.constants.ts`, `research-gate.constants.ts`) say: check the
+conversation first; when it already holds what the answer needs and the user asks to explain, list, shorten or rewrite
+it, no research, even for a topic that changes often; an ordered search or refresh, or something the chat does not
+cover, still researches. `ResearchGateService.needsWeb(message, conversation)` gives the council the chat (history in the
+cache key, `gateCacheKey`), and `ContextAssemblyManager` builds it for AUTO turns only (`autoGateConversation`). The
+decision is model-judged, never a keyword or "earlier evidence exists" rule. The single-model fallback gate reads the same
+fenced chat (`buildGatePrompt`). Pinned by `harness-council.spec.ts` and `context-assembly-auto-gate-conversation.spec.ts`.
+
 ## AUTO research markers (2026-10-03)
 
 `AUTO_RESEARCH_RECENCY_MARKERS` / `AUTO_RESEARCH_REQUEST_MARKERS` now cover the 13 locales and match whole words
@@ -2546,3 +2556,56 @@ Test: `controllers/__tests__/public-chat-shares.controller.spec.ts`.
   `LINKED_MEDIA_*_REASONS`, and a platform is named by `mediaLinkSiteName`.
 - A native Gemini URL is built only by `geminiGenerateContentUrl` (catalog ids carry `models/`).
 - Never ask a model for times it was not given. The language rule stays last in the prompt and on the answered turn.
+
+## A saved message is Postgres-safe, and a database error is never shown (2026-12-06)
+
+- A finished answer was lost with "Invalid `prisma.chatMessage.create()` invocation: invalid input
+  syntax for type json" shown as the reply. Cause: the `metadata` Json held a lone UTF-16 surrogate
+  (a half emoji from a cut title or snippet), which `JSON.stringify` writes as a bare `\udXXX` that
+  Postgres jsonb refuses. A NUL is refused the same way.
+- `ChatMessagesRepository` repairs every write at one chokepoint: `create`,
+  `createUserMessageWithinDailyLimit`, `updateMetadata` and `transitionContextSave` run content and
+  metadata through `toPostgresSafeMessage` / `toPostgresSafeJson` (lone surrogate → U+FFFD, NUL
+  removed, keys too). A new writer of a Json column on a message goes through the same helpers.
+- `sanitizeUserFacingErrorMessage` (so `userFacingErrorText` and every lane) replaces anything that
+  matches `DATABASE_FAILURE_PATTERN` (Prisma and Postgres error text) with `DATABASE_FAILURE_MESSAGE`.
+  The raw text stays in the redacted log only.
+
+## Social, blog, forum and developer pages in chat (ADR-271 addendum, 2026-12-06)
+
+A pasted link live-service does not read becomes text, never a download. One manager, as for videos (rule 59).
+
+- **When.** `MediaLinkManager.readPages`, right after `describe`, for a PASTED link only (never a search result)
+  whose live answer was `UNSUPPORTED_LINK`, or `BLOCKED_BY_PLATFORM` / `DOWNLOAD_DISABLED` with no description
+  (`PLATFORM_CONTENT_RETRY_AFTER_LIVE`). A link live-service gave no answer for (kill switch `chatMediaLinksEnabled`
+  off, `UNAVAILABLE`, unreachable) is NOT asked: that switch covers these pages too. Downloads and the
+  `mediaTranscription` governance stay on the live path, untouched; nothing here downloads or bills.
+- **Client.** `PlatformContentClient.read` -> `readPlatformContent` (`common/utilities/research-client.utility.ts`, the
+  research gateway file; `research-gateway-parity.spec.ts` bans any other file naming research-service) ->
+  `POST /api/v1/internal/platform-content/read`, service token, `{url, userId, timeoutMs: 18 s}`, 20 s per link, never
+  throws, Stop and the 360 s turn budget through the shared signal. The reply is read by
+  `parsePlatformContentOutcome` (defensive, clamped: text 8,000, comments 20 x 1,000, transcript 60,000 chars). The
+  wire types are chat-local (`types/platform-content.types.ts`); services share no code.
+- **Host rule.** Chat keeps no platform host list (rule 67). `isPlatformContentCandidate` only keeps plain public
+  web addresses (http/https, no credentials, dotted host, no IP literal, no `.local`/`.internal`). Which hosts are read
+  is research-service's exact-host adapters, so a look-alike (`youtube.com.evil.test`) is answered `unsupported` there.
+- **Limits.** `MEDIA_LINK_MAX_PASTED_READ` = 3 pasted links read per turn, in parallel; at most
+  `MEDIA_LINK_MAX_PASTED` = 2 downloaded (unchanged). `disabled`, `unsupported` and no answer leave the link exactly as
+  before (old failure narration for a refused video, nothing for an unknown site).
+- **Stored.** The same `metadata.mediaLinks` entry: `title`, `description` (the text), `uploader` (author) plus the new
+  optional `content` (`provenance`, `kind`, `publishedAt`, `transcript`, `imageNotes`, `comments`, `warnings`) or, for a
+  block, `blockedReason` with `failureCode: BLOCKED_BY_PLATFORM`. A content link is never offered for download
+  (`isUnwatchedLink`); a blocked one is read again by the next message.
+- **Fence.** `formatMediaLinkBlock`: the same `linked_media` fence, every field through `oneLine`/`defangLinkedText`,
+  comments one quoted line each, then `PLATFORM_CONTENT_INSTRUCTIONS` (strangers' words, say it was archived or only a
+  snippet, say plainly when unread). `archived` says "ARCHIVED copy of <url>", `snippet` says "SEARCH-ENGINE SNIPPET only".
+- **Blocked.** The block says NOTHING was read and gives the reason in words (`PLATFORM_CONTENT_BLOCKED_REASONS`); the
+  work log gets `MEDIA_LINK_FAILED` with `code: BLOCKED_BY_PLATFORM`, `host` and a `blockedReason` param. A read is
+  `MEDIA_LINK_READ` with a `provenance` param when not live. A new platform name needs its site in
+  `PLATFORM_CONTENT_SITE_NAMES` (`mediaLinkSiteName` falls back to it when only a display name is known); a new
+  blocked reason needs its sentence. The model never sees a wire code.
+- **Parity (rule 59).** Normal chat (`ChatMessagesService.readTurnLinks`) and every `MEDIA_LINK_SURFACES` surface
+  (Compare, Consensus, Escalation, the seven labs; judge/critic see their generator's block) call only
+  `MediaLinkManager.prepare`, so all pick this up with no per-surface change. Coding agent stays excluded.
+- Specs: `media-link-platform-content.manager.spec.ts`, `platform-content-link.utility.spec.ts`,
+  `platform-content.client.spec.ts`.

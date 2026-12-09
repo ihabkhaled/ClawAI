@@ -1,7 +1,8 @@
-import { UserRole } from '@claw/shared-types';
+import { UserRole, type UserAccessTokenPayload } from '@claw/shared-types';
 import { getJwtSecret } from '../config';
 import type { AuthenticatedAdmin } from '../types/alerting.types';
 import { HttpError } from './http-error';
+import { lookupSessionState, type SessionStateLookup } from './session-state-lookup';
 import { verifyAdminAccessToken } from './verify-admin-token.utility';
 
 /**
@@ -37,7 +38,7 @@ export function authenticateAdminRequest(
     throw new HttpError(503, 'AUTH_UNAVAILABLE', 'Authentication is not configured');
   }
 
-  let payload: { sub: string; email: string; role: UserRole };
+  let payload: UserAccessTokenPayload;
   try {
     payload = verifyAdminAccessToken(token, secret);
   } catch {
@@ -48,5 +49,33 @@ export function authenticateAdminRequest(
     throw new HttpError(403, 'FORBIDDEN', 'Admin role required');
   }
 
-  return { id: payload.sub, email: payload.email, role: payload.role };
+  return {
+    id: payload.sub,
+    email: payload.email,
+    role: payload.role,
+    sessionId: payload.sessionId,
+    mustChangePassword: payload.mustChangePassword === true,
+  };
+}
+
+/**
+ * {@link authenticateAdminRequest} plus what a signature cannot prove: the session must not have
+ * been revoked since the token was signed (logout, token-theft revocation, an admin ending it), and
+ * a token minted while a password change was pending must have had it satisfied. The same two
+ * facts every other service's `SessionRevocationGuard` checks, asked of auth-service because this
+ * service has no Redis. An unanswerable check refuses (503).
+ */
+export async function authenticateLiveAdmin(
+  authorizationHeader: string | undefined,
+  lookup: SessionStateLookup = lookupSessionState,
+): Promise<AuthenticatedAdmin> {
+  const admin = authenticateAdminRequest(authorizationHeader);
+  const state = await lookup(admin.sessionId);
+  if (state.revoked) {
+    throw new HttpError(401, 'SESSION_REVOKED', 'Session revoked');
+  }
+  if (admin.mustChangePassword && !state.passwordChangeSatisfied) {
+    throw new HttpError(403, 'PASSWORD_CHANGE_REQUIRED', 'Password change required');
+  }
+  return admin;
 }

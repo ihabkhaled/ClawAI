@@ -139,3 +139,39 @@ describe('createHeartbeatRequestHandler', () => {
     expect((second.body as { reason: string }).reason).toMatch(/rate-limited/i);
   });
 });
+
+describe('createHeartbeatRequestHandler silencing events', () => {
+  it('emits one silencing event for a silenced watcher across repeated checks', async () => {
+    const now = new Date('2026-12-05T00:00:00.000Z');
+    const emitted: unknown[] = [];
+    const chainStore = new InMemoryHashChainStore();
+    const handler = createHeartbeatRequestHandler({
+      chainStore,
+      heartbeatRegistry: new WatcherHeartbeatRegistry({ maxSilenceMs: 60_000, now: () => now }),
+      expectedWatchers: ['log'],
+      emitSilencingEvents: true,
+      emit: (e) => emitted.push(e),
+      now: () => now,
+    });
+    for (let i = 0; i < 5; i += 1) await handler({ ip: '1.2.3.4' }, new FakeResponse());
+    expect(emitted).toHaveLength(1);
+  });
+
+  it('does not report an idle watcher that keeps heartbeating as silenced', async () => {
+    const now = new Date('2026-12-05T00:00:00.000Z');
+    const emitted: unknown[] = [];
+    const registry = new WatcherHeartbeatRegistry({ maxSilenceMs: 60_000, now: () => now });
+    registry.recordHeartbeat('mcp', now);
+    registry.setStatus('mcp', { state: 'idle', reason: 'feed-not-wired', message: 'No feed.' });
+    const health = await getHeartbeatHealth({
+      chainStore: new InMemoryHashChainStore(),
+      heartbeatRegistry: registry,
+      expectedWatchers: ['mcp'],
+      emitSilencingEvents: true,
+      emit: (e) => emitted.push(e),
+      now: () => now,
+    });
+    expect(health.healthy).toBe(true);
+    expect(emitted).toHaveLength(0);
+  });
+});

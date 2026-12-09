@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 
+import { AppConfig } from '../../app/config/app.config';
 import { httpRequest } from './http-client.utility';
 import { buildInterServiceAuthHeader } from './inter-service-auth.utility';
 import {
@@ -108,6 +109,36 @@ export async function fetchPageViaResearch(
     const message = error instanceof Error ? error.message : 'Unknown error';
     logger.warn(`fetchPageViaResearch: failed for user=${request.userId}: ${message}`);
     return { ok: false, status: 0, message };
+  }
+}
+
+/**
+ * One public social, blog, forum or developer page read as text by research-service (ADR-271 addendum), on the
+ * internal service-token route. Returns the raw JSON answer, or null when there is none (a non-2xx status, a timeout,
+ * Stop): the caller reads and clamps it. Never throws.
+ */
+export async function readPlatformContent(
+  request: { userId: string; url: string; timeoutMs: number; serviceTimeoutMs: number },
+  signal?: AbortSignal,
+): Promise<unknown> {
+  try {
+    const response = await httpRequest<unknown>({
+      url: `${AppConfig.get().RESEARCH_SERVICE_URL}/api/v1/internal/platform-content/read`,
+      method: 'POST',
+      headers: { Authorization: buildInterServiceAuthHeader() },
+      body: { url: request.url, userId: request.userId, timeoutMs: request.serviceTimeoutMs },
+      timeoutMs: request.timeoutMs,
+      ...(signal === undefined ? {} : { signal }),
+    });
+    if (!response.ok) {
+      logger.warn(`readPlatformContent: non-2xx status=${String(response.status)}`);
+      return null;
+    }
+    return response.data;
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    logger.warn(`readPlatformContent: failed: ${message}`);
+    return null;
   }
 }
 

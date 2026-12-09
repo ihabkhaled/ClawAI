@@ -1687,6 +1687,13 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   when absent, saved only when touched), and `maxUploadBytes` is an optional field written only when typed. The
   dev container needs the rebuilt `@claw/shared-types` (new runtime enums `HighlightSourceKind`,
   `HighlightUploadStatus`): copy its `dist` in and restart. Page note: `docs/05-frontend/highlight-studio.md`.
+- **The upload belongs to the tab, not the page (2026-12-07).** Only `highlightUploadManager` starts, pauses or ends
+  it; components read `useHighlightUploadStore` through hooks. Never cancel an upload on unmount. A new refusal of a
+  file on the server gets its pre-flight mirror in `utilities/highlight-preflight.utility.ts`; limits come from the
+  config answer, never a frontend number. The file name is stored in the browser only. Tests reset the manager with
+  `resetHighlightUpload()` and mock the video-element probe (jsdom never loads media).
+- **A movable floating panel uses `useFloatingPanel` (2026-12-07).** Drag, minimize, remembered place and on-screen
+  clamping live there; mark the drag button `data-drag-handle`. A panel over the bottom navigation needs `z-50`.
 - The admin policy editor takes its ranges from the policy's `bounds`; a new two-field server rule also goes into
   `HIGHLIGHT_POLICY_ORDER_RULES`.
 - The dev container bakes the built `@claw/shared-types`: it may import new TYPES from it after a restart, a new

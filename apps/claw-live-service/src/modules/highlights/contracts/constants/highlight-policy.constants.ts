@@ -6,6 +6,8 @@ export const HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD = 5_000_000;
 /** Used while a policy version carries no `probesPerUserPerDay`. */
 export const HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY = 60;
 
+/** Used while a policy version carries no `partialUploadRetentionHours`. */
+export const HIGHLIGHT_DEFAULT_PARTIAL_UPLOAD_RETENTION_HOURS = 24;
 /** Used while a policy version carries no `uploadsPerDayFloor`. */
 export const HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR = 5;
 /** Used while a policy version carries no `youtubeMaxAccountsPerUser`. */

@@ -1,17 +1,4 @@
-/** Shared types for the network/firewall watcher. Pure data — no I/O here. */
-
-export interface CommandResult {
-  stdout: string;
-  stderr: string;
-  exitCode: number;
-}
-
-/**
- * Everything that shells out in this watcher takes one of these instead of calling
- * `child_process` directly, so the detection logic can be unit-tested with fake data
- * and never touches a real shell or network socket in tests.
- */
-export type CommandRunner = (command: string, args: readonly string[]) => Promise<CommandResult>;
+/** Shared types for the network/firewall watcher. Pure data, no I/O here. */
 
 export interface OutboundConnection {
   containerName: string;
@@ -24,4 +11,14 @@ export interface EgressAllowRule {
   /** Matched with `containerName.includes(containerPattern)`. */
   containerPattern: string;
   reason: string;
+}
+
+/** One fail2ban jail as the host collector's `fail2ban.json` reports it. */
+export interface JailStatus {
+  jail: string;
+  currentlyFailed: number;
+  totalFailed: number;
+  currentlyBanned: number;
+  totalBanned: number;
+  bannedIPs: string[];
 }

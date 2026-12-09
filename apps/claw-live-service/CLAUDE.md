@@ -550,14 +550,14 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   constructor argument, and it must stay in the worker pipeline module). `platform` is not nullable, so an upload job
   stores the placeholder `DISCORD` and **every reader checks `sourceKind` first**; views say `UPLOAD` with an empty
   `watchUrl`. The worker never writes, moves or deletes an upload: `HighlightUploadSweeperService` (API roles, 60 s,
-  idempotent) removes abandoned ones after 1 hour (one that never received a chunk after 10 minutes), the file of a successful or deleted job, the file of an unsuccessful job after its keep window (ADR-270: 24 hours,
+  idempotent) removes a partly received upload idle for `partialUploadRetentionHours` (24 by default; one that never received a chunk after 10 minutes, a checked file no job took after 1 hour), the file of a successful or deleted job, the file of an unsuccessful job after its keep window (ADR-270: 24 hours,
   `failedUploadRetentionHours`, `HighlightUploadKeepService`; a retry may take it once), and orphan
   folders; `HighlightJobPurgeService` and `HighlightUserPurgeService` remove them with a job or an account
   (`HIGHLIGHT_UPLOAD_PORT`). One user's open and queued uploads reserve at most `maxOpenUploadBytesPerUser` (default 4 GiB; summed and inserted
   under a per-user advisory lock in `createWithinUserLimit`, the only way to create one; ADR-259 decision 17).
   **Free is tighter (decisions 20 to 22):** one largest file per Free account, and Free creates stop at half of
   `diskBudgetBytes` (summed under one pool lock, never below one largest file); policy keys
-  `freeMaxOpenUploadBytesPerUser` and `freeUploadSharePercent`. An upload still receiving after 24 hours is dropped.
+  `freeMaxOpenUploadBytesPerUser` and `freeUploadSharePercent`. An upload still receiving after 24 hours (or the partial window, when longer) is dropped.
   Never lower a limit below `highlightUploadMaxBytes`: a single upload is never reduced.
   Optional policy keys `fileSourceEnabled`, `maxUploadBytes` and `maxOpenUploadBytesPerUser` (never required, older images
   refuse a version that names them). A new nginx location caps chunk bodies at 4 MiB (exactly one chunk, ADR-259; it was 5 MiB); every other Highlight route keeps
