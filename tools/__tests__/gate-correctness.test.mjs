@@ -282,6 +282,15 @@ test('pre-push tests the change: related specs for source edits, the suite other
   assert.deepEqual(testInvocation(config.affected[0], fake[0]), { script: 'test', args: [] });
 });
 
+test('too many changed files for one command line runs the whole suite', () => {
+  const files = Array.from(
+    { length: 300 },
+    (_, i) => `apps/claw-chat-service/src/some/long/path/file-${i}.ts`,
+  );
+  const [entry] = computeAffectedFromFiles(files, fake).affected;
+  assert.deepEqual(testInvocation(entry, fake[0]), { script: 'test', args: [] });
+});
+
 test('a shared change tests only the package locally; dependents are typechecked', () => {
   const result = computeAffectedFromFiles(['packages/shared-utilities/src/x.ts'], fake);
   assert.deepEqual(planGate('test', result, fake, { related: true }).scope, [

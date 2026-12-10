@@ -227,12 +227,15 @@ export function changedDockerfiles(files) {
 }
 
 const SOURCE_FILE = /\/src\/.+\.(?:ts|tsx|mts|js|jsx)$/u;
+/** cmd.exe refuses a command line over 8191 characters; npm and vitest need some of that. */
+const MAX_RELATED_ARGS_LENGTH = 6000;
 
 /**
  * How a directly changed workspace is tested locally. When every changed file
  * is source under src/, `vitest related` runs only the specs that import them.
  * Any other change (vitest config, package.json, tsconfig, test setup) can
- * affect every spec, so the whole suite runs.
+ * affect every spec, so the whole suite runs. So does a change with too many
+ * files to name on one command line.
  */
 export function testInvocation(entry, workspace) {
   const related =
@@ -240,10 +243,9 @@ export function testInvocation(entry, workspace) {
     entry.files.length > 0 &&
     entry.files.every((f) => SOURCE_FILE.test(f));
   if (!related) return { script: 'test', args: [] };
-  return {
-    script: 'test:related',
-    args: entry.files.map((f) => f.slice(workspace.dir.length + 1)),
-  };
+  const args = entry.files.map((f) => f.slice(workspace.dir.length + 1));
+  if (args.join(' ').length > MAX_RELATED_ARGS_LENGTH) return { script: 'test', args: [] };
+  return { script: 'test:related', args };
 }
 
 function defaultKinds(script) {

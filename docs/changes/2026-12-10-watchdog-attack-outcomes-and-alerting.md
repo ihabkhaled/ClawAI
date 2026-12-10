@@ -16,6 +16,9 @@ Frontend, watchdog screens and words:
 - `apps/claw-frontend/src/constants/*watchdog*`
 - `apps/claw-frontend/src/enums/watchdog-*`
 - `apps/claw-frontend/src/repositories/admin/*watchdog*`
+- `tools/affected/index.mjs` (pre-push runs the whole suite when the changed files do not fit one Windows command line; this change hit it)
+- `tools/__tests__/gate-correctness.test.mjs`
+- `rules/23-git-commits-hooks-and-release-gates.md`
 - `apps/claw-frontend/src/repositories/shared/query-keys.ts`
 - `apps/claw-frontend/src/lib/i18n/**/*watchdog*`
 - `apps/claw-frontend/src/constants/routes.constants.ts`

@@ -76,7 +76,8 @@ guessed; a stacked branch sets `CLAW_GATE_BASE=<parent branch>`):
    `eslint/` changed.
 3. Typecheck of the workspaces that depend on a changed shared package.
 4. Tests of the directly changed workspaces — `vitest related` when only source
-   under `src/` changed, the whole suite otherwise.
+   under `src/` changed, the whole suite otherwise (also when the changed file
+   list is too long for one Windows command line).
 5. Build of the directly changed workspaces.
 
 A pushed ref whose tree is not checked out passes only when receipts cover all

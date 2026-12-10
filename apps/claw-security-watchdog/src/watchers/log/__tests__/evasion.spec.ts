@@ -118,7 +118,8 @@ describe('the scanner patterns stay fast', () => {
   });
 
   it('still finds a traversal after any question mark', () => {
-    expect(isScannerProbe('/a?x=1?y=../etc')).toBe(true);
+    expect(isScannerProbe('/a?x=1?y=../../etc')).toBe(true);
+    expect(isScannerProbe('/a?x=1?y=../etc/passwd')).toBe(true);
   });
 });
 
