@@ -41,10 +41,11 @@ describe('LearnHubPage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     for (const topic of LEARN_TOPIC_ORDER) {
       const title = LEARN_CONTENT_BY_LOCALE[Locale.EN].topics[topic].title;
-      expect(screen.getByRole('link', { name: new RegExp(title, 'i') })).toHaveAttribute(
-        'href',
-        `/en${getLearnTopicPath(topic)}`,
-      );
+      expect(
+        screen.getByRole('link', {
+          name: (name) => name.toLowerCase().includes(title.toLowerCase()),
+        }),
+      ).toHaveAttribute('href', `/en${getLearnTopicPath(topic)}`);
     }
   });
 

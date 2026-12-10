@@ -17,6 +17,11 @@ not see them (Redis does, through `ACL LOG`). `usersInfo` and `ACL LIST` run wit
 password hashes; the password is 48 hex characters, so an offline attack on a hash is not realistic, but it is why the
 identities are not shared with anything else.
 
+`+acl|log` also allows `ACL LOG RESET`: whoever holds the monitor password can empty Redis's failed-login log. Redis cannot
+allow `ACL LOG` and deny its `RESET` argument (checked on Redis 7.4), and the watcher needs `ACL LOG`, so the grant stays.
+Everything else under `ACL` (`SETUSER`, `DELUSER`, `GETUSER`) is denied. A test in `self-protection/__tests__/db-provision.test.ts`
+fails if the grant grows past the commands the watcher sends.
+
 ## Provision (production, run by the lead)
 
 ```bash
@@ -38,7 +43,8 @@ running `claw-pg-*` instance, `claw-redis`, `claw-mongodb` and `claw-mongo-secur
 | `WATCHDOG_MONGO_TARGETS_URL`   | comma-separated `mongodb://watchdog_monitor:<pw>@<service>:27017/admin?authSource=admin` |
 
 `--refresh-urls` rewrites the three URL keys (for example after adding a Postgres instance); `--only pg|redis|mongo`
-limits a run; `--no-env-write` applies to the databases only. Secret values are never printed.
+limits a run; `--no-env-write` applies to the databases only. Secret values are never printed, and never put on a command
+line: they travel on stdin, or as an environment variable that `docker exec -e NAME` copies without its value.
 
 **The Redis ACL user lives in memory only** (this Redis has no `aclfile`), so a Redis restart removes it and the Redis
 watcher goes idle with `input-unreadable:redis-mongo`. Re-run the script (or `--only redis`) after any Redis restart or
@@ -70,6 +76,8 @@ stdin, never in a file or an argument (see the header of the file).
   unexpected address, very large operations.
 - Not detectable with these identities and not claimed: reachability from the internet (the docker network cannot probe
   itself; the host collector's `network.json` is the source for listening ports), failed Postgres and Mongo logins.
+- A failed-login burst finding carries outcome `refused`, so it counts on the attack dashboard. Today only the Redis one
+  can fire: [outcome coverage](../04-backend/watchdog-outcome-coverage.md).
 
 ## Remove
 

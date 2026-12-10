@@ -32,11 +32,11 @@ describe('PromptGuideHubPage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     for (const topic of PROMPT_GUIDE_TOPIC_ORDER) {
       const title = PROMPT_GUIDE_CONTENT_BY_LOCALE[Locale.EN].topics[topic].title;
-      const escaped = title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-      expect(screen.getByRole('link', { name: new RegExp(`^${escaped}`, 'i') })).toHaveAttribute(
-        'href',
-        `/en${getPromptGuideTopicPath(topic)}`,
-      );
+      expect(
+        screen.getByRole('link', {
+          name: (name) => name.toLowerCase().startsWith(title.toLowerCase()),
+        }),
+      ).toHaveAttribute('href', `/en${getPromptGuideTopicPath(topic)}`);
     }
   });
 

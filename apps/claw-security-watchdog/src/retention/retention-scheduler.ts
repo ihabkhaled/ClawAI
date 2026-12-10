@@ -36,7 +36,12 @@ export function startRetentionScheduler(
     overrides.onError ??
     ((error: unknown) => logger.error({ error: describeError(error) }, 'retention run failed'));
 
-  const deps: RetentionJobDeps = { repositories, archiver, config };
+  // A failed archive write means nothing gets deleted, so it must be visible.
+  const onBatchFailed = (collection: string, error: unknown): void => {
+    logger.error({ collection, error: describeError(error) }, 'retention archive failed');
+  };
+
+  const deps: RetentionJobDeps = { repositories, archiver, config, onBatchFailed };
 
   const tick = (): void => {
     runRetentionJob(deps).then(overrides.onRun, onError);

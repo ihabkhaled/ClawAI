@@ -1,0 +1,281 @@
+{
+  "about": "One list of request paths, checked against the three things that judge them so they cannot drift. edge: nginx's $claw_scanner_probe map refuses it. scanBan: the fail2ban claw-nginx-scan filter counts it (GET, 404, not a verified crawler). signature: the watchdog's attack-signature detector reports it. When the three differ, `why` names the reason. Tests: tools/__tests__/watchdog-sample-paths.test.mjs (edge, scanBan) and apps/claw-security-watchdog/src/__corpus__/sample-paths.spec.ts (edge, signature).",
+  "reasons": {
+    "file-probe": "A request for a file or tool this site does not have carries no attack text. The edge refuses it and fail2ban bans for it; if it is ever served, the probe-succeeded detector covers the secret files.",
+    "refused-not-banned": "The edge refuses it, but the scan jail does not list this name."
+  },
+  "paths": [
+    {
+      "path": "/..%2F..%2F..%2F..%2F..%2F..%2Fetc%2Fpasswd",
+      "edge": true,
+      "scanBan": true,
+      "signature": true
+    },
+    { "path": "/@fs/etc/passwd", "edge": true, "scanBan": true, "signature": true },
+    { "path": "/@fs/etc/passwd?raw??", "edge": true, "scanBan": true, "signature": true },
+    {
+      "path": "/%252e%252e/%252e%252e/etc/passwd",
+      "edge": true,
+      "scanBan": true,
+      "signature": true
+    },
+    { "path": "/static/../../etc/passwd", "edge": true, "scanBan": true, "signature": true },
+    { "path": "/search?file=../../etc/passwd", "edge": true, "scanBan": true, "signature": true },
+    {
+      "path": "/vendor/phpunit/phpunit/src/Util/PHP/eval-stdin.php",
+      "edge": true,
+      "scanBan": true,
+      "signature": true
+    },
+
+    { "path": "/.env", "edge": true, "scanBan": true, "signature": false, "why": "file-probe" },
+    {
+      "path": "/.env.production",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    { "path": "/api/.env", "edge": true, "scanBan": true, "signature": false, "why": "file-probe" },
+    {
+      "path": "/.git/config",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/.aws/credentials",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/.ssh/id_rsa",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/.DS_Store",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/.htaccess",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    { "path": "/.npmrc", "edge": true, "scanBan": true, "signature": false, "why": "file-probe" },
+    {
+      "path": "/.svn/entries",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/wp-login.php",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/wp-admin/setup-config.php",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/xmlrpc.php",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/config.php",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/index.php?x=1",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/phpmyadmin/",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/actuator/env",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/cgi-bin/luci",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/server-status",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/@id/__vite-browser-external",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/docker-compose.yml",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/package.json",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/composer.lock",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/swagger.json",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+    {
+      "path": "/openapi.yaml",
+      "edge": true,
+      "scanBan": true,
+      "signature": false,
+      "why": "file-probe"
+    },
+
+    {
+      "path": "/backup.sql",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/db.tar.gz",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/server.key",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/web.config",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/credentials.json",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/yarn.lock",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/phpinfo",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/swagger-ui/index.html",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/boaform/admin/formLogin",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+    {
+      "path": "/HNAP1/",
+      "edge": true,
+      "scanBan": false,
+      "signature": false,
+      "why": "refused-not-banned"
+    },
+
+    {
+      "path": "/search?q=..%2Fdocs",
+      "edge": false,
+      "scanBan": false,
+      "signature": false
+    },
+
+    { "path": "/", "edge": false, "scanBan": false, "signature": false },
+    { "path": "/en/pricing", "edge": false, "scanBan": false, "signature": false },
+    { "path": "/robots.txt", "edge": false, "scanBan": false, "signature": false },
+    { "path": "/.well-known/security.txt", "edge": false, "scanBan": false, "signature": false },
+    { "path": "/api/v1/files/report.sql", "edge": false, "scanBan": false, "signature": false },
+    {
+      "path": "/api/v1/files/1/download/package.json",
+      "edge": false,
+      "scanBan": false,
+      "signature": false
+    },
+    { "path": "/_next/static/chunks/main.js", "edge": false, "scanBan": false, "signature": false },
+    { "path": "/api/v1/auth/login", "edge": false, "scanBan": false, "signature": false }
+  ]
+}

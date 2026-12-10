@@ -9,6 +9,28 @@ import { repoPath } from '../lib/repo.mjs';
 // not its heartbeat endpoint, not its settings surface, not its port. The service verifies the admin
 // JWT itself, so an unauthenticated request is answered 401 there.
 
+// The exact, anchored list both edges must route. A new endpoint is added here on purpose.
+const ROUTE_LINE = `location ~ ^/api/v1/admin/watchdog/(${[
+  'alerts',
+  'alerts/search',
+  'heartbeats',
+  'heartbeats/history',
+  'events',
+  'insights',
+  'actions',
+  'actions/search',
+  'export',
+  'alerts/[0-9a-f]+-[0-9a-f-]+',
+  'alerts/[A-Za-z0-9_-]+/ack',
+  'alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)',
+  'alerts-bulk-ack',
+  'suppressions',
+  'suppressions/[A-Za-z0-9_-]+/revoke',
+  'false-positives',
+  'dashboard',
+  'addresses/[0-9A-Fa-f.:]+',
+].join('|')})$ {`;
+
 const edge = fs
   .readFileSync(repoPath('infra/nginx/locations.conf'), 'utf8')
   .replaceAll('\r\n', '\n')
@@ -19,9 +41,8 @@ const proxyTargets = [...edge.matchAll(/security-watchdog[^\s;]*/gu)].map((match
 test('exactly one location reaches the security watchdog, and it is the admin dashboard path', () => {
   const locations = [...edge.matchAll(/location\s+[^{]*\{[^}]*security-watchdog[^}]*\}/gu)];
   assert.equal(locations.length, 1, 'one location block names the watchdog');
-  assert.match(
-    locations[0][0],
-    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|alerts\/search\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|actions\/search\|export\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
+  assert.ok(
+    locations[0][0].includes(ROUTE_LINE),
     'an anchored regex of the listed endpoints, never a prefix',
   );
   assert.match(
@@ -59,10 +80,7 @@ test('the distributed edge routes the same endpoints and nothing else of the wat
     .replaceAll(/^\s*#.*$/gmu, '');
   const locations = [...template.matchAll(/location\s+[^{]*\{[^}]*origin_watchdog[^}]*\}/gu)];
   assert.equal(locations.length, 1, 'one location names the watchdog origin');
-  assert.match(
-    locations[0][0],
-    /location ~ \^\/api\/v1\/admin\/watchdog\/\(alerts\|alerts\/search\|heartbeats\|heartbeats\/history\|events\|insights\|actions\|actions\/search\|export\|alerts\/\[A-Za-z0-9_-\]\+\/ack\)\$ \{/u,
-  );
+  assert.ok(locations[0][0].includes(ROUTE_LINE), 'the same list as the single-host edge');
   assert.match(
     template,
     /map \$host \$origin_watchdog\s*\{ default "\$\{CLAW_WATCHDOG_ORIGIN\}"; \}/u,

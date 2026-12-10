@@ -23,17 +23,22 @@ export function WatchdogSortHeader({
           ? 'adminWatchdog.explorer.table.sortedAsc'
           : 'adminWatchdog.explorer.table.sortedDesc',
       );
+  // In the card layout the header row is visually hidden and the toolbar has sort chips, so the
+  // button leaves the page there (a focusable but invisible control) and plain text names the column.
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      onClick={() => onSort(field)}
-      className="touch:min-h-11 h-auto gap-1 px-1 font-semibold"
-      aria-label={direction === '' ? label : `${label}, ${direction}`}
-    >
-      {label}
-      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={() => onSort(field)}
+        className="touch:hidden h-auto gap-1 px-1 font-semibold"
+        aria-label={direction === '' ? label : `${label}, ${direction}`}
+      >
+        {label}
+        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+      </Button>
+      <span className="touch:inline hidden">{label}</span>
+    </>
   );
 }

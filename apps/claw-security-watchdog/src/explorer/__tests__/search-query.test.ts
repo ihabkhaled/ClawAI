@@ -157,7 +157,9 @@ describe('alerts and actions queries', () => {
     expect(facet['items']).toContainEqual({ $limit: 10 });
     expect(JSON.stringify(facet['severity'])).not.toContain('"$in":["high"]');
     expect(JSON.stringify(facet['domain'])).toContain('"$in":["high"]');
-    expect(alerts[0]).toMatchObject({ $match: { $and: [{ acknowledged: false }, {}] } });
+    expect(alerts[0]).toMatchObject({
+      $match: { $and: [{ acknowledged: false }, { 'campaign.noise': { $ne: true } }, {}] },
+    });
 
     const actions = buildActionsPipeline(
       parseActionsQuery(params({ domain: 'network', order: 'asc', from: '2026-12-01', q: 'ban' })),
@@ -170,9 +172,9 @@ describe('alerts and actions queries', () => {
 
   it('sorts alerts by lastSeenAt and drops the acknowledged match for all', () => {
     const pipeline = buildAlertsPipeline(
-      parseAlertsQuery(params({ acknowledged: 'all', sort: 'lastSeenAt' })),
+      parseAlertsQuery(params({ acknowledged: 'all', noise: 'all', sort: 'lastSeenAt' })),
     );
-    expect(pipeline[0]).toHaveProperty('$lookup');
+    expect(pipeline[0]).toHaveProperty('$addFields');
     const facet = pipeline.at(-1)?.['$facet'] as Record<string, unknown[]>;
     expect(facet['items']).toContainEqual({ $sort: { _lastSeen: -1, _id: -1 } });
   });

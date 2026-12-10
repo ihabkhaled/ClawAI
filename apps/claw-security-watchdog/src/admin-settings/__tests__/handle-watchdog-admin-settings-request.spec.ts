@@ -54,7 +54,12 @@ function signAccessToken(sub: string, role: UserRole): string {
   return jwt.sign(
     { sub, email: `${sub}@example.com`, role, tokenKind: USER_TOKEN_KIND, sessionId: 'session-1' },
     JWT_SECRET,
-    { algorithm: JWT_ALGORITHM, audience: USER_JWT_AUDIENCE, issuer: USER_JWT_ISSUER },
+    {
+      algorithm: JWT_ALGORITHM,
+      audience: USER_JWT_AUDIENCE,
+      issuer: USER_JWT_ISSUER,
+      expiresIn: '1h',
+    },
   );
 }
 

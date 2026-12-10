@@ -20,6 +20,11 @@ import type {
   WatchdogHeartbeatRow,
   WatchdogLoadError,
 } from './security-watchdog.types';
+import type {
+  WatchdogAlertDetailController,
+  WatchdogOutcomeSummary,
+} from './watchdog-attack.types';
+import type { WatchdogBulkAckController } from './watchdog-triage.types';
 
 /** One facet value with the number of rows it would match (`facets` of the list endpoints). */
 export type WatchdogFacetValue = { value: string; count: number };
@@ -32,12 +37,15 @@ export type WatchdogEvent = {
   detectedAt: string;
   domain: string;
   source: string;
-  kind: string;
+  /** Old events were stored without one. */
+  kind: string | null;
   severity: string;
   rawSeverity?: string | null;
   summary: string;
   evidence: unknown;
   verdict?: string | null;
+  /** What the server answered; absent when it was never recorded. */
+  outcome?: string | null;
 };
 
 /** One row of `GET /admin/watchdog/heartbeats/history`. */
@@ -137,6 +145,8 @@ export type WatchdogListTableOptions<T> = {
   dataset: WatchdogExportDataset;
   queryKeyOf: (query: Record<string, WatchdogQueryValue>) => readonly unknown[];
   fetchPage: (query: Record<string, WatchdogQueryValue>) => Promise<WatchdogListPage<T>>;
+  /** View-level parameters outside the table state; the list AND its export send them. */
+  extraQuery?: Record<string, WatchdogQueryValue>;
   /** False while the view is not on screen, so its data is not fetched. */
   enabled?: boolean;
 };
@@ -190,6 +200,8 @@ export type WatchdogAlertsView = WatchdogTableView<WatchdogAlert> &
     expandedId: string | null;
     toggleExpanded: (id: string) => void;
     canAcknowledge: boolean;
+    detail: WatchdogAlertDetailController;
+    bulk: WatchdogBulkAckController;
   };
 
 export type WatchdogActionsView = WatchdogTableView<WatchdogAction>;
@@ -285,6 +297,7 @@ export type WatchdogOverviewController = {
     error: WatchdogLoadError | null;
     retry: () => void;
   };
+  outcomes: WatchdogOutcomeSummary;
   report: WatchdogExportController & {
     window: WatchdogInsightsWindow;
     setWindow: (window: WatchdogInsightsWindow) => void;

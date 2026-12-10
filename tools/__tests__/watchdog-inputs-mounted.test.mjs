@@ -28,7 +28,8 @@ function block(file) {
   return { text, mounts, env };
 }
 
-const insideMount = (mounts, p) => mounts.some((m) => p === m.target || p.startsWith(`${m.target}/`));
+const insideMount = (mounts, p) =>
+  mounts.some((m) => p === m.target || p.startsWith(`${m.target}/`));
 
 for (const file of ['dev', 'prod']) {
   test(`${file}: least privilege, no socket, no port, no root, no added capability`, () => {
@@ -60,6 +61,15 @@ for (const file of ['dev', 'prod']) {
       assert.ok(insideMount(mounts, env[key]), `${file}: ${key}=${env[key]} is inside a mount`);
     }
     assert.equal(env.WATCHDOG_NGINX_TLS_CERT_PATH, '/certs/claw.crt');
+  });
+}
+
+for (const file of ['dev', 'prod']) {
+  test(`${file}: the sign-in paths can be set, with the product's own as the default`, () => {
+    assert.equal(
+      block(file).env.WATCHDOG_LOGIN_PATHS,
+      '${WATCHDOG_LOGIN_PATHS:-/api/v1/auth/login}',
+    );
   });
 }
 

@@ -20,6 +20,7 @@ const repo = vi.hoisted(() => ({
   listWatchdogEvents: vi.fn(),
   searchWatchdogAlerts: vi.fn(),
   searchWatchdogActions: vi.fn(),
+  getWatchdogAlertDetail: vi.fn(),
   getWatchdogInsights: vi.fn(),
   acknowledgeWatchdogAlert: vi.fn(),
   downloadWatchdogExport: vi.fn(),
@@ -76,6 +77,7 @@ beforeEach(() => {
   });
   repo.searchWatchdogAlerts.mockResolvedValue({ ...emptyPage, total: 3 });
   repo.searchWatchdogActions.mockResolvedValue(emptyPage);
+  repo.getWatchdogAlertDetail.mockRejectedValue(new Error('no-detail'));
 });
 
 describe('watchdog layout', () => {
@@ -92,24 +94,28 @@ describe('watchdog layout', () => {
     ).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       ROUTES.ADMIN_SECURITY_WATCHDOG,
+      ROUTES.ADMIN_SECURITY_WATCHDOG_DASHBOARD,
       ROUTES.ADMIN_SECURITY_WATCHDOG_ALERTS,
       ROUTES.ADMIN_SECURITY_WATCHDOG_EVENTS,
       ROUTES.ADMIN_SECURITY_WATCHDOG_HEARTBEATS,
       ROUTES.ADMIN_SECURITY_WATCHDOG_INSIGHTS,
       ROUTES.ADMIN_SECURITY_WATCHDOG_ACTIONS,
+      ROUTES.ADMIN_SECURITY_WATCHDOG_SUPPRESSIONS,
     ]);
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page')).toEqual([
-      links[2],
+      links[3],
     ]);
   });
 
   it('gates every sub-route like the parent', () => {
     for (const route of [
+      ROUTES.ADMIN_SECURITY_WATCHDOG_DASHBOARD,
       ROUTES.ADMIN_SECURITY_WATCHDOG_ALERTS,
       ROUTES.ADMIN_SECURITY_WATCHDOG_EVENTS,
       ROUTES.ADMIN_SECURITY_WATCHDOG_HEARTBEATS,
       ROUTES.ADMIN_SECURITY_WATCHDOG_INSIGHTS,
       ROUTES.ADMIN_SECURITY_WATCHDOG_ACTIONS,
+      ROUTES.ADMIN_SECURITY_WATCHDOG_SUPPRESSIONS,
     ]) {
       expect(requiredPermissionForPath(route)).toBe(Permission.ADMIN_SYSTEM_VIEW);
     }
@@ -131,6 +137,39 @@ describe('watchdog overview', () => {
       'listWatchdogHeartbeats',
       'searchWatchdogAlerts',
     ]);
+  });
+
+  it('shows refused and served attacks apart, each linking to its events', async () => {
+    repo.listWatchdogEvents.mockResolvedValue({
+      ...emptyPage,
+      facets: {
+        outcome: [
+          { value: 'refused', count: 4 },
+          { value: 'not-found', count: 3 },
+          { value: 'served', count: 1 },
+        ],
+      },
+    });
+    renderRoute(<AdminSecurityWatchdogPage />);
+    const refused = await screen.findByTestId('watchdog-outcome-refused');
+    expect(refused).toHaveTextContent('7');
+    expect(refused.getAttribute('href')).toContain('ev_out=refused-at-edge%2Crate-limited');
+    const served = screen.getByTestId('watchdog-outcome-served');
+    expect(served).toHaveTextContent('1');
+    expect(served.getAttribute('href')).toContain('ev_out=served&ev_from=');
+    expect(screen.queryByTestId('watchdog-outcome-review')).not.toBeInTheDocument();
+    expect(repo.listWatchdogEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('events and alerts: send the outcome filter from the URL', async () => {
+    nav.search = 'ev_out=served,unknown&al_out=served';
+    renderRoute(<AdminSecurityWatchdogEventsPage />);
+    renderRoute(<AdminSecurityWatchdogAlertsPage />);
+    await waitFor(() => expect(repo.searchWatchdogAlerts).toHaveBeenCalled());
+    expect(repo.listWatchdogEvents.mock.calls[0]?.[0]).toMatchObject({
+      outcome: ['served', 'unknown'],
+    });
+    expect(repo.searchWatchdogAlerts.mock.calls[0]?.[0]).toMatchObject({ outcome: ['served'] });
   });
 
   it('downloads the incident report for the chosen window and says when it was cut', async () => {
@@ -199,10 +238,13 @@ describe('watchdog list routes fetch only their own data', () => {
     expect(screen.getByText('adminWatchdog.pages.search.hint')).toBeInTheDocument();
     expect(screen.getByText('adminWatchdog.pages.verdict.posture')).toBeInTheDocument();
 
+    expect(repo.getWatchdogAlertDetail).not.toHaveBeenCalled();
     await userEvent.click(
       screen.getByRole('button', { name: 'adminWatchdog.pages.alerts.showDetails' }),
     );
     expect(screen.getByTestId('watchdog-alert-detail')).toHaveTextContent('cert-expiry');
+    await waitFor(() => expect(repo.getWatchdogAlertDetail).toHaveBeenCalledWith('a1'));
+    expect(await screen.findByText('adminWatchdog.attack.detail.failed')).toBeInTheDocument();
 
     await userEvent.click(
       screen.getByRole('button', { name: 'adminWatchdog.alerts.acknowledge: Expiring.' }),
@@ -223,6 +265,7 @@ describe('watchdog list routes fetch only their own data', () => {
     expect(called()).toEqual([
       'acknowledgeWatchdogAlert',
       'downloadWatchdogExport',
+      'getWatchdogAlertDetail',
       'searchWatchdogAlerts',
     ]);
   });

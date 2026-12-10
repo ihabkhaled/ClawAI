@@ -133,6 +133,9 @@ export const config = {
   matcher: [
     '/:locale/feed.xml',
     '/:locale/feeds/:feed.xml',
+    // An IPv4 address has dots, so the file-extension exclusion below would skip it and 404.
+    '/:locale/admin/security/watchdog/addresses/:ip',
+    '/admin/security/watchdog/addresses/:ip',
     /*
      * Match all request paths except:
      * - api routes

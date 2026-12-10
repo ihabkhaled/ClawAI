@@ -7,6 +7,8 @@ export type Verdict = (typeof VERDICTS)[number];
 
 /** Evidence of compromise or of a hostile action that succeeded. */
 const INCIDENT_KINDS: readonly string[] = [
+  'attack-served',
+  'success-after-attack',
   'probe-succeeded',
   'credential-attack-succeeded',
   'auth-failure-burst-then-success',
@@ -47,6 +49,10 @@ const INCIDENT_KINDS: readonly string[] = [
 /** Hostile, with no sign that it succeeded. */
 const ATTACK_KINDS: readonly string[] = [
   'attack-signature',
+  'path-sweep',
+  'method-anomaly',
+  'slow-scan',
+  'large-response-after-attack',
   'path-traversal',
   'command-injection',
   'credential-shaped',
@@ -56,6 +62,7 @@ const ATTACK_KINDS: readonly string[] = [
   'connection-probing',
   'denied-call-burst',
   'auth-failure-burst',
+  'login-failure-flood',
   'auth-sudo-failure-burst',
   'auth-sudo-ambiguous-line',
   'unauthenticated-access-burst',
@@ -128,6 +135,7 @@ const OPERATIONAL_KINDS: readonly string[] = [
 ];
 
 const ACTIVITY_KINDS: readonly string[] = [
+  'self-probe',
   'fail2ban-unban',
   'fail2ban-unban-burst',
   'mcp-server-registered',

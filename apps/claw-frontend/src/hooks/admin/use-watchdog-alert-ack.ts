@@ -19,6 +19,7 @@ export function useWatchdogAlertAck(): WatchdogAlertAckController {
     onSuccess: () => {
       showToast.success({ title: t('adminWatchdog.alerts.acknowledged') });
       void queryClient.invalidateQueries({ queryKey: queryKeys.watchdogAlerts.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.watchdogDashboard.all });
     },
     onError: (err: Error) => {
       showToast.apiError(err, t('adminWatchdog.alerts.ackFailed'));

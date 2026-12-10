@@ -128,6 +128,15 @@ describe('insights', () => {
     expect(Object.keys(facet)).toEqual(['buckets', 'topSources', 'topKinds', 'topDomains']);
     expect(facet['topSources']).toContainEqual({ $limit: 10 });
   });
+
+  it('never invents an "unknown" kind, which no event could be filtered by', () => {
+    const pipeline = buildInsightsPipeline('24h', now);
+    const facet = pipeline.at(-1)?.['$facet'] as Record<string, unknown[]>;
+    expect(facet['topKinds']?.[0]).toEqual({
+      $match: { 'rawEvidence.kind': { $type: 'string' } },
+    });
+    expect(JSON.stringify(pipeline)).not.toContain('unknown');
+  });
 });
 
 describe('actions source and target', () => {

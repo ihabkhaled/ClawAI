@@ -20,12 +20,14 @@ describe('ErrorRateSpikeDetector', () => {
 
   it('flags a spike once the recent window clears the floor and the baseline multiplier', () => {
     const detector = new ErrorRateSpikeDetector(config);
-    let finding = null;
+    const findings = [];
     // A burst of errors all inside the 10s recent window, with no older baseline history.
     for (let i = 0; i < 6; i += 1) {
-      finding = detector.observeError('app.log', i * 1_000);
+      findings.push(detector.observeError('app.log', i * 1_000));
     }
-    expect(finding).not.toBeNull();
+    // Once, on the line that reached the floor.
+    expect(findings.filter(Boolean)).toHaveLength(1);
+    const finding = findings[4];
     expect(finding?.severity).toBe('suspicious');
     expect(finding?.kind).toBe('error-rate-spike');
   });

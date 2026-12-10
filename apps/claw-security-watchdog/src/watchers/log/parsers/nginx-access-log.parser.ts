@@ -1,22 +1,27 @@
-import type { ParsedNginxAccessLine } from '../types';
+import type { EdgeLogFields, ParsedNginxAccessLine } from '../types';
 
 /**
  * Parses the `claw_edge` access log format defined in `infra/nginx/nginx.conf`:
  *
  *   $remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent
- *   "$http_referer" "$http_user_agent" crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict
+ *   "$http_referer" "$http_user_agent"
+ *   rid=$request_id rt=$request_time ust="$upstream_status" uaddr="$upstream_addr"
+ *   host="$host" rlen=$request_length probe=$claw_scanner_probe limit=$limit_req_status
+ *   crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict
  *
- * This is nginx's "combined" format plus two trailing `key=value` fields, so a
- * single regex covers `claw_edge`, `claw_media` and `claw_oauth` alike (the
- * trailing fields are simply absent on media/oauth lines, which this parser
- * tolerates).
+ * This is nginx's "combined" format plus trailing `key=value` fields, so one parser covers
+ * `claw_edge`, `claw_media` and `claw_oauth`. Lines written before format v2 have no
+ * `rid=` ... `limit=` block, and lines older still have no `crawler=`; both are accepted.
  */
-// `(?: crawler=(\S*) verdict=(\S*)|)` rather than `(?: crawler=... verdict=...)?`: an optional
-// group wrapping its own repeated `\S*` captures is a nested-repetition ("star height 2") shape
-// that is a real catastrophic-backtracking risk in general, so it is avoided here on principle.
-// An alternation with an empty branch is logically equivalent to `(...)?` without that nesting.
-const ACCESS_LINE_RE =
-  /^(\S+) \S+ \S+ \[([^\]]+)\] "([^"]*)" (\d{3}) (\d+) "([^"]*)" "([^"]*)"(?: crawler=(\S*) verdict=(\S*)|)/;
+// `$remote_user` is whatever a Basic header says, and nginx writes its spaces and brackets as they
+// are, so it is skipped as "anything up to the last [time] before the first quote". A stricter skip
+// would let one header make a request unreadable to every detector.
+const ACCESS_LINE_RE = /^(\S+) - [^"]*\[([^[\]"]+)\] "([^"]*)" (\S+) (\S+) "([^"]*)" "([^"]*)"/;
+// Every field ends at a literal separator, so matching is linear. nginx writes a quote inside a
+// value as `\x22`, so request text cannot close a quoted field early.
+const EDGE_FIELDS_RE =
+  /^ rid=(\S*) rt=(\S*) ust="([^"]*)" uaddr="([^"]*)" host="([^"]*)" rlen=(\S*) probe=(\S*) limit=(\S*)/;
+const CRAWLER_FIELDS_RE = /^ crawler=(\S*) verdict=(\S*)/;
 
 const NGINX_MONTHS: Record<string, number> = {
   Jan: 0,
@@ -92,21 +97,36 @@ function splitRequestLine(request: string): { method: string; path: string; prot
   return { method: method ?? '', path: path ?? '', protocol: protocol ?? '' };
 }
 
+/** nginx writes `-` for a variable that has no value. */
+function logged(value: string | undefined): string {
+  return value === undefined || value === '-' ? '' : value;
+}
+
+function loggedNumber(value: string | undefined): number | null {
+  const text = logged(value);
+  const parsed = Number(text);
+  return text !== '' && Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function parseEdgeFields(match: RegExpExecArray): EdgeLogFields {
+  const [, requestId, requestTime, upstreamStatus, upstreamAddr, host, length, probe, limit] =
+    match;
+  return {
+    requestId: logged(requestId),
+    requestTime: loggedNumber(requestTime),
+    upstreamStatus: logged(upstreamStatus),
+    upstreamAddr: logged(upstreamAddr),
+    host: logged(host),
+    requestLength: loggedNumber(length),
+    scannerProbe: probe === '1' || probe === '0' ? probe === '1' : null,
+    limitReqStatus: logged(limit),
+  };
+}
+
 export function parseNginxAccessLine(line: string): ParsedNginxAccessLine | null {
   const match = ACCESS_LINE_RE.exec(line);
   if (!match) return null;
-  const [
-    ,
-    remoteAddr,
-    timeLocal,
-    request,
-    status,
-    bytesSent,
-    referer,
-    userAgent,
-    crawlerClaimed,
-    crawlerVerdict,
-  ] = match;
+  const [, remoteAddr, timeLocal, request, status, bytesSent, referer, userAgent] = match;
   if (
     remoteAddr === undefined ||
     timeLocal === undefined ||
@@ -120,6 +140,9 @@ export function parseNginxAccessLine(line: string): ParsedNginxAccessLine | null
   }
 
   const { method, path, protocol } = splitRequestLine(request);
+  const afterCombined = line.slice(match[0].length);
+  const edge = EDGE_FIELDS_RE.exec(afterCombined);
+  const crawler = CRAWLER_FIELDS_RE.exec(afterCombined.slice(edge?.[0].length ?? 0));
 
   return {
     kind: 'nginx-access',
@@ -128,12 +151,14 @@ export function parseNginxAccessLine(line: string): ParsedNginxAccessLine | null
     method,
     path,
     protocol,
-    status: Number.parseInt(status, 10),
-    bytesSent: Number.parseInt(bytesSent, 10),
+    // An unreadable status must not drop the line: the detectors still see it and report it as unknown.
+    status: /^\d{3}$/.test(status) ? Number.parseInt(status, 10) : 0,
+    bytesSent: /^\d+$/.test(bytesSent) ? Number.parseInt(bytesSent, 10) : -1,
     referer,
     userAgent,
-    crawlerClaimed: crawlerClaimed ?? '',
-    crawlerVerdict: crawlerVerdict ?? '',
+    crawlerClaimed: crawler?.[1] ?? '',
+    crawlerVerdict: crawler?.[2] ?? '',
+    ...(edge ? { edge: parseEdgeFields(edge) } : {}),
     raw: line,
   };
 }

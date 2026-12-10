@@ -135,6 +135,51 @@ export class FakeAlertStore implements WatchdogAlertStorePort {
     }
   }
 
+  async listPendingHigh(limit: number): Promise<WatchdogAlertRecordDocument[]> {
+    return [...this.records.values()]
+      .filter(
+        (record) =>
+          record.status === 'pending' &&
+          record.severity === 'high' &&
+          !record.acknowledged &&
+          record.emailHeld !== true,
+      )
+      .slice(0, limit);
+  }
+
+  async holdForSummary(id: string): Promise<void> {
+    const record = this.records.get(id);
+    if (record?.status === 'pending') {
+      this.records.set(id, { ...record, emailHeld: true });
+    }
+  }
+
+  async claimHeldBatch(batchId: string): Promise<WatchdogAlertRecordDocument[]> {
+    const claimed: WatchdogAlertRecordDocument[] = [];
+    for (const record of this.records.values()) {
+      if (record.status === 'pending' && record.emailHeld === true && !record.acknowledged) {
+        const updated = { ...record, status: 'digesting' as const, digestBatchId: batchId };
+        this.records.set(record._id, updated);
+        claimed.push(updated);
+      }
+    }
+    return claimed;
+  }
+
+  async markSuppressed(id: string): Promise<void> {
+    const record = this.records.get(id);
+    if (record?.status === 'pending') {
+      this.records.set(id, { ...record, status: 'stored', suppressed: true });
+    }
+  }
+
+  async releaseSuppressed(id: string): Promise<void> {
+    const record = this.records.get(id);
+    if (record?.status === 'stored' && record.suppressed === true) {
+      this.records.set(id, { ...record, status: 'pending', suppressed: false });
+    }
+  }
+
   async markDigestSent(digestBatchId: string, sent = true): Promise<void> {
     for (const record of this.records.values()) {
       if (record.digestBatchId === digestBatchId && record.status === 'digesting') {

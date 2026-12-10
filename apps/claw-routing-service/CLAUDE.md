@@ -573,6 +573,12 @@ thousands of small generated texts) and a 200,000-character hostile test that mu
   (chat-service filters media candidates by cost class). That is an owner decision, not a price fix.
 - A rate is also looked up under the decorated id (`models/<id>`), last. Add no other way to reach another row.
 
+## Cost seed v21: missing cache-write rates (2026-12-10)
+
+`MODEL_COST_CACHE_WRITE_FILLS_V21` is the only seed step that reaches an administrator override. It fills an EMPTY
+cache-write rate (new version, every other field copied) when the input rate still matches. Do not widen it to
+replace a value or touch another rate. [Change note](../../docs/changes/2026-12-10-gpt6-cache-write-rate.md).
+
 ## Privacy-first never uses a cloud model (2026-11-30)
 
 [Behaviour](../../docs/03-architecture/routing-engine.md#privacy_first).

@@ -29,8 +29,7 @@ WATCHDOG_MONGO_DB=claw_security_watchdog
 the monorepo's existing `mongo:7` container (`claw-mongo`), it needs its own, even in dev, so a
 bug in one watcher can never read another service's audit/client-logs/server-logs data.
 
-**Production:** once the compose wiring lands (`docker-compose.prod.databases.yml` gains a
-`mongo-security-watchdog` service — see `security-watchdog-infra.md`), follow
+**Production:** the database is `mongo-security-watchdog` in `docker-compose.prod.databases.yml`. Follow
 [`add-a-service-to-production.md`](add-a-service-to-production.md)'s order: `.env` values first,
 then start the database container once, then deploy. Back the generated password up the same way
 every other production database password is backed up (`scripts/rotate-db-passwords.sh`'s backup
@@ -57,18 +56,8 @@ npm run typecheck
 npm run lint
 ```
 
-With zero directories under `src/watchers/`, `main.ts` boots with a warning and does nothing else
-— that is expected until a watcher subsystem lands. The retention module does not live under
-`src/watchers/` (it is not a per-domain watcher), so it is not started by `main.ts`'s loader yet
-either; see `src/retention/index.ts`'s `start()` doc comment for how whoever wires the top-level
-bootstrap for cross-cutting jobs should call it.
-
-To exercise retention manually against a real local Mongo:
-
-```ts
-import { start } from './src/retention/index.js';
-start(); // runs one pass immediately, then on WATCHDOG_RETENTION_INTERVAL_MS
-```
+`main.ts` starts every watcher under `src/watchers/`, then retention, the self-test, alerting and the HTTP server. A
+retention pass runs at start and then every `WATCHDOG_RETENTION_INTERVAL_MS`.
 
 ## 3b. Production host inputs (before the first `up`)
 
@@ -102,17 +91,12 @@ documents are gone — in that order. Then revert the env var.
 
 ## 5. The external heartbeat watcher (self-protection — endpoint built, not yet reachable)
 
-The approved self-protection design (2026-12-05 owner Q&A — no second server) is: this service
-exposes `GET /health/heartbeat`, backed by a tamper-evident hash chain of every `WatchdogEvent` and
-`watchdog_actions` entry (`src/self-protection/hash-chain.ts`), self-throttled and self-fail2ban'd
-instead of requiring a bearer token. **That HTTP endpoint is built and unit-tested**
-(`src/self-protection/heartbeat-endpoint.ts`, mounted by `src/http/server.ts`) but is not yet
-reachable from anywhere outside the host: no compose/nginx wiring has landed yet (step above), and
-that wiring must also resolve a real open question before an external checker can poll it — the
-heartbeat endpoint currently shares a socket with the ADMIN-only alerting and admin-settings
-routes (`WATCHDOG_ALERTING_HTTP_PORT`), so publishing the whole port would expose those too; the
-fix is a single-path nginx route for `/health/heartbeat` alone, not publishing the port. Once that
-wiring ships:
+The approved self-protection design (2026-12-05 owner Q&A — no second server) is: this service exposes
+`GET /health/heartbeat`, which checks that every watcher is still reporting and verifies the hash chain (nothing writes
+to the chain yet, see the [data flow](../03-architecture/watchdog-data-flow.md#hash-chain-what-exists-and-what-does-not)).
+The endpoint is **not reachable from outside the host**: nginx does not route it, on purpose. It shares a socket with the
+admin routes, so publishing the port would expose those too; the fix is a single-path nginx route for
+`/health/heartbeat` alone. Once that ships:
 
 1. Open a free account at an external uptime checker (UptimeRobot or cron-job.org — either is
    fine; the point is that it is not hosted on this server or this account's own infrastructure).
@@ -125,10 +109,65 @@ wiring ships:
    hash chain itself failed to verify" (`HeartbeatHealthResult` in `src/self-protection/types.ts`)
    — the checker should alert on anything other than a 200 with `healthy: true`.
 
-Until the infra wiring and an external monitor both land, this service has no self-protection
-against being silently disabled on its own host beyond ordinary container health checks. Do not
-claim this step is done in any status report before a real external monitor is pointed at the
-endpoint in production.
+Until that route and an external monitor both exist, nothing outside this host notices if the watchdog is silently
+disabled. Do not report this step as done before a real external monitor is pointed at the endpoint in production.
+
+## 6. Turn on the self-test
+
+The watchdog sends a harmless marked request through nginx and checks that nginx refused it and that the watchdog saw it
+in the log.
+
+- Production compose turns it on (`WATCHDOG_SELF_TEST_URL` defaults to `https://nginx`). Setting the variable to empty
+  in `.env` turns it off. Development has it off.
+- It needs the internal certificate to list the name `nginx` (`scripts/install-tls.sh` does).
+- First run a minute after start, then every `WATCHDOG_SELF_TEST_INTERVAL_MS` (1 hour).
+- Three failures in a row send one email (and webhook message) at once, without waiting for the digest.
+
+Check: the Dashboard page shows **Watchdog self-test: Passed** a few minutes after a deploy. If it shows **Failed**, the
+monitoring-gap alert from `watchdog-self-test` names the half that failed:
+
+| Failed half    | Meaning                             | Check                                                                       |
+| -------------- | ----------------------------------- | --------------------------------------------------------------------------- |
+| `edge-refusal` | nginx did not answer 404            | the URL, the certificate, that nginx is up and has the current config       |
+| `detection`    | the request was not seen in the log | `claw-nginx-logtap.service` on the host, the log mount, the Heartbeats page |
+
+## 7. Send alerts to a webhook (optional)
+
+In `.env`:
+
+```bash
+WATCHDOG_WEBHOOK_URL=https://<your receiver>
+WATCHDOG_WEBHOOK_SECRET=<a long random value>
+```
+
+The address must be https and public; redirects are not followed and the answer must be 2xx. A message no channel
+accepted is retried for about five and a half hours. The body is JSON. Verify it
+with `x-claw-signature` (`sha256=` HMAC of `<x-claw-timestamp>.<body>` with the secret). Recreate the container after
+changing `.env`. Related: `WATCHDOG_QUIET_HOURS_UTC`, `WATCHDOG_RENOTIFY_AFTER_MINUTES`
+([tuning guide](../08-runtime-devops/watchdog-tuning-guide.md)).
+
+## 8. Install the address database (optional)
+
+Without it the address page shows no country or network. Put the files in `/var/lib/claw-watchdog-ip` on the host; the
+compose files already mount it. Commands: [address database](../08-runtime-devops/watchdog-address-database.md).
+
+## 9. After a deploy that changes nginx or the fail2ban filters
+
+1. **nginx must have been recreated** if its config changed: it mounts single files, so a reload can keep the old one.
+   `scripts/deploy-prod.sh` checks and recreates it. To check by hand:
+   [stale nginx config](runbook-nginx-stale-config.md). Then confirm a new log line contains `rid=`.
+2. **fail2ban filters are not installed by the deploy.** On the host:
+
+```bash
+cd /srv/clawai
+sudo install -m 0644 infra/fail2ban/filter.d/*.conf /etc/fail2ban/filter.d/
+sudo install -m 0644 infra/fail2ban/jail.d/claw-*.local /etc/fail2ban/jail.d/
+sudo fail2ban-client -t && sudo systemctl reload fail2ban
+sudo fail2ban-client status claw-nginx-scan   # must say "File list", not "Journal matches"
+```
+
+The old filters keep matching the new log lines, so nothing stops banning between the deploy and this step. Details:
+[host hardening, section 3](runbook-production-host-hardening.md).
 
 ## Rollback
 

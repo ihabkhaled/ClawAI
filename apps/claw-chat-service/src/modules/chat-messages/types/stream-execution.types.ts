@@ -1,5 +1,5 @@
 import { type AiStreamProtocol } from '../../../common/enums';
-import { type StreamToolCallPayload } from './provider-stream.types';
+import { type StreamEventTranslator, type StreamToolCallPayload } from './provider-stream.types';
 import { type StreamMetrics } from './stream.types';
 
 // Fully-built streaming request handed to ProviderStreamExecutor. The caller
@@ -27,6 +27,9 @@ export type StreamExecutionInput = {
   headers?: Record<string, string>;
   body: unknown;
   protocol: AiStreamProtocol;
+  // Set when an OPENAI_SSE request goes to an API with its own events (OpenAI
+  // Responses): turns each event into the Chat Completions chunks the reader reads.
+  translateEvent?: StreamEventTranslator;
   startMs: number;
   promptTokensEstimate: number;
   maxOutputTokens?: number;

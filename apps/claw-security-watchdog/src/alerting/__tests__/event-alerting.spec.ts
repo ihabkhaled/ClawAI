@@ -23,29 +23,16 @@ function event(overrides: Partial<WatchdogEvent> = {}): WatchdogEvent {
   };
 }
 
-/** Minimal in-memory events collection honouring severity, detectedAt floor/cursor, sort, limit. */
+/** Minimal in-memory events collection. `_id` is the insert position, as Mongo assigns it. */
 function fakeEventsCollection(events: WatchdogEvent[]) {
   return {
     find: (filter: Record<string, unknown>) => {
       const severities = (filter['severity'] as { $in: string[] }).$in;
-      const at = filter['detectedAt'] as { $gte?: string } | undefined;
-      const or = filter['$or'] as Array<Record<string, unknown>> | undefined;
-      let rows = events.filter((e) => severities.includes(e.severity));
-      if (at?.$gte !== undefined) {
-        rows = rows.filter((e) => e.detectedAt >= (at.$gte as string));
-      }
-      if (or !== undefined) {
-        const [after, tie] = or as [
-          { detectedAt: { $gt: string } },
-          { detectedAt: string; id: { $gt: string } },
-        ];
-        rows = rows.filter(
-          (e) =>
-            e.detectedAt > after.detectedAt.$gt ||
-            (e.detectedAt === tie.detectedAt && e.id > tie.id.$gt),
-        );
-      }
-      rows.sort((a, b) => a.detectedAt.localeCompare(b.detectedAt) || a.id.localeCompare(b.id));
+      const floor = (filter['detectedAt'] as { $gte: string }).$gte;
+      const after = (filter['_id'] as { $gt: number } | undefined)?.$gt ?? -1;
+      let rows = events
+        .map((e, index) => ({ ...e, _id: index }))
+        .filter((e) => severities.includes(e.severity) && e.detectedAt >= floor && e._id > after);
       const chain = {
         sort: () => chain,
         limit: (n: number) => {
@@ -125,6 +112,37 @@ describe('events become alerts (poller + dispatcher)', () => {
     expect(alert?.severity).toBe('low');
     expect(alert?.status).toBe('pending');
     expect(mailer.immediateSends).toHaveLength(0);
+  });
+
+  it('handles events inserted behind ones already read: same millisecond, or an older log time', async () => {
+    const at = '2026-12-05T10:00:05.000Z';
+    const events = [event({ id: 'ffff', summary: 'first', detectedAt: at })];
+    getEventsCollectionMock.mockResolvedValue(fakeEventsCollection(events));
+    const { WatchdogEventsPoller } = await import('../mongo/watchdog-events-poller');
+    const seen: string[] = [];
+    const poller = new WatchdogEventsPoller(async (e) => void seen.push(e.id), 90);
+    await poller.pollOnce();
+    events.push(event({ id: '0000', summary: 'same ms', detectedAt: at }));
+    await poller.pollOnce();
+    events.push(event({ id: 'ban', summary: 'log time', detectedAt: '2026-12-05T10:00:01.000Z' }));
+    await poller.pollOnce();
+    await poller.pollOnce();
+    expect(seen).toEqual(['ffff', '0000', 'ban']);
+  });
+
+  it('a restart re-reading out-of-order events counts and emails nothing twice', async () => {
+    const events = [
+      event({ id: 'b', detectedAt: '2026-12-05T10:09:00.000Z' }),
+      event({ id: 'a', detectedAt: '2026-12-05T10:08:00.000Z' }),
+      event({ id: 'c', summary: 'other', detectedAt: '2026-12-05T10:07:00.000Z' }),
+    ];
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    await run(events, store, mailer);
+    const counts = [...store.records.values()].map((r) => r.occurrenceCount);
+    await run(events, store, mailer);
+    expect([...store.records.values()].map((r) => r.occurrenceCount)).toEqual(counts);
+    expect(mailer.immediateSends).toHaveLength(2);
   });
 
   it('different summaries stay separate alerts', async () => {

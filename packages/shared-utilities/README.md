@@ -68,6 +68,11 @@ and a hold switches to the tier at 80 percent of the threshold so it cannot be s
 `extractOpenAiCompatibleUsage` reads audio and cached-audio prompt tokens, capped by the prompt and cached
 counts.
 
+## OpenAI cache writes (2026-12-10)
+
+`extractOpenAiCompatibleUsage` reads `prompt_tokens_details.cache_write_tokens` into `cacheCreationPromptTokens`. It is
+part of `prompt_tokens`, billed above plain input (OpenAI gpt-5.6 and later: 1.25x). No new export.
+
 ## pinned-egress (ADR-245, 2026-12-01)
 
 `pinnedFetch`, `resolveApprovedAddresses`, `sendPinnedRequest`, `createPinnedLookup`, `startPinnedEgressProxy`,

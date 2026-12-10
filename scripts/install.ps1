@@ -733,6 +733,15 @@ $mongoPass = Get-EnvValue -Path $envFile -Key 'MONGO_PASSWORD'
 if ([string]::IsNullOrWhiteSpace($mongoPass)) { $mongoPass = New-Password }
 # The security watchdog's own Mongo (ADR-274): 48 hex characters, kept on a re-run like the passwords above.
 $watchdogMongoPass = Get-EnvValue -Path $envFile -Key 'WATCHDOG_MONGO_PASSWORD'
+$watchdogWebhookUrl = Get-EnvValue -Path $envFile -Key 'WATCHDOG_WEBHOOK_URL'
+$watchdogWebhookSecret = Get-EnvValue -Path $envFile -Key 'WATCHDOG_WEBHOOK_SECRET'
+$watchdogQuietHours = Get-EnvValue -Path $envFile -Key 'WATCHDOG_QUIET_HOURS_UTC'
+$watchdogRenotify = Get-EnvValue -Path $envFile -Key 'WATCHDOG_RENOTIFY_AFTER_MINUTES'
+if ([string]::IsNullOrWhiteSpace($watchdogRenotify)) { $watchdogRenotify = '60' }
+$watchdogCampaignWindow = Get-EnvValue -Path $envFile -Key 'WATCHDOG_CAMPAIGN_WINDOW_MINUTES'
+if ([string]::IsNullOrWhiteSpace($watchdogCampaignWindow)) { $watchdogCampaignWindow = '10' }
+$watchdogLoginPaths = Get-EnvValue -Path $envFile -Key 'WATCHDOG_LOGIN_PATHS'
+if ([string]::IsNullOrWhiteSpace($watchdogLoginPaths)) { $watchdogLoginPaths = '/api/v1/auth/login' }
 if ([string]::IsNullOrWhiteSpace($watchdogMongoPass)) {
     $watchdogBytes = [byte[]]::new(24)
     [System.Security.Cryptography.RandomNumberGenerator]::Fill($watchdogBytes)
@@ -1192,6 +1201,13 @@ MONGO_PORT=27018
 WATCHDOG_MONGO_PASSWORD=$watchdogMongoPass
 WATCHDOG_MONGO_URI=mongodb://watchdog:$($watchdogMongoPass)@mongo-security-watchdog:27017/claw_security_watchdog?authSource=admin
 WATCHDOG_AUTO_ACTION_ENABLED=false
+# Notifications and grouping (ADR-278). An empty webhook URL keeps that channel off.
+WATCHDOG_WEBHOOK_URL=$watchdogWebhookUrl
+WATCHDOG_WEBHOOK_SECRET=$watchdogWebhookSecret
+WATCHDOG_QUIET_HOURS_UTC=$watchdogQuietHours
+WATCHDOG_RENOTIFY_AFTER_MINUTES=$watchdogRenotify
+WATCHDOG_CAMPAIGN_WINDOW_MINUTES=$watchdogCampaignWindow
+WATCHDOG_LOGIN_PATHS=$watchdogLoginPaths
 
 # =============================================================================
 # Redis

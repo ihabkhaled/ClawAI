@@ -1,0 +1,117 @@
+import type { ReactNode } from 'react';
+
+import type { WatchdogOutcomeGroup } from '@/enums/watchdog-outcome-group.enum';
+
+import type { TranslateFunction } from './i18n.types';
+import type { WatchdogAlert, WatchdogLoadError } from './security-watchdog.types';
+
+export type WatchdogEvidenceMatch = { category: string; part: string; pattern: string };
+
+/** The request behind an alert. Its text fields were typed by the attacker: shown as plain text only. */
+export type WatchdogAlertEvidence = {
+  method: string | null;
+  path: string | null;
+  status: number | null;
+  bytesSent: number | null;
+  userAgent: string | null;
+  referer: string | null;
+  logFile: string | null;
+  line: string | null;
+  matches: WatchdogEvidenceMatch[];
+  requestId?: string;
+  upstream?: string;
+  host?: string;
+  /** The scanning tool the user agent names. */
+  scanner?: string;
+};
+
+/** Written by the service, in English. */
+export type WatchdogAlertGuidance = {
+  title: string;
+  meaning: string;
+  falsePositives: string;
+  check: string;
+  escalate: string;
+};
+
+export type WatchdogBan = { at: string; jail: string };
+
+export type WatchdogAlertContext = {
+  windowHours: number | null;
+  relatedAlerts: number | null;
+  relatedEvents: number | null;
+  bans: WatchdogBan[];
+  signedInAt: string | null;
+  adminAccessAt: string | null;
+};
+
+/** `GET /admin/watchdog/alerts/:id`. A null part is one the service does not have. */
+export type WatchdogAlertDetailData = {
+  alert: WatchdogAlert;
+  evidence: WatchdogAlertEvidence | null;
+  guidance: WatchdogAlertGuidance | null;
+  context: WatchdogAlertContext | null;
+};
+
+export type WatchdogAlertDetailController = {
+  data: WatchdogAlertDetailData | null;
+  isLoading: boolean;
+  isError: boolean;
+  error: WatchdogLoadError | null;
+  retry: () => void;
+  copy: (text: string) => void;
+};
+
+export type WatchdogDetailField = { label: string; value: string };
+
+export type WatchdogOutcomeTile = { group: WatchdogOutcomeGroup; count: number; href: string };
+
+export type WatchdogOutcomeSummary = {
+  items: WatchdogOutcomeTile[];
+  isLoading: boolean;
+  isError: boolean;
+};
+
+export type WatchdogOutcomePillProps = {
+  outcome: string | null | undefined;
+  t: TranslateFunction;
+  /** False inside the glossary itself, where a link to it would lead nowhere. */
+  withHelp?: boolean;
+};
+
+export type WatchdogGlossaryLinkProps = {
+  /** What the link explains, read out before the help text. */
+  label: string;
+  /** The pill to wrap; a question mark when absent. */
+  children?: ReactNode;
+  t: TranslateFunction;
+};
+
+export type WatchdogDetailSectionProps = {
+  title: string;
+  fields?: readonly WatchdogDetailField[];
+  children?: ReactNode;
+};
+
+export type WatchdogAlertRequestProps = {
+  alert: WatchdogAlert;
+  data: WatchdogAlertDetailData;
+  t: TranslateFunction;
+};
+
+export type WatchdogAlertContextProps = {
+  context: WatchdogAlertContext | null;
+  t: TranslateFunction;
+};
+
+export type WatchdogAlertGuidanceProps = {
+  guidance: WatchdogAlertGuidance | null;
+  t: TranslateFunction;
+};
+
+export type WatchdogAlertActionsProps = {
+  data: WatchdogAlertDetailData;
+  source: string | null;
+  onCopy: (text: string) => void;
+  t: TranslateFunction;
+};

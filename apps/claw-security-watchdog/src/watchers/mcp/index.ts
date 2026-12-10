@@ -79,6 +79,7 @@ function findingToWatchdogEvent(finding: McpDetectorFinding): WatchdogEvent {
       kind: finding.kind,
       detectorKind: finding.kind,
       detectorSource: finding.source,
+      ...(finding.outcome === undefined ? {} : { outcome: finding.outcome }),
       evidence: finding.evidence,
     },
   };

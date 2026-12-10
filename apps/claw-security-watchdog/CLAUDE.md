@@ -6,7 +6,7 @@ Watches the production host (server logs, network, nginx, containers, MCP, Postg
 TLS certs, known vulnerabilities), runs AI models to analyze and safely verify suspicious events,
 and alerts an admin via dashboard + email. Full contract and env vars: [`README.md`](README.md).
 
-**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/search,alerts/:id/ack,heartbeats,heartbeats/history,events,insights,actions,actions/search,export}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
+**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/search,alerts/:id,alerts/:id/ack,alerts/:id/{notes,snooze,resolve,triage},alerts-bulk-ack,suppressions,suppressions/:id/revoke,false-positives,heartbeats,heartbeats/history,events,insights,actions,actions/search,export,dashboard,addresses/:ip}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
 
 **This is not a NestJS service** — unlike every other `apps/claw-*-service`, it has no DI
 container. Each watcher is a plain module under `src/watchers/<domain>/index.ts` exporting a
@@ -61,12 +61,32 @@ specific to `claw-security-watchdog`.
 ## Alerting: events become alerts (no AI needed)
 
 `src/alerting` reads **`watchdog_events`** (severity `suspicious` / `confirmed-threat`) through
-`WatchdogEventsPoller` (backlog newer than `WATCHDOG_RETENTION_DAYS` once at start, then a 5 s poll;
-Mongo is standalone, no change streams) and, as before, `watchdog_findings`. Identical events
-collapse into ONE alert per (domain, source, summary) (`dedupeKey`, `occurrenceCount`, `lastSeenAt`);
+`WatchdogEventsPoller` (a 5 s poll; Mongo is standalone, no change streams; its cursor is saved in
+`watchdog_poller_state`, so only a first run reads the `WATCHDOG_RETENTION_DAYS` backlog, and `start()` never
+waits for it) and, as before, `watchdog_findings`. Identical events
+collapse into ONE alert (`dedupeKey`, `occurrenceCount`, `lastSeenAt`);
 the counter is idempotent by event order, so a restart never double counts. confirmed-threat is
-high (one immediate email), suspicious is low (digest). Alert status `stored` = kept, no email sent
+high (one immediate email, at most 20 an hour, the rest in one summary; a sweep resends nothing but picks up any still
+`pending`), suspicious is low (digest). The poller's cursor is the insert `_id`, never `detectedAt`. Alert status `stored` = kept, no email sent
 (email disabled); `email-failed` = send threw; only `emailed`/`digested` mean a message left.
+
+A send that fails on every channel goes to the outbox (`src/notify/send-outbox.ts`, `queueRetry`): 5 retries with growing
+gaps, taken out before sending so nothing is delivered twice. A new kind of message must queue its failures there. The
+self-test failing 3 times in a row sends one message at once (`src/notify/self-test-alarm.ts`). Filter triage state in
+code (`isQuieted`), never as one query clause per triaged alert. An admin token without a numeric `exp` is refused.
+
+What "identical" means ([ADR-278](../../docs/13-adr/adr-278-watchdog-attack-outcome-and-grouping.md)): for an event about a web
+request it is (domain, source, kind, outcome CLASS, method, path, and a `confirmed-threat` apart from a `suspicious` one); for everything else it is (domain, source, summary). The classes
+are `no-content`, `served`, `server-error`, `unknown`, so a served request never folds into a refused alert. Never put the status
+or byte count in the key. The alert stores `kind`, the last `outcome` and `outcomeCounts`. The email carries the outcome and the
+catalog guidance; a served one says `ATTACK SERVED` in the subject.
+
+Campaign grouping (`src/campaign`, ADR-278): only a `suspicious` request that got no content is grouped; `served`,
+`server-error`, `unknown` and every `confirmed-threat` keep their own alert. Events of one family sharing an address, path or
+probe family join one campaign while it has been quiet no longer than `WATCHDOG_CAMPAIGN_WINDOW_MINUTES` (default 10), for
+at most 24 hours (`CAMPAIGN_MAX_DURATION_MS`; it bounds the candidate search on both sides). A
+campaign is `noise` only while every request was refused at the edge: hidden from the main list, never auto-closed. A
+suppression rule can never hide `served`, `server-error` or `unknown`.
 
 Alerts carry `category`: `monitoring-gap` (ONLY `rawEvidence.kind` monitoring-gap / config-source-unavailable, which
 a watcher declares for a gap in its own inputs) or `threat`. Tamper signals (source `watchdog-self-protection`: a broken
@@ -76,6 +96,11 @@ that reopens an ACKNOWLEDGED alert is a new occurrence: the alert goes back to p
 stale backlog). `AlertResolutionSweeper`
 (on start, then every 10 min) auto-acknowledges gap alerts not seen for 6 h (`acknowledgedByUserId: 'system'`,
 `resolvedReason: 'not-seen-for-6h'`); threats are never auto-closed; a newer event reopens a closed gap alert.
+
+Under load: the event queue holds 10000 events (1000 more for confirmed threats), writes 500 at a time, and past that
+drops, counts and reports one `monitoring-gap` (source `watchdog-event-queue`). The alerts search must never `$lookup`
+before it has paged: kind and verdict come from the alert's own fields (`explorer/alert-kind-backfill.ts` filled old
+rows once). A query that runs per event needs an index and a bound on both sides.
 
 The nginx traffic tailer (`createFileTailer`) starts at the END of an access log that already exists (`tail -f`), and at the first
 line of one that appears later. Reading the history from byte 0 counted it as one burst and raised false "baseline 0" spikes and an
@@ -89,22 +114,74 @@ last 30 minutes (OPTIONS, HEAD and exempt paths never count as that 2xx); a tric
 ## Detector allow-lists and limits (production triage 2026-12-07)
 
 Every event carries `rawEvidence.kind`; add it with any new emitter. An allow-list entry stays as narrow as these, and an error or an
-unknown value fails toward alerting. Per-source maps are bounded (`src/watchers/bounded-map.ts`).
+unknown value fails toward alerting. Per-source maps are bounded (`src/watchers/bounded-map.ts`). A new kind also needs an entry
+in `src/catalog/` (a test fails without it), then regenerate the document:
+`UPDATE_CATALOG_DOC=1 npx vitest run src/catalog`.
 
+- Every access-log finding carries an outcome (`src/outcome/`), stored as `rawEvidence.outcome`. An unreadable status is `unknown`,
+  never a refusal; so is a 499 (client hung up) unless the line proves no service was asked. `scanner-probe.constants.ts` is a copy of nginx's `$claw_scanner_probe` map: change nginx first, then the list
+  (a test compares them).
+- Request text (method, path, referer, user agent, raw line) is hostile: store it through `src/outcome/http-evidence.ts`
+  (redacted, capped).
+- `attack-served` (confirmed-threat, critical, incident, immediate email): outcome `served` AND the request asks for a server file:
+  a traversal in the path, a system file such as `/etc/passwd` or `/@fs/` in the path, or a file-like query parameter
+  (`signatures/file-parameters.ts`) whose value IS such a path. A system file anywhere else in the query (a search for it), or a
+  match only in the referer or user agent, is not escalated.
+- `attack-signature` that got no content back (refused at the edge, rate-limited, refused, not found, redirected) is `suspicious`
+  and low, however many families matched. With `served`, `server-error` or `unknown`: one family is medium, two or more are
+  `confirmed-threat`.
+- A joined finding (kind `a+b`: two detectors on one request) is `confirmed-threat` only when the request got something back
+  (`served`, `server-error` or `unknown`); with a no-content outcome it is `suspicious`.
 - Container: `/var/lib/docker/volumes/<name>/_data` is normal. Intended binds are normal only read-only: `claw-nginx` ->
   `/etc/letsencrypt`, `claw-log-shipper` -> `/var/lib/docker/containers`. A compose recreate name (`<12 hex>_claw-<service>`) is known
   only while `created`. `claw-crawler-ranges-refresh` (named by `infra/host/refresh-crawler-ranges.sh`) is expected only with a
-  `node:*-alpine` image.
+  `node:*-alpine` image. A container name resolves to a service only as written or after one `claw-` / `clawai-` prefix and a
+  replica number: `x-mongodb` is unknown.
 - Postgres `connection-spike` needs `WATCHDOG_POSTGRES_SPIKE_MIN_CONNECTIONS` (default 40) AND 2.5x the baseline, once per database per 6 h.
 - Network: port 2224 is expected only while every public listener on it is `nydus-ex-api` (the hosting agent). A monitored service may
   reach port 443 of the hosts in `network/egress-hosts.config.ts` (only hosts its code calls; add one with the code that calls it).
   Addresses are the bounded union of DNS answers over 24 h; a host that does not resolve on this pass allows nothing.
 - nginx: the spike threshold default is 600. An address with a 2xx on `/api/v1/admin` in the last 30 minutes stays `suspicious` for
-  spike-plus-errors, never `confirmed-threat`.
-- `probe-succeeded` (confirmed-threat): a secret path (`.env*`, `.git/`, `.aws/`, `.ssh/`, SSH keys, `wp-config.php`, `phpinfo.php`,
-  `.sql`/`.bak`) answered 200 or 206. `/api/v1/` is excluded (user file names).
-- `credential-attack-succeeded` (confirmed-threat): a 2xx on `POST /api/v1/auth/login` from an address with 5 failed logins or an
-  attack signature in the last 15 minutes.
+  spike-plus-errors, never `confirmed-threat`. Requests are counted in time slices, so a busy address costs no more than a quiet one.
+- Admin success has two readings (`request-path.ts`): `isAdminSuccess` EXCUSES and refuses tricky spellings; `reachedAdminRoute`
+  NOTICES (success-after-attack) and reads `//api/v1/admin`, `%61dmin` and dot segments as the server would.
+- `probe-succeeded` (confirmed-threat): a GET, HEAD or POST for a secret path answered 200 or 206. Secret: `.env*` and the `.git`,
+  `.aws`, `.ssh`, `.docker`, `.kube`, `.svn` directories anywhere; then (outside `/_next/`) named files such as SSH keys,
+  `wp-config.php`, `.htpasswd`, `.npmrc`, `credentials.json`, `package.json`, `docker-compose*.yml` and the Spring actuator pages;
+  outside `/api/` also dumps, databases, keys, config files, logs and archives by extension. Under `/api/v1/` the last segment may be
+  a user's file name, so only a `.env*` file or secret directory at the API root (`/api/v1/.env`) counts. The full lists are in
+  `probe-succeeded.detector.ts`.
+- `credential-attack-succeeded` (confirmed-threat): a 2xx sign-in from an address with 10 failed sign-ins, or an attack that marks
+  the address (`marksSource`), in the last 15 minutes.
+- `login-failure-flood` (suspicious): 50 sign-ins answered 401 or 429 from one address within 15 minutes, reported once an hour.
+- A sign-in is a `POST` to one of `WATCHDOG_LOGIN_PATHS` (comma separated, default `/api/v1/auth/login`; an empty list means the
+  default). Never hard-code the path in a detector.
+- `error-rate-spike` reports once per log file per baseline window (10 min) and `auth-failure-burst` once per source per window.
+  Neither puts a count in its summary: the summary is part of the alert's identity, so a count makes every line a new alert.
+
+- Webhook text has angle brackets replaced (`src/notify/webhook-payload.ts`): it carries attacker text into a chat tool.
+- When one file is both the access and the error log (production), only the access reader checks its timeline for tampering.
+
+## Reading log files
+
+- Every log is read through `watchers/log/follow-file.ts` (both the log watcher and the nginx traffic tailer). It polls the path, so
+  a rename-style rotation is followed (the old file is read until the new one has content) and a file missing at start is read when it
+  appears. Never go back to `fs.watch` on the file: it stays on the renamed one.
+- It reads 256 KiB at a time and cuts a line at 64 KiB. Never read "everything new" into one buffer or string.
+- Production mounts `auth.log` as a single file, so after the host rotates it the watchdog reads the old file until the container
+  is recreated or restarted (a deploy does that only when the watchdog is in the rollout). No code here can see the new file. Never
+  widen the mount to all of `/var/log`: other logs there can hold secrets.
+- A configured log path that is a directory (Docker makes one for a missing mount source) or unreadable, or a missing auth log, makes
+  the `log` watcher idle, not active.
+
+## Triage, dashboard, address profile, self-test
+
+- `src/triage` (notes, snooze, resolve, bulk ack, suppression rules), `src/dashboard`, `src/ip-intel` (offline files only,
+  never a live lookup), `src/notify` (webhook, reminder, weekly report), `src/self-test`. Contract:
+  [explorer API](../../docs/04-backend/watchdog-explorer-api.md).
+- The address ranges file is parsed in turns (never one blocking pass) and refused whole when it does not end with a newline (a
+  cut-off download) or has more bad rows than good ones.
+- A new admin route needs the service router (`src/alerting/http/server.ts`) AND the nginx regex in both configs.
 
 ## Host collector, explorer and fail2ban (ADR-276)
 

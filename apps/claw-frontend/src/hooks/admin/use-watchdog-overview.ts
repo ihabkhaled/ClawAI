@@ -22,6 +22,7 @@ import {
 } from '@/repositories/admin/security-watchdog.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { WatchdogOverviewController } from '@/types/watchdog-explorer.types';
+import { buildWatchdogOutcomeTiles } from '@/utilities/watchdog-attack-outcome.utility';
 import {
   buildWatchdogEventsLink,
   getWatchdogWindowStart,
@@ -63,7 +64,11 @@ export function useWatchdogOverview(): WatchdogOverviewController {
     queryFn: async () => {
       const since = getWatchdogWindowStart(WatchdogInsightsWindow.HOURS_24);
       const page = await listWatchdogEvents({ from: since, page: 1, pageSize: 1 });
-      return { since, facet: page.facets[WatchdogFilterField.VERDICT] ?? [] };
+      return {
+        since,
+        facet: page.facets[WatchdogFilterField.VERDICT] ?? [],
+        outcomeFacet: page.facets[WatchdogFilterField.OUTCOME] ?? [],
+      };
     },
     refetchInterval: WATCHDOG_INSIGHTS_POLL_MS,
     enabled: !isRedirecting,
@@ -105,6 +110,12 @@ export function useWatchdogOverview(): WatchdogOverviewController {
       isError: events.isError,
       error: resolveWatchdogLoadError(events.error),
       retry: () => void events.refetch(),
+    },
+    outcomes: {
+      items:
+        counted === undefined ? [] : buildWatchdogOutcomeTiles(counted.outcomeFacet, counted.since),
+      isLoading: events.isLoading,
+      isError: events.isError,
     },
     report: { ...report, window: reportWindow, setWindow },
   };

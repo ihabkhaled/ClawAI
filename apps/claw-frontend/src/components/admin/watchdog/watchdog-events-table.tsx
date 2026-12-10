@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { WatchdogEventRow } from '@/components/admin/watchdog/watchdog-event-row';
+import { WatchdogGlossaryLink } from '@/components/admin/watchdog/watchdog-glossary-link';
 import { WatchdogSortHeader } from '@/components/admin/watchdog/watchdog-sort-header';
 import { WatchdogTableSection } from '@/components/admin/watchdog/watchdog-table-section';
 import { WATCHDOG_TABLE_CLASSES } from '@/constants/watchdog-explorer.constants';
@@ -56,7 +57,10 @@ export function WatchdogEventsTable({ view, t }: WatchdogEventsTableProps): Reac
               />
             </th>
             <th scope="col" className={th}>
-              {t('adminWatchdog.pages.facet.verdict')}
+              <span className="inline-flex items-center gap-1">
+                {t('adminWatchdog.pages.facet.verdict')}
+                <WatchdogGlossaryLink label={t('adminWatchdog.pages.facet.verdict')} t={t} />
+              </span>
             </th>
             <th scope="col" className={th}>
               {t('adminWatchdog.explorer.col.domain')}

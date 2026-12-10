@@ -185,8 +185,9 @@ describe('usePlanFormPage', () => {
     mockUpdate.mockResolvedValue(samplePlan);
     const { result } = renderHook(() => usePlanFormPage(), { wrapper: makeWrapper() });
 
+    // The form copies the plan in an effect after it arrives; submitting before that sends nothing.
     await waitFor(() => {
-      expect(result.current.plan).not.toBeNull();
+      expect(result.current.form.state.name).toBe('Pro');
     });
     expect(result.current.isEdit).toBe(true);
 

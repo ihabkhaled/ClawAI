@@ -6,10 +6,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WatchdogAcknowledgedFilter } from '@/enums/watchdog-acknowledged-filter.enum';
 import { WatchdogDomain } from '@/enums/watchdog-domain.enum';
+import { WatchdogExportFormat } from '@/enums/watchdog-export-format.enum';
 import { WatchdogSeverity } from '@/enums/watchdog-severity.enum';
 import { useWatchdogAlertsPage } from '@/hooks/admin/use-watchdog-alerts-page';
 
 const mockSearch = vi.fn();
+const mockDownload = vi.fn();
 const mockReplace = vi.fn();
 let currentSearch = '';
 const mockAcknowledgeWatchdogAlert = vi.fn();
@@ -18,6 +20,7 @@ const mockShowToastApiError = vi.fn();
 
 vi.mock('@/repositories/admin/security-watchdog.repository', () => ({
   searchWatchdogAlerts: (...args: unknown[]) => mockSearch(...args),
+  downloadWatchdogExport: (...args: unknown[]) => mockDownload(...args),
   acknowledgeWatchdogAlert: (...args: unknown[]) => mockAcknowledgeWatchdogAlert(...args),
 }));
 
@@ -115,6 +118,24 @@ describe('useWatchdogAlertsPage', () => {
     expect(mockReplace).toHaveBeenCalledWith('/admin/security/watchdog/alerts?al_ack=all', {
       scroll: false,
     });
+  });
+
+  it.each([
+    ['noise=only', 'only'],
+    ['', 'exclude'],
+  ])('exports the same noise view as the list (%s)', async (search, noise) => {
+    currentSearch = search;
+    mockSearch.mockResolvedValue(pageOf([]));
+    mockDownload.mockRejectedValue(new Error('not saved in this test'));
+    const { result } = renderHook(() => useAlerts(), { wrapper: makeWrapper() });
+    await waitFor(() => expect(mockSearch).toHaveBeenCalled());
+    expect(mockSearch.mock.calls[0]?.[0]).toMatchObject({ noise });
+
+    await act(async () => {
+      result.current.exporter.download(WatchdogExportFormat.CSV);
+    });
+
+    expect(mockDownload.mock.calls[0]?.[2]).toMatchObject({ noise });
   });
 
   it('surfaces a query error', async () => {

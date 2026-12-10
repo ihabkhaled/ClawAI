@@ -1,6 +1,8 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { WatchdogAddressLink } from '@/components/admin/watchdog/watchdog-address-link';
+import { WatchdogOutcomePill } from '@/components/admin/watchdog/watchdog-outcome-pill';
 import { WatchdogSeverityPill } from '@/components/admin/watchdog/watchdog-severity-pill';
 import { WatchdogVerdictPill } from '@/components/admin/watchdog/watchdog-verdict-pill';
 import { Button } from '@/components/ui/button';
@@ -14,6 +16,7 @@ import {
   formatWatchdogEvidence,
   translateWatchdogValue,
 } from '@/utilities/watchdog-explorer-format.utility';
+import { getWatchdogKindTitle } from '@/utilities/watchdog-kind-title.utility';
 
 /** One event: seven cells and, when expanded, its evidence as plain text (never markup, cut to a fixed length). */
 export function WatchdogEventRow({
@@ -36,28 +39,31 @@ export function WatchdogEventRow({
           <WatchdogSeverityPill severity={event.severity} t={t} />
         </td>
         <td className={cell} data-label={t('adminWatchdog.pages.facet.verdict')}>
-          <WatchdogVerdictPill verdict={event.verdict} t={t} />
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <WatchdogVerdictPill verdict={event.verdict} t={t} />
+            <WatchdogOutcomePill outcome={event.outcome} t={t} />
+          </div>
         </td>
         <td className={cell} data-label={t('adminWatchdog.explorer.col.domain')}>
           {translateWatchdogValue(t, 'adminWatchdog.heartbeats.domains', event.domain)}
         </td>
+        {/* `dir` sits inside the cell: on the cell it also flips the card label in a right-to-left page. */}
         <td
-          className={`${cell} break-all`}
+          className={`${cell} break-all xl:min-w-32`}
           data-label={t('adminWatchdog.explorer.col.source')}
-          dir="auto"
         >
-          {event.source}
+          <bdi>
+            <WatchdogAddressLink address={event.source} fallback={event.source} />
+          </bdi>
         </td>
-        <td
-          className={`${cell} break-all`}
-          data-label={t('adminWatchdog.explorer.col.kind')}
-          dir="auto"
-        >
-          {event.kind}
+        <td className={`${cell} xl:min-w-36`} data-label={t('adminWatchdog.explorer.col.kind')}>
+          <bdi className="min-w-0 [overflow-wrap:anywhere] xl:[overflow-wrap:break-word]">
+            {getWatchdogKindTitle(t, event.kind)}
+          </bdi>
         </td>
         <td className={cell} data-label={t('adminWatchdog.explorer.col.summary')}>
-          <div className="flex min-w-0 flex-col items-start gap-1">
-            <span dir="auto" className="break-words">
+          <div className="touch:flex-1 flex min-w-0 flex-col items-start gap-1">
+            <span dir="auto" className="max-w-full [overflow-wrap:anywhere]">
               {event.summary}
             </span>
             <Button
@@ -66,7 +72,7 @@ export function WatchdogEventRow({
               size="sm"
               onClick={() => onToggle(event.id)}
               aria-expanded={isExpanded}
-              aria-controls={panelId}
+              aria-controls={isExpanded ? panelId : undefined}
               className="text-primary touch:min-h-11 h-auto gap-1 px-1 text-xs"
             >
               <Chevron className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
@@ -90,9 +96,11 @@ export function WatchdogEventRow({
                 {t('adminWatchdog.explorer.table.noEvidence')}
               </p>
             ) : (
+              // No scroll box of its own: the text wraps and is cut to a fixed length, so nothing
+              // is hidden from someone who cannot scroll it with a keyboard.
               <pre
                 dir="ltr"
-                className="bg-muted max-h-72 overflow-auto rounded-md p-2 font-mono text-xs break-all whitespace-pre-wrap"
+                className="bg-muted rounded-md p-2 font-mono text-xs break-all whitespace-pre-wrap"
               >
                 {evidence.text}
               </pre>

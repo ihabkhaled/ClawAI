@@ -3,6 +3,7 @@
 import type { ReactElement } from 'react';
 
 import { WatchdogOverviewAlerts } from '@/components/admin/watchdog/watchdog-overview-alerts';
+import { WatchdogOverviewOutcomes } from '@/components/admin/watchdog/watchdog-overview-outcomes';
 import { WatchdogOverviewReport } from '@/components/admin/watchdog/watchdog-overview-report';
 import { WatchdogOverviewVerdicts } from '@/components/admin/watchdog/watchdog-overview-verdicts';
 import { WatchdogOverviewWatchers } from '@/components/admin/watchdog/watchdog-overview-watchers';
@@ -19,6 +20,7 @@ export default function AdminSecurityWatchdogPage(): ReactElement {
   return (
     <div className="flex flex-col gap-6">
       <WatchdogOverviewWatchers overview={overview} t={t} />
+      <WatchdogOverviewOutcomes overview={overview} t={t} />
       <WatchdogOverviewVerdicts overview={overview} t={t} />
       <WatchdogOverviewAlerts overview={overview} t={t} />
       <WatchdogOverviewReport overview={overview} t={t} />

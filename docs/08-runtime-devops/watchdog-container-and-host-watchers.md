@@ -1,9 +1,11 @@
 # Watchdog container and host watchers
 
+What this is for: what the container and host watchers report. For developers and the operator.
+
 The security watchdog has no docker socket. A root collector on the host writes JSON snapshots to
 `/var/lib/claw-watchdog-host/`, mounted read-only in the watchdog at `WATCHDOG_HOST_COLLECTOR_DIR`
 (default `/host-collector`). The `container` watcher reads `docker.json`; the `host` watcher reads
-`host.json`. File formats: `.clawai-lab/watchdog-v2/CONTRACT.md`.
+`host.json`. File formats: [host collector](watchdog-host-collector.md#file-shapes-the-contract-between-the-collector-and-the-watchers).
 
 ## Never "all fine" while blind
 
@@ -72,11 +74,3 @@ baseline is kept in memory and a warning is logged.
 Env: `WATCHDOG_HOST_INTERVAL_MS` (30000), `WATCHDOG_HOST_DISK_MEDIUM_PERCENT` (85),
 `WATCHDOG_HOST_DISK_HIGH_PERCENT` (95), `WATCHDOG_HOST_MEMORY_PERCENT` (90),
 `WATCHDOG_HOST_LOAD_PER_CPU` (2).
-
-## Wiring the lead owns
-
-- `WatcherIdleReason` (`self-protection/watcher-reporter.ts`) lacks `host-collector-stale`; the reader
-  casts it in one place (`HOST_COLLECTOR_STALE`).
-- `self-protection/__tests__/watchers-report-status.test.ts` still builds `ContainerWatcher` with the
-  removed `inspector` dependency.
-- A `host` entry in `WATCHER_DOMAINS` / expected watchers, and a `host` dashboard domain if wanted.

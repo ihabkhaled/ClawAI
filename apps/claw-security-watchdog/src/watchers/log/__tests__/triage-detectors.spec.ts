@@ -141,21 +141,21 @@ describe('probe-succeeded', () => {
 describe('credential-attack-succeeded', () => {
   const LOGIN = 'POST /api/v1/auth/login';
 
-  it('fires once when 5 failures are followed by a success', () => {
+  it('fires once when 10 failures are followed by a success', () => {
     const { send, kinds, events } = harness();
-    for (let i = 0; i < 5; i += 1) send(LOGIN, 401, i);
-    send(LOGIN, 200, 10);
-    send(LOGIN, 200, 11);
+    for (let i = 0; i < 10; i += 1) send(LOGIN, 401, i);
+    send(LOGIN, 200, 20);
+    send(LOGIN, 200, 21);
     expect(kinds()).toEqual(['credential-attack-succeeded']);
     expect(events[0]?.severity).toBe('confirmed-threat');
   });
 
   it('is not reset by a success in between, and sees path variants', () => {
     const { send, kinds } = harness();
-    for (let i = 0; i < 3; i += 1) send('POST /api/v1/auth/Login/', 401, i);
-    send(LOGIN, 200, 4);
-    for (let i = 5; i < 7; i += 1) send(LOGIN, 401, i);
-    send(LOGIN, 201, 8);
+    for (let i = 0; i < 6; i += 1) send('POST /api/v1/auth/Login/', 401, i);
+    send(LOGIN, 200, 7);
+    for (let i = 8; i < 12; i += 1) send(LOGIN, 401, i);
+    send(LOGIN, 201, 13);
     expect(kinds()).toEqual(['credential-attack-succeeded']);
   });
 
@@ -166,15 +166,15 @@ describe('credential-attack-succeeded', () => {
     expect(kinds()).toEqual(['attack-signature', 'credential-attack-succeeded']);
   });
 
-  it('stays quiet for 4 failures, old failures, another source or another route', () => {
+  it('stays quiet for 9 failures, old failures, another source or another route', () => {
     const { send, kinds } = harness();
-    for (let i = 0; i < 4; i += 1) send(LOGIN, 401, i);
-    send(LOGIN, 200, 5);
-    for (let i = 0; i < 5; i += 1) send(LOGIN, 401, i, '198.51.100.1');
-    send(LOGIN, 200, 6, '198.51.100.2');
+    for (let i = 0; i < 9; i += 1) send(LOGIN, 401, i);
+    send(LOGIN, 200, 10);
+    for (let i = 0; i < 10; i += 1) send(LOGIN, 401, i, '198.51.100.1');
+    send(LOGIN, 200, 11, '198.51.100.2');
     send(LOGIN, 200, 1_000, '198.51.100.1');
-    for (let i = 0; i < 5; i += 1) send('POST /api/v1/auth/refresh', 401, i, '198.51.100.3');
-    send(LOGIN, 200, 7, '198.51.100.3');
+    for (let i = 0; i < 10; i += 1) send('POST /api/v1/auth/refresh', 401, i, '198.51.100.3');
+    send(LOGIN, 200, 12, '198.51.100.3');
     expect(kinds()).toEqual([]);
   });
 });

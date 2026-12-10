@@ -12,8 +12,8 @@ const WATCHDOG_HEARTBEAT_DOT_CLASSES: Record<WatchdogHeartbeatStatus, string> = 
 };
 
 const WATCHDOG_HEARTBEAT_TEXT_CLASSES: Record<WatchdogHeartbeatStatus, string> = {
-  [WatchdogHeartbeatStatus.ACTIVE]: 'text-success',
-  [WatchdogHeartbeatStatus.IDLE]: 'text-warning',
+  [WatchdogHeartbeatStatus.ACTIVE]: 'text-emerald-800 dark:text-success',
+  [WatchdogHeartbeatStatus.IDLE]: 'text-amber-800 dark:text-warning',
   [WatchdogHeartbeatStatus.SILENCED]: 'text-destructive',
   [WatchdogHeartbeatStatus.UNKNOWN]: 'text-muted-foreground',
 };

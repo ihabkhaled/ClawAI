@@ -31,11 +31,11 @@ describe('UseCasesTaskCardsSection', () => {
 
     for (const task of USE_CASES_TASK_ORDER) {
       const title = USE_CASES_CLUSTER_CONTENT_BY_LOCALE[Locale.EN].tasks[task].title;
-      const escaped = title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-      expect(screen.getByRole('link', { name: new RegExp(`^${escaped}`, 'i') })).toHaveAttribute(
-        'href',
-        `/en${getUseCaseTaskPath(task)}`,
-      );
+      expect(
+        screen.getByRole('link', {
+          name: (name) => name.toLowerCase().startsWith(title.toLowerCase()),
+        }),
+      ).toHaveAttribute('href', `/en${getUseCaseTaskPath(task)}`);
     }
   });
 

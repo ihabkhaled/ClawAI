@@ -5,6 +5,7 @@ import {
   type MutableToolCall,
   type NormalizedStreamFragment,
   type ProviderStreamFinalTimings,
+  type StreamEventTranslator,
   type StreamToolCallPayload,
 } from '../types/provider-stream.types';
 import { AnthropicStreamFrameReader } from './anthropic-stream-frame.utility';
@@ -28,7 +29,10 @@ export class ProviderStreamReader {
   // `message_start` and `message_delta`; unused by every other protocol.
   private readonly anthropic = new AnthropicStreamFrameReader();
 
-  constructor(private readonly protocol: AiStreamProtocol) {}
+  constructor(
+    private readonly protocol: AiStreamProtocol,
+    private readonly translateEvent?: StreamEventTranslator,
+  ) {}
 
   push(textChunk: string): NormalizedStreamFragment[] {
     this.buffer += textChunk;
@@ -120,7 +124,16 @@ export class ProviderStreamReader {
     if (frame === null) {
       return;
     }
-    this.emitOpenAiFrame(frame, out);
+    if (this.translateEvent === undefined) {
+      this.emitOpenAiFrame(frame, out);
+      return;
+    }
+    for (const chunk of this.translateEvent(frame)) {
+      const translated = asRecord(chunk);
+      if (translated !== null) {
+        this.emitOpenAiFrame(translated, out);
+      }
+    }
   }
 
   private emitOpenAiFrame(frame: Record<string, unknown>, out: NormalizedStreamFragment[]): void {
@@ -431,8 +444,12 @@ function readOpenAiStreamUsage(usage: Record<string, unknown>): NormalizedStream
     readNestedCount(record, 'prompt_tokens_details', 'cached_tokens') ??
     readCount(record, 'prompt_cache_hit_tokens');
   const reasoning = readNestedCount(record, 'completion_tokens_details', 'reasoning_tokens');
+  const cacheWrite = readNestedCount(record, 'prompt_tokens_details', 'cache_write_tokens');
   return {
     ...readStreamAudioUsage(record, cached),
+    ...(cacheWrite === undefined || cacheWrite <= 0
+      ? {}
+      : { cacheCreationPromptTokens: cacheWrite }),
     kind: 'usage',
     promptTokens: readCount(record, 'prompt_tokens'),
     completionTokens: readCount(record, 'completion_tokens'),

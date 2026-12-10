@@ -16,6 +16,13 @@
 #   WATCHDOG_REDIS_URL             redis://watchdog_monitor:<password>@redis:6379
 #   WATCHDOG_MONGO_TARGETS_URL     comma-separated mongodb:// URLs
 #
+# Passwords never go on a command line (every local user can read those with `ps`): they travel
+# on stdin, or as an environment variable that `docker exec -e NAME` copies without its value.
+#
+# What the Redis user can still do (the watcher needs both commands, and Redis cannot narrow them):
+# ACL LIST shows every user's password HASH, so every Redis password must be long and random; and
+# +acl|log also allows ACL LOG RESET, which empties the failed-login log.
+#
 # Idempotent: safe to re-run (a re-run re-asserts roles/ACL/users and repairs drift). The Redis ACL
 # user lives in memory only (this Redis has no aclfile), so RE-RUN this script after a Redis restart.
 # Secret values are NEVER printed: output names variables and containers only.
@@ -56,7 +63,7 @@ while [ "$#" -gt 0 ]; do
     --dry-run) DRY_RUN=1; shift ;;
     --refresh-urls) REFRESH_URLS=1; shift ;;
     --no-env-write) WRITE_ENV=0; shift ;;
-    -h | --help) sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail_usage "unknown argument: $1" ;;
   esac
 done
@@ -82,7 +89,7 @@ set_env_value() { # set_env_value KEY VALUE ; append, or replace when --refresh-
   local key="$1" value="$2"
   if grep -qE "^${key}=" "$ENV_FILE"; then
     # A URL written with an older password is stale: rewrite it without needing --refresh-urls.
-    if [ "$REFRESH_URLS" = "1" ] || { [ "$key" != "$PASSWORD_KEY" ] && ! grep -E "^${key}=" "$ENV_FILE" | grep -qF "$PASSWORD"; }; then
+    if [ "$REFRESH_URLS" = "1" ] || { [ "$key" != "$PASSWORD_KEY" ] && [[ "$(env_value "$key")" != *"$PASSWORD"* ]]; }; then
       local tmp; tmp="$(mktemp)"
       grep -vE "^${key}=" "$ENV_FILE" > "$tmp" || true
       printf '%s=%s\n' "$key" "$value" >> "$tmp"
@@ -131,13 +138,15 @@ REDIS_URL=""
 # --- proof: log in as the monitor with the password, over the network path the watchdog uses -------
 verify_postgres() { # container db
   local ip; ip="$(docker exec "$1" hostname -i 2> /dev/null | awk '{print $1}')"
-  docker exec -e PGPASSWORD="$PASSWORD" "$1" psql -X -At -h "${ip:-127.0.0.1}" -U "$MONITOR_USER" -d "$2" -c 'SELECT 1' 2> /dev/null | grep -x 1 > /dev/null
+  PGPASSWORD="$PASSWORD" docker exec -e PGPASSWORD "$1" psql -X -At -h "${ip:-127.0.0.1}" -U "$MONITOR_USER" -d "$2" -c 'SELECT 1' 2> /dev/null | grep -x 1 > /dev/null
 }
 verify_redis() {
-  docker exec -e REDISCLI_AUTH="$PASSWORD" claw-redis redis-cli --user "$MONITOR_USER" --no-auth-warning ping 2> /dev/null | grep PONG > /dev/null
+  REDISCLI_AUTH="$PASSWORD" docker exec -e REDISCLI_AUTH claw-redis redis-cli --user "$MONITOR_USER" --no-auth-warning ping 2> /dev/null | grep PONG > /dev/null
 }
 verify_mongo() { # container
-  echo 'print("MONGO_LOGIN_OK")' | docker exec -i -e WD_U="$MONITOR_USER" -e WD_P="$PASSWORD" "$1" sh -c 'mongosh --quiet -u "$WD_U" -p "$WD_P" --authenticationDatabase admin admin' 2>&1 | grep MONGO_LOGIN_OK > /dev/null
+  # The marker is split so that an echoed input line can never read as success.
+  printf 'db.getSiblingDB("admin").auth("%s", "%s"); print("MONGO_LOGIN" + "_OK");\n' "$MONITOR_USER" "$PASSWORD" \
+    | docker exec -i "$1" mongosh --quiet 2>&1 | grep MONGO_LOGIN_OK > /dev/null
 }
 
 # --- Postgres: one role per instance ------------------------------------------------------------
@@ -183,6 +192,8 @@ provision_redis() {
 # --- Mongo: clusterMonitor + a view-users role ---------------------------------------------------
 # One IIFE: mongosh reads stdin statement by statement, so a top-level if/else would split and
 # a failed statement would otherwise be skipped silently. Success is printed only at the very end.
+# Signs in as root from the container's own environment, inside mongosh, so no password is an argument.
+MONGO_ROOT_AUTH='db.getSiblingDB("admin").auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD);'
 MONGO_JS='
 (function () {
   try {
@@ -191,7 +202,7 @@ MONGO_JS='
     if (admin.getRole("watchdogUserViewer") === null) { admin.createRole(Object.assign({ role: "watchdogUserViewer" }, viewer)); } else { admin.updateRole("watchdogUserViewer", viewer); }
     const grants = [{ role: "clusterMonitor", db: "admin" }, { role: "watchdogUserViewer", db: "admin" }];
     if (admin.getUser("__USER__") === null) { admin.createUser({ user: "__USER__", pwd: "__PWD__", roles: grants }); } else { admin.updateUser("__USER__", { pwd: "__PWD__", roles: grants }); }
-    print("MONGO_PROVISION_OK");
+    print("MONGO_PROVISION" + "_OK");
   } catch (error) { print("MONGO_PROVISION_ERROR " + error.message); }
 })();
 '
@@ -204,8 +215,8 @@ provision_mongo() {
     if [ "$DRY_RUN" = "1" ]; then say "would provision user $MONITOR_USER on $container"
     else
       js="${MONGO_JS//__USER__/$MONITOR_USER}"; js="${js//__PWD__/$PASSWORD}"
-      if printf '%s\n' "$js" \
-        | docker exec -i "$container" sh -c 'mongosh --quiet -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin' \
+      if printf '%s\n' "$MONGO_ROOT_AUTH" "$js" \
+        | docker exec -i "$container" mongosh --quiet \
         | grep 'MONGO_PROVISION_OK' > /dev/null; then
         if verify_mongo "$container"; then say "mongo: $MONITOR_USER ready, login verified on $container"
         else say "mongo: user applied but LOGIN FAILED on $container"; FAILED=1; continue; fi

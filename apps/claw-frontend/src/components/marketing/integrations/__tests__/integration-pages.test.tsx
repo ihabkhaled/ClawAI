@@ -37,11 +37,11 @@ describe('IntegrationHubPage', () => {
       // by its summary, and several summaries mention another connector by
       // name (e.g. Figma's mentions Jira) — an unanchored match would find
       // both cards.
-      const escaped = title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-      expect(screen.getByRole('link', { name: new RegExp(`^${escaped}`, 'i') })).toHaveAttribute(
-        'href',
-        `/en${getIntegrationPath(topic)}`,
-      );
+      expect(
+        screen.getByRole('link', {
+          name: (name) => name.toLowerCase().startsWith(title.toLowerCase()),
+        }),
+      ).toHaveAttribute('href', `/en${getIntegrationPath(topic)}`);
     }
   });
 

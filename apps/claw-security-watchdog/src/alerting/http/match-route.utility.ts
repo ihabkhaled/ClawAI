@@ -1,6 +1,7 @@
 export type MatchedWatchdogAlertsRoute =
   | { kind: 'list' }
   | { kind: 'ack'; id: string }
+  | { kind: 'alert-detail'; id: string }
   | { kind: 'heartbeats' }
   | { kind: 'actions' }
   | { kind: 'events' }
@@ -12,6 +13,8 @@ export type MatchedWatchdogAlertsRoute =
   | null;
 
 const ACK_PATH_PATTERN = /^\/api\/admin\/watchdog\/alerts\/([^/]+)\/ack$/;
+/** Alert ids are UUIDs, so `alerts/search` can never be read as an id. */
+const DETAIL_PATH_PATTERN = /^\/api\/admin\/watchdog\/alerts\/([0-9a-f]+-[0-9a-f-]{1,60})$/;
 
 /** Pure route matcher — no `node:http` dependency, so it is testable without a live server. */
 export function matchWatchdogAlertsRoute(
@@ -44,6 +47,10 @@ export function matchWatchdogAlertsRoute(
   }
   if (method === 'GET' && pathname === '/api/admin/watchdog/export') {
     return { kind: 'export' };
+  }
+  const detailId = DETAIL_PATH_PATTERN.exec(pathname)?.[1];
+  if (method === 'GET' && detailId !== undefined) {
+    return { kind: 'alert-detail', id: detailId };
   }
   const ackMatch = ACK_PATH_PATTERN.exec(pathname);
   if (method === 'POST' && ackMatch !== null) {

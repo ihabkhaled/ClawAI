@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FakeSendOutbox } from '../../notify/__tests__/support/fake-send-outbox';
 import { AlertDispatcher } from '../alert-dispatcher';
 import type { WatchdogFindingDocument } from '../types/alerting.types';
 import { FakeAlertMailer } from './support/fake-alert-mailer';
@@ -105,18 +106,21 @@ describe('AlertDispatcher — dedupe (never more than one email per unique findi
     expect(mailer.immediateSends).toHaveLength(0);
   });
 
-  it('marks the alert email-failed (never reverts to pending, never re-sent) when the send itself throws', async () => {
+  it('marks the alert email-failed and queues one retry when the send itself throws', async () => {
     const store = new FakeAlertStore();
     const mailer = new FakeAlertMailer();
     mailer.failNextImmediateSend = true;
-    const dispatcher = new AlertDispatcher(store, mailer);
+    const outbox = new FakeSendOutbox();
+    const dispatcher = new AlertDispatcher(store, mailer, undefined, undefined, outbox);
 
     await dispatcher.handleFinding(finding({ recommendedAction: 'alert', confidence: 0.9 }));
 
     const [record] = [...store.records.values()];
     expect(record?.status).toBe('email-failed');
 
-    // A retry of the same finding must still never send a second email.
+    expect(outbox.entries).toHaveLength(1);
+
+    // A redelivery of the same finding must not send or queue a second time.
     await dispatcher.handleFinding(finding({ recommendedAction: 'alert', confidence: 0.9 }));
     expect(mailer.immediateSends).toHaveLength(0);
   });

@@ -23,6 +23,7 @@ describe('AuthFailureBurstDetector', () => {
     expect(finding?.severity).toBe('suspicious');
     expect(finding?.kind).toBe('auth-failure-burst');
     expect(finding?.source).toBe('198.51.100.9');
+    expect(finding?.outcome).toBe('refused');
   });
 
   it('does not count failures from different sources together', () => {
@@ -54,6 +55,8 @@ describe('AuthFailureBurstDetector', () => {
     expect(finding).not.toBeNull();
     expect(finding?.severity).toBe('confirmed-threat');
     expect(finding?.kind).toBe('auth-failure-burst-then-success');
+    // A login got through: this must never read as refused.
+    expect(finding?.outcome).toBeUndefined();
   });
 
   it('does not escalate a success with no preceding burst', () => {

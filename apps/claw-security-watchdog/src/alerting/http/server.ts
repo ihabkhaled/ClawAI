@@ -17,7 +17,15 @@ import {
 import { handleExport } from '../../explorer/export.routes';
 import { MongoExplorerReader } from '../../explorer/mongo-explorer';
 import { MongoSearchReader } from '../../explorer/mongo-search';
-import { handleSearchActions, handleSearchAlerts } from '../../explorer/search.routes';
+import {
+  handleAlertDetail,
+  handleSearchActions,
+  handleSearchAlerts,
+} from '../../explorer/search.routes';
+import type { AlertDetailReaderPort } from '../../explorer/alert-detail';
+import { routeDashboard } from '../../dashboard/dashboard.routes';
+import { routeIpIntel } from '../../ip-intel/ip-intel.routes';
+import { routeTriage } from '../../triage/triage.routes';
 import type {
   ExplorerReaderPort,
   ExportReaderPort,
@@ -64,18 +72,30 @@ function sendResult(response: ServerResponse, result: RouteResult): void {
   response.end(String(result.body));
 }
 
+/** Triage, dashboard and address routes: each answers null for a path that is not its own. */
+async function routeFeatureModules(
+  request: IncomingMessage,
+  url: URL,
+): Promise<RouteResult | null> {
+  return (
+    (await routeTriage(request, url)) ??
+    (await routeDashboard(request, url)) ??
+    (await routeIpIntel(request, url))
+  );
+}
+
 async function routeRequest(
   request: IncomingMessage,
   store: WatchdogAlertStorePort,
   reader: WatchdogDashboardReaderPort,
   explorer: ExplorerReaderPort,
-  search: SearchReaderPort & ExportReaderPort,
+  search: SearchReaderPort & ExportReaderPort & AlertDetailReaderPort,
 ): Promise<RouteResult | null> {
   const method = request.method ?? 'GET';
   const url = new URL(request.url ?? '/', 'http://watchdog-alerting.internal');
   const matched = matchWatchdogAlertsRoute(method, url.pathname);
   if (matched === null) {
-    return null;
+    return routeFeatureModules(request, url);
   }
   const authorizationHeader = request.headers.authorization;
   if (matched.kind === 'list') {
@@ -95,6 +115,9 @@ async function routeRequest(
   }
   if (matched.kind === 'alerts-search') {
     return handleSearchAlerts(authorizationHeader, url.searchParams, search);
+  }
+  if (matched.kind === 'alert-detail') {
+    return handleAlertDetail(authorizationHeader, matched.id, search);
   }
   if (matched.kind === 'actions-search') {
     return handleSearchActions(authorizationHeader, url.searchParams, search);
@@ -123,7 +146,7 @@ export async function handleWatchdogAlertingRequest(
   store: WatchdogAlertStorePort = new WatchdogAlertStore(),
   reader: WatchdogDashboardReaderPort = new WatchdogDashboardReader(),
   explorer: ExplorerReaderPort = new MongoExplorerReader(),
-  search: SearchReaderPort & ExportReaderPort = new MongoSearchReader(),
+  search: SearchReaderPort & ExportReaderPort & AlertDetailReaderPort = new MongoSearchReader(),
 ): Promise<boolean> {
   try {
     const result = await routeRequest(request, store, reader, explorer, search);

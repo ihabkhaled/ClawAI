@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
-import { access } from 'node:fs/promises';
+import { access, stat } from 'node:fs/promises';
 
 import { emitWatchdogEvent } from '../../shared/event-bus';
-import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
+import {
+  reportWatcherActive,
+  reportWatcherIdle,
+  type WatcherIdleReason,
+} from '../../self-protection/watcher-reporter';
 import { loadLogWatcherConfig } from './config';
 import { MongoAuthSourceBaselineStore } from './auth-source-baseline';
 import { LogWatcherEngine } from './log-watcher.engine';
@@ -30,36 +34,48 @@ const state: RunningState = {
   readableKinds: new Set(),
 };
 
-type PathState = 'readable' | 'missing' | 'unreadable';
+type PathState = 'readable' | 'missing' | 'unreadable' | 'not-a-file';
 
 async function pathState(filePath: string): Promise<PathState> {
   try {
     // `filePath` comes from this watcher's own config (env-var/fixed log paths), never user input.
     await access(filePath, constants.R_OK);
-    return 'readable';
+    // Docker makes an empty directory when the file it should mount does not exist on the host.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- same configured log path.
+    return (await stat(filePath)).isFile() ? 'readable' : 'not-a-file';
   } catch (error) {
     return isPermissionError(error) ? 'unreadable' : 'missing';
   }
 }
 
-/** Source kinds (app, nginx-access, ...) with no readable file, split by why, and how many files are readable. */
-async function checkLogInputs(sources: readonly (readonly [LogLineSource, string[]])[]): Promise<{
+interface LogInputs {
   missingKinds: LogLineSource[];
   unreadableKinds: LogLineSource[];
+  /** Kinds with a configured path that is a directory (or anything else that is not a file). */
+  notAFileKinds: LogLineSource[];
   readableFiles: number;
-}> {
-  const missingKinds: LogLineSource[] = [];
-  const unreadableKinds: LogLineSource[] = [];
-  const counts = { readableFiles: 0 };
+}
+
+/** Source kinds (app, nginx-access, ...) with no readable file, split by why, and how many files are readable. */
+async function checkLogInputs(
+  sources: readonly (readonly [LogLineSource, string[]])[],
+): Promise<LogInputs> {
+  const inputs: LogInputs = {
+    missingKinds: [],
+    unreadableKinds: [],
+    notAFileKinds: [],
+    readableFiles: 0,
+  };
   for (const [kind, paths] of sources) {
     const states = await Promise.all(paths.map(pathState));
     const readable = states.filter((entry) => entry === 'readable').length;
-    counts.readableFiles += readable;
+    inputs.readableFiles += readable;
+    if (states.includes('not-a-file')) inputs.notAFileKinds.push(kind);
     if (readable > 0) continue;
-    if (states.includes('unreadable')) unreadableKinds.push(kind);
-    else missingKinds.push(kind);
+    if (states.includes('unreadable')) inputs.unreadableKinds.push(kind);
+    else inputs.missingKinds.push(kind);
   }
-  return { missingKinds, unreadableKinds, readableFiles: counts.readableFiles };
+  return inputs;
 }
 
 /**
@@ -80,31 +96,60 @@ function reportLostInputs(lostKinds: readonly LogLineSource[]): void {
   });
 }
 
-/** One heartbeat: active when any log file can be read, otherwise idle naming the missing kinds. */
+/** Why the watcher is not healthy, as `[reason, message]`, or null when it is. */
+function inputProblem(
+  inputs: LogInputs,
+  authConfigured: boolean,
+): [WatcherIdleReason, string] | null {
+  const { missingKinds, unreadableKinds, notAFileKinds, readableFiles } = inputs;
+  if (notAFileKinds.length > 0) {
+    return [
+      `input-unreadable:${notAFileKinds.join(',')}`,
+      'A configured log path is a directory, not a file. Docker creates one when the file to mount is missing on the host: create the file there and recreate the container.',
+    ];
+  }
+  if (unreadableKinds.length > 0) {
+    return [
+      `input-unreadable:${unreadableKinds.join(',')}`,
+      'The log files exist but the watchdog has no permission to read them; check the file permissions and the group the container runs as.',
+    ];
+  }
+  if (readableFiles === 0) {
+    return [
+      `input-missing:${missingKinds.join(',') || 'log-files'}`,
+      'None of the configured log files exist yet, so nothing is read.',
+    ];
+  }
+  // Sign-ins to the server are watched nowhere else.
+  if (authConfigured && missingKinds.includes('os-auth')) {
+    return [
+      'input-missing:os-auth',
+      'The server sign-in log does not exist, so ssh and sudo are not watched.',
+    ];
+  }
+  return null;
+}
+
+/** One heartbeat: active when the logs can be read, otherwise idle naming what is wrong. */
 async function reportLogHealth(
   sources: readonly (readonly [LogLineSource, string[]])[],
 ): Promise<void> {
-  const { missingKinds, unreadableKinds, readableFiles } = await checkLogInputs(sources);
-  const notReadable = new Set<LogLineSource>([...missingKinds, ...unreadableKinds]);
+  const inputs = await checkLogInputs(sources);
+  const { missingKinds, unreadableKinds, notAFileKinds } = inputs;
+  const notReadable = new Set<LogLineSource>([
+    ...missingKinds,
+    ...unreadableKinds,
+    ...notAFileKinds,
+  ]);
   const readableNow = new Set(
     sources.map(([kind]) => kind).filter((kind) => !notReadable.has(kind)),
   );
   reportLostInputs([...state.readableKinds].filter((kind) => !readableNow.has(kind)));
   state.readableKinds = readableNow;
-  if (readableFiles === 0 && unreadableKinds.length > 0) {
-    reportWatcherIdle(
-      'log',
-      `input-unreadable:${unreadableKinds.join(',')}`,
-      'The log files exist but the watchdog has no permission to read them; check the file permissions and the group the container runs as.',
-    );
-    return;
-  }
-  if (readableFiles === 0) {
-    reportWatcherIdle(
-      'log',
-      `input-missing:${missingKinds.join(',') || 'log-files'}`,
-      'None of the configured log files exist yet, so nothing is read.',
-    );
+  const authConfigured = sources.some(([kind, paths]) => kind === 'os-auth' && paths.length > 0);
+  const problem = inputProblem(inputs, authConfigured);
+  if (problem) {
+    reportWatcherIdle('log', ...problem);
     return;
   }
   reportWatcherActive(
@@ -119,8 +164,8 @@ async function reportLogHealth(
  * Starts tailing every configured log file (app, nginx access/error, OS
  * auth) and feeding new lines through the detection engine. Safe to call
  * when some configured paths do not exist yet (a missing file is logged
- * once via the shared logger and otherwise skipped, rather than failing
- * `start()` for every other source).
+ * once via the shared logger and read from its first line when it appears,
+ * rather than failing `start()` for every other source).
  */
 export async function start(): Promise<void> {
   if (state.engine) return; // already running

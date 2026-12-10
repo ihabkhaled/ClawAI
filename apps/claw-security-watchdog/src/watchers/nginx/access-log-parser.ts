@@ -4,18 +4,14 @@ import type { ParsedNginxAccessLine } from './types';
  * Parses the `claw_edge` access log format defined in `infra/nginx/nginx.conf`:
  *
  *   $remote_addr - $remote_user [$time_local] "$request" $status $body_bytes_sent
- *   "$http_referer" "$http_user_agent" crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict
+ *   "$http_referer" "$http_user_agent" ...
  *
- * This is nginx's "combined" format plus two trailing `key=value` fields (absent on
- * `claw_media`/`claw_oauth` lines, which this parser tolerates by making them optional).
- * See `docs/08-runtime-devops/nginx-reference.md`.
+ * Only nginx's "combined" prefix is read here: the traffic checks need none of the trailing
+ * `key=value` fields, so old and new (v2) lines parse alike. Unreadable lines are counted by the log
+ * watcher, which tails the same file. See `docs/08-runtime-devops/nginx-reference.md`.
  */
-// `(?: crawler=\S* verdict=\S*|)` rather than `(?: crawler=... verdict=...)?`: an optional group
-// wrapping its own repeated `\S*` is a nested-repetition ("star height 2") shape that is a real
-// catastrophic-backtracking risk in general, so it is avoided here on principle. An alternation
-// with an empty branch is logically equivalent to `(...)?` without that nesting.
-const ACCESS_LINE_RE =
-  /^(\S+) \S+ \S+ \[([^\]]+)\] "([^"]*)" (\d{3}) (\d+) "([^"]*)" "([^"]*)"(?: crawler=\S* verdict=\S*|)/;
+// `$remote_user` is typed by the sender and may hold spaces and brackets: see the log watcher's parser.
+const ACCESS_LINE_RE = /^(\S+) - [^"]*\[([^[\]"]+)\] "([^"]*)" (\d{3}) (\d+) "([^"]*)" "([^"]*)"/;
 
 const NGINX_MONTHS: Readonly<Record<string, number>> = {
   Jan: 0,

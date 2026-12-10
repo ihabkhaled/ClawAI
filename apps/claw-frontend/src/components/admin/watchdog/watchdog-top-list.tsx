@@ -29,8 +29,10 @@ export function WatchdogTopList({
                 size="sm"
                 dir="auto"
                 onClick={() => onPick(field, item.value)}
-                aria-label={t('adminWatchdog.explorer.insights.filterBy', { value: item.value })}
-                className="touch:min-h-11 h-auto min-w-0 flex-1 justify-start truncate px-1 text-start font-normal"
+                aria-label={t('adminWatchdog.explorer.insights.filterBy', {
+                  value: getWatchdogFacetLabel(t, field, item.value),
+                })}
+                className="touch:min-h-11 h-auto min-h-6 min-w-0 flex-1 justify-start truncate px-1 text-start font-normal"
               >
                 {getWatchdogFacetLabel(t, field, item.value)}
               </Button>

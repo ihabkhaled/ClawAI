@@ -190,6 +190,7 @@ export class MongoExplorerReader implements ExplorerReaderPort {
         source: page ? facetList(page, 'source') : [],
         kind: page ? facetList(page, 'kind') : [],
         verdict: page ? facetList(page, 'verdict') : [],
+        outcome: page ? facetList(page, 'outcome') : [],
       },
     };
   }

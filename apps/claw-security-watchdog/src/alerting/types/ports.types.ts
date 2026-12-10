@@ -1,3 +1,4 @@
+import type { NotifyReport } from '../../notify/notify.types';
 import type {
   WatchdogAlertRecordDocument,
   WatchdogAlertRecordInput,
@@ -25,6 +26,16 @@ export interface WatchdogAlertStorePort {
     maxBatchSize?: number,
   ): Promise<WatchdogAlertRecordDocument[]>;
   markDigestSent(digestBatchId: string, sent?: boolean): Promise<void>;
+  /** Unacknowledged high alerts still waiting for their immediate message, oldest first. */
+  listPendingHigh(limit: number): Promise<WatchdogAlertRecordDocument[]>;
+  /** Keeps a pending alert for the next over-budget summary instead of its own message. */
+  holdForSummary(id: string): Promise<void>;
+  /** Claims every held alert for one summary; finish it with `markDigestSent`. */
+  claimHeldBatch(batchId: string): Promise<WatchdogAlertRecordDocument[]>;
+  /** A pending alert a suppression rule covers: kept on the dashboard, sent nowhere. */
+  markSuppressed(id: string): Promise<void>;
+  /** An event no rule covers joined a suppressed alert: it may be sent again. */
+  releaseSuppressed(id: string): Promise<void>;
   /** Auto-closes unacknowledged 'monitoring-gap' alerts last seen before `olderThan`. */
   resolveStaleMonitoringGaps(olderThan: Date): Promise<number>;
   /** Corrects an alert claimed as 'emailed' when the send was skipped or failed. */
@@ -37,6 +48,7 @@ export interface WatchdogAlertStorePort {
 export interface WatchdogAlertMailerPort {
   sendImmediateAlert(alert: WatchdogAlertSummary): Promise<boolean>;
   sendDigest(alerts: readonly WatchdogAlertSummary[]): Promise<boolean>;
+  sendReport(report: NotifyReport): Promise<boolean>;
 }
 
 /** One watcher domain's last recorded event. `lastSeenAt: null` means the domain never reported. */

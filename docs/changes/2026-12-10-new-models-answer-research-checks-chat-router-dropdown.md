@@ -53,8 +53,8 @@
 Picking a gpt-6 model is answered by that model. Long chats get a full answer. A yes/no check is answered at once. Every
 connected model that can do a helper job can be picked for it.
 
-Not fixed: gpt-5.6 and gpt-6 turns that carry tools (plugins, media tools) still fall back; they need OpenAI's
-Responses API.
+Not fixed by this change: gpt-5.6 and gpt-6 turns that carry tools (plugins, media tools) fell back. Fixed the same
+day by [the Responses API change](2026-12-10-gpt6-tool-turns-use-responses-api.md).
 
 ## Why
 

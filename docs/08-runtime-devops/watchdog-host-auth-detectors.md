@@ -1,5 +1,7 @@
 # Watchdog host-auth detectors
 
+What this is for: what the watchdog reports from the host login log. For developers and the operator.
+
 The log watcher reads the host `auth.log` (mounted read-only as `/var/log/host-auth.log`,
 `WATCHDOG_OS_AUTH_LOG_PATHS`). Besides the auth-failure burst, it now detects the events below.
 Code: `apps/claw-security-watchdog/src/watchers/log/detectors/host-auth.detector.ts`, parser
@@ -48,8 +50,11 @@ non-allowed users alert regardless. After that a new source alerts once and is t
 ## Explorer severity
 
 The explorer shows `critical` only for a confirmed-threat whose kind is in `CRITICAL_THREAT_KINDS`
-(`src/explorer/severity.constants.ts`). `auth-compromise-ssh-root`, `auth-compromise-ssh-user` and
-`auth-sudoers-edit` must be added there, otherwise they show as high.
+(`src/explorer/severity.constants.ts`). `auth-compromise-ssh-root`, `auth-compromise-ssh-user` and `auth-sudoers-edit`
+are in that list.
+
+An ssh failed-login burst (`auth-failure-burst`) carries outcome `refused`; a login that worked after such a burst
+(`credential-attack-succeeded`) carries `served`. See [outcome coverage](../04-backend/watchdog-outcome-coverage.md).
 
 ## Forged sudo lines (2026-12-06)
 

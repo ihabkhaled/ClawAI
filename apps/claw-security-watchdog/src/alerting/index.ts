@@ -1,3 +1,6 @@
+import { MongoNotifyStore } from '../notify/mongo-notify-store';
+import { WatchdogNotifier } from '../notify/notifier';
+import { NotifyScheduler } from '../notify/notify-scheduler';
 import { logger } from '../shared/logger';
 import { AlertDispatcher } from './alert-dispatcher';
 import { getAlertBacklogRetentionDays, getAlertingHttpPort } from './config';
@@ -49,7 +52,8 @@ export async function start(options: AlertingStartOptions = {}): Promise<void> {
   const store = new WatchdogAlertStore();
   await store.ensureIndexes();
 
-  const dispatcher = new AlertDispatcher(store);
+  const notifier = new WatchdogNotifier();
+  const dispatcher = new AlertDispatcher(store, notifier);
   const findingsWatcher = new WatchdogFindingsWatcher((finding) =>
     dispatcher.handleFinding(finding),
   );
@@ -62,12 +66,14 @@ export async function start(options: AlertingStartOptions = {}): Promise<void> {
     getAlertBacklogRetentionDays(),
   );
   await eventsPoller.start();
+  dispatcher.startPendingSweep();
   // After the backlog pass, so stale historic gap alerts it just created close right away.
   const resolutionSweeper = new AlertResolutionSweeper(store);
   await resolutionSweeper.start();
 
-  const digestScheduler = new DigestScheduler(store);
-  digestScheduler.start();
+  const notifyStore = new MongoNotifyStore();
+  new DigestScheduler(store, notifier, notifyStore).start();
+  new NotifyScheduler(notifyStore, notifier).start();
 
   if (startHttpServer) {
     await startWatchdogAlertingServer(getAlertingHttpPort());

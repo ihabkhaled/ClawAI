@@ -31,6 +31,16 @@ describe('middleware X-Robots-Tag enforcement', () => {
     }
   });
 
+  it('runs on a watchdog address page although an IP address has dots', () => {
+    for (const ip of ['192.0.2.50', '2001%3Adb8%3A%3A7']) {
+      for (const prefix of ['/en', '/ar', '']) {
+        const url = `https://claw.example${prefix}/admin/security/watchdog/addresses/${ip}`;
+
+        expect(unstable_doesMiddlewareMatch({ config, nextConfig: {}, url })).toBe(true);
+      }
+    }
+  });
+
   it('does not tag the public homepage as noindex', () => {
     const response = middleware(buildRequest('/en'));
     expect(response.headers.get('X-Robots-Tag')).toBeNull();

@@ -68,7 +68,12 @@ function adminToken(): string {
       sessionId: 'session-1',
     },
     JWT_SECRET,
-    { algorithm: JWT_ALGORITHM, audience: USER_JWT_AUDIENCE, issuer: USER_JWT_ISSUER },
+    {
+      algorithm: JWT_ALGORITHM,
+      audience: USER_JWT_AUDIENCE,
+      issuer: USER_JWT_ISSUER,
+      expiresIn: '1h',
+    },
   );
 }
 
@@ -86,7 +91,8 @@ beforeAll(async () => {
     throw new Error('expected an ephemeral TCP address');
   }
   baseUrl = `http://127.0.0.1:${address.port}`;
-});
+  // The first import compiles the whole service: over 10s on a busy machine.
+}, 60_000);
 
 afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -210,5 +216,36 @@ describe('the combined watchdog HTTP server', () => {
     expect(response.status).toBe(404);
     const body = (await response.json()) as { errorCode: string };
     expect(body.errorCode).toBe('NOT_FOUND');
+  });
+
+  it.each(['//[', '//a:b', 'http://[', '//%'])(
+    'answers 400 to the unparseable request target %s instead of leaving it open',
+    async (target) => {
+      const { port } = new URL(baseUrl);
+      const status = await new Promise<number>((resolve, reject) => {
+        const request = httpRequest(
+          { host: '127.0.0.1', port, path: target, timeout: 2000 },
+          (response) => {
+            response.resume();
+            resolve(response.statusCode ?? 0);
+          },
+        );
+        request.on('timeout', () => request.destroy(new Error('no answer')));
+        request.on('error', reject);
+        request.end();
+      });
+      expect(status).toBe(400);
+    },
+  );
+
+  it('throttles the heartbeat by socket address, so a new X-Forwarded-For does not reset it', async () => {
+    const statuses: number[] = [];
+    for (let index = 0; index < 35; index += 1) {
+      const response = await fetch(`${baseUrl}/health/heartbeat`, {
+        headers: { 'x-forwarded-for': `192.0.2.${index}` },
+      });
+      statuses.push(response.status);
+    }
+    expect(statuses.at(-1)).toBe(429);
   });
 });

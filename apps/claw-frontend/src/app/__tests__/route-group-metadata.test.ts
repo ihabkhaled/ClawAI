@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 // (portal)/layout.tsx transitively imports the full portal shell (sidebar,
 // topbar, every hook), which is expensive to compile on first import —
 // generous timeouts here are about cold-compile cost, not slow logic.
-const DYNAMIC_IMPORT_TIMEOUT_MS = 20_000;
+const DYNAMIC_IMPORT_TIMEOUT_MS = 60_000;
 
 describe('private route group metadata', () => {
   it(

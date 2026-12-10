@@ -5,11 +5,9 @@ traffic, nginx, containers, MCP, the Postgres/Redis/Mongo databases, TLS certs a
 vulnerabilities; runs AI models to analyze and safely verify suspicious events; and alerts an
 admin through the dashboard and email.
 
-This workspace is the **shared skeleton only** — the event bus, the Mongo connection, the
-auto-action safety flag and the entrypoint that starts every watcher. It implements no watcher
-logic itself. Each subsystem (log watching, network, nginx, containers, MCP, the three database
-watchers, cert expiry, vulnerability scanning, the dashboard/email alerting) is a separate, parallel
-piece of work that lands as its own directory under `src/watchers/`.
+It holds the shared skeleton (event bus, Mongo connection, auto-action flag, entrypoint), the watchers under
+`src/watchers/<domain>/`, and the jobs around them: alerting, triage, dashboard, address profile, self-test and
+retention. All documents: [service guide](../../docs/04-backend/service-guide-security-watchdog.md#watchdog-documents).
 
 ## How it runs
 
@@ -32,18 +30,42 @@ why, and why auto-action defaults to off.
 
 ## Environment variables
 
-| Variable                         | Required          | Purpose                                                                                                                                                                                                                                                                                                                                        |
-| -------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `WATCHDOG_MONGO_URI`             | Yes               | Full connection string to this service's own Mongo deployment, including the password from `WATCHDOG_MONGO_PASSWORD`. Never shared with another service. Read lazily — the process boots even if Mongo is briefly unreachable; `getMongoClient()` retries on the next call instead of caching a failed connection.                             |
-| `WATCHDOG_MONGO_PASSWORD`        | Yes (infra)       | The password baked into `WATCHDOG_MONGO_URI` for this service's dedicated Mongo container. Generated once by the installer, never rotated by editing `.env` (it would orphan nothing stored, but any client caching the old URI would fail).                                                                                                   |
-| `WATCHDOG_MONGO_DB`              | No                | Overrides the database name. Defaults to `claw_security_watchdog`.                                                                                                                                                                                                                                                                             |
-| `WATCHDOG_AUTO_ACTION_ENABLED`   | No                | Must be the literal string `true` to turn on. Defaults to `false` — see "Auto-action safety default" below.                                                                                                                                                                                                                                    |
-| `WATCHDOG_LOG_LEVEL`             | No                | `pino` log level. Defaults to `info`.                                                                                                                                                                                                                                                                                                          |
-| `WATCHDOG_RETENTION_DAYS`        | No                | How old (days) a `watchdog_events`/`watchdog_findings`/`watchdog_actions` record must be before the retention job archives and deletes it. Defaults to `90`. See "Retention" below.                                                                                                                                                            |
-| `WATCHDOG_RETENTION_BATCH_SIZE`  | No                | Max records archived and deleted per batch per pass. Defaults to `500`.                                                                                                                                                                                                                                                                        |
-| `WATCHDOG_RETENTION_INTERVAL_MS` | No                | How often the retention job runs a full pass. Defaults to `86400000` (24h).                                                                                                                                                                                                                                                                    |
-| `WATCHDOG_OFFSITE_ARCHIVE_PATH`  | Yes in production | Base path the default offsite archiver writes under. Defaults to a local path — **not an offsite copy on its own**, see "Retention" below.                                                                                                                                                                                                     |
-| `WATCHDOG_ALERTING_HTTP_PORT`    | No                | Port for this service's one combined HTTP server (`src/http/server.ts`) — self-protection's heartbeat, alerting's admin routes and admin-settings' admin routes are all mounted on it. Named for alerting, which picked it first; reused as the single port for the whole server rather than adding a second port env var. Defaults to `4100`. |
+| Variable                           | Required          | Purpose                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `WATCHDOG_MONGO_URI`               | Yes               | Full connection string to this service's own Mongo deployment, including the password from `WATCHDOG_MONGO_PASSWORD`. Never shared with another service. Read lazily — the process boots even if Mongo is briefly unreachable; `getMongoClient()` retries on the next call instead of caching a failed connection.                             |
+| `WATCHDOG_MONGO_PASSWORD`          | Yes (infra)       | The password baked into `WATCHDOG_MONGO_URI` for this service's dedicated Mongo container. Generated once by the installer, never rotated by editing `.env` (it would orphan nothing stored, but any client caching the old URI would fail).                                                                                                   |
+| `WATCHDOG_MONGO_DB`                | No                | Overrides the database name. Defaults to `claw_security_watchdog`.                                                                                                                                                                                                                                                                             |
+| `WATCHDOG_AUTO_ACTION_ENABLED`     | No                | Must be the literal string `true` to turn on. Defaults to `false` — see "Auto-action safety default" below.                                                                                                                                                                                                                                    |
+| `WATCHDOG_LOG_LEVEL`               | No                | `pino` log level. Defaults to `info`.                                                                                                                                                                                                                                                                                                          |
+| `WATCHDOG_RETENTION_DAYS`          | No                | How old (days) a `watchdog_events`/`watchdog_findings`/`watchdog_actions` record must be before the retention job archives and deletes it. Defaults to `90`. See "Retention" below.                                                                                                                                                            |
+| `WATCHDOG_RETENTION_BATCH_SIZE`    | No                | Max records archived and deleted per batch per pass. Defaults to `500`.                                                                                                                                                                                                                                                                        |
+| `WATCHDOG_RETENTION_INTERVAL_MS`   | No                | How often the retention job runs a full pass. Defaults to `86400000` (24h).                                                                                                                                                                                                                                                                    |
+| `WATCHDOG_OFFSITE_ARCHIVE_PATH`    | Yes in production | Base path the default offsite archiver writes under. Defaults to a local path — **not an offsite copy on its own**, see "Retention" below.                                                                                                                                                                                                     |
+| `WATCHDOG_ALERTING_HTTP_PORT`      | No                | Port for this service's one combined HTTP server (`src/http/server.ts`) — self-protection's heartbeat, alerting's admin routes and admin-settings' admin routes are all mounted on it. Named for alerting, which picked it first; reused as the single port for the whole server rather than adding a second port env var. Defaults to `4100`. |
+| `WATCHDOG_CAMPAIGN_WINDOW_MINUTES` | No                | How long a scan may stay quiet and still count as the same campaign. 1 to 1440, defaults to `10`; anything else means `10`.                                                                                                                                                                                                                    |
+
+Added with attack outcomes, triage and the dashboard (all optional):
+
+| Variable                          | Default              | Purpose                                                         |
+| --------------------------------- | -------------------- | --------------------------------------------------------------- |
+| `WATCHDOG_WEBHOOK_URL`            | unset                | Also send every message to this public https address            |
+| `WATCHDOG_WEBHOOK_SECRET`         | unset                | Signs the webhook (HMAC-SHA256)                                 |
+| `WATCHDOG_QUIET_HOURS_UTC`        | unset                | Such as `22-07`: holds the digest and weekly report             |
+| `WATCHDOG_RENOTIFY_AFTER_MINUTES` | `60`                 | One reminder for an unread high alert; `0` is off               |
+| `WATCHDOG_SELF_TEST_URL`          | unset                | Edge address for the self-test (prod compose: `https://nginx`)  |
+| `WATCHDOG_SELF_TEST_INTERVAL_MS`  | `3600000`            | How often it runs, at least `60000`                             |
+| `WATCHDOG_IP_DATABASE_FILE`       | unset                | Offline address ranges file                                     |
+| `WATCHDOG_TOR_EXIT_FILE`          | unset                | Tor exit addresses file                                         |
+| `WATCHDOG_PATH_SWEEP_THRESHOLD`   | `20`                 | `path-sweep`: distinct paths from one address                   |
+| `WATCHDOG_PATH_SWEEP_WINDOW_MS`   | `300000`             | `path-sweep`: window                                            |
+| `WATCHDOG_SLOW_SCAN_THRESHOLD`    | `5`                  | `slow-scan`: count                                              |
+| `WATCHDOG_SLOW_SCAN_WINDOW_MS`    | `86400000`           | `slow-scan`: window                                             |
+| `WATCHDOG_SLOW_SCAN_MIN_SPAN_MS`  | `3600000`            | `slow-scan`: must be spread over at least this                  |
+| `WATCHDOG_ATTACK_MEMORY_MS`       | `900000`             | How long an attack is remembered for the "success after" checks |
+| `WATCHDOG_LARGE_RESPONSE_BYTES`   | `1048576`            | `large-response-after-attack`: size                             |
+| `WATCHDOG_LOGIN_PATHS`            | `/api/v1/auth/login` | Paths a `POST` signs in on, comma separated                     |
+
+Every other variable (per watcher): [tuning guide](../../docs/08-runtime-devops/watchdog-tuning-guide.md).
 
 No port is published to the host or the public network: this service's own Mongo and its one
 combined HTTP server (`WATCHDOG_ALERTING_HTTP_PORT`) both bind only on the internal docker
@@ -54,15 +76,29 @@ network, per the comment in `Dockerfile`.
 `src/main.ts` is the one process boot: alongside the existing `src/watchers/<domain>/` auto-
 discovery loop (unchanged — still a plain `readdir` over `src/watchers/`, never edited when a
 watcher is added or removed), it now also starts this service's cross-cutting, non-watcher jobs
-directly, each independently so one failing never stops another: `retention/index.ts#start()`
-(the 90-day retention scheduler), `alerting/index.ts#start({ startHttpServer: false })` (the
-findings watcher and digest scheduler, with its own standalone HTTP listener turned off), and
-`http/server.ts#startWatchdogHttpServer()` — the one real `node:http` server for the whole
-service. That combined server mounts, in order, `GET /health/heartbeat` (self-protection),
-`/api/admin/watchdog/alerts*` (alerting, via the same `handleWatchdogAlertingRequest` dispatcher
-its own standalone server uses) and `/watchdog/admin/*` (admin-settings' existing route table,
-unchanged). All three previously had mountable HTTP handling that nothing bound to a socket;
-now exactly one socket, on `WATCHDOG_ALERTING_HTTP_PORT`, serves all three.
+directly, each independently so one failing never stops another: retention, the self-test, alerting (with its own
+listener turned off) and `http/server.ts#startWatchdogHttpServer()`, the one `node:http` server on
+`WATCHDOG_ALERTING_HTTP_PORT`. It serves `GET /api/v1/health`, `GET /health/heartbeat`, the admin API under
+`/api/admin/watchdog/` (alerts, triage, suppressions, events, heartbeats, insights, actions, export, dashboard,
+addresses: [explorer API](../../docs/04-backend/watchdog-explorer-api.md)) and `/watchdog/admin/*` (settings). nginx
+routes only the admin API.
+
+## Did the attack work? (outcome, alerts, guidance)
+
+Every web-request finding records what the server answered: `refused-at-edge`, `rate-limited`, `refused`, `not-found`,
+`redirected`, `served`, `server-error` or `unknown`. `unknown` is never treated as safe. A path-traversal or system-file request
+that was served is an incident (`attack-served`) and mails at once. A refused one is low.
+
+- Alerts: a served request and a refused one are never the same alert. Each alert keeps a count per outcome.
+- One alert in full: `GET /api/admin/watchdog/alerts/:id` returns the request, the guidance for its kind and what else that
+  address did.
+- Guidance: one catalog (`src/catalog/`) feeds the dashboard, the email and the
+  [detector catalog](../../docs/04-backend/watchdog-detector-catalog.md).
+- One attack run is shown as one campaign; scans refused at the edge are grouped as background noise and never auto-closed.
+- Limit: request bodies are not logged, so an attack inside a POST body is not seen.
+
+Rules and reasons: [ADR-278](../../docs/13-adr/adr-278-watchdog-attack-outcome-and-grouping.md). API:
+[explorer API](../../docs/04-backend/watchdog-explorer-api.md).
 
 ## Auto-action safety default
 
@@ -97,10 +133,8 @@ and [`docs/11-runbooks/runbook-security-watchdog-setup.md`](../../docs/11-runboo
 for the exact steps, and [ADR-274](../../docs/13-adr/adr-274-security-watchdog-service-exists.md)
 for why it is built this way.
 
-Retention is not a `src/watchers/<domain>` directory — it prunes all three collections at once, it
-is not a per-domain watcher — so `main.ts`'s glob-and-start loader does not pick it up. Call
-`start()` from `src/retention/index.ts` from wherever the top-level bootstrap starts this service's
-other cross-cutting background jobs (self-protection, auto-action).
+Retention is not a `src/watchers/<domain>` directory (it prunes all three collections at once), so `src/main.ts` starts
+it by name.
 
 ## Adding a new watcher
 

@@ -127,6 +127,13 @@
 
 ---
 
+## Security Watchdog
+
+Start at the [service guide](04-backend/service-guide-security-watchdog.md#watchdog-documents), which lists every
+watchdog document. Operators start at the [dashboard guide](05-frontend/watchdog-dashboard-guide.md).
+
+---
+
 ## Current Platform Additions
 
 These docs now reflect the latest additions to the active platform surface:

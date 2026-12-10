@@ -37,7 +37,7 @@ once.
 
 - Fewer alerts. Old noisy alerts stay until acknowledged.
 - The egress allow-list must change together with the code that calls a new host.
-- A real user who mistypes a password five times and then signs in raises `credential-attack-succeeded`; accepted, because a missed
-  guess-then-success is worse.
+- A real user who mistypes a password five times and then signs in raised `credential-attack-succeeded`. Amended 2026-12-10: the
+  threshold is 10, because five typos or five people behind one office address were reported as critical.
 - Search is substring matching over indexed Mongo collections, not Elasticsearch (ADR-276 point 6 still holds).
 - The new admin routes are listed in the anchored nginx location; a new route needs a line there.

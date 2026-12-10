@@ -1,3 +1,4 @@
+import { NO_CONTENT_OUTCOMES } from '../outcome/attack-outcome.constants';
 import {
   CRITICAL_THREAT_KINDS,
   DISK_HIGH_PERCENT,
@@ -12,6 +13,7 @@ import {
   HOST_LEVELS,
   LOW_SUSPICIOUS_KINDS,
   MEDIUM_GAP_KINDS,
+  OUTCOME_GRADED_KINDS,
   SEVERITY_RANK,
   TAMPER_SOURCE,
   type SeverityClass,
@@ -83,6 +85,16 @@ export function buildSeverityClassExpression(): MongoExpression {
           ),
         ),
         branch(kindIn(MEDIUM_GAP_KINDS), 'medium'),
+        branch(
+          {
+            $and: [
+              SUSPICIOUS,
+              kindIn(OUTCOME_GRADED_KINDS),
+              { $in: [{ $ifNull: ['$rawEvidence.outcome', ''] }, [...NO_CONTENT_OUTCOMES]] },
+            ],
+          },
+          'low',
+        ),
         branch({ $and: [SUSPICIOUS, { $not: [kindIn(LOW_SUSPICIOUS_KINDS)] }] }, 'medium'),
       ],
       default: 'low',

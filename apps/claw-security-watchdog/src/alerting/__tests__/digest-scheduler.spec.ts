@@ -3,6 +3,8 @@ import { DigestScheduler } from '../digest-scheduler';
 import type { WatchdogAlertRecordInput } from '../types/alerting.types';
 import { FakeAlertMailer } from './support/fake-alert-mailer';
 import { FakeAlertStore } from './support/fake-alert-store';
+import { FakeNotifyStore } from '../../notify/__tests__/support/fake-notify-store';
+import { FakeSendOutbox } from '../../notify/__tests__/support/fake-send-outbox';
 
 function lowSeverityInput(findingId: string): WatchdogAlertRecordInput {
   return {
@@ -22,7 +24,7 @@ describe('DigestScheduler — batches low-severity findings into one periodic em
   it('does nothing when there is no pending low-severity alert', async () => {
     const store = new FakeAlertStore();
     const mailer = new FakeAlertMailer();
-    const scheduler = new DigestScheduler(store, mailer);
+    const scheduler = new DigestScheduler(store, mailer, new FakeNotifyStore());
 
     const count = await scheduler.runOnce();
 
@@ -33,7 +35,7 @@ describe('DigestScheduler — batches low-severity findings into one periodic em
   it('sends exactly ONE email covering every pending low-severity alert', async () => {
     const store = new FakeAlertStore();
     const mailer = new FakeAlertMailer();
-    const scheduler = new DigestScheduler(store, mailer);
+    const scheduler = new DigestScheduler(store, mailer, new FakeNotifyStore());
 
     await store.createIfNew(lowSeverityInput('f1'));
     await store.createIfNew(lowSeverityInput('f2'));
@@ -49,7 +51,7 @@ describe('DigestScheduler — batches low-severity findings into one periodic em
   it('never includes a HIGH severity alert in the digest', async () => {
     const store = new FakeAlertStore();
     const mailer = new FakeAlertMailer();
-    const scheduler = new DigestScheduler(store, mailer);
+    const scheduler = new DigestScheduler(store, mailer, new FakeNotifyStore());
 
     await store.createIfNew(lowSeverityInput('low-1'));
     await store.createIfNew({ ...lowSeverityInput('high-1'), severity: 'high' });
@@ -63,7 +65,7 @@ describe('DigestScheduler — batches low-severity findings into one periodic em
   it('marks every alert in the batch as digested after a successful send', async () => {
     const store = new FakeAlertStore();
     const mailer = new FakeAlertMailer();
-    const scheduler = new DigestScheduler(store, mailer);
+    const scheduler = new DigestScheduler(store, mailer, new FakeNotifyStore());
 
     await store.createIfNew(lowSeverityInput('f1'));
     await scheduler.runOnce();
@@ -75,7 +77,7 @@ describe('DigestScheduler — batches low-severity findings into one periodic em
   it('a second run never re-sends alerts already digested by the first run', async () => {
     const store = new FakeAlertStore();
     const mailer = new FakeAlertMailer();
-    const scheduler = new DigestScheduler(store, mailer);
+    const scheduler = new DigestScheduler(store, mailer, new FakeNotifyStore());
 
     await store.createIfNew(lowSeverityInput('f1'));
     await scheduler.runOnce();
@@ -85,20 +87,44 @@ describe('DigestScheduler — batches low-severity findings into one periodic em
     expect(mailer.digestSends).toHaveLength(1);
   });
 
-  it('leaves the batch in digesting (never reverted) when the digest send throws, and does not retry it', async () => {
+  it('queues a retry when the send throws, and never claims the batch a second time', async () => {
     const store = new FakeAlertStore();
     const mailer = new FakeAlertMailer();
     mailer.failNextDigestSend = true;
-    const scheduler = new DigestScheduler(store, mailer);
+    const outbox = new FakeSendOutbox();
+    const scheduler = new DigestScheduler(store, mailer, new FakeNotifyStore(), outbox);
 
     await store.createIfNew(lowSeverityInput('f1'));
+    await scheduler.runOnce();
 
-    await expect(scheduler.runOnce()).rejects.toThrow('simulated SMTP failure');
+    expect([...store.records.values()][0]?.status).toBe('digesting');
+    expect(outbox.entries[0]?.message.type).toBe('digest');
+    expect(await scheduler.runOnce()).toBe(0);
+  });
 
-    const [record] = [...store.records.values()];
-    expect(record?.status).toBe('digesting');
+  it('does not leave the batch digesting when it cannot be kept for a retry', async () => {
+    const store = new FakeAlertStore();
+    const mailer = new FakeAlertMailer();
+    mailer.failNextDigestSend = true;
+    const outbox = new FakeSendOutbox();
+    outbox.down = true;
 
-    const secondRunCount = await scheduler.runOnce();
-    expect(secondRunCount).toBe(0); // still 'digesting', not 'pending' — never swept into a second batch
+    await store.createIfNew(lowSeverityInput('f1'));
+    await new DigestScheduler(store, mailer, new FakeNotifyStore(), outbox).runOnce();
+
+    expect([...store.records.values()][0]?.status).toBe('stored');
+  });
+
+  it('counts the totals over the same period it names: since the last digest', async () => {
+    const store = new FakeAlertStore();
+    const notify = new FakeNotifyStore();
+    const last = new Date('2026-12-08T12:00:00Z');
+    const now = new Date('2026-12-10T12:00:00Z');
+    notify.clocks.set('digest', last);
+    await store.createIfNew(lowSeverityInput('f1'));
+
+    await new DigestScheduler(store, new FakeAlertMailer(), notify, new FakeSendOutbox()).tick(now);
+
+    expect(notify.periods).toEqual([{ from: last, to: now }]);
   });
 });

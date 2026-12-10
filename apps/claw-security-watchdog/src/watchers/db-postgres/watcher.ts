@@ -224,6 +224,7 @@ export class DbPostgresWatcher {
         } (${updated.length} in ${thresholds.windowMs}ms)`,
         rawEvidence: {
           kind: 'repeated-auth-failure',
+          outcome: 'refused',
           database: failure.database,
           username: failure.username,
           remoteAddress: failure.remoteAddress,

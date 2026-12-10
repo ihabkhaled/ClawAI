@@ -3,6 +3,7 @@ import {
   WATCHDOG_ALERT_BACKLOG_RETENTION_DAYS_DEFAULT,
   WATCHDOG_ALERT_DIGEST_INTERVAL_MS_DEFAULT,
   WATCHDOG_ALERTING_HTTP_PORT_DEFAULT,
+  WATCHDOG_DASHBOARD_ALERTS_PATH,
 } from './constants/alerting.constants';
 
 /**
@@ -17,7 +18,21 @@ export interface WatchdogAlertEmailConfig {
   to: string;
 }
 
-/** Reads `WATCHDOG_ALERT_DIGEST_INTERVAL_MS`, falling back to the default (1 hour) on anything
+export interface WatchdogWebhookConfig {
+  url: string;
+  secret: string | null;
+}
+
+/** UTC hours; `start` is inside the quiet window, `end` is not. The window may cross midnight. */
+export interface QuietHours {
+  start: number;
+  end: number;
+}
+
+const RENOTIFY_AFTER_MINUTES_DEFAULT = 60;
+const QUIET_HOURS_FORMAT = /^(\d{1,2})-(\d{1,2})$/;
+
+/** Reads `WATCHDOG_ALERT_DIGEST_INTERVAL_MS`, falling back to the default (1 day) on anything
  *  missing, non-numeric or non-positive. */
 export function getDigestIntervalMs(): number {
   const raw = process.env['WATCHDOG_ALERT_DIGEST_INTERVAL_MS'];
@@ -76,6 +91,40 @@ export function getContactEmailConfig(): WatchdogAlertEmailConfig | null {
     from: env['CONTACT_EMAIL_FROM'],
     to: env['CONTACT_EMAIL_TO'],
   };
+}
+
+/** The admin page every notification links to. */
+export function getDashboardUrl(): string {
+  return new URL(WATCHDOG_DASHBOARD_ALERTS_PATH, getPublicSiteUrl()).toString();
+}
+
+/** `WATCHDOG_WEBHOOK_URL` and `WATCHDOG_WEBHOOK_SECRET`. Null when no URL is set: the channel is off.
+ *  The URL is validated when it is used (https and a public address only). */
+export function getWebhookConfig(): WatchdogWebhookConfig | null {
+  const url = process.env['WATCHDOG_WEBHOOK_URL']?.trim() ?? '';
+  if (url === '') {
+    return null;
+  }
+  const secret = process.env['WATCHDOG_WEBHOOK_SECRET']?.trim() ?? '';
+  return { url, secret: secret === '' ? null : secret };
+}
+
+/** `WATCHDOG_QUIET_HOURS_UTC`, for example `22-07`. Unset or unreadable means no quiet hours. */
+export function getQuietHours(): QuietHours | null {
+  const match = QUIET_HOURS_FORMAT.exec(process.env['WATCHDOG_QUIET_HOURS_UTC']?.trim() ?? '');
+  if (match === null) {
+    return null;
+  }
+  const start = Number(match[1]);
+  const end = Number(match[2]);
+  return start < 24 && end < 24 && start !== end ? { start, end } : null;
+}
+
+/** `WATCHDOG_RENOTIFY_AFTER_MINUTES`: remind once about an unacknowledged high alert. 0 turns it off. */
+export function getRenotifyAfterMinutes(): number {
+  const raw = process.env['WATCHDOG_RENOTIFY_AFTER_MINUTES'];
+  const parsed = raw === undefined || raw.trim() === '' ? Number.NaN : Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : RENOTIFY_AFTER_MINUTES_DEFAULT;
 }
 
 /** auth-service's base URL, without a trailing slash. Shared platform-wide var; null when unset. */

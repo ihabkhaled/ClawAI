@@ -15,7 +15,8 @@ export function WatchdogFacetFilter({
 }: WatchdogFacetFilterProps): ReactElement {
   const title = t(WATCHDOG_FACET_LABEL_KEYS[field]);
   const options = [
-    ...values,
+    // A blank value (old events with no kind) cannot be filtered on: ticking it did nothing.
+    ...values.filter((entry) => entry.value !== ''),
     ...selected
       .filter((value) => !values.some((entry) => entry.value === value))
       .map((value) => ({ value, count: 0 })),
@@ -45,6 +46,7 @@ export function WatchdogFacetFilter({
             <li key={option.value} className="flex items-center gap-2 text-sm">
               <Checkbox
                 id={id}
+                className="h-6 w-6"
                 checked={selected.includes(option.value)}
                 onCheckedChange={() => onToggle(field, option.value)}
               />

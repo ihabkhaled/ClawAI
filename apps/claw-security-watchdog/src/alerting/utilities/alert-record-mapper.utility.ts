@@ -3,7 +3,14 @@ import {
   WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX,
   WATCHDOG_MONITORING_GAP_KINDS,
 } from '../constants/alerting.constants';
+import { toCampaignStart, toPublicCampaign } from '../../campaign/campaign';
+import { toEvidenceView } from '../../explorer/alert-detail';
 import { effectiveKind } from '../../explorer/classify-verdict';
+import {
+  isAttackOutcome,
+  outcomeClassOf,
+  type AttackOutcome,
+} from '../../outcome/attack-outcome.constants';
 import { classifyAlertSeverity, isQualifyingAction } from './alert-severity.utility';
 import type {
   AlertCategory,
@@ -55,10 +62,32 @@ export function toAlertRecordInput(
   };
 }
 
-/** One key per (domain, source, summary): identical events collapse onto one alert. */
+export function eventOutcome(event: WatchdogEvent): AttackOutcome | null {
+  const value = event.rawEvidence['outcome'];
+  return isAttackOutcome(value) ? value : null;
+}
+
+/**
+ * What makes two events the same thing. For a request: its kind, method, path, outcome CLASS and
+ * whether it is a confirmed threat, so
+ * the size or status inside the summary does not split it and a served request never joins a refused
+ * one. For everything else: the summary.
+ */
+function eventIdentity(event: WatchdogEvent): string[] {
+  const outcome = eventOutcome(event);
+  const evidence = event.rawEvidence['evidence'];
+  if (outcome === null || typeof evidence !== 'object' || evidence === null) return [event.summary];
+  const { method, path } = evidence as { method?: unknown; path?: unknown };
+  if (typeof method !== 'string' || typeof path !== 'string') return [event.summary];
+  const identity = [effectiveKind(event.rawEvidence), outcomeClassOf(outcome), method, path];
+  // The same request can be judged worse (a second signature in a header): that one must still email.
+  return event.severity === 'confirmed-threat' ? [...identity, event.severity] : identity;
+}
+
+/** One key per (domain, source, identity): identical events collapse onto one alert. */
 export function eventDedupeKey(event: WatchdogEvent): string {
   return createHash('sha256')
-    .update(JSON.stringify([event.domain, event.source, event.summary]))
+    .update(JSON.stringify([event.domain, event.source, ...eventIdentity(event)]))
     .digest('hex');
 }
 
@@ -75,7 +104,8 @@ export function classifyEventCategory(event: WatchdogEvent): AlertCategory {
 
 /**
  * Builds the alert input for one event, or null for 'info' / an unparseable timestamp.
- * confirmed-threat is HIGH (immediate email), suspicious is LOW (digest).
+ * confirmed-threat is HIGH (immediate email), suspicious is LOW (digest). A suspicious request that
+ * got no content also carries a campaign, so one attack run becomes one alert.
  */
 export function toEventAlertInput(event: WatchdogEvent): WatchdogAlertRecordInput | null {
   if (event.severity === 'info') {
@@ -88,9 +118,17 @@ export function toEventAlertInput(event: WatchdogEvent): WatchdogAlertRecordInpu
   const confirmed = event.severity === 'confirmed-threat';
   const dedupeKey = eventDedupeKey(event);
   const kind = effectiveKind(event.rawEvidence);
+  const outcome = eventOutcome(event);
+  const campaignStart = toCampaignStart(event, kind, outcome, seenAt);
+  const evidence = toEvidenceView(event.rawEvidence);
+  // A campaign is found by family, address, path and time, so its id only has to be unique.
+  const findingKey = campaignStart === null ? dedupeKey : `${dedupeKey}:${event.id}`;
   return {
+    ...campaignStart,
     ...(kind === '' ? {} : { kind }),
-    findingId: `${WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX}${dedupeKey}`,
+    ...(evidence?.probeFamily === undefined ? {} : { probeFamily: evidence.probeFamily }),
+    ...(outcome === null ? {} : { outcome, outcomeCounts: { [outcome]: 1 } }),
+    findingId: `${WATCHDOG_ALERT_EVENT_FINDING_ID_PREFIX}${findingKey}`,
     recommendedAction: 'alert',
     severity: confirmed ? 'high' : 'low',
     explanation: event.summary,
@@ -135,5 +173,12 @@ export function toAlertSummary(document: WatchdogAlertRecordDocument): WatchdogA
     ...(document.category === undefined ? {} : { category: document.category }),
     ...(document.resolvedReason === undefined ? {} : { resolvedReason: document.resolvedReason }),
     ...(document.lastSeenAt === undefined ? {} : { lastSeenAt: document.lastSeenAt }),
+    ...(document.kind === undefined ? {} : { kind: document.kind }),
+    ...(document.outcome === undefined ? {} : { outcome: document.outcome }),
+    ...(document.outcomeCounts === undefined ? {} : { outcomeCounts: document.outcomeCounts }),
+    ...(document.campaign === undefined ? {} : { campaign: toPublicCampaign(document.campaign) }),
+    ...(document.probeFamily === undefined
+      ? {}
+      : { evidence: { probeFamily: document.probeFamily } }),
   };
 }

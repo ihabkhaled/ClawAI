@@ -58,13 +58,33 @@ db-postgres,db-redis-mongo,cert-vuln}/`), the AI-analysis pipeline (`src/ai-anal
   `ADMIN_SECURITY_WATCHDOG_MANAGE` permission via entitlements); the heartbeat route is
   intentionally unauthenticated. The admin dashboard that calls the alerting/admin-settings routes
   lives in the frontend (`apps/claw-frontend/src/app/(portal)/admin/security/watchdog/`).
-- **Wired 2026-12-06:** Docker Compose (own Mongo, no published port), installers and the production `.env` manifest. Also done: the admin dashboard nginx path (four endpoints), health-service probing, Dependabot, coverage floors and the distributed edge. Still deliberately not done: TLS and the Docker socket. Which watchers are live or idle: [security-watchdog-infra.md](../../08-runtime-devops/security-watchdog-infra.md).
+- **Wired 2026-12-06:** Docker Compose (own Mongo, no published port), installers and the production `.env` manifest. Also done: the admin API nginx path, health-service probing, Dependabot, coverage floors and the distributed edge. Still deliberately not done: TLS and the Docker socket. Which watchers are live or idle: [security-watchdog-infra.md](../../08-runtime-devops/security-watchdog-infra.md).
 - **Auto-action defaults OFF, hard-coded** (`WATCHDOG_AUTO_ACTION_ENABLED`, default `false`) and
   must stay that way until an admin-approval flow exists on the dashboard. A watchdog whose false
   positive can take a real action on production is a bigger risk than the incident it exists to
   prevent.
 
+## Reading an alert: did it work? (2026-12-10)
+
+Every web attack now says what the server answered.
+
+| The alert says                                        | What it means                                           |
+| ----------------------------------------------------- | ------------------------------------------------------- |
+| Refused at the edge, Rate-limited, Refused, Not found | Nothing was returned. Background noise.                 |
+| Redirected                                            | Nothing was returned. A follow-up is logged apart.      |
+| Served                                                | Content came back. For a file read, it is an incident.  |
+| Server error                                          | The request broke something. A person should look.      |
+| Unknown                                               | The status could not be read. Do not assume it is safe. |
+
+One attack run reads as one campaign, and scans refused at the edge are grouped away from the main list. Nothing is closed
+automatically. The "what this means" text on an alert is English and comes from the server. The AI layer is built but not started,
+and tripwires are not built. Decision record:
+[ADR-278](../../13-adr/adr-278-watchdog-attack-outcome-and-grouping.md). Every detector kind:
+[detector catalog](../../04-backend/watchdog-detector-catalog.md).
+
 ## Related
+
+- [Dashboard guide](../../05-frontend/watchdog-dashboard-guide.md): what the pages show and what to do.
 
 - [`docs/security/incident-2026-11-27-open-ports-and-signup-farm.md`](../../security/incident-2026-11-27-open-ports-and-signup-farm.md)
   — the incident this service answers.

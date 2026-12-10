@@ -1,3 +1,4 @@
+import type { NotifyReport } from '../../../notify/notify.types';
 import type { WatchdogAlertSummary } from '../../types/alerting.types';
 import type { WatchdogAlertMailerPort } from '../../types/ports.types';
 
@@ -19,6 +20,16 @@ export class FakeAlertMailer implements WatchdogAlertMailerPort {
       return false;
     }
     this.immediateSends.push(alert);
+    return true;
+  }
+
+  readonly reportSends: NotifyReport[] = [];
+
+  async sendReport(report: NotifyReport): Promise<boolean> {
+    if (this.emailDisabled) {
+      return false;
+    }
+    this.reportSends.push(report);
     return true;
   }
 

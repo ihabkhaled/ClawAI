@@ -1,3 +1,5 @@
+import type { AttackOutcome } from '../../outcome/attack-outcome.constants';
+
 /** Which log stream a raw line came from. Each has its own parser. */
 export type LogLineSource = 'app' | 'nginx-access' | 'nginx-error' | 'os-auth';
 
@@ -20,6 +22,22 @@ export interface ParsedAppLogLine {
   raw: Record<string, unknown>;
 }
 
+/** Who answered a request: the access log fields written since format v2. Text is '' when the log said `-`. */
+export interface EdgeLogFields {
+  requestId: string;
+  /** Seconds. */
+  requestTime: number | null;
+  /** nginx's `$upstream_status`, may list several (`502, 200`). '' when no upstream was asked. */
+  upstreamStatus: string;
+  upstreamAddr: string;
+  /** The Host the client asked for, so it is request text like any other. */
+  host: string;
+  requestLength: number | null;
+  /** true when nginx's scanner-probe map matched. null when unreadable. */
+  scannerProbe: boolean | null;
+  limitReqStatus: string;
+}
+
 /** Fields parsed out of an nginx `claw_edge`/`combined`-style access log line. */
 export interface ParsedNginxAccessLine {
   kind: 'nginx-access';
@@ -28,12 +46,16 @@ export interface ParsedNginxAccessLine {
   method: string;
   path: string;
   protocol: string;
+  /** 0 when the line carried no readable status. */
   status: number;
+  /** -1 when the line carried no readable size. */
   bytesSent: number;
   referer: string;
   userAgent: string;
   crawlerClaimed: string;
   crawlerVerdict: string;
+  /** Absent on a line written in the old format (rotated files hold both). */
+  edge?: EdgeLogFields;
   raw: string;
 }
 
@@ -114,4 +136,6 @@ export interface DetectorFinding {
   source: string;
   summary: string;
   evidence: unknown;
+  /** Findings about one HTTP request: what the server answered. */
+  outcome?: AttackOutcome;
 }

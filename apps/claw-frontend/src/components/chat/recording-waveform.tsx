@@ -35,11 +35,12 @@ export function RecordingWaveform({
     >
       {levels.map((level, index) => {
         const barHeight = Math.max(2, level * height);
+        // The bars never reorder: a bar is the slot at its position.
+        const x = index * (barWidth + gap);
         return (
           <rect
-            // Bars are positional/stateless — index is the only stable key.
-            key={index}
-            x={index * (barWidth + gap)}
+            key={x}
+            x={x}
             y={(height - barHeight) / 2}
             width={barWidth}
             height={barHeight}

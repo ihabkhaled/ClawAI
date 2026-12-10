@@ -45,7 +45,12 @@ describe('assertWatchdogAdminPermission', () => {
         sessionId: claims.sessionId ?? 'session-1',
       },
       SECRET,
-      { algorithm: JWT_ALGORITHM, audience: USER_JWT_AUDIENCE, issuer: USER_JWT_ISSUER },
+      {
+        algorithm: JWT_ALGORITHM,
+        audience: USER_JWT_AUDIENCE,
+        issuer: USER_JWT_ISSUER,
+        expiresIn: '1h',
+      },
     );
   }
 

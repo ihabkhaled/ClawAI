@@ -42,6 +42,11 @@ docker exec claw-security-watchdog node -e "fetch('http://127.0.0.1:4100/health/
 
 `sudo systemctl disable --now claw-watchdog-collector` (nothing else changes on the host; the watchers go idle `host-collector-missing`).
 
+## fail2ban filter changes
+
+A deploy does not install the filters. After a change under `infra/fail2ban/`, install and reload them on the host:
+[setup runbook, step 9](runbook-security-watchdog-setup.md#9-after-a-deploy-that-changes-nginx-or-the-fail2ban-filters).
+
 ## fail2ban notes found while wiring this (infra/fail2ban, not changed)
 
 - Bans are logged at NOTICE by `fail2ban.actions` (`[jail] Ban <ip>` / `Unban <ip>`), failures at INFO (`Found`): the collector reads both.

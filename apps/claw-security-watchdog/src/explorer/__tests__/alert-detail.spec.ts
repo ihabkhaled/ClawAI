@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { matchWatchdogAlertsRoute } from '../../alerting/http/match-route.utility';
+import { assembleAlertDetail, toEvidenceView } from '../alert-detail';
+import type { AlertSearchItem } from '../explorer.types';
+
+const ID = '0b6f3a1e-1111-4222-8333-444455556666';
+
+const alert = {
+  id: ID,
+  explanation: 'Path-traversal attempt refused at the edge',
+  source: '192.0.2.7',
+  kind: 'attack-signature',
+  verdict: 'attack',
+  outcome: 'refused-at-edge',
+} as unknown as AlertSearchItem;
+
+const rawEvidence = {
+  filePath: '/logs/access.log',
+  kind: 'attack-signature',
+  outcome: 'refused-at-edge',
+  evidence: {
+    method: 'GET',
+    path: '/@fs/etc/passwd',
+    status: 404,
+    bytesSent: 146,
+    userAgent: 'Mozilla/5.0',
+    referer: '-',
+    line: 'GET /x?token=abc123secretvalue',
+    matches: [{ category: 'path-traversal', part: 'path', pattern: 'x' }, { category: 1 }],
+    priorSuccess: { signedInAt: '2026-12-10T02:20:00.000Z', adminAccessAt: null },
+  },
+};
+
+describe('the alert detail', () => {
+  it('answers who, what, outcome, context and what to check', () => {
+    const detail = assembleAlertDetail(alert, rawEvidence, {
+      relatedAlerts: 3,
+      relatedEvents: 4,
+      bans: [],
+    });
+    expect(detail.evidence).toMatchObject({
+      path: '/@fs/etc/passwd',
+      status: 404,
+      bytesSent: 146,
+      logFile: '/logs/access.log',
+    });
+    expect(detail.evidence?.matches).toHaveLength(1);
+    expect(detail.context).toMatchObject({
+      windowHours: 24,
+      relatedAlerts: 3,
+      signedInAt: '2026-12-10T02:20:00.000Z',
+      adminAccessAt: null,
+    });
+    expect(detail.guidance?.check).toBeTruthy();
+  });
+
+  it('redacts a secret an old event stored', () => {
+    expect(JSON.stringify(toEvidenceView(rawEvidence))).not.toContain('abc123secretvalue');
+  });
+
+  it.each([undefined, null, {}, { evidence: 'text' }, { kind: 'disk-full' }])(
+    'has no evidence, and does not fail, for %j',
+    (raw) => {
+      const detail = assembleAlertDetail(alert, raw, {
+        relatedAlerts: 0,
+        relatedEvents: 0,
+        bans: [],
+      });
+      expect(detail.evidence).toBeNull();
+    },
+  );
+
+  it('is routed by id and never mistakes the search route for an id', () => {
+    expect(matchWatchdogAlertsRoute('GET', `/api/admin/watchdog/alerts/${ID}`)).toEqual({
+      kind: 'alert-detail',
+      id: ID,
+    });
+    expect(matchWatchdogAlertsRoute('GET', '/api/admin/watchdog/alerts/search')).toEqual({
+      kind: 'alerts-search',
+    });
+    expect(matchWatchdogAlertsRoute('POST', `/api/admin/watchdog/alerts/${ID}`)).toBeNull();
+  });
+});
+
+describe('edge facts and scanner tag', () => {
+  it('returns request id, upstream, host and the scanning tool when they were stored', () => {
+    const view = toEvidenceView({
+      evidence: {
+        path: '/.env',
+        requestId: 'abc123',
+        upstream: '172.18.0.5:3000',
+        host: 'claw.local',
+        scanner: 'Nuclei',
+      },
+    });
+    expect(view).toMatchObject({
+      requestId: 'abc123',
+      upstream: '172.18.0.5:3000',
+      host: 'claw.local',
+      scanner: 'Nuclei',
+    });
+  });
+
+  it('leaves them out for an older line', () => {
+    const view = toEvidenceView({ evidence: { path: '/x', host: 7 } });
+    for (const key of ['requestId', 'upstream', 'host', 'scanner']) {
+      expect(view).not.toHaveProperty(key);
+    }
+  });
+});

@@ -1065,10 +1065,39 @@ min(cap, 90% of N), as a separate PAYG hold (`<requestId>:provider-retry`).
 
 Effort goes to OpenAI as `reasoning_effort`; the other OpenAI-compatible providers get `reasoning: { effort }`.
 
-**Known limit.** gpt-5.6 and gpt-6 models refuse native function tools on Chat Completions while reasoning is on, and
-gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol and gpt-6.2-astra do not accept `reasoning_effort: "none"` either (probed
-2026-12-10). A turn that carries tools (plugins, media tools, Runtime V2) on these models is refused and falls back.
-Fixing it needs OpenAI's Responses API, which is not built. Plain chat is not affected.
+## Tool turns on gpt-5.6 and later use the Responses API (2026-12-10)
+
+gpt-5.6 and later refuse function tools on Chat Completions while reasoning ("Function tools with reasoning_effort are
+not supported for gpt-5.6-luna in /v1/chat/completions. To use function tools, use /v1/responses or set
+reasoning_effort to 'none'."), and some of them do not accept `"none"`. Until this change such a turn was refused and
+another model answered.
+
+The translation sits at the OpenAI boundary only; everything else still speaks Chat Completions.
+
+| Turn                                                                    | Endpoint            |
+| ----------------------------------------------------------------------- | ------------------- |
+| Provider `OPENAI`, gpt-5.6 or later, tools offered (also `none`)        | `/responses`        |
+| The same models, tool calls or results in the history, no tools offered | `/responses`        |
+| Everything else: no tools, older models, every other provider           | `/chat/completions` |
+
+| File (`modules/chat-messages/utilities/`)   | Does                                                          |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| `openai-responses-route.utility.ts`         | `needsOpenAiResponsesApi`: the rule above                     |
+| `openai-responses-request.utility.ts`       | Chat body to Responses body (`store: false`, `strict: false`) |
+| `openai-responses-response.utility.ts`      | Buffered reply to Chat Completions shape                      |
+| `openai-responses-stream.utility.ts`        | SSE events to Chat Completions chunks; throws on error events |
+| `openai-responses-stream-target.utility.ts` | Streaming URL and body; drops tool calls that were cut off    |
+| `openai-responses-reasoning.utility.ts`     | Puts reasoning items on the tool call they led to             |
+
+- **Wired in** `callCloudProvider` (every buffered surface, tool-loop rounds included) and `resolveStreamCloudRequest`.
+- **Reasoning items** are sent back with the tool results, in their original order. With `store: false` OpenAI returns
+  their `encrypted_content` by default. They travel in `extra_content.openai`, which no other provider is sent.
+  Runtime V2 replays results as text, not as tool calls, so it carries none.
+- **More than 128 tools** is refused by OpenAI, so such a catalog takes the prompt-JSON lane.
+- **A stream with no terminal event** is a provider failure: the credit hold is released and fallback runs.
+- **Cache writes** (`input_tokens_details.cache_write_tokens`, 1.25x input) are read as `cacheCreationPromptTokens`.
+  The shared extractor reads `prompt_tokens_details.cache_write_tokens` for every OpenAI-compatible reply.
+- **Not yet verified against the live API.** The tests use fake replies.
 
 ## Every provider's refusals recover at the chokepoint (ADR-125, 2026-09-25)
 

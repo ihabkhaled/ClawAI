@@ -172,6 +172,7 @@ describe('MongoWatcherEvaluator — auth-failure detection', () => {
     expect(finding).toBeDefined();
     expect(finding?.severity).toBe('suspicious');
     expect(finding?.source).toBe(clientAddr);
+    expect(finding?.evidence).toMatchObject({ outcome: 'refused' });
   });
 });
 

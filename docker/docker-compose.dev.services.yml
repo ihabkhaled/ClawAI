@@ -465,6 +465,8 @@ services:
       CONTACT_EMAIL_FROM: ${CONTACT_EMAIL_FROM:-}
       CONTACT_EMAIL_TO: ${CONTACT_EMAIL_TO:-}
       CONTACT_SMTP_HOST: ${CONTACT_SMTP_HOST:-}
+      CONTACT_SMTP_PORT: ${CONTACT_SMTP_PORT:-587}
+      CONTACT_SMTP_SECURE: ${CONTACT_SMTP_SECURE:-false}
       CONTACT_SMTP_USER: ${CONTACT_SMTP_USER:-}
       CONTACT_SMTP_PASS: ${CONTACT_SMTP_PASS:-}
       # Read-only inputs. Dev has no host nginx log tap and no host auth.log on Windows Docker, so the log
@@ -481,6 +483,19 @@ services:
       WATCHDOG_MONGO_TARGETS_URL: ${WATCHDOG_MONGO_TARGETS_URL:-}
       # MCP activity feed: plugin-service's metadata-only internal endpoint (the service token is already set above).
       WATCHDOG_MCP_FEED_URL: ${WATCHDOG_MCP_FEED_URL:-https://plugin-service:4021/api/v1/internal/plugins/activity-feed}
+      # Notifications and grouping (ADR-278). An empty webhook URL keeps that channel off.
+      WATCHDOG_WEBHOOK_URL: ${WATCHDOG_WEBHOOK_URL:-}
+      WATCHDOG_WEBHOOK_SECRET: ${WATCHDOG_WEBHOOK_SECRET:-}
+      WATCHDOG_QUIET_HOURS_UTC: ${WATCHDOG_QUIET_HOURS_UTC:-}
+      WATCHDOG_RENOTIFY_AFTER_MINUTES: ${WATCHDOG_RENOTIFY_AFTER_MINUTES:-60}
+      WATCHDOG_CAMPAIGN_WINDOW_MINUTES: ${WATCHDOG_CAMPAIGN_WINDOW_MINUTES:-10}
+      # Paths a POST signs in on (comma separated); the sign-in attack checks read these.
+      WATCHDOG_LOGIN_PATHS: ${WATCHDOG_LOGIN_PATHS:-/api/v1/auth/login}
+      # Self-test through the edge; needs the access log tap, so it is off where there is none.
+      WATCHDOG_SELF_TEST_URL: ${WATCHDOG_SELF_TEST_URL:-}
+      # Offline address database (docs/08-runtime-devops/watchdog-address-database.md). A missing file is reported, not fatal.
+      WATCHDOG_IP_DATABASE_FILE: ${WATCHDOG_IP_DATABASE_FILE:-/ip-data/ip2asn-combined.tsv}
+      WATCHDOG_TOR_EXIT_FILE: ${WATCHDOG_TOR_EXIT_FILE:-/ip-data/tor-exit.txt}
     volumes:
       - watchdog-archive-data:/var/lib/watchdog/archive
       - ../certs:/certs:ro
@@ -488,6 +503,7 @@ services:
       # Host collector snapshots (infra/host/claw-watchdog-collector.service). Dev has no collector, so the network,
       # host and fail2ban watchers report host-collector-missing here, honestly.
       - /var/lib/claw-watchdog-host:/host-collector:ro
+      - /var/lib/claw-watchdog-ip:/ip-data:ro
     # Container health = GET /api/v1/health answers 200 (the same URL health-service probes). The heartbeat body (200 or 503)
     # is the watchers' own verdict for the external uptime checker: 503 when a watcher that reported has gone silent;
     # an idle-by-design watcher (declared reason, shown on the dashboard) does not fail it.

@@ -1,0 +1,457 @@
+{
+  "about": "Anonymised access-log lines (documentation addresses only) with the events the log watcher must raise for each case. Each case starts with an empty watcher.",
+  "cases": [
+    {
+      "name": "home page",
+      "lines": [
+        "192.0.2.10 - - [10/Dec/2026:04:26:00 +0000] \"GET / HTTP/2.0\" 200 48211 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "localised pricing page",
+      "lines": [
+        "192.0.2.11 - - [10/Dec/2026:04:26:00 +0000] \"GET /en/pricing HTTP/2.0\" 200 60233 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "static chunk",
+      "lines": [
+        "192.0.2.12 - - [10/Dec/2026:04:26:00 +0000] \"GET /_next/static/chunks/main-9f2c.js HTTP/2.0\" 200 120934 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "robots file",
+      "lines": [
+        "192.0.2.13 - - [10/Dec/2026:04:26:00 +0000] \"GET /robots.txt HTTP/2.0\" 200 412 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "security.txt",
+      "lines": [
+        "192.0.2.14 - - [10/Dec/2026:04:26:00 +0000] \"GET /.well-known/security.txt HTTP/2.0\" 200 233 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "successful sign-in",
+      "lines": [
+        "192.0.2.15 - - [10/Dec/2026:04:26:00 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 200 912 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "one wrong password",
+      "lines": [
+        "192.0.2.16 - - [10/Dec/2026:04:26:00 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "a user file named like a dump",
+      "lines": [
+        "192.0.2.17 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/files/report.sql HTTP/2.0\" 200 9000 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "signed-out browser on its own profile",
+      "lines": [
+        "192.0.2.18 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/users/me HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "ordinary missing page",
+      "lines": [
+        "192.0.2.19 - - [10/Dec/2026:04:26:00 +0000] \"GET /en/old-blog-post HTTP/2.0\" 404 52000 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "ordinary search",
+      "lines": [
+        "192.0.2.20 - - [10/Dec/2026:04:26:00 +0000] \"GET /en/search?q=how+to+compare+models HTTP/2.0\" 200 31000 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "verified crawler",
+      "lines": [
+        "192.0.2.21 - - [10/Dec/2026:04:26:00 +0000] \"GET /en/learn HTTP/2.0\" 200 40000 \"-\" \"Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)\" crawler=google verdict=verified"
+      ],
+      "expect": []
+    },
+    {
+      "name": "encoded traversal, refused",
+      "lines": [
+        "192.0.2.30 - - [10/Dec/2026:04:26:00 +0000] \"GET /..%2F..%2F..%2F..%2F..%2F..%2Fetc%2Fpasswd HTTP/2.0\" 404 146 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "refused-at-edge",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "vite file read, refused",
+      "lines": [
+        "192.0.2.31 - - [10/Dec/2026:04:26:00 +0000] \"GET /@fs/etc/passwd HTTP/2.0\" 404 146 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "refused-at-edge",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "vite file read ?raw, refused",
+      "lines": [
+        "192.0.2.31 - - [10/Dec/2026:04:26:00 +0000] \"GET /@fs/etc/passwd?raw HTTP/2.0\" 404 146 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "refused-at-edge",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "vite file read ?import&raw??, refused",
+      "lines": [
+        "192.0.2.31 - - [10/Dec/2026:04:26:00 +0000] \"GET /@fs/etc/passwd?import&raw?? HTTP/2.0\" 404 146 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "refused-at-edge",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "vite file read ?raw??, refused",
+      "lines": [
+        "192.0.2.31 - - [10/Dec/2026:04:26:00 +0000] \"GET /@fs/etc/passwd?raw?? HTTP/2.0\" 404 146 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "refused-at-edge",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "encoded traversal, served",
+      "lines": [
+        "192.0.2.32 - - [10/Dec/2026:04:26:00 +0000] \"GET /..%2F..%2F..%2Fetc%2Fpasswd HTTP/2.0\" 200 1830 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-served",
+          "outcome": "served",
+          "severity": "confirmed-threat"
+        }
+      ]
+    },
+    {
+      "name": "vite file read, served",
+      "lines": [
+        "192.0.2.33 - - [10/Dec/2026:04:26:00 +0000] \"GET /@fs/etc/passwd?raw?? HTTP/2.0\" 200 1830 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-served",
+          "outcome": "served",
+          "severity": "confirmed-threat"
+        }
+      ]
+    },
+    {
+      "name": "process environment in a query, served",
+      "lines": [
+        "192.0.2.34 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/export?file=/proc/self/environ HTTP/2.0\" 200 2400 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-served",
+          "outcome": "served",
+          "severity": "confirmed-threat"
+        }
+      ]
+    },
+    {
+      "name": "double-encoded traversal, refused",
+      "lines": [
+        "192.0.2.35 - - [10/Dec/2026:04:26:00 +0000] \"GET /%252e%252e/%252e%252e/etc/passwd HTTP/2.0\" 404 146 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "refused-at-edge",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "unreadable status",
+      "lines": [
+        "192.0.2.36 - - [10/Dec/2026:04:26:00 +0000] \"GET /@fs/etc/passwd HTTP/2.0\" - - \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "unknown",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "traversal that broke the server",
+      "lines": [
+        "192.0.2.37 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/export?file=../../../../etc/shadow HTTP/2.0\" 500 90 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "server-error",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "traversal rate-limited",
+      "lines": [
+        "192.0.2.38 - - [10/Dec/2026:04:26:00 +0000] \"GET /static/../../etc/passwd HTTP/2.0\" 429 162 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "rate-limited",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "traversal redirected",
+      "lines": [
+        "192.0.2.39 - - [10/Dec/2026:04:26:00 +0000] \"GET /en/..%2F..%2Fetc%2Fpasswd HTTP/2.0\" 308 0 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "redirected",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "SQL union, refused by the app",
+      "lines": [
+        "192.0.2.40 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/models?id=1%20UNION%20SELECT%20password%20FROM%20users HTTP/2.0\" 400 210 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "refused",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "SQL tautology, server error",
+      "lines": [
+        "192.0.2.41 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/models?id=1'%20OR%20'1'='1 HTTP/2.0\" 500 90 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "server-error",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "time-based SQL probe, unauthorised",
+      "lines": [
+        "192.0.2.42 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/models?id=1%20AND%20sleep(5) HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "refused",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "script tag that reached a page",
+      "lines": [
+        "192.0.2.43 - - [10/Dec/2026:04:26:00 +0000] \"GET /en/search?q=%3Cscript%3Ealert(1)%3C/script%3E HTTP/2.0\" 200 31000 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "served",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "script tag on a missing page",
+      "lines": [
+        "192.0.2.44 - - [10/Dec/2026:04:26:00 +0000] \"GET /en/nothing?x=<script>alert(1)</script> HTTP/2.0\" 404 52000 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "not-found",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "env file probe, refused",
+      "lines": [
+        "192.0.2.50 - - [10/Dec/2026:04:26:00 +0000] \"GET /.env HTTP/2.0\" 404 146 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "env file served",
+      "lines": [
+        "192.0.2.51 - - [10/Dec/2026:04:26:00 +0000] \"GET /.env HTTP/2.0\" 200 640 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "probe-succeeded",
+          "outcome": "served",
+          "severity": "confirmed-threat"
+        }
+      ]
+    },
+    {
+      "name": "git config served",
+      "lines": [
+        "192.0.2.52 - - [10/Dec/2026:04:26:00 +0000] \"GET /.git/config HTTP/2.0\" 200 301 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "probe-succeeded",
+          "outcome": "served",
+          "severity": "confirmed-threat"
+        }
+      ]
+    },
+    {
+      "name": "database dump served",
+      "lines": [
+        "192.0.2.53 - - [10/Dec/2026:04:26:00 +0000] \"GET /backup.sql HTTP/2.0\" 206 65536 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "probe-succeeded",
+          "outcome": "served",
+          "severity": "confirmed-threat"
+        }
+      ]
+    },
+    {
+      "name": "wordpress probe, refused",
+      "lines": [
+        "192.0.2.54 - - [10/Dec/2026:04:26:00 +0000] \"POST /wp-login.php HTTP/2.0\" 404 146 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "forbidden admin route",
+      "lines": [
+        "192.0.2.60 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/admin/users HTTP/2.0\" 403 130 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "unexpected-admin-access",
+          "outcome": "refused",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "one expired token on an admin route",
+      "lines": [
+        "192.0.2.61 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/admin/users HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "admin route with traversal, refused: two signals, still only an attempt",
+      "lines": [
+        "192.0.2.62 - - [10/Dec/2026:04:26:00 +0000] \"GET /api/v1/admin/..%2F..%2Fetc%2Fpasswd HTTP/2.0\" 403 130 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature+unexpected-admin-access",
+          "outcome": "refused",
+          "severity": "suspicious"
+        }
+      ]
+    },
+    {
+      "name": "five wrong passwords, then in: ordinary typos",
+      "lines": [
+        "192.0.2.63 - - [10/Dec/2026:04:26:01 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.63 - - [10/Dec/2026:04:26:02 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.63 - - [10/Dec/2026:04:26:03 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.63 - - [10/Dec/2026:04:26:04 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.63 - - [10/Dec/2026:04:26:05 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.63 - - [10/Dec/2026:04:26:09 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 200 912 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": []
+    },
+    {
+      "name": "ten wrong passwords, then in",
+      "lines": [
+        "192.0.2.64 - - [10/Dec/2026:04:26:10 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:11 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:12 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:13 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:14 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:15 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:16 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:17 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:18 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:19 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 401 118 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none",
+        "192.0.2.64 - - [10/Dec/2026:04:26:30 +0000] \"POST /api/v1/auth/login HTTP/2.0\" 200 912 \"-\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "credential-attack-succeeded",
+          "outcome": "served",
+          "severity": "confirmed-threat"
+        }
+      ]
+    },
+    {
+      "name": "traversal text in the referer of a normal page",
+      "lines": [
+        "192.0.2.70 - - [10/Dec/2026:04:26:00 +0000] \"GET /en HTTP/2.0\" 200 48211 \"http://example.test/etc/passwd\" \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36\" crawler= verdict=none"
+      ],
+      "expect": [
+        {
+          "kind": "attack-signature",
+          "outcome": "served",
+          "severity": "suspicious"
+        }
+      ]
+    }
+  ]
+}

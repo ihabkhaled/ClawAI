@@ -7,6 +7,8 @@ import { after, before, describe, test } from 'node:test';
 
 import { repoPath } from '../lib/repo.mjs';
 import { docker, dockerSkipReason } from './helpers/docker.mjs';
+import { SCAN_ATTACKS, SCAN_ORDINARY, scanLogLine } from './helpers/fail2ban-scan-samples.mjs';
+import { withV2Fields } from './helpers/nginx-log-lines.mjs';
 
 // ADR-232: the REAL fail2ban (the Ubuntu package) reads the committed jails and filters. `fail2ban-client -t` proves the
 // whole configuration loads, and `fail2ban-regex` proves each filter matches the lines nginx writes (the format
@@ -27,7 +29,7 @@ const GOOGLEBOT = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.co
 
 const SAMPLES = {
   'claw-nginx-scan': {
-    // matched: 8 probes from people who are not crawlers; ignored: 2 verified crawler hits; missed: normal pages
+    // matched: 9 probes from people who are not crawlers; ignored: 2 verified crawler hits; missed: normal pages
     lines: [
       line('203.0.113.7', 'GET /.env HTTP/2.0', 404, 'curl/8'),
       line('203.0.113.7', 'GET /.git/config HTTP/2.0', 404, 'curl/8'),
@@ -37,13 +39,15 @@ const SAMPLES = {
       line('203.0.113.7', 'GET /swagger.json HTTP/2.0', 404, 'curl/8'),
       line('203.0.113.7', 'GET /index.php?x=1 HTTP/2.0', 404, 'curl/8'),
       line('203.0.113.7', 'GET /x/%2e%2e/%2e%2e/etc/passwd HTTP/2.0', 400, 'curl/8'),
+      line('203.0.113.7', 'GET /..%2F..%2F..%2Fetc%2Fpasswd HTTP/2.0', 404, 'curl/8'),
+      line('203.0.113.8', 'GET /en/threads/board?q=..%2Fdocs HTTP/2.0', 200, 'Mozilla/5.0'),
       line('66.249.64.1', 'GET /wp-login.php HTTP/2.0', 404, GOOGLEBOT, 'google', 'verified'),
       line('66.249.64.1', 'GET /.env HTTP/2.0', 404, GOOGLEBOT, 'google', 'verified'),
       line('203.0.113.8', 'GET /robots.txt HTTP/2.0', 200, 'Mozilla/5.0'),
       line('203.0.113.8', 'GET /.well-known/security.txt HTTP/2.0', 200, 'Mozilla/5.0'),
       line('203.0.113.8', 'GET /api/v1/files/1/download/package.json HTTP/2.0', 200, 'Mozilla/5.0'),
     ],
-    expected: { matched: 8, ignored: 2, missed: 3 },
+    expected: { matched: 9, ignored: 2, missed: 4 },
   },
   'claw-nginx-flood': {
     lines: [
@@ -121,8 +125,24 @@ describe('fail2ban in a throwaway container (ADR-232)', { skip }, () => {
       assert.equal(build.status, 0, build.output);
     }
     for (const [name, sample] of Object.entries(SAMPLES))
-      fs.writeFileSync(path.join(work, `${name}.log`), `${sample.lines.join('\n')}\n`);
+      // Every sample twice: as written before access log v2 and as written now (rotated files hold both).
+      fs.writeFileSync(
+        path.join(work, `${name}.log`),
+        `${[...sample.lines, ...sample.lines.map((entry) => withV2Fields(entry))].join('\n')}\n`,
+      );
     fs.writeFileSync(path.join(work, 'fail2ban.log'), `${RECIDIVE_LOG.join('\n')}\n`);
+    for (const [name, paths] of Object.entries({
+      attacks: SCAN_ATTACKS,
+      ordinary: SCAN_ORDINARY,
+    })) {
+      const lines = paths.map((request) => scanLogLine(request));
+      fs.writeFileSync(
+        path.join(work, `scan-${name}.log`),
+        `${[...lines, ...lines.map((entry) => withV2Fields(entry))].join('\n')}\n`,
+      );
+    }
+    // What Ubuntu 24.04 ships in jail.d/defaults-debian.conf.
+    fs.writeFileSync(path.join(work, 'defaults-debian.conf'), '[DEFAULT]\nbackend = systemd\n');
   });
 
   after(() => {
@@ -193,15 +213,63 @@ describe('fail2ban in a throwaway container (ADR-232)', { skip }, () => {
     assert.match(result.stdout, /'iptables-allports-claw-recidive-input'[\s\S]*-I INPUT -p/u);
   });
 
+  test('every nginx jail reads the log file even where the distribution defaults to systemd', () => {
+    const result = docker([
+      'run',
+      '--rm',
+      '-v',
+      `${repoPath('infra/fail2ban')}:/src:ro`,
+      '-v',
+      `${path.join(work, 'defaults-debian.conf')}:/defaults-debian.conf:ro`,
+      IMAGE,
+      'sh',
+      '-c',
+      'mkdir -p /var/log/claw-nginx && touch /var/log/claw-nginx/access.log /var/log/fail2ban.log && ' +
+        'cp /defaults-debian.conf /etc/fail2ban/jail.d/defaults-debian.conf && ' +
+        'cp /src/filter.d/*.conf /etc/fail2ban/filter.d/ && cp /src/jail.d/*.local /etc/fail2ban/jail.d/ && ' +
+        'cp /src/fail2ban.d/*.local /etc/fail2ban/fail2ban.d/ && fail2ban-client -d 2>&1',
+    ]);
+    assert.equal(result.status, 0, result.output);
+    for (const jail of ['scan', 'flood', 'auth', 'fakebot', 'crawler-abuse']) {
+      assert.ok(result.stdout.includes(`['add', 'claw-nginx-${jail}', 'auto']`), jail);
+      assert.ok(
+        result.stdout.includes(
+          `['set', 'claw-nginx-${jail}', 'addlogpath', '/var/log/claw-nginx/access.log'`,
+        ),
+        `${jail} does not watch the file`,
+      );
+    }
+  });
+
+  test('claw-nginx-scan: fail2ban-regex counts every attack path and no ordinary request', () => {
+    for (const [logFile, total, matched] of [
+      ['scan-attacks.log', SCAN_ATTACKS.length * 2, SCAN_ATTACKS.length * 2],
+      ['scan-ordinary.log', SCAN_ORDINARY.length * 2, 0],
+    ]) {
+      const result = regex('claw-nginx-scan', logFile);
+      assert.equal(result.status, 0, result.output);
+      const counted = summary(result.output);
+      assert.deepEqual(
+        { lines: counted.lines, matched: counted.matched },
+        { lines: total, matched },
+        result.output,
+      );
+    }
+  });
+
   for (const [filter, sample] of Object.entries(SAMPLES)) {
     test(`${filter}: fail2ban-regex counts ${JSON.stringify(sample.expected)} on the nginx log format`, () => {
       const result = regex(filter, `${filter}.log`);
       assert.equal(result.status, 0, result.output);
       const counted = summary(result.output);
-      assert.equal(counted.lines, sample.lines.length);
+      assert.equal(counted.lines, sample.lines.length * 2);
       assert.deepEqual(
         { matched: counted.matched, ignored: counted.ignored, missed: counted.missed },
-        sample.expected,
+        {
+          matched: sample.expected.matched * 2,
+          ignored: sample.expected.ignored * 2,
+          missed: sample.expected.missed * 2,
+        },
         result.output,
       );
     });

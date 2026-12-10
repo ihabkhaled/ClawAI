@@ -27,6 +27,8 @@ export const CRITICAL_THREAT_KINDS: readonly string[] = [
   'auth-compromise-ssh-root',
   'auth-compromise-ssh-user',
   'auth-sudoers-edit',
+  'attack-served',
+  'success-after-attack',
   'probe-succeeded',
   'credential-attack-succeeded',
   // The log watcher joins two signals on one request into one kind.
@@ -50,7 +52,13 @@ export const LOW_SUSPICIOUS_KINDS: readonly string[] = [
   'out-of-order-timestamp',
   'monitoring-gap',
   'config-source-unavailable',
+  // Guessing at paths that are not there: nothing came back.
+  'path-sweep',
+  'slow-scan',
 ];
+
+/** A `suspicious` event of these kinds is low when the request got no content back (`rawEvidence.outcome`). */
+export const OUTCOME_GRADED_KINDS: readonly string[] = ['attack-signature', 'method-anomaly'];
 
 /** A monitoring gap on a watcher that WAS reporting (its input became unreadable): medium. */
 export const MEDIUM_GAP_KINDS: readonly string[] = ['log-input-lost'];

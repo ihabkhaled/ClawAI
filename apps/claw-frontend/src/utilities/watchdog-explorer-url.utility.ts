@@ -12,6 +12,7 @@ import {
   WATCHDOG_PAGE_SIZES,
   WATCHDOG_REPORT_WINDOW_PARAM,
   WATCHDOG_SEARCH_MAX_LENGTH,
+  WATCHDOG_SINGLE_VALUE_FILTERS,
   WATCHDOG_TABLE_FILTER_FIELDS,
   WATCHDOG_TABLE_SORT_FIELDS,
   WATCHDOG_WINDOW_MS,
@@ -98,7 +99,8 @@ export function parseWatchdogTableState(
   const get = (name: string): string | null => params.get(`${kind}_${name}`);
   const filters = { ...base.filters };
   for (const field of WATCHDOG_TABLE_FILTER_FIELDS[kind]) {
-    filters[field] = splitList(get(SHORT_NAMES[field]));
+    const values = splitList(get(SHORT_NAMES[field]));
+    filters[field] = WATCHDOG_SINGLE_VALUE_FILTERS.includes(field) ? values.slice(0, 1) : values;
   }
   const sort = WATCHDOG_TABLE_SORT_FIELDS[kind].find((field) => field === get('sort'));
   const pageSize = readPositiveInt(get('size'), base.pageSize, 100);
@@ -188,17 +190,17 @@ export function resolveWatchdogLegacyTarget(params: URLSearchParams): string | n
     : null;
 }
 
-/** The events route narrowed to one filter value, from a given instant. */
+/** The events route narrowed to one filter's values, from a given instant ('' = no start). */
 export function buildWatchdogEventsLink(
   field: WatchdogFilterField,
-  value: string,
+  value: string | readonly string[],
   from: string,
 ): string {
   const params = new URLSearchParams();
   const state = createWatchdogTableState(WatchdogTableKind.EVENTS);
   writeWatchdogTableState(params, WatchdogTableKind.EVENTS, {
     ...state,
-    filters: { ...state.filters, [field]: [value] },
+    filters: { ...state.filters, [field]: typeof value === 'string' ? [value] : [...value] },
     from,
   });
   return `${ROUTES.ADMIN_SECURITY_WATCHDOG_EVENTS}?${params.toString()}`;

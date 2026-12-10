@@ -1,4 +1,5 @@
 /* eslint-disable security/detect-object-injection -- keys are constants or validated integers, never raw user input */
+import { NO_CONTENT_OUTCOMES } from '../outcome/attack-outcome.constants';
 import {
   CRITICAL_THREAT_KINDS,
   DISK_HIGH_PERCENT,
@@ -13,6 +14,7 @@ import {
   HIGH_KINDS,
   LOW_SUSPICIOUS_KINDS,
   MEDIUM_GAP_KINDS,
+  OUTCOME_GRADED_KINDS,
   QUIET_IDLE_REASONS,
   TAMPER_SOURCE,
   type SeverityClass,
@@ -43,8 +45,9 @@ function readNumber(
  * The one pure severity rule. First match wins, top to bottom:
  * critical: tamper source; confirmed-threat with an attack-signature/auth-compromise kind.
  * high: confirmed-threat; high kinds (cert expired/missing, OOM, crash loop); disk >= 95 %.
- * medium: suspicious (unless a single weak line); log input lost; disk >= 85 %; recidive ban.
- * low: everything else (info, fail2ban ban/unban, weak single lines, quiet gaps).
+ * medium: suspicious (unless a single weak line, or an attack that got no content back); log input lost;
+ * disk >= 85 %; recidive ban.
+ * low: everything else (info, fail2ban ban/unban, weak single lines, refused attacks, quiet gaps).
  */
 export function classifyEventSeverity(event: ClassifiableEvent): SeverityClass {
   const evidence = event.rawEvidence;
@@ -74,6 +77,9 @@ export function classifyEventSeverity(event: ClassifiableEvent): SeverityClass {
     return hostLevel as SeverityClass;
   }
   if (MEDIUM_GAP_KINDS.includes(kind)) return 'medium';
+  const outcome = readString(evidence, 'outcome');
+  const gotNothing = NO_CONTENT_OUTCOMES.some((value) => value === outcome);
+  if (suspicious && gotNothing && OUTCOME_GRADED_KINDS.includes(kind)) return 'low';
   if (suspicious && !LOW_SUSPICIOUS_KINDS.includes(kind)) return 'medium';
   return 'low';
 }

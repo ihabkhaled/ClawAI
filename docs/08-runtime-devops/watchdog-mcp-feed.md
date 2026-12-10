@@ -35,6 +35,9 @@ Arguments, argument previews or hashes, results, conversation and message ids, c
 |                         | host is a raw public IP, or host or name has shell metacharacters                                                                     | suspicious                                                                     |
 |                         | more than `WATCHDOG_MCP_REGISTRATION_BURST_THRESHOLD` (3) registrations by one user in 10 min                                         | suspicious                                                                     |
 
+A `denied-call-burst` carries outcome `refused`, but only when no call in the window ended in ERROR or TIMEOUT (those
+may have reached the tool). See [outcome coverage](../04-backend/watchdog-outcome-coverage.md).
+
 A spike or burst fires once per key per window, not once per poll. The older `suspicious-tool-argument` detector stays but is inert on this feed (arguments are never sent). The connection-attempt detectors (`probing`, `unexpected-source`) stay for a future connection-attempt feed.
 
 ## Wiring (compose, production `.env`)

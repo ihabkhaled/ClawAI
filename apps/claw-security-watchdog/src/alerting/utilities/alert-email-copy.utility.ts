@@ -1,3 +1,8 @@
+import { getDetectorGuidance } from '../../catalog/detector-catalog';
+import { classifyVerdict } from '../../explorer/classify-verdict';
+import { addressLabel, isNoise, noiseLine, requestedPath } from '../../notify/report-text';
+import { OUTCOME_LABELS, OUTCOME_MEANINGS } from '../../outcome/attack-outcome.constants';
+import type { NotifyReport } from '../../notify/notify.types';
 import type { WatchdogAlertSummary } from '../types/alerting.types';
 
 export interface RenderedWatchdogEmail {
@@ -33,6 +38,55 @@ function actionLabel(recommendedAction: WatchdogAlertSummary['recommendedAction'
   return recommendedAction === 'auto-act' ? 'Action recommended' : 'Possible threat';
 }
 
+type OutcomeFacts = Pick<
+  WatchdogAlertSummary,
+  'kind' | 'outcome' | 'occurrenceCount' | 'severity' | 'explanation' | 'domain' | 'source'
+>;
+
+/** Label/value rows that answer "did it work, and what now". Empty parts are left out. */
+function explainingRows(alert: OutcomeFacts): [string, string][] {
+  const guidance = getDetectorGuidance(alert.kind);
+  const verdict = classifyVerdict({
+    domain: alert.domain,
+    source: alert.source,
+    severity: alert.severity === 'high' ? 'confirmed-threat' : 'suspicious',
+    summary: alert.explanation,
+    rawEvidence: alert.kind === undefined ? {} : { kind: alert.kind },
+  });
+  const rows: [string, string | undefined][] = [
+    [
+      'Outcome',
+      alert.outcome === undefined
+        ? undefined
+        : `${OUTCOME_LABELS[alert.outcome]}. ${OUTCOME_MEANINGS[alert.outcome]}`,
+    ],
+    ['Kind', alert.kind],
+    ['Verdict', verdict],
+    [
+      'Occurrences',
+      alert.occurrenceCount === undefined ? undefined : String(alert.occurrenceCount),
+    ],
+    ['What to check', guidance?.check],
+    ['Act when', guidance?.escalate],
+  ];
+  return rows.filter((row): row is [string, string] => row[1] !== undefined);
+}
+
+function immediateSubject(
+  alert: Pick<WatchdogAlertSummary, 'recommendedAction' | 'outcome' | 'explanation' | 'source'> &
+    Partial<Pick<WatchdogAlertSummary, 'campaign'>>,
+  severityLabel: string,
+): string {
+  const target = [addressLabel(alert), requestedPath(alert)].filter(Boolean).join(' ');
+  const about = target === '' ? '' : `: ${target}`;
+  if (alert.outcome === 'served') {
+    return `[ClawAI Watchdog] ATTACK SERVED — ${severityLabel} severity${about}`;
+  }
+  const answer =
+    alert.outcome === undefined ? '' : ` (${OUTCOME_LABELS[alert.outcome].toLowerCase()})`;
+  return `[ClawAI Watchdog] ${actionLabel(alert.recommendedAction)} — ${severityLabel} severity${answer}${about}`;
+}
+
 /**
  * This is an operator-mailbox notification, not a user-facing message — like
  * `AuthEmailAdapter.sendDeploymentNotification`, it is deliberately plain English and NOT run
@@ -49,20 +103,26 @@ export function renderImmediateAlertEmail(
     | 'domain'
     | 'source'
     | 'detectedAt'
-  >,
+    | 'kind'
+    | 'outcome'
+    | 'occurrenceCount'
+  > &
+    Partial<Pick<WatchdogAlertSummary, 'campaign'>>,
   dashboardUrl: string,
+  note?: string,
 ): RenderedWatchdogEmail {
   const severityLabel = alert.severity === 'high' ? 'High' : 'Low';
-  const subject = `[ClawAI Watchdog] ${actionLabel(alert.recommendedAction)} — ${severityLabel} severity`;
+  const subject = immediateSubject(alert, severityLabel);
   const detectedAt = formatDetectedAt(alert.detectedAt);
+  const explaining = explainingRows(alert);
 
   const textLines = [
+    note ?? null,
     `Severity: ${severityLabel}`,
-    `Recommended action: ${alert.recommendedAction}`,
     `Confidence: ${formatConfidence(alert.confidence)}`,
-    alert.domain ? `Domain: ${alert.domain}` : null,
     alert.source ? `Source: ${alert.source}` : null,
     detectedAt ? `Detected at: ${detectedAt}` : null,
+    ...explaining.map(([label, value]) => `${label}: ${value}`),
     '',
     'What the watchdog found:',
     alert.explanation,
@@ -72,20 +132,21 @@ export function renderImmediateAlertEmail(
 
   const metaRows = [
     `<tr><td><strong>Severity</strong></td><td>${escapeHtml(severityLabel)}</td></tr>`,
-    `<tr><td><strong>Recommended action</strong></td><td>${escapeHtml(alert.recommendedAction)}</td></tr>`,
     `<tr><td><strong>Confidence</strong></td><td>${escapeHtml(formatConfidence(alert.confidence))}</td></tr>`,
-    alert.domain
-      ? `<tr><td><strong>Domain</strong></td><td>${escapeHtml(alert.domain)}</td></tr>`
-      : '',
     alert.source
       ? `<tr><td><strong>Source</strong></td><td>${escapeHtml(alert.source)}</td></tr>`
       : '',
     detectedAt
       ? `<tr><td><strong>Detected at</strong></td><td>${escapeHtml(detectedAt)}</td></tr>`
       : '',
+    ...explaining.map(
+      ([label, value]) =>
+        `<tr><td><strong>${escapeHtml(label)}</strong></td><td>${escapeHtml(value)}</td></tr>`,
+    ),
   ].join('');
 
   const html = [
+    ...(note === undefined ? [] : [`<p><strong>${escapeHtml(note)}</strong></p>`]),
     `<p>ClawAI Security Watchdog — <strong>${escapeHtml(actionLabel(alert.recommendedAction))}</strong>.</p>`,
     `<table>${metaRows}</table>`,
     '<p><strong>What the watchdog found:</strong></p>',
@@ -96,21 +157,70 @@ export function renderImmediateAlertEmail(
   return { subject, text: textLines.join('\n'), html };
 }
 
-/** One email for every low-severity alert claimed into a digest batch. */
-export function renderDigestEmail(
-  alerts: readonly Pick<
-    WatchdogAlertSummary,
-    'findingId' | 'confidence' | 'explanation' | 'domain' | 'source' | 'detectedAt'
-  >[],
-  dashboardUrl: string,
-): RenderedWatchdogEmail {
-  const subject = `[ClawAI Watchdog] Low-severity digest — ${alerts.length} finding${alerts.length === 1 ? '' : 's'}`;
+/** "12 got nothing back, 0 served, 1 needs review." Empty when no alert is about a request. */
+function digestOutcomeLine(alerts: readonly Pick<WatchdogAlertSummary, 'outcome'>[]): string {
+  const outcomes = alerts.flatMap((alert) => (alert.outcome === undefined ? [] : [alert.outcome]));
+  if (outcomes.length === 0) return '';
+  const served = outcomes.filter((outcome) => outcome === 'served').length;
+  const review = outcomes.filter(
+    (outcome) => outcome === 'server-error' || outcome === 'unknown',
+  ).length;
+  const nothing = outcomes.length - served - review;
+  return `Attack requests: ${nothing} got nothing back, ${served} served, ${review} need review.`;
+}
 
-  const textItems = alerts.map((alert, index) => {
+/** Alerts written out in one digest; the rest are counted and left to the dashboard. */
+const DIGEST_LISTED_MAX = 100;
+
+type DigestAlert = Pick<
+  WatchdogAlertSummary,
+  'findingId' | 'confidence' | 'explanation' | 'domain' | 'source' | 'detectedAt' | 'outcome'
+> &
+  Partial<Pick<WatchdogAlertSummary, 'campaign' | 'outcomeCounts'>>;
+
+/** What a digest entry is headed by: who sent it, falling back to what is known. */
+function digestTitle(alert: DigestAlert): string {
+  return addressLabel(alert) ?? alert.domain ?? alert.findingId;
+}
+
+/**
+ * One email for every low-severity alert claimed into a digest batch. `lead` is the one-sentence
+ * summary it opens with. Noise campaigns take one line between them.
+ */
+export function renderDigestEmail(
+  alerts: readonly DigestAlert[],
+  dashboardUrl: string,
+  lead?: string,
+): RenderedWatchdogEmail {
+  const served = alerts.filter(
+    (alert) => alert.outcome === 'served' || (alert.outcomeCounts?.served ?? 0) > 0,
+  ).length;
+  const count = `${alerts.length} finding${alerts.length === 1 ? '' : 's'}`;
+  const subject =
+    served > 0
+      ? `[ClawAI Watchdog] ATTACK SERVED in digest — ${count}, ${served} served`
+      : `[ClawAI Watchdog] Low-severity digest — ${count}`;
+
+  const notable = alerts.filter((alert) => !isNoise(alert));
+  const listed = notable.slice(0, DIGEST_LISTED_MAX);
+  const folded = alerts.length - notable.length;
+  const summaryLines = [
+    lead ?? digestOutcomeLine(alerts),
+    noiseLine(alerts) ?? '',
+    folded > 0
+      ? `${folded} of the ${count} ${folded === 1 ? 'is' : 'are'} refused scanner noise, summed up in one line and not listed below.`
+      : '',
+    notable.length > listed.length
+      ? `${notable.length - listed.length} more are on the dashboard.`
+      : '',
+  ].filter((line) => line !== '');
+
+  const textItems = listed.map((alert, index) => {
     const detectedAt = formatDetectedAt(alert.detectedAt);
     return [
-      `${index + 1}. ${alert.domain ?? alert.source ?? alert.findingId} (confidence ${formatConfidence(alert.confidence)})`,
+      `${index + 1}. ${digestTitle(alert)} (confidence ${formatConfidence(alert.confidence)})`,
       detectedAt ? `   Detected at: ${detectedAt}` : null,
+      alert.outcome === undefined ? null : `   Outcome: ${OUTCOME_LABELS[alert.outcome]}`,
       `   ${alert.explanation}`,
     ]
       .filter((line): line is string => line !== null)
@@ -118,21 +228,24 @@ export function renderDigestEmail(
   });
 
   const text = [
-    `${alerts.length} low-severity watchdog finding${alerts.length === 1 ? '' : 's'} since the last digest:`,
+    ...summaryLines,
+    '',
+    `${count} in this digest:`,
     '',
     ...textItems,
     '',
     `Dashboard: ${dashboardUrl}`,
   ].join('\n');
 
-  const htmlItems = alerts
+  const htmlItems = listed
     .map((alert) => {
       const detectedAt = formatDetectedAt(alert.detectedAt);
       return [
         '<li>',
-        `<strong>${escapeHtml(alert.domain ?? alert.source ?? alert.findingId)}</strong> `,
+        `<strong>${escapeHtml(digestTitle(alert))}</strong> `,
         `(confidence ${escapeHtml(formatConfidence(alert.confidence))})`,
         detectedAt ? `<br/><em>${escapeHtml(detectedAt)}</em>` : '',
+        alert.outcome === undefined ? '' : `<br/>${escapeHtml(OUTCOME_LABELS[alert.outcome])}`,
         `<br/>${escapeHtml(alert.explanation)}`,
         '</li>',
       ].join('');
@@ -140,10 +253,26 @@ export function renderDigestEmail(
     .join('\n');
 
   const html = [
-    `<p>${alerts.length} low-severity watchdog finding${alerts.length === 1 ? '' : 's'} since the last digest.</p>`,
+    ...summaryLines.map((line) => `<p>${escapeHtml(line)}</p>`),
+    `<p>${count} in this digest:</p>`,
     `<ul>${htmlItems}</ul>`,
     `<p><a href="${escapeHtml(dashboardUrl)}">Open the watchdog dashboard</a></p>`,
   ].join('\n');
 
   return { subject, text, html };
+}
+
+/** A plain-text report (the weekly one). Every line is escaped for the HTML part. */
+export function renderReportEmail(
+  report: NotifyReport,
+  dashboardUrl: string,
+): RenderedWatchdogEmail {
+  return {
+    subject: report.subject,
+    text: [...report.lines, '', `Dashboard: ${dashboardUrl}`].join('\n'),
+    html: [
+      ...report.lines.map((line) => (line === '' ? '<br/>' : `<div>${escapeHtml(line)}</div>`)),
+      `<p><a href="${escapeHtml(dashboardUrl)}">Open the watchdog dashboard</a></p>`,
+    ].join('\n'),
+  };
 }

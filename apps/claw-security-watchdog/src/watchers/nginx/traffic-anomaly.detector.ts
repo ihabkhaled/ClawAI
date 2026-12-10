@@ -1,3 +1,4 @@
+import type { AttackOutcome } from '../../outcome/attack-outcome.constants';
 import { setBounded } from '../bounded-map';
 import { isAdminSuccess } from '../request-path';
 
@@ -28,15 +29,67 @@ export interface TrafficAnomalyDetectorOptions {
 const ADMIN_PREFIXES: readonly string[] = ['/api/v1/admin'];
 const ADMIN_SUCCESS_MEMORY_MS = 30 * 60_000;
 const MAX_TRACKED_SOURCES = 5_000;
-const MAX_RECORDS_PER_SOURCE = 5_000;
+/** Requests are counted per slice of the traffic window, so a busy address costs no more than a quiet one. */
+const SLICES_PER_WINDOW = 30;
 
-interface RequestRecord {
-  atMs: number;
-  status: number;
+interface Tally {
+  total: number;
+  /** 4xx and 5xx. */
+  errors: number;
+  served: number;
+  serverErrors: number;
+  rateLimited: number;
+  notFound: number;
+  redirected: number;
+}
+
+function emptyTally(): Tally {
+  return {
+    total: 0,
+    errors: 0,
+    served: 0,
+    serverErrors: 0,
+    rateLimited: 0,
+    notFound: 0,
+    redirected: 0,
+  };
+}
+
+function countStatus(tally: Tally, status: number): void {
+  tally.total += 1;
+  if (status >= 400) tally.errors += 1;
+  if (status >= 200 && status <= 299) tally.served += 1;
+  if (status >= 500) tally.serverErrors += 1;
+  if (status === 429) tally.rateLimited += 1;
+  if (status === 404) tally.notFound += 1;
+  if (status >= 300 && status <= 399) tally.redirected += 1;
+}
+
+function addTally(into: Tally, from: Tally): void {
+  into.total += from.total;
+  into.errors += from.errors;
+  into.served += from.served;
+  into.serverErrors += from.serverErrors;
+  into.rateLimited += from.rateLimited;
+  into.notFound += from.notFound;
+  into.redirected += from.redirected;
+}
+
+/**
+ * What a run of requests got back, worst first: any content means `served`, then a server error. Only
+ * when every answer was the same kind of no does it say which.
+ */
+function outcomeOfRun(run: Tally): AttackOutcome {
+  if (run.served > 0) return 'served';
+  if (run.serverErrors > 0) return 'server-error';
+  if (run.rateLimited === run.total) return 'rate-limited';
+  if (run.notFound === run.total) return 'not-found';
+  if (run.redirected === run.total) return 'redirected';
+  return 'refused';
 }
 
 interface SourceState {
-  records: RequestRecord[];
+  slices: Map<number, Tally>;
   lastSpikeEmittedAtMs: number | undefined;
   lastErrorRateEmittedAtMs: number | undefined;
   lastCombinedEmittedAtMs: number | undefined;
@@ -84,16 +137,7 @@ export class TrafficAnomalyDetector {
 
   private observeForSource(sourceKey: string, status: number, nowMs: number): NginxFinding | null {
     const state = this.stateFor(sourceKey);
-    state.records.push({ atMs: nowMs, status });
-
-    const baselineStart = nowMs - this.options.trafficBaselineWindowMs;
-    state.records = state.records
-      .filter((record) => record.atMs >= baselineStart)
-      .slice(-MAX_RECORDS_PER_SOURCE);
-
-    const recentStart = nowMs - this.options.trafficWindowMs;
-    const recent = state.records.filter((record) => record.atMs >= recentStart);
-    const olderCount = state.records.length - recent.length;
+    const { recent, olderCount } = this.record(state, status, nowMs);
     const olderSpanMs = Math.max(
       this.options.trafficBaselineWindowMs - this.options.trafficWindowMs,
       this.options.trafficWindowMs,
@@ -101,8 +145,9 @@ export class TrafficAnomalyDetector {
     const olderWindows = olderSpanMs / this.options.trafficWindowMs;
     const baselinePerWindow = olderCount / olderWindows;
 
-    const recentCount = recent.length;
-    const errorCount = recent.filter((record) => record.status >= 400).length;
+    const recentCount = recent.total;
+    const outcome = outcomeOfRun(recent);
+    const errorCount = recent.errors;
 
     const spikeTriggered =
       recentCount >= this.options.trafficSpikeAbsoluteThreshold &&
@@ -125,6 +170,7 @@ export class TrafficAnomalyDetector {
       return {
         severity: knownAdmin ? 'suspicious' : 'confirmed-threat',
         kind: 'traffic-spike-with-high-error-rate',
+        outcome,
         source: sourceKey,
         summary: `"${sourceKey}" sent ${recentCount} requests in ${this.options.trafficWindowMs}ms (baseline ~${baselinePerWindow.toFixed(2)}/window), ${errorCount} of them 4xx/5xx — a scan or abuse burst, not a spike of legitimate traffic`,
         evidence: {
@@ -142,6 +188,7 @@ export class TrafficAnomalyDetector {
       return {
         severity: 'suspicious',
         kind: 'traffic-spike',
+        outcome,
         source: sourceKey,
         summary: `Traffic spike from "${sourceKey}": ${recentCount} requests in ${this.options.trafficWindowMs}ms vs. a baseline of ~${baselinePerWindow.toFixed(2)} per window`,
         evidence: { recentCount, baselinePerWindow, windowMs: this.options.trafficWindowMs },
@@ -153,6 +200,7 @@ export class TrafficAnomalyDetector {
       return {
         severity: 'suspicious',
         kind: 'error-rate-from-one-source',
+        outcome,
         source: sourceKey,
         summary: `High 4xx/5xx rate from "${sourceKey}": ${errorCount}/${recentCount} requests in ${this.options.trafficWindowMs}ms`,
         evidence: {
@@ -167,6 +215,36 @@ export class TrafficAnomalyDetector {
     return null;
   }
 
+  /** Counts one request and returns the recent window's tally and how many came before it. */
+  private record(
+    state: SourceState,
+    status: number,
+    nowMs: number,
+  ): { recent: Tally; olderCount: number } {
+    const { trafficWindowMs, trafficBaselineWindowMs } = this.options;
+    const sliceMs = Math.max(1, Math.floor(trafficWindowMs / SLICES_PER_WINDOW));
+    const slice = Math.floor(nowMs / sliceMs);
+    const known = state.slices.get(slice);
+    const tally = known ?? emptyTally();
+    if (!known) {
+      state.slices.set(slice, tally);
+      const oldest = Math.floor((nowMs - trafficBaselineWindowMs) / sliceMs);
+      for (const key of state.slices.keys()) {
+        if (key < oldest) state.slices.delete(key);
+      }
+    }
+    countStatus(tally, status);
+
+    const recentFrom = Math.floor((nowMs - trafficWindowMs) / sliceMs);
+    const recent = emptyTally();
+    let olderCount = 0;
+    for (const [key, counted] of state.slices) {
+      if (key >= recentFrom) addTally(recent, counted);
+      else olderCount += counted.total;
+    }
+    return { recent, olderCount };
+  }
+
   private canEmit(lastEmittedAtMs: number | undefined, nowMs: number): boolean {
     return lastEmittedAtMs === undefined || nowMs - lastEmittedAtMs >= this.options.trafficWindowMs;
   }
@@ -174,7 +252,7 @@ export class TrafficAnomalyDetector {
   private stateFor(sourceKey: string): SourceState {
     const existing = this.stateBySource.get(sourceKey);
     const state: SourceState = existing ?? {
-      records: [],
+      slices: new Map(),
       lastSpikeEmittedAtMs: undefined,
       lastErrorRateEmittedAtMs: undefined,
       lastCombinedEmittedAtMs: undefined,

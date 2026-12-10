@@ -1,10 +1,10 @@
+import { storedRequestText } from '../../../outcome/http-evidence';
 import { setBounded } from '../../bounded-map';
-import { pathnameOf } from '../../request-path';
+import { readablePath } from '../readable-path';
 import type { DetectorFinding, ParsedNginxAccessLine } from '../types';
 
-/** `POST /api/v1/auth/login` (auth.controller.ts, `location = /api/v1/auth/login` in nginx). */
-const LOGIN_PATH = '/api/v1/auth/login';
-const FAILURE_THRESHOLD = 5;
+/** Five typos, or five people behind one office address, are ordinary. Ten in 15 minutes are not. */
+const FAILURE_THRESHOLD = 10;
 const MEMORY_MS = 15 * 60_000;
 const MAX_TRACKED_SOURCES = 5_000;
 
@@ -15,37 +15,36 @@ interface SourceHistory {
 }
 
 /** The router ignores case, a trailing slash and encoding, so those variants count too. */
-function isLoginRequest(line: ParsedNginxAccessLine): boolean {
+function signInForm(path: string): string {
+  return readablePath(path).replace(/\/$/, '');
+}
+
+/** A `POST` to one of the sign-in paths (`WATCHDOG_LOGIN_PATHS`). */
+export function isLoginRequest(
+  line: Pick<ParsedNginxAccessLine, 'method' | 'path'>,
+  loginPaths: readonly string[],
+): boolean {
   if (line.method !== 'POST') return false;
-  const pathname = pathnameOf(line.path);
-  let decoded = pathname;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    // Not valid encoding: compare it as written.
-  }
-  return (
-    decoded
-      .toLowerCase()
-      .replace(/\/{2,}/g, '/')
-      .replace(/\/$/, '') === LOGIN_PATH
-  );
+  const path = signInForm(line.path);
+  return loginPaths.some((loginPath) => signInForm(loginPath) === path);
 }
 
 /**
- * A source that failed to sign in 5 times, or sent an attack signature, and THEN signs in. A success
+ * A source that failed to sign in 10 times, or attacked (see `marksSource`), and THEN signs in. A success
  * does not reset the count (an attacker could sign in to their own account between guesses); only a
  * report does.
  */
 export class CredentialAttackDetector {
   private readonly bySource = new Map<string, SourceHistory>();
 
+  constructor(private readonly loginPaths: readonly string[]) {}
+
   observe(
     line: ParsedNginxAccessLine,
     atMs: number,
     hasAttackSignature: boolean,
   ): DetectorFinding | null {
-    const login = isLoginRequest(line);
+    const login = isLoginRequest(line, this.loginPaths);
     const failed = login && line.status === 401;
     const succeeded = login && line.status >= 200 && line.status <= 299;
     const known = this.bySource.get(line.remoteAddr);
@@ -78,6 +77,7 @@ export class CredentialAttackDetector {
     return {
       severity: 'confirmed-threat',
       kind: 'credential-attack-succeeded',
+      outcome: 'served',
       source: line.remoteAddr,
       summary: `Sign-in succeeded from "${line.remoteAddr}" right after ${
         afterFailures ? 'repeated failed sign-ins' : 'an attack-signature request'
@@ -87,7 +87,11 @@ export class CredentialAttackDetector {
         failedLogins,
         attackSignatureSeen: afterSignature,
         windowMs: MEMORY_MS,
-        userAgent: line.userAgent,
+        bytesSent: line.bytesSent,
+        method: line.method,
+        path: signInForm(line.path),
+        outcome: 'served',
+        userAgent: storedRequestText(line.userAgent, 300),
       },
     };
   }

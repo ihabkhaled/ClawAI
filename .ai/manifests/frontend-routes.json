@@ -422,9 +422,19 @@
       "route": "/admin/security/watchdog/actions"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/addresses/[ip]/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/addresses/[ip]"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/alerts/page.tsx",
       "kind": "page",
       "route": "/admin/security/watchdog/alerts"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/dashboard/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/dashboard"
     },
     {
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/events/page.tsx",
@@ -445,6 +455,11 @@
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/page.tsx",
       "kind": "page",
       "route": "/admin/security/watchdog"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/suppressions/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/suppressions"
     },
     {
       "file": "apps/claw-frontend/src/app/(portal)/admin/smart-router/model-costs/page.tsx",

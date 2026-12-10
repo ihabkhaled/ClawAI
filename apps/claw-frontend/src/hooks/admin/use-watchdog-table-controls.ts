@@ -28,7 +28,7 @@ export function useWatchdogTableControls(
       patch({
         filters: {
           ...state.filters,
-          [field]: toggleWatchdogFilterValue(state.filters[field], value),
+          [field]: toggleWatchdogFilterValue(field, state.filters[field], value),
         },
         page: 1,
       }),

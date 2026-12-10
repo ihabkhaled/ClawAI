@@ -8079,12 +8079,42 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "WATCHDOG_CAMPAIGN_WINDOW_MINUTES"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "WATCHDOG_LOGIN_PATHS"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "WATCHDOG_MONGO_PASSWORD"
       },
       {
         "confidence": "verified",
         "source": ".env.example",
         "value": "WATCHDOG_MONGO_URI"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "WATCHDOG_QUIET_HOURS_UTC"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "WATCHDOG_RENOTIFY_AFTER_MINUTES"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "WATCHDOG_WEBHOOK_SECRET"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "WATCHDOG_WEBHOOK_URL"
       },
       {
         "confidence": "verified",
@@ -9621,9 +9651,19 @@
         "route": "/admin/security/watchdog/actions"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/addresses/[ip]/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/addresses/[ip]"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/alerts/page.tsx",
         "kind": "page",
         "route": "/admin/security/watchdog/alerts"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/dashboard/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/dashboard"
       },
       {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/events/page.tsx",
@@ -9649,6 +9689,11 @@
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/page.tsx",
         "kind": "page",
         "route": "/admin/security/watchdog"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/suppressions/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/suppressions"
       },
       {
         "file": "apps/claw-frontend/src/app/(portal)/admin/smart-router/model-costs/page.tsx",
@@ -14089,7 +14134,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 457
+        "testFiles": 462
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14109,7 +14154,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1314
+        "testFiles": 1334
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14149,11 +14194,11 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 149
+        "testFiles": 150
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 123
+        "testFiles": 169
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -15072,9 +15117,9 @@
     "contradictionCount": 0,
     "dockerServiceCount": 66,
     "endpointCount": 1109,
-    "envVarCount": 426,
+    "envVarCount": 432,
     "eventCount": 193,
-    "frontendRouteCount": 210,
+    "frontendRouteCount": 213,
     "localeCount": 13,
     "nginxRouteCount": 85,
     "permissionCount": 99,
@@ -15083,7 +15128,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4097,
+    "totalTestFiles": 4169,
     "workspaceCount": 30
   }
 }

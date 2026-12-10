@@ -1,5 +1,7 @@
+import { storedPath, toHttpEvidence } from '../../../outcome/http-evidence';
 import { setBounded } from '../../bounded-map';
 import { isAdminSuccess, isTrickyPath, isUnderPrefix } from '../../request-path';
+import { readablePath } from '../readable-path';
 import type { DetectorFinding, ParsedNginxAccessLine } from '../types';
 import type { LogWatcherConfig } from '../config';
 
@@ -17,7 +19,11 @@ export function detectUnexpectedAdminAccess(
   line: ParsedNginxAccessLine,
   config: AdminRouteConfig,
 ): DetectorFinding | null {
-  const isAdminRoute = config.adminRoutePrefixes.some((prefix) => line.path.startsWith(prefix));
+  // The router ignores case, doubled slashes and encoding, so the gate must too.
+  const path = readablePath(line.path);
+  const isAdminRoute = config.adminRoutePrefixes.some((prefix) =>
+    path.startsWith(prefix.toLowerCase()),
+  );
   if (!isAdminRoute) return null;
   if (line.status !== 401 && line.status !== 403) return null;
   // Only a plain path under an exempt prefix: a tricky one can never hide an admin route.
@@ -25,17 +31,14 @@ export function detectUnexpectedAdminAccess(
     !isTrickyPath(line.path) && isUnderPrefix(line.path, config.adminRouteExemptPrefixes);
   if (line.status === 401 && exempt) return null;
 
+  const evidence = toHttpEvidence(line);
   return {
     severity: 'suspicious',
     kind: 'unexpected-admin-access',
+    outcome: evidence.outcome,
     source: line.remoteAddr,
-    summary: `Unauthorized admin-route access attempt: "${line.method} ${line.path}" -> ${line.status}`,
-    evidence: {
-      method: line.method,
-      path: line.path,
-      status: line.status,
-      userAgent: line.userAgent,
-    },
+    summary: `Unauthorized admin-route access attempt: "${evidence.method} ${evidence.path}" -> ${line.status}`,
+    evidence,
   };
 }
 
@@ -78,7 +81,7 @@ export class AdminRouteAccessGate {
     entry.reportedAtMs = atMs;
     return {
       ...finding,
-      summary: `${REJECTION_THRESHOLD} unauthorized admin-route requests within 5 minutes, latest "${line.method} ${line.path}" -> 401`,
+      summary: `${REJECTION_THRESHOLD} unauthorized admin-route requests within 5 minutes, latest "${line.method} ${storedPath(line.path)}" -> 401`,
     };
   }
 

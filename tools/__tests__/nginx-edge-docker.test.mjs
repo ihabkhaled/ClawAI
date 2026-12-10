@@ -9,6 +9,7 @@ import { parseRangesConf } from '../crawlers/ranges.mjs';
 import { repoPath } from '../lib/repo.mjs';
 import { docker, dockerSkipReason, uniqueName } from './helpers/docker.mjs';
 import { counts } from './helpers/fail2ban-filters.mjs';
+import { SCAN_ATTACKS, SCAN_ORDINARY } from './helpers/fail2ban-scan-samples.mjs';
 
 // ADR-232 behaviour, proved against the REAL nginx.conf, locations.conf and ranges.conf in throwaway containers:
 // the config parses, a fake Googlebot is refused, a verified one is welcome, scanners get a tiny 404, the limits
@@ -422,6 +423,16 @@ describe('nginx edge policy in throwaway containers (ADR-232)', { skip }, () => 
     }
   });
 
+  test('the real nginx refuses every shared attack sample and lets every ordinary one through', () => {
+    // nginx's own error page names nginx; the site stub and a missing upstream (502) are not refusals.
+    const refused = (url) => {
+      const answer = request({ ip: '203.0.113.63', url });
+      return [400, 404].includes(answer.status) && /<center>nginx/u.test(answer.body);
+    };
+    for (const url of SCAN_ATTACKS) assert.ok(refused(url), `${url} must be answered by nginx`);
+    for (const url of SCAN_ORDINARY) assert.ok(!refused(url), `${url} must not be refused`);
+  });
+
   test('a real page load plus its API calls never hits a limit, and a flood is stopped with 429 + Retry-After', () => {
     const pageLoad = flood({ ip: '198.51.100.31', url: '/api/pricing', count: 200 });
     assert.equal(pageLoad.codes['200'], 200, JSON.stringify(pageLoad.codes));
@@ -505,11 +516,16 @@ describe('nginx edge policy in throwaway containers (ADR-232)', { skip }, () => 
     const fake = find('203.0.113.70 ');
     assert.match(
       fake,
-      /"GET \/ HTTP\/2\.0" 403 \d+ "-" ".*Googlebot.*" crawler=google verdict=fake$/u,
+      /"GET \/ HTTP\/2\.0" 403 \d+ "-" ".*Googlebot.*" rid=[0-9a-f]{32} .* crawler=google verdict=fake$/u,
     );
     assert.ok(counts('claw-nginx-fakebot', fake));
     const probe = find('203.0.113.71 ');
     assert.match(probe, / 404 /u);
+    assert.match(
+      probe,
+      / rt=[\d.]+ ust="-" uaddr="-" host="claw\.local" rlen=\d+ probe=1 limit=- crawler= verdict=none$/u,
+      'nginx answered the probe itself, and the line says so',
+    );
     assert.ok(
       counts('claw-nginx-scan', probe),
       'the scan jail still sees the probe nginx answered itself',
@@ -564,7 +580,7 @@ describe('nginx edge policy in throwaway containers (ADR-232)', { skip }, () => 
     const line = log.split('\n').find((entry) => entry.startsWith('203.0.113.80 '));
     assert.match(
       line,
-      /"GET \/highlights\/youtube\/callback HTTP\/2\.0" 200 \d+ "-" ".*" crawler= verdict=none$/u,
+      /"GET \/highlights\/youtube\/callback HTTP\/2\.0" 200 \d+ "-" ".*" rid=[0-9a-f]{32} .* crawler= verdict=none$/u,
     );
     assert.match(log, /^203\.0\.113\.81 .*"GET \/highlights\/youtube\/callback HTTP\/2\.0" 429 /mu);
     // Every other page is still logged whole.

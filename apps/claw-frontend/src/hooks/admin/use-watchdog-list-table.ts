@@ -21,11 +21,11 @@ import { resolveWatchdogLoadError } from '@/utilities/watchdog-load-error.utilit
  */
 export function useWatchdogListTable<T>(
   url: WatchdogUrlParams,
-  { kind, dataset, queryKeyOf, fetchPage, enabled = true }: WatchdogListTableOptions<T>,
+  { kind, dataset, queryKeyOf, fetchPage, extraQuery, enabled = true }: WatchdogListTableOptions<T>,
 ): WatchdogTableView<T> {
   const urlState = useWatchdogTableUrlState(url, kind);
   const controls = useWatchdogTableControls(urlState, kind);
-  const query = buildWatchdogTableQuery(kind, urlState.state);
+  const query = { ...buildWatchdogTableQuery(kind, urlState.state), ...extraQuery };
   const result = useQuery({
     queryKey: queryKeyOf(query),
     queryFn: () => fetchPage(query),

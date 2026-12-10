@@ -48,6 +48,9 @@ export type StreamToolCallPayload =
 // being assembled from deltas. `argumentsText` is the concatenated OpenAI JSON
 // fragment; `argumentsObject` is set instead when the protocol delivered the
 // arguments complete (native Ollama). Exactly one of the two is meaningful.
+/** One parsed stream event in, the Chat Completions chunks it stands for out. May throw. */
+export type StreamEventTranslator = (event: unknown) => readonly unknown[];
+
 export type MutableToolCall = {
   id?: string;
   type?: string;

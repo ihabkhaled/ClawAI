@@ -1,17 +1,20 @@
 import { createSmtpEmailTransport } from '@claw/shared-utilities/email';
+import { openFor } from '../../notify/report-text';
 import { logger } from '../../shared/logger';
-import { getContactEmailConfig, getPublicSiteUrl } from '../config';
-import { WATCHDOG_DASHBOARD_ALERTS_PATH } from '../constants/alerting.constants';
+import { getContactEmailConfig, getDashboardUrl } from '../config';
 import {
   renderDigestEmail,
   renderImmediateAlertEmail,
+  renderReportEmail,
+  type RenderedWatchdogEmail,
 } from '../utilities/alert-email-copy.utility';
+import type { NotifyReport } from '../../notify/notify.types';
 import type { WatchdogAlertSummary } from '../types/alerting.types';
 import type { WatchdogAlertMailerPort } from '../types/ports.types';
 
 /**
- * Sends the two admin-facing emails alerting ever sends: one immediate email per high-severity
- * finding, and one periodic digest for everything low-severity. Reuses the exact SMTP transport
+ * Sends the admin-facing emails: one immediate email per high-severity finding (and at most one
+ * reminder), the digest of everything low-severity, and the weekly report. Reuses the exact SMTP transport
  * `claw-auth-service`'s `AuthEmailAdapter` uses (`createSmtpEmailTransport` from
  * `@claw/shared-utilities/email` — the only subpath imported, so this module never pulls in that
  * package's NestJS-dependent root entrypoint) and the SAME `CONTACT_EMAIL_*` env vars
@@ -21,45 +24,42 @@ import type { WatchdogAlertMailerPort } from '../types/ports.types';
  * user-facing frontend copy; the `CONTACT_EMAIL_TO` mailbox belongs to no user account).
  */
 export class WatchdogAlertMailer implements WatchdogAlertMailerPort {
-  private dashboardUrl(): string {
-    return new URL(WATCHDOG_DASHBOARD_ALERTS_PATH, getPublicSiteUrl()).toString();
+  /** Every method returns false (and sends nothing) when email delivery is not configured. Never
+   *  throws for that reason — a missing SMTP config must never crash the finding handler. */
+  sendImmediateAlert(alert: WatchdogAlertSummary): Promise<boolean> {
+    return this.send('alert', () => renderImmediateAlertEmail(alert, getDashboardUrl()));
   }
 
-  /** Returns false (and sends nothing) when email delivery is not configured. Never throws for
-   *  that reason — a missing SMTP config must never crash the finding handler. */
-  async sendImmediateAlert(alert: WatchdogAlertSummary): Promise<boolean> {
-    logger.debug({ findingId: alert.findingId }, 'sendImmediateAlert: attempting');
-    const config = getContactEmailConfig();
-    if (config === null) {
-      logger.warn(
-        { findingId: alert.findingId },
-        'sendImmediateAlert: email delivery not configured, skipping',
+  sendReminder(alert: WatchdogAlertSummary): Promise<boolean> {
+    return this.send('reminder', () => {
+      const open = openFor(alert, new Date());
+      const rendered = renderImmediateAlertEmail(
+        alert,
+        getDashboardUrl(),
+        `Still unacknowledged. This alert has been open for ${open}.`,
       );
-      return false;
-    }
-    const rendered = renderImmediateAlertEmail(alert, this.dashboardUrl());
-    await createSmtpEmailTransport(config.smtp).send({
-      from: config.from,
-      to: config.to,
-      subject: rendered.subject,
-      text: rendered.text,
-      html: rendered.html,
+      return { ...rendered, subject: `Still unacknowledged after ${open}: ${rendered.subject}` };
     });
-    logger.info({ findingId: alert.findingId }, 'sendImmediateAlert: sent');
-    return true;
   }
 
-  async sendDigest(alerts: readonly WatchdogAlertSummary[]): Promise<boolean> {
-    logger.debug({ count: alerts.length }, 'sendDigest: attempting');
+  async sendDigest(alerts: readonly WatchdogAlertSummary[], lead?: string): Promise<boolean> {
     if (alerts.length === 0) {
       return false;
     }
+    return this.send('digest', () => renderDigestEmail(alerts, getDashboardUrl(), lead));
+  }
+
+  sendReport(report: NotifyReport): Promise<boolean> {
+    return this.send('report', () => renderReportEmail(report, getDashboardUrl()));
+  }
+
+  private async send(kind: string, render: () => RenderedWatchdogEmail): Promise<boolean> {
     const config = getContactEmailConfig();
     if (config === null) {
-      logger.warn({ count: alerts.length }, 'sendDigest: email delivery not configured, skipping');
+      logger.warn({ kind }, 'WatchdogAlertMailer: email delivery not configured, skipping');
       return false;
     }
-    const rendered = renderDigestEmail(alerts, this.dashboardUrl());
+    const rendered = render();
     await createSmtpEmailTransport(config.smtp).send({
       from: config.from,
       to: config.to,
@@ -67,7 +67,7 @@ export class WatchdogAlertMailer implements WatchdogAlertMailerPort {
       text: rendered.text,
       html: rendered.html,
     });
-    logger.info({ count: alerts.length }, 'sendDigest: sent');
+    logger.info({ kind }, 'WatchdogAlertMailer: sent');
     return true;
   }
 }

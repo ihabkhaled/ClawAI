@@ -1994,21 +1994,18 @@ blocked, but the page is still drawn on our origin and a `meta refresh` redirect
   `ARCHIVE_STAGING_FAILED` and `ACCOUNT_DELETED` are `codeLabels.apiErrors.*`. The archive password dialog reads the
   refusal code (`ARCHIVE_PASSWORD_STATUS_BY_ERROR_CODE`): a staging failure used no attempt.
 
-## Security Watchdog admin dashboard: `/admin/security/watchdog` (2026-12-05)
+## Security Watchdog admin dashboard: `/admin/security/watchdog`
 
-Read-only view onto `apps/claw-security-watchdog`'s own data (alerts, watcher heartbeats, auto-action
-audit log) — this app never calls that service directly; its backend endpoints are the standard
-monorepo API surface (`repositories/admin/security-watchdog.repository.ts`), same as any other admin
-page. Gated on `Permission.ADMIN_SYSTEM_VIEW` (sidebar entry, `Siren` icon); the service's own
-permission, `Permission.ADMIN_SECURITY_WATCHDOG_MANAGE`, governs that service's write endpoints, not
-this read-only page.
+Pages: overview, dashboard, alerts, events, heartbeats, insights, actions, suppressions and `addresses/[ip]`. How they
+are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what the numbers mean:
+[dashboard guide](../../docs/05-frontend/watchdog-dashboard-guide.md).
 
-- Hooks: `use-admin-watchdog-alerts.ts`, `use-admin-watchdog-heartbeats.ts`, `use-admin-watchdog-actions.ts`,
-  composed into one controller hook (`use-admin-security-watchdog-page.ts`) per this file's Hook
-  Composition Pattern above.
-- Components: `components/admin/watchdog/` (`watchdog-alert-row.tsx`, `watchdog-heartbeat-strip.tsx`,
-  `watchdog-action-row.tsx`).
-- Degrades gracefully (an error-plus-retry state, never a crash) if the backend endpoints this page
-  expects (`GET /admin/watchdog/heartbeats`, `GET /admin/watchdog/actions`) are not yet deployed —
-  this page shipped ahead of that wiring landing.
-- Words: `security-watchdog-translations.ts`, 13 locales, wired into `locales/i18n.types.ts`.
+- New screens: `dashboard` (attack funnel, top attackers, probe families, needs attention, self-test), `suppressions`
+  (time-boxed rules and false positives) and `addresses/[ip]` (one address: location, tags, history, timeline).
+  Alerts and events show the attack outcome; alert detail adds triage (notes, snooze, resolve), and grouped
+  refused-at-edge noise sits in its own view.
+- Data: `repositories/admin/{security-watchdog,security-watchdog-triage,watchdog-address,watchdog-dashboard,watchdog-timeline}.repository.ts`.
+  One page controller hook per page under `hooks/admin/use-watchdog-*`; components in `components/admin/watchdog/`.
+- Gated on `Permission.ADMIN_SYSTEM_VIEW`; the service itself requires the admin role.
+- A failed or malformed answer shows an error, never an empty "all fine".
+- Words, 13 locales: `security-watchdog-translations.ts` and `watchdog-{attack,triage,dashboard,address,kind,saved-filter,timeline}-translations.ts`.

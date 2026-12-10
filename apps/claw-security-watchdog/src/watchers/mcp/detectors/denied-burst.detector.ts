@@ -19,10 +19,14 @@ const FAILED_OUTCOMES: ReadonlySet<McpInvocationOutcome> = new Set([
   'BLOCKED',
 ]);
 
+/** The tool was started, or may have been. Every other failed outcome refused the call before it ran. */
+const MAY_HAVE_RUN: ReadonlySet<McpInvocationOutcome> = new Set(['ERROR', 'TIMEOUT']);
+
 /**
  * Flags a burst of denied, blocked or failed tool calls from one server or user: someone feeling
  * for what the consent gate, the plan gate or the egress guard will let through. A BLOCKED call
  * (the egress guard or an admin block refused it) in the burst raises it to 'confirmed-threat'.
+ * The finding says `refused` only when no ERROR or TIMEOUT call is inside the window.
  */
 export function detectDeniedBurst(
   events: McpActivityEvent[],
@@ -33,17 +37,24 @@ export function detectDeniedBurst(
   for (const event of events) {
     if (event.kind !== 'tool-invocation') continue;
     if (event.outcome === undefined || !FAILED_OUTCOMES.has(event.outcome)) continue;
+    const at = event.occurredAt.getTime();
+    if (MAY_HAVE_RUN.has(event.outcome)) {
+      for (const key of callKeysOf(event)) state.lastMayHaveRunAt.set(key, at);
+    }
     const hits = recordAndCheck(
       state.deniedTimestamps,
       state.lastFlaggedAt,
       'denied',
       callKeysOf(event),
-      event.occurredAt.getTime(),
+      at,
       config.deniedBurstThreshold,
       config.deniedBurstWindowMs,
     );
     for (const hit of hits) {
+      const ranAt = state.lastMayHaveRunAt.get(hit.key);
+      const allRefused = ranAt === undefined || ranAt < at - config.deniedBurstWindowMs;
       findings.push({
+        ...(allRefused ? { outcome: 'refused' as const } : {}),
         severity: event.outcome === 'BLOCKED' ? 'confirmed-threat' : 'suspicious',
         kind: 'denied-call-burst',
         source: hit.key,

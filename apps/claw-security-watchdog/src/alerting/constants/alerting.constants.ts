@@ -18,15 +18,27 @@ export const WATCHDOG_ALERT_QUALIFYING_ACTIONS = ['alert', 'auto-act'] as const;
 export const WATCHDOG_ALERT_HIGH_CONFIDENCE_THRESHOLD = 0.75;
 
 /** Default digest cadence when `WATCHDOG_ALERT_DIGEST_INTERVAL_MS` is unset or invalid. */
-export const WATCHDOG_ALERT_DIGEST_INTERVAL_MS_DEFAULT = 60 * 60 * 1000; // 1 hour
+export const WATCHDOG_ALERT_DIGEST_INTERVAL_MS_DEFAULT = 24 * 60 * 60 * 1000; // 1 day
 
 /** At most this many low-severity alerts are swept into one digest email/run. */
-export const WATCHDOG_ALERT_DIGEST_MAX_BATCH_SIZE = 200;
+export const WATCHDOG_ALERT_DIGEST_MAX_BATCH_SIZE = 2_000;
 
 /** Short-interval poll fallback when the Mongo deployment cannot run a change stream
  *  (e.g. a standalone instance with no replica set). */
 export const WATCHDOG_FINDINGS_POLL_INTERVAL_MS = 5_000;
 export const WATCHDOG_FINDINGS_POLL_BATCH_SIZE = 100;
+
+/**
+ * At most this many immediate alert messages per hour. An anonymous client can create a new high
+ * alert with every varied URL, so the rest go into one summary message an hour.
+ */
+export const WATCHDOG_IMMEDIATE_ALERTS_PER_HOUR = 20;
+export const WATCHDOG_HOUR_MS = 60 * 60 * 1000;
+/** How often high alerts still pending (a failed claim, a restart, over budget) are picked up. */
+export const WATCHDOG_PENDING_SWEEP_INTERVAL_MS = 60_000;
+export const WATCHDOG_PENDING_SWEEP_BATCH_SIZE = 100;
+/** Alerts written out in the over-budget summary; the rest are counted. */
+export const WATCHDOG_SUMMARY_LISTED_MAX = 20;
 
 /** Admin dashboard path the emails link to. */
 export const WATCHDOG_DASHBOARD_ALERTS_PATH = '/admin/security/watchdog/alerts';

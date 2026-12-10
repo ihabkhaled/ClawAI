@@ -37,7 +37,7 @@ describe('renderImmediateAlertEmail', () => {
     const hostile = {
       ...baseAlert,
       explanation: '<img src=x onerror=alert(1)>',
-      domain: '<script>evil()</script>',
+      source: '<script>evil()</script>',
     };
     const rendered = renderImmediateAlertEmail(
       hostile,
@@ -47,6 +47,25 @@ describe('renderImmediateAlertEmail', () => {
     expect(rendered.html).not.toContain('<img src=x');
     expect(rendered.html).not.toContain('<script>evil()</script>');
     expect(rendered.html).toContain('&lt;script&gt;');
+  });
+
+  it('names the address and path in the subject and shows no internal fields', () => {
+    const rendered = renderImmediateAlertEmail(
+      {
+        ...baseAlert,
+        domain: 'log',
+        source: '192.0.2.7',
+        outcome: 'served',
+        explanation: 'A request for a secret path was served: "GET /.env?x=1" -> 200',
+      },
+      'https://claw.ai/x',
+    );
+    expect(rendered.subject).toContain('192.0.2.7 /.env');
+    expect(rendered.subject).not.toContain('x=1');
+    for (const body of [rendered.text, rendered.html]) {
+      expect(body).not.toContain('Recommended action');
+      expect(body).not.toContain('Domain');
+    }
   });
 
   it('omits optional fields cleanly when absent', () => {
@@ -87,6 +106,40 @@ describe('renderDigestEmail', () => {
     expect(rendered.text).toContain('Single failed sudo attempt.');
     expect(rendered.html).toContain('a.com');
     expect(rendered.html).toContain('os-auth');
+  });
+
+  it("heads each entry with the attacker's address, not the watcher's name", () => {
+    const rendered = renderDigestEmail(
+      [{ ...firstAlert, domain: 'log', source: '192.0.2.44' }],
+      'https://claw.ai/x',
+    );
+    expect(rendered.text).toContain('1. 192.0.2.44 (confidence');
+    expect(rendered.html).toContain('<strong>192.0.2.44</strong>');
+  });
+
+  it('does not call a digest with a served attack low-severity', () => {
+    const rendered = renderDigestEmail([{ ...firstAlert, outcome: 'served' }], 'https://claw.ai/x');
+    expect(rendered.subject).toContain('ATTACK SERVED');
+    expect(`${rendered.subject}${rendered.text}`).not.toMatch(/low-severity/i);
+  });
+
+  it('says how many findings are folded away instead of listed', () => {
+    const noisy = {
+      ...firstAlert,
+      outcome: 'refused' as const,
+      campaign: {
+        family: 'scan',
+        noise: true,
+        requests: 3,
+        paths: [],
+        sources: ['192.0.2.1'],
+        sourceCount: 1,
+        startedAt: new Date(0),
+        lastAt: new Date(0),
+      },
+    };
+    const rendered = renderDigestEmail([firstAlert, noisy, noisy], 'https://claw.ai/x');
+    expect(rendered.text).toContain('2 of the 3 findings are refused scanner noise');
   });
 
   it('uses the singular when the batch holds exactly one finding', () => {

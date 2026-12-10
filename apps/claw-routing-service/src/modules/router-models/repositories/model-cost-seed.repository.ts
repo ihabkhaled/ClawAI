@@ -16,6 +16,7 @@ import { COST_CLASSES_CHEAPEST_FIRST } from '../constants/model-cost.constants';
 import { SEED_STATUS_COMPLETED, SEED_STATUS_RUNNING } from '../constants/router-models.constants';
 import { ratesAreUnchanged, toBigInt } from '../utilities/model-cost-record.utility';
 import type {
+  ModelCostSeedCacheWriteFill,
   ModelCostSeedEntry,
   ModelCostSeedInput,
   ModelCostSeedRepricedModel,
@@ -109,6 +110,11 @@ export class ModelCostSeedRepository {
         ),
       );
 
+      const cacheWritesAdded = await ModelCostSeedRepository.fillMissingCacheWriteRates(
+        transaction,
+        input.cacheWriteFills ?? [],
+      );
+
       // A filled gap whose model was priced by the provider fallback until now:
       // auth may still hold that fallback rate, so it is announced like a
       // re-price (identity + version 1, never a rate).
@@ -122,13 +128,13 @@ export class ModelCostSeedRepository {
       });
 
       this.logger.log(
-        `applyOnce: inserted ${String(missing.length)} price(s) (${String(filledOverFallback.length)} over a fallback rate), superseded ${String(superseded.length)} seeded price(s), left the rest of ${String(alreadyPriced.size)} already-priced model(s) untouched for ${input.name} v${String(input.version)}`,
+        `applyOnce: inserted ${String(missing.length)} price(s) (${String(filledOverFallback.length)} over a fallback rate), superseded ${String(superseded.length)} seeded price(s), added ${String(cacheWritesAdded.length)} missing cache-write rate(s), left the rest of ${String(alreadyPriced.size)} already-priced model(s) untouched for ${input.name} v${String(input.version)}`,
       );
       return {
         outcome: SeedApplyOutcome.APPLIED,
         inserted: missing.length,
         skipped: input.entries.length - missing.length - superseded.length,
-        repriced: [...superseded, ...filledOverFallback],
+        repriced: [...superseded, ...filledOverFallback, ...cacheWritesAdded],
       };
     });
   }
@@ -173,6 +179,52 @@ export class ModelCostSeedRepository {
         },
       });
       repriced.push({ provider: entry.provider, modelKey: entry.modelKey, version });
+    }
+    return repriced;
+  }
+
+  /**
+   * Adds a cache-write rate where the active price has none, by appending a
+   * version that is otherwise a copy of that row: same rates, class, source and
+   * override flag, so an administrator's price stays an administrator's price.
+   * A row that already names a cache-write rate (zero included), or whose input
+   * rate is not the one the new rate was derived from, is left alone.
+   */
+  private static async fillMissingCacheWriteRates(
+    transaction: Prisma.TransactionClient,
+    fills: readonly ModelCostSeedCacheWriteFill[],
+  ): Promise<ModelCostSeedRepricedModel[]> {
+    const repriced: ModelCostSeedRepricedModel[] = [];
+    for (const fill of fills) {
+      const { provider, modelKey } = fill;
+      const active = await transaction.modelCostVersion.findUnique({
+        where: { activeKey: `${provider}:${modelKey}` },
+      });
+      if (
+        active?.cacheWritePerMillionMicroUsd !== null ||
+        active.inputPerMillionMicroUsd !== BigInt(fill.inputPerMillionMicroUsd)
+      ) {
+        continue;
+      }
+      const latest = await transaction.modelCostVersion.findFirst({
+        where: { provider, modelKey },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      const version = (latest?.version ?? active.version) + 1;
+      await transaction.modelCostVersion.update({
+        where: { id: active.id },
+        data: { isActive: false, activeKey: null, retiredAt: new Date() },
+      });
+      const { id: _id, createdAt: _createdAt, effectiveFrom: _effectiveFrom, ...kept } = active;
+      await transaction.modelCostVersion.create({
+        data: {
+          ...kept,
+          version,
+          cacheWritePerMillionMicroUsd: BigInt(fill.cacheWritePerMillionMicroUsd),
+        },
+      });
+      repriced.push({ provider, modelKey, version });
     }
     return repriced;
   }

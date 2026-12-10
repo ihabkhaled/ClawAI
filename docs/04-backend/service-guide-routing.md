@@ -733,6 +733,13 @@ family. A row under the bare id still wins.
 image output price is now priced, with that rate (never below the text rate) as its output rate; other media models,
 and an image model without one, still answer `NOT_A_TOKEN_MODEL`. An unpublished field keeps the stored rate.
 
+## Cost seed v21: missing cache-write rates (2026-12-10)
+
+Seven direct OpenAI GPT-6 prices entered by an administrator get the cache-write rate they lacked (1.25 times input).
+`cacheWriteFills` is the one seed step that reaches an administrator override, and it only fills an empty field: it
+appends a version copying the active row, and skips a row that already has a rate or whose input rate differs. Table:
+[the change note](../changes/2026-12-10-gpt6-cache-write-rate.md).
+
 ## Privacy-first never uses a cloud model (2026-11-30)
 
 Behaviour: [routing engine](../03-architecture/routing-engine.md#privacy_first). `routingRefusalCode` on

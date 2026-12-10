@@ -644,3 +644,63 @@ describe('normalizeToolCalls tolerant shapes', () => {
     ).toThrow(/Use operation stat, list/u);
   });
 });
+
+describe('a local $ref in a tool schema', () => {
+  it('keeps $defs at the root, where the ref resolves from', () => {
+    const definition = {
+      name: 'plugin.search',
+      version: '1.0.0',
+      description: 'Searches.',
+      operations: ['search'],
+      targetIds: ['plugin'],
+      inputSchema: {
+        type: 'object',
+        properties: { filter: { $ref: '#/$defs/filter' } },
+        $defs: { filter: { type: 'string' } },
+      },
+    } as unknown as ToolDefinitionDto;
+
+    const [spec] = toOpenAiToolSpecs(
+      translateToolCatalog([definition], ProviderToolDialect.OPENAI).specs,
+    );
+    const parameters = spec?.function.parameters as Record<string, any>;
+
+    expect(parameters['$defs']).toEqual({ filter: { type: 'string' } });
+    expect(parameters['properties']['arguments']).toEqual({
+      type: 'object',
+      properties: { filter: { $ref: '#/$defs/filter' } },
+    });
+  });
+});
+
+describe('extra_content stays with its own provider', () => {
+  const turns = [
+    {
+      assistantText: '',
+      calls: [
+        {
+          callId: 'call_1',
+          nativeName: 'a',
+          arguments: {},
+          providerExtraContent: { openai: { reasoning_items: [] } },
+        },
+      ],
+      results: [],
+    },
+  ];
+
+  it('never hands Gemini OpenAI reasoning', () => {
+    const [message] = buildOpenAiToolTurnMessages(turns, 'GEMINI');
+
+    expect(JSON.stringify(message)).not.toContain('reasoning_items');
+  });
+
+  it('replays it only when the request goes to the Responses API', () => {
+    expect(JSON.stringify(buildOpenAiToolTurnMessages(turns, 'OPENAI'))).not.toContain(
+      'extra_content',
+    );
+    expect(JSON.stringify(buildOpenAiToolTurnMessages(turns, 'OPENAI', true))).toContain(
+      'reasoning_items',
+    );
+  });
+});

@@ -99,6 +99,18 @@ export type ModelCostSeedCorrection = {
   rates: ModelCostSeedCorrectedRates;
 };
 
+/**
+ * A cache-write rate to add where the active price has none, whoever wrote that price
+ * (administrator overrides included). `inputPerMillionMicroUsd` is a guard, never written: the
+ * rate was derived from it, so a row whose input price differs is left alone.
+ */
+export type ModelCostSeedCacheWriteFill = {
+  provider: string;
+  modelKey: string;
+  inputPerMillionMicroUsd: number;
+  cacheWritePerMillionMicroUsd: number;
+};
+
 /** One model the seed re-priced, so the caller can bust downstream rate caches. */
 export interface ModelCostSeedRepricedModel {
   provider: string;
@@ -112,6 +124,7 @@ export interface ModelCostSeedInput {
   version: number;
   checksum: string;
   entries: readonly ModelCostSeedEntry[];
+  cacheWriteFills?: readonly ModelCostSeedCacheWriteFill[];
 }
 
 /**
@@ -129,8 +142,8 @@ export interface ModelCostSeedResult {
   /**
    * Models whose EFFECTIVE price changed this run, so the caller busts
    * downstream rate caches for each: a seeded price superseded by a new
-   * version, or a gap filled over a cached provider-fallback rate
-   * (`replacesFallbackRate`).
+   * version, a gap filled over a cached provider-fallback rate
+   * (`replacesFallbackRate`), or a missing cache-write rate added.
    */
   repriced: readonly ModelCostSeedRepricedModel[];
 }

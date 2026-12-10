@@ -216,6 +216,19 @@ import {
   modelRequiresMaxCompletionTokens,
   openAiEffortField,
 } from '../utilities/openai-request-shape.utility';
+import {
+  OPENAI_RESPONSES_MAX_TOOLS,
+  OPENAI_RESPONSES_PATH,
+} from '../constants/openai-responses.constants';
+import {
+  isOpenAiResponsesModel,
+  needsOpenAiResponsesApi,
+} from '../utilities/openai-responses-route.utility';
+import { toOpenAiResponsesRequest } from '../utilities/openai-responses-request.utility';
+import { readOpenAiResponsesReply } from '../utilities/openai-responses-reasoning.utility';
+import { openAiStreamTarget } from '../utilities/openai-responses-stream-target.utility';
+import { type OpenAiResponsesRequest } from '../types/openai-responses-request.types';
+import { type StreamEventTranslator } from '../types/provider-stream.types';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { estimateCancelledStreamUsage } from '../utilities/cancelled-stream-usage.utility';
 import { splitOllamaMessageReasoning } from '../utilities/buffered-reasoning.utility';
@@ -1752,16 +1765,17 @@ export class ChatExecutionManager implements OnModuleInit {
     }
     const { baseUrl, apiKey, gatewayHeaders } = await this.resolveProviderConfig(provider);
     const effectiveModel = model;
-    const { url, body, protocol, headers, allowedHosts } = await this.resolveStreamCloudRequest({
-      provider,
-      model,
-      context,
-      threadSettings,
-      executionOptions,
-      baseUrl,
-      apiKey,
-      isOllamaConnector,
-    });
+    const { url, body, protocol, headers, allowedHosts, translateEvent } =
+      await this.resolveStreamCloudRequest({
+        provider,
+        model,
+        context,
+        threadSettings,
+        executionOptions,
+        baseUrl,
+        apiKey,
+        isOllamaConnector,
+      });
     return this.runExecutor(
       {
         threadId: streamContext.threadId,
@@ -1775,6 +1789,7 @@ export class ChatExecutionManager implements OnModuleInit {
         headers: withConnectorGatewayHeaders(headers, gatewayHeaders),
         body,
         protocol,
+        ...(translateEvent === undefined ? {} : { translateEvent }),
         startMs: startTime,
         promptTokensEstimate: this.estimatePromptTokens(context),
         maxOutputTokens: executionOptions?.maxOutputTokens,
@@ -1801,6 +1816,7 @@ export class ChatExecutionManager implements OnModuleInit {
     protocol: AiStreamProtocol;
     headers: Record<string, string>;
     allowedHosts: ReadonlySet<string>;
+    translateEvent?: StreamEventTranslator;
   }> {
     const config = AppConfig.get();
     const { provider, model, context, threadSettings, executionOptions, baseUrl, apiKey } = args;
@@ -1854,15 +1870,13 @@ export class ChatExecutionManager implements OnModuleInit {
           headers: { Authorization: `Bearer ${apiKey}` },
         }
       : {
-          url: `${baseUrl}/chat/completions`,
-          allowedHosts,
-          body: this.buildStreamingChatBody(
+          ...openAiStreamTarget(
             provider,
             model,
-            context,
-            threadSettings,
-            executionOptions,
+            baseUrl,
+            this.buildStreamingChatBody(provider, model, context, threadSettings, executionOptions),
           ),
+          allowedHosts,
           protocol: AiStreamProtocol.OPENAI_SSE,
           headers: { Authorization: `Bearer ${apiKey}` },
         };
@@ -5246,9 +5260,17 @@ export class ChatExecutionManager implements OnModuleInit {
       abortSignal,
     });
     const isNativeAnthropic = this.usesAnthropicNativeTransport(provider, executionOptions);
-    const url = isNativeAnthropic
+    // gpt-5.6+ tool turns: URL, body and reply are translated together, here.
+    // For OPENAI the builder always returns the Chat Completions body.
+    const usesResponses = needsOpenAiResponsesApi(
+      provider,
+      model,
+      requestBody as OpenAiChatRequest,
+    );
+    const chatUrl = isNativeAnthropic
       ? buildAnthropicMessagesUrl(baseUrl)
       : this.resolveCloudProviderUrl(baseUrl, model, isOllamaConnector, isNativeGemini);
+    const url = usesResponses ? `${baseUrl}${OPENAI_RESPONSES_PATH}` : chatUrl;
     this.logger.debug(
       `callCloudProvider: request body built — messageCount=${String(this.countCloudRequestMessages(requestBody))}`,
     );
@@ -5262,7 +5284,7 @@ export class ChatExecutionManager implements OnModuleInit {
       declaredHost(baseUrl),
       apiKey,
       isNativeGemini,
-      requestBody,
+      usesResponses ? toOpenAiResponsesRequest(requestBody as OpenAiChatRequest) : requestBody,
       config.OLLAMA_GENERATE_TIMEOUT_MS,
       abortSignal,
       gatewayHeaders,
@@ -5271,7 +5293,7 @@ export class ChatExecutionManager implements OnModuleInit {
     this.logger.debug('callCloudProvider: parsing cloud response');
     const promptText = this.buildPromptTextForEstimate(context);
     const result = this.parseCloudProviderResponse(
-      responseData,
+      usesResponses ? readOpenAiResponsesReply(responseData) : responseData,
       isNativeGemini,
       provider,
       model,
@@ -5315,7 +5337,7 @@ export class ChatExecutionManager implements OnModuleInit {
     allowedHosts: ReadonlySet<string>,
     apiKey: string,
     isNativeGemini: boolean,
-    requestBody: CloudProviderRequestBody,
+    requestBody: CloudProviderRequestBody | OpenAiResponsesRequest,
     timeoutMs: number,
     abortSignal?: AbortSignal,
     gatewayHeaders?: Record<string, string>,
@@ -6414,6 +6436,8 @@ export class ChatExecutionManager implements OnModuleInit {
     provider: string,
     dialect: ProviderToolDialect,
     executionOptions: ExecutionOptions | undefined,
+    // Given when a request is being built: some models also cap the tool count.
+    model?: string,
   ): TranslatedToolCatalog | undefined {
     const definitions = executionOptions?.toolCatalog;
     if (!definitions || definitions.length === 0) {
@@ -6440,6 +6464,16 @@ export class ChatExecutionManager implements OnModuleInit {
     if (translated.byteSize > config.CHAT_TOOL_CATALOG_MAX_BYTES) {
       this.logger.warn(
         `resolveNativeToolCatalog: catalog is ${String(translated.byteSize)} bytes, over the ${String(config.CHAT_TOOL_CATALOG_MAX_BYTES)} byte budget — falling back to the prompt-JSON lane`,
+      );
+      return undefined;
+    }
+    if (
+      model !== undefined &&
+      translated.specs.length > OPENAI_RESPONSES_MAX_TOOLS &&
+      isOpenAiResponsesModel(provider, model)
+    ) {
+      this.logger.warn(
+        `resolveNativeToolCatalog: ${String(translated.specs.length)} tools, over the ${String(OPENAI_RESPONSES_MAX_TOOLS)} that ${model} accepts — falling back to the prompt-JSON lane`,
       );
       return undefined;
     }
@@ -6584,12 +6618,17 @@ export class ChatExecutionManager implements OnModuleInit {
       provider,
       ProviderToolDialect.OPENAI,
       executionOptions,
+      model,
     );
     const requestBody: OpenAiChatRequest = {
       model,
       messages: [
         ...requestMessages,
-        ...buildOpenAiToolTurnMessages(context.toolTurns ?? [], provider),
+        ...buildOpenAiToolTurnMessages(
+          context.toolTurns ?? [],
+          provider,
+          isOpenAiResponsesModel(provider, model),
+        ),
       ],
       stream: false,
     };

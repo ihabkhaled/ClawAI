@@ -424,9 +424,9 @@ describe('MODEL_COST_SEED_ENTRIES', () => {
     expect(find('GEMINI', 'gemini-2.5-flash-preview-tts')).toBeDefined();
   });
 
-  it('is version 20, so installs that ran v19 pick up the price corrections', () => {
-    expect(MODEL_COST_SEED_VERSION).toBe(20);
-    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v20');
+  it('is version 21, so installs that ran v20 pick up the cache-write rates', () => {
+    expect(MODEL_COST_SEED_VERSION).toBe(21);
+    expect(MODEL_COST_SEED_NAME).toBe('model-cost-list-prices-2026-v21');
   });
 
   it.each([

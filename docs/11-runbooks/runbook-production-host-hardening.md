@@ -42,7 +42,8 @@ After editing: `sudo sshd -t && sudo systemctl reload ssh`, then open a NEW sess
 ## 3. fail2ban (the files are in the repository: `infra/fail2ban/`, ADR-232)
 
 - `claw-nginx-logtap.service` copies `docker logs -f claw-nginx` to `/var/log/claw-nginx/access.log` (logrotate daily, 14 days,
-  `copytruncate`; both files are in `infra/fail2ban/` for a rebuild). A line is nginx's "combined" format plus two trailing fields:
+  `copytruncate`; both files are in `infra/fail2ban/` for a rebuild). A line is nginx's "combined" format, then
+  [request fields](../08-runtime-devops/nginx-reference.md#access-log-fields-and-the-request-id), and always ends in:
   `… "<user agent>" crawler=<who the User-Agent claims> verdict=<none|verified|fake|unchecked>`.
 - Jails (every web jail bans in `DOCKER-USER`: web traffic is forwarded, an `INPUT` ban would not stop it). `ignoreip` is
   `127.0.0.1/8 ::1 172.16.0.0/12`. The web jails raise the ban for a repeat offender (`bantime.increment`, each jail's multipliers and
@@ -67,7 +68,17 @@ After editing: `sudo sshd -t && sudo systemctl reload ssh`, then open a NEW sess
   sudo install -d /etc/fail2ban/fail2ban.d && sudo install -m 0644 infra/fail2ban/fail2ban.d/claw.local /etc/fail2ban/fail2ban.d/
   sudo fail2ban-client -t && sudo systemctl reload fail2ban     # -t first: a bad file must never reach the running daemon
   sudo fail2ban-client status        # sshd, claw-nginx-scan, -flood, -auth, -fakebot, -crawler-abuse, recidive
+  sudo fail2ban-client status claw-nginx-scan   # must say "File list: /var/log/claw-nginx/access.log"
   ```
+
+  **A jail that says "Journal matches" never bans.** Some distributions set `backend = systemd` for every jail in
+  `jail.d/defaults-debian.conf` (Ubuntu 24.04 does; the production host's Ubuntu 26.04 sets it for `sshd` only). A
+  systemd jail ignores `logpath` and reports no error, so every web jail here sets `backend = auto` itself.
+
+- **What the scan jail counts.** The probe has to be in the PATH, and a tool name has to be a whole segment:
+  `/actuator/env` counts, `/en/blog/actuator-sizing-guide` and `?q=index.php` do not. In the query only a traversal
+  that cannot be ordinary text counts (two steps `../../`, an encoded dot followed by a slash, double encoding, or one
+  step into `/etc` or `/proc`). Both lists are tested: `tools/__tests__/helpers/fail2ban-scan-samples.mjs`.
 
 - Status: `sudo fail2ban-client status claw-nginx-fakebot`. Unban: `sudo fail2ban-client set <jail> unbanip <ip>`; a banned
   address is also in the ban list of `recidive` (unban it there too), and `sudo iptables -S DOCKER-USER | grep <ip>` shows it.

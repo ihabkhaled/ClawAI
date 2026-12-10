@@ -125,12 +125,33 @@ describe('watchdog explorer API query', () => {
     expect(Object.keys(query)).not.toContain('source');
   });
 
+  it('keeps one value for the filters the service takes one value for', () => {
+    const { SOURCE, KIND, STATE } = WatchdogFilterField;
+    for (const field of [SOURCE, KIND, STATE]) {
+      expect(toggleWatchdogFilterValue(field, ['a'], 'b')).toEqual(['b']);
+      expect(toggleWatchdogFilterValue(field, ['b'], 'b')).toEqual([]);
+    }
+    const events = parseWatchdogTableState(
+      new URLSearchParams('ev_src=192.0.2.1%2C192.0.2.2&ev_kind=a%2Cb&ev_dom=log%2Cnginx'),
+      WatchdogTableKind.EVENTS,
+    );
+    expect(events.filters.source).toEqual(['192.0.2.1']);
+    expect(events.filters.kind).toEqual(['a']);
+    expect(events.filters.domain).toEqual(['log', 'nginx']);
+    const history = parseWatchdogTableState(
+      new URLSearchParams('hb_state=active%2Cidle'),
+      WatchdogTableKind.HISTORY,
+    );
+    expect(history.filters.state).toEqual(['active']);
+  });
+
   it('detects active filters, toggles values and ranges pages', () => {
     const base = createWatchdogTableState(WatchdogTableKind.EVENTS);
     expect(hasWatchdogActiveFilters(base)).toBe(false);
     expect(hasWatchdogActiveFilters({ ...base, q: 'a' })).toBe(true);
-    expect(toggleWatchdogFilterValue(['a'], 'b')).toEqual(['a', 'b']);
-    expect(toggleWatchdogFilterValue(['a', 'b'], 'a')).toEqual(['b']);
+    const { DOMAIN } = WatchdogFilterField;
+    expect(toggleWatchdogFilterValue(DOMAIN, ['a'], 'b')).toEqual(['a', 'b']);
+    expect(toggleWatchdogFilterValue(DOMAIN, ['a', 'b'], 'a')).toEqual(['b']);
     expect(getWatchdogPageRange(2, 25, 60)).toEqual({ from: 26, to: 50 });
     expect(getWatchdogPageRange(3, 25, 60)).toEqual({ from: 51, to: 60 });
     expect(getWatchdogPageRange(1, 25, 0)).toEqual({ from: 0, to: 0 });

@@ -133,6 +133,8 @@ export function normalizeToolCalls(
 export function buildOpenAiToolTurnMessages(
   turns: readonly ToolTurn[],
   provider?: string,
+  // Only for a request that goes to OpenAI's Responses API: Chat Completions refuses the field.
+  replayOpenAiReasoning = false,
 ): readonly OpenAiChatMessage[] {
   const toGemini = provider?.toUpperCase() === GEMINI_PROVIDER;
   const messages: OpenAiChatMessage[] = [];
@@ -145,6 +147,7 @@ export function buildOpenAiToolTurnMessages(
         type: PROVIDER_TOOL_FUNCTION_TYPE,
         function: { name: call.nativeName, arguments: JSON.stringify(call.arguments) },
         ...(toGemini ? geminiExtraContent(call, position) : {}),
+        ...(replayOpenAiReasoning ? openAiExtraContent(call) : {}),
       })),
     });
     for (const result of turn.results) {
@@ -240,12 +243,19 @@ function geminiExtraContent(
   call: ToolTurnCall,
   position: number,
 ): { extra_content?: Record<string, unknown> } {
-  if (call.providerExtraContent !== undefined) {
-    return { extra_content: call.providerExtraContent };
+  // Only Google's own key: a fallback mid-loop must not hand Gemini another provider's data.
+  const google = call.providerExtraContent?.['google'];
+  if (google !== undefined) {
+    return { extra_content: { google } };
   }
   return position === 0
     ? { extra_content: { google: { thought_signature: GEMINI_SKIP_THOUGHT_SIGNATURE_VALIDATOR } } }
     : {};
+}
+
+function openAiExtraContent(call: ToolTurnCall): { extra_content?: Record<string, unknown> } {
+  const openai = call.providerExtraContent?.['openai'];
+  return openai === undefined ? {} : { extra_content: { openai } };
 }
 
 // ── internals ───────────────────────────────────────────────────────────────
@@ -256,6 +266,9 @@ function buildToolSpec(
   dialect: ProviderToolDialect,
 ): ProviderToolSpec {
   const description = `${definition.description}\n\nOperations: ${definition.operations.join(', ')}`;
+  // A local `$ref` ("#/$defs/…") is resolved from the schema ROOT, so the definitions
+  // cannot stay behind when the input schema is wrapped under `arguments`.
+  const { $defs, definitions, ...argumentsSchema } = definition.inputSchema;
   const parameters = {
     type: PROVIDER_TOOL_SCHEMA_TYPE_OBJECT,
     properties: {
@@ -270,10 +283,12 @@ function buildToolSpec(
       // Verbatim. The Runtime contract already bounds this object, and any
       // rewriting here would let the model be told a schema the executor does
       // not actually enforce.
-      [TOOL_ARGUMENTS_PROPERTY]: definition.inputSchema,
+      [TOOL_ARGUMENTS_PROPERTY]: argumentsSchema,
     },
     required: [TOOL_OPERATION_PROPERTY, TOOL_TARGET_ID_PROPERTY, TOOL_ARGUMENTS_PROPERTY],
     additionalProperties: false,
+    ...($defs === undefined ? {} : { $defs }),
+    ...(definitions === undefined ? {} : { definitions }),
   };
 
   if (dialect === ProviderToolDialect.ANTHROPIC) {

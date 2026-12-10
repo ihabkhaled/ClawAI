@@ -4,6 +4,7 @@ import type {
   WatchdogAlertSummary,
 } from '../alerting/types/alerting.types';
 import type { WatchdogActionSummary } from '../alerting/types/ports.types';
+import type { AttackOutcome } from '../outcome/attack-outcome.constants';
 import type { SeverityClass } from './severity.constants';
 import type { Verdict } from './verdict.constants';
 
@@ -22,6 +23,7 @@ export interface EventsQuery {
   q: string | null;
   severity: SeverityClass[];
   verdict: Verdict[];
+  outcome: AttackOutcome[];
   domain: string[];
   source: string | null;
   kind: string | null;
@@ -56,6 +58,8 @@ export interface ExplorerEventItem {
   severity: SeverityClass;
   rawSeverity: string;
   verdict: Verdict;
+  /** What the server answered, for events about one request; null for everything else. */
+  outcome: AttackOutcome | null;
   summary: string;
   evidence: Record<string, unknown>;
 }
@@ -77,6 +81,7 @@ export type EventsResult = PagedResult<
     source: FacetCount[];
     kind: FacetCount[];
     verdict: FacetCount[];
+    outcome: FacetCount[];
   }
 >;
 
@@ -146,6 +151,7 @@ export interface HeartbeatHistoryWriterPort {
 export type AlertSortField = 'createdAt' | 'severity' | 'lastSeenAt';
 export type AcknowledgedFilter = 'false' | 'true' | 'all';
 export type ActionOutcome = WatchdogActionSummary['outcome'];
+export type NoiseFilter = 'exclude' | 'only' | 'all';
 
 export interface AlertsQuery {
   q: string | null;
@@ -153,7 +159,10 @@ export interface AlertsQuery {
   status: AlertStatus[];
   domain: string[];
   verdict: Verdict[];
+  outcome: AttackOutcome[];
   acknowledged: AcknowledgedFilter;
+  /** Campaigns where everything was refused at the edge: hidden (default), alone, or mixed in. */
+  noise: NoiseFilter;
   /** `from`/`to` filter on `createdAt`. */
   from: Date | null;
   to: Date | null;
@@ -174,11 +183,20 @@ export interface ActionsQuery {
   pageSize: number;
 }
 
-export type AlertSearchItem = WatchdogAlertSummary & { verdict: Verdict; kind: string | null };
+export type AlertSearchItem = Omit<WatchdogAlertSummary, 'kind'> & {
+  verdict: Verdict;
+  kind: string | null;
+};
 
 export type AlertsResult = PagedResult<
   AlertSearchItem,
-  { severity: FacetCount[]; domain: FacetCount[]; status: FacetCount[]; verdict: FacetCount[] }
+  {
+    severity: FacetCount[];
+    domain: FacetCount[];
+    status: FacetCount[];
+    verdict: FacetCount[];
+    outcome: FacetCount[];
+  }
 >;
 
 export type ActionsResult = PagedResult<
@@ -193,6 +211,7 @@ export interface ReportData {
     bySeverity: FacetCount[];
     byDomain: FacetCount[];
     byKind: FacetCount[];
+    byOutcome: FacetCount[];
   };
   topSources: FacetCount[];
   incidents: ExplorerEventItem[];

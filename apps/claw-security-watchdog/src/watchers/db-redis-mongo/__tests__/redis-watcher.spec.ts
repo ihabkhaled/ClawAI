@@ -175,6 +175,7 @@ describe('RedisWatcherEvaluator — unauthenticated access detection', () => {
     expect(finding).toBeDefined();
     expect(finding?.severity).toBe('suspicious');
     expect(finding?.source).toBe(clientAddr);
+    expect(finding?.evidence).toMatchObject({ outcome: 'refused' });
   });
 
   it('does not fire for an authenticated client', () => {

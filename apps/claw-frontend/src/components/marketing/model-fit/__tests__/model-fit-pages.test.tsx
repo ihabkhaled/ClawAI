@@ -32,11 +32,11 @@ describe('ModelFitHubPage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     for (const task of MODEL_FIT_TASK_ORDER) {
       const title = MODEL_FIT_CONTENT_BY_LOCALE[Locale.EN].tasks[task].title;
-      const escaped = title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-      expect(screen.getByRole('link', { name: new RegExp(`^${escaped}`, 'i') })).toHaveAttribute(
-        'href',
-        `/en${getModelFitTaskPath(task)}`,
-      );
+      expect(
+        screen.getByRole('link', {
+          name: (name) => name.toLowerCase().startsWith(title.toLowerCase()),
+        }),
+      ).toHaveAttribute('href', `/en${getModelFitTaskPath(task)}`);
     }
   });
 

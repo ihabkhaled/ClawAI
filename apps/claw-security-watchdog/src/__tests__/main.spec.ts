@@ -18,5 +18,5 @@ describe('main entrypoint', () => {
     // under a full, concurrently-run suite this single transform-and-import can take longer
     // than vitest's 5s default — a generous explicit timeout, not a sign anything hangs.
     await expect(import('../main.js')).resolves.toBeDefined();
-  }, 20_000);
+  }, 90_000);
 });

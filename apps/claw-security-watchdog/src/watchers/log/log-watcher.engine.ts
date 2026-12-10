@@ -3,12 +3,21 @@ import { emitWatchdogEvent, type WatchdogEvent } from '../../shared/event-bus';
 import { loadLogWatcherConfig, type LogWatcherConfig } from './config';
 import { parseAppLogLine } from './parsers/app-log.parser';
 import { parseNginxAccessLine } from './parsers/nginx-access-log.parser';
+import { UnparsedLineMonitor } from './parsers/unparsed-line.monitor';
 import { parseNginxErrorLine } from './parsers/nginx-error-log.parser';
 import { parseOsAuthLine } from './parsers/auth-log.parser';
-import { detectAttackSignatures } from './detectors/attack-signature.detector';
+import { detectAttackSignatures, marksSource } from './detectors/attack-signature.detector';
+import { LoginFloodDetector } from './detectors/login-flood.detector';
+import { ResponseSizeBaseline } from './detectors/response-size-baseline';
+import { researchScannerOf } from '../../ip-intel/research-scanners';
 import { AdminRouteAccessGate } from './detectors/admin-route-access.detector';
 import { CredentialAttackDetector } from './detectors/credential-attack.detector';
 import { detectProbeSucceeded } from './detectors/probe-succeeded.detector';
+import { SourceSuccessMemory } from './detectors/source-success.memory';
+import { BehaviourDetectors } from './detectors/behaviour/behaviour-detectors';
+import { isSelfProbeRequest } from '../../self-test/is-self-probe';
+import { NO_CONTENT_OUTCOMES } from '../../outcome/attack-outcome.constants';
+import { storedPath, toHttpEvidence } from '../../outcome/http-evidence';
 import { AuthFailureBurstDetector } from './detectors/auth-failure-burst.detector';
 import { ErrorRateSpikeDetector } from './detectors/error-rate-spike.detector';
 import { LogTamperDetector } from './detectors/log-tamper.detector';
@@ -35,7 +44,13 @@ export class LogWatcherEngine {
   private readonly tamper: LogTamperDetector;
   private readonly hostAuth: HostAuthDetector;
   private readonly adminGate: AdminRouteAccessGate;
-  private readonly credentialAttack = new CredentialAttackDetector();
+  private readonly credentialAttack: CredentialAttackDetector;
+  private readonly loginFlood: LoginFloodDetector;
+  private readonly responseSizes = new ResponseSizeBaseline();
+  private readonly unparsed = new UnparsedLineMonitor();
+  private readonly successes: SourceSuccessMemory;
+  private readonly behaviour: BehaviourDetectors;
+  private readonly accessPaths: ReadonlySet<string>;
 
   constructor(
     config: LogWatcherConfig = loadLogWatcherConfig(),
@@ -47,6 +62,11 @@ export class LogWatcherEngine {
     this.tamper = new LogTamperDetector(config);
     this.hostAuth = new HostAuthDetector(config);
     this.adminGate = new AdminRouteAccessGate(config);
+    this.credentialAttack = new CredentialAttackDetector(config.loginPaths);
+    this.loginFlood = new LoginFloodDetector(config.loginPaths);
+    this.successes = new SourceSuccessMemory(config);
+    this.behaviour = new BehaviourDetectors(config);
+    this.accessPaths = new Set(config.nginxAccessLogPaths);
     this.hostAuth.seed(null, Date.now());
   }
 
@@ -83,11 +103,21 @@ export class LogWatcherEngine {
   /** Call once per line read off disk, in file order. */
   processLine(raw: RawLogLine): void {
     const parsed = this.parse(raw.source, raw.line);
-    if (!parsed) return;
+    if (!parsed) {
+      if (raw.source === 'nginx-access') {
+        const gap = this.unparsed.observe(raw.filePath, raw.line, Date.now());
+        if (gap) this.publish(gap, raw.filePath);
+      }
+      return;
+    }
 
-    const timeMs = parsed.time ? parsed.time.getTime() : null;
-    const tamperFinding = this.tamper.observeLine(raw.filePath, raw.seq, timeMs);
-    if (tamperFinding) this.publish(tamperFinding, raw.filePath);
+    // Our own test request: recorded, and never fed to any detector or counter.
+    if (parsed.kind === 'nginx-access' && isSelfProbeRequest(parsed)) {
+      this.publishSelfProbe(parsed, raw.filePath);
+      return;
+    }
+
+    this.checkTimeline(raw, parsed.time?.getTime() ?? null);
 
     switch (parsed.kind) {
       case 'nginx-access':
@@ -120,6 +150,16 @@ export class LogWatcherEngine {
     }
   }
 
+  /**
+   * Production tails one file as both access and error log, and the two readers do not move together:
+   * only the access reader keeps that file's timeline, or the other one looks like time going back.
+   */
+  private checkTimeline(raw: RawLogLine, timeMs: number | null): void {
+    if (raw.source === 'nginx-error' && this.accessPaths.has(raw.filePath)) return;
+    const finding = this.tamper.observeLine(raw.filePath, raw.seq, timeMs);
+    if (finding) this.publish(finding, raw.filePath);
+  }
+
   /** Call whenever a watched file is found to have shrunk since the previous read. */
   notifyTruncation(filePath: string, _previousSize: number, newSize: number): void {
     const finding = this.tamper.observeFileSize(filePath, newSize);
@@ -145,33 +185,64 @@ export class LogWatcherEngine {
     parsed: Extract<ParsedLogLine, { kind: 'nginx-access' }>,
     filePath: string,
   ): void {
-    const findings: DetectorFinding[] = [];
+    const atMs = parsed.time?.getTime() ?? Date.now();
+    // Read before this line is remembered: the question is whether the address had been let in EARLIER.
+    const priorSuccess = this.successes.of(parsed.remoteAddr);
+    this.successes.observe(parsed, atMs);
+    const researchScanner = researchScannerOf(parsed.remoteAddr);
+    // Every web finding says who this address is: whether it was ever let in, and a known scanner's name.
+    const withContext = (finding: DetectorFinding): DetectorFinding => ({
+      ...finding,
+      evidence: {
+        ...(finding.evidence as Record<string, unknown>),
+        priorSuccess,
+        ...(researchScanner === null ? {} : { researchScanner }),
+      },
+    });
+    const publishWeb = (finding: DetectorFinding | null): void => {
+      if (finding) this.publish(withContext(finding), filePath);
+    };
 
     const attack = detectAttackSignatures(parsed);
-    if (attack) findings.push(attack);
+    if (!attack) this.responseSizes.learn(parsed);
+    const findings: DetectorFinding[] = [];
+    if (attack) findings.push(withContext(this.withResponseSize(attack, parsed)));
 
-    const atMs = parsed.time?.getTime() ?? Date.now();
     const admin = this.adminGate.observe(parsed, atMs, attack !== null);
-    if (admin) findings.push(admin);
+    if (admin) findings.push(withContext(admin));
 
     // Published on their own, never merged into a combined kind: the kind is what classifies them.
-    const probe = detectProbeSucceeded(parsed);
-    if (probe) this.publish(probe, filePath);
-    const credential = this.credentialAttack.observe(parsed, atMs, attack !== null);
-    if (credential) this.publish(credential, filePath);
+    publishWeb(detectProbeSucceeded(parsed));
+    const marked = attack !== null && marksSource(attack);
+    const credential = this.credentialAttack.observe(parsed, atMs, marked);
+    publishWeb(credential);
+    publishWeb(this.loginFlood.observe(parsed, atMs));
+    const behaviour = this.behaviour.observe(parsed, atMs, {
+      hasAttackSignature: marked,
+      credentialReported: credential !== null,
+    });
+    for (const finding of behaviour) publishWeb(finding);
 
     if (findings.length === 0) return;
 
     if (findings.length > 1) {
+      const { outcome } = toHttpEvidence(parsed);
       this.publish(
         {
-          severity: 'confirmed-threat',
+          // Two signals on a request that got nothing back are still only an attempt.
+          severity: NO_CONTENT_OUTCOMES.includes(outcome) ? 'suspicious' : 'confirmed-threat',
           kind: findings.map((f) => f.kind).join('+'),
           source: parsed.remoteAddr,
-          summary: `Multiple independent signals on one request ("${parsed.method} ${parsed.path}"): ${findings
+          outcome,
+          summary: `Multiple independent signals on one request ("${parsed.method} ${storedPath(parsed.path)}"): ${findings
             .map((f) => f.kind)
             .join(', ')}`,
-          evidence: { line: parsed.raw, findings },
+          // The attack's matches, probe family and context stay at the top, where an alert reads them.
+          evidence: {
+            ...(findings[0]?.evidence as Record<string, unknown> | undefined),
+            ...toHttpEvidence(parsed),
+            findings,
+          },
         },
         filePath,
       );
@@ -181,6 +252,22 @@ export class LogWatcherEngine {
     const [onlyFinding] = findings;
     if (!onlyFinding) return;
     this.publish(onlyFinding, filePath);
+  }
+
+  /** A served SQL or script injection also says how big the answer was next to the usual one. */
+  private withResponseSize(
+    attack: DetectorFinding,
+    parsed: Extract<ParsedLogLine, { kind: 'nginx-access' }>,
+  ): DetectorFinding {
+    const evidence = attack.evidence as Record<string, unknown> & { categories: string[] };
+    const injected = evidence.categories.some((name) => name === 'sqli' || name === 'xss');
+    if (attack.outcome !== 'served' || !injected) return attack;
+    const responseSize = this.responseSizes.compare(parsed);
+    return {
+      ...attack,
+      summary: responseSize.larger ? `${attack.summary}. ${responseSize.note}` : attack.summary,
+      evidence: { ...evidence, responseSize },
+    };
   }
 
   private processAuthLine(
@@ -204,7 +291,28 @@ export class LogWatcherEngine {
     if (observation.learnedKey !== null) void this.persistAuthSources([observation.learnedKey]);
   }
 
-  private publish(finding: DetectorFinding, filePath: string): void {
+  private publishSelfProbe(
+    parsed: Extract<ParsedLogLine, { kind: 'nginx-access' }>,
+    filePath: string,
+  ): void {
+    const evidence = toHttpEvidence(parsed);
+    this.publish(
+      {
+        severity: 'info',
+        kind: 'self-probe',
+        outcome: evidence.outcome,
+        source: parsed.remoteAddr,
+        summary: `The watchdog's own test request was seen: "${evidence.method} ${evidence.path}" -> ${evidence.status ?? 'status unreadable'}`,
+        evidence,
+      },
+      filePath,
+    );
+  }
+
+  private publish(
+    finding: Omit<DetectorFinding, 'severity'> & { severity: WatchdogEvent['severity'] },
+    filePath: string,
+  ): void {
     const event: WatchdogEvent = {
       id: randomUUID(),
       domain: 'log',
@@ -212,7 +320,12 @@ export class LogWatcherEngine {
       source: finding.source,
       detectedAt: new Date().toISOString(),
       summary: finding.summary,
-      rawEvidence: { filePath, kind: finding.kind, evidence: finding.evidence },
+      rawEvidence: {
+        filePath,
+        kind: finding.kind,
+        ...(finding.outcome === undefined ? {} : { outcome: finding.outcome }),
+        evidence: finding.evidence,
+      },
     };
     this.emit(event);
   }

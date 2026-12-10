@@ -1,85 +1,102 @@
+import { NO_CONTENT_OUTCOMES, type AttackOutcome } from '../../../outcome/attack-outcome.constants';
+import { storedPath, toHttpEvidence } from '../../../outcome/http-evidence';
+import {
+  asksForServerFile,
+  findSignatureMatches,
+  requestTexts,
+} from '../signatures/match-signatures';
+import { probeFamilyOf } from '../signatures/probe-family';
+import { scannerNameOf } from '../signatures/scanner-agents';
+import { SIGNATURE_FAMILIES } from '../signatures/signature-families.constants';
+import type { AttackCategory, SignatureMatch } from '../signatures/signature.types';
 import type { DetectorFinding, ParsedNginxAccessLine } from '../types';
 
+export type { AttackCategory, RequestPart, SignatureMatch } from '../signatures/signature.types';
+
+function familyNames(categories: readonly AttackCategory[]): string {
+  return categories
+    .map((category) => SIGNATURE_FAMILIES.find((family) => family.category === category)?.name)
+    .join(' + ');
+}
+
+/** A weak pattern outside the path is likely ordinary text, so it cannot help confirm a threat. */
+function countedCategories(matches: readonly SignatureMatch[]): number {
+  const counted = matches.filter((match) => !match.weak || match.part === 'path');
+  return new Set(counted.map((match) => match.category)).size;
+}
+
 /**
- * Known attack-signature substrings/patterns for SQL injection, XSS and
- * path-traversal payloads, checked against the request path, referer and
- * user-agent of an access-log line (both raw and percent-decoded, so an
- * encoded `..%2f` or `%3Cscript%3E` still matches).
+ * Whether the address should be remembered as an attacker, so that its next sign-in or admin request is
+ * critical. A weak match, or text that only sat in the query of an answered request, is too often a
+ * person searching: it is reported, but it does not follow them around.
  */
-const SQLI_PATTERNS: RegExp[] = [
-  /\bunion\b[\s\S]{0,40}\bselect\b/i,
-  /\bor\b\s+['"]?1['"]?\s*=\s*['"]?1/i,
-  /\bsleep\(\s*\d+\s*\)/i,
-  /\bselect\b[\s\S]{0,40}\bfrom\b/i,
-  /'\s*(or|and)\s*'?1'?\s*=\s*'?1/i,
-  /;\s*drop\s+table/i,
-  /\bbenchmark\(/i,
-  /\bxp_cmdshell\b/i,
-];
-
-const XSS_PATTERNS: RegExp[] = [
-  /<script\b/i,
-  /javascript:/i,
-  /on(error|load|mouseover)\s*=/i,
-  /<img\b[^>]*onerror/i,
-  /document\.cookie/i,
-];
-
-const PATH_TRAVERSAL_PATTERNS: RegExp[] = [
-  /(\.\.\/){2,}/,
-  /\.\.\\{2,}/,
-  /\betc\/passwd\b/i,
-  /\bwin\.ini\b/i,
-  /\.\.%2f/i,
-  /%2e%2e%2f/i,
-  /%2e%2e\//i,
-];
-
-type AttackCategory = 'sqli' | 'xss' | 'path-traversal';
-
-function decodeSafely(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
+export function marksSource(finding: DetectorFinding): boolean {
+  if (finding.severity === 'confirmed-threat') return true;
+  const { matches } = finding.evidence as { matches: readonly SignatureMatch[] };
+  const strong = matches.filter((match) => !match.weak);
+  // nginx refuses at the edge only what its scanner rules name.
+  if (finding.outcome === 'refused-at-edge') return strong.length > 0;
+  return strong.some((match) => match.part === 'path');
 }
 
-function matchesCategory(target: string, patterns: RegExp[]): boolean {
-  return patterns.some((pattern) => pattern.test(target));
+function outcomeSentence(outcome: AttackOutcome, served: boolean): string {
+  if (served) return 'attempt was SERVED';
+  const sentences: Readonly<Record<AttackOutcome, string>> = {
+    'refused-at-edge': 'attempt refused at the edge',
+    'rate-limited': 'attempt rate-limited',
+    refused: 'attempt refused',
+    'not-found': 'attempt found nothing',
+    redirected: 'attempt redirected',
+    served: 'attempt reached the application, needs review',
+    'server-error': 'attempt made the server fail',
+    unknown: 'attempt with an unknown outcome',
+  };
+  // eslint-disable-next-line security/detect-object-injection -- `outcome` is a closed union.
+  return sentences[outcome];
 }
 
 /**
- * Scans one access-log line for known attack signatures.
+ * Scans one access-log line for known attack signatures and says what the server answered.
+ * The families are in `../signatures/`; request bodies are not logged, so they are never seen.
  *
- * - Exactly one category matched: 'suspicious'.
- * - Two or more distinct categories matched in the same request (e.g. a
- *   path-traversal attempt that also carries a SQLi payload): 'confirmed-threat'.
+ * - `attack-served` (confirmed-threat): a traversal or system-file request that got content back.
+ * - Anything that got no content: 'suspicious', however many categories matched.
+ * - Otherwise two or more categories are 'confirmed-threat', one is 'suspicious'. A weak SQL/XSS
+ *   pattern found only in the query, referer or user agent does not count toward the two.
+ *
+ * The evidence also names the scanning tool (`scanner`) and the known probe set (`probeFamily`) when
+ * recognised. Neither changes the severity.
  */
 export function detectAttackSignatures(line: ParsedNginxAccessLine): DetectorFinding | null {
-  const rawTarget = `${line.path}\n${line.referer}\n${line.userAgent}`;
-  const decodedTarget = decodeSafely(rawTarget);
-  const target = `${rawTarget}\n${decodedTarget}`;
+  const texts = requestTexts(line);
+  const matches = findSignatureMatches(texts);
+  if (matches.length === 0) return null;
 
-  const categories = new Set<AttackCategory>();
-  if (matchesCategory(target, SQLI_PATTERNS)) categories.add('sqli');
-  if (matchesCategory(target, XSS_PATTERNS)) categories.add('xss');
-  if (matchesCategory(target, PATH_TRAVERSAL_PATTERNS)) categories.add('path-traversal');
+  const categories = [...new Set(matches.map((match) => match.category))];
+  const evidence = toHttpEvidence(line);
+  const { outcome } = evidence;
+  const served = outcome === 'served' && asksForServerFile(matches, texts);
+  const refused = NO_CONTENT_OUTCOMES.includes(outcome);
+  const confirmed = served || (!refused && countedCategories(matches) >= 2);
+  const scanner = scannerNameOf(line.userAgent);
+  const probeFamily = probeFamilyOf(line.path);
 
-  if (categories.size === 0) return null;
-
-  const categoryList = [...categories];
+  const answer =
+    evidence.status === null
+      ? 'status unreadable'
+      : `${evidence.status}, ${evidence.bytesSent ?? '?'} bytes`;
   return {
-    severity: categoryList.length >= 2 ? 'confirmed-threat' : 'suspicious',
-    kind: 'attack-signature',
+    severity: confirmed ? 'confirmed-threat' : 'suspicious',
+    kind: served ? 'attack-served' : 'attack-signature',
+    outcome,
     source: line.remoteAddr,
-    summary: `Attack signature(s) [${categoryList.join(', ')}] in request "${line.method} ${line.path}"`,
+    summary: `${familyNames(categories)} ${outcomeSentence(outcome, served)} (${answer}): "${evidence.method} ${storedPath(line.path)}"`,
     evidence: {
-      categories: categoryList,
-      method: line.method,
-      path: line.path,
-      referer: line.referer,
-      userAgent: line.userAgent,
+      ...evidence,
+      categories,
+      matches,
+      ...(scanner === null ? {} : { scanner }),
+      ...(probeFamily === null ? {} : { probeFamily }),
     },
   };
 }

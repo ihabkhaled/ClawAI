@@ -105,7 +105,7 @@ export class RedisWatcherEvaluator {
           kind: 'unauthenticated-access-burst',
           source: obs.clientAddr,
           summary: `${count} unauthenticated Redis access attempts from ${obs.clientAddr} within ${this.config.redis.unauthenticatedAttemptBurstWindowMs}ms.`,
-          evidence: { clientAddr: obs.clientAddr, count },
+          evidence: { clientAddr: obs.clientAddr, count, outcome: 'refused' },
           detectedAt: obs.timestamp,
         });
       }

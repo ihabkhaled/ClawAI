@@ -30,7 +30,7 @@ const emptyEvents: EventsResult = {
   page: 1,
   pageSize: 25,
   totalPages: 0,
-  facets: { severity: [], domain: [], source: [], kind: [], verdict: [] },
+  facets: { severity: [], domain: [], source: [], kind: [], verdict: [], outcome: [] },
 };
 const emptyHistory: HistoryResult = {
   items: [],
@@ -127,6 +127,29 @@ describe('explorer routes (handlers)', () => {
       statusCode: 400,
     });
     expect(reader.calls).toBe(0);
+  });
+
+  it('redact credentials in the raw evidence of listed events', async () => {
+    const reader = fakeReader();
+    const item = {
+      id: 'e1',
+      source: '1.2.3.4',
+      summary: 'GET /x?token=abc123 refused',
+      evidence: { authorization: 'plain-value', line: 'GET /x?password=hunter2 HTTP/1.1' },
+    };
+    reader.searchEvents = async () =>
+      ({ ...emptyEvents, items: [item] }) as unknown as EventsResult;
+    const response = await handleSearchEvents(bearer(UserRole.ADMIN), none, reader);
+    expect(response.body).toMatchObject({
+      items: [
+        {
+          id: 'e1',
+          source: '1.2.3.4',
+          summary: 'GET /x?token=[REDACTED] refused',
+          evidence: { authorization: '[REDACTED]', line: 'GET /x?password=[REDACTED] HTTP/1.1' },
+        },
+      ],
+    });
   });
 
   it('answer 200 with the reader result for an admin', async () => {

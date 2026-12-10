@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { start as startAlerting } from './alerting/index.js';
 import { startWatchdogHttpServer } from './http/server.js';
 import { start as startRetention } from './retention/index.js';
+import { start as startSelfTest } from './self-test/index.js';
 import { logger } from './shared/logger.js';
 
 interface WatcherEntryPoint {
@@ -109,6 +110,7 @@ async function bootstrap(): Promise<void> {
   await Promise.all([
     watcherStartPromise,
     startCrossCuttingJob('retention', startRetention),
+    startCrossCuttingJob('self-test', startSelfTest),
     startCrossCuttingJob('alerting', () => startAlerting({ startHttpServer: false })),
     startCrossCuttingJob('http-server', async () => {
       await startWatchdogHttpServer();

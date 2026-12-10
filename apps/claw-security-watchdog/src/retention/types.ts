@@ -8,8 +8,14 @@
  * a Mongoose dependency is what makes it unit-testable with fakes.
  */
 
-/** One of the three Mongo collections this service retains data in. */
-export type WatchdogCollection = 'watchdog_events' | 'watchdog_findings' | 'watchdog_actions';
+/** One of the Mongo collections this service retains data in. */
+export type WatchdogCollection =
+  | 'watchdog_events'
+  | 'watchdog_findings'
+  | 'watchdog_actions'
+  | 'watchdog_alerts'
+  | 'watchdog_alert_triage'
+  | 'watchdog_triage_audit';
 
 /** Minimal shape the retention job needs from a persisted record. */
 export interface RetainedRecord {

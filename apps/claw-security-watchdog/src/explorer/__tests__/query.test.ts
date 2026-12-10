@@ -23,6 +23,7 @@ describe('parseEventsQuery', () => {
       q: null,
       severity: [],
       verdict: [],
+      outcome: [],
       domain: [],
       source: null,
       kind: null,
@@ -59,7 +60,25 @@ describe('parseEventsQuery', () => {
     });
   });
 
+  // Values the service itself stores, so its own facets and links must be able to filter on them.
   it.each([
+    ['kind', 'attack-signature+unexpected-admin-access'],
+    ['source', '/var/log/nginx/access.log'],
+    ['source', '::1'],
+    ['source', '2001:db8::7'],
+    ['source', 'db-postgres:claw_auth'],
+  ])('accepts %s %s', (name, value) => {
+    const query = parseEventsQuery(new URLSearchParams({ [name]: value }));
+    expect(query[name as 'kind' | 'source']).toBe(value);
+  });
+
+  it.each([
+    ['source=%24where'],
+    ['source=/var/log/*'],
+    ['source=a%5Bb%5D'],
+    ['kind=%2Bleading'],
+    ['kind=a%20b'],
+    [`source=/${'a'.repeat(256)}`],
     ['severity=urgent'],
     ['severity=low,,nope'],
     ['sort=summary'],
@@ -186,6 +205,7 @@ describe('events pipeline', () => {
       'source',
       'kind',
       'verdict',
+      'outcome',
     ]);
     expect(facet['items']).toContainEqual({ $skip: 20 });
     expect(facet['items']).toContainEqual({ $limit: 10 });

@@ -27,6 +27,28 @@ describe('detectDeniedBurst', () => {
     expect(findings[0]?.severity).toBe('confirmed-threat');
   });
 
+  it('says refused when every call in the burst was refused before it ran', () => {
+    const events = [call(0, 'DENIED'), call(1, 'RATE_LIMITED'), call(2, 'BLOCKED')];
+    const findings = detectDeniedBurst(events, createMcpWatcherState(), config);
+    expect(findings[0]?.outcome).toBe('refused');
+  });
+
+  it.each(['ERROR', 'TIMEOUT'] as const)(
+    'gives no outcome when a call in the burst ended in %s, so it may have run',
+    (ran) => {
+      const events = [call(0, ran), call(1, 'DENIED'), call(2, 'DENIED')];
+      const findings = detectDeniedBurst(events, createMcpWatcherState(), config);
+      expect(findings).not.toHaveLength(0);
+      expect(findings.every((finding) => finding.outcome === undefined)).toBe(true);
+    },
+  );
+
+  it('says refused again once the call that may have run has left the window', () => {
+    const events = [call(0, 'ERROR'), ...[70_000, 70_001, 70_002].map((ms) => call(ms, 'DENIED'))];
+    const findings = detectDeniedBurst(events, createMcpWatcherState(), config);
+    expect(findings[0]?.outcome).toBe('refused');
+  });
+
   it('never puts arguments in the evidence', () => {
     const events = [call(0, 'DENIED'), call(1, 'DENIED'), call(2, 'DENIED')];
     const findings = detectDeniedBurst(events, createMcpWatcherState(), config);

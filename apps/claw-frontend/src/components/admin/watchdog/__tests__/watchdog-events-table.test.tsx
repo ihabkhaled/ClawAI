@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { WatchdogEventsTable } from '@/components/admin/watchdog/watchdog-events-table';
+import { WatchdogFacetFilter } from '@/components/admin/watchdog/watchdog-facet-filter';
 import { WATCHDOG_EVIDENCE_MAX_CHARS } from '@/constants/watchdog-explorer.constants';
 import { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
 import { WatchdogSortField } from '@/enums/watchdog-sort-field.enum';
@@ -19,7 +20,7 @@ describe('WatchdogEventsTable', () => {
     expect(within(row).getByText('network')).toBeInTheDocument();
     expect(within(row).getByText('adminWatchdog.pages.verdict.attack')).toBeInTheDocument();
     expect(within(row).getByText('1.2.3.4')).toBeInTheDocument();
-    expect(within(row).getByText('fail2ban-ban')).toBeInTheDocument();
+    expect(within(row).getByText('adminWatchdog.kinds.fail2ban-ban')).toBeInTheDocument();
     expect(within(row).getByText(sampleEvent.summary)).toBeInTheDocument();
   });
 
@@ -177,5 +178,24 @@ describe('WatchdogEventsTable', () => {
     render(<WatchdogEventsTable view={makeEventsView()} t={echoT} />);
     expect(screen.getByRole('button', { name: /table\.previous/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: /table\.next/ })).toBeDisabled();
+  });
+});
+
+describe('WatchdogFacetFilter', () => {
+  it('offers no checkbox for a blank value', () => {
+    render(
+      <WatchdogFacetFilter
+        field={WatchdogFilterField.KIND}
+        values={[
+          { value: '', count: 3 },
+          { value: 'path-sweep', count: 1 },
+        ]}
+        selected={[]}
+        labelOf={(value) => value}
+        onToggle={vi.fn()}
+        t={echoT}
+      />,
+    );
+    expect(screen.getAllByRole('checkbox', { hidden: true })).toHaveLength(1);
   });
 });

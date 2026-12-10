@@ -1,4 +1,9 @@
-import { WATCHDOG_TABLE_FILTER_FIELDS } from '@/constants/watchdog-explorer.constants';
+import {
+  WATCHDOG_MAX_SEARCH_TERMS,
+  WATCHDOG_SEARCH_TERM_PATTERN,
+  WATCHDOG_SINGLE_VALUE_FILTERS,
+  WATCHDOG_TABLE_FILTER_FIELDS,
+} from '@/constants/watchdog-explorer.constants';
 import { WatchdogAcknowledgedFilter } from '@/enums/watchdog-acknowledged-filter.enum';
 import type { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
 import { WatchdogTableKind } from '@/enums/watchdog-table-kind.enum';
@@ -39,13 +44,24 @@ export function watchdogDayToIso(day: string, endOfDay: boolean): string | undef
   return `${day}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`;
 }
 
+/** Cuts a search after the last term the service accepts; quoted phrases count once. */
+export function capWatchdogSearchTerms(text: string): string {
+  const terms = [...text.matchAll(WATCHDOG_SEARCH_TERM_PATTERN)].filter(
+    (match) => match[0] !== '""' && match[0] !== '-""',
+  );
+  const last = terms[WATCHDOG_MAX_SEARCH_TERMS - 1];
+  return terms.length > WATCHDOG_MAX_SEARCH_TERMS && last !== undefined
+    ? text.slice(0, last.index + last[0].length)
+    : text;
+}
+
 /** The `GET .../events` and `.../heartbeats/history` query a table state asks for. */
 export function buildWatchdogListQuery(
   state: WatchdogTableState,
   fields: readonly WatchdogFilterField[],
 ): Record<string, WatchdogQueryValue> {
   const query: Record<string, WatchdogQueryValue> = {
-    q: state.q.trim(),
+    q: capWatchdogSearchTerms(state.q.trim()),
     from: watchdogDayToIso(state.from, false),
     to: watchdogDayToIso(state.to, true),
     sort: state.sort,
@@ -95,8 +111,16 @@ export function hasWatchdogActiveFilters(state: WatchdogTableState): boolean {
   );
 }
 
-export function toggleWatchdogFilterValue(values: readonly string[], value: string): string[] {
-  return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value];
+/** Ticks or unticks one value; a single-value filter swaps the old choice for the new one. */
+export function toggleWatchdogFilterValue(
+  field: WatchdogFilterField,
+  values: readonly string[],
+  value: string,
+): string[] {
+  if (values.includes(value)) {
+    return values.filter((entry) => entry !== value);
+  }
+  return WATCHDOG_SINGLE_VALUE_FILTERS.includes(field) ? [value] : [...values, value];
 }
 
 /** "11–20 of 134"; 0 rows reads as "0–0 of 0". */

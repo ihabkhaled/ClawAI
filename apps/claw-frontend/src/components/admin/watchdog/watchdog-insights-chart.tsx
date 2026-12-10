@@ -1,9 +1,12 @@
 import type { ReactElement } from 'react';
 
-import { WATCHDOG_SEGMENT_CLASSES } from '@/constants/watchdog-explorer.constants';
+import {
+  WATCHDOG_SEGMENT_CLASSES,
+  WATCHDOG_SEVERITY_LABEL_KEYS,
+} from '@/constants/watchdog-explorer.constants';
 import { WatchdogExplorerSeverity } from '@/enums/watchdog-explorer-severity.enum';
 import type { WatchdogInsightsChartProps } from '@/types/watchdog-explorer.types';
-import { formatDateTimeSafe } from '@/utilities';
+import { getWatchdogBucketText } from '@/utilities/watchdog-insights-chart.utility';
 
 /**
  * A small CSS bar chart (no chart library in the app, and none is worth adding for one series). Heights are
@@ -27,10 +30,7 @@ export function WatchdogInsightsChart({ data, t }: WatchdogInsightsChartProps): 
           <div
             key={bucket.bucketStart}
             className="flex h-full min-w-px flex-1 flex-col-reverse"
-            title={t('adminWatchdog.explorer.insights.bucket', {
-              time: formatDateTimeSafe(bucket.bucketStart),
-              count: bucket.count,
-            })}
+            title={getWatchdogBucketText(t, bucket)}
             data-testid="watchdog-insights-bar"
           >
             <div
@@ -55,15 +55,21 @@ export function WatchdogInsightsChart({ data, t }: WatchdogInsightsChartProps): 
           </div>
         ))}
       </div>
+      <ul className="flex flex-wrap gap-3 text-xs" data-testid="watchdog-insights-legend">
+        {Object.values(WatchdogExplorerSeverity).map((severity) => (
+          <li key={severity} className="flex items-center gap-1">
+            <span
+              aria-hidden="true"
+              className={`h-3 w-3 rounded-sm ${WATCHDOG_SEGMENT_CLASSES[severity]}`}
+            />
+            {t(WATCHDOG_SEVERITY_LABEL_KEYS[severity])}: {data.totals.bySeverity[severity]}
+          </li>
+        ))}
+      </ul>
       <figcaption className="sr-only">
         <ul>
           {data.timeline.map((bucket) => (
-            <li key={bucket.bucketStart}>
-              {t('adminWatchdog.explorer.insights.bucket', {
-                time: formatDateTimeSafe(bucket.bucketStart),
-                count: bucket.count,
-              })}
-            </li>
+            <li key={bucket.bucketStart}>{getWatchdogBucketText(t, bucket)}</li>
           ))}
         </ul>
       </figcaption>

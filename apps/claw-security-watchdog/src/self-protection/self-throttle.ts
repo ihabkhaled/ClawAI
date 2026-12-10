@@ -13,13 +13,18 @@
  * simple and easy to reason about under attack wins here.
  */
 
+import { setBounded } from '../watchers/bounded-map';
 import type { SelfProtectionConfig, ThrottleDecision } from './types';
+
+/** Sources remembered at once. Past it the least recently seen one is forgotten. */
+export const MAX_THROTTLE_KEYS = 10_000;
 
 export interface SelfRequestThrottleOptions {
   /** Window length in ms. */
   windowMs: number;
   /** Max requests allowed from one key within one window. */
   maxRequestsPerWindow: number;
+  maxKeys?: number;
   now?: () => number;
 }
 
@@ -32,11 +37,13 @@ export class SelfRequestThrottle {
   private readonly windows = new Map<string, WindowState>();
   private readonly windowMs: number;
   private readonly maxRequestsPerWindow: number;
+  private readonly maxKeys: number;
   private readonly now: () => number;
 
   constructor(options: SelfRequestThrottleOptions) {
     this.windowMs = options.windowMs;
     this.maxRequestsPerWindow = options.maxRequestsPerWindow;
+    this.maxKeys = options.maxKeys ?? MAX_THROTTLE_KEYS;
     this.now = options.now ?? (() => Date.now());
   }
 
@@ -51,7 +58,7 @@ export class SelfRequestThrottle {
         : { windowStartedAt: now, count: 0 };
 
     windowState.count += 1;
-    this.windows.set(key, windowState);
+    setBounded(this.windows, key, windowState, this.maxKeys);
 
     if (windowState.count > this.maxRequestsPerWindow) {
       const retryAfterMs = Math.max(0, windowState.windowStartedAt + this.windowMs - now);
@@ -67,6 +74,11 @@ export class SelfRequestThrottle {
     const existing = this.windows.get(key);
     if (!existing || now - existing.windowStartedAt >= this.windowMs) return false;
     return existing.count > this.maxRequestsPerWindow;
+  }
+
+  /** How many sources are remembered right now. */
+  trackedKeys(): number {
+    return this.windows.size;
   }
 
   /** Drops all tracked windows. Test use only. */

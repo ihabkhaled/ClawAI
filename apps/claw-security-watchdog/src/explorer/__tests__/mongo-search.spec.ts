@@ -81,6 +81,27 @@ describe('MongoSearchReader', () => {
     textFind.mockClear();
   });
 
+  it('gives search items the probe family, from the alert or from its last event', async () => {
+    const family = { id: 'vite-fs', name: 'Vite file read', cves: ['CVE-2025-30208'] };
+    rows['watchdog_alerts'] = [
+      {
+        items: [
+          { ...alert, probeFamily: family },
+          { ...alert, _id: 'a2', _probeFamily: family },
+          { ...alert, _id: 'a3', _probeFamily: 'junk' },
+        ],
+        total: [{ n: 3 }],
+      },
+    ];
+    const { items } = await reader.searchAlerts(parseAlertsQuery(none));
+    expect(items.map((item) => item.evidence)).toEqual([
+      { probeFamily: family },
+      { probeFamily: family },
+      undefined,
+    ]);
+    expect(pipelines[0]).toContain('$_event.rawEvidence.evidence.probeFamily');
+  });
+
   it('maps an alerts page and its facets', async () => {
     rows['watchdog_alerts'] = [{ items: [alert], total: [{ n: 26 }], verdict: facetCounts }];
     const result = await reader.searchAlerts(parseAlertsQuery(none));

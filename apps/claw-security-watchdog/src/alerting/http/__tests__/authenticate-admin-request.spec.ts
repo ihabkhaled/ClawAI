@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import jwt from 'jsonwebtoken';
+import { JWT_ALGORITHM } from '@claw/shared-constants';
 import { UserRole } from '@claw/shared-types';
 import { authenticateAdminRequest } from '../authenticate-admin-request';
 import { HttpError } from '../http-error';
@@ -53,6 +55,14 @@ describe('authenticateAdminRequest', () => {
     } catch (error) {
       expect((error as HttpError).statusCode).toBe(403);
     }
+  });
+
+  it('refuses a token that never expires with 401', () => {
+    const { exp: _exp, ...claims } = jwt.decode(
+      signTestAccessToken({ role: UserRole.ADMIN }),
+    ) as jwt.JwtPayload;
+    const forever = jwt.sign(claims, TEST_JWT_SECRET, { algorithm: JWT_ALGORITHM });
+    expect(() => authenticateAdminRequest(`Bearer ${forever}`)).toThrow(HttpError);
   });
 
   it('answers 503 when JWT_SECRET is not configured', () => {

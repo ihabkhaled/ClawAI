@@ -46,6 +46,21 @@ export interface LogWatcherConfig {
   adminRoutePrefixes: string[];
   /** Paths under an admin prefix that every signed-in user owns (`/users/me/...`): a 401 there is a signed-out browser, not an attack. */
   adminRouteExemptPrefixes: string[];
+
+  /** The paths a `POST` signs in on: the failed, flooded and succeeded sign-in checks read these. */
+  loginPaths: string[];
+
+  /** `path-sweep`: this many different missing paths from one address within the window. */
+  pathSweepThreshold: number;
+  pathSweepWindowMs: number;
+  /** `slow-scan`: this many different scanner paths within the window, spread over at least the span. */
+  slowScanThreshold: number;
+  slowScanWindowMs: number;
+  slowScanMinSpanMs: number;
+  /** How long an address counts as "attacked recently" (success and large-response detectors). */
+  attackMemoryMs: number;
+  /** An API response at least this big, to an address that attacked recently, is reported. */
+  largeResponseBytes: number;
 }
 
 function envList(name: string, fallback: string[]): string[] {
@@ -80,7 +95,11 @@ function envFloat(name: string, fallback: number): number {
   return Number.isFinite(parsed) ? parsed : fallback;
 }
 
+/** Where this product signs in (auth.controller.ts, `location = /api/v1/auth/login` in nginx). */
+const DEFAULT_LOGIN_PATHS = ['/api/v1/auth/login'];
+
 export function loadLogWatcherConfig(): LogWatcherConfig {
+  const loginPaths = envList('WATCHDOG_LOGIN_PATHS', DEFAULT_LOGIN_PATHS);
   const authAllowedSshUsers = envList('WATCHDOG_AUTH_ALLOWED_SSH_USERS', ['ihabkhaled', 'deploy']);
   return {
     appLogPaths: envList('WATCHDOG_APP_LOG_PATHS', []),
@@ -114,5 +133,16 @@ export function loadLogWatcherConfig(): LogWatcherConfig {
       '/api/v1/highlights/admin',
     ]),
     adminRouteExemptPrefixes: envList('WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES', ['/api/v1/users/me']),
+
+    // A value that lists nothing must not switch the sign-in checks off.
+    loginPaths: loginPaths.length > 0 ? loginPaths : DEFAULT_LOGIN_PATHS,
+
+    pathSweepThreshold: envInt('WATCHDOG_PATH_SWEEP_THRESHOLD', 20),
+    pathSweepWindowMs: envInt('WATCHDOG_PATH_SWEEP_WINDOW_MS', 5 * 60_000),
+    slowScanThreshold: envInt('WATCHDOG_SLOW_SCAN_THRESHOLD', 5),
+    slowScanWindowMs: envInt('WATCHDOG_SLOW_SCAN_WINDOW_MS', 24 * 3_600_000),
+    slowScanMinSpanMs: envInt('WATCHDOG_SLOW_SCAN_MIN_SPAN_MS', 3_600_000),
+    attackMemoryMs: envInt('WATCHDOG_ATTACK_MEMORY_MS', 15 * 60_000),
+    largeResponseBytes: envInt('WATCHDOG_LARGE_RESPONSE_BYTES', 1_048_576),
   };
 }

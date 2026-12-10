@@ -20,6 +20,7 @@ export function DataTable<T>({
   emptyMessage,
   mobileTitleKey,
   className,
+  caption,
 }: DataTableProps<T>): React.ReactElement {
   const titleColumn = columns.find((col) => col.key === mobileTitleKey) ?? columns[0] ?? null;
   const bodyColumns: ResponsiveTableColumn<T>[] = titleColumn
@@ -42,6 +43,7 @@ export function DataTable<T>({
       mobileTitle={renderMobileTitle}
       emptyMessage={emptyMessage}
       className={className}
+      caption={caption}
     />
   );
 }

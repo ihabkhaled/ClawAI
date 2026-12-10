@@ -2,7 +2,16 @@ import { HttpError } from '../alerting/http/http-error';
 import { escapeRegex } from './regex-safety';
 
 export const MAX_SEARCH_TERMS = 10;
-const SEARCH_FIELDS = ['source', 'ip', 'kind', 'domain', 'severity', 'verdict', 'status'] as const;
+const SEARCH_FIELDS = [
+  'source',
+  'ip',
+  'kind',
+  'domain',
+  'severity',
+  'verdict',
+  'status',
+  'outcome',
+] as const;
 export type SearchField = (typeof SEARCH_FIELDS)[number];
 
 export interface SearchTerm {

@@ -1,5 +1,6 @@
 import { CostClass } from '../../../generated/prisma';
 import {
+  type ModelCostSeedCacheWriteFill,
   type ModelCostSeedCorrection,
   type ModelCostSeedEntry,
 } from '../types/model-cost-seed.types';
@@ -1207,3 +1208,55 @@ export const MODEL_COST_NEW_ENTRIES_V20: readonly ModelCostSeedEntry[] = Object.
     replacesFallbackRate: true,
   },
 ]);
+
+/**
+ * Seed v21: OpenAI bills a GPT-6 cache write at 1.25 times input, and these administrator-entered
+ * rows carried no rate, so a write was billed at the input rate. The 30-minute write column of
+ * https://developers.openai.com/api/docs/pricing, read 2026-12-10. The long-prompt write rate is
+ * not stored: settlement steps this one up with the input rate.
+ */
+export const MODEL_COST_CACHE_WRITE_FILLS_V21: readonly ModelCostSeedCacheWriteFill[] =
+  Object.freeze([
+    {
+      provider: 'OPENAI',
+      modelKey: 'gpt-6-astra',
+      inputPerMillionMicroUsd: 10_000_000,
+      cacheWritePerMillionMicroUsd: 12_500_000,
+    },
+    {
+      provider: 'OPENAI',
+      modelKey: 'gpt-6-sol',
+      inputPerMillionMicroUsd: 2_000_000,
+      cacheWritePerMillionMicroUsd: 2_500_000,
+    },
+    {
+      provider: 'OPENAI',
+      modelKey: 'gpt-6-luna',
+      inputPerMillionMicroUsd: 100_000,
+      cacheWritePerMillionMicroUsd: 125_000,
+    },
+    {
+      provider: 'OPENAI',
+      modelKey: 'gpt-6.1-sol',
+      inputPerMillionMicroUsd: 2_000_000,
+      cacheWritePerMillionMicroUsd: 2_500_000,
+    },
+    {
+      provider: 'OPENAI',
+      modelKey: 'gpt-6.1-terra',
+      inputPerMillionMicroUsd: 1_000_000,
+      cacheWritePerMillionMicroUsd: 1_250_000,
+    },
+    {
+      provider: 'OPENAI',
+      modelKey: 'gpt-6.2-sol',
+      inputPerMillionMicroUsd: 2_000_000,
+      cacheWritePerMillionMicroUsd: 2_500_000,
+    },
+    {
+      provider: 'OPENAI',
+      modelKey: 'gpt-6.2-astra',
+      inputPerMillionMicroUsd: 8_000_000,
+      cacheWritePerMillionMicroUsd: 10_000_000,
+    },
+  ]);

@@ -2,11 +2,15 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { WatchdogAlertDetail } from '@/components/admin/watchdog/watchdog-alert-detail';
+import { WatchdogCampaignSummary } from '@/components/admin/watchdog/watchdog-campaign-summary';
+import { WatchdogOutcomePill } from '@/components/admin/watchdog/watchdog-outcome-pill';
 import { WatchdogVerdictPill } from '@/components/admin/watchdog/watchdog-verdict-pill';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import type { WatchdogAlertRowProps } from '@/types/security-watchdog.types';
-import { formatDateTimeSafe, formatTimeAgo } from '@/utilities';
+import { formatDateTimeSafe } from '@/utilities';
+import { withWatchdogProbeFamily } from '@/utilities/watchdog-campaign.utility';
 import { getWatchdogSeverityBadgeVariant } from '@/utilities/watchdog-severity.utility';
 
 export function WatchdogAlertRow({
@@ -17,6 +21,8 @@ export function WatchdogAlertRow({
   t,
   isExpanded = false,
   onToggle,
+  detail,
+  selection,
 }: WatchdogAlertRowProps): ReactElement {
   const severityLabel = t(`adminWatchdog.alerts.severity.${alert.severity}`);
   const domainLabel = t(`adminWatchdog.heartbeats.domains.${alert.domain}`);
@@ -38,9 +44,18 @@ export function WatchdogAlertRow({
       className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">{domainLabel}</Badge>
+        {selection === undefined || isAcknowledged ? null : (
+          <Checkbox
+            checked={selection.isSelected}
+            onCheckedChange={() => selection.onToggle(alert.id)}
+            disabled={disabled}
+            aria-label={t('adminWatchdog.triage.bulk.selectOne', { alert: alert.explanation })}
+          />
+        )}
+        {alert.domain ? <Badge variant="outline">{domainLabel}</Badge> : null}
         <Badge variant={getWatchdogSeverityBadgeVariant(alert.severity)}>{severityLabel}</Badge>
         {alert.verdict ? <WatchdogVerdictPill verdict={alert.verdict} t={t} /> : null}
+        <WatchdogOutcomePill outcome={alert.outcome} t={t} />
         {isAcknowledged ? (
           <Badge variant="secondary">{t('adminWatchdog.pages.alerts.acknowledgedLabel')}</Badge>
         ) : null}
@@ -59,11 +74,16 @@ export function WatchdogAlertRow({
       <p dir="auto" className="text-foreground text-sm">
         {alert.explanation}
       </p>
+      <WatchdogCampaignSummary
+        alert={withWatchdogProbeFamily(alert, isExpanded ? detail?.data?.alert : undefined)}
+        t={t}
+      />
       {occurrenceCount > 1 ? (
         <p className="text-muted-foreground text-xs" data-testid="watchdog-alert-occurrence">
           {t('adminWatchdog.alerts.occurrence', {
             count: occurrenceCount,
-            time: formatTimeAgo(lastSeenAt),
+            // A date, not "5 minutes ago": that helper writes English in every language.
+            time: formatDateTimeSafe(lastSeenAt),
           })}
         </p>
       ) : null}
@@ -87,7 +107,7 @@ export function WatchdogAlertRow({
             size="sm"
             onClick={() => onToggle(alert.id)}
             aria-expanded={isExpanded}
-            aria-controls={panelId}
+            aria-controls={isExpanded ? panelId : undefined}
             className="touch:min-h-11 gap-1"
           >
             <Chevron className="h-3.5 w-3.5 rtl:rotate-180" aria-hidden="true" />
@@ -99,7 +119,7 @@ export function WatchdogAlertRow({
           </Button>
         )}
       </div>
-      {isExpanded ? <WatchdogAlertDetail alert={alert} id={panelId} t={t} /> : null}
+      {isExpanded ? <WatchdogAlertDetail alert={alert} id={panelId} detail={detail} t={t} /> : null}
     </li>
   );
 }

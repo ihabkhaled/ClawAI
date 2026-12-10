@@ -6,6 +6,8 @@ import { emitWatchdogEvent, type WatchdogEvent } from '../../shared/event-bus.js
 import { logger } from '../../shared/logger.js';
 import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
 
+import { loadLogWatcherConfig } from '../log/config';
+import { SourceSuccessMemory } from '../log/detectors/source-success.memory';
 import { parseNginxAccessLine } from './access-log-parser';
 import { loadNginxWatcherConfig, type NginxWatcherConfig } from './config';
 import { ConfigDriftDetector } from './config-drift.detector';
@@ -79,6 +81,7 @@ interface NginxWatcherState {
   dedupe: FindingDedupe;
   configDriftDetector: ConfigDriftDetector | undefined;
   trafficDetector: TrafficAnomalyDetector | undefined;
+  successes: SourceSuccessMemory;
   tailers: Map<string, FileTailer>;
   fsWatchers: FSWatcher[];
   driftDebounceTimer: NodeJS.Timeout | undefined;
@@ -91,6 +94,7 @@ const state: NginxWatcherState = {
   dedupe: new FindingDedupe(),
   configDriftDetector: undefined,
   trafficDetector: undefined,
+  successes: new SourceSuccessMemory(loadLogWatcherConfig()),
   tailers: new Map(),
   fsWatchers: [],
   driftDebounceTimer: undefined,
@@ -110,7 +114,15 @@ function buildEvent(finding: NginxFinding): WatchdogEvent {
     source: finding.source,
     detectedAt: new Date().toISOString(),
     summary: finding.summary,
-    rawEvidence: { ...finding.evidence, kind: finding.kind },
+    rawEvidence: {
+      ...finding.evidence,
+      kind: finding.kind,
+      ...(finding.outcome === undefined ? {} : { outcome: finding.outcome }),
+      // Where every reader of an alert looks for it.
+      ...(finding.priorSuccess === undefined
+        ? {}
+        : { evidence: { priorSuccess: finding.priorSuccess } }),
+    },
   };
 }
 
@@ -259,6 +271,29 @@ export async function runConfigDriftCheckOnce(options: NginxWatcherOptions = {})
   await reportNginxHeartbeat(config, options);
 }
 
+/** A backlog is worked off in batches; past this many, the rest waits for the next check. */
+const MAX_BATCHES_PER_CHECK = 256;
+
+function inspectAccessLine(
+  rawLine: string,
+  config: NginxWatcherConfig,
+  trafficDetector: TrafficAnomalyDetector,
+): void {
+  if (rawLine.trim().length === 0) return;
+  const parsed = parseNginxAccessLine(rawLine);
+  if (!parsed) return;
+
+  // Read before this line is remembered: whether the address had been let in EARLIER.
+  const priorSuccess = state.successes.of(parsed.remoteAddr);
+  state.successes.observe(parsed, parsed.time?.getTime() ?? Date.now());
+  const leak = detectInternalPathLeak(parsed, {
+    internalOnlyPathPrefixes: config.internalOnlyPathPrefixes,
+  });
+  for (const finding of [...trafficDetector.observeRequest(parsed), ...(leak ? [leak] : [])]) {
+    emitFinding({ ...finding, priorSuccess });
+  }
+}
+
 /**
  * Reads whatever is new in the configured access log(s) since the last check and evaluates it
  * for traffic spikes, a high error rate from one source, and internal-only-path leaks.
@@ -283,20 +318,11 @@ export async function runTrafficCheckOnce(options: NginxWatcherOptions = {}): Pr
     const tailer = state.tailers.get(logPath) ?? createTailer(logPath);
     state.tailers.set(logPath, tailer);
 
-    const lines = await tailer.readNewLines();
-    for (const rawLine of lines) {
-      if (rawLine.trim().length === 0) continue;
-      const parsed = parseNginxAccessLine(rawLine);
-      if (!parsed) continue;
-
-      for (const finding of trafficDetector.observeRequest(parsed)) {
-        emitFinding(finding);
+    for (let batch = 0; batch < MAX_BATCHES_PER_CHECK; batch += 1) {
+      for (const rawLine of await tailer.readNewLines()) {
+        inspectAccessLine(rawLine, config, trafficDetector);
       }
-      emitFinding(
-        detectInternalPathLeak(parsed, {
-          internalOnlyPathPrefixes: config.internalOnlyPathPrefixes,
-        }),
-      );
+      if (tailer.hasMore?.() !== true) break;
     }
   }
   await reportNginxHeartbeat(config, options);
@@ -430,7 +456,9 @@ export function stop(): void {
 
   state.configDriftDetector = undefined;
   state.trafficDetector = undefined;
+  state.successes = new SourceSuccessMemory(loadLogWatcherConfig());
   state.dedupe = new FindingDedupe();
+  for (const tailer of state.tailers.values()) void tailer.close?.();
   state.tailers = new Map();
   state.started = false;
 }

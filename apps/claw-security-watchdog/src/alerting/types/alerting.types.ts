@@ -1,4 +1,7 @@
 import type { WatchdogFindingDocument } from '../../auto-action/types';
+import type { AttackOutcome } from '../../outcome/attack-outcome.constants';
+
+export type OutcomeCounts = Partial<Record<AttackOutcome, number>>;
 
 // Re-exported so the rest of `src/alerting/` imports the finding shape from one place. This is
 // the ACTUAL persisted `watchdog_findings` document (see
@@ -27,6 +30,22 @@ export type AlertSeverity = 'high' | 'low';
 export type AlertStatus =
   'pending' | 'emailed' | 'digesting' | 'digested' | 'stored' | 'email-failed';
 
+/** One attack run: the requests of one family from one address, or the same probe from many. */
+export interface AlertCampaign {
+  /** The probe family id, or the detector kind when the request matched no known family. */
+  family: string;
+  requests: number;
+  /** Distinct paths, at most 20. */
+  paths: string[];
+  /** Stored up to 1000; the API and emails show at most 20. */
+  sources: string[];
+  sourceCount: number;
+  startedAt: Date;
+  lastAt: Date;
+  /** Every request was refused at the edge: no email of its own, hidden from the main list. */
+  noise: boolean;
+}
+
 /** What `WatchdogAlertStore.createIfNew` persists for a newly-seen qualifying finding. */
 export interface WatchdogAlertRecordInput {
   findingId: string;
@@ -52,6 +71,22 @@ export interface WatchdogAlertRecordInput {
   category?: AlertCategory;
   /** The event's detector kind, kept so the verdict survives the event's retention. Absent on old rows. */
   kind?: string;
+  /** HTTP findings only: what the server answered to the last request folded into this alert. */
+  outcome?: AttackOutcome;
+  /** How many folded requests had each outcome, so one served request among many refusals still shows. */
+  outcomeCounts?: OutcomeCounts;
+  /** Grouped requests only. Absent on break-outs, non-request alerts and old rows. */
+  campaign?: AlertCampaign;
+  /** What the campaign sentence calls the run. */
+  campaignLabel?: string;
+  /** The known probe set of the first request, kept so list rows can name its CVE ids. */
+  probeFamily?: AlertProbeFamily;
+}
+
+export interface AlertProbeFamily {
+  id: string;
+  name: string;
+  cves: string[];
 }
 
 /** The Mongo document this module's own `watchdog_alerts` collection stores. */
@@ -66,6 +101,10 @@ export interface WatchdogAlertRecordDocument extends WatchdogAlertRecordInput {
   createdAt: Date;
   /** Set by the auto-resolve sweep ('not-seen-for-6h'); cleared when the alert recurs. */
   resolvedReason?: string | null;
+  /** `stored` because a suppression rule covered it; an event no rule covers makes it pending again. */
+  suppressed?: boolean;
+  /** Over the hourly message budget: waits as `pending` for the next summary message. */
+  emailHeld?: boolean;
 }
 
 /** Result of folding one event into its alert: `created` is true only for the first occurrence. */
@@ -74,6 +113,8 @@ export interface WatchdogEventAlertOutcome {
   created: boolean;
   /** True when a recurrence reopened an acknowledged alert: it may notify again. */
   reopened: boolean;
+  /** True when the event added an address the campaign alert did not hold yet. */
+  joinedSource?: boolean;
 }
 
 /** The API/email-facing view of a stored alert — a plain object, never a raw Mongo document. */
@@ -100,6 +141,11 @@ export interface WatchdogAlertSummary {
   lastSeenAt?: Date;
   category?: AlertCategory;
   resolvedReason?: string | null;
+  kind?: string;
+  outcome?: AttackOutcome;
+  outcomeCounts?: OutcomeCounts;
+  campaign?: AlertCampaign;
+  evidence?: { probeFamily: AlertProbeFamily };
 }
 
 /**

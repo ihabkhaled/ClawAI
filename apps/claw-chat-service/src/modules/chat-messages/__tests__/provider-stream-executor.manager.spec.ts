@@ -4,6 +4,7 @@ import { AiStreamProtocol, AiStreamStage, StreamEventType } from '../../../commo
 import { httpStream as httpStreamMock } from '../../../common/utilities';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { ProviderStreamExecutor } from '../managers/provider-stream-executor.manager';
+import { createOpenAiResponsesStreamTranslator } from '../utilities/openai-responses-stream.utility';
 import type { StreamExecutionInput } from '../types/stream-execution.types';
 import type { StreamEvent } from '../types/stream.types';
 
@@ -202,5 +203,72 @@ describe('ProviderStreamExecutor — rich final metrics', () => {
     mockedHttpStream.mockResolvedValueOnce({ ok: true, status: 200, chunks: brokenStream() });
 
     await expect(executor.run(buildInput())).rejects.toThrow('socket hang up');
+  });
+});
+
+describe('ProviderStreamExecutor — a translated stream must reach its terminal event', () => {
+  const executor = (): ProviderStreamExecutor => {
+    const service = new ChatStreamService(createFakeChatStreamBus());
+    service.onModuleInit();
+    return new ProviderStreamExecutor(service);
+  };
+  const input = (): StreamExecutionInput =>
+    buildInput({
+      provider: 'OPENAI',
+      model: 'gpt-6-sol',
+      protocol: AiStreamProtocol.OPENAI_SSE,
+      translateEvent: createOpenAiResponsesStreamTranslator(),
+    });
+  const delta = 'data: {"type":"response.output_text.delta","delta":"Hal"}\n\n';
+
+  it('throws when the stream just closes, so nothing is settled as a success', async () => {
+    mockedHttpStream.mockResolvedValue({ ok: true, status: 200, chunks: asyncChunks([delta]) });
+
+    await expect(executor().run(input())).rejects.toThrow('ended the stream');
+  });
+
+  it('succeeds when response.completed arrives', async () => {
+    const done =
+      'data: {"type":"response.completed","response":{"usage":{"input_tokens":7,"output_tokens":1}}}\n\n';
+    mockedHttpStream.mockResolvedValue({
+      ok: true,
+      status: 200,
+      chunks: asyncChunks([delta, done]),
+    });
+
+    await expect(executor().run(input())).resolves.toMatchObject({
+      content: 'Hal',
+      inputTokens: 7,
+      finishReason: 'stop',
+    });
+  });
+
+  it('drops a call whose arguments were cut off, and keeps the whole one', async () => {
+    const events = [
+      {
+        type: 'response.output_item.added',
+        output_index: 0,
+        item: { type: 'function_call', call_id: 'c1', name: 'a', arguments: '{"x":1}' },
+      },
+      {
+        type: 'response.output_item.added',
+        output_index: 1,
+        item: { type: 'function_call', call_id: 'c2', name: 'a', arguments: '{"x":' },
+      },
+      {
+        type: 'response.incomplete',
+        response: { incomplete_details: { reason: 'max_output_tokens' } },
+      },
+    ];
+    mockedHttpStream.mockResolvedValue({
+      ok: true,
+      status: 200,
+      chunks: asyncChunks(events.map((event) => `data: ${JSON.stringify(event)}\n\n`)),
+    });
+
+    const result = await executor().run(input());
+
+    expect(result.finishReason).toBe('length');
+    expect(result.toolCalls?.map((call) => call.id)).toEqual(['c1']);
   });
 });

@@ -24,7 +24,7 @@ export function createTailErrorHandler(
     if (isMissingFileError(error)) {
       if (warnedPaths.has(filePath)) return;
       warnedPaths.add(filePath);
-      logger.warn({ filePath }, '[watchdog:log] log file not found; skipping until it exists');
+      logger.warn({ filePath }, '[watchdog:log] log file not found; reading it once it exists');
       return;
     }
     logger.error({ filePath, error: message }, '[watchdog:log] failed to tail file');

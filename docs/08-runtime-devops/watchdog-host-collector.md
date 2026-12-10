@@ -67,4 +67,7 @@ missing directory or file is `host-collector-missing`; an unparseable file is `i
 
 Each ban or unban is a watchdog event (domain `network`, source = the IP, kind `fail2ban-ban` or `fail2ban-unban`) and a row in
 "Recent actions" (source `fail2ban`, target = the IP, outcome succeeded). The watchdog never bans: fail2ban acts, the watchdog records.
+
+The same events drive the **Banned** badge on the dashboard's top attackers (the latest record for the address is a
+ban) and the ban history on the address page. Without the collector every address reads "Not banned".
 Severity: a ban is low; a ban in `recidive`, or of an IP with 10 or more failures, is medium.

@@ -1,3 +1,4 @@
+import type { AlertDetail, AlertDetailReaderPort } from '../../alert-detail';
 import type {
   ActionsResult,
   AlertsResult,
@@ -18,6 +19,7 @@ export function fakeEvent(overrides: Partial<ExplorerEventItem>): ExplorerEventI
     severity: 'high',
     rawSeverity: 'confirmed-threat',
     verdict: 'incident',
+    outcome: null,
     summary: 'a summary',
     evidence: {},
     ...overrides,
@@ -25,7 +27,14 @@ export function fakeEvent(overrides: Partial<ExplorerEventItem>): ExplorerEventI
 }
 
 export type FakeSearchReader = SearchReaderPort &
-  ExportReaderPort & { calls: number; limits: number[]; reportQuery: EventsQuery | null };
+  ExportReaderPort &
+  AlertDetailReaderPort & {
+    calls: number;
+    limits: number[];
+    reportQuery: EventsQuery | null;
+    detail: AlertDetail | null;
+    detailIds: string[];
+  };
 
 export function fakeSearchReader(data: { events?: ExplorerEventItem[] } = {}): FakeSearchReader {
   const events = data.events ?? [fakeEvent({})];
@@ -37,7 +46,7 @@ export function fakeSearchReader(data: { events?: ExplorerEventItem[] } = {}): F
   const page = { items: [], total: 0, page: 1, pageSize: 25, totalPages: 0 };
   const alerts: AlertsResult = {
     ...page,
-    facets: { severity: [], domain: [], status: [], verdict: [] },
+    facets: { severity: [], domain: [], status: [], verdict: [], outcome: [] },
   };
   const actions: ActionsResult = { ...page, facets: { domain: [], outcome: [] } };
   const report: ReportData = {
@@ -47,6 +56,7 @@ export function fakeSearchReader(data: { events?: ExplorerEventItem[] } = {}): F
       bySeverity: [],
       byDomain: [],
       byKind: [],
+      byOutcome: [],
     },
     topSources: [],
     incidents: events,
@@ -57,6 +67,12 @@ export function fakeSearchReader(data: { events?: ExplorerEventItem[] } = {}): F
     calls: 0,
     limits: [],
     reportQuery: null,
+    detail: null,
+    detailIds: [],
+    alertDetail: (id) => {
+      reader.detailIds.push(id);
+      return count(reader.detail);
+    },
     searchAlerts: () => count(alerts),
     searchActions: () => count(actions),
     eventRows: (_query, limit) => count(events, limit),

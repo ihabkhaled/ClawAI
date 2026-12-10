@@ -1,4 +1,5 @@
 /** Shared types for the nginx watcher. Pure data — no I/O here. */
+import type { AttackOutcome } from '../../outcome/attack-outcome.constants';
 
 /** One finding this watcher produced, before it is wrapped into a `WatchdogEvent`. */
 export interface NginxFinding {
@@ -9,6 +10,10 @@ export interface NginxFinding {
   source: string;
   summary: string;
   evidence: Record<string, unknown>;
+  /** Findings about requests: what the server answered. */
+  outcome?: AttackOutcome;
+  /** Whether the address had signed in or reached an admin route before. */
+  priorSuccess?: { signedInAt: string | null; adminAccessAt: string | null };
 }
 
 export interface CommandResult {

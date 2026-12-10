@@ -4,10 +4,12 @@ import type { WatchdogHeartbeatStatus } from '@/enums/watchdog-heartbeat-status.
 import type { WatchdogSeverity } from '@/enums/watchdog-severity.enum';
 
 import type { TranslateFunction } from './i18n.types';
+import type { WatchdogAlertDetailController } from './watchdog-attack.types';
+import type { WatchdogCampaign, WatchdogProbeFamily } from './watchdog-campaign.types';
 
 /**
  * `GET /admin/watchdog/alerts` — unread alerts only; acknowledging one removes it from this list.
- * `explanation` is the AI-generated plain-language sentence the operator reads (never the raw log line).
+ * `explanation` is the detector's own summary string; no AI writes it today.
  * This shape is a contract the frontend depends on; apps/claw-security-watchdog owns the backend route.
  */
 export type WatchdogAlert = {
@@ -25,6 +27,16 @@ export type WatchdogAlert = {
   /** `incident` | `attack` | `posture` | `operational` | `activity`. */
   verdict?: string | null;
   kind?: string | null;
+  /** The address the alert is about, when it has one. */
+  source?: string | null;
+  /** What the server answered (`served`, `refused`, ...). Absent on alerts that never recorded it. */
+  outcome?: string | null;
+  /** Occurrences per outcome word. */
+  outcomeCounts?: Record<string, number>;
+  /** Set when the alert groups a whole attack run. */
+  campaign?: WatchdogCampaign;
+  /** The known probe set, from the evidence. */
+  probeFamily?: WatchdogProbeFamily;
   /** Set once acknowledged, when the service sends it. */
   acknowledgedAt?: string | null;
 };
@@ -101,12 +113,17 @@ export type WatchdogAlertRowProps = {
   isExpanded?: boolean;
   /** Given by the alerts list; without it the row has no detail toggle. */
   onToggle?: (id: string) => void;
+  /** Bulk acknowledge: without it the row has no checkbox. */
+  selection?: { isSelected: boolean; onToggle: (id: string) => void };
+  /** The full detail of the expanded alert; without it only the list fields are shown. */
+  detail?: WatchdogAlertDetailController;
 };
 
 export type WatchdogAlertDetailProps = {
   alert: WatchdogAlert;
   id: string;
   t: TranslateFunction;
+  detail?: WatchdogAlertDetailController;
 };
 
 export type WatchdogHeartbeatStripProps = {

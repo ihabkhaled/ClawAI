@@ -1,0 +1,84 @@
+/** `adminWatchdog.attack.*`: what an attack got, and the detail of an alert. */
+export type WatchdogAttackTranslation = {
+  outcome: WatchdogAttackOutcomeTranslation;
+  /** One sentence per outcome. */
+  meaning: WatchdogAttackOutcomeTranslation;
+  overview: {
+    title: string;
+    note: string;
+    refused: string;
+    served: string;
+    review: string;
+    link: string;
+    failed: string;
+  };
+  part: {
+    path: string;
+    query: string;
+    referer: string;
+    userAgent: string;
+  };
+  detail: {
+    who: string;
+    what: string;
+    outcome: string;
+    history: string;
+    context: string;
+    guidance: string;
+    loading: string;
+    failed: string;
+    noEvidence: string;
+    noOutcome: string;
+    outcomeCounts: string;
+    address: string;
+    userAgent: string;
+    referer: string;
+    method: string;
+    path: string;
+    matches: string;
+    logFile: string;
+    logLine: string;
+    scanner: string;
+    host: string;
+    upstream: string;
+    requestId: string;
+    status: string;
+    bytes: string;
+  };
+  context: {
+    unavailable: string;
+    window: string;
+    signedIn: string;
+    adminAccess: string;
+    relatedAlerts: string;
+    relatedEvents: string;
+    noBans: string;
+    ban: string;
+  };
+  guidance: {
+    none: string;
+    meaning: string;
+    falsePositives: string;
+    check: string;
+    escalate: string;
+  };
+  actions: {
+    copyJson: string;
+    openEvents: string;
+    copyBanCommand: string;
+    copyLogCommand: string;
+    copied: string;
+    copyFailed: string;
+  };
+};
+
+export type WatchdogAttackOutcomeTranslation = {
+  refusedAtEdge: string;
+  rateLimited: string;
+  refused: string;
+  notFound: string;
+  redirected: string;
+  served: string;
+  serverError: string;
+  unknown: string;
+};

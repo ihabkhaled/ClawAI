@@ -10,6 +10,7 @@ import type {
   WatchdogAlertAckResult,
   WatchdogHeartbeat,
 } from '../../types/security-watchdog.types';
+import type { WatchdogAlertDetailData } from '../../types/watchdog-attack.types';
 import type {
   WatchdogEvent,
   WatchdogExportFile,
@@ -18,6 +19,11 @@ import type {
   WatchdogListPage,
   WatchdogQueryValue,
 } from '../../types/watchdog-explorer.types';
+import {
+  normaliseWatchdogAlert,
+  normaliseWatchdogAlertDetail,
+  toWatchdogOutcomeWord,
+} from '../../utilities/watchdog-alert-normalise.utility';
 import { buildWatchdogQueryString } from '../../utilities/watchdog-explorer-query.utility';
 import { resolveWatchdogExportFilename } from '../../utilities/watchdog-export.utility';
 import { toWatchdogEnumValue, withWatchdogDomain } from '../../utilities/watchdog-wire.utility';
@@ -75,7 +81,14 @@ export async function listWatchdogEvents(
   const response = await apiClient.get<Partial<WatchdogListPage<WatchdogEvent>>>(
     `${BASE}/events?${buildWatchdogQueryString(query)}`,
   );
-  return normaliseListPage(response.data);
+  const page = normaliseListPage(response.data);
+  return {
+    ...page,
+    items: page.items.map((event) => ({
+      ...event,
+      outcome: toWatchdogOutcomeWord(event.outcome),
+    })),
+  };
 }
 
 /** `GET /admin/watchdog/heartbeats/history` — a row per state change plus a sample every 5 minutes. */
@@ -113,14 +126,13 @@ export async function searchWatchdogAlerts(
     `${BASE}/alerts/search?${buildWatchdogQueryString(query)}`,
   );
   const page = normaliseListPage(response.data);
-  return {
-    ...page,
-    items: page.items.map((alert) => ({
-      ...withWatchdogDomain(alert),
-      severity: toWatchdogEnumValue(alert.severity),
-      status: alert.status === undefined ? undefined : alert.status.trim().toLowerCase(),
-    })) as WatchdogAlert[],
-  };
+  return { ...page, items: page.items.map(normaliseWatchdogAlert) };
+}
+
+/** `GET /admin/watchdog/alerts/:id` — one alert with its evidence, guidance and context. */
+export async function getWatchdogAlertDetail(id: string): Promise<WatchdogAlertDetailData> {
+  const response = await apiClient.get<unknown>(`${BASE}/alerts/${encodeURIComponent(id)}`);
+  return normaliseWatchdogAlertDetail(response.data);
 }
 
 /** `GET /admin/watchdog/actions/search` — what the auto-action pipeline did or would have done. */

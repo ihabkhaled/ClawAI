@@ -37,7 +37,9 @@ function isUserAccessTokenPayload(value: unknown): value is UserAccessTokenPaylo
     isNonEmptyString(record['email']) &&
     isUserRole(record['role']) &&
     record['tokenKind'] === USER_TOKEN_KIND &&
-    isNonEmptyString(record['sessionId'])
+    isNonEmptyString(record['sessionId']) &&
+    // A token without an expiry would be valid for ever.
+    typeof record['exp'] === 'number'
   );
 }
 

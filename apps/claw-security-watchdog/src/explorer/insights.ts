@@ -117,7 +117,6 @@ export function buildInsightsPipeline(window: InsightsWindow, now: Date): MongoS
     {
       $addFields: {
         _sev: buildSeverityClassExpression(),
-        _kind: { $ifNull: ['$rawEvidence.kind', 'unknown'] },
         _index: {
           $floor: {
             $divide: [
@@ -140,7 +139,11 @@ export function buildInsightsPipeline(window: InsightsWindow, now: Date): MongoS
           { $project: { _id: 0, index: '$_id.index', severity: '$_id.severity', count: 1 } },
         ],
         topSources: top('$source'),
-        topKinds: top('$_kind'),
+        // Events without a kind are left out: a made-up "unknown" row filters to nothing when clicked.
+        topKinds: [
+          { $match: { 'rawEvidence.kind': { $type: 'string' } } },
+          ...top('$rawEvidence.kind'),
+        ],
         topDomains: top('$domain'),
       },
     },

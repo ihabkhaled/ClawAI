@@ -32,6 +32,7 @@ export const EVENTS_SEARCH_SCHEMA: SearchSchema = {
     domain: { paths: ['domain'], exact: true },
     severity: { paths: ['_sev', 'severity'], exact: true },
     verdict: { paths: ['_verdict'], exact: true },
+    outcome: { paths: ['rawEvidence.outcome'], exact: true },
   },
 };
 /** Paths that exist only after `$addFields`: a term reading one is matched after the classification. */
@@ -102,6 +103,7 @@ function buildEventsStages(query: EventsQuery, textIds: readonly string[]): Mong
         _sev: buildSeverityClassExpression(),
         _kind: { $ifNull: ['$rawEvidence.kind', null] },
         _verdict: buildVerdictExpression(),
+        _outcome: { $ifNull: ['$rawEvidence.outcome', null] },
       },
     },
     ...(computed.length === 0 ? [] : [{ $match: { $and: computed } }]),
@@ -127,6 +129,7 @@ const ITEM_PROJECTION: MongoStage = {
     severity: '$_sev',
     rawSeverity: '$severity',
     verdict: '$_verdict',
+    outcome: '$_outcome',
     summary: 1,
     evidence: { $ifNull: ['$rawEvidence', {}] },
   },
@@ -138,31 +141,39 @@ function classMatch(field: string, values: readonly string[]): MongoStage[] {
     : [{ $match: Object.fromEntries([[field, { $in: [...values] }]]) }];
 }
 
-/** One aggregation: filter, classify, then page + total + five facets in one `$facet` (bounded). */
+/** Most events are not about a request, so the facet counts only the ones that have an outcome. */
+const OUTCOME_FACET: MongoStage[] = [
+  { $match: { _outcome: { $ne: null } } },
+  ...topFacet('$_outcome'),
+];
+
+/** One aggregation: filter, classify, then page + total + six facets in one `$facet` (bounded). */
 export function buildEventsPipeline(
   query: EventsQuery,
   textIds: readonly string[] = [],
 ): MongoStage[] {
   const severity = classMatch('_sev', query.severity);
   const verdict = classMatch('_verdict', query.verdict);
-  const both = [...severity, ...verdict];
+  const outcome = classMatch('_outcome', query.outcome);
+  const all = [...severity, ...verdict, ...outcome];
   return [
     ...buildEventsStages(query, textIds),
     {
       $facet: {
         items: [
-          ...both,
+          ...all,
           sortStage(query),
           { $skip: (query.page - 1) * query.pageSize },
           { $limit: query.pageSize },
           ITEM_PROJECTION,
         ],
-        total: [...both, { $count: 'n' }],
-        severity: [...verdict, ...topFacet('$_sev')],
-        domain: [...both, ...topFacet('$domain')],
-        source: [...both, ...topFacet('$source')],
-        kind: [...both, ...topFacet('$_kind')],
-        verdict: [...severity, ...topFacet('$_verdict')],
+        total: [...all, { $count: 'n' }],
+        severity: [...verdict, ...outcome, ...topFacet('$_sev')],
+        domain: [...all, ...topFacet('$domain')],
+        source: [...all, ...topFacet('$source')],
+        kind: [...all, ...topFacet('$_kind')],
+        verdict: [...severity, ...outcome, ...topFacet('$_verdict')],
+        outcome: [...severity, ...verdict, ...OUTCOME_FACET],
       },
     },
   ];
@@ -178,6 +189,7 @@ export function buildEventsRowsPipeline(
     ...buildEventsStages(query, textIds),
     ...classMatch('_sev', query.severity),
     ...classMatch('_verdict', query.verdict),
+    ...classMatch('_outcome', query.outcome),
     sortStage(query),
     { $limit: limit },
     ITEM_PROJECTION,
@@ -196,6 +208,7 @@ export function buildReportTotalsPipeline(query: EventsQuery): MongoStage[] {
         domain: topFacet('$domain'),
         kind: topFacet('$_kind'),
         source: topFacet('$source'),
+        outcome: OUTCOME_FACET,
       },
     },
   ];

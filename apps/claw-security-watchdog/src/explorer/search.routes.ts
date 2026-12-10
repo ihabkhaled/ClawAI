@@ -1,6 +1,8 @@
 import type { RouteResult } from '../alerting/http/admin-watchdog-alerts.routes';
 import { authenticateLiveAdmin } from '../alerting/http/authenticate-admin-request';
+import { HttpError } from '../alerting/http/http-error';
 import { lookupSessionState, type SessionStateLookup } from '../alerting/http/session-state-lookup';
+import type { AlertDetailReaderPort } from './alert-detail';
 import type { SearchReaderPort } from './explorer.types';
 import { parseActionsQuery, parseAlertsQuery } from './query-params';
 
@@ -24,4 +26,20 @@ export async function handleSearchActions(
 ): Promise<RouteResult> {
   await authenticateLiveAdmin(authorizationHeader, sessions);
   return { statusCode: 200, body: await reader.searchActions(parseActionsQuery(params)) };
+}
+
+/** `GET /api/admin/watchdog/alerts/:id` — one alert with its request, guidance and context. */
+export async function handleAlertDetail(
+  authorizationHeader: string | undefined,
+  id: string,
+  reader: AlertDetailReaderPort,
+  sessions: SessionStateLookup = lookupSessionState,
+  now: () => Date = () => new Date(),
+): Promise<RouteResult> {
+  await authenticateLiveAdmin(authorizationHeader, sessions);
+  const detail = await reader.alertDetail(id, now());
+  if (detail === null) {
+    throw new HttpError(404, 'WATCHDOG_ALERT_NOT_FOUND', 'Alert not found');
+  }
+  return { statusCode: 200, body: detail };
 }

@@ -80,12 +80,9 @@ class LazyWatchdogHashChainStore implements HashChainStore {
 }
 
 function toMinimalHeartbeatRequest(request: IncomingMessage): MinimalHeartbeatRequest {
-  const forwardedFor = request.headers['x-forwarded-for'];
-  const ip =
-    typeof forwardedFor === 'string'
-      ? forwardedFor.split(',')[0]?.trim()
-      : request.socket.remoteAddress;
-  return { ip };
+  // The socket address only: `X-Forwarded-For` is whatever the caller typed, and a new value per
+  // request would never reach the limit.
+  return { ip: request.socket.remoteAddress };
 }
 
 function toMinimalHeartbeatResponse(response: ServerResponse): MinimalHeartbeatResponse {
@@ -142,6 +139,21 @@ export function isPathEscapeAttempt(rawUrl: string): boolean {
   return PATH_ESCAPE_PATTERN.test(queryStart === -1 ? rawUrl : rawUrl.slice(0, queryStart));
 }
 
+/** The path of a request target, or null for one no URL parser accepts (`//[`, `//a:b`, `//%`). */
+function parsePathname(rawUrl: string): string | null {
+  try {
+    return new URL(rawUrl, 'http://watchdog.internal').pathname;
+  } catch {
+    return null;
+  }
+}
+
+function writeBadRequest(response: ServerResponse): void {
+  response.statusCode = 400;
+  response.setHeader('Content-Type', 'application/json');
+  response.end(JSON.stringify({ message: 'Bad request', errorCode: 'BAD_REQUEST' }));
+}
+
 function writeNotFound(response: ServerResponse): void {
   response.statusCode = 404;
   response.setHeader('Content-Type', 'application/json');
@@ -168,7 +180,11 @@ export function createWatchdogHttpRequestListener(): WatchdogHttpRequestListener
         writeNotFound(response);
         return;
       }
-      const pathname = new URL(request.url ?? '/', 'http://watchdog.internal').pathname;
+      const pathname = parsePathname(request.url ?? '/');
+      if (pathname === null) {
+        writeBadRequest(response);
+        return;
+      }
 
       try {
         if (method === 'GET' && pathname === HEALTH_PATH) {

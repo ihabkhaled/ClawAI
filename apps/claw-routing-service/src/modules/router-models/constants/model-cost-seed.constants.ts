@@ -103,8 +103,12 @@ import {
 /// input rates, and rows for three models that billed at another model's price. The list is
 /// `model-cost-seed-corrections.constants.ts`; the before/after table is
 /// docs/changes/2026-11-30-production-price-corrections.md.
-export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v20';
-export const MODEL_COST_SEED_VERSION = 20;
+///
+/// v21 (2026-12-10): adds the missing cache-write rate to seven direct OpenAI GPT-6 rows entered by
+/// an administrator (`MODEL_COST_CACHE_WRITE_FILLS_V21`). It fills an empty field only; no other rate
+/// changes. docs/changes/2026-12-10-gpt6-cache-write-rate.md.
+export const MODEL_COST_SEED_NAME = 'model-cost-list-prices-2026-v21';
+export const MODEL_COST_SEED_VERSION = 21;
 
 /// Next in routing-service's 740_040_00N advisory-lock block (001 = deployment
 /// backfill, 002 = router chain). Distinct from payment-service's 740_018_001

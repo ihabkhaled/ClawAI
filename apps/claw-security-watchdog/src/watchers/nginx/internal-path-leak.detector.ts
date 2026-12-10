@@ -1,3 +1,4 @@
+import { classifyHttpOutcome } from '../../outcome/classify-outcome';
 import type { NginxFinding, ParsedNginxAccessLine } from './types';
 
 export interface InternalPathLeakConfig {
@@ -27,6 +28,7 @@ export function detectInternalPathLeak(
   return {
     severity: 'confirmed-threat',
     kind: 'internal-path-leak',
+    outcome: classifyHttpOutcome({ status: line.status, path: line.path, crawlerVerdict: 'none' }),
     source: line.remoteAddr,
     summary: `Internal-only route "${matchedPrefix}" answered ${line.status} instead of 404: "${line.method} ${line.path}" reached the edge`,
     evidence: {

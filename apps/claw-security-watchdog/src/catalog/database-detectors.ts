@@ -1,0 +1,217 @@
+import type { DetectorCatalogEntry } from './detector-catalog.types';
+
+/** Postgres, Redis and Mongo. */
+export const DATABASE_DETECTORS: Readonly<Record<string, DetectorCatalogEntry>> = {
+  'new-superuser': {
+    watcher: 'db-postgres',
+    title: 'A new database super-administrator',
+    meaning: 'A Postgres account with unlimited rights appeared since the last check.',
+    falsePositives: 'A database setup or migration you ran yourself.',
+    check: 'Ask who created it and when.',
+    escalate: 'Immediately if nobody did. Disable the account and review recent database activity.',
+  },
+  'new-role': {
+    watcher: 'db-postgres',
+    title: 'A new database account',
+    meaning: 'A Postgres account appeared since the last check.',
+    falsePositives: 'Adding a new service, or a planned migration.',
+    check: 'Match the account name to a recent change.',
+    escalate: 'When nobody created it, or it can copy the whole database (replication).',
+  },
+  'role-privilege-gained': {
+    watcher: 'db-postgres',
+    title: 'A database account got more power',
+    meaning:
+      'An existing Postgres account gained super-administrator, replication, account-creation or row-security bypass rights.',
+    falsePositives: 'A planned permission change.',
+    check: 'The alert names the account and the new right. Ask who granted it.',
+    escalate: 'Immediately if nobody did. Remove the right.',
+  },
+  'new-user': {
+    watcher: 'db-mongo',
+    title: 'A new Mongo database user',
+    meaning: 'A user appeared in Mongo since the last check.',
+    falsePositives: 'A setup script run for a new service.',
+    check: 'Look at the user name and roles. Ask who created it.',
+    escalate: 'When nobody did, above all if it has a powerful role. Remove it.',
+  },
+  'new-acl-user': {
+    watcher: 'db-redis',
+    title: 'A new Redis user',
+    meaning: 'A Redis user appeared since the last check.',
+    falsePositives: 'A setup script run for a new service.',
+    check: 'Ask who created it and whether it has full access.',
+    escalate: 'When nobody did. Remove it and change the Redis passwords.',
+  },
+  'acl-user-escalated': {
+    watcher: 'db-redis',
+    title: 'A Redis user got full access',
+    meaning: 'A Redis user that was limited can now run every command on every key.',
+    falsePositives: 'A planned configuration change.',
+    check: 'Ask who changed the user.',
+    escalate: 'Immediately if nobody did.',
+  },
+  'unexpected-admin-db-access': {
+    watcher: 'db-mongo',
+    title: 'An outside client used the Mongo admin database',
+    meaning:
+      'A signed-in client from outside the internal network is working in one of the Mongo system databases.',
+    falsePositives: 'An administrator connecting through a new network path.',
+    check: 'Look at the client address and user name.',
+    escalate: 'When you do not know the address. Block it and change the password.',
+  },
+  'risky-command-from-unexpected-client': {
+    watcher: 'db-redis',
+    title: 'A dangerous Redis command from outside',
+    meaning:
+      'A client from outside the internal network ran a command that can change settings, wipe data or list every key.',
+    falsePositives: 'An administrator connecting through a new network path.',
+    check: 'Look at the client address and the command.',
+    escalate: 'When you do not know the address. Block it and check the data is still there.',
+  },
+  'unusually-large-bulk-write': {
+    watcher: 'db-mongo',
+    title: 'A very large database write',
+    meaning: 'One Mongo operation that changes data touched 10,000 documents or more.',
+    falsePositives: 'A cleanup job, a migration or an import.',
+    check: 'Look at the collection and the client. Match it to a scheduled job.',
+    escalate: 'When no job explains it, or data is missing or changed.',
+  },
+  'unusually-large-bulk-read': {
+    watcher: 'db-mongo',
+    title: 'A very large database read',
+    meaning: 'One Mongo read went through 10,000 documents or more.',
+    falsePositives: 'A report, an export, a backup or a search with no index.',
+    check: 'Look at the collection and the client.',
+    escalate: 'When no job explains it. Someone may be copying the data.',
+  },
+  'injection-shaped-query': {
+    watcher: 'db-postgres',
+    title: 'A database query looks like an injection attack',
+    meaning:
+      'A running query has a shape used in SQL injection, such as an always-true condition, an added second statement or a look into system tables.',
+    falsePositives:
+      'Migration tools, database admin tools and monitoring queries that read system tables.',
+    check: 'Read the query shape in the alert and find which service runs such a query.',
+    escalate: 'When no part of your code writes that query.',
+  },
+  'repeated-auth-failure': {
+    watcher: 'db-postgres',
+    title: 'Repeated failed database sign-ins',
+    meaning:
+      'The same database user failed to sign in 5 or more times within 5 minutes. The built-in Postgres reader cannot see failed sign-ins, so this needs another source.',
+    falsePositives: 'A service still using an old password.',
+    check: 'Look at the user name and source address.',
+    escalate: 'When the source is not one of your services.',
+  },
+  'sensitive-table-access': {
+    watcher: 'db-postgres',
+    title: 'A query touched sensitive data names',
+    meaning:
+      'A query used a table or column whose name suggests passwords, tokens or card data. This check is off unless an administrator turns it on, and it needs a source that lists the names a query touched.',
+    falsePositives: 'Normal sign-in and billing code uses these tables all the time.',
+    check: 'Find which service and query it was.',
+    escalate: 'When a person or an unknown service ran it.',
+  },
+  'unauthenticated-access-burst': {
+    watcher: 'db-redis',
+    title: 'Repeated wrong Redis password',
+    meaning: 'One client failed to sign in to Redis 3 or more times within a minute.',
+    falsePositives: 'A service still using an old password after a change.',
+    check: 'Look at the client address.',
+    escalate: 'When the address is not one of your services.',
+  },
+  'internet-exposed': {
+    watcher: 'db-redis, db-mongo',
+    title: 'A database is reachable from outside',
+    meaning:
+      'Redis or Mongo can be reached from outside the internal network. The built-in readers cannot test this from inside, so it needs an outside probe.',
+    falsePositives: 'A probe run from a place that is in fact trusted.',
+    check: 'Try to connect from an outside machine and check the firewall and published ports.',
+    escalate: 'Immediately. Close the port, then check for unknown data and users.',
+  },
+  'auth-disabled': {
+    watcher: 'db-mongo',
+    title: 'Mongo has no access control',
+    meaning:
+      'Mongo is running without sign-in checks, so any client that reaches it can read and write.',
+    falsePositives: 'A local development setup.',
+    check: 'Check the Mongo start settings.',
+    escalate: 'On any live server. Turn access control on.',
+  },
+  'no-authentication': {
+    watcher: 'db-redis',
+    title: 'A Redis user needs no password',
+    meaning: 'A Redis user is switched on with full access and no password.',
+    falsePositives: 'A local development setup.',
+    check: 'Check the Redis user settings.',
+    escalate: 'On any live server. Set a password or switch the user off.',
+  },
+  'hba-trust': {
+    watcher: 'db-postgres',
+    title: 'Postgres lets network clients in without a password',
+    meaning: 'A Postgres access rule trusts connections from the network with no password.',
+    falsePositives: 'A closed development setup.',
+    check: 'Read the access rules file (pg_hba) and find the rule.',
+    escalate: 'On any live server. Require a password.',
+  },
+  'hba-weak-method': {
+    watcher: 'db-postgres',
+    title: 'Postgres uses a weak sign-in method',
+    meaning: 'A Postgres access rule for network connections uses md5 or a plain password.',
+    falsePositives: 'An old client that cannot use the stronger method yet.',
+    check: 'Find the rule and see which client needs it.',
+    escalate: 'When the database can be reached from an untrusted network.',
+  },
+  'weak-password-hashing': {
+    watcher: 'db-postgres',
+    title: 'Postgres stores passwords the weak way',
+    meaning: 'New Postgres passwords are not stored with the strong method (scram-sha-256).',
+    falsePositives: 'An older database kept this way for an old client.',
+    check: 'Check the password encryption setting.',
+    escalate: 'Plan the change. It is urgent only if password data may have leaked.',
+  },
+  'new-extension': {
+    watcher: 'db-postgres',
+    title: 'A database extension was installed',
+    meaning:
+      'A Postgres add-on appeared since the last check. Some add-ons can read files, reach the network or run code.',
+    falsePositives: 'A migration that needs the add-on.',
+    check: 'Match the extension name to a recent change.',
+    escalate: 'When nobody installed it, above all if it is shown as a confirmed threat.',
+  },
+  'connection-spike': {
+    watcher: 'db-postgres',
+    title: 'A jump in database connections',
+    meaning:
+      'A database has at least 40 open connections and at least 2.5 times its recent average. It is reported at most once in 6 hours per database.',
+    falsePositives: 'A deployment, a traffic peak or a service reopening its connections.',
+    check: 'See which service opened them and whether traffic grew too.',
+    escalate: 'When the database starts refusing connections or the source is unknown.',
+  },
+  'long-running-query': {
+    watcher: 'db-postgres',
+    title: 'A database query has run for a long time',
+    meaning: 'A query has been running for 5 minutes or more.',
+    falsePositives: 'A backup, a migration or a big report.',
+    check: 'Look at the user and the query shape.',
+    escalate: 'When it blocks other work, or nobody knows why it is running.',
+  },
+  'memory-spike': {
+    watcher: 'db-redis',
+    title: 'Redis memory jumped',
+    meaning: 'Between two checks Redis memory use at least tripled and grew by at least 50 MB.',
+    falsePositives: 'A restart filling the cache again, or a big batch job.',
+    check: 'See what changed in traffic or jobs at that time.',
+    escalate: 'When it keeps growing toward the memory limit.',
+  },
+  'key-count-spike': {
+    watcher: 'db-redis',
+    title: 'Redis key count jumped',
+    meaning:
+      'Between two checks the number of Redis keys at least tripled and grew by at least 10,000.',
+    falsePositives: 'A restart filling the cache again, or a big batch job.',
+    check: 'See which feature writes many keys.',
+    escalate: 'When it keeps growing or the keys look like they come from an outsider.',
+  },
+};

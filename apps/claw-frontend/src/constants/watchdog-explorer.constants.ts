@@ -17,7 +17,13 @@ export const WATCHDOG_DEFAULT_PAGE_SIZE = 25;
 export const WATCHDOG_EVIDENCE_MAX_CHARS = 4000;
 export const WATCHDOG_INSIGHTS_POLL_MS = 60_000;
 export const WATCHDOG_SEARCH_MAX_LENGTH = 200;
-export const WATCHDOG_MAX_PAGE = 100_000;
+/** The service answers 400 past this page. */
+export const WATCHDOG_MAX_PAGE = 10_000;
+/** The service answers 400 for more search terms than this. */
+export const WATCHDOG_MAX_SEARCH_TERMS = 10;
+/** One search term as the service reads it: a quoted phrase (optionally negated or `field:`), or a word. */
+export const WATCHDOG_SEARCH_TERM_PATTERN =
+  /-?(?:(?:source|ip|kind|domain|severity|verdict|status|outcome):)?"[^"]*"?|\S+/giu;
 
 export const WATCHDOG_SEVERITY_ORDER: readonly WatchdogExplorerSeverity[] = [
   WatchdogExplorerSeverity.LOW,
@@ -66,6 +72,7 @@ export const WATCHDOG_TABLE_FILTER_FIELDS: Readonly<
     WatchdogFilterField.SOURCE,
     WatchdogFilterField.KIND,
     WatchdogFilterField.VERDICT,
+    WatchdogFilterField.OUTCOME,
   ],
   [WatchdogTableKind.HISTORY]: [
     WatchdogFilterField.SEVERITY,
@@ -77,9 +84,17 @@ export const WATCHDOG_TABLE_FILTER_FIELDS: Readonly<
     WatchdogFilterField.STATUS,
     WatchdogFilterField.DOMAIN,
     WatchdogFilterField.VERDICT,
+    WatchdogFilterField.OUTCOME,
   ],
   [WatchdogTableKind.ACTIONS]: [WatchdogFilterField.DOMAIN, WatchdogFilterField.OUTCOME],
 };
+
+/** Filters the service takes one value for; a list is answered with a 400. */
+export const WATCHDOG_SINGLE_VALUE_FILTERS: readonly WatchdogFilterField[] = [
+  WatchdogFilterField.SOURCE,
+  WatchdogFilterField.KIND,
+  WatchdogFilterField.STATE,
+];
 
 /** Sort columns each table offers, in display order. */
 export const WATCHDOG_TABLE_SORT_FIELDS: Readonly<
@@ -151,7 +166,8 @@ export const WATCHDOG_TABLE_CLASSES = {
 
 export const WATCHDOG_SEGMENT_CLASSES: Readonly<Record<WatchdogExplorerSeverity, string>> = {
   [WatchdogExplorerSeverity.LOW]: 'bg-info',
-  [WatchdogExplorerSeverity.MEDIUM]: 'bg-warning',
+  // The bright warning token is about 2:1 on a light card.
+  [WatchdogExplorerSeverity.MEDIUM]: 'bg-amber-700 dark:bg-warning',
   [WatchdogExplorerSeverity.HIGH]: 'bg-destructive/70',
   [WatchdogExplorerSeverity.CRITICAL]: 'bg-destructive',
 };
@@ -159,6 +175,7 @@ export const WATCHDOG_SEGMENT_CLASSES: Readonly<Record<WatchdogExplorerSeverity,
 /** The sub-routes of the watchdog page, in tab order. */
 export const WATCHDOG_NAV_TABS: ReadonlyArray<{ href: string; labelKey: string }> = [
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG, labelKey: 'adminWatchdog.pages.nav.overview' },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_DASHBOARD, labelKey: 'adminWatchdog.dashboard.nav' },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_ALERTS, labelKey: 'adminWatchdog.pages.nav.alerts' },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_EVENTS, labelKey: 'adminWatchdog.pages.nav.events' },
   {
@@ -167,6 +184,7 @@ export const WATCHDOG_NAV_TABS: ReadonlyArray<{ href: string; labelKey: string }
   },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_INSIGHTS, labelKey: 'adminWatchdog.pages.nav.insights' },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_ACTIONS, labelKey: 'adminWatchdog.pages.nav.actions' },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_SUPPRESSIONS, labelKey: 'adminWatchdog.triage.nav' },
 ];
 
 export const WATCHDOG_VERDICT_ORDER: readonly WatchdogVerdict[] = Object.values(WatchdogVerdict);

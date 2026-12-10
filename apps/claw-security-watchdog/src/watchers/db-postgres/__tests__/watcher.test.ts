@@ -107,6 +107,7 @@ describe('DbPostgresWatcher: repeated-auth-failure', () => {
         domain: 'db-postgres',
         severity: 'suspicious',
         source: 'db-postgres:pg-auth',
+        rawEvidence: expect.objectContaining({ outcome: 'refused' }),
       }),
     );
   });

@@ -43,6 +43,8 @@
 | Localized prices are wrong, absurd or all USD                                                                     | [runbook-display-fx-outage.md](runbook-display-fx-outage.md)                                                                                                                                     |
 | A billing sweep or delivery job failed                                                                            | [runbook-failed-billing-sweep.md](runbook-failed-billing-sweep.md)                                                                                                                               |
 | Credit paid for but never granted / nothing meters                                                                | [runbook-payg-credit.md](runbook-payg-credit.md) → boot order, swallowed seed, empty price table; the log is not evidence                                                                        |
+| A security watchdog alert arrived: did the attack succeed?                                                        | [runbook-watchdog-alert-triage.md](runbook-watchdog-alert-triage.md) → outcome, status, related events, ban; words in the [glossary](../04-backend/watchdog-glossary.md)                         |
+| A watchdog alert says ATTACK SERVED, or an attack got content back                                                | [runbook-watchdog-served-attack.md](runbook-watchdog-served-attack.md) → save the log, contain, find what left, rotate by file, confirm closed                                                   |
 | Anything else                                                                                                     | [troubleshooting.md](troubleshooting.md) · [operational-runbooks.md](operational-runbooks.md)                                                                                                    |
 
 > **Before any runbook**, do the standard triage from
@@ -61,6 +63,10 @@
 - [runbook-plugin-admin.md](runbook-plugin-admin.md) — curate the plugin catalog, approve or reject users' servers, rules, audit
 - [add-a-service-to-production.md](add-a-service-to-production.md) — a release adds a service with a database or secret
 - [runbook-security-watchdog-setup.md](runbook-security-watchdog-setup.md) — stand up `claw-security-watchdog` fresh: Mongo credentials, env vars, the offsite archive, the external heartbeat watcher
+- [runbook-watchdog-alert-triage.md](runbook-watchdog-alert-triage.md) — "I got an alert, did it succeed?" ([glossary](../04-backend/watchdog-glossary.md), [FAQ](../04-backend/watchdog-faq.md))
+- [runbook-watchdog-served-attack.md](runbook-watchdog-served-attack.md) — incident steps when an attack was served
+- [runbook-watchdog-database-monitor.md](runbook-watchdog-database-monitor.md) — the watchdog's read-only database users
+- [runbook-watchdog-host-collector.md](runbook-watchdog-host-collector.md) — the host program that feeds the container, network and fail2ban watchers
 - [runbook-clamav-unreachable.md](runbook-clamav-unreachable.md)
 - [runbook-upload-scan-proof.md](runbook-upload-scan-proof.md) — the dynamic proof (EICAR through every upload entry point, then scanner down) before an upload change is called done
 - [runbook-scraper-sidecar-down.md](runbook-scraper-sidecar-down.md)

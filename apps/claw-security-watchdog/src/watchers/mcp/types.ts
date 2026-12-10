@@ -98,6 +98,8 @@ export interface McpDetectorFinding {
   source: string;
   summary: string;
   evidence: unknown;
+  /** Set only when every call the finding counts was refused before it ran. */
+  outcome?: 'refused';
 }
 
 /** Mutable, cross-poll memory the detectors need. Owned by the watcher, created once per `start()`. */
@@ -110,6 +112,8 @@ export interface McpWatcherState {
   callTimestamps: Map<string, number[]>;
   /** Recent denied or failed call timestamps per `server:<id>` and `user:<hash>`. */
   deniedTimestamps: Map<string, number[]>;
+  /** When a call last ended in ERROR or TIMEOUT per key: it may have run, so its burst is not 'refused'. */
+  lastMayHaveRunAt: Map<string, number>;
   /** Recent server registrations per user hash. */
   registrationTimestamps: Map<string, number[]>;
   /** When a spike or burst last fired per key, so one burst is one finding, not one per poll. */
@@ -122,6 +126,7 @@ export function createMcpWatcherState(): McpWatcherState {
     failureTimestamps: new Map(),
     callTimestamps: new Map(),
     deniedTimestamps: new Map(),
+    lastMayHaveRunAt: new Map(),
     registrationTimestamps: new Map(),
     lastFlaggedAt: new Map(),
   };

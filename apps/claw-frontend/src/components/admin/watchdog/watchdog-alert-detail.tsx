@@ -1,24 +1,68 @@
 import type { ReactElement } from 'react';
 
+import { WatchdogAddressLink } from '@/components/admin/watchdog/watchdog-address-link';
+import { WatchdogAlertActions } from '@/components/admin/watchdog/watchdog-alert-actions';
+import { WatchdogAlertContext } from '@/components/admin/watchdog/watchdog-alert-context';
+import { WatchdogAlertGuidance } from '@/components/admin/watchdog/watchdog-alert-guidance';
+import { WatchdogAlertRequest } from '@/components/admin/watchdog/watchdog-alert-request';
+import { WatchdogAlertTriage } from '@/components/admin/watchdog/watchdog-alert-triage';
+import { WatchdogCampaignPaths } from '@/components/admin/watchdog/watchdog-campaign-paths';
+import { WatchdogDetailSection } from '@/components/admin/watchdog/watchdog-detail-section';
+import { LoadingSpinner } from '@/components/common/loading-spinner';
+import { Button } from '@/components/ui/button';
 import type { WatchdogAlertDetailProps } from '@/types/security-watchdog.types';
-import { getWatchdogAlertDetails } from '@/utilities/watchdog-alert-detail.utility';
+import { getWatchdogAlertHistoryFields } from '@/utilities/watchdog-alert-detail.utility';
 
-/** The expanded part of an alert; every value is shown as plain text. */
-export function WatchdogAlertDetail({ alert, id, t }: WatchdogAlertDetailProps): ReactElement {
+/**
+ * The expanded part of an alert; every value is shown as plain text. The history comes from the list
+ * row, so it is there while the rest loads or when that request fails.
+ */
+export function WatchdogAlertDetail({
+  alert,
+  id,
+  t,
+  detail,
+}: WatchdogAlertDetailProps): ReactElement {
+  const data = detail?.data?.alert.id === alert.id ? detail.data : null;
+  const source = data?.alert.source ?? alert.source ?? null;
   return (
-    <dl
+    <div
       id={id}
-      className="bg-muted grid grid-cols-1 gap-x-4 gap-y-1 rounded-md p-2 text-xs sm:grid-cols-2"
+      className="bg-muted flex min-w-0 flex-col gap-3 rounded-md p-2 text-xs"
       data-testid="watchdog-alert-detail"
     >
-      {getWatchdogAlertDetails(t, alert).map(({ label, value }) => (
-        <div key={label} className="flex min-w-0 flex-wrap gap-x-2">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd dir="auto" className="min-w-0 break-all">
-            {value}
-          </dd>
+      {detail?.isLoading ? (
+        <LoadingSpinner className="min-h-16" label={t('adminWatchdog.attack.detail.loading')} />
+      ) : null}
+      {detail?.isError && data === null ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2">
+          <p>
+            {detail.error === null
+              ? t('adminWatchdog.attack.detail.failed')
+              : t(detail.error.messageKey)}
+          </p>
+          <Button type="button" variant="outline" size="sm" onClick={detail.retry}>
+            {t('common.retry')}
+          </Button>
         </div>
-      ))}
-    </dl>
+      ) : null}
+      {data === null ? null : <WatchdogAlertRequest alert={alert} data={data} t={t} />}
+      {source === null ? null : (
+        <WatchdogAddressLink address={source} label={t('adminWatchdog.address.profile.open')} />
+      )}
+      <WatchdogCampaignPaths alert={data?.alert.campaign ? data.alert : alert} t={t} />
+      <WatchdogDetailSection
+        title={t('adminWatchdog.attack.detail.history')}
+        fields={getWatchdogAlertHistoryFields(t, alert)}
+      />
+      {data === null || detail === undefined ? null : (
+        <>
+          <WatchdogAlertContext context={data.context} t={t} />
+          <WatchdogAlertGuidance guidance={data.guidance} t={t} />
+          <WatchdogAlertActions data={data} source={source} onCopy={detail.copy} t={t} />
+        </>
+      )}
+      {detail === undefined ? null : <WatchdogAlertTriage alertId={alert.id} t={t} />}
+    </div>
   );
 }

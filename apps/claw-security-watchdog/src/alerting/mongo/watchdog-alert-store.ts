@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import type { Collection } from 'mongodb';
+import type { Collection, Filter } from 'mongodb';
+import { foldIntoCampaign, placeInCampaign } from '../../campaign/campaign';
+import {
+  CAMPAIGN_CANDIDATE_LIMIT,
+  CAMPAIGN_MAX_DURATION_MS,
+} from '../../campaign/campaign.constants';
+import { getCampaignWindowMs } from '../../campaign/config';
+import { backfillAlertKinds } from '../../explorer/alert-kind-backfill';
+import { loadSnoozedAlertIds } from '../../notify/mongo-notify-store';
 import { getDatabase } from '../../shared/mongo-client';
 import { logger } from '../../shared/logger';
 import {
@@ -42,19 +50,39 @@ function isDuplicateKeyError(error: unknown): boolean {
   );
 }
 
+/** What a recurrence resets on an acknowledged alert so it can notify again. */
+const REOPENED_FIELDS = {
+  status: WATCHDOG_ALERT_STATUS_PENDING,
+  emailSentAt: null,
+  digestBatchId: null,
+  suppressed: false,
+  emailHeld: false,
+} as const;
+
 /**
  * Persists and queries this module's `watchdog_alerts` collection: one row per finding whose
  * `recommendedAction` was 'alert' or 'auto-act'. The unique index on `findingId` (ensured by
  * {@link ensureWatchdogAlertIndexes}) is the dedupe gate — see `createIfNew`.
  */
 export class WatchdogAlertStore implements WatchdogAlertStorePort {
+  constructor(private readonly campaignWindowMs: number = getCampaignWindowMs()) {}
+
   async ensureIndexes(): Promise<void> {
     const collection = await getAlertsCollection();
     await collection.createIndex({ findingId: 1 }, { unique: true });
     await collection.createIndex({ dedupeKey: 1 }, { sparse: true });
     await collection.createIndex({ status: 1, severity: 1, createdAt: 1 });
     await collection.createIndex({ acknowledged: 1, createdAt: -1 });
+    // The three ways an event finds its campaign: probe family, address, path.
+    await collection.createIndex({ 'campaign.family': 1, domain: 1, lastSeenAt: 1 });
+    await collection.createIndex({ 'campaign.sources': 1, 'campaign.family': 1, lastSeenAt: -1 });
+    await collection.createIndex({ 'campaign.paths': 1, 'campaign.family': 1, lastSeenAt: -1 });
+    await collection.createIndex({ source: 1, lastSeenAt: -1 });
     logger.debug('WatchdogAlertStore.ensureIndexes: indexes ensured');
+    // One pass over alerts stored before they kept their kind. Not awaited: alerting must not wait.
+    void backfillAlertKinds().catch((error: unknown) => {
+      logger.warn({ error: (error as Error).message }, 'ensureIndexes: alert kind backfill failed');
+    });
   }
 
   /**
@@ -104,64 +132,167 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
    * Folds one event into the single alert for its dedupe key. Idempotent by event order: a bump
    * only applies when the event sorts strictly after the alert's (lastSeenAt, lastEventId), so a
    * restart re-reading the backlog cannot double count. A recurrence reopens an acknowledged alert.
+   * An input with a campaign is folded into its attack run instead (`recordCampaignEvent`).
    */
   async recordEventOccurrence(
     input: WatchdogAlertRecordInput,
   ): Promise<WatchdogEventAlertOutcome | null> {
-    const { dedupeKey, lastSeenAt, lastEventId } = input;
+    const { dedupeKey, lastSeenAt, lastEventId, outcome, explanation } = input;
     if (dedupeKey === undefined || lastSeenAt === undefined || lastEventId === undefined) {
       throw new Error('recordEventOccurrence: input is not event-sourced');
     }
+    if (input.campaign !== undefined) {
+      return this.recordCampaignEvent(input);
+    }
     const collection = await getAlertsCollection();
-    const bumped = await collection.findOneAndUpdate(
-      {
-        dedupeKey,
-        $or: [
-          { lastSeenAt: { $lt: lastSeenAt } },
-          { lastSeenAt, lastEventId: { $lt: lastEventId } },
-        ],
-      },
-      {
-        $inc: { occurrenceCount: 1 },
-        $set: {
-          lastSeenAt,
-          lastEventId,
-          acknowledged: false,
-          acknowledgedAt: null,
-          acknowledgedByUserId: null,
-          resolvedReason: null,
-        },
-      },
+    const newer = {
+      dedupeKey,
+      campaign: { $exists: false },
+      $or: [{ lastSeenAt: { $lt: lastSeenAt } }, { lastSeenAt, lastEventId: { $lt: lastEventId } }],
+    };
+    // `outcome` is one of a closed list, so it is safe as a field name.
+    const $inc = {
+      occurrenceCount: 1,
+      ...(outcome === undefined ? {} : { [`outcomeCounts.${outcome}`]: 1 }),
+    };
+    const $set = {
+      // A request alert shows its latest answer.
+      ...(outcome === undefined ? {} : { outcome, explanation }),
+      lastSeenAt,
+      lastEventId,
+      acknowledged: false,
+      acknowledgedAt: null,
+      acknowledgedByUserId: null,
+      resolvedReason: null,
+    };
+    // An acknowledged alert that recurs is a NEW notifiable occurrence: back to PENDING in the same
+    // write, so a failure can never leave it open but marked as already sent.
+    const acknowledged = await collection.findOneAndUpdate(
+      { ...newer, acknowledged: true },
+      { $inc, $set: { ...$set, ...REOPENED_FIELDS } },
       { returnDocument: 'before' },
     );
+    const bumped =
+      acknowledged ??
+      (await collection.findOneAndUpdate(
+        { ...newer, acknowledged: false },
+        { $inc, $set },
+        { returnDocument: 'before' },
+      ));
     if (bumped !== null) {
-      // An acknowledged alert that recurs is a NEW notifiable occurrence: back to PENDING so the
-      // dispatcher can email it again (never silenced for good by one ack).
-      const reopened = bumped.acknowledged === true;
-      if (reopened) {
-        await collection.updateOne(
-          { _id: bumped._id },
-          {
-            $set: { status: WATCHDOG_ALERT_STATUS_PENDING, emailSentAt: null, digestBatchId: null },
-          },
-        );
-      }
+      const reopened = acknowledged !== null;
       const document: WatchdogAlertRecordDocument = {
         ...bumped,
         occurrenceCount: (bumped.occurrenceCount ?? 1) + 1,
+        ...(outcome === undefined
+          ? {}
+          : {
+              outcome,
+              explanation,
+              outcomeCounts: {
+                ...bumped.outcomeCounts,
+                // eslint-disable-next-line security/detect-object-injection -- a closed list.
+                [outcome]: (bumped.outcomeCounts?.[outcome] ?? 0) + 1,
+              },
+            }),
         lastSeenAt,
         lastEventId,
         acknowledged: false,
         acknowledgedAt: null,
         acknowledgedByUserId: null,
-        ...(reopened
-          ? { status: WATCHDOG_ALERT_STATUS_PENDING, emailSentAt: null, digestBatchId: null }
-          : {}),
+        ...(reopened ? REOPENED_FIELDS : {}),
       };
       return { document, created: false, reopened };
     }
     const created = await this.createIfNew(input);
     return created === null ? null : { document: created, created: true, reopened: false };
+  }
+
+  /**
+   * Folds one grouped request into its campaign, or starts one. Safe to repeat: an event already in
+   * a campaign, or in a per-path alert written before campaigns existed, returns null.
+   */
+  private async recordCampaignEvent(
+    input: WatchdogAlertRecordInput,
+  ): Promise<WatchdogEventAlertOutcome | null> {
+    const { campaign, dedupeKey, lastSeenAt, lastEventId, source } = input;
+    if (
+      campaign === undefined ||
+      dedupeKey === undefined ||
+      lastSeenAt === undefined ||
+      lastEventId === undefined
+    ) {
+      throw new Error('recordCampaignEvent: input is not a campaign event');
+    }
+    const collection = await getAlertsCollection();
+    const ungrouped = await collection.findOne({
+      dedupeKey,
+      campaign: { $exists: false },
+      $or: [
+        { lastSeenAt: { $gt: lastSeenAt } },
+        { lastSeenAt, lastEventId: { $gte: lastEventId } },
+      ],
+    });
+    if (ungrouped !== null) {
+      return null;
+    }
+    // A known probe family joins across addresses and paths; otherwise the address or the path must match.
+    const tagged = campaign.family !== input.kind;
+    // Bounded on both sides: replaying an old backlog must not walk every newer campaign.
+    const at = lastSeenAt.getTime();
+    const candidates = await collection
+      .find({
+        'campaign.family': campaign.family,
+        domain: input.domain,
+        firstSeenAt: { $gte: new Date(at - CAMPAIGN_MAX_DURATION_MS), $lte: lastSeenAt },
+        lastSeenAt: {
+          $gte: new Date(at - this.campaignWindowMs),
+          $lte: new Date(at + CAMPAIGN_MAX_DURATION_MS),
+        },
+        ...(tagged
+          ? {}
+          : {
+              $or: [
+                { 'campaign.sources': source ?? '' },
+                { 'campaign.paths': campaign.paths[0] ?? '' },
+              ],
+            }),
+      })
+      .sort({ lastSeenAt: -1 })
+      .limit(CAMPAIGN_CANDIDATE_LIMIT)
+      .toArray();
+    const placement = placeInCampaign(candidates, input, this.campaignWindowMs);
+    if (placement.type === 'counted') {
+      return null;
+    }
+    if (placement.type === 'new') {
+      const created = await this.createIfNew(input);
+      return created === null ? null : { document: created, created: true, reopened: false };
+    }
+    const { alert } = placement;
+    const reopened = alert.acknowledged;
+    const changes: Partial<WatchdogAlertRecordDocument> = {
+      ...foldIntoCampaign(alert, input),
+      acknowledged: false,
+      acknowledgedAt: null,
+      acknowledgedByUserId: null,
+      resolvedReason: null,
+      ...(reopened ? REOPENED_FIELDS : {}),
+    };
+    const result = await collection.updateOne(
+      { _id: alert._id, lastEventId: alert.lastEventId ?? '' },
+      { $set: changes },
+    );
+    if (result.matchedCount === 0) {
+      // Changed under us: throwing makes the poller read this event again.
+      throw new Error('recordCampaignEvent: campaign changed while folding');
+    }
+    return {
+      document: { ...alert, ...changes },
+      created: false,
+      reopened,
+      joinedSource: alert.campaign?.sources.includes(source ?? '') !== true,
+    };
   }
 
   /**
@@ -193,9 +324,69 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
     digestBatchId: string,
     maxBatchSize: number = WATCHDOG_ALERT_DIGEST_MAX_BATCH_SIZE,
   ): Promise<WatchdogAlertRecordDocument[]> {
+    // A snoozed alert stays pending, and joins the first digest after its snooze ends.
+    const snoozed = await loadSnoozedAlertIds(new Date());
+    return this.claimBatch(
+      { severity: 'low', ...(snoozed.length === 0 ? {} : { _id: { $nin: snoozed } }) },
+      digestBatchId,
+      maxBatchSize,
+    );
+  }
+
+  async claimHeldBatch(batchId: string): Promise<WatchdogAlertRecordDocument[]> {
+    return this.claimBatch(
+      { severity: 'high', emailHeld: true, acknowledged: false },
+      batchId,
+      WATCHDOG_ALERT_DIGEST_MAX_BATCH_SIZE,
+    );
+  }
+
+  async listPendingHigh(limit: number): Promise<WatchdogAlertRecordDocument[]> {
+    const collection = await getAlertsCollection();
+    return collection
+      .find({
+        status: WATCHDOG_ALERT_STATUS_PENDING,
+        severity: 'high',
+        acknowledged: false,
+        emailHeld: { $ne: true },
+      })
+      .sort({ createdAt: 1 })
+      .limit(limit)
+      .toArray();
+  }
+
+  async holdForSummary(id: string): Promise<void> {
+    const collection = await getAlertsCollection();
+    await collection.updateOne(
+      { _id: id, status: WATCHDOG_ALERT_STATUS_PENDING },
+      { $set: { emailHeld: true } },
+    );
+  }
+
+  async markSuppressed(id: string): Promise<void> {
+    const collection = await getAlertsCollection();
+    await collection.updateOne(
+      { _id: id, status: WATCHDOG_ALERT_STATUS_PENDING },
+      { $set: { status: WATCHDOG_ALERT_STATUS_STORED, suppressed: true } },
+    );
+  }
+
+  async releaseSuppressed(id: string): Promise<void> {
+    const collection = await getAlertsCollection();
+    await collection.updateOne(
+      { _id: id, status: WATCHDOG_ALERT_STATUS_STORED, suppressed: true },
+      { $set: { status: WATCHDOG_ALERT_STATUS_PENDING, suppressed: false } },
+    );
+  }
+
+  private async claimBatch(
+    which: Filter<WatchdogAlertRecordDocument>,
+    digestBatchId: string,
+    maxBatchSize: number,
+  ): Promise<WatchdogAlertRecordDocument[]> {
     const collection = await getAlertsCollection();
     const candidates = await collection
-      .find({ status: WATCHDOG_ALERT_STATUS_PENDING, severity: 'low' }, { projection: { _id: 1 } })
+      .find({ ...which, status: WATCHDOG_ALERT_STATUS_PENDING }, { projection: { _id: 1 } })
       .sort({ createdAt: 1 })
       .limit(maxBatchSize)
       .toArray();
@@ -208,7 +399,7 @@ export class WatchdogAlertStore implements WatchdogAlertStorePort {
       { $set: { status: WATCHDOG_ALERT_STATUS_DIGESTING, digestBatchId } },
     );
     const claimed = await collection.find({ _id: { $in: ids }, digestBatchId }).toArray();
-    logger.info({ digestBatchId, claimed: claimed.length }, 'claimLowSeverityDigestBatch: claimed');
+    logger.info({ digestBatchId, claimed: claimed.length }, 'claimBatch: claimed');
     return claimed;
   }
 

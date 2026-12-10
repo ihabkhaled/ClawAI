@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { WatchdogAlertRow } from '@/components/admin/watchdog/watchdog-alert-row';
+import { WatchdogBulkAckBar } from '@/components/admin/watchdog/watchdog-bulk-ack-bar';
 import { WatchdogTableSection } from '@/components/admin/watchdog/watchdog-table-section';
 import { WATCHDOG_LIST_CLASSES } from '@/constants/watchdog-explorer.constants';
 import type { WatchdogAlertsListProps } from '@/types/watchdog-explorer.types';
@@ -18,6 +19,7 @@ export function WatchdogAlertsList({ view, t }: WatchdogAlertsListProps): ReactE
       view={view}
       t={t}
     >
+      <WatchdogBulkAckBar bulk={view.bulk} disabled={!view.canAcknowledge} t={t} />
       <ul className={WATCHDOG_LIST_CLASSES}>
         {view.rows.map((alert) => (
           <WatchdogAlertRow
@@ -28,6 +30,11 @@ export function WatchdogAlertsList({ view, t }: WatchdogAlertsListProps): ReactE
             disabled={!view.canAcknowledge}
             isExpanded={view.expandedId === alert.id}
             onToggle={view.toggleExpanded}
+            detail={view.detail}
+            selection={{
+              isSelected: view.bulk.selectedIds.includes(alert.id),
+              onToggle: view.bulk.toggle,
+            }}
             t={t}
           />
         ))}

@@ -17,8 +17,11 @@ vi.mock('../../alerting/http/session-state-lookup', () => ({
 const bearer = (role: UserRole, mustChangePassword = false): string =>
   `Bearer ${signTestAccessToken({ role, mustChangePassword })}`;
 
+const ALERT_ID = '0b6f3a1e-1111-4222-8333-444455556666';
+
 const ROUTES = [
   'alerts/search',
+  `alerts/${ALERT_ID}`,
   'actions/search',
   'export?dataset=events&format=csv',
   'export?dataset=alerts&format=json',
@@ -40,6 +43,7 @@ describe('search and export routes through the HTTP handler', () => {
   beforeEach(async () => {
     process.env['JWT_SECRET'] = TEST_JWT_SECRET;
     reader = fakeSearchReader();
+    reader.detail = {} as NonNullable<FakeSearchReader['detail']>;
     server = createServer((request, response) => {
       void handleWatchdogAlertingRequest(
         request,

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import {
+  WATCHDOG_MATCH_PART_LABEL_KEYS,
+  WATCHDOG_OUTCOME_GROUP_LABEL_KEYS,
+  WATCHDOG_OUTCOME_LABEL_KEYS,
+  WATCHDOG_OUTCOME_MEANING_KEYS,
+} from '@/constants/watchdog-attack.constants';
 import { Locale } from '@/enums/locale.enum';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from '@/lib/i18n/locales/security-watchdog-translations';
 import { getDictionary } from '@/lib/i18n/translations';
@@ -66,6 +72,30 @@ describe('security-watchdog translations', () => {
       expect(copied).toEqual([]);
     },
   );
+
+  it.each(Object.values(Locale))('%s keeps the placeholders of the English text', (locale) => {
+    const placeholders = (text: string): string[] => (text.match(/\{\w+\}/g) ?? []).sort();
+    const flat = flatten(SECURITY_WATCHDOG_TRANSLATIONS[locale].admin.attack);
+    for (const [key, value] of Object.entries(
+      flatten(SECURITY_WATCHDOG_TRANSLATIONS[Locale.EN].admin.attack),
+    )) {
+      expect(placeholders(flat[key] ?? ''), `${locale}.${key}`).toEqual(placeholders(value));
+    }
+  });
+
+  it('has a translation for every key the attack constants name', () => {
+    const flat = flatten(SECURITY_WATCHDOG_TRANSLATIONS[Locale.EN].admin, 'adminWatchdog.');
+    for (const keys of [
+      WATCHDOG_OUTCOME_LABEL_KEYS,
+      WATCHDOG_OUTCOME_MEANING_KEYS,
+      WATCHDOG_OUTCOME_GROUP_LABEL_KEYS,
+      WATCHDOG_MATCH_PART_LABEL_KEYS,
+    ]) {
+      for (const key of Object.values(keys)) {
+        expect(flat[key], key).toBeDefined();
+      }
+    }
+  });
 
   it.each(Object.values(Locale))('%s wires the copy into its dictionary', (locale) => {
     const dictionary = getDictionary(locale);

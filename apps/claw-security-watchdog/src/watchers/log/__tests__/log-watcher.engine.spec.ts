@@ -150,7 +150,7 @@ describe('LogWatcherEngine', () => {
     expect(rawKind(event)).toBe('attack-signature');
   });
 
-  it('escalates to confirmed-threat when an attack signature hits an admin route', () => {
+  it('joins an attack signature on a refused admin route, and keeps it an attempt', () => {
     const { engine, events } = buildEngine();
     engine.processLine(
       accessRaw(
@@ -161,7 +161,8 @@ describe('LogWatcherEngine', () => {
     );
 
     expect(events).toHaveLength(1);
-    expect(nth(events, 0).severity).toBe('confirmed-threat');
+    expect(rawKind(nth(events, 0))).toBe('attack-signature+unexpected-admin-access');
+    expect(nth(events, 0).severity).toBe('suspicious');
   });
 
   it('emits a suspicious event when a log file shows a tamper sign (a large gap)', () => {

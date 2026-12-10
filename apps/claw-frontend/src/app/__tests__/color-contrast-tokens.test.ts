@@ -27,8 +27,14 @@ function parseToken(css: string, name: string, blockStart: number): Hsl {
   // Reads the FIRST definition at or after `blockStart`, so the light-mode block
   // (`:root`) and the dark-mode block (`.dark`) can be read independently even
   // though they declare the same token names.
-  const pattern = new RegExp(`--${name}:\\s*([\\d.]+)\\s+([\\d.]+)%\\s+([\\d.]+)%`, 'u');
-  const match = pattern.exec(css.slice(blockStart));
+  const declaration = `--${name}:`;
+  const declarationStart = css.indexOf(declaration, blockStart);
+  const match =
+    declarationStart === -1
+      ? null
+      : /^\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%/u.exec(
+          css.slice(declarationStart + declaration.length),
+        );
   if (match === null) {
     throw new Error(`token --${name} not found after offset ${String(blockStart)}`);
   }
@@ -86,6 +92,12 @@ function contrastRatio(foreground: Hsl, background: Hsl): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+const THEME_BLOCK_OPENINGS = {
+  ':root': /^\s*:root\s*\{/mu,
+  '.dark': /^\s*\.dark\s*\{/mu,
+  '.editorial-page-shell': /^\s*\.editorial-page-shell\s*\{/mu,
+} as const;
+
 /**
  * Offset of a theme's token block.
  *
@@ -94,9 +106,8 @@ function contrastRatio(foreground: Hsl, background: Hsl): number {
  * `indexOf('.dark')` lands hundreds of lines before the token block and every
  * "dark" assertion would silently read light-mode values.
  */
-function themeBlockOffset(css: string, selector: string): number {
-  const pattern = new RegExp(`^\\s*${selector.replace('.', '\\.')}\\s*\\{`, 'mu');
-  const match = pattern.exec(css);
+function themeBlockOffset(css: string, selector: keyof typeof THEME_BLOCK_OPENINGS): number {
+  const match = THEME_BLOCK_OPENINGS[selector].exec(css);
   if (match?.index === undefined) {
     throw new Error(`theme block ${selector} not found`);
   }

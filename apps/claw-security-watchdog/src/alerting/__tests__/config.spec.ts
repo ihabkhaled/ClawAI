@@ -17,8 +17,8 @@ describe('getDigestIntervalMs', () => {
     delete process.env['WATCHDOG_ALERT_DIGEST_INTERVAL_MS'];
   });
 
-  it('defaults to one hour when unset', () => {
-    expect(getDigestIntervalMs()).toBe(60 * 60 * 1000);
+  it('defaults to one day when unset', () => {
+    expect(getDigestIntervalMs()).toBe(24 * 60 * 60 * 1000);
   });
 
   it('reads a configured positive integer', () => {
@@ -28,9 +28,9 @@ describe('getDigestIntervalMs', () => {
 
   it('falls back to the default on a non-numeric or non-positive value', () => {
     process.env['WATCHDOG_ALERT_DIGEST_INTERVAL_MS'] = 'not-a-number';
-    expect(getDigestIntervalMs()).toBe(60 * 60 * 1000);
+    expect(getDigestIntervalMs()).toBe(24 * 60 * 60 * 1000);
     process.env['WATCHDOG_ALERT_DIGEST_INTERVAL_MS'] = '-5';
-    expect(getDigestIntervalMs()).toBe(60 * 60 * 1000);
+    expect(getDigestIntervalMs()).toBe(24 * 60 * 60 * 1000);
   });
 });
 

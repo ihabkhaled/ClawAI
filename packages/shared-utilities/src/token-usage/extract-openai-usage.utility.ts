@@ -14,6 +14,10 @@ import type { ExtractUsageOptions } from './token-usage.types';
  * INCLUDED in their parent totals, so they pass through unmodified:
  * - `usage.prompt_tokens_details.cached_tokens` ⊆ `prompt_tokens`
  * - `usage.completion_tokens_details.reasoning_tokens` ⊆ `completion_tokens`
+ * - `usage.prompt_tokens_details.cache_write_tokens` ⊆ `prompt_tokens`, reported as
+ *   `cacheCreationPromptTokens` because a write is billed above plain input
+ *   (gpt-5.6+ 1.25x; the OpenAI Responses translators carry it here, and OpenRouter
+ *   sends the same field)
  * - `usage.prompt_tokens_details.audio_tokens` ⊆ `prompt_tokens`, and
  *   `…cached_tokens_details.audio_tokens` is its cached share; audio is priced at its own rate
  *
@@ -36,6 +40,11 @@ export function extractOpenAiCompatibleUsage(
     cachedPromptTokens:
       readNestedCount(usage, 'prompt_tokens_details', 'cached_tokens') ??
       readCount(usage, 'prompt_cache_hit_tokens'),
+    cacheCreationPromptTokens: readNestedCount(
+      usage,
+      'prompt_tokens_details',
+      'cache_write_tokens',
+    ),
     reasoningTokens: readNestedCount(usage, 'completion_tokens_details', 'reasoning_tokens'),
     audioPromptTokens: readCount(promptDetails, 'audio_tokens'),
     cachedAudioPromptTokens: readNestedCount(

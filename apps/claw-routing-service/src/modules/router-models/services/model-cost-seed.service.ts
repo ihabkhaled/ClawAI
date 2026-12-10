@@ -3,6 +3,7 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 import { hashRequestPayload } from '@claw/shared-utilities';
 import { SeedApplyOutcome } from '../../../common/enums';
+import { MODEL_COST_CACHE_WRITE_FILLS_V21 } from '../constants/model-cost-seed-corrections.constants';
 import {
   MODEL_COST_SEED_ENTRIES,
   MODEL_COST_SEED_NAME,
@@ -27,7 +28,8 @@ import {
  * WHAT IT DELIBERATELY DOES NOT DO.
  *  - It does not reconcile. A model that already carries a price is left alone,
  *    including one an administrator pinned. Re-running can never overwrite
- *    someone else's number.
+ *    someone else's number. The one thing it adds to an existing price is a
+ *    cache-write rate that is EMPTY (`cacheWriteFills`).
  *  - It does not publish `routing.model_cost.published` for a gap it FILLS.
  *    That event exists to bust auth-service's rate cache after a REPRICING; a
  *    model that had no price has nothing cached to bust. The one exception is
@@ -66,8 +68,12 @@ export class ModelCostSeedService implements OnModuleInit {
       // The checksum covers the RATES, not just the model list. A price
       // correction that kept the same sixteen models must still register as a
       // changed payload, or bumping the version would look like a no-op.
-      checksum: hashRequestPayload(MODEL_COST_SEED_ENTRIES),
+      checksum: hashRequestPayload({
+        entries: MODEL_COST_SEED_ENTRIES,
+        cacheWriteFills: MODEL_COST_CACHE_WRITE_FILLS_V21,
+      }),
       entries: MODEL_COST_SEED_ENTRIES,
+      cacheWriteFills: MODEL_COST_CACHE_WRITE_FILLS_V21,
     });
 
     this.logOutcome(result);

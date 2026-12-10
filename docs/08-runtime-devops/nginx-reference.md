@@ -185,22 +185,25 @@ connection, and a job page loads up to 30 thumbnails at once. The global `per_ip
 
 ### Never-exposed services (security-watchdog)
 
-**One path is routed (ADR-274 amendment, 2026-12-06):** an anchored regex `location` in `locations.conf` (exactly `alerts`,
-`alerts/<id>/ack`, `heartbeats`, `heartbeats/history`, `events`, `insights`, `actions`, `alerts/search`, `actions/search`, `export` under `/api/v1/admin/watchdog/`) rewrites to
-`/api/admin/watchdog/*` on `security-watchdog:4100` (plain http, 4 KB body cap, the shared per-address budgets). It is the
-admin dashboard's API: alerts, acknowledge, heartbeats (+ history), the Mongo-powered events search, insights, actions. The service checks the admin JWT itself and answers
-401/403 to anyone else. Everything below still holds for every other path:
-`tools/__tests__/watchdog-admin-route-only.test.mjs` fails on any other route, any route in `nginx.conf` or the
-distributed template, or a published port.
+**Only the admin API is routed (ADR-274 amendment, 2026-12-06):** one anchored regex `location`, the same in
+`locations.conf` and `nginx.distributed.conf.template`, rewrites `/api/v1/admin/watchdog/<path>` to
+`/api/admin/watchdog/<path>` on the watchdog (`security-watchdog:4100`, or `$origin_watchdog` when distributed). Plain
+http, `client_max_body_size 16k`, the shared per-address budgets. The routed paths are exactly:
 
-Apart from that one path, `claw-security-watchdog` has **no route in `locations.conf`, `nginx.distributed.conf.template`, or any
-other nginx config, and must never get one.** Every other internal-only surface in this file (`/api/v1/internal/*`,
-the Highlight worker gateway) is still _reachable at the edge and closed by the 404 block_; this service is a
-level stricter — a watcher that watches the host's logs, network and databases for intrusions would itself be
-the single highest-value target on that host if it answered a request from the internet, so it gets no block to
-close, no location to 404, nothing at all. Its container does not publish a host port (`docker-compose.*.yml`,
-when its workspace is added — see [ADR-274](../../docs/13-adr/adr-274-security-watchdog-service-exists.md)), and
-its own MongoDB is bound to the internal docker network only, the same as any other service's database.
+- `alerts`, `alerts/search`, `alerts/<id>`, `alerts/<id>/ack`
+- `alerts/<id>/notes`, `alerts/<id>/snooze`, `alerts/<id>/resolve`, `alerts/<id>/triage`, `alerts-bulk-ack`
+- `suppressions`, `suppressions/<id>/revoke`, `false-positives`
+- `heartbeats`, `heartbeats/history`, `events`, `insights`, `actions`, `actions/search`, `export`
+- `dashboard`, `addresses/<ip>`
+
+The service checks the admin JWT and the live session itself and answers 401/403 to anyone else. A new endpoint is not
+reachable until it is added to the regex in both files. `tools/__tests__/watchdog-admin-route-only.test.mjs` guards this
+and fails on a published port.
+
+Apart from these paths, `claw-security-watchdog` has **no route in any nginx config, and must never get one.** A watcher
+that reads the host's logs, network and databases would be the most valuable target on the host if it answered the
+internet. Its container publishes no host port, and its MongoDB is on the internal docker network only
+([ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md)).
 
 If a future watcher adds its own admin dashboard or heartbeat HTTP surface
 (`GET /health/heartbeat`, self-protection's external-uptime-checker endpoint — see the service's own
@@ -355,6 +358,33 @@ Additionally, `server_tokens off;` hides the Nginx version from response headers
 
 ---
 
+## Access log fields and the request id
+
+`claw_combined` (in `nginx.conf` and the distributed template) is the usual combined line followed by:
+
+```
+rid=$request_id rt=$request_time ust="$upstream_status" uaddr="$upstream_addr"
+host="$host" rlen=$request_length probe=$claw_scanner_probe limit=$limit_req_status
+crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict
+```
+
+| Field          | Meaning                                 |
+| -------------- | --------------------------------------- |
+| `rid`          | nginx's id for this request             |
+| `rt`           | seconds the request took                |
+| `ust`, `uaddr` | upstream status and address, if proxied |
+| `host`         | Host header asked for                   |
+| `rlen`         | request size in bytes                   |
+| `probe`        | whether the scanner-probe rule matched  |
+| `limit`        | what the rate limit did                 |
+
+`claw_media` and `claw_oauth` carry the same new fields. **Add a new field before `crawler=`**: the fail2ban filters
+anchor on the end of the line. The security watchdog reads both old and new lines.
+
+nginx also sends `X-Request-ID $request_id` to every service (server level, and again in every `location` that sets its
+own headers). It replaces any value the client sent. Services log it and echo it, so one `rid` in an access log or a
+watchdog alert finds the matching service log lines.
+
 ## Proxy Headers
 
 Set on all proxied requests:
@@ -365,6 +395,7 @@ proxy_set_header X-Real-IP $remote_addr;
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 proxy_set_header X-Forwarded-Proto $scheme;
 proxy_set_header Origin $http_origin;
+proxy_set_header X-Request-ID $request_id;
 ```
 
 | Header              | Value                        | Purpose                                      |
@@ -374,6 +405,7 @@ proxy_set_header Origin $http_origin;
 | `X-Forwarded-For`   | `$proxy_add_x_forwarded_for` | Appends client IP to the forwarded chain     |
 | `X-Forwarded-Proto` | `$scheme`                    | Indicates the original protocol (http/https) |
 | `Origin`            | `$http_origin`               | Passes the Origin header for CORS handling   |
+| `X-Request-ID`      | `$request_id`                | One id across the edge log and service logs  |
 
 `CF-IPCountry`, `CF-Connecting-IP` and `True-Client-IP` are blanked next to them,
 so a client cannot pass one off as something the edge produced.
@@ -517,8 +549,22 @@ of the error log. SSE routes are one request each and carry no per-chunk limit.
 Dotfiles except `/.well-known/`, path traversal, `*.php`/`asp`/`jsp`, WordPress, Actuator, phpMyAdmin and Vite probes, root-level backup,
 key and config files, `docker-compose*`, `package.json`, lock files, `swagger*`, `openapi.*`: `if ($claw_scanner_probe) { return 404; }` at
 server level, so a cheap request gets a ~150-byte 404 from nginx instead of a ~470 KB Next.js page. The request is still logged and
-`claw-nginx-scan` bans a repeat prober (a verified crawler's lines are ignored). Paths under `/api/` and `/_next/` are data and are never
-matched. nginx itself answers `400` to a path that climbs out of the root.
+`claw-nginx-scan` bans a repeat prober (a verified crawler's lines are ignored). Under `/api/` and `/_next/` a file name is data, so the
+backup, config and lock file rules skip those two; the other rules still apply there (`/api/.env` is refused). nginx itself answers `400`
+to a path that climbs out of the root.
+
+A probe must be in the **path**, as a **whole path segment**: `/actuator/env`, `/phpmyadmin2/` and `/docker-compose.yml.bak` are refused,
+while `/en/blog/actuator-sizing-guide`, `/en/blog/phpmyadmin-alternatives`, `/en/learn/wp-admin-security` and
+`/en/learn/docker-compose-guide` are ordinary pages and reach the site. A **query** counts only for real traversal: two steps in a row
+(`../../`, raw or encoded), a dot sent encoded and followed by a slash (`%2e%2e%2f`, `.%2e/`, also double-encoded), or one step into
+`/etc/passwd`, `/etc/shadow` or `/proc/self`. A search for `../docs`, `%2E%2E` or `%252E` is served. A single step to any other target
+(`?file=../secret`) is therefore not refused at the edge. `tools/__tests__/helpers/fail2ban-scan-samples.mjs` lists the attack and
+ordinary requests that both nginx and fail2ban are tested against. The watchdog keeps a copy of the map
+(`apps/claw-security-watchdog/src/outcome/scanner-probe.constants.ts`): change nginx first, then that list.
+
+The `claw-nginx-scan` fail2ban filter reads requests the same way: probes in the path, a query only for real traversal.
+It bans for fewer file names than the edge refuses. The filter is installed on the host by hand, so a change needs a
+[reload there](../11-runbooks/runbook-production-host-hardening.md).
 
 ### Slow clients, TLS
 

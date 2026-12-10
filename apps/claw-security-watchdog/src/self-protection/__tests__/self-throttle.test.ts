@@ -39,6 +39,17 @@ describe('SelfRequestThrottle', () => {
     expect(throttle.recordRequest('1.2.3.4').allowed).toBe(true);
   });
 
+  it('never remembers more sources than its cap, and keeps the recent ones', () => {
+    const throttle = new SelfRequestThrottle({
+      windowMs: 60_000,
+      maxRequestsPerWindow: 1,
+      maxKeys: 3,
+    });
+    for (let index = 0; index < 100; index += 1) throttle.recordRequest(`source-${index}`);
+    expect(throttle.trackedKeys()).toBe(3);
+    expect(throttle.recordRequest('source-99').allowed).toBe(false);
+  });
+
   it('isFlooding reports the current state without consuming a slot', () => {
     const throttle = new SelfRequestThrottle({ windowMs: 1_000, maxRequestsPerWindow: 1 });
     expect(throttle.isFlooding('1.2.3.4')).toBe(false);

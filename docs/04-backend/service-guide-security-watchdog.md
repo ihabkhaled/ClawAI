@@ -8,13 +8,26 @@
 | Database     | Its own MongoDB (`claw_security_watchdog`), never shared with any other service's Mongo, Postgres or Redis                                                                        |
 | Framework    | No DI container — **not NestJS**, unlike every other `apps/claw-*-service`. Each watcher is a plain module exporting `start()`, auto-discovered by `src/main.ts` via `fs.readdir` |
 | Env prefix   | `WATCHDOG_`                                                                                                                                                                       |
-| Nginx routes | **None, on purpose** (ADR-274). In the dev and prod compose files since 2026-12-06 — see "Production status" below.                                                               |
+| Nginx routes | Only the admin API, `/api/v1/admin/watchdog/*` (ADR-274 amendment). Nothing else is routed.                                                                                       |
 
 Watches the production host — server logs, network traffic, nginx, containers, MCP, the
 Postgres/Redis/Mongo databases, TLS certs and known vulnerabilities — runs AI models to analyze
 and safely verify suspicious events, and alerts an admin through a dashboard and email. Full
 contract, env vars and the "adding a new watcher" steps: [`README.md`](../../apps/claw-security-watchdog/README.md).
 Why this service exists as its own isolated service, and why remediation defaults off: [ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md).
+
+## Watchdog documents
+
+| Question                            | Document                                                                                                                                                                                                                                                         |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What do the pages and numbers mean? | [Dashboard guide](../05-frontend/watchdog-dashboard-guide.md), [glossary](watchdog-glossary.md), [FAQ](watchdog-faq.md)                                                                                                                                          |
+| I got an alert. What now?           | [Alert triage](../11-runbooks/runbook-watchdog-alert-triage.md), [served attack](../11-runbooks/runbook-watchdog-served-attack.md)                                                                                                                               |
+| What can it detect?                 | [Detector catalog](watchdog-detector-catalog.md), [signature reference](watchdog-signature-reference.md), [outcome coverage](watchdog-outcome-coverage.md)                                                                                                       |
+| How does data flow and where is it? | [Data flow](../03-architecture/watchdog-data-flow.md), [data dictionary](../06-data/watchdog-data-dictionary.md)                                                                                                                                                 |
+| API and UI                          | [API](watchdog-explorer-api.md), [UI](../05-frontend/watchdog-explorer-ui.md)                                                                                                                                                                                    |
+| Settings                            | [Tuning guide](../08-runtime-devops/watchdog-tuning-guide.md), [address database](../08-runtime-devops/watchdog-address-database.md)                                                                                                                             |
+| Deploy and host                     | [Setup](../11-runbooks/runbook-security-watchdog-setup.md), [infra](../08-runtime-devops/security-watchdog-infra.md), [host collector](../11-runbooks/runbook-watchdog-host-collector.md), [database users](../11-runbooks/runbook-watchdog-database-monitor.md) |
+| Single watchers                     | [Container and host](../08-runtime-devops/watchdog-container-and-host-watchers.md), [host logins](../08-runtime-devops/watchdog-host-auth-detectors.md), [MCP feed](../08-runtime-devops/watchdog-mcp-feed.md)                                                   |
 
 ## Production status (2026-12-06)
 
@@ -31,9 +44,9 @@ no Docker socket, auto-action off. What runs and what is idle:
   `infra/watchdog-db-provision/provision.sh`; the MCP watcher polls plugin-service's metadata-only activity feed. Unset = idle
   `source-not-configured` / `feed-not-wired`, said on the dashboard.
 - **Dashboard:** `/admin/security/watchdog` reaches the service through one nginx path, `/api/v1/admin/watchdog/*`
-  (ADR-274 amendment). The service verifies the admin JWT and serves `GET alerts`, `POST alerts/:id/ack`, `GET heartbeats`,
+  (ADR-274 amendment). The service verifies the admin JWT and serves `GET alerts`, `GET alerts/:id`, `POST alerts/:id/ack`, `GET heartbeats`,
   `GET heartbeats/history`, `GET events`, `GET insights`, `GET alerts/search`, `GET actions/search` and `GET export` (search syntax,
-  filters, pagination, facets, severity classes, verdicts and file export: [explorer API](watchdog-explorer-api.md)) and `GET actions` (the auto-action audit log and fail2ban bans). Idle watchers have no
+  filters, pagination, facets, severity classes, verdicts and file export: [explorer API](watchdog-explorer-api.md)) and `GET actions` (the auto-action audit log and fail2ban bans). It also serves triage, suppressions, `GET dashboard` and `GET addresses/:ip` (same document). Idle watchers have no
   events, so they read as never reported. Each call also checks the session live: auth-service's internal
   `GET /api/v1/internal/sessions/:id/state` says whether it was revoked or its password change is still pending, and the
   routes answer 401, 403 or 503 (fails closed). The container sets `NODE_EXTRA_CA_CERTS` so that call verifies TLS.
@@ -51,7 +64,8 @@ list, never edited when a watcher is added or removed. One watcher throwing duri
 caught and logged; it never stops the others. A watcher reports a finding by calling
 `emitWatchdogEvent` (`src/shared/event-bus.ts`), which never throws and never blocks on Mongo —
 it queues in memory and persists to `watchdog_events` in the background, retrying if Mongo is
-briefly down.
+briefly down. The queue is bounded; an overflow is dropped, counted and reported as one monitoring gap
+([data flow](../03-architecture/watchdog-data-flow.md#3-an-event-is-emitted)).
 
 Shipped watcher domains: `log`, `network`, `nginx`, `container`, `mcp`, `db-postgres`,
 `db-redis-mongo`, `cert-vuln`, `fail2ban`, `host`.
@@ -64,8 +78,40 @@ alongside the watcher loop:
   scheduler; its own standalone HTTP listener is turned off because...
 - `http/server.ts#startWatchdogHttpServer()` — the one real `node:http` server for the whole
   service, on `WATCHDOG_ALERTING_HTTP_PORT`. It mounts, in order: `GET /health/heartbeat`
-  (self-protection), `/api/admin/watchdog/alerts*` (alerting), `/watchdog/admin/*`
-  (admin-settings).
+  (self-protection), `/api/admin/watchdog/*` (the admin API), `/watchdog/admin/*`
+  (admin-settings). A request target that is not a URL is answered `400`. The heartbeat rate limit counts the socket
+  address, never `X-Forwarded-For`, and remembers at most 10,000 sources.
+
+## From a log line to an alert (ADR-278)
+
+1. The log watcher parses an nginx access line. An unreadable status does not drop the line.
+2. `src/outcome/` says what the server answered. Request text is redacted and capped before it is stored.
+3. The detectors raise a kind. A request that read a server file (in the path or a file parameter) and was served is
+   `attack-served`: critical, immediate email.
+   Attack text that got nothing back is low.
+4. The event is stored with `rawEvidence.kind` and `rawEvidence.outcome`, then becomes or joins an alert. The outcome class is part
+   of the alert key.
+5. The dashboard and the email show the outcome and the guidance from `src/catalog/`
+   ([detector catalog](watchdog-detector-catalog.md), English).
+
+The rules table and the reasons: [ADR-278](../13-adr/adr-278-watchdog-attack-outcome-and-grouping.md).
+
+### Modules added on top of this
+
+The HTTP shapes are in the
+[explorer API](watchdog-explorer-api.md#campaigns).
+
+| Module          | What it does                                                                                               |
+| --------------- | ---------------------------------------------------------------------------------------------------------- |
+| `src/campaign`  | groups one attack run into one alert; groups scans refused at the edge as background noise                 |
+| `src/triage`    | notes, snooze, resolve, bulk acknowledge, suppression rules with expiry, false-positive counts             |
+| `src/notify`    | webhook notifications (the only new channel)                                                               |
+| `src/dashboard` | funnel, top attackers, attack families, needs-attention list, time to acknowledge, self-test result        |
+| `src/ip-intel`  | address profile from our own data, plus country and network from an offline database file; no live lookups |
+| `src/self-test` | a harmless known-bad request through the real edge; if it is not refused and recorded, a `monitoring-gap`  |
+
+A suppression rule can never hide a `served`, `server-error` or `unknown` outcome. The AI layer stays off, tripwires are not
+built, and the service still bans nothing.
 
 ## Own-database isolation
 
@@ -84,7 +130,8 @@ its own (ADR-274).
 
 ## Retention (90 days, offsite copy before delete)
 
-`src/retention/` reads `watchdog_events`, `watchdog_findings` and `watchdog_actions` and, for
+`src/retention/` reads `watchdog_events`, `watchdog_findings`, `watchdog_actions`,
+`watchdog_alerts`, `watchdog_alert_triage` and `watchdog_triage_audit` and, for
 records older than `WATCHDOG_RETENTION_DAYS` (default 90), archives each batch offsite **first**
 and only deletes that exact batch once the archive write is confirmed. A failed archive write
 means zero deletes for that pass; the same records are retried on the next scheduled pass. The
@@ -134,6 +181,6 @@ wrapped in its own utility file. Full workspace rules: `apps/claw-security-watch
 
 `state` is `active`, `idle` (alive, no input, by design or missing setup) or `silenced` (stopped reporting). `lastEventAt` is the newest `watchdog_events.detectedAt` for the domain; `lastSeenAt = lastHeartbeatAt ?? lastEventAt` (backward compatible). A domain with no registry row is `silenced` with reason `not-reporting`.
 
-`GET /api/admin/watchdog/alerts` rows may carry `occurrenceCount`, `firstSeenAt`, `lastSeenAt` (absent on legacy rows) and the statuses `stored` and `email-failed`. Events collapse into one alert per (domain, source, summary).
+`GET /api/admin/watchdog/alerts` rows may carry `occurrenceCount`, `firstSeenAt`, `lastSeenAt`, `kind`, `outcome`, `outcomeCounts` (absent on legacy rows) and the statuses `stored` and `email-failed`. Events about a web request collapse into one alert per (domain, source, kind, outcome class, method, path); all other events per (domain, source, summary).
 
 The mounted `/health/heartbeat` handler uses the process-wide registry the watchers report into. The nginx watcher calls `reportWatcherActive`/`reportWatcherIdle('nginx', ...)` on every drift, traffic and TLS pass; its inputs are read-only files.

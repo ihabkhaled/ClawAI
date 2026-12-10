@@ -1,6 +1,12 @@
 import { Locale } from '@/enums/locale.enum';
+import { WATCHDOG_ADDRESS_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-address-translations';
+import { WATCHDOG_ATTACK_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-attack-translations';
+import { WATCHDOG_DASHBOARD_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-dashboard-translations';
 import { WATCHDOG_EXPLORER_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-explorer-translations';
+import { WATCHDOG_KIND_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-kind-translations';
 import { WATCHDOG_PAGES_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-pages-translations';
+import { WATCHDOG_SAVED_FILTER_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-saved-filter-translations';
+import { WATCHDOG_TRIAGE_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-triage-translations';
 import type { SecurityWatchdogLocaleTranslation } from '@/types/security-watchdog-i18n.types';
 
 /**
@@ -99,6 +105,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.EN],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.EN],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.EN],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.EN],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.EN],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.EN],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.EN],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.EN],
     },
   },
   [Locale.AR]: {
@@ -187,6 +199,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.AR],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.AR],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.AR],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.AR],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.AR],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.AR],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.AR],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.AR],
     },
   },
   [Locale.FR]: {
@@ -278,6 +296,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.FR],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.FR],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.FR],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.FR],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.FR],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.FR],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.FR],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.FR],
     },
   },
   [Locale.IT]: {
@@ -369,6 +393,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.IT],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.IT],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.IT],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.IT],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.IT],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.IT],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.IT],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.IT],
     },
   },
   [Locale.DE]: {
@@ -461,6 +491,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.DE],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.DE],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.DE],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.DE],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.DE],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.DE],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.DE],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.DE],
     },
   },
   [Locale.ES]: {
@@ -552,6 +588,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.ES],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.ES],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.ES],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.ES],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.ES],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.ES],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.ES],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.ES],
     },
   },
   [Locale.RU]: {
@@ -643,6 +685,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.RU],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.RU],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.RU],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.RU],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.RU],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.RU],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.RU],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.RU],
     },
   },
   [Locale.PT]: {
@@ -734,6 +782,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.PT],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.PT],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.PT],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.PT],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.PT],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.PT],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.PT],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.PT],
     },
   },
   [Locale.HI]: {
@@ -823,6 +877,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.HI],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.HI],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.HI],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.HI],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.HI],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.HI],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.HI],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.HI],
     },
   },
   [Locale.JA]: {
@@ -913,6 +973,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.JA],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.JA],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.JA],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.JA],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.JA],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.JA],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.JA],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.JA],
     },
   },
   [Locale.TH]: {
@@ -1001,6 +1067,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.TH],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.TH],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.TH],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.TH],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.TH],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.TH],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.TH],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.TH],
     },
   },
   [Locale.FA]: {
@@ -1091,6 +1163,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.FA],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.FA],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.FA],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.FA],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.FA],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.FA],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.FA],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.FA],
     },
   },
   [Locale.ZH]: {
@@ -1179,6 +1257,12 @@ export const SECURITY_WATCHDOG_TRANSLATIONS: Record<Locale, SecurityWatchdogLoca
       },
       explorer: WATCHDOG_EXPLORER_TRANSLATIONS[Locale.ZH],
       pages: WATCHDOG_PAGES_TRANSLATIONS[Locale.ZH],
+      attack: WATCHDOG_ATTACK_TRANSLATIONS[Locale.ZH],
+      triage: WATCHDOG_TRIAGE_TRANSLATIONS[Locale.ZH],
+      savedFilters: WATCHDOG_SAVED_FILTER_TRANSLATIONS[Locale.ZH],
+      kinds: WATCHDOG_KIND_TRANSLATIONS[Locale.ZH],
+      dashboard: WATCHDOG_DASHBOARD_TRANSLATIONS[Locale.ZH],
+      address: WATCHDOG_ADDRESS_TRANSLATIONS[Locale.ZH],
     },
   },
 };

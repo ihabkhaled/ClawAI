@@ -43,7 +43,9 @@ describe('WatchdogInsightsPanel', () => {
     );
     expect(applyFilter).toHaveBeenCalledWith(WatchdogFilterField.SOURCE, '1.2.3.4');
     await userEvent.click(
-      screen.getByRole('button', { name: 'adminWatchdog.explorer.insights.filterBy|fail2ban-ban' }),
+      screen.getByRole('button', {
+        name: 'adminWatchdog.explorer.insights.filterBy|adminWatchdog.kinds.fail2ban-ban',
+      }),
     );
     expect(applyFilter).toHaveBeenCalledWith(WatchdogFilterField.KIND, 'fail2ban-ban');
   });

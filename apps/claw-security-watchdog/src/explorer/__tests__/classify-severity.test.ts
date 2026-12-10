@@ -118,10 +118,63 @@ const CASES: { name: string; input: ClassifiableEvent; expected: string }[] = [
   },
   { name: 'log input lost', input: event('suspicious', 'log-input-lost'), expected: 'medium' },
   { name: 'suspicious generic', input: event('suspicious', 'os-auth'), expected: 'medium' },
+  {
+    name: 'served attack',
+    input: event('confirmed-threat', 'attack-served', { outcome: 'served' }),
+    expected: 'critical',
+  },
+  ...['refused-at-edge', 'rate-limited', 'refused', 'not-found', 'redirected'].map((outcome) => ({
+    name: `attack that was ${outcome}`,
+    input: event('suspicious', 'attack-signature', { outcome }),
+    expected: 'low',
+  })),
+  ...['served', 'server-error', 'unknown'].map((outcome) => ({
+    name: `attack whose outcome is ${outcome}`,
+    input: event('suspicious', 'attack-signature', { outcome }),
+    expected: 'medium',
+  })),
+  {
+    name: 'old attack event with no outcome',
+    input: event('suspicious', 'attack-signature'),
+    expected: 'medium',
+  },
+  {
+    name: 'a refused outcome does not soften another kind',
+    input: event('suspicious', 'unexpected-admin-access', { outcome: 'refused' }),
+    expected: 'medium',
+  },
   { name: 'suspicious no kind', input: event('suspicious'), expected: 'medium' },
   { name: 'single weak line', input: event('suspicious', 'nginx-access'), expected: 'low' },
   { name: 'quiet gap', input: event('suspicious', 'monitoring-gap'), expected: 'low' },
   { name: 'info', input: event('info', 'config-drift'), expected: 'low' },
+  { name: 'path sweep', input: event('suspicious', 'path-sweep'), expected: 'low' },
+  { name: 'slow scan', input: event('suspicious', 'slow-scan'), expected: 'low' },
+  {
+    name: 'refused method anomaly',
+    input: event('suspicious', 'method-anomaly', { outcome: 'refused' }),
+    expected: 'low',
+  },
+  {
+    name: 'served method anomaly',
+    input: event('suspicious', 'method-anomaly', { outcome: 'served' }),
+    expected: 'medium',
+  },
+  {
+    name: 'method anomaly with an unknown outcome',
+    input: event('suspicious', 'method-anomaly', { outcome: 'unknown' }),
+    expected: 'medium',
+  },
+  {
+    name: 'success after attack',
+    input: event('confirmed-threat', 'success-after-attack', { outcome: 'served' }),
+    expected: 'critical',
+  },
+  {
+    name: 'large response after attack',
+    input: event('suspicious', 'large-response-after-attack', { outcome: 'served' }),
+    expected: 'medium',
+  },
+  { name: 'self probe', input: event('info', 'self-probe'), expected: 'low' },
 ];
 
 describe('classifyEventSeverity', () => {

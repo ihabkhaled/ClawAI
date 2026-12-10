@@ -9,6 +9,7 @@ import { StreamProgressTracker } from '../utilities/stream-progress-tracker.util
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { computeFinalStreamMetrics } from '../utilities/final-metrics.utility';
 import { streamHiddenTokens } from '../utilities/stream-hidden-tokens.utility';
+import { usableStreamedToolCalls } from '../utilities/openai-responses-stream-target.utility';
 import {
   redactProviderText,
   toProviderHttpFailure,
@@ -138,7 +139,7 @@ export class ProviderStreamExecutor {
     chunks: AsyncGenerator<string>,
     state: LoopState,
   ): Promise<StreamExecutionResult> {
-    const reader = new ProviderStreamReader(input.protocol);
+    const reader = new ProviderStreamReader(input.protocol, input.translateEvent);
     const scanner = new StreamingReasoningSplitter();
     const tracker = new StreamProgressTracker(
       input.provider,
@@ -169,11 +170,35 @@ export class ProviderStreamExecutor {
       }
       state.cancelled = true;
     }
+    this.assertTerminalEvent(input, state);
+    if (input.translateEvent !== undefined && state.toolCalls !== undefined) {
+      state.toolCalls = usableStreamedToolCalls(state.toolCalls, state.finishReason);
+    }
 
     this.drainScanner(scanner, ctx, tracker, state);
     this.resplitLeakedReasoning(scanner, ctx, state);
     this.finalize(ctx, tracker, state);
     return this.toResult(state);
+  }
+
+  /**
+   * A translated stream (OpenAI Responses) always ends with a terminal event that
+   * carries the usage. One that just closes was cut off: read as a success it
+   * would settle on zero prompt tokens, so it fails like any provider error.
+   */
+  private assertTerminalEvent(input: StreamExecutionInput, state: LoopState): void {
+    if (input.translateEvent === undefined || state.cancelled || state.finishReason !== undefined) {
+      return;
+    }
+    this.logger.warn(
+      `assertTerminalEvent: ${input.provider}/${input.model} stream closed without a terminal event`,
+    );
+    throw toProviderHttpFailure({
+      status: 502,
+      body: {},
+      failureCode: 'STREAM_PROVIDER_REQUEST_FAILED',
+      fallbackMessage: `Provider ${input.provider} ended the stream before the response finished`,
+    });
   }
 
   /**

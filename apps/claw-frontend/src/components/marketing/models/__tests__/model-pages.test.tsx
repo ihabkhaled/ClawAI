@@ -52,11 +52,11 @@ describe('ModelHubPage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     for (const provider of MODEL_PROVIDER_ORDER) {
       const title = MODELS_CONTENT_BY_LOCALE[Locale.EN].providers[provider].title;
-      const escaped = title.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-      expect(screen.getByRole('link', { name: new RegExp(`^${escaped}`, 'i') })).toHaveAttribute(
-        'href',
-        `/en${getModelProviderPath(provider)}`,
-      );
+      expect(
+        screen.getByRole('link', {
+          name: (name) => name.toLowerCase().startsWith(title.toLowerCase()),
+        }),
+      ).toHaveAttribute('href', `/en${getModelProviderPath(provider)}`);
     }
   });
 

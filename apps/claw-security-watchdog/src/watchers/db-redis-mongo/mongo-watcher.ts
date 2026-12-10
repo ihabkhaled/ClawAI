@@ -104,7 +104,7 @@ export class MongoWatcherEvaluator {
             kind: 'auth-failure-burst',
             source: obs.clientAddr,
             summary: `${count} Mongo auth failures from ${obs.clientAddr} within ${this.config.mongo.authFailureBurstWindowMs}ms.`,
-            evidence: { clientAddr: obs.clientAddr, db: obs.db, count },
+            evidence: { clientAddr: obs.clientAddr, db: obs.db, count, outcome: 'refused' },
             detectedAt: obs.timestamp,
           });
         }

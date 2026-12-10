@@ -30,19 +30,18 @@ export function isRootUser(user: string): boolean {
   );
 }
 
+/** The only names this stack puts in front of a service: the compose project and the container names. */
+const PROJECT_PREFIX = /^(?:claw|clawai)-/;
+
 /**
- * Resolves the compose service from a container name: strips the replica suffix, then drops up
- * to two leading project segments until the rest is a known service. A name that never matches
- * resolves to itself minus a `claw-` prefix, so the unknown-container detector can flag it.
+ * Resolves the compose service from a container name: strips the replica suffix and our own project
+ * prefix. Any other leading text stays, so `x-mongodb` is not taken for `mongodb` and the
+ * unknown-container detector can flag it.
  */
 export function resolveComposeService(name: string, known: ReadonlySet<string>): string {
   const bare = name.replace(/^\//, '').replace(/-\d+$/, '');
-  const segments = bare.split('-');
-  for (let drop = 0; drop <= 2 && drop < segments.length; drop += 1) {
-    const candidate = segments.slice(drop).join('-');
-    if (known.has(candidate)) return candidate;
-  }
-  return bare.replace(/^claw-/, '') || bare;
+  if (known.has(bare)) return bare;
+  return bare.replace(PROJECT_PREFIX, '') || bare;
 }
 
 /** Compose names a replacement container `<12 hex>_claw-<service>` until it renames it. */

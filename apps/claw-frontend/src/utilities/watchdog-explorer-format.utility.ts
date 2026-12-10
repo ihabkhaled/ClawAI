@@ -1,3 +1,4 @@
+import { WATCHDOG_OUTCOME_LABEL_KEYS } from '@/constants/watchdog-attack.constants';
 import {
   WATCHDOG_ALERT_STATUS_LABEL_KEYS,
   WATCHDOG_EVIDENCE_MAX_CHARS,
@@ -5,10 +6,12 @@ import {
   WATCHDOG_STATE_LABEL_KEYS,
   WATCHDOG_VERDICT_LABEL_KEYS,
 } from '@/constants/watchdog-explorer.constants';
+import type { WatchdogAttackOutcome } from '@/enums/watchdog-attack-outcome.enum';
 import type { WatchdogExplorerSeverity } from '@/enums/watchdog-explorer-severity.enum';
 import { WatchdogFilterField } from '@/enums/watchdog-filter-field.enum';
 import type { WatchdogVerdict } from '@/enums/watchdog-verdict.enum';
 import type { TranslateFunction } from '@/types/i18n.types';
+import { getWatchdogKindTitle } from '@/utilities/watchdog-kind-title.utility';
 import { toWatchdogEnumValue } from '@/utilities/watchdog-wire.utility';
 
 /**
@@ -71,8 +74,15 @@ export function getWatchdogFacetLabel(
     }
     case WatchdogFilterField.STATUS:
       return translateWatchdogMapped(t, WATCHDOG_ALERT_STATUS_LABEL_KEYS, value);
-    case WatchdogFilterField.OUTCOME:
-      return translateWatchdogValue(t, 'adminWatchdog.actions.outcome', value);
+    case WatchdogFilterField.OUTCOME: {
+      // One query field, two vocabularies: attack outcomes (alerts, events) and action outcomes.
+      const key = WATCHDOG_OUTCOME_LABEL_KEYS[value as WatchdogAttackOutcome];
+      return key === undefined
+        ? translateWatchdogValue(t, 'adminWatchdog.actions.outcome', value)
+        : t(key);
+    }
+    case WatchdogFilterField.KIND:
+      return getWatchdogKindTitle(t, value);
     case WatchdogFilterField.DOMAIN:
       return translateWatchdogValue(t, 'adminWatchdog.heartbeats.domains', value);
     default:

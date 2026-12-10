@@ -8,6 +8,7 @@ import { parse } from 'yaml';
 import { CRAWLER_OPERATORS } from '../crawlers/crawler-sources.mjs';
 import { repoPath } from '../lib/repo.mjs';
 import { counts, readIni } from './helpers/fail2ban-filters.mjs';
+import { SCAN_ATTACKS, SCAN_ORDINARY } from './helpers/fail2ban-scan-samples.mjs';
 
 // ADR-232: verified crawlers, smart edge rate limits, scanner probes, AEAD-only TLS and fail2ban. The behaviour is
 // proved in a throwaway container by nginx-edge-docker.test.mjs; these tests pin the structure that behaviour
@@ -341,6 +342,13 @@ test('scanner probes are answered with a tiny 404, and nothing the site serves i
     '/en/login?returnTo=%2Fthreads%3Fq%3D..%2Fa',
   ];
   for (const uri of served)
+    assert.equal(resolveMap(SCANNER, uri), '0', `${uri} must reach the site`);
+});
+
+test('the map refuses every shared attack sample and no ordinary one, the lists fail2ban is held to', () => {
+  for (const uri of SCAN_ATTACKS)
+    assert.equal(resolveMap(SCANNER, uri), '1', `${uri} must be answered by nginx`);
+  for (const uri of SCAN_ORDINARY)
     assert.equal(resolveMap(SCANNER, uri), '0', `${uri} must reach the site`);
 });
 

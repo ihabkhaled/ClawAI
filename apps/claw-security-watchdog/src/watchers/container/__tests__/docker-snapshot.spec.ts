@@ -14,6 +14,13 @@ describe('docker.json parsing', () => {
     expect(resolveComposeService('claw-crypto-miner-1', known)).toBe('crypto-miner');
   });
 
+  it.each(['x-mongodb', 'evil-redis-1', 'miner-pg-chat', 'claw-x-nginx'])(
+    'does not take %s for a known service',
+    (name) => {
+      expect(known.has(resolveComposeService(name, known))).toBe(false);
+    },
+  );
+
   it('detects root users', () => {
     expect(isRootUser('0')).toBe(true);
     expect(isRootUser('root:root')).toBe(true);

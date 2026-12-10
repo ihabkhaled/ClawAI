@@ -6,13 +6,10 @@ of the production host's logs, network, nginx, containers, MCP, databases, certs
 vulnerabilities. This page is its infra reference — the Docker shape, the database, the env vars,
 and why it must never be reachable from outside the host. Decision record: [ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md).
 
-> **Status (2026-12-06): deployed to production in a least-privilege shape; several watchers are idle (see "What is live").** Earlier note, 2026-12-05: code complete. The shared skeleton, every per-domain
-> watcher (log, network, nginx, containers, MCP, the three database watchers, cert/vuln), the
-> AI-analysis pipeline, alerting, auto-action, sandboxed reproduction, retention and
-> self-protection (including its `GET /health/heartbeat` endpoint) are all built and unit-tested.
-> The Docker Compose, nginx (one dashboard path), health-service, installer and CI wiring **landed on
-> 2026-12-06**: see "Compose and installers" and "What is live in production and what is not" below. Only
-> TLS and the Docker socket are deliberately not done.
+What this is for: the Docker shape, database, settings and network rules of the watchdog. For whoever deploys it.
+
+> **Status:** deployed with least privilege since 2026-12-06. The AI-analysis pipeline and auto-action are not running.
+> No TLS to the service and no Docker socket, on purpose.
 
 ## Why this service is different from every other `apps/claw-*-service`
 
@@ -23,8 +20,7 @@ and why it must never be reachable from outside the host. Decision record: [ADR-
    answers a request from outside it. See
    [nginx-reference.md, "Never-exposed services"](nginx-reference.md#never-exposed-services-security-watchdog)
    — there is no `/api/v1/security-watchdog/*` route anywhere, on purpose, forever; the single exception is the admin
-   dashboard path `/api/v1/admin/watchdog/*` (ADR-274 amendment, 2026-12-06). One carve-out
-   the infra wiring must still resolve: the self-protection design (`src/self-protection/types.ts`)
+   dashboard API `/api/v1/admin/watchdog/*` (ADR-274 amendment, 2026-12-06). One open point: the self-protection design (`src/self-protection/types.ts`)
    calls for a free _external_ uptime checker polling `GET /health/heartbeat`, but that endpoint is
    mounted on the same combined HTTP server and port as the ADMIN-only alerting and admin-settings
    routes (`src/http/server.ts`) — publishing the whole port to satisfy the heartbeat checker would
@@ -47,14 +43,14 @@ and why it must never be reachable from outside the host. Decision record: [ADR-
 
 ## Its own MongoDB
 
-| Property            | Value                                                                                                                                                                                                                                                                                                           |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Container (planned) | `claw-mongo-security-watchdog` — a dedicated Mongo deployment, never the shared `mongo:7` container audit/client-logs/server-logs already use                                                                                                                                                                   |
-| Database name       | `claw_security_watchdog` (`WATCHDOG_MONGO_DB`, defaults to this)                                                                                                                                                                                                                                                |
-| Collections         | `watchdog_events`, `watchdog_findings`, `watchdog_actions` (see `src/shared/mongo-client.ts` for the exact getters); `watchdog_log_chain` is self-protection's own tamper-evident chain (separate collection, no retention policy yet)                                                                          |
-| Driver              | plain `mongodb` (the native driver), not Mongoose — a deliberate, smaller-surface choice since this service has no complex document relationships to model                                                                                                                                                      |
-| Network             | internal docker network only, never a published host port, same binding discipline as every other datastore after the 2026-11-27 incident (`project_security_incident_2026_11_27` lesson: Docker publishes on `0.0.0.0` and bypasses host firewalls unless the compose binding is explicit)                     |
-| Password            | generated once by the installer into `WATCHDOG_MONGO_PASSWORD`, baked into `WATCHDOG_MONGO_URI`; never rotated by hand-editing `.env` (an in-place rotation would orphan nothing stored, since Mongo has no encrypted-at-rest column here, but any client still holding the old URI would fail until restarted) |
+| Property      | Value                                                                                                                                                                                                                                                                                                           |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Container     | `claw-mongo-security-watchdog` — a dedicated Mongo deployment, never the shared `mongo:7` container audit/client-logs/server-logs already use                                                                                                                                                                   |
+| Database name | `claw_security_watchdog` (`WATCHDOG_MONGO_DB`, defaults to this)                                                                                                                                                                                                                                                |
+| Collections   | Events, alerts, actions, triage, suppressions and more. Every one is listed in the [data dictionary](../06-data/watchdog-data-dictionary.md)                                                                                                                                                                    |
+| Driver        | plain `mongodb` (the native driver), not Mongoose — a deliberate, smaller-surface choice since this service has no complex document relationships to model                                                                                                                                                      |
+| Network       | internal docker network only, never a published host port, same binding discipline as every other datastore after the 2026-11-27 incident (`project_security_incident_2026_11_27` lesson: Docker publishes on `0.0.0.0` and bypasses host firewalls unless the compose binding is explicit)                     |
+| Password      | generated once by the installer into `WATCHDOG_MONGO_PASSWORD`, baked into `WATCHDOG_MONGO_URI`; never rotated by hand-editing `.env` (an in-place rotation would orphan nothing stored, since Mongo has no encrypted-at-rest column here, but any client still holding the old URI would fail until restarted) |
 
 ## Environment variables
 
@@ -79,9 +75,29 @@ the service). See "Why this service is different", item 2
 above, for the one open question that wiring must still resolve before the heartbeat's external
 uptime checker can reach it.
 
+### Settings for notifications, self-test and address data
+
+| Variable                           | In compose                            | Purpose                                             |
+| ---------------------------------- | ------------------------------------- | --------------------------------------------------- |
+| `WATCHDOG_WEBHOOK_URL`             | empty (off)                           | Also send every message to this https address       |
+| `WATCHDOG_WEBHOOK_SECRET`          | empty                                 | Signs the webhook                                   |
+| `WATCHDOG_QUIET_HOURS_UTC`         | empty                                 | Such as `22-07`: holds the digest and weekly report |
+| `WATCHDOG_RENOTIFY_AFTER_MINUTES`  | `60`                                  | One reminder for an unread high alert; `0` is off   |
+| `WATCHDOG_CAMPAIGN_WINDOW_MINUTES` | `10`                                  | Quiet gap that ends an attack run                   |
+| `WATCHDOG_LOGIN_PATHS`             | `/api/v1/auth/login`                  | Paths a `POST` signs in on, comma separated         |
+| `WATCHDOG_SELF_TEST_URL`           | prod `https://nginx`, dev empty (off) | Where the self-test sends its request               |
+| `WATCHDOG_IP_DATABASE_FILE`        | `/ip-data/ip2asn-combined.tsv`        | [Address database](watchdog-address-database.md)    |
+| `WATCHDOG_TOR_EXIT_FILE`           | `/ip-data/tor-exit.txt`               | Tor exit list                                       |
+
+The host directory `/var/lib/claw-watchdog-ip` is mounted read-only at `/ip-data`. The watchdog trusts the internal CA
+(`NODE_EXTRA_CA_CERTS=/certs/rootCA.pem`) and the internal certificate lists the name `nginx`, which the self-test
+needs. Every other setting is in the [tuning guide](watchdog-tuning-guide.md).
+
 ## Retention and the offsite archive (`src/retention/`)
 
-Every record in the three collections is archived before it is ever deleted — never the other way
+The image creates `/var/lib/watchdog/archive` owned by uid 1001, so the archive volume is writable.
+
+Every record in the retained collections (events, findings, actions, alerts, triage, triage audit) is archived before it is ever deleted — never the other way
 around. `runRetentionJob` (`src/retention/retention-job.ts`) pages through records older than
 `WATCHDOG_RETENTION_DAYS`, hands each page to an injected `OffsiteArchiver`, and only calls
 `deleteByIds` once that exact page's archive write is confirmed. An archiver that throws, or that
@@ -129,19 +145,19 @@ deleted from Mongo if and only if its archive write was confirmed first.
 Deployed with least privilege (rules/75): its own Mongo, an explicit environment (not `env_file: ../.env`), `cap_drop: ALL`,
 `no-new-privileges`, no host port, one nginx route (the admin dashboard API only), auto-action off, no Docker socket, no host network.
 
-| Part                                                                                                                 | State                                                                                                                                                                                                                                                                    |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Own Mongo (`claw-mongo-security-watchdog`), retention job, combined HTTP server, `GET /health/heartbeat`             | **Live**                                                                                                                                                                                                                                                                 |
-| `GET /health/heartbeat` body                                                                                         | Answers **503** with every watcher "silenced": no watcher records a heartbeat yet, so the self-protection verdict is unhealthy. Container health only needs the server to answer; the external uptime checker must not be pointed at it until watchers record heartbeats |
-| Alerting (findings, email digest through the shared `CONTACT_*` mail settings)                                       | **Live**, sends only when `CONTACT_EMAIL_ENABLED=true`                                                                                                                                                                                                                   |
-| Log watcher (nginx access/error, OS auth), nginx watcher (config drift, TLS leaf, access traffic), cert-vuln watcher | **Fed** by read-only mounts, see "Read-only host inputs" below (prod; dev feeds only the nginx config and TLS paths)                                                                                                                                                     |
-| Network watcher                                                                                                      | **Idle**: needs `fail2ban-client` / host network commands the container is not given                                                                                                                                                                                     |
-| Container watcher                                                                                                    | **Idle**: needs the `docker` CLI and a socket; neither is in the image. Granting the socket is root-equivalent and needs its own ADR                                                                                                                                     |
-| Postgres, Redis, Mongo watchers                                                                                      | **Idle**: their data sources are the in-memory defaults; no real connections are wired                                                                                                                                                                                   |
-| Admin dashboard (`/admin/security/watchdog`)                                                                         | **Reachable** through nginx `/api/v1/admin/watchdog/*` (one path, admin JWT checked by the service). Alerts, acknowledge, heartbeats (current and history), events, insights and actions are served ([explorer API](../04-backend/watchdog-explorer-api.md))             |
-| Registration in `health-service` and the public status page                                                          | **Done**: probed at `http://security-watchdog:4100/api/v1/health`, listed under Platform; the container check calls the same URL                                                                                                                                         |
+| Part                                                                    | State                                                                                                                  |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Own Mongo, retention job, HTTP server                                   | Live                                                                                                                   |
+| `GET /health/heartbeat`                                                 | Served on the internal network only (nginx does not route it). Answers 503 when a watcher is silent or the check fails |
+| Alerting: email through the shared `CONTACT_*` settings, webhook if set | Live; email only when `CONTACT_EMAIL_ENABLED=true`                                                                     |
+| Log, nginx and cert-vuln watchers                                       | Fed by read-only mounts, see below (prod; dev feeds only the nginx config and TLS paths)                               |
+| Container, network, host and fail2ban watchers                          | Need the [host collector](watchdog-host-collector.md) installed; idle without it                                       |
+| Postgres, Redis and Mongo watchers                                      | Need the [read-only database users](../11-runbooks/runbook-watchdog-database-monitor.md); idle without them            |
+| MCP watcher                                                             | Reads plugin-service's [activity feed](watchdog-mcp-feed.md); idle without it                                          |
+| Admin pages (`/admin/security/watchdog`)                                | Reachable through `/api/v1/admin/watchdog/*`, admin only ([API](../04-backend/watchdog-explorer-api.md))               |
+| Health service and public status page                                   | Probes `http://security-watchdog:4100/api/v1/health`, listed under Platform                                            |
 
-Each "Idle" row is the next piece of work, with an explicit decision on which host access to grant.
+The Heartbeats page shows which watchers are idle on a given host, and why.
 
 ## Read-only host inputs (2026-12-06)
 
@@ -157,7 +173,7 @@ Least privilege (ADR-101, rules/75 item 4): read-only mounts of exactly the need
 
 - The nginx log tap `claw-nginx-logtap.service` runs `docker logs -f claw-nginx >> /var/log/claw-nginx/access.log 2>&1`, so error lines are merged into `access.log`; there is no separate `error.log`. A directory mount survives logrotate.
 - **Host prerequisite:** `/var/log/claw-nginx` must exist before compose starts, or Docker creates it root-owned. On production it exists (created with the tap unit, not by `scripts/deploy-prod.sh` or `scripts/ensure-prod-env.sh`, which do not mention it). A fresh host must create the tap first.
-- **Rotation caveat:** `auth.log` is a single-file bind mount. When logrotate replaces the file the container keeps the old inode and sees no new lines. Chosen anyway because it is the smallest grant (one file, read-only, no new host process); mitigate with a logrotate `postrotate` hook that runs `docker restart claw-security-watchdog`. A safe host-side copy (`tail -F` unit into a watchdog-only directory) is the upgrade if the restart is unwanted.
+- **Rotation limitation:** `auth.log` is a single-file bind mount, so after the host rotates it the watchdog reads the old file until the container is recreated or restarted. A deploy recreates it only when the watchdog itself is in the rollout.
 - The running and committed nginx config both read the same host files, because `claw-nginx` bind-mounts them; drift between the two is therefore structurally zero until the running config is read from the nginx container (needs a socket, its own ADR).
 - Dev: no host nginx tap or `auth.log` on Windows Docker, so only the config and TLS paths are mounted; the log watchers stay idle in dev.
 - Idle until the host side is installed (ADR-276): container, network, host and fail2ban need `claw-watchdog-collector.service` ([host collector](watchdog-host-collector.md)); db-postgres and db-redis-mongo need the read-only identities from `infra/watchdog-db-provision/provision.sh` ([runbook](../11-runbooks/runbook-watchdog-database-monitor.md)); mcp reads plugin-service's activity feed ([MCP feed](watchdog-mcp-feed.md)). None of them gets the Docker socket.

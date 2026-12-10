@@ -119,3 +119,25 @@ describe('extractOpenAiCompatibleUsage', () => {
     expect(usage.totalTokens).toBe(0);
   });
 });
+
+describe('extractOpenAiCompatibleUsage cache writes', () => {
+  it('reports cache_write_tokens as cacheCreationPromptTokens', () => {
+    const usage = extractOpenAiCompatibleUsage({
+      usage: {
+        prompt_tokens: 1000,
+        completion_tokens: 10,
+        prompt_tokens_details: { cached_tokens: 300, cache_write_tokens: 500 },
+      },
+    });
+    expect(usage.cacheCreationPromptTokens).toBe(500);
+    expect(usage.cachedPromptTokens).toBe(300);
+    expect(usage.promptTokens).toBe(1000);
+  });
+
+  it('leaves it absent when the provider reports none', () => {
+    const usage = extractOpenAiCompatibleUsage({
+      usage: { prompt_tokens: 1000, completion_tokens: 10 },
+    });
+    expect(usage).not.toHaveProperty('cacheCreationPromptTokens');
+  });
+});

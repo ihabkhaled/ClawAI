@@ -215,6 +215,8 @@ export type DataTableProps<T> = {
   // omitted, the first column is used.
   mobileTitleKey?: string;
   className?: string;
+  // The table's accessible name; read by screen readers, not shown.
+  caption?: string;
 };
 
 export type EmptyStateProps = {
@@ -274,6 +276,7 @@ export type ResponsiveTableProps<T> = {
   mobileTitle: (row: T) => React.ReactNode;
   emptyMessage?: string;
   className?: string;
+  caption?: string;
 };
 
 export type SignupFailureAlertProps = {
