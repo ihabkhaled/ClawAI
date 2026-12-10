@@ -389,14 +389,30 @@ service + private Redis/RabbitMQ/Postgres, 8-12 GB). `CLAW_SCRAPER_PROFILES`
 in `.env` (e.g. `crawl4ai,flaresolverr`) decides which exist; `scripts/claw.sh`
 adds them to `COMPOSE_PROFILES`, and `down`/`status` always include all three.
 They publish no port, have no nginx route, and sit only on the compose-managed
-`claw-scrapers` bridge — research-service is the one ClawAI container on both
-networks, so a sidecar cannot reach any other service or database. A running
+`claw-scrapers` network (Docker name `claw-scrapers-internal`), which is
+`internal`: no route to the internet, the host or cloud metadata. Their one way
+out is `scraper-egress` (started with any of the three profiles), which connects
+only to public addresses on ports 80 and 443 and relays their DNS.
+research-service is the one application container on that network. A running
 sidecar is still unused until its tier is enabled DB-level
 (`PATCH /api/v1/research/fetch-strategies/<KIND>`); see
 `skills/add-a-fetch-strategy.md`. `crawl4ai` also needs `CRAWL4AI_API_TOKEN`
 in `.env`: without it Crawl4AI 0.9.x binds only its own loopback, so
 research-service gets `ECONNREFUSED` while the healthcheck (which curls
 `localhost` inside the container) still reports healthy.
+
+### Video downloader (`video-downloader`, network `claw-downloader-link`)
+
+yt-dlp for live-service (Live links, the Highlight probe, links pasted in chat)
+runs in its own container from the `claw-live-service` image: no `env_file`, no
+certificate, no data volume, only a scratch volume. Its one network is internal
+and holds only it and live-service, whose egress proxy (alias `live-egress`) is
+its way to the internet. live-service finds it through `YTDLP_RUNNER_URL`; if it
+is down, link reads fail (there is no fallback inside live-service). The
+Highlight worker keeps its own yt-dlp in its own isolated container.
+
+Proof of both boundaries, local only:
+`docker build -f apps/claw-live-service/Dockerfile -t claw-egress-proof . && node scripts/qa/egress-isolation-proof.mjs`.
 
 ---
 

@@ -61,6 +61,7 @@ describe('RunWorker in capture mode (LPOP → STT → transcript commit)', () =>
     };
     const writer = {
       renew: vi.fn().mockResolvedValue(LiveRunStatus.ACTIVE),
+      recordWork: vi.fn(),
       commit: vi.fn(async (_lease: unknown, write: (client: unknown) => Promise<unknown>) =>
         write(tx),
       ),

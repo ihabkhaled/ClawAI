@@ -18,7 +18,7 @@ vi.mock('@/lib/bot-check/device-fingerprint', () => ({ collectDevicePayload: moc
 const DEVICE = { fingerprint: 'f'.repeat(64), deviceId: '11111111-1111-4111-8111-111111111111' };
 const CHECKS = { pow: { token: 'pow', nonce: '7' }, turnstileToken: 'ts' };
 const LOGIN_RESPONSE = {
-  tokens: { accessToken: 'a', refreshToken: 'r' },
+  tokens: { accessToken: 'a' },
   user: { id: 'u1', email: 'ada@example.com' },
 };
 

@@ -1,4 +1,5 @@
 import { collectDevicePayload } from '@/lib/bot-check/device-fingerprint';
+import { withSessionLock } from '@/lib/session-refresh';
 import { authRepository } from '@/repositories/auth/auth.repository';
 import { useAuthStore } from '@/stores/auth.store';
 import type {
@@ -20,16 +21,18 @@ import { isBotCheckRequiredError } from '@/utilities/bot-check.utility';
 import { clearHighlightUploadRecord } from '@/utilities/highlight-upload-record.utility';
 
 export const authService = {
+  /** Under the session lock: a refresh in another tab must not overwrite the new cookie. */
   async login(data: LoginRequest): Promise<LoginResponse> {
-    const response = await authRepository.login(data);
-    useAuthStore.getState().setAuth({
-      accessToken: response.tokens.accessToken,
-      refreshToken: response.tokens.refreshToken,
-      user: response.user,
-      persistent: data.rememberMe ?? true,
+    return withSessionLock(async () => {
+      const response = await authRepository.login(data);
+      useAuthStore.getState().setAuth({
+        accessToken: response.tokens.accessToken,
+        user: response.user,
+        persistent: data.rememberMe ?? true,
+      });
+      markBrowserSession();
+      return response;
     });
-    markBrowserSession();
-    return response;
   },
 
   /**
@@ -62,7 +65,7 @@ export const authService = {
 
   async logout(): Promise<void> {
     try {
-      await authRepository.logout();
+      await withSessionLock(() => authRepository.logout());
     } finally {
       useAuthStore.getState().clearAuth();
       clearBrowserSessionMarker();

@@ -1,5 +1,15 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UsePipes } from '@nestjs/common';
-import type { Request } from 'express';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UsePipes,
+} from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { AllowDuringPasswordChange } from '@claw/shared-auth';
 import { resolveSessionOrigin } from '../utilities/session-origin.utility';
 import { resolveScreeningOrigin } from '../../anti-abuse/utilities/screening-origin.utility';
@@ -32,6 +42,13 @@ import {
 } from '../dto/email-verification.dto';
 import { AuthRateLimit } from '../decorators/auth-rate-limit.decorator';
 import { AuthRateLimitPolicy } from '../enums/auth-rate-limit-policy.enum';
+import type { WebLoginResult } from '../types/web-session.types';
+import { setWebRefreshCookie, toWebTokenPair } from '../utilities/web-refresh-cookie.utility';
+import {
+  assertNotWebPageRequest,
+  assertOwnWebAppRequest,
+  isWebPageRequest,
+} from '../utilities/web-session-request.utility';
 
 @Controller('auth')
 export class AuthController {
@@ -52,27 +69,49 @@ export class AuthController {
     return this.authService.register(dto, origin);
   }
 
+  /**
+   * One route, two shapes (ADR-279). A web page gets its refresh token in an
+   * HttpOnly cookie and never in the body; VS Code, the command line and API
+   * clients get both tokens in the body, as before.
+   */
   @Public()
   @Post('login')
   @AuthRateLimit(AuthRateLimitPolicy.LOGIN)
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(loginSchema))
-  async login(@Body() dto: LoginDto, @Req() request: Request): Promise<LoginResult> {
+  async login(
+    @Body() dto: LoginDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<LoginResult | WebLoginResult> {
+    const fromWebPage = isWebPageRequest(request.headers);
+    if (fromWebPage) {
+      // Another site's form must not be able to sign this browser in (login CSRF).
+      assertOwnWebAppRequest(request.headers);
+    }
     const origin = await resolveSessionOrigin(request.headers, request.socket.remoteAddress);
-    return this.authService.login(
+    const client = loginSessionClient(dto);
+    const result = await this.authService.login(
       dto.email,
       dto.password,
-      { ...loginSessionClient(dto), origin },
+      { ...client, origin },
       loginScreeningInput(dto),
     );
+    if (!fromWebPage) {
+      return result;
+    }
+    setWebRefreshCookie(response, result.tokens, client.persistent ?? true);
+    return { ...result, tokens: toWebTokenPair(result.tokens) };
   }
 
+  /** For clients that hold their own refresh token. The web app uses `auth/web-session/refresh`. */
   @Public()
   @Post('refresh')
   @AuthRateLimit(AuthRateLimitPolicy.REFRESH)
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(refreshTokenSchema))
-  async refresh(@Body() dto: RefreshTokenDto): Promise<RefreshResult> {
+  async refresh(@Body() dto: RefreshTokenDto, @Req() request: Request): Promise<RefreshResult> {
+    assertNotWebPageRequest(request.headers);
     return this.authService.refresh(dto.refreshToken);
   }
 

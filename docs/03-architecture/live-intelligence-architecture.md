@@ -175,8 +175,12 @@ the run's events intersected with the user's coverage — never retroactive.
 ## 6. Billing (hybrid)
 
 - Unit: eligible active AI viewing seconds per (user, run); two devices on the same run count once.
-- Accrues only while the viewer is `ACTIVE` (playing), the run is `ACTIVE` (not `DELAYED` > 20 s), and
-  heartbeats arrive (a gap > 15 s accrues nothing). Paused = 0.
+- Accrues only while the viewer is `ACTIVE` (playing), a worker holds the run and delivered a result in
+  the last 20 s (`lastWorkAt`, from `workingSince` on), and heartbeats arrive (a gap > 15 s accrues
+  nothing). Paused = 0. Waiting (queue, download, scan, restart) is free.
+- Delivered usage auth could not collect (outage, lost finalize, session closed meanwhile) is kept in
+  `LiveOwedCharge` and retried until collected, never twice
+  ([service guide](../04-backend/service-guide-live.md), "Waiting is free").
 - Settled in 60-second blocks: free monthly seconds first (atomic conditional update on
   `LiveUsageMonth`), then paid only if the session holds an explicit approval (optional spending cap):
   reserve one block via `PaygMeter.reserve` (`PaygSurface.LIVE_INTELLIGENCE`, requestId

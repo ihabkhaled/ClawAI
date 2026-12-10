@@ -73,7 +73,7 @@ export const LIVE_HEARTBEAT_MAX_GAP_MS = 15_000;
 /** Most seconds one heartbeat can accrue. */
 export const LIVE_ACCRUAL_CAP_MS = 15_000;
 
-/** A DELAYED run still counts while its last commit is at most this old. */
+/** A run is billable only while its worker's last delivered result is at most this old. */
 export const LIVE_DELAYED_TOLERANCE_MS = 20_000;
 
 /**

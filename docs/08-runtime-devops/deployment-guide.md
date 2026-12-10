@@ -372,7 +372,8 @@ A compose service may name the image it builds (`image:` beside `build:`). Two
 services that build the same Dockerfile into the same named image are ONE image
 run as several containers. The first such group is Highlight Studio's: `live-service`
 (`LIVE_ROLE=api`), `highlight-worker` (`LIVE_ROLE=highlight-worker`) and the worker's
-sidecars `highlight-db-relay` and `highlight-egress` (their own command), all
+sidecars `highlight-db-relay` and `highlight-egress` (their own command), plus
+`video-downloader` (live-service's yt-dlp) and, when a scraper profile is on, `scraper-egress`, all
 built from `apps/claw-live-service/Dockerfile` into `claw-live-service`. The upload scanner `highlight-clamav` is
 an image-only service (the pinned official ClamAV image) and the one image-only service the deployer does NOT leave
 for last: `ensure_highlight_scanner` creates it (force-recreate when `infra/clamav` or the compose file changed,

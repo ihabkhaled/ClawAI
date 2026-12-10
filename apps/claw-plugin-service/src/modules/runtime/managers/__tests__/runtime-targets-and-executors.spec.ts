@@ -435,11 +435,18 @@ describe('McpExecutorManager', () => {
     const crypto = {
       open: vi.fn().mockReturnValue(options.opened === undefined ? 'vendor-key' : options.opened),
     };
+    const oauth = { accessToken: vi.fn().mockResolvedValue('oauth-token') };
     return {
-      executor: new McpExecutorManager(client as never, endpoints as never, crypto as never),
+      executor: new McpExecutorManager(
+        client as never,
+        endpoints as never,
+        crypto as never,
+        oauth as never,
+      ),
       client,
       endpoints,
       crypto,
+      oauth,
     };
   };
 
@@ -488,6 +495,38 @@ describe('McpExecutorManager', () => {
       headers: { 'X-API-Key': 'vendor-key' },
     });
     expect(client.callTool.mock.calls[0]?.[1]).toMatchObject({ remoteName: 'search' });
+  });
+
+  const oauthCatalogTarget = (): never => {
+    const target = remoteCatalogTarget();
+    return {
+      ...target,
+      manifest: { ...target.manifest, auth: { kind: AuthKind.OAUTH2_PKCE } },
+      credential: null,
+    } as never;
+  };
+
+  it('calls an OAuth catalog server with the signed-in user access token', async () => {
+    const { executor, client, oauth, crypto } = build();
+
+    await executor.execute(oauthCatalogTarget(), {}, EXEC);
+
+    expect(oauth.accessToken).toHaveBeenCalledWith({ kind: 'INSTALL', userId: USER, id: INSTALL });
+    expect(crypto.open).not.toHaveBeenCalled();
+    expect(client.callTool.mock.calls[0]?.[0]).toEqual({
+      url: 'https://mcp.vendor.example.com/mcp',
+      headers: { Authorization: 'Bearer oauth-token' },
+    });
+  });
+
+  it('does not call an OAuth catalog server the user has not signed in to', async () => {
+    const { executor, client, oauth } = build();
+    oauth.accessToken.mockResolvedValue(null);
+
+    const result = await executor.execute(oauthCatalogTarget(), {}, EXEC);
+
+    expect(result.errorCode).toBe(InvokeErrorCode.CREDENTIAL_UNREADABLE);
+    expect(client.callTool).not.toHaveBeenCalled();
   });
 
   it('needs no credential for a catalog server that takes none', async () => {

@@ -67,7 +67,7 @@ describe('marketing feedback entries open the one dialog', () => {
   });
 
   it('mobile menu shows Chat instead of Register / Sign in for a signed-in user', () => {
-    useAuthStore.setState({ isAuthenticated: true, accessToken: 't', refreshToken: 'r' });
+    useAuthStore.setState({ isAuthenticated: true, accessToken: 't' });
     render(
       <MarketingMobileMenu navLinks={[]} isOpen onOpenChange={vi.fn()} onNavigate={vi.fn()} />,
     );

@@ -4,6 +4,7 @@ import { AuthKind } from '../../../common/enums/auth-kind.enum';
 import { InvokeErrorCode } from '../../../common/enums/invoke-error-code.enum';
 import { InvokeOutcome } from '../../../common/enums/invoke-outcome.enum';
 import { McpFailureKind } from '../../../common/enums/mcp-failure-kind.enum';
+import { OAuthOwnerKind } from '../../../common/enums/oauth-owner-kind.enum';
 import { RuntimeKind } from '../../../common/enums/runtime-kind.enum';
 import { TargetKind } from '../../../common/enums/target-kind.enum';
 import { CredentialCryptoManager } from '../../installs/managers/credential-crypto.manager';
@@ -13,6 +14,7 @@ import { McpEndpointManager } from '../../mcp-servers/managers/mcp-endpoint.mana
 import { type McpEndpoint } from '../../mcp-servers/types/mcp-client.types';
 import { buildCredentialHeaders } from '../../mcp-servers/utilities/credential-header.utility';
 import { mcpFailureFromEgress } from '../../mcp-servers/utilities/mcp-failure-from-egress.utility';
+import { OAuthTokenManager } from '../../oauth/managers/oauth-token.manager';
 import {
   type CatalogTarget,
   type ExecutionContext,
@@ -34,6 +36,7 @@ export class McpExecutorManager {
     private readonly client: McpClientManager,
     private readonly endpoints: McpEndpointManager,
     private readonly crypto: CredentialCryptoManager,
+    private readonly oauth: OAuthTokenManager,
   ) {}
 
   async execute(
@@ -132,6 +135,9 @@ export class McpExecutorManager {
     if (target.manifest.auth.kind === AuthKind.NONE) {
       return { url: runtime.server.url, headers: {} };
     }
+    if (target.manifest.auth.kind === AuthKind.OAUTH2_PKCE) {
+      return this.signedInEndpoint(runtime.server.url, userId, target.installId);
+    }
     const sealed = target.credential;
     const value =
       sealed === null || target.installId === null
@@ -142,6 +148,23 @@ export class McpExecutorManager {
       url: runtime.server.url,
       headers: buildCredentialHeaders(sealed.kind, sealed.headerName, value),
     };
+  }
+
+  /** Null until the user has signed in to this install, or when the sign-in has died. */
+  private async signedInEndpoint(
+    url: string,
+    userId: string,
+    installId: string | null,
+  ): Promise<McpEndpoint | null> {
+    if (installId === null) return null;
+    const token = await this.oauth.accessToken({
+      kind: OAuthOwnerKind.INSTALL,
+      userId,
+      id: installId,
+    });
+    return token === null
+      ? null
+      : { url, headers: buildCredentialHeaders(AuthKind.OAUTH2_PKCE, '', token) };
   }
 
   private fail(

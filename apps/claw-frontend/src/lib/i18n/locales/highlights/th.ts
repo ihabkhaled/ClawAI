@@ -29,6 +29,8 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     searchPlaceholder: 'ค้นหาตามชื่อเรื่อง แพลตฟอร์ม หรือสถานะ',
     previousEmpty: 'ไม่มีงานก่อนหน้า',
     previousEmptyDescription: 'งานที่เสร็จสมบูรณ์ ล้มเหลว หรือถูกยกเลิกจะแสดงที่นี่',
+    searchEmpty: 'ไม่มีงานที่ตรงกับการค้นหาของคุณ',
+    searchEmptyDescription: 'ลองใช้ชื่อเรื่อง แพลตฟอร์ม หรือสถานะอื่น',
     pageNumber: 'หน้า {page}',
   },
   gate: {

@@ -30,6 +30,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     searchPlaceholder: 'جست‌وجو بر اساس عنوان، پلتفرم یا وضعیت',
     previousEmpty: 'کار پیشینی وجود ندارد',
     previousEmptyDescription: 'کارهای کامل‌شده، ناموفق و لغوشده اینجا نشان داده می‌شوند.',
+    searchEmpty: 'هیچ کاری با جست‌وجوی شما مطابقت ندارد',
+    searchEmptyDescription: 'عنوان، پلتفرم یا وضعیت دیگری را امتحان کنید.',
     pageNumber: 'صفحهٔ {page}',
   },
   gate: {

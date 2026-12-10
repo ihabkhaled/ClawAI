@@ -62,6 +62,7 @@ function build(
   };
   const hostPolicy = { assertAllowed: vi.fn().mockResolvedValue(undefined) };
   const abuse = { reportSsrfRefusal: vi.fn() };
+  const events = { publish: vi.fn().mockResolvedValue(undefined) };
   const client = {
     discover: vi.fn().mockImplementation(async () =>
       overrides.discover === undefined
@@ -86,8 +87,20 @@ function build(
     new McpServerPresenterManager(),
     hostPolicy as never,
     abuse as never,
+    events as never,
   );
-  return { service, repository, secrets, crypto, planGate, settings, client, hostPolicy, abuse };
+  return {
+    service,
+    repository,
+    secrets,
+    crypto,
+    planGate,
+    settings,
+    client,
+    hostPolicy,
+    abuse,
+    events,
+  };
 }
 
 function captureLogs(): () => string {
@@ -571,6 +584,99 @@ describe('McpServersService', () => {
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(repository.updateTool).not.toHaveBeenCalled();
+    });
+  });
+});
+
+describe('McpServersService with OAuth', () => {
+  const OAUTH = {
+    authorizeUrl: 'https://login.example.com/authorize',
+    tokenUrl: 'https://login.example.com/token',
+    clientId: 'client-abc',
+    scopes: ['read'],
+  };
+  const BODY = {
+    name: 'My tracker',
+    url: 'https://mcp.example.com/mcp',
+    authKind: AuthKind.OAUTH2_PKCE,
+    oauth: OAUTH,
+  };
+
+  beforeEach(() => {
+    captureLogs();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('stores the server without contacting it, with no tools, waiting for sign-in and review', async () => {
+    const { service, repository, client } = build();
+
+    await service.register(OWNER, BODY);
+
+    expect(client.discover).not.toHaveBeenCalled();
+    expect(repository.createWithinCap.mock.calls[0]?.[0]).toMatchObject({
+      status: ServerState.NEEDS_REVIEW,
+      tools: [],
+      toolsHash: null,
+      oauthConfig: OAUTH,
+      credential: undefined,
+    });
+  });
+
+  it('still waits for the admin when approval is required', async () => {
+    const { service, repository } = build({ settings: { requireApproval: true } });
+
+    await service.register(OWNER, BODY);
+
+    expect(repository.createWithinCap.mock.calls[0]?.[0]).toMatchObject({
+      status: ServerState.PENDING_APPROVAL,
+    });
+  });
+
+  it.each(['authorizeUrl', 'tokenUrl'] as const)(
+    'refuses an internal %s and reports it like an internal server URL',
+    async (field) => {
+      const { service, repository, abuse } = build();
+
+      await expect(
+        service.register(OWNER, { ...BODY, oauth: { ...OAUTH, [field]: 'https://127.0.0.1/x' } }),
+      ).rejects.toThrow('That URL cannot be used');
+      expect(abuse.reportSsrfRefusal).toHaveBeenCalledWith(OWNER, '127.0.0.1');
+      expect(repository.createWithinCap).not.toHaveBeenCalled();
+    },
+  );
+
+  it('applies the admin host rules to the token host', async () => {
+    const { service, hostPolicy } = build();
+
+    await service.register(OWNER, BODY);
+
+    expect(hostPolicy.assertAllowed).toHaveBeenCalledWith({ host: 'login.example.com' });
+  });
+
+  it('does not take a pasted token for an OAuth server', async () => {
+    const { service, repository, secrets } = build();
+    repository.findOwned.mockResolvedValue(buildServer({ authKind: AuthKind.OAUTH2_PKCE }));
+
+    await expect(service.putCredential(OWNER, SERVER_ID, { value: SECRET })).rejects.toThrow(
+      BadRequestException,
+    );
+    expect(secrets.save).not.toHaveBeenCalled();
+  });
+
+  it('announces plugin.server.registered', async () => {
+    const { service, events } = build();
+
+    await service.register(OWNER, BODY);
+
+    expect(events.publish).toHaveBeenCalledWith('plugin.server.registered', {
+      userId: OWNER,
+      serverId: expect.any(String),
+      urlHost: 'mcp.example.com',
+      authKind: AuthKind.OAUTH2_PKCE,
+      status: ServerState.NEEDS_REVIEW,
+      toolCount: 0,
     });
   });
 });

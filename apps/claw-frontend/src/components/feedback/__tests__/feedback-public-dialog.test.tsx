@@ -190,7 +190,7 @@ describe('FeedbackDialog, signed out (public mode)', () => {
 describe('FeedbackDialog, signed in (member mode)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    useAuthStore.setState({ isAuthenticated: true, accessToken: 't', refreshToken: 'r' });
+    useAuthStore.setState({ isAuthenticated: true, accessToken: 't' });
   });
 
   it('asks for no name or email, keeps the file controls, and has no honeypot', () => {

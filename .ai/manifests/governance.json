@@ -162,7 +162,7 @@
       "file": "rules/15-configuration-and-environment.md"
     },
     {
-      "bytes": 9522,
+      "bytes": 10234,
       "file": "rules/16-authentication-and-authorization.md"
     },
     {
@@ -190,7 +190,7 @@
       "file": "rules/22-testing-and-coverage.md"
     },
     {
-      "bytes": 14491,
+      "bytes": 14747,
       "file": "rules/23-git-commits-hooks-and-release-gates.md"
     },
     {
@@ -298,7 +298,7 @@
       "file": "rules/49-qa-team-discipline-and-test-evidence.md"
     },
     {
-      "bytes": 21573,
+      "bytes": 22162,
       "file": "rules/50-agentic-research-loop-and-narration.md"
     },
     {
@@ -330,7 +330,7 @@
       "file": "rules/57-memory-and-context-pack-integrity.md"
     },
     {
-      "bytes": 10045,
+      "bytes": 10181,
       "file": "rules/58-auth-route-rate-limits.md"
     },
     {
@@ -460,7 +460,7 @@
       "file": "skills/add-a-catalog-plugin.md"
     },
     {
-      "bytes": 6166,
+      "bytes": 6175,
       "file": "skills/add-a-fetch-strategy.md"
     },
     {
@@ -668,7 +668,7 @@
       "file": "skills/debug-a-failed-thread-generation.md"
     },
     {
-      "bytes": 3802,
+      "bytes": 4359,
       "file": "skills/debug-a-sign-out.md"
     },
     {

@@ -1,0 +1,110 @@
+{
+  "id": "citations",
+  "about": "Citations checked against the evidence of a real run: true quotes (also reformatted) must verify; invented, altered, reordered or misattributed ones must not.",
+  "request": {
+    "intent": "How deep is the Mariana Trench and who first reached the bottom?",
+    "workflow": "SEARCH_THEN_FETCH"
+  },
+  "search": {
+    "$primary": {
+      "Ollama Web": [
+        "https://ocean-institute.example/mariana-trench",
+        "https://history.example/first-dive"
+      ]
+    }
+  },
+  "pages": {
+    "https://ocean-institute.example/mariana-trench": {
+      "title": "The Mariana Trench",
+      "text": "The Challenger Deep is the lowest known point of the seabed, at roughly 10,935 metres below sea level. Pressure there is more than one thousand times the pressure at the surface. The trench forms where one tectonic plate slides beneath another."
+    },
+    "https://history.example/first-dive": {
+      "title": "The first dive",
+      "text": "In January 1960 Jacques Piccard and Don Walsh reached the bottom aboard the bathyscaphe Trieste. Their descent took almost five hours, and they stayed on the floor for about twenty minutes."
+    }
+  },
+  "expect": {
+    "sources": [
+      "https://ocean-institute.example/mariana-trench",
+      "https://history.example/first-dive"
+    ],
+    "citations": [
+      {
+        "name": "exact quote",
+        "url": "https://ocean-institute.example/mariana-trench",
+        "quote": "at roughly 10,935 metres below sea level",
+        "status": "VERIFIED"
+      },
+      {
+        "name": "case, spacing and curly quote marks differ",
+        "url": "https://ocean-institute.example/mariana-trench",
+        "quote": "“the challenger deep   is the LOWEST known point of the seabed”",
+        "status": "VERIFIED"
+      },
+      {
+        "name": "cut with an ellipsis, parts in order",
+        "url": "https://history.example/first-dive",
+        "quote": "Jacques Piccard and Don Walsh reached the bottom ... stayed on the floor for about twenty minutes",
+        "status": "VERIFIED"
+      },
+      {
+        "name": "same page cited with tracking parameters",
+        "url": "https://www.history.example/first-dive/?utm_source=chat",
+        "quote": "Their descent took almost five hours",
+        "status": "VERIFIED"
+      },
+      {
+        "name": "second true quote",
+        "url": "https://ocean-institute.example/mariana-trench",
+        "quote": "one tectonic plate slides beneath another",
+        "status": "VERIFIED"
+      },
+      {
+        "name": "url without a quote",
+        "url": "https://history.example/first-dive",
+        "status": "URL_ONLY"
+      },
+      {
+        "name": "invented sentence",
+        "url": "https://ocean-institute.example/mariana-trench",
+        "quote": "scientists confirmed a living whale at the very bottom",
+        "status": "QUOTE_NOT_FOUND"
+      },
+      {
+        "name": "one figure altered",
+        "url": "https://ocean-institute.example/mariana-trench",
+        "quote": "at roughly 11,935 metres below sea level",
+        "status": "QUOTE_NOT_FOUND"
+      },
+      {
+        "name": "real quote under the wrong source",
+        "url": "https://ocean-institute.example/mariana-trench",
+        "quote": "Their descent took almost five hours",
+        "status": "QUOTE_NOT_FOUND"
+      },
+      {
+        "name": "ellipsis parts in the wrong order",
+        "url": "https://history.example/first-dive",
+        "quote": "stayed on the floor for about twenty minutes ... Jacques Piccard and Don Walsh",
+        "status": "QUOTE_NOT_FOUND"
+      },
+      {
+        "name": "quote too short to prove anything",
+        "url": "https://history.example/first-dive",
+        "quote": "the",
+        "status": "QUOTE_NOT_FOUND"
+      },
+      {
+        "name": "source that was never retrieved",
+        "url": "https://made-up.example/trench-facts",
+        "quote": "at roughly 10,935 metres below sea level",
+        "status": "URL_NOT_IN_EVIDENCE"
+      },
+      {
+        "name": "invented path on a real host",
+        "url": "https://history.example/second-dive",
+        "status": "URL_NOT_IN_EVIDENCE"
+      }
+    ]
+  }
+}

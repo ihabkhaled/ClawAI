@@ -12,8 +12,15 @@ UNIT=claw-watchdog-collector.service
 
 verify() {
   systemctl is-active --quiet "$UNIT" || { echo "FAIL: $UNIT is not active" >&2; return 1; }
-  local file age bad=0
-  for file in docker.json network.json fail2ban.json host.json collector.json; do
+  local file age bad=0 files="docker.json network.json fail2ban.json host.json collector.json"
+  # The sign-in log copy exists only where the host has the log. The watchdog container reads it as group adm.
+  if [ -f /var/log/auth.log ]; then
+    files="$files auth.log"
+    if [ -f "$OUT/auth.log" ] && [ "$(stat -c '%a %G' "$OUT/auth.log")" != "640 adm" ]; then
+      echo "FAIL: $OUT/auth.log is $(stat -c '%a %G' "$OUT/auth.log"), expected 640 adm" >&2; bad=1
+    fi
+  fi
+  for file in $files; do
     if [ ! -f "$OUT/$file" ]; then echo "FAIL: $OUT/$file missing" >&2; bad=1; continue; fi
     age=$(( $(date +%s) - $(stat -c %Y "$OUT/$file") ))
     if [ "$age" -gt 120 ]; then echo "FAIL: $file is ${age}s old" >&2; bad=1; fi
@@ -33,7 +40,8 @@ done
 [ -f "$REPO/infra/host/claw-watchdog-collector.py" ] || { echo "no collector at $REPO/infra/host" >&2; exit 1; }
 python3 -I -m py_compile "$REPO/infra/host/claw-watchdog-collector.py"
 
-# 0755: the watchdog container (uid 1001) reads it through a read-only mount. Files are 0644 and hold no secrets.
+# 0755: the watchdog container (uid 1001) reads it through a read-only mount. The JSON files are 0644 and hold no
+# secrets; the copy of auth.log is 0640 root:adm, the same readers as the original.
 install -d -m 0755 -o root -g root "$OUT"
 install -m 0644 "$REPO/infra/host/$UNIT" "/etc/systemd/system/$UNIT"
 systemctl daemon-reload

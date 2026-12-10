@@ -1,0 +1,62 @@
+{
+  "id": "recall-one-site-flood",
+  "about": "A request with no engine field reads 8 pages. One site holds the top 6 ranks; the six useful pages behind it must still be read.",
+  "request": {
+    "intent": "How do I rotate PostgreSQL passwords without downtime?",
+    "workflow": "SEARCH_THEN_FETCH"
+  },
+  "search": {
+    "$primary": {
+      "Ollama Web": [
+        "https://content-farm.example/postgres-password-1",
+        "https://content-farm.example/postgres-password-2",
+        "https://content-farm.example/postgres-password-3",
+        "https://content-farm.example/postgres-password-4",
+        "https://content-farm.example/postgres-password-5",
+        "https://content-farm.example/postgres-password-6",
+        "https://postgresql.example/docs/alter-role",
+        "https://dba-guide.example/zero-downtime-rotation",
+        "https://cloud-vendor.example/secrets-rotation",
+        "https://stack.example/questions/rotate-password",
+        "https://ops-blog.example/two-user-rotation",
+        "https://pooler.example/docs/auth-reload"
+      ]
+    }
+  },
+  "pages": {
+    "https://postgresql.example/docs/alter-role": {
+      "title": "ALTER ROLE",
+      "text": "ALTER ROLE changes the attributes of a database role, including its password. Existing sessions stay connected after the change."
+    },
+    "https://dba-guide.example/zero-downtime-rotation": {
+      "title": "Zero downtime rotation",
+      "text": "Create a second login role with the same grants, move the applications to it, then disable the first role."
+    },
+    "https://cloud-vendor.example/secrets-rotation": {
+      "title": "Secrets rotation",
+      "text": "A managed secret store can alternate between two database users and publish the active one to applications."
+    },
+    "https://stack.example/questions/rotate-password": {
+      "title": "Rotating a password",
+      "text": "The accepted answer recommends two roles that inherit one group role so that object ownership never moves."
+    },
+    "https://ops-blog.example/two-user-rotation": {
+      "title": "Two user rotation",
+      "text": "We swap between app_blue and app_green on a schedule and drain connection pools between the two steps."
+    },
+    "https://pooler.example/docs/auth-reload": {
+      "title": "Reloading pooler credentials",
+      "text": "The pooler reads its user list again on reload, so new credentials apply without restarting the process."
+    }
+  },
+  "expect": {
+    "sources": [
+      "https://postgresql.example/docs/alter-role",
+      "https://dba-guide.example/zero-downtime-rotation",
+      "https://cloud-vendor.example/secrets-rotation",
+      "https://stack.example/questions/rotate-password",
+      "https://ops-blog.example/two-user-rotation",
+      "https://pooler.example/docs/auth-reload"
+    ]
+  }
+}

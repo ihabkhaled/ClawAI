@@ -15,6 +15,8 @@ export class FakeHighlightPrisma {
   readonly highlightYoutubeQuotaDay = new FakeTable('day');
   readonly highlightProviderCost = new FakeTable('cost');
   readonly highlightJob = new FakeTable('job', () => ({
+    // The column's own default (schema.prisma).
+    sourceKind: 'LINK',
     status: 'QUEUED',
     currentStage: null,
     progressPercent: 0,

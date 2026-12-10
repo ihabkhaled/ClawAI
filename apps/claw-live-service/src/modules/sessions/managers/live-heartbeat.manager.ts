@@ -14,7 +14,12 @@ import {
 import type { HeartbeatBody } from '../dto/live-session.dto';
 import { LiveSessionRepository } from '../repositories/live-session.repository';
 import type { LiveHeartbeatView, LiveRunAccrualView } from '../types/live-session.types';
-import { isRunAccruing, nextStateForBeat, statusCodeFor } from '../utilities/live-accrual.utility';
+import {
+  isRunAccruing,
+  isRunLive,
+  nextStateForBeat,
+  statusCodeFor,
+} from '../utilities/live-accrual.utility';
 import { summaryMediaAccrual } from '../utilities/live-summary.utility';
 import { LiveCoverageManager } from './live-coverage.manager';
 import { LivePresenceManager } from './live-presence.manager';
@@ -45,12 +50,17 @@ export class LiveHeartbeatManager {
     await this.presence.touch(session.runId, session.id, now);
     const run = await this.sessions.findRun(session.runId);
     const state = nextStateForBeat(session.state, body.state);
-    const accruing =
-      body.state === LiveHeartbeatState.PLAYING &&
-      LIVE_ACCRUING_STATES.includes(state) &&
-      isRunAccruing(run, now);
+    const watching =
+      body.state === LiveHeartbeatState.PLAYING && LIVE_ACCRUING_STATES.includes(state);
     const media = summaryMediaAccrual(session, run, state);
-    const seconds = await this.accrualSeconds(session, session.runId, media, accruing, now);
+    const billable = watching && isRunAccruing(run, now);
+    const seconds = await this.accrualSeconds(
+      session,
+      session.runId,
+      media,
+      billable ? (run?.workingSince?.getTime() ?? null) : null,
+      now,
+    );
     const applied = await this.sessions.recordHeartbeat(session.id, {
       expectedState: session.state,
       state,
@@ -62,7 +72,8 @@ export class LiveHeartbeatManager {
     if (!applied) {
       // The state moved under us (billing, another device, close): liveness only.
       await this.sessions.touch(session.id, new Date(now), BigInt(body.playbackAt));
-    } else if (accruing) {
+    } else if (watching && isRunLive(run)) {
+      // History follows what was watched, billed or not.
       await this.coverage.record(session, body, now);
     }
     const settled = await this.settleFullBlocks(session.id);
@@ -72,22 +83,24 @@ export class LiveHeartbeatManager {
   /**
    * Seconds this beat adds to the session. A summary is billed by the video its run processed and
    * NEVER by wall time (2026-11-24 bug: a beat with no new progress fell through to wall-clock
-   * accrual and over-billed); everyone else by server-measured wall time while playing.
+   * accrual and over-billed); everyone else by server-measured wall time while playing and while
+   * the run is really working (`workingSince` null = not billable now: waiting is free).
    */
   private async accrualSeconds(
     session: LiveViewerSession,
     runId: string,
     media: { from: number; to: number } | null,
-    accruing: boolean,
+    workingSince: number | null,
     now: number,
   ): Promise<number> {
     if (session.summary) return media === null ? 0 : media.to - media.from;
-    if (!accruing) return 0;
+    if (workingSince === null) return 0;
     return this.presence.accrue(
       session.userId,
       runId,
       session.lastHeartbeatAt?.getTime() ?? null,
       now,
+      workingSince,
     );
   }
 

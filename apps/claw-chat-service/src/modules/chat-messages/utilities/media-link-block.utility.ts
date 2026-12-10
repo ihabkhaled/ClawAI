@@ -1,3 +1,5 @@
+import { MediaLinkFailureCode } from '@claw/shared-types';
+
 import { MediaLinkOrigin } from '../../../common/enums/media-link-origin.enum';
 import {
   LINKED_MEDIA_CAPTIONS_LABEL,
@@ -5,6 +7,7 @@ import {
   LINKED_MEDIA_CLOSING_TAG_DEFANGED,
   LINKED_MEDIA_CLOSING_TAG_PATTERN,
   LINKED_MEDIA_DESCRIPTION_LABEL,
+  LINKED_MEDIA_DOWNLOAD_FAILED_LINE,
   LINKED_MEDIA_FAILURE_LINE,
   LINKED_MEDIA_FAILURE_REASONS,
   LINKED_MEDIA_FILE_NOTE,
@@ -38,6 +41,7 @@ import {
   PLATFORM_CONTENT_PROVENANCE_LINES,
   PLATFORM_CONTENT_TEXT_LABEL,
   PLATFORM_CONTENT_TRANSCRIPT_LABEL,
+  PLATFORM_CONTENT_UNREAD_LINE,
   SEARCHED_VIDEOS_NOTE,
   WRITTEN_WEB_ADDRESS_PATTERN,
 } from '../constants/media-link.constants';
@@ -166,19 +170,27 @@ function platformTranscriptText(link: StoredMediaLink): string {
     .join('\n');
 }
 
+/** What of a link that failed is still known. A title means it was described before the failure. */
+function failureLine(link: StoredMediaLink): string {
+  if (link.captionsUnread === true) {
+    return LINKED_MEDIA_CAPTIONS_UNREAD_LINE;
+  }
+  return link.title.length > 0 ? LINKED_MEDIA_DOWNLOAD_FAILED_LINE : LINKED_MEDIA_FAILURE_LINE;
+}
+
 function statusLines(link: StoredMediaLink): string[] {
   if (link.blockedReason !== undefined) {
-    return [
-      because(PLATFORM_CONTENT_BLOCKED_LINE, PLATFORM_CONTENT_BLOCKED_REASONS, link.blockedReason),
-    ];
+    const line =
+      link.failureCode === MediaLinkFailureCode.BLOCKED_BY_PLATFORM
+        ? PLATFORM_CONTENT_BLOCKED_LINE
+        : PLATFORM_CONTENT_UNREAD_LINE;
+    return [because(line, PLATFORM_CONTENT_BLOCKED_REASONS, link.blockedReason)];
   }
   if (link.content !== undefined) {
     return platformContentStatusLines(link);
   }
   if (link.failureCode !== undefined) {
-    const line =
-      link.captionsUnread === true ? LINKED_MEDIA_CAPTIONS_UNREAD_LINE : LINKED_MEDIA_FAILURE_LINE;
-    return [because(line, LINKED_MEDIA_FAILURE_REASONS, link.failureCode)];
+    return [because(failureLine(link), LINKED_MEDIA_FAILURE_REASONS, link.failureCode)];
   }
   const picture = link.durationSeconds === null;
   if (link.transcriptRefusal !== undefined) {

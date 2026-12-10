@@ -8,11 +8,11 @@
 
 ClawAI uses three distinct state management approaches, each for a specific category of state:
 
-| Category         | Tool            | Purpose                               | Persistence        |
-| ---------------- | --------------- | ------------------------------------- | ------------------- |
-| Server State     | TanStack Query  | Data from the backend API             | Cache with TTL      |
-| Client State     | Zustand         | App-level client-only state           | localStorage        |
-| Component State  | React Hooks     | Ephemeral UI state (forms, toggles)   | None (in-memory)    |
+| Category        | Tool           | Purpose                             | Persistence      |
+| --------------- | -------------- | ----------------------------------- | ---------------- |
+| Server State    | TanStack Query | Data from the backend API           | Cache with TTL   |
+| Client State    | Zustand        | App-level client-only state         | localStorage     |
+| Component State | React Hooks    | Ephemeral UI state (forms, toggles) | None (in-memory) |
 
 **Decision rule:** If the data comes from the backend, use TanStack Query. If it is app-wide client state, use Zustand. If it is local to a single component, use React hooks.
 
@@ -28,11 +28,11 @@ TanStack Query is configured in `src/app/providers.tsx`:
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 5 * 1000,           // Data considered fresh for 5 seconds
-      refetchInterval: 10 * 1000,     // Refetch every 10 seconds
-      refetchOnWindowFocus: true,     // Refetch when user returns to tab
-      refetchOnReconnect: true,       // Refetch when network reconnects
-      retry: 1,                       // Retry failed requests once
+      staleTime: 5 * 1000, // Data considered fresh for 5 seconds
+      refetchInterval: 10 * 1000, // Refetch every 10 seconds
+      refetchOnWindowFocus: true, // Refetch when user returns to tab
+      refetchOnReconnect: true, // Refetch when network reconnects
+      retry: 1, // Retry failed requests once
     },
   },
 });
@@ -50,25 +50,25 @@ All query keys are centralized in `src/repositories/shared/query-keys.ts`:
 
 ```typescript
 export const queryKeys = {
-  auth:         { me: ['auth', 'me'] },
-  threads:      { all, lists, list, detail, messages, messagesInfinite, listInfinite },
-  connectors:   { all, lists, list, detail, models },
-  models:       { all },
-  routing:      { config, policies: { all, lists, list }, decisions: { all, byThread } },
-  localModels:  { all, lists },
-  runtimes:     { all },
-  clientLogs:   { all, lists, list, stats },
-  serverLogs:   { all, lists, list, stats },
-  audits:       { all, lists, list, stats },
-  usage:        { all, lists, list, summary, cost, latency },
-  admin:        { users },
-  memory:       { all, lists, list, detail },
+  auth: { me: ['auth', 'me'] },
+  threads: { all, lists, list, detail, messages, messagesInfinite, listInfinite },
+  connectors: { all, lists, list, detail, models },
+  models: { all },
+  routing: { config, policies: { all, lists, list }, decisions: { all, byThread } },
+  localModels: { all, lists },
+  runtimes: { all },
+  clientLogs: { all, lists, list, stats },
+  serverLogs: { all, lists, list, stats },
+  audits: { all, lists, list, stats },
+  usage: { all, lists, list, summary, cost, latency },
+  admin: { users },
+  memory: { all, lists, list, detail },
   contextPacks: { all, lists, detail },
-  files:        { all, lists, list, detail, chunks },
-  health:       { all, aggregated },
-  dashboard:    { all, stats },
-  catalog:      { all, lists, list, detail },
-  pullJobs:     { all },
+  files: { all, lists, list, detail, chunks },
+  health: { all, aggregated },
+  dashboard: { all, stats },
+  catalog: { all, lists, list, detail },
+  pullJobs: { all },
 };
 ```
 
@@ -94,6 +94,7 @@ export function useThreads(filters: ThreadFilters) {
 ```
 
 **Rules:**
+
 - Never call `useQuery` directly in a TSX file
 - Always wrap in a custom hook in `src/hooks/<domain>/`
 - Always use the query key factory
@@ -108,8 +109,7 @@ export function useCreateThread() {
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
-    mutationFn: (payload: CreateThreadPayload) =>
-      chatRepository.createThread(payload),
+    mutationFn: (payload: CreateThreadPayload) => chatRepository.createThread(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.threads.lists(),
@@ -125,6 +125,7 @@ export function useCreateThread() {
 ```
 
 **Rules:**
+
 - Always invalidate affected queries in `onSuccess`
 - Use `void` prefix when calling `invalidateQueries` (it returns a Promise)
 - Show user feedback via `showToast` in `onError`
@@ -138,8 +139,7 @@ For virtualized scrolling (thread list, message list):
 export function useVirtualizedThreads(filters: ThreadFilters) {
   return useInfiniteQuery({
     queryKey: queryKeys.threads.listInfinite(filters),
-    queryFn: ({ pageParam }) =>
-      chatRepository.listThreads({ ...filters, cursor: pageParam }),
+    queryFn: ({ pageParam }) => chatRepository.listThreads({ ...filters, cursor: pageParam }),
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
     initialPageParam: undefined,
   });
@@ -166,38 +166,22 @@ Zustand is used for minimal client-only state. Three stores exist:
 
 ### Auth Store (`src/stores/auth.store.ts`)
 
-Stores authentication tokens and user profile. Persisted to localStorage under `claw-auth-storage`.
+Holds the access token (memory only) and the user profile. `claw-auth-storage` in localStorage holds **no token**
+([ADR-279](../13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md)).
 
-```typescript
-export const useAuthStore = create<AuthStoreState & AuthStoreActions>()(
-  persist(
-    (set) => ({
-      accessToken: null,
-      refreshToken: null,
-      user: null,
-      isAuthenticated: false,
+| Field             | Persisted | Meaning                                                       |
+| ----------------- | --------- | ------------------------------------------------------------- |
+| `accessToken`     | no        | the bearer for API calls; null right after a reload           |
+| `user`            | yes       | profile                                                       |
+| `isAuthenticated` | yes       | signed in, even while the access token is still being fetched |
+| `persistent`      | yes       | "Remember me"                                                 |
+| `signedInAt`      | yes       | which sign-in this is; a change means another tab signed in   |
 
-      setAuth: ({ accessToken, refreshToken, user }) =>
-        set({ accessToken, refreshToken, user, isAuthenticated: true }),
-      setUser: (user) => set({ user }),
-      setTokens: ({ accessToken, refreshToken }) =>
-        set({ accessToken, refreshToken }),
-      clearAuth: () => set(AUTH_INITIAL_STATE),
-    }),
-    {
-      name: 'claw-auth-storage',
-      partialize: (state) => ({
-        accessToken: state.accessToken,
-        refreshToken: state.refreshToken,
-        user: state.user,
-        isAuthenticated: state.isAuthenticated,
-      }),
-    },
-  ),
-);
-```
+Actions: `setAuth({ accessToken, user, persistent })`, `setUser`, `setAccessToken(token, signedInAt)`, `clearAuth`.
+The refresh token is an HttpOnly cookie the app never sees.
 
 **Usage:**
+
 ```typescript
 const user = useAuthStore((state) => state.user);
 const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -252,6 +236,7 @@ const handleSubmit = useCallback(() => {
 ```
 
 **Rules:**
+
 - All React hooks must be inside controller hooks in `src/hooks/`, never in TSX files
 - No prop drilling beyond 2 levels
 - Use `useMemo` for expensive computations
@@ -261,15 +246,15 @@ const handleSubmit = useCallback(() => {
 
 ## 5. State Decision Matrix
 
-| Question                                      | Answer       | Use              |
-| --------------------------------------------- | ------------ | ---------------- |
-| Does it come from the backend API?            | Yes          | TanStack Query   |
-| Does it need to survive page navigation?      | Yes          | Zustand          |
-| Is it shared across multiple components?      | Yes          | Zustand or Context |
-| Is it local to one component tree?            | Yes          | React hooks      |
-| Is it a form value?                           | Yes          | React hooks      |
-| Is it derived from other state?               | Yes          | `useMemo`        |
-| Does it need to persist across sessions?      | Yes          | Zustand + persist |
+| Question                                 | Answer | Use                |
+| ---------------------------------------- | ------ | ------------------ |
+| Does it come from the backend API?       | Yes    | TanStack Query     |
+| Does it need to survive page navigation? | Yes    | Zustand            |
+| Is it shared across multiple components? | Yes    | Zustand or Context |
+| Is it local to one component tree?       | Yes    | React hooks        |
+| Is it a form value?                      | Yes    | React hooks        |
+| Is it derived from other state?          | Yes    | `useMemo`          |
+| Does it need to persist across sessions? | Yes    | Zustand + persist  |
 
 ---
 

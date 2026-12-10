@@ -30,6 +30,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     searchPlaceholder: 'Search by title, platform or status',
     previousEmpty: 'No previous jobs',
     previousEmptyDescription: 'Finished, failed and cancelled jobs will appear here.',
+    searchEmpty: 'No jobs match your search',
+    searchEmptyDescription: 'Try a different title, platform or status.',
     pageNumber: 'Page {page}',
   },
   gate: {

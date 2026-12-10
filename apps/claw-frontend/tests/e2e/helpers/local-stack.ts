@@ -11,6 +11,8 @@ import {
 import { AUTH_STORAGE_KEY } from '../../../src/constants/auth.constants';
 import { TOUR_STORAGE_KEY_PREFIX } from '../../../src/constants/tour.constants';
 
+import { signInAsWebApp } from './web-session';
+
 /**
  * Throw-away users, plans and roles on the LOCAL stack, made through the real API and removed
  * afterwards. Refuses any other target: these helpers write.
@@ -43,12 +45,13 @@ export function canRunOnStack(): boolean {
 
 export type Session = {
   accessToken: string;
-  refreshToken: string;
   user: { id: string };
+  /** What signs a browser in: the web app's refresh token is a cookie only the server can set. */
+  credentials: { email: string; password: string };
 };
 
 /** A throw-away account, with what its sign-in form needs. */
-export type CreatedUser = Session & { credentials: { email: string; password: string } };
+export type CreatedUser = Session;
 
 export type ApiAnswer = {
   status: number;
@@ -96,14 +99,13 @@ async function apiCall(
   };
 }
 
-function readSession(answer: ApiAnswer): Session {
-  const tokens = answer.data?.['tokens'] as
-    { accessToken: string; refreshToken: string } | undefined;
+function readSession(answer: ApiAnswer, credentials: Session['credentials']): Session {
+  const tokens = answer.data?.['tokens'] as { accessToken: string } | undefined;
   const user = answer.data?.['user'] as Session['user'] | undefined;
   if (tokens === undefined || user === undefined) {
     throw new Error(`login failed with status ${String(answer.status)}`);
   }
-  return { accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, user };
+  return { accessToken: tokens.accessToken, user, credentials };
 }
 
 function requireId(answer: ApiAnswer, what: string): string {
@@ -131,7 +133,7 @@ export async function openLocalStack(): Promise<LocalStack> {
       await new Promise((resolve) => setTimeout(resolve, (seconds + 1) * 1000));
       answer = await call(null, 'POST', '/auth/login', { email, password });
     }
-    return readSession(answer);
+    return readSession(answer, { email, password });
   };
   const admin = await login(process.env['ADMIN_EMAIL'] ?? '', process.env['ADMIN_PASSWORD'] ?? '');
   const tag = randomBytes(3).toString('hex');
@@ -254,13 +256,15 @@ export async function openSignedInContext(
   viewport: { width: number; height: number } = { width: 1280, height: 900 },
   device: Pick<BrowserContextOptions, 'hasTouch' | 'isMobile'> = {},
 ): Promise<BrowserContext> {
+  // Its own sign-in, so two contexts never share one refresh cookie.
+  const cookies = await signInAsWebApp(STACK_URL, session.credentials);
   return browser.newContext({
     ...device,
     baseURL: STACK_URL,
     ignoreHTTPSErrors: true,
     viewport,
     storageState: {
-      cookies: [],
+      cookies,
       origins: [
         {
           origin: new URL(STACK_URL).origin,
@@ -269,11 +273,10 @@ export async function openSignedInContext(
               name: AUTH_STORAGE_KEY,
               value: JSON.stringify({
                 state: {
-                  accessToken: session.accessToken,
-                  refreshToken: session.refreshToken,
                   user: session.user,
                   isAuthenticated: true,
                   persistent: true,
+                  signedInAt: Date.now(),
                 },
                 version: 0,
               }),

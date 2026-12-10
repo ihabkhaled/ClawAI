@@ -68,7 +68,9 @@ export class LiveSessionRepository {
       select: {
         status: true,
         failureCode: true,
-        lastCommitAt: true,
+        lastWorkAt: true,
+        workingSince: true,
+        leaseExpiresAt: true,
         startedAt: true,
         processedMediaSeconds: true,
       },
@@ -143,7 +145,8 @@ export class LiveSessionRepository {
     await this.prisma.liveViewerSession.update({
       where: { id: sessionId },
       // The billed media count belongs to the old run (summaries never switch; this is a backstop).
-      data: { mode, runId, pendingSeconds: 0, accruedMediaSeconds: 0 },
+      // Seconds still pending (billing could not settle them yet) stay owed by the session.
+      data: { mode, runId, accruedMediaSeconds: 0 },
     });
   }
 

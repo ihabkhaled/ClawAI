@@ -188,6 +188,135 @@ class EventTailTests(unittest.TestCase):
         self.assertEqual(self.tail.poll(), [])
 
 
+class AuthLogMirrorTests(unittest.TestCase):
+    """The watchdog reads a copy of auth.log from the collector directory, so a rotation can never blind it."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.source = os.path.join(self.dir.name, "auth.log")
+        self.out = os.path.join(self.dir.name, "out")
+        os.mkdir(self.out)
+        self.copy = os.path.join(self.out, "auth.log")
+        self.state = os.path.join(self.out, ".auth-state.json")
+        self.mirror = collector.AuthLogMirror(self.source, self.copy, self.state)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def write(self, text, path=None, mode="a"):
+        with open(path or self.source, mode, encoding="utf-8", newline="") as handle:
+            handle.write(text)
+
+    def copied(self, path=None):
+        with open(path or self.copy, encoding="utf-8", newline="") as handle:
+            return handle.read()
+
+    def test_first_run_starts_at_the_end_then_copies_new_lines(self):
+        self.write("old line\n")
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "")
+        self.write("sshd: new login\n")
+        self.mirror.poll()
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "sshd: new login\n")
+
+    def test_a_rotation_loses_nothing_and_later_lines_still_arrive(self):
+        self.write("old\n")
+        self.mirror.poll()
+        self.write("before rotation\n")
+        os.replace(self.source, self.source + ".1")
+        self.write("after rotation\n")
+        self.mirror.poll()
+        self.write("much later\n")
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "before rotation\nafter rotation\nmuch later\n")
+
+    def test_the_old_file_is_followed_while_the_new_one_is_still_empty(self):
+        self.write("old\n")
+        self.mirror.poll()
+        os.replace(self.source, self.source + ".1")
+        self.write("", mode="w")  # logrotate `create`: the syslog daemon has not reopened yet
+        self.write("written to the old file\n", path=self.source + ".1")
+        self.mirror.poll()
+        self.write("first line of the new file\n")
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "written to the old file\nfirst line of the new file\n")
+
+    def test_truncating_the_source_empties_the_copy_so_the_watchdog_sees_it(self):
+        self.write("old\n")
+        self.mirror.poll()
+        self.write("a login someone wants gone\n" * 5)
+        self.mirror.poll()
+        self.write("x\n", mode="w")
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "")  # one pass left empty: the reader must be able to see it shrink
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "x\n")
+
+    def test_a_partial_last_line_waits_for_its_newline(self):
+        self.write("old\n")
+        self.mirror.poll()
+        self.write("half a li")
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "")
+        self.write("ne\n")
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "half a line\n")
+
+    def test_a_line_longer_than_one_read_never_stalls_the_copy(self):
+        self.write("old\n")
+        self.mirror.poll()
+        self.write("y" * (collector.AUTH_READ_CHUNK_BYTES + 10) + "\nnext\n")
+        self.mirror.poll()
+        self.assertTrue(self.copied().endswith("y\nnext\n"))
+
+    def test_state_survives_a_restart_including_a_rotation_while_stopped(self):
+        self.write("old\n")
+        self.mirror.poll()
+        self.write("while stopped\n")
+        os.replace(self.source, self.source + ".1")
+        self.write("new file\n")
+        collector.AuthLogMirror(self.source, self.copy, self.state).poll()
+        collector.AuthLogMirror(self.source, self.copy, self.state).poll()
+        self.assertEqual(self.copied(), "while stopped\nnew file\n")
+
+    def test_the_copy_rotates_by_rename_keeping_one_old_file(self):
+        self.write("old\n")
+        self.mirror.poll()
+        with open(self.copy, "ab") as handle:
+            handle.write(b"z" * (collector.AUTH_MIRROR_MAX_BYTES + 1))
+        self.write("fresh\n")
+        self.mirror.poll()
+        self.assertEqual(self.copied(), "fresh\n")
+        self.assertTrue(os.path.exists(self.copy + ".1"))
+
+    def test_every_successful_pass_refreshes_the_copy_and_a_failed_one_does_not(self):
+        self.write("old\n")
+        self.mirror.poll()
+        os.utime(self.copy, (1000, 1000))
+        self.mirror.poll()
+        self.assertGreater(os.stat(self.copy).st_mtime, 1000)
+        os.utime(self.copy, (1000, 1000))
+        os.remove(self.source)
+        with self.assertRaises(OSError):
+            self.mirror.poll()
+        self.assertEqual(os.stat(self.copy).st_mtime, 1000)
+
+    @unittest.skipIf(os.name == "nt", "POSIX permissions")
+    def test_the_copy_has_the_readers_of_the_source_and_nobody_else(self):
+        self.write("old\n")
+        self.mirror.poll()
+        info = os.stat(self.copy)
+        self.assertEqual(info.st_mode & 0o777, 0o640)
+        self.assertEqual(info.st_gid, os.stat(self.source).st_gid)
+
+    def test_the_cycle_reports_a_missing_sign_in_log_as_a_failed_part(self):
+        tail = collector.EventTail(os.path.join(self.out, "none.log"), os.path.join(self.out, "s.json"))
+        errors = collector.run_cycle(self.out, tail, self.mirror)
+        self.assertIn("auth-log", errors)
+        self.assertFalse(os.path.exists(self.copy))
+
+
 class SubprocessSafetyTests(unittest.TestCase):
     def test_private_dir_check_accepts_only_root_owned_non_writable_dirs(self):
         import stat

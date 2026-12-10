@@ -9,6 +9,7 @@ import {
 import { FetchRenderHint } from '../../fetch/enums/fetch-render-hint.enum';
 import { ExtractionProfile } from '../../scrape/enums/extraction-profile.enum';
 import { CRAWL_MAX_PAGES_CEILING } from '../../../common/constants/crawl.constants';
+import { USER_LINK_MAX_URLS } from '../../../common/constants/user-link-read.constants';
 import {
   RESEARCH_EXCLUDE_URL_MAX_LENGTH,
   RESEARCH_EXPANSION_QUERY_MAX_LENGTH,
@@ -81,6 +82,12 @@ export const executeResearchSchema = z.object({
    * are transcribed (at the platform's cost). Absent = research transcribes nothing.
    */
   userMediaUrls: z.array(z.string().url().max(2048)).max(4).optional(),
+  /**
+   * Links the USER typed in their own message, filled by chat-service the same way. Each one,
+   * when also written in `intent`, is read even if robots.txt disallows it, under a per-site
+   * speed limit. Pages found by a crawl or a search never are (ADR-121 addendum 5).
+   */
+  userLinkUrls: z.array(z.string().url().max(2048)).max(USER_LINK_MAX_URLS).optional(),
   searchQuery: z.string().min(SEARCH_MIN_QUERY_LENGTH).max(500).optional(),
   /*
    * Research engine B1+B2 (2026-11-28). All optional and additive: a request

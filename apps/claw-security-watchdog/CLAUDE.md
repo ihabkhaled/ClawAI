@@ -168,11 +168,15 @@ in `src/catalog/` (a test fails without it), then regenerate the document:
   a rename-style rotation is followed (the old file is read until the new one has content) and a file missing at start is read when it
   appears. Never go back to `fs.watch` on the file: it stays on the renamed one.
 - It reads 256 KiB at a time and cuts a line at 64 KiB. Never read "everything new" into one buffer or string.
-- Production mounts `auth.log` as a single file, so after the host rotates it the watchdog reads the old file until the container
-  is recreated or restarted (a deploy does that only when the watchdog is in the rollout). No code here can see the new file. Never
-  widen the mount to all of `/var/log`: other logs there can hold secrets.
+- Production reads `auth.log` as the host collector's copy (`/host-collector/auth.log`). Never mount the file itself (a single-file
+  mount keeps the old file after logrotate, so sign-ins stop being seen) and never all of `/var/log` (other logs there hold
+  secrets). A file in `WATCHDOG_HOST_COLLECTOR_DIR` older than 120 s is stale: the watcher goes idle `host-collector-stale`.
 - A configured log path that is a directory (Docker makes one for a missing mount source) or unreadable, or a missing auth log, makes
   the `log` watcher idle, not active.
+- Redis monitoring: the `redis` compose service declares the `watchdog_monitor` user on every start (no `aclfile`). Its grant, the
+  one in `infra/watchdog-db-provision/provision.sh` and the commands the reader sends must stay equal; tests compare them.
+- A new attack signature needs an attack case and its near-misses (`detectors/__tests__/signature-gaps.spec.ts`, `src/__corpus__/`),
+  bounded repetitions, and a hostile unit in the timing test.
 
 ## Triage, dashboard, address profile, self-test
 

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ChatPanelDropzone } from '@/components/chat/chat-panel-dropzone';
 import { ChatThreadActionRail } from '@/components/chat/chat-thread-action-rail';
 import { ChatThreadHeaderMenu } from '@/components/chat/chat-thread-header-menu';
+import { ChatThreadRoutingMeta } from '@/components/chat/chat-thread-routing-meta';
 import { ContextSaveProposalHost } from '@/components/chat/context-save-proposal-host';
 import { EditableTitle } from '@/components/chat/editable-title';
 import { InThreadComparePanel } from '@/components/chat/in-thread-compare-panel';
@@ -93,14 +94,10 @@ export function ChatThreadShell(props: ChatThreadShellProps): React.ReactElement
           <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2">
             <EditableTitle title={props.title} editableTitle={props.editableTitle} />
             {props.thread ? (
-              <p className="text-muted-foreground min-w-0 truncate text-[11px] leading-tight sm:max-w-[40%]">
-                {props.thread.routingMode}
-                {/* Only show the last-model meta on sm+ — on mobile the title
-                  truncation already eats most of the row width. */}
-                {props.thread.lastModel ? (
-                  <span className="hidden sm:inline">{` · ${props.thread.lastModel}`}</span>
-                ) : null}
-              </p>
+              <ChatThreadRoutingMeta
+                routingMode={props.thread.routingMode}
+                lastModel={props.thread.lastModel}
+              />
             ) : null}
           </div>
 

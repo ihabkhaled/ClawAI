@@ -40,9 +40,10 @@ import { HighlightSpendManager } from './highlight-spend.manager';
  *
  * Why a replay can never charge twice: auth reuses only an OPEN hold, so after a finalize a second
  * reserve with the same requestId takes a new one. The ledger row (unique `idempotencyKey`) is
- * therefore read first and written BEFORE the finalize. A crash between the two leaves the hold open:
- * a replay settles that same hold, and otherwise auth releases it (under-charged, never twice). After
- * a release nothing is in the ledger, so the replay charges once.
+ * therefore read first and written BEFORE the finalize, together with an owed-charge row. A crash
+ * between the two leaves the hold open: a replay settles that same hold, and otherwise the owed
+ * charge collector collects it, also after auth released it. After a release with nothing in the
+ * ledger, the replay charges once.
  */
 @Injectable()
 export class HighlightFixedChargeManager {
@@ -183,10 +184,11 @@ export class HighlightFixedChargeManager {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);
     }
     if (recorded.reservationId !== null && recorded.microUsd > 0n) {
-      await this.holds.settleReplayed(
+      const confirmed = await this.holds.settleReplayed(
         highlightHoldHandle(recorded.reservationId),
         recorded.microUsd,
       );
+      if (confirmed) await this.collected(recorded.idempotencyKey);
     }
   }
 
@@ -233,8 +235,17 @@ export class HighlightFixedChargeManager {
       if (committed === HighlightFixedCommitKind.LEASE_LOST) throw new HighlightLeaseLostError();
       return { kind: HighlightChargeOutcomeKind.COMPLETED, value, chargedMicroUsd: 0n };
     }
-    await this.holds.settle(hold, charged);
+    if (await this.holds.settle(hold, charged)) await this.collected(charge.idempotencyKey);
     return { kind: HighlightChargeOutcomeKind.COMPLETED, value, chargedMicroUsd: charged };
+  }
+
+  /** Closes the owed row. A failed write is harmless: the collector finds the debit and closes it. */
+  private async collected(chargeKey: string): Promise<void> {
+    try {
+      await this.repository.markCollected(chargeKey);
+    } catch {
+      this.logger.warn(`owed charge not closed, the collector will chargeKey=${chargeKey}`);
+    }
   }
 
   /**

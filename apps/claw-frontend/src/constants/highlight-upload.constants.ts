@@ -26,6 +26,13 @@ export const HIGHLIGHT_UPLOAD_REFRESH_EARLY_MS = 60_000;
 export const HIGHLIGHT_UPLOAD_REFRESH_MIN_MS = 5000;
 /** Failures of one chunk before the whole upload stops with a Retry button. */
 export const HIGHLIGHT_UPLOAD_CHUNK_RETRIES = 4;
+/**
+ * A server restart answers nothing, or 502/503/504, for longer than those few tries last. Those are
+ * asked again for a few minutes: never past this many tries, nor past this long.
+ */
+export const HIGHLIGHT_UPLOAD_OUTAGE_STATUSES: ReadonlySet<number> = new Set([0, 502, 503, 504]);
+export const HIGHLIGHT_UPLOAD_OUTAGE_TRIES = 40;
+export const HIGHLIGHT_UPLOAD_OUTAGE_BUDGET_MS = 5 * 60_000;
 
 /**
  * `localStorage`: what a reload or a reopened browser needs to continue an upload (ADR-254): its id,

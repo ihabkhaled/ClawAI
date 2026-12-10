@@ -32,6 +32,9 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     previousEmpty: 'Keine früheren Aufträge',
     previousEmptyDescription:
       'Abgeschlossene, fehlgeschlagene und abgebrochene Aufträge erscheinen hier.',
+    searchEmpty: 'Keine Aufträge passen zu deiner Suche',
+    searchEmptyDescription:
+      'Versuche einen anderen Titel, eine andere Plattform oder einen anderen Status.',
     pageNumber: 'Seite {page}',
   },
   gate: {

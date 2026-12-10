@@ -1,6 +1,7 @@
 import { type Mock, vi } from 'vitest';
 import { CRAWL_GLOBAL_WORKER_CAP } from '../../../../common/constants/crawl.constants';
 import { SiteCrawlManager } from '../site-crawl.manager';
+import { FetchPurpose } from '../../../fetch/enums/fetch-purpose.enum';
 import type { ResearchProgressPublisher } from '../research-progress-publisher.service';
 import type { FetchService } from '../../../fetch/services/fetch.service';
 import type { FetchResult } from '../../../fetch/types/fetch.types';
@@ -81,6 +82,39 @@ describe('SiteCrawlManager', () => {
     expect(items[0]?.source).toBe('fetch');
     expect(toolsUsed).toContain('web_fetch');
     expect(toolsUsed).not.toContain('web_fetch:site_crawl');
+  });
+
+  it('reads only the start page as a user link, never the pages the crawl discovers', async () => {
+    fetchPage.mockImplementation((_userId: string, { url }: { url: string }) => {
+      if (url === 'https://example.com/') {
+        return Promise.resolve(buildFetchResult({ links: ['https://example.com/about'] }));
+      }
+      return url === 'https://example.com/about'
+        ? Promise.resolve(buildFetchResult({ url, finalUrl: url }))
+        : Promise.reject(new Error('404'));
+    });
+
+    await manager.crawl(
+      'u1',
+      'https://example.com/',
+      trace,
+      toolsUsed,
+      warnings,
+      undefined,
+      undefined,
+      'read https://example.com/ and about',
+      undefined,
+      undefined,
+      FetchPurpose.USER_LINK,
+    );
+
+    const purposes = fetchPage.mock.calls.map((call) => [
+      (call[1] as { url: string }).url,
+      call[2] ?? FetchPurpose.PAGE,
+    ]);
+    expect(purposes).toContainEqual(['https://example.com/', FetchPurpose.USER_LINK]);
+    expect(purposes).toContainEqual(['https://example.com/about', FetchPurpose.PAGE]);
+    expect(purposes.filter(([, purpose]) => purpose === FetchPurpose.USER_LINK)).toHaveLength(1);
   });
 
   it('discovers pages from a sitemap declared in robots.txt', async () => {

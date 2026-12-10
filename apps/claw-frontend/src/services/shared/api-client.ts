@@ -137,6 +137,9 @@ export const apiClient = {
         ...(body instanceof FormData ? { headers: MULTIPART_FORM_HEADERS } : {}),
         // A caller's own headers (an idempotency key). Only JSON bodies pass them today.
         ...(options?.headers === undefined ? {} : { headers: options.headers }),
+        ...(options?.withCredentials === undefined
+          ? {}
+          : { withCredentials: options.withCredentials }),
       });
       return { data: response.data, status: response.status };
     } catch (error) {

@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { ResearchWorkflow } from '../../enums/research-workflow.enum';
 import { fetchPageViaResearch, runResearch } from '../research-client.utility';
 import { httpRequest } from '../http-client.utility';
+import { userTypedLinkUrls } from '../user-link-url.utility';
 
 vi.mock('../http-client.utility', () => ({
   httpRequest: vi.fn(),
@@ -264,5 +265,46 @@ describe('runResearch: media the user typed (ADR-251)', () => {
     await runResearch('http://localhost:4016', { ...request, userMediaUrls: [] });
 
     expect(mockedHttpRequest.mock.calls[0]?.[0].body).not.toHaveProperty('userMediaUrls');
+  });
+});
+
+describe('runResearch: links the user typed (ADR-121 addendum 5)', () => {
+  beforeEach(() => {
+    mockedHttpRequest.mockReset();
+    mockedHttpRequest.mockResolvedValue({ ok: true, status: 200, data: { id: 'run-l' } } as never);
+  });
+
+  const request = {
+    userToken: 'token',
+    userId: 'u1',
+    intent: 'read https://example.com/post',
+    workflow: ResearchWorkflow.SITE_CRAWL,
+  };
+
+  it('names them, so research-service reads them under its per-site limit', async () => {
+    await runResearch('http://localhost:4016', {
+      ...request,
+      userLinkUrls: userTypedLinkUrls(request.intent),
+    });
+
+    expect(mockedHttpRequest.mock.calls[0]?.[0].body).toMatchObject({
+      userLinkUrls: ['https://example.com/post'],
+    });
+  });
+
+  it('sends no field when the message has no link', async () => {
+    await runResearch('http://localhost:4016', {
+      ...request,
+      userLinkUrls: userTypedLinkUrls('what is new today?'),
+    });
+
+    expect(mockedHttpRequest.mock.calls[0]?.[0].body).not.toHaveProperty('userLinkUrls');
+  });
+
+  it('never names more links than research-service accepts, nor an overlong one', () => {
+    const many = Array.from({ length: 9 }, (_, n) => `https://example.com/${String(n)}`);
+
+    expect(userTypedLinkUrls(many.join(' '))).toEqual(many.slice(0, 6));
+    expect(userTypedLinkUrls(`https://example.com/${'a'.repeat(2100)}`)).toEqual([]);
   });
 });

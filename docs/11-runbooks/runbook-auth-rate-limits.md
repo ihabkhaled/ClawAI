@@ -20,6 +20,8 @@ Decision: [ADR-147](../13-adr/adr-147-auth-route-rate-limits.md)
 3. A 503 with `AUTH_RATE_LIMITER_UNAVAILABLE` is the limiter itself failing: see "Redis down" below.
 4. A 429 with **no** `code` in the body and no service log line came from nginx
    (`auth_routes` zone, 60 POST/min per IP, or `agent_api` on `/api/v1/agent`, 300/min per IP). `docker logs claw-nginx | grep "limiting requests"`.
+5. The web app spends one `POST /auth/web-session/refresh` per page load (ADR-279; 120/min per IP in auth-service,
+   inside nginx's 60/min). Many people behind one address can reach it; a 429 keeps them signed in and the page retries.
 
 ## Raise a limit
 

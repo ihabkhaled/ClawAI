@@ -7,6 +7,7 @@ import {
   HighlightSpendKind,
   type HighlightSpendReservation,
   type HighlightUsageCharge,
+  LiveOwedOutcome,
   Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
@@ -21,6 +22,7 @@ import type {
   HighlightSpendRequest,
 } from '../types/highlight-billing.types';
 import type { HighlightHoldKey } from '../types/highlight-wallet.types';
+import { highlightOwedCharge } from '../utilities/highlight-owed-charge.utility';
 
 /**
  * `highlight_spend_reservations`, `highlight_usage_charges` and the job's charged counter. Every
@@ -39,6 +41,14 @@ export class HighlightSpendRepository {
   findActiveReservation(reservationKey: string): Promise<HighlightSpendReservation | null> {
     return this.prisma.highlightSpendReservation.findUnique({
       where: { activeKey: reservationKey },
+    });
+  }
+
+  /** auth confirmed the money of a fixed charge: nothing is left to collect. */
+  async markCollected(chargeKey: string): Promise<void> {
+    await this.prisma.liveOwedCharge.updateMany({
+      where: { chargeKey, settledAt: null },
+      data: { settledAt: new Date(), outcome: LiveOwedOutcome.COLLECTED },
     });
   }
 
@@ -132,7 +142,8 @@ export class HighlightSpendRepository {
   }
 
   /**
-   * Writes the fixed charge, closes its reservation and counts it, in one transaction. A holder
+   * Writes the fixed charge and its owed-charge row, closes its reservation and counts it, in one
+   * transaction. A holder
    * whose lease moved on, or whose reservation recovery already closed, writes nothing (LEASE_LOST).
    * A ledger key that already exists rejects with the unique violation and rolls everything back.
    */
@@ -151,6 +162,9 @@ export class HighlightSpendRepository {
       }
       await tx.highlightUsageCharge.create({ data: entry });
       await this.addCharged(tx, entry.jobId, entry.microUsd);
+      if (entry.reservationId !== null && entry.microUsd > 0n) {
+        await tx.liveOwedCharge.create({ data: highlightOwedCharge(entry, entry.reservationId) });
+      }
       return HighlightFixedCommitKind.COMMITTED;
     });
   }

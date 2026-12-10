@@ -62,7 +62,12 @@ export function WatchdogTableSection({
       />
     );
   } else {
-    body = <div aria-busy={view.isFetching}>{children}</div>;
+    // A wide table scrolls here; without this the last column is cut off on a narrow window.
+    body = (
+      <div aria-busy={view.isFetching} className="overflow-x-auto">
+        {children}
+      </div>
+    );
   }
   return (
     <div className="flex flex-col gap-3" data-testid={`watchdog-table-${view.kind}`}>

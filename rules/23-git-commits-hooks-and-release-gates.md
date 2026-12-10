@@ -92,6 +92,10 @@ network for `npm audit`, prints a loud SKIPPED warning and the push continues: C
 the same scans, and a skipped check is never reported as passed. A receipt cannot
 skip this step; it proves a tree, while a secret or an advisory is judged at push time.
 
+Two workflows are advisory and never block Release: `research-quality-benchmark.yml` (path-filtered, offline
+research quality thresholds) and `uptime-check.yml` (every 10 minutes from GitHub, so a dead server still raises
+an alarm; no commit can run it).
+
 ## Gate matrix by change type
 
 | Change type                                                                         | pre-commit                                                                  | pre-push                                                                                                       | CI (`ci.yml` + `ai-native-os`)                                                                                          | By hand                                                                       |

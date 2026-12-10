@@ -107,8 +107,8 @@ RUN ffmpeg -hide_banner -encoders 2>/dev/null | awk '{ print $2 }' >/tmp/ffmpeg-
   && rm -f /tmp/ffmpeg-encoders /tmp/ffmpeg-filters
 # yt-dlp: server pull for every platform except Twitch's native path (ADR-221, 2026-11-23). A pinned
 # standalone build, checksum-verified; Node (already here) is its JavaScript runtime. Bump both ARGs together.
-ARG YTDLP_VERSION=2026.10.26
-ARG YTDLP_SHA256=767ba9dce7052aa196f8b12652f433d76de128ba168966fa84b6394d5e6c6795
+ARG YTDLP_VERSION=2026.12.06
+ARG YTDLP_SHA256=babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046
 ADD https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}/yt-dlp_linux /usr/local/bin/yt-dlp
 RUN echo "${YTDLP_SHA256}  /usr/local/bin/yt-dlp" | sha256sum -c -   && chmod 0755 /usr/local/bin/yt-dlp && yt-dlp --version >/dev/null
 # The word-timing model (ADR-247): wav2vec2-base-960h, int8 ONNX, Apache-2.0 (Meta AI; ONNX export by

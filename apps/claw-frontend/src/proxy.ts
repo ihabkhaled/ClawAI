@@ -15,6 +15,7 @@ import {
 } from '@/lib/security/content-security-policy';
 import {
   isSupportedLocale,
+  isValidLocale,
   localisePath,
   parseLocaleFromPathname,
   stripLocaleFromPathname,
@@ -56,8 +57,13 @@ export function proxy(request: NextRequest): NextResponse {
     (request.method === 'GET' || request.method === 'HEAD')
   ) {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = localisePath(pathname, DEFAULT_LOCALE);
-    return NextResponse.redirect(redirectUrl, 308);
+    const preferred = request.cookies.get(LOCALE_PREFERENCE_COOKIE)?.value;
+    redirectUrl.pathname = localisePath(
+      pathname,
+      isValidLocale(preferred) ? preferred : DEFAULT_LOCALE,
+    );
+    // 307, not 308: the target follows the reader's language, so a browser must not keep it.
+    return NextResponse.redirect(redirectUrl, 307);
   }
 
   const applicationPath = locale === null ? pathname : stripLocaleFromPathname(pathname);
@@ -121,11 +127,10 @@ export function proxy(request: NextRequest): NextResponse {
   }
 
   // Portal routes: rely on the client-side auth guard rather than gating
-  // here — Zustand + localStorage state isn't available during SSR/edge
-  // middleware, so a missing `claw-auth-token` marker cookie does not by
-  // itself mean the visitor is unauthenticated (see Phase D for the planned
-  // httpOnly-cookie-based session migration that will make this check
-  // authoritative).
+  // here. The refresh cookie is scoped to the auth service's refresh routes
+  // (ADR-279), so a page request never carries it, and a missing
+  // `claw-auth-token` marker cookie does not by itself mean the visitor is
+  // unauthenticated.
   return response;
 }
 

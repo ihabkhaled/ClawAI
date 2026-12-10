@@ -11,7 +11,11 @@ import type { RouterModelRowProps } from '@/types/router-model-components.types'
 import { codeLabel, routerProviderName } from '@/utilities/code-label.utility';
 import { formatMilliseconds } from '@/utilities/format-duration.utility';
 
-export function RouterModelRow({ row, onSelect }: RouterModelRowProps): ReactElement {
+export function RouterModelRow({
+  row,
+  onSelect,
+  providerName = routerProviderName,
+}: RouterModelRowProps): ReactElement {
   const { t, locale } = useTranslation();
   return (
     <tr
@@ -31,7 +35,7 @@ export function RouterModelRow({ row, onSelect }: RouterModelRowProps): ReactEle
         data-label={t('routing.models.columnProvider')}
         className="touch:before:text-muted-foreground touch:flex touch:justify-between touch:gap-3 touch:before:text-xs touch:before:content-[attr(data-label)] px-3 py-2 text-sm"
       >
-        <bdi>{routerProviderName(row.provider)}</bdi>
+        <bdi>{providerName(row.provider)}</bdi>
       </td>
       <td
         data-label={t('routing.models.columnLifecycle')}

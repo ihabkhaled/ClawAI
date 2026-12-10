@@ -105,7 +105,7 @@ describe('ChainOrphanRunRecoveryManager', () => {
     expect(result).toBe(2);
     expect(markOrphanedRunsAsFailed).toHaveBeenCalledWith(
       new Date(now.getTime() - CHAIN_ORPHAN_RUN_MAX_AGE_MS),
-      expect.stringContaining('Orphaned chain run recovered'),
+      expect.stringContaining('interrupted'),
     );
   });
 

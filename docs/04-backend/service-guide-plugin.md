@@ -376,6 +376,47 @@ Import fixes (QA round on v1.215.2): a zip entry that carries a unix symlink mod
 
 Tables (migration `20261015130000_plugins_import`): `plugin_import_drafts`, `imported_plugins` (unique per `user_id` + `name_key`), `imported_plugin_files` (cascade), `plugin_import_audit`. `user.deleted` removes all four. Supported formats for users: [plugin-import-supported-formats](../02-business-product/plugin-import-supported-formats.md).
 
+## OAuth sign-in (2026-12-10)
+
+For an installed plugin whose manifest says `OAUTH2_PKCE`, or a user's own server registered with it. Public client with
+PKCE S256 only: no client secret, no dynamic client registration, no metadata discovery. The provider must allow the
+redirect URI `https://<CLAW_HOSTNAME>/api/v1/plugins/oauth/callback`.
+
+| Method and path                                 | Permission                   | Response                                                    |
+| ----------------------------------------------- | ---------------------------- | ----------------------------------------------------------- |
+| `POST /api/v1/plugins/installs/:id/oauth/start` | `PLUGINS_INSTALL`            | `{authorizeUrl, expiresAt}` plus the browser-binding cookie |
+| `POST /api/v1/plugins/servers/:id/oauth/start`  | `PLUGINS_MANAGE_OWN_SERVERS` | the same                                                    |
+| `GET /api/v1/plugins/oauth/callback`            | none (state and cookie)      | `302` to the frontend                                       |
+
+- The browser must send the start request with credentials, so the HttpOnly cookie is stored. A callback without it is
+  refused: this stops someone linking their own account into another user's plugin with a copied URL.
+- A state is single use, lasts 10 minutes, one per target, and only its hash is stored. The PKCE verifier is sealed.
+- Redirects: `/plugins/<slug>?connected=1`, `/plugins/servers?connected=1&server=<id>`, the same pages with
+  `connected=0&reason=denied|failed`, and `/plugins?connected=0&reason=expired`.
+- Errors on start: `PLUGIN_OAUTH_NOT_SUPPORTED` (the target does not use OAuth), `PLUGIN_OAUTH_NOT_CONFIGURED` (no client
+  id), and the usual `404` for another user's id.
+- Tokens are sealed in the existing credential tables (refresh token under its own AAD). A token is refreshed 60 s before
+  it expires, once at a time across replicas. `invalid_grant` deletes the credential and the user signs in again.
+  Disconnect is the existing `DELETE .../credential`.
+- Register an own server with `{authKind: "OAUTH2_PKCE", oauth: {authorizeUrl, tokenUrl, clientId, scopes}}` and no
+  `credential`. It is stored with no tools, in review. After sign-in the tools are read; the owner then calls
+  `approve-changes`.
+- A curated entry publishes with OAuth only when its manifest has `auth.oauth.clientId`; the probe then uses
+  `probeCredential` as a bearer token. A health check carries no user token, so such an entry can read as down.
+
+## Events (2026-12-10)
+
+Published on `claw.events`, best effort (a bus failure never fails the request): `plugin.installed`,
+`plugin.uninstalled`, `plugin.invoked` (once per audit row), `plugin.server.registered`, `plugin.server.needs_review`.
+Each carries `eventId`, `occurredAt`, ids, names, codes and counts; never arguments, results or credentials. Payloads:
+`modules/events/types/plugin-events.types.ts`. No service consumes them yet.
+
+## Retention (2026-12-10)
+
+`modules/retention` runs 60 s after boot and then every 6 hours. It deletes invocation rows and consent requests older
+than `invocations.retentionDays` (default 90), and expired OAuth states, in batches of 1000 (at most 100 batches per
+table per run).
+
 ## Account deletion
 
 The service subscribes to `user.deleted` (queue prefix `claw.plugins`) and deletes the user's credentials, consents,
@@ -392,7 +433,9 @@ the arguments or the result). Batch 3 adds (migration `20261014180000_mcp_server
 `mcp_servers` (unique `(owner_user_id, url)`, the circuit-breaker columns), `mcp_server_tools` (the approved snapshot, with
 `risk_level` default WRITE and `consent_granted`), `mcp_server_credentials` (one per server, ciphertext only), and on
 `plugin_invocations` the columns `server_id` and `call_id` (unique with `user_id`) and nullable `install_id` / `plugin_id`.
-The in-chat consent card adds (migration `20261015110000_plugins_consent_card`, additive and idempotent) `plugin_consent_requests` (unique `(user_id, call_id)`; redacted preview, argument hash, status, choice, deadline), `plugin_chat_consents` (unique `(user_id, conversation_id, target_key, tool_name)`) and `plugin_tool_consents.confirmed_destructive`. OAuth state and host rules arrive later.
+The in-chat consent card adds (migration `20261015110000_plugins_consent_card`, additive and idempotent) `plugin_consent_requests` (unique `(user_id, call_id)`; redacted preview, argument hash, status, choice, deadline), `plugin_chat_consents` (unique `(user_id, conversation_id, target_key, tool_name)`) and `plugin_tool_consents.confirmed_destructive`. OAuth and retention add (migration
+`20261210120000_plugins_oauth_and_retention`, additive) `plugin_oauth_states`, `refresh_ciphertext` / `expires_at` /
+`refresh_locked_until` on both credential tables, `mcp_servers.oauth_config` and two indexes for the retention job.
 
 - The three first-party manifests live in `src/modules/seeding/constants/manifests/` (typed TypeScript, validated
   by the schema at seed time) and are upserted on every boot by slug and version. A new entry is created

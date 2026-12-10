@@ -62,7 +62,8 @@ export function ConnectorProviderCombobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
-          aria-label={triggerLabel}
+          // aria-label replaces the visible <label>, so it must carry both.
+          aria-label={`${t('connectors.provider')}: ${triggerLabel}`}
           disabled={disabled}
           className="w-full justify-between gap-2 font-normal"
         >

@@ -166,6 +166,9 @@ Mechanical, multi-step automation runs against connectors, driven by a step DSL.
    (20 s) and then answer `RUNNING`. Do not make them await the whole chain again, and do not raise
    timeouts instead. The orphan sweep judges the heartbeat (`updatedAt`), never `startedAt`. A resume
    claims the run with `claimFailedRunForResume` before any write.
+5. A step that may already have been sent is never sent again (2026-12-11): `resume` refuses when its next step is
+   still `RUNNING` or carries `CHAIN_STEP_INTERRUPTED_MESSAGE` (set by the orphan sweep). After `executeWriteAction`
+   returns, nothing may turn a failed bookkeeping write into a `FAILED` step.
 
 ## Webhooks & Event Fabric (Phases 03, 14)
 

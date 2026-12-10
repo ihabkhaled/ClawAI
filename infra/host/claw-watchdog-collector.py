@@ -9,10 +9,12 @@ are blind (reason host-collector-missing).
 Contract: .clawai-lab/watchdog-v2/CONTRACT.md, docs/08-runtime-devops/watchdog-host-collector.md.
   docker.json  network.json  fail2ban.json  host.json   atomic (tmp + rename), every file has collectedAt + collectorVersion
   fail2ban-events.jsonl                                  append-only, one ban/unban per line, rotated at 10 MB (one old file)
+  auth.log                                               new lines of the host sign-in log, 0640 with the source's group,
+                                                         rotated at 10 MB; its mtime is refreshed on every good pass
   collector.json                                         which part failed last cycle (for humans; consumers may ignore it)
 
 Read-only toward everything it observes: it only runs `docker ps/inspect`, `ss`, `fail2ban-client status`, `df`,
-`systemctl --failed`, `who`, and reads /proc, /var/log/fail2ban.log and the apt update notice. Every subprocess runs by absolute path with a fixed environment, and docker gets a verified
+`systemctl --failed`, `who`, and reads /proc, /var/log/fail2ban.log, /var/log/auth.log and the apt update notice. Every subprocess runs by absolute path with a fixed environment, and docker gets a verified
 root-owned 0700 DOCKER_CONFIG (collector-error.json is written if that check fails). It never bans, unbans,
 starts or stops anything. A part that fails is NOT written (the old file ages and the watcher reports it stale, which is
 honest) and the reason goes to the journal and collector.json. Standard library only (python3 is on the host).
@@ -35,9 +37,14 @@ import sys
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-COLLECTOR_VERSION = "1.0.0"
+COLLECTOR_VERSION = "1.1.0"
 DEFAULT_OUT_DIR = "/var/lib/claw-watchdog-host"
 DEFAULT_F2B_LOG = "/var/log/fail2ban.log"
+DEFAULT_AUTH_LOG = "/var/log/auth.log"
+AUTH_COPY_NAME = "auth.log"
+AUTH_MIRROR_MAX_BYTES = 10 * 1024 * 1024
+AUTH_READ_CHUNK_BYTES = 1024 * 1024
+AUTH_MAX_BYTES_PER_PASS = 16 * 1024 * 1024
 INTERVAL_SECONDS = 15
 EVENTS_MAX_BYTES = 10 * 1024 * 1024
 COMMAND_TIMEOUT_SECONDS = 10
@@ -567,10 +574,132 @@ def append_events(path: str, events: List[Dict[str, Any]]) -> None:
     os.chmod(path, 0o644)
 
 
+# --------------------------------------------------------------------------- sign-in log copy
+
+
+class AuthLogMirror:
+    """Copies new lines of the host sign-in log into the collector directory.
+
+    The container used to mount /var/log/auth.log itself. A single-file mount follows the file, not the name, so after
+    logrotate the watchdog read the old file for as long as the container lived. It mounts this directory, where every
+    new file is visible. Only this one log is copied (never all of /var/log), and the copy has the same readers as the
+    source: root and the source's group (adm), mode 0640.
+
+    A pass that cannot read the source raises and leaves the copy's mtime alone; the watchdog calls an old copy stale.
+    """
+
+    def __init__(self, source_path: str, copy_path: str, state_path: str) -> None:
+        self.source_path = source_path
+        self.copy_path = copy_path
+        self.state_path = state_path
+        self.inode: Optional[int] = None
+        self.offset = 0
+        self.loaded = False
+
+    def load_state(self) -> None:
+        self.loaded = True
+        try:
+            state = json.loads(read_text(self.state_path))
+            self.inode, self.offset = int(state["inode"]), int(state["offset"])
+        except (OSError, ValueError, KeyError, TypeError):
+            self.inode = None  # first run: start at the END of the log, no backfill
+
+    def save_state(self) -> None:
+        tmp = self.state_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as handle:
+            json.dump({"inode": self.inode, "offset": self.offset}, handle)
+        os.replace(tmp, self.state_path)
+
+    def _open_copy(self, group: int, extra_flags: int = 0) -> int:
+        flags = os.O_WRONLY | os.O_APPEND | os.O_CREAT | extra_flags
+        flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        descriptor = os.open(self.copy_path, flags, 0o640)
+        try:
+            if hasattr(os, "fchown"):
+                try:
+                    # Needs no capability: the unit has the group in SupplementaryGroups. Without it the copy stays
+                    # root-only and the watchdog says it cannot read it.
+                    os.fchown(descriptor, -1, group)
+                except PermissionError as error:
+                    sys.stderr.write("auth-log: cannot give the copy to group %d: %s\n" % (group, error))
+                os.fchmod(descriptor, 0o640)
+        except OSError:
+            os.close(descriptor)
+            raise
+        return descriptor
+
+    def _append(self, data: bytes, group: int) -> None:
+        try:
+            if os.stat(self.copy_path).st_size > AUTH_MIRROR_MAX_BYTES:
+                os.replace(self.copy_path, self.copy_path + ".1")
+        except FileNotFoundError:
+            pass
+        descriptor = self._open_copy(group)
+        try:
+            view = memoryview(data)
+            while view:
+                view = view[os.write(descriptor, view):]
+        finally:
+            os.close(descriptor)
+
+    def _copy_from(self, path: str, group: int) -> None:
+        """Appends what is new in `path`, whole lines only, at most AUTH_MAX_BYTES_PER_PASS."""
+        copied = 0
+        with open(path, "rb") as source:
+            while copied < AUTH_MAX_BYTES_PER_PASS:
+                source.seek(self.offset)
+                chunk = source.read(AUTH_READ_CHUNK_BYTES)
+                end = chunk.rfind(b"\n")
+                if end >= 0:
+                    data = chunk[: end + 1]
+                elif len(chunk) == AUTH_READ_CHUNK_BYTES:
+                    data = chunk  # one line longer than a whole read: pass it on in pieces, never stall
+                else:
+                    return  # nothing new, or a last line still being written
+                self._append(data, group)
+                self.offset += len(data)
+                copied += len(data)
+
+    def _mark_fresh(self, group: int) -> None:
+        os.close(self._open_copy(group))
+        os.utime(self.copy_path)
+
+    def poll(self) -> None:
+        if not self.loaded:
+            self.load_state()
+        info = os.stat(self.source_path)
+        if self.inode is None:
+            self.inode, self.offset = info.st_ino, info.st_size
+        elif info.st_ino != self.inode:
+            # Rotated: finish the old file (now .1) first, then read the new one from its start.
+            rotated = self.source_path + ".1"
+            try:
+                if os.stat(rotated).st_ino == self.inode:
+                    self._copy_from(rotated, info.st_gid)
+            except FileNotFoundError:
+                pass
+            if info.st_size == 0:
+                # The syslog daemon may still be writing to the old file: stay on it until the new one has a line.
+                self._mark_fresh(info.st_gid)
+                self.save_state()
+                return
+            self.inode, self.offset = info.st_ino, 0
+        elif info.st_size < self.offset:
+            # Emptied in place. Empty the copy too and write nothing this pass, so the watchdog sees it shrink and its
+            # tamper check fires; the new content follows on the next pass.
+            os.close(self._open_copy(info.st_gid, os.O_TRUNC))
+            self.offset = 0
+            self.save_state()
+            return
+        self._copy_from(self.source_path, info.st_gid)
+        self._mark_fresh(info.st_gid)
+        self.save_state()
+
+
 # --------------------------------------------------------------------------- cycle
 
 
-def run_cycle(out_dir: str, tail: EventTail) -> Dict[str, str]:
+def run_cycle(out_dir: str, tail: EventTail, auth: Optional[AuthLogMirror] = None) -> Dict[str, str]:
     """One collection pass. Returns {part: error} for every part that failed (those files are left to age)."""
     errors: Dict[str, str] = {}
 
@@ -597,6 +726,9 @@ def run_cycle(out_dir: str, tail: EventTail) -> Dict[str, str]:
         containers = collect_docker()
         write_json_atomic(out_dir, "docker.json", {"containers": public_containers(containers)})
 
+    # First: it is the quickest part, and a hung docker command must not hold sign-ins back.
+    if auth is not None:
+        part("auth-log", auth.poll)
     part("docker", docker_part)
     part("network", lambda: write_json_atomic(out_dir, "network.json", collect_network(containers)))
     part("fail2ban", lambda: write_json_atomic(out_dir, "fail2ban.json", collect_fail2ban()))
@@ -610,6 +742,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="ClawAI watchdog host collector (read-only toward the host)")
     parser.add_argument("--out-dir", default=os.environ.get("CLAW_WATCHDOG_HOST_DIR", DEFAULT_OUT_DIR))
     parser.add_argument("--fail2ban-log", default=DEFAULT_F2B_LOG)
+    parser.add_argument("--auth-log", default=DEFAULT_AUTH_LOG)
     parser.add_argument("--interval", type=int, default=INTERVAL_SECONDS)
     parser.add_argument("--once", action="store_true", help="collect one snapshot and exit (install check)")
     args = parser.parse_args(argv)
@@ -617,12 +750,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     os.makedirs(args.out_dir, mode=0o755, exist_ok=True)
     os.chmod(args.out_dir, 0o755)
     tail = EventTail(args.fail2ban_log, os.path.join(args.out_dir, ".collector-state.json"))
+    auth = AuthLogMirror(args.auth_log, os.path.join(args.out_dir, AUTH_COPY_NAME),
+                         os.path.join(args.out_dir, ".auth-state.json"))
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: STOP.update(requested=True))
 
     while not STOP["requested"]:
         started = time.monotonic()
-        errors = run_cycle(args.out_dir, tail)
+        errors = run_cycle(args.out_dir, tail, auth)
         if args.once:
             sys.stdout.write("collector: wrote %s (failed parts: %s)\n" % (args.out_dir, ", ".join(errors) or "none"))
             return 1 if errors else 0

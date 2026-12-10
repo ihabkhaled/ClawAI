@@ -23,7 +23,10 @@ import { ConsentRequestsModule } from '../modules/consent-requests/consent-reque
 import { CatalogModule } from '../modules/catalog/catalog.module';
 import { InstallsModule } from '../modules/installs/installs.module';
 import { McpServersModule } from '../modules/mcp-servers/mcp-servers.module';
+import { OAuthModule } from '../modules/oauth/oauth.module';
+import { scrubRequestLog } from '../modules/oauth/utilities/scrub-request-log.utility';
 import { PluginImportModule } from '../modules/plugin-import/plugin-import.module';
+import { RetentionModule } from '../modules/retention/retention.module';
 import { RuntimeModule } from '../modules/runtime/runtime.module';
 import { SeedingModule } from '../modules/seeding/seeding.module';
 
@@ -35,6 +38,8 @@ import { SeedingModule } from '../modules/seeding/seeding.module';
         redact: {
           paths: [
             'req.headers.authorization',
+            'req.headers.cookie',
+            'res.headers["set-cookie"]',
             'req.body.password',
             'req.body.token',
             'req.body.secret',
@@ -44,6 +49,8 @@ import { SeedingModule } from '../modules/seeding/seeding.module';
           ],
           censor: '[REDACTED]',
         },
+        // The OAuth callback's query carries the authorization code.
+        serializers: { req: scrubRequestLog },
         customProps: (request) => ({
           serviceName: PLUGIN_SERVICE,
           requestId: request.headers['x-request-id'],
@@ -69,6 +76,7 @@ import { SeedingModule } from '../modules/seeding/seeding.module';
     CatalogModule,
     InstallsModule,
     McpServersModule,
+    OAuthModule,
     RuntimeModule,
     PluginImportModule,
     ConsentRequestsModule,
@@ -76,6 +84,7 @@ import { SeedingModule } from '../modules/seeding/seeding.module';
     AdminCurationModule,
     AccountDeletionModule,
     ActivityFeedModule,
+    RetentionModule,
     SeedingModule,
   ],
   providers: [

@@ -9,6 +9,8 @@ export enum AuthRateLimitPolicy {
   LOGIN = 'login',
   REGISTER = 'register',
   REFRESH = 'refresh',
+  WEB_SESSION_REFRESH = 'web-session-refresh',
+  WEB_SESSION_LOGOUT = 'web-session-logout',
   PASSWORD_RESET_REQUEST = 'password-reset-request',
   PASSWORD_RESET_CONFIRM = 'password-reset-confirm',
   EMAIL_VERIFICATION_RESEND = 'email-verification-resend',

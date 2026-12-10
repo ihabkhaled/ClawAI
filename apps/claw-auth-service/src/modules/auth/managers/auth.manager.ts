@@ -24,7 +24,7 @@ import {
   RegisteredAccount,
   UserProfile,
 } from '../types/auth.types';
-import type { SessionClient } from '../types/token-session.types';
+import type { EndedSession, SessionClient } from '../types/token-session.types';
 import type { RegisterDto } from '../dto/register.dto';
 import { EMPTY_REGISTRATION_ORIGIN } from '../../users/constants/user-admin.constants';
 import { type RegistrationOrigin } from '../../users/types/user-admin.types';
@@ -205,6 +205,15 @@ export class AuthManager {
   async refresh(refreshToken: string): Promise<RefreshResult> {
     this.logger.debug('refresh: validating refresh token');
     return { tokens: await this.tokenSessionManager.rotate(refreshToken) };
+  }
+
+  isPersistentSession(refreshToken: string): Promise<boolean> {
+    return this.tokenSessionManager.isPersistent(refreshToken);
+  }
+
+  /** Browser sign-out: ends the whole login the refresh cookie belongs to. */
+  logoutByRefreshToken(refreshToken: string): Promise<EndedSession | null> {
+    return this.tokenSessionManager.revokeByRefreshToken(refreshToken);
   }
 
   async logout(userId: string, sessionId: string): Promise<void> {

@@ -12,6 +12,9 @@ ClawAI implements defense-in-depth security across every backend service and the
 
 ClawAI uses a dual-token authentication scheme with refresh token rotation to balance security and user experience.
 
+The diagrams below show the body-token shape (VS Code, API clients). The web app's refresh token is an HttpOnly
+cookie and its access token stays in memory ([ADR-279](../13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md)).
+
 ```
 Login Flow:
 

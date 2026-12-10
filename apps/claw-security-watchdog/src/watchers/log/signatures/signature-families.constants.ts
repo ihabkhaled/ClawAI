@@ -31,10 +31,25 @@ const FILE_PARAMETER_READ = new RegExp(
 const FETCHED_PARAMETERS =
   'url|uri|src|source|target|dest|proxy|fetch|image|img|link|feed|host|load|callback|webhook|webhook_url|callback_url|endpoint';
 /** Hosts only the server can reach: loopback, private ranges, a numeric IP, a container name. */
-const INTERNAL_HOSTS = String.raw`localhost\b|127\.|0\.0\.0\.0|\[::|10\.\d|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\d{8,10}(?![\d.])|0x[0-9a-f]{8}\b|(?:redis|postgres|mongo|mongodb|rabbitmq|ollama|clamav)(?::\d|/)`;
+const INTERNAL_HOSTS = [
+  String.raw`localhost\b|127\.|0\.0\.0\.0|\[::|10\.\d|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.`,
+  // Link-local (the metadata range) and Oracle's metadata address.
+  String.raw`169\.254\.|192\.0\.0\.192`,
+  // An address written as one number, as `0`, or with octal or hex parts (`0177.0.0.1`, `0x7f.0.0.1`).
+  String.raw`\d{8,10}(?![\d.])|0x[0-9a-f]{8}\b|0(?=[/:?#&\u0001]|$)|0[0-7]{2,3}\.\d|0x[0-9a-f]{1,2}\.`,
+  String.raw`host\.docker\.internal|kubernetes\.default`,
+  // A container name has no dot, so `claw-ai.co` and `my-service.example.com` are not one.
+  String.raw`(?:redis|postgres|mongo|mongodb|rabbitmq|ollama|clamav)(?::\d|/)`,
+  String.raw`(?:(?:claw|pg)-[a-z0-9-]{1,40}|[a-z0-9-]{1,40}-service)(?=[/:&\u0001]|$)`,
+].join('|');
+/** `http://anything@127.0.0.1` goes to 127.0.0.1, so a user-info part is skipped over. */
 // eslint-disable-next-line security/detect-non-literal-regexp -- built from constants only.
 const INTERNAL_FETCH = new RegExp(
-  `[?&](?:${FETCHED_PARAMETERS})=(?:https?|ftp)://(?:${INTERNAL_HOSTS})`,
+  `[?&](?:${FETCHED_PARAMETERS})=(?:https?|ftp|ldaps?|tftp)://(?:[^/?#&@\\s\\u0001]{0,80}@)?(?:${INTERNAL_HOSTS})`,
+);
+/** `//127.0.0.1` borrows the page's scheme; normalising folds the two slashes into one. */
+const INTERNAL_FETCH_NO_SCHEME = new RegExp(
+  `[?&](?:${FETCHED_PARAMETERS})=/{1,2}(?:127\\.\\d|169\\.254\\.\\d|192\\.168\\.\\d|0\\.0\\.0\\.0|localhost:\\d)`,
 );
 
 export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
@@ -152,6 +167,22 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
       /[?&](?:cmd|command|exec)=\s{0,3}(?:cat\s{1,5}\/|(?:id|whoami)(?:&|\u0001|$))/,
       // Shellshock.
       /\(\)\s{0,3}\{\s{0,3}:\s{0,3};\s{0,3}\}\s{0,3};/,
+      // A single `&` with a space after it: a real parameter name never starts with one.
+      /&\s{1,5}whoami\b(?!\s{0,3}=)/,
+      // A program named by its full path, and brace expansion written to avoid spaces.
+      /(?:;|\||&&|\$\()\s{0,5}\/(?:usr\/)?(?:local\/)?s?bin\/(?:id|whoami|cat|ls|uname|nc|ncat|wget|curl|env|ping|sleep|nslookup|python[23]?|perl)\b/,
+      /(?:;|\||&&|\$\()\s{0,3}\{(?:cat|ls|curl|wget|bash|nc|ping|echo),[-/h$]/,
+      /(?:;|\||&&)\s{0,5}ls\s{1,5}\//,
+      // Calling out to a host the sender watches. The argument has to look like a host.
+      // eslint-disable-next-line security/detect-unsafe-regex -- each round ends at a literal dot; bounded and timed.
+      /(?:;|\||&&)\s{0,5}(?:nslookup\s{1,5}[\w-]{1,63}\.[a-z]|ping\s{1,5}\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|(?:curl|wget)\s{1,5}(?:[\w-]{1,63}\.){1,6}[a-z]{2,20}(?![\w.-]))/,
+      /\$\(\s{0,5}(?:echo|nslookup|dig|expr|printenv|hostname)\b[^)`]{0,80}\)/,
+      /`\s{0,5}(?:nslookup|dig)\s{1,5}[\w-]{1,63}\.[^`]{0,80}`/,
+      // A reverse shell through bash's network device.
+      /\/dev\/(?:tcp|udp)\/[\w.-]{1,80}\/\d{1,5}/,
+      // Windows.
+      /[;|&]\s{0,5}type\s{1,5}[a-z]:\//,
+      /[;|&]\s{0,5}(?:powershell(?:\.exe)?\s{1,5}-(?:e|ec|enc|encodedcommand|nop|noprofile|w|windowstyle|c|command)\b|cmd(?:\.exe)?\s{1,5}\/[ck]\b)/,
     ],
     pathPatterns: [/\/bin\/(?:ba|da|z)?sh\b/],
   },
@@ -166,8 +197,11 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
       /:\/\/(?:2852039166|0xa9fea9fe)\b/,
       /\b(?:gopher|dict):\/\//,
       /\bfile:\/\/\//,
+      // Java's own ways of fetching.
+      /\bjar:(?:https?|file|ftp):|\bnetdoc:\//,
       // An internal host, only in a parameter that names something to fetch.
       INTERNAL_FETCH,
+      INTERNAL_FETCH_NO_SCHEME,
     ],
   },
   {
@@ -181,6 +215,8 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
       // A one-letter default, or a nested lookup. `${VAR:-default}` is shell.
       /\$\{[^{}$]{0,20}:-(?:[a-z$:/]\}|\$\{)/,
       /\$\{\$\{/,
+      // Text4Shell: the same trick through Apache Commons Text lookups.
+      /\$\{\s{0,3}(?:script:(?:javascript|js|groovy|jexl):|dns:(?:address|name|canonical-name)[|:]|url:utf-8:)/,
     ],
   },
   {
@@ -188,12 +224,26 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
     name: 'Template-injection',
     parts: EVERY_PART,
     patterns: [
-      /(?:\{\{|\$\{|#\{|<%=)\s{0,5}\d{1,6}\s{0,5}\*\s{0,5}'?\d{1,6}/,
+      /(?:\{\{|\$\{|#\{|\*\{|%\{|<%=|@\()\s{0,5}\d{1,6}\s{0,5}\*\s{0,5}'?\d{1,6}/,
       /\{\{[^{}]{0,80}(?:__class__|__globals__|__builtins__|constructor\.constructor|request\.application|self\._)/,
       /__class__\.__(?:mro|base|bases|subclasses)__/,
       /freemarker\.template\.utility|java\.lang\.runtime/,
       // Spring4Shell.
       /\bclass\.module\.classloader\b/,
+      // Jinja and Twig: the framework's own objects, the `attr` filter and statement blocks.
+      /\{\{\s{0,5}(?:config|self)\s{0,5}\}\}/,
+      /\{\{\s{0,5}(?:config\.(?:items|from_object|from_pyfile)\s{0,3}\(|self\.__)/,
+      /\{[{%][^{}]{0,80}\|\s{0,3}attr\s{0,3}\(/,
+      /\{%-?\s{0,5}(?:import\s{1,5}(?:os|sys|subprocess)\b|debug\s{0,5}-?%\})/,
+      /\.constructor\s{0,3}\(\s{0,3}['"]return\b/,
+      // Spring expressions and Struts OGNL.
+      /\bt\(\s{0,3}java\.lang\.\w{1,30}\s{0,3}\)/,
+      /@ognl\.ognlcontext@|#_memberaccess\b|@java\.lang\.\w{1,30}@/,
+      // ERB, Smarty and Velocity.
+      /<%=?\s{0,5}(?:system|exec|eval|io\.popen|file\.(?:open|read))\s{0,3}\(/,
+      /\{\s{0,3}(?:system|passthru|shell_exec)\s{0,3}\(\s{0,3}['"]/,
+      /\{\$smarty\.(?:version|server|env|get|template|const)\b/,
+      /#set\s{0,3}\(\s{0,3}\$\w{1,30}\s{0,3}=/,
     ],
   },
   {
@@ -201,8 +251,15 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
     name: 'PHP wrapper/remote-include',
     parts: TARGET_ONLY,
     patterns: [
-      /\bphp:\/\/(?:filter|input|fd|memory|temp)/,
-      /\b(?:phar|expect|zlib|compress\.zlib|ssh2\.[a-z]{1,10}):\/\//,
+      /\bphp:\/\/(?:filter|input|fd|memory|temp|stdin|stdout|stderr|output)/,
+      /\b(?:phar|expect|zlib|compress\.zlib|ssh2\.[a-z]{1,10}|zip|rar|glob|ogg):\/\//,
+      // A `data:` address given to a parameter PHP includes, or carrying base64 that starts `<?ph`.
+      /[?&](?:include|inc|file|page|template|require|module)=data:/,
+      /\bdata:[\w/+.-]{0,40};base64,pd9wah/,
+      // PHP code that runs something or reads the request. `<?php echo $title ?>` does neither.
+      /<\?(?:php\b|=)[\s\S]{0,40}?(?:\b(?:system|exec|passthru|shell_exec|eval|assert|phpinfo|popen|proc_open)\s{0,3}\(|`|\$_(?:get|post|request|cookie)\b)/,
+      // eslint-disable-next-line security/detect-unsafe-regex -- one optional group, every repetition bounded; timed.
+      /\b(?:system|exec|passthru|shell_exec|eval|assert)\s{0,3}\(\s{0,3}(?:base64_decode\s{0,3}\(\s{0,3})?\$_(?:get|post|request|cookie)\b/,
       /\bdata:\/\/text\/plain/,
       /\b(?:allow_url_include|auto_prepend_file)\s{0,5}=/,
       // A parameter that PHP code includes, pointed at a remote script.
@@ -214,8 +271,13 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
     name: 'NoSQL-injection',
     parts: TARGET_ONLY,
     patterns: [
-      /\[\$(?:ne|eq|gt|gte|lt|lte|in|nin|regex|where|exists|or|and|not)\]/,
-      /[{,]\s{0,5}["']?\$(?:ne|gt|gte|lt|nin|regex|where|exists)["']?\s{0,5}:/,
+      /\[\$(?:ne|eq|gt|gte|lt|lte|in|nin|regex|where|exists|or|and|not|nor|all|expr|elemmatch|type|size|mod|function|accumulator|jsonschema)\]/,
+      /[{,]\s{0,5}["']?\$(?:ne|eq|gt|gte|lt|lte|in|nin|regex|where|exists|or|and|nor|not|expr|function|accumulator|elemmatch)["']?\s{0,5}:/,
+      // `$where` runs JavaScript. A plain comparison in it is how some public APIs filter.
+      /[?&]\$where=[^&\u0001]{0,60}(?:this\.|function\s{0,3}\(|sleep\s{0,3}\()/,
+      // The same JavaScript reached by closing a quote.
+      /'\s{0,5}\|\|\s{0,5}(?:'?1'?\s{0,3}={2,3}\s{0,3}'?1|this\.\w{1,40}\.match\s{0,3}\()/,
+      /';\s{0,5}return\s{1,5}(?:true|1)\s{0,3};/,
     ],
   },
   {
@@ -223,8 +285,14 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
     name: 'CRLF/header-injection',
     parts: TARGET_ONLY,
     patterns: [
-      /[\r\n]\s{0,5}(?:set-cookie|location|content-length|content-type|transfer-encoding|refresh|x-forwarded-[a-z]{1,10})\s{0,3}:/,
+      /[\r\n]\s{0,5}(?:set-cookie|location|content-length|content-type|content-disposition|content-security-policy|transfer-encoding|refresh|www-authenticate|bcc|access-control-allow-[a-z]{1,15})\s{0,3}:/,
+      // Invented headers a tool sends to prove the point. "X-Men:" in a message body is not one.
+      /[\r\n]\s{0,5}x-(?:forwarded|injected|custom|accel|xss|frame|content|real|original|redirect|host|crlf|header)[a-z0-9-]{0,40}\s{0,3}:/,
       /[\r\n]\s{0,5}http\/1\.[01]\s{1,3}\d{3}/,
+      // An empty line ends the headers: what follows becomes the page.
+      /\r\n\r\n\s{0,5}<(?:html|script|!doctype)\b/,
+      // Two characters whose low byte is CR or LF, which a careless server keeps.
+      /%e5%98%8[ad](?:%e5%98%8[ad])?(?:set-cookie|location|content-)/,
     ],
   },
   {
@@ -232,8 +300,10 @@ export const SIGNATURE_FAMILIES: readonly SignatureFamily[] = [
     name: 'Prototype-pollution',
     parts: TARGET_ONLY,
     patterns: [
-      /__proto__\s{0,3}(?:\[|\]|\.[a-z_$]|=|["']\s{0,3}:)/,
+      /__proto__\s{0,3}(?:\[|\]|\.[a-z_$]|=|["']\s{0,3}[:\]])/,
       /\bconstructor(?:\]\[|\[|\.)["']?prototype\b/,
+      // The same two keys as nested JSON.
+      /["']constructor["']\s{0,3}:\s{0,3}\{\s{0,3}["']prototype["']\s{0,3}:/,
     ],
   },
   {

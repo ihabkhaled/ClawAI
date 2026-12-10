@@ -96,6 +96,11 @@ Proven against real PostgreSQL 16 rather than asserted:
 
 ## Rollback
 
+A production deployment that fails rolls the images back by itself and never
+reverses a migration
+([PRODUCTION_DEPLOYMENT §2.5a](../PRODUCTION_DEPLOYMENT.md#25a-a-failed-deployment-rolls-back)),
+so every migration must keep the previous release working.
+
 Distinguish the cases — they have different answers:
 
 | Situation             | Action                                                      |

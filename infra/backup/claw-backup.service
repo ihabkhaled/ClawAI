@@ -1,0 +1,39 @@
+[Unit]
+Description=ClawAI nightly encrypted backup to Google Drive
+Documentation=file:///srv/clawai/docs/11-runbooks/runbook-backups.md
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+# docker and rclone want a writable HOME; ProtectHome hides root's.
+Environment=HOME=/var/lib/claw-backup
+Environment=GOMEMLIMIT=512MiB
+ExecStart=/bin/bash /srv/clawai/scripts/backup/claw-backup.sh
+# 75 = another run holds the lock: not a failure.
+SuccessExitStatus=75
+TimeoutStartSec=6h
+
+# Lowest priority: the site comes first.
+Nice=19
+IOSchedulingClass=idle
+CPUWeight=20
+IOWeight=20
+MemoryMax=1G
+TasksMax=128
+
+User=root
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+# /etc/claw-backup is writable because rclone saves the refreshed Google token there.
+ReadWritePaths=/var/backups/claw-backup /var/lib/claw-backup /etc/claw-backup
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+UMask=0077

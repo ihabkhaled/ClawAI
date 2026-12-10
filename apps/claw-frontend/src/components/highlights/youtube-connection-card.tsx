@@ -52,7 +52,10 @@ export function YoutubeConnectionCard(): React.ReactElement | null {
         <p className="text-sm">{t('highlights.publish.youtubeNotConfigured')}</p>
       ) : null}
       {isNotConfigured && card.isAdmin ? (
-        <Link className="text-sm underline" href={ROUTES.ADMIN_HIGHLIGHTS}>
+        <Link
+          className="touch:inline-flex touch:min-h-11 touch:items-center self-start text-sm underline"
+          href={ROUTES.ADMIN_HIGHLIGHTS}
+        >
           {t('highlights.youtube.adminSetup')}
         </Link>
       ) : null}

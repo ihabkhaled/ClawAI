@@ -75,6 +75,23 @@ export interface LiveSessionAdvance {
 
 export type LiveTx = Prisma.TransactionClient;
 
+/** A new row of the owed-charge outbox. `microUsd` null = not priced yet (the plan was unknown). */
+export interface LiveOwedChargeInput {
+  chargeKey: string;
+  userId: string;
+  surface: string;
+  workflow?: string | null;
+  sessionId?: string | null;
+  runId?: string | null;
+  seconds?: number;
+  usageMonth?: string | null;
+  microUsd: bigint | null;
+  paidApproved?: boolean;
+  capLeftMicroUsd?: bigint | null;
+  reservationId?: string | null;
+  nextAttemptAt: Date;
+}
+
 export type LivePaidReserveResult =
   { held: true; hold: PaygHold } | { held: false; refusal: LiveCreditRefusal };
 

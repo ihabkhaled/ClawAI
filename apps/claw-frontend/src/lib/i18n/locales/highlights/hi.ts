@@ -30,6 +30,8 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     searchPlaceholder: 'शीर्षक, प्लेटफ़ॉर्म या स्थिति से खोजें',
     previousEmpty: 'कोई पिछला काम नहीं',
     previousEmptyDescription: 'पूर्ण, असफल और रद्द किए गए काम यहाँ दिखाई देंगे।',
+    searchEmpty: 'आपकी खोज से कोई काम मेल नहीं खाता',
+    searchEmptyDescription: 'कोई दूसरा शीर्षक, प्लेटफ़ॉर्म या स्थिति आज़माएँ।',
     pageNumber: 'पृष्ठ {page}',
   },
   gate: {

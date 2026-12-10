@@ -83,17 +83,22 @@ function setup(
   };
   const paid = {
     reserve: vi.fn().mockResolvedValue({ held: true, hold }),
-    finalize: vi.fn().mockResolvedValue(undefined),
+    finalize: vi.fn().mockResolvedValue(true),
     recordMeterFailure: vi.fn().mockResolvedValue(1),
     clearMeterFailures: vi.fn().mockResolvedValue(undefined),
   };
   const publisher = { publish: vi.fn().mockResolvedValue(undefined) };
+  const owed = {
+    add: vi.fn().mockResolvedValue(undefined),
+    settle: vi.fn().mockResolvedValue(undefined),
+  };
   const manager = new LiveBlockSettlementManager(
     repository as never,
     paid as never,
     publisher as never,
+    owed as never,
   );
-  return { manager, repository, paid, publisher, charges, advances, hold };
+  return { manager, repository, paid, publisher, owed, charges, advances, hold };
 }
 
 describe('LiveBlockSettlementManager', () => {
@@ -147,7 +152,7 @@ describe('LiveBlockSettlementManager', () => {
   });
 
   it('charges an approved block through the PAYG meter and resets the grace episode', async () => {
-    const { manager, charges, advances, paid, repository, hold } = setup({ freeUsed: 1800 });
+    const { manager, charges, advances, paid, repository, owed, hold } = setup({ freeUsed: 1800 });
     const result = await manager.settle(
       block({ paidApprovedAt: NOW, state: LiveSessionState.GRACE }),
       ctx(),
@@ -170,6 +175,23 @@ describe('LiveBlockSettlementManager', () => {
       20_000,
     );
     expect(repository.resetGrace).toHaveBeenCalledWith('user1');
+    expect(owed.add).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        chargeKey: 'live:sess1:0',
+        microUsd: 20_000n,
+        reservationId: 'res-1',
+      }),
+    );
+    expect(owed.settle).toHaveBeenCalledWith('live:sess1:0', 'COLLECTED');
+  });
+
+  it('keeps the block owed when auth does not confirm the finalize', async () => {
+    const { manager, paid, owed } = setup({ freeUsed: 1800 });
+    paid.finalize.mockResolvedValue(false);
+    await manager.settle(block({ paidApprovedAt: NOW }), ctx());
+    expect(owed.add).toHaveBeenCalledTimes(1);
+    expect(owed.settle).not.toHaveBeenCalled();
   });
 
   it('records 0 micro-USD when auth answers unmetered', async () => {
@@ -266,12 +288,18 @@ describe('LiveBlockSettlementManager', () => {
   });
 
   it('stops the AI after three consecutive meter failures', async () => {
-    const { manager, paid, repository } = setup({ freeUsed: 1800 });
+    const { manager, paid, repository, owed, charges } = setup({ freeUsed: 1800 });
     paid.reserve.mockResolvedValue({ held: false, refusal: LiveCreditRefusal.METER_UNAVAILABLE });
     paid.recordMeterFailure.mockResolvedValue(3);
     const result = await manager.settle(block({ paidApprovedAt: NOW }), ctx());
     expect(result.outcome).toBe(LiveSettleOutcome.EXHAUSTED);
     expect(repository.stopSession).toHaveBeenCalledWith('sess1', LiveSessionState.EXHAUSTED);
+    // The delivered minute is not dropped with the session: it is owed.
+    expect(charges[0]).toMatchObject({ kind: LiveChargeKind.PAID, microUsd: 20_000n });
+    expect(owed.add).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ microUsd: 20_000n, reservationId: null }),
+    );
   });
 
   it('is idempotent: a retried block whose key is already written is skipped', async () => {

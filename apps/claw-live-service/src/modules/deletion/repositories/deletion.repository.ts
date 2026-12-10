@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 
-import { LiveRunStatus, LiveSessionState, type Prisma } from '../../../generated/prisma';
+import {
+  LiveOwedOutcome,
+  LiveRunStatus,
+  LiveSessionState,
+  type Prisma,
+} from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { RUN_STATUSES_FINISHED, RUN_STATUSES_IN_USE } from '../constants/deletion.constants';
 import type { DeletionResult, DeletionScope } from '../types/deletion.types';
@@ -56,6 +61,12 @@ export class DeletionRepository {
       await tx.liveViewerSession.deleteMany({ where: { id: { in: sessionIds } } });
       if (scope.purgeBillingState) {
         await tx.liveBillingState.deleteMany({ where: { userId: scope.userId } });
+        // The account is gone: there is no wallet left to collect from. Deleting history alone
+        // keeps what is owed.
+        await tx.liveOwedCharge.updateMany({
+          where: { userId: scope.userId, settledAt: null },
+          data: { settledAt: new Date(), outcome: LiveOwedOutcome.WAIVED },
+        });
       }
       const tombstonedRunIds: string[] = [];
       for (const runId of runIds) {

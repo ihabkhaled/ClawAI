@@ -234,6 +234,19 @@ describe('the linked media block', () => {
     expect(block).toContain('Never show an internal code');
   });
 
+  it('does not call a described video unread when only its download was blocked', () => {
+    const block = formatMediaLinkBlock(
+      [link({ failureCode: MediaLinkFailureCode.BLOCKED_BY_PLATFORM })],
+      9_000,
+      'q',
+    );
+
+    expect(block).not.toContain('could not be read or watched');
+    expect(block).toContain('could NOT be downloaded');
+    expect(block).toContain('The platform blocked the request');
+    expect(block).toContain('the rocket lifts off');
+  });
+
   it("asks for the language and dialect of the user's own message", () => {
     const block = formatMediaLinkBlock([link()], 9_000, 'q');
 

@@ -34,9 +34,9 @@ export interface RegisterRequest {
   device?: DevicePayload;
 }
 
+/** The web app gets an access token only: its refresh token is an HttpOnly cookie (ADR-279). */
 export type TokenPair = {
   accessToken: string;
-  refreshToken: string;
 };
 
 export type LoginResponse = {
@@ -176,7 +176,6 @@ export type ConfirmEmailChangeResponse = {
 
 export interface AuthState {
   accessToken: string | null;
-  refreshToken: string | null;
   user: UserProfile | null;
   isAuthenticated: boolean;
 }

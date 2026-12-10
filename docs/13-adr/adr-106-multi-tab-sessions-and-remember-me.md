@@ -3,6 +3,10 @@
 **Status**: Accepted
 **Date**: 2026-09-19
 
+> Updated by [ADR-279](adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md) (2026-12-11): the web
+> refresh token is now an HttpOnly cookie and the access token is in memory. The reuse grace, the lock,
+> "storage is the truth" and "only a refusal ends a session" below still hold.
+
 ## Context
 
 Users were signed out at random, most often with two tabs open, and the VS Code

@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 import { ROUTES } from '@/constants';
+import { useSessionRestore } from '@/hooks/auth/use-session-restore';
 import { useAuthStore } from '@/stores/auth.store';
 import { logger } from '@/utilities';
 import { localizeHref, parseLocaleFromPathname } from '@/utilities/locale.utility';
@@ -29,9 +30,12 @@ export function useAuthGuard(): { isReady: boolean } {
     return unsub;
   }, []);
 
-  // Only redirect after hydration is complete
+  // A reload keeps the account but not the token: get one back before showing anything.
+  useSessionRestore(hydrated && isAuthenticated && !accessToken);
+
+  // Only redirect after hydration is complete, and only once the session is really over.
   useEffect(() => {
-    if (hydrated && (!isAuthenticated || !accessToken)) {
+    if (hydrated && !isAuthenticated) {
       logger.info({
         component: 'auth',
         action: 'guard-redirect',
@@ -45,7 +49,7 @@ export function useAuthGuard(): { isReady: boolean } {
         ),
       );
     }
-  }, [hydrated, isAuthenticated, accessToken, pathname, router, searchParams]);
+  }, [hydrated, isAuthenticated, pathname, router, searchParams]);
 
   return { isReady: hydrated && isAuthenticated && !!accessToken };
 }

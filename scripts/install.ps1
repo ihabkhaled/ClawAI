@@ -742,6 +742,7 @@ $watchdogCampaignWindow = Get-EnvValue -Path $envFile -Key 'WATCHDOG_CAMPAIGN_WI
 if ([string]::IsNullOrWhiteSpace($watchdogCampaignWindow)) { $watchdogCampaignWindow = '10' }
 $watchdogLoginPaths = Get-EnvValue -Path $envFile -Key 'WATCHDOG_LOGIN_PATHS'
 if ([string]::IsNullOrWhiteSpace($watchdogLoginPaths)) { $watchdogLoginPaths = '/api/v1/auth/login' }
+$watchdogDbMonitorPassword = Get-EnvValue -Path $envFile -Key 'WATCHDOG_DB_MONITOR_PASSWORD'
 if ([string]::IsNullOrWhiteSpace($watchdogMongoPass)) {
     $watchdogBytes = [byte[]]::new(24)
     [System.Security.Cryptography.RandomNumberGenerator]::Fill($watchdogBytes)
@@ -1208,6 +1209,8 @@ WATCHDOG_QUIET_HOURS_UTC=$watchdogQuietHours
 WATCHDOG_RENOTIFY_AFTER_MINUTES=$watchdogRenotify
 WATCHDOG_CAMPAIGN_WINDOW_MINUTES=$watchdogCampaignWindow
 WATCHDOG_LOGIN_PATHS=$watchdogLoginPaths
+# Redis creates the read-only monitor user from this; empty means no monitor user.
+WATCHDOG_DB_MONITOR_PASSWORD=$watchdogDbMonitorPassword
 
 # =============================================================================
 # Redis
@@ -1546,6 +1549,8 @@ THREADS_SERVICE_URL=https://threads-service:4019
 THREAD_GENERATION_SERVICE_URL=https://thread-generation-service:4020
 PLUGIN_SERVICE_URL=https://plugin-service:4021
 LIVE_SERVICE_URL=https://live-service:4022
+# The video downloader is set on live-service by the compose files (YTDLP_RUNNER_URL,
+# YTDLP_RUNNER_PROXY_HOST); never set the pair here.
 LLAMACPP_SERVICE_URL=https://llamacpp-service:4017
 
 # =============================================================================

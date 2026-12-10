@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { AuthController } from '../auth.controller';
@@ -28,6 +28,9 @@ function loginRequest(): Request {
     socket: { remoteAddress: undefined },
   } as unknown as Request;
 }
+
+/** A client that is not a browser page gets both tokens in the body: nothing is set on the response. */
+const NO_COOKIES = {} as Response;
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -101,7 +104,11 @@ describe('AuthController', () => {
       user: { id: 'u1', email: 'a@b' },
     };
     serviceMock.login.mockResolvedValue(expected);
-    const result = await controller.login({ email: 'a@b', password: 'p' }, loginRequest());
+    const result = await controller.login(
+      { email: 'a@b', password: 'p' },
+      loginRequest(),
+      NO_COOKIES,
+    );
     expect(serviceMock.login).toHaveBeenCalledWith(
       'a@b',
       'p',
@@ -131,6 +138,7 @@ describe('AuthController', () => {
         clientName: 'ClawAI for VS Code',
       },
       loginRequest(),
+      NO_COOKIES,
     );
 
     expect(serviceMock.login).toHaveBeenCalledWith(
@@ -151,7 +159,11 @@ describe('AuthController', () => {
     const botCheck = { pow: { token: 't.s', nonce: '42' } };
     const device = { fingerprint: 'a'.repeat(64), deviceId: 'device-id-0001' };
 
-    await controller.login({ email: 'a@b', password: 'p', botCheck, device }, loginRequest());
+    await controller.login(
+      { email: 'a@b', password: 'p', botCheck, device },
+      loginRequest(),
+      NO_COOKIES,
+    );
 
     expect(serviceMock.login).toHaveBeenCalledWith('a@b', 'p', expect.any(Object), {
       botCheck,
@@ -175,7 +187,7 @@ describe('AuthController', () => {
   it('refresh forwards token', async () => {
     const expected = { tokens: { accessToken: 'a', refreshToken: 'r' } };
     serviceMock.refresh.mockResolvedValue(expected);
-    const result = await controller.refresh({ refreshToken: 'old' });
+    const result = await controller.refresh({ refreshToken: 'old' }, loginRequest());
     expect(serviceMock.refresh).toHaveBeenCalledWith('old');
     expect(result).toBe(expected);
   });

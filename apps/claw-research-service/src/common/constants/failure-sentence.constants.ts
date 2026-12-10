@@ -35,4 +35,5 @@ export const FAILURE_SENTENCE_RULES: ReadonlyArray<readonly [RegExp, string]> = 
 export const FIXED_REASON_ERROR_CODES: ReadonlySet<string> = new Set<string>([
   ResearchErrorCode.PLAN_FEATURE_DISABLED,
   ResearchErrorCode.SEARCH_FAILED,
+  ResearchErrorCode.FETCH_HOST_BUSY,
 ]);

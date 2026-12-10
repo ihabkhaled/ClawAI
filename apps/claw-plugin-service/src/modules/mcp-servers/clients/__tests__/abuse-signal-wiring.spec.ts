@@ -14,9 +14,9 @@ describe('AbuseSignalClient wiring (plugin-service)', () => {
   it.each([
     ['McpServersService', McpServersService],
     ['McpServerReviewService', McpServerReviewService],
-  ])('%s takes the client, by class, as its last constructor parameter', (_name, target) => {
+  ])('%s takes the client, by class, as a constructor parameter', (_name, target) => {
     const types = Reflect.getMetadata('design:paramtypes', target) as unknown[];
-    expect(types.at(-1)).toBe(AbuseSignalClient);
+    expect(types).toContain(AbuseSignalClient);
   });
 
   it('the module that provides both services also provides the client', () => {

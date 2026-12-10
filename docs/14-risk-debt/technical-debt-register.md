@@ -101,7 +101,9 @@ Last updated: 2026-09-10
 
 ## 3. Security
 
-### TD-008: JWT Stored in localStorage
+### TD-008: JWT Stored in localStorage (RESOLVED 2026-12-11)
+
+- **Resolved by**: [ADR-279](../13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md). The text below is the original finding.
 
 - **Severity**: High
 - **Effort**: High
@@ -111,6 +113,8 @@ Last updated: 2026-09-10
 - **Remediation**: Migrate to HTTP-only cookies. Requires: auth-service Set-Cookie headers, Nginx cookie forwarding, frontend cookie-based auth, CORS `credentials: include`.
 
 ### TD-009: No CSRF Protection
+
+- **2026-12-11**: the cookie routes (`/auth/web-session/*`) are CSRF guarded (ADR-279); all other routes use Bearer headers.
 
 - **Severity**: Medium (conditional)
 - **Effort**: Medium

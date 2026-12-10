@@ -24,8 +24,10 @@ test.describe('Admin modules', () => {
     await login(page);
     await page.goto('/admin/ai-action-policies');
 
-    // PageHeader title text (in EN locale).
-    await expect(page.getByRole('heading', { name: /AI Action Policies/ })).toBeVisible({
+    // PageHeader title text (in EN locale). The top bar repeats it, so the page's own is asked for.
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: /AI Action Policies/ }),
+    ).toBeVisible({
       timeout: 15_000,
     });
     // Add button is rendered with the translated label.
@@ -51,7 +53,9 @@ test.describe('Admin modules', () => {
   test('suggestion-rules: page loads with translated content + Add button', async ({ page }) => {
     await login(page);
     await page.goto('/admin/suggestion-rules');
-    await expect(page.getByRole('heading', { name: /Suggestion Trigger Rules/ })).toBeVisible({
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: /Suggestion Trigger Rules/ }),
+    ).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByRole('button', { name: /Add rule/ })).toBeVisible();
@@ -61,7 +65,9 @@ test.describe('Admin modules', () => {
   test('webhook-deliveries: page loads with filters + status select', async ({ page }) => {
     await login(page);
     await page.goto('/admin/webhook-deliveries');
-    await expect(page.getByRole('heading', { name: /Webhook Deliveries/ })).toBeVisible({
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: /Webhook Deliveries/ }),
+    ).toBeVisible({
       timeout: 15_000,
     });
     // Filter inputs present.
@@ -73,7 +79,9 @@ test.describe('Admin modules', () => {
   test('billing dashboard exposes protected revenue and subscription health', async ({ page }) => {
     await login(page);
     await page.goto('/admin/billing');
-    await expect(page.getByRole('heading', { name: /Billing dashboard/ })).toBeVisible({
+    await expect(
+      page.getByRole('main').getByRole('heading', { name: /Billing dashboard/ }),
+    ).toBeVisible({
       timeout: 15_000,
     });
     await expect(page.getByText(/Revenue/).first()).toBeVisible();

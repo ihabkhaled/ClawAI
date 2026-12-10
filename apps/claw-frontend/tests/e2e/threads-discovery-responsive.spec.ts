@@ -17,7 +17,7 @@ const VIEWPORTS = [
   { name: 'desktop-rtl', width: 1440, height: 900, locale: 'ar' },
 ] as const;
 
-test('Threads discovery empty state stays usable across device sizes and Arabic RTL', async ({
+test('Threads discovery stays usable across device sizes and Arabic RTL', async ({
   page,
 }, testInfo) => {
   for (const viewport of VIEWPORTS) {
@@ -30,14 +30,17 @@ test('Threads discovery empty state stays usable across device sizes and Arabic 
         name: viewport.locale === 'ar' ? 'منشورات Threads العامة' : 'Public Threads',
       }),
     ).toBeVisible();
-    await expect(
-      page.getByText(
-        viewport.locale === 'ar'
-          ? 'لا توجد منشورات عامة بهذه اللغة حاليًا.'
-          : 'No public Threads are available in this language yet.',
-        { exact: true },
-      ),
-    ).toBeVisible();
+    // The page is rendered on the server from whatever the stack has published: it shows either the
+    // list or the translated empty sentence, never both and never neither.
+    const empty = page.getByText(
+      viewport.locale === 'ar'
+        ? 'لا توجد منشورات عامة بهذه اللغة حاليًا.'
+        : 'No public Threads are available in this language yet.',
+      { exact: true },
+    );
+    const threads = page.getByRole('main').getByRole('article');
+    await expect(empty.or(threads.first())).toBeVisible();
+    await expect(empty).toHaveCount((await threads.count()) === 0 ? 1 : 0);
     await expect(page.locator('html')).toHaveAttribute('lang', viewport.locale);
 
     const dimensions = await page.evaluate(() => ({

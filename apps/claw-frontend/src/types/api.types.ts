@@ -32,6 +32,8 @@ export type ApiClientRequestOptions = {
   signal?: AbortSignal;
   /** Extra request headers for a POST, e.g. `Idempotency-Key`. */
   headers?: Record<string, string>;
+  /** Send and accept cookies even when the API is on another origin of the same site (POST only). */
+  withCredentials?: boolean;
 };
 
 export type ApiClientDeleteOptions = {

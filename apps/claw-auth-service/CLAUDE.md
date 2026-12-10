@@ -525,6 +525,15 @@ Rule: [28-billing-integrity-and-api-contracts](../../rules/28-billing-integrity-
 - Prove any change with `scripts/qa-lab/session-refresh-experiment.mjs`
   ([skills/debug-a-sign-out.md](../../skills/debug-a-sign-out.md)).
 
+## The web refresh token is a cookie (ADR-279, 2026-12-11)
+
+- A request with `Origin` (or a page's `Sec-Fetch-Site`) is a web page. It gets the refresh token only as the
+  `__Secure-claw_refresh` cookie (HttpOnly, Secure, SameSite=Strict, `Path=/api/v1/auth/web-session`).
+- Any route that returns a refresh token in the body calls `assertNotWebPageRequest(request.headers)`.
+- Any route that sets or spends the cookie passes `WebSessionCsrfGuard`; login calls `assertOwnWebAppRequest`.
+- VS Code, headless and API clients send no `Origin` and keep the old shapes. Never make them depend on a cookie.
+- A QA script that sends `Origin` is treated as a browser.
+
 ## Media plan gates (ADR-122, 2026-09-25)
 
 `Plan.allowImageGeneration` / `allowHelperVision` / `allowTextToSpeech`

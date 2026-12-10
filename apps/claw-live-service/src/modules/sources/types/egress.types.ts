@@ -30,6 +30,17 @@ export interface EgressProxyOptions {
   upstream?: EgressTarget;
   /** Where to listen. Absent: an ephemeral loopback port that never keeps the process alive. */
   listen?: EgressTarget;
+  /**
+   * Plain HTTP to an IP literal keeps the client's `Host` header. A sidecar that checks a name
+   * itself then asks for the address, and the site still needs its name to answer.
+   */
+  keepClientHostForAddress?: boolean;
+}
+
+/** A running DNS relay. */
+export interface DnsForwarder {
+  readonly port: number;
+  close(): Promise<void>;
 }
 
 /** One connection through the upstream proxy: its socket, or the status that refused it. */

@@ -82,8 +82,10 @@ says no.
 
 - A platform changes its public markup or endpoint: its adapter returns `unavailable` or a thinner record until fixed;
   the live probe is repeated when one is added (skill).
-- **No robots.txt check and no per-host rate limiter yet.** The calls are one read per link the user pasted, under
-  chat's own caps, but neither is wired. **No per-adapter kill switch**: only the one DB switch.
+- **No robots.txt check**: the calls are one read per link the user pasted, which is read whatever robots.txt says
+  (ADR-121 addendum 5). They take the same per-site speed limit (2026-12-10); a full site answers `BLOCKED` /
+  `rate-limited`. **No per-adapter kill switch**: only the one DB switch.
+- The live read gets 60% of the deadline, so a platform that hangs still leaves time for the archived copy (2026-12-10).
 - YouTube transcripts and captions still come from live-service (`capabilities.transcript` is false here until a
   caller merges them).
 - Warnings and block messages are fixed text; page text never reaches a warning or log.

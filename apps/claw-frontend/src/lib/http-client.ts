@@ -3,7 +3,7 @@ import type { AxiosInstance, AxiosError, InternalAxiosRequestConfig } from 'axio
 
 import { API_BASE_URL } from '@/constants';
 import { answerPasswordChangeRefusal } from '@/lib/password-change-gate';
-import { bearerTokenOf, refreshSession } from '@/lib/session-refresh';
+import { bearerTokenOf, ensureAccessToken, refreshSession } from '@/lib/session-refresh';
 import { clearAuthStorage, getAccessToken, isAuthRefreshExemptPath } from '@/utilities';
 import { isPasswordChangeRefusal } from '@/utilities/password-change.utility';
 import { redirectToLoginUnlessPublicPage } from '@/utilities/redirect-to-login.utility';
@@ -15,8 +15,11 @@ function createHttpClient(): AxiosInstance {
     headers: { 'Content-Type': 'application/json' },
   });
 
-  client.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-    const token = getAccessToken();
+  client.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
+    // Just after a reload there is no token in memory yet; the refresh cookie supplies it first.
+    const token = isAuthRefreshExemptPath(config.url ?? '')
+      ? getAccessToken()
+      : await ensureAccessToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }

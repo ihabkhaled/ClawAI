@@ -555,6 +555,27 @@ services:
     container_name: claw-redis
     # Password from REDIS_PASSWORD (security incident 2026-11-27: Redis was open with no password).
     # Required: production never starts a data store without its own password (rules/68).
+    # The watchdog's read-only Redis user. This Redis has no ACL file, so a user created at runtime dies with the
+    # process; it is declared again on every start, by password hash, with the rights provision.sh gives it (no key
+    # access). A missing or malformed password adds nothing: Redis must always start. Same text in dev and prod
+    # (tools/__tests__/watchdog-redis-monitor-user.test.mjs).
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ "$$1" = redis-server ] && [ -n "$${WATCHDOG_DB_MONITOR_PASSWORD:-}" ]; then
+          if printf '%s' "$$WATCHDOG_DB_MONITOR_PASSWORD" | grep -Eqx '[0-9a-fA-F]{24,}'; then
+            digest=$$(printf '%s' "$$WATCHDOG_DB_MONITOR_PASSWORD" | sha256sum | cut -d ' ' -f 1)
+            if [ "$${#digest}" -eq 64 ]; then
+              set -- "$$@" --user watchdog_monitor on "#$$digest" -@all +ping +info '+client|list' '+acl|list' '+acl|log'
+            fi
+          else
+            echo 'claw-redis: WATCHDOG_DB_MONITOR_PASSWORD is not 24+ hex characters; no monitoring user' >&2
+          fi
+        fi
+        unset WATCHDOG_DB_MONITOR_PASSWORD
+        exec docker-entrypoint.sh "$$@"
+      - claw-redis-entrypoint
     command:
       [
         'redis-server',
@@ -563,6 +584,8 @@ services:
       ]
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required - set a unique value with scripts/rotate-db-passwords.sh}
+      # Optional: empty means no monitoring user, and the watchdog's Redis watcher says it is blind.
+      WATCHDOG_DB_MONITOR_PASSWORD: ${WATCHDOG_DB_MONITOR_PASSWORD:-}
     restart: unless-stopped
     ports:
       - '127.0.0.1:${REDIS_PORT:-6380}:6379'

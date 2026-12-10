@@ -30,6 +30,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     searchPlaceholder: 'タイトル、プラットフォーム、状態で検索',
     previousEmpty: '過去のジョブはありません',
     previousEmptyDescription: '完了、失敗、キャンセルされたジョブがここに表示されます。',
+    searchEmpty: '検索に一致するジョブはありません',
+    searchEmptyDescription: '別のタイトル、プラットフォーム、状態でお試しください。',
     pageNumber: '{page} ページ',
   },
   gate: {

@@ -152,6 +152,7 @@ case "${1:-}" in
         ;;
       ps)
         shift
+        if [ "${1:-}" = "-a" ]; then shift; fi
         if [ "${1:-}" = "-q" ]; then
           printf 'cid-%s\n' "${2:-unknown}"
         else
@@ -827,6 +828,9 @@ if command -v setsid >/dev/null 2>&1; then
   assert_contains "an orphaned deployment reports why it stops" "$(cat "$WORK/orphan.out")" "session that started this deployment is gone"
   assert_contains "an orphaned deployment aborts on the signal" "$(cat "$WORK/orphan.out")" "aborted by SIGTERM"
   assert_contains "an orphaned deployment records failed status" "$(cat "$PROD/.deploy/status.json")" '"state":"failed"'
+  # Nobody is reading its output any more, so the rollback writes to a log.
+  assert_contains "an orphaned deployment says where its rollback is written" "$(cat "$WORK/orphan.out")" "rollback.log"
+  assert_contains "an orphaned deployment still rolls back" "$(cat "$PROD/.deploy/rollback.log" 2>/dev/null)" "Rollback summary:"
   if command -v flock >/dev/null 2>&1; then
     if flock -w 5 "$PROD/.deploy/deploy.lock" -c true; then
       ok "an orphaned deployment releases the deploy lock"

@@ -30,7 +30,6 @@ const wrapper = ({ children }: { children: ReactNode }): ReactElement => (
 function signInWith(permissions: Permission[]): void {
   useAuthStore.getState().setAuth({
     accessToken: 'a',
-    refreshToken: 'r',
     user: { id: 'u1', role: UserRole.USER, permissions } as unknown as UserProfile,
     persistent: true,
   });

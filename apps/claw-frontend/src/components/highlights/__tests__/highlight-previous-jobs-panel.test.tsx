@@ -85,6 +85,23 @@ describe('HighlightPreviousJobsPanel', () => {
     expect(screen.getByText(englishT('highlights.list.previousEmpty'))).toBeInTheDocument();
   });
 
+  it('says nothing matched, not that there are no jobs, when a search finds nothing', () => {
+    render(
+      <HighlightPreviousJobsPanel
+        page={page({ previousJobs: previousJobs({ search: 'zebra' }) })}
+      />,
+    );
+    expect(screen.getByText('No jobs match your search')).toBeInTheDocument();
+    expect(screen.queryByText(englishT('highlights.list.previousEmpty'))).not.toBeInTheDocument();
+  });
+
+  it('treats a box of spaces as no search', () => {
+    render(
+      <HighlightPreviousJobsPanel page={page({ previousJobs: previousJobs({ search: '  ' }) })} />,
+    );
+    expect(screen.getByText(englishT('highlights.list.previousEmpty'))).toBeInTheDocument();
+  });
+
   it('shows the loading state', () => {
     render(
       <HighlightPreviousJobsPanel

@@ -107,9 +107,10 @@ happens to be by the time the SSH session runs.
     SHA to `.deploy/deployed-sha`.
 
 A failed build never touches a running container. A failed health check dumps
-`docker compose ps` and the last 200 log lines per affected service, exits
-non-zero, and leaves `.deploy/deployed-sha` unchanged — the workflow run goes
-red, production keeps serving the previous commit.
+`docker compose ps` and the last 200 log lines per affected service, **rolls
+back to the previous images (§2.5a)**, exits non-zero, and leaves
+`.deploy/deployed-sha` unchanged — the workflow run goes red and production
+keeps serving the previous commit.
 
 The whole image build is bounded by `CLAW_DEPLOY_BUILD_TIMEOUT` (default
 10800s, `timeout --foreground` so the build stays in the deployment's process
@@ -416,6 +417,69 @@ timeout. A service with no declared healthcheck (nginx) must instead report
 `running` on two consecutive polls, so a container that starts and immediately
 crash-loops is not mistaken for success.
 
+### 2.5a A failed deployment rolls back
+
+`compose build` moves an image's `:latest` tag before any container is
+replaced. Until 2026-12-10 nothing put it back, so a failed deployment left the
+broken containers running and any later recreate started the broken image
+(v1.239.0 kept auth-service down until the next release).
+
+Any failure or abort between the first build and the last health check now
+rolls back: a failed build, a scanner or file-service that does not turn
+healthy, a failed rolling replica, a failed `up` or nginx reload, an unhealthy
+service, a SIGTERM or the orphan guard.
+
+1. **Before the build**, the deployer notes each planned service's containers
+   and picks the image to go back to, in this order: the one running healthy;
+   the one an earlier deployment kept; the one running although unhealthy; what
+   the image name points at. It tags it `<image>:claw-rollback`, so an image
+   prune cannot remove it.
+2. **Every rebuilt `:latest` is put back** on that image, whether its container
+   was replaced or not.
+3. **Containers this deployment created are recreated** from it, with the
+   previous commit's compose file (written to a temporary
+   `.claw-rollback-compose.yml` beside the others and removed afterwards). On a
+   scaled service only the new replicas are replaced, one at a time; the others
+   never stop serving.
+4. **All services of the release go back together**, the healthy ones too, so
+   production matches the recorded SHA.
+5. Each recreated service is waited for, and the log ends with a **Rollback
+   summary**. The exit status stays non-zero.
+
+| Summary line                                    | Meaning                                                                                    | What to do                                                 |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `Rolled back to the previous image and healthy` | Those services serve the previous release again                                            | Fix the commit and release again                           |
+| `Container never replaced; image tag put back`  | The failure came before their turn                                                         | Nothing                                                    |
+| `ROLLBACK FAILED, these need a person NOW`      | The previous image did not turn healthy either                                             | Read the logs printed above the summary                    |
+| `NO PREVIOUS IMAGE (nothing to roll back to)`   | First deployment, or a service this release adds. What was started for it is still running | Fix forward, or stop that container with `docker stop`     |
+| `Not covered by rollback`                       | Image-only containers, `clamav` and nginx configuration keep what this release gave them   | Check each; the scanners have their own rules (§2.3a)      |
+| `DATABASE MIGRATIONS RAN ... NOT reversed`      | A new container applied them; the previous image now runs against the new schema           | Fix forward. Never reverse a migration by hand             |
+| `This release carries database migrations`      | The release has migration files but no new container logged applying one                   | Check `_prisma_migrations` before assuming nothing changed |
+
+A migration that failed half way can stop the previous image from starting too
+(`prisma migrate deploy` refuses a database with a failed migration). That shows
+as `ROLLBACK FAILED` and needs the database fixed by hand
+([database recovery](11-runbooks/runbook-database-recovery.md)).
+
+If the SSH session is gone (the orphan guard fired), the rollback output is
+appended to `.deploy/rollback.log`.
+
+**What does not roll back.** A `SIGKILL`, a host reboot or a power loss in the
+middle of a deployment runs nothing, and `:latest` may point at the new build.
+Check before restarting anything, then put a service back by hand:
+
+```bash
+docker image inspect --format '{{.Id}}' claw-auth-service:latest claw-auth-service:claw-rollback
+docker tag claw-auth-service:claw-rollback claw-auth-service:latest
+docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.yml \
+  -f docker/docker-compose.prod.services.yml up -d --no-deps --no-build --force-recreate auth-service
+```
+
+The checkout stays on the failed commit after a rollback, so a hand-run
+`compose up` there combines the new compose file with the previous images.
+And because a deployment runs the deployer that was on disk when it started, the
+release that first ships the rollback is not protected by it.
+
 ## 3. Deployment state
 
 ```
@@ -426,6 +490,7 @@ crash-loops is not mistaken for success.
 /srv/clawai/.deploy/automation.json — automatic-deploy switch, written from the admin page
 /srv/clawai/.deploy/clamav-apply-pending — present only while a clamav recreate has not turned healthy (§2.3a)
 /srv/clawai/.deploy/highlight-clamav-apply-pending — the same for highlight-clamav; both block later deployments (§2.3a)
+/srv/clawai/.deploy/rollback.log   — output of a rollback that ran after the SSH session was gone (§2.5a)
 ```
 
 None of `.deploy/` is committed to the repository.
@@ -470,17 +535,20 @@ db:up` / `ollama:up` by hand. Automatic deployment must never risk taking a
 - **Prisma migrations**: `scripts/docker-entrypoint.prod.sh` already runs
   `prisma migrate deploy` (forward-only) on every container start. This
   automation does not add, remove, or reverse that behavior. A migration must
-  stay backward-compatible with the previous release, because health
-  verification can recreate the old image again on a failed rollback attempt.
+  stay backward-compatible with the previous release, because the rollback of a
+  failed deployment (§2.5a) starts the previous image against the migrated
+  database.
 - **Nginx restarts**: config changes get a `nginx -s reload`, never a
   container recreate.
 
 ## 7. Troubleshooting
 
 **Unhealthy container after a deploy** — the workflow log (or a manual run)
-already printed `docker compose ps` and the last 200 log lines for the
-affected service. `.deploy/deployed-sha` was not updated, so a re-run of CI
-on a fix will retry cleanly; nothing needs to be manually reverted first.
+already printed `docker compose ps`, the last 200 log lines for the affected
+service and, at the end, the **Rollback summary** (§2.5a). Read that summary
+first: it says which services are back on the previous release and which need a
+person. `.deploy/deployed-sha` was not updated, so releasing a fix retries
+cleanly.
 
 **"dirty working tree"** — a tracked file in `/srv/clawai` was hand-edited on
 the server. `git diff` in that directory, decide whether to commit it

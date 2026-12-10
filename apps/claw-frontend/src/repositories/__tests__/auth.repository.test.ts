@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { authRepository } from '@/repositories/auth/auth.repository';
-import type { LoginResponse, RefreshResponse, UserProfile } from '@/types';
+import type { LoginResponse, UserProfile } from '@/types';
 
 const mockGet = vi.fn();
 const mockPost = vi.fn();
@@ -37,7 +37,7 @@ describe('authRepository', () => {
   describe('login', () => {
     it('posts to /auth/login with credentials and returns data', async () => {
       const loginResponse: LoginResponse = {
-        tokens: { accessToken: 'access-1', refreshToken: 'refresh-1' },
+        tokens: { accessToken: 'access-1' },
         user: mockUser,
       };
       mockPost.mockResolvedValueOnce({ data: loginResponse, status: 200 });
@@ -47,12 +47,13 @@ describe('authRepository', () => {
         password: 'pass123',
       });
 
-      // The web app names itself, so its sessions are never counted as unknown.
-      expect(mockPost).toHaveBeenCalledWith('/auth/login', {
-        email: 'test@example.com',
-        password: 'pass123',
-        clientKind: 'WEB',
-      });
+      // The web app names itself, so its sessions are never counted as unknown. The header and
+      // credentials let the server set the HttpOnly refresh cookie (ADR-279).
+      expect(mockPost).toHaveBeenCalledWith(
+        '/auth/login',
+        { email: 'test@example.com', password: 'pass123', clientKind: 'WEB' },
+        { headers: { 'X-Claw-Web-Session': '1' }, withCredentials: true },
+      );
       expect(result).toEqual(loginResponse);
     });
 
@@ -65,33 +66,18 @@ describe('authRepository', () => {
     });
   });
 
-  // ---------- refresh ----------
-
-  describe('refresh', () => {
-    it('posts to /auth/refresh with refresh token', async () => {
-      const refreshResponse: RefreshResponse = {
-        tokens: { accessToken: 'new-access', refreshToken: 'new-refresh' },
-      };
-      mockPost.mockResolvedValueOnce({ data: refreshResponse, status: 200 });
-
-      const result = await authRepository.refresh('old-refresh-token');
-
-      expect(mockPost).toHaveBeenCalledWith('/auth/refresh', {
-        refreshToken: 'old-refresh-token',
-      });
-      expect(result).toEqual(refreshResponse);
-    });
-  });
-
   // ---------- logout ----------
 
   describe('logout', () => {
-    it('posts to /auth/logout with no body', async () => {
+    it('posts to the cookie route with no body', async () => {
       mockPost.mockResolvedValueOnce({ data: undefined, status: 204 });
 
       await authRepository.logout();
 
-      expect(mockPost).toHaveBeenCalledWith('/auth/logout');
+      expect(mockPost).toHaveBeenCalledWith('/auth/web-session/logout', undefined, {
+        headers: { 'X-Claw-Web-Session': '1' },
+        withCredentials: true,
+      });
     });
   });
 

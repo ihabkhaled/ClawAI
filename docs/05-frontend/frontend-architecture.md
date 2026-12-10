@@ -152,11 +152,11 @@ remain follow-up Batch 6 work.
 
 Minimal client-only state is stored in Zustand stores with `persist` middleware for localStorage:
 
-| Store              | Purpose                                                          | Persisted                 |
-| ------------------ | ---------------------------------------------------------------- | ------------------------- |
-| `auth.store.ts`    | Access token, refresh token, user object, `isAuthenticated` flag | Yes (`claw-auth-storage`) |
-| `sidebar.store.ts` | Sidebar expanded/collapsed state                                 | Yes                       |
-| `log.store.ts`     | Log page filter state (level, service, date range)               | No                        |
+| Store              | Purpose                                                         | Persisted              |
+| ------------------ | --------------------------------------------------------------- | ---------------------- |
+| `auth.store.ts`    | Access token (memory only), user object, `isAuthenticated` flag | Yes, without any token |
+| `sidebar.store.ts` | Sidebar expanded/collapsed state                                | Yes                    |
+| `log.store.ts`     | Log page filter state (level, service, date range)              | No                     |
 
 ### 3.3 Component State -- React Hooks
 
@@ -292,9 +292,15 @@ When adding any user-facing string:
 
 1. User submits email/password on `/login`.
 2. `useLogin` hook calls `authRepository.login()`.
-3. Backend returns `{ accessToken, refreshToken, user }`.
-4. `useAuthStore.setAuth()` persists tokens and user to localStorage.
-5. Redirect to `/dashboard`.
+3. Backend returns `{ tokens: { accessToken, ... }, user }` and sets the refresh token as an HttpOnly cookie.
+4. `useAuthStore.setAuth()` keeps the access token in memory and writes only the user and session flags to storage.
+5. Redirect to `/chat`, or to the `returnTo` address.
+
+### Page load
+
+Storage says who is signed in; there is no access token yet. `useSessionRestore` (`lib/session-restore.ts`) gets
+one from `POST /auth/web-session/refresh`, which the browser sends with the cookie. A request made meanwhile waits
+for it (`ensureAccessToken`).
 
 ### Authenticated Requests
 
@@ -302,11 +308,11 @@ All API calls go through a shared axios instance with interceptors:
 
 1. **Request interceptor:** Attaches `Authorization: Bearer <accessToken>` header.
 2. **Response interceptor (401 handling):**
-   - On 401 response, calls `refreshSession` (`lib/session-refresh.ts`): one refresh per tab, one tab at a time (Web Locks), and a token another tab already got is used instead of refreshing again (ADR-106).
-   - If refresh succeeds, the tokens are written to storage and the original request is retried.
+   - On 401 response, calls `refreshSession` (`lib/session-refresh.ts`): one refresh per tab, one tab at a time (Web Locks). Each tab refreshes with the shared, rotated cookie (ADR-106, ADR-279).
+   - If refresh succeeds, the original request is retried.
    - Only a refusal (400, 401 or 403) clears auth and redirects to `/login`. Offline, 5xx and 429 fail the request and keep the session.
-   - Every tab shares `claw-auth-storage`. A `storage` event rehydrates the other tabs, and `setUser` reads the session fields from storage, so a background tab can never write old tokens back.
-   - "Remember me" off stores `persistent: false`, and the session ends when the browser closes: the `claw-auth-token` marker cookie has no expiry.
+   - Every tab shares `claw-auth-storage`. A `storage` event rehydrates the other tabs, and `setUser` reads the session fields from storage, so a background tab can never write an old session back.
+   - "Remember me" off stores `persistent: false`, and the session ends when the browser closes: neither the refresh cookie nor the `claw-auth-token` marker cookie has an expiry.
 
 ### Token Rotation
 
@@ -316,7 +322,10 @@ All API calls go through a shared axios instance with interceptors:
 
 ### Security Note
 
-Tokens are stored in localStorage (not httpOnly cookies). This is a deliberate trade-off for SPA simplicity. Mitigations include short-lived access tokens, refresh rotation, security headers, and Pino log redaction of sensitive fields.
+No token is written to `localStorage` or `sessionStorage`
+([ADR-279](../13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md)). The refresh token is an
+`HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to `/api/v1/auth/web-session`. Injected script can still
+act while the page is open, so XSS defences still matter.
 
 ---
 

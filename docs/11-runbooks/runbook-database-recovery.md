@@ -2,6 +2,9 @@
 
 ## Overview
 
+**Production is backed up every night, encrypted, to Google Drive, and restored with one script:
+[runbook-backups.md](runbook-backups.md). Use that first.** The commands below are manual one-off dumps.
+
 ClawAI uses 13 PostgreSQL databases and 1 MongoDB instance (3 databases). Each service owns its database. This runbook covers backup, restore, and migration rollback procedures.
 
 ## PostgreSQL Databases

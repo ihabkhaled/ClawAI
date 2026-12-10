@@ -249,7 +249,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: '遵守规则的分级抓取',
           paragraphs: [
             '页面按成本从低到高抓取：如果网站有官方 API 就先用它，然后是普通 HTTP 请求，只有在页面确实需要时才升级到无头浏览器，阅读器服务和存档快照则作为更后面的备用手段。一次抓取最多可覆盖同一网站的两百个页面。',
-            '每次抓取都以 ClawAI-ResearchBot 用户代理遵守 robots.txt，被禁止的页面不会换一种方式重试。登录墙和法律限制会让抓取停止，验证码永远不会被破解，每次重定向都会检查是否指向私有网络地址，存档副本也始终会被标明是存档。',
+            '在搜索和爬取网站时，会以 ClawAI-ResearchBot 用户代理遵守 robots.txt，被禁止的页面不会换一种方式重试。你自己粘贴的单个链接会为你打开，并对每个网站限速。登录墙和法律限制会让抓取停止，验证码永远不会被破解，每次重定向都会检查是否指向私有网络地址，存档副本也始终会被标明是存档。',
           ],
         },
         {
@@ -321,8 +321,7 @@ export const ZH_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
       faq: [
         {
           question: 'ClawAI 遵守 robots.txt 吗？',
-          answer:
-            '遵守，每次抓取都以 ClawAI-ResearchBot 用户代理进行。robots.txt 禁止的页面会被跳过，也不会通过其他抓取方式重试。',
+          answer: '在搜索和爬取网站时遵守。你自己粘贴的单个链接会为你打开，并对每个网站限速。',
         },
         {
           question: '我能看到调研实际做了什么吗？',

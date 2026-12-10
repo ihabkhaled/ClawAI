@@ -15,6 +15,14 @@ export function chainRunErrorText(error: string, t: TranslateFunction): string {
   return error === CHAIN_RUN_ABORTED_ERROR_TEXT ? t('codeLabels.chainRun.aborted') : error;
 }
 
+/**
+ * One refusal code covers two cases and the response does not say which. A run the server refused to resume and
+ * left FAILED was cut off mid-step by a restart; in every other case it is running or already finished.
+ */
+export function isRunLeftInterrupted(runs: WorkspaceChainRun[], runId: string): boolean {
+  return runs.some((run) => run.id === runId && run.status === WorkspaceChainRunStatus.FAILED);
+}
+
 /** A long chain answers RUNNING and finishes on the server: these are the runs to keep asking about. */
 export function runningChainViews(views: Record<string, ChainRunView>): ChainRunView[] {
   return Object.values(views).filter((view) => view.status === WorkspaceChainRunStatus.RUNNING);

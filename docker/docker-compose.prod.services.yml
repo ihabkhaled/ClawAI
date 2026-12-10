@@ -286,7 +286,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    # adm (gid 4) may read /var/log/auth.log (root:adm 640); the process stays uid 1001, never root.
+    # adm (gid 4) may read the collector's copy of the host auth log (root:adm 640); the process stays uid 1001, never root.
     group_add:
       - '4'
     environment:
@@ -313,11 +313,13 @@ services:
       CONTACT_SMTP_SECURE: ${CONTACT_SMTP_SECURE:-false}
       CONTACT_SMTP_USER: ${CONTACT_SMTP_USER:-}
       CONTACT_SMTP_PASS: ${CONTACT_SMTP_PASS:-}
-      # Read-only inputs (ADR-101, rules/75): nginx log tap, host auth.log, committed nginx config, TLS leaf.
+      # Read-only inputs (ADR-101, rules/75): nginx log tap, a copy of the host auth.log, committed nginx config, TLS leaf.
       # The tap (claw-nginx-logtap.service) merges nginx error lines into access.log (2>&1), so both vars name it.
       WATCHDOG_NGINX_ACCESS_LOG_PATHS: /var/log/claw-nginx/access.log
       WATCHDOG_NGINX_ERROR_LOG_PATHS: /var/log/claw-nginx/access.log
-      WATCHDOG_OS_AUTH_LOG_PATHS: /var/log/host-auth.log
+      # Written by claw-watchdog-collector.service. Never mount /var/log/auth.log itself: a single-file mount keeps the
+      # old file after logrotate, and the watchdog stops seeing sign-ins.
+      WATCHDOG_OS_AUTH_LOG_PATHS: /host-collector/auth.log
       # claw-nginx bind-mounts these same host files, so running and committed read the one copy here.
       WATCHDOG_NGINX_RUNNING_NGINX_CONF_PATH: /srv/clawai/infra/nginx/nginx.conf
       WATCHDOG_NGINX_RUNNING_LOCATIONS_CONF_PATH: /srv/clawai/infra/nginx/locations.conf
@@ -349,8 +351,6 @@ services:
       - watchdog-archive-data:/var/lib/watchdog/archive
       - ../certs:/certs:ro
       - /var/log/claw-nginx:/var/log/claw-nginx:ro
-      # Single-file mount of the host auth log; goes stale when logrotate replaces the file (see security-watchdog-infra.md).
-      - /var/log/auth.log:/var/log/host-auth.log:ro
       - ../infra/nginx:/srv/clawai/infra/nginx:ro
       # Snapshots of the host's docker, ports, fail2ban and disk, written every 15 s by claw-watchdog-collector.service
       # (infra/host/). Read-only; without it the network, host and fail2ban watchers idle as host-collector-missing.
@@ -917,9 +917,15 @@ services:
       SEED_ON_START: 'true'
       # The HTTP API and Live Intelligence. Only api (or all) runs migrations and seeds.
       LIVE_ROLE: api
+      # yt-dlp runs in video-downloader, away from this container's secrets. PROXY_HOST is this
+      # container's name on the network the two share.
+      YTDLP_RUNNER_URL: http://video-downloader:8099
+      YTDLP_RUNNER_PROXY_HOST: live-egress
     depends_on:
       pg-live:
         condition: service_healthy
+      video-downloader:
+        condition: service_started
     ports:
       - '127.0.0.1:4022:4022'
     volumes:
@@ -944,9 +950,59 @@ services:
       retries: 10
       start_period: 45s
     networks:
-      - claw-network
+      claw-network: {}
       # The one way the highlight worker reaches this service (its gateway).
-      - highlight-link
+      highlight-link: {}
+      downloader-link:
+        aliases:
+          - live-egress
+
+  # yt-dlp for live-service (Live links, the Highlight probe, links pasted in chat). It runs the one
+  # tool that reads hostile sites, so it has nothing worth taking: no env_file, no certificate, no
+  # data volume, and one internal network whose only other member is live-service. Its way to the
+  # internet is live-service's own egress proxy, which refuses every private address.
+  video-downloader:
+    labels:
+      claw.service: video-downloader
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-live-service/Dockerfile
+    image: claw-live-service
+    container_name: claw-video-downloader
+    restart: unless-stopped
+    command: ['node', 'dist/ytdlp-runner.main.js']
+    init: true
+    read_only: true
+    cpus: 2
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 256
+    oom_score_adj: 500
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      NODE_ENV: production
+      HOME: /tmp
+    volumes:
+      # Only scratch space: yt-dlp unpacks itself here and writes a download before it is sent back.
+      - video-downloader-tmp:/tmp
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8099/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    networks:
+      - downloader-link
 
   # The highlight worker's network boundary (ADR-237, runbook-highlight-worker "Network boundary").
   # The worker is on two internal networks only: no route to claw-network, to a datastore, to the
@@ -1341,14 +1397,57 @@ services:
   # COMPOSE_PROFILES), e.g. CLAW_SCRAPER_PROFILES=crawl4ai,flaresolverr.
   #
   # Internal-only: no published port, no nginx route, and attached ONLY to the
-  # isolated `claw-scrapers` network — no route to any ClawAI service,
-  # database, Redis or RabbitMQ. research-service is the one container on both
-  # networks. Starting a profile does NOT turn the strategy on: enablement is
+  # `claw-scrapers` network, which is internal: no route to the internet, the
+  # host, cloud metadata or any ClawAI database, whatever a page or a request
+  # tells them. Their one way out is `scraper-egress` below (TD-047).
+  # research-service is the one application container on that network. Starting
+  # a profile does NOT turn the strategy on: enablement is
   # DB-level (FetchStrategyConfig, seeded DISABLED) — start the profile, then
   # PATCH /api/v1/research/fetch-strategies/<KIND> {"enabled": true}.
   # Firecrawl's own Redis/RabbitMQ/Postgres live here (not in the databases
   # file) because they are private to it and must share its compose run for
   # depends_on to work.
+  # The sidecars' only way out (TD-047): a forward proxy that resolves every name itself and connects
+  # only to public addresses on ports 80 and 443, plus a DNS relay (their network answers no public
+  # name). It holds no secret. The healthcheck proves it refuses: a CONNECT to loopback must be 403.
+  # Its fixed address is what the sidecars' `dns:` names.
+  scraper-egress:
+    labels:
+      claw.service: scraper-egress
+    logging: *claw-logging
+    profiles: ['crawl4ai', 'flaresolverr', 'firecrawl']
+    build:
+      context: ..
+      dockerfile: apps/claw-live-service/Dockerfile
+    image: claw-live-service
+    container_name: claw-scraper-egress
+    restart: unless-stopped
+    command: ['node', 'dist/scraper-egress.main.js']
+    init: true
+    read_only: true
+    mem_limit: 256m
+    pids_limit: 64
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const r = require('node:http').request({ host: '127.0.0.1', port: 3128, method: 'CONNECT', path: '127.0.0.1:443', timeout: 4000 }); r.on('connect', (a) => process.exit(a.statusCode === 403 ? 0 : 1)); r.on('timeout', () => process.exit(1)); r.on('error', () => process.exit(1)); r.end()",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    networks:
+      claw-scrapers:
+        ipv4_address: 10.213.77.2
+      scraper-uplink: {}
+
   crawl4ai:
     labels:
       claw.service: crawl4ai
@@ -1370,6 +1469,12 @@ services:
     environment:
       CRAWL4AI_MAX_TIMEOUT_MS: '60000'
       CRAWL4AI_API_TOKEN: ${CRAWL4AI_API_TOKEN:-}
+      # It resolves and pins each address itself, then dials it through this proxy.
+      CRAWL4AI_UPSTREAM_PROXY: http://scraper-egress:3128
+    dns:
+      - 10.213.77.2
+    depends_on:
+      - scraper-egress
     healthcheck:
       test: ['CMD', 'curl', '-fs', 'http://localhost:11235/health']
       interval: 30s
@@ -1393,6 +1498,11 @@ services:
     environment:
       LOG_LEVEL: info
       TZ: UTC
+      PROXY_URL: http://scraper-egress:3128
+    dns:
+      - 10.213.77.2
+    depends_on:
+      - scraper-egress
     healthcheck:
       test: ['CMD-SHELL', 'curl -fs http://localhost:8191/health || exit 1']
       interval: 30s
@@ -1445,7 +1555,12 @@ services:
       MAX_CONCURRENT_JOBS: '3'
       BROWSER_POOL_SIZE: '3'
       HARNESS_STARTUP_TIMEOUT_MS: '60000'
+      PROXY_SERVER: http://scraper-egress:3128
+    dns:
+      - 10.213.77.2
     depends_on:
+      scraper-egress:
+        condition: service_started
       firecrawl-redis:
         condition: service_healthy
       firecrawl-rabbitmq:
@@ -1475,6 +1590,9 @@ services:
     image: ghcr.io/firecrawl/playwright-service:latest@sha256:df1a393ce8bfc3801570a826a9b0dcc400ae48789adb4a0ad9d6cbf0229b059b
     container_name: claw-firecrawl-playwright
     restart: unless-stopped
+    # The image's own start script, run directly: its default `pnpm start` downloads pnpm from the
+    # npm registry on every start, which this network (rightly) cannot reach.
+    command: ['node', 'dist/api.js']
     mem_limit: 4g
     security_opt:
       - no-new-privileges:true
@@ -1484,6 +1602,11 @@ services:
       PORT: '3000'
       BLOCK_MEDIA: 'true'
       MAX_CONCURRENT_PAGES: '4'
+      PROXY_SERVER: http://scraper-egress:3128
+    dns:
+      - 10.213.77.2
+    depends_on:
+      - scraper-egress
     networks:
       - claw-scrapers
 
@@ -1582,6 +1705,9 @@ volumes:
     driver: local
   file-storage-data:
     driver: local
+  # video-downloader's scratch space (nothing in it survives a run).
+  video-downloader-tmp:
+    driver: local
   # Highlight Studio. Plain local volumes have no size quota: admission, the
   # worker's disk watchdog and the sweeper keep them inside the policy's disk
   # budget (docs/11-runbooks/runbook-highlight-worker.md). Both are created
@@ -1612,10 +1738,26 @@ networks:
   claw-network:
     external: true
     name: claw-network
-  # Isolated bridge for the scraping sidecars (ADR-121): internet egress,
-  # no route to ClawAI services. Compose-managed, created on first use.
+  # The scraping sidecars (ADR-121, TD-047). internal + no host address: a sidecar cannot reach the
+  # internet, the host or cloud metadata except through scraper-egress, which refuses every private
+  # address. A new name, because Docker will not turn the old `claw-scrapers` bridge into this.
   claw-scrapers:
-    name: claw-scrapers
+    name: claw-scrapers-internal
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
+    ipam:
+      config:
+        - subnet: 10.213.77.0/24
+          # Everyone else is numbered from the upper half, so no container can take
+          # scraper-egress's fixed address before it starts.
+          ip_range: 10.213.77.128/25
+  # scraper-egress's route to the internet. Only that proxy is on it.
+  scraper-uplink:
+    name: claw-scrapers-uplink
+    driver: bridge
   # The highlight worker's boundary (ADR-237, ADR-259). Compose creates all five. Never add a service to one
   # of them: the member list is pinned by tools/__tests__/highlight-worker-network.test.mjs.
   # internal: no route out (no internet, no cloud metadata, no other Docker network).
@@ -1650,6 +1792,14 @@ networks:
   highlight-scan-uplink:
     name: claw-highlight-scan-uplink
     driver: bridge
+  # live-service <-> video-downloader, and nothing else. No route out.
+  downloader-link:
+    name: claw-downloader-link
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
   # The egress proxy's route to the internet. Only that proxy is on it.
   highlight-uplink:
     name: claw-highlight-uplink

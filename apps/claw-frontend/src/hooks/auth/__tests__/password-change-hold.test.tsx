@@ -36,7 +36,6 @@ vi.mock('@/lib/i18n', () => ({
 function account(mustChangePassword: boolean): void {
   useAuthStore.getState().setAuth({
     accessToken: 'token',
-    refreshToken: 'refresh',
     user: { id: 'u1', mustChangePassword } as unknown as UserProfile,
     persistent: true,
   });

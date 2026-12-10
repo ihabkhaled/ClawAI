@@ -7,8 +7,10 @@ import {
 } from '@nestjs/common';
 
 import { McpErrorCode } from '../../../common/enums/mcp-error-code.enum';
+import { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import { ServerState } from '../../../common/enums/server-status.enum';
+import { PluginEventsManager } from '../../events/managers/plugin-events.manager';
 import { AbuseSignalClient } from '../clients/abuse-signal.client';
 import { McpFailure } from '../errors/mcp-failure.error';
 import { type ApproveChangesBody } from '../dto/mcp-server.dto';
@@ -47,6 +49,7 @@ export class McpServerReviewService {
     private readonly client: McpClientManager,
     private readonly snapshots: McpToolSnapshotManager,
     private readonly abuseSignals: AbuseSignalClient,
+    private readonly events: PluginEventsManager,
   ) {}
 
   async refresh(userId: string, id: string): Promise<McpServerRefreshView> {
@@ -60,6 +63,14 @@ export class McpServerReviewService {
     const diff = diffToolSnapshots(record.tools, snapshot.tools);
     await this.repository.replaceSnapshot(id, userId, this.write(record, snapshot));
     this.logger.warn(`refresh: server=${id} tools changed, status=${this.nextStatus(record)}`);
+    if (this.nextStatus(record) === ServerState.NEEDS_REVIEW) {
+      await this.events.publish(PluginEventPattern.SERVER_NEEDS_REVIEW, {
+        userId,
+        serverId: id,
+        urlHost: record.urlHost,
+        toolsHash: snapshot.toolsHash,
+      });
+    }
     return this.view(userId, id, !isEmptyDiff(diff), diff, snapshot);
   }
 

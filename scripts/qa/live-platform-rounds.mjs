@@ -5,10 +5,13 @@
 // ROUNDS=n repeats the whole list. Local stack only; tokens never printed. Mind the policy's
 // sessionsPerUserPerHour (30): each round opens one session.
 //   ROUND_CASES='[{"platform":"X","url":"...","summary":false}]' NODE_EXTRA_CA_CERTS=certs/rootCA.pem \n//     node --env-file=.env scripts/qa/live-platform-rounds.mjs
+import console from 'node:console';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import process from 'node:process';
+import { URL } from 'node:url';
 const { chromium } = createRequire(
   new URL('../../apps/claw-frontend/package.json', import.meta.url),
 )('playwright');
@@ -20,21 +23,20 @@ const ROUNDS = Number(process.env.ROUNDS ?? 1);
 const WAIT = Number(process.env.WAIT_SECONDS ?? 60);
 const CASES = JSON.parse(process.env.ROUND_CASES ?? '[]');
 
-async function storedLogin() {
-  const res = await fetch(`${BASE}/api/v1/auth/login`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD }),
+// Signs the context in the way the web app does: the refresh token lands in its HttpOnly cookie
+// (ADR-279); storage only says who is signed in.
+async function storedLogin(context) {
+  const res = await context.request.post(`${BASE}/api/v1/auth/login`, {
+    headers: { origin: new URL(BASE).origin, 'x-claw-web-session': '1' },
+    data: {
+      email: process.env.ADMIN_EMAIL,
+      password: process.env.ADMIN_PASSWORD,
+      clientKind: 'WEB',
+    },
   });
   const login = await res.json();
   return JSON.stringify({
-    state: {
-      accessToken: login.tokens.accessToken,
-      refreshToken: login.tokens.refreshToken,
-      user: login.user,
-      isAuthenticated: true,
-      persistent: true,
-    },
+    state: { user: login.user, isAuthenticated: true, persistent: true, signedInAt: Date.now() },
     version: 0,
   });
 }
@@ -47,8 +49,8 @@ for (let round = 1; round <= ROUNDS; round += 1) {
       ignoreHTTPSErrors: true,
       locale: 'en',
     });
-    const stored = await storedLogin();
-    await context.addInitScript(({ key, value }) => localStorage.setItem(key, value), {
+    const stored = await storedLogin(context);
+    await context.addInitScript(({ key, value }) => globalThis.localStorage.setItem(key, value), {
       key: 'claw-auth-storage',
       value: stored,
     });

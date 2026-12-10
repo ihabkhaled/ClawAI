@@ -132,9 +132,6 @@
     "apps/claw-auth-service/src/common/utilities/constant-time-equal.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-auth-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
     "apps/claw-auth-service/src/modules/admin-statistics/constants/admin-usage-explorer.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
@@ -1357,9 +1354,6 @@
       "unicorn/prefer-ternary": 1
     },
     "apps/claw-workspace-service/src/modules/auto-suggest/managers/__tests__/auto-suggest-scheduler.manager.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-workspace-service/src/modules/chains/managers/__tests__/chain-orphan-run-recovery.manager.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-workspace-service/src/modules/chains/services/__tests__/chain-template.service.spec.ts": {

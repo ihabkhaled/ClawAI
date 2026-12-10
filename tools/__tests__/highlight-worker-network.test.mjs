@@ -45,7 +45,8 @@ const ATTACHMENTS = {
   'highlight-db-relay': ['claw-network', LINK],
   'highlight-egress': [EGRESS, UPLINK],
   'highlight-clamav': [SCAN, SCAN_UPLINK],
-  'live-service': ['claw-network', LINK],
+  // downloader-link: its video downloader, pinned by egress-isolation-network.test.mjs.
+  'live-service': ['claw-network', 'downloader-link', LINK],
 };
 /** The scanner image: the official one, pinned by version AND digest (they move together, in the compose files). */
 const CLAMAV_IMAGE =

@@ -1,11 +1,14 @@
+import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useAuthStore } from '@/stores/auth.store';
+import type { UserProfile } from '@/types';
 import { connectSse } from '@/utilities/sse.utility';
 
-const STORAGE_KEY = 'claw-auth-storage';
-
-function setStorage(state: Record<string, unknown>): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ state }));
+function signIn(accessToken: string): void {
+  useAuthStore
+    .getState()
+    .setAuth({ accessToken, user: { id: 'u1' } as UserProfile, persistent: true });
 }
 
 function createMockStream(chunks: string[]): ReadableStream<Uint8Array> {
@@ -25,7 +28,7 @@ function createMockStream(chunks: string[]): ReadableStream<Uint8Array> {
 
 describe('sse.utility', () => {
   beforeEach(() => {
-    localStorage.clear();
+    useAuthStore.getState().clearAuth();
     vi.restoreAllMocks();
   });
 
@@ -33,8 +36,8 @@ describe('sse.utility', () => {
     vi.restoreAllMocks();
   });
 
-  it('sends Authorization header with Bearer token from storage', async () => {
-    setStorage({ accessToken: 'test-jwt-token' });
+  it('sends Authorization header with the token held in memory', async () => {
+    signIn('test-jwt-token');
 
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
@@ -55,6 +58,54 @@ describe('sse.utility', () => {
     expect(headers['Authorization']).toBe('Bearer test-jwt-token');
     expect(headers['Accept']).toBe('text/event-stream');
 
+    connection.close();
+  });
+
+  it('gets the token back after a reload before opening the stream', async () => {
+    signIn('lost-with-the-page');
+    useAuthStore.setState({ accessToken: null });
+    vi.spyOn(axios, 'post').mockResolvedValue({ data: { tokens: { accessToken: 'restored' } } });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(createMockStream([]), { status: 200 }));
+
+    const connection = connectSse(
+      'http://localhost/stream',
+      { onMessage: vi.fn(), onError: vi.fn() },
+      { reconnect: false },
+    );
+    await vi.waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledOnce();
+    });
+
+    const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer restored');
+    connection.close();
+  });
+
+  it('refreshes an expired token on 401 and reconnects without reporting an error', async () => {
+    signIn('expired');
+    const post = vi
+      .spyOn(axios, 'post')
+      .mockResolvedValue({ data: { tokens: { accessToken: 'renewed' } } });
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValue(new Response(createMockStream([]), { status: 200 }));
+    const onError = vi.fn();
+
+    const connection = connectSse('http://localhost/stream', { onMessage: vi.fn(), onError });
+    await vi.waitFor(
+      () => {
+        expect(fetchSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+      },
+      { timeout: 5000 },
+    );
+
+    const [, init] = fetchSpy.mock.calls[1] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer renewed');
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
     connection.close();
   });
 

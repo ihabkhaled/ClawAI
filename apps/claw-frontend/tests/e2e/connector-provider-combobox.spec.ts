@@ -13,7 +13,7 @@ const ADMIN_PASSWORD = requirePassword(process.env.ADMIN_PASSWORD);
 async function login(page: Page): Promise<void> {
   await page.goto('/login');
   await page.getByLabel(/email/i).fill(ADMIN_EMAIL);
-  await page.getByLabel(/password/i).fill(ADMIN_PASSWORD);
+  await page.locator('input#password').fill(ADMIN_PASSWORD);
   await page.getByRole('button', { name: /sign in|login/i }).click();
   await page.waitForURL((url) => !url.pathname.endsWith('/login'), { timeout: 15_000 });
 }
@@ -28,7 +28,8 @@ test.describe('Connector provider combobox', () => {
   }) => {
     await login(page);
     await page.goto('/connectors');
-    await expect(page.getByRole('heading', { name: /Connectors/ })).toBeVisible({
+    // The top bar repeats the page title as a second h1.
+    await expect(page.getByRole('main').getByRole('heading', { name: /Connectors/ })).toBeVisible({
       timeout: 15_000,
     });
 
@@ -75,7 +76,8 @@ test.describe('Connector provider combobox', () => {
 
     await accountIdInput.fill('not-hex');
     await page.getByRole('button', { name: /Create Connector/ }).click();
-    await expect(page.getByText(/32 hexadecimal characters/)).toBeVisible();
+    // The field hint also says "32 hexadecimal characters"; assert the error itself.
+    await expect(page.getByText('Account ID must be 32 hexadecimal characters')).toBeVisible();
   });
 
   test('the combobox is keyboard-navigable without a mouse', async ({ page }) => {

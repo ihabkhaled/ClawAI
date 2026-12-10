@@ -48,6 +48,19 @@ Common causes, in order seen:
 4. **An admin typed a wrong `baseUrl`.** A metadata host or non-http(s) value is
    refused and reads Down. Check the row.
 
+## Sidecar up, but it loads no page
+
+The sidecars have no route of their own to the internet: everything goes through `scraper-egress`
+(ADR-121 amendment 2026-12-10). If every sidecar fetch fails while the sidecars are healthy, check it:
+
+```bash
+docker ps -a --filter name=claw-scraper-egress     # must be running and healthy
+docker logs --tail 50 claw-scraper-egress          # logs counts of refused internal destinations only
+docker restart claw-scraper-egress
+```
+
+A page on a port other than 80 or 443, or on a private address, is refused there on purpose.
+
 ## Fix
 
 - Restart the sidecar: `docker restart claw-crawl4ai` (etc.).

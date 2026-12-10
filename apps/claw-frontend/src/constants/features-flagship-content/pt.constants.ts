@@ -263,7 +263,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Acesso em níveis que segue as regras',
           paragraphs: [
             'As páginas são acessadas do jeito mais barato primeiro: a API oficial do site, quando existe, depois uma requisição HTTP simples, e só então um navegador headless quando a página realmente exige, com um serviço de leitura e cópias de arquivos da web como alternativas posteriores. Um rastreamento pode cobrir até duzentas páginas de um mesmo site.',
-            'O robots.txt é respeitado em cada acesso sob o user agent ClawAI-ResearchBot, e uma página não permitida não é tentada de outra forma. Barreiras de login e bloqueios legais interrompem o acesso, captchas nunca são resolvidos, cada redirecionamento é verificado contra endereços de rede privada e uma cópia arquivada é sempre identificada como tal.',
+            'Ao pesquisar e rastrear, o robots.txt é respeitado sob o user agent ClawAI-ResearchBot, e uma página não permitida não é tentada de outra forma. Um único link que você mesmo cola é aberto para você, com um limite de velocidade por site. Barreiras de login e bloqueios legais interrompem o acesso, captchas nunca são resolvidos, cada redirecionamento é verificado contra endereços de rede privada e uma cópia arquivada é sempre identificada como tal.',
           ],
         },
         {
@@ -336,7 +336,7 @@ export const PT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'A ClawAI respeita o robots.txt?',
           answer:
-            'Sim, em cada acesso, sob o user agent ClawAI-ResearchBot. Uma página que o robots.txt não permite é ignorada e não é tentada por outro método de acesso.',
+            'Sim, ao pesquisar e ao rastrear. Um único link que você mesmo cola é aberto para você, com um limite de velocidade por site.',
         },
         {
           question: 'Posso ver o que a pesquisa realmente fez?',

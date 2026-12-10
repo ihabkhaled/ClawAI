@@ -40,6 +40,13 @@ Controller → Service → Repository (data access)
 - `FetchService.fetchPage` is the only fetch path: domain policy → robots.txt
   (RFC 9309, a Disallow is a 403 before anything is fetched or billed) → cache
   → `FetchStrategyOrchestratorService`.
+- **One exception to robots.txt (ADR-121 addendum 5): a single link the user typed**
+  (`FetchPurpose.USER_LINK`, filled only from chat's `userLinkUrls`, never from a model, planner,
+  search hit or page link). It is read despite a Disallow, and an unreachable robots.txt does not
+  limit it to the archive. It takes a per-site speed limit instead (`HostReadLimiterService`; full →
+  429 `FETCH_HOST_BUSY`, nothing fetched or billed; a fresh cache hit takes no turn). Domain policy,
+  SSRF, size limits and the 401/451 stops still apply. In a site crawl only the typed start page is
+  `USER_LINK`; crawled pages, search results, `web_fetch` and `POST /research/fetch` obey robots.txt.
 - Tiers: official API → plain → impit (TLS impersonation) → Patchright →
   Crawl4AI/FlareSolverr/Firecrawl sidecars (compose profiles via
   `CLAW_SCRAPER_PROFILES`, DB-disabled by default) → Jina Reader → Wayback.
@@ -464,7 +471,9 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
   (`resolveSidecarBaseUrl`, same origin only: a row naming another host used to receive every URL and Crawl4AI's token);
   the token goes to Crawl4AI's own address only; the reply is capped (8 MiB) and bounded by the caller's deadline; the
   final URL is judged again. Never call `resolveStrategyBaseUrl` for a sidecar and never add a sidecar field that takes
-  an address. Still open (TD-047): the rebinding window and the sidecars' own hops, and `claw-scrapers` has no egress proxy.
+  an address. These are early refusals: the containment is the network (ADR-121 amendment 2026-12-10). The sidecars have
+  no route out except `scraper-egress`, which refuses private addresses on every hop. A new sidecar goes on that network
+  with the proxy setting, or `tools/__tests__/egress-isolation-network.test.mjs` fails.
   Tests: `sidecar-egress-guard.spec.ts`, `delegated-fetch-dns-guard.spec.ts`.
 
 ## Validation, captions and the frontier (research engine B5+B6, ADR-243, 2026-12-01)

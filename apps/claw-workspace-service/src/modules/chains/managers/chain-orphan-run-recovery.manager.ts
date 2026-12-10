@@ -5,6 +5,7 @@ import { AppConfig } from '../../../app/config/app.config';
 import {
   CHAIN_ORPHAN_RUN_MAX_AGE_MS,
   CHAIN_ORPHAN_RUN_RECOVERY_CRON,
+  CHAIN_RUN_INTERRUPTED_MESSAGE,
 } from '../constants/chain-cadence.constants';
 import { ChainRepository } from '../repositories/chain.repository';
 
@@ -59,10 +60,7 @@ export class ChainOrphanRunRecoveryManager implements OnModuleInit {
 
   async sweep(now: Date = new Date()): Promise<number> {
     const cutoff = new Date(now.getTime() - CHAIN_ORPHAN_RUN_MAX_AGE_MS);
-    return this.chainRepo.markOrphanedRunsAsFailed(
-      cutoff,
-      `Orphaned chain run recovered — no heartbeat for ${String(CHAIN_ORPHAN_RUN_MAX_AGE_MS)}ms`,
-    );
+    return this.chainRepo.markOrphanedRunsAsFailed(cutoff, CHAIN_RUN_INTERRUPTED_MESSAGE);
   }
 
   private formatError(error: unknown): Record<string, unknown> {

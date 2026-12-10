@@ -3,6 +3,8 @@ import path from 'node:path';
 
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { readAccessToken } from './helpers/web-session';
+
 /**
  * Chat-surface parity (rules/59): the lab pages and Compare carry the same grouped "+" menu as
  * the chat composer (Attach, Context, Tools). The "+" must be on screen and unclipped at phone,
@@ -58,12 +60,6 @@ const LANGUAGE_LABEL = { en: 'English', ar: 'العربية' } as const;
 
 test.use({ ignoreHTTPSErrors: true, baseURL: BASE });
 
-async function accessToken(page: Page): Promise<string> {
-  const raw = await page.evaluate(() => window.localStorage.getItem('claw-auth-storage'));
-  const state = (JSON.parse(raw ?? '{}') as { state?: { accessToken?: string } }).state;
-  return state?.accessToken ?? '';
-}
-
 async function login(page: Page): Promise<void> {
   await page.goto(`${BASE}/login`);
   await page.getByRole('textbox', { name: /email|البريد/i }).fill(EMAIL);
@@ -105,8 +101,9 @@ let packId = '';
 test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ ignoreHTTPSErrors: true, storageState: undefined });
   await login(page);
+  const headers = { Authorization: `Bearer ${await readAccessToken(page, BASE)}` };
+  // Saved after the token call: it rotates the refresh cookie, and the cases need the new one.
   await page.context().storageState({ path: STATE_FILE });
-  const headers = { Authorization: `Bearer ${await accessToken(page)}` };
   const created = await page.request.post(`${BASE}/api/v1/context-packs`, {
     headers,
     data: { name: PACK_NAME },
@@ -119,8 +116,7 @@ test.beforeAll(async ({ browser }) => {
 
 test.afterAll(async ({ browser }) => {
   const page = await browser.newPage({ ignoreHTTPSErrors: true, storageState: STATE_FILE });
-  await page.goto(`${BASE}/login`);
-  const headers = { Authorization: `Bearer ${await accessToken(page)}` };
+  const headers = { Authorization: `Bearer ${await readAccessToken(page, BASE)}` };
   if (packId !== '') {
     await page.request.delete(`${BASE}/api/v1/context-packs/${packId}`, { headers });
   }
@@ -136,6 +132,8 @@ for (const c of CASES) {
         if (c.locale !== 'en') {
           await useLanguage(page, 'en');
         }
+        // Every page load rotates the refresh cookie: the next case starts from the new one.
+        await page.context().storageState({ path: STATE_FILE });
       });
 
       test('the "+" menu is visible, offers Context and Prompt library, and a picked pack ticks', async ({

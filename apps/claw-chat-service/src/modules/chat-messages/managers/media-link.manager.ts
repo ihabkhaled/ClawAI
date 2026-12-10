@@ -235,11 +235,12 @@ export class MediaLinkManager {
           },
         });
       } else if (outcome.status === PlatformContentStatus.BLOCKED) {
-        pages.set(url, blockedPlatformLinkFrom(url, outcome.platform, outcome.reason));
+        const link = blockedPlatformLinkFrom(url, outcome.platform, outcome.reason);
+        pages.set(url, link);
         await this.narration.append(input.threadId, {
           kind: NarrationKind.MEDIA_LINK_FAILED,
           params: {
-            code: MediaLinkFailureCode.BLOCKED_BY_PLATFORM,
+            code: link.failureCode ?? MediaLinkFailureCode.UNAVAILABLE,
             host: mediaLinkSiteName(url) || mediaLinkSiteName(outcome.platform),
             blockedReason: outcome.reason,
           },

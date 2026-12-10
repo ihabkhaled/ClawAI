@@ -259,7 +259,7 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Une récupération par paliers qui respecte les règles',
           paragraphs: [
             'Les pages sont récupérées de la méthode la moins coûteuse à la plus coûteuse : l’API officielle du site quand elle existe, puis une simple requête HTTP, puis un navigateur sans interface uniquement si la page l’exige, avec un service de lecture et des instantanés d’archives comme solutions de repli ultérieures. Une exploration peut couvrir jusqu’à deux cents pages d’un même site.',
-            'robots.txt est respecté à chaque récupération sous l’agent utilisateur ClawAI-ResearchBot, et une page interdite n’est pas retentée par un autre moyen. Les murs de connexion et les blocages juridiques arrêtent la récupération, les captchas ne sont jamais résolus, chaque redirection est vérifiée contre les adresses de réseau privé, et une copie archivée est toujours signalée comme telle.',
+            'Pendant la recherche et l’exploration, robots.txt est respecté sous l’agent utilisateur ClawAI-ResearchBot, et une page interdite n’est pas retentée par un autre moyen. Un lien isolé que vous collez vous-même est ouvert pour vous, avec une limite de fréquence par site. Les murs de connexion et les blocages juridiques arrêtent la récupération, les captchas ne sont jamais résolus, chaque redirection est vérifiée contre les adresses de réseau privé, et une copie archivée est toujours signalée comme telle.',
           ],
         },
         {
@@ -332,7 +332,7 @@ export const FR_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'ClawAI respecte-t-il robots.txt ?',
           answer:
-            'Oui, à chaque récupération, sous l’agent utilisateur ClawAI-ResearchBot. Une page interdite par robots.txt est ignorée et n’est pas retentée par une autre méthode de récupération.',
+            'Oui, pendant la recherche et l’exploration. Un lien isolé que vous collez vous-même est ouvert pour vous, avec une limite de fréquence par site.',
         },
         {
           question: 'Puis-je voir ce que la recherche a réellement fait ?',

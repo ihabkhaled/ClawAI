@@ -180,8 +180,52 @@ describe('PluginServersController', () => {
         { name: 'n', url: 'https://a.example.com/', authKind: 'API_KEY' },
       ],
       [
-        'OAUTH2_PKCE (not supported here)',
+        'OAUTH2_PKCE without its oauth block',
         { name: 'n', url: 'https://a.example.com/', authKind: 'OAUTH2_PKCE' },
+      ],
+      [
+        'an oauth block on a server that does not use OAuth',
+        {
+          name: 'n',
+          url: 'https://a.example.com/',
+          authKind: 'NONE',
+          oauth: {
+            authorizeUrl: 'https://login.example.com/a',
+            tokenUrl: 'https://login.example.com/t',
+            clientId: 'c',
+            scopes: [],
+          },
+        },
+      ],
+      [
+        'a pasted token next to OAuth',
+        {
+          name: 'n',
+          url: 'https://a.example.com/',
+          authKind: 'OAUTH2_PKCE',
+          oauth: {
+            authorizeUrl: 'https://login.example.com/a',
+            tokenUrl: 'https://login.example.com/t',
+            clientId: 'c',
+            scopes: [],
+          },
+          credential: { value: 'x' },
+        },
+      ],
+      [
+        'a client secret in the oauth block',
+        {
+          name: 'n',
+          url: 'https://a.example.com/',
+          authKind: 'OAUTH2_PKCE',
+          oauth: {
+            authorizeUrl: 'https://login.example.com/a',
+            tokenUrl: 'https://login.example.com/t',
+            clientId: 'c',
+            clientSecret: 'x',
+            scopes: [],
+          },
+        },
       ],
       [
         'an unknown field',

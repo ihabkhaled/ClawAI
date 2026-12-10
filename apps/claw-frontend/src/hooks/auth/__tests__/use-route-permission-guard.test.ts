@@ -57,7 +57,6 @@ const setUser = (user: UserProfile): void => {
   act(() => {
     useAuthStore.getState().setAuth({
       accessToken: 'access-token',
-      refreshToken: 'refresh-token',
       user,
       persistent: true,
     });

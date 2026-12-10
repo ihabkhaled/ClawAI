@@ -87,10 +87,46 @@ test('prod: log inputs, adm group and monitored domain are wired', () => {
     mounts.some((m) => m.source === '/var/log/claw-nginx' && m.mode === 'ro'),
     'nginx log tap directory mounted read-only',
   );
-  assert.ok(
-    mounts.some((m) => m.source === '/var/log/auth.log' && m.mode === 'ro'),
-    'host auth.log mounted read-only',
-  );
   assert.match(text, /group_add:\s*\n\s+- '4'/u, 'adm group, not root');
   assert.match(env.WATCHDOG_MONITORED_DOMAINS, /claw-ai\.co/u);
+});
+
+// A single-file mount follows the file, not the name: after logrotate the watchdog read the old auth.log
+// and saw no sign-in until the container was recreated. The host collector copies it into its own
+// directory, and a directory mount sees every new file.
+test('prod: the sign-in log is read from the host collector copy, which a rotation cannot blind', () => {
+  const { mounts, env } = block('prod');
+  assert.equal(env.WATCHDOG_OS_AUTH_LOG_PATHS, '/host-collector/auth.log');
+  assert.ok(
+    mounts.some(
+      (m) =>
+        m.source === '/var/lib/claw-watchdog-host' &&
+        m.target === '/host-collector' &&
+        m.mode === 'ro',
+    ),
+    'the collector directory is mounted read-only',
+  );
+});
+
+// rules/75 item 4: other files under /var/log can hold secrets.
+for (const file of ['dev', 'prod']) {
+  test(`${file}: nothing under /var/log is mounted except the nginx log tap directory`, () => {
+    const underVarLog = block(file)
+      .mounts.map((m) => m.source)
+      .filter((source) => source === '/var' || /^\/var\/log(\/|$)/u.test(source))
+      .filter((source) => source !== '/var/log/claw-nginx');
+    assert.deepEqual(underVarLog, []);
+  });
+}
+
+test('the host collector writes that copy, readable by the group the container joins', () => {
+  const read = (relative) => fs.readFileSync(repoPath(relative), 'utf8');
+  const collector = read('infra/host/claw-watchdog-collector.py');
+  assert.match(collector, /^DEFAULT_AUTH_LOG = "\/var\/log\/auth\.log"/mu);
+  assert.match(collector, /^AUTH_COPY_NAME = "auth\.log"/mu);
+  assert.match(
+    read('infra/host/claw-watchdog-collector.service'),
+    /^SupplementaryGroups=adm\r?$/mu,
+  );
+  assert.match(read('infra/host/install-watchdog-collector.sh'), /640 adm/u);
 });

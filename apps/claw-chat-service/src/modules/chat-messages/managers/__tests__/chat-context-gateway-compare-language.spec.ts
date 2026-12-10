@@ -69,17 +69,24 @@ const THREAD = {
   contextPackIds: [],
 } as unknown as ChatThread;
 
-function buildGateway(messages: ChatMessage[]): {
+/** Nothing retrieved from other conversations, unless a test says otherwise. */
+const noOtherChats = (): unknown =>
+  new CrossThreadRetrievalManager({
+    findBranchRoot: async () => Promise.resolve(null),
+    findCandidateThreads: async () => Promise.resolve([]),
+    findMessagesForThreads: async () => Promise.resolve([]),
+  } as never);
+
+function buildGateway(
+  messages: ChatMessage[],
+  crossThread: unknown = noOtherChats(),
+): {
   gateway: ChatContextGatewayManager;
   contextAssemblyManager: ContextAssemblyManager;
 } {
   const contextAssemblyManager = new ContextAssemblyManager(
     new ContextComposerManager(),
-    new CrossThreadRetrievalManager({
-      findBranchRoot: async () => Promise.resolve(null),
-      findCandidateThreads: async () => Promise.resolve([]),
-      findMessagesForThreads: async () => Promise.resolve([]),
-    } as never),
+    crossThread as never,
     { needsWeb: async () => ({ needsWeb: false, reason: 'test' }) } as never,
     { hasResearchAccess: async () => true } as never,
   );
@@ -250,5 +257,76 @@ describe('Compare reads the current turn language for a crawled article, not onl
     const enriched = injectResearchEvidenceIntoContext(bundle.context, evidenceBlock);
 
     expect(enriched.linkedLanguageNote).toEqual(before);
+  });
+});
+
+describe('Compare answers a plain question in its own language when an older chat is quoted to it', () => {
+  beforeEach(() => {
+    appConfigGet.mockReturnValue({
+      FILE_SERVICE_URL: 'http://file',
+      MEMORY_SERVICE_URL: 'http://memory',
+      WORKSPACE_SERVICE_URL: 'http://workspace',
+      RESEARCH_SERVICE_URL: 'http://research',
+    });
+    httpRequest.mockResolvedValue({ ok: true, status: 200, data: { memories: [], packs: [] } });
+  });
+
+  const olderArabicChat = {
+    retrieve: async () =>
+      Promise.resolve({
+        selections: [
+          {
+            threadId: 'thread-old',
+            threadTitle: 'الصواريخ',
+            role: 'USER',
+            content: 'كيف يعمل محرك الصاروخ؟',
+          },
+        ],
+        estimatedTokens: 20,
+      }),
+  };
+
+  it('puts the language rule after the excerpt and on the turn itself (no link, no research)', async () => {
+    const { gateway, contextAssemblyManager } = buildGateway(
+      [turn('m1', 'USER', 'How does a rocket engine work?')],
+      olderArabicChat,
+    );
+
+    const bundle = await gateway.build({
+      userId: 'user-1',
+      threadId: 'thread-1',
+      surface: ChatSurface.COMPARE,
+    });
+    const messages = contextAssemblyManager.buildChatMessages(bundle.context);
+    const system = String(messages[0]?.content);
+    // eslint-disable-next-line unicorn/prefer-array-find -- findLast needs an ES2023 lib target, not set here
+    const lastUser = String(messages.filter((m) => m.role === 'user').at(-1)?.content);
+
+    expect(system.indexOf('ANSWER LANGUAGE:')).toBeGreaterThan(
+      system.indexOf('كيف يعمل محرك الصاروخ؟'),
+    );
+    expect(lastUser).toContain('reply in the language of these words of the user');
+    expect(lastUser).toContain('How does a rocket engine work?');
+
+    const prompt = contextAssemblyManager.buildPromptString(bundle.context);
+    expect(prompt.indexOf('ANSWER LANGUAGE:')).toBeGreaterThan(
+      prompt.indexOf('كيف يعمل محرك الصاروخ؟'),
+    );
+  });
+
+  it('adds nothing when no older chat is quoted', async () => {
+    const { gateway, contextAssemblyManager } = buildGateway([
+      turn('m1', 'USER', 'How does a rocket engine work?'),
+    ]);
+
+    const bundle = await gateway.build({
+      userId: 'user-1',
+      threadId: 'thread-1',
+      surface: ChatSurface.COMPARE,
+    });
+    const prompt = contextAssemblyManager.buildPromptString(bundle.context);
+
+    expect(prompt).not.toContain('ANSWER LANGUAGE:');
+    expect(bundle.context.linkedLanguageNote).toBeUndefined();
   });
 });

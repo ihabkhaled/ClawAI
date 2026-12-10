@@ -15,9 +15,11 @@ import { InstallState } from '../../../common/enums/install-state.enum';
 import { InstallStatus } from '../../../common/enums/install-status.enum';
 import { PluginErrorCode } from '../../../common/enums/plugin-error-code.enum';
 import { CatalogStatus } from '../../../common/enums/catalog-status.enum';
+import { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { type PluginManifest } from '../../catalog/schemas/plugin-manifest.schema';
 import { parsePluginManifest } from '../../catalog/utilities/parse-plugin-manifest.utility';
 import { resolveLocale } from '../../catalog/utilities/resolve-locale.utility';
+import { PluginEventsManager } from '../../events/managers/plugin-events.manager';
 import { type InstallBody, type UpdateInstallBody } from '../dto/install.dto';
 import { InstallPlanGateManager } from '../managers/install-plan-gate.manager';
 import { InstallPresenterManager } from '../managers/install-presenter.manager';
@@ -39,6 +41,7 @@ export class PluginInstallsService {
     private readonly planGate: InstallPlanGateManager,
     private readonly settings: InstallSettingsManager,
     private readonly presenter: InstallPresenterManager,
+    private readonly events: PluginEventsManager,
   ) {}
 
   async install(
@@ -62,6 +65,12 @@ export class PluginInstallsService {
     }
     if (outcome.kind === 'LIMIT') throw this.limitError(cap ?? 0, outcome.current);
     this.logger.log(`install: plugin=${body.slug} install=${outcome.installId}`);
+    await this.events.publish(PluginEventPattern.INSTALLED, {
+      userId,
+      installId: outcome.installId,
+      pluginSlug: body.slug,
+      version: version.version,
+    });
     return this.view(await this.requireOwned(outcome.installId, userId), acceptLanguage);
   }
 
@@ -112,9 +121,15 @@ export class PluginInstallsService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
+    const record = await this.requireOwned(id, userId);
     const removed = await this.repository.remove(id, userId);
     if (!removed) throw installNotFound();
     this.logger.log(`remove: install=${id}`);
+    await this.events.publish(PluginEventPattern.UNINSTALLED, {
+      userId,
+      installId: id,
+      pluginSlug: record.plugin.slug,
+    });
   }
 
   /** The owner's install, or 404 for a missing id and for another user's id alike. */

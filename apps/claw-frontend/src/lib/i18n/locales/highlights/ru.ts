@@ -31,6 +31,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     searchPlaceholder: 'Поиск по названию, платформе или статусу',
     previousEmpty: 'Прошлых задач нет',
     previousEmptyDescription: 'Завершённые, неудачные и отменённые задачи появятся здесь.',
+    searchEmpty: 'По вашему запросу задач не найдено',
+    searchEmptyDescription: 'Попробуйте другое название, платформу или статус.',
     pageNumber: 'Страница {page}',
   },
   gate: {

@@ -34,6 +34,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     searchPlaceholder: 'Rechercher par titre, plateforme ou statut',
     previousEmpty: 'Aucun traitement précédent',
     previousEmptyDescription: 'Les traitements terminés, échoués et annulés apparaîtront ici.',
+    searchEmpty: 'Aucun traitement ne correspond à votre recherche',
+    searchEmptyDescription: 'Essayez un autre titre, une autre plateforme ou un autre statut.',
     pageNumber: 'Page n° {page}',
   },
   gate: {

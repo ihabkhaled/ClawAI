@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, stat } from 'node:fs/promises';
+import path from 'node:path';
 
 import { emitWatchdogEvent } from '../../shared/event-bus';
 import {
@@ -8,6 +9,7 @@ import {
   reportWatcherIdle,
   type WatcherIdleReason,
 } from '../../self-protection/watcher-reporter';
+import { COLLECTOR_STALE_AFTER_MS, loadHostCollectorDir } from '../host/config';
 import { loadLogWatcherConfig } from './config';
 import { MongoAuthSourceBaselineStore } from './auth-source-baseline';
 import { LogWatcherEngine } from './log-watcher.engine';
@@ -34,7 +36,15 @@ const state: RunningState = {
   readableKinds: new Set(),
 };
 
-type PathState = 'readable' | 'missing' | 'unreadable' | 'not-a-file';
+type PathState = 'readable' | 'missing' | 'unreadable' | 'not-a-file' | 'stale';
+
+/**
+ * A log the host collector copies for us (production: the sign-in log). The collector touches it on
+ * every good pass, so an old one means nothing new will arrive, however quiet the host is.
+ */
+function isCollectorCopy(filePath: string): boolean {
+  return path.resolve(path.dirname(filePath)) === path.resolve(loadHostCollectorDir());
+}
 
 async function pathState(filePath: string): Promise<PathState> {
   try {
@@ -42,7 +52,10 @@ async function pathState(filePath: string): Promise<PathState> {
     await access(filePath, constants.R_OK);
     // Docker makes an empty directory when the file it should mount does not exist on the host.
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- same configured log path.
-    return (await stat(filePath)).isFile() ? 'readable' : 'not-a-file';
+    const info = await stat(filePath);
+    if (!info.isFile()) return 'not-a-file';
+    const age = Date.now() - info.mtimeMs;
+    return isCollectorCopy(filePath) && age > COLLECTOR_STALE_AFTER_MS ? 'stale' : 'readable';
   } catch (error) {
     return isPermissionError(error) ? 'unreadable' : 'missing';
   }
@@ -53,6 +66,8 @@ interface LogInputs {
   unreadableKinds: LogLineSource[];
   /** Kinds with a configured path that is a directory (or anything else that is not a file). */
   notAFileKinds: LogLineSource[];
+  /** Kinds whose collector copy is no longer being refreshed. */
+  staleKinds: LogLineSource[];
   readableFiles: number;
 }
 
@@ -64,6 +79,7 @@ async function checkLogInputs(
     missingKinds: [],
     unreadableKinds: [],
     notAFileKinds: [],
+    staleKinds: [],
     readableFiles: 0,
   };
   for (const [kind, paths] of sources) {
@@ -72,7 +88,8 @@ async function checkLogInputs(
     inputs.readableFiles += readable;
     if (states.includes('not-a-file')) inputs.notAFileKinds.push(kind);
     if (readable > 0) continue;
-    if (states.includes('unreadable')) inputs.unreadableKinds.push(kind);
+    if (states.includes('stale')) inputs.staleKinds.push(kind);
+    else if (states.includes('unreadable')) inputs.unreadableKinds.push(kind);
     else inputs.missingKinds.push(kind);
   }
   return inputs;
@@ -101,7 +118,7 @@ function inputProblem(
   inputs: LogInputs,
   authConfigured: boolean,
 ): [WatcherIdleReason, string] | null {
-  const { missingKinds, unreadableKinds, notAFileKinds, readableFiles } = inputs;
+  const { missingKinds, unreadableKinds, notAFileKinds, staleKinds, readableFiles } = inputs;
   if (notAFileKinds.length > 0) {
     return [
       `input-unreadable:${notAFileKinds.join(',')}`,
@@ -114,6 +131,12 @@ function inputProblem(
       'The log files exist but the watchdog has no permission to read them; check the file permissions and the group the container runs as.',
     ];
   }
+  if (staleKinds.length > 0) {
+    return [
+      'host-collector-stale',
+      `The host collector stopped refreshing its copy of: ${staleKinds.join(', ')}. Check claw-watchdog-collector.service on the host.`,
+    ];
+  }
   if (readableFiles === 0) {
     return [
       `input-missing:${missingKinds.join(',') || 'log-files'}`,
@@ -124,7 +147,7 @@ function inputProblem(
   if (authConfigured && missingKinds.includes('os-auth')) {
     return [
       'input-missing:os-auth',
-      'The server sign-in log does not exist, so ssh and sudo are not watched.',
+      'The server sign-in log does not exist, so ssh and sudo are not watched. In production the host collector writes it: check claw-watchdog-collector.service.',
     ];
   }
   return null;
@@ -135,11 +158,12 @@ async function reportLogHealth(
   sources: readonly (readonly [LogLineSource, string[]])[],
 ): Promise<void> {
   const inputs = await checkLogInputs(sources);
-  const { missingKinds, unreadableKinds, notAFileKinds } = inputs;
+  const { missingKinds, unreadableKinds, notAFileKinds, staleKinds } = inputs;
   const notReadable = new Set<LogLineSource>([
     ...missingKinds,
     ...unreadableKinds,
     ...notAFileKinds,
+    ...staleKinds,
   ]);
   const readableNow = new Set(
     sources.map(([kind]) => kind).filter((kind) => !notReadable.has(kind)),

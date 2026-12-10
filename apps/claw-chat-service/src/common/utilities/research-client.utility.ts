@@ -57,6 +57,9 @@ export async function runResearch(
         ...(request.userMediaUrls === undefined || request.userMediaUrls.length === 0
           ? {}
           : { userMediaUrls: request.userMediaUrls }),
+        ...(request.userLinkUrls === undefined || request.userLinkUrls.length === 0
+          ? {}
+          : { userLinkUrls: request.userLinkUrls }),
         ...researchEngineFields(request),
       },
       timeoutMs:

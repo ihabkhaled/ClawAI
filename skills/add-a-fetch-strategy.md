@@ -89,7 +89,7 @@ proving and run it beside the stack on the same networks:
 docker build -f apps/claw-research-service/Dockerfile -t claw-research-service:verify .
 docker run -d --name claw-research-verify --env-file <path to the stack's .env> \
   -v <certs dir>:/certs:ro --network claw-network claw-research-service:verify
-docker network connect claw-scrapers claw-research-verify   # only if sidecars run
+docker network connect claw-scrapers-internal claw-research-verify   # only if sidecars run
 ```
 
 Then POST `/api/v1/research/fetch` to it with an admin bearer and read

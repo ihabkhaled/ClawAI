@@ -1,5 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { readAccessToken } from './helpers/web-session';
+
 /**
  * The composer's ONE round "+" button must be on screen without sideways scrolling at
  * every phone/tablet/desktop width, in both orientations and in Arabic RTL, and the
@@ -49,10 +51,7 @@ async function login(page: Page): Promise<void> {
 }
 
 async function ensureOnePack(page: Page): Promise<void> {
-  const raw = await page.evaluate(() => window.localStorage.getItem('claw-auth-storage'));
-  const token = (JSON.parse(raw ?? '{}') as { state?: { accessToken?: string } }).state
-    ?.accessToken;
-  const headers = { Authorization: `Bearer ${token ?? ''}` };
+  const headers = { Authorization: `Bearer ${await readAccessToken(page, BASE)}` };
   const list = await page.request.get(`${BASE}/api/v1/context-packs`, { headers });
   const body = (await list.json()) as { data?: unknown[] };
   if ((body.data ?? []).length === 0) {

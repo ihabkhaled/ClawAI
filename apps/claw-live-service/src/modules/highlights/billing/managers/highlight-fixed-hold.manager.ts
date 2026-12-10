@@ -2,20 +2,18 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { isPaygCreditExhaustedError, type PaygHold, PaygMeter } from '@claw/shared-entitlements';
 import { BillingErrorCode, PaygSurface } from '@claw/shared-types';
 
-import { HighlightChargeKind } from '../../../../generated/prisma';
 import type { HighlightFixedCharge } from '../../contracts/types/highlight-charge.types';
 import {
   HIGHLIGHT_FINALIZE_RETRY_DELAYS_MS,
-  HIGHLIGHT_PAYG_ANALYSIS_WORKFLOW,
   HIGHLIGHT_PAYG_MODEL,
   HIGHLIGHT_PAYG_OUTPUT_TOKENS,
   HIGHLIGHT_PAYG_PROVIDER,
-  HIGHLIGHT_PAYG_RENDER_WORKFLOW,
 } from '../constants/highlight-billing.constants';
 import { HIGHLIGHT_PAYG_METER } from '../constants/highlight-billing-tokens.constants';
 import { HighlightFixedHoldKind } from '../enums/highlight-fixed-hold-kind.enum';
 import { HighlightMeterUnavailableError } from '../errors/highlight-meter-unavailable.error';
 import type { HighlightFixedHold } from '../types/highlight-billing.types';
+import { highlightWorkflow } from '../utilities/highlight-owed-charge.utility';
 
 /**
  * The auth hold of one fixed-price unit (surface HIGHLIGHT_STUDIO). The requestId is the charge key
@@ -37,10 +35,7 @@ export class HighlightFixedHoldManager {
         provider: HIGHLIGHT_PAYG_PROVIDER,
         model: HIGHLIGHT_PAYG_MODEL,
         surface: PaygSurface.HIGHLIGHT_STUDIO,
-        workflow:
-          charge.kind === HighlightChargeKind.RENDER
-            ? HIGHLIGHT_PAYG_RENDER_WORKFLOW
-            : HIGHLIGHT_PAYG_ANALYSIS_WORKFLOW,
+        workflow: highlightWorkflow(charge.kind),
         promptTokens: 0,
         cachedPromptTokens: 0,
         requestedMaxOutputTokens: HIGHLIGHT_PAYG_OUTPUT_TOKENS,
@@ -61,31 +56,33 @@ export class HighlightFixedHoldManager {
   }
 
   /**
-   * Settles the hold of a unit just charged. A hold auth does not confirm is logged as an error: it
-   * may have been reclaimed, so nothing was collected. Never take a new hold for it here: that is
+   * Settles the hold of a unit just charged; true when auth confirmed it. An unconfirmed one stays
+   * in the owed charges, and only their collector may take a new hold for it: taking one here is
    * how one unit would be charged twice. Never throws.
    */
-  async settle(hold: PaygHold, amountMicroUsd: bigint): Promise<void> {
-    if (!hold.metered) return;
+  async settle(hold: PaygHold, amountMicroUsd: bigint): Promise<boolean> {
+    if (!hold.metered) return false;
     const outcome = await this.finalizeUntilAnswered(hold, amountMicroUsd);
     if (outcome?.settled !== true) {
       this.logger.error(
         `finalize not confirmed reservationId=${String(hold.reservationId)} answered=${String(outcome !== undefined)}`,
       );
     }
+    return outcome?.settled === true;
   }
 
   /**
    * On a replay of a unit already in the ledger: collects the hold if a crash left it open. "Already
    * settled" is the usual answer and moves no money.
    */
-  async settleReplayed(hold: PaygHold, amountMicroUsd: bigint): Promise<void> {
+  async settleReplayed(hold: PaygHold, amountMicroUsd: bigint): Promise<boolean> {
     const outcome = await this.finalizeUntilAnswered(hold, amountMicroUsd);
     if (outcome?.settled === true) {
       this.logger.warn(
         `settled a hold a crash left open reservationId=${String(hold.reservationId)}`,
       );
     }
+    return outcome?.settled === true;
   }
 
   /** A repeat moves no money (auth settles a hold once), so an unanswered finalize is sent again. */

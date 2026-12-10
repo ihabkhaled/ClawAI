@@ -33,10 +33,16 @@ and local storage never override a locale already present in the URL.
   `/rss.xml`, `/llms.txt`, icons, the web manifest, and externally configured
   callbacks
 
-Legacy GET/HEAD navigation is permanently redirected to English with the path
-and query intact. API calls, mutations and callbacks do not pass through locale
-redirects. Canonical URLs come only from validated `SITE_URL`, never request
-host headers.
+A GET/HEAD for a private path with no locale (every in-app `router.push` and
+`<Link>`, and old bookmarks) gets a temporary (307) redirect to the language in
+the `claw-locale` cookie, which every locale-prefixed page sets, else English,
+with the path and query intact. It is temporary on purpose: a browser keeps a
+permanent redirect and would ignore a later language change. Before 2026-12-11
+it always went to English, so starting a chat in Arabic left the reader on an
+English, left-to-right page. Registered public pages are served in English
+without a redirect. API calls, mutations and callbacks do not pass through
+locale redirects. Canonical URLs come only from validated `SITE_URL`, never
+request host headers.
 
 ## Publication and indexing
 

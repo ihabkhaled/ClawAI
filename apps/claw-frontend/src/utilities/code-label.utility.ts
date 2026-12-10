@@ -15,10 +15,22 @@ export function codeLabel(
   return key === undefined ? code : t(key);
 }
 
-/** A router registry provider as its brand name. */
-export function routerProviderName(provider: string): string {
+/**
+ * A router registry provider as its brand name. Providers are data, so the name connector-service
+ * holds wins; a provider nobody can name is written without the code's underscores.
+ */
+export function routerProviderName(
+  provider: string,
+  definedNames?: ReadonlyMap<string, string>,
+): string {
   const alias = Object.hasOwn(ROUTER_PROVIDER_ALIASES, provider)
     ? ROUTER_PROVIDER_ALIASES[provider]
     : undefined;
-  return providerDisplayName(alias ?? provider);
+  const code = alias ?? provider;
+  const defined = definedNames?.get(code);
+  if (defined !== undefined && defined !== '') {
+    return defined;
+  }
+  const known = providerDisplayName(code);
+  return known === code ? code.replaceAll('_', ' ') : known;
 }

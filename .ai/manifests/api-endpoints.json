@@ -1191,6 +1191,16 @@
         "source": "apps/claw-auth-service/src/modules/auth/controllers/vscode-authorization.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/auth/web-session/logout",
+        "source": "apps/claw-auth-service/src/modules/auth/controllers/web-session.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/auth/web-session/refresh",
+        "source": "apps/claw-auth-service/src/modules/auth/controllers/web-session.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/credit/me",
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit.controller.ts"
@@ -3997,6 +4007,11 @@
         "source": "apps/claw-plugin-service/src/modules/installs/controllers/plugin-installs.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/plugins/installs/:id/oauth/start",
+        "source": "apps/claw-plugin-service/src/modules/oauth/controllers/oauth.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/plugins/installs/mentions",
         "source": "apps/claw-plugin-service/src/modules/installs/controllers/plugin-installs.controller.ts"
@@ -4010,6 +4025,11 @@
         "method": "GET",
         "route": "/plugins/mentions",
         "source": "apps/claw-plugin-service/src/modules/own-servers-chat/controllers/plugin-mentions.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/plugins/oauth/callback",
+        "source": "apps/claw-plugin-service/src/modules/oauth/controllers/oauth.controller.ts"
       },
       {
         "method": "GET",
@@ -4050,6 +4070,11 @@
         "method": "PUT",
         "route": "/plugins/servers/:id/credential",
         "source": "apps/claw-plugin-service/src/modules/mcp-servers/controllers/plugin-servers.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/plugins/servers/:id/oauth/start",
+        "source": "apps/claw-plugin-service/src/modules/oauth/controllers/oauth.controller.ts"
       },
       {
         "method": "POST",
@@ -5591,5 +5616,5 @@
     ]
   },
   "generated": true,
-  "total": 1109
+  "total": 1114
 }

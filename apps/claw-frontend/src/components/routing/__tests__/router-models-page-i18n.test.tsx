@@ -13,6 +13,10 @@ import { useRouterModelsPage } from '@/hooks/routing/use-router-models-page';
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('@/hooks/routing/use-router-models-page', () => ({ useRouterModelsPage: vi.fn() }));
+vi.mock('@/hooks/routing/use-router-provider-names', async () => {
+  const { routerProviderName } = await import('@/utilities/code-label.utility');
+  return { useRouterProviderNames: () => routerProviderName };
+});
 vi.mock('@/components/routing/router-model-detail-drawer', () => ({
   RouterModelDetailDrawer: () => null,
 }));

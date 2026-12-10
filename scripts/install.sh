@@ -858,6 +858,7 @@ if [ -f "$ENV_FILE" ]; then
   PREV_WATCHDOG_RENOTIFY="$(get_env_value "WATCHDOG_RENOTIFY_AFTER_MINUTES" "$ENV_FILE")"
   PREV_WATCHDOG_CAMPAIGN_WINDOW="$(get_env_value "WATCHDOG_CAMPAIGN_WINDOW_MINUTES" "$ENV_FILE")"
   PREV_WATCHDOG_LOGIN_PATHS="$(get_env_value "WATCHDOG_LOGIN_PATHS" "$ENV_FILE")"
+  PREV_WATCHDOG_DB_MONITOR_PASSWORD="$(get_env_value "WATCHDOG_DB_MONITOR_PASSWORD" "$ENV_FILE")"
   PREV_REDIS_PASS="$(get_env_value "REDIS_PASSWORD" "$ENV_FILE")"
   PREV_RABBIT_PASS="$(get_env_value "RABBITMQ_PASSWORD" "$ENV_FILE")"
   PREV_FIRECRAWL_POSTGRES_PASSWORD="$(get_env_value "FIRECRAWL_POSTGRES_PASSWORD" "$ENV_FILE")"
@@ -1396,6 +1397,8 @@ WATCHDOG_QUIET_HOURS_UTC=${PREV_WATCHDOG_QUIET_HOURS:-}
 WATCHDOG_RENOTIFY_AFTER_MINUTES=${PREV_WATCHDOG_RENOTIFY:-60}
 WATCHDOG_CAMPAIGN_WINDOW_MINUTES=${PREV_WATCHDOG_CAMPAIGN_WINDOW:-10}
 WATCHDOG_LOGIN_PATHS=${PREV_WATCHDOG_LOGIN_PATHS:-/api/v1/auth/login}
+# Redis creates the read-only monitor user from this; empty means no monitor user.
+WATCHDOG_DB_MONITOR_PASSWORD=${PREV_WATCHDOG_DB_MONITOR_PASSWORD:-}
 
 # =============================================================================
 # Redis
@@ -1728,6 +1731,8 @@ THREADS_SERVICE_URL=https://threads-service:4019
 THREAD_GENERATION_SERVICE_URL=https://thread-generation-service:4020
 PLUGIN_SERVICE_URL=https://plugin-service:4021
 LIVE_SERVICE_URL=https://live-service:4022
+# The video downloader is set on live-service by the compose files (YTDLP_RUNNER_URL,
+# YTDLP_RUNNER_PROXY_HOST); never set the pair here.
 LLAMACPP_SERVICE_URL=https://llamacpp-service:4017
 
 # =============================================================================

@@ -79,6 +79,8 @@ export class SiteCrawlManager {
     intent = '',
     maxLinkDepth: number = CRAWL_MAX_LINK_DEPTH,
     render?: FetchRenderHint,
+    /** `USER_LINK` for the one page the user typed; every page the crawl finds is a `PAGE`. */
+    startPurpose: FetchPurpose = FetchPurpose.PAGE,
   ): Promise<EvidenceItem[]> {
     const origin = this.safeOrigin(startUrl);
     if (origin === null) {
@@ -94,7 +96,7 @@ export class SiteCrawlManager {
     // memory moves it to the front for the rest of this site's pages as well.
     const [robots, homepage] = await Promise.all([
       this.fetchCrawlRobots(userId, origin, trace, toolsUsed, correlationId),
-      this.fetchOne(userId, startUrl, trace, warnings, 'homepage', render),
+      this.fetchOne(userId, startUrl, trace, warnings, 'homepage', render, startPurpose),
     ]);
     if (homepage === null) {
       // Nothing to crawl from if even the page the user named cannot be
@@ -546,10 +548,11 @@ export class SiteCrawlManager {
     warnings: string[],
     phase: string,
     render?: FetchRenderHint,
+    purpose: FetchPurpose = FetchPurpose.PAGE,
   ): Promise<FetchResult | null> {
     const start = Date.now();
     try {
-      const result = await this.fetchService.fetchPage(userId, { url, render });
+      const result = await this.fetchService.fetchPage(userId, { url, render }, purpose);
       trace.push(
         traceEntry(
           phase,

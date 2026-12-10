@@ -2,8 +2,8 @@
 
 What this is for: what the watchdog reports from the host login log. For developers and the operator.
 
-The log watcher reads the host `auth.log` (mounted read-only as `/var/log/host-auth.log`,
-`WATCHDOG_OS_AUTH_LOG_PATHS`). Besides the auth-failure burst, it now detects the events below.
+The log watcher reads the host `auth.log` through the [host collector's copy](watchdog-host-collector.md#the-sign-in-log-copy)
+(`/host-collector/auth.log`, `WATCHDOG_OS_AUTH_LOG_PATHS`). Besides the auth-failure burst, it now detects the events below.
 Code: `apps/claw-security-watchdog/src/watchers/log/detectors/host-auth.detector.ts`, parser
 `parsers/auth-log.parser.ts` (classic syslog and Ubuntu 24.04 ISO timestamps).
 

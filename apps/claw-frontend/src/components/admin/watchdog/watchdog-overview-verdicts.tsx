@@ -52,7 +52,7 @@ export function WatchdogOverviewVerdicts({
               })}
               className="border-border bg-card hover:bg-accent focus-visible:ring-ring flex h-full flex-col items-start gap-2 rounded-lg border p-3 focus-visible:ring-2 focus-visible:outline-none"
             >
-              <WatchdogVerdictPill verdict={item.verdict} t={t} />
+              <WatchdogVerdictPill verdict={item.verdict} t={t} />{' '}
               <span className="text-2xl font-bold tabular-nums">{item.count}</span>
             </Link>
           </li>

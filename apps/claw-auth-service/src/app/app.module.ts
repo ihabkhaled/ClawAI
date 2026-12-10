@@ -56,6 +56,9 @@ import { UsageAttributionModule } from '../modules/usage-attribution/usage-attri
         redact: {
           paths: [
             'req.headers.authorization',
+            // The refresh cookie travels in both directions (ADR-279).
+            'req.headers.cookie',
+            'res.headers["set-cookie"]',
             'req.body.password',
             'req.body.refreshToken',
             'req.body.apiKey',

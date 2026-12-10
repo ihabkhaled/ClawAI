@@ -1,11 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { CHAIN_STEP_INTERRUPTED_MESSAGE } from '../../constants/chain-cadence.constants';
 import { ChainRepository } from '../chain.repository';
 
-function makeRepo(count: number): { repo: ChainRepository; updateMany: ReturnType<typeof vi.fn> } {
+function makeRepo(count: number): {
+  repo: ChainRepository;
+  updateMany: ReturnType<typeof vi.fn>;
+  updateSteps: ReturnType<typeof vi.fn>;
+} {
   const updateMany = vi.fn().mockResolvedValue({ count });
-  const repo = new ChainRepository({ workspaceChainRun: { updateMany } } as never);
-  return { repo, updateMany };
+  const updateSteps = vi.fn().mockResolvedValue({ count });
+  const repo = new ChainRepository({
+    workspaceChainRun: { updateMany },
+    workspaceChainRunStep: { updateMany: updateSteps },
+    $transaction: (operations: Promise<unknown>[]) => Promise.all(operations),
+  } as never);
+  return { repo, updateMany, updateSteps };
 }
 
 describe('ChainRepository run bookkeeping', () => {
@@ -13,11 +23,23 @@ describe('ChainRepository run bookkeeping', () => {
     const { repo, updateMany } = makeRepo(1);
     const silentSince = new Date('2026-12-03T10:00:00Z');
 
-    await repo.markOrphanedRunsAsFailed(silentSince, 'gone');
+    await expect(repo.markOrphanedRunsAsFailed(silentSince, 'gone')).resolves.toBe(1);
 
     expect(updateMany.mock.calls[0]?.[0]?.where).toEqual({
       status: 'RUNNING',
       updatedAt: { lt: silentSince },
+    });
+  });
+
+  it('closes the step an orphaned run was in as interrupted, not left RUNNING', async () => {
+    const { repo, updateSteps } = makeRepo(1);
+    const silentSince = new Date('2026-12-03T10:00:00Z');
+
+    await repo.markOrphanedRunsAsFailed(silentSince, 'gone');
+
+    expect(updateSteps.mock.calls[0]?.[0]).toMatchObject({
+      where: { status: 'RUNNING', run: { status: 'RUNNING', updatedAt: { lt: silentSince } } },
+      data: { status: 'FAILED', error: CHAIN_STEP_INTERRUPTED_MESSAGE, errorClass: 'PERMANENT' },
     });
   });
 

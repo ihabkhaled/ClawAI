@@ -29,6 +29,8 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     searchPlaceholder: '按标题、平台或状态搜索',
     previousEmpty: '没有以往任务',
     previousEmptyDescription: '已完成、失败和已取消的任务会显示在这里。',
+    searchEmpty: '没有符合搜索条件的任务',
+    searchEmptyDescription: '请尝试其他标题、平台或状态。',
     pageNumber: '第 {page} 页',
   },
   gate: {

@@ -20,6 +20,10 @@ Complete reference for every controller across all 13 ClawAI services.
 
 ### AuthController — `/api/v1/auth`
 
+A web page gets no refresh token in a body: it uses the HttpOnly cookie through `POST /auth/web-session/refresh` and
+`/auth/web-session/logout`, and `/auth/refresh` refuses it ([ADR-279](../13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md)).
+The shapes below are for VS Code and API clients.
+
 | Method | Endpoint        | Auth   | Description              | Request Body          | Response                                        |
 | ------ | --------------- | ------ | ------------------------ | --------------------- | ----------------------------------------------- |
 | POST   | `/auth/login`   | Public | Authenticate user        | `{ email, password }` | `LoginResult` (accessToken, refreshToken, user) |

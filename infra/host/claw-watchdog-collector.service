@@ -14,6 +14,9 @@ Nice=10
 # Root is needed for `ss -p`, /proc/<pid>/net, the docker socket and the fail2ban socket; everything else is closed.
 # It never modifies what it observes: the only writable path is its own output directory.
 User=root
+# adm owns /var/log/auth.log: membership lets the copy the watchdog reads be given the same group (mode 0640), without
+# CAP_CHOWN.
+SupplementaryGroups=adm
 NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectSystem=strict

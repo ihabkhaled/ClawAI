@@ -1,0 +1,32 @@
+{
+  "id": "recall-pasted-link",
+  "about": "A link the user wrote must be opened even though no search result mentions it.",
+  "request": {
+    "intent": "What changed in https://docs.vendor.example/releases/version-4 compared with earlier versions?",
+    "workflow": "SEARCH_THEN_FETCH"
+  },
+  "search": {
+    "$primary": {
+      "Ollama Web": [
+        "https://community.example/version-4-first-look",
+        "https://news.example/vendor-ships-version-4"
+      ]
+    }
+  },
+  "pages": {
+    "https://docs.vendor.example/releases/version-4": {
+      "title": "Version 4 release notes",
+      "text": "Version 4 removes the legacy export format and adds scheduled backups to every plan."
+    },
+    "https://community.example/version-4-first-look": {
+      "title": "First look",
+      "text": "Early users report that the new backup screen is easier to find than the old settings page."
+    }
+  },
+  "expect": {
+    "sources": [
+      "https://docs.vendor.example/releases/version-4",
+      "https://community.example/version-4-first-look"
+    ]
+  }
+}

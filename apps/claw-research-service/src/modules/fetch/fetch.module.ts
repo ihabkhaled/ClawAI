@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { HostReadLimiterService } from '../../common/services/host-read-limiter.service';
 import { ArchiveSnapshotFetchAdapter } from './adapters/archive-snapshot-fetch.adapter';
 import { Crawl4AiFetchAdapter } from './adapters/crawl4ai-fetch.adapter';
 import { FirecrawlFetchAdapter } from './adapters/firecrawl-fetch.adapter';
@@ -48,6 +49,7 @@ import { SidecarHealthService } from './services/sidecar-health.service';
     FetchStrategyOrchestratorService,
     RobotsPolicyService,
     SidecarHealthService,
+    HostReadLimiterService,
     FetchService,
   ],
   exports: [FetchService, RobotsPolicyService, SidecarHealthService],

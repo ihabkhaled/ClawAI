@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 
 import { type LiveRunStatus } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { LIVE_DELAYED_TOLERANCE_MS } from '../../sessions/constants/live-session.constants';
 import { FENCED_RUN_STATUSES, RUN_LEASE_MS } from '../constants/processing.constants';
 import { LeaseLostError } from '../errors/processing.errors';
 import type { FencedTx, RunLease } from '../types/processing.types';
@@ -42,6 +43,26 @@ export class FencedRunWriter {
         data: { processedMediaSeconds: Math.floor(seconds) },
       }),
     );
+  }
+
+  /**
+   * The worker delivered a result: the run's viewers are billable from here. A stretch that was
+   * broken for longer than the tolerance starts again now, so the gap is never billed.
+   */
+  async recordWork(lease: RunLease): Promise<void> {
+    await this.commit(lease, async (tx) => {
+      const now = new Date();
+      const run = await tx.liveProcessingRun.findUnique({
+        where: { id: lease.runId },
+        select: { lastWorkAt: true, workingSince: true },
+      });
+      const last = run?.lastWorkAt?.getTime() ?? null;
+      const unbroken = last !== null && now.getTime() - last <= LIVE_DELAYED_TOLERANCE_MS;
+      await tx.liveProcessingRun.update({
+        where: { id: lease.runId },
+        data: { lastWorkAt: now, workingSince: unbroken ? (run?.workingSince ?? now) : now },
+      });
+    });
   }
 
   /** Renews the lease and returns the run's current status (one fenced round trip). */

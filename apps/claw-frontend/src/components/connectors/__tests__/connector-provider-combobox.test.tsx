@@ -14,6 +14,7 @@ vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string) => {
       const labels: Record<string, string> = {
+        'connectors.provider': 'Provider',
         'connectors.selectProvider': 'Select a provider',
         'connectors.searchProviderPlaceholder': 'Search providers',
         'connectors.noProviderResults': 'No providers found',
@@ -37,6 +38,11 @@ describe('ConnectorProviderCombobox', () => {
   it('shows the selected provider label on the trigger', () => {
     render(<ConnectorProviderCombobox value={ConnectorProvider.GROQ} onChange={vi.fn()} />);
     expect(screen.getByRole('combobox')).toHaveTextContent('Groq');
+  });
+
+  it('keeps the field name on the trigger after a provider is picked', () => {
+    render(<ConnectorProviderCombobox value={ConnectorProvider.GROQ} onChange={vi.fn()} />);
+    expect(screen.getByRole('combobox', { name: 'Provider: Groq' })).toBeInTheDocument();
   });
 
   it('renders all 4 groups with their headings when opened', () => {

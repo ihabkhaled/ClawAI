@@ -43,6 +43,8 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
   'highlight-egress',
   'highlight-clamav',
   'highlight-worker',
+  // yt-dlp, run away from live-service's secrets
+  'video-downloader',
 
   // Security watchdog and its own database (ADR-274)
   'security-watchdog',
@@ -61,6 +63,7 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
   'firecrawl-redis',
   'firecrawl-rabbitmq',
   'firecrawl-postgres',
+  'scraper-egress',
 
   // Databases (docker-compose.prod.databases.yml)
   'pg-auth',

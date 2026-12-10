@@ -37,6 +37,8 @@ export enum ResearchErrorCode {
   FETCH_URL_BLOCKED = 'FETCH_URL_BLOCKED',
   /** robots.txt disallows this URL for ClawAI-ResearchBot — refused, no strategy ran. */
   FETCH_ROBOTS_DISALLOWED = 'FETCH_ROBOTS_DISALLOWED',
+  /** The per-site speed limit for user links is full; nothing was fetched or billed. */
+  FETCH_HOST_BUSY = 'FETCH_HOST_BUSY',
 
   // Scrape
   SCRAPE_FAILED = 'SCRAPE_FAILED',

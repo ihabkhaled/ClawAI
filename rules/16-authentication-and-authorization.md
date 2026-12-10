@@ -50,12 +50,11 @@ and the frontend feature-gate hook.
      token, revokes the family. Never widen the window without a threat
      review, and never drop reuse detection.
    - **Web client:** refresh only through `lib/session-refresh.ts`, which
-     refreshes once per tab and one tab at a time, and adopts a token another
-     tab already got.
-   - **Storage is the truth:** a store setter that does not change the session
-     reads the session fields from storage.
-   - **Sign out only on a refusal** (400, 401 or 403 from `/auth/refresh`),
-     never on offline, 5xx or 429.
+     refreshes once per tab and one tab at a time, using the shared cookie.
+   - **Storage is the truth** for who is signed in: a store setter that does not
+     change the session reads the session fields from storage.
+   - **Sign out only on a refusal** (400, 401 or 403 from
+     `/auth/web-session/refresh`), never on offline, 5xx or 429.
 9. **"Remember me" is a server-side lifetime, not only a UI flag.** It is
    `rememberMe` on login and `Session.persistent` in the database. Off means
    12 h sliding and signed out on browser close; on means `JWT_REFRESH_EXPIRY`.
@@ -98,6 +97,13 @@ and the frontend feature-gate hook.
 15. **Revoke in the database first; never wait on Redis to do it** (ADR-269). Every revocation or marker write is
     time-bounded, because the client queues a command for as long as Redis is down.
 
+16. **A web page never holds a refresh token** ([ADR-279](../docs/13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md)).
+    It lives in the `HttpOnly`, `Secure`, `SameSite=Strict` cookie scoped to
+    `/api/v1/auth/web-session`; the access token lives in memory only. A route
+    that returns a refresh token in its body calls `assertNotWebPageRequest`. A
+    route that sets or spends the cookie passes `WebSessionCsrfGuard` (login:
+    `assertOwnWebAppRequest`). Clients that send no `Origin` keep the body shape.
+
 ## Prohibited patterns
 
 - Decoding/verifying a JWT inline instead of via `AuthGuard`.
@@ -106,7 +112,10 @@ and the frontend feature-gate hook.
 - Trusting the caller's claimed userId over the authenticated principal.
 - A second refresh path, or a refresh outside the cross-tab lock. Two
   refreshes of one token signed every tab out.
-- Persisting a tab's in-memory tokens from a setter that did not change them.
+- A token of any kind in `localStorage`, `sessionStorage`, a script-readable
+  cookie or a URL.
+- A route that hands a refresh token to a caller with an `Origin` header.
+- Persisting a tab's in-memory session from a setter that did not change it.
 - Clearing auth storage because a refresh request failed to reach the server.
 - `@Public()` on an inference, generation or other compute route "because auth
   happens at the previous hop" — nothing stops a caller from skipping that hop.

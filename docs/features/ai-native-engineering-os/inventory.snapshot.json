@@ -1218,6 +1218,16 @@
           "source": "apps/claw-auth-service/src/modules/auth/controllers/vscode-authorization.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/auth/web-session/logout",
+          "source": "apps/claw-auth-service/src/modules/auth/controllers/web-session.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/auth/web-session/refresh",
+          "source": "apps/claw-auth-service/src/modules/auth/controllers/web-session.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/credit/me",
           "source": "apps/claw-auth-service/src/modules/credit/controllers/credit.controller.ts"
@@ -4024,6 +4034,11 @@
           "source": "apps/claw-plugin-service/src/modules/installs/controllers/plugin-installs.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/plugins/installs/:id/oauth/start",
+          "source": "apps/claw-plugin-service/src/modules/oauth/controllers/oauth.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/plugins/installs/mentions",
           "source": "apps/claw-plugin-service/src/modules/installs/controllers/plugin-installs.controller.ts"
@@ -4037,6 +4052,11 @@
           "method": "GET",
           "route": "/plugins/mentions",
           "source": "apps/claw-plugin-service/src/modules/own-servers-chat/controllers/plugin-mentions.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/plugins/oauth/callback",
+          "source": "apps/claw-plugin-service/src/modules/oauth/controllers/oauth.controller.ts"
         },
         {
           "method": "GET",
@@ -4077,6 +4097,11 @@
           "method": "PUT",
           "route": "/plugins/servers/:id/credential",
           "source": "apps/claw-plugin-service/src/modules/mcp-servers/controllers/plugin-servers.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/plugins/servers/:id/oauth/start",
+          "source": "apps/claw-plugin-service/src/modules/oauth/controllers/oauth.controller.ts"
         },
         {
           "method": "POST",
@@ -6045,6 +6070,13 @@
           "docker/docker-compose.dev.services.yml",
           "docker/docker-compose.prod.services.yml"
         ],
+        "name": "scraper-egress"
+      },
+      {
+        "files": [
+          "docker/docker-compose.dev.services.yml",
+          "docker/docker-compose.prod.services.yml"
+        ],
         "name": "security-watchdog"
       },
       {
@@ -6081,6 +6113,13 @@
           "docker/docker-compose.prod.services.yml"
         ],
         "name": "threads-service"
+      },
+      {
+        "files": [
+          "docker/docker-compose.dev.services.yml",
+          "docker/docker-compose.prod.services.yml"
+        ],
+        "name": "video-downloader"
       },
       {
         "files": [
@@ -8080,6 +8119,11 @@
         "confidence": "verified",
         "source": ".env.example",
         "value": "WATCHDOG_CAMPAIGN_WINDOW_MINUTES"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
+        "value": "WATCHDOG_DB_MONITOR_PASSWORD"
       },
       {
         "confidence": "verified",
@@ -10489,7 +10533,7 @@
           "file": "rules/15-configuration-and-environment.md"
         },
         {
-          "bytes": 9522,
+          "bytes": 10234,
           "file": "rules/16-authentication-and-authorization.md"
         },
         {
@@ -10517,7 +10561,7 @@
           "file": "rules/22-testing-and-coverage.md"
         },
         {
-          "bytes": 14491,
+          "bytes": 14747,
           "file": "rules/23-git-commits-hooks-and-release-gates.md"
         },
         {
@@ -10625,7 +10669,7 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 21573,
+          "bytes": 22162,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
@@ -10657,7 +10701,7 @@
           "file": "rules/57-memory-and-context-pack-integrity.md"
         },
         {
-          "bytes": 10045,
+          "bytes": 10181,
           "file": "rules/58-auth-route-rate-limits.md"
         },
         {
@@ -10787,7 +10831,7 @@
           "file": "skills/add-a-catalog-plugin.md"
         },
         {
-          "bytes": 6166,
+          "bytes": 6175,
           "file": "skills/add-a-fetch-strategy.md"
         },
         {
@@ -10995,7 +11039,7 @@
           "file": "skills/debug-a-failed-thread-generation.md"
         },
         {
-          "bytes": 3802,
+          "bytes": 4359,
           "file": "skills/debug-a-sign-out.md"
         },
         {
@@ -13125,6 +13169,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "LiveOwedCharge"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "LivePolicyVersion"
           },
           {
@@ -13531,6 +13580,11 @@
             "confidence": "verified",
             "source": "apps/claw-plugin-service/prisma/schema.prisma",
             "value": "PluginInvocation"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "value": "PluginOAuthState"
           },
           {
             "confidence": "verified",
@@ -14130,11 +14184,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 300
+        "testFiles": 303
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 462
+        "testFiles": 464
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14154,7 +14208,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1334
+        "testFiles": 1341
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14166,7 +14220,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 293
+        "testFiles": 298
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14186,11 +14240,11 @@
       },
       "claw-plugin-service": {
         "runner": "vitest",
-        "testFiles": 99
+        "testFiles": 106
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 177
+        "testFiles": 179
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -14198,7 +14252,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 169
+        "testFiles": 171
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -14214,7 +14268,7 @@
       },
       "claw-workspace-service": {
         "runner": "vitest",
-        "testFiles": 135
+        "testFiles": 136
       }
     },
     "workspaces": [
@@ -15115,9 +15169,9 @@
   "summary": {
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
-    "dockerServiceCount": 66,
-    "endpointCount": 1109,
-    "envVarCount": 432,
+    "dockerServiceCount": 68,
+    "endpointCount": 1114,
+    "envVarCount": 433,
     "eventCount": 193,
     "frontendRouteCount": 213,
     "localeCount": 13,
@@ -15128,7 +15182,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4169,
+    "totalTestFiles": 4198,
     "workspaceCount": 30
   }
 }

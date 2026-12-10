@@ -19,7 +19,7 @@ vi.mock('@/hooks/auth/use-logout', () => ({
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 const signIn = (): void => {
-  useAuthStore.setState({ isAuthenticated: true, accessToken: 'token', refreshToken: 'refresh' });
+  useAuthStore.setState({ isAuthenticated: true, accessToken: 'token' });
 };
 
 describe('MarketingAuthActions', () => {

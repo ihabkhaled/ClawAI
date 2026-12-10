@@ -80,7 +80,7 @@ describe('admin catalog curation: CuratedCatalogService', () => {
       expect(auditActions(harness)).toEqual([]);
     });
 
-    it('refuses to publish an OAuth entry because the runtime has no OAuth yet', async () => {
+    it('refuses to publish an OAuth entry that has no client id to sign in with', async () => {
       const harness = buildHarness();
       const body = curatedBody({
         publish: true,
@@ -97,6 +97,25 @@ describe('admin catalog curation: CuratedCatalogService', () => {
       expect(await errorCodeOf(harness.service.create(ADMIN, body))).toBe(
         CurationErrorCode.OAUTH_UNSUPPORTED,
       );
+    });
+
+    it('publishes an OAuth entry that names its public client id', async () => {
+      const harness = buildHarness();
+      const body = curatedBody({
+        publish: true,
+        auth: {
+          kind: AuthKind.OAUTH2_PKCE,
+          oauth: {
+            authorizeUrl: 'https://login.vendor.example.com/authorize',
+            tokenUrl: 'https://login.vendor.example.com/token',
+            clientId: 'public-client',
+            scopes: ['read'],
+          },
+        },
+      });
+
+      expect((await harness.service.create(ADMIN, body)).authKind).toBe(AuthKind.OAUTH2_PKCE);
+      expect(auditActions(harness)).not.toEqual([]);
     });
 
     it('stores an OAuth placeholder as a draft', async () => {

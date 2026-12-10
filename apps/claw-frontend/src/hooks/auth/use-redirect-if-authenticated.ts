@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
+import { useSessionRestore } from '@/hooks/auth/use-session-restore';
 import { useAuthStore } from '@/stores/auth.store';
 import type { UseRedirectIfAuthenticatedReturn } from '@/types/hook.types';
 import { logger } from '@/utilities';
@@ -33,6 +34,8 @@ export function useRedirectIfAuthenticated(): UseRedirectIfAuthenticatedReturn {
     return unsub;
   }, []);
 
+  // The redirect waits for a token: the page it goes to needs one.
+  useSessionRestore(hydrated && isAuthenticated && !accessToken);
   const isAuthed = isAuthenticated && Boolean(accessToken);
 
   useEffect(() => {
@@ -47,5 +50,5 @@ export function useRedirectIfAuthenticated(): UseRedirectIfAuthenticatedReturn {
     }
   }, [hydrated, isAuthed, router, searchParams]);
 
-  return { shouldRenderAuthPage: hydrated && !isAuthed };
+  return { shouldRenderAuthPage: hydrated && !isAuthenticated };
 }

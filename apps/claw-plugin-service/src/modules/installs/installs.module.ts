@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { PluginEventsModule } from '../events/plugin-events.module';
 import { PluginInstallsController } from './controllers/plugin-installs.controller';
 import { CredentialCryptoManager } from './managers/credential-crypto.manager';
 import { InstallPlanGateManager } from './managers/install-plan-gate.manager';
@@ -12,6 +13,7 @@ import { PluginCredentialsService } from './services/plugin-credentials.service'
 import { PluginInstallsService } from './services/plugin-installs.service';
 
 @Module({
+  imports: [PluginEventsModule],
   controllers: [PluginInstallsController],
   providers: [
     PluginInstallsService,

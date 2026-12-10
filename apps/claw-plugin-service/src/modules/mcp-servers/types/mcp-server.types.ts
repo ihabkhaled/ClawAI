@@ -1,6 +1,7 @@
 import type { AuthKind } from '../../../common/enums/auth-kind.enum';
 import type { RiskLevel } from '../../../common/enums/risk-level.enum';
 import type { ServerState } from '../../../common/enums/server-status.enum';
+import type { OAuthClientConfig } from '../../oauth/types/oauth.types';
 import type { Prisma } from '../../../generated/prisma';
 import type { SERVER_SELECT } from '../constants/server-query.constants';
 import type { SnapshotTool } from './mcp-tool-snapshot.types';
@@ -47,8 +48,10 @@ export type CreateServerInput = {
   authKind: AuthKind;
   status: ServerState;
   serverInfo: Record<string, string> | null;
-  toolsHash: string;
+  /** Null for an OAuth server: its tools cannot be listed before the owner signs in. */
+  toolsHash: string | null;
   tools: SnapshotTool[];
+  oauthConfig?: OAuthClientConfig;
   /** Sealed in the same transaction as the server, so a server never exists half-configured. */
   credential?: SealedServerCredential;
 };

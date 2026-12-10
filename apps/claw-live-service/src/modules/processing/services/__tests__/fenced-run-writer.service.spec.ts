@@ -4,7 +4,7 @@ import { FencedRunWriter } from '../fenced-run-writer.service';
 
 describe('FencedRunWriter', () => {
   const tx = {
-    liveProcessingRun: { updateMany: vi.fn(), findUnique: vi.fn() },
+    liveProcessingRun: { updateMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     liveRunTombstone: { findUnique: vi.fn() },
   };
   const prisma = { $transaction: vi.fn((fn: (client: typeof tx) => Promise<unknown>) => fn(tx)) };
@@ -49,6 +49,21 @@ describe('FencedRunWriter', () => {
     const write = vi.fn();
     await expect(writer.commit(lease, write)).rejects.toBeInstanceOf(LeaseLostError);
     expect(write).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the first result starts the billable stretch', null, false],
+    ['a result 5 s after the last one keeps the stretch', 5000, true],
+    ['a result after a 60 s gap starts a new stretch, so the gap is never billed', 60_000, false],
+  ])('recordWork: %s', async (_name, gapMs, kept) => {
+    const since = new Date(Date.now() - 120_000);
+    tx.liveProcessingRun.findUnique.mockResolvedValueOnce({
+      lastWorkAt: gapMs === null ? null : new Date(Date.now() - gapMs),
+      workingSince: gapMs === null ? null : since,
+    });
+    await writer.recordWork(lease);
+    const data = tx.liveProcessingRun.update.mock.calls[0]?.[0]?.data;
+    expect(data?.workingSince).toEqual(kept ? since : data?.lastWorkAt);
   });
 
   it('renew() returns the current status', async () => {

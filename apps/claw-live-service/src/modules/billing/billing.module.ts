@@ -3,17 +3,23 @@ import { PaygMeter } from '@claw/shared-entitlements';
 
 import { AppConfig } from '../../app/config/app.config';
 import { AccessModule } from '../access/access.module';
+import { HighlightAuthDebitClient } from '../highlights/billing/clients/highlight-auth-debit.client';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { LiveBlockSettlementManager } from './managers/live-block-settlement.manager';
+import { LiveOwedCollectManager } from './managers/live-owed-collect.manager';
+import { LiveOwedPricingManager } from './managers/live-owed-pricing.manager';
 import { LivePaidBlockManager } from './managers/live-paid-block.manager';
 import { LivePlanResolverManager } from './managers/live-plan-resolver.manager';
 import { LiveBillingRepository } from './repositories/live-billing.repository';
+import { LiveOwedChargeRepository } from './repositories/live-owed-charge.repository';
 import { BillingService } from './services/billing.service';
+import { LiveOwedCollectorService } from './services/live-owed-collector.service';
 
 /**
  * Live usage billing. Provides its own PaygMeter (pointed at auth-service with
  * INTER_SERVICE_AUTH_TOKEN), so it does not depend on a global EntitlementsModule being
- * registered; the caller's plan comes from AccessModule.
+ * registered; the caller's plan comes from AccessModule. Its owed-charge collector also collects
+ * the Highlight fixed charges auth did not confirm.
  */
 @Module({
   imports: [AccessModule, RealtimeModule],
@@ -31,6 +37,11 @@ import { BillingService } from './services/billing.service';
     LivePaidBlockManager,
     LiveBlockSettlementManager,
     BillingService,
+    HighlightAuthDebitClient,
+    LiveOwedChargeRepository,
+    LiveOwedPricingManager,
+    LiveOwedCollectManager,
+    LiveOwedCollectorService,
   ],
   exports: [BillingService],
 })

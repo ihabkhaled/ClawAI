@@ -49,10 +49,10 @@ sequenceDiagram
 
 ### Token Lifetimes
 
-| Token | Default | Environment Variable |
-| --- | --- | --- |
-| Access Token | 15 minutes | `JWT_ACCESS_EXPIRY` |
-| Refresh Token | 7 days | `JWT_REFRESH_EXPIRY` |
+| Token         | Default    | Environment Variable |
+| ------------- | ---------- | -------------------- |
+| Access Token  | 15 minutes | `JWT_ACCESS_EXPIRY`  |
+| Refresh Token | 7 days     | `JWT_REFRESH_EXPIRY` |
 
 ---
 
@@ -126,11 +126,11 @@ Session {
 
 ### Session Operations
 
-| Operation | Endpoint | Access |
-| --- | --- | --- |
-| List sessions | GET /api/v1/auth/sessions | ADMIN (all), OPERATOR (own) |
-| Revoke session | DELETE /api/v1/auth/sessions/:id | ADMIN (any), OPERATOR (own) |
-| Revoke all | DELETE /api/v1/auth/sessions | ADMIN only (force logout all) |
+| Operation      | Endpoint                         | Access                        |
+| -------------- | -------------------------------- | ----------------------------- |
+| List sessions  | GET /api/v1/auth/sessions        | ADMIN (all), OPERATOR (own)   |
+| Revoke session | DELETE /api/v1/auth/sessions/:id | ADMIN (any), OPERATOR (own)   |
+| Revoke all     | DELETE /api/v1/auth/sessions     | ADMIN only (force logout all) |
 
 ### Session Cleanup
 
@@ -152,6 +152,7 @@ Session {
 ### Password Requirements
 
 Enforced via Zod schema at registration and password change:
+
 - Minimum length (configurable)
 - No plaintext storage at any point
 - No plaintext logging (Pino redaction covers `password` field)
@@ -161,36 +162,27 @@ Enforced via Zod schema at registration and password change:
 
 ## Frontend Token Handling
 
+The sequence diagrams above show the body-token shape used by VS Code, headless and API clients. The web app
+differs ([ADR-279](../13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md)):
+
 ### Token Storage
 
-Currently stored in Zustand store (in-memory) with localStorage persistence:
-
-```typescript
-// auth.store.ts (Zustand)
-{
-  accessToken: string | null
-  refreshToken: string | null
-  user: User | null
-}
-```
-
-**Known Issue (TD-008)**: localStorage is vulnerable to XSS. Planned migration to httpOnly cookies.
+- Refresh token: `__Secure-claw_refresh` cookie, `HttpOnly`, `Secure`, `SameSite=Strict`,
+  `Path=/api/v1/auth/web-session`. A web page never receives it in a response body.
+- Access token: memory only. Nothing token-like is in `localStorage` or `sessionStorage`.
 
 ### Automatic Token Refresh
 
-The HTTP client interceptor (`http-client.ts`) handles 401 responses:
-
-1. Intercept 401 response
-2. Attempt token refresh (POST /auth/refresh)
-3. If refresh succeeds: retry the original request with new token
-4. If refresh fails: redirect to login page
+On page load, and on a 401, `lib/session-refresh.ts` calls `POST /auth/web-session/refresh`
+(header `X-Claw-Web-Session: 1`). Success retries the request; only 400, 401 or 403 sign the user out.
+`POST /auth/web-session/logout` ends the session and clears the cookie.
 
 ### SSE Authentication
 
 - `EventSource` API cannot set Authorization headers
 - ClawAI uses `fetch()` with `ReadableStream` for SSE connections
 - Authorization header is set on the fetch request
-- Token refresh is NOT automatic for SSE connections (requires reconnection)
+- A 401 on connect refreshes once and reconnects
 
 ---
 
@@ -218,9 +210,9 @@ The HTTP client interceptor (`http-client.ts`) handles 401 responses:
 
 Every authentication event is published to RabbitMQ and consumed by the audit service:
 
-| Event | Trigger | Payload |
-| --- | --- | --- |
-| `user.login` | Successful login | userId, email, role, sessionId, IP, userAgent |
-| `user.logout` | Logout or session revocation | userId, sessionId, reason |
+| Event         | Trigger                      | Payload                                       |
+| ------------- | ---------------------------- | --------------------------------------------- |
+| `user.login`  | Successful login             | userId, email, role, sessionId, IP, userAgent |
+| `user.logout` | Logout or session revocation | userId, sessionId, reason                     |
 
 Failed login attempts are logged but not published as events (to prevent event flooding during brute-force attacks).

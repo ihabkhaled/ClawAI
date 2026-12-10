@@ -12,13 +12,17 @@ import { type PluginCredentialStatus } from '@claw/shared-types';
 
 import { AuthKind } from '../../../common/enums/auth-kind.enum';
 import { McpErrorCode } from '../../../common/enums/mcp-error-code.enum';
+import { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { ServerState } from '../../../common/enums/server-status.enum';
+import { PluginEventsManager } from '../../events/managers/plugin-events.manager';
+import { type PluginEventPayloads } from '../../events/types/plugin-events.types';
 import { CredentialCryptoManager } from '../../installs/managers/credential-crypto.manager';
 import { EgressError } from '../../egress/errors/egress.error';
 import { EGRESS_ALLOWED_PORTS } from '../../egress/constants/egress.constants';
 import { assertPublicUrl } from '../../egress/utilities/assert-public-url.utility';
 import { internalHostOf } from '../../egress/utilities/internal-egress-refusal.utility';
 import { HostRulePolicyManager } from '../../host-rules/managers/host-rule-policy.manager';
+import { type OAuthClientConfig } from '../../oauth/types/oauth.types';
 import { RuntimeSettingsManager } from '../../runtime-settings/managers/runtime-settings.manager';
 import { AbuseSignalClient } from '../clients/abuse-signal.client';
 import { MCP_SLUG_HEX_LENGTH, MCP_SLUG_PREFIX, SERVERS_LIST_MAX } from '../constants/mcp.constants';
@@ -69,26 +73,26 @@ export class McpServersService {
     private readonly presenter: McpServerPresenterManager,
     private readonly hostPolicy: HostRulePolicyManager,
     private readonly abuseSignals: AbuseSignalClient,
+    private readonly events: PluginEventsManager,
   ) {}
 
   async register(userId: string, body: RegisterServerBody): Promise<McpServerRegisteredView> {
     const settings = await this.settings.load();
-    if (!settings.userServersEnabled) {
-      throw new ForbiddenException({
-        message: 'Registering your own MCP servers is switched off',
-        errorCode: McpErrorCode.SERVERS_DISABLED,
-      });
-    }
+    this.assertUserServersEnabled(settings.userServersEnabled);
     const cap = await this.planGate.resolveServerCap(userId);
     await this.assertUnderCap(userId, cap);
     const url = this.checkedUrl(userId, body.url);
     // Admin allow/deny rules (ADR-184); a refusal is 403 PLUGIN_CURATION_HOST_DENIED and opens no connection.
     await this.hostPolicy.assertAllowed({ host: url.hostname });
     const credential = this.credentialFor(body);
-    const snapshot = await this.discoverSnapshot(userId, {
-      url: url.href,
-      headers: credential.headers,
-    });
+    const oauthConfig = await this.checkedOAuth(userId, body.oauth);
+    // An OAuth server answers nothing before sign-in, so it starts with no tools and in review.
+    const snapshot =
+      oauthConfig === undefined
+        ? await this.discoverSnapshot(userId, { url: url.href, headers: credential.headers })
+        : { tools: [], skipped: [], ignored: 0, toolsHash: null, serverInfo: null };
+    const usable = oauthConfig === undefined ? ServerState.APPROVED : ServerState.NEEDS_REVIEW;
+    const status = settings.requireApproval ? ServerState.PENDING_APPROVAL : usable;
     const id = randomUUID();
     const outcome = await this.repository.createWithinCap(
       {
@@ -99,24 +103,47 @@ export class McpServersService {
         url: url.href,
         urlHost: url.hostname,
         authKind: body.authKind,
-        status: settings.requireApproval ? ServerState.PENDING_APPROVAL : ServerState.APPROVED,
+        status,
         serverInfo: snapshot.serverInfo,
         toolsHash: snapshot.toolsHash,
         tools: snapshot.tools,
+        oauthConfig,
         credential: this.sealed(userId, id, body, credential.headerName),
       },
       cap,
     );
     if (outcome.kind === 'DUPLICATE') throw this.alreadyRegistered();
     if (outcome.kind === 'LIMIT') throw this.limitReached(cap ?? 0, outcome.current);
-    this.logger.log(
-      `register: server=${id} host=${url.hostname} tools=${String(snapshot.tools.length)}`,
-    );
+    await this.announceRegistered({
+      userId,
+      serverId: id,
+      urlHost: url.hostname,
+      authKind: body.authKind,
+      status,
+      toolCount: snapshot.tools.length,
+    });
     return {
       server: await this.detail(userId, id),
       skippedTools: snapshot.skipped,
       ignoredTools: snapshot.ignored,
     };
+  }
+
+  private assertUserServersEnabled(enabled: boolean): void {
+    if (enabled) return;
+    throw new ForbiddenException({
+      message: 'Registering your own MCP servers is switched off',
+      errorCode: McpErrorCode.SERVERS_DISABLED,
+    });
+  }
+
+  private async announceRegistered(
+    event: PluginEventPayloads[PluginEventPattern.SERVER_REGISTERED],
+  ): Promise<void> {
+    this.logger.log(
+      `register: server=${event.serverId} host=${event.urlHost} tools=${String(event.toolCount)}`,
+    );
+    await this.events.publish(PluginEventPattern.SERVER_REGISTERED, event);
   }
 
   async list(userId: string): Promise<McpServerView[]> {
@@ -155,7 +182,8 @@ export class McpServersService {
     body: ServerCredentialBody,
   ): Promise<PluginCredentialStatus> {
     const record = await this.requireOwned(userId, id);
-    if (record.authKind === AuthKind.NONE) {
+    // An OAuth server gets its token by signing in, never by pasting one.
+    if (record.authKind === AuthKind.NONE || record.authKind === AuthKind.OAUTH2_PKCE) {
       throw new BadRequestException({
         message: 'This server does not take a credential',
         errorCode: McpErrorCode.CREDENTIAL_NOT_SUPPORTED,
@@ -212,6 +240,21 @@ export class McpServersService {
         errorCode: McpErrorCode.URL_BLOCKED,
       });
     }
+  }
+
+  /**
+   * Both sign-in URLs obey the same rules as the server URL, and the token URL (the one this service
+   * will call) also obeys the admin host rules.
+   */
+  private async checkedOAuth(
+    userId: string,
+    oauth: RegisterServerBody['oauth'],
+  ): Promise<OAuthClientConfig | undefined> {
+    if (oauth === undefined) return undefined;
+    const authorizeUrl = this.checkedUrl(userId, oauth.authorizeUrl);
+    const tokenUrl = this.checkedUrl(userId, oauth.tokenUrl);
+    await this.hostPolicy.assertAllowed({ host: tokenUrl.hostname });
+    return { ...oauth, authorizeUrl: authorizeUrl.href, tokenUrl: tokenUrl.href };
   }
 
   private credentialFor(body: RegisterServerBody): {

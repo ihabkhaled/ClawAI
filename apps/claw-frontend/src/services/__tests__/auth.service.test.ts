@@ -16,7 +16,7 @@ const mockUser: UserProfile = {
 };
 
 const mockLoginResponse: LoginResponse = {
-  tokens: { accessToken: 'access-abc', refreshToken: 'refresh-xyz' },
+  tokens: { accessToken: 'access-abc' },
   user: mockUser,
 };
 
@@ -24,7 +24,6 @@ const mockLoginResponse: LoginResponse = {
 const mockLogin = vi.fn();
 const mockLogout = vi.fn();
 const mockMe = vi.fn();
-const mockRefresh = vi.fn();
 const mockUpdateOwnProfile = vi.fn();
 const mockDeleteOwnAccount = vi.fn();
 
@@ -38,9 +37,6 @@ vi.mock('@/repositories/auth/auth.repository', () => ({
     },
     get me() {
       return mockMe;
-    },
-    get refresh() {
-      return mockRefresh;
     },
     get updateOwnProfile() {
       return mockUpdateOwnProfile;
@@ -78,7 +74,7 @@ describe('authService', () => {
 
       const state = useAuthStore.getState();
       expect(state.accessToken).toBe('access-abc');
-      expect(state.refreshToken).toBe('refresh-xyz');
+      expect(localStorage.getItem('claw-auth-storage')).not.toContain('access-abc');
       expect(state.user).toEqual(mockUser);
       expect(state.isAuthenticated).toBe(true);
     });
@@ -119,7 +115,6 @@ describe('authService', () => {
       act(() => {
         useAuthStore.getState().setAuth({
           accessToken: 'token',
-          refreshToken: 'refresh',
           user: mockUser,
           persistent: true,
         });
@@ -138,7 +133,6 @@ describe('authService', () => {
       act(() => {
         useAuthStore.getState().setAuth({
           accessToken: 'token',
-          refreshToken: 'refresh',
           user: mockUser,
           persistent: true,
         });
@@ -181,9 +175,7 @@ describe('authService', () => {
   it('keeps the local session when the username changes', async () => {
     mockUpdateOwnProfile.mockResolvedValueOnce({ ...mockUser, username: 'renamed' });
     act(() =>
-      useAuthStore
-        .getState()
-        .setAuth({ accessToken: 'a', refreshToken: 'r', user: mockUser, persistent: true }),
+      useAuthStore.getState().setAuth({ accessToken: 'a', user: mockUser, persistent: true }),
     );
 
     await authService.updateOwnProfile({ currentPassword: 'CurrentPass1!', username: 'renamed' });
@@ -199,9 +191,7 @@ describe('authService', () => {
   it('deletes the account and clears the local session', async () => {
     mockDeleteOwnAccount.mockResolvedValueOnce(undefined);
     act(() =>
-      useAuthStore
-        .getState()
-        .setAuth({ accessToken: 'a', refreshToken: 'r', user: mockUser, persistent: true }),
+      useAuthStore.getState().setAuth({ accessToken: 'a', user: mockUser, persistent: true }),
     );
 
     await authService.deleteOwnAccount({ currentPassword: 'CurrentPass1!' });

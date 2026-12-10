@@ -1,26 +1,29 @@
 import type { UserProfile } from './user.types';
 
 export type AuthStoreState = {
+  /**
+   * Memory only (ADR-279). Never written to storage: after a reload a new one comes from the refresh
+   * cookie, which no script can read.
+   */
   accessToken: string | null;
-  refreshToken: string | null;
   user: UserProfile | null;
   isAuthenticated: boolean;
   /** "Remember me". false ends the session when the browser closes (ADR-106). */
   persistent: boolean;
+  /** When this browser signed in. Tells the login a token belongs to apart from a newer one. */
+  signedInAt: number | null;
 };
 
+/** What storage holds, shared by every tab. No token. */
+export type PersistedAuthState = Omit<AuthStoreState, 'accessToken'>;
+
 /** The session fields every tab shares through storage. */
-export type StoredSession = Omit<AuthStoreState, 'user'>;
+export type StoredSession = Omit<PersistedAuthState, 'user'>;
 
 export type AuthStoreActions = {
-  setAuth: (data: {
-    accessToken: string;
-    refreshToken: string;
-    user: UserProfile;
-    persistent: boolean;
-  }) => void;
+  setAuth: (data: { accessToken: string; user: UserProfile; persistent: boolean }) => void;
   setUser: (user: UserProfile) => void;
-  setTokens: (tokens: { accessToken: string; refreshToken: string }) => void;
+  setAccessToken: (accessToken: string, signedInAt: number | null) => void;
   clearAuth: () => void;
 };
 

@@ -16,6 +16,7 @@ import { ApiClientError } from '@/services/shared/api-client';
 const mockInstantiateTemplate = vi.fn();
 const mockRunChain = vi.fn();
 const mockResumeChainRun = vi.fn();
+const mockListChainRuns = vi.fn();
 const mockDraftFromNl = vi.fn();
 const mockCreate = vi.fn();
 const mockToast = vi.fn();
@@ -32,6 +33,7 @@ vi.mock('@/repositories/workspace/chain.repository', () => ({
     instantiateTemplate: (...args: unknown[]) => mockInstantiateTemplate(...args),
     runChain: (...args: unknown[]) => mockRunChain(...args),
     resumeChainRun: (...args: unknown[]) => mockResumeChainRun(...args),
+    listChainRuns: (...args: unknown[]) => mockListChainRuns(...args),
     draftFromNl: (...args: unknown[]) => mockDraftFromNl(...args),
     create: (...args: unknown[]) => mockCreate(...args),
   },
@@ -113,7 +115,7 @@ describe('useResumeChainRun', () => {
     expect(mockResumeChainRun).toHaveBeenCalledWith('chain-1', 'run-1');
   });
 
-  it('says in the reader language that a run cannot be resumed', async () => {
+  async function refuseResume(): Promise<void> {
     mockResumeChainRun.mockRejectedValue(
       new ApiClientError({ message: 'server text', status: 400, code: 'RUN_NOT_RESUMABLE' }),
     );
@@ -124,6 +126,34 @@ describe('useResumeChainRun', () => {
         .mutateAsync({ chainId: 'chain-1', runId: 'run-1' })
         .catch(() => undefined);
     });
+  }
+
+  it('says in the reader language that a run cannot be resumed', async () => {
+    mockListChainRuns.mockResolvedValue([{ id: 'run-1', status: 'RUNNING' }]);
+
+    await refuseResume();
+
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'codeLabels.chainRun.notResumable' }),
+    );
+  });
+
+  it('says an interrupted run may already have taken effect, when the run is still failed', async () => {
+    mockListChainRuns.mockResolvedValue([{ id: 'run-1', status: 'FAILED' }]);
+
+    await refuseResume();
+
+    expect(mockListChainRuns).toHaveBeenCalledWith('chain-1');
+    expect(mockToast).toHaveBeenCalledTimes(1);
+    expect(mockToast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'codeLabels.chainRun.interrupted' }),
+    );
+  });
+
+  it('falls back to the general refusal when the run cannot be read', async () => {
+    mockListChainRuns.mockRejectedValue(new Error('offline'));
+
+    await refuseResume();
 
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({ description: 'codeLabels.chainRun.notResumable' }),

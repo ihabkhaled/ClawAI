@@ -1,0 +1,10 @@
+[Unit]
+Description=Check every hour that ClawAI backups still happen
+
+[Timer]
+OnCalendar=*-*-* *:15:00
+OnBootSec=30min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

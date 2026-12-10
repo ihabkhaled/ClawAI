@@ -254,7 +254,7 @@ export const IT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Un recupero a livelli che rispetta le regole',
           paragraphs: [
             'Le pagine vengono recuperate partendo dal metodo più economico: l’API ufficiale del sito quando esiste, poi una semplice richiesta HTTP, poi il passaggio a un browser headless solo quando una pagina lo richiede, con un servizio di lettura e le copie d’archivio come ripieghi successivi. Un’esplorazione può coprire fino a duecento pagine di uno stesso sito.',
-            'robots.txt viene rispettato a ogni recupero con lo user agent ClawAI-ResearchBot, e una pagina non consentita non viene ritentata in altro modo. Le pagine che richiedono l’accesso e i blocchi legali fermano il recupero, i captcha non vengono mai risolti, ogni reindirizzamento viene controllato contro gli indirizzi di rete privati e una copia d’archivio è sempre indicata come tale.',
+            'Quando cerca ed esegue il crawling, robots.txt viene rispettato con lo user agent ClawAI-ResearchBot, e una pagina non consentita non viene ritentata in altro modo. Un singolo link che incolli tu viene aperto per te, con un limite di frequenza per sito. Le pagine che richiedono l’accesso e i blocchi legali fermano il recupero, i captcha non vengono mai risolti, ogni reindirizzamento viene controllato contro gli indirizzi di rete privati e una copia d’archivio è sempre indicata come tale.',
           ],
         },
         {
@@ -327,7 +327,7 @@ export const IT_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'ClawAI rispetta robots.txt?',
           answer:
-            'Sì, a ogni recupero, con lo user agent ClawAI-ResearchBot. Una pagina vietata da robots.txt viene saltata e non viene ritentata con un altro metodo di recupero.',
+            'Sì, quando cerca ed esegue il crawling. Un singolo link che incolli tu viene aperto per te, con un limite di frequenza per sito.',
         },
         {
           question: 'Posso vedere cosa ha fatto davvero la ricerca?',

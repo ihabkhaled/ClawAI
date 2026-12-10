@@ -512,6 +512,25 @@ describe('pluginManifestSchema', () => {
       ).toBe('');
     });
 
+    it('takes an optional public OAuth client id and refuses one with spaces or a secret', () => {
+      const oauth = {
+        authorizeUrl: 'https://auth.example.com/authorize',
+        tokenUrl: 'https://auth.example.com/token',
+        scopes: [],
+        pkce: true,
+      };
+
+      expect(
+        withAuth({ kind: 'OAUTH2_PKCE', oauth: { ...oauth, clientId: 'public-client-1' } }),
+      ).toBe('');
+      expect(withAuth({ kind: 'OAUTH2_PKCE', oauth: { ...oauth, clientId: 'a b' } })).toContain(
+        'clientId',
+      );
+      expect(withAuth({ kind: 'OAUTH2_PKCE', oauth: { ...oauth, clientSecret: 'x' } })).toContain(
+        'oauth',
+      );
+    });
+
     it('rejects an unknown auth kind and extra keys on NONE', () => {
       expect(withAuth({ kind: 'BASIC' })).toContain('auth');
       expect(withAuth({ kind: 'NONE', headerName: 'Authorization' })).toContain('auth');

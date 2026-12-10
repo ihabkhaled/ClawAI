@@ -371,6 +371,20 @@ export const GATES = [
     human: 'a deploy-script defect',
   },
   {
+    id: 'research-quality-benchmark',
+    what: 'offline research benchmark: expected-source recall, citation checks, injection resistance and dedupe stay at their thresholds',
+    ci: [{ workflow: 'research-quality-benchmark.yml', job: 'benchmark' }],
+    advisory: true,
+    local: {
+      point: 'ci-only',
+      reason:
+        'path-filtered CI lane; on demand: npx vitest run --config tools/research-benchmark/vitest.config.mjs',
+    },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human: 'a quality drop is a code defect; lowering a threshold is an owner decision',
+  },
+  {
     id: 'lighthouse',
     what: 'Lighthouse performance/accessibility/SEO budgets on the built frontend',
     ci: [
@@ -391,6 +405,16 @@ export const GATES = [
     local: { point: 'pre-push', via: 'tools/gates/self-heal.mjs', invokes: 'audit-fix.mjs' },
     failable: 'external-state',
     autofix: { kind: 'auto', how: 'daily cron runs audit-fix.mjs and pushes a chore(deps) commit' },
+  },
+  {
+    id: 'uptime-check',
+    what: 'every 10 minutes from GitHub: the public health URL answers, so a dead server still raises an alarm',
+    ci: [{ workflow: 'uptime-check.yml', job: 'health' }],
+    advisory: true,
+    local: { point: 'ci-only', reason: 'it watches the live site, so no commit can run it' },
+    failable: 'external-state',
+    autofix: { kind: 'none', how: '' },
+    human: 'the production site did not answer',
   },
   {
     id: 'delivery-workflows',

@@ -128,6 +128,46 @@ describe('PlatformContentService', () => {
     expect(await ask()).toMatchObject({ status: 'blocked', reason: 'unavailable' });
   });
 
+  it('a live read that hangs still leaves time for the archive', async () => {
+    createContext.mockImplementation(((signal: AbortSignal) => ({
+      signal,
+      fetchPublic: vi.fn(),
+    })) as never);
+    read.mockImplementation(
+      (_match: unknown, ctx: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          ctx.signal.addEventListener('abort', () => reject(new Error('timed out')));
+        }),
+    );
+    archived.mockImplementation((_match: unknown, signal: AbortSignal) =>
+      Promise.resolve(
+        signal.aborted ? null : live({ provenance: PlatformContentProvenance.ARCHIVED }),
+      ),
+    );
+    const out = await service.read({
+      url: 'https://demo.example/p/1',
+      userId: 'u1',
+      timeoutMs: 1000,
+    });
+    expect(out).toMatchObject({ status: 'ok', record: { provenance: 'archived' } });
+  });
+
+  it('a site over its read speed is answered as rate limited and nothing is fetched', async () => {
+    const takeTurn = vi.fn().mockResolvedValue(false);
+    const limited = new PlatformContentService(
+      [adapter],
+      { isEnabled: enabled } as never,
+      { createContext } as never,
+      { archived, snippet } as never,
+      { takeTurn } as never,
+    );
+    const out = await limited.read({ url: 'https://demo.example/p/1', userId: 'u1' });
+    expect(out).toMatchObject({ status: 'blocked', platform: 'Demo', reason: 'rate-limited' });
+    expect(takeTurn).toHaveBeenCalledWith('https://demo.example/p/1');
+    expect(read).not.toHaveBeenCalled();
+    expect(archived).not.toHaveBeenCalled();
+  });
+
   it('switch off: nothing is read', async () => {
     enabled.mockResolvedValue(false);
     expect(await ask()).toMatchObject({ status: PlatformContentStatus.DISABLED });

@@ -19,7 +19,6 @@ let issued = 0;
 function sessionWith(accessToken: string, mustChangePassword: boolean): void {
   useAuthStore.getState().setAuth({
     accessToken,
-    refreshToken: 'refresh-token',
     user: { id: 'u1', mustChangePassword } as unknown as UserProfile,
     persistent: true,
   });
@@ -69,7 +68,7 @@ describe('a PASSWORD_CHANGE_REQUIRED refusal', () => {
     refresh.mockReset().mockImplementation(() => {
       issued += 1;
       return Promise.resolve({
-        data: { tokens: { accessToken: `fresh-${String(issued)}`, refreshToken: 'refresh-token' } },
+        data: { tokens: { accessToken: `fresh-${String(issued)}` } },
       });
     });
     me.mockReset();

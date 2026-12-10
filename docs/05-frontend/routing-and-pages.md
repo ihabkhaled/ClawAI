@@ -121,8 +121,8 @@ This hook is called by the portal layout (`src/app/(portal)/layout.tsx`) to prot
 
 1. User submits credentials on `/login`
 2. `useLogin` hook calls `authRepository.login()`
-3. Backend returns `{ accessToken, refreshToken, user }`
-4. `useAuthStore.setAuth()` persists to localStorage
+3. Backend returns `{ tokens: { accessToken }, user }` and sets the refresh token as an HttpOnly cookie (ADR-279)
+4. `useAuthStore.setAuth()` keeps the access token in memory and persists only the user and session flags
 5. Redirect to the `returnTo` address, or to `/chat`. A `returnTo` of `/dashboard` becomes `/chat` for an account
    without `VIEW_DASHBOARD`
 
@@ -160,10 +160,10 @@ The HTTP client (`src/lib/http-client.ts`) handles token refresh automatically:
 
 1. Request interceptor attaches `Authorization: Bearer <token>` to all requests
 2. Response interceptor catches 401 responses
-3. Attempts refresh via `POST /auth/refresh` with the refresh token
-4. On success: updates tokens, retries failed request
-5. On failure: clears auth store, redirects to `/login`
-6. Queues concurrent requests during refresh to avoid duplicate refresh calls
+3. Attempts refresh via `POST /auth/web-session/refresh`; the browser sends the HttpOnly cookie
+4. On success: keeps the new access token in memory, retries the failed request
+5. On a refusal (400, 401, 403): clears auth, redirects to `/login`; on anything else the session is kept
+6. Concurrent requests share one refresh; tabs take turns through a Web Lock
 
 ---
 

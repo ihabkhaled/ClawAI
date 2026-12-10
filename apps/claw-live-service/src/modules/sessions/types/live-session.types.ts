@@ -87,7 +87,12 @@ export interface LiveCloseView {
 export interface LiveRunAccrualView {
   status: LiveRunStatus;
   failureCode: string | null;
-  lastCommitAt: Date | null;
+  /** When the run's worker last delivered a result; null while it is queued or still preparing. */
+  lastWorkAt: Date | null;
+  /** When the current unbroken stretch of results began. */
+  workingSince: Date | null;
+  /** The worker's lease: in the past (or null) means no worker holds the run. */
+  leaseExpiresAt: Date | null;
   startedAt: Date;
   /** Seconds of a recorded video the run has transcribed (summary billing). */
   processedMediaSeconds: number;
@@ -99,6 +104,8 @@ export interface LiveAccrualInput {
   lastHeartbeatAt: number | null;
   /** The (user, run) accrual mark, epoch ms (null when absent). */
   accruedUntil: number | null;
+  /** When the run's work started, epoch ms: nothing before it is counted. */
+  workingSince?: number | null;
 }
 
 export interface LiveAccrualResult {

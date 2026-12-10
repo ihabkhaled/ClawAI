@@ -211,6 +211,7 @@ export const RESEARCH_CODE_KEYS: ReadonlyMap<string, string> = new Map(
     page: {
       unread: ['FETCH_FAILED', 'UNKNOWN_ERROR', 'FAILED'],
       timeout: ['FETCH_TIMEOUT', 'TIMEOUT'],
+      busy: ['FETCH_HOST_BUSY'],
       robots: ['FETCH_ROBOTS_DISALLOWED', 'BLOCKED_ROBOTS'],
       notAllowed: [
         'FETCH_URL_BLOCKED',

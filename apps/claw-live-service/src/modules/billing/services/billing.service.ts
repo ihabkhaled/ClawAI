@@ -45,20 +45,24 @@ export class BillingService {
     }
     const policy = await this.policies.active();
     const plan = await this.knownPlan(policy, session);
-    // Nothing is charged and nothing stops: the seconds stay pending until the plan is known.
-    if (plan === null) return { outcome: LiveSettleOutcome.DEFERRED, state: session.state };
+    const block = { session, blockIndex: session.nextBlockIndex, seconds, key };
     const now = new Date();
-    return this.settlement.settle(
-      { session, blockIndex: session.nextBlockIndex, seconds, key },
-      {
-        policyVersion: policy.version,
-        plan,
-        graceSeconds: policy.config.graceSeconds,
-        month: liveUsageMonth(now),
-        now,
-        final: options.final === true,
-      },
-    );
+    // Nothing is charged and nothing stops: the seconds stay pending until the plan is known. A
+    // closing session has no later tick, so its seconds are kept as an owed charge.
+    if (plan === null) {
+      if (options.final === true) {
+        await this.settlement.deferUnpriced(block, liveUsageMonth(now), now);
+      }
+      return { outcome: LiveSettleOutcome.DEFERRED, state: session.state };
+    }
+    return this.settlement.settle(block, {
+      policyVersion: policy.version,
+      plan,
+      graceSeconds: policy.config.graceSeconds,
+      month: liveUsageMonth(now),
+      now,
+      final: options.final === true,
+    });
   }
 
   private async knownPlan(

@@ -181,7 +181,7 @@ async function readSseStream(
   halt: { current: boolean },
 ): Promise<boolean> {
   try {
-    const token = getAccessToken();
+    const token = getAccessToken() ?? (await restoredAccessToken());
     const response = await fetch(url, {
       method: 'GET',
       headers: {
@@ -267,16 +267,27 @@ async function readSseStream(
   }
 }
 
+/** No token in memory (just after a reload): ask the refresh cookie for one. */
+async function restoredAccessToken(): Promise<string | null> {
+  // Loaded here, like the gate below, so this utility does not pull the refresh flow in at start-up.
+  const { ensureAccessToken } = await import('@/lib/session-refresh');
+  return ensureAccessToken();
+}
+
 /**
- * A stream refused with PASSWORD_CHANGE_REQUIRED (ADR-265). True when there is nothing to report: a
- * fresh token is ready for the next attempt, or the account must change its password and the stream
- * stops. The portal is already on its way to the change page then.
+ * A stream refused with 401 or with PASSWORD_CHANGE_REQUIRED (ADR-265). True when there is nothing
+ * to report: a fresh token is ready for the next attempt, or the account must change its password
+ * and the stream stops. The portal is already on its way to the change page then.
  */
 async function answerRefusedStream(
   response: Response,
   token: string | null,
   halt: { current: boolean },
 ): Promise<boolean> {
+  if (response.status === 401) {
+    const { refreshSession } = await import('@/lib/session-refresh');
+    return (await refreshSession(token).catch(() => null)) !== null;
+  }
   const body: unknown = response.status === 403 ? await response.json().catch(() => null) : null;
   if (!(await isPasswordChangeRefusal(response.status, body))) {
     return false;

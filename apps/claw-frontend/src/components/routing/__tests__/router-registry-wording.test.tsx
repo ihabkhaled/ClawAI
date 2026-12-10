@@ -29,6 +29,10 @@ vi.mock('@/lib/i18n', () => ({
   }),
 }));
 vi.mock('@/hooks/routing/use-router-models-page', () => ({ useRouterModelsPage: vi.fn() }));
+vi.mock('@/hooks/routing/use-router-provider-names', async () => {
+  const { routerProviderName } = await import('@/utilities/code-label.utility');
+  return { useRouterProviderNames: () => routerProviderName };
+});
 vi.mock('@/hooks/routing/use-router-model-detail', () => ({
   useRouterModelDetail: () => ({ data: detail.model, isLoading: false, isError: false }),
 }));

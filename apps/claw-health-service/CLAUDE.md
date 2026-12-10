@@ -96,6 +96,7 @@ row of its own, read from that service's `/health` body with no extra request:
 - The open incident is Redis `claw:health:scanner-alert:<row>`. Redis down must still send. Never log a Redis or SMTP
   error message (they can carry a URL or an address): name or code only.
 - A row that is missing is not measured, never down. Signatures are judged only while that scanner is up.
+- The recovery mail's outage length ends when the up run began, not when the mail is sent 10 minutes later.
 - Mail is fixed copy plus timestamps: no host, error text or user data.
 - A new `*clamav*` probe row needs a target (a spec fails otherwise).
 - This service now reads `REDIS_URL` and `CONTACT_*` through `app/config/app.config.ts`.

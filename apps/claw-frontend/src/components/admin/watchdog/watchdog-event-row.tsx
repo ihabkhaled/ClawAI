@@ -49,19 +49,25 @@ export function WatchdogEventRow({
         </td>
         {/* `dir` sits inside the cell: on the cell it also flips the card label in a right-to-left page. */}
         <td
-          className={`${cell} break-all xl:min-w-32`}
+          className={`${cell} touch:min-w-0 min-w-32 break-all`}
           data-label={t('adminWatchdog.explorer.col.source')}
         >
           <bdi>
             <WatchdogAddressLink address={event.source} fallback={event.source} />
           </bdi>
         </td>
-        <td className={`${cell} xl:min-w-36`} data-label={t('adminWatchdog.explorer.col.kind')}>
-          <bdi className="min-w-0 [overflow-wrap:anywhere] xl:[overflow-wrap:break-word]">
+        <td
+          className={`${cell} touch:min-w-0 min-w-36`}
+          data-label={t('adminWatchdog.explorer.col.kind')}
+        >
+          <bdi className="touch:[overflow-wrap:anywhere] min-w-0 [overflow-wrap:break-word]">
             {getWatchdogKindTitle(t, event.kind)}
           </bdi>
         </td>
-        <td className={cell} data-label={t('adminWatchdog.explorer.col.summary')}>
+        <td
+          className={`${cell} touch:min-w-0 min-w-48`}
+          data-label={t('adminWatchdog.explorer.col.summary')}
+        >
           <div className="touch:flex-1 flex min-w-0 flex-col items-start gap-1">
             <span dir="auto" className="max-w-full [overflow-wrap:anywhere]">
               {event.summary}

@@ -107,6 +107,7 @@ export class FakeHighlightMoneyDb {
     settledAt: null,
   }));
   readonly charges = new Table(['idempotencyKey']);
+  readonly owed = new Table(['chargeKey'], () => ({ settledAt: null }));
   /** ADR-255: the models that replaced a pick that could not answer. */
   readonly pickReplacements = new Table([]);
   readonly modelCalls = new Table(['requestId'], () => ({ pendingSettlement: null }));
@@ -164,6 +165,7 @@ export class FakeHighlightMoneyDb {
       this.charges,
       this.modelCalls,
       this.providerCosts,
+      this.owed,
     ];
     const before = tables.map((table) => table.rows.map((row) => ({ ...row })));
     let result: T;
@@ -189,6 +191,7 @@ export class FakeHighlightMoneyDb {
       // The advisory lock: transactions here already run one at a time.
       $executeRaw: async () => 0,
       highlightUsageCharge: this.charges.api(),
+      liveOwedCharge: this.owed.api(),
       highlightModelCall: this.modelCalls.api(),
       highlightProviderCost: this.providerCosts.api(),
       highlightPickReplacement: {

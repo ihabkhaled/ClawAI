@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { readAccessToken } from './helpers/web-session';
+
 /**
  * End-to-end cover for publishing a chat publicly.
  *
@@ -34,26 +36,6 @@ async function login(page: Page): Promise<void> {
   await page.locator('input#password').fill(PASSWORD);
   await page.getByRole('button', { name: /sign in|log in/i }).click();
   await page.waitForURL(/\/(dashboard|chat)/, { timeout: 45_000 });
-}
-
-/**
- * The access token the app is using, read from where the auth store persists it.
- *
- * `page.request` is a separate context from the page and carries no Authorization
- * header of its own, so any API call it makes is anonymous unless the token is
- * attached explicitly.
- */
-async function readAccessToken(page: Page): Promise<string> {
-  const raw = await page.evaluate(() => window.localStorage.getItem('claw-auth-storage'));
-  if (raw === null) {
-    throw new Error('not authenticated — auth storage is empty');
-  }
-  const parsed = JSON.parse(raw) as { state?: { accessToken?: string } };
-  const token = parsed.state?.accessToken;
-  if (token === undefined || token === '') {
-    throw new Error('auth storage carries no access token');
-  }
-  return token;
 }
 
 /**
@@ -105,7 +87,7 @@ test.describe('public chat sharing', () => {
     });
 
     await login(page);
-    const token = await readAccessToken(page);
+    const token = await readAccessToken(page, BASE);
     const threadId = await openNonEmptyThread(page, token);
     expect(threadId).not.toBe('');
 

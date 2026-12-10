@@ -15,8 +15,9 @@ import {
   type UserProfile,
 } from '../types/auth.types';
 import type { SessionClient } from '../types/token-session.types';
+import type { WebSessionRotation } from '../types/web-session.types';
 import type { RegisterDto } from '../dto/register.dto';
-import { InvalidCredentialsException } from '../../../common/errors';
+import { InvalidCredentialsException, InvalidRefreshTokenException } from '../../../common/errors';
 import { EMPTY_SCREENING_ORIGIN } from '../../anti-abuse/constants/anti-abuse.constants';
 import { LoginScreeningService } from '../../anti-abuse/services/login-screening.service';
 import { RegistrationScreeningService } from '../../anti-abuse/services/registration-screening.service';
@@ -164,14 +165,37 @@ export class AuthService {
     return result;
   }
 
+  /** A rotation for the web app, which also needs to know how long its cookie lives. */
+  async refreshWebSession(refreshToken: string | null): Promise<WebSessionRotation> {
+    if (refreshToken === null) {
+      throw new InvalidRefreshTokenException();
+    }
+    const persistent = await this.authManager.isPersistentSession(refreshToken);
+    const { tokens } = await this.refresh(refreshToken);
+    return { tokens, persistent };
+  }
+
   async logout(userId: string, sessionId: string, client?: ClientSurface): Promise<void> {
     this.logger.log(`logout: logging out user ${userId}`);
     await this.authManager.logout(userId, sessionId);
+    await this.publishLogout(userId, resolveClientSurface(client));
+  }
 
+  /** Browser sign-out by refresh cookie. An unknown or already ended login is not an error. */
+  async logoutWebSession(refreshToken: string): Promise<void> {
+    const ended = await this.authManager.logoutByRefreshToken(refreshToken);
+    if (ended === null) {
+      return;
+    }
+    this.logger.log(`logoutWebSession: ended the web session of user ${ended.userId}`);
+    await this.publishLogout(ended.userId, resolveClientSurface(ended.clientKind));
+  }
+
+  private async publishLogout(userId: string, client: ClientSurface): Promise<void> {
     await this.rabbitMQService.publish(EventPattern.USER_LOGOUT, {
       userId,
       // Which app signed out; the CLI ends its short-lived password session here.
-      client: resolveClientSurface(client),
+      client,
       timestamp: new Date().toISOString(),
     });
   }

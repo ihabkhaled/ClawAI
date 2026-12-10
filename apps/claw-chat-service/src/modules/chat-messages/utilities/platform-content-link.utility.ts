@@ -1,12 +1,11 @@
 import { isIP } from 'node:net';
 
-import { MediaLinkFailureCode } from '@claw/shared-types';
-
 import { MediaLinkOrigin } from '../../../common/enums/media-link-origin.enum';
 import { PlatformContentBlockedReason } from '../../../common/enums/platform-content-blocked-reason.enum';
 import { PlatformContentProvenance } from '../../../common/enums/platform-content-provenance.enum';
 import { PlatformContentStatus } from '../../../common/enums/platform-content-status.enum';
 import {
+  PLATFORM_CONTENT_FAILURE_CODES,
   PLATFORM_CONTENT_MAX_COMMENT_CHARS,
   PLATFORM_CONTENT_MAX_COMMENTS,
   PLATFORM_CONTENT_MAX_FIELD_CHARS,
@@ -241,6 +240,7 @@ export function blockedPlatformLinkFrom(
   platform: string,
   reason: PlatformContentBlockedReason,
 ): StoredMediaLink {
+  const { [reason]: failureCode } = PLATFORM_CONTENT_FAILURE_CODES;
   return {
     url,
     origin: MediaLinkOrigin.PASTED,
@@ -253,7 +253,7 @@ export function blockedPlatformLinkFrom(
     captionLanguage: null,
     captionSource: null,
     transcript: [],
-    failureCode: MediaLinkFailureCode.BLOCKED_BY_PLATFORM,
+    failureCode,
     blockedReason: reason,
   };
 }

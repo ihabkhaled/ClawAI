@@ -46,6 +46,8 @@ export interface ScannerNoticeInput {
   notice: ScannerNotice;
   /** When the outage began, as observed by this process. Null for a recovery. */
   downSinceMs: number | null;
+  /** When the current run of up readings began. Null while down. */
+  upSinceMs: number | null;
   /** Whether this process itself sent the DOWN notice (used when Redis is unreachable). */
   sentDownHere: boolean;
   nowMs: number;

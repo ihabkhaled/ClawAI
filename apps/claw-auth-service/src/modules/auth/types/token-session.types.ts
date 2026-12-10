@@ -40,3 +40,9 @@ export interface TokenPair {
   refreshExpiresIn: number;
   tokenType: 'Bearer';
 }
+
+/** The login a browser sign-out ended. */
+export interface EndedSession {
+  userId: string;
+  clientKind: SessionClientKind;
+}

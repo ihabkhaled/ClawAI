@@ -36,6 +36,15 @@ export class RuntimeSettingsManager {
     };
   }
 
+  /** How long invocation rows and consent requests are kept. */
+  async loadRetentionDays(): Promise<number> {
+    const key = PluginSettingKey.INVOCATIONS_RETENTION_DAYS;
+    const rows = await this.repository.findByKeys([key]);
+    return Number(
+      storedSettingValue(settingRuleFor(key), rows.at(0)?.value) ?? this.defaultFor(key),
+    );
+  }
+
   /** The per-message tool-round and tool-call caps chat-service applies to its loop. */
   async loadLoopLimits(): Promise<LoopLimits> {
     const rows = await this.repository.findByKeys(LOOP_SETTING_KEYS);

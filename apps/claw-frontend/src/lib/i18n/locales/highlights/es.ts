@@ -34,6 +34,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     searchPlaceholder: 'Buscar por título, plataforma o estado',
     previousEmpty: 'No hay trabajos anteriores',
     previousEmptyDescription: 'Los trabajos completados, fallidos y cancelados aparecerán aquí.',
+    searchEmpty: 'Ningún trabajo coincide con tu búsqueda',
+    searchEmptyDescription: 'Prueba con otro título, plataforma o estado.',
     pageNumber: 'Página {page}',
   },
   gate: {

@@ -77,7 +77,11 @@ export const HIGHLIGHT_YTDLP_ERROR_RULES: ReadonlyArray<readonly [RegExp, Highli
     /private video|this video is private|members?[- ]only|subscriber[- ]only|registered users|login required|when logged.?in|account credentials|confirm your age|requires? (?:a )?(?:login|subscription|payment)/iu,
     HighlightErrorCode.HIGHLIGHT_SOURCE_LOGIN_REQUIRED,
   ],
-  [/not a bot|page needs to be reloaded/iu, HighlightErrorCode.HIGHLIGHT_SOURCE_SERVER_BLOCKED],
+  // The last phrase is TikTok's: "Your IP address is blocked from accessing this post".
+  [
+    /not a bot|page needs to be reloaded|ip address is blocked/iu,
+    HighlightErrorCode.HIGHLIGHT_SOURCE_SERVER_BLOCKED,
+  ],
   [
     /geo.?restrict|not available (?:from|in) your (?:location|country)|blocked (?:it )?in your country/iu,
     HighlightErrorCode.HIGHLIGHT_SOURCE_GEO_BLOCKED,

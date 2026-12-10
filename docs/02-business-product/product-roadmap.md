@@ -101,7 +101,7 @@ ClawAI is a fully functional local-first AI orchestration platform with <!-- cou
 
 ### Next Sprint (High)
 
-2. **TD-008**: JWT stored in localStorage (XSS vulnerability) -- migrate to httpOnly cookies
+2. **TD-008**: done 2026-12-11 (ADR-279): the refresh token is an HttpOnly cookie
 3. **TD-014**: Single-instance services -- plan HA strategy
 4. **TD-001**: ChatExecutionManager complexity (17, limit 15)
 5. **TD-003**: detectImageFollowUp complexity (28, limit 15)
@@ -146,7 +146,7 @@ competitor research:
 | Feature                | Priority | Description                                           |
 | ---------------------- | -------- | ----------------------------------------------------- |
 | Automated Backups      | Critical | pg_dump/mongodump cron jobs with off-host storage     |
-| httpOnly Cookie Auth   | High     | Migrate JWT storage from localStorage to cookies      |
+| httpOnly Cookie Auth   | Done     | Shipped 2026-12-11 (ADR-279)                          |
 | Per-User Rate Limiting | High     | Throttle by user ID, not just IP                      |
 | Spending Alerts        | High     | Notify admins when cloud API spend exceeds thresholds |
 | Spending Limits        | High     | Configurable per-user and global spending caps        |

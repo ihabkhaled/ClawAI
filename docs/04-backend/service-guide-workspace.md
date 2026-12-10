@@ -213,11 +213,17 @@ most 20 s (`CHAIN_RUN_RESPONSE_WAIT_MS`, under the browser's 30 s and nginx's ti
 at status `RUNNING`; execution continues in the service and every step is recorded. Read the outcome with
 `GET .../runs` (the Automations page follows it, at most 720 polls). A running chain heartbeats `updated_at` every 60 s;
 the orphan sweep fails a run only after 15 min of silence (a crash or redeploy), never for being old. `resume` claims
-the run atomically (`FAILED` to `RUNNING`), so two resumes cannot replay the same writes. Not durable: a redeploy
-stops an in-flight run, and the step it was in may already have reached the provider before a resume repeats it.
+the run atomically (`FAILED` to `RUNNING`), so two resumes cannot replay the same writes.
+
+**A restart (2026-12-11).** A run is not durable: a redeploy stops it and nothing resumes it by itself. The sweep
+then closes the run as interrupted, and in the same transaction closes the step it was in as `FAILED` with
+`CHAIN_STEP_INTERRUPTED_MESSAGE`. That step may already have reached the provider, so `resume` refuses it
+(`400 RUN_NOT_RESUMABLE`, `status: INTERRUPTED`); the same applies to a step whose write was sent but could not be
+recorded. A run cut off between two steps resumes normally and runs only the steps that never started.
 
 Frontend: `apps/claw-frontend/src/app/(portal)/workspace/automations/` is the only UI surface for
-this API (Phase 08).
+this API (Phase 08). The error body does not carry `status`, so after a `RUN_NOT_RESUMABLE` the UI reads the run
+again: still `FAILED` means interrupted and it says to check the app and start a new run.
 
 ### Connector grants (peer sharing)
 

@@ -1,12 +1,6 @@
 export { passesSeverityGate } from './client-log-severity.utility';
 export { isAuthRefreshExemptPath } from './auth-refresh-exemption.utility';
-export {
-  getAccessToken,
-  getRefreshToken,
-  readStoredSession,
-  setTokens,
-  clearAuthStorage,
-} from './api.utility';
+export { getAccessToken, clearAuthStorage } from './api.utility';
 export {
   clearBrowserSessionMarker,
   hasBrowserSessionMarker,

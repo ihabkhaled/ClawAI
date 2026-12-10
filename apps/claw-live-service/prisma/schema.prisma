@@ -229,6 +229,11 @@ model LiveProcessingRun {
   checkpointAt     BigInt?       @map("checkpoint_at")
   nextSegmentSeq   Int           @default(0) @map("next_segment_seq")
   lastCommitAt     DateTime?     @map("last_commit_at")
+  /// When the current worker last delivered a result (a heard or silent chunk). Cleared on every claim.
+  /// Viewers are billed only while this is fresh: `lastCommitAt` moves on every lease renewal.
+  lastWorkAt       DateTime?     @map("last_work_at")
+  /// When the current unbroken stretch of delivered results began. No second before it is billed.
+  workingSince     DateTime?     @map("working_since")
   failureCode      String?       @map("failure_code")
   /// BROWSER_CAPTURE runs only: the one viewer session allowed to push tab audio into this run.
   captureSessionId String?       @map("capture_session_id")
@@ -455,6 +460,53 @@ model LiveUsageCharge {
   @@index([userId, createdAt])
   @@index([createdAt])
   @@map("live_usage_charges")
+}
+
+/// How an owed charge ended.
+enum LiveOwedOutcome {
+  /// auth confirmed the money was taken.
+  COLLECTED
+  /// auth says the user is not metered (administrator, metering switched off), or the account was
+  /// deleted.
+  WAIVED
+  /// Priced late and nothing was due (free seconds, or no approval to pay).
+  NOTHING_DUE
+}
+
+/// Usage that was delivered and is not confirmed collected: the durable outbox the collector retries
+/// until it succeeds (Live blocks and Highlight fixed units). Written in the same transaction as the
+/// ledger row it belongs to. A row is never deleted.
+model LiveOwedCharge {
+  /// The ledger key (`live:<session>:<block>`, or the Highlight charge key) and the auth requestId.
+  chargeKey       String           @id @map("charge_key")
+  userId          String           @map("user_id")
+  /// PaygSurface.
+  surface         String
+  workflow        String?
+  /// Live: the session and run (plain ids, they may be deleted). Null for Highlight.
+  sessionId       String?          @map("session_id")
+  runId           String?          @map("run_id")
+  seconds         Int              @default(0)
+  /// "YYYY-MM" the seconds were delivered in (their free allowance).
+  usageMonth      String?          @map("usage_month")
+  /// Null until the plan could be read and the price decided.
+  microUsd        BigInt?          @map("micro_usd")
+  /// Read only while unpriced: had the viewer approved paying, and what was left under the cap.
+  paidApproved    Boolean          @default(false) @map("paid_approved")
+  capLeftMicroUsd BigInt?          @map("cap_left_micro_usd")
+  /// The auth hold being settled; null when none is held yet.
+  reservationId   String?          @map("reservation_id")
+  attempts        Int              @default(0)
+  nextAttemptAt   DateTime         @map("next_attempt_at")
+  /// When auth first said the hold was gone with nothing debited. A new hold waits for a second look.
+  releasedSeenAt  DateTime?        @map("released_seen_at")
+  settledAt       DateTime?        @map("settled_at")
+  outcome         LiveOwedOutcome?
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  @@index([settledAt, nextAttemptAt])
+  @@index([userId])
+  @@map("live_owed_charges")
 }
 
 /// Per-user exhaustion/grace state (one 60 s grace per exhaustion episode).

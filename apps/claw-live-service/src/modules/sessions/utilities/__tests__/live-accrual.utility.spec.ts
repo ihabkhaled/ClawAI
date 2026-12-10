@@ -22,6 +22,17 @@ describe('computeAccrual', () => {
     expect(computeAccrual({ now: T, lastHeartbeatAt: null, accruedUntil: null }).seconds).toBe(0);
   });
 
+  it('never counts the time before the work started', () => {
+    expect(
+      computeAccrual({
+        now: T + 10_000,
+        lastHeartbeatAt: T,
+        accruedUntil: null,
+        workingSince: T + 7000,
+      }),
+    ).toEqual({ seconds: 3, nextAccruedUntil: T + 10_000 });
+  });
+
   it('accrues nothing after a gap longer than 15 s', () => {
     expect(computeAccrual({ now: T + 15_001, lastHeartbeatAt: T, accruedUntil: T }).seconds).toBe(
       0,
@@ -78,23 +89,32 @@ describe('computeAccrual', () => {
 
 describe('isRunAccruing', () => {
   const now = T;
-  it('counts ACTIVE runs', () => {
-    expect(isRunAccruing({ status: LiveRunStatus.ACTIVE, lastCommitAt: null }, now)).toBe(true);
-  });
-  it('counts a DELAYED run only while its last commit is at most 20 s old', () => {
+  const working = {
+    status: LiveRunStatus.ACTIVE,
+    lastWorkAt: new Date(now),
+    leaseExpiresAt: new Date(now + 15_000),
+  };
+
+  it('counts a run a worker holds and that delivered a result in the last 20 s', () => {
+    expect(isRunAccruing(working, now)).toBe(true);
     expect(
-      isRunAccruing({ status: LiveRunStatus.DELAYED, lastCommitAt: new Date(now - 20_000) }, now),
+      isRunAccruing(
+        { ...working, status: LiveRunStatus.DELAYED, lastWorkAt: new Date(now - 20_000) },
+        now,
+      ),
     ).toBe(true);
-    expect(
-      isRunAccruing({ status: LiveRunStatus.DELAYED, lastCommitAt: new Date(now - 20_001) }, now),
-    ).toBe(false);
-    expect(isRunAccruing({ status: LiveRunStatus.DELAYED, lastCommitAt: null }, now)).toBe(false);
   });
+
+  it('never counts waiting: no result yet, an old result or no worker', () => {
+    expect(isRunAccruing({ ...working, lastWorkAt: null }, now)).toBe(false);
+    expect(isRunAccruing({ ...working, lastWorkAt: new Date(now - 20_001) }, now)).toBe(false);
+    expect(isRunAccruing({ ...working, leaseExpiresAt: null }, now)).toBe(false);
+    expect(isRunAccruing({ ...working, leaseExpiresAt: new Date(now) }, now)).toBe(false);
+  });
+
   it('never counts other states or a missing run', () => {
-    expect(isRunAccruing({ status: LiveRunStatus.PENDING, lastCommitAt: null }, now)).toBe(false);
-    expect(
-      isRunAccruing({ status: LiveRunStatus.STOPPING, lastCommitAt: new Date(now) }, now),
-    ).toBe(false);
+    expect(isRunAccruing({ ...working, status: LiveRunStatus.PENDING }, now)).toBe(false);
+    expect(isRunAccruing({ ...working, status: LiveRunStatus.STOPPING }, now)).toBe(false);
     expect(isRunAccruing(null, now)).toBe(false);
   });
 });
@@ -126,21 +146,21 @@ describe('nextStateForBeat', () => {
 
 describe('statusCodeFor', () => {
   it('maps states and run status to viewer status codes', () => {
-    expect(
-      statusCodeFor(LiveSessionState.ACTIVE, { status: LiveRunStatus.ACTIVE, lastCommitAt: null }),
-    ).toBe(LiveStatusCode.ANALYZING);
-    expect(
-      statusCodeFor(LiveSessionState.ACTIVE, { status: LiveRunStatus.DELAYED, lastCommitAt: null }),
-    ).toBe(LiveStatusCode.DELAYED);
-    expect(
-      statusCodeFor(LiveSessionState.ACTIVE, { status: LiveRunStatus.ENDED, lastCommitAt: null }),
-    ).toBe(LiveStatusCode.ENDED);
+    expect(statusCodeFor(LiveSessionState.ACTIVE, { status: LiveRunStatus.ACTIVE })).toBe(
+      LiveStatusCode.ANALYZING,
+    );
+    expect(statusCodeFor(LiveSessionState.ACTIVE, { status: LiveRunStatus.DELAYED })).toBe(
+      LiveStatusCode.DELAYED,
+    );
+    expect(statusCodeFor(LiveSessionState.ACTIVE, { status: LiveRunStatus.ENDED })).toBe(
+      LiveStatusCode.ENDED,
+    );
     expect(statusCodeFor(LiveSessionState.GRACE, null)).toBe(LiveStatusCode.GRACE);
     expect(statusCodeFor(LiveSessionState.DETACHED, null)).toBe(LiveStatusCode.COMPLETED);
   });
 
   it('a failed run is never shown as analyzing, paused or waiting for credits', () => {
-    const failed = { status: LiveRunStatus.FAILED, lastCommitAt: null };
+    const failed = { status: LiveRunStatus.FAILED };
     for (const state of [
       LiveSessionState.CONNECTING,
       LiveSessionState.ACTIVE,

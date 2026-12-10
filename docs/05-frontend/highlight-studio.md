@@ -78,7 +78,9 @@ Step 1 has two tabs: "Video link" (as before) and "Upload a file", so YouTube's 
   `limits.fileSourceEnabled` is false.
 - **How it sends** (`useHighlightUpload`): `POST /highlights/uploads` with the size and the extension (**the file name is
   never sent**), then raw parts of the size the server names (`chunkBytes`, 4 MiB) with `postRaw`, each tried up to four
-  times with backoff, then complete and a poll of the status (at most 600 one-second polls). A stopped upload resumes
+  times with backoff, then complete and a poll of the status (at most 600 one-second polls). A server that is
+  restarting (502, 503, 504 or no answer) gets more: up to 40 tries within 5 minutes, then the upload stops with its
+  message and can be resumed. A stopped upload resumes
   from `receivedChunks`; a refusal by the server (wrong part, closed or unknown upload) is not asked again; a file the
   check refused offers no retry. Sizes and extension are checked in the browser first, and the server checks again.
   The progress bar shows 0% as soon as the sending starts, before the first part has finished.
@@ -301,6 +303,12 @@ is a `useQuery` on purpose, so Strict Mode sends it once.
 ## Not built
 
 Re-render, trim and caption settings, source previews, and removing a saved Google secret from the admin form.
+
+## Previous-jobs search (`/highlights`, 2026-12-11)
+
+The box matches the title, the platform (links only), the status in any of the 13 languages and the words for an
+uploaded file ([live service guide](../04-backend/service-guide-live.md)). A search with no match says so
+(`highlights.previousJobs.searchEmpty`), not that there are no previous jobs.
 
 ## Admin job list (`/admin/highlights`, Jobs tab, 2026-12-03)
 

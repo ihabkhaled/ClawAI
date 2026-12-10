@@ -3,6 +3,8 @@ import type { FeatureSettlementOutcome } from '@claw/shared-entitlements';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { FETCH_CACHE_TTL_MS } from '../../../common/constants/fetch.constants';
+import { USER_LINK_HOST_BUSY_SENTENCE } from '../../../common/constants/user-link-read.constants';
+import { HostReadLimiterService } from '../../../common/services/host-read-limiter.service';
 import { BlockSignalKind } from '../../../common/enums/block-signal-kind.enum';
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
@@ -39,7 +41,8 @@ import type { FetchRequestDto } from '../dto/fetch-request.dto';
  *
  * 1. normalize the URL and apply the operator domain allow/blocklist;
  * 2. robots.txt (`RobotsPolicyService`): a Disallow refuses the fetch here,
- *    before a job row, a usage record or any strategy exists;
+ *    before a job row, a usage record or any strategy exists. Not for
+ *    `FetchPurpose.USER_LINK`, which takes a per-site speed limit instead;
  * 3. the page cache (unless `refresh`);
  * 4. one `WEB_FETCH` unit held from the plan's allowance (refused = nothing
  *    is fetched), consumed only when the page was delivered and stored;
@@ -57,6 +60,7 @@ export class FetchService {
     private readonly researchUsage: ResearchUsageService,
     @Optional() private readonly spend?: ResearchSpendService,
     @Optional() private readonly metrics?: ResearchMetricsService,
+    @Optional() private readonly hostLimiter?: HostReadLimiterService,
   ) {}
 
   async fetchPage(
@@ -74,7 +78,13 @@ export class FetchService {
       this.robots.evaluate(normalized),
       dto.refresh === true ? Promise.resolve(null) : this.cache.findByKey(cacheKey),
     ]);
-    this.enforceRobots(normalized, robots);
+    // One link the user asked for is read whatever robots.txt says; everything else obeys it.
+    const isUserLink = purpose === FetchPurpose.USER_LINK;
+    if (!isUserLink) {
+      this.enforceRobots(normalized, robots);
+    } else if (cached === null || cached.expiresAt <= new Date()) {
+      await this.enforceHostSpeed(normalized);
+    }
 
     const job = await this.jobs.create({
       userId,
@@ -214,6 +224,20 @@ export class FetchService {
     );
   }
 
+  /** The per-site speed limit of user links: nothing is fetched, stored or billed when full. */
+  private async enforceHostSpeed(url: string): Promise<void> {
+    if ((await this.hostLimiter?.takeTurn(url)) !== false) {
+      return;
+    }
+    this.countFetch(ResearchFetchOutcome.REFUSED);
+    throw new BusinessException(
+      'research.fetch.hostBusy',
+      ResearchErrorCode.FETCH_HOST_BUSY,
+      HttpStatus.TOO_MANY_REQUESTS,
+      { url, message: USER_LINK_HOST_BUSY_SENTENCE },
+    );
+  }
+
   private escalationOptions(purpose: FetchPurpose, robots: RobotsDecision): EscalationOptions {
     const excludeKinds: FetchStrategyKind[] = [];
     // The env switch stays as the operator's hard kill for the in-process
@@ -232,7 +256,9 @@ export class FetchService {
       excludeKinds,
       minHostIntervalMs: robots.crawlDelayMs,
       initialSignals:
-        robots.outcome === RobotsOutcome.UNREACHABLE ? [BlockSignalKind.ROBOTS_UNREACHABLE] : [],
+        robots.outcome === RobotsOutcome.UNREACHABLE && purpose !== FetchPurpose.USER_LINK
+          ? [BlockSignalKind.ROBOTS_UNREACHABLE]
+          : [],
     };
   }
 

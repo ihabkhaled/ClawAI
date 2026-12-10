@@ -13,6 +13,7 @@ import { CRAWL_SITE_CONCURRENCY } from '../../../common/constants/crawl.constant
 import { DIRECT_FETCH_CONFIDENCE } from '../../../common/constants/url-detection.constants';
 import { clampSearchQuery } from '../../../common/utilities/search-query.utility';
 import { detectUrlsInText } from '../../../common/utilities/url-detection.utility';
+import { purposeOfRequestedUrl } from '../utilities/user-link-purpose.utility';
 import { ProviderSelectionMode } from '../../../common/enums/provider-selection-mode.enum';
 import { ResearchRunStatus } from '../../../common/enums/research-run-status.enum';
 import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
@@ -333,6 +334,7 @@ export class ResearchManager {
             dto.intent,
             undefined,
             dto.render,
+            purposeOfRequestedUrl(crawlUrl, dto.userLinkUrls),
           ),
         concurrency: CRAWL_SITE_CONCURRENCY,
         deadlineMs: null,
@@ -711,7 +713,12 @@ export class ResearchManager {
     const items: EvidenceItem[] = [];
     const outcomes = await runFetchBatch(urls, {
       urlOf: (url) => url,
-      worker: (url) => this.fetchService.fetchPage(userId, { url, render: dto.render }),
+      worker: (url) =>
+        this.fetchService.fetchPage(
+          userId,
+          { url, render: dto.render },
+          purposeOfRequestedUrl(url, dto.userLinkUrls),
+        ),
       concurrency: EVIDENCE_FETCH_CONCURRENCY,
       deadlineMs: EVIDENCE_FETCH_PHASE_DEADLINE_MS,
     });

@@ -14,6 +14,7 @@ import {
   vscodeAuthorizationRequestSchema,
 } from '../dto/vscode-authorization.dto';
 import { resolveSessionOrigin } from '../utilities/session-origin.utility';
+import { assertNotWebPageRequest } from '../utilities/web-session-request.utility';
 import { VscodeAuthorizationService } from '../services/vscode-authorization.service';
 import { AuthRateLimit } from '../decorators/auth-rate-limit.decorator';
 import { AuthRateLimitPolicy } from '../enums/auth-rate-limit-policy.enum';
@@ -67,6 +68,8 @@ export class VscodeAuthorizationController {
     dto: VscodeAuthorizationExchangeDto,
     @Req() request: Request,
   ): Promise<VscodeAuthorizationExchangeResult> {
+    // The reply carries a refresh token: only the extension host or the CLI may read it.
+    assertNotWebPageRequest(request.headers);
     const origin = await resolveSessionOrigin(request.headers, request.socket.remoteAddress);
     return this.authorization.exchange(dto.code, dto.codeVerifier, origin);
   }

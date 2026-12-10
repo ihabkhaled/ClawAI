@@ -36,6 +36,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'The run stopped unexpectedly.',
       notResumable: 'This run cannot be resumed. It may already be running.',
+      interrupted:
+        'This run was interrupted. It may already have taken effect. Check the app, then start a new run.',
     },
     apiErrors: {
       accountDeleted: 'This account has been deleted.',
@@ -200,6 +202,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'توقف التشغيل بشكل غير متوقع.',
       notResumable: 'لا يمكن استئناف هذا التشغيل. ربما هو قيد التشغيل بالفعل.',
+      interrupted:
+        'انقطع هذا التشغيل. ربما نُفِّذ أثره بالفعل. تحقّق من التطبيق، ثم ابدأ تشغيلاً جديداً.',
     },
     apiErrors: {
       accountDeleted: 'تم حذف هذا الحساب.',
@@ -363,6 +367,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'Der Lauf wurde unerwartet beendet.',
       notResumable: 'Dieser Lauf kann nicht fortgesetzt werden. Möglicherweise läuft er bereits.',
+      interrupted:
+        'Dieser Lauf wurde unterbrochen. Er kann bereits Wirkung gezeigt haben. Prüfen Sie die App und starten Sie dann einen neuen Lauf.',
     },
     apiErrors: {
       accountDeleted: 'Dieses Konto wurde gelöscht.',
@@ -527,6 +533,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'La ejecución se detuvo de forma inesperada.',
       notResumable: 'Esta ejecución no se puede reanudar. Puede que ya se esté ejecutando.',
+      interrupted:
+        'Esta ejecución se interrumpió. Es posible que ya haya surtido efecto. Revisa la aplicación y después inicia una ejecución nueva.',
     },
     apiErrors: {
       accountDeleted: 'Esta cuenta ha sido eliminada.',
@@ -691,6 +699,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'اجرا به‌طور غیرمنتظره متوقف شد.',
       notResumable: 'این اجرا را نمی‌توان ادامه داد. ممکن است از قبل در حال اجرا باشد.',
+      interrupted:
+        'این اجرا قطع شد. ممکن است از قبل اثر گذاشته باشد. برنامه را بررسی کنید، سپس اجرای تازه‌ای شروع کنید.',
     },
     apiErrors: {
       accountDeleted: 'این حساب حذف شده است.',
@@ -854,6 +864,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'L’exécution s’est arrêtée de façon inattendue.',
       notResumable: 'Impossible de reprendre cette exécution. Elle est peut-être déjà en cours.',
+      interrupted:
+        'Cette exécution a été interrompue. Elle a peut-être déjà pris effet. Vérifiez l’application, puis lancez une nouvelle exécution.',
     },
     apiErrors: {
       accountDeleted: 'Ce compte a été supprimé.',
@@ -1013,6 +1025,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       statuses: { PENDING: 'प्रतीक्षा में', RUNNING: 'चल रहा है', COMPLETED: 'पूरा हुआ', FAILED: 'विफल' },
       aborted: 'रन अचानक रुक गया।',
       notResumable: 'इस रन को फिर शुरू नहीं किया जा सकता। हो सकता है यह पहले से चल रहा हो।',
+      interrupted:
+        'यह रन बीच में रुक गया था। हो सकता है इसका असर पहले ही हो चुका हो। ऐप जाँचें, फिर नया रन शुरू करें।',
     },
     apiErrors: {
       accountDeleted: 'यह खाता हटा दिया गया है।',
@@ -1176,6 +1190,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'L’esecuzione si è interrotta in modo imprevisto.',
       notResumable: 'Non è possibile riprendere questa esecuzione. Forse è già in corso.',
+      interrupted:
+        'Questa esecuzione è stata interrotta. Potrebbe avere già avuto effetto. Controlla l’app, poi avvia una nuova esecuzione.',
     },
     apiErrors: {
       accountDeleted: 'Questo account è stato eliminato.',
@@ -1335,6 +1351,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       statuses: { PENDING: '待機中', RUNNING: '実行中', COMPLETED: '完了', FAILED: '失敗' },
       aborted: '実行が予期せず停止しました。',
       notResumable: 'この実行は再開できません。すでに実行中の可能性があります。',
+      interrupted:
+        'この実行は中断されました。すでに反映されている可能性があります。アプリを確認してから、新しい実行を開始してください。',
     },
     apiErrors: {
       accountDeleted: 'このアカウントは削除されました。',
@@ -1499,6 +1517,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'A execução parou inesperadamente.',
       notResumable: 'Não é possível retomar esta execução. Ela pode já estar em andamento.',
+      interrupted:
+        'Esta execução foi interrompida. Ela pode já ter surtido efeito. Verifique o aplicativo e depois inicie uma nova execução.',
     },
     apiErrors: {
       accountDeleted: 'Esta conta foi excluída.',
@@ -1663,6 +1683,8 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'Запуск неожиданно остановился.',
       notResumable: 'Этот запуск нельзя возобновить. Возможно, он уже выполняется.',
+      interrupted:
+        'Этот запуск был прерван. Возможно, он уже сработал. Проверьте приложение, затем начните новый запуск.',
     },
     apiErrors: {
       accountDeleted: 'Эта учётная запись удалена.',
@@ -1827,6 +1849,7 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       },
       aborted: 'การทำงานหยุดลงโดยไม่คาดคิด',
       notResumable: 'ไม่สามารถทำงานต่อจากการรันนี้ได้ อาจกำลังทำงานอยู่แล้ว',
+      interrupted: 'การรันนี้ถูกขัดจังหวะ อาจมีผลไปแล้ว โปรดตรวจสอบแอป แล้วเริ่มการรันใหม่',
     },
     apiErrors: {
       accountDeleted: 'บัญชีนี้ถูกลบแล้ว',
@@ -1984,6 +2007,7 @@ export const CODE_LABELS_TRANSLATIONS: Record<Locale, CodeLabelsLocaleTranslatio
       statuses: { PENDING: '等待中', RUNNING: '运行中', COMPLETED: '已完成', FAILED: '失败' },
       aborted: '运行意外停止。',
       notResumable: '无法继续此次运行。它可能已在运行中。',
+      interrupted: '此次运行已中断。它可能已经生效。请先检查应用，然后开始新的运行。',
     },
     apiErrors: {
       accountDeleted: '此账户已被删除。',

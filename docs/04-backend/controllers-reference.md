@@ -28,6 +28,10 @@ Complete reference for all controllers across all 15 ClawAI backend services. Ev
 
 ### AuthController
 
+The web app does not use the body-token shape below: its refresh token is an HttpOnly cookie, handled by
+`WebSessionController` (`POST /auth/web-session/refresh` and `/logout`, public, CSRF guarded). `/auth/refresh`
+refuses a web page ([ADR-279](../13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md)).
+
 **Route Prefix**: `/api/v1/auth`
 **File**: `apps/claw-auth-service/src/modules/auth/controllers/auth.controller.ts`
 

@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
+import { userTypedLinkUrls } from '../../../common/utilities/user-link-url.utility';
 import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { PlannedResearchAction } from '../../../common/enums/planned-research-action.enum';
@@ -457,6 +458,7 @@ export class ResearchOrchestratorManager {
       requestedModel: input.forcedModel,
       correlationId: input.threadId,
       userMediaUrls: userTypedMediaUrls(input.intent),
+      userLinkUrls: userTypedLinkUrls(input.intent),
       ...buildResearchEngineFields({ threadId: input.threadId }),
     };
   }

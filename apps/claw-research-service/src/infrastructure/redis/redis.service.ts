@@ -1,5 +1,6 @@
 import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import Redis from 'ioredis';
+import type { HostReadWindow } from '../../common/types/host-read.types';
 import { REDIS_CLIENT } from './constants/redis.constants';
 
 @Injectable()
@@ -57,6 +58,22 @@ export class RedisService implements OnModuleDestroy {
 
   async delBounded(key: string, timeoutMs: number): Promise<void> {
     await this.bounded(this.client.del(key), timeoutMs);
+  }
+
+  /**
+   * Counts one more event in a fixed window shared by every replica. The window starts with its
+   * first event (`SET NX PX`, then `INCR`, in one transaction, so the key always expires).
+   */
+  async countInWindowBounded(
+    key: string,
+    windowMs: number,
+    timeoutMs: number,
+  ): Promise<HostReadWindow> {
+    const replies = await this.bounded(
+      this.client.multi().set(key, '0', 'PX', windowMs, 'NX').incr(key).pttl(key).exec(),
+      timeoutMs,
+    );
+    return { count: Number(replies?.[1]?.[1] ?? 0), resetInMs: Number(replies?.[2]?.[1] ?? 0) };
   }
 
   private async bounded<T>(command: Promise<T>, timeoutMs: number): Promise<T> {

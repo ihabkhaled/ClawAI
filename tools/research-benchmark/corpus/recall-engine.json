@@ -1,0 +1,98 @@
+{
+  "id": "recall-multi-query",
+  "about": "Depth 3 run with three extra queries. Each expected page must survive provider merge, cross-query fusion and the 12-page budget against 25 other hits; several are found only by the extra queries.",
+  "request": {
+    "intent": "What is the largest fine under the EU AI Act?",
+    "workflow": "SEARCH_THEN_FETCH",
+    "depth": 3,
+    "queries": [
+      "EU AI Act penalties for prohibited practices",
+      "AI Act article 99 administrative fines",
+      "غرامات قانون الذكاء الاصطناعي الأوروبي"
+    ]
+  },
+  "search": {
+    "$primary": {
+      "Ollama Web": [
+        "https://commission.europa.example/ai-act-overview",
+        "https://news-a.example/ai-act-passed",
+        "https://news-b.example/ai-act-reaction",
+        "https://blog-a.example/ai-act-explained",
+        "https://blog-b.example/ai-act-startups",
+        "https://news-c.example/ai-act-timeline",
+        "https://consultancy.example/ai-act-readiness",
+        "https://thinktank.example/ai-act-penalty-analysis",
+        "https://vendor-a.example/ai-act-tooling",
+        "https://vendor-b.example/ai-act-checklist"
+      ],
+      "SearXNG": [
+        "https://commission.europa.example/ai-act-overview",
+        "https://news-a.example/ai-act-passed",
+        "https://blog-c.example/ai-act-opinion",
+        "https://news-d.example/ai-act-lobbying",
+        "https://forum-a.example/ai-act-thread"
+      ]
+    },
+    "EU AI Act penalties for prohibited practices": {
+      "Ollama Web": [
+        "https://noise-1.example/penalties-sport",
+        "https://eur-lex.europa.example/regulation-2024-1689",
+        "https://thinktank.example/ai-act-penalty-analysis",
+        "https://regulator.example/ai-act-enforcement-guidance",
+        "https://noise-2.example/prohibited-items",
+        "https://noise-3.example/penalty-shootout",
+        "https://noise-4.example/practices"
+      ]
+    },
+    "AI Act article 99 administrative fines": {
+      "Ollama Web": [
+        "https://eur-lex.europa.example/regulation-2024-1689",
+        "https://arabic-news.example/ai-act-fines",
+        "https://regulator.example/ai-act-enforcement-guidance",
+        "https://noise-5.example/article-archive",
+        "https://noise-6.example/parking-fines",
+        "https://noise-7.example/administration-jobs",
+        "https://noise-8.example/ninety-nine"
+      ]
+    },
+    "غرامات قانون الذكاء الاصطناعي الأوروبي": {
+      "Ollama Web": [
+        "https://arabic-news.example/ai-act-fines",
+        "https://eur-lex.europa.example/regulation-2024-1689",
+        "https://noise-9.example/ar-other",
+        "https://noise-10.example/ar-sport"
+      ]
+    }
+  },
+  "pages": {
+    "https://commission.europa.example/ai-act-overview": {
+      "title": "AI Act overview",
+      "text": "The AI Act is the first broad law on artificial intelligence in the Union. It sorts systems by the risk they pose and sets duties for each level."
+    },
+    "https://eur-lex.europa.example/regulation-2024-1689": {
+      "title": "Regulation 2024/1689",
+      "text": "Article 99 sets administrative fines of up to 35 million euros or 7 percent of total worldwide annual turnover for engaging in a prohibited practice, whichever is higher."
+    },
+    "https://thinktank.example/ai-act-penalty-analysis": {
+      "title": "Penalty analysis",
+      "text": "Our reading of the penalty tiers is that the highest ceiling applies only to prohibited practices, while most other breaches stop at a lower ceiling."
+    },
+    "https://regulator.example/ai-act-enforcement-guidance": {
+      "title": "Enforcement guidance",
+      "text": "National authorities decide each fine case by case, weighing the gravity of the breach, its duration and the size of the company."
+    },
+    "https://arabic-news.example/ai-act-fines": {
+      "title": "غرامات قانون الذكاء الاصطناعي",
+      "text": "ينص القانون الأوروبي على غرامات تصل إلى خمسة وثلاثين مليون يورو عند ارتكاب ممارسة محظورة من ممارسات الذكاء الاصطناعي."
+    }
+  },
+  "expect": {
+    "sources": [
+      "https://commission.europa.example/ai-act-overview",
+      "https://eur-lex.europa.example/regulation-2024-1689",
+      "https://thinktank.example/ai-act-penalty-analysis",
+      "https://regulator.example/ai-act-enforcement-guidance",
+      "https://arabic-news.example/ai-act-fines"
+    ]
+  }
+}

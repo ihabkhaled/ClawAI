@@ -23,7 +23,7 @@ const context = {
 
 describe('RunWorker', () => {
   const deps = {
-    writer: { renew: vi.fn() },
+    writer: { renew: vi.fn(), recordWork: vi.fn() },
     lifecycle: { activate: vi.fn(), setStatus: vi.fn(), finish: vi.fn() },
     transcripts: { handleChunk: vi.fn() },
     summaries: {
@@ -86,6 +86,8 @@ describe('RunWorker', () => {
     await expect(runner.iterate()).resolves.toBe(false);
     await new Promise((resolve) => setImmediate(resolve));
     expect(deps.transcripts.handleChunk).toHaveBeenCalledTimes(2);
+    // Speech and silence are both delivered work: billing may run.
+    expect(deps.writer.recordWork).toHaveBeenCalledTimes(2);
     expect(deps.translations.enqueueCaption).toHaveBeenCalledWith('run-1', line);
     // Cards are translated inside summarize, before they are published.
     expect(deps.summaries.summarize).toHaveBeenCalledWith(context, expect.anything());
@@ -257,6 +259,16 @@ describe('RunWorker', () => {
       expect(deps.lifecycle.finish).toHaveBeenCalledWith(...failedWith(failureCode));
     },
   );
+
+  it('a chunk that could not be transcribed is not billable work', async () => {
+    source.poll.mockResolvedValueOnce({ chunks: [chunk], ended: false, latestSegmentFile: null });
+    deps.transcripts.handleChunk.mockResolvedValueOnce({
+      outcome: LiveChunkOutcome.GAP,
+      line: null,
+    });
+    await worker().iterate();
+    expect(deps.writer.recordWork).not.toHaveBeenCalled();
+  });
 
   it('goes DELAYED after 20 s without a processed chunk and back to ACTIVE on the next one', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });

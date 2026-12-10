@@ -79,10 +79,14 @@ Last updated: 2026-09-10
   is now a constant (a configuration row could send every page URL, and Crawl4AI's token, to any host); chat-service's
   provider calls are pinned like connector-service's (one `send` for all five client functions); structural specs fail
   on a raw client in either service.
-- **Still open, sidecars**: Crawl4AI, FlareSolverr and Firecrawl fetch from their own containers. The name is checked
-  before the hand-over and the final URL after it; the rebinding window, their redirect hops and their sub-requests
-  cannot be pinned from research-service. `claw-scrapers` is a plain bridge (internet, host gateway, metadata on a
-  cloud VM): the fix is an internal network with an egress proxy container, as the Highlight worker has (ADR-237).
+- **Closed 2026-12-10, sidecar network** ([ADR-121 amendment](../13-adr/adr-121-pluggable-fetch-strategy-layer.md)):
+  the Crawl4AI, FlareSolverr and Firecrawl containers have no route out (internal network, no host address). Their only
+  exit is `scraper-egress`, which resolves every name itself and refuses private, loopback, link-local (cloud
+  metadata) and reserved addresses on every hop, so rebinding, redirects and sub-requests are covered, and so is code
+  that opens its own socket. Pinned by `tools/__tests__/egress-isolation-network.test.mjs`; live proof
+  `scripts/qa/egress-isolation-proof.mjs`.
+- **Still open, sidecars**: they can reach the other members of their own network: research-service (its routes need a
+  token) and Firecrawl's own Redis, RabbitMQ and Postgres (each with its own password).
 - **Still open, outside this entry's original list**: thread, image generate/edit, audio and file-transcription calls
   to a connector's base URL through their own clients check text only.
 
@@ -519,7 +523,10 @@ Last updated: 2026-09-10
 
 ## 3. Security Concerns
 
-### TD-008: JWT Stored in localStorage
+### TD-008: JWT Stored in localStorage (RESOLVED 2026-12-11)
+
+> Resolved by [ADR-279](../13-adr/adr-279-the-web-refresh-token-lives-in-an-httponly-cookie.md): the refresh token is an
+> HttpOnly cookie and the access token is in memory. The text below is the original finding.
 
 - **Severity**: High
 - **Location**: `apps/claw-frontend/src/stores/auth.store.ts`
@@ -532,6 +539,9 @@ Last updated: 2026-09-10
   4. CORS: Ensure `credentials: 'include'` is configured.
 
 ### TD-009: No CSRF Protection
+
+> 2026-12-11: the only cookie-authenticated routes the web app has (`/auth/web-session/*`) are CSRF guarded
+> (ADR-279). Every other route still authenticates by Bearer header.
 
 - **Severity**: Medium
 - **Location**: All services

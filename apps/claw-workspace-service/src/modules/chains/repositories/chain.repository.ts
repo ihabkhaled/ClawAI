@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { CHAIN_STEP_INTERRUPTED_MESSAGE } from '../constants/chain-cadence.constants';
 import type {
   Prisma,
   WorkspaceChain,
@@ -106,19 +107,27 @@ export class ChainRepository {
    * Marks FAILED the RUNNING runs whose last heartbeat (updatedAt, see
    * touchRunningRun) is older than silentSince: the process that ran them is
    * gone. startedAt is not used, because a long or resumed run is old and alive.
+   * The step such a run was in is closed as interrupted in the same transaction,
+   * first, while the run still matches.
    */
   async markOrphanedRunsAsFailed(silentSince: Date, reason: string): Promise<number> {
-    const result = await this.prisma.workspaceChainRun.updateMany({
-      where: {
-        status: 'RUNNING',
-        updatedAt: { lt: silentSince },
-      },
-      data: {
-        status: 'FAILED',
-        finishedAt: new Date(),
-        error: reason,
-      },
-    });
-    return result.count;
+    const orphaned = { status: 'RUNNING' as const, updatedAt: { lt: silentSince } };
+    const finishedAt = new Date();
+    const [, runs] = await this.prisma.$transaction([
+      this.prisma.workspaceChainRunStep.updateMany({
+        where: { status: 'RUNNING', run: orphaned },
+        data: {
+          status: 'FAILED',
+          error: CHAIN_STEP_INTERRUPTED_MESSAGE,
+          errorClass: 'PERMANENT',
+          finishedAt,
+        },
+      }),
+      this.prisma.workspaceChainRun.updateMany({
+        where: orphaned,
+        data: { status: 'FAILED', finishedAt, error: reason },
+      }),
+    ]);
+    return runs.count;
   }
 }

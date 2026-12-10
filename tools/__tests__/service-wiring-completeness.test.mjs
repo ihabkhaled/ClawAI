@@ -72,7 +72,8 @@ for (const { dir, name } of services) {
       assert.match(block, /^ {4}restart: unless-stopped$/mu, `${label} restart`);
       assert.match(block, /^ {4}healthcheck:$/mu, `${label} healthcheck`);
       assert.match(block, /^ {4}logging: \*claw-logging$/mu, `${label} logging`);
-      assert.match(block, /^ {6}- claw-network$/mu, `${label} network`);
+      // A list item, or the mapping form a service with a network alias needs.
+      assert.match(block, /^ {6}(?:- claw-network|claw-network: \{\})$/mu, `${label} network`);
       assert.match(block, /^ {4}env_file: \.\.\/\.env$/mu, `${label} env_file`);
       assert.match(block, new RegExp(`claw\\.service: ${name}$`, 'mu'), `${label} label`);
     }

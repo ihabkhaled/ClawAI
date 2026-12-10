@@ -252,8 +252,8 @@ describe('authStore', () => {
   it('should set auth data correctly', () => {
     useAuthStore.getState().setAuth({
       accessToken: 'token-123',
-      refreshToken: 'refresh-456',
       user: { id: 'user-1', email: 'test@test.com', role: 'ADMIN' },
+      persistent: true,
     });
 
     const state = useAuthStore.getState();
@@ -265,8 +265,8 @@ describe('authStore', () => {
   it('should clear auth data', () => {
     useAuthStore.getState().setAuth({
       accessToken: 'token',
-      refreshToken: 'refresh',
       user: { id: 'user-1' },
+      persistent: true,
     });
 
     useAuthStore.getState().clearAuth();
@@ -297,7 +297,7 @@ vi.mock('@/lib/http-client', () => ({
 describe('authRepository', () => {
   it('should call login endpoint with correct data', async () => {
     const mockResponse = {
-      data: { accessToken: 'token', refreshToken: 'refresh', user: {} },
+      data: { tokens: { accessToken: 'token' }, user: {} },
     };
     vi.mocked(httpClient.post).mockResolvedValue(mockResponse);
 

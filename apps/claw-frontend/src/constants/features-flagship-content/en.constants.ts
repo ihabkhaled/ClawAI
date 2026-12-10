@@ -250,7 +250,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Tiered fetching that follows the rules',
           paragraphs: [
             'Pages are fetched cheapest first: a site’s official API where one exists, then a plain HTTP request, then escalation to a headless browser only when a page needs one, with a reader service and archive snapshots as later fallbacks. A crawl can cover up to two hundred pages of one site.',
-            'robots.txt is honoured on every fetch under the ClawAI-ResearchBot user agent, and a disallowed page is not retried another way. Sign-in walls and legal blocks stop the fetch, captchas are never solved, every redirect is checked against private network addresses, and an archived copy is always labelled as one.',
+            'When it searches and crawls, robots.txt is honoured under the ClawAI-ResearchBot user agent, and a disallowed page is not retried another way. A single link you paste yourself is opened for you, with a per-site speed limit. Sign-in walls and legal blocks stop the fetch, captchas are never solved, every redirect is checked against private network addresses, and an archived copy is always labelled as one.',
           ],
         },
         {
@@ -323,7 +323,7 @@ export const EN_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Does ClawAI respect robots.txt?',
           answer:
-            'Yes, on every fetch, under the ClawAI-ResearchBot user agent. A page robots.txt disallows is skipped and not retried through another fetching method.',
+            'Yes, when it searches and crawls. A single link you paste yourself is opened for you, with a per-site speed limit.',
         },
         {
           question: 'Can I see what the research actually did?',

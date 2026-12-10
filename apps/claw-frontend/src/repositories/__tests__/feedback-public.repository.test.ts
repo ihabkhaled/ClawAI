@@ -21,7 +21,7 @@ describe('feedbackPublicRepository', () => {
   });
 
   it('posts JSON to the public route with no Authorization header and no credentials', async () => {
-    useAuthStore.setState({ isAuthenticated: true, accessToken: 'secret', refreshToken: 'r' });
+    useAuthStore.setState({ isAuthenticated: true, accessToken: 'secret' });
     const fetchMock = vi
       .fn()
       .mockResolvedValue({ ok: true, status: 201, json: async () => ({ id: 'f1' }) });

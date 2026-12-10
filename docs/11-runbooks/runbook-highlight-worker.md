@@ -358,10 +358,12 @@ at boot in production), no policy field, no skip header. The only way back is th
    upload that had **no job** into `REJECTED` with `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE`. A revert does not bring those rows
    back; their owners upload the file again (uploads that already had a job were not touched). On 2026-12-03 production held
    0 rows in `highlight_uploads`, so nobody is expected to be affected by the first release.
-4. **A failed deploy leaves the new `:latest` images on disk**, so a plain `docker restart` or a compose `up` of any service
-   afterwards runs the NEW code, not the previous release. After a failed release either finish it (fix and redeploy the same
-   commit: the SHA was not recorded, so the deployer tries again) or revert and redeploy; do not "just restart" a service and
-   assume it is the old version (`docker inspect --format '{{.Image}}' <container>` against `docker images`).
+4. **A failed deploy puts the previous images back by itself**
+   ([PRODUCTION_DEPLOYMENT §2.5a](../PRODUCTION_DEPLOYMENT.md#25a-a-failed-deployment-rolls-back)): `:latest` and the
+   replaced containers go back to the previous release, the migrations stay, and `highlight-clamav`, `clamav` and the nginx
+   configuration are not covered. Read the `Rollback summary` at the end of the deploy log. If there is none (the deploy was
+   killed with `SIGKILL`, or the host rebooted in the middle), do not "just restart" a service and assume it is the old
+   version (`docker inspect --format '{{.Image}}' <container>` against `docker images`).
 5. While the scanner or file-service is down the platform **refuses** uploads (503 or "we could not scan the file right now");
    it never accepts a file unscanned. That is the intended failure, not a rollback trigger on its own.
 

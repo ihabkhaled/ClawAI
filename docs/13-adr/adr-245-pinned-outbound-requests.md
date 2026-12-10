@@ -111,6 +111,9 @@ The page itself is fetched by the sidecar, inside its own container, with its ow
 
 ### Not closable here (stays in TD-047)
 
+_The network isolation below was built on 2026-12-10
+([ADR-121 amendment](adr-121-pluggable-fetch-strategy-layer.md)); the text is kept as the state of that day._
+
 - **The window between our one DNS check and the sidecar's own lookup** (rebinding), and every redirect hop or
   sub-resource the sidecar fetches itself. The page URL cannot be replaced by an address: https certificates are for
   names. When the final URL fails the check the blind request has already been made.
@@ -146,7 +149,7 @@ added anywhere else.
 ## Not covered (stays in TD-047)
 
 - Crawl4AI, FlareSolverr and Firecrawl fetch from their own containers: see the amendment above. Their network
-  isolation is the containment (ADR-121 §6) and it is not strong enough yet.
+  isolation is the containment (ADR-121 §6); since 2026-12-10 it is an internal network behind a guarded proxy.
 - The proxy steers only a client that uses it. Code execution inside Chromium could open its own socket.
 - thread, image, audio and file adapters that call a connector's base URL through their own clients are not part of
   TD-047 and still check text only (connector-service is covered since 2026-12-03; chat-service was reviewed and left as it is).

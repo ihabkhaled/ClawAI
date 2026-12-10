@@ -24,7 +24,10 @@
 # +acl|log also allows ACL LOG RESET, which empties the failed-login log.
 #
 # Idempotent: safe to re-run (a re-run re-asserts roles/ACL/users and repairs drift). The Redis ACL
-# user lives in memory only (this Redis has no aclfile), so RE-RUN this script after a Redis restart.
+# user lives in memory only (this Redis has no aclfile): this script makes it on the running server,
+# and the redis service in docker/docker-compose.*.databases.yml declares it again on every start from
+# WATCHDOG_DB_MONITOR_PASSWORD. A container gets that variable only when it is created, so after the
+# first run recreate claw-redis once (the script says so when it is needed).
 # Secret values are NEVER printed: output names variables and containers only.
 #
 # Usage:
@@ -63,7 +66,7 @@ while [ "$#" -gt 0 ]; do
     --dry-run) DRY_RUN=1; shift ;;
     --refresh-urls) REFRESH_URLS=1; shift ;;
     --no-env-write) WRITE_ENV=0; shift ;;
-    -h | --help) sed -n '2,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,41p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) fail_usage "unknown argument: $1" ;;
   esac
 done
@@ -180,8 +183,11 @@ provision_redis() {
     if printf 'ACL SETUSER %s reset on >%s -@all +ping +info +client|list +acl|list +acl|log\n' "$MONITOR_USER" "$PASSWORD" \
       | docker exec -i claw-redis sh -c 'if [ -n "$REDIS_PASSWORD" ]; then export REDISCLI_AUTH="$REDIS_PASSWORD"; fi; redis-cli --no-auth-warning' \
       | grep '^OK$' > /dev/null; then
-      if verify_redis; then say "redis: ACL user $MONITOR_USER ready, login verified (runtime only: re-run after a Redis restart)"
+      if verify_redis; then say "redis: ACL user $MONITOR_USER ready, login verified"
       else say "redis: ACL applied but LOGIN FAILED"; FAILED=1; return 0; fi
+      if [ "$(cenv claw-redis "$PASSWORD_KEY")" != "$PASSWORD" ]; then
+        say "redis: claw-redis was created without the current $PASSWORD_KEY, so this user is lost at its next restart. Recreate it once: docker compose --env-file <.env> -p claw -f docker/docker-compose.<prod|dev>.databases.yml up -d redis"
+      fi
     else
       say "redis: FAILED"; FAILED=1; return 0
     fi

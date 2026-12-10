@@ -162,6 +162,7 @@ import { normaliseCitationMarkers, toStoredCitations } from '../utilities/stored
 import { buildResearchConversation } from '../utilities/research-conversation.utility';
 import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
 import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
+import { userTypedLinkUrls } from '../../../common/utilities/user-link-url.utility';
 import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
 import { RESEARCH_CONVERSATION_MAX_MESSAGES } from '../../../common/constants/research-gate.constants';
 import { fetchStrategiesOf } from '../utilities/research-orchestration.utility';
@@ -1081,6 +1082,7 @@ export class ChatMessagesService implements OnModuleInit {
       intent,
       workflow,
       userMediaUrls: userTypedMediaUrls(intent),
+      userLinkUrls: userTypedLinkUrls(intent),
       ...(searchQuery === undefined ? {} : { searchQuery }),
       searchProviderId: options.providerId,
       requestedProvider: options.forcedProvider,
@@ -3026,9 +3028,35 @@ export class ChatMessagesService implements OnModuleInit {
   private async handleChatTurn(parsed: MessageRoutedData): Promise<void> {
     const zeroRetention = (await this.zeroRetention?.isChatTurnMarked(parsed.messageId)) === true;
     try {
+      if (await this.wasAlreadyAnswered(parsed)) {
+        this.logger.warn(
+          `handleChatTurn: message ${parsed.messageId} already has its answer; redelivery ignored`,
+        );
+        return;
+      }
       await this.handleMessageRouted(zeroRetention ? { ...parsed, zeroRetention } : parsed);
     } finally {
       if (zeroRetention) await this.zeroRetention?.purgeChatTurn(parsed.threadId, parsed.messageId);
+    }
+  }
+
+  /**
+   * The broker redelivers an event whose consumer restarted before acking it. An answer stored after
+   * this event was published is that event's answer, so running it again would charge twice. A
+   * regenerate or an edit publishes a newer event, which older answers do not match.
+   */
+  private async wasAlreadyAnswered(parsed: MessageRoutedData): Promise<boolean> {
+    try {
+      return await this.chatMessagesRepository.hasAnswerSince(
+        parsed.threadId,
+        parsed.messageId,
+        new Date(parsed.timestamp),
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `wasAlreadyAnswered: ${error instanceof Error ? error.message : 'unknown'}; answering`,
+      );
+      return false;
     }
   }
 

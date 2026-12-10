@@ -62,6 +62,7 @@ import {
 } from '../constants/implausible-lane-reply.constants';
 import { isImplausiblyShortLaneReply } from '../utilities/implausible-lane-reply.utility';
 import { linkMedia } from '../utilities/media-gateway.utility';
+import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { BusinessException, LaneTimeoutError } from '../../../common/errors';
@@ -125,16 +126,18 @@ export class ParallelExecutionManager {
       pluginRefs,
     );
 
-    void this.executeInBackground(
-      userId,
-      threadId,
-      userMessage.id,
-      content,
-      models,
-      judgeConfig,
-      criticConfig,
-      fileIds,
-      researchOptions,
+    void trackBackgroundRun(threadId, () =>
+      this.executeInBackground(
+        userId,
+        threadId,
+        userMessage.id,
+        content,
+        models,
+        judgeConfig,
+        criticConfig,
+        fileIds,
+        researchOptions,
+      ),
     );
 
     return {

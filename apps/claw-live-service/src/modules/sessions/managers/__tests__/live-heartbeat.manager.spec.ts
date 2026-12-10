@@ -17,15 +17,23 @@ function row(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** A run a worker holds and that has been delivering results for a minute. */
+function runRow(status: LiveRunStatus, extra: Record<string, unknown> = {}) {
+  return {
+    status,
+    lastWorkAt: new Date(),
+    workingSince: new Date(Date.now() - 60_000),
+    leaseExpiresAt: new Date(Date.now() + 15_000),
+    ...extra,
+  };
+}
+
 function setup(
   options: { accrued?: number; runStatus?: LiveRunStatus; after?: Record<string, unknown>[] } = {},
 ) {
   const reads = (options.after ?? [{}]).map((o) => row(o));
   const sessions = {
-    findRun: vi.fn().mockResolvedValue({
-      status: options.runStatus ?? LiveRunStatus.ACTIVE,
-      lastCommitAt: new Date(),
-    }),
+    findRun: vi.fn().mockResolvedValue(runRow(options.runStatus ?? LiveRunStatus.ACTIVE)),
     recordHeartbeat: vi.fn().mockResolvedValue(true),
     touch: vi.fn().mockResolvedValue(undefined),
     findById: vi.fn(),
@@ -78,11 +86,7 @@ describe('LiveHeartbeatManager', () => {
     ['SOMETHING_ELSE', 'FAILED'],
   ])('a failed run (stored %s) answers FAILED with the reason %s', async (stored, expected) => {
     const { manager, sessions } = setup();
-    sessions.findRun.mockResolvedValue({
-      status: LiveRunStatus.FAILED,
-      lastCommitAt: new Date(),
-      failureCode: stored,
-    });
+    sessions.findRun.mockResolvedValue(runRow(LiveRunStatus.FAILED, { failureCode: stored }));
     const view = await manager.beat(row() as never, playing);
     expect(view.statusCode).toBe(LiveStatusCode.FAILED);
     expect(view.failureCode).toBe(expected);
@@ -90,11 +94,7 @@ describe('LiveHeartbeatManager', () => {
 
   it('a summary session accrues the media seconds its run processed, never wall time', async () => {
     const { manager, sessions, presence } = setup();
-    sessions.findRun.mockResolvedValue({
-      status: LiveRunStatus.ENDED,
-      lastCommitAt: new Date(),
-      processedMediaSeconds: 754,
-    });
+    sessions.findRun.mockResolvedValue(runRow(LiveRunStatus.ENDED, { processedMediaSeconds: 754 }));
     await manager.beat(row({ summary: true, accruedMediaSeconds: 600 }) as never, playing);
     expect(presence.accrue).not.toHaveBeenCalled();
     expect(sessions.recordHeartbeat).toHaveBeenCalledWith(
@@ -105,11 +105,7 @@ describe('LiveHeartbeatManager', () => {
 
   it('a summary session with no new progress accrues nothing, never wall time', async () => {
     const { manager, sessions, presence } = setup();
-    sessions.findRun.mockResolvedValue({
-      status: LiveRunStatus.ACTIVE,
-      lastCommitAt: new Date(),
-      processedMediaSeconds: 60,
-    });
+    sessions.findRun.mockResolvedValue(runRow(LiveRunStatus.ACTIVE, { processedMediaSeconds: 60 }));
     await manager.beat(row({ summary: true, accruedMediaSeconds: 60 }) as never, playing);
     expect(presence.accrue).not.toHaveBeenCalled();
     expect(sessions.recordHeartbeat).toHaveBeenCalledWith(

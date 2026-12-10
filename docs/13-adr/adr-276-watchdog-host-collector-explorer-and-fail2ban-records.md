@@ -39,6 +39,11 @@ saw a ban. The admin page showed cards only: no search, no filters, no history.
 - Two more heartbeat rows (`fail2ban`, `host`): twelve dashboard domains.
 - The collector is a host unit installed by a person (like the other host units); deploys update its script, not its unit file.
 - Redis ACL users are runtime-only on this Redis: after a Redis restart `provision.sh` must run again, until then that watcher says so.
+  **Superseded 2026-12-10:** the `redis` compose service declares the monitoring user on every start from
+  `WATCHDOG_DB_MONITOR_PASSWORD`. Command-line `user` rules, not an `aclfile`: a broken file stops Redis, and one without a `default`
+  entry replaces the password-protected default user.
+- **Amended 2026-12-10:** the collector also copies new lines of `/var/log/auth.log` (`0640 root:adm`) into its directory. The
+  single-file mount of that log went blind at every logrotate, and mounting all of `/var/log` was rejected (other logs hold secrets).
 - No failed-login detection for Postgres or Mongo (those only appear in server logs); not claimed.
 - Not covered yet, written down on purpose: file integrity (AIDE), kernel/rootkit, backup success checks.
 - Residual risk, accepted: the auth log is plain text, so a local user can write a forged `sshd` line (`logger -t sshd`) that pre-learns an `ssh user@source` baseline entry. It needs a shell on the host already, and it can only hide one low-severity new-source event; journald trusted fields would close it.

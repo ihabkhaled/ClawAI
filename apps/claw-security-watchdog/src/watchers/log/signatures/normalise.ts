@@ -11,20 +11,30 @@ export function normalisedHalf(matchable: string): string {
   return matchable.slice(matchable.indexOf(FORM_SEPARATOR) + 1);
 }
 
-/** Overlong UTF-8 spellings of `.`, `/` and `\`, which a lax server decodes and a strict one does not. */
+/**
+ * Other spellings of `.`, `/` and `\` that a lax server reads as the real one: overlong UTF-8, the
+ * full-width forms (`U+FF0E`, `U+FF0F`, `U+FF3C`) and the division and set-minus signs.
+ */
 const OVERLONG: readonly (readonly [RegExp, string])[] = [
-  [/%c0%ae|%e0%80%ae/g, '.'],
-  [/%c0%af|%e0%80%af/g, '/'],
-  [/%c1%9c|%e0%81%9c/g, '\\'],
+  [/%c0%ae|%e0%80%ae|%ef%bc%8e|%uff0e/g, '.'],
+  [/%c0%af|%e0%80%af|%ef%bc%8f|%uff0f|%u2215/g, '/'],
+  [/%c1%9c|%e0%81%9c|%ef%bc%bc|%uff3c|%u2216/g, '\\'],
 ];
 
-/** `%xx`, the IIS form `%uxxxx`, and the `\xXX` nginx writes for bytes it will not log as they are. */
-const ENCODED = /%u([0-9a-f]{4})|%([0-9a-f]{2})|\\x([0-9a-f]{2})/g;
+/**
+ * `%xx`, the IIS form `%uxxxx`, the `\xXX` nginx writes for bytes it will not log as they are, and the
+ * JSON escape of an ASCII character (`$`).
+ */
+const ENCODED = /%u([0-9a-f]{4})|%([0-9a-f]{2})|\\x([0-9a-f]{2})|\\u00([0-9a-f]{2})/g;
 
 function decodeOnce(text: string): string {
   const widened = OVERLONG.reduce((value, [pattern, plain]) => value.replace(pattern, plain), text);
-  return widened.replace(ENCODED, (_whole, wide?: string, percent?: string, logged?: string) =>
-    String.fromCharCode(Number.parseInt(wide ?? percent ?? logged ?? '', 16)).toLowerCase(),
+  return widened.replace(
+    ENCODED,
+    (_whole, wide?: string, percent?: string, logged?: string, escaped?: string) =>
+      String.fromCharCode(
+        Number.parseInt(wide ?? percent ?? logged ?? escaped ?? '', 16),
+      ).toLowerCase(),
   );
 }
 

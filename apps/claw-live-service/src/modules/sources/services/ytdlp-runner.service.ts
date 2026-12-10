@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import type { BoundedProcessResult } from '../../../common/utilities/process.types';
-import { runBoundedProcess } from '../../../common/utilities/process.utility';
 import {
-  YTDLP_BINARY,
   YTDLP_MAX_CONCURRENT,
   YTDLP_MAX_OUTPUT_BYTES,
   YTDLP_SLOT_POLL_MS,
@@ -14,6 +12,7 @@ import {
 import type { YtdlpRun } from '../types/server-pull.types';
 import { isYoutubeWatchUrl } from '../utilities/server-pull-url.utility';
 import { logSafeUrl, ytdlpErrorCategory } from '../utilities/log-redaction.utility';
+import { runYtdlp } from '../utilities/ytdlp-run.utility';
 import { EgressProxyService } from './egress-proxy.service';
 
 /**
@@ -66,7 +65,7 @@ export class YtdlpRunnerService {
     }
     try {
       const proxy = await this.egress.liveProxyUrl();
-      return await runBoundedProcess(YTDLP_BINARY, ['--proxy', proxy, ...args], {
+      return await runYtdlp(this.egress.ytdlpRemote, ['--proxy', proxy, ...args], {
         timeoutMs,
         maxOutputBytes: YTDLP_MAX_OUTPUT_BYTES,
       });

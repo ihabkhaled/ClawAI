@@ -96,14 +96,14 @@ export function buildScannerMail(
   target: ScannerAlertTarget,
   notice: ScannerNotice,
   sinceIso: string,
-  nowMs: number,
+  untilMs: number,
   siteUrl: string | undefined,
 ): AlertMail {
   const down = notice === ScannerNotice.DOWN;
   const sinceMs = Date.parse(sinceIso);
   const minutes = Number.isNaN(sinceMs)
     ? null
-    : Math.max(0, Math.round((nowMs - sinceMs) / 60_000));
+    : Math.max(0, Math.round((untilMs - sinceMs) / 60_000));
   const lines = [
     down ? `${target.label} is down.` : `${target.label} has recovered.`,
     '',

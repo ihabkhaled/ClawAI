@@ -55,6 +55,10 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   scans at most 2,147,483,645 bytes per stream; a bigger upload is scanned in overlapping windows, ADR-272). A new outbound call from the worker
   goes through `EGRESS_UPSTREAM`; a plain `fetch` works in development and fails in production. Never add anything
   to a `claw-highlight-*` network (`tools/__tests__/highlight-worker-network.test.mjs`). Development is not isolated.
+- **Code that reads hostile web content has no route of its own (2026-12-10, both compose stacks):** the scraping
+  sidecars reach the internet only through `scraper-egress`, and live-service's yt-dlp runs in `video-downloader`,
+  which holds no secret. Run yt-dlp through `runYtdlp`; never add `env_file`, a volume or a network to either box
+  (`tools/__tests__/egress-isolation-network.test.mjs`).
 - **Highlight Studio money and limits:** every priced call reserves against the job's approved maximum (a database
   row) before it runs; only the viewed share of an analysis block is settled; the monthly plan limit skips jobs that
   failed because of our error (unknown codes count as ours), the daily limit counts all; automatic YouTube uploads use the

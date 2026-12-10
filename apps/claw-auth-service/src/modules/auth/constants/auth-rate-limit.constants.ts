@@ -60,6 +60,8 @@ const HOUR = 60 * MINUTE;
  *   EmailDispatchCooldownService; this adds 5 / hour per IP on top.
  * - Refresh: 60 / min per IP. Every open tab refreshes, so this is loose.
  *   Not keyed per token family: that needs a database read before the limit.
+ * - Web session (ADR-279): the web app keeps its access token in memory, so
+ *   every page load spends one refresh. 120 / min per IP; sign-out 30 / min.
  * - VS Code: init 10 / min, exchange 20 / min per IP.
  * - Bot check (anti-abuse, 2026-11-27): config 60 / 15 min and challenge
  *   30 / 15 min per IP. A form asks for one challenge per submit; a solver
@@ -96,6 +98,14 @@ export const AUTH_RATE_LIMIT_POLICIES: ReadonlyMap<
   [
     AuthRateLimitPolicy.REFRESH,
     [{ scope: AuthRateLimitScope.IP, limit: 60, windowSeconds: MINUTE }],
+  ],
+  [
+    AuthRateLimitPolicy.WEB_SESSION_REFRESH,
+    [{ scope: AuthRateLimitScope.IP, limit: 120, windowSeconds: MINUTE }],
+  ],
+  [
+    AuthRateLimitPolicy.WEB_SESSION_LOGOUT,
+    [{ scope: AuthRateLimitScope.IP, limit: 30, windowSeconds: MINUTE }],
   ],
   [
     AuthRateLimitPolicy.PASSWORD_RESET_REQUEST,

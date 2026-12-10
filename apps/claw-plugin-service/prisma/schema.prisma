@@ -183,6 +183,10 @@ model PluginCredential {
   headerName String?       @map("header_name")
   ciphertext String
   keyVersion Int           @default(1) @map("key_version")
+  /// OAuth only: the sealed refresh token, when the access token expires, and who is refreshing it now.
+  refreshCiphertext  String?   @map("refresh_ciphertext")
+  expiresAt          DateTime? @map("expires_at")
+  refreshLockedUntil DateTime? @map("refresh_locked_until")
   createdAt  DateTime      @default(now()) @map("created_at")
   updatedAt  DateTime      @updatedAt @map("updated_at")
 
@@ -221,6 +225,7 @@ model PluginInvocation {
   @@index([pluginId, createdAt])
   @@index([installId])
   @@index([serverId])
+  @@index([createdAt])
   @@map("plugin_invocations")
 }
 
@@ -247,6 +252,8 @@ model McpServer {
   decidedBy       String?              @map("decided_by")
   decidedAt       DateTime?            @map("decided_at")
   decisionReason  String?              @map("decision_reason")
+  /// OAUTH2_PKCE only: authorize URL, token URL, public client id and scopes. No secret.
+  oauthConfig     Json?                @map("oauth_config")
   tools           McpServerTool[]
   credential      McpServerCredential?
   createdAt       DateTime             @default(now()) @map("created_at")
@@ -291,6 +298,9 @@ model McpServerCredential {
   headerName String    @map("header_name")
   ciphertext String
   keyVersion Int       @default(1) @map("key_version")
+  refreshCiphertext  String?   @map("refresh_ciphertext")
+  expiresAt          DateTime? @map("expires_at")
+  refreshLockedUntil DateTime? @map("refresh_locked_until")
   createdAt  DateTime  @default(now()) @map("created_at")
   updatedAt  DateTime  @updatedAt @map("updated_at")
 
@@ -345,6 +355,7 @@ model PluginConsentRequest {
   @@unique([userId, callId])
   @@index([userId, status, expiresAt])
   @@index([conversationId])
+  @@index([expiresAt])
   @@map("plugin_consent_requests")
 }
 
@@ -363,6 +374,23 @@ model PluginChatConsent {
   @@unique([userId, conversationId, targetKey, toolName])
   @@index([userId, expiresAt])
   @@map("plugin_chat_consents")
+}
+
+/// One OAuth sign-in in progress (10 minutes, single use). The state and the browser cookie are stored
+/// as hashes, the PKCE verifier sealed. Exactly one of installId and serverId is set.
+model PluginOAuthState {
+  stateHash          String   @id @map("state_hash")
+  userId             String   @map("user_id")
+  installId          String?  @map("install_id")
+  serverId           String?  @map("server_id")
+  verifierCiphertext String   @map("verifier_ciphertext")
+  browserHash        String   @map("browser_hash")
+  expiresAt          DateTime @map("expires_at")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("plugin_oauth_states")
 }
 
 // ---- plugins-admin-catalog: curation, host rules, audit -------------------------------------

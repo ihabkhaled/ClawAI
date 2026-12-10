@@ -28,6 +28,7 @@ export type CodeLabelsLocaleTranslation = {
     statuses: Record<WorkspaceChainRunStatus, string>;
     aborted: string;
     notResumable: string;
+    interrupted: string;
   };
   /** Refusals the API names by code. */
   apiErrors: { accountDeleted: string; archiveStagingFailed: string };

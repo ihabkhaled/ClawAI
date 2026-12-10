@@ -261,7 +261,8 @@ How to run, flags and limits: [`scripts/qa-lab/research-eval/README.md`](../../s
 | Security tests             | partly   | judge injection and citation-checker SSRF tested live; injected text inside fetched pages: not run    |
 | Load test                  | done     | `scripts/qa-lab/research-load/`, bounded                                                              |
 | `sourceTypes` expectation  | not done | the cases carry it; the scorer does not grade it yet                                                  |
-| CI lane, production run    | not done | both need a live stack and models; the node tests are not wired into CI                               |
+| CI lane                    | partly   | offline [`tools/research-benchmark/`](../../tools/research-benchmark/README.md) only (2026-12-10)     |
+| Live eval in CI, prod run  | not done | both need a live stack and models; the node tests of the two tools above are not wired into CI        |
 
 ### Baseline (42 of 336 cases, stratified, seed `b9`: all 26 languages, all 21 categories)
 

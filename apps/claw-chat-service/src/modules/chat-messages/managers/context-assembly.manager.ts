@@ -29,6 +29,7 @@ import { fitEvidenceToBudget } from '../utilities/evidence-fit.utility';
 import { type RetrievalBundle } from '@claw/shared-types';
 import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
 import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
+import { userTypedLinkUrls } from '../../../common/utilities/user-link-url.utility';
 import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
 import { ResearchGateService } from '../services/research-gate.service';
 import { NarrationService } from '../services/narration.service';
@@ -321,6 +322,14 @@ export class ContextAssemblyManager {
     };
   }
 
+  /** An excerpt of an older chat is a foreign voice too: the turn says which language to answer in. */
+  private olderChatLanguageFields(
+    messages: readonly ChatMessage[],
+    crossThread: AssembledContext['crossThread'],
+  ): Pick<AssembledContext, 'linkedLanguageNote'> {
+    return (crossThread?.selections.length ?? 0) > 0 ? linkedLanguageNoteFields(messages) : {};
+  }
+
   /**
    * Adds links read AFTER assembly (a lab's own web search found them): their downloaded videos join the files and
    * their block joins the prompt, exactly as a pasted link's would.
@@ -490,7 +499,9 @@ export class ContextAssemblyManager {
       userId,
       ...(mediaLinkEvidence === undefined ? {} : { mediaLinkEvidence }),
       ...(linkedIds === undefined ? {} : { linkedMediaFileIds: linkedIds }),
-      ...(linkedLanguageNote === undefined ? {} : { linkedLanguageNote }),
+      ...(linkedLanguageNote === undefined
+        ? this.olderChatLanguageFields(prepared.threadMessages, crossThread)
+        : { linkedLanguageNote }),
       ...(oversizedFiles.length > 0 ? { oversizedFiles } : {}),
       systemPrompt: threadSettings?.systemPrompt ?? null,
       platformOrigin,
@@ -861,6 +872,7 @@ ${citation.snippet ?? ''}`);
       intent,
       workflow,
       userMediaUrls: userTypedMediaUrls(intent),
+      userLinkUrls: userTypedLinkUrls(intent),
       searchProviderId: research.providerId,
       requestedModel: research.requestedModel,
       requestedProvider: research.requestedProvider,
@@ -1015,14 +1027,18 @@ ${citation.snippet ?? ''}`);
 
   /**
    * Last of all, so no excerpt, memory, caption or crawled page stands after it and decides the language instead.
-   * Fires for a linked video/post AND for the web-research evidence Compare, Consensus, Escalation and the labs
-   * fold in via `injectResearchEvidenceIntoContext` (`researchGroundingInjected`) — never through
-   * `mediaLinkEvidence`, since that evidence is gathered outside this class entirely. Deliberately NOT every
-   * research turn: a chat turn's OWN AUTO research (`researchEvidence`/`researchRequested`, handled inside
+   * Fires for a linked video/post, for excerpts of the user's older chats, AND for the web-research evidence Compare,
+   * Consensus, Escalation and the labs fold in via `injectResearchEvidenceIntoContext` (`researchGroundingInjected`)
+   * — never through `mediaLinkEvidence`, since that evidence is gathered outside this class entirely. Deliberately
+   * NOT every research turn: a chat turn's OWN AUTO research (`researchEvidence`/`researchRequested`, handled inside
    * `assemble()` before this budget is final) is a larger, separate surface and stays out of this patch's scope.
    */
   private pushLinkedMediaLanguage(parts: string[], context: AssembledContext, prefix = ''): void {
-    if (context.mediaLinkEvidence !== undefined || context.researchGroundingInjected === true) {
+    if (
+      context.mediaLinkEvidence !== undefined ||
+      context.researchGroundingInjected === true ||
+      (context.crossThread?.selections.length ?? 0) > 0
+    ) {
       parts.push(`${prefix}${LINKED_MEDIA_LANGUAGE_RULE}`);
     }
   }

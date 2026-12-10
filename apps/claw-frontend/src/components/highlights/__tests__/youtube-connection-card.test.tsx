@@ -17,6 +17,7 @@ vi.mock('@/hooks/feature-access/use-feature-access', async () => {
   return { useFeatureAccess: (feature: ProductFeature) => allowedFeatureAccess(feature) };
 });
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: englishT, locale: 'en' }) }));
+vi.mock('@/hooks/auth/use-permissions', () => ({ usePermissions: () => ({ can: () => true }) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
@@ -62,6 +63,20 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.clearAllMocks();
+});
+
+describe('the YouTube connection card before the Google app is set up', () => {
+  it('gives an admin a setup link tall enough to tap on a phone', async () => {
+    vi.mocked(highlightYoutubeRepository.listAccounts).mockResolvedValue({
+      availability: HighlightYoutubeAvailability.NOT_CONFIGURED,
+      items: [],
+    });
+    mount();
+
+    const link = await screen.findByRole('link', { name: 'Set up the Google app' });
+
+    expect(link).toHaveClass('touch:min-h-11', 'touch:inline-flex', 'touch:items-center');
+  });
 });
 
 describe('the YouTube connection card and the experimental download permission', () => {

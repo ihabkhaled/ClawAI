@@ -229,7 +229,8 @@ test.describe('Threads Board', () => {
     );
     await card.click();
     await expect(page).toHaveURL(/\/board\/[^/?]+/);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    // The top bar carries its own h1; the article's is the one inside main.
+    await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: /like/i }).first()).toBeVisible();
     await expect(
       page

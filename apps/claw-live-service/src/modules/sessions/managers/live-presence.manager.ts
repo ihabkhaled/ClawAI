@@ -48,13 +48,14 @@ export class LivePresenceManager {
     runId: string,
     lastHeartbeatAt: number | null,
     now: number,
+    workingSince: number | null,
   ): Promise<number> {
     const key = `${LIVE_ACCRUAL_KEY_PREFIX}${userId}:${runId}`;
     for (let attempt = 0; attempt < LIVE_ACCRUAL_CAS_ATTEMPTS; attempt += 1) {
       const raw = await this.redis.get(key);
       const parsed = raw === null ? null : Number(raw);
       const accruedUntil = parsed !== null && Number.isFinite(parsed) ? parsed : null;
-      const result = computeAccrual({ now, lastHeartbeatAt, accruedUntil });
+      const result = computeAccrual({ now, lastHeartbeatAt, accruedUntil, workingSince });
       if (result.nextAccruedUntil === null || result.seconds === 0) return 0;
       const swapped = await this.redis.eval(
         LIVE_ACCRUAL_CAS_SCRIPT,

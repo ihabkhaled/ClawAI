@@ -1,4 +1,5 @@
 import { LiveSettleOutcome } from '../../../../common/enums/live-settle-outcome.enum';
+import { FeatureAccessUnavailableException } from '../../../../common/errors/feature-access.exceptions';
 import { LiveSessionState } from '../../../../generated/prisma';
 import { BillingService } from '../billing.service';
 
@@ -28,6 +29,7 @@ function setup() {
       .fn()
       .mockResolvedValue({ outcome: LiveSettleOutcome.FREE, state: LiveSessionState.ACTIVE }),
     expireGraceIfDue: vi.fn().mockResolvedValue(LiveSessionState.EXHAUSTED),
+    deferUnpriced: vi.fn().mockResolvedValue(undefined),
   };
   const service = new BillingService(
     policies as never,
@@ -68,6 +70,23 @@ describe('BillingService', () => {
       expect.anything(),
       expect.objectContaining({ final: true }),
     );
+  });
+
+  it('while the plan is unknown: a live session waits, a closing one keeps its seconds', async () => {
+    const { service, plans, settlement } = setup();
+    plans.planPolicy.mockRejectedValue(new FeatureAccessUnavailableException());
+    await expect(service.settleBlock(session, 60)).resolves.toMatchObject({
+      outcome: LiveSettleOutcome.DEFERRED,
+    });
+    expect(settlement.deferUnpriced).not.toHaveBeenCalled();
+
+    await service.settleBlock(session, 12, { final: true });
+    expect(settlement.deferUnpriced).toHaveBeenCalledWith(
+      { session, blockIndex: 2, seconds: 12, key: 'live:sess1:2' },
+      expect.stringMatching(/^\d{4}-\d{2}$/u),
+      expect.any(Date),
+    );
+    expect(settlement.settle).not.toHaveBeenCalled();
   });
 
   it('reports usage from the active policy and this month row', async () => {

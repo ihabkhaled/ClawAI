@@ -158,6 +158,8 @@ describe('ScannerAlertService', () => {
     await watch(service, true, 30 * MINUTE);
     expect(subjects()).toEqual(['ClawAI ALERT', 'ClawAI recovered']);
     expect(fake.mails[1]?.text).toContain('Since: 2026-12-03T00:00:30.000Z');
+    // The 10 minutes of waiting to be sure it stayed up are not part of the outage.
+    expect(fake.mails[1]?.text).toContain('Outage lasted about: 120 minutes');
     expect(fake.store.size).toBe(0);
   });
 

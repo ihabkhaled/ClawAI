@@ -133,6 +133,12 @@ fail, then the failure path's own write failed too, and the unhandled rejection 
 found live on the dev stack). Every write on a background task's failure path is inside `try/catch`
 (`storeRunFailure`, `handleBackgroundFailure` in Repair). Spec: `compare-deleted-thread.spec.ts`.
 
+**A restart ends it, and says so (2026-12-11).** Compare and the nine labs live in memory only. They start from HTTP, so
+nothing replays them and nothing is charged twice. Each is started through `runInMediaTurn` or `trackBackgroundRun`; on
+shutdown `InterruptedRunManager` stores one `RUN_INTERRUPTED_MESSAGE` reply in each thread still running. A new
+background run is started the same way. Not covered: a process killed outright (SIGKILL, out of memory) runs no hook.
+Spec: `interrupted-run.manager.spec.ts`.
+
 ## Chat billing gaps: quota, deadlines, caller holds, picked reviewers (2026-11-29)
 
 Four rules. Each had a failing spec first. Not run live.

@@ -14,6 +14,7 @@ host now writes snapshots into a directory the container mounts read-only. Run s
 | Fixture tests                                                       | `infra/host/test_claw_watchdog_collector.py`                                                            |
 | Host directory / container mount                                    | `/var/lib/claw-watchdog-host` -> `/host-collector:ro` (`docker/docker-compose.{prod,dev}.services.yml`) |
 | Readers                                                             | `src/watchers/network/` (network.json, fail2ban.json), `src/watchers/fail2ban/` (fail2ban-events.jsonl) |
+| Sign-in log reader                                                  | `src/watchers/log/` (auth.log)                                                                          |
 
 ## Files (every JSON has `collectedAt` and `collectorVersion`; atomic tmp + rename; every 15 s)
 
@@ -23,9 +24,25 @@ Extras beyond the contract, all additive: `network.json` `outbound[]` rows from 
 `/proc/<pid>/net/tcp`, no exec into the container); `fail2ban-events.jsonl` ban rows carry `failures` (count of `Found` lines the
 collector saw for that jail and address); `collector-error.json` appears only when the docker config directory check fails.
 
+## The sign-in log copy
+
+`auth.log` holds new lines of the host's `/var/log/auth.log`. The container used to mount that file itself; a single-file
+mount follows the file, not the name, so after a logrotate the watchdog saw no ssh or sudo line until the container was
+recreated. Mounting all of `/var/log` is not an option (rules/75 item 4: other logs there can hold secrets).
+
+- Copied every 15 s, whole lines only, at most 16 MiB a pass; the first run starts at the END of the log. The offset is in
+  `.auth-state.json`, so a collector restart loses and repeats nothing.
+- A rotated source is finished from `auth.log.1` before the new file is read, and stays in use while the new one is empty.
+- A source emptied in place empties the copy for one pass, so the watchdog's truncation (tamper) check still fires.
+- The copy is `0640`, owner root, group = the source's group (`adm`): the same readers as the original. The unit has
+  `SupplementaryGroups=adm` for that, with no extra capability. It rotates by rename at 10 MB (one old file).
+- Every good pass refreshes its mtime. A copy older than 120 s makes the log watcher idle `host-collector-stale` and
+  raises `log-input-lost` once; a copy never written is `input-missing:os-auth`. A source that cannot be read is the
+  `auth-log` entry in `collector.json`.
+
 ## Behaviour that matters
 
-- Read-only toward the host: `docker ps/inspect`, `ss`, `fail2ban-client status`, `df`, `systemctl --failed`, `who`, `/proc`, the fail2ban log.
+- Read-only toward the host: `docker ps/inspect`, `ss`, `fail2ban-client status`, `df`, `systemctl --failed`, `who`, `/proc`, the fail2ban log, the sign-in log.
 - A part that fails is NOT written: its old file ages past 120 s and the watcher says `host-collector-stale`. It never writes an empty
   "all fine" file. The reason is in the journal and `collector.json`.
 - fail2ban log offsets live in `.collector-state.json`; first start reads from the END of the log (no backfill, no replay of old bans);

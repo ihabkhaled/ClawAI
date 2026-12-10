@@ -284,8 +284,11 @@ export class EgressProxy implements EgressProxySession {
       createConnection: () => socket,
       method: incoming.method,
       path: `${url.pathname}${url.search}`,
-      // The Host header is the URL's, whatever the client sent.
-      headers: { ...endToEndHeaders(incoming.headers), host: url.host, connection: 'close' },
+      headers: {
+        ...endToEndHeaders(incoming.headers),
+        host: this.hostHeader(url, incoming),
+        connection: 'close',
+      },
       setHost: false,
     });
     socket.setTimeout(this.options.idleTimeoutMs, () => socket.destroy());
@@ -304,6 +307,14 @@ export class EgressProxy implements EgressProxySession {
       this.up += BigInt(chunk.length);
     });
     incoming.pipe(outgoing);
+  }
+
+  /** The URL's host, whatever the client sent; see `keepClientHostForAddress` for the exception. */
+  private hostHeader(url: URL, incoming: IncomingMessage): string {
+    const named = incoming.headers.host;
+    const keep =
+      this.options.keepClientHostForAddress === true && isIpLiteral(unbracketHost(url.hostname));
+    return keep && named !== undefined ? named : url.host;
   }
 
   private count(bytes: number): void {

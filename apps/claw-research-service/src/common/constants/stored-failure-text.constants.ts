@@ -7,6 +7,7 @@ import {
 } from './failure-sentence.constants';
 import { RESEARCH_ALLOWANCE_REFUSAL_MESSAGES } from './research-usage.constants';
 import { EXTRACTION_TIME_UP_REASON } from './research-run-budget.constants';
+import { USER_LINK_HOST_BUSY_SENTENCE } from './user-link-read.constants';
 import { ResearchErrorCode } from '../enums/research-error-code.enum';
 
 /**
@@ -19,6 +20,7 @@ export const STORED_FIXED_REASONS: ReadonlySet<string> = new Set<string>([
   ...RESEARCH_ALLOWANCE_REFUSAL_MESSAGES.values(),
   ...Object.values(ResearchErrorCode),
   EXTRACTION_TIME_UP_REASON,
+  USER_LINK_HOST_BUSY_SENTENCE,
   FAILURE_SENTENCE_HUMAN_CHECK,
   FAILURE_SENTENCE_NOT_ALLOWED,
   FAILURE_SENTENCE_TIMEOUT,

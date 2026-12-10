@@ -1,0 +1,49 @@
+# QA evidence - web-refresh-token-httponly-cookie
+
+Batch: web-refresh-token-httponly-cookie
+Date: 2026-12-10
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
+screenshot name). NOT_RUN and NOT_APPLICABLE need a reason. Verdict DONE is allowed only when no
+lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (rules/60, rules/49).
+
+Change: ADR-279. The web refresh token moves to an HttpOnly cookie, the access token stays in memory.
+Also: auth-service accepts the deploy script's `BUILD_STALLED` failure code.
+
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                                                                                                                                                                                                                          |
+| ---- | ----------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | auth-service `vitest run`: 303 files, 4494 tests passed. Frontend `vitest run`: 13839 of 13840 passed; the one failure (`research-warning.utility.test.ts`, a missing sentence for a new research-service code) belongs to another change in the same tree                                                                                                                                  |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | auth-service `npm run typecheck` exit 0, `npm run build` exit 0. Frontend `npm run typecheck -- --incremental false` passed, `npm run build` exit 0. `eslint --max-warnings 0` clean on all 79 touched lintable files                                                                                                                                                                       |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | PASS           | Scripted HTTP probe on `https://claw.local`, 36/36 (cookie flags, no refresh token in the body, CSRF variants refused, web page refused on `/auth/refresh`, rotation, logout). `session-refresh-experiment.mjs` (body-token clients, direct to the service) 23/23. Log: `POST /api/v1/auth/web-session/logout 204`                                                                          |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | PASS           | Headless Chromium on `https://claw.local`, 29/29: old stored tokens deleted, form sign-in, cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth/web-session`, nothing token-like in storage, reload, two tabs reloading together x3, dead access token recovered through the cookie, CSRF refused (403, cookie untouched), sign-out followed by the second tab, replayed cookie 401 |
+| L05  | Automation e2e (a committed or existing spec was run)                   | FAIL           | `dashboard-connectors` + `localized-navigation` 4/4. `route-gate` 9/9. `composer-context-menu` at 360, 390, 768, 844x390 and 1366 passed; its Arabic cases fail (6/6 on repeat, 1 of 2 in the first run) because New chat leaves `/ar/` for `/en/chat/<id>`. Not from this change, see Findings. `chat-share` and `lab-context-parity` (sign-in helper updated) were not run                |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS           | `route-gate.spec.ts`: ordinary user, Free user, a plan without Compare and plugins, administrator, all signed in through the new helper                                                                                                                                                                                                                                                     |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | PASS           | `composer-context-menu` at 360, 390, 768 portrait, 844x390 landscape, 1366 passed (screenshots such as `desktop-1366-1-closed.png`, `mobile-390-5-done.png` in the session scratchpad). Arabic right-to-left phone check in `route-gate` passed. The composer Arabic cases fail for the reason in L05                                                                                       |
+| L08  | UAT (acceptance criteria walked as the user would)                      | PASS           | The owner's list walked in the browser (L04): sign in, reload, two tabs, expired access token, sign out, nothing in storage, cookie flags, CSRF refused                                                                                                                                                                                                                                     |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | Every web session ends once (migration, approved by the owner). Other clients keep body tokens. Offline reload waits for the network; 429 and 5xx keep the session; "Remember me" off gives a cookie with no expiry                                                                                                                                                                         |
+| L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | No money, plan limit or user-facing copy changed. New rate limits are listed in rules/58                                                                                                                                                                                                                                                                                                    |
+| L11  | Regression (neighbouring features still work)                           | PASS           | Full unit suites (L01), route gate, dashboard and navigation specs (L05), body-token refresh, reuse grace and theft detection (L03). The real VS Code extension was not run                                                                                                                                                                                                                 |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | CSRF and browser-token refusals tested live (L03, L04). auth-service and nginx logs: no refresh cookie value, no JWT. `npm run security:check`: npm audit, gitleaks, pinned actions, Dependabot, secret scanning PASS; OSV-Scanner SKIPPED; code scanning FAIL on alert #117 (security-watchdog test file, not this change)                                                                 |
+| L13  | Performance and accessibility                                           | NOT_RUN        | No Lighthouse or accessibility run; no markup changed. Observed only: a page load now costs one refresh POST (about 8 ms in auth-service); about 136 in 6 minutes of e2e, no 429                                                                                                                                                                                                            |
+| L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | No string added or changed                                                                                                                                                                                                                                                                                                                                                                  |
+| L15  | Docs, knowledge delta and GitHub gates read                             | NOT_RUN        | ADR-279, rules/16 and /58, a skill, service and frontend docs updated. Still to do at integration: ADR index row, `npm run knowledge:build` (`knowledge:check` reports 22 stale generated files from this and parallel changes), CI after the push                                                                                                                                          |
+
+## Findings
+
+- Fixed while testing: auth-service refused a deployment status with `failureCode: BUILD_STALLED`.
+- Fixed while testing: `main.ts`, `live-platform-rounds.mjs` and one e2e helper would have failed the
+  zero-warning commit hook.
+- Open, not from this change: `use-create-thread.ts` pushes the unprefixed `/chat/<id>`, and `proxy.ts`
+  redirects an unprefixed path to `/en`, so an Arabic user who starts a chat gets a left-to-right page.
+- Open, not from this change: code-scanning alert #117.
+- Seen once: right after an auth-service restart one signed-out access token still answered 200. Not
+  reproduced afterwards. Likely the 150 ms fail-open of the existing revocation check (inferred).
+
+## Open gaps
+
+- L05 FAIL: the Arabic New chat bug, for the owner of the chat hooks.
+- L13 NOT_RUN: no Lighthouse or accessibility run.
+- L15 NOT_RUN: whoever integrates adds the ADR index row, runs `knowledge:build` and watches CI.
+- Not proven: Firefox and Safari, the real VS Code extension, production, the migration on production data.

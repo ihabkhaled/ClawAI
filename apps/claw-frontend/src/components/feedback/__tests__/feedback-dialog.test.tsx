@@ -47,7 +47,7 @@ describe('FeedbackDialog', () => {
   // The signed-in dialog is the guarded, member variant. The signed-out variant
   // has its own suite (feedback-public-dialog.test.tsx).
   beforeEach(() => {
-    useAuthStore.setState({ isAuthenticated: true, accessToken: 't', refreshToken: 'r' });
+    useAuthStore.setState({ isAuthenticated: true, accessToken: 't' });
   });
 
   // Radix already renders the dialog close; nothing inside the form may add a

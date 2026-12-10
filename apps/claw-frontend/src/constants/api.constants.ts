@@ -30,6 +30,7 @@ export const API_BASE_URL = `${BASE_URL}/api/v1`;
 export const AUTH_REFRESH_EXEMPT_PATHS: ReadonlyArray<string> = [
   '/auth/login',
   '/auth/refresh',
+  '/auth/web-session',
   '/client-logs/batch',
 ] as const;
 

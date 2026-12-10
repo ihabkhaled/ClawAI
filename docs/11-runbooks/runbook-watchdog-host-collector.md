@@ -4,14 +4,16 @@ Design and file contract: [watchdog-host-collector](../08-runtime-devops/watchdo
 
 ## Install or update (on the host, once per change under `infra/host/`)
 
-A normal deploy updates `/srv/clawai/infra/host/claw-watchdog-collector.py` (the unit runs it from there, like `claw-crawler-ranges`), so only
-a change to the unit file needs the installer again. Run the installer the first time:
+A deploy updates `/srv/clawai/infra/host/claw-watchdog-collector.py` (the unit runs it from there, like `claw-crawler-ranges`), but the running
+service keeps the old code until it restarts, and a deploy does not touch the unit file. So run the installer the first time and after any
+change under `infra/host/`:
 
 ```bash
 cd /srv/clawai && sudo bash infra/host/install-watchdog-collector.sh
 ```
 
-It checks the script compiles, creates `/var/lib/claw-watchdog-host` (0755 root), installs and enables the unit, restarts it and verifies.
+It checks the script compiles, creates `/var/lib/claw-watchdog-host` (0755 root), installs and enables the unit, restarts it and verifies,
+including that the copy of `auth.log` is `640 adm`.
 The `claw-security-watchdog` container needs the new read-only mount (`/var/lib/claw-watchdog-host:/host-collector:ro`), so recreate it once:
 `docker compose ... up -d claw-security-watchdog` (the deploy does this when the compose file changed).
 
@@ -32,11 +34,13 @@ docker exec claw-security-watchdog node -e "fetch('http://127.0.0.1:4100/health/
 
 ## Symptoms
 
-| Watcher says                  | Meaning                                     | Do                                                                                                                                           |
-| ----------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `host-collector-missing`      | the file is not in `/host-collector`        | mount missing (recreate the container), or the service never ran: `systemctl status claw-watchdog-collector`                                 |
-| `host-collector-stale`        | file older than 120 s                       | the service stopped or a part keeps failing: `journalctl -u claw-watchdog-collector -n 50`, `cat /var/lib/claw-watchdog-host/collector.json` |
-| `collector-error.json` exists | `.docker` config dir is not root-owned 0700 | `sudo ls -ld /var/lib/claw-watchdog-host/.docker`; fix owner/mode or remove the directory, the next cycle recreates it                       |
+| Watcher says                    | Meaning                                     | Do                                                                                                                                           |
+| ------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `host-collector-missing`        | the file is not in `/host-collector`        | mount missing (recreate the container), or the service never ran: `systemctl status claw-watchdog-collector`                                 |
+| `host-collector-stale`          | file older than 120 s                       | the service stopped or a part keeps failing: `journalctl -u claw-watchdog-collector -n 50`, `cat /var/lib/claw-watchdog-host/collector.json` |
+| `collector-error.json` exists   | `.docker` config dir is not root-owned 0700 | `sudo ls -ld /var/lib/claw-watchdog-host/.docker`; fix owner/mode or remove the directory, the next cycle recreates it                       |
+| log: `input-missing:os-auth`    | no copy of the sign-in log                  | the service runs old code (re-run the installer) or the host has no `/var/log/auth.log` (`--auth-log` names another file)                    |
+| log: `input-unreadable:os-auth` | the copy is not readable by group `adm`     | `sudo ls -l /var/lib/claw-watchdog-host/auth.log` must be `root adm 640`; re-run the installer (unit needs `SupplementaryGroups=adm`)        |
 
 ## Roll back
 

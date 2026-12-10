@@ -66,6 +66,17 @@ ownership to the server code (`chown -R`, `--chown`): `tools/__tests__/frontend-
 The runtime stage also runs `apt-get upgrade` and removes the bundled npm: it never runs there, and its libraries
 failed CI's image scan on 2026-11-30. Do not add a runtime step that needs `npm` or `npx`.
 
+## No token in browser storage (ADR-279, 2026-12-11)
+
+- The refresh token is an HttpOnly cookie the app never sees. The access token is in the auth store's memory
+  only; storage holds `user`, `isAuthenticated`, `persistent`, `signedInAt`.
+- After a reload `isAuthenticated` is true while `accessToken` is still null. Wait with `useAuthGuard` /
+  `ensureAccessToken()`; never treat a missing token as signed out.
+- Refresh only through `lib/session-refresh.ts`. A request outside `httpClient` or `connectSse` calls
+  `ensureAccessToken()` first.
+- Never persist a token, and never add one to `partialize`.
+- Seeding a signed-in browser: `tests/e2e/helpers/web-session.ts`. Writing tokens to storage does nothing.
+
 ## Library Wrapping Rule
 
 Every third-party library MUST be wrapped in a dedicated module. Components, hooks, services, and repositories NEVER import third-party packages directly — they import the wrapper. If the library changes, only the wrapper file needs updating.

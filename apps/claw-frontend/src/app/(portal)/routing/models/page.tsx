@@ -27,13 +27,15 @@ import {
 } from '@/constants/router-models-page.constants';
 import { RouterModelsLifecycleFilter } from '@/enums/router-models-filter.enum';
 import { useRouterModelsPage } from '@/hooks/routing/use-router-models-page';
+import { useRouterProviderNames } from '@/hooks/routing/use-router-provider-names';
 import { useTranslation } from '@/lib/i18n';
-import { codeLabel, routerProviderName } from '@/utilities/code-label.utility';
+import { codeLabel } from '@/utilities/code-label.utility';
 import { toRouterModelRowDisplay } from '@/utilities/router-models-display.utility';
 
 export default function RouterModelsPage(): ReactElement {
   const { t } = useTranslation();
   const { models, meta, isLoading, isError, filters, setFilter } = useRouterModelsPage();
+  const providerName = useRouterProviderNames();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   return (
@@ -59,7 +61,7 @@ export default function RouterModelsPage(): ReactElement {
                   <SelectItem key={p} value={p}>
                     {p === ROUTER_MODELS_DEFAULT_FILTERS.provider
                       ? t('codeLabels.registry.allProviders')
-                      : routerProviderName(p)}
+                      : providerName(p)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -131,6 +133,7 @@ export default function RouterModelsPage(): ReactElement {
                       key={m.id}
                       row={toRouterModelRowDisplay(m)}
                       onSelect={setSelectedId}
+                      providerName={providerName}
                     />
                   ))}
                 </tbody>
@@ -149,7 +152,11 @@ export default function RouterModelsPage(): ReactElement {
         </CardContent>
       </Card>
 
-      <RouterModelDetailDrawer modelId={selectedId} onClose={() => setSelectedId(null)} />
+      <RouterModelDetailDrawer
+        modelId={selectedId}
+        onClose={() => setSelectedId(null)}
+        providerName={providerName}
+      />
     </div>
   );
 }

@@ -61,14 +61,15 @@ retention pass runs at start and then every `WATCHDOG_RETENTION_INTERVAL_MS`.
 
 ## 3b. Production host inputs (before the first `up`)
 
-The compose file mounts `/var/log/claw-nginx` and `/var/log/auth.log` read-only. Check on the host first, or Docker creates a root-owned directory and the log watchers stay blind:
+The compose file mounts `/var/log/claw-nginx` and `/var/lib/claw-watchdog-host` read-only. Check on the host first, or Docker creates a root-owned directory and the log watchers stay blind:
 
 ```bash
 ls -ld /var/log/claw-nginx            # must exist (made with claw-nginx-logtap.service)
-ls -l /var/log/auth.log               # root/syslog:adm 640, the container joins group 4
+ls -l /var/log/auth.log               # root/syslog:adm 640; the host collector copies it
+sudo bash infra/host/install-watchdog-collector.sh   # writes /var/lib/claw-watchdog-host/auth.log (root:adm 640)
 ```
 
-After logrotate replaces `auth.log` the single-file mount is stale: `docker restart claw-security-watchdog` (or add it as a logrotate `postrotate`). Details: `docs/08-runtime-devops/security-watchdog-infra.md`, "Read-only host inputs".
+The sign-in log is read from the collector's copy, so a logrotate needs no action. Details: `docs/08-runtime-devops/security-watchdog-infra.md`, "Read-only host inputs".
 
 ## 4. Pointing the offsite archiver at real storage (production)
 

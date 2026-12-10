@@ -2,15 +2,12 @@ import { HighlightErrorCode } from '@claw/shared-types';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import type { BoundedProcessResult } from '../../../../common/utilities/process.types';
-import {
-  BoundedProcessError,
-  runBoundedProcess,
-} from '../../../../common/utilities/process.utility';
-import { YTDLP_BINARY } from '../../../sources/constants/server-pull.constants';
+import { BoundedProcessError } from '../../../../common/utilities/process.utility';
 import { EgressRefusal } from '../../../sources/enums/egress-refusal.enum';
 import { EgressProxyService } from '../../../sources/services/egress-proxy.service';
 import type { EgressProxySession } from '../../../sources/types/egress.types';
 import { logSafeUrl, ytdlpErrorCategory } from '../../../sources/utilities/log-redaction.utility';
+import { runYtdlp } from '../../../sources/utilities/ytdlp-run.utility';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
@@ -174,7 +171,7 @@ export class HighlightProbeRunnerManager {
   ): Promise<{ result: BoundedProcessResult; errorLines: string[] }> {
     let errorLines: string[] = [];
     try {
-      const result = await runBoundedProcess(YTDLP_BINARY, args, {
+      const result = await runYtdlp(this.egress.ytdlpRemote, args, {
         timeoutMs,
         maxOutputBytes: HIGHLIGHT_YTDLP_MAX_OUTPUT_BYTES,
         signal,

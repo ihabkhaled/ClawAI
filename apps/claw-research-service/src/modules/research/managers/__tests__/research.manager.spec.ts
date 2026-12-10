@@ -4,6 +4,7 @@ import { ResearchErrorCode } from '../../../../common/enums/research-error-code.
 import { BusinessException } from '../../../../common/errors/business.exception';
 import { ProviderSelectionMode } from '../../../../common/enums/provider-selection-mode.enum';
 import { ResearchWorkflowKind } from '../../../../common/enums/research-workflow-kind.enum';
+import { FetchPurpose } from '../../../fetch/enums/fetch-purpose.enum';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { FetchRenderHint } from '../../../fetch/enums/fetch-render-hint.enum';
 import { MultiQuerySearchManager } from '../multi-query-search.manager';
@@ -214,10 +215,31 @@ describe('ResearchManager', () => {
         workflow: ResearchWorkflowKind.SEARCH_THEN_FETCH,
       });
 
-      expect(fetchService.fetchPage).toHaveBeenCalledWith('u1', {
-        url: 'https://user-supplied.example.com/post',
-      });
+      expect(fetchService.fetchPage).toHaveBeenCalledWith(
+        'u1',
+        { url: 'https://user-supplied.example.com/post' },
+        FetchPurpose.PAGE,
+      );
       expect(lastBundle().toolsUsed).toEqual(expect.arrayContaining(['web_fetch:user_url']));
+    });
+
+    it('is read as a user link only when the caller says the user typed it', async () => {
+      await manager.run('u1', {
+        intent: 'compare https://typed.example.com/post and https://planned.example.com/page',
+        workflow: ResearchWorkflowKind.SEARCH_THEN_FETCH,
+        userLinkUrls: ['https://typed.example.com/post'],
+      });
+
+      expect(fetchService.fetchPage).toHaveBeenCalledWith(
+        'u1',
+        { url: 'https://typed.example.com/post' },
+        FetchPurpose.USER_LINK,
+      );
+      expect(fetchService.fetchPage).toHaveBeenCalledWith(
+        'u1',
+        { url: 'https://planned.example.com/page' },
+        FetchPurpose.PAGE,
+      );
     });
 
     it('outranks anything the search engine found', async () => {
@@ -383,6 +405,7 @@ describe('ResearchManager', () => {
         expect.any(String),
         undefined,
         undefined,
+        FetchPurpose.PAGE,
       );
       expect(search.execute).not.toHaveBeenCalled();
       expect(lastBundle().items).toEqual([
@@ -410,6 +433,7 @@ describe('ResearchManager', () => {
         expect.any(String),
         undefined,
         undefined,
+        FetchPurpose.PAGE,
       );
     });
 
@@ -433,7 +457,20 @@ describe('ResearchManager', () => {
         expect.any(String),
         undefined,
         FetchRenderHint.JS,
+        FetchPurpose.PAGE,
       );
+    });
+
+    it('starts a crawl from a link the user typed as a user link', async () => {
+      siteCrawlManager.crawl.mockResolvedValue([]);
+
+      await manager.run('u1', {
+        intent: 'read https://example.com/post',
+        workflow: ResearchWorkflowKind.SITE_CRAWL,
+        userLinkUrls: ['https://example.com/post'],
+      });
+
+      expect(siteCrawlManager.crawl.mock.calls[0]?.at(-1)).toBe(FetchPurpose.USER_LINK);
     });
 
     it('warns instead of crawling when the intent has no URL at all', async () => {

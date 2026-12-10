@@ -24,6 +24,7 @@ export class AccountDeletionRepository {
       const removed = await tx.pluginInstall.deleteMany({ where: { userId } });
       await tx.pluginConsentRequest.deleteMany({ where: { userId } });
       await tx.pluginChatConsent.deleteMany({ where: { userId } });
+      await tx.pluginOAuthState.deleteMany({ where: { userId } });
       await tx.mcpServerCredential.deleteMany({ where: { userId } });
       const servers = await tx.mcpServer.deleteMany({ where: { ownerUserId: userId } });
       await tx.importedPlugin.deleteMany({ where: { userId } });

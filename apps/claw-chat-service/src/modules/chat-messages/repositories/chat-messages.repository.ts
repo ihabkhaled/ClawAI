@@ -134,6 +134,20 @@ export class ChatMessagesRepository {
     return this.prisma.chatMessage.count({ where: { threadId } });
   }
 
+  /** Whether the user message `sourceMessageId` got an answer (or an error row) at or after `since`. */
+  async hasAnswerSince(threadId: string, sourceMessageId: string, since: Date): Promise<boolean> {
+    const answer = await this.prisma.chatMessage.findFirst({
+      where: {
+        threadId,
+        role: 'ASSISTANT',
+        createdAt: { gte: since },
+        metadata: { path: ['sourceMessageId'], equals: sourceMessageId },
+      },
+      select: { id: true },
+    });
+    return answer !== null;
+  }
+
   async findRecentByThreadId(threadId: string, limit: number): Promise<ChatMessage[]> {
     return this.prisma.chatMessage.findMany({
       where: { threadId },

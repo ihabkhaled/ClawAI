@@ -143,6 +143,7 @@ function reset(jobOverrides: Record<string, unknown> = {}): void {
   roles.money.jobs.rows = [];
   roles.money.reservations.rows = [];
   roles.money.charges.rows = [];
+  roles.money.owed.rows = [];
   roles.money.modelCalls.rows = [];
   roles.money.providerCosts.rows = [];
   roles.money.addJob(seedJobRow(jobOverrides));

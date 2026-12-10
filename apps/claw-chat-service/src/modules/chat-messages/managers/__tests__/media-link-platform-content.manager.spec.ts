@@ -146,6 +146,31 @@ describe('MediaLinkManager platform content', () => {
   });
 
   it.each([
+    [PlatformContentBlockedReason.CAPTCHA, MediaLinkFailureCode.BLOCKED_BY_PLATFORM, true],
+    [PlatformContentBlockedReason.FORBIDDEN, MediaLinkFailureCode.BLOCKED_BY_PLATFORM, true],
+    [PlatformContentBlockedReason.RATE_LIMITED, MediaLinkFailureCode.BLOCKED_BY_PLATFORM, true],
+    [PlatformContentBlockedReason.JS_ONLY, MediaLinkFailureCode.BLOCKED_BY_PLATFORM, true],
+    [PlatformContentBlockedReason.NOT_FOUND, MediaLinkFailureCode.NOT_PUBLIC, false],
+    [PlatformContentBlockedReason.UNAVAILABLE, MediaLinkFailureCode.UNAVAILABLE, false],
+    [PlatformContentBlockedReason.UNSUPPORTED, MediaLinkFailureCode.UNSUPPORTED_LINK, false],
+    [PlatformContentBlockedReason.SCAN_REFUSED, MediaLinkFailureCode.UNSAFE_FILE, false],
+  ])('says the platform blocked it only when it did (%s)', async (reason, code, blockedBySite) => {
+    const h = setup({
+      status: PlatformContentStatus.BLOCKED,
+      platform: 'X',
+      reason,
+      message: 'internal text',
+    });
+
+    const result = await h.manager.prepare(turn(post(1)));
+
+    expect(h.append.mock.calls[0]?.[1]).toMatchObject({ params: { code } });
+    const block = formatMediaLinkBlock(result.links, 20_000, '');
+    expect(block).toContain('NOTHING of this page was read');
+    expect(block.includes('The platform blocked a public read')).toBe(blockedBySite);
+  });
+
+  it.each([
     [
       {
         status: PlatformContentStatus.UNSUPPORTED,

@@ -54,6 +54,7 @@ function build(options: {
     liveMemorySnapshot: { deleteMany: vi.fn() },
     liveRunTombstone: { createMany: vi.fn() },
     liveBillingState: { deleteMany: vi.fn() },
+    liveOwedCharge: { updateMany: vi.fn() },
   };
   const tx = new Proxy(
     {},
@@ -144,6 +145,20 @@ describe('DeletionRepository.deleteForScope', () => {
     expect(touched.has('liveUsageMonth')).toBe(false);
     expect(touched.has('liveProviderCost')).toBe(false);
     expect(touched.has('liveBillingState')).toBe(true);
+  });
+
+  it('closes what a deleted account still owed, and keeps it when only history is deleted', async () => {
+    const options = { sessions: [], coverageRuns: [], runs: {} };
+    const history = build(options);
+    await history.repository.deleteForScope(scope);
+    expect(history.touched.has('liveOwedCharge')).toBe(false);
+
+    const account = build(options);
+    await account.repository.deleteForScope({ ...scope, purgeBillingState: true });
+    expect(account.handlers['liveOwedCharge']?.['updateMany']).toHaveBeenCalledWith({
+      where: { userId: 'u1', settledAt: null },
+      data: { settledAt: expect.any(Date), outcome: 'WAIVED' },
+    });
   });
 
   it('reports the sessions it skipped because a viewer is still attached', async () => {

@@ -38,8 +38,16 @@ export function HighlightPreviousJobsPanel({
       {!previousJobs.isLoading && !previousJobs.isError && previousJobs.jobs.length === 0 ? (
         <EmptyState
           icon={SearchX}
-          title={t('highlights.list.previousEmpty')}
-          description={t('highlights.list.previousEmptyDescription')}
+          title={t(
+            previousJobs.search.trim() === ''
+              ? 'highlights.list.previousEmpty'
+              : 'highlights.list.searchEmpty',
+          )}
+          description={t(
+            previousJobs.search.trim() === ''
+              ? 'highlights.list.previousEmptyDescription'
+              : 'highlights.list.searchEmptyDescription',
+          )}
         />
       ) : null}
       {!previousJobs.isLoading && previousJobs.jobs.length > 0 ? (

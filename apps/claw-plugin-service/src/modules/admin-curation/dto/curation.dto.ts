@@ -35,6 +35,7 @@ import {
   PROBE_CREDENTIAL_MAX,
   SERVER_DECISION_REASON_MAX,
 } from '../constants/curation.constants';
+import { OAUTH_CLIENT_ID_PATTERN } from '../../oauth/constants/oauth.constants';
 
 const oneLine = (max: number): z.ZodType<string, string> =>
   z
@@ -61,6 +62,7 @@ const authSchema = z.discriminatedUnion('kind', [
       authorizeUrl: z.string().max(MAX_URL_LENGTH),
       tokenUrl: z.string().max(MAX_URL_LENGTH),
       scopes: z.array(z.string().regex(SCOPE_ID_PATTERN)).max(MAX_SCOPES_PER_MANIFEST),
+      clientId: z.string().regex(OAUTH_CLIENT_ID_PATTERN).optional(),
     }),
   }),
 ]);

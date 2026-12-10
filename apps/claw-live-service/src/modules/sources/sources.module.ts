@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 
+import { AppConfig } from '../../app/config/app.config';
 import { AbuseSignalClient } from './clients/abuse-signal.client';
+import { YTDLP_REMOTE_TARGET } from './constants/ytdlp-runner.constants';
 import { HlsProxyController } from './controllers/hls-proxy.controller';
 import { EgressProxyService } from './services/egress-proxy.service';
 import { FixtureBroadcasterService } from './services/fixture-broadcaster.service';
@@ -28,6 +30,7 @@ import { SourcesService } from './services/sources.service';
     ShareLinkService,
     YtdlpRunnerService,
     EgressProxyService,
+    { provide: YTDLP_REMOTE_TARGET, useFactory: () => AppConfig.ytdlpRemote() },
   ],
   exports: [
     EgressProxyService,

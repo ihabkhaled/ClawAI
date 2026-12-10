@@ -2,11 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { MediaLinkFailureCode } from '@claw/shared-types';
 
 import { PROCESS_STDERR_LINE_MAX_CHARS } from '../../../common/utilities/process.constants';
-import { runBoundedProcess } from '../../../common/utilities/process.utility';
-import { YTDLP_BINARY } from '../../sources/constants/server-pull.constants';
 import { EgressRefusal } from '../../sources/enums/egress-refusal.enum';
 import { EgressProxyService } from '../../sources/services/egress-proxy.service';
 import type { EgressProxySession } from '../../sources/types/egress.types';
+import { runYtdlp } from '../../sources/utilities/ytdlp-run.utility';
 import {
   MEDIA_LINK_ERROR_LINE_PATTERN,
   MEDIA_LINK_ERROR_LINES,
@@ -32,8 +31,8 @@ export class MediaLinkToolManager {
     });
     let lines: string[] = [];
     try {
-      const result = await runBoundedProcess(
-        YTDLP_BINARY,
+      const result = await runYtdlp(
+        this.egress.ytdlpRemote,
         ['--proxy', session.url, ...request.args],
         {
           timeoutMs: request.timeoutMs,

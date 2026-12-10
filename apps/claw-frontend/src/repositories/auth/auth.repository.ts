@@ -1,9 +1,9 @@
+import { WEB_SESSION_HEADERS, WEB_SESSION_LOGOUT_PATH } from '@/constants/auth.constants';
 import { WEB_LOGIN_CLIENT } from '@/constants/client-surface.constants';
 import { apiClient } from '@/services/shared/api-client';
 import type {
   LoginRequest,
   LoginResponse,
-  RefreshResponse,
   RegisterRequest,
   RegisterResponse,
   ResendVerificationResponse,
@@ -18,12 +18,14 @@ import type {
 } from '@/types';
 
 export const authRepository = {
+  /** The reply carries an access token; the refresh token arrives as an HttpOnly cookie. */
   async login(data: LoginRequest): Promise<LoginResponse> {
-    const response = await apiClient.post<LoginResponse>('/auth/login', {
-      ...data,
+    const response = await apiClient.post<LoginResponse>(
+      '/auth/login',
       // Names the web app on the session, for presence and usage by app (analytics only).
-      clientKind: WEB_LOGIN_CLIENT,
-    });
+      { ...data, clientKind: WEB_LOGIN_CLIENT },
+      { headers: { ...WEB_SESSION_HEADERS }, withCredentials: true },
+    );
     return response.data;
   },
 
@@ -48,15 +50,12 @@ export const authRepository = {
     return response.data;
   },
 
-  async refresh(refreshToken: string): Promise<RefreshResponse> {
-    const response = await apiClient.post<RefreshResponse>('/auth/refresh', {
-      refreshToken,
-    });
-    return response.data;
-  },
-
+  /** Ends the session the cookie names, and clears the cookie. */
   async logout(): Promise<void> {
-    await apiClient.post('/auth/logout');
+    await apiClient.post(WEB_SESSION_LOGOUT_PATH, undefined, {
+      headers: { ...WEB_SESSION_HEADERS },
+      withCredentials: true,
+    });
   },
 
   async me(): Promise<UserProfile> {

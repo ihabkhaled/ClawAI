@@ -20,10 +20,12 @@ import { createEgressAddressRule, localNetworks } from './egress-target.utility'
  */
 export function startEgressGate(
   listen: EgressTarget = { host: EGRESS_GATE_LISTEN_HOST, port: EGRESS_GATE_PORT },
+  keepClientHostForAddress = false,
 ): Promise<EgressProxy> {
   const guard = new SourceUrlGuardService();
   return EgressProxy.start({
     listen,
+    keepClientHostForAddress,
     resolve: (host) => guard.resolveHost(host),
     isAllowed: createEgressAddressRule(localNetworks()),
     allowedPorts: EGRESS_WEB_PORTS,

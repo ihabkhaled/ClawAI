@@ -20,6 +20,7 @@ import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { withRunWorkspace } from '../utilities/surface-search-run.utility';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
+import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { MODE_HISTORY_MESSAGE_LIMIT } from '../constants/chat-context-gateway.constants';
 import { TokenLedgerContext } from '@claw/shared-types';
@@ -96,22 +97,25 @@ export class AnswerRepairManager {
       },
     });
 
-    void this.executeInBackground(
-      threadId,
-      originalContent,
-      dto.repairTypes,
-      userId,
-      selection,
-      dto.researchMode,
-      dto.researchProviderId,
-      userToken,
-      // The DTO DOES carry a message id: `repairMessageSchema.messageId` names
-      // the earlier message being repaired. It is forwarded so the bundle is
-      // the history AS IT WAS at that message — repairing turn 3 must not read
-      // turns 4 through 20, which is precisely what `windowAt` is for.
-      dto.messageId,
-      dto.fileIds,
-      await this.isModelWritten(dto, threadId),
+    const isModelWritten = await this.isModelWritten(dto, threadId);
+    void trackBackgroundRun(threadId, () =>
+      this.executeInBackground(
+        threadId,
+        originalContent,
+        dto.repairTypes,
+        userId,
+        selection,
+        dto.researchMode,
+        dto.researchProviderId,
+        userToken,
+        // The DTO DOES carry a message id: `repairMessageSchema.messageId` names
+        // the earlier message being repaired. It is forwarded so the bundle is
+        // the history AS IT WAS at that message — repairing turn 3 must not read
+        // turns 4 through 20, which is precisely what `windowAt` is for.
+        dto.messageId,
+        dto.fileIds,
+        isModelWritten,
+      ),
     );
 
     return { messageId: userMessage.id, threadId };

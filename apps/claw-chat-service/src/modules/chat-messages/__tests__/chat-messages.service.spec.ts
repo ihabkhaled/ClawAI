@@ -77,6 +77,7 @@ const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> =>
   findByThreadId: vi.fn(),
   searchByThreadId: vi.fn().mockResolvedValue([]),
   findRecentByThreadId: vi.fn(),
+  hasAnswerSince: vi.fn().mockResolvedValue(false),
   findAllByThreadIdAscending: vi.fn(),
   countByThreadId: vi.fn(),
   updateFeedback: vi.fn(),

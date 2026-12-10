@@ -63,3 +63,10 @@ export const EGRESS_GATE_PORT = 3128;
 export const EGRESS_GATE_MAX_CONNECTIONS = 256;
 /** How often the count of refused internal destinations is logged, when it grew. */
 export const EGRESS_GATE_REPORT_MS = 60_000;
+
+// The `scraper-egress` container (TD-047) also relays DNS: its sidecars sit on an internal network,
+// where Docker's resolver answers no public name.
+export const EGRESS_DNS_PORT = 53;
+export const EGRESS_DNS_TIMEOUT_MS = 5000;
+/** Questions (UDP) and connections (TCP) open at once; more are dropped and the client asks again. */
+export const EGRESS_DNS_MAX_IN_FLIGHT = 256;

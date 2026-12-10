@@ -10,11 +10,13 @@ import {
   CHAIN_RUN_ABORTED_MESSAGE,
   CHAIN_RUN_HEARTBEAT_MS,
   CHAIN_RUN_RESPONSE_WAIT_MS,
+  CHAIN_STEP_INTERRUPTED_MESSAGE,
 } from '../constants/chain-cadence.constants';
 import { ChainRepository } from '../repositories/chain.repository';
 import { classifyChainStepError, describeError } from '../utilities/chain-error-classifier.utility';
 import { resolveChainPayload } from '../utilities/chain-placeholder-resolver.utility';
 import type { WorkspaceAdapter } from '../../workspace/adapters/workspace-adapter.interface';
+import type { WriteActionResult } from '../../workspace/types/workspace.types';
 import type { ChainDsl, ChainRunView, ChainStep, ChainStepOutputs } from '../types/chain.types';
 import type { Prisma, WorkspaceProvider } from '../../../generated/prisma';
 import type { WorkspaceProvider as ProviderEnum } from '../../../common/enums/workspace-provider.enum';
@@ -120,6 +122,17 @@ export class ChainExecutorManager {
       Object.assign(outputs, {
         [step.id]: (priorAttempt.output as Record<string, unknown> | null) ?? {},
       });
+    }
+
+    // A step cut off mid-write may already have reached the provider: sending it again would do it twice.
+    const nextStepId = dsl.steps.at(resumeIndex)?.id;
+    const isInDoubt = run.steps.some(
+      (s) =>
+        s.stepId === nextStepId &&
+        (s.status === 'RUNNING' || s.error === CHAIN_STEP_INTERRUPTED_MESSAGE),
+    );
+    if (isInDoubt) {
+      throw this.notResumable('INTERRUPTED');
     }
 
     // Atomic: of two resumes sent together only one may replay the writes.
@@ -233,41 +246,48 @@ export class ChainExecutorManager {
       return fail(`unresolved placeholders: ${unresolved.join(', ')}`);
     }
 
-    const writer = await this.resolveWriter(userId, step);
+    // Nothing has been sent yet, so a failure here must stay resumable.
+    const writer = await this.resolveWriter(userId, step).catch((error: unknown) => {
+      this.logger.error(`run: runId=${runId} step could not start: ${describeError(error)}`);
+      return CHAIN_RUN_ABORTED_MESSAGE;
+    });
     if (typeof writer === 'string') {
       return fail(writer);
     }
     const { adapter, accessToken } = writer;
 
+    let result: WriteActionResult | undefined;
     try {
-      const result = await adapter.executeWriteAction?.(accessToken, step.actionType, payload);
-      if (!result?.success) {
-        const errorMessage = result?.errorMessage ?? 'adapter returned success=false';
-        await this.chainRepo.updateStep(stepRow.id, {
-          status: 'FAILED',
-          resolvedPayload: payload as Prisma.InputJsonValue,
-          error: errorMessage,
-          errorClass: classifyChainStepError(errorMessage),
-          finishedAt: new Date(),
-        });
-        return { ok: false, error: `step ${step.id}: ${errorMessage}` };
-      }
-      // The output object later steps can reference via placeholders.
-      const output: Record<string, unknown> = {
-        externalId: result.externalId ?? null,
-        url: result.url ?? null,
-        metadata: result.metadata ?? {},
-      };
-      await this.chainRepo.updateStep(stepRow.id, {
-        status: 'SUCCEEDED',
-        resolvedPayload: payload as Prisma.InputJsonValue,
-        output: output as Prisma.InputJsonValue,
-        finishedAt: new Date(),
-      });
-      return { ok: true, output };
+      result = await adapter.executeWriteAction?.(accessToken, step.actionType, payload);
     } catch (error) {
       return fail(describeError(error));
     }
+    // Outside the try: the write has been sent. If recording it fails, the step stays RUNNING, which
+    // resume() treats as in doubt, instead of FAILED, which it would send again.
+    if (!result?.success) {
+      const errorMessage = result?.errorMessage ?? 'adapter returned success=false';
+      await this.chainRepo.updateStep(stepRow.id, {
+        status: 'FAILED',
+        resolvedPayload: payload as Prisma.InputJsonValue,
+        error: errorMessage,
+        errorClass: classifyChainStepError(errorMessage),
+        finishedAt: new Date(),
+      });
+      return { ok: false, error: `step ${step.id}: ${errorMessage}` };
+    }
+    // The output object later steps can reference via placeholders.
+    const output: Record<string, unknown> = {
+      externalId: result.externalId ?? null,
+      url: result.url ?? null,
+      metadata: result.metadata ?? {},
+    };
+    await this.chainRepo.updateStep(stepRow.id, {
+      status: 'SUCCEEDED',
+      resolvedPayload: payload as Prisma.InputJsonValue,
+      output: output as Prisma.InputJsonValue,
+      finishedAt: new Date(),
+    });
+    return { ok: true, output };
   }
 
   // The adapter and token a step writes with, or the reason it may not write.

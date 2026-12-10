@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { openLocalStack, type CreatedUser, type LocalStack } from './helpers/local-stack';
+
 // Sidebar GPU/CPU pill (data-testid="sidebar-gpu-pill") is gated on the
 // ADMIN_SYSTEM_VIEW permission inside useGpuBadge(). This regression spec
 // proves the pill is visible for ADMIN and absent for a normal USER.
@@ -19,8 +21,19 @@ function requirePassword(value: string | undefined): string {
   return value;
 }
 const ADMIN_PASSWORD = requirePassword(process.env.ADMIN_PASSWORD);
-const USER_EMAIL = process.env.E2E_USER_EMAIL ?? 'ihab.khaled94@gmail.com';
-const USER_PASSWORD = process.env.E2E_USER_PASSWORD ?? 'Ehab1234';
+
+// A throw-away ordinary account: made for this run, removed after it.
+let stack: LocalStack;
+let member: CreatedUser;
+
+test.beforeAll(async () => {
+  stack = await openLocalStack();
+  member = await stack.createUser('gpupill');
+});
+
+test.afterAll(async () => {
+  console.log(`cleanup: ${await stack.dispose()}`);
+});
 
 async function login(page: Page, email: string, password: string): Promise<void> {
   await page.goto('/login');
@@ -52,7 +65,7 @@ test.describe('Sidebar GPU pill — admin-only visibility', () => {
 
     // 2. Logout, then login as a normal user — pill MUST be absent.
     await logoutViaUserMenu(page);
-    await login(page, USER_EMAIL, USER_PASSWORD);
+    await login(page, member.credentials.email, member.credentials.password);
 
     // Give the sidebar time to fully render before asserting absence.
     await page.waitForLoadState('networkidle');

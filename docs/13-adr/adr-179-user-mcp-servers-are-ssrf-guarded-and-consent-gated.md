@@ -58,5 +58,8 @@ Batch 3 lets a user point ClawAI at an MCP server they chose, and lets the model
 - Two replicas of the plugin service each keep their own in-flight call set and concurrency count, so the effective concurrency ceiling is the limit times the replica count. The per-minute rate, the breaker and the duplicate-call check read the database and are exact.
 - The audit row records only a hash of the arguments, so a user cannot be shown "what exactly did the plugin send" from history. That is deliberate: arguments can hold anything the user typed.
 - Admin approval of servers (the `PENDING_APPROVAL` queue behind the `requireApproval` setting), host allow and deny rules, OAuth2 PKCE and the interactive consent channel for chat are not in this batch. With `requireApproval` on, a new server waits in `PENDING_APPROVAL` and cannot run until the admin routes land.
+- Update 2026-12-10: OAuth2 PKCE is built (`modules/oauth`). An OAuth server is stored without discovery, with no tools,
+  in review; the token URL passes the same egress and host rules as the server URL; the callback needs both the
+  single-use state and a cookie set in the browser that started the sign-in.
 - `userServers.allowHttp` exists as a setting but nothing reads it: plain http is never allowed.
 - Deleting an account deletes the user's servers, their tools and their sealed credential in the same transaction as the installs and the audit rows.

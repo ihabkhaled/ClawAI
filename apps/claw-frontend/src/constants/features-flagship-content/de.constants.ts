@@ -251,7 +251,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Gestuftes Abrufen, das sich an die Regeln hält',
           paragraphs: [
             'Seiten werden vom günstigsten Weg aufwärts abgerufen: zuerst über die offizielle API einer Website, sofern es eine gibt, dann über eine einfache HTTP-Anfrage und erst dann über einen Headless-Browser, wenn eine Seite einen braucht — mit einem Reader-Dienst und Archiv-Snapshots als spätere Fallbacks. Ein Crawl kann bis zu zweihundert Seiten einer Website umfassen.',
-            'robots.txt wird bei jedem Abruf unter dem User-Agent ClawAI-ResearchBot beachtet, und eine gesperrte Seite wird nicht auf anderem Weg erneut versucht. Anmeldeschranken und rechtliche Sperren beenden den Abruf, Captchas werden nie gelöst, jede Weiterleitung wird gegen private Netzwerkadressen geprüft, und eine archivierte Kopie wird immer als solche gekennzeichnet.',
+            'Beim Suchen und Crawlen wird robots.txt unter dem User-Agent ClawAI-ResearchBot beachtet, und eine gesperrte Seite wird nicht auf anderem Weg erneut versucht. Ein einzelner Link, den Sie selbst einfügen, wird für Sie geöffnet, mit einer Geschwindigkeitsbegrenzung pro Website. Anmeldeschranken und rechtliche Sperren beenden den Abruf, Captchas werden nie gelöst, jede Weiterleitung wird gegen private Netzwerkadressen geprüft, und eine archivierte Kopie wird immer als solche gekennzeichnet.',
           ],
         },
         {
@@ -324,7 +324,7 @@ export const DE_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: 'Beachtet ClawAI robots.txt?',
           answer:
-            'Ja, bei jedem Abruf, unter dem User-Agent ClawAI-ResearchBot. Eine Seite, die robots.txt sperrt, wird übersprungen und nicht über eine andere Abrufmethode erneut versucht.',
+            'Ja, beim Suchen und Crawlen. Ein einzelner Link, den Sie selbst einfügen, wird für Sie geöffnet, mit einer Geschwindigkeitsbegrenzung pro Website.',
         },
         {
           question: 'Kann ich sehen, was die Recherche tatsächlich getan hat?',

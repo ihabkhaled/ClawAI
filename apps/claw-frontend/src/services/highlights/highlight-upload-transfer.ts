@@ -1,8 +1,8 @@
 import { HighlightUploadStatus, type HighlightUploadView } from '@claw/shared-types';
 
 import {
-  HIGHLIGHT_UPLOAD_CHUNK_RETRIES,
   HIGHLIGHT_UPLOAD_OFFLINE_WAIT_MS,
+  HIGHLIGHT_UPLOAD_OUTAGE_BUDGET_MS,
   HIGHLIGHT_UPLOAD_POLL_MS,
 } from '@/constants/highlight-upload.constants';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
@@ -15,35 +15,47 @@ import {
   throwIfUploadAborted,
 } from '@/utilities/chunked-upload.utility';
 import { highlightErrorCodeOf } from '@/utilities/highlight-format.utility';
-import { highlightUploadPollMax } from '@/utilities/highlight-upload.utility';
+import {
+  hasHighlightUploadTryLeft,
+  highlightUploadPollMax,
+} from '@/utilities/highlight-upload.utility';
 
 /** The network work of an upload: parts, the check's poll and the wait for a connection. */
 export const highlightUploadTransfer = {
-  /** One part, tried again (bounded, with backoff) unless the server refused it. */
-  async sendPart(
+  /**
+   * One request that is safe to repeat, tried again (bounded, with backoff) unless the server refused
+   * it. A restarting server is waited out for a few minutes.
+   */
+  async persist<T>(signal: AbortSignal, request: () => Promise<T>): Promise<T> {
+    const deadline = Date.now() + HIGHLIGHT_UPLOAD_OUTAGE_BUDGET_MS;
+    for (let attempt = 1; ; attempt += 1) {
+      throwIfUploadAborted(signal);
+      try {
+        return await request();
+      } catch (failure) {
+        throwIfUploadAborted(signal);
+        // A refusal by the server (wrong part, closed upload) will not change by asking again.
+        if (
+          highlightErrorCodeOf(failure) !== null ||
+          !hasHighlightUploadTryLeft(failure, attempt, deadline)
+        ) {
+          throw failure;
+        }
+        await sleep(computeBackoffMs(attempt));
+      }
+    }
+  },
+
+  /** One part. */
+  sendPart(
     transfer: HighlightUploadTransfer,
     index: number,
     bytes: Blob,
   ): Promise<HighlightUploadView> {
     const { uploadId, signal } = transfer;
-    let last: unknown;
-    for (let attempt = 1; attempt <= HIGHLIGHT_UPLOAD_CHUNK_RETRIES; attempt += 1) {
-      throwIfUploadAborted(signal);
-      try {
-        return await highlightRepository.sendUploadChunk(uploadId, index, bytes, signal);
-      } catch (failure) {
-        last = failure;
-        throwIfUploadAborted(signal);
-        // A refusal by the server (wrong part, closed upload) will not change by asking again.
-        if (highlightErrorCodeOf(failure) !== null) {
-          throw failure;
-        }
-        if (attempt < HIGHLIGHT_UPLOAD_CHUNK_RETRIES) {
-          await sleep(computeBackoffMs(attempt));
-        }
-      }
-    }
-    throw last;
+    return highlightUploadTransfer.persist(signal, () =>
+      highlightRepository.sendUploadChunk(uploadId, index, bytes, signal),
+    );
   },
 
   /**
@@ -101,7 +113,9 @@ export const highlightUploadTransfer = {
     const pollMax = highlightUploadPollMax(sizeBytes);
     for (let poll = 0; poll < pollMax; poll += 1) {
       throwIfUploadAborted(signal);
-      const view = await highlightRepository.getUpload(uploadId, signal);
+      const view = await highlightUploadTransfer.persist(signal, () =>
+        highlightRepository.getUpload(uploadId, signal),
+      );
       if (view.status !== HighlightUploadStatus.VALIDATING) {
         return view;
       }

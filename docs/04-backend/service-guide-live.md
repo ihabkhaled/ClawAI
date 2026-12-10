@@ -189,6 +189,35 @@ deploy runs `migrate deploy` then the seeder.
   digits, `-` and `_` (newer codes are ~20 characters with a dash; 2026-11-26). A share link to a LIVE that has ended
   resolves to TikTok and shows "can't be read right now", not "unsupported".
 
+## Waiting is free, and delivered usage is always collected (2026-12-10)
+
+**Waiting is free (owner decision).** A viewer is billed only while a worker holds the run (live lease) and delivered a
+result (a heard or silent chunk) in the last 20 s: `live_processing_runs.last_work_at` and `working_since`, written by
+`FencedRunWriter.recordWork`, cleared on every claim. A queued run, a download or safety scan in progress, a failed
+chunk and a restart waiting for a new worker bill nothing; no second before `working_since` is counted. Before this,
+`last_commit_at` was used, which moves on every lease renewal, so an `ACTIVE` run doing nothing was billed. Watched
+history (coverage) is unchanged. One-click summaries already bill processed video only.
+
+**Owed charges.** `live_owed_charges` holds every fixed-price charge that was delivered and not confirmed collected
+(Live blocks and Highlight fixed units). It is written in the same transaction as the ledger row and closed when auth
+confirms. `LiveOwedCollectorService` (roles `api`, `all`, every 60 s) retries open rows after 1, 2, 5, 15, 30 minutes,
+then hourly, for as long as it takes. A row is also written when the meter fails three times in a row (every pending
+second, never past the spending cap), when a session closes while the meter is down, and when it closes while the plan
+is unknown (priced later: free seconds of that month first, paid only if the viewer had approved paying).
+
+It never charges twice: it finalizes the stored hold again (auth settles a hold once); if auth says it is not open, it
+reads `internal/credit/job-debits` for that request id; a debit closes the row; only after two readings of "nothing
+debited" 10 minutes apart does it take a new hold. An unreadable answer changes nothing.
+
+Outcomes: `COLLECTED`, `WAIVED` (user not metered, or account deleted), `NOTHING_DUE`. A user without enough credit
+stays owed and is asked again every 6 hours. Open charges:
+`SELECT charge_key, user_id, attempts, next_attempt_at FROM live_owed_charges WHERE settled_at IS NULL;`
+
+Not covered: token-priced calls (Highlight picked models and Enhance), whose holds chat-service settles. Usage lost
+before this release is not billed retroactively.
+
+Migration `20261210000000_live_work_marks` is additive and runs before the new live-service. No auth-service change.
+
 ## Enhance billing (2026-11-29)
 
 Enhance is a per-token model call on the user's own wallet: chat `internal/chat/generate` under
@@ -476,6 +505,11 @@ Live history rows (`GET /live/history`) carry `summary` (boolean) and `mediaStar
 milliseconds for a one-click summary, else null; the same origin the export uses), so the history dialog shows video
 offsets such as 4:05 instead of clock times (2026-11-29, `history-view.utility.ts`).
 
+**The owner's job search** (`GET /highlights/jobs?search=`, `highlight-job-search.utility.ts`, 2026-12-11) is an OR of:
+the title; the platform name, for links only (an upload stores the placeholder platform `DISCORD`); the status, in
+English or any of the app's other 12 languages (`HIGHLIGHT_JOB_STATUS_SEARCH_WORDS`; a drift spec reads the frontend
+dictionaries); and a word for "uploaded file" (`sourceKind = UPLOAD`). A part of a word matches.
+
 ### Engine and stream
 
 - A job has one lease holder: 60 s lease, 10 s heartbeat, 5 s reconcile. A claim and every release bump the job's
@@ -540,8 +574,8 @@ and nothing is charged). Migration `20261201200000_highlight_unusable_reply_mone
 | `chat charged before live could judge the reply` (ERROR)  | chat-service is older than live. Deploy chat                                                      |
 
 **Operating it.** `finalize not confirmed reservationId=…` (ERROR) means a unit is in the ledger but auth did not confirm
-the charge: compare it with auth's usage row; if the hold was reclaimed, nothing was collected. Never re-charge by hand
-under the same key. `recovered an abandoned spend reservation` (WARN) is normal after a worker crash or deploy. Refunds
+the charge. It stays in `live_owed_charges` and the collector takes the money once, also after auth reclaimed the hold.
+Never re-charge by hand under the same key. `recovered an abandoned spend reservation` (WARN) is normal after a worker crash or deploy. Refunds
 in v1 are an admin credit grant; there is no automatic refund.
 
 #### A pick that cannot answer is replaced ([ADR-255](../13-adr/adr-255-a-failed-judge-is-replaced-not-failed.md), 2026-12-02)
@@ -796,12 +830,27 @@ the same canary was reached without the proxy. The test server was readable only
 extractor and allowed one loopback address; production does neither.
 
 Not covered by the in-process guard: a compromised yt-dlp, ffmpeg or node process can open its own socket. The
-production worker's networks give that socket no route ("Worker isolation"); `live-service` and development have no
-such boundary. node runs the YouTube solver with `--permission`, which refused a socket in the container but is not a
+production worker's networks give that socket no route ("Worker isolation"), and since 2026-12-10 `live-service`'s
+yt-dlp runs in a container that has none either ("Video downloader" below). node runs the YouTube solver with `--permission`, which refused a socket in the container but is not a
 security boundary; a public address of this same server is reachable on the web ports.
+
+#### Video downloader (2026-12-10)
+
+Before: `live-service` ran yt-dlp (Highlight probe, Live server pull and recorded videos, chat link reads) in its own
+container, next to the whole `.env` (JWT secret, encryption key, inter-service token, database URLs), the shared TLS
+private key, the clips and uploads volumes, and a network that reaches every datastore. A scrubbed child environment
+does not stop code execution in yt-dlp: it runs as the same user and can read the parent's environment and files.
+
+Now yt-dlp runs in `video-downloader`: same image, `node dist/ytdlp-runner.main.js`, no `env_file`, no certificate, no
+data volume (scratch only), read-only root in production, no capabilities. Its one network (`claw-downloader-link`) is
+internal and holds only it and `live-service`. For each run `live-service` posts the arguments (`POST /run`, port
+8099), opens the usual egress proxy on that network, and gets back the exit code, output and files into its own
+temporary folder. The Highlight worker is unchanged (it was already isolated). If the downloader is down, link reads
+fail; there is no fallback.
 
 | Symptom (log)                                                                  | Meaning and fix                                                                         |
 | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Every link read fails, `PROCESS_SPAWN_FAILED`                                  | `video-downloader` is down: `docker ps -a --filter name=claw-video-downloader`          |
 | `NO_PROXY would let a download tool bypass the egress guard; unset it` (ERROR) | A code defect: `NO_PROXY` is back in the child environment allow-list. Restore the list |
 | `egress guard refused N internal destination(s)` (WARN)                        | A link led inside our network; the connection was refused                               |
 | `probe of <host>/… failed: HIGHLIGHT_SOURCE_*` (WARN)                          | The code is the cause; yt-dlp's text is never logged                                    |
@@ -855,12 +904,12 @@ the link path is best effort. What the link check does, all of it in `highlights
   line says `will be asked again in N ms (retry 1)`. Never the link, the id or yt-dlp's text.
 - **Metrics:** live-service has no metrics module (no prom-client), so there is no counter yet. The category in the log
   line is the signal until one exists.
-- **yt-dlp pin.** Both Dockerfiles pin `YTDLP_VERSION` and `YTDLP_SHA256` together. On 2026-12-02 the pin is
-  2026.10.26, the newest release at least two weeks old (rule 70: only up). 2026.11.23 (published 2026-11-23, sha256
-  `249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d`, verified against the project's
-  `SHA2-256SUMS` and in a `node:26-bookworm-slim` container, `yt-dlp --version` printed 2026.11.23) becomes eligible on
-  2026-12-07 under the two-week rule (rule 70's own minimum is three days). To bump: change both ARGs in `Dockerfile`
-  and `Dockerfile.dev`, rebuild `live-service` and `highlight-worker` (one image), and re-run the real-yt-dlp checks.
+- **yt-dlp pin.** Both Dockerfiles pin `YTDLP_VERSION` and `YTDLP_SHA256` together. Since 2026-12-10 the pin is
+  2026.12.06 (sha256 `babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046`, checked against the
+  release's `SHA2-256SUMS`, whose signature verified with the project's `public.key`). It was four days old: above
+  rule 70's three-day minimum. The version only moves up. To bump: change both ARGs in `Dockerfile` and
+  `Dockerfile.dev`, rebuild `live-service`, `highlight-worker` and `video-downloader` (one image), and re-run
+  `node scripts/qa/egress-isolation-proof.mjs`, which downloads a real video.
 - **Live shares only the binary.** Live's server pull and recorded-video probe go through `YtdlpRunnerService`, not the
   Highlight runner: they keep their own rules (a 60 s in-process cache and one shared lookup for server pull, one more
   read after 2 s, the `android_vr` client fallbacks) and get the new retry and cache only if someone ports them.
@@ -1367,8 +1416,8 @@ the kill switch still answers 503 `LIVE_DISABLED`.
 **Bug fixed.** A failed plan lookup used to price a block under the policy's default plan (0 free seconds), so an auth
 outage turned a Free user's included minutes into "credits required". The plan now comes from the same cached answer
 (at most a minute old, or the last good one for 5 minutes); an unknown plan settles nothing (`DEFERRED`, the seconds
-stay pending) and `GET /live/usage` answers 503. Known limit: seconds still pending when a session closes during an
-outage longer than 5 minutes are never billed (the user keeps them).
+stay pending) and `GET /live/usage` answers 503. Seconds still pending when such a session closes become an owed
+charge, priced once the plan can be read ("Waiting is free, and delivered usage is always collected").
 
 **Per-plan Live limits** (policy plan rows, both optional): `recordedVideoMaxSeconds` (0 to 43,200; 0 = no recorded
 videos) and `maxConcurrentSessions` (1 to 100). Absent means the platform-wide `recordedVideoMaxSeconds` and

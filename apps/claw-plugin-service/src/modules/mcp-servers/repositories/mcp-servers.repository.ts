@@ -69,6 +69,7 @@ export class McpServersRepository {
           status: input.status,
           serverInfo: input.serverInfo === null ? undefined : toJsonValue(input.serverInfo),
           toolsHash: input.toolsHash,
+          oauthConfig: input.oauthConfig === undefined ? undefined : toJsonValue(input.oauthConfig),
           lastCheckedAt: new Date(),
           tools: {
             create: input.tools.map((tool) => ({

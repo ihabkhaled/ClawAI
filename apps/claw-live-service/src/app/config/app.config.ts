@@ -6,6 +6,7 @@ import {
   highlightWorkerDatabaseUrl,
   highlightWorkerDatabaseUrlProblem,
 } from '../../common/utilities/highlight-worker-db.utility';
+import type { YtdlpRemoteTarget } from '../../modules/sources/types/ytdlp-runner.types';
 import { parseEgressUpstream } from '../../modules/sources/utilities/egress-upstream.utility';
 
 const booleanFlag = z
@@ -75,6 +76,13 @@ const appConfigObjectSchema = z.object({
   /** Where the highlight worker reaches the gateway of the API role. */
   LIVE_SERVICE_URL: z.preprocess(blankAsUnset, z.string().url().optional()),
   LIVE_ALLOW_HTTP_SOURCES: booleanFlag,
+  /**
+   * The `video-downloader` container: yt-dlp runs there, away from this container's secrets. Both
+   * compose files set the pair; unset, yt-dlp runs here. PROXY_HOST is this container's name on the
+   * network the two share (where the downloader finds its egress proxy).
+   */
+  YTDLP_RUNNER_URL: z.preprocess(blankAsUnset, z.string().url().optional()),
+  YTDLP_RUNNER_PROXY_HOST: z.preprocess(blankAsUnset, z.string().optional()),
   LIVE_WORKER_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
   /** Twitch's public web-player client id (server pull, ADR-221 batch 3); empty turns Twitch pull off. */
   LIVE_TWITCH_CLIENT_ID: z.string().trim().default(''),
@@ -96,6 +104,13 @@ const appConfigObjectSchema = z.object({
 });
 
 const appConfigSchema = appConfigObjectSchema.superRefine((config, ctx) => {
+  if (config.YTDLP_RUNNER_URL !== undefined && config.YTDLP_RUNNER_PROXY_HOST === undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['YTDLP_RUNNER_PROXY_HOST'],
+      message: 'YTDLP_RUNNER_PROXY_HOST is required when YTDLP_RUNNER_URL is set',
+    });
+  }
   if (config.JWT_SECRET === undefined) {
     ctx.addIssue({
       code: 'custom',
@@ -203,6 +218,9 @@ function workerConfig(parsed: z.output<typeof workerConfigSchema>): AppConfigTyp
     INTER_SERVICE_AUTH_TOKEN: '',
     JWT_SECRET: undefined,
     ENCRYPTION_KEY: undefined,
+    // The worker is isolated itself: its yt-dlp runs in its own container.
+    YTDLP_RUNNER_URL: undefined,
+    YTDLP_RUNNER_PROXY_HOST: undefined,
     // The worker never reads the development switch: it always scans.
     HIGHLIGHT_UPLOAD_SCAN_DEV_SKIP: false,
     CORS_ORIGINS: undefined,
@@ -222,6 +240,16 @@ export class AppConfig {
 
   static get(): AppConfigType {
     return cachedConfig ?? AppConfig.validate();
+  }
+
+  /**
+   * The video downloader, or undefined (yt-dlp then runs here). Read on its own, so a module that
+   * runs yt-dlp can be built without the whole environment; the schema above judges the values at boot.
+   */
+  static ytdlpRemote(): YtdlpRemoteTarget | undefined {
+    const url = process.env['YTDLP_RUNNER_URL']?.trim() ?? '';
+    const proxyHost = process.env['YTDLP_RUNNER_PROXY_HOST']?.trim() ?? '';
+    return url === '' || proxyHost === '' ? undefined : { url, proxyHost };
   }
 
   /** The close-token key. Throws in a role that has none (only `highlight-worker`, which never signs one). */

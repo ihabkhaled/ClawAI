@@ -118,6 +118,26 @@ describe('middleware X-Robots-Tag enforcement', () => {
     }
   });
 
+  // Every in-app `router.push` and `<Link>` names a path without a language. Sending those to
+  // English turned a new chat started in Arabic into an English, left-to-right page.
+  it('sends a path without a language to the language of the last page the reader opened', () => {
+    const response = middleware(buildRequest('/chat/abc?tab=files', { cookie: 'claw-locale=ar' }));
+
+    // Temporary: a browser keeps a permanent redirect and would ignore a later language change.
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toBe('https://claw.example/ar/chat/abc?tab=files');
+  });
+
+  it.each(['', 'claw-locale=xx', 'claw-locale=../evil'])(
+    'falls back to English without a usable language choice (%s)',
+    (cookie) => {
+      const response = middleware(buildRequest('/chat/abc', { cookie }));
+
+      expect(response.status).toBe(307);
+      expect(response.headers.get('location')).toBe('https://claw.example/en/chat/abc');
+    },
+  );
+
   it('canonicalizes supported uppercase locale segments', () => {
     const response = middleware(buildRequest('/JA/contact'));
 

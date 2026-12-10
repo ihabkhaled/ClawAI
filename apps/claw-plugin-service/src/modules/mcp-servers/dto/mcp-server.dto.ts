@@ -5,6 +5,7 @@ import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import { AUTH_HEADER_PATTERN, TOOL_NAME_PATTERN } from '../../catalog/constants/catalog.constants';
 import { containsHostileText } from '../../catalog/utilities/contains-hostile-text.utility';
 import { EGRESS_URL_MAX_LENGTH } from '../../egress/constants/egress.constants';
+import { oauthClientConfigSchema } from '../../oauth/schemas/oauth-client-config.schema';
 import {
   MCP_SERVER_NAME_MAX,
   SERVER_CREDENTIAL_VALUE_MAX,
@@ -34,12 +35,28 @@ export const registerServerBodySchema = z
   .strictObject({
     name: serverName,
     url: z.string().max(EGRESS_URL_MAX_LENGTH),
-    authKind: z.enum([AuthKind.NONE, AuthKind.API_KEY, AuthKind.BEARER_TOKEN]),
+    authKind: z.enum([
+      AuthKind.NONE,
+      AuthKind.API_KEY,
+      AuthKind.BEARER_TOKEN,
+      AuthKind.OAUTH2_PKCE,
+    ]),
     credential: credentialInput.optional(),
+    /** The public (PKCE) client the user registered with the server's sign-in provider. */
+    oauth: oauthClientConfigSchema.optional(),
   })
-  .refine((body) => (body.authKind === AuthKind.NONE) === (body.credential === undefined), {
-    message: 'credential is required with API_KEY or BEARER_TOKEN, and not allowed with NONE',
-    path: ['credential'],
+  .refine(
+    (body) =>
+      (body.authKind === AuthKind.API_KEY || body.authKind === AuthKind.BEARER_TOKEN) ===
+      (body.credential !== undefined),
+    {
+      message: 'credential is required with API_KEY or BEARER_TOKEN, and not allowed otherwise',
+      path: ['credential'],
+    },
+  )
+  .refine((body) => (body.authKind === AuthKind.OAUTH2_PKCE) === (body.oauth !== undefined), {
+    message: 'oauth is required with OAUTH2_PKCE, and not allowed otherwise',
+    path: ['oauth'],
   });
 
 const toolPatch = z.strictObject({

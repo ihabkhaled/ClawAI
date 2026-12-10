@@ -112,7 +112,8 @@ export class ProcessingRunRepository {
   /**
    * Atomically claims one run whose lease expired (or never existed): bumps its
    * generation (the fencing token) and takes the lease. SKIP LOCKED lets replicas
-   * claim concurrently without blocking each other.
+   * claim concurrently without blocking each other. The work marks are cleared:
+   * until the new worker delivers a result, the run's viewers are not billed.
    */
   async claimNext(owner: string): Promise<ClaimedRunRow | null> {
     const rows = await this.prisma.$queryRaw<ClaimedRunRow[]>`
@@ -120,6 +121,8 @@ export class ProcessingRunRepository {
          SET generation = generation + 1,
              lease_owner = ${owner},
              lease_expires_at = now() + make_interval(secs => ${RUN_LEASE_SECONDS}),
+             last_work_at = NULL,
+             working_since = NULL,
              updated_at = now()
        WHERE id = (
          SELECT id FROM live_processing_runs

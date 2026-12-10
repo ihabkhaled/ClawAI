@@ -71,6 +71,7 @@ describe('withFixedCharge: a replay after finalize or release cannot double char
     expect(harness.db.charges.rows).toHaveLength(1);
     expect(charged()).toBe(120_000n);
     expect(openRows()).toBe(0);
+    expect(harness.db.owed.rows).toMatchObject([{ outcome: 'COLLECTED' }]);
   });
 
   it('replay after FINALIZE: the work runs again, no hold, no charge', async () => {
@@ -106,12 +107,17 @@ describe('withFixedCharge: a replay after finalize or release cannot double char
     harness.auth.failFinalize = 99;
     await harness.billing.withFixedCharge(analysisCharge(), async () => 'lost finalize');
     expect(harness.auth.openHolds()).toHaveLength(1);
+    // Delivered and not collected: it stays owed, so it is collected even with no replay.
+    expect(harness.db.owed.rows).toMatchObject([
+      { chargeKey: 'hl:job1:analysis:0-600', microUsd: 120_000n, settledAt: null },
+    ]);
     harness.auth.failFinalize = 0;
 
     await harness.billing.withFixedCharge(analysisCharge(), async () => 'replay');
     expect(harness.auth.holds).toHaveLength(1);
     expect(harness.auth.paidMicroUsd()).toBe(120_000);
     expect(charged()).toBe(120_000n);
+    expect(harness.db.owed.rows).toMatchObject([{ outcome: 'COLLECTED' }]);
   });
 
   it('retries a finalize that got no answer, and settles once', async () => {

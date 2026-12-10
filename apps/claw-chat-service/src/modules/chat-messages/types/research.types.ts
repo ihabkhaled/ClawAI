@@ -122,6 +122,11 @@ export type ResearchRequest = {
    * the only media research-service may transcribe (ADR-251). Never filled from model output.
    */
   userMediaUrls?: string[];
+  /**
+   * Links the USER typed (`userTypedLinkUrls` of the user's own message): read even when robots.txt
+   * disallows bots, under a per-site speed limit (ADR-121 addendum 5). Never filled from model output.
+   */
+  userLinkUrls?: string[];
   /** Overrides the workflow's default HTTP timeout; set only by the research gateway. */
   timeoutMs?: number;
   // ── Research engine B1/B2 (2026-11-27): all optional and additive; sent only when set (`runResearch`). ──

@@ -159,9 +159,11 @@ describe('McpEndpointManager', () => {
     };
     const crypto = { open: vi.fn().mockReturnValue('the-key') };
 
-    const endpoint = await new McpEndpointManager(secrets as never, crypto as never).forServer(
-      server,
-    );
+    const endpoint = await new McpEndpointManager(
+      secrets as never,
+      crypto as never,
+      {} as never,
+    ).forServer(server);
 
     expect(secrets.findSealed).toHaveBeenCalledWith('u1', 'srv');
     expect(crypto.open).toHaveBeenCalledWith('sealed', 'u1', 'srv');
@@ -174,6 +176,7 @@ describe('McpEndpointManager', () => {
     const endpoint = await new McpEndpointManager(
       secrets as never,
       { open: vi.fn() } as never,
+      {} as never,
     ).forServer({
       ...server,
       authKind: AuthKind.NONE,
@@ -187,6 +190,7 @@ describe('McpEndpointManager', () => {
     const missing = new McpEndpointManager(
       { findSealed: vi.fn().mockResolvedValue(null) } as never,
       {} as never,
+      {} as never,
     );
     const unreadable = new McpEndpointManager(
       {
@@ -195,10 +199,36 @@ describe('McpEndpointManager', () => {
           .mockResolvedValue({ kind: AuthKind.API_KEY, headerName: 'X-API-Key', ciphertext: 'x' }),
       } as never,
       { open: vi.fn().mockReturnValue(null) } as never,
+      {} as never,
     );
 
     expect(await missing.forServer(server)).toBeNull();
     expect(await unreadable.forServer(server)).toBeNull();
+  });
+
+  it('sends the OAuth access token of this owner and server as a bearer token', async () => {
+    const secrets = { findSealed: vi.fn() };
+    const oauth = { accessToken: vi.fn().mockResolvedValue('fresh-token') };
+
+    const endpoint = await new McpEndpointManager(
+      secrets as never,
+      {} as never,
+      oauth as never,
+    ).forServer({ ...server, authKind: AuthKind.OAUTH2_PKCE });
+
+    expect(oauth.accessToken).toHaveBeenCalledWith({ kind: 'SERVER', userId: 'u1', id: 'srv' });
+    expect(endpoint).toEqual({
+      url: server.url,
+      headers: { Authorization: 'Bearer fresh-token' },
+    });
+    expect(secrets.findSealed).not.toHaveBeenCalled();
+  });
+
+  it('has no endpoint for an OAuth server nobody signed in to', async () => {
+    const oauth = { accessToken: vi.fn().mockResolvedValue(null) };
+    const manager = new McpEndpointManager({} as never, {} as never, oauth as never);
+
+    expect(await manager.forServer({ ...server, authKind: AuthKind.OAUTH2_PKCE })).toBeNull();
   });
 });
 

@@ -11,7 +11,6 @@ function setAuth(user: UserProfile): void {
     useAuthStore.setState({
       isAuthenticated: true,
       accessToken: 'a',
-      refreshToken: 'r',
       user,
     });
   });

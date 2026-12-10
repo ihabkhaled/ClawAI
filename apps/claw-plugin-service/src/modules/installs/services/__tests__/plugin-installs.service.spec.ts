@@ -29,13 +29,15 @@ function buildService(cap: number | null = 5) {
     remove: vi.fn().mockResolvedValue(true),
   };
   const planGate = { resolveInstallCap: vi.fn().mockResolvedValue(cap) };
+  const events = { publish: vi.fn().mockResolvedValue(undefined) };
   const service = new PluginInstallsService(
     repository as never,
     planGate as never,
     new InstallSettingsManager(),
     new InstallPresenterManager(),
+    events as never,
   );
-  return { service, repository, planGate };
+  return { service, repository, planGate, events };
 }
 
 async function failureOf(work: Promise<unknown>): Promise<unknown> {
@@ -267,7 +269,8 @@ describe('PluginInstallsService', () => {
         });
       }
       expect(repository.findOwned).toHaveBeenCalledWith(INSTALL_ID, 'intruder');
-      expect(repository.remove).toHaveBeenCalledWith(INSTALL_ID, 'intruder');
+      // The owner-scoped read refuses before anything is deleted.
+      expect(repository.remove).not.toHaveBeenCalled();
     });
   });
 
@@ -348,5 +351,40 @@ describe('PluginInstallsService', () => {
       await expect(service.remove(OWNER_ID, INSTALL_ID)).resolves.toBeUndefined();
       expect(repository.remove).toHaveBeenCalledWith(INSTALL_ID, OWNER_ID);
     });
+  });
+});
+
+describe('PluginInstallsService events', () => {
+  it('announces plugin.installed with ids and the pinned version', async () => {
+    const { service, events } = buildService();
+
+    await service.install(OWNER_ID, { slug: 'weather' }, undefined);
+
+    expect(events.publish).toHaveBeenCalledWith('plugin.installed', {
+      userId: OWNER_ID,
+      installId: INSTALL_ID,
+      pluginSlug: 'weather',
+      version: '1.0.0',
+    });
+  });
+
+  it('announces plugin.uninstalled', async () => {
+    const { service, events } = buildService();
+
+    await service.remove(OWNER_ID, INSTALL_ID);
+
+    expect(events.publish).toHaveBeenCalledWith('plugin.uninstalled', {
+      userId: OWNER_ID,
+      installId: INSTALL_ID,
+      pluginSlug: 'weather',
+    });
+  });
+
+  it('announces nothing when nothing was removed', async () => {
+    const { service, repository, events } = buildService();
+    repository.remove.mockResolvedValue(false);
+
+    await expect(service.remove(OWNER_ID, INSTALL_ID)).rejects.toThrow(NotFoundException);
+    expect(events.publish).not.toHaveBeenCalled();
   });
 });

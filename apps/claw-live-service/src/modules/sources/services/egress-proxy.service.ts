@@ -1,3 +1,5 @@
+import { lookup } from 'node:dns/promises';
+
 import { Inject, Injectable, Logger, type OnModuleDestroy, Optional } from '@nestjs/common';
 
 import { childEnvironment } from '../../../common/utilities/process.utility';
@@ -11,8 +13,10 @@ import {
   EGRESS_UPSTREAM,
   EGRESS_WEB_PORTS,
 } from '../constants/egress.constants';
+import { YTDLP_REMOTE_TARGET } from '../constants/ytdlp-runner.constants';
 import { EgressRefusal } from '../enums/egress-refusal.enum';
 import type { EgressProxySession, EgressRunOptions, EgressTarget } from '../types/egress.types';
+import type { YtdlpRemoteTarget } from '../types/ytdlp-runner.types';
 import { createEgressAddressRule, localNetworks } from '../utilities/egress-target.utility';
 import { SourceUrlGuardService } from './source-url-guard.service';
 
@@ -22,7 +26,9 @@ import { SourceUrlGuardService } from './source-url-guard.service';
  * is no direct fallback: when the proxy cannot start, or the child environment would let a tool go
  * around it, the tool does not run. In the highlight worker every proxy chains to the
  * `highlight-egress` container (EGRESS_UPSTREAM): that is the boundary a compromised child cannot
- * step around, because the worker's networks have no route out.
+ * step around, because the worker's networks have no route out. In the API container yt-dlp runs in
+ * the `video-downloader` container (YTDLP_REMOTE_TARGET), so its proxy listens on the network the two
+ * share instead of on loopback.
  */
 @Injectable()
 export class EgressProxyService implements OnModuleDestroy {
@@ -35,7 +41,15 @@ export class EgressProxyService implements OnModuleDestroy {
     @Optional()
     @Inject(EGRESS_UPSTREAM)
     private readonly upstream?: EgressTarget,
+    @Optional()
+    @Inject(YTDLP_REMOTE_TARGET)
+    private readonly remote?: YtdlpRemoteTarget,
   ) {}
+
+  /** Where yt-dlp runs; undefined means in this container. */
+  get ytdlpRemote(): YtdlpRemoteTarget | undefined {
+    return this.remote;
+  }
 
   /** The proxy URL of Live's yt-dlp runs. */
   async liveProxyUrl(): Promise<string> {
@@ -83,11 +97,12 @@ export class EgressProxyService implements OnModuleDestroy {
     throw new Error('EGRESS_BYPASS_ENVIRONMENT');
   }
 
-  private start(
+  private async start(
     allowedPorts: ReadonlySet<number>,
     options: EgressRunOptions,
   ): Promise<EgressProxy> {
     return EgressProxy.start({
+      listen: await this.listenAddress(),
       upstream: this.upstream,
       resolve: (host) => this.guard.resolveHost(host),
       // Read per proxy: a container can be attached to a network while it runs.
@@ -99,5 +114,12 @@ export class EgressProxyService implements OnModuleDestroy {
       idleTimeoutMs: EGRESS_IDLE_TIMEOUT_MS,
       maxConnections: EGRESS_MAX_CONNECTIONS,
     });
+  }
+
+  /** This container's address on the downloader's network; undefined keeps the loopback default. */
+  private async listenAddress(): Promise<EgressTarget | undefined> {
+    if (this.remote === undefined) return undefined;
+    const { address } = await lookup(this.remote.proxyHost, { family: 4 });
+    return { host: address, port: 0 };
   }
 }

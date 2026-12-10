@@ -10,3 +10,8 @@ export const CHAIN_RUN_RESPONSE_WAIT_MS = 20_000;
 export const CHAIN_RUN_HEARTBEAT_MS = 60_000;
 // Stored on a run whose own bookkeeping failed. Fixed text: the cause goes to the log, not to the user.
 export const CHAIN_RUN_ABORTED_MESSAGE = 'chain run stopped unexpectedly';
+// Stored on a run the orphan sweep closes: its process is gone (restart, redeploy, crash).
+export const CHAIN_RUN_INTERRUPTED_MESSAGE = 'chain run was interrupted by a service restart';
+// Stored on the step that run was in. resume() reads it back: such a step is never sent again.
+export const CHAIN_STEP_INTERRUPTED_MESSAGE =
+  'interrupted while running. It may already have taken effect, so it is not repeated. Check the app, then start a new run.';

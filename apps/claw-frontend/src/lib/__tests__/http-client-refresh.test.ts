@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { httpClient } from '@/lib/http-client';
 import type * as UtilitiesModule from '@/utilities';
 
-const { clearAuthStorageMock, getRefreshTokenMock } = vi.hoisted(() => ({
+const { clearAuthStorageMock, refreshSessionMock, ensureAccessTokenMock } = vi.hoisted(() => ({
   clearAuthStorageMock: vi.fn(),
-  getRefreshTokenMock: vi.fn((): string | null => null),
+  refreshSessionMock: vi.fn<(stale: string | null) => Promise<string | null>>(),
+  ensureAccessTokenMock: vi.fn<() => Promise<string | null>>(),
 }));
 
 vi.mock('@/utilities', async (importOriginal) => {
@@ -14,11 +15,15 @@ vi.mock('@/utilities', async (importOriginal) => {
   return {
     ...actual,
     getAccessToken: () => 'expired-token',
-    getRefreshToken: getRefreshTokenMock,
-    setTokens: vi.fn(),
     clearAuthStorage: clearAuthStorageMock,
   };
 });
+
+vi.mock('@/lib/session-refresh', () => ({
+  bearerTokenOf: () => 'expired-token',
+  refreshSession: refreshSessionMock,
+  ensureAccessToken: ensureAccessTokenMock,
+}));
 
 /**
  * The interceptor itself, not the list it consults.
@@ -56,9 +61,9 @@ async function handle401(url: string): Promise<void> {
 describe('http client 401 handling', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // No refresh token, so entering the flow clears storage and redirects —
+    // The refresh is refused, so entering the flow clears storage and redirects —
     // which makes "did it enter the flow?" observable.
-    getRefreshTokenMock.mockReturnValue(null);
+    refreshSessionMock.mockResolvedValue(null);
   });
 
   it('does not end the session when a telemetry batch write 401s', async () => {
@@ -72,6 +77,16 @@ describe('http client 401 handling', () => {
 
     expect(clearAuthStorageMock).toHaveBeenCalled();
   });
+
+  it.each(['/auth/web-session/logout', '/auth/web-session/refresh', '/auth/login'])(
+    'never refreshes for %s',
+    async (url) => {
+      await handle401(url);
+
+      expect(refreshSessionMock).not.toHaveBeenCalled();
+      expect(clearAuthStorageMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('still refreshes for the admin log-reading routes', async () => {
     // They share the telemetry prefix but are authenticated admin reads.
@@ -126,4 +141,51 @@ describe('http client 401 handling', () => {
       expect(hrefSetter).toHaveBeenCalledWith('/ar/login');
     });
   });
+});
+
+describe('http client request token', () => {
+  type RequestHandler = (config: InternalAxiosRequestConfig) => Promise<InternalAxiosRequestConfig>;
+
+  async function prepare(url: string): Promise<InternalAxiosRequestConfig> {
+    const handlers = (
+      httpClient.interceptors.request as unknown as {
+        handlers: Array<{ fulfilled: RequestHandler }>;
+      }
+    ).handlers;
+    const onRequest = handlers[0]?.fulfilled;
+    if (onRequest === undefined) {
+      throw new Error('no request interceptor registered');
+    }
+    return onRequest({ url, headers: {} } as unknown as InternalAxiosRequestConfig);
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('waits for the token to be restored before sending a request', async () => {
+    ensureAccessTokenMock.mockResolvedValue('restored');
+
+    const config = await prepare('/chat-threads');
+
+    expect(config.headers.Authorization).toBe('Bearer restored');
+  });
+
+  it('sends a visitor request without a token', async () => {
+    ensureAccessTokenMock.mockResolvedValue(null);
+
+    const config = await prepare('/plans');
+
+    expect(config.headers.Authorization).toBeUndefined();
+  });
+
+  // The sign-in and sign-out calls hold the session lock a restore would wait for.
+  it.each(['/auth/login', '/auth/web-session/logout'])(
+    'never restores first for %s',
+    async (url) => {
+      await prepare(url);
+
+      expect(ensureAccessTokenMock).not.toHaveBeenCalled();
+    },
+  );
 });

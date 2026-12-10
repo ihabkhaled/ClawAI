@@ -21,6 +21,8 @@ export const PLATFORM_CONTENT_MAX_BODY_BYTES = 1024 * 1024;
 export const PLATFORM_CONTENT_DEFAULT_TIMEOUT_MS = 15_000;
 export const PLATFORM_CONTENT_MIN_TIMEOUT_MS = 1_000;
 export const PLATFORM_CONTENT_MAX_TIMEOUT_MS = 30_000;
+/** Part of a read's budget the live read leaves for the web-archive fallback. */
+export const PLATFORM_CONTENT_ARCHIVE_SHARE = 0.4;
 /** Longest the scan of one body is waited for (file-service's own ClamAV deadline is 90 s; bodies here are small). */
 export const PLATFORM_CONTENT_SCAN_TIMEOUT_MS = 30_000;
 export const PLATFORM_CONTENT_SCAN_PATH = '/api/v1/internal/files/scan';

@@ -64,16 +64,25 @@ export class LivePaidBlockManager {
     return { held: true, hold };
   }
 
-  /** Settles the hold at the delivered seconds' price. Never throws (PaygMeter swallows). */
-  async finalize(block: LiveBlock, hold: PaygHold, pricePerMinuteMicroUsd: number): Promise<void> {
-    await this.payg.finalize(
+  /**
+   * Settles the hold at the delivered seconds' price. Never throws (PaygMeter swallows). False when
+   * auth did not confirm it: the block then stays in the owed charges.
+   */
+  async finalize(
+    block: LiveBlock,
+    hold: PaygHold,
+    pricePerMinuteMicroUsd: number,
+  ): Promise<boolean> {
+    const outcome = await this.payg.finalize(
       hold,
       { promptTokens: 0, completionTokens: 0, cachedPromptTokens: 0, reasoningTokens: 0 },
       { fixedCostMicroUsd: LivePaidBlockManager.fixedCost(pricePerMinuteMicroUsd, block) },
     );
+    const confirmed = outcome?.settled === true;
     this.logger.log(
-      `finalize requestId=${block.key} reservationId=${String(hold.reservationId)} seconds=${String(block.seconds)}`,
+      `finalize requestId=${block.key} reservationId=${String(hold.reservationId)} seconds=${String(block.seconds)} confirmed=${String(confirmed)}`,
     );
+    return confirmed;
   }
 
   /** Counts a consecutive meter failure for the session; returns the new count. */

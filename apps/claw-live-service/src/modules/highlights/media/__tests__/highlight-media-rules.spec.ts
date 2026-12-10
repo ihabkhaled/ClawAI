@@ -414,6 +414,13 @@ describe('yt-dlp errors', () => {
     for (const [line, expected] of cases) expect(classify(line), line).toBe(expected);
   });
 
+  it('reads a blocked IP address (TikTok) as a server block, not a missing video', () => {
+    const line = 'ERROR: [TikTok] 123: Your IP address is blocked from accessing this post';
+    expect(classify(line, 'https://www.tiktok.com/@a/video/123')).toBe(
+      HighlightErrorCode.HIGHLIGHT_SOURCE_SERVER_BLOCKED,
+    );
+  });
+
   it('reads a withheld YouTube format as a server block', () => {
     const line = 'ERROR: [youtube] x: Requested format is not available';
     expect(classify(line, YOUTUBE)).toBe(HighlightErrorCode.HIGHLIGHT_SOURCE_SERVER_BLOCKED);

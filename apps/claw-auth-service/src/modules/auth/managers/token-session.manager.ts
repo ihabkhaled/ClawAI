@@ -25,6 +25,7 @@ import { AccountBanGateService } from '../services/account-ban-gate.service';
 import { SessionRevocationCacheService } from '../services/session-revocation-cache.service';
 import { UserPresenceService } from '../services/user-presence.service';
 import type {
+  EndedSession,
   SessionClient,
   SessionSeed,
   TokenPair,
@@ -73,9 +74,7 @@ export class TokenSessionManager {
 
   async rotate(rawRefreshToken: string): Promise<TokenPair> {
     const config = AppConfig.get();
-    const refreshTokenHash = this.hashRefreshToken(rawRefreshToken, config.JWT_SECRET);
-    const currentSession =
-      await this.authRepository.findSessionByRefreshTokenHash(refreshTokenHash);
+    const currentSession = await this.findByRefreshToken(rawRefreshToken);
 
     if (!currentSession) {
       throw new InvalidRefreshTokenException();
@@ -168,6 +167,31 @@ export class TokenSessionManager {
     if (user) {
       await this.banGate.assertNotBanned(user);
     }
+  }
+
+  /** "Remember me" of the login this refresh token belongs to. An unknown token is never remembered. */
+  async isPersistent(rawRefreshToken: string): Promise<boolean> {
+    return (await this.findByRefreshToken(rawRefreshToken))?.persistent ?? false;
+  }
+
+  /**
+   * Browser sign-out (ADR-279): the cookie names the login, so the whole family
+   * ends, every tab's access token included. Null when nothing was open.
+   */
+  async revokeByRefreshToken(rawRefreshToken: string): Promise<EndedSession | null> {
+    const session = await this.findByRefreshToken(rawRefreshToken);
+    if (!session) {
+      return null;
+    }
+    const ids = await this.authRepository.revokeSessionFamily(
+      session.familyId,
+      SessionTerminationReason.USER_LOGOUT,
+    );
+    if (ids.length === 0) {
+      return null;
+    }
+    await this.revocationCache.revoke(ids);
+    return { userId: session.userId, clientKind: session.clientKind };
   }
 
   async revokeCurrent(userId: string, sessionId: string): Promise<void> {
@@ -295,6 +319,12 @@ export class TokenSessionManager {
       refreshExpiresIn,
       tokenType: TOKEN_TYPE,
     };
+  }
+
+  private findByRefreshToken(rawRefreshToken: string): Promise<Session | null> {
+    return this.authRepository.findSessionByRefreshTokenHash(
+      this.hashRefreshToken(rawRefreshToken, AppConfig.get().JWT_SECRET),
+    );
   }
 
   private hashRefreshToken(token: string, secret: string): string {

@@ -30,6 +30,8 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     searchPlaceholder: 'البحث بالعنوان أو المنصة أو الحالة',
     previousEmpty: 'لا توجد مهام سابقة',
     previousEmptyDescription: 'ستظهر هنا المهام المكتملة أو الفاشلة أو الملغاة.',
+    searchEmpty: 'لا توجد مهام تطابق بحثك',
+    searchEmptyDescription: 'جرّب عنوانًا أو منصة أو حالة أخرى.',
     pageNumber: 'صفحة {page}',
   },
   gate: {

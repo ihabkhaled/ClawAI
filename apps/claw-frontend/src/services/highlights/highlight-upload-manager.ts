@@ -361,7 +361,10 @@ class HighlightUploadManager {
       });
       this.patch({ phase: HighlightUploadPhase.CHECKING });
       throwIfUploadAborted(signal);
-      view = await highlightRepository.completeUpload(view.id, signal);
+      const { id } = view;
+      view = await highlightUploadTransfer.persist(signal, () =>
+        highlightRepository.completeUpload(id, signal),
+      );
     }
     if (view.status === HighlightUploadStatus.VALIDATING) {
       this.patch({ phase: HighlightUploadPhase.CHECKING });
@@ -374,7 +377,9 @@ class HighlightUploadManager {
   private async openUpload(file: File, signal: AbortSignal): Promise<HighlightUploadView> {
     const { uploadId, ownerUserId } = useHighlightUploadStore.getState();
     if (uploadId !== null) {
-      return highlightRepository.getUpload(uploadId, signal);
+      return highlightUploadTransfer.persist(signal, () =>
+        highlightRepository.getUpload(uploadId, signal),
+      );
     }
     const extension = highlightUploadExtension(file.name) ?? 'mp4';
     // Not aborted mid-flight: a stop must know the id to drop it, or the empty upload would block

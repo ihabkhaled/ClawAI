@@ -3,6 +3,8 @@ import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { AuthController } from './controllers/auth.controller';
 import { VscodeAuthorizationController } from './controllers/vscode-authorization.controller';
 import { BotCheckController } from './controllers/bot-check.controller';
+import { WebSessionController } from './controllers/web-session.controller';
+import { WebSessionCsrfGuard } from './guards/web-session-csrf.guard';
 import { SessionStateInternalController } from './controllers/session-state-internal.controller';
 import { AbuseDefenseModule } from '../abuse-defense/abuse-defense.module';
 import { AntiAbuseModule } from '../anti-abuse/anti-abuse.module';
@@ -40,6 +42,7 @@ import { AuthRateLimitSuccessInterceptor } from './interceptors/auth-rate-limit-
     VscodeAuthorizationController,
     BotCheckController,
     SessionStateInternalController,
+    WebSessionController,
   ],
   providers: [
     AuthService,
@@ -66,6 +69,7 @@ import { AuthRateLimitSuccessInterceptor } from './interceptors/auth-rate-limit-
     AuthRateLimitService,
     AuthRateLimitGuard,
     AuthRateLimitSuccessInterceptor,
+    WebSessionCsrfGuard,
   ],
   exports: [
     AuthService,

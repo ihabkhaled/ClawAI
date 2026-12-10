@@ -85,14 +85,14 @@ Last updated: 2026-04-11
 
 ### SEC-001: JWT Tokens in localStorage
 
-| Aspect      | Detail                                                                                                           |
-| ----------- | ---------------------------------------------------------------------------------------------------------------- |
-| Description | JWT tokens accessible to XSS attacks                                                                             |
-| Likelihood  | 2 (Unlikely -- React escaping, CSP headers, no dangerouslySetInnerHTML)                                          |
-| Impact      | 5 (Severe -- full account takeover)                                                                              |
-| Score       | 10 (Medium)                                                                                                      |
-| Mitigation  | Helmet headers. React XSS protection. Short token lifetime. Refresh rotation. httpOnly cookies planned (TD-008). |
-| Status      | Risk accepted; migration planned                                                                                 |
+| Aspect      | Detail                                                                                       |
+| ----------- | -------------------------------------------------------------------------------------------- |
+| Description | JWT tokens accessible to XSS attacks                                                         |
+| Likelihood  | 2 (Unlikely -- React escaping, CSP headers, no dangerouslySetInnerHTML)                      |
+| Impact      | 5 (Severe -- full account takeover)                                                          |
+| Score       | 10 (Medium)                                                                                  |
+| Mitigation  | Done 2026-12-11 (ADR-279): refresh token in an HttpOnly cookie, access token in memory only. |
+| Status      | Mitigated; injected script can still act while a page is open                                |
 
 ### SEC-002: API Key Storage
 

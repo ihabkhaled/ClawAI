@@ -234,10 +234,12 @@ in-page request and every URL of the navigation's redirect chain. An operator
 allowlisted host keeps its private access in the headless adapter (the sidecars
 never had it). Those checks stay as early refusals; for Chromium the proxy above
 is what pins, and it also covers the redirect hop and the WebSocket that
-`page.route` never sees. **Residual (TD-047):** the three sidecars fetch from
-their own containers: no pin, they follow redirects themselves, and their
-network isolation is the containment. The proxy steers only a client that uses
-it: code execution inside Chromium could open its own socket.
+`page.route` never sees. The three sidecars fetch from their own containers and
+follow redirects themselves; their network is the containment (since
+2026-12-10, ADR-121 amendment): no route out except `scraper-egress`, which
+refuses every private address on every hop. **Residual (TD-047):** research-service's
+own headless proxy steers only a client that uses it: code execution inside its
+Chromium could open its own socket.
 
 **Sidecar address and reply (2026-12-03, ADR-245 amendment).** The address a page
 URL and Crawl4AI's token are handed to is the constant in
@@ -246,10 +248,9 @@ URL and Crawl4AI's token are handed to is the constant in
 longer redirect the sidecar traffic (before, any http(s) host that was not a
 metadata literal was used). The health probe uses the same function. The reply is
 capped at 8 MiB and by the caller's deadline, a redirect from the sidecar is an
-error, and the final URL it reports is judged again. What stays open is written in
-the ADR: the rebinding window between our one DNS check and the sidecar's own, the
-sidecar's own redirect hops, and `claw-scrapers` being a plain bridge with no
-egress proxy container.
+error, and the final URL it reports is judged again. These checks are early
+refusals; the sidecar's rebinding window and redirect hops are closed by the
+network (`scraper-egress`, ADR-121 amendment).
 
 ### Reporting refused URLs (ADR-233)
 
@@ -367,7 +368,13 @@ entry point (rule 41 §12). Full design and per-tool status:
 [ADR-121](../13-adr/adr-121-pluggable-fetch-strategy-layer.md); how to add,
 enable or prove a tier: [skills/add-a-fetch-strategy.md](../../skills/add-a-fetch-strategy.md).
 
-**robots.txt on every fetch (RFC 9309).** Rules for `ClawAI-ResearchBot` (or
+**robots.txt (RFC 9309), except for a link the user typed.** A typed link
+(`userLinkUrls` on `/internal/research/runs`, `FetchPurpose.USER_LINK`; in a
+site crawl only the typed start page) is read whatever robots.txt says, under
+the per-site limit: 10 reads of a host per 10 s across replicas (Redis), a wait
+of up to 5 s, then 429 `FETCH_HOST_BUSY`
+([ADR-121 addendum 5](../13-adr/adr-121-pluggable-fetch-strategy-layer.md)).
+For every other fetch, rules for `ClawAI-ResearchBot` (or
 `*`) decide, with `*`/`$` path patterns (`robotsRuleMatches`). A Disallow is a
 403 `FETCH_ROBOTS_DISALLOWED` before any job row, usage charge or strategy.
 4xx robots.txt = no rules; 5xx/unreachable = origin off limits (archive only).
@@ -431,9 +438,9 @@ response's status. example.com-style static pages are still served as they are.
 cookie or session token is ever sent; adapters only parse HTML already fetched.
 Login walls, paywalls and captchas are never defeated: 401/451 still stop the
 chain, captchas still go archive-only, and a page that needs sign-in is
-labelled as such, never presented as read. robots.txt and the SSRF guards run
-exactly as before (a robots Disallow, e.g. reddit.com and x.com today, is a
-403 before anything is fetched). No new identity: rendering uses the browser
+labelled as such, never presented as read. The SSRF guards run on every
+fetch; a robots Disallow (e.g. reddit.com and x.com today) is a 403 before
+anything is fetched, unless the user typed that link. No new identity: rendering uses the browser
 tiers that already existed.
 
 **Headless (ADR-094, now tier 30).** One shared Patchright Chromium, one
@@ -963,10 +970,14 @@ read`. A row without an `http(s)` address is skipped; a field of the wrong type 
   (`/internal/files/scan`) before any parser sees it. No verdict = `scan-refused`, final.
 - **Block policy.** Reasons `login-wall`, `captcha`, `rate-limited`, `forbidden`, `js-only`, `not-found`,
   `unsupported`, `unavailable`, `scan-refused`. Then Wayback (`PlatformContentFallbackService.archived`), then a search
-  snippet, else `BLOCKED` with the platform and reason. Timeout 15 s default (1 to 30 s).
+  snippet, else `BLOCKED` with the platform and reason. Timeout 15 s default (1 to 30 s); the live read gets 60% of it,
+  so a platform that hangs still leaves time for the archived copy.
 - **Switch.** `platformContentEnabled` (see the governance columns above). No per-adapter switch.
 - **Probe 2026-12-06 (datacenter-like IP).** Clean: oEmbed hosts, Kick, Bilibili, Bluesky, Mastodon, Tumblr, Medium,
   Substack, dev.to, WordPress.com, Blogger, GitHub, GitLab, Stack Exchange, Hacker News, Lobsters, Wikipedia, Steam,
   Telegram, Discord, Apple Podcasts, Goodreads. Metadata only: Facebook, Instagram, Threads, LinkedIn, Twitch.
   Blocked, so they fall back: Reddit `.json`, Rumble, Quora, IMDb, Epic news, Hashnode.
-- **Known gaps.** No robots.txt check, no per-host rate limiter, no per-adapter kill switch.
+- **Speed limit.** One read takes a turn from the per-site limit (ADR-121 addendum 5); a full site answers `BLOCKED` /
+  `rate-limited`.
+- **Known gaps.** No robots.txt check (the user pasted the link), no per-adapter kill switch. The search-snippet
+  fallback is not bounded by the read deadline.

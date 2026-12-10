@@ -24,7 +24,6 @@ describe('preferencesService.updatePreferences', () => {
     updatePreferences.mockReset();
     useAuthStore.getState().setAuth({
       accessToken: 'a',
-      refreshToken: 'r',
       user: profile,
       persistent: true,
     });

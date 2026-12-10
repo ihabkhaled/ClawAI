@@ -2,8 +2,10 @@ import { Module } from '@nestjs/common';
 
 import { ConsentRequestsModule } from '../consent-requests/consent-requests.module';
 import { EgressModule } from '../egress/egress.module';
+import { PluginEventsModule } from '../events/plugin-events.module';
 import { InstallsModule } from '../installs/installs.module';
 import { McpServersModule } from '../mcp-servers/mcp-servers.module';
+import { OAuthTokensModule } from '../oauth/oauth-tokens.module';
 import { OwnServersChatModule } from '../own-servers-chat/own-servers-chat.module';
 import { RuntimeSettingsModule } from '../runtime-settings/runtime-settings.module';
 import { DatetimeMathAdapter } from './adapters/datetime-math.adapter';
@@ -32,7 +34,9 @@ import { PluginResolveService } from './services/plugin-resolve.service';
     EgressModule,
     InstallsModule,
     McpServersModule,
+    OAuthTokensModule,
     OwnServersChatModule,
+    PluginEventsModule,
     RuntimeSettingsModule,
   ],
   controllers: [PluginInvokeController, PluginInternalController],

@@ -11,7 +11,6 @@ export function signInTestUser(id = 'user-1'): void {
   useAuthStore.setState({
     isAuthenticated: true,
     accessToken: 'access',
-    refreshToken: 'refresh',
     user: {
       id,
       email: `${id}@example.test`,

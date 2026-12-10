@@ -17,6 +17,9 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 
+const startSessionRestore = vi.hoisted(() => vi.fn(() => (): void => undefined));
+vi.mock('@/lib/session-restore', () => ({ startSessionRestore }));
+
 const mockUser: UserProfile = {
   id: 'user-1',
   email: 'test@example.com',
@@ -49,7 +52,6 @@ describe('useAuthGuard', () => {
     act(() => {
       useAuthStore.getState().setAuth({
         accessToken: 'access-token',
-        refreshToken: 'refresh-token',
         user: mockUser,
         persistent: true,
       });
@@ -82,7 +84,6 @@ describe('useAuthGuard', () => {
     act(() => {
       useAuthStore.getState().setAuth({
         accessToken: 'access-token',
-        refreshToken: 'refresh-token',
         user: mockUser,
         persistent: true,
       });
@@ -93,20 +94,33 @@ describe('useAuthGuard', () => {
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
-  it('redirects when accessToken is null but isAuthenticated flag is stale', () => {
-    // Simulate a broken state: isAuthenticated is true but token is missing
+  it('waits for a token after a reload instead of sending the user to sign in', () => {
     act(() => {
-      useAuthStore.setState({
-        isAuthenticated: true,
-        accessToken: null,
-        refreshToken: 'refresh',
-        user: mockUser,
-      });
+      useAuthStore.setState({ isAuthenticated: true, accessToken: null, user: mockUser });
     });
 
     const { result } = renderHook(() => useAuthGuard());
 
     expect(result.current.isReady).toBe(false);
+    expect(startSessionRestore).toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+
+    act(() => {
+      useAuthStore.setState({ accessToken: 'restored' });
+    });
+    expect(result.current.isReady).toBe(true);
+  });
+
+  it('redirects once the restore finds the session is over', () => {
+    act(() => {
+      useAuthStore.setState({ isAuthenticated: true, accessToken: null, user: mockUser });
+    });
+    renderHook(() => useAuthGuard());
+
+    act(() => {
+      useAuthStore.getState().clearAuth();
+    });
+
     expect(mockReplace).toHaveBeenCalledWith(`${ROUTES.LOGIN}?returnTo=%2Fchat`);
   });
 });

@@ -1,7 +1,10 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
+import { USER_LINK_HOST_BUSY_SENTENCE } from '../../../common/constants/user-link-read.constants';
+import { HostReadLimiterService } from '../../../common/services/host-read-limiter.service';
 import {
   PLATFORM_CONTENT_ADAPTERS,
+  PLATFORM_CONTENT_ARCHIVE_SHARE,
   PLATFORM_CONTENT_DEFAULT_TIMEOUT_MS,
   PLATFORM_CONTENT_MAX_TIMEOUT_MS,
   PLATFORM_CONTENT_MIN_TIMEOUT_MS,
@@ -39,6 +42,7 @@ export class PlatformContentService {
     private readonly settings: PlatformContentSettingsService,
     private readonly fetcher: PlatformContentFetchService,
     private readonly fallback: PlatformContentFallbackService,
+    @Optional() private readonly hostLimiter?: HostReadLimiterService,
   ) {}
 
   async read(request: PlatformContentReadRequest): Promise<PlatformContentOutcome> {
@@ -64,8 +68,21 @@ export class PlatformContentService {
       ),
       PLATFORM_CONTENT_MAX_TIMEOUT_MS,
     );
+    if ((await this.hostLimiter?.takeTurn(match.canonicalUrl)) === false) {
+      return {
+        status: PlatformContentStatus.BLOCKED,
+        platform: match.platform,
+        reason: PlatformContentBlockedReason.RATE_LIMITED,
+        message: USER_LINK_HOST_BUSY_SENTENCE,
+      };
+    }
+    // The live read may not use the whole budget: a platform that hangs would otherwise leave the
+    // archive already out of time, and a readable (archived) link would answer "could not read".
     const signal = AbortSignal.timeout(timeoutMs);
-    const live = await this.readLive(adapter, match, signal);
+    const liveSignal = AbortSignal.timeout(
+      Math.ceil(timeoutMs * (1 - PLATFORM_CONTENT_ARCHIVE_SHARE)),
+    );
+    const live = await this.readLive(adapter, match, liveSignal);
     return !isBlocked(live)
       ? { status: PlatformContentStatus.OK, record: normalizeRecord(live) }
       : this.afterBlock(live, match, request.userId, signal);

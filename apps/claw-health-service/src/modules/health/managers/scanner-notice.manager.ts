@@ -69,7 +69,8 @@ export class ScannerNoticeManager {
       input.target,
       input.notice,
       since,
-      input.nowMs,
+      // A recovery is mailed after a stable wait, so the outage ended when the up run began.
+      input.notice === ScannerNotice.RECOVERED ? (input.upSinceMs ?? input.nowMs) : input.nowMs,
       AppConfig.get().PUBLIC_SITE_URL,
     );
     try {

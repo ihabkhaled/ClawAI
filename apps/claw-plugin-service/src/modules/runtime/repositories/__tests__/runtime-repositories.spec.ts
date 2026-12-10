@@ -203,7 +203,7 @@ describe('InvocationAuditManager', () => {
   it('writes a row of ids, hashes, sizes and timing, and nothing else', async () => {
     const repository = { insert: vi.fn().mockResolvedValue(true), existsForCall: vi.fn() };
 
-    await new InvocationAuditManager(repository as never).record({
+    await new InvocationAuditManager(repository as never, { publish: vi.fn() } as never).record({
       ...entry,
       conversationId: 'c-1',
     });
@@ -238,7 +238,7 @@ describe('InvocationAuditManager', () => {
     };
 
     await expect(
-      new InvocationAuditManager(repository as never).record(entry),
+      new InvocationAuditManager(repository as never, { publish: vi.fn() } as never).record(entry),
     ).resolves.toBeUndefined();
   });
 
@@ -246,7 +246,10 @@ describe('InvocationAuditManager', () => {
     const repository = { insert: vi.fn(), existsForCall: vi.fn().mockResolvedValue(true) };
 
     expect(
-      await new InvocationAuditManager(repository as never).alreadyRecorded(USER, CALL_ID),
+      await new InvocationAuditManager(
+        repository as never,
+        { publish: vi.fn() } as never,
+      ).alreadyRecorded(USER, CALL_ID),
     ).toBe(true);
   });
 });

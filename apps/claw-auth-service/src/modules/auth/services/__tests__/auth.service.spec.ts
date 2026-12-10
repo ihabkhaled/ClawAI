@@ -24,6 +24,8 @@ describe('AuthService', () => {
     refresh: Mock;
     logout: Mock;
     getProfile: Mock;
+    isPersistentSession: Mock;
+    logoutByRefreshToken: Mock;
   };
   let rabbitMock: { publish: Mock };
   let sendForUser: Mock;
@@ -47,6 +49,8 @@ describe('AuthService', () => {
       refresh: vi.fn(),
       logout: vi.fn(),
       getProfile: vi.fn(),
+      isPersistentSession: vi.fn(),
+      logoutByRefreshToken: vi.fn(),
     };
     rabbitMock = { publish: vi.fn().mockResolvedValue(null) };
     sendForUser = vi.fn().mockResolvedValue(undefined);
@@ -342,6 +346,45 @@ describe('AuthService', () => {
         EventPattern.USER_LOGOUT,
         expect.objectContaining({ userId: 'u1' }),
       );
+    });
+  });
+
+  describe('web session (refresh cookie)', () => {
+    it('refreshes and keeps whether the login was remembered', async () => {
+      const tokens = { accessToken: 'a', refreshToken: 'r' };
+      managerMock.isPersistentSession.mockResolvedValue(false);
+      managerMock.refresh.mockResolvedValue({ tokens });
+
+      await expect(service.refreshWebSession('old-r')).resolves.toEqual({
+        tokens,
+        persistent: false,
+      });
+    });
+
+    it('refuses a request with no cookie without touching any session', async () => {
+      await expect(service.refreshWebSession(null)).rejects.toBeInstanceOf(
+        InvalidRefreshTokenException,
+      );
+      expect(managerMock.refresh).not.toHaveBeenCalled();
+    });
+
+    it('ends the login of the cookie and publishes USER_LOGOUT', async () => {
+      managerMock.logoutByRefreshToken.mockResolvedValue({ userId: 'u1', clientKind: 'WEB' });
+
+      await service.logoutWebSession('r');
+
+      expect(rabbitMock.publish).toHaveBeenCalledWith(
+        EventPattern.USER_LOGOUT,
+        expect.objectContaining({ userId: 'u1' }),
+      );
+    });
+
+    it('publishes nothing for a cookie that names no open login', async () => {
+      managerMock.logoutByRefreshToken.mockResolvedValue(null);
+
+      await service.logoutWebSession('unknown');
+
+      expect(rabbitMock.publish).not.toHaveBeenCalled();
     });
   });
 

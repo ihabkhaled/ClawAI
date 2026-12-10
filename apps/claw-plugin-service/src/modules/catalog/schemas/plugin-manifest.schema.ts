@@ -37,6 +37,7 @@ import {
   TOOL_TIMEOUT_MIN_MS,
   TOOL_TITLE_MAX,
 } from '../constants/catalog.constants';
+import { OAUTH_CLIENT_ID_PATTERN } from '../../oauth/constants/oauth.constants';
 import { isAllowedAuthHeader } from '../utilities/is-allowed-auth-header.utility';
 import { isValidHostname } from '../utilities/is-valid-hostname.utility';
 import { containsHostileText } from '../utilities/contains-hostile-text.utility';
@@ -183,6 +184,8 @@ const authSchema = z
         tokenUrl: httpsUrl,
         scopes: z.array(z.string().regex(SCOPE_ID_PATTERN)).max(MAX_SCOPES_PER_MANIFEST),
         pkce: z.literal(true),
+        /** The public client id registered with the vendor. Without it the entry cannot sign in. */
+        clientId: z.string().regex(OAUTH_CLIENT_ID_PATTERN).optional(),
       }),
     }),
   ])

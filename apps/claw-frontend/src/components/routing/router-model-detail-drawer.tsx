@@ -33,6 +33,7 @@ import { formatParameterCountDetail } from '@/utilities/model-scale.utility';
 export function RouterModelDetailDrawer({
   modelId,
   onClose,
+  providerName = routerProviderName,
 }: RouterModelDetailDrawerProps): ReactElement | null {
   const { t, locale } = useTranslation();
   const detail = useRouterModelDetail(modelId);
@@ -76,10 +77,7 @@ export function RouterModelDetailDrawer({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 text-sm">
-                <Row
-                  label={t('chat.provenanceProvider')}
-                  value={routerProviderName(model.provider)}
-                />
+                <Row label={t('chat.provenanceProvider')} value={providerName(model.provider)} />
                 <Row label={t('codeLabels.registry.drawer.modelKey')} value={model.modelKey} />
                 <Row label={t('codeLabels.registry.drawer.family')} value={model.family ?? '—'} />
                 <Row

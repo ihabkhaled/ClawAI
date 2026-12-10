@@ -30,7 +30,6 @@ vi.mock('@/services/auth/auth.service', async () => {
       loginWithBotCheck: async () => {
         store.getState().setAuth({
           accessToken: 'a',
-          refreshToken: 'r',
           user: { id: 'u1', role: UserRole.USER, permissions: grants } as unknown as UserProfile,
           persistent: true,
         });
@@ -86,7 +85,6 @@ describe('where signing in lands', () => {
     act(() =>
       useAuthStore.getState().setAuth({
         accessToken: 'a',
-        refreshToken: 'r',
         user: { id: 'u1', role: UserRole.USER, permissions: [] } as unknown as UserProfile,
         persistent: true,
       }),

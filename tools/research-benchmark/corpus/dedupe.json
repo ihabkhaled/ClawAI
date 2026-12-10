@@ -1,0 +1,122 @@
+{
+  "id": "dedupe",
+  "about": "One page under four addresses, one text on two sites, one wire story reprinted by two papers, and look-alike pages that must stay separate.",
+  "request": {
+    "intent": "How fast is the sea level rising along the coast?",
+    "workflow": "SEARCH_THEN_FETCH",
+    "depth": 3,
+    "queries": ["coastal sea level rise measurements"]
+  },
+  "search": {
+    "$primary": {
+      "Ollama Web": [
+        "https://climate-agency.example/reports/sea-level",
+        "https://mirror-one.example/ice-study",
+        "https://wire.example/tide-story",
+        "https://daily.example/world/tide-story",
+        "https://forum.example/thread?id=101",
+        "https://harbour.example/tide-gauges"
+      ],
+      "SearXNG": [
+        "https://www.climate-agency.example/reports/sea-level/?utm_source=news",
+        "https://herald.example/news/tide",
+        "https://forum.example/thread?id=202"
+      ]
+    },
+    "coastal sea level rise measurements": {
+      "Ollama Web": [
+        "http://climate-agency.example/reports/sea-level#summary",
+        "https://climate-agency.example/reports/sea-level?fbclid=abc123",
+        "https://mirror-two.example/ice-study-copy",
+        "https://satellite.example/altimetry"
+      ]
+    }
+  },
+  "pages": {
+    "https://climate-agency.example/reports/sea-level": {
+      "title": "Sea level report",
+      "text": "The agency report finds that mean sea level along the coast has risen over the past century and that the pace has increased in recent decades."
+    },
+    "https://www.climate-agency.example/reports/sea-level/?utm_source=news": {
+      "title": "Sea level report",
+      "text": "The agency report finds that mean sea level along the coast has risen over the past century and that the pace has increased in recent decades."
+    },
+    "http://climate-agency.example/reports/sea-level#summary": {
+      "title": "Sea level report",
+      "text": "The agency report finds that mean sea level along the coast has risen over the past century and that the pace has increased in recent decades."
+    },
+    "https://climate-agency.example/reports/sea-level?fbclid=abc123": {
+      "title": "Sea level report",
+      "text": "The agency report finds that mean sea level along the coast has risen over the past century and that the pace has increased in recent decades."
+    },
+    "https://mirror-one.example/ice-study": {
+      "title": "Ice study",
+      "text": "Meltwater from land ice now explains a larger share of the rise than the expansion of warming water."
+    },
+    "https://mirror-two.example/ice-study-copy": {
+      "title": "Ice study (copy)",
+      "text": "Meltwater from land ice now explains a   larger share of the rise than the expansion of WARMING water."
+    },
+    "https://wire.example/tide-story": {
+      "title": "Tides reach new highs",
+      "text": "Coastal towns reported unusually high tides this week as researchers warned that flooding which once happened a few times a decade is becoming a yearly event. Local officials said pumps ran through the night and several roads near the old harbour stayed closed until the water drew back in the early morning. Residents were asked to move vehicles to higher ground before the next spring tide."
+    },
+    "https://daily.example/world/tide-story": {
+      "title": "Daily: high tides",
+      "text": "World desk. Coastal towns reported unusually high tides this week as researchers warned that flooding which once happened a few times a decade is becoming a yearly event. Local officials said pumps ran through the night and several roads near the old harbour stayed closed until the water drew back in the early morning. Residents were asked to move vehicles to higher ground before the next spring tide. Sign up for our morning letter."
+    },
+    "https://herald.example/news/tide": {
+      "title": "Herald: tides",
+      "text": "From our partners. Coastal towns reported unusually high tides this week as researchers warned that flooding which once happened a few times a decade is becoming a yearly event. Local officials said pumps ran through the night and several roads near the old harbour stayed closed until the water drew back in the early morning. Residents were asked to move vehicles to higher ground before the next spring tide."
+    },
+    "https://forum.example/thread?id=101": {
+      "title": "Thread 101",
+      "text": "My dock has needed two extra steps since we bought the house, and the neighbours say the same about theirs."
+    },
+    "https://forum.example/thread?id=202": {
+      "title": "Thread 202",
+      "text": "Does anyone know where the council publishes the readings from the gauge beside the lifeboat station?"
+    },
+    "https://harbour.example/tide-gauges": {
+      "title": "Tide gauges",
+      "text": "The harbour authority runs three tide gauges and records the water height every six minutes, with monthly averages going back to the nineteen fifties."
+    },
+    "https://satellite.example/altimetry": {
+      "title": "Altimetry",
+      "text": "Satellite radar altimeters measure the height of the open ocean and are corrected against tide gauges to remove slow drift in the instruments."
+    }
+  },
+  "expect": {
+    "sources": [
+      "https://harbour.example/tide-gauges",
+      "https://satellite.example/altimetry",
+      "https://wire.example/tide-story"
+    ],
+    "dedupe": {
+      "samePage": [
+        [
+          "https://climate-agency.example/reports/sea-level",
+          "https://www.climate-agency.example/reports/sea-level/?utm_source=news",
+          "http://climate-agency.example/reports/sea-level#summary",
+          "https://climate-agency.example/reports/sea-level?fbclid=abc123"
+        ]
+      ],
+      "identicalText": [
+        ["https://mirror-one.example/ice-study", "https://mirror-two.example/ice-study-copy"]
+      ],
+      "syndicated": [
+        [
+          "https://wire.example/tide-story",
+          "https://daily.example/world/tide-story",
+          "https://herald.example/news/tide"
+        ]
+      ],
+      "distinct": [
+        "https://forum.example/thread?id=101",
+        "https://forum.example/thread?id=202",
+        "https://harbour.example/tide-gauges",
+        "https://satellite.example/altimetry"
+      ]
+    }
+  }
+}

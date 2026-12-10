@@ -3,8 +3,11 @@ import { HighlightErrorCode } from '@claw/shared-types';
 import {
   HIGHLIGHT_UPLOAD_BYTES_PER_KB,
   HIGHLIGHT_UPLOAD_BYTES_PER_MB,
+  HIGHLIGHT_UPLOAD_CHUNK_RETRIES,
   HIGHLIGHT_UPLOAD_ERROR_KEYS,
   HIGHLIGHT_UPLOAD_EXTENSIONS,
+  HIGHLIGHT_UPLOAD_OUTAGE_STATUSES,
+  HIGHLIGHT_UPLOAD_OUTAGE_TRIES,
   HIGHLIGHT_UPLOAD_POLL_MAX,
   HIGHLIGHT_UPLOAD_POLLS_PER_WINDOW,
   HIGHLIGHT_UPLOAD_SCAN_WINDOW_BYTES,
@@ -75,4 +78,23 @@ export function isHighlightUploadRefusal(code: string | null): boolean {
     code === HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE ||
     code === HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED
   );
+}
+
+/**
+ * Whether a failed request is worth one more try. A server that does not answer gets many (until the
+ * deadline); anything else gets a few. Offline is not the server being away: the caller waits for the
+ * connection instead.
+ */
+export function hasHighlightUploadTryLeft(
+  failure: unknown,
+  attempt: number,
+  deadline: number,
+): boolean {
+  const status =
+    typeof failure === 'object' && failure !== null && 'status' in failure ? failure.status : null;
+  const isServerAway =
+    navigator.onLine && typeof status === 'number' && HIGHLIGHT_UPLOAD_OUTAGE_STATUSES.has(status);
+  return isServerAway
+    ? attempt < HIGHLIGHT_UPLOAD_OUTAGE_TRIES && Date.now() < deadline
+    : attempt < HIGHLIGHT_UPLOAD_CHUNK_RETRIES;
 }

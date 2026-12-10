@@ -35,6 +35,7 @@ counted in Redis before validation and before any account lookup.
    | `POST /auth/login`                                                    | 10 / 15 min per IP + address, 30 / 15 min per IP         |
    | `POST /auth/register`                                                 | 5 / hour per IP, 3 / hour per address                    |
    | `POST /auth/refresh`                                                  | 60 / min per IP                                          |
+   | `POST /auth/web-session/refresh` · `/logout` (ADR-279)                | 120 / min · 30 / min per IP                              |
    | `POST /auth/password-reset/request`                                   | existing per-address cooldown + 5 / hour per IP          |
    | `POST /auth/email-verification/resend`                                | existing per-address cooldown + 5 / hour per IP          |
    | `POST /auth/{password-reset,email-verification,email-change}/confirm` | 10 / 15 min per IP each (token guessing)                 |

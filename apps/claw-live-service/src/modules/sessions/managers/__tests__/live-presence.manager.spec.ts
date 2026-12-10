@@ -45,8 +45,8 @@ describe('LivePresenceManager', () => {
   it('dedupes two devices of one user on one run through the shared mark', async () => {
     const redis = fakeRedis();
     const manager = new LivePresenceManager(redis as never);
-    const a = await manager.accrue('u1', 'run1', T, T + 10_000);
-    const b = await manager.accrue('u1', 'run1', T + 5000, T + 15_000);
+    const a = await manager.accrue('u1', 'run1', T, T + 10_000, null);
+    const b = await manager.accrue('u1', 'run1', T + 5000, T + 15_000, null);
     expect(a).toBe(10);
     expect(b).toBe(5);
     expect(redis.store.get('live:accrual:u1:run1')).toBe(String(T + 15_000));
@@ -56,7 +56,7 @@ describe('LivePresenceManager', () => {
     const redis = fakeRedis();
     const manager = new LivePresenceManager(redis as never);
     redis.eval.mockResolvedValueOnce(0);
-    await expect(manager.accrue('u1', 'run1', T, T + 10_000)).resolves.toBe(10);
+    await expect(manager.accrue('u1', 'run1', T, T + 10_000, null)).resolves.toBe(10);
     expect(redis.eval).toHaveBeenCalledTimes(2);
   });
 
@@ -64,13 +64,13 @@ describe('LivePresenceManager', () => {
     const redis = fakeRedis();
     redis.eval.mockResolvedValue(0);
     const manager = new LivePresenceManager(redis as never);
-    await expect(manager.accrue('u1', 'run1', T, T + 10_000)).resolves.toBe(0);
+    await expect(manager.accrue('u1', 'run1', T, T + 10_000, null)).resolves.toBe(0);
   });
 
   it('accrues nothing after a heartbeat gap', async () => {
     const redis = fakeRedis();
     const manager = new LivePresenceManager(redis as never);
-    await expect(manager.accrue('u1', 'run1', T, T + 20_000)).resolves.toBe(0);
+    await expect(manager.accrue('u1', 'run1', T, T + 20_000, null)).resolves.toBe(0);
     expect(redis.eval).not.toHaveBeenCalled();
   });
 });

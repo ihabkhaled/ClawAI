@@ -20,6 +20,7 @@ import type {
  * - Starts from the (user, run) mark when it is at least this session's last
  *   heartbeat (minus the sub-second remainder): a second device on the same
  *   run then only adds wall time the first did not already count.
+ * - Never counts time before the run's work started (`workingSince`): waiting is free.
  * - Capped at 15 s; the sub-second remainder is kept in the mark, not lost.
  */
 export function computeAccrual(input: LiveAccrualInput): LiveAccrualResult {
@@ -27,10 +28,11 @@ export function computeAccrual(input: LiveAccrualInput): LiveAccrualResult {
   if (lastHeartbeatAt === null || now - lastHeartbeatAt > LIVE_HEARTBEAT_MAX_GAP_MS) {
     return { seconds: 0, nextAccruedUntil: null };
   }
-  const from =
+  const counted =
     accruedUntil !== null && accruedUntil >= lastHeartbeatAt - LIVE_ACCRUAL_REMAINDER_SLACK_MS
       ? accruedUntil
       : lastHeartbeatAt;
+  const from = Math.max(counted, input.workingSince ?? counted);
   if (now <= from) return { seconds: 0, nextAccruedUntil: null };
   const delta = now - from;
   if (delta > LIVE_ACCRUAL_CAP_MS) {
@@ -40,16 +42,29 @@ export function computeAccrual(input: LiveAccrualInput): LiveAccrualResult {
   return { seconds, nextAccruedUntil: from + seconds * 1000 };
 }
 
-/** ACTIVE counts; DELAYED counts only while its last commit is ≤ 20 s old; nothing else does. */
+/** The run is being watched live: its played intervals are this viewer's history. */
+export function isRunLive(run: Pick<LiveRunAccrualView, 'status'> | null): boolean {
+  return run?.status === LiveRunStatus.ACTIVE || run?.status === LiveRunStatus.DELAYED;
+}
+
+/**
+ * Whether viewing time is billable now. Waiting is free (owner 2026-12-10): a worker must hold the
+ * run (a live lease) AND have delivered a result in the last 20 s. A queued run, one still
+ * downloading or being scanned, and one waiting for a new worker after a restart bill nothing.
+ */
 export function isRunAccruing(
-  run: Pick<LiveRunAccrualView, 'status' | 'lastCommitAt'> | null,
+  run: Pick<LiveRunAccrualView, 'status' | 'lastWorkAt' | 'leaseExpiresAt'> | null,
   now: number,
 ): boolean {
-  if (!run) return false;
-  if (run.status === LiveRunStatus.ACTIVE) return true;
-  return run.status !== LiveRunStatus.DELAYED || run.lastCommitAt === null
-    ? false
-    : now - run.lastCommitAt.getTime() <= LIVE_DELAYED_TOLERANCE_MS;
+  const lastWork = run?.lastWorkAt?.getTime() ?? null;
+  const leasedUntil = run?.leaseExpiresAt?.getTime() ?? null;
+  return (
+    isRunLive(run) &&
+    leasedUntil !== null &&
+    leasedUntil > now &&
+    lastWork !== null &&
+    now - lastWork <= LIVE_DELAYED_TOLERANCE_MS
+  );
 }
 
 /** The session state after a heartbeat: play/pause toggles only between the viewing states. */
@@ -72,7 +87,7 @@ export function nextStateForBeat(
 /** The status code a viewer is shown for a session state and its run. */
 export function statusCodeFor(
   state: LiveSessionState,
-  run: Pick<LiveRunAccrualView, 'status' | 'lastCommitAt'> | null,
+  run: Pick<LiveRunAccrualView, 'status'> | null,
 ): LiveStatusCode {
   // A failed run produces nothing more, whatever the session was doing; only a closed session reads as completed.
   const closed = state === LiveSessionState.DETACHED || state === LiveSessionState.UNSUPPORTED;

@@ -25,10 +25,13 @@ the frontend `NarrationLog`.
    `parseResearchPlan` overrules a planner that says "answer" or "search" when
    the user wrote a URL; do not relax this to trust the model. The reverse also
    holds (item 12): an address the model ADDS needs proof. What "opened"
-   means is bounded by research-service's fetch invariants (ADR-121): robots.txt
-   is honoured on every fetch (a Disallow is a 403 `FETCH_ROBOTS_DISALLOWED`,
-   and the failure is narrated as `RESEARCH_FAILED`, never retried another way; a
-   step that read zero items is a failure even when the run object exists);
+   means is bounded by research-service's fetch invariants (ADR-121): a link the
+   user TYPED is read even when robots.txt disallows it, under a per-site speed
+   limit across replicas (addendum 5, owner decision 2026-12-10). Every other
+   fetch honours robots.txt: pages a crawl finds, search results, the model's
+   `web_fetch` (a Disallow is a 403 `FETCH_ROBOTS_DISALLOWED`, and the failure is
+   narrated as `RESEARCH_FAILED`, never retried another way; a step that read zero
+   items is a failure even when the run object exists);
    401/451 stop the escalation chain; a captcha is never solved; every attempt
    is bounded (≤6 strategies, ≤60 s) and every redirect hop is SSRF-checked
    before it is requested. An archived copy is always labelled as one.
@@ -174,8 +177,10 @@ Wayback copy (`archived`), then a search snippet (`snippet`), else `blocked`. Up
 - Rendering the live log and the stored log with different components.
 - A second fetch path in research-service, or a strategy that bypasses the
   robots gate, the escalation policy or `followRedirectsSafely` (ADR-121).
+- `FetchPurpose.USER_LINK` for any address the user did not type, or for a page a
+  crawl found.
 - Solving a captcha, retrying after 401/451, or using FlareSolverr for anything
-  but a JS interstitial on a robots-allowed URL.
+  but a JS interstitial on a URL the robots gate let through.
 - Sending a private, token-bearing or signed-in-only URL to a third-party
   reader or archive.
 
@@ -206,4 +211,5 @@ Wayback copy (`archived`), then a search snippet (`snippet`), else `blocked`. Up
 | Unit      | `escalation-policy.utility.spec.ts` — refusals stop, captcha/429/404 go archive-only, FlareSolverr only after a JS challenge                                                                                                                      |
 | Unit      | `fetch-strategy-orchestrator.service.spec.ts` — attempt ceiling, wall clock, thin fallback, `fetch.served` line has no query string                                                                                                               |
 | Unit      | `fetch.service.escalation.spec.ts` + `robots-policy.service.spec.ts` — robots Disallow refuses before any strategy; RFC 9309 wildcards                                                                                                            |
+| Unit      | `fetch.service.user-link.spec.ts`, `host-read-limiter.service.spec.ts`, `site-crawl.manager.spec.ts` — only a typed link passes robots; crawled pages do not; one site is rate limited                                                            |
 | Live      | [skills/verify-the-research-loop-live.md](../skills/verify-the-research-loop-live.md) · [skills/add-a-fetch-strategy.md](../skills/add-a-fetch-strategy.md) (live tier proof)                                                                     |

@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { ApiErrorCode } from '@/enums/api-error-code.enum';
 import { useTranslation } from '@/lib/i18n';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import { workspaceChainRepository } from '@/repositories/workspace/chain.repository';
+import type { ApiClientError } from '@/services/shared/api-client';
 import type {
   CreateChainRequest,
   InstantiateChainTemplateRequest,
@@ -13,6 +15,7 @@ import type {
   UseRunChainReturn,
 } from '@/types';
 import { showToast } from '@/utilities/toast.utility';
+import { isRunLeftInterrupted } from '@/utilities/workspace-chain.utility';
 
 export function useInstantiateChainTemplate(): UseInstantiateChainTemplateReturn {
   const qc = useQueryClient();
@@ -55,7 +58,15 @@ export function useResumeChainRun(): UseResumeChainRunReturn {
     onSettled: (_result, _error, { chainId }) => {
       void qc.invalidateQueries({ queryKey: queryKeys.workspaceChains.runs(chainId) });
     },
-    onError: (error: Error) => {
+    onError: async (error: Error, { chainId, runId }) => {
+      const isRefused = (error as ApiClientError).code === ApiErrorCode.RUN_NOT_RESUMABLE;
+      const runs = isRefused
+        ? await workspaceChainRepository.listChainRuns(chainId).catch(() => [])
+        : [];
+      if (isRunLeftInterrupted(runs, runId)) {
+        showToast.error({ description: t('codeLabels.chainRun.interrupted') });
+        return;
+      }
       showToast.apiError(error, t('common.error'), { translate: t });
     },
   });

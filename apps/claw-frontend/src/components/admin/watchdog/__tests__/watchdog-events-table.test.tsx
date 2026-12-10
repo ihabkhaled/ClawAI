@@ -39,6 +39,22 @@ describe('WatchdogEventsTable', () => {
     expect(screen.getByTestId('watchdog-event-row').className).not.toContain('max-md:');
   });
 
+  it('scrolls in its own box on a narrow screen with a mouse instead of being cut off', () => {
+    render(<WatchdogEventsTable view={makeEventsView()} t={echoT} />);
+    expect(screen.getByRole('table').parentElement?.className).toContain('overflow-x-auto');
+    const cells = within(screen.getByTestId('watchdog-event-row')).getAllByRole('cell');
+    const [source, kind, summary] = cells.slice(4);
+    for (const [cell, width] of [
+      [source, 'min-w-32'],
+      [kind, 'min-w-36'],
+      [summary, 'min-w-48'],
+    ] as const) {
+      // A column keeps room for whole words; the stacked card on touch does not need it.
+      expect(cell?.className.split(' ')).toContain(width);
+      expect(cell?.className.split(' ')).toContain('touch:min-w-0');
+    }
+  });
+
   it('sorts by clicking a header and reports aria-sort', async () => {
     const controls = makeControls({ setSort: vi.fn() });
     render(<WatchdogEventsTable view={makeEventsView({ controls })} t={echoT} />);

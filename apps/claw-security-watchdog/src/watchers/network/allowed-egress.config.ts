@@ -32,4 +32,5 @@ export const ALLOWED_EGRESS_SERVICES: readonly EgressAllowRule[] = [
     reason: 'scanner-down operator alert email (ADR-268)',
   },
   { containerPattern: 'highlight-egress', reason: 'sole egress proxy for highlight-worker' },
+  { containerPattern: 'scraper-egress', reason: 'sole egress proxy for the scraping sidecars' },
 ];

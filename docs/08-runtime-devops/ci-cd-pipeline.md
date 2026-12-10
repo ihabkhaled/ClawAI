@@ -7,15 +7,16 @@ change type, is the gate matrix in
 
 ## Workflows
 
-| Workflow                                                                           | Trigger                                  | Role                                                                                                    |
-| ---------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| [`ci.yml`](../../.github/workflows/ci.yml)                                         | every pull request; push to main/develop | Required checks feed `CI success`; Policy is advisory.                                                  |
-| [`ai-native-os.yml`](../../.github/workflows/ai-native-os.yml)                     | push to main/develop; pull request       | Separate advisory checks for knowledge, docs, QA and tooling                                            |
-| [`release.yml`](../../.github/workflows/release.yml)                               | `CI` completed successfully on main      | Version bump, tag, GitHub release, then deploy                                                          |
-| [`deploy-production.yml`](../../.github/workflows/deploy-production.yml)           | called by `release.yml`                  | Deploys the exact release commit                                                                        |
-| [`dependency-remediation.yml`](../../.github/workflows/dependency-remediation.yml) | daily cron; manual                       | Pins patched releases of new production advisories and pushes one `chore(deps)` commit (ADR-202)        |
-| [`security-scan.yml`](../../.github/workflows/security-scan.yml)                   | weekly cron; manual                      | Whole-history gitleaks, `npm audit` over every dependency at moderate and above, OSV-Scanner (rules/69) |
-| [`lighthouse.yml`](../../.github/workflows/lighthouse.yml)                         | frontend paths                           | Lighthouse CI budgets and accessibility                                                                 |
+| Workflow                                                                                   | Trigger                                               | Role                                                                                                    |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](../../.github/workflows/ci.yml)                                                 | every pull request; push to main/develop              | Required checks feed `CI success`; Policy is advisory.                                                  |
+| [`ai-native-os.yml`](../../.github/workflows/ai-native-os.yml)                             | push to main/develop; pull request                    | Separate advisory checks for knowledge, docs, QA and tooling                                            |
+| [`release.yml`](../../.github/workflows/release.yml)                                       | `CI` completed successfully on main                   | Version bump, tag, GitHub release, then deploy                                                          |
+| [`deploy-production.yml`](../../.github/workflows/deploy-production.yml)                   | called by `release.yml`                               | Deploys the exact release commit                                                                        |
+| [`dependency-remediation.yml`](../../.github/workflows/dependency-remediation.yml)         | daily cron; manual                                    | Pins patched releases of new production advisories and pushes one `chore(deps)` commit (ADR-202)        |
+| [`security-scan.yml`](../../.github/workflows/security-scan.yml)                           | weekly cron; manual                                   | Whole-history gitleaks, `npm audit` over every dependency at moderate and above, OSV-Scanner (rules/69) |
+| [`lighthouse.yml`](../../.github/workflows/lighthouse.yml)                                 | frontend paths                                        | Lighthouse CI budgets and accessibility                                                                 |
+| [`research-quality-benchmark.yml`](../../.github/workflows/research-quality-benchmark.yml) | research-service, packages or benchmark paths; manual | Offline [research quality gate](../../tools/research-benchmark/README.md); does not hold back a release |
 
 Node comes from [`.nvmrc`](../../.nvmrc) in every workflow. Third-party actions are
 pinned to commit SHAs; downloaded tools (gitleaks, actionlint, OSV-Scanner) are pinned to a
@@ -109,6 +110,14 @@ scanners remember an unfinished recreate (`.deploy/*clamav-apply-pending`), whic
 `CLAW_DEPLOY_SKIP_SCANNER=1` on the server is the emergency way past (scanner steps only, markers kept). No database service can be reached: the static tests
 close the list of `compose up` operands, and the rehearsal reads every `up` of every scenario against the real databases
 file.
+
+Rollback guard (`scripts/deploy-prod.sh`,
+[PRODUCTION_DEPLOYMENT §2.5a](../PRODUCTION_DEPLOYMENT.md#25a-a-failed-deployment-rolls-back)): a deployment that fails
+after the build started puts the previous images and containers back and still exits non-zero.
+`tools/__tests__/deploy-prod-rollback-e2e.sh` runs the real deployer through a first deployment, a two-service release
+with a migration, a scaled service, a failed build and an already broken service; the `deploy-rehearsal` job runs it
+against a fake daemon, and `CLAW_DEPLOY_DOCKER_REHEARSAL=1 npm run knowledge:test:rehearsal` also runs it against a
+real one.
 
 Deploy paths: `scripts/deploy*`, `tools/release/**`, `tools/__tests__/deploy-prod*`,
 `docker/**`, `.github/workflows/deploy-production.yml`.

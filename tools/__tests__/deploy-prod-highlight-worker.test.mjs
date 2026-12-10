@@ -54,8 +54,11 @@ test('production builds live-service and highlight-worker exactly alike, into ON
   assert.deepEqual(worker.labels, { 'claw.service': 'highlight-worker' });
   assert.deepEqual(worker.logging, live.logging, 'the production logging anchor');
   assert.equal(worker.logging.options.labels, 'claw.service');
+  // The video downloader serves the API container only: the worker runs yt-dlp inside its own box.
+  const { 'video-downloader': downloader, ...shared } = live.depends_on;
+  assert.deepEqual(downloader, { condition: 'service_started' });
   assert.deepEqual(worker.depends_on, {
-    ...live.depends_on,
+    ...shared,
     // live-service migrates and writes the worker's database role before it listens.
     'live-service': { condition: 'service_healthy' },
     // The worker's only routes to its database and to the internet (highlight-worker-network.test.mjs).
@@ -338,12 +341,12 @@ test('the deployer plans every container of the image from the REAL production c
     assert.equal(result.status, 0, output);
     assert.match(
       output,
-      /services:\n {2}live-service\n {2}highlight-db-relay\n {2}highlight-egress\n {2}highlight-worker\n/u,
+      /services:\n {2}live-service\n {2}video-downloader\n {2}highlight-db-relay\n {2}highlight-egress\n {2}highlight-worker\n/u,
     );
     assert.match(output, /builds:\n {2}live-service\nshared images:\n/u);
     assert.match(
       output,
-      / {2}claw-live-service: live-service highlight-db-relay highlight-egress highlight-worker\n/u,
+      / {2}claw-live-service: live-service video-downloader highlight-db-relay highlight-egress highlight-worker\n/u,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

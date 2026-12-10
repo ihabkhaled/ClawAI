@@ -102,6 +102,9 @@ own port and expects the answer to come back **through** it from pg-live (`S` or
 sends itself a `CONNECT` to loopback and is healthy only when it answers **403**, so a proxy that stopped refusing
 inside destinations is unhealthy. Both run every 15 s with four retries.
 
+`claw-scraper-egress` (the scraping sidecars' way out) has the same 403 check. `claw-video-downloader` (live-service's
+yt-dlp) answers `GET /health` on its own port 8099. Neither is reported to the status page.
+
 `claw-highlight-clamav` (the upload scanner, ADR-259) runs the image's own `clamdcheck.sh` (a `PING` answered `PONG` on
 port 3310) every 30 s with five retries and a 180 s start period (the signatures load in about a minute). It is not
 reported to the status page: an unhealthy scanner never lets a file through, it makes uploads wait, retry and then be

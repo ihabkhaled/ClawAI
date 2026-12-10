@@ -266,7 +266,7 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
           heading: 'Descargas por niveles que siguen las normas',
           paragraphs: [
             'Las páginas se descargan empezando por lo más barato: la API oficial del sitio cuando existe, después una petición HTTP simple y, solo cuando una página lo requiere, un navegador sin interfaz, con un servicio lector e instantáneas de archivo como últimos recursos. Un rastreo puede cubrir hasta doscientas páginas de un mismo sitio.',
-            'robots.txt se respeta en cada descarga con el agente de usuario ClawAI-ResearchBot, y una página no permitida no se reintenta por otra vía. Los muros de inicio de sesión y los bloqueos legales detienen la descarga, los captchas nunca se resuelven, cada redirección se comprueba contra direcciones de redes privadas y una copia archivada siempre se etiqueta como tal.',
+            'Al buscar y rastrear, robots.txt se respeta con el agente de usuario ClawAI-ResearchBot, y una página no permitida no se reintenta por otra vía. Un enlace suelto que pegues tú mismo se abre para ti, con un límite de velocidad por sitio. Los muros de inicio de sesión y los bloqueos legales detienen la descarga, los captchas nunca se resuelven, cada redirección se comprueba contra direcciones de redes privadas y una copia archivada siempre se etiqueta como tal.',
           ],
         },
         {
@@ -339,7 +339,7 @@ export const ES_FEATURES_FLAGSHIP_CONTENT: FeaturesFlagshipDictionary = {
         {
           question: '¿ClawAI respeta robots.txt?',
           answer:
-            'Sí, en cada descarga, con el agente de usuario ClawAI-ResearchBot. Una página que robots.txt no permite se omite y no se reintenta mediante otro método de descarga.',
+            'Sí, cuando busca y cuando rastrea. Un enlace suelto que pegues tú mismo se abre para ti, con un límite de velocidad por sitio.',
         },
         {
           question: '¿Puedo ver qué hizo realmente la investigación?',

@@ -46,9 +46,23 @@ running `claw-pg-*` instance, `claw-redis`, `claw-mongodb` and `claw-mongo-secur
 limits a run; `--no-env-write` applies to the databases only. Secret values are never printed, and never put on a command
 line: they travel on stdin, or as an environment variable that `docker exec -e NAME` copies without its value.
 
-**The Redis ACL user lives in memory only** (this Redis has no `aclfile`), so a Redis restart removes it and the Redis
-watcher goes idle with `input-unreadable:redis-mongo`. Re-run the script (or `--only redis`) after any Redis restart or
-recreate; wire it into the deploy after the databases are healthy.
+### The Redis user survives a restart
+
+This Redis has no `aclfile`, so a user made with `ACL SETUSER` dies with the process. The `redis` service in both
+databases compose files therefore declares `watchdog_monitor` again on every start, from `WATCHDOG_DB_MONITOR_PASSWORD`
+(by SHA-256 hash, same rights, no key pattern). An empty or malformed value adds no user and Redis starts as before. No
+ACL file is used: a bad one stops Redis, and one without a `default` entry resets the default user.
+
+A container reads the variable only when it is created, so after the first provisioning run, or after changing the
+password, recreate Redis once (a few seconds of downtime; the data volume is kept). A deploy never recreates databases:
+
+```bash
+cd /srv/clawai
+docker compose --env-file /srv/clawai/.env -p claw -f docker/docker-compose.prod.databases.yml up -d --no-deps redis
+```
+
+Check after a restart: `docker restart claw-redis`, then the `db-redis-mongo` heartbeat returns to `active` on its own.
+`provision.sh` prints a line when the running container does not hold the current password.
 
 The Postgres half is `infra/postgres/watchdog-readonly-role.sql`; run by hand it needs the password as a psql variable on
 stdin, never in a file or an argument (see the header of the file).

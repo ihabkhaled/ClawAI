@@ -83,6 +83,7 @@ import { QualityCheckManager } from './managers/quality-check.manager';
 import { JudgeRefereeManager } from './managers/judge-referee.manager';
 import { VerifierManager } from './managers/verifier.manager';
 import { PipelineManager } from './managers/pipeline.manager';
+import { InterruptedRunManager } from './managers/interrupted-run.manager';
 import { CostEnsembleManager } from './managers/cost-ensemble.manager';
 import { RolePackManager } from './managers/role-pack.manager';
 import { SearchFirstManager } from './managers/search-first.manager';
@@ -225,6 +226,7 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     JudgeRefereeManager,
     VerifierManager,
     PipelineManager,
+    InterruptedRunManager,
     CostEnsembleManager,
     RolePackManager,
     SearchFirstManager,

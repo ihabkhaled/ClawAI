@@ -66,10 +66,20 @@
 #                               deployment applies it. file-service and every
 #                               application health check are unaffected.
 #
+# A deployment that fails after the build started ROLLS BACK: every image it
+# rebuilt gets its :latest tag back on the image that was running, every
+# container it replaced is recreated from that image with the previous commit's
+# compose file, and the script still exits non-zero and says what it rolled back.
+# All services of the release go back together, so production matches the
+# recorded SHA. Not covered: a service with no previous image, image-only
+# containers, nginx configuration, and database migrations, which are reported
+# and never reversed. See "Rollback" below.
+#
 # What this script will NEVER do:
 #   * `docker compose down`, `docker volume rm`, `docker system prune`
 #   * `docker rm` on anything except ONE replica of the service being deployed,
-#     during a rolling rollout, with the id taken from `compose ps -q <service>`.
+#     during a rolling rollout or its rollback, with the id taken from
+#     `compose ps -q <service>`.
 #     Compose cannot replace a single replica of a scaled service outside swarm,
 #     so a zero-downtime rollout cannot be expressed without it; sourcing the id
 #     from the service's own containers is what keeps a database out of reach.
@@ -142,6 +152,8 @@ HISTORY_FILE="$STATE_DIR/history.log"
 LOCK_FILE="$STATE_DIR/deploy.lock"
 LOCK_DIR="$STATE_DIR/deploy.lock.d"
 
+# The compose project every container, network and built image belongs to.
+COMPOSE_PROJECT="claw"
 SVC_COMPOSE_REL="docker/docker-compose.prod.services.yml"
 DB_COMPOSE_REL="docker/docker-compose.prod.databases.yml"
 DEP_GRAPH_REL=".ai/manifests/workspace-dependency-graph.json"
@@ -215,6 +227,18 @@ VERSION_ONLY_FILES=()
 BUILD_ATTEMPTED=0
 BUILD_CACHE_BOUNDED=0
 BUILD_CACHE_PRUNE_TIMEOUT_SECONDS=900
+
+# Rollback state (snapshot_rollback_images, perform_rollback). Armed from just
+# before the first build until every service has been verified healthy.
+ROLLBACK_ARMED=0
+ROLLBACK_TAG="claw-rollback"
+# The previous commit's compose file, written next to the real one so its
+# relative paths resolve the same way. Untracked, removed after the rollback.
+ROLLBACK_COMPOSE_REL="docker/.claw-rollback-compose.yml"
+# Where a rollback writes once the session that was reading it is gone.
+ROLLBACK_LOG="$STATE_DIR/rollback.log"
+declare -A ROLLBACK_IMAGE=()      # service -> image id to go back to, empty = none
+declare -A ROLLBACK_CONTAINERS=() # service -> its container ids before the deployment
 
 TMP_DIR=""
 LOCK_DIR_HELD=0
@@ -293,6 +317,12 @@ cleanup() {
   local status=$?
   trap - EXIT
   stop_orphan_guard
+  # First, before anything is recorded or notified: production is broken until
+  # this has run, and the notification goes through auth-service, which may be
+  # one of the broken services.
+  if [ "$status" -ne 0 ] && [ "$ROLLBACK_ARMED" = "1" ]; then
+    perform_rollback || true
+  fi
   if [ "$status" -ne 0 ] && [ "$DEPLOYMENT_STATUS_ACTIVE" = "1" ]; then
     record_failed_deployment || true
   fi
@@ -320,8 +350,15 @@ trap cleanup EXIT
 # still running. Trapping the signal turns it into an ordinary exit, which runs
 # cleanup, records the failure, and releases the lock.
 on_terminating_signal() {
-  err ""
-  err "Deployment aborted by SIG$1."
+  # The reader may be the session that just died: a write to it must not kill
+  # the script before the EXIT trap has rolled back.
+  trap '' PIPE
+  err "" || true
+  err "Deployment aborted by SIG$1." || true
+  if [ "$ROLLBACK_ARMED" = "1" ] && [ "$ORPHAN_GUARD" = "1" ]; then
+    err "Rolling back; the rest of this output goes to $ROLLBACK_LOG" || true
+    exec >>"$ROLLBACK_LOG" 2>&1
+  fi
   exit $((128 + $2))
 }
 trap 'on_terminating_signal TERM 15' TERM
@@ -1689,6 +1726,13 @@ wait_for_service_health() {
   return 1
 }
 
+# The one place a container is removed: a single replica of the service being
+# deployed or rolled back, so that compose creates its replacement.
+remove_replica() {
+  local id="$1"
+  docker rm -f "$id" >/dev/null 2>&1 200>&- || true
+}
+
 # Replaces a scaled service's containers ONE AT A TIME.
 #
 # Compose has no rolling restart outside swarm: `up -d` recreates every replica
@@ -1709,7 +1753,7 @@ rolling_recreate_service() {
     log "  replica $index/$total: replacing $id"
 
     before="$(service_container_ids "$service" | grep -v "^${id}$" || true)"
-    docker rm -f "$id" >/dev/null 2>&1 || true
+    remove_replica "$id"
     # --no-recreate leaves the replicas still serving traffic untouched;
     # compose creates only the missing one, on the new image.
     if ! compose up -d --no-deps --no-build --no-recreate "$service"; then
@@ -1762,6 +1806,295 @@ dump_diagnostics() {
   err "─── last 200 log lines: $service ────────────────────────────────────"
   compose logs --tail=200 --no-color "$service" >&2 || true
   err ""
+}
+
+# =============================================================================
+# Rollback — a failed deployment puts the previous images back
+# =============================================================================
+# `compose build` moves an image's :latest tag BEFORE any container is replaced.
+# Until 2026-12-10 nothing remembered what it had pointed at, so a failed
+# deployment left the broken image under :latest and the broken containers
+# running (v1.239.0: auth-service crash-looped until the next release).
+
+# The image a service builds: its own `image:`, else compose's <project>-<service>.
+service_image_ref() {
+  local images_file="$1" service="$2" image
+  image="$(awk -F'|' -v want="$service" '$1 == want { print $2; exit }' "$images_file")"
+  printf '%s' "${image:-$COMPOSE_PROJECT-$service}"
+}
+
+image_repository() {
+  case "${1##*/}" in
+    *:*) printf '%s' "${1%:*}" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+# The id of an image that exists, or nothing.
+image_id() {
+  docker image inspect --format '{{.Id}}' "$1" 2>/dev/null 200>&- || true
+}
+
+# Every container of a service, running or not.
+service_all_container_ids() {
+  compose ps -a -q "$1" 2>/dev/null || true
+}
+
+# Sets ROLLBACK_CHOICE to the image one image name goes back to, and tags it
+# <name>:claw-rollback so the build cannot leave it untagged and an image prune
+# cannot remove it. Best first: what runs healthy now; what an earlier
+# deployment kept (so an already broken service does not become the "previous
+# version"); what runs, healthy or not; what the name points at.
+choose_rollback_image() {
+  local ref="$1" healthy="$2" running="$3"
+  local keep why=''
+  keep="$(image_repository "$ref"):$ROLLBACK_TAG"
+  ROLLBACK_CHOICE=''
+  if [ -n "$healthy" ] && [ -n "$(image_id "$healthy")" ]; then
+    ROLLBACK_CHOICE="$healthy"
+    why="running and healthy"
+  elif [ -n "$(image_id "$keep")" ]; then
+    ROLLBACK_CHOICE="$(image_id "$keep")"
+    why="kept by an earlier deployment; nothing healthy runs now"
+  elif [ -n "$running" ] && [ -n "$(image_id "$running")" ]; then
+    ROLLBACK_CHOICE="$running"
+    why="running, but it was NOT healthy before this deployment"
+  elif [ -n "$(image_id "$ref")" ]; then
+    ROLLBACK_CHOICE="$(image_id "$ref")"
+    why="what $ref points at; no container runs it"
+  fi
+  if [ -z "$ROLLBACK_CHOICE" ]; then
+    log "  $ref: no previous image (first deployment of it)"
+    return 0
+  fi
+  if ! docker tag "$ROLLBACK_CHOICE" "$keep" >/dev/null 2>&1 200>&-; then
+    err "  WARNING: could not tag $ROLLBACK_CHOICE as $keep"
+  fi
+  log "  $ref: $ROLLBACK_CHOICE ($why)"
+}
+
+# Before the build: which containers each planned service has, and which image
+# it goes back to.
+snapshot_rollback_images() {
+  ROLLBACK_IMAGE=()
+  ROLLBACK_CONTAINERS=()
+  [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
+  section "Remembering the running images, to put back if this deployment fails..."
+
+  local service ref cid image
+  local -A healthy=() running=() chosen=()
+  for service in "${PLAN_SERVICES[@]}"; do
+    ref="$(service_image_ref "$IMAGES_FILE" "$service")"
+    ROLLBACK_CONTAINERS[$service]="$(service_all_container_ids "$service" | tr '\n' ' ')"
+    for cid in ${ROLLBACK_CONTAINERS[$service]}; do
+      image="$(docker inspect --format '{{.Image}}' "$cid" 2>/dev/null 200>&- || true)"
+      [ -n "$image" ] || continue
+      running[$ref]="$image"
+      case "$(container_state "$cid")" in
+        healthy | nohealth:running) healthy[$ref]="$image" ;;
+      esac
+    done
+  done
+  for service in "${PLAN_SERVICES[@]}"; do
+    ref="$(service_image_ref "$IMAGES_FILE" "$service")"
+    if [ -z "${chosen[$ref]+seen}" ]; then
+      choose_rollback_image "$ref" "${healthy[$ref]:-}" "${running[$ref]:-}"
+      chosen[$ref]="$ROLLBACK_CHOICE"
+    fi
+    ROLLBACK_IMAGE[$service]="${chosen[$ref]}"
+  done
+}
+
+# The containers of a service that did not exist before this deployment.
+containers_created_since_snapshot() {
+  local service="$1" cid
+  for cid in $(service_all_container_ids "$service"); do
+    case " ${ROLLBACK_CONTAINERS[$service]:-} " in
+      *" $cid "*) ;;
+      *) printf '%s ' "$cid" ;;
+    esac
+  done
+}
+
+# `<service>: <migration>` for every migration a new container logged applying
+# (the entrypoint runs `prisma migrate deploy` before the service starts).
+applied_migrations() {
+  local service="$1" cid
+  shift
+  for cid in "$@"; do
+    docker logs "$cid" 2>&1 200>&- |
+      sed -nE "s/.*Applying migration \`([^\`]+)\`.*/$service: \\1/p"
+  done
+}
+
+report_migrations() {
+  local applied="$1" shipped
+  shipped="$(grep -E '/prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE" 2>/dev/null || true)"
+  if [ -n "$applied" ]; then
+    err "  DATABASE MIGRATIONS RAN during this deployment and were NOT reversed:"
+    printf '%s\n' "$applied" | sed 's/^/    /' >&2
+    err "  The previous images now run against the migrated database. If one misbehaves, fix forward."
+  elif [ -n "$shipped" ]; then
+    err "  This release carries database migrations. No new container logged applying one, but check the"
+    err "  database before assuming none ran. Nothing was reversed:"
+    printf '%s\n' "$shipped" | sed 's/^/    /' >&2
+  else
+    log "  Database: no migration is part of this release or was logged by a new container."
+  fi
+}
+
+# Replaces, one at a time, only the replicas this deployment created: the ones it
+# never reached still serve the previous image and are left alone.
+rollback_replicas() {
+  local service="$1" id before fresh
+  shift
+  for id in "$@"; do
+    before="$(service_all_container_ids "$service" | grep -vxF "$id" || true)"
+    remove_replica "$id"
+    compose up -d --no-deps --no-build --no-recreate "$service" || return 1
+    fresh="$(service_all_container_ids "$service" | grep -vxF -f <(printf '%s\n' "$before") | grep -m1 . || true)"
+    if [ -n "$fresh" ]; then
+      wait_for_container_health "$fresh" "$service (rollback)" || true
+    fi
+  done
+  # A replica that was removed and never replaced.
+  compose up -d --no-deps --no-build --no-recreate "$service"
+}
+
+# Runs from the EXIT trap of a deployment that failed after the build started.
+# It never changes the exit status: a rolled-back deployment is a failed one.
+perform_rollback() {
+  ROLLBACK_ARMED=0
+  # A second signal, or a reader that has gone away, must not stop it half way.
+  trap '' TERM INT HUP PIPE
+  set +e
+
+  local failed_phase="$DEPLOYMENT_PHASE" failed_service="$DEPLOYMENT_CURRENT_SERVICE"
+  local old_sha="$DEPLOYMENT_PREVIOUS_SHA"
+  local service ref old_ref count_before count_now index migrations=''
+  local -a ordered=() recreated=() restored=() untouched=() broken=() none=() uncovered=()
+  local -A created=() tag_failed=()
+
+  section "ROLLING BACK: the deployment failed. Putting the previous images back..."
+
+  # file-service first: other services call its scan route.
+  for service in ${PLAN_SERVICES[@]+"${PLAN_SERVICES[@]}"}; do
+    if [ "$service" = "$FILE_SERVICE" ]; then
+      ordered=("$service" ${ordered[@]+"${ordered[@]}"})
+    else
+      ordered+=("$service")
+    fi
+  done
+
+  # Read the new containers' logs BEFORE they are replaced.
+  for service in ${ordered[@]+"${ordered[@]}"}; do
+    created[$service]="$(containers_created_since_snapshot "$service")"
+    # shellcheck disable=SC2086
+    migrations="$migrations$(applied_migrations "$service" ${created[$service]})"$'\n'
+  done
+  migrations="$(printf '%s' "$migrations" | grep . | sort -u)"
+
+  # 1. Every rebuilt tag back on the previous image, replaced or not, so that no
+  #    later recreate can start the broken one.
+  local previous_compose="$TMP_DIR/compose.rollback.yml"
+  local previous_images="$TMP_DIR/images.rollback"
+  : >"$previous_images"
+  if [ -n "$old_sha" ] && git show "$old_sha:$SVC_COMPOSE_REL" >"$previous_compose" 2>/dev/null; then
+    parse_compose_images "$previous_compose" >"$previous_images"
+  else
+    previous_compose=''
+  fi
+  for service in ${ordered[@]+"${ordered[@]}"}; do
+    [ -n "${ROLLBACK_IMAGE[$service]:-}" ] || continue
+    ref="$(service_image_ref "$IMAGES_FILE" "$service")"
+    docker tag "${ROLLBACK_IMAGE[$service]}" "$ref" 200>&- || tag_failed[$service]=1
+    if [ -n "$previous_compose" ]; then
+      old_ref="$(service_image_ref "$previous_images" "$service")"
+      if [ "$old_ref" != "$ref" ]; then
+        docker tag "${ROLLBACK_IMAGE[$service]}" "$old_ref" 200>&- || tag_failed[$service]=1
+      fi
+    fi
+  done
+
+  # 2. Recreate what this deployment replaced, from the previous compose file.
+  if [ -n "$previous_compose" ] && cp "$previous_compose" "$PROJECT_ROOT/$ROLLBACK_COMPOSE_REL"; then
+    for index in "${!COMPOSE_ARGS[@]}"; do
+      if [ "${COMPOSE_ARGS[$index]}" = "$PROJECT_ROOT/$SVC_COMPOSE_REL" ]; then
+        COMPOSE_ARGS[index]="$PROJECT_ROOT/$ROLLBACK_COMPOSE_REL"
+      fi
+    done
+  fi
+
+  for service in ${ordered[@]+"${ordered[@]}"}; do
+    if [ -z "${ROLLBACK_IMAGE[$service]:-}" ]; then
+      none+=("$service")
+      continue
+    fi
+    if [ -n "${tag_failed[$service]:-}" ]; then
+      broken+=("$service")
+      continue
+    fi
+    count_before="$(printf '%s' "${ROLLBACK_CONTAINERS[$service]:-}" | wc -w | tr -d '[:space:]')"
+    count_now="$(service_all_container_ids "$service" | grep -c .)"
+    if [ -z "${created[$service]}" ] && [ "$count_now" -ge "$count_before" ]; then
+      untouched+=("$service")
+      continue
+    fi
+    set_deployment_phase "deploying" "$service"
+    if [ "$count_before" -gt 1 ] || [ "$count_now" -gt 1 ]; then
+      # shellcheck disable=SC2086
+      if rollback_replicas "$service" ${created[$service]}; then
+        recreated+=("$service")
+      else
+        broken+=("$service")
+      fi
+    elif compose up -d --no-deps --no-build --force-recreate "$service"; then
+      recreated+=("$service")
+    else
+      broken+=("$service")
+    fi
+  done
+
+  # 3. Prove it.
+  for service in ${recreated[@]+"${recreated[@]}"}; do
+    set_deployment_phase "verifying" "$service"
+    if wait_for_service_health "$service"; then
+      restored+=("$service")
+    else
+      broken+=("$service")
+    fi
+  done
+  for service in ${broken[@]+"${broken[@]}"}; do
+    dump_diagnostics "$service"
+  done
+
+  rm -f "${PROJECT_ROOT:?}/${ROLLBACK_COMPOSE_REL:?}"
+
+  section "Rollback summary:"
+  if [ "${#restored[@]}" -gt 0 ]; then
+    log "  Rolled back to the previous image and healthy: ${restored[*]}"
+  fi
+  if [ "${#untouched[@]}" -gt 0 ]; then
+    log "  Container never replaced; image tag put back on the previous image: ${untouched[*]}"
+  fi
+  if [ "${#broken[@]}" -gt 0 ]; then
+    err "  ROLLBACK FAILED, these need a person NOW: ${broken[*]}"
+  fi
+  if [ "${#none[@]}" -gt 0 ]; then
+    err "  NO PREVIOUS IMAGE (nothing to roll back to): ${none[*]}"
+    err "  Whatever this deployment started for them is still running."
+  fi
+  uncovered=(${PLAN_IMAGE_SERVICES[@]+"${PLAN_IMAGE_SERVICES[@]}"})
+  [ "$PLAN_CLAMAV" = "1" ] && uncovered+=("$CLAMAV_SERVICE")
+  [ "$PLAN_NGINX_RELOAD" = "1" ] && uncovered+=("nginx-configuration")
+  if [ "${#uncovered[@]}" -gt 0 ]; then
+    err "  Not covered by rollback (no image built by this deployment): ${uncovered[*]}"
+  fi
+  report_migrations "$migrations"
+  err "  The deployment still FAILED. Recorded deployed SHA is unchanged: ${old_sha:-<none>}"
+
+  DEPLOYMENT_PHASE="$failed_phase"
+  DEPLOYMENT_CURRENT_SERVICE="$failed_service"
 }
 
 # Recreates file-service's scanner ALONE and waits for it, BEFORE anything else is brought up (file-service included).
@@ -2457,7 +2790,7 @@ main() {
   resolve_gpu_overlay
   COMPOSE_ARGS=(
     --env-file "$ENV_FILE"
-    -p claw
+    -p "$COMPOSE_PROJECT"
     -f "$PROJECT_ROOT/$DB_COMPOSE_REL"
     -f "$PROJECT_ROOT/$SVC_COMPOSE_REL"
   )
@@ -2500,6 +2833,11 @@ main() {
   # A failed build must leave production running. Nothing below touches a
   # container until the build succeeds, so a compile error costs a red workflow
   # and zero downtime.
+  # Before the build moves any :latest tag. From here until every service is
+  # verified healthy, any failure or abort rolls back from the EXIT trap.
+  snapshot_rollback_images
+  ROLLBACK_ARMED=1
+
   section "Building services..."
   log ""
   set_deployment_phase "building"
@@ -2604,6 +2942,9 @@ main() {
     err "volumes were not touched, and no migration was reversed."
     die "health verification failed"
   fi
+
+  # Every service of the release is healthy on its new image: nothing to undo.
+  ROLLBACK_ARMED=0
 
   warn_stale_scanner_signatures
 

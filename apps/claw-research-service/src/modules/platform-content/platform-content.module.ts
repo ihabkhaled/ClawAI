@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { HostReadLimiterService } from '../../common/services/host-read-limiter.service';
 import { SearchModule } from '../search/search.module';
 import { PLATFORM_CONTENT_ADAPTER_LIST } from './adapters';
 import { PlatformContentScanClient } from './clients/platform-content-scan.client';
@@ -17,6 +18,7 @@ import { PlatformContentService } from './services/platform-content.service';
   providers: [
     { provide: PLATFORM_CONTENT_ADAPTERS, useValue: PLATFORM_CONTENT_ADAPTER_LIST },
     PlatformContentScanClient,
+    HostReadLimiterService,
     PlatformContentFetchService,
     PlatformContentFallbackService,
     PlatformContentSettingsService,

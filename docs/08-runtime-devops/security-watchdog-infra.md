@@ -166,16 +166,16 @@ Least privilege (ADR-101, rules/75 item 4): read-only mounts of exactly the need
 | Input                  | Host path (prod)                  | In the container           | Env                                                                                        |
 | ---------------------- | --------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------ |
 | nginx access and error | `/var/log/claw-nginx/` (dir, ro)  | `/var/log/claw-nginx/`     | `WATCHDOG_NGINX_ACCESS_LOG_PATHS`, `WATCHDOG_NGINX_ERROR_LOG_PATHS` (both `access.log`)    |
-| OS auth log            | `/var/log/auth.log` (file, ro)    | `/var/log/host-auth.log`   | `WATCHDOG_OS_AUTH_LOG_PATHS`; `group_add: ['4']` (adm, the file is `syslog:adm 640`)       |
+| OS auth log (a copy)   | `/var/lib/claw-watchdog-host/`    | `/host-collector/auth.log` | `WATCHDOG_OS_AUTH_LOG_PATHS`; `group_add: ['4']` (adm, the copy is `root:adm 640`)         |
 | nginx config           | `infra/nginx/` (dir, ro)          | `/srv/clawai/infra/nginx/` | the four `WATCHDOG_NGINX_*_CONF_PATH` vars                                                 |
 | TLS leaf               | `certs/claw.crt` (existing mount) | `/certs/claw.crt`          | `WATCHDOG_NGINX_TLS_CERT_PATH`                                                             |
 | Monitored domain       | n/a                               | n/a                        | `WATCHDOG_MONITORED_DOMAINS=claw-ai.co` (literal; `www` not listed, not verified to serve) |
 
 - The nginx log tap `claw-nginx-logtap.service` runs `docker logs -f claw-nginx >> /var/log/claw-nginx/access.log 2>&1`, so error lines are merged into `access.log`; there is no separate `error.log`. A directory mount survives logrotate.
 - **Host prerequisite:** `/var/log/claw-nginx` must exist before compose starts, or Docker creates it root-owned. On production it exists (created with the tap unit, not by `scripts/deploy-prod.sh` or `scripts/ensure-prod-env.sh`, which do not mention it). A fresh host must create the tap first.
-- **Rotation limitation:** `auth.log` is a single-file bind mount, so after the host rotates it the watchdog reads the old file until the container is recreated or restarted. A deploy recreates it only when the watchdog itself is in the rollout.
+- **The sign-in log is copied, never mounted.** A single-file bind mount follows the file, not the name, so until 2026-12-10 the watchdog saw no sign-in after a logrotate until its container was recreated. The host collector copies new lines of `/var/log/auth.log` into its own directory, which is mounted as a directory ([host collector](watchdog-host-collector.md#the-sign-in-log-copy)). All of `/var/log` is never mounted.
 - The running and committed nginx config both read the same host files, because `claw-nginx` bind-mounts them; drift between the two is therefore structurally zero until the running config is read from the nginx container (needs a socket, its own ADR).
-- Dev: no host nginx tap or `auth.log` on Windows Docker, so only the config and TLS paths are mounted; the log watchers stay idle in dev.
+- Dev: no host nginx tap, host collector or `auth.log` on Windows Docker, so only the config and TLS paths have real inputs; the log watchers stay idle in dev.
 - Idle until the host side is installed (ADR-276): container, network, host and fail2ban need `claw-watchdog-collector.service` ([host collector](watchdog-host-collector.md)); db-postgres and db-redis-mongo need the read-only identities from `infra/watchdog-db-provision/provision.sh` ([runbook](../11-runbooks/runbook-watchdog-database-monitor.md)); mcp reads plugin-service's activity feed ([MCP feed](watchdog-mcp-feed.md)). None of them gets the Docker socket.
 
 ## See also

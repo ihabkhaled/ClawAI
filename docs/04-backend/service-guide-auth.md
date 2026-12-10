@@ -170,6 +170,23 @@ allowance. They are never converted into invented token equivalents.
 5. On `/auth/refresh`, the old session is marked used (`usedAt`) and a replacement is created in the same family (rotation). Reuse within 30 s gets a sibling (two tabs, a lost response); reuse after that revokes the family (ADR-106)
 6. On `/auth/logout`, the current session is revoked (`revokedAt`), so its refresh token stops working at once; its access token lives until it expires (≤ 15 min, TD-033)
 
+### The web app's session (ADR-279)
+
+A web page (any request with an `Origin` header or a page's `Sec-Fetch-Site`) never receives a refresh token.
+
+| Route                                  | Caller       | Refresh token                                                     |
+| -------------------------------------- | ------------ | ----------------------------------------------------------------- |
+| `POST /auth/login` from a page         | web app      | set as a cookie, left out of the body; needs `X-Claw-Web-Session` |
+| `POST /auth/login` otherwise           | VS Code, API | in the body, as before                                            |
+| `POST /auth/web-session/refresh`       | web app      | cookie in, rotated cookie out; body has the access token only     |
+| `POST /auth/web-session/logout`        | web app      | ends the session family and clears the cookie (204)               |
+| `POST /auth/refresh`                   | VS Code, API | body in, body out; a web page gets 403                            |
+| `POST /auth/vscode/authorize/exchange` | VS Code      | body out; a web page gets 403                                     |
+
+Cookie: `__Secure-claw_refresh; HttpOnly; Secure; SameSite=Strict; Path=/api/v1/auth/web-session`, with
+`Max-Age` only when "Remember me" is on. CSRF refusal is 403 `WEB_SESSION_REQUEST_REFUSED`; the browser-token
+refusal is 403 `BROWSER_TOKEN_ROUTE_REFUSED`.
+
 ## JWT Payload
 
 ```typescript

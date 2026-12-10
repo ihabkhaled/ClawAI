@@ -61,6 +61,8 @@ describe('triage routes', () => {
     repository.addAlert(ALERT_ID);
     server = createServer((request, response) => {
       const url = new URL(request.url ?? '/', 'http://localhost');
+      // Never HTML, as the real server answers: an error code must not be sniffed as markup.
+      response.setHeader('content-type', 'application/json');
       void routeTriage(request, url, {
         repository,
         sessions: async () => ({ revoked, passwordChangeSatisfied: false }),

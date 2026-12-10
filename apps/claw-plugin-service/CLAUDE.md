@@ -59,7 +59,20 @@ ADR: [ADR-179](../../docs/13-adr/adr-179-user-mcp-servers-are-ssrf-guarded-and-c
 
 - `modules/consent-requests` ([ADR-185](../../docs/13-adr/adr-185-the-in-chat-consent-card-parks-the-turn-on-a-stored-argument-bound-request.md)): the in-chat consent card. A non-READ call that needs a yes stores a `plugin_consent_requests` row (user, call id, **argument hash**, redacted preview, 120 s deadline) and answers `CONSENT_REQUIRED` with its id. `POST /plugins/consent-requests/:id/decision` (JWT user only, `404` for anyone else) is `ALLOW_ONCE`, `ALLOW_CHAT` (WRITE only, 24 h, `plugin_chat_consents`), `ALWAYS_ALLOW` (DESTRUCTIVE needs `confirmDestructive`, stored as `confirmed_destructive`) or `DENY`; one conditional update decides, so two answers produce one winner. chat-service waits on `POST /internal/plugins/consent-requests/:id/wait` (bounded DB poll) and resumes the **same `callId`** with `consentRequestId`; `ConsentFlowManager.review` spends the approval in one conditional update bound to user + call + tool + target + hash (no replay, no other user, changed arguments ask again). `PluginInvokeService` takes the flow as an `@Optional()` last constructor argument.
 
-Not built yet: OAuth2 PKCE, a retention job for old consent requests, events (`plugin.invoked` and friends), the retention job for old invocation rows.
+## What exists (OAuth sign-in, events, retention, 2026-12-10)
+
+Contract: the service guide, "OAuth sign-in", "Events", "Retention".
+
+- `modules/oauth`: PKCE S256 sign-in for installs and own servers. The token endpoint is called only through
+  `SafeEgressManager`. `OAuthTokensModule` (store, refresh) is separate from `OAuthModule` (routes) so runtime and
+  mcp-servers can use tokens without a cycle. The callback is `@Public()` and trusted only through the single-use state
+  **and** the browser cookie set at start: keep both. Its query string is scrubbed from the request log.
+- `modules/events`: `PluginEventsManager.publish`, best effort. Payload types carry ids and codes only; never add
+  arguments, results or anything from a credential. Pattern names are local (`PluginEventPattern`) until a consumer
+  needs them in `@claw/shared-types`.
+- `modules/retention`: the 6-hourly sweep of old invocations, consent requests and expired OAuth states.
+
+Not built: a frontend for sign-in, a consumer for the events, OAuth client secrets and dynamic client registration.
 
 ## What exists (admin curation, ADR-187)
 
@@ -78,18 +91,18 @@ ADR: [ADR-186](../../docs/13-adr/adr-186-plugins-are-imported-from-github-or-an-
 
 ## Layout
 
-| Path                                                                                                                       | What                                                                                   |
-| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `modules/catalog/schemas/plugin-manifest.schema.ts`                                                                        | the strict zod manifest schema; every stored manifest is re-parsed on read             |
-| `modules/catalog/{controllers,services,managers,repositories}`                                                             | Controller -> Service (pagination, 404) -> Manager (presenter) -> Repository           |
-| `modules/catalog/utilities`                                                                                                | hostile-text check, JSON-Schema subset check, locale resolution, manifest hash, semver |
-| `modules/seeding`                                                                                                          | manifests as typed constants, catalog seeder, settings seeder, their repositories      |
-| `modules/installs`                                                                                                         | install flow, plan gate manager, settings validator, credential crypto, consents       |
-| `modules/admin`                                                                                                            | catalog kill switch and per-tool disables, `PluginSetting` editor                      |
-| `modules/account-deletion`                                                                                                 | `user.deleted` consumer and its idempotent purge                                       |
-| `modules/own-servers-chat`                                                                                                 | own MCP servers in chat: resolve offers, `@` picker rows, bounded cache                |
-| `modules/runtime`                                                                                                          | invoke path: target, consent, limits, quota, executors, fence, audit, the 3 adapters   |
-| `prisma/migrations/20261013180000_plugins_init`, `20261014090000_plugin_installs`, `20261014180000_mcp_servers_and_invoke` | additive migrations; a fresh database must always get its tables                       |
+| Path                                                                                                                                                                     | What                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `modules/catalog/schemas/plugin-manifest.schema.ts`                                                                                                                      | the strict zod manifest schema; every stored manifest is re-parsed on read             |
+| `modules/catalog/{controllers,services,managers,repositories}`                                                                                                           | Controller -> Service (pagination, 404) -> Manager (presenter) -> Repository           |
+| `modules/catalog/utilities`                                                                                                                                              | hostile-text check, JSON-Schema subset check, locale resolution, manifest hash, semver |
+| `modules/seeding`                                                                                                                                                        | manifests as typed constants, catalog seeder, settings seeder, their repositories      |
+| `modules/installs`                                                                                                                                                       | install flow, plan gate manager, settings validator, credential crypto, consents       |
+| `modules/admin`                                                                                                                                                          | catalog kill switch and per-tool disables, `PluginSetting` editor                      |
+| `modules/account-deletion`                                                                                                                                               | `user.deleted` consumer and its idempotent purge                                       |
+| `modules/own-servers-chat`                                                                                                                                               | own MCP servers in chat: resolve offers, `@` picker rows, bounded cache                |
+| `modules/runtime`                                                                                                                                                        | invoke path: target, consent, limits, quota, executors, fence, audit, the 3 adapters   |
+| `prisma/migrations/20261013180000_plugins_init`, `20261014090000_plugin_installs`, `20261014180000_mcp_servers_and_invoke`, `20261210120000_plugins_oauth_and_retention` | additive migrations; a fresh database must always get its tables                       |
 
 ## Constraints that bite
 

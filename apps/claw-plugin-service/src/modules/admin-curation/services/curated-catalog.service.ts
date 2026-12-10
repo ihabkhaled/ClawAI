@@ -336,9 +336,9 @@ export class CuratedCatalogService {
    */
   private async resolveTools(body: ResolveToolsInput): Promise<ToolDraft[]> {
     if (!body.publish) return body.tools;
-    if (body.auth.kind === AuthKind.OAUTH2_PKCE) {
+    if (body.auth.kind === AuthKind.OAUTH2_PKCE && body.auth.oauth.clientId === undefined) {
       throw new UnprocessableEntityException({
-        message: 'OAuth entries can be saved as drafts only; OAuth is not available yet',
+        message: 'An OAuth entry needs a client id before it can be published',
         errorCode: CurationErrorCode.OAUTH_UNSUPPORTED,
       });
     }

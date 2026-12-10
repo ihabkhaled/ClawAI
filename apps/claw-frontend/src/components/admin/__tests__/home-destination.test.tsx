@@ -15,7 +15,6 @@ const t = (key: string): string => key;
 function signInAs(role: UserRole, permissions: Permission[]): void {
   useAuthStore.getState().setAuth({
     accessToken: 'a',
-    refreshToken: 'r',
     user: { id: 'u1', role, permissions } as unknown as UserProfile,
     persistent: true,
   });

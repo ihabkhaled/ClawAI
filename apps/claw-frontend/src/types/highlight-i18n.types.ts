@@ -49,6 +49,8 @@ export type HighlightsLocaleTranslation = {
     searchPlaceholder: string;
     previousEmpty: string;
     previousEmptyDescription: string;
+    searchEmpty: string;
+    searchEmptyDescription: string;
     /** `{page}`: the Previous jobs tab's own pager (mirrors `admin.pageNumber`). */
     pageNumber: string;
   };

@@ -39,7 +39,12 @@ this file disagree, fix one in the same change) - decision:
   token); `GET /live/usage`.
 - **billing** - 60 s blocks: free seconds first, then paid only after approval. Paid blocks are priced by the policy
   and sent to auth-service as `fixedCostMicroUsd` (auth `FIXED_PRICE_SURFACES`, zero tokens and units); one 60 s grace per
-  exhaustion episode.
+  exhaustion episode. **Waiting is free (2026-12-10):** bill only while `lastWorkAt` is fresh and the lease live, from
+  `workingSince`; never from `lastCommitAt` (it moves on every renewal). A new worker path that delivers results calls
+  `FencedRunWriter.recordWork`. **Delivered usage is never dropped:** every paid fixed-price charge writes a
+  `live_owed_charges` row in the same transaction as its ledger row, closed when auth confirms; the collector retries it
+  until collected. A new path that stops, closes or switches a session never zeroes `pendingSeconds` it could not
+  settle for an outage. Service guide "Waiting is free, and delivered usage is always collected".
 - **history** - `GET /live/history`, `/history/:id/events`, `/events/:id/versions`, `POST /history/:id/export` (PDF, Markdown,
   TXT). PDF is rendered by file-generation `POST /api/v1/internal/file-generations/render-pdf`. The download header is built with `contentDispositionHeader` from `@claw/shared-utilities` (rules/07 §8), never by hand.
 - **enhance** - `POST /live/events/:eventId/enhance` (estimate first, then `confirm=true`, user-picked model, idempotent).
@@ -113,7 +118,8 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   `highlights/models` the ModelGatewayPort. Rules that must not be broken:
   - auth reuses only an OPEN hold, so `withFixedCharge` reads `highlight_usage_charges` first and writes the ledger row
     BEFORE it finalizes. A replay runs the work, charges nothing and settles a hold a crash left open. Never take a second
-    hold because a finalize was not confirmed.
+    hold because a finalize was not confirmed: only `LiveOwedCollectManager` may, after auth's wallet record says twice,
+    10 minutes apart, that nothing was debited.
   - One `highlight_spend_reservations` row per reservation (migration `20261129220000_highlight_spend_reservations`;
     `active_key` unique while open). A new claim (new `generation`) closes the old rows before its next reservation, and a
     sweep (60 s, api and all, because the worker holds no billing route) closes rows of jobs with no lease: a FIXED row releases its hold and counts 0, a MODEL
@@ -241,8 +247,8 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   under `admin` (`ADMIN_HIGHLIGHTS_MANAGE`) `overview`, `jobs`, `jobs/:id/stop`, `GET|PUT policy`, `policy/rollback`.
   The stream, probe, media and YouTube routes belong to other packages. Every `/highlights` user route needs
   `HIGHLIGHTS_USE`; every query is owner-scoped and a foreign id is a 404. `GET jobs` also takes optional
-  `scope` (`ACTIVE` | `PREVIOUS`, the owner-facing tabs) and `search` (title substring, or a platform/status
-  name typed as a word); absent scope or search keeps the pre-existing unfiltered list. `HighlightErrorFilter`
+  `scope` (`ACTIVE` | `PREVIOUS`, the owner-facing tabs) and `search` (title substring, a link's platform name,
+  a status word in any app language, or a word for "uploaded file"); absent scope or search keeps the pre-existing unfiltered list. `HighlightErrorFilter`
   (`highlights/shared`) turns a `HighlightError` into its status and `{ message, errorCode }`; the codes are one table
   (`shared/constants/highlight-http.constants.ts`: conflicts 409, limits 429, outages 503, else 422).
 - **Gate as built.** Feature off or kill switch refuses estimates, create, resume and rights. Reads, clip edits, cancel
@@ -491,7 +497,7 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
 ## Highlight Studio media and the egress guard (2026-11-29, work package 5: built; real ffmpeg and yt-dlp in the dev container; no job, Postgres, production image or browser run)
 
 - **The egress guard is yt-dlp's only route** (`sources/adapters/egress-proxy.adapter.ts`, a forward proxy on
-  127.0.0.1; `EgressProxyService`). It resolves each CONNECT and plain request itself, refuses the destination when ANY
+  127.0.0.1, or on the downloader network in `live-service`; `EgressProxyService`). It resolves each CONNECT and plain request itself, refuses the destination when ANY
   answer is non-public by the shared rule (next bullet) or on a subnet this container is
   attached to (the Docker network, whatever its range), connects to the address it checked and follows no redirect.
   Live shares one proxy (ports 80, 443, 8443); each Highlight run opens its own (80, 443, byte cap). Every new yt-dlp
@@ -506,8 +512,8 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   never reaches a tool; if one ever reaches a child again, `EgressProxyService` runs no tool.
 - **What the in-process guard does NOT cover:** it steers only clients that use the proxy. Code execution in yt-dlp,
   ffmpeg or node can open its own socket. In the production worker that socket has no route (the network boundary
-  above; the same class runs as the `highlight-egress` container). In `live-service` (probe, Live's server pull) and
-  in development there is no such boundary. The YouTube solver runs
+  above; the same class runs as the `highlight-egress` container). `live-service`'s yt-dlp runs in the
+  `video-downloader` container, which has no route either (next section). The YouTube solver runs
   as `node --permission -`, which on Node 26 refuses sockets (checked); Node does not promise that mode against hostile
   code. Live's ffmpeg decodes local files; its server-pull HLS keeps the separate SSRF guard. A public address that is
   this server's own is allowed on the web ports.
@@ -903,6 +909,25 @@ failedAttempts }` and never retries a 400, 413 or 422 (`TRANSCRIBE_PERMANENT_STA
 - **Never log a pasted link whole.** A share link is a secret (Google Drive file id, Dropbox `rlkey`, signed CDN
   token, an Imgur id). Log `logSafeUrl(url)` / `logSafeId(match.id)` (host only) and never yt-dlp's error text,
   which echoes the link and id: log `ytdlpErrorCategory(stderr)` (commit security reviews 2026-11-26).
+
+## yt-dlp runs away from this service's secrets (security, 2026-12-10)
+
+- In both compose stacks `live-service` runs yt-dlp in the `video-downloader` container (same image,
+  `dist/ytdlp-runner.main.js`): no `env_file`, no certificate, no data volume, one internal network that holds only it
+  and `live-service`. Its way out is this service's egress proxy, which then listens on that network
+  (`YTDLP_RUNNER_PROXY_HOST`). Before, a bug in yt-dlp could read every platform secret and the TLS private key.
+- **Run yt-dlp only through `runYtdlp(this.egress.ytdlpRemote, args, options)`**, never
+  `runBoundedProcess(YTDLP_BINARY, ...)`. The one exception is the Highlight download (`highlight-download.manager.ts`),
+  which runs only in the engine, already inside the worker's own boundary (and in development's `LIVE_ROLE=all`).
+- A run's files travel back over HTTP into the caller's folder: the run's folder is the value after `--paths`, the one
+  file it may read is the value after `--load-info-json`. A new argument that names a local file needs the protocol
+  extended (`sources/dto/ytdlp-runner.dto.ts`), or it will not exist over there.
+- The reply is treated as hostile (plain file names, size caps). No local fallback: downloader down means the read
+  fails. Unset `YTDLP_RUNNER_URL` means yt-dlp runs in this process (the worker, a host run, the tests).
+- Still here: `ffmpeg`/`ffprobe` decode downloaded media inside `live-service`, next to its secrets (scanned first;
+  the Highlight worker is the isolated decoder).
+- Guard: `tools/__tests__/egress-isolation-network.test.mjs`. Live proof: `scripts/qa/egress-isolation-proof.mjs`.
+- `scraper-egress` and its DNS relay (`src/scraper-egress.main.ts`) are the research sidecars' way out (ADR-121).
 
 ## Child tools see no secrets (security, 2026-11-29)
 

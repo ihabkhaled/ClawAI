@@ -1,0 +1,43 @@
+name: Uptime check
+
+# The alarm that does not depend on the production server: if the site (or the whole host, and with it every alert
+# the server could send) is down, this run fails and GitHub emails the repository owner.
+# No secrets: it only reads the public health URL. Runbook: docs/11-runbooks/runbook-backups.md
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: false
+
+jobs:
+  health:
+    name: Public health URL answers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check https://claw-ai.co/api/v1/health
+        env:
+          HEALTH_URL: https://claw-ai.co/api/v1/health
+          ATTEMPTS: '5'
+          WAIT_SECONDS: '60'
+        run: |
+          set -euo pipefail
+          # "degraded" is normal (optional services are off in production). Down means: no answer, an error status,
+          # nothing healthy, or sign-in or chat not up. Retries cover a deploy restarting containers.
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            if body="$(curl --fail --silent --show-error --max-time 30 "$HEALTH_URL")" &&
+              jq -e '.status != "unhealthy" and ([.services[] | select((.name == "auth-service" or .name == "chat-service") and .status == "up")] | length == 2)' <<<"$body" >/dev/null; then
+              echo "Healthy on attempt $attempt."
+              exit 0
+            fi
+            echo "Attempt $attempt of $ATTEMPTS failed."
+            if [ "$attempt" -lt "$ATTEMPTS" ]; then sleep "$WAIT_SECONDS"; fi
+          done
+          echo "::error::claw-ai.co did not report healthy after $ATTEMPTS attempts. Check the server."
+          exit 1

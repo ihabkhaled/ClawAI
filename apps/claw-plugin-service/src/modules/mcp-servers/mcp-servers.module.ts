@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
 
 import { EgressModule } from '../egress/egress.module';
+import { PluginEventsModule } from '../events/plugin-events.module';
 import { HostRulesModule } from '../host-rules/host-rules.module';
 import { InstallsModule } from '../installs/installs.module';
+import { OAuthTokensModule } from '../oauth/oauth-tokens.module';
 import { RuntimeSettingsModule } from '../runtime-settings/runtime-settings.module';
 import { AbuseSignalClient } from './clients/abuse-signal.client';
 import { PluginServersController } from './controllers/plugin-servers.controller';
@@ -19,7 +21,14 @@ import { McpServerReviewService } from './services/mcp-server-review.service';
 import { McpServersService } from './services/mcp-servers.service';
 
 @Module({
-  imports: [EgressModule, HostRulesModule, InstallsModule, RuntimeSettingsModule],
+  imports: [
+    EgressModule,
+    HostRulesModule,
+    InstallsModule,
+    OAuthTokensModule,
+    PluginEventsModule,
+    RuntimeSettingsModule,
+  ],
   controllers: [PluginServersController],
   providers: [
     AbuseSignalClient,
@@ -41,6 +50,7 @@ import { McpServersService } from './services/mcp-servers.service';
     McpServerHealthManager,
     McpServersRepository,
     McpServerPresenterManager,
+    McpServerReviewService,
   ],
 })
 export class McpServersModule {}

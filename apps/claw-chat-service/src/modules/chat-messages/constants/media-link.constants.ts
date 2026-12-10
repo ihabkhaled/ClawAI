@@ -128,6 +128,9 @@ export const LINKED_MEDIA_NO_CAPTIONS = 'No captions are available.';
 export const LINKED_MEDIA_CAPTIONS_LABEL = 'Captions (timestamped):';
 export const LINKED_MEDIA_DESCRIPTION_LABEL = 'Description:';
 export const LINKED_MEDIA_FAILURE_LINE = 'This link could not be read or watched.';
+/** A video that WAS described, whose download failed afterwards: it must not be called unread. */
+export const LINKED_MEDIA_DOWNLOAD_FAILED_LINE =
+  'The video or picture could NOT be downloaded, so it was not watched or looked at. Its title, description and any captions below WERE read: answer from those.';
 export const LINKED_MEDIA_REFUSAL_LINE = 'The video was not watched.';
 export const LINKED_MEDIA_CAPTIONS_UNREAD_LINE =
   'The captions of this video could not be read, so what is said in it is unknown, and it was NOT downloaded or watched: only its title and description were read.';
@@ -266,7 +269,25 @@ export const PLATFORM_CONTENT_BLOCKED_REASONS: Readonly<
 };
 
 export const PLATFORM_CONTENT_BLOCKED_LINE =
-  'The platform blocked a public read of this page, and neither an archived copy nor a search snippet was available. NOTHING of this page was read: do not describe, summarise or guess what it says, and do not suggest you saw it. Tell the user plainly that it could not be read, and why.';
+  'The platform blocked a public read of this page, and neither an archived copy nor a search snippet was available. NOTHING of this page was read: do not describe, summarise or guess what it says, and do not suggest you saw it. Tell the user plainly that the platform blocked it, and why.';
+/** The same, for a page that was not read for a reason that is not the platform refusing us. */
+export const PLATFORM_CONTENT_UNREAD_LINE =
+  'This page could not be read, and neither an archived copy nor a search snippet was available. NOTHING of this page was read: do not describe, summarise or guess what it says, and do not suggest you saw it. Tell the user plainly that it could not be read, and why.';
+
+/** What the work log says for each reason: "the platform blocked it" only when the platform did. */
+export const PLATFORM_CONTENT_FAILURE_CODES: Readonly<
+  Record<PlatformContentBlockedReason, MediaLinkFailureCode>
+> = {
+  [PlatformContentBlockedReason.LOGIN_WALL]: MediaLinkFailureCode.BLOCKED_BY_PLATFORM,
+  [PlatformContentBlockedReason.CAPTCHA]: MediaLinkFailureCode.BLOCKED_BY_PLATFORM,
+  [PlatformContentBlockedReason.RATE_LIMITED]: MediaLinkFailureCode.BLOCKED_BY_PLATFORM,
+  [PlatformContentBlockedReason.FORBIDDEN]: MediaLinkFailureCode.BLOCKED_BY_PLATFORM,
+  [PlatformContentBlockedReason.JS_ONLY]: MediaLinkFailureCode.BLOCKED_BY_PLATFORM,
+  [PlatformContentBlockedReason.NOT_FOUND]: MediaLinkFailureCode.NOT_PUBLIC,
+  [PlatformContentBlockedReason.UNSUPPORTED]: MediaLinkFailureCode.UNSUPPORTED_LINK,
+  [PlatformContentBlockedReason.UNAVAILABLE]: MediaLinkFailureCode.UNAVAILABLE,
+  [PlatformContentBlockedReason.SCAN_REFUSED]: MediaLinkFailureCode.UNSAFE_FILE,
+};
 
 export const PLATFORM_CONTENT_PROVENANCE_LINES: Readonly<
   Record<PlatformContentProvenance, string>

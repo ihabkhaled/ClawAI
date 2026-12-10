@@ -155,7 +155,15 @@ test('deploy-prod.sh never lets a child process inherit the deploy lock', () => 
     .filter((line) => /\bdocker (?:compose|inspect|builder|logs)\b/u.test(line))
     .filter((line) => !/\bversion\b/u.test(line))
     .filter((line) => !/^\s*(?:err|log|die) /u.test(line));
-  assert.equal(dockerLines.length, 9, dockerLines.join('\n'));
+  // Two of the eleven are the rollback's: the image a container runs, and the
+  // new containers' logs it reads for applied migrations.
+  assert.equal(dockerLines.length, 11, dockerLines.join('\n'));
+  assert.match(script, /docker inspect --format '\{\{\.Image\}\}' "\$cid" 2>\/dev\/null 200>&-/u);
+  assert.match(script, /docker logs "\$cid" 2>&1 200>&-/u);
+  assert.match(script, /docker image inspect[^\n]*200>&-/u);
+  for (const line of script.split('\n').filter((l) => /^[^#]*\bdocker tag "/u.test(l))) {
+    assert.match(line, /200>&-/u, line);
+  }
 });
 
 test('deploy-prod.sh aborts when the session that started it disappears', () => {
@@ -526,6 +534,79 @@ test(
     assert.doesNotMatch(result.stdout ?? '', /FAIL/u);
   },
 );
+
+// A failed deployment used to leave the broken image under :latest and the
+// broken containers running (v1.239.0, auth-service down until the next
+// release). The behaviour is proven by this rehearsal: the real deployer, a
+// fake daemon. The same file runs against a real daemon when
+// CLAW_DEPLOY_DOCKER_REHEARSAL=1 (about three minutes, opt-in).
+function runRollbackRehearsal(fake) {
+  const result = spawnSync(bashBinary, ['tools/__tests__/deploy-prod-rollback-e2e.sh'], {
+    encoding: 'utf8',
+    cwd: repoPath(),
+    timeout: REHEARSAL_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+    env: { ...process.env, CLAW_ROLLBACK_REHEARSAL_FAKE: fake ? '1' : '0' },
+  });
+  if (result.error || result.status !== 0) {
+    process.stderr.write(String(result.stdout ?? ''));
+    process.stderr.write(String(result.stderr ?? ''));
+  }
+  assert.equal(result.error?.code, undefined, result.error?.message);
+  assert.equal(result.status, 0, 'the rollback rehearsal reported a failing assertion');
+  assert.match(result.stdout, /\n\d+ passed, 0 failed/u);
+}
+
+test(
+  'end-to-end rehearsal: a failed deployment puts the previous images back',
+  {
+    skip:
+      process.platform === 'win32'
+        ? 'Unix deployment rehearsal is unsafe with Windows Git and bash /tmp paths'
+        : false,
+  },
+  () => runRollbackRehearsal(true),
+);
+
+test(
+  'end-to-end rehearsal: the same rollback against a real Docker daemon',
+  {
+    skip:
+      process.env.CLAW_DEPLOY_DOCKER_REHEARSAL === '1'
+        ? false
+        : 'opt-in: CLAW_DEPLOY_DOCKER_REHEARSAL=1',
+  },
+  () => runRollbackRehearsal(false),
+);
+
+test('rollback is armed before the first build and disarmed only once every service is healthy', () => {
+  const body = script.split('main() {')[1] ?? '';
+  const snapshot = body.indexOf('\n  snapshot_rollback_images\n');
+  const arm = body.indexOf('\n  ROLLBACK_ARMED=1\n');
+  const build = body.indexOf('if ! build_services; then');
+  const unhealthy = body.indexOf('die "health verification failed"');
+  const disarm = body.indexOf('\n  ROLLBACK_ARMED=0\n');
+  assert.ok(snapshot > -1 && arm > -1 && build > -1 && unhealthy > -1 && disarm > -1);
+  assert.ok(snapshot < arm && arm < build, 'the images are remembered before a build moves a tag');
+  assert.ok(unhealthy < disarm, 'disarming before the health check would skip the rollback');
+  assert.ok(disarm < body.lastIndexOf('record_deployment'));
+
+  const cleanup = bashFunction('cleanup');
+  assert.ok(
+    cleanup.indexOf('perform_rollback') > -1 &&
+      cleanup.indexOf('perform_rollback') < cleanup.indexOf('record_failed_deployment'),
+    'every failure and abort passes through cleanup, and rolls back before it reports itself',
+  );
+});
+
+test('rollback reports migrations and never reverses one', () => {
+  assert.match(script, /DATABASE MIGRATIONS RAN during this deployment and were NOT reversed/u);
+  const codeLines = script
+    .split('\n')
+    .filter((line) => !/^\s*#/u.test(line))
+    .join('\n');
+  assert.doesNotMatch(codeLines, /\bmigrate (?:resolve|diff|down)\b|\bdb (?:push|execute)\b/u);
+});
 
 // A crash-looping container with a declared healthcheck reports health
 // "starting" forever and never "unhealthy", so the health poll could not tell

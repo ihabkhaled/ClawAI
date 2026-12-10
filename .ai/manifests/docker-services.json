@@ -427,6 +427,13 @@
         "docker/docker-compose.dev.services.yml",
         "docker/docker-compose.prod.services.yml"
       ],
+      "name": "scraper-egress"
+    },
+    {
+      "files": [
+        "docker/docker-compose.dev.services.yml",
+        "docker/docker-compose.prod.services.yml"
+      ],
       "name": "security-watchdog"
     },
     {
@@ -463,6 +470,13 @@
         "docker/docker-compose.prod.services.yml"
       ],
       "name": "threads-service"
+    },
+    {
+      "files": [
+        "docker/docker-compose.dev.services.yml",
+        "docker/docker-compose.prod.services.yml"
+      ],
+      "name": "video-downloader"
     },
     {
       "files": [

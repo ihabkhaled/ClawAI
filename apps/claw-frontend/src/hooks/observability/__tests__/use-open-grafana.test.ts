@@ -44,7 +44,7 @@ function signIn(role: UserRole): void {
     appearancePreference: UserAppearancePreference.SYSTEM,
   };
   act(() => {
-    useAuthStore.setState({ isAuthenticated: true, accessToken: 'a', refreshToken: 'r', user });
+    useAuthStore.setState({ isAuthenticated: true, accessToken: 'a', user });
   });
 }
 

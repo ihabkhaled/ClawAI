@@ -122,6 +122,56 @@ describe('GET /highlights/jobs: scope and search (ADR-237 Active/Previous tabs)'
     expect(idsOf(byStatus.body)).toEqual([statusJob!['id']]);
   });
 
+  /** One FAILED job per row: a link on Discord, an uploaded file (stored on the same placeholder). */
+  async function linkAndUpload(): Promise<{ link: unknown; upload: unknown }> {
+    expect((await create(ALICE, 'discord-link')).status).toBe(201);
+    const [link] = world.prisma.highlightJob.rows;
+    Object.assign(link!, {
+      status: 'FAILED',
+      platform: 'DISCORD',
+      sourceKind: 'LINK',
+      title: null,
+    });
+    expect((await create(ALICE, 'uploaded-file')).status).toBe(201);
+    const upload = world.prisma.highlightJob.rows[1];
+    Object.assign(upload!, {
+      status: 'COMPLETED',
+      platform: 'DISCORD',
+      sourceKind: 'UPLOAD',
+      title: null,
+    });
+    return { link: link!['id'], upload: upload!['id'] };
+  }
+
+  async function search(word: string): Promise<unknown[]> {
+    const found = await world.call('GET', `/highlights/jobs?search=${encodeURIComponent(word)}`, {
+      user: ALICE,
+    });
+    expect(found.status).toBe(200);
+    return idsOf(found.body);
+  }
+
+  it('a platform name never finds an uploaded file, whose stored platform is a placeholder', async () => {
+    const { link } = await linkAndUpload();
+    expect(await search('discord')).toEqual([link]);
+  });
+
+  it.each(['upload', 'Uploaded file', 'ملف مرفوع', 'Hochgeladene', '上传'])(
+    'the upload word "%s" finds uploaded files only',
+    async (word) => {
+      const { upload } = await linkAndUpload();
+      expect(await search(word)).toEqual([upload]);
+    },
+  );
+
+  it.each(['failed', 'فشلت', 'فشل', 'Fehlgeschlagen', 'échoué', 'Ошибка', '失败'])(
+    'the status word "%s" filters by that status in any app language',
+    async (word) => {
+      const { link } = await linkAndUpload();
+      expect(await search(word)).toEqual([link]);
+    },
+  );
+
   it('no scope and no search is the pre-existing, unfiltered owner job list (regression)', async () => {
     expect((await create(ALICE, 'plain-key')).status).toBe(201);
     const plain = await world.call('GET', '/highlights/jobs', { user: ALICE });

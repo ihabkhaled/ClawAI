@@ -28,6 +28,12 @@ export function withinSpendingCap(spent: bigint, cost: bigint, cap: bigint | nul
   return cap === null || spent + cost <= cap;
 }
 
+/** What may still be spent under the cap, never below zero; null when there is no cap. */
+export function spendingCapLeft(spent: bigint, cap: bigint | null): bigint | null {
+  if (cap === null) return null;
+  return cap > spent ? cap - spent : 0n;
+}
+
 /** Prisma's unique-constraint violation: the idempotency key was already written. */
 export function isUniqueViolation(error: unknown): boolean {
   return (

@@ -1,0 +1,50 @@
+# Offline research quality gate (tools/research-benchmark/README.md). It runs the
+# real research pipeline over a fixed corpus: no network, no model, no secret.
+# Red means research quality dropped: expected sources missed, citations judged
+# wrongly, an injected instruction acted on, or duplicates delivered.
+#
+# Separate from ci.yml, so it does not hold back a release. Third-party actions
+# are pinned to commit SHAs (the comment names the tag).
+name: research-quality-benchmark
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'apps/claw-research-service/**'
+      - 'packages/**'
+      - 'tools/research-benchmark/**'
+      - 'package-lock.json'
+      - '.github/workflows/research-quality-benchmark.yml'
+  pull_request:
+    paths:
+      - 'apps/claw-research-service/**'
+      - 'packages/**'
+      - 'tools/research-benchmark/**'
+      - 'package-lock.json'
+      - '.github/workflows/research-quality-benchmark.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: Research quality benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare
+        with:
+          build-outputs: 'false'
+      - name: Build shared packages in dependency order
+        run: node tools/affected/index.mjs shared-build
+      - name: Generate the research Prisma client
+        run: npm run prisma:generate --workspace=claw-research-service
+      - name: Research quality thresholds
+        run: npx --no-install vitest run --config tools/research-benchmark/vitest.config.mjs

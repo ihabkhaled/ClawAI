@@ -188,6 +188,7 @@ describe('a stored own-server URL stays behind the egress guard', () => {
         new McpClientManager(egress),
         endpoints as never,
         { open: vi.fn() } as never,
+        {} as never,
       );
       const result = await executor.execute(
         serverTarget(),

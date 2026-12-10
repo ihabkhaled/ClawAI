@@ -66,7 +66,6 @@ function open(path: string, permissions: Permission[], role = UserRole.USER): vo
   mockPathname = path;
   useAuthStore.getState().setAuth({
     accessToken: 'a',
-    refreshToken: 'r',
     user: { id: 'u1', role, permissions } as unknown as UserProfile,
     persistent: true,
   });

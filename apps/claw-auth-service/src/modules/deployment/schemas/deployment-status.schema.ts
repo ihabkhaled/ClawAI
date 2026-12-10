@@ -38,7 +38,10 @@ export const deploymentStatusSchema = z
       .url()
       .refine((value) => value.startsWith(DEPLOYMENT_WORKFLOW_URL_PREFIX))
       .nullable(),
-    failureCode: z.enum(['DEPLOYMENT_FAILED', DEPLOYMENT_RESET_FAILURE_CODE]).nullable(),
+    // BUILD_STALLED comes from scripts/deploy-prod.sh when the image build hangs twice.
+    failureCode: z
+      .enum(['DEPLOYMENT_FAILED', 'BUILD_STALLED', DEPLOYMENT_RESET_FAILURE_CODE])
+      .nullable(),
   })
   .strict();
 

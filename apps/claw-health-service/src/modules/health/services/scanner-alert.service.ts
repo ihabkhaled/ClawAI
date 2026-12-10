@@ -99,6 +99,7 @@ export class ScannerAlertService implements OnModuleInit, OnModuleDestroy {
       target,
       notice,
       downSinceMs: state.track.downSinceMs,
+      upSinceMs: state.track.upSinceMs,
       sentDownHere: state.delivered === ScannerNotice.DOWN,
       nowMs: now,
     });

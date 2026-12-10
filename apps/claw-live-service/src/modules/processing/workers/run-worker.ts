@@ -179,7 +179,10 @@ export class RunWorker {
 
   private async processChunk(chunk: AudioChunk): Promise<void> {
     const result = await this.deps.transcripts.handleChunk(this.context, this.memory, chunk);
-    if (result.outcome !== LiveChunkOutcome.GAP) this.lastProgressWallAt = Date.now();
+    if (result.outcome !== LiveChunkOutcome.GAP) {
+      this.lastProgressWallAt = Date.now();
+      await this.deps.writer.recordWork(this.context.lease);
+    }
     if (result.line) this.deps.translations.enqueueCaption(this.runId, result.line);
   }
 

@@ -61,9 +61,9 @@ The owner approved a set on 2026-09-25 (see "Per-tool status").
    API, archive and robots fetches. Headless: route guard on every in-page
    request + post-navigation check of the whole redirect chain. Sidecars and
    the reader follow redirects themselves: the target is checked before, the
-   reported final URL after, and the sidecars sit on the isolated
-   `claw-scrapers` bridge (research-service is the only ClawAI container on
-   it) so a sidecar-side redirect cannot reach our services. In addition,
+   reported final URL after, and the sidecars sit on the internal
+   `claw-scrapers` network whose only exit refuses private addresses (see the
+   2026-12-10 amendment) so a sidecar-side redirect cannot reach our services. In addition,
    every direct `fetch` in the chain also passes the shared
    `assertSafeRequestUrl` (TD-038, no exemption): fixed hosts for the archive
    and official APIs, `declaredHost(baseUrl)` for the reader and sidecars, the
@@ -108,8 +108,8 @@ The owner approved a set on 2026-09-25 (see "Per-tool status").
 
 - A 404 now returns a labelled archived copy (or fails), not a "successful"
   404 page. A 401 page is no longer served as content.
-- A robots-disallowed URL a user typed is refused; rule 50 §3 ("a link the
-  user wrote is opened") is now bounded by robots.txt — see rule 50.
+- A robots-disallowed URL is refused, except a link the user typed (addendum 5,
+  2026-12-10), which is read under a per-site speed limit.
 - The Docker image carries Patchright's Chromium instead of Playwright's
   (same `PLAYWRIGHT_BROWSERS_PATH`), and impit's prebuilt glibc binary —
   both proven inside `node:26-bookworm-slim` as the `nestjs` user.
@@ -214,3 +214,43 @@ services: { crawl4ai, flaresolverr, firecrawl } }`, each `up`/`down`/`disabled`.
 - Crawl4AI enabled without `CRAWL4AI_API_TOKEN` reads **down**: the sidecar
   then binds loopback only, so research-service genuinely cannot reach it.
 - Runbook: `docs/11-runbooks/runbook-scraper-sidecar-down.md`.
+
+## Amendment 2026-12-10: the sidecar network has no way out but a guarded proxy
+
+**Why.** `claw-scrapers` was a plain bridge. A page, a redirect or a DNS answer could send a sidecar's browser to an
+internal address, the Docker host or cloud metadata, and research-service's checks happen in another container.
+
+**Decision.** Containment is the network, not the sidecar's settings (the ADR-237 pattern):
+
+- `claw-scrapers` (Docker name `claw-scrapers-internal`, subnet `10.213.77.0/24`) is `internal` with no host address.
+- `scraper-egress` (the `claw-live-service` image, `dist/scraper-egress.main.js`, no env, no volume, read-only) is on
+  it and on `scraper-uplink`. It is the same forward proxy as `highlight-egress`: public addresses only, ports 80
+  and 443, every hop judged.
+- Docker answers no public DNS name on an internal network, and Crawl4AI and Firecrawl's browser service resolve a
+  name before asking their proxy. So `scraper-egress` also relays DNS (port 53) and each sidecar names its fixed
+  address in `dns:`. An answer opens nothing: there is no route.
+- Each sidecar is pointed at the proxy: `CRAWL4AI_UPSTREAM_PROXY`, FlareSolverr `PROXY_URL`, Firecrawl `PROXY_SERVER`.
+  A sidecar that ignored the setting would reach nothing, not everything.
+- Crawl4AI asks the proxy for the address it resolved, with the site's name in `Host`; this proxy keeps that header
+  for an IP target (`keepClientHostForAddress`).
+
+**Consequences.** A page on a port other than 80 or 443 can no longer be read through a sidecar (the built-in tiers
+are unchanged). A sidecar can still reach the other members of its network. Adding a member, or a sidecar without the
+proxy setting, fails `tools/__tests__/egress-isolation-network.test.mjs`.
+
+## Addendum 5 (2026-12-10): a link the user typed is read even when robots.txt disallows it
+
+**Owner decision.** Reading one page a person asked for is that person opening it, not a bot crawling.
+
+- Only an address the user typed in their own message. chat-service sends it as `userLinkUrls` (at most 6) on
+  `/internal/research/runs`; research-service gives those `FetchPurpose.USER_LINK`. It is never filled from a model,
+  a planner, a search hit or a page link.
+- `USER_LINK` skips the robots.txt refusal, and only that. Domain allow/blocklist, SSRF, size limits, 401/451 stops,
+  the captcha rule and usage counting are unchanged.
+- **Never for crawling a site.** In a site crawl only the typed start page is `USER_LINK`; every page the crawl finds,
+  every search result, the model's `web_fetch` tool, `POST /research/fetch` and the media download still obey robots.txt.
+- **Per-site speed limit** (`HostReadLimiterService`): 10 reads of one host (`www.` ignored) per 10 s across all
+  replicas (Redis `research:host-read:<host>`). A full window is waited out up to 5 s; after that the read is refused
+  with 429 `FETCH_HOST_BUSY` and the sentence "RATE_LIMITED: ClawAI is reading too many pages from this site right
+  now. Try again in a minute.", before any job row or usage hold. A fresh cache hit takes no turn. Redis down: each
+  replica spaces its own reads one second apart. The platform content reader (ADR-275) takes the same turn.

@@ -2,7 +2,10 @@ import { HighlightErrorCode, HighlightUploadStatus } from '@claw/shared-types';
 import { waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HIGHLIGHT_UPLOAD_RECORD_KEY } from '@/constants/highlight-upload.constants';
+import {
+  HIGHLIGHT_UPLOAD_OUTAGE_TRIES,
+  HIGHLIGHT_UPLOAD_RECORD_KEY,
+} from '@/constants/highlight-upload.constants';
 import { HighlightUploadPhase, HighlightUploadProblemKind } from '@/enums/highlight.enum';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
 import { highlightUploadManager as manager } from '@/services/highlights/highlight-upload-manager';
@@ -229,6 +232,43 @@ describe('when the upload cannot go on', () => {
     expect(state().phase).toBe(HighlightUploadPhase.FAILED);
     expect(state().canRetry).toBe(true);
     expect(repo.sendUploadChunk.mock.calls.length).toBeLessThan(1000);
+  });
+});
+
+describe('a server that is restarting', () => {
+  const away = (status: number) => Object.assign(new Error('away'), { status });
+
+  it.each([502, 503, 504, 0])('keeps sending through a run of %s answers', async (status) => {
+    for (let failures = 0; failures < 12; failures += 1) {
+      repo.sendUploadChunk.mockRejectedValueOnce(away(status));
+    }
+    await manager.choose(videoFile(), choice);
+    expect(state().phase).toBe(HighlightUploadPhase.READY);
+    expect(repo.createUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it('also waits it out when the last part is being confirmed', async () => {
+    for (let failures = 0; failures < 8; failures += 1) {
+      repo.completeUpload.mockRejectedValueOnce(away(502));
+    }
+    await manager.choose(videoFile(), choice);
+    expect(state().phase).toBe(HighlightUploadPhase.READY);
+  });
+
+  it('stops after a fixed number of tries, with Retry', async () => {
+    repo.sendUploadChunk.mockRejectedValue(away(502));
+    await manager.choose(videoFile(), choice);
+    expect(state().phase).toBe(HighlightUploadPhase.FAILED);
+    expect(state().canRetry).toBe(true);
+    expect(repo.sendUploadChunk).toHaveBeenCalledTimes(HIGHLIGHT_UPLOAD_OUTAGE_TRIES);
+  });
+
+  it('does not repeat a refusal that carries a code, even on a 503', async () => {
+    repo.sendUploadChunk.mockRejectedValue(
+      Object.assign(away(503), { code: HighlightErrorCode.HIGHLIGHT_INVALID_STATE }),
+    );
+    await manager.choose(videoFile(), choice);
+    expect(repo.sendUploadChunk).toHaveBeenCalledTimes(1);
   });
 });
 

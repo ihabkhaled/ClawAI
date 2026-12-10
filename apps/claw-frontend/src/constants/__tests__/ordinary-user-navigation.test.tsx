@@ -107,7 +107,6 @@ function setAccount(role: UserRole, permissions: Permission[]): void {
   act(() => {
     useAuthStore.getState().setAuth({
       accessToken: 'access-token',
-      refreshToken: 'refresh-token',
       user: { id: 'u1', role, permissions } as unknown as UserProfile,
       persistent: true,
     });

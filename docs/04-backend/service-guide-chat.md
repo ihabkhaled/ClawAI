@@ -1945,3 +1945,21 @@ decides what a platform link is, so chat has no host list.
   `DOWNLOAD_DISABLED` before any slot, quota or charge; titles and captions still read. The failure reason tells the
   user to upload the file instead (`LINKED_MEDIA_FAILURE_REASONS[DOWNLOAD_DISABLED]`).
 - Env: `LIVE_SERVICE_URL`. Deploy live-service and file-service before or with chat-service. No migration.
+
+## Redelivered turns, blocked links, typed links and answer language (2026-12-10)
+
+- **A redelivered `message.routed` does not run again.** A restart between storing the answer and the broker ack
+  redelivers the event, which used to call the model and charge a second time. `handleChatTurn` now skips it when an
+  assistant row for that user message exists from the event's own `timestamp` on (`hasAnswerSince`). A regenerate or
+  edit publishes a later timestamp, so it still runs. If the check itself fails, the turn is answered. Not covered: a
+  restart before anything is stored re-runs the whole turn, and background lab runs (Pipeline, Escalation) are in
+  memory and end with the process.
+- **A link that was not read says why.** Only login wall, captcha, rate limit, forbidden and script-only pages are
+  reported as "the platform blocked it". Not found, unsupported, unavailable and a refused scan each narrate their own
+  code (`PLATFORM_CONTENT_FAILURE_CODES`). When a video was described but its download failed, the model is told the
+  title and description were read and the file could not be downloaded (`LINKED_MEDIA_DOWNLOAD_FAILED_LINE`).
+- **Typed links are marked.** Research requests carry `userLinkUrls` (`userTypedLinkUrls`, the user's own message
+  only, at most 6). research-service reads those even when robots.txt disallows them
+  ([ADR-121 addendum 5](../13-adr/adr-121-pluggable-fetch-strategy-layer.md)).
+- **Older chats do not set the answer language.** The linked-content language note (rules/41 item 19) also fires when
+  cross-thread excerpts are in the prompt, on every surface that goes through `ContextAssemblyManager`.
