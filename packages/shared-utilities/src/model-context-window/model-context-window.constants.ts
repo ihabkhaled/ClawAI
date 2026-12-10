@@ -15,7 +15,8 @@ import type { KnownContextWindowEntry } from './model-context-window.types';
  */
 export const KNOWN_CONTEXT_WINDOWS: readonly KnownContextWindowEntry[] = [
   { provider: 'OPENAI', pattern: /^gpt-4\.1/u, tokens: 1_047_576 },
-  { provider: 'OPENAI', pattern: /^gpt-5/u, tokens: 400_000 },
+  // gpt-6 and later publish no window in the list API; gpt-5's is the floor assumed for them.
+  { provider: 'OPENAI', pattern: /^gpt-(?:[5-9]|[1-9]\d)/u, tokens: 400_000 },
   { provider: 'OPENAI', pattern: /^o[134](-|$)/u, tokens: 200_000 },
   { provider: 'OPENAI', pattern: /^gpt-4o/u, tokens: 128_000 },
   { provider: 'OPENAI', pattern: /^gpt-4-turbo/u, tokens: 128_000 },

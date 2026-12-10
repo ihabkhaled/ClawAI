@@ -27,6 +27,7 @@ import { PluginInvokeStatus } from '../enums/plugin-invoke-status.enum';
 import { PluginToolLoopManager } from '../managers/plugin-tool-loop.manager';
 import { MediaToolLoopManager } from '../managers/media-tool-loop.manager';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
+import { openAiEffortField } from '../utilities/openai-request-shape.utility';
 
 vi.mock('../clients/model-exposure.client', () => ({
   ModelExposureClient: vi.fn(function () {
@@ -836,7 +837,7 @@ describe('ChatExecutionManager — reasoning effort', () => {
 
   it('adds no effort field at all when none was requested', () => {
     // Every pre-existing path must be byte-identical to before this feature.
-    expect(buildOpenAi(base()).reasoning).toBeUndefined();
+    expect(buildOpenAi(base()).reasoning_effort).toBeUndefined();
   });
 
   it('sends the exact level when the model proves it accepts it', () => {
@@ -846,7 +847,7 @@ describe('ChatExecutionManager — reasoning effort', () => {
       effortSupportedValues: ['low', 'medium', 'high'],
     });
 
-    expect(body.reasoning).toEqual({ effort: 'high' });
+    expect(body.reasoning_effort).toBe('high');
   });
 
   it('sends the highest accepted level when the requested one is unsupported', () => {
@@ -858,7 +859,7 @@ describe('ChatExecutionManager — reasoning effort', () => {
 
     // Downgraded rather than refused — but never silently: the manager logs a
     // WARN, which is the user-visible half of the guarantee.
-    expect(body.reasoning).toEqual({ effort: 'medium' });
+    expect(body.reasoning_effort).toBe('medium');
   });
 
   it('sends NOTHING when the capability registry has no proven values', () => {
@@ -870,7 +871,18 @@ describe('ChatExecutionManager — reasoning effort', () => {
       effortSupportedValues: [],
     });
 
-    expect(body.reasoning).toBeUndefined();
+    expect(body.reasoning_effort).toBeUndefined();
+  });
+
+  it('names the field reasoning_effort for OpenAI and keeps the object for OpenRouter', () => {
+    const options: ExecutionOptions = {
+      ...base(),
+      effortProfile: ClawEffortProfile.HIGH,
+      effortSupportedValues: ['low', 'medium', 'high'],
+    };
+
+    expect(buildOpenAi(options).reasoning).toBeUndefined();
+    expect(openAiEffortField('OPENROUTER', 'high')).toEqual({ reasoning: { effort: 'high' } });
   });
 
   it('never puts the literal string "ultra" on the wire', () => {
@@ -880,8 +892,8 @@ describe('ChatExecutionManager — reasoning effort', () => {
       effortSupportedValues: ['low', 'medium', 'high', 'xhigh', 'max'],
     });
 
-    expect(body.reasoning?.effort).toBe('max');
-    expect(body.reasoning?.effort).not.toBe('ultra');
+    expect(body.reasoning_effort).toBe('max');
+    expect(body.reasoning_effort).not.toBe('ultra');
   });
 });
 
@@ -960,7 +972,7 @@ describe('ChatExecutionManager — speed tier', () => {
       speedSupportedValues: ['fast'],
     });
 
-    expect(body.reasoning).toEqual({ effort: 'high' });
+    expect(body.reasoning_effort).toBe('high');
     expect(body.service_tier).toBe('fast');
   });
 });

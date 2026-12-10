@@ -1,6 +1,7 @@
 import type { PaginatedResult } from '@claw/shared-types';
 
 import type { VersionDiffStatus } from '@/enums';
+import type { AssistantModelNeed } from '@/enums/assistant-model-need.enum';
 import type { Locale } from '@/enums/locale.enum';
 import type {
   LowConfidenceAction,
@@ -11,7 +12,7 @@ import type {
   RouterProvider,
 } from '@/enums/router-configuration.enum';
 
-import type { FormFieldErrors } from './component.types';
+import type { FormFieldErrors, ModelPickerGroup } from './component.types';
 import type { TranslateFunction } from './i18n.types';
 import type { ModelScaleText } from './model-scale.types';
 
@@ -173,12 +174,11 @@ export type UseSmartRouterSetEnabledResult = {
 };
 
 export type UseSmartRouterAddEntryFormResult = {
-  /** Catalog models for the selected provider, for the model picker. */
-  modelOptions: readonly SelectableDeployment[];
-  provider: RouterProvider;
-  setProvider: (value: RouterProvider) => void;
-  modelAlias: string;
-  setModelAlias: (value: string) => void;
+  /** Every model with a registry deployment, grouped by provider. */
+  modelGroups: ModelPickerGroup[];
+  modelValue: string | null;
+  selectModel: (value: string | null) => void;
+  isLoadingModels: boolean;
   role: RouterChainEntryRole;
   setRole: (value: RouterChainEntryRole) => void;
   billingModel: RouterConfigurationBillingModel;
@@ -449,24 +449,28 @@ export type SmartRouterAssistantRoleSectionProps = {
    * so no row is badged "First choice". Omitted: entries are tried in order.
    */
   asksAllInParallel?: boolean;
-  /** The only providers this role's caller can dial. Omitted: every provider. */
-  providers?: readonly RouterProvider[];
   t: TranslateFunction;
 };
 
+export type AssistantRolePickerRule = {
+  need: AssistantModelNeed;
+  /** The only providers the role's caller can dial. Omitted: every provider. */
+  providers?: readonly RouterProvider[];
+};
+
 export type UseAssistantModelAddFormResult = {
-  provider: RouterProvider;
-  setProvider: (provider: RouterProvider) => void;
-  modelAlias: string;
-  setModelAlias: (modelAlias: string) => void;
-  modelOptions: readonly SelectableDeployment[];
+  /** The chat model list, kept to what this role can run. */
+  modelGroups: ModelPickerGroup[];
+  modelValue: string | null;
+  selectModel: (value: string | null) => void;
+  isLoadingModels: boolean;
   buildInput: () => AssistantModelInput | null;
   reset: () => void;
 };
 
 export type SmartRouterAssistantAddFormProps = {
+  role: string;
   onAdd: (input: AssistantModelInput) => void;
   isPending: boolean;
-  providers?: readonly RouterProvider[];
   t: TranslateFunction;
 };

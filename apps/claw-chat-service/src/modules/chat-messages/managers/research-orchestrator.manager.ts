@@ -154,6 +154,9 @@ export class ResearchOrchestratorManager {
       ...(input.knownAddresses === undefined ? ([] as const) : ([input.knownAddresses] as const)),
     );
     await this.narrateThought(input.threadId, plan.thinking);
+    if (plan.saysInfoIsMissing === true) {
+      await this.narration.append(input.threadId, { kind: NarrationKind.INFO_MISSING });
+    }
     if (plan.narration.length > 0) {
       await this.narration.append(input.threadId, {
         kind: NarrationKind.PLANNED,

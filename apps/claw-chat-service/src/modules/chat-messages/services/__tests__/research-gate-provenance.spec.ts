@@ -46,6 +46,21 @@ describe('ResearchGateService.plan address provenance', () => {
     mockedHttpRequest.mockResolvedValueOnce(modelReply(crawlPlan(urls)) as never);
   };
 
+  // 2026-12-10, owner: when the chat does not have it, say so, then search.
+  it('marks a search as missing information only once the chat has answered something', async () => {
+    planned(['https://www.prisma.io/docs']);
+    const followUp = await service.plan('is it still free?', '', 'User: hi\nAssistant: hello');
+    expect(followUp).toMatchObject({
+      action: PlannedResearchAction.SEARCH,
+      saysInfoIsMissing: true,
+    });
+
+    mockedHttpRequest.mockResolvedValueOnce(candidatesReply as never);
+    planned(['https://www.prisma.io/docs']);
+    const firstTurn = await new ResearchGateService().plan('is Prisma still free?');
+    expect(firstTurn.saysInfoIsMissing).toBeUndefined();
+  });
+
   it('searches instead of opening an address the planner made up', async () => {
     planned(['https://www.prisma.io/docs']);
 

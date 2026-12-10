@@ -4,9 +4,9 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { SMART_ROUTER_PROVIDER_LABEL_KEYS } from '@/constants/smart-router-admin.constants';
 import { useAssistantModels } from '@/hooks/admin/use-assistant-models';
 import type { SmartRouterAssistantRoleSectionProps } from '@/types/smart-router-admin.types';
+import { routerProviderLabel } from '@/utilities/route-label.utility';
 
 import { SmartRouterAssistantAddForm } from './smart-router-assistant-add-form';
 
@@ -26,7 +26,6 @@ export function SmartRouterAssistantRoleSection({
   descriptionKey,
   emptyKey,
   asksAllInParallel = false,
-  providers,
   t,
 }: SmartRouterAssistantRoleSectionProps): React.ReactElement {
   const { entries, isLoading, isError, error, replace, isReplacePending } =
@@ -76,9 +75,7 @@ export function SmartRouterAssistantRoleSection({
                     <span className="text-muted-foreground text-xs">
                       {t('smartRouterAdmin.entryRow.orderPrefix')} #{entry.order}
                     </span>
-                    <Badge variant="outline">
-                      {t(SMART_ROUTER_PROVIDER_LABEL_KEYS[entry.provider])}
-                    </Badge>
+                    <Badge variant="outline">{routerProviderLabel(entry.provider, t)}</Badge>
                     {index === 0 && !asksAllInParallel ? (
                       <Badge variant="secondary">
                         {t('smartRouterAdmin.assistant.firstChoiceBadge')}
@@ -116,7 +113,7 @@ export function SmartRouterAssistantRoleSection({
       )}
 
       <SmartRouterAssistantAddForm
-        providers={providers}
+        role={role}
         isPending={isReplacePending}
         onAdd={(input) => replace([...entries.map(toInput), input])}
         t={t}

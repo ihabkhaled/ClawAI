@@ -1,4 +1,5 @@
 import { VersionDiffStatus } from '@/enums';
+import { AssistantModelNeed } from '@/enums/assistant-model-need.enum';
 import {
   LowConfidenceAction,
   RouterChainEntryRole,
@@ -7,6 +8,15 @@ import {
   RouterConfigurationStatus,
   RouterProvider,
 } from '@/enums/router-configuration.enum';
+import {
+  ASSISTANT_MODEL_ROLE_FILE_WRITER,
+  ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL,
+  ASSISTANT_MODEL_ROLE_RESEARCH_GATE,
+  ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION,
+  ASSISTANT_MODEL_ROLE_TTS_VOICE,
+  ASSISTANT_MODEL_ROLE_VISION_HELPER,
+  type AssistantRolePickerRule,
+} from '@/types/smart-router-admin.types';
 
 /** Mirrors ROUTER_CONFIGURATION_GLOBAL_SCOPE in claw-routing-service — the
  * only scope that exists today (per-tenant scoping needs a migration first).
@@ -59,8 +69,9 @@ export const SMART_ROUTER_ENTRY_FORM_DEFAULTS = {
 
 /** Full dotted t() key per enum value — `t()` is not type-checked against
  * TranslationDictionary, so these constants are the single place a typo
- * would surface (a broken key here renders literally everywhere it's used). */
-export const SMART_ROUTER_PROVIDER_LABEL_KEYS: Record<RouterProvider, string> = {
+ * would surface (a broken key here renders literally everywhere it's used).
+ * A provider without a key is a brand name, shown as the connector page spells it. */
+export const SMART_ROUTER_PROVIDER_LABEL_KEYS: Partial<Record<RouterProvider, string>> = {
   [RouterProvider.OPENAI]: 'smartRouterAdmin.enums.provider.OPENAI',
   [RouterProvider.ANTHROPIC]: 'smartRouterAdmin.enums.provider.ANTHROPIC',
   [RouterProvider.GEMINI]: 'smartRouterAdmin.enums.provider.GEMINI',
@@ -141,13 +152,37 @@ export const SMART_ROUTER_DIFF_STATUS_BADGE_VARIANT: Record<
   [VersionDiffStatus.UNCHANGED]: 'secondary',
 };
 
-export const SMART_ROUTER_PROVIDER_OPTIONS: readonly RouterProvider[] =
-  Object.values(RouterProvider);
-/** What research-service can dial for the source comparison; routing-service refuses any other. */
-export const RESEARCH_VALIDATION_PROVIDER_OPTIONS: readonly RouterProvider[] = [
-  RouterProvider.GEMINI,
-  RouterProvider.OLLAMA_CLOUD,
-];
+/** The chat catalogue's name for a provider where the router spells it differently. */
+export const CATALOG_PROVIDER_TO_ROUTER_PROVIDER: Readonly<Record<string, RouterProvider>> = {
+  OLLAMA: RouterProvider.OLLAMA_CLOUD,
+  'local-ollama': RouterProvider.OLLAMA,
+};
+
+const OLLAMA_ONLY: readonly RouterProvider[] = [RouterProvider.OLLAMA_CLOUD, RouterProvider.OLLAMA];
+
+/**
+ * What each assistant role can run: the kind of model it needs, and the only providers its caller
+ * can dial (routing-service refuses any other). No `providers` means every provider.
+ */
+export const ASSISTANT_ROLE_PICKER_RULES: Readonly<Record<string, AssistantRolePickerRule>> = {
+  [ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL]: { need: AssistantModelNeed.Text, providers: OLLAMA_ONLY },
+  [ASSISTANT_MODEL_ROLE_RESEARCH_GATE]: { need: AssistantModelNeed.Text, providers: OLLAMA_ONLY },
+  [ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION]: {
+    need: AssistantModelNeed.Text,
+    providers: [RouterProvider.GEMINI, RouterProvider.OLLAMA_CLOUD],
+  },
+  [ASSISTANT_MODEL_ROLE_FILE_WRITER]: { need: AssistantModelNeed.Text },
+  [ASSISTANT_MODEL_ROLE_VISION_HELPER]: { need: AssistantModelNeed.Vision },
+  [ASSISTANT_MODEL_ROLE_TTS_VOICE]: {
+    need: AssistantModelNeed.Speech,
+    providers: [RouterProvider.GEMINI, RouterProvider.OPENAI],
+  },
+};
+/** Speech models say so in their id (`tts-1`, `gemini-3.8-flash-lite-tts`). */
+export const SPEECH_MODEL_ID_PATTERN = /tts/iu;
+/** A deployment with one of these in its id makes or hears media: it cannot route a message. */
+export const NON_ROUTING_MODEL_ID_PATTERN =
+  /image|imagen|dall-e|sora|veo|tts|whisper|transcribe|audio|realtime|embedding|moderation/iu;
 export const SMART_ROUTER_ROLE_OPTIONS: readonly RouterChainEntryRole[] =
   Object.values(RouterChainEntryRole);
 export const SMART_ROUTER_BILLING_MODEL_OPTIONS: readonly RouterConfigurationBillingModel[] =

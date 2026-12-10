@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+
+import { ASSISTANT_ROLE_PICKER_RULES } from '@/constants/smart-router-admin.constants';
+import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
+import { RouterProvider } from '@/enums/router-configuration.enum';
+import type { GroupedModels } from '@/types/component.types';
+import {
+  assistantModelFromPickerValue,
+  assistantModelPickerGroups,
+  deploymentPickerGroups,
+  routingDeployments,
+} from '@/utilities/assistant-model-picker.utility';
+
+const group = (provider: string, models: [string, ModelCapabilityBadge[]?][]): GroupedModels => ({
+  provider,
+  label: provider,
+  models: models.map(([model, capabilities]) => ({
+    provider,
+    model,
+    displayName: model,
+    capabilities,
+    isLocked: true,
+  })),
+});
+
+const catalogue: GroupedModels[] = [
+  group('local-llamacpp', [['frontier:q4']]),
+  group('local-ollama', [['gemma3:4b']]),
+  group('OLLAMA', [['gpt-oss:120b'], ['gemma4:31b', [ModelCapabilityBadge.Vision]]]),
+  group('OPENAI', [['gpt-5.1', [ModelCapabilityBadge.Vision]], ['tts-1']]),
+  group('GEMINI', [['gemini-3.8-flash-lite-tts', [ModelCapabilityBadge.AudioOutput]]]),
+  group('GROQ', [['llama-4']]),
+  group('IMAGE_OPENAI', [['gpt-image-1', [ModelCapabilityBadge.ImageOutput]]]),
+];
+
+const offered = (role: string): string[] =>
+  assistantModelPickerGroups(catalogue, ASSISTANT_ROLE_PICKER_RULES[role]!).flatMap((item) =>
+    item.options.map((option) => option.value),
+  );
+
+describe('assistantModelPickerGroups', () => {
+  it.each(['HARNESS_COUNCIL', 'RESEARCH_GATE'])('offers %s every Ollama model only', (role) => {
+    expect(offered(role)).toEqual([
+      'local-ollama::gemma3:4b',
+      'OLLAMA::gpt-oss:120b',
+      'OLLAMA::gemma4:31b',
+    ]);
+  });
+
+  it('offers the file writer every provider that answers in text', () => {
+    expect(offered('FILE_WRITER')).toEqual([
+      'local-ollama::gemma3:4b',
+      'OLLAMA::gpt-oss:120b',
+      'OLLAMA::gemma4:31b',
+      'OPENAI::gpt-5.1',
+      'OPENAI::tts-1',
+      'GROQ::llama-4',
+    ]);
+  });
+
+  it('offers the vision helper only models that can see', () => {
+    expect(offered('VISION_HELPER')).toEqual(['OLLAMA::gemma4:31b', 'OPENAI::gpt-5.1']);
+  });
+
+  it('offers read aloud only speech models it can dial', () => {
+    expect(offered('TTS_VOICE')).toEqual(['OPENAI::tts-1', 'GEMINI::gemini-3.8-flash-lite-tts']);
+  });
+
+  it('never locks a model: the platform pays for these calls', () => {
+    const groups = assistantModelPickerGroups(
+      catalogue,
+      ASSISTANT_ROLE_PICKER_RULES['FILE_WRITER']!,
+    );
+    expect(groups.flatMap((item) => item.options).some((option) => option.isLocked)).toBe(false);
+  });
+});
+
+describe('assistantModelFromPickerValue', () => {
+  it.each([
+    ['OLLAMA::gpt-oss:120b', RouterProvider.OLLAMA_CLOUD, 'gpt-oss:120b'],
+    ['local-ollama::gemma3:4b', RouterProvider.OLLAMA, 'gemma3:4b'],
+    ['GROQ::llama-4', RouterProvider.GROQ, 'llama-4'],
+  ])('stores %s under the router name', (value, provider, modelAlias) => {
+    expect(assistantModelFromPickerValue(value)).toEqual({ provider, modelAlias });
+  });
+
+  it.each(['local-llamacpp::frontier:q4', 'IMAGE_OPENAI::gpt-image-1', 'nonsense'])(
+    'refuses %s',
+    (value) => {
+      expect(assistantModelFromPickerValue(value)).toBeNull();
+    },
+  );
+});
+
+describe('routingDeployments', () => {
+  const deployment = (id: string, providerModelId: string, isValidated = false) => ({
+    id,
+    provider: RouterProvider.OPENAI,
+    providerModelId,
+    isValidated,
+  });
+
+  it('lists a model once, keeping the validated deployment', () => {
+    const rows = routingDeployments([
+      deployment('a', 'gpt-5.1'),
+      deployment('b', 'gpt-5.1', true),
+      deployment('c', 'gpt-5.1'),
+    ]);
+    expect(rows.map((row) => row.id)).toEqual(['b']);
+  });
+
+  it.each(['chatgpt-image-latest', 'tts-1', 'whisper-1', 'text-embedding-3-small', 'sora-2'])(
+    'leaves out %s, which cannot route a message',
+    (providerModelId) => {
+      expect(routingDeployments([deployment('a', providerModelId)])).toEqual([]);
+    },
+  );
+});
+
+describe('deploymentPickerGroups', () => {
+  it('groups deployments by provider and marks the unvalidated ones', () => {
+    const groups = deploymentPickerGroups(
+      [
+        { id: 'a', provider: RouterProvider.GROQ, providerModelId: 'llama-4', isValidated: false },
+        { id: 'b', provider: RouterProvider.OPENAI, providerModelId: 'gpt-5.1', isValidated: true },
+      ],
+      (key) => key,
+    );
+    expect(groups.map((item) => item.label)).toEqual([
+      'Groq',
+      'smartRouterAdmin.enums.provider.OPENAI',
+    ]);
+    expect(groups[0]?.options[0]?.specifications).toEqual([
+      'smartRouterAdmin.entryForm.modelUnvalidatedSuffix',
+    ]);
+    expect(groups[1]?.options[0]?.specifications).toBeUndefined();
+  });
+});

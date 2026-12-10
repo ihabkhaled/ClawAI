@@ -7,8 +7,8 @@ import { RouterProvider } from '@/enums/router-configuration.enum';
 
 const t = (key: string): string => key;
 
-// The model field is a picker over the real catalog, not free text, so the
-// catalog is stubbed here. ANTHROPIC is the form's default provider.
+// The model field is the shared chat picker over the real catalog, not free
+// text, so the catalog is stubbed here.
 vi.mock('@/hooks/admin/use-smart-router-selectable-deployments', () => ({
   useSmartRouterSelectableDeployments: () => ({
     deployments: [
@@ -41,8 +41,10 @@ describe('SmartRouterAddEntryForm', () => {
     const user = userEvent.setup();
     render(<SmartRouterAddEntryForm onAdd={onAdd} isPending={false} t={t} />);
 
-    await user.click(screen.getByLabelText('smartRouterAdmin.entryForm.modelAlias'));
-    await user.click(screen.getByRole('option', { name: /claude-sonnet-4-5/ }));
+    await user.click(
+      screen.getByRole('combobox', { name: 'smartRouterAdmin.entryForm.modelAlias' }),
+    );
+    await user.click(screen.getByText('claude-sonnet-4-5'));
     await user.type(
       screen.getByLabelText('smartRouterAdmin.entryForm.triggers'),
       'timeout, low_confidence',
@@ -51,6 +53,7 @@ describe('SmartRouterAddEntryForm', () => {
 
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd.mock.calls[0]?.[0]).toMatchObject({
+      provider: RouterProvider.ANTHROPIC,
       modelAlias: 'claude-sonnet-4-5',
       triggers: ['timeout', 'low_confidence'],
     });
@@ -65,8 +68,10 @@ describe('SmartRouterAddEntryForm', () => {
     expect(
       screen.queryByLabelText('smartRouterAdmin.entryForm.deploymentId'),
     ).not.toBeInTheDocument();
-    await user.click(screen.getByLabelText('smartRouterAdmin.entryForm.modelAlias'));
-    await user.click(screen.getByRole('option', { name: /claude-sonnet-4-5/ }));
+    await user.click(
+      screen.getByRole('combobox', { name: 'smartRouterAdmin.entryForm.modelAlias' }),
+    );
+    await user.click(screen.getByText('claude-sonnet-4-5'));
     await user.click(screen.getByRole('button', { name: 'smartRouterAdmin.entryForm.submit' }));
 
     expect(onAdd.mock.calls[0]?.[0]).toMatchObject({ deploymentId: 'dep-1' });

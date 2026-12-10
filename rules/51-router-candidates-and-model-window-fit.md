@@ -90,9 +90,12 @@ model was sent a 16.7k-token prompt.
 
 14. **Never request a hosted model's maximum output by default.** With no
     thread / fast-path / quota cap, a hosted provider gets
-    `computeDefaultMaxTokensForProvider` = min(ctx-derived, **16,384**); only
-    local runtimes keep the ctx-derived default. Every new place that computes
-    a default output cap calls that function — never
+    `computeDefaultMaxTokensForProvider` = **16,384**; only local runtimes
+    derive it from a resident context. **Never subtract a hosted prompt from an
+    assumed window** (2026-12-10): a 61k-token chat on a 1M-token Gemini model
+    was capped at 512, thinking used all of it, and every turn fell back. A
+    known small window is fitted by `computeWindowFitMaxTokens`. Every new place
+    that computes a default output cap calls the provider function — never
     `computeDefaultMaxTokens(pickDefaultCtxSizeForProvider(...))` directly.
     A cap is a window-fit input too: OpenRouter pre-authorizes
     `max_tokens × price`, so an oversized cap is refused outright.
@@ -167,6 +170,16 @@ model was sent a 16.7k-token prompt.
     writing task ("write a LinkedIn post about our logo") needs an unmistakable
     request ("draw a cat", "create an image") to count. Add the false positive to
     `image-intent.utility.spec.ts` before widening any table.
+
+## Added 2026-12-10 (every gpt-6 turn fell back)
+
+23. **A request-shape rule for a model family covers the generations after it.**
+    `OPENAI_REASONING_MODEL_PATTERN` matches gpt-5 and every later number, not a
+    list of prefixes: a `gpt-5` prefix sent `max_tokens` to all seven gpt-6
+    models, OpenAI refused it, and each pick was answered by gpt-4.x. OpenAI's
+    effort field is `reasoning_effort`; `reasoning` is a 400 there
+    (`openAiEffortField`). When new models appear, send each one "hi" with an
+    explicit pick and check the model that answered is the model picked.
 
 ## Added 2026-11-30 (a web AUTO turn could be answered outside the plan)
 

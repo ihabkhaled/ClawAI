@@ -105,16 +105,14 @@ const LOCAL_RUNTIME_PROVIDER_IDS: readonly string[] = [
 ];
 
 // The default output cap for `provider` when neither the caller nor the thread
-// set one: ctx-derived, and for a hosted provider never above the hosted default.
+// set one. Only a local runtime has a resident ctx to subtract the prompt from.
+// A hosted model's window is its own (`computeWindowFitMaxTokens` fits the small
+// ones): subtracting a long prompt from an assumed 32k left 512 tokens, a
+// thinking model spent them all and the turn fell back (production 2026-12-10).
 export const computeDefaultMaxTokensForProvider = (
   provider: string,
   promptTokens: number,
-): number => {
-  const fromContext = computeDefaultMaxTokens(
-    pickDefaultCtxSizeForProvider(provider),
-    promptTokens,
-  );
-  return LOCAL_RUNTIME_PROVIDER_IDS.includes(provider)
-    ? fromContext
-    : Math.min(fromContext, OUTPUT_BOUNDS_HOSTED_DEFAULT_MAX_OUTPUT_TOKENS);
-};
+): number =>
+  LOCAL_RUNTIME_PROVIDER_IDS.includes(provider)
+    ? computeDefaultMaxTokens(pickDefaultCtxSizeForProvider(provider), promptTokens)
+    : OUTPUT_BOUNDS_HOSTED_DEFAULT_MAX_OUTPUT_TOKENS;

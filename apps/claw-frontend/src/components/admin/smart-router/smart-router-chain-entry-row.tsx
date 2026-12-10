@@ -3,12 +3,10 @@ import { ArrowDown, ArrowUp, GripVertical, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  SMART_ROUTER_PROVIDER_LABEL_KEYS,
-  SMART_ROUTER_ROLE_LABEL_KEYS,
-} from '@/constants/smart-router-admin.constants';
+import { SMART_ROUTER_ROLE_LABEL_KEYS } from '@/constants/smart-router-admin.constants';
 import { cn } from '@/lib/utils';
 import type { SmartRouterChainEntryRowProps } from '@/types/smart-router-admin.types';
+import { routerProviderLabel } from '@/utilities/route-label.utility';
 
 export function SmartRouterChainEntryRow({
   entry,
@@ -84,7 +82,7 @@ export function SmartRouterChainEntryRow({
             <span className="text-muted-foreground text-xs">
               {t('smartRouterAdmin.entryRow.orderPrefix')} #{entry.order}
             </span>
-            <Badge variant="outline">{t(SMART_ROUTER_PROVIDER_LABEL_KEYS[entry.provider])}</Badge>
+            <Badge variant="outline">{routerProviderLabel(entry.provider, t)}</Badge>
             <Badge variant="secondary">{t(SMART_ROUTER_ROLE_LABEL_KEYS[entry.role])}</Badge>
             {!entry.enabled ? (
               <Badge variant="destructive">{t('smartRouterAdmin.entryRow.disabledBadge')}</Badge>

@@ -10580,11 +10580,11 @@
           "file": "rules/49-qa-team-discipline-and-test-evidence.md"
         },
         {
-          "bytes": 20860,
+          "bytes": 21573,
           "file": "rules/50-agentic-research-loop-and-narration.md"
         },
         {
-          "bytes": 10804,
+          "bytes": 11646,
           "file": "rules/51-router-candidates-and-model-window-fit.md"
         },
         {
@@ -10750,7 +10750,7 @@
           "file": "skills/add-a-grafana-dashboard.md"
         },
         {
-          "bytes": 8676,
+          "bytes": 9068,
           "file": "skills/add-a-helper-model-role.md"
         },
         {
@@ -14109,7 +14109,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1312
+        "testFiles": 1314
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15083,7 +15083,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4095,
+    "totalTestFiles": 4097,
     "workspaceCount": 30
   }
 }

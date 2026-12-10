@@ -22,6 +22,16 @@ describe('buildResearchConversation', () => {
     );
   });
 
+  it('reads far more of the newest answer than of older ones, so a follow-up finds it', () => {
+    const long = (marker: string): string => `${'x'.repeat(2_000)} ${marker}`;
+    const text = buildResearchConversation(
+      [user('now'), assistant(long('NEWEST')), user('q'), assistant(long('OLDER'))],
+      'now',
+    );
+    expect(text).toContain('NEWEST');
+    expect(text).not.toContain('OLDER');
+  });
+
   it('keeps a repeated earlier message: only the newest copy is the current one', () => {
     const text = buildResearchConversation([user('same'), assistant('a'), user('same')], 'same');
     expect(text).toBe('User: same\nAssistant: a');

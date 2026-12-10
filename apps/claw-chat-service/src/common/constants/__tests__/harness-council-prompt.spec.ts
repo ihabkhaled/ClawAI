@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { HARNESS_COUNCIL_SYSTEM_PROMPT } from '../harness-council.constants';
+import { RESEARCH_PLANNER_SYSTEM_PROMPT } from '../research-gate.constants';
 
 // 2026-11-29: on 55 small-talk, greeting, maths and translation messages in 15 low-resource languages the council
 // researched 26 times (a member that did not recognise a word called it an "unfamiliar term" or a bare lyric line);
@@ -34,5 +35,20 @@ describe('harness council prompt: small talk in a language the model knows poorl
       'Identifying a specific text or thing ALWAYS needs research',
     );
     expect(HARNESS_COUNCIL_SYSTEM_PROMPT).toContain('even a bare line that looks like song lyrics');
+  });
+});
+
+// 2026-12-10, owner: a yes-or-no remark the chat already answers must not search.
+describe('research prompts: a yes-or-no remark the chat answers needs no web', () => {
+  it('tells the council a yes-or-no question the chat answers needs no web', () => {
+    expect(HARNESS_COUNCIL_SYSTEM_PROMPT).toContain(
+      'A yes-or-no question, a check or a remark about something the conversation already answers',
+    );
+  });
+
+  it('tells the planner the same', () => {
+    expect(RESEARCH_PLANNER_SYSTEM_PROMPT).toContain(
+      'A yes-or-no question, a check or a remark about something the conversation already answers is "answer"',
+    );
   });
 });

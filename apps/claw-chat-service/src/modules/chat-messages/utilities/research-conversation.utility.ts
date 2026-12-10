@@ -1,22 +1,23 @@
 import {
   RESEARCH_CONVERSATION_ASSISTANT_MAX_CHARS,
+  RESEARCH_CONVERSATION_LATEST_ANSWER_MAX_CHARS,
   RESEARCH_CONVERSATION_MAX_CHARS,
   RESEARCH_CONVERSATION_MAX_MESSAGES,
   RESEARCH_CONVERSATION_MEMORY_LABEL,
   RESEARCH_CONVERSATION_MEMORY_MAX_CHARS,
   RESEARCH_CONVERSATION_USER_MAX_CHARS,
 } from '../../../common/constants/research-gate.constants';
+import { PlannedResearchAction } from '../../../common/enums/planned-research-action.enum';
+import type { ResearchPlan } from '../types/research-gate.types';
 import type { ResearchConversationMessage } from '../types/research-orchestration.types';
 
 /** One earlier turn as one bounded line; an answer's [n] marks are noise to a planner. */
-function toLine(message: ResearchConversationMessage): string | null {
+function toLine(message: ResearchConversationMessage, answerLimit: number): string | null {
   const isUser = message.role === 'USER';
   if (!isUser && message.role !== 'ASSISTANT') {
     return null;
   }
-  const limit = isUser
-    ? RESEARCH_CONVERSATION_USER_MAX_CHARS
-    : RESEARCH_CONVERSATION_ASSISTANT_MAX_CHARS;
+  const limit = isUser ? RESEARCH_CONVERSATION_USER_MAX_CHARS : answerLimit;
   const text = message.content
     .replaceAll(/\[\d{1,3}\]/gu, '')
     .replaceAll(/\s+/gu, ' ')
@@ -44,6 +45,16 @@ function recentLines(lines: readonly string[]): string[] {
     kept.push(first);
   }
   return kept.reverse();
+}
+
+/**
+ * A search after the chat has already answered something means it did not have this, and the user
+ * is told so before the search starts.
+ */
+export function markMissingInfo(plan: ResearchPlan, conversation: string): ResearchPlan {
+  return plan.action === PlannedResearchAction.SEARCH && /^Assistant: /mu.test(conversation)
+    ? { ...plan, saysInfoIsMissing: true }
+    : plan;
 }
 
 /** The user's saved memories as lines, within their own budget. */
@@ -76,9 +87,17 @@ export function buildResearchConversation(
   const skipAt = newestFirst.findIndex(
     (message) => message.role === 'USER' && message.content.trim() === current,
   );
-  const lines = newestFirst
-    .filter((_, position) => position !== skipAt)
-    .map((message) => toLine(message))
+  const earlier = newestFirst.filter((_, position) => position !== skipAt);
+  const latestAnswer = earlier.findIndex((message) => message.role === 'ASSISTANT');
+  const lines = earlier
+    .map((message, position) =>
+      toLine(
+        message,
+        position === latestAnswer
+          ? RESEARCH_CONVERSATION_LATEST_ANSWER_MAX_CHARS
+          : RESEARCH_CONVERSATION_ASSISTANT_MAX_CHARS,
+      ),
+    )
     .filter((line): line is string => line !== null);
   const saved = memoryLines(memories);
   const memoryBlock = saved.length > 0 ? [RESEARCH_CONVERSATION_MEMORY_LABEL, ...saved] : [];

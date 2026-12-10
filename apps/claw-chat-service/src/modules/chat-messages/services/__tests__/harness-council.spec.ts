@@ -323,6 +323,39 @@ describe('ResearchGateService with a council', () => {
 });
 
 describe('applyCouncilToPlan', () => {
+  // 2026-12-10: the planner's "I can answer" sat above a search the council forced.
+  it('drops the words of an "answer" plan the council turns into a search', () => {
+    const forced = applyCouncilToPlan(
+      { ...answerPlan, narration: 'I can answer directly.', thinking: 'Easy.' },
+      research ?? undefined,
+      facts,
+    );
+    expect(forced).toMatchObject({ narration: '', thinking: '' });
+  });
+
+  it("drops a search plan's words when the council says the chat already answers", () => {
+    const dropped = applyCouncilToPlan(
+      {
+        ...answerPlan,
+        action: PlannedResearchAction.SEARCH,
+        narration: 'I will search.',
+        thinking: 'Need the web.',
+      },
+      noResearch ?? undefined,
+      facts,
+    );
+    expect(dropped).toMatchObject({ narration: '', thinking: '' });
+  });
+
+  it("keeps the planner's own words when both want the search", () => {
+    const kept = applyCouncilToPlan(
+      { ...answerPlan, action: PlannedResearchAction.SEARCH, narration: 'I will search.' },
+      research ?? undefined,
+      facts,
+    );
+    expect(kept.narration).toBe('I will search.');
+  });
+
   const answerPlan: ResearchPlan = {
     action: PlannedResearchAction.ANSWER,
     urls: [],

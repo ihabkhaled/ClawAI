@@ -553,6 +553,22 @@ Canonical home: the "Assistant model role RESEARCH_VALIDATION" section of [`apps
 
 Canonical home: the "Assistant model role TTS_VOICE (multimodal batch 9, 2026-09-25)" section of [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md).
 
+## Which providers each assistant role accepts (2026-12-10)
+
+`ASSISTANT_ROLE_DIALABLE_PROVIDERS` lists what the consumer can really call; saving anything else answers
+`400 ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`.
+
+| Role                               | Providers accepted       |
+| ---------------------------------- | ------------------------ |
+| `HARNESS_COUNCIL`, `RESEARCH_GATE` | `OLLAMA_CLOUD`, `OLLAMA` |
+| `RESEARCH_VALIDATION`              | `GEMINI`, `OLLAMA_CLOUD` |
+| `TTS_VOICE`                        | `GEMINI`, `OPENAI`       |
+| Every other role                   | any                      |
+
+The Smart router page picks these, and chain entries, with the chat's own model dropdown, showing only models that can
+do the job (rules in the frontend's `ASSISTANT_ROLE_PICKER_RULES`). Chain entries hide image, speech, embedding and
+moderation models and show each model once.
+
 ## Image edit intent (2026-09-26)
 
 An attached image plus an edit instruction routes to an edit-capable image

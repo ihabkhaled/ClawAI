@@ -1,3 +1,4 @@
+import { ModelPicker } from '@/components/chat/model-picker';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -11,15 +12,12 @@ import {
 import {
   SMART_ROUTER_BILLING_MODEL_LABEL_KEYS,
   SMART_ROUTER_BILLING_MODEL_OPTIONS,
-  SMART_ROUTER_PROVIDER_LABEL_KEYS,
-  SMART_ROUTER_PROVIDER_OPTIONS,
   SMART_ROUTER_ROLE_LABEL_KEYS,
   SMART_ROUTER_ROLE_OPTIONS,
 } from '@/constants/smart-router-admin.constants';
 import type {
   RouterChainEntryRole,
   RouterConfigurationBillingModel,
-  RouterProvider,
 } from '@/enums/router-configuration.enum';
 import { useSmartRouterAddEntryForm } from '@/hooks/admin/use-smart-router-add-entry-form';
 import type { SmartRouterAddEntryFormProps } from '@/types/smart-router-admin.types';
@@ -30,11 +28,10 @@ export function SmartRouterAddEntryForm({
   t,
 }: SmartRouterAddEntryFormProps): React.ReactElement {
   const {
-    provider,
-    setProvider,
-    modelAlias,
-    setModelAlias,
-    modelOptions,
+    modelGroups,
+    modelValue,
+    selectModel,
+    isLoadingModels,
     role,
     setRole,
     billingModel,
@@ -48,7 +45,7 @@ export function SmartRouterAddEntryForm({
     fieldErrors,
     buildInput,
     reset,
-  } = useSmartRouterAddEntryForm();
+  } = useSmartRouterAddEntryForm(t);
 
   const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();
@@ -67,26 +64,6 @@ export function SmartRouterAddEntryForm({
           <p className="text-sm font-medium">{t('smartRouterAdmin.entryForm.addEntryTitle')}</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid grid-cols-1 gap-2">
-              <label htmlFor="smart-router-entry-provider" className="text-sm font-medium">
-                {t('smartRouterAdmin.entryForm.provider')}
-              </label>
-              <Select
-                value={provider}
-                onValueChange={(value: string) => setProvider(value as RouterProvider)}
-              >
-                <SelectTrigger id="smart-router-entry-provider">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SMART_ROUTER_PROVIDER_OPTIONS.map((option) => (
-                    <SelectItem key={option} value={option}>
-                      {t(SMART_ROUTER_PROVIDER_LABEL_KEYS[option])}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-1 gap-2">
               <label htmlFor="smart-router-entry-model-alias" className="text-sm font-medium">
                 {t('smartRouterAdmin.entryForm.modelAlias')}
               </label>
@@ -94,48 +71,24 @@ export function SmartRouterAddEntryForm({
                 A picker, not a text box. An alias resolves to a deployment
                 exactly or not at all, so a typed name that has since been
                 renamed produces an entry which is skipped on every request with
-                nothing to see. The list is the catalog for the selected
-                provider, so an unresolvable entry cannot be created here.
+                nothing to see. The list is every model with a deployment, so an
+                unresolvable entry cannot be created here.
               */}
-              <Select value={modelAlias} onValueChange={setModelAlias}>
-                <SelectTrigger
-                  id="smart-router-entry-model-alias"
-                  aria-invalid={fieldErrors.modelAlias !== undefined}
-                  disabled={modelOptions.length === 0}
-                >
-                  <SelectValue
-                    placeholder={t('smartRouterAdmin.entryForm.modelAliasPlaceholder')}
-                  />
-                </SelectTrigger>
-                <SelectContent>
-                  {modelOptions.map((option) => (
-                    <SelectItem key={option.id} value={option.providerModelId}>
-                      {option.providerModelId}
-                      {option.scale === undefined ? null : (
-                        <span
-                          title={option.scale.title}
-                          data-testid="model-scale"
-                          dir="auto"
-                          className="text-muted-foreground ms-2 text-xs"
-                        >
-                          {option.scale.label}
-                        </span>
-                      )}
-                      {option.isValidated
-                        ? ''
-                        : ` · ${t('smartRouterAdmin.entryForm.modelUnvalidatedSuffix')}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {modelOptions.length === 0 ? (
-                <p className="text-muted-foreground text-xs">
-                  {t('smartRouterAdmin.entryForm.noModelsForProvider')}
-                </p>
-              ) : null}
+              <ModelPicker
+                id="smart-router-entry-model-alias"
+                groups={modelGroups}
+                value={modelValue}
+                onChange={selectModel}
+                isLoading={isLoadingModels}
+                ariaLabel={t('smartRouterAdmin.entryForm.modelAlias')}
+                placeholder={t('smartRouterAdmin.entryForm.modelAliasPlaceholder')}
+                loadingPlaceholder={t('chat.modelSelector.loading')}
+                emptyPlaceholder={t('chat.modelSelector.empty')}
+                searchPlaceholder={t('chat.modelSelector.search')}
+                noResultsLabel={t('chat.modelSelector.noResults')}
+                triggerClassName="touch:min-h-11"
+              />
             </div>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="grid grid-cols-1 gap-2">
               <label htmlFor="smart-router-entry-role" className="text-sm font-medium">
                 {t('smartRouterAdmin.entryForm.role')}

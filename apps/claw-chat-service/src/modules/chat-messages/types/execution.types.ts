@@ -455,7 +455,7 @@ export type OpenAiChatRequest = {
   // the capability registry says this exact model takes — never a guess, and
   // never a profile the model does not support.
   reasoning?: { effort: string };
-  // Gemini's OpenAI-compatible spelling. Sent only by the internal generate rules (ADR-250).
+  // OpenAI's own spelling, and Gemini's OpenAI-compatible one (ADR-250).
   reasoning_effort?: string;
   // Provider service tier for the speed contract. Absent means standard
   // service — which is also what an unavailable tier resolves to, except that

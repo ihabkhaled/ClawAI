@@ -145,6 +145,10 @@ structured line per attempt (`visionHelper {…}`).
   `lib/i18n/locales/smart-router-admin-translations.ts` (all 13, real
   translations) and in `SmartRouterAdminLocaleTranslation` (`types/i18n.types.ts`).
   The empty text says what happens with no candidate.
+- The model is picked with the chat's own dropdown (`ModelPicker`). Add the role to `ASSISTANT_ROLE_PICKER_RULES`
+  (`constants/smart-router-admin.constants.ts`): what the job needs (text, vision, speech) and, when the consumer can
+  only dial some providers, which ones. List the same providers in routing's `ASSISTANT_ROLE_DIALABLE_PROVIDERS`, so the
+  API refuses what the dropdown hides.
 
 ## Failure modes
 

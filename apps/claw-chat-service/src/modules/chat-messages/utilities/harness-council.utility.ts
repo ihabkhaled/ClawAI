@@ -342,6 +342,9 @@ export function applyCouncilToPlan(
           languages: [],
           platforms: [],
           depth: 0,
+          // The planner's words announced a search that will not happen.
+          narration: '',
+          thinking: '',
           decidedBy,
         };
   }
@@ -356,12 +359,16 @@ export function applyCouncilToPlan(
     platforms: [...council.platforms],
     depth: Math.max(1, Math.min(council.depth, RESEARCH_MAX_DEPTH)),
   };
+  // The planner's words said it could answer; they would now sit above a search.
+  const overruled =
+    plan.action === PlannedResearchAction.ANSWER ? { narration: '', thinking: '' } : {};
   if (council.exactText !== null && !facts.hasUserLinks) {
-    return { ...plan, ...lookupResearch(research, council.exactText), decidedBy };
+    return { ...plan, ...overruled, ...lookupResearch(research, council.exactText), decidedBy };
   }
   if (plan.action === PlannedResearchAction.ANSWER) {
     return {
       ...plan,
+      ...overruled,
       ...research,
       action: PlannedResearchAction.SEARCH,
       query: council.subQuestions.at(0) ?? facts.message,

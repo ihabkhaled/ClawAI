@@ -3,9 +3,9 @@ import { TableCell, TableRow } from '@/components/ui/table';
 import {
   SMART_ROUTER_DIFF_STATUS_BADGE_VARIANT,
   SMART_ROUTER_DIFF_STATUS_LABEL_KEYS,
-  SMART_ROUTER_PROVIDER_LABEL_KEYS,
 } from '@/constants/smart-router-admin.constants';
 import type { SmartRouterCompareDiffRowProps } from '@/types/smart-router-admin.types';
+import { routerProviderLabel } from '@/utilities/route-label.utility';
 
 export function SmartRouterCompareDiffRow({
   diffItem,
@@ -27,7 +27,7 @@ export function SmartRouterCompareDiffRow({
           <div>
             <p className="text-sm font-medium">{displayed.modelAlias}</p>
             <p className="text-muted-foreground text-xs">
-              {t(SMART_ROUTER_PROVIDER_LABEL_KEYS[displayed.provider])}
+              {routerProviderLabel(displayed.provider, t)}
             </p>
           </div>
         ) : (

@@ -54,6 +54,8 @@ export type ResearchPlan = {
   narration: string;
   /** The planner's reasoning in its own words, shown as the AI thinking; '' when absent. */
   thinking: string;
+  /** A follow-up that has to search: the user is told first that the chat does not have it. */
+  saysInfoIsMissing?: boolean;
   /** Which model decided, for the log and the stored narration. */
   decidedBy: string | null;
   /** The council's sub-questions (research engine B1); the search step sends them as extra queries. [] without one. */

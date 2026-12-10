@@ -7093,6 +7093,7 @@ export type NarrationLocaleTranslation = {
   searchStartedWithQuery: string;
   searchDone: string;
   searchDoneWithProviders: string;
+  infoMissing: string;
   researchFailed: string;
   aiThinking: string;
   aiThinkingWithModel: string;

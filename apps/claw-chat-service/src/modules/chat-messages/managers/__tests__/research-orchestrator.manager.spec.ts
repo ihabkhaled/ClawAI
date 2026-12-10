@@ -74,6 +74,28 @@ describe('ResearchOrchestratorManager', () => {
     expect(kinds()).toEqual([NarrationKind.PLANNED]);
   });
 
+  it('says the information is missing before a search the planner did not expect', async () => {
+    plan.mockResolvedValue({
+      action: PlannedResearchAction.SEARCH,
+      urls: [],
+      query: 'is the account suspended',
+      maxPages: 1,
+      narration: '',
+      thinking: '',
+      saysInfoIsMissing: true,
+      decidedBy: 'council 3/4 of 4',
+      subQuestions: [],
+      languages: [],
+      depth: 1,
+    });
+    mockedRunResearch.mockResolvedValue(runWith('SEARCH', []) as never);
+
+    await manager.run(input);
+
+    expect(kinds()[0]).toBe(NarrationKind.INFO_MISSING);
+    expect(kinds()).not.toContain(NarrationKind.PLANNED);
+  });
+
   it('crawls the named site with the page budget the planner chose', async () => {
     plan.mockResolvedValue({
       action: PlannedResearchAction.CRAWL,

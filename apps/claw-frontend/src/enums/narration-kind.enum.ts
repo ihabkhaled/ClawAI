@@ -21,6 +21,7 @@ export enum NarrationKind {
   LONG_OUTPUT = 'long_output',
   /** The planner's own reasoning, model-written text shown as the AI speaking. */
   AI_THOUGHT = 'ai_thought',
+  INFO_MISSING = 'info_missing',
   /** Linked videos and posts (ADR-271); params: title, platform / code, host / reason, title. */
   MEDIA_LINK_READ = 'media_link_read',
   MEDIA_LINK_DOWNLOADING = 'media_link_downloading',

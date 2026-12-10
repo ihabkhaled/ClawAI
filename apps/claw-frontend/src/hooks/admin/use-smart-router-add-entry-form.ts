@@ -6,10 +6,16 @@ import type {
   RouterProvider,
   RouterConfigurationBillingModel,
 } from '@/enums/router-configuration.enum';
+import type { TranslateFunction } from '@/types/i18n.types';
 import type {
   ChainEntryInput,
   UseSmartRouterAddEntryFormResult,
 } from '@/types/smart-router-admin.types';
+import {
+  deploymentPickerGroups,
+  routingDeployments,
+} from '@/utilities/assistant-model-picker.utility';
+import { decodeModelValue, encodeModelValue } from '@/utilities/model-selector.utility';
 
 import { useSmartRouterSelectableDeployments } from './use-smart-router-selectable-deployments';
 
@@ -21,7 +27,7 @@ import { useSmartRouterSelectableDeployments } from './use-smart-router-selectab
  * and `minConfidence` / `maxCostMicroUsd` are left unset — advanced per-entry
  * tuning is available by editing the entry after it lands, not in this
  * quick-add form. */
-export function useSmartRouterAddEntryForm(): UseSmartRouterAddEntryFormResult {
+export function useSmartRouterAddEntryForm(t: TranslateFunction): UseSmartRouterAddEntryFormResult {
   const [provider, setProvider] = useState<RouterProvider>(
     SMART_ROUTER_ENTRY_FORM_DEFAULTS.provider,
   );
@@ -31,38 +37,33 @@ export function useSmartRouterAddEntryForm(): UseSmartRouterAddEntryFormResult {
     SMART_ROUTER_ENTRY_FORM_DEFAULTS.billingModel,
   );
   const [deploymentId, setDeploymentId] = useState('');
-  const { deployments } = useSmartRouterSelectableDeployments();
-
-  /** The catalog narrowed to the chosen provider — a chain entry names a model
-   * on one provider, so offering the rest would only invite a mismatch. */
-  const modelOptions = useMemo(
-    () => deployments.filter((deployment) => deployment.provider === provider),
-    [deployments, provider],
-  );
+  const { deployments: registry, isLoading: isLoadingModels } =
+    useSmartRouterSelectableDeployments();
+  const deployments = useMemo(() => routingDeployments(registry), [registry]);
+  const modelGroups = useMemo(() => deploymentPickerGroups(deployments, t), [deployments, t]);
   const [attemptTimeoutMs, setAttemptTimeoutMs] = useState<number>(
     SMART_ROUTER_ENTRY_FORM_DEFAULTS.attemptTimeoutMs,
   );
   const [retries, setRetries] = useState<number>(SMART_ROUTER_ENTRY_FORM_DEFAULTS.retries);
   const [triggers, setTriggers] = useState('');
 
-  /** Changing provider invalidates the chosen model: the previous one almost
-   * certainly does not exist on the new provider, and leaving it selected would
-   * submit a pair that cannot resolve. */
-  const selectProvider = useCallback((next: RouterProvider): void => {
-    setProvider(next);
-    setModelAlias('');
-    setDeploymentId('');
-  }, []);
-
-  /** Selecting a model also binds its deployment, so the entry is pinned to the
-   * exact endpoint the admin picked instead of being matched by name later. */
+  /** Choosing a model also sets its provider and binds its deployment, so the entry is pinned to
+   * the exact endpoint the admin picked instead of being matched by name later. */
   const selectModel = useCallback(
-    (next: string): void => {
-      setModelAlias(next);
-      const match = modelOptions.find((option) => option.providerModelId === next);
-      setDeploymentId(match?.id ?? '');
+    (value: string | null): void => {
+      const picked = value === null ? null : decodeModelValue(value);
+      const match = deployments.find(
+        (deployment) =>
+          deployment.provider === picked?.provider && deployment.providerModelId === picked.model,
+      );
+      if (match === undefined) {
+        return;
+      }
+      setProvider(match.provider);
+      setModelAlias(match.providerModelId);
+      setDeploymentId(match.id);
     },
-    [modelOptions],
+    [deployments],
   );
 
   const fieldErrors = useMemo(
@@ -104,11 +105,10 @@ export function useSmartRouterAddEntryForm(): UseSmartRouterAddEntryFormResult {
   }, []);
 
   return {
-    provider,
-    setProvider: selectProvider,
-    modelAlias,
-    setModelAlias: selectModel,
-    modelOptions,
+    modelGroups,
+    modelValue: modelAlias.length === 0 ? null : encodeModelValue(provider, modelAlias),
+    selectModel,
+    isLoadingModels,
     role,
     setRole,
     billingModel,

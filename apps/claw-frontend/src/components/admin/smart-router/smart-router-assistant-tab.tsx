@@ -1,5 +1,4 @@
 import { Separator } from '@/components/ui/separator';
-import { RESEARCH_VALIDATION_PROVIDER_OPTIONS } from '@/constants/smart-router-admin.constants';
 import {
   ASSISTANT_MODEL_ROLE_FILE_WRITER,
   ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL,
@@ -52,7 +51,6 @@ export function SmartRouterAssistantTab({ t }: SmartRouterAssistantTabProps): Re
         titleKey="smartRouterAdmin.assistant.researchValidationTitle"
         descriptionKey="smartRouterAdmin.assistant.researchValidationDescription"
         emptyKey="smartRouterAdmin.assistant.researchValidationEmpty"
-        providers={RESEARCH_VALIDATION_PROVIDER_OPTIONS}
         t={t}
       />
       <Separator />

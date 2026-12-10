@@ -1038,8 +1038,10 @@ the stored reply's metadata after a reload). A provider sentence is shown only
 when it carries no URL; logs get `redactProviderText`. The chain failure, the
 fallback-attempt SSE event and the stored reply each re-check for URLs.
 
-**Output budget.** A hosted provider's default output cap is
-min(ctx-derived, 16,384) (`computeDefaultMaxTokensForProvider`); explicit thread
+**Output budget.** A hosted provider's default output cap is 16,384
+(`computeDefaultMaxTokensForProvider`), whatever the prompt's length; only a
+local runtime derives it from its resident context (changed 2026-12-10: long
+chats were capped at 512 and thinking models returned nothing). Explicit thread
 caps, tool-loop / Runtime V2 caps and file generation are unchanged. The final
 `max_tokens` is the minimum of: thread / fast-path cap, `applyQuotaCeiling`, the
 hosted default, the key-credit cap below, and the PAYG hold.
@@ -1053,6 +1055,20 @@ the next candidate. Anything unknown ⇒ no cap.
 
 **Reactive retry.** A credit refusal that states N is retried exactly once at
 min(cap, 90% of N), as a separate PAYG hold (`<requestId>:provider-retry`).
+
+## OpenAI request shape for gpt-5 and later (2026-12-10)
+
+| Field              | gpt-5 and later, o1/o3/o4 | Older OpenAI models and other providers |
+| ------------------ | ------------------------- | --------------------------------------- |
+| Output cap         | `max_completion_tokens`   | `max_tokens`                            |
+| Custom temperature | not sent                  | sent                                    |
+
+Effort goes to OpenAI as `reasoning_effort`; the other OpenAI-compatible providers get `reasoning: { effort }`.
+
+**Known limit.** gpt-5.6 and gpt-6 models refuse native function tools on Chat Completions while reasoning is on, and
+gpt-6-astra, gpt-6.1-sol, gpt-6.2-sol and gpt-6.2-astra do not accept `reasoning_effort: "none"` either (probed
+2026-12-10). A turn that carries tools (plugins, media tools, Runtime V2) on these models is refused and falls back.
+Fixing it needs OpenAI's Responses API, which is not built. Plain chat is not affected.
 
 ## Every provider's refusals recover at the chokepoint (ADR-125, 2026-09-25)
 

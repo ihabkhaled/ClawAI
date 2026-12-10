@@ -6,6 +6,8 @@ describe('knownContextWindow', () => {
   it.each([
     ['OPENAI', 'gpt-4.1-mini', 1_047_576],
     ['OPENAI', 'gpt-5.5', 400_000],
+    ['OPENAI', 'gpt-6-astra', 400_000],
+    ['OPENAI', 'gpt-6.2-sol', 400_000],
     ['OPENAI', 'o3-mini', 200_000],
     ['OPENAI', 'gpt-4o-mini', 128_000],
     ['OPENAI', 'gpt-4', 8_192],

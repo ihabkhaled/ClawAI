@@ -49,6 +49,7 @@ import {
   parseResearchGateVerdict,
 } from '../utilities/research-gate.utility';
 import { applyCouncilToPlan, currentDateLine } from '../utilities/harness-council.utility';
+import { markMissingInfo } from '../utilities/research-conversation.utility';
 import {
   buildGapCheckPrompt,
   parseResearchGapCheck,
@@ -334,7 +335,8 @@ export class ResearchGateService {
         `plan: council applied action=${planned.action}->${plan.action} maxPages=${String(planned.maxPages)}->${String(plan.maxPages)} depth=${String(plan.depth)} subQuestions=${String(plan.subQuestions.length)} languages=[${plan.languages.join(',')}] (${plan.decidedBy ?? ''})`,
       );
     }
-    return plan;
+    // Said by code, not left to the model: a small planner skips an instruction to say it.
+    return markMissingInfo(plan, conversation);
   }
 
   /** The admin's planner models, walked in order until one returns a usable plan; the user's own URLs otherwise. */

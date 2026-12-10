@@ -6,8 +6,8 @@ import { SmartRouterAssistantTab } from '@/components/admin/smart-router/smart-r
 const { useAssistantModels } = vi.hoisted(() => ({ useAssistantModels: vi.fn() }));
 vi.mock('@/hooks/admin/use-assistant-models', () => ({ useAssistantModels }));
 vi.mock('@/components/admin/smart-router/smart-router-assistant-add-form', () => ({
-  SmartRouterAssistantAddForm: ({ providers }: { providers?: readonly string[] }) => (
-    <span data-testid="add-form-providers">{providers?.join(',') ?? 'all'}</span>
+  SmartRouterAssistantAddForm: ({ role }: { role: string }) => (
+    <span data-testid="add-form-role">{role}</span>
   ),
 }));
 
@@ -217,8 +217,8 @@ describe('SmartRouterAssistantTab', () => {
     expect(screen.getByText('gemini-2.5-flash-preview-tts')).toBeInTheDocument();
   });
 
-  // ADR-252: research-service dials Gemini and Ollama Cloud only, so no other provider is offered.
-  it('offers the source comparison only the providers research can dial', () => {
+  // Each add form is told its role, which is what narrows the models it offers.
+  it('gives every add form its own role', () => {
     useAssistantModels.mockImplementation(() => ({
       entries: [],
       isLoading: false,
@@ -234,8 +234,14 @@ describe('SmartRouterAssistantTab', () => {
     expect(
       screen.getByText('smartRouterAdmin.assistant.researchValidationEmpty'),
     ).toBeInTheDocument();
-    const offered = screen.getAllByTestId('add-form-providers').map((node) => node.textContent);
-    expect(offered.filter((list) => list !== 'all')).toEqual(['GEMINI,OLLAMA_CLOUD']);
+    expect(screen.getAllByTestId('add-form-role').map((node) => node.textContent)).toEqual([
+      'HARNESS_COUNCIL',
+      'RESEARCH_GATE',
+      'RESEARCH_VALIDATION',
+      'FILE_WRITER',
+      'VISION_HELPER',
+      'TTS_VOICE',
+    ]);
   });
 
   it('says read aloud stays dimmed when no voice is configured', () => {

@@ -11,10 +11,14 @@
 // on gpt-4o — which reads as an unreliable provider rather than two renamed
 // fields.
 //
-// Matched by prefix rather than by an exhaustive list: OpenAI ships `gpt-5.6-sol`,
-// `gpt-5.6-luna`, `gpt-5.5-pro` and friends faster than a list can be kept
-// truthful, and every member of these families shares the constraint. The
+// Matched by family rather than by an exhaustive list: OpenAI ships `gpt-5.6-sol`,
+// `gpt-6-astra`, `gpt-6.2-sol` and friends faster than a list can be kept
+// truthful. Every generation from gpt-5 on shares the constraint, so a new one
+// is covered before anyone has heard of it (a `gpt-5` prefix list sent every
+// gpt-6 turn to a fallback, production 2026-12-10). The
 // builder serves other OpenAI-compatible providers (DeepSeek, Grok, Anthropic's
 // compat route) through the same code path, so this must stay narrow: those
 // providers still take `max_tokens`, and a broad rule would break them.
-export const OPENAI_REASONING_MODEL_PREFIXES: readonly string[] = ['gpt-5', 'o1', 'o3', 'o4'];
+export const OPENAI_REASONING_MODEL_PATTERN = /^(?:gpt-(?:[5-9]|[1-9]\d)|o[134])/u;
+
+export const OPENAI_PROVIDER = 'OPENAI';

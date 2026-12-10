@@ -103,3 +103,9 @@ Rebuild this package before restarting a dev service that imports it.
 
 `./content-disposition` re-exports `contentDispositionHeader` and `ContentDispositionType` alone, for a service that must not load the
 root barrel (security-watchdog export downloads, ADR-277).
+
+## Context window for new OpenAI generations (2026-12-10)
+
+`model-context-window` matches OpenAI by family (`gpt-5` and every later generation: 400,000 tokens), so a new
+`gpt-6` id gets a real window on the day it appears instead of the assumed default. chat-service sizes the reply
+from it. A dev container built before this needs the package rebuilt.

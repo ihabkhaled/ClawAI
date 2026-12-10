@@ -12,6 +12,7 @@ const BESPOKE_PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   [ConnectorProvider.OLLAMA]: 'Ollama',
   [ConnectorProvider.GROK]: 'Grok (xAI)',
   [ConnectorProvider.LLAMACPP]: 'llama.cpp',
+  [ConnectorProvider.CUSTOM_OPENAI_COMPATIBLE]: 'Custom (OpenAI-compatible)',
 };
 
 /**

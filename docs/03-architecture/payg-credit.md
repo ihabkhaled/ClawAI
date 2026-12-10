@@ -92,12 +92,10 @@ if (inputCost > available)                        → 402 PAYG_PROMPT_TOO_EXPENS
 if (maxOutputTokens < PAYG_MIN_VIABLE_OUTPUT_TOKENS = 256) → 402 PAYG_CREDIT_EXHAUSTED
 ```
 
-This is the design's keystone. `computeDefaultMaxTokens`
-(`chat-service .../constants/output-token-bounds.constants.ts:59-68`) returns
-`ctxSize − promptTokens − 256`, so a default request asks for roughly 32,000
-output tokens; at $10 per million that single un-clamped worst case is around
-$0.32, more than Starter's entire **daily** allowance. Reserving the un-clamped
-worst case would refuse nearly every request on nearly every plan.
+This is the design's keystone. A default hosted request asks for 16,384 output
+tokens (`computeDefaultMaxTokensForProvider`), however long the prompt is; at $10
+per million that single un-clamped worst case is around $0.16. Reserving the
+un-clamped worst case would refuse many requests on small balances.
 
 With the clamp, the caller sends `hold.maxOutputTokens` to the provider and the
 provider **cannot** produce a response that costs more than the balance. The user

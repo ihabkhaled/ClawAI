@@ -62,6 +62,8 @@ export function describeNarrationEntry(
     case NarrationKind.PLANNED:
     case NarrationKind.AI_THOUGHT:
       return entry.text ?? '';
+    case NarrationKind.INFO_MISSING:
+      return t('narration.infoMissing');
     case NarrationKind.REPLANNED:
       return describeReplanned(entry.text ?? '', params, t, locale);
     case NarrationKind.CRAWL_STARTED:

@@ -337,3 +337,17 @@ Alert rows show an occurrence count and first/last seen; the 13-locale copy is i
 `research-governance.utility.ts` carries `platformContentEnabled` (default on) between the research-depth card toggle and the
 governance API. The toggle turns off reading one public post, video or page as text in chat; the research service answers
 `disabled` after its settings cache (60 s) expires. Copy is in `locales/research-governance/*` (13 locales).
+
+### Smart router model dropdown (2026-12-10)
+
+The smart router admin (chain entries and assistant roles) picks models with the chat's shared `ModelPicker`
+(rule 71). `assistant-model-picker.utility.ts` builds its list: `assistantModelPickerGroups` keeps the chat
+catalogue to what one role can run (`ASSISTANT_ROLE_PICKER_RULES`: text, vision or speech, and the providers the
+routing service accepts for that role); `assistantModelFromPickerValue` turns a pick into the router's provider
+name; `routingDeployments` and `deploymentPickerGroups` list chain deployments, text models only, one per model.
+The admin's own plan never locks a model there, because the platform pays for these calls.
+
+### Research narration: information missing from the chat (2026-12-10)
+
+`narration.utility.ts` renders `INFO_MISSING` ("I don't have that, searching again"): a yes/no check that the
+conversation cannot answer. The copy is in `narration-translations.ts` (13 locales).

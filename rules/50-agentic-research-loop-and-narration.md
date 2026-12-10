@@ -95,6 +95,13 @@ planner in `runAutoResearch`, and `ContextAssemblyManager.resolveResearchMode` (
 history is in the cache key). Pinned by `harness-council.spec.ts` and `context-assembly-auto-gate-conversation.spec.ts`.
 It is model-judged on purpose (no keyword list); the single-model fallback gate reads the same fenced chat (`buildGatePrompt`).
 
+8e3. **A yes-or-no check is answered, and a repeat search says why** (2026-12-10). A yes-or-no question or a remark
+about something the chat already answers is `needsWeb` false; the newest reply is read at 4,000 characters (older ones
+800), so its facts are not cut off. When a plan does search although the chat already has an assistant reply, the work
+log first says it does not have that information and is searching again (`NarrationKind.INFO_MISSING`). The code sets
+this (`markMissingInfo`), not the model: a live planner ignored the instruction to say it. A council that overrules the
+planner clears the planner's sentence. Pinned by `research-conversation.utility.spec.ts` and `harness-council.spec.ts`.
+
 8f. **A promised search is finished** ([ADR-227](../docs/13-adr/adr-227-a-promised-search-is-finished-not-stored.md)).
 A reply that only says it will search, or asks for a web tool normal chat did not offer, is never stored as the
 answer: the promise becomes its own message, the search runs once when the user and the plan allow it, and the model

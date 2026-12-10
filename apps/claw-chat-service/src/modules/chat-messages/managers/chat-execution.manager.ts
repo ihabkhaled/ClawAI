@@ -214,6 +214,7 @@ import { SAMPLING_PARAMETER_TEMPERATURE } from '../constants/sampling-parameter.
 import {
   modelRejectsCustomTemperature,
   modelRequiresMaxCompletionTokens,
+  openAiEffortField,
 } from '../utilities/openai-request-shape.utility';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { estimateCancelledStreamUsage } from '../utilities/cancelled-stream-usage.utility';
@@ -6609,7 +6610,7 @@ export class ChatExecutionManager implements OnModuleInit {
       this.resolveEffortForDialect(executionOptions, ProviderToolDialect.OPENAI),
     );
     if (openAiEffort !== undefined) {
-      requestBody.reasoning = { effort: openAiEffort };
+      Object.assign(requestBody, openAiEffortField(provider, openAiEffort));
     }
 
     const speedTier = speedTierForRequest(

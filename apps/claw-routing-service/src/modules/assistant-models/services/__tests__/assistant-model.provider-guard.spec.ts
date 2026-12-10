@@ -41,6 +41,19 @@ describe('AssistantModelService.replaceRole', () => {
     expect(repository.replaceRole).toHaveBeenCalledTimes(2);
   });
 
+  it.each([
+    [AssistantModelRole.HARNESS_COUNCIL, RouterProvider.OPENAI],
+    [AssistantModelRole.RESEARCH_GATE, RouterProvider.GEMINI],
+    [AssistantModelRole.TTS_VOICE, RouterProvider.OLLAMA_CLOUD],
+  ])('refuses a model the %s caller cannot dial: %s', async (role, provider) => {
+    const { repository, subject } = service();
+
+    await expect(subject.replaceRole(role, [entry(provider)])).rejects.toMatchObject({
+      code: 'ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED',
+    });
+    expect(repository.replaceRole).not.toHaveBeenCalled();
+  });
+
   it('leaves other roles free', async () => {
     const { repository, subject } = service();
 
