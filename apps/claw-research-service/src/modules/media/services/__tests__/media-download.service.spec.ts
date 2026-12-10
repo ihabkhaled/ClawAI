@@ -8,6 +8,10 @@ import type { RobotsPolicyService } from '../../../fetch/services/robots-policy.
 
 const pinned = vi.hoisted(() => ({ pinnedFetch: vi.fn() }));
 vi.mock('../../../fetch/utilities/pinned-fetch.utility', () => pinned);
+// Empty domain lists, so the spec needs no database or broker address in the environment.
+vi.mock('../../../../app/config/app.config', () => ({
+  AppConfig: { get: () => ({ RESEARCH_DOMAIN_ALLOWLIST: [], RESEARCH_DOMAIN_BLOCKLIST: [] }) },
+}));
 
 const audio = (init: Partial<{ status: number; headers: Record<string, string> }> = {}): Response =>
   new Response(new Uint8Array([1, 2, 3, 4]), {
