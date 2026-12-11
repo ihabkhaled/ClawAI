@@ -1,6 +1,6 @@
 {
   "name": "claw-security-watchdog",
-  "version": "1.285.1",
+  "version": "1.285.2",
   "private": true,
   "description": "Claw Security Watchdog - AI-assisted monitoring and alerting for the production host (logs, network, nginx, containers, MCP, databases, certs, vulnerabilities)",
   "license": "UNLICENSED",
