@@ -86,7 +86,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** call a change done on unit tests alone ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)) or with a red or skipped security check ([rules/69](rules/69-security-pass-on-every-change.md)).
 - **NEVER** downgrade a dependency or action ([rules/70](rules/70-dependency-upgrades-only-move-up.md)).
 - **NEVER** use a user's bytes before ClamAV and the multi-check pipeline cleared them, on any route ([rules/73](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
-- **NEVER** let an admin type a model name ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
+- **NEVER** type or hand-list a model ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
 - **NEVER** invent a repository fact — derive it from `.ai/manifests/` or the code.
 - Delegated agents, any tool: smallest fast model only to read, strong model to code and QA, never a flagship; unsure, ask the owner ([rules/64](rules/64-subagent-model-selection.md)).
 
