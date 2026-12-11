@@ -2,6 +2,7 @@ import { LongIoPolicy } from '../../../common/enums/long-io-policy.enum';
 import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { type ChatContextBundle } from '../types/chat-context-gateway.types';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -581,6 +582,7 @@ Return ONLY the improved response. Do not explain changes.`;
         revisionCount,
         modelSelection: selection,
         ...buildMediaMetaPart(final ?? {}),
+        ...attachmentMemoryMetaPart(bundle.context.attachmentMemory),
         ...(researchTranscript === null ? {} : { researchTranscript }),
       },
     });

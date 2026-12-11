@@ -111,6 +111,17 @@ extractor. The turn proceeded and the model was told the file was unread, which
 is correct behaviour — but if you see it constantly, extraction is too slow for
 the deadline rather than broken.
 
+## A follow-up forgot what a picture or video showed
+
+Look at the earlier ASSISTANT row's `metadata.imageObservations` / `videoObservations`. Empty is correct when that
+model saw the file itself (`fileDelivery` says `NATIVE_IMAGE`) or the helper did not run (`visionHelper` log line,
+rule 42 item 26). Present but the follow-up paid again: check the follow-up's `fileDelivery` still lists the file
+(only the 12 newest earlier files are carried). End-to-end check, local only, restarts the chat container:
+
+```bash
+NODE_EXTRA_CA_CERTS=certs/rootCA.pem node --env-file=.env scripts/qa/live-chat-image-follow-up.mjs
+```
+
 ## Step 4 — prove it end to end
 
 Do not trust a single "looks right" answer. Put a value in the file that exists

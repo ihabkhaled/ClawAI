@@ -1,10 +1,16 @@
 import { Logger } from '@nestjs/common';
-import { declaredHost, extractGeminiUsage, httpPost } from '@claw/shared-utilities';
+import {
+  declaredHost,
+  extractGeminiUsage,
+  httpPost,
+  pinnedAxiosConfig,
+} from '@claw/shared-utilities';
 import { TranscriptionResponseError } from '../../../common/errors';
 import {
   TRANSCRIPTION_INSTRUCTION,
   TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
 } from '../constants/transcription.constants';
+import { transcriptionResolution } from '../constants/transcription-outbound.constants';
 import {
   type GeminiGenerateContentResponse,
   type TranscriptionProviderResult,
@@ -80,6 +86,8 @@ export const transcribeWithGemini = async (
     generationConfig: buildGeminiGenerationConfig(model, maxOutputTokens),
   };
 
+  // ADR-245: an administrator typed this base. Resolve once, check, connect only there.
+  const pin = await pinnedAxiosConfig(url, transcriptionResolution);
   const response = await httpPost<GeminiGenerateContentResponse>(
     url,
     body,
@@ -90,6 +98,7 @@ export const transcribeWithGemini = async (
       timeout: timeoutMs,
       // A video cancel aborts the in-flight request (axios CanceledError).
       signal,
+      ...pin,
     },
     declaredHost(nativeBase),
   );

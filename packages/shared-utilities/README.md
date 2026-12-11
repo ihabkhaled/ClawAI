@@ -83,6 +83,10 @@ socket without calling `lookup`. It sends `fetch`'s `User-Agent` and `Accept` un
 body read with the signal's reason, closes the socket when a body is cancelled, and gives up with `TIMED_OUT` after
 `idleTimeoutMs` (default five minutes) of silence. Node only (the browser never imports the package root).
 
+`pinnedAxiosConfig(url)` (2026-12-11) is the same pin for an axios call to a connector base: spread it after the
+request's own config. `{}` for a platform-chosen host; otherwise fresh agents with the pinned `lookup`, `proxy: false`
+and `maxRedirects: 0`. Private addresses are allowed, cloud metadata never. It throws before anything is sent.
+
 The metadata table also holds the AWS ECS and EKS credential addresses (`169.254.170.2`, `169.254.170.23`,
 `fd00:ec2::23`) and Google's IPv6 metadata address (`fd20:ce::254`), so `allowPrivate` never admits them.
 

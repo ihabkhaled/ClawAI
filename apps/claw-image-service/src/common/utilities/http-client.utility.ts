@@ -4,8 +4,10 @@ import {
   createHttpClient,
   httpGet as httpGetShared,
   httpPost as httpPostShared,
+  pinnedAxiosConfig,
 } from '@claw/shared-utilities';
 import { DEFAULT_HTTP_TIMEOUT } from '../constants';
+import { connectorResolution } from '../constants/outbound.constants';
 
 /**
  * Service-local typed wrapper around the shared axios HTTP client.
@@ -22,6 +24,13 @@ import { DEFAULT_HTTP_TIMEOUT } from '../constants';
  * `declaredHost(baseUrl)` so the destination is an explicit argument at the
  * call site rather than something the guard waves past.
  *
+ * `httpGet` and `httpPost` also PIN such a destination (ADR-245): a host the
+ * platform did not choose is resolved once, every answer is checked (private
+ * allowed, cloud metadata never) and the socket goes to a checked address. The
+ * pin is spread last, so a caller's config cannot replace it. A link found in a
+ * provider's ANSWER does not belong here (private is allowed): it goes through
+ * `downloadProviderMedia`.
+ *
  * The local `DEFAULT_HTTP_TIMEOUT` is 5000 ms; the shared client's is 30_000 ms.
  * The shared client spreads the caller's `config` AFTER its own default, so
  * seeding `config` with the local value here preserves image-service's shorter
@@ -35,7 +44,8 @@ export async function httpGet<T>(
   config?: AxiosRequestConfig,
   allowedHosts?: ReadonlySet<string>,
 ): Promise<T> {
-  return httpGetShared<T>(url, { timeout: DEFAULT_HTTP_TIMEOUT, ...config }, allowedHosts);
+  const pin = await pinFor(url, allowedHosts);
+  return httpGetShared<T>(url, { timeout: DEFAULT_HTTP_TIMEOUT, ...config, ...pin }, allowedHosts);
 }
 
 export async function httpPost<T>(
@@ -44,7 +54,18 @@ export async function httpPost<T>(
   config?: AxiosRequestConfig,
   allowedHosts?: ReadonlySet<string>,
 ): Promise<T> {
-  return httpPostShared<T>(url, data, { timeout: DEFAULT_HTTP_TIMEOUT, ...config }, allowedHosts);
+  const pin = await pinFor(url, allowedHosts);
+  const options = { timeout: DEFAULT_HTTP_TIMEOUT, ...config, ...pin };
+  return httpPostShared<T>(url, data, options, allowedHosts);
+}
+
+/** The text check first (its refusals name the reason), then the pin on the resolved address. */
+async function pinFor(
+  url: string,
+  allowedHosts: ReadonlySet<string> | undefined,
+): Promise<AxiosRequestConfig> {
+  assertSafeRequestUrl(url, allowedHosts);
+  return pinnedAxiosConfig(url, connectorResolution);
 }
 
 /**

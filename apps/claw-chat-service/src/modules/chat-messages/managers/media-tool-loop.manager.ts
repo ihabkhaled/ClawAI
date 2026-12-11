@@ -40,6 +40,7 @@ import { MediaKind } from '../enums/media-kind.enum';
 import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import { MediaCatalogManager } from './media-catalog.manager';
 import { AccessControlService } from '../services/access-control.service';
+import { ChatStreamService } from '../services/chat-stream.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
 import type { AssembledContext } from '../types/context.types';
 import type { ExecutionOptions } from '../types/execution-options.types';
@@ -57,6 +58,7 @@ import type {
 } from '../types/media-tools.types';
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
+import { answerSegmentsField, keepAnswerSegment } from '../utilities/answer-segment.utility';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
 import { isAbortedSignal } from '../utilities/media-metadata.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
@@ -104,6 +106,7 @@ export class MediaToolLoopManager {
     private readonly accessControl: AccessControlService,
     @Optional() private readonly cancellation?: StreamCancellationService,
     @Optional() private readonly catalog?: MediaCatalogManager,
+    @Optional() private readonly stream?: ChatStreamService,
   ) {}
 
   async run(args: MediaToolLoopArgs): Promise<LlmResponse> {
@@ -121,6 +124,7 @@ export class MediaToolLoopManager {
     const state: MediaLoopState = {
       context: this.withInstructions(base),
       generations: [],
+      segments: [],
       callsMade: 0,
       planDenied: false,
       cancelled: false,
@@ -207,6 +211,7 @@ export class MediaToolLoopManager {
     const state: MediaLoopState = {
       context,
       generations: [],
+      segments: [],
       callsMade: 1,
       planDenied: false,
       cancelled: false,
@@ -295,6 +300,8 @@ export class MediaToolLoopManager {
         return this.finish(response, state);
       }
       toolChoice = ToolChoiceMode.AUTO;
+      // Before the call runs: media can take minutes, and nothing it claims exists yet.
+      this.keepSaid(args, state, response);
       const turn = await this.executeCalls(args, state, outcome.toolCalls, signal);
       args.context.callAbortSignal?.throwIfAborted();
       state.context = {
@@ -307,7 +314,9 @@ export class MediaToolLoopManager {
       // Stop pressed: no further paid model call for an answer nobody is waiting for.
       if (state.cancelled) return this.stoppedAnswer(response, state);
       // A plan refusal on a clear single-lane request shows the existing upgrade notice.
-      if (state.planDenied && this.showsPlanNotice(args)) return args.planRefusal();
+      if (state.planDenied && this.showsPlanNotice(args)) {
+        return { ...args.planRefusal(), ...answerSegmentsField(state.segments) };
+      }
     }
     args.context.callAbortSignal?.throwIfAborted();
     // Still asking for tools after the cap: stop offering them and ask for the answer.
@@ -547,6 +556,7 @@ export class MediaToolLoopManager {
       toolCalls: undefined,
       finishedForTools: false,
       ...(state.generations.length === 0 ? {} : { mediaGenerations: state.generations }),
+      ...answerSegmentsField(state.segments),
     };
   }
 
@@ -740,6 +750,19 @@ export class MediaToolLoopManager {
     return { ...response, content: stripped.length > 0 ? stripped : MEDIA_CLAIM_REMOVED_TEXT };
   }
 
+  /** Keeps what a tool turn said as its own bubble, minus any claim of media nothing has made. */
+  private keepSaid(args: MediaToolLoopArgs, state: MediaLoopState, response: LlmResponse): void {
+    keepAnswerSegment({
+      segments: state.segments,
+      content: this.isFalseClaim(response, state.generations)
+        ? stripMediaClaims(response.content)
+        : response.content,
+      context: args.context,
+      threadId: this.lastRealUser(args.context)?.threadId,
+      stream: this.stream,
+    });
+  }
+
   private finish(rawResponse: LlmResponse, state: MediaLoopState): LlmResponse {
     const response = this.withoutFalseClaim(rawResponse, state.generations);
     return {
@@ -748,6 +771,7 @@ export class MediaToolLoopManager {
       toolCalls: undefined,
       finishedForTools: false,
       ...(state.generations.length === 0 ? {} : { mediaGenerations: state.generations }),
+      ...answerSegmentsField(state.segments),
     };
   }
 }

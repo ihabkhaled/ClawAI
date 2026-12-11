@@ -44,6 +44,8 @@ admin screen) goes through `@claw/shared-utilities` `pinned-egress/`
 ([ADR-245](../docs/13-adr/adr-245-pinned-outbound-requests.md)):
 
 - Use `pinnedFetch`. A client with no `lookup` hook (a browser, impit) goes through `startPinnedEgressProxy`.
+- An axios call to a connector base spreads `await pinnedAxiosConfig(url)` AFTER its own config (axios keeps its error
+  shapes). It allows private addresses, so never use it for a URL taken from a response.
 - `allowPrivate` is `true` only for a destination somebody who may do so made private on purpose (a connector base, a
   self-hosted GitLab, an operator's domain allow-list). A response-supplied URL is never private. Metadata is never
   allowed.

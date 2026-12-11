@@ -13,6 +13,7 @@ import type { ResearchTranscript } from './research-transcript.types';
 import type { SurfaceFit } from './surface-long-io.types';
 import type { HelperExecution } from './vision-helper.types';
 import type { StoredVideoObservations } from './video-memory.types';
+import type { StoredImageObservation } from './attachment-memory.types';
 
 export type ParallelModelTarget = {
   provider: string;
@@ -45,6 +46,8 @@ export type ParallelModelResponse = {
   writtenInFull?: boolean;
   /** Media this lane made with a media tool; stored as `metadata.mediaGenerations`. */
   mediaGenerations?: readonly MediaGenerationRef[];
+  /** What this lane's model said between tool calls; stored as `metadata.answerSegments`. */
+  answerSegments?: readonly string[];
   judgeEnabled?: boolean;
   judgeModel?: string | null;
   judgeDisplayName?: string | null;
@@ -71,6 +74,8 @@ export type ParallelModelResponse = {
   helperExecutions?: HelperExecution[];
   /** Frame descriptions saved on the lane's message for later turns. */
   videoObservations?: StoredVideoObservations[];
+  /** Image descriptions saved on the lane's message for later turns. */
+  imageObservations?: StoredImageObservation[];
   /** The lane first only promised a search; whether it then ran. */
   promisedSearch?: PromisedSearchRecord;
   // Shared enricher transcript persisted on every assistant message produced

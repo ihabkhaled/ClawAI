@@ -43,6 +43,7 @@ import type {
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { ChatStreamService } from '../services/chat-stream.service';
+import { answerSegmentsField, keepAnswerSegment } from '../utilities/answer-segment.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
 import { toToolTurnCall } from '../utilities/provider-tool-translation.utility';
 import { withoutPluginRefs } from '../utilities/plugin-refs.utility';
@@ -94,6 +95,7 @@ export class PluginToolLoopManager {
       context: this.withToolInstructions(base, resolved.systemBlock),
       records: [],
       notices: [...resolved.notices],
+      segments: [],
       callsMade: 0,
       tainted: false,
     };
@@ -139,6 +141,13 @@ export class PluginToolLoopManager {
       if (outcome.kind !== ModelTurnKind.TOOL_REQUEST) {
         return this.finish(response, state);
       }
+      keepAnswerSegment({
+        segments: state.segments,
+        content: response.content,
+        context: args.context,
+        threadId: args.threadId,
+        stream: this.stream,
+      });
       const calls = outcome.toolCalls;
       const turn = await this.executeCalls({ args, state, round, calls, byName, maxCallsPerTurn });
       state.context = {
@@ -438,6 +447,7 @@ export class PluginToolLoopManager {
       finishedForTools: false,
       pluginCalls: state.records,
       ...(state.notices.length === 0 ? {} : { pluginNotices: state.notices }),
+      ...answerSegmentsField(state.segments),
     };
   }
 }

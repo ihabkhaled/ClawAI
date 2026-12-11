@@ -116,7 +116,8 @@ for (const relative of PROD_COMPOSE) {
 
 // 2026-11-28: the Firecrawl sidecar's Redis answered PONG with no password and its RabbitMQ still had the default
 // guest user, on claw-scrapers, the network shared with crawl4ai, flaresolverr and the headless browsers that load
-// untrusted pages. Every store of the sidecar now has its own credential, from the environment (rules/68).
+// untrusted pages. Every store of the sidecar now has its own credential, from the environment (rules/68), and since
+// 2026-12-11 sits on firecrawl-data, which only firecrawl-api shares with them (TD-047).
 const FIRECRAWL_STORES = ['firecrawl-redis', 'firecrawl-rabbitmq', 'firecrawl-postgres'];
 const DEV_COMPOSE = 'docker/docker-compose.dev.services.yml';
 const PROD_SERVICES = 'docker/docker-compose.prod.services.yml';
@@ -169,12 +170,12 @@ test('the production Firecrawl API connects to every store with its credential',
 });
 
 for (const relative of [PROD_SERVICES, DEV_COMPOSE]) {
-  test(`${relative}: no Firecrawl store publishes a port and every one sits on claw-scrapers only`, () => {
+  test(`${relative}: no Firecrawl store publishes a port and every one sits on firecrawl-data only`, () => {
     const compose = parse(fs.readFileSync(repoPath(relative), 'utf8'));
     for (const name of FIRECRAWL_STORES) {
       const service = compose.services[name];
       assert.equal(service.ports, undefined, `${name} must not publish a port`);
-      assert.deepEqual(service.networks, ['claw-scrapers'], `${name} must stay on claw-scrapers`);
+      assert.deepEqual(service.networks, ['firecrawl-data'], `${name} must stay on firecrawl-data`);
     }
   });
 }

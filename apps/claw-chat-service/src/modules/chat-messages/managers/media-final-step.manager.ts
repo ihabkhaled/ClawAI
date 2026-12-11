@@ -9,6 +9,7 @@ import {
 } from '../constants/media-tools.constants';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
+import { answerSegmentsField } from '../utilities/answer-segment.utility';
 import { linkMedia } from '../utilities/media-gateway.utility';
 import { MediaToolLoopManager } from './media-tool-loop.manager';
 import type { AdvancedModelSelectionResolution } from '../types/advanced-model-selection.types';
@@ -148,6 +149,7 @@ export class MediaFinalStepManager {
       return {
         content: response.content.trim().length > 0 ? response.content : clean,
         mediaGenerations: media,
+        ...answerSegmentsField(response.answerSegments),
       };
     } catch (error: unknown) {
       // The media step never costs the user the answer the orchestration already produced.

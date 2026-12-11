@@ -4,6 +4,7 @@ import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { randomUUID } from 'node:crypto';
 import { ProgressActorType, StreamEventType } from '../../../common/enums';
 import { ModelSelectionMode } from '../../../common/enums/model-selection-mode.enum';
@@ -141,18 +142,7 @@ export class TaskDecompositionManager {
     const startTime = Date.now();
     try {
       const resolvedSelection = selection ?? (await this.buildAutoSelection());
-      this.chatStreamService.emitProgressStage(threadId, StreamEventType.RESPONSE_STREAMING, {
-        label: 'Decomposing task',
-        description: `Breaking the request into up to ${String(maxSubTasks)} sub-tasks.`,
-        actorType: ProgressActorType.SYSTEM,
-        actorName: 'Task decomposition',
-      });
-      this.safeEmitStage(threadId, {
-        label: 'Decomposing prompt',
-        status: OrchestrationStageStatus.ACTIVE,
-        detail: `Planning up to ${String(maxSubTasks)} sub-tasks`,
-        stageId: 'decompose:plan',
-      });
+      this.announcePlanning(threadId, maxSubTasks);
       // Enrich ONCE: the planner, every sub-task and the merge reuse the same evidence, so the model
       // can ground at every hop without asking research-service again.
       const research = {
@@ -203,12 +193,15 @@ export class TaskDecompositionManager {
         resolvedModel,
         Date.now() - startTime,
         resolvedSelection.actualProvider,
-        this.buildDecomposeMetadata(
-          resolvedSelection,
-          resolvedModel,
-          subTaskResults,
-          enrichment.transcript,
-        ),
+        {
+          ...this.buildDecomposeMetadata(
+            resolvedSelection,
+            resolvedModel,
+            subTaskResults,
+            enrichment.transcript,
+          ),
+          ...attachmentMemoryMetaPart(bundle.context.attachmentMemory),
+        },
         final,
       );
 
@@ -216,6 +209,21 @@ export class TaskDecompositionManager {
     } catch (error: unknown) {
       await this.handleBackgroundFailure(threadId, error);
     }
+  }
+
+  private announcePlanning(threadId: string, maxSubTasks: number): void {
+    this.chatStreamService.emitProgressStage(threadId, StreamEventType.RESPONSE_STREAMING, {
+      label: 'Decomposing task',
+      description: `Breaking the request into up to ${String(maxSubTasks)} sub-tasks.`,
+      actorType: ProgressActorType.SYSTEM,
+      actorName: 'Task decomposition',
+    });
+    this.safeEmitStage(threadId, {
+      label: 'Decomposing prompt',
+      status: OrchestrationStageStatus.ACTIVE,
+      detail: `Planning up to ${String(maxSubTasks)} sub-tasks`,
+      stageId: 'decompose:plan',
+    });
   }
 
   private announceComplete(threadId: string, provider: string, model: string): void {

@@ -164,6 +164,7 @@ export const useThreadDataController = ({
     judgeModel: detail.judgeModel,
     progressStages: detail.progressStages,
     narration: detail.narration,
+    answerSegments: detail.answerSegments,
     currentStageLabel: detail.currentStageLabel,
     streamLive: detail.streamLive,
     onCancelStream: cancelStream,

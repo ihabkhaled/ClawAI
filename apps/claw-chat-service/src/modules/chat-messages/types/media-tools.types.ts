@@ -116,12 +116,15 @@ export type MediaCallOutcome = { content: string; isError: boolean };
 export type MediaFinalStepResult = {
   content: string;
   mediaGenerations?: readonly MediaGenerationRef[];
+  /** What the media step's model said between tool calls (ADR-289). */
+  answerSegments?: readonly string[];
 };
 
 /** The loop's running state for one answer. */
 export type MediaLoopState = {
   context: AssembledContext;
   generations: MediaGenerationRef[];
+  segments: string[];
   callsMade: number;
   planDenied: boolean;
   cancelled: boolean;

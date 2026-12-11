@@ -10618,7 +10618,7 @@
           "file": "rules/20-i18n-and-user-facing-messages.md"
         },
         {
-          "bytes": 6066,
+          "bytes": 6274,
           "file": "rules/21-security-and-secrets.md"
         },
         {
@@ -10702,7 +10702,7 @@
           "file": "rules/41-web-evidence-truthfulness.md"
         },
         {
-          "bytes": 43122,
+          "bytes": 44093,
           "file": "rules/42-attachment-understanding.md"
         },
         {
@@ -10896,7 +10896,7 @@
           "file": "skills/add-a-catalog-plugin.md"
         },
         {
-          "bytes": 6175,
+          "bytes": 6366,
           "file": "skills/add-a-fetch-strategy.md"
         },
         {
@@ -11116,7 +11116,7 @@
           "file": "skills/debug-a-video-the-model-cannot-read.md"
         },
         {
-          "bytes": 7779,
+          "bytes": 8397,
           "file": "skills/debug-an-attachment-the-model-cannot-read.md"
         },
         {
@@ -14263,7 +14263,7 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 68
+        "testFiles": 69
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -14279,7 +14279,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 470
+        "testFiles": 473
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14295,11 +14295,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 139
+        "testFiles": 140
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1357
+        "testFiles": 1360
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14307,7 +14307,7 @@
       },
       "claw-image-service": {
         "runner": "vitest",
-        "testFiles": 62
+        "testFiles": 63
       },
       "claw-live-service": {
         "runner": "vitest",
@@ -15273,7 +15273,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4272,
+    "totalTestFiles": 4281,
     "workspaceCount": 30
   }
 }

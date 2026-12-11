@@ -17,8 +17,10 @@ import type {
   StreamLiveState,
   VisibleProgressStage,
 } from '@/types';
+import type { AnswerSegment } from '@/types/answer-segment.types';
 import type { NarrationEntry } from '@/types/narration.types';
 import { connectSse, isSimpleProgressStreamEvent, logger } from '@/utilities';
+import { applyAnswerSegment } from '@/utilities/answer-segments.utility';
 import { resolveChatStreamError } from '@/utilities/chat-stream-error.utility';
 import { createReplayGapDetector } from '@/utilities/replay-gap.utility';
 
@@ -62,6 +64,8 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
   // The turn's narrated work log, in arrival order. Appended, never upserted:
   // every crawl page is its own line.
   const [narration, setNarration] = useState<NarrationEntry[]>([]);
+  // What the model said between tool calls, one bubble each, until the stored message carries it.
+  const [answerSegments, setAnswerSegments] = useState<AnswerSegment[]>([]);
   // The success path had no deterministic completion signal: the page waited
   // for a poll to happen to notice the assistant message, so a finished answer
   // could sit invisible until the user refreshed. DONE now stamps a value the
@@ -132,6 +136,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     setJudgeModel(null);
     setProgressStages([]);
     setNarration([]);
+    setAnswerSegments([]);
     setCurrentStageLabel(null);
     contentRef.current = '';
     reasoningRef.current = '';
@@ -199,6 +204,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     hasReplayGapRef.current = true;
     contentRef.current = '';
     reasoningRef.current = '';
+    setAnswerSegments([]);
     flushLive(null, true);
     setReplayGapAt(Date.now());
   }, [cancelScheduledFlush, flushLive]);
@@ -336,10 +342,14 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
             return;
           }
 
-          if (parsed.type === StreamEventType.REQUEST_ACCEPTED && hasReplayGapRef.current) {
-            // A new run: its text arrives from the first word.
-            hasReplayGapRef.current = false;
-            flushLive(null, true);
+          if (parsed.type === StreamEventType.REQUEST_ACCEPTED) {
+            // A new run, or a redelivered one that will send its bubbles again.
+            setAnswerSegments([]);
+            if (hasReplayGapRef.current) {
+              // Its text arrives from the first word.
+              hasReplayGapRef.current = false;
+              flushLive(null, true);
+            }
           }
 
           if (isSimpleProgressStreamEvent(parsed)) {
@@ -353,6 +363,15 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
                 prev.some((line) => line.id === entry.id) ? prev : [...prev, entry],
               );
             }
+            return;
+          }
+
+          if (parsed.type === StreamEventType.ASSISTANT_SEGMENT) {
+            // This round's streamed words are the bubble now, so they leave the live text.
+            cancelScheduledFlush();
+            contentRef.current = '';
+            flushLive(null, true);
+            setAnswerSegments((prev) => applyAnswerSegment(prev, parsed.segment));
             return;
           }
 
@@ -400,6 +419,8 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
                 : FallbackFailureType.ERROR,
             };
             setFallbackAttempts((prev) => [...prev, attempt]);
+            // The next model starts the turn over; the failed one's bubbles are not its answer.
+            setAnswerSegments([]);
             upsertStage(parsed, VisibleProgressStageStatus.ACTIVE);
           }
 
@@ -429,6 +450,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
             contentRef.current = '';
             reasoningRef.current = '';
             hasReplayGapRef.current = false;
+            setAnswerSegments([]);
             flushLive(null, true);
             setSearchContinuationAt(Date.now());
           }
@@ -515,6 +537,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     judgeModel,
     progressStages,
     narration,
+    answerSegments,
     currentStageLabel,
     streamLive,
     connectionHealth,

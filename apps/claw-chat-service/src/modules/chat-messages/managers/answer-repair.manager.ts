@@ -4,6 +4,8 @@ import {
   buildMediaMetaPart,
   readStoredMediaGenerations,
 } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
+import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -190,6 +192,7 @@ export class AnswerRepairManager {
         enrichment.transcript,
         Date.now() - startTime,
         routedMessageId,
+        bundle.context.attachmentMemory,
       );
 
       this.logger.log(
@@ -242,6 +245,7 @@ export class AnswerRepairManager {
     transcript: ResearchOrchestrationResult['transcript'],
     latencyMs: number,
     sourceMessageId?: string,
+    memory?: readonly AttachmentMemoryPart[],
   ): Promise<void> {
     const preserved = await this.sourceMedia(sourceMessageId, threadId);
     const provider = selection.actualProvider;
@@ -261,6 +265,7 @@ export class AnswerRepairManager {
         repairModel: model,
         modelSelection: selection,
         ...buildMediaMetaPart({ mediaGenerations: preserved }),
+        ...attachmentMemoryMetaPart(memory),
         ...(transcript === null ? {} : { researchTranscript: transcript }),
       },
     });

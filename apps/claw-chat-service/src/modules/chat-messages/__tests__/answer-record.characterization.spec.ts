@@ -283,6 +283,7 @@ describe('the stored answer', () => {
         fileDelivery: [{ fileId: 'f' }],
         helperExecutions: [{ model: 'vision' }],
         videoObservations: [{ fileId: 'v' }],
+        imageObservations: [{ fileId: 'i' }],
         paygClamped: true,
         toolTranscript: { turns: [] },
         finishReason: 'length',
@@ -323,6 +324,7 @@ describe('the stored answer', () => {
       fileDelivery: [{ fileId: 'f' }],
       helperExecutions: [{ model: 'vision' }],
       videoObservations: [{ fileId: 'v' }],
+      imageObservations: [{ fileId: 'i' }],
       paygClamped: true,
       toolTranscript: { turns: [] },
       truncatedAtContextLimit: true,
@@ -602,7 +604,8 @@ describe('the events an answer publishes', () => {
     h.internals.publishMessageCompleted(
       routed({ detectedCategory: 'coding' } as Partial<MessageRoutedData>),
       assistant,
-      answer(),
+      // What a helper saw in an attachment stays in the thread: memory-service never gets it.
+      answer({ imageObservations: [{ fileId: 'i', text: 'seen' }] } as Partial<LlmResponse>),
       null,
       messages,
     );

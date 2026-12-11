@@ -39,6 +39,9 @@ export enum StreamEventType {
   // The replay a reconnecting reader asked for starts too late: frames up to `sequence` left the
   // capped buffer before it could read them (ADR-287). Built at replay time, never published.
   REPLAY_TRUNCATED = 'replay_truncated',
+  // What the model said before it called a tool, in full (ADR-289). The client shows it as its own
+  // bubble and clears the live text. Never a terminal frame.
+  ASSISTANT_SEGMENT = 'assistant_segment',
   DONE = 'done',
   ERROR = 'error',
   FALLBACK_ATTEMPT = 'fallback_attempt',

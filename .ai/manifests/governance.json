@@ -182,7 +182,7 @@
       "file": "rules/20-i18n-and-user-facing-messages.md"
     },
     {
-      "bytes": 6066,
+      "bytes": 6274,
       "file": "rules/21-security-and-secrets.md"
     },
     {
@@ -266,7 +266,7 @@
       "file": "rules/41-web-evidence-truthfulness.md"
     },
     {
-      "bytes": 43122,
+      "bytes": 44093,
       "file": "rules/42-attachment-understanding.md"
     },
     {
@@ -460,7 +460,7 @@
       "file": "skills/add-a-catalog-plugin.md"
     },
     {
-      "bytes": 6175,
+      "bytes": 6366,
       "file": "skills/add-a-fetch-strategy.md"
     },
     {
@@ -680,7 +680,7 @@
       "file": "skills/debug-a-video-the-model-cannot-read.md"
     },
     {
-      "bytes": 7779,
+      "bytes": 8397,
       "file": "skills/debug-an-attachment-the-model-cannot-read.md"
     },
     {

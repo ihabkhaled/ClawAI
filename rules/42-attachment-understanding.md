@@ -382,11 +382,12 @@ Full reasoning:
     carries `withAttachmentPointer` (the files, how they reached this lane, "answer
     from the vision assistant description, never say you cannot view images", or
     the plain reason when the helper could not run, or that N files could not be
-    opened), never on a tool-result turn; (d) a follow-up keeps up to 3 earlier
+    opened), never on a tool-result turn; (d) a follow-up keeps up to 12 earlier
     files (`collectEarlierAttachmentIds`, text cut to 6,000 characters, no video,
     marked `earlierFileIds`, never counted as just sent), through the same
     delivery plan and window fit; (e) a successful helper description is reused
-    for a follow-up (`DerivedImageDescriptionStore`, per user and file, 6 hours),
+    for a follow-up (`DerivedImageDescriptionStore`, per user and file, 6 hours;
+    after that, or on another replica, the copy saved on the answer, item 26),
     so it is not paid for twice. A new place that builds a prompt, a plan or a
     lab stage reads these helpers; it never re-decides from the words.
 
@@ -453,10 +454,19 @@ text, not `result.text`: the parser adds `-- N of M --` markers to it.
     `video-frame-selection.utility.spec.ts`, `video-delivery.manager.spec.ts` and
     `attachment-awareness.utility.spec.ts`.
 
-26. **A follow-up keeps what a video showed, and one file is delivered once (2026-11-29).** Helper
-    descriptions of a video's frames are saved on the answer that used them
-    (`metadata.videoObservations`, at most 12 frames of 600 characters; single chat and Compare lanes),
-    and a later turn's earlier video carries them ahead of its transcript, without describing again.
-    The same file attached twice (same name and contents) is delivered once and not reported as
-    unreadable. Enforced by `video-observation-memory.utility.spec.ts`, `attachment-dedupe.utility.spec.ts`
-    and `context-assembly-attachment-awareness.spec.ts`.
+26. **A follow-up keeps what a video or a picture showed, and one file is delivered once
+    (2026-11-29; pictures and every surface 2026-12-11).** What the vision helper wrote is saved on
+    the answer that used it: `metadata.videoObservations` (12 frames of 600 characters) and
+    `metadata.imageObservations` (4 images of 1,500 characters). Every surface saves it: single chat,
+    each Compare lane, and the final answer of Consensus, Escalation and the seven labs, collected
+    from all their model calls through `AssembledContext.attachmentMemory`. A later turn reads it
+    back instead of describing again, so it survives a restart, another replica and the 6-hour store,
+    with no second charge. It stays in the thread: never in `message.completed`, so it never becomes
+    long-term memory (zero retention drops it). A lane that saw the file natively saves nothing. A new
+    surface that stores an answer adds `attachmentMemoryMetaPart(context.attachmentMemory)`. The
+    coding agent (Runtime V2) does not save it. The same file attached twice (same name and contents)
+    is delivered once and not reported as unreadable. Enforced by `attachment-memory.utility.spec.ts`,
+    `attachment-memory-surfaces.spec.ts`, `attachment-only-labs.spec.ts`,
+    `vision-helper-description-reuse.spec.ts`, `video-observation-memory.utility.spec.ts`,
+    `attachment-dedupe.utility.spec.ts` and `context-assembly-attachment-awareness.spec.ts`; live:
+    `scripts/qa/live-chat-image-follow-up.mjs`, `live-chat-video-follow-up.mjs`.

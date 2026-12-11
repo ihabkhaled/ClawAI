@@ -57,11 +57,12 @@ export function useVirtualizedMessagesController(
   );
 
   const { pinnedRef, scrollerRef, pin } = useScrollUpIntent();
-  // Any growth of the footer (a new stage, a narration line, a new label) is
-  // an update the reader should be carried down to, same as a token.
+  // Any growth of the footer (a new stage, a narration line, a new bubble, a new
+  // label) is an update the reader should be carried down to, same as a token.
   const progressSignal =
     params.progressStages.length +
     (params.narration?.length ?? 0) +
+    (params.answerSegments?.length ?? 0) +
     (params.currentStageLabel?.length ?? 0);
 
   useFollowStreamingTokens({
@@ -200,6 +201,7 @@ export function useVirtualizedMessagesController(
         judgeModel: params.judgeModel,
         progressStages: params.progressStages,
         narration: params.narration,
+        answerSegments: params.answerSegments,
         currentStageLabel: params.currentStageLabel,
         streamLive: params.streamLive,
         onCancelStream: params.onCancelStream,
@@ -215,6 +217,7 @@ export function useVirtualizedMessagesController(
       params.judgeModel,
       params.progressStages,
       params.narration,
+      params.answerSegments,
       params.currentStageLabel,
       params.streamLive,
       params.onCancelStream,

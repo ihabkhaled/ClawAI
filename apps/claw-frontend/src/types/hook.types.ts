@@ -52,6 +52,7 @@ import type { ResearchProviderKind } from '../enums/research-provider-kind.enum'
 
 import type { AdaptiveLearningInsights } from './adaptive-learning.types';
 import type { AdminUserActor } from './admin-user-capability.types';
+import type { AnswerSegment } from './answer-segment.types';
 import type { AdminUser, AuditLog } from './audit.types';
 import type {
   AdminCreateUserRequest,
@@ -1235,6 +1236,8 @@ export type UseVirtualizedMessagesControllerParams = {
   progressStages: VisibleProgressStage[];
   /** The turn's narrated work log, live. */
   narration?: readonly NarrationEntry[];
+  /** What the model said between tool calls, live. */
+  answerSegments?: readonly AnswerSegment[];
   currentStageLabel: string | null;
   streamLive?: StreamLiveState;
   onCancelStream?: () => void;

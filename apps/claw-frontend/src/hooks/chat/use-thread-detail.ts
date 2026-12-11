@@ -68,6 +68,7 @@ export function useThreadDetail(threadId: string) {
     judgeModel,
     progressStages,
     narration,
+    answerSegments,
     currentStageLabel,
     streamLive,
     connectionHealth,
@@ -298,6 +299,7 @@ export function useThreadDetail(threadId: string) {
     judgeModel,
     progressStages,
     narration,
+    answerSegments,
     currentStageLabel,
     streamLive,
     // Only meaningful while something is expected to arrive. A degraded

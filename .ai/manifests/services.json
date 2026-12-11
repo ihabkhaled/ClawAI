@@ -160,7 +160,7 @@
         "PromptTemplate",
         "TurnCharge"
       ],
-      "testFiles": 470,
+      "testFiles": 473,
       "testRunner": "vitest"
     },
     {
@@ -257,7 +257,7 @@
         "PublishedArtifact",
         "TranscriptionPlatformCost"
       ],
-      "testFiles": 139,
+      "testFiles": 140,
       "testRunner": "vitest"
     },
     {
@@ -302,7 +302,7 @@
         "VideoGeneration",
         "VideoGenerationAsset"
       ],
-      "testFiles": 62,
+      "testFiles": 63,
       "testRunner": "vitest"
     },
     {

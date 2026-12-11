@@ -1964,10 +1964,14 @@ research planner decided with no attachment facts and its `thinking` was shown a
 - **Final turn:** `withAttachmentPointer` (`attachment-awareness.utility.ts`) appends `[Attachments]` to the last
   real USER turn in `userTurnText` (not for a tool result, not for a typed-nothing turn). Blind lane with a
   description: answer from it, never say you cannot view images. Helper failed / files unreadable: say so plainly.
-- **Follow-ups:** `assemble()` carries up to 3 earlier files (`collectEarlierAttachmentIds`, `limitEarlierFile`,
+- **Follow-ups:** `assemble()` carries up to 12 earlier files (`collectEarlierAttachmentIds`, `limitEarlierFile`,
   no video) as `earlierFileIds`; they are not `requestedAttachmentCount` and not "just sent".
-- **No second charge:** `DerivedImageDescriptionStore` (per user + file, 6 h, per replica) is read by
-  `VisionHelperManager.describeOnce` before any hold.
+- **No second charge:** `VisionHelperManager.earlierDescription` reads `DerivedImageDescriptionStore` (per user +
+  file, 6 h, per replica), then `context.rememberedImages`, before any hold.
+- **Saved on the answer (2026-12-11, rules/42 item 26):** `metadata.imageObservations` / `videoObservations`. A new
+  surface that stores an answer adds `attachmentMemoryMetaPart(context.attachmentMemory)`; spread the context into
+  sub-calls so they share the one array. Never put it in `message.completed`. Utility:
+  `utilities/attachment-memory.utility.ts`.
 - A new prompt, lab stage or plan reads these helpers; it never re-decides from the user's words.
 - Tests: `context-assembly-attachment-awareness.spec.ts`, `vision-helper-description-reuse.spec.ts`,
   `research-gate.service.spec.ts` "attachments (ADR-152)". Rule: rules/42 item 23.
@@ -2665,3 +2669,10 @@ A pasted link live-service does not read becomes text, never a download. One man
 - `streamEvents(threadId, false, lastEventId)` replays when `lastEventId` carries a sequence: `replay=false` means a
   fresh send, and a `Last-Event-ID` means that connection already dropped once.
 - Specs: `services/__tests__/chat-stream-bus.service.spec.ts`, `__tests__/chat-stream.service.spec.ts`.
+
+## Interim bubbles (ADR-289, 2026-12-11)
+
+A tool loop keeps what the model said before each tool call with `keepAnswerSegment`
+(`utilities/answer-segment.utility.ts`); it is stored as `metadata.answerSegments` and, in normal chat only, streamed as
+`assistant_segment` after that round's content deltas. A new tool loop must do the same. `content` stays the final
+answer, and no extra model call, hold or ledger row is involved.

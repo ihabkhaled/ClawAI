@@ -188,6 +188,28 @@ describe('images carried from an earlier turn never cost a new helper call', () 
     expect(lane.attachmentDelivery?.decisions[0]?.mode).toBe(FileDeliveryMode.OMITTED_NO_VISION);
   });
 
+  it('reuses the description saved on the earlier answer when the store is cold, for free', async () => {
+    const { helper, reserve } = build(new DerivedImageDescriptionStore());
+    const invoke = invoker();
+    const saved = {
+      fileId: 'img-old',
+      filename: 'old.png',
+      helperProvider: 'GEMINI',
+      helperModel: 'gemini-2.5-flash',
+      text: 'A grey Save button.',
+    };
+
+    const lane = await helper.upgradeContext(
+      await blind({ ...followUp('t-1', false), rememberedImages: [saved] }),
+      invoke,
+    );
+
+    expect(invoke).not.toHaveBeenCalled();
+    expect(reserve).not.toHaveBeenCalled();
+    expect(lane.attachmentDelivery?.decisions[0]?.mode).toBe(FileDeliveryMode.DERIVED_IMAGE_TEXT);
+    expect(lane.attachmentDelivery?.derivedImages?.[0]?.text).toBe('A grey Save button.');
+  });
+
   it('describes only the new image when the store is cold, and reuses a warm earlier one', async () => {
     const store = new DerivedImageDescriptionStore();
     const { helper } = build(store);

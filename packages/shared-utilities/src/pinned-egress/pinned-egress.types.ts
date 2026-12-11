@@ -28,6 +28,12 @@ export type PinnedFetchOptions = {
   idleTimeoutMs?: number;
 };
 
+/** What a caller of `pinnedAxiosConfig` may change. Production passes nothing. */
+export type PinnedAxiosOptions = {
+  resolve?: AddressResolver;
+  dnsTimeoutMs?: number;
+};
+
 /** One request of a pinned fetch, already normalised from a `RequestInit`. */
 export type PinnedExchange = {
   method: string;

@@ -27,7 +27,10 @@ that, and no new strategy may (rule 50, prohibited list).
    restart. Proof: `docker logs claw-crawl4ai` no longer says "ephemeral
    token for this loopback session".
 2. `./scripts/claw.sh up` — creates only the named sidecars, on the isolated
-   `claw-scrapers` network. Wait for `docker ps` to show it healthy.
+   `claw-scrapers` network (Firecrawl's three stores on `firecrawl-data`, which
+   only `firecrawl-api` shares with them). Wait for `docker ps` to show it
+   healthy. A sidecar with private stores gets the same split: its stores never
+   join `claw-scrapers`.
 3. Enable it DB-level as an admin:
    `PATCH /api/v1/research/fetch-strategies/CRAWL4AI {"enabled": true}`
    (`GET /api/v1/research/fetch-strategies` lists every tier's state).

@@ -388,9 +388,12 @@ each behind its own compose profile in `docker-compose.{dev,prod}.services.yml`:
 service + private Redis/RabbitMQ/Postgres, 8-12 GB). `CLAW_SCRAPER_PROFILES`
 in `.env` (e.g. `crawl4ai,flaresolverr`) decides which exist; `scripts/claw.sh`
 adds them to `COMPOSE_PROFILES`, and `down`/`status` always include all three.
-They publish no port, have no nginx route, and sit only on the compose-managed
-`claw-scrapers` network (Docker name `claw-scrapers-internal`), which is
-`internal`: no route to the internet, the host or cloud metadata. Their one way
+They publish no port and have no nginx route. The page-loading sidecars sit only
+on the compose-managed `claw-scrapers` network (Docker name
+`claw-scrapers-internal`), which is `internal`: no route to the internet, the
+host or cloud metadata. Firecrawl's Redis, RabbitMQ and Postgres sit only on a
+second internal network, `firecrawl-data` (`claw-firecrawl-data`), shared with
+`firecrawl-api` and nothing else, so no other sidecar can reach them. Their one way
 out is `scraper-egress` (started with any of the three profiles), which connects
 only to public addresses on ports 80 and 443 and relays their DNS.
 research-service is the one application container on that network. A running
@@ -411,7 +414,7 @@ its way to the internet. live-service finds it through `YTDLP_RUNNER_URL`; if it
 is down, link reads fail (there is no fallback inside live-service). The
 Highlight worker keeps its own yt-dlp in its own isolated container.
 
-Proof of both boundaries, local only:
+Proof of these boundaries, local only:
 `docker build -f apps/claw-live-service/Dockerfile -t claw-egress-proof . && node scripts/qa/egress-isolation-proof.mjs`.
 
 ---

@@ -8,6 +8,8 @@ vi.mock('@claw/shared-utilities', async (importOriginal) => {
   return {
     httpPost: (...args: unknown[]) => httpPost(...args),
     declaredHost: (url: string) => url,
+    // The pin itself runs for real in `transcription-pinned.spec.ts`.
+    pinnedAxiosConfig: async () => ({}),
     extractGeminiUsage: actual.extractGeminiUsage,
   };
 });

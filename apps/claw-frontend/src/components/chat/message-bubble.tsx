@@ -12,6 +12,7 @@ import { memo } from 'react';
 
 import { AnswerExpandDialog } from '@/components/chat/answer-expand-dialog';
 import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
+import { AnswerSegments } from '@/components/chat/answer-segments';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { ContextReceiptButton } from '@/components/chat/context-receipt-button';
@@ -67,6 +68,7 @@ import {
   quotesOfMessage,
   resolveFileDelivery,
 } from '@/utilities';
+import { readAnswerSegments } from '@/utilities/answer-segments.utility';
 import { resolveStoredErrorMessage } from '@/utilities/chat-stream-error.utility';
 import { readFileLimit } from '@/utilities/file-limit.utility';
 import { readImageMaskRefusal } from '@/utilities/image-mask-refusal.utility';
@@ -130,6 +132,7 @@ function MessageBubbleBase({
   const pluginRefs = isUser ? readPluginRefs(metadata) : [];
   const pluginCalls = isUser ? [] : readPluginCalls(metadata);
   const mediaGenerations = isUser ? [] : readMediaGenerations(metadata);
+  const answerSegments = isUser ? [] : readAnswerSegments(metadata);
   const pluginNotices = isUser ? [] : readPluginNotices(metadata);
   const citations = isUser ? undefined : citationsOfMessage(metadata);
   const contextSave = isUser ? null : contextSaveOfMessage(metadata);
@@ -286,6 +289,9 @@ function MessageBubbleBase({
             bubble so the quoted words keep their contrast. */}
         <MessageQuotes quotes={quotes} label={t('chat.quote.repliedTo')} />
         <MessagePluginRefs refs={pluginRefs} />
+
+        {/* What the model said between tool calls, before its final answer. */}
+        <AnswerSegments segments={answerSegments} />
 
         {/* data-quote-source-id: a selection inside this element can be quoted
             into the composer with this message as its source (Batch 2). */}

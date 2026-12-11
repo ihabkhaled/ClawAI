@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 
+import { parse } from 'yaml';
+
 import { repoPath } from '../lib/repo.mjs';
 
 const script = readFileSync(repoPath('scripts/deploy-prod.sh'), 'utf8').replaceAll('\r\n', '\n');
@@ -922,6 +924,36 @@ function planFor(compose, changedFiles, { args = [], env = {} } = {}) {
     rmSync(root, { recursive: true, force: true });
   }
 }
+
+// 2026-12-11: firecrawl-api and its three stores share a private network (firecrawl-data). A store recreated onto a
+// network its running API is not on cuts the API off, and the deployer brings services up in stages, so every member
+// must land in the SAME `compose up`: the image-only one (built services go up earlier, in a different command).
+test('a compose change recreates every Firecrawl container in the one image-only up', () => {
+  const { services } = parse(prodCompose, { merge: true });
+  const members = Object.keys(services).filter((name) =>
+    [services[name].networks].flat().includes('firecrawl-data'),
+  );
+  assert.equal(members.length, 4, `firecrawl-data has ${members.join(', ')}`);
+
+  const plan = planFor(prodCompose, ['docker/docker-compose.prod.services.yml'], {
+    env: { CLAW_SCRAPER_PROFILES: 'firecrawl' },
+  });
+  assert.equal(plan.status, 0, plan.output);
+  const lines = plan.output.split('\n');
+  const from = lines.indexOf('image-only services (recreated, never built):') + 1;
+  assert.ok(from > 0, plan.output);
+  const to = lines.findIndex((line, index) => index >= from && !line.startsWith('  '));
+  const imageOnly = lines.slice(from, to).map((line) => line.trim());
+  for (const name of [...members, 'firecrawl-playwright']) {
+    assert.ok(imageOnly.includes(name), `${name} is not recreated with the other Firecrawl ones`);
+    assert.ok(!plan.sections.services.includes(name), `${name} would go up in an earlier stage`);
+  }
+  assert.match(
+    script,
+    /compose up -d --no-deps --no-build --force-recreate "\$\{OTHER_IMAGE_SERVICES\[@\]\}"/u,
+    'one command, forced, for every image-only container',
+  );
+});
 
 test('a change under a Dockerfile directory plans EVERY service built from it, not the first one', () => {
   const plan = planFor(SHARED_IMAGE_FIXTURE, ['apps/claw-live-service/src/main.ts']);

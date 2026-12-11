@@ -60,7 +60,7 @@ was around them:
 5. **The closing guidance of the description is reworded.** It no longer says "you cannot
    see this image"; it says to answer from the observations, to say only that a detail is
    missing when it is, and that a vision assistant described the image if asked.
-6. **Follow-ups keep the evidence.** `assemble` collects up to 3 files from earlier user
+6. **Follow-ups keep the evidence.** `assemble` collects up to 3 files (12 today) from earlier user
    turns of the thread (newest first, never a video), fetches them separately (a failing
    earlier file cannot cost the turn its own files), cuts each file's text to 6,000
    characters, and marks them in `earlierFileIds`. They go through the same delivery plan,
@@ -103,3 +103,21 @@ cache (production runs four chat replicas). Shared chats still drop all metadata
 error flag, and zero retention redacts it. Lanes that see the frames natively save nothing: their answer is
 the record. Consensus, Escalation and the labs do not store delivery provenance today, so they do not save
 descriptions; they read saved ones like every surface. Also merged: the same file attached twice.
+
+## Addendum 2026-12-11: follow-ups remember pictures, on every surface
+
+An image description lived only in the 6-hour per-replica cache, so a follow-up after a deploy, on another
+replica or the next day paid for it again, and Consensus, Escalation and the labs saved nothing at all.
+
+- The description is saved as `metadata.imageObservations` (at most 4 images of 1,500 characters) on the answer,
+  next to `videoObservations`. Message metadata, so no migration.
+- All surfaces save both. Multi-call modes collect them in one per-turn list on the context and write it once,
+  on the final answer.
+- A later turn reads the cache first, then the saved copy, before any credit is reserved.
+- Thread only. Media-derived text still never becomes long-term memory automatically: nothing is added to
+  `message.completed`. Remembering file details in other chats was not built; it needs an owner decision.
+- Not covered: the coding agent (Runtime V2); text past the first 6,000 characters of an earlier file.
+
+Verified: `attachment-memory.utility.spec.ts`, `attachment-memory-surfaces.spec.ts`, and live on dev with
+`scripts/qa/live-chat-image-follow-up.mjs` (8/8: blind model, chat-service restarted, follow-up answered from
+the saved description with no second helper call).

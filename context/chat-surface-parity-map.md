@@ -24,6 +24,15 @@ Walk this table before calling a chat change done.
 | UI controls                                                                                                                                                                                                                                                                        | the chat composer's `ComposerPlusMenu` + `RichPromptTextarea` (`@` picker) in `OrchestrationPageShell` (labs), `compare/page.tsx`, `in-thread-compare-panel.tsx`                                                                                                                                                                                                                   |
 | Files bigger than a model's window and answers cut by the output limit (ADR-231 amendment)                                                                                                                                                                                         | One reader and one continuer, `LongInputReaderManager` + `LongOutputManager`, through `SurfaceLongIoManager`: Compare, Consensus and Escalation call it; the labs through `ModeExecutionGatewayManager.run`, where each call declares `longIo` (FULL, NOTES or NONE). Each model is refitted to its own window. Guards: `orchestration-parity.spec.ts`, `long-io-surfaces.spec.ts` |
 
+File memory (2026-12-11, rules/42 item 26): what the vision helper wrote is saved on the final answer of every
+surface through `AssembledContext.attachmentMemory` and `attachmentMemoryMetaPart`; a new surface adds it. Runtime V2
+(coding agent) is not covered.
+
+Interim bubbles (ADR-289): what a model says before a tool call is `metadata.answerSegments`. Normal chat sends it
+live and stores it; a Compare lane stores it (no live frame, lanes share one stream). Consensus, Escalation and the
+labs keep only the segments of their final media step. Judge, critic and Runtime V2 are not covered. A new tool loop
+calls `keepAnswerSegment`.
+
 ## Surfaces
 
 | Surface             | Backend manager (apps/claw-chat-service/src/modules/chat-messages/managers) | Frontend entry                                                      |

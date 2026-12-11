@@ -412,7 +412,7 @@ describe('MediaToolLoopManager', () => {
       callModel,
       planRefusal,
     });
-    expect(result).toBe(refusal);
+    expect(result).toStrictEqual(refusal);
     expect(callModel).toHaveBeenCalledTimes(1);
   });
 

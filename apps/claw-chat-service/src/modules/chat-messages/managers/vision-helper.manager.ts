@@ -32,6 +32,7 @@ import type {
 } from '../types/attachment-delivery.types';
 import type { AssembledContext, FileContentResponse } from '../types/context.types';
 import type {
+  DerivedImageObservation,
   VideoFrameDescriptionBatch,
   VisionHelperAttemptInput,
   VisionHelperAttemptResult,
@@ -158,10 +159,11 @@ export class VisionHelperManager {
   }
 
   /**
-   * This turn's blind images, and the stored descriptions of earlier ones. Images carried from an
-   * earlier turn are only ever REUSED from the store: it is per replica, so a miss is common, and
-   * paying the helper again for every older image on every follow-up is not acceptable. A miss
-   * keeps OCR + the honest note.
+   * This turn's blind images, and the descriptions already written for earlier ones. Images carried
+   * from an earlier turn are only ever REUSED: from the in-memory store, else from the copy saved on
+   * the answer that first used it (the store is per replica and short-lived). Paying the helper again
+   * for every older image on every follow-up is not acceptable, so a miss in both keeps OCR + the
+   * honest note.
    */
   private splitBlindImages(
     context: AssembledContext,
@@ -171,7 +173,7 @@ export class VisionHelperManager {
     const earlierIds = new Set(context.earlierFileIds ?? []);
     const remembered = allBlind.flatMap((decision): VisionHelperResult[] => {
       const observation = earlierIds.has(decision.fileId)
-        ? this.descriptions?.get(context.userId, decision.fileId)
+        ? this.earlierDescription(context, decision.fileId)
         : undefined;
       return observation === undefined
         ? []
@@ -185,6 +187,16 @@ export class VisionHelperManager {
           ];
     });
     return { blind: allBlind.filter((decision) => !earlierIds.has(decision.fileId)), remembered };
+  }
+
+  private earlierDescription(
+    context: AssembledContext,
+    fileId: string,
+  ): DerivedImageObservation | undefined {
+    return (
+      this.descriptions?.get(context.userId, fileId) ??
+      context.rememberedImages?.find((image) => image.fileId === fileId)
+    );
   }
 
   /**

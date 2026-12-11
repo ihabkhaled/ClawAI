@@ -2,6 +2,7 @@
 
 import { CheckCircle, Clock, Trophy, XCircle, Zap } from 'lucide-react';
 
+import { AnswerSegments } from '@/components/chat/answer-segments';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { CompareJudgeBadges } from '@/components/chat/compare-judge-badges';
@@ -17,6 +18,7 @@ import { MarkdownRenderer } from '@/lib/markdown';
 import { cn } from '@/lib/utils';
 import type { CompareResultCardProps } from '@/types';
 import { formatLatency, getLaneRanking } from '@/utilities';
+import { readLaneAnswerSegments } from '@/utilities/answer-segments.utility';
 import { readLaneMediaGenerations } from '@/utilities/media-generation.utility';
 
 export function CompareResultCard({
@@ -125,6 +127,11 @@ export function CompareResultCard({
             t={t}
           />
         ) : null}
+        {/* What the lane's model said between tool calls, before its final text. */}
+        <AnswerSegments
+          segments={readLaneAnswerSegments(response)}
+          className="mb-2 max-h-48 overflow-y-auto"
+        />
         {hasContent ? (
           <div className="max-h-96 overflow-y-auto">
             {isMarkdown ? (

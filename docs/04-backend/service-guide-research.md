@@ -237,7 +237,9 @@ is what pins, and it also covers the redirect hop and the WebSocket that
 `page.route` never sees. The three sidecars fetch from their own containers and
 follow redirects themselves; their network is the containment (since
 2026-12-10, ADR-121 amendment): no route out except `scraper-egress`, which
-refuses every private address on every hop. **Residual (TD-047):** research-service's
+refuses every private address on every hop. Firecrawl's Redis, RabbitMQ and
+Postgres are on a separate network that only `firecrawl-api` joins (2026-12-11), so
+neither the other sidecars nor research-service can reach them. **Residual (TD-047):** research-service's
 own headless proxy steers only a client that uses it: code execution inside its
 Chromium could open its own socket.
 
@@ -399,7 +401,8 @@ winning tier first (≤ 7 days; never the reader/archive).
 fetches. Patchright: the route guard aborts unsafe in-page requests, and the
 navigation's whole redirect chain is re-checked after load. Sidecars: target
 checked before, final URL after, and they run on the isolated `claw-scrapers`
-network where research-service is the only ClawAI container.
+network, which research-service joins and no ClawAI database does (Firecrawl's
+own stores are on `firecrawl-data`, out of its reach).
 
 **One extraction for every tier.** `extractPageContent` = `extractHtml`
 (links, canonical/hreflang/OG/JSON-LD, feed autodiscovery) + Readability on

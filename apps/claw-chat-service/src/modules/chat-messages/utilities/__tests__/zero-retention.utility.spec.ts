@@ -33,6 +33,8 @@ describe('redactZeroRetentionMetadata', () => {
       reasoning: 'secret chain of thought',
       narration: [{ kind: 'AI_THINKING' }],
       fileIds: ['file-1'],
+      imageObservations: [{ fileId: 'file-1', text: 'what the screenshot showed' }],
+      videoObservations: [{ fileId: 'file-2', frames: [] }],
     });
 
     expect(redacted).toEqual({

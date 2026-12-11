@@ -3,6 +3,7 @@ import { IMAGE_MASK_REFUSAL_METADATA_TYPE } from '../constants/image-mask-refusa
 import { PLAN_FEATURE_REFUSAL_METADATA_TYPE } from '../constants/plan-feature-refusal.constants';
 import { MAX_STORED_REASONING_CHARS } from '../constants/stored-reasoning.constants';
 import type { LlmResponse } from '../types/execution.types';
+import { responseAttachmentMemory } from './attachment-memory.utility';
 import { classifyModelTurn } from './model-turn.utility';
 
 // The parts of an assistant message's metadata that come from the model response alone.
@@ -47,10 +48,8 @@ export function buildFileDeliveryMetaPart(llmResponse: LlmResponse): Record<stri
       ? {}
       : { fileDelivery: llmResponse.fileDelivery }),
     ...(helperExecutions.length > 0 ? { helperExecutions } : {}),
-    // What each video's frames showed, so a follow-up still knows (rules/42 item 26).
-    ...(llmResponse.videoObservations === undefined
-      ? {}
-      : { videoObservations: llmResponse.videoObservations }),
+    // What the helpers saw in images and video frames, so a follow-up still knows (rules/42 item 26).
+    ...responseAttachmentMemory(llmResponse),
   };
 }
 

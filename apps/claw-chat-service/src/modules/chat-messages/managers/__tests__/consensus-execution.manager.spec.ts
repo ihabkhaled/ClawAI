@@ -171,6 +171,40 @@ describe('ConsensusExecutionManager — attachment delivery', () => {
     }
   });
 
+  it('keeps what a helper saw on the synthesis, so a follow-up still knows', async () => {
+    const seen = {
+      fileId: 'file-1',
+      filename: 'shot.png',
+      helperProvider: 'GEMINI',
+      helperModel: 'gemini-2.5-flash',
+      text: 'a red door',
+    };
+    buildMock.mockResolvedValue({
+      context: { ...buildContext([buildFile()]), attachmentMemory: [] },
+      threadSettings: undefined,
+    });
+    callProviderMock.mockImplementation(async (...args: unknown[]) => {
+      (args[2] as AssembledContext).attachmentMemory?.push({ imageObservations: [seen] });
+      return buildLlmResponse();
+    });
+
+    await manager.executeConsensus(
+      'user-1',
+      'thread-1',
+      'Check this',
+      [{ provider: 'GEMINI', model: 'gemini-2.5-flash' }],
+      ['file-1'],
+    );
+    await vi.waitFor(() => {
+      expect(chatStreamService.emitCompletion).toHaveBeenCalled();
+    });
+
+    const synthesis = createMock.mock.calls
+      .map(([created]) => (created as { metadata?: Record<string, unknown> }).metadata)
+      .find((metadata) => metadata?.['consensusSynthesis'] === true);
+    expect(synthesis?.['imageObservations']).toEqual([seen]);
+  });
+
   it('never calls the gateway with an empty fileIds array when the caller passed attachments', async () => {
     buildMock.mockResolvedValue({
       context: buildContext([buildFile()]),

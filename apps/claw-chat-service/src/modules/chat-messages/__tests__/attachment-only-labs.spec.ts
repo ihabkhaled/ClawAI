@@ -24,6 +24,7 @@ import { RolePackManager } from '../managers/role-pack.manager';
 import { TaskDecompositionManager } from '../managers/task-decomposition.manager';
 import { VerifierManager } from '../managers/verifier.manager';
 import { RepairType } from '../../../common/enums/repair-type.enum';
+import type { AssembledContext } from '../types/context.types';
 
 const VIDEO = {
   id: 'f-1',
@@ -36,6 +37,15 @@ const VIDEO = {
 };
 
 const ATTACHMENT_ONLY = { content: '', threadId: 't1', fileIds: ['f-1'] };
+
+// What a helper wrote during any stage of a run; the lab's final answer must keep it.
+const SEEN = {
+  fileId: 'f-1',
+  filename: 'clip.mp4',
+  helperProvider: 'GEMINI',
+  helperModel: 'gemini-2.5-flash',
+  text: 'a red door',
+};
 
 type Harness = {
   deps: {
@@ -63,8 +73,10 @@ function harness(): Harness {
     },
   });
   const modeGateway = {
-    run: vi.fn(async (request: { prompt?: string }) => {
+    run: vi.fn(async (request: { prompt?: string; bundle?: { context: AssembledContext } }) => {
       const prompt = request.prompt ?? '';
+      // The execution chokepoint appends to the turn's shared log.
+      request.bundle?.context.attachmentMemory?.push({ imageObservations: [SEEN] });
       return {
         content: prompt.includes('quality verifier')
           ? '{"score":0.95,"issues":[],"suggestions":[]}'
@@ -96,6 +108,7 @@ function harness(): Harness {
           memories: [],
           contextPackItems: [],
           fileContents: [VIDEO],
+          attachmentMemory: [],
           requestedAttachmentCount: 1,
           workspaceCitations: [],
           researchEvidence: [],
@@ -136,6 +149,12 @@ function expectAttachmentOnlyRun(h: Harness): void {
   expect(userRow.content).toBe('');
   expect(userRow.metadata['fileIds']).toEqual(['f-1']);
   expect(h.errors()).toEqual([]);
+  const stored = h.deps.messagesRepo.create.mock.calls.at(-1)?.[0] as {
+    role: string;
+    metadata: Record<string, unknown>;
+  };
+  expect(stored.role).toBe('ASSISTANT');
+  expect(stored.metadata['imageObservations']).toEqual([SEEN]);
   const prompts = h.prompts();
   expect(prompts.length).toBeGreaterThan(0);
   // The first model call of every lab carries the spelled-out request.

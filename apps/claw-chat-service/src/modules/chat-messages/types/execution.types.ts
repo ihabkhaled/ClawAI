@@ -42,6 +42,7 @@ import type {
   OpenAiToolSpec,
 } from './provider-tool.types';
 import type { StoredVideoObservations } from './video-memory.types';
+import type { StoredImageObservation } from './attachment-memory.types';
 
 export type RouteRoadmapStep = {
   stage: 'router' | 'decision' | 'research' | 'tool' | 'execution' | 'fallback';
@@ -280,6 +281,9 @@ export type LlmResponse = {
   // cards shown under the text. Not the same as `imageGenerationId`, which marks a turn that IS a
   // generation and skips token accounting; this answer is a normal, metered chat answer.
   mediaGenerations?: readonly MediaGenerationRef[];
+  // What the model said in its tool turns, before the final text (`metadata.answerSegments`,
+  // ADR-289): one bubble each. `content` stays the final answer alone.
+  answerSegments?: readonly string[];
   // What the speed contract actually granted, plus measured throughput when it
   // was measured. Carrying the resolution (not just the request) is what lets
   // the UI say "requested turbo, ran standard" instead of silently showing a
@@ -299,6 +303,8 @@ export type LlmResponse = {
   helperExecutions?: HelperExecution[];
   /** Frame descriptions to save on the answer for later turns. */
   videoObservations?: StoredVideoObservations[];
+  /** Image descriptions to save on the answer for later turns. */
+  imageObservations?: StoredImageObservation[];
   /**
    * Set when the user's PICKED model failed and a substitute answered instead.
    * Persisted as `metadata.pickedModelFallback` so the bubble says which model
@@ -370,6 +376,8 @@ export type ToolLoopOutcome = {
   turns: OllamaToolTranscriptTurn[];
   messages: OllamaChatMessage[];
   lastData: OllamaChatResponse | undefined;
+  /** What each tool turn said before its call (ADR-289). */
+  segments: string[];
 };
 
 export type OllamaChatRequest = {

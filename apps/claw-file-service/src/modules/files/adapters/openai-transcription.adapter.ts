@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
-import { declaredHost, httpPost } from '@claw/shared-utilities';
+import { declaredHost, httpPost, pinnedAxiosConfig } from '@claw/shared-utilities';
 import { TRANSCRIPTION_PROVIDER_TIMEOUT_MS } from '../constants/transcription.constants';
+import { transcriptionResolution } from '../constants/transcription-outbound.constants';
 import {
   type OpenAiTranscriptionResponse,
   type TranscriptionProviderResult,
@@ -47,6 +48,8 @@ export const transcribeWithOpenAi = async (
   form.append('model', model);
   form.append('response_format', openAiResponseFormat(model));
 
+  // ADR-245: an administrator typed this base. Resolve once, check, connect only there.
+  const pin = await pinnedAxiosConfig(url, transcriptionResolution);
   const response = await httpPost<OpenAiTranscriptionResponse>(
     url,
     form,
@@ -57,6 +60,7 @@ export const transcribeWithOpenAi = async (
       timeout: timeoutMs,
       // A video cancel aborts the in-flight request (axios CanceledError).
       signal,
+      ...pin,
     },
     declaredHost(base),
   );

@@ -11,7 +11,8 @@ harness). Rule 26 intake: pack read whole, repo audited against code, verdicts b
 - No live provider call is made for pricing or protocol research that costs money.
 - Numbers for per-plan caps are proposals in the pack. They are money and need the owner's value;
   the schema lands first with null (no behaviour change) and the numbers are an open decision.
-- No multi-segment `ChatMessage` schema migration yet. Protocol fixes come first.
+- No multi-segment `ChatMessage` schema migration yet. Protocol fixes come first. (Since ADR-289, 2026-12-11,
+  interim bubbles are stored in message metadata, so no migration was needed.)
 
 ## Workstream 1: Node security floor
 
@@ -52,7 +53,7 @@ harness). Rule 26 intake: pack read whole, repo audited against code, verdicts b
 | Stale `DONE` replayed into the next run        | Done: a replay is cut at the latest `request_accepted`. No `runId` on events yet                                        |
 | Durable replay and gap detection               | Missing: 100 events, 1 hour, no gap marker                                                                              |
 | Reconnect observes, does not re-call the model | Done (`Last-Event-ID`)                                                                                                  |
-| Multi-segment messages and bubbles             | Missing (no run or segment field on `ChatMessage`)                                                                      |
+| Multi-segment messages and bubbles             | Done (2026-12-11, ADR-289): `metadata.answerSegments`, one row per answer                                               |
 | Run-level state machine                        | Partial (Runtime V2 only)                                                                                               |
 
 ## Batch sequence (one gated commit each)

@@ -153,6 +153,12 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
      user rows store `metadata.fileIds`. Files attached but none readable
      (a video still processing): `ATTACHMENT_ONLY_UNREADABLE_INSTRUCTION`,
      logged as `assemble: attachment-only turn with no readable file`.
+   - **What a file showed is kept with the thread** (rule 42 §26). When the
+     vision helper describes a picture or video frames, the text is saved on the
+     answer (`metadata.imageObservations`, `metadata.videoObservations`) on
+     every surface except the coding agent. A follow-up reads it back instead of
+     paying again, even after a restart. It is never sent to memory-service.
+     Check live: `scripts/qa/live-chat-image-follow-up.mjs`.
 6. **LLM execution** -- `ChatExecutionManager` calls the selected provider via connector-service
 7. **Quality check** -- `QualityCheckManager` scores the response (length, repetition, error patterns, echo)
 8. **Auto re-routing** -- if quality score < 0.4, re-routes to next candidate (max 2 re-route attempts)
@@ -2022,3 +2028,21 @@ started again; the user sends it again.
 
 **Not covered.** The coding agent's runs (their own journal); allowances counted by another service (a web search run
 again is counted again); a duplicate `message.routed` published by routing-service with a new timestamp.
+
+## Interim bubbles: what a model says before a tool call (2026-12-11, ADR-289)
+
+A turn that writes text and asks for a tool used to lose the text. Each tool loop now keeps it with
+`keepAnswerSegment` (`utilities/answer-segment.utility.ts`).
+
+| Loop             | Where                                                                       |
+| ---------------- | --------------------------------------------------------------------------- |
+| `@`plugin tools  | `PluginToolLoopManager.toolRounds`                                          |
+| Media tools      | `MediaToolLoopManager.keepSaid` (a claim of unmade media is stripped first) |
+| Ollama web tools | `ChatExecutionManager.driveToolLoopTurns`                                   |
+
+- **Stored:** `metadata.answerSegments: string[]` (at most 10 of 8,000 characters, reasoning removed). `content`
+  is the final answer only. Written by `buildToolMetaPart` (chat) and `mediaGenerationsField` (lanes and labs).
+- **Live:** one `assistant_segment` frame `{ segment: { index, text } }` per kept turn, chat answers only.
+- **Billing:** unchanged. One hold per model call.
+- **Dropped** under zero data retention. Never in `message.completed`.
+- Specs: `__tests__/answer-segments.spec.ts`, `__tests__/payg-credit-surfaces.spec.ts`.

@@ -235,8 +235,28 @@ internal address, the Docker host or cloud metadata, and research-service's chec
   for an IP target (`keepClientHostForAddress`).
 
 **Consequences.** A page on a port other than 80 or 443 can no longer be read through a sidecar (the built-in tiers
-are unchanged). A sidecar can still reach the other members of its network. Adding a member, or a sidecar without the
-proxy setting, fails `tools/__tests__/egress-isolation-network.test.mjs`.
+are unchanged). A sidecar can still reach the other members of its network (Firecrawl's stores left it on
+2026-12-11, next section). Adding a member, or a sidecar without the proxy setting, fails
+`tools/__tests__/egress-isolation-network.test.mjs`.
+
+## Amendment 2026-12-11: Firecrawl's stores have their own network
+
+**Why.** Firecrawl's Redis, RabbitMQ and Postgres sat on `claw-scrapers`, so a browser taken over in Crawl4AI,
+FlareSolverr or Firecrawl's Playwright service could open a socket to them. A password was the only barrier (TD-047).
+
+**Decision.** A second isolated network, `firecrawl-data` (Docker name `claw-firecrawl-data`, `internal`, no host
+address). `firecrawl-redis`, `firecrawl-rabbitmq` and `firecrawl-postgres` are only on it; `firecrawl-api` is on it
+and on `claw-scrapers`; nothing else joins. The passwords stay.
+
+**Consequences.** No other container on `claw-scrapers`, research-service included, reaches a store by name or
+address. `firecrawl-api` still shares `claw-scrapers` with the browsers, which can reach its API.
+
+**Rollout.** No existing network is renamed, removed or changed, so compose has nothing to tear down. The changed
+compose file makes `scripts/deploy-prod.sh` plan every container; the five Firecrawl ones have no `build:`, so they are
+recreated together in its single image-only `compose up --force-recreate`, which creates the network, starts the stores
+first and starts `firecrawl-api` once they are healthy. Postgres keeps its named volume and RabbitMQ its anonymous one.
+Pinned by `tools/__tests__/deploy-prod.test.mjs`. If that command fails half way, see
+[runbook-scraper-sidecar-down](../11-runbooks/runbook-scraper-sidecar-down.md).
 
 ## Addendum 5 (2026-12-10): a link the user typed is read even when robots.txt disallows it
 

@@ -8,7 +8,8 @@ import { repoPath } from '../lib/repo.mjs';
 
 // Two network boundaries around code that reads hostile web content, in both services compose files:
 //   1. The scraping sidecars (TD-047): on an internal network, so a page, a redirect or a DNS answer
-//      cannot send them to an internal address. Their only way out is scraper-egress.
+//      cannot send them to an internal address. Their only way out is scraper-egress. Firecrawl's
+//      own stores sit on a second internal network that only firecrawl-api shares with them.
 //   2. yt-dlp for live-service: in video-downloader, which holds no secret and reaches only
 //      live-service, whose egress proxy is its way out.
 // The live proof of both is scripts/qa/egress-isolation-proof.mjs.
@@ -26,14 +27,10 @@ const SIDECARS = {
   'firecrawl-playwright': 'PROXY_SERVER',
 };
 /** Everything that may sit on the sidecars' network. A new member is a security review. */
-const SCRAPER_MEMBERS = [
-  ...Object.keys(SIDECARS),
-  'firecrawl-postgres',
-  'firecrawl-rabbitmq',
-  'firecrawl-redis',
-  'research-service',
-  'scraper-egress',
-].sort();
+const SCRAPER_MEMBERS = [...Object.keys(SIDECARS), 'research-service', 'scraper-egress'].sort();
+/** Firecrawl's own stores: no page-loading container but firecrawl-api may reach them. */
+const FIRECRAWL_STORES = ['firecrawl-postgres', 'firecrawl-rabbitmq', 'firecrawl-redis'];
+const FIRECRAWL_DATA_MEMBERS = ['firecrawl-api', ...FIRECRAWL_STORES].sort();
 const ISOLATED = {
   'com.docker.network.bridge.gateway_mode_ipv4': 'isolated',
   'com.docker.network.bridge.inhibit_ipv4': 'true',
@@ -63,12 +60,23 @@ for (const [file, compose] of COMPOSE) {
     assert.ok(Number(address.split('.').at(-1)) < 128, 'the fixed address is outside the pool');
     for (const [name, proxySetting] of Object.entries(SIDECARS)) {
       const sidecar = compose.services[name];
-      assert.deepEqual(networksOf(sidecar), ['claw-scrapers'], name);
+      const expected =
+        name === 'firecrawl-api' ? ['claw-scrapers', 'firecrawl-data'] : ['claw-scrapers'];
+      assert.deepEqual(networksOf(sidecar), expected, name);
       assert.equal(sidecar.environment[proxySetting], 'http://scraper-egress:3128', name);
       assert.deepEqual(sidecar.dns, [address], `${name} resolves names through the proxy host`);
       for (const key of ['network_mode', 'extra_hosts', 'ports', 'env_file', 'cap_add']) {
         assert.equal(sidecar[key], undefined, `${name}: ${key} would step around the boundary`);
       }
+    }
+  });
+
+  test(`${file}: only firecrawl-api reaches the Firecrawl stores`, () => {
+    assertIsolated(compose, 'firecrawl-data', file);
+    assert.equal(compose.networks['firecrawl-data'].name, 'claw-firecrawl-data');
+    assert.deepEqual(membersOf(compose, 'firecrawl-data'), FIRECRAWL_DATA_MEMBERS);
+    for (const name of FIRECRAWL_STORES) {
+      assert.deepEqual(networksOf(compose.services[name]), ['firecrawl-data'], name);
     }
   });
 

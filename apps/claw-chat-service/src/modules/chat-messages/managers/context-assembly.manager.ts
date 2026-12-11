@@ -162,6 +162,7 @@ import {
 } from '../utilities/attachment-awareness.utility';
 import type { StoredVideoFrame } from '../types/video-memory.types';
 import { dedupeAttachments } from '../utilities/attachment-dedupe.utility';
+import { attachmentMemoryContextFields } from '../utilities/attachment-memory.utility';
 import {
   LINKED_MEDIA_LANGUAGE_RULE,
   MEDIA_LINK_BLOCK_BUDGET_SHARE,
@@ -528,6 +529,11 @@ export class ContextAssemblyManager {
         ? { requestedAttachmentCount: fileIds.length - prepared.mergedAttachmentCopies }
         : {}),
       ...(earlierDelivered.length > 0 ? { earlierFileIds: earlierDelivered } : {}),
+      ...attachmentMemoryContextFields(
+        prepared.threadMessages,
+        filteredFileContents.length,
+        earlierDelivered,
+      ),
       // Shared by every lane / judge / critic that spreads this context, so a
       // helper-vision description is computed and paid for once per turn.
       turnId: randomUUID(),

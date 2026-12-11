@@ -361,3 +361,18 @@ The same configuration applies to image generation SSE (`/api/v1/images/`) and f
     Live text comes back on `REQUEST_ACCEPTED` or `SEARCH_CONTINUATION`, which start it from the first word.
     A reconnect resumes from `Last-Event-ID` even on a `?replay=false` connection. `connectSse` never takes a
     heartbeat's `id:` as the resume point (it is the server framework's own counter).
+
+14. **Interim bubbles** (2026-12-11). What a model says before it calls a tool is its own bubble above the
+    final answer ([ADR-289](../13-adr/adr-289-what-a-model-says-before-a-tool-call-is-its-own-bubble.md)). The
+    web reads two things chat-service sends:
+
+    | Where        | Shape                                                                       |
+    | ------------ | --------------------------------------------------------------------------- |
+    | Live frame   | `{ type: "assistant_segment", segment: { index, text } }`, never terminal   |
+    | Stored reply | `metadata.answerSegments: string[]`, at most 10; `content` is the end reply |
+
+    `useChatStream` keeps one bubble per `index` (a repeat replaces it) and empties the live text, so the same
+    words are not shown twice. `REQUEST_ACCEPTED`, `FALLBACK_ATTEMPT`, `SEARCH_CONTINUATION`,
+    `REPLAY_TRUNCATED` and a reset drop the live bubbles. One component, `AnswerSegments`, draws them in the
+    live footer, the stored message and a Compare lane (stored only: Compare has no live bubbles). Copy,
+    quote, read-aloud and export act on the final answer only. A message without the key renders as before.

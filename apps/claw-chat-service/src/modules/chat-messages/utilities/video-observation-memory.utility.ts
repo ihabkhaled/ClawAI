@@ -4,6 +4,7 @@ import {
 } from '../constants/attachment-awareness.constants';
 import type { VideoFrameSet } from '../types/video-delivery.types';
 import type { StoredVideoFrame, StoredVideoObservations } from '../types/video-memory.types';
+import { cutToWholeCharacters } from './whole-character-cut.utility';
 
 /** What to save on an answer: the helper's frame descriptions, bounded. Native frames have no text. */
 export function storableVideoObservations(
@@ -13,7 +14,7 @@ export function storableVideoObservations(
   return (sets ?? []).flatMap((set): StoredVideoObservations[] => {
     const frames = set.observations.slice(0, left).map((observation) => ({
       timestampMs: observation.timestampMs,
-      text: observation.text.slice(0, VIDEO_OBSERVATION_STORED_MAX_CHARS),
+      text: cutToWholeCharacters(observation.text, VIDEO_OBSERVATION_STORED_MAX_CHARS),
     }));
     left -= frames.length;
     return frames.length === 0 ? [] : [{ fileId: set.fileId, frames }];
@@ -39,7 +40,7 @@ function readFrame(value: unknown): StoredVideoFrame[] {
   const timestampMs = frame?.['timestampMs'];
   const text = frame?.['text'];
   return typeof timestampMs === 'number' && typeof text === 'string' && text.length > 0
-    ? [{ timestampMs, text: text.slice(0, VIDEO_OBSERVATION_STORED_MAX_CHARS) }]
+    ? [{ timestampMs, text: cutToWholeCharacters(text, VIDEO_OBSERVATION_STORED_MAX_CHARS) }]
     : [];
 }
 

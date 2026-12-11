@@ -4,6 +4,7 @@ import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { randomUUID } from 'node:crypto';
 import { ProgressActorType, StreamEventType } from '../../../common/enums';
 import { ModelSelectionMode } from '../../../common/enums/model-selection-mode.enum';
@@ -167,30 +168,43 @@ export class PipelineManager {
         resolvedModel,
         Date.now() - startTime,
         resolvedSelection.actualProvider,
-        this.buildPipelineMetadata(
-          dto,
-          resolvedSelection,
-          resolvedModel,
-          stageResults,
-          enrichment.transcript,
-        ),
+        {
+          ...this.buildPipelineMetadata(
+            dto,
+            resolvedSelection,
+            resolvedModel,
+            stageResults,
+            enrichment.transcript,
+          ),
+          ...attachmentMemoryMetaPart(bundle.context.attachmentMemory),
+        },
         final,
       );
 
-      this.safeEmitStage(threadId, {
-        label: 'Complete',
-        status: OrchestrationStageStatus.COMPLETED,
-        detail: `${String(stageResults.length)} stages produced final output`,
-        stageId: 'pipeline:complete',
-      });
-      this.chatStreamService.emitCompletion(
+      this.announceComplete(
         threadId,
+        stageResults.length,
         resolvedSelection.actualProvider,
         resolvedModel,
       );
     } catch (error: unknown) {
       await this.handleBackgroundFailure(threadId, error);
     }
+  }
+
+  private announceComplete(
+    threadId: string,
+    stageCount: number,
+    provider: string,
+    model: string,
+  ): void {
+    this.safeEmitStage(threadId, {
+      label: 'Complete',
+      status: OrchestrationStageStatus.COMPLETED,
+      detail: `${String(stageCount)} stages produced final output`,
+      stageId: 'pipeline:complete',
+    });
+    this.chatStreamService.emitCompletion(threadId, provider, model);
   }
 
   private async buildSharedBundle(

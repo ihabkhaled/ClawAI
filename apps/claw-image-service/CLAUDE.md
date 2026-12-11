@@ -670,7 +670,10 @@ keeps its own copy (services do not share code outside the `@claw/shared-*` pack
 A link in a provider answer (dall-e image, Grok clip, Veo clip) is downloaded only through `downloadProviderMedia`
 (`image-generation/utilities/provider-media-download.utility.ts`): pinned to a checked address, no redirect, 256 MB
 cap. `allowPrivate` is false, except a Veo link on the host of the connector's own base. Never download such a link
-with `httpGet`: it checks text only. Specs mock that module; its own spec runs real sockets with a fake resolver.
+with `httpGet`: it allows private addresses. Specs mock that module; its own spec runs real sockets with a fake resolver.
+
+Since 2026-12-11 `httpGet` and `httpPost` pin every request (`pinnedAxiosConfig` from `@claw/shared-utilities`: private
+allowed because an administrator may type a LAN base, cloud metadata never, no redirect, no environment proxy).
 
 ## Forced password change (ADR-265)
 

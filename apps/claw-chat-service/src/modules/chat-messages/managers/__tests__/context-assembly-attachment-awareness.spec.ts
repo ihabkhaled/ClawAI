@@ -379,6 +379,31 @@ describe('assemble() carries earlier attachments', () => {
     expect(context.fileContents[0]?.extractedText).toContain('[01:05] a judge slams the gavel');
   });
 
+  it('gives a follow-up the image descriptions saved earlier, only for files it still reads', async () => {
+    const { manager } = managerWith({ 'f-image': image });
+    const saved = (fileId: string) => ({
+      fileId,
+      filename: `${fileId}.png`,
+      helperProvider: 'GEMINI',
+      helperModel: 'gemini-2.5-flash',
+      text: 'a green Deploy button',
+    });
+    const answer = {
+      ...row('m2', 'ASSISTANT', 'ok'),
+      // 'f-deleted' was removed by the user since: its saved text must not come back.
+      metadata: { imageObservations: [saved('f-image'), saved('f-deleted')] },
+    } as ChatMessage;
+
+    const context = await manager.assemble('u1', [
+      row('m1', 'USER', 'look', ['f-image', 'f-deleted']),
+      answer,
+      row('m3', 'USER', 'which button was it?'),
+    ]);
+
+    expect(context.rememberedImages).toEqual([saved('f-image')]);
+    expect(context.attachmentMemory).toEqual([]);
+  });
+
   it('delivers a video attached twice once, and does not report the copy as unreadable', async () => {
     const copy = { ...pdf, mimeType: 'video/mp4', filename: 'trial.mp4', content: 'AAAA' };
     const { manager } = managerWith({

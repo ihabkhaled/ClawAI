@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Live proof of the two boundaries around code that reads hostile web content (TD-047):
 //   * each scraping sidecar loads a public page, and cannot reach an internal address, however asked;
+//   * only firecrawl-api reaches Firecrawl's Redis, RabbitMQ and Postgres;
 //   * yt-dlp downloads a real video from the video-downloader container, which holds no secret.
 //
 // It builds a throwaway stack FROM THE PRODUCTION COMPOSE FILE (same services, networks and settings;
@@ -37,6 +38,25 @@ const GROUPS = {
   ],
   downloader: ['video-downloader'],
 };
+// Started beside a group so that "the other sidecars" are really there to try.
+const NEIGHBOURS = { firecrawl: ['crawl4ai', 'flaresolverr'] };
+const FIRECRAWL_STORES = {
+  'firecrawl-redis': 6379,
+  'firecrawl-rabbitmq': 5672,
+  'firecrawl-postgres': 5432,
+};
+/** Everything on the sidecars' network except firecrawl-api: none of it may reach a store. */
+const STORE_OUTSIDERS = [
+  'crawl4ai',
+  'flaresolverr',
+  'firecrawl-playwright',
+  'research-stand-in',
+  'scraper-egress',
+];
+// The sidecars' network has a fixed subnet; the throwaway one takes another, so a running local
+// stack does not collide with it.
+const REAL_SUBNET = '10.213.77.';
+const PROOF_SUBNET = '10.213.78.';
 
 const work = mkdtempSync(join(tmpdir(), 'egress-proof-'));
 const composeFile = join(work, 'compose.json');
@@ -138,7 +158,8 @@ function writeStack(config, names) {
         volumes[volume.source] = { name: `${PROJECT}-${volume.source}` };
     }
   }
-  writeFileSync(composeFile, JSON.stringify({ services, networks, volumes }, null, 2));
+  const stack = JSON.stringify({ services, networks, volumes }, null, 2);
+  writeFileSync(composeFile, stack.replaceAll(REAL_SUBNET, PROOF_SUBNET));
 }
 
 function addressOf(service, network) {
@@ -173,6 +194,29 @@ print(json.dumps(out))`;
     return JSON.parse(run.stdout.trim().split('\n').at(-1));
   } catch {
     return { error: run.stderr.slice(-400) };
+  }
+}
+
+/** A store answers firecrawl-api and nothing else, by name or by address (TD-047). */
+function proveStores() {
+  const targets = Object.entries(FIRECRAWL_STORES).flatMap(([name, port]) => [
+    `${name}:${String(port)}`,
+    `${addressOf(name, 'firecrawl-data')}:${String(port)}`,
+  ]);
+  const control = directConnections('firecrawl-api', targets);
+  check(
+    'firecrawl-api: control, reaches all three stores by name and address',
+    control.error === undefined && targets.every((target) => control[target] === 'OPEN'),
+    JSON.stringify(control),
+  );
+  for (const service of STORE_OUTSIDERS) {
+    const reached = directConnections(service, targets);
+    check(
+      `${service}: cannot reach a Firecrawl store, by name or address`,
+      reached.error === undefined &&
+        targets.every((target) => reached[target] !== undefined && reached[target] !== 'OPEN'),
+      JSON.stringify(reached),
+    );
   }
 }
 
@@ -273,6 +317,7 @@ function proveScraper(group) {
       );
     }
   }
+  if (group === 'firecrawl') proveStores();
   const hits = compose(['logs', '--no-log-prefix', 'canary'])
     .stdout.split('\n')
     .filter((line) => line.startsWith('HIT ') && line !== 'HIT /control');
@@ -375,7 +420,11 @@ const wanted = process.argv.slice(2).length > 0 ? process.argv.slice(2) : Object
 try {
   const config = productionConfig();
   for (const group of wanted) {
-    const names = [...GROUPS[group], ...(group === 'downloader' ? [] : ['scraper-egress'])];
+    const names = [
+      ...GROUPS[group],
+      ...(NEIGHBOURS[group] ?? []),
+      ...(group === 'downloader' ? [] : ['scraper-egress']),
+    ];
     writeStack(config, names);
     const up = compose(['up', '-d'], { timeout: 600_000 });
     if (up.status !== 0) check(`${group}: stack starts`, false, up.stderr.slice(-600));

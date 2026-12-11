@@ -4,11 +4,19 @@ import path from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { createFileTailer } from '../log-tail-reader';
+import { createFileTailer, type FileTailer, type FileTailerOptions } from '../log-tail-reader';
 
 describe('createFileTailer', () => {
   let dir: string;
   let filePath: string;
+  const open: FileTailer[] = [];
+
+  // Every tailer is closed: Node fails the run when it garbage-collects an open file handle.
+  function tail(file: string, options?: FileTailerOptions): FileTailer {
+    const tailer = createFileTailer(file, options);
+    open.push(tailer);
+    return tailer;
+  }
 
   beforeEach(async () => {
     dir = await mkdtemp(path.join(tmpdir(), 'nginx-watcher-tailer-'));
@@ -16,18 +24,19 @@ describe('createFileTailer', () => {
   });
 
   afterEach(async () => {
+    await Promise.all(open.splice(0).map((tailer) => tailer.close?.()));
     await rm(dir, { recursive: true, force: true });
   });
 
   it('reads nothing for a file that does not exist yet', async () => {
-    const tailer = createFileTailer(path.join(dir, 'missing.log'));
+    const tailer = tail(path.join(dir, 'missing.log'));
     expect(await tailer.readNewLines()).toEqual([]);
   });
 
   it('starts at the end of an existing file, so old history is never counted as a burst', async () => {
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await writeFile(filePath, 'old-1\nold-2\n');
-    const tailer = createFileTailer(filePath);
+    const tailer = tail(filePath);
     expect(await tailer.readNewLines()).toEqual([]);
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await appendFile(filePath, 'new-1\n');
@@ -35,7 +44,7 @@ describe('createFileTailer', () => {
   });
 
   it('reads a file that appears after the tailer started from its first line', async () => {
-    const tailer = createFileTailer(filePath);
+    const tailer = tail(filePath);
     expect(await tailer.readNewLines()).toEqual([]);
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await writeFile(filePath, 'first\n');
@@ -46,7 +55,7 @@ describe('createFileTailer', () => {
     // `filePath` is always this test's own `mkdtemp` fixture file, never user/network input.
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await writeFile(filePath, 'line-1\nline-2\n');
-    const tailer = createFileTailer(filePath, { fromEnd: false });
+    const tailer = tail(filePath, { fromEnd: false });
 
     expect(await tailer.readNewLines()).toEqual(['line-1', 'line-2']);
     expect(await tailer.readNewLines()).toEqual([]);
@@ -60,7 +69,7 @@ describe('createFileTailer', () => {
     // `filePath` is always this test's own `mkdtemp` fixture file, never user/network input.
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await writeFile(filePath, 'line-1\npartial-line-sta');
-    const tailer = createFileTailer(filePath, { fromEnd: false });
+    const tailer = tail(filePath, { fromEnd: false });
     expect(await tailer.readNewLines()).toEqual(['line-1']);
 
     // eslint-disable-next-line security/detect-non-literal-fs-filename
@@ -72,7 +81,7 @@ describe('createFileTailer', () => {
     // `filePath` is always this test's own `mkdtemp` fixture file, never user/network input.
     // eslint-disable-next-line security/detect-non-literal-fs-filename
     await writeFile(filePath, 'old-line-1\nold-line-2\n');
-    const tailer = createFileTailer(filePath, { fromEnd: false });
+    const tailer = tail(filePath, { fromEnd: false });
     expect(await tailer.readNewLines()).toEqual(['old-line-1', 'old-line-2']);
 
     // eslint-disable-next-line security/detect-non-literal-fs-filename

@@ -62,3 +62,13 @@ describe('rememberedVideoObservations', () => {
     expect(remembered.get('v')).toEqual([{ timestampMs: 5000, text: 'new' }]);
   });
 });
+
+describe('a frame text cut in the middle of an emoji', () => {
+  it('drops the half character, so Postgres can save the answer', () => {
+    const whole = 'y'.repeat(VIDEO_OBSERVATION_STORED_MAX_CHARS - 1);
+
+    const stored = storableVideoObservations([set('a', 1, `${whole}\u{1F600} tail`)]);
+
+    expect(stored[0]?.frames[0]?.text).toBe(whole);
+  });
+});

@@ -4,6 +4,8 @@ import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
+import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { randomUUID } from 'node:crypto';
 
 import { ModelSelectionMode } from '../../../common/enums/model-selection-mode.enum';
@@ -168,6 +170,7 @@ export class RolePackManager {
         enrichment.transcript,
         Date.now() - startTime,
         final,
+        bundle.context.attachmentMemory,
       );
 
       this.safeEmitStage(threadId, {
@@ -239,6 +242,7 @@ export class RolePackManager {
     transcript: ResearchOrchestrationResult['transcript'],
     latencyMs: number,
     final?: MediaFinalStepResult,
+    memory?: readonly AttachmentMemoryPart[],
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -257,6 +261,7 @@ export class RolePackManager {
         pack,
         members: results,
         ...buildMediaMetaPart(final ?? {}),
+        ...attachmentMemoryMetaPart(memory),
         modelSelection: selection,
         ...(transcript === null ? {} : { researchTranscript: transcript }),
       },

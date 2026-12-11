@@ -75,6 +75,7 @@ import type {
 import type { AdminUserActor } from './admin-user-capability.types';
 import type { UserSecurityHandlers } from './admin-user-management.types';
 import type { RepairResultState } from './answer-repair.types';
+import type { AnswerSegment } from './answer-segment.types';
 import type { AdminUser, AuditLog } from './audit.types';
 import type {
   AdminCreateUserRequest,
@@ -1490,6 +1491,7 @@ export type VirtualizedMessagesFooterProps = {
   judgeModel?: string | null;
   progressStages: VisibleProgressStage[];
   narration?: readonly NarrationEntry[];
+  answerSegments?: readonly AnswerSegment[];
   currentStageLabel: string | null;
   streamLive?: StreamLiveState;
   onCancelStream?: () => void;

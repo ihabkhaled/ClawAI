@@ -76,19 +76,28 @@ Last updated: 2026-09-10
   calling the pinned `lookup`. `assertSafeRequestUrl` stays text-only and now guards platform-chosen hosts; a URL the
   platform did not choose must use the pinned module (rule 21).
 - **Closed 2026-12-03 ([ADR-245 amendment](../13-adr/adr-245-pinned-outbound-requests.md))**: the sidecars' own address
-  is now a constant (a configuration row could send every page URL, and Crawl4AI's token, to any host); chat-service's
-  provider calls are pinned like connector-service's (one `send` for all five client functions); structural specs fail
-  on a raw client in either service.
+  is now a constant (a configuration row could send every page URL, and Crawl4AI's token, to any host), and a
+  structural spec fails on a raw client in connector-service. chat-service's provider calls were reviewed and are
+  **not** pinned, by decision: an administrator types the base, and pinning would remove keep-alive and proxy support
+  from all chat traffic (this entry used to say they were pinned; that attempt was reverted before it shipped).
 - **Closed 2026-12-10, sidecar network** ([ADR-121 amendment](../13-adr/adr-121-pluggable-fetch-strategy-layer.md)):
   the Crawl4AI, FlareSolverr and Firecrawl containers have no route out (internal network, no host address). Their only
   exit is `scraper-egress`, which resolves every name itself and refuses private, loopback, link-local (cloud
   metadata) and reserved addresses on every hop, so rebinding, redirects and sub-requests are covered, and so is code
   that opens its own socket. Pinned by `tools/__tests__/egress-isolation-network.test.mjs`; live proof
   `scripts/qa/egress-isolation-proof.mjs`.
-- **Still open, sidecars**: they can reach the other members of their own network: research-service (its routes need a
-  token) and Firecrawl's own Redis, RabbitMQ and Postgres (each with its own password).
-- **Still open, outside this entry's original list**: thread, image generate/edit, audio and file-transcription calls
-  to a connector's base URL through their own clients check text only.
+- **Closed 2026-12-11, Firecrawl's stores** ([ADR-121 amendment](../13-adr/adr-121-pluggable-fetch-strategy-layer.md)):
+  its Redis, RabbitMQ and Postgres are only on the internal `claw-firecrawl-data` network, which only `firecrawl-api`
+  also joins.
+- **Still open, sidecars**: they can reach each other and research-service (its routes need a token). Docker networks
+  are two-way and research-service has to call them, so this part is accepted.
+- **Closed 2026-12-11, connector bases in image-service and file-service**
+  ([ADR-245 amendment](../13-adr/adr-245-pinned-outbound-requests.md)): image generate and edit, video start and poll,
+  speech, music and both transcription adapters are pinned (`pinnedAxiosConfig`: private allowed, cloud metadata never,
+  no redirect, no environment proxy). The "thread" calls once listed here need nothing: thread-generation-service reads
+  no connector base, it only calls internal services.
+- **Still open, research headless tier**: its pinning proxy steers only a client that uses it. Code execution inside
+  research-service's own Chromium could open its own socket.
 
 ### TD-042: Grafana is served from the app's own origin (2026-09-23)
 

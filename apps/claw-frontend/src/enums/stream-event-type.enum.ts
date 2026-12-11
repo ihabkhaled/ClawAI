@@ -17,6 +17,8 @@ export enum StreamEventType {
   SEARCH_CONTINUATION = 'search_continuation',
   // Frames up to `sequence` left the server's replay buffer before this reader got them (ADR-287).
   REPLAY_TRUNCATED = 'replay_truncated',
+  // What the model said before it called a tool: its own bubble above the answer. Never a terminal frame.
+  ASSISTANT_SEGMENT = 'assistant_segment',
   DONE = 'done',
   ERROR = 'error',
   FALLBACK_ATTEMPT = 'fallback_attempt',

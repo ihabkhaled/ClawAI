@@ -146,10 +146,37 @@ added anywhere else.
 - A sidecar configuration row that names another address is ignored by failing. Check `fetch_strategy_configs` before
   deploy: the seed, and every row so far, hold the constant.
 
+## Amendment 2026-12-11: connector bases in image-service and file-service
+
+Until now these sent the connector's API key, and file-service the user's recording, to an administrator-typed base
+after a text check only.
+
+| Where                                                                    | How                                                                  |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| image-service `httpGet` / `httpPost` (image, edit, video, speech, music) | The wrapper pins every call; no adapter changed                      |
+| file-service OpenAI and Gemini transcription adapters                    | Each spreads `pinnedAxiosConfig(url)` into its `httpPost` config     |
+| thread-generation-service                                                | Nothing to do: it reads no connector base, only calls other services |
+
+**`pinnedAxiosConfig(url)`** (new, same module). A platform-chosen host gets `{}`. Any other host is resolved once
+with `allowPrivate: true` (a connector base may be private, metadata never), and the request gets fresh `http` /
+`https` agents with the pinned `lookup`, `proxy: false` and `maxRedirects: 0`. A refusal is thrown before anything is
+sent; an unresolvable name carries `code: 'ENOTFOUND'`.
+
+**Why not `pinnedFetch` here.** These callers use axios, and their failure classifiers and billing read its
+`response.status`, `response.data` and `code`. Replacing the client would mean rewriting all of them. A refusal has no
+timeout or connection-lost code, so file-service books no provider cost for a call that was never sent.
+
+**Consequences.** As above: a new connection per call and no `HTTP_PROXY` for a host no `*_URL` variable names. That
+includes the providers' own default hosts (`generativelanguage.googleapis.com`, `api.openai.com`): neither a variable
+nor the constant list names them. A live Gemini speech call and transcription went through the pin on the dev stack.
+`STABLE_DIFFUSION_URL` ends in none of the platform suffixes, so local Stable Diffusion calls go through the pin too
+(private is allowed, so they still connect). The name lookup (at most 5 s) happens before the request's own timeout
+starts.
+
 ## Not covered (stays in TD-047)
 
 - Crawl4AI, FlareSolverr and Firecrawl fetch from their own containers: see the amendment above. Their network
   isolation is the containment (ADR-121 §6); since 2026-12-10 it is an internal network behind a guarded proxy.
 - The proxy steers only a client that uses it. Code execution inside Chromium could open its own socket.
-- thread, image, audio and file adapters that call a connector's base URL through their own clients are not part of
-  TD-047 and still check text only (connector-service is covered since 2026-12-03; chat-service was reviewed and left as it is).
+- chat-service's provider calls check text only: reviewed and left as they are (amendment of 2026-12-03).
+  connector-service, image-service and file-service transcription are covered.

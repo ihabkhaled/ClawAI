@@ -4,6 +4,7 @@ import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
 import { randomUUID } from 'node:crypto';
 
 import { ModelSelectionMode } from '../../../common/enums/model-selection-mode.enum';
@@ -186,31 +187,38 @@ export class CostEnsembleManager {
         threadId,
         best,
         candidates.at(selectedIndex)?.latencyMs ?? 0,
-        this.buildCostEnsembleMetadata(
-          resolvedSelection,
-          tier,
-          classification,
-          candidates,
-          selectedIndex,
-          enrichment.transcript,
-        ),
+        {
+          ...this.buildCostEnsembleMetadata(
+            resolvedSelection,
+            tier,
+            classification,
+            candidates,
+            selectedIndex,
+            enrichment.transcript,
+          ),
+          ...attachmentMemoryMetaPart(bundle.context.attachmentMemory),
+        },
         resolvedSelection,
         final,
       );
 
-      this.safeEmitStage(threadId, {
-        label: 'Complete',
-        status: OrchestrationStageStatus.COMPLETED,
-        stageId: 'cost-ensemble:complete',
-      });
-      this.chatStreamService.emitCompletion(
-        threadId,
-        resolvedSelection.actualProvider,
-        resolvedSelection.actualModel,
-      );
+      this.announceComplete(threadId, resolvedSelection);
     } catch (error: unknown) {
       await this.handleBackgroundFailure(threadId, error);
     }
+  }
+
+  private announceComplete(threadId: string, selection: AdvancedModelSelectionResolution): void {
+    this.safeEmitStage(threadId, {
+      label: 'Complete',
+      status: OrchestrationStageStatus.COMPLETED,
+      stageId: 'cost-ensemble:complete',
+    });
+    this.chatStreamService.emitCompletion(
+      threadId,
+      selection.actualProvider,
+      selection.actualModel,
+    );
   }
 
   private async classifyAndAnnounce(

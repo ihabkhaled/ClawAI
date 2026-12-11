@@ -21,6 +21,7 @@ import type {
 import type { ModelRecencyTier } from '@/enums/model-recency-tier.enum';
 import type { ResearchMode } from '@/enums/research-mode.enum';
 
+import type { AnswerSegment } from './answer-segment.types';
 import type { ModelScaleText } from './model-scale.types';
 import type { NarrationEntry } from './narration.types';
 import type { PluginRefPayload } from './plugin-mention.types';
@@ -477,6 +478,11 @@ export type ReplayTruncatedStreamEvent = StreamEventEnvelope & {
   sequence?: number;
 };
 
+export type AssistantSegmentStreamEvent = StreamEventEnvelope & {
+  type: StreamEventType.ASSISTANT_SEGMENT;
+  segment?: AnswerSegment;
+};
+
 export type ReasoningDeltaStreamEvent = StreamEventEnvelope & {
   type: StreamEventType.REASONING_DELTA;
   reasoningDelta?: string;
@@ -531,7 +537,8 @@ type HandledStreamEventType =
   | StreamEventType.METRICS
   | StreamEventType.USAGE
   | StreamEventType.NARRATION
-  | StreamEventType.REPLAY_TRUNCATED;
+  | StreamEventType.REPLAY_TRUNCATED
+  | StreamEventType.ASSISTANT_SEGMENT;
 
 // Any StreamEventType not enumerated above (currently just
 // StreamEventType.CHUNK) — kept structurally assignable from the original
@@ -563,6 +570,7 @@ export type RouterStreamEvent =
   | UsageStreamEvent
   | NarrationStreamEvent
   | ReplayTruncatedStreamEvent
+  | AssistantSegmentStreamEvent
   | UnhandledStreamEvent;
 
 // The subset of RouterStreamEvent useChatStream actually feeds into

@@ -128,6 +128,8 @@ export type PluginLoopRoundState = {
   context: AssembledContext;
   records: PluginCallRecord[];
   notices: PluginNotice[];
+  /** What the model said between tool calls (ADR-289). */
+  segments: string[];
   callsMade: number;
   tainted: boolean;
 };

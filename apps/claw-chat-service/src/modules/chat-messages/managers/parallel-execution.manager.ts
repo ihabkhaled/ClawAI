@@ -64,6 +64,7 @@ import { isImplausiblyShortLaneReply } from '../utilities/implausible-lane-reply
 import { linkMedia } from '../utilities/media-gateway.utility';
 import { trackBackgroundRun } from '../utilities/background-run.utility';
 import { buildMediaMetaPart, mediaGenerationsField } from '../utilities/media-metadata.utility';
+import { responseAttachmentMemory } from '../utilities/attachment-memory.utility';
 import { injectResearchEvidenceIntoContext } from '../utilities/research-prompt.utility';
 import { BusinessException, LaneTimeoutError } from '../../../common/errors';
 import {
@@ -1012,9 +1013,7 @@ export class ParallelExecutionManager {
       ...(llmResponse.helperExecutions === undefined
         ? {}
         : { helperExecutions: llmResponse.helperExecutions }),
-      ...(llmResponse.videoObservations === undefined
-        ? {}
-        : { videoObservations: llmResponse.videoObservations }),
+      ...responseAttachmentMemory(llmResponse),
       ...(llmResponse.promisedSearch === undefined
         ? {}
         : { promisedSearch: llmResponse.promisedSearch }),
@@ -1187,9 +1186,7 @@ export class ParallelExecutionManager {
 
   private buildLaneFindingsMetaPart(response: ParallelModelResponse): Record<string, unknown> {
     return {
-      ...(response.videoObservations === undefined
-        ? {}
-        : { videoObservations: response.videoObservations }),
+      ...responseAttachmentMemory(response),
       // Not `searchContinuation`: that key marks a stored promise that later prompts leave out.
       ...(response.promisedSearch === undefined ? {} : { promisedSearch: response.promisedSearch }),
     };

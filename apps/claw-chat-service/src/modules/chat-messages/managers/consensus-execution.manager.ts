@@ -6,6 +6,8 @@ import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import type { HttpResponse } from '../../../common/types';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { buildMediaMetaPart, isAbortedSignal } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
+import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 import { AppConfig } from '../../../app/config/app.config';
@@ -172,26 +174,19 @@ export class ConsensusExecutionManager {
         userId,
         enrichment.systemPrompt.length > 0,
       );
-      const answerer =
-        completedResponses.find((r) => modelCanCallMediaTools(r.provider, r.model)) ??
-        completedResponses[0];
-      const final =
-        answerer === undefined
-          ? undefined
-          : await this.mediaFinalStep?.finalize({
-              context,
-              threadSettings,
-              provider: answerer.provider,
-              model: answerer.model,
-              ledgerContext: TokenLedgerContext.CONSENSUS,
-              answer: synthesis.finalAnswer,
-            });
+      const final = await this.finalizeSynthesisMedia(
+        context,
+        threadSettings,
+        completedResponses,
+        synthesis.finalAnswer,
+      );
       await this.storeSynthesisMessage(
         threadId,
         consensusGroupId,
         synthesis,
         enrichment.transcript,
         final,
+        context.attachmentMemory,
       );
 
       this.announceDone(
@@ -201,6 +196,28 @@ export class ConsensusExecutionManager {
     } catch (error: unknown) {
       await this.handleBackgroundFailure(threadId, consensusGroupId, error);
     }
+  }
+
+  /** The media final step, run by a candidate that can call media tools, else by the first one. */
+  private async finalizeSynthesisMedia(
+    context: AssembledContext,
+    threadSettings: ThreadSettings | undefined,
+    completedResponses: ParallelModelResponse[],
+    answer: string,
+  ): Promise<MediaFinalStepResult | undefined> {
+    const answerer =
+      completedResponses.find((r) => modelCanCallMediaTools(r.provider, r.model)) ??
+      completedResponses[0];
+    return answerer === undefined
+      ? undefined
+      : this.mediaFinalStep?.finalize({
+          context,
+          threadSettings,
+          provider: answerer.provider,
+          model: answerer.model,
+          ledgerContext: TokenLedgerContext.CONSENSUS,
+          answer,
+        });
   }
 
   /** The run's last log line, stage and stream frame. */
@@ -944,6 +961,7 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
     synthesis: ConsensusSynthesisResult,
     researchTranscript: ResearchTranscript | null,
     final?: MediaFinalStepResult,
+    memory?: readonly AttachmentMemoryPart[],
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -963,6 +981,7 @@ Rules: agreementScore 0.0-1.0, confidenceLevel must be HIGH/MEDIUM/LOW, max 3 it
         synthesisRationale: synthesis.analysis.synthesisRationale,
         modelBreakdown: synthesis.modelBreakdown,
         ...buildMediaMetaPart(final ?? {}),
+        ...attachmentMemoryMetaPart(memory),
         ...(researchTranscript === null ? {} : { researchTranscript }),
       },
     });

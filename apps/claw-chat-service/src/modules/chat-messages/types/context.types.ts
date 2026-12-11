@@ -10,6 +10,7 @@ import type {
 } from './context-composer.types';
 import type { CrossThreadRetrievalResult } from './cross-thread-retrieval.types';
 import type { AttachmentDeliveryPlan } from './attachment-delivery.types';
+import type { AttachmentMemoryPart, StoredImageObservation } from './attachment-memory.types';
 import type { FileMediaSummary } from './video-delivery.types';
 import type { ThreadSettings } from './execution.types';
 import type { ResearchOptions } from './research-options.types';
@@ -105,6 +106,14 @@ export type AssembledContext = {
    * counted in `requestedAttachmentCount`.
    */
   earlierFileIds?: string[];
+  /** Image descriptions saved on earlier answers, for the files in `earlierFileIds`. */
+  rememberedImages?: readonly StoredImageObservation[];
+  /**
+   * What the helpers wrote about this turn's files. Every call that spreads this
+   * context appends to the same array, so a multi-call mode stores it once on its
+   * final answer. Absent when the turn carries no file.
+   */
+  attachmentMemory?: AttachmentMemoryPart[];
   workspaceCitations: WorkspaceCitation[];
   /** Evidence items produced by a research run (web search, fetch, etc). */
   researchEvidence: ResearchEvidenceCitation[];

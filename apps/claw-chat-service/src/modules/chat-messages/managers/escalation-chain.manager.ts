@@ -4,6 +4,8 @@ import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
+import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 import { EscalationChainStatus } from '../../../common/enums/escalation-chain-status.enum';
@@ -151,18 +153,15 @@ export class EscalationChainManager {
         ledgerContext: TokenLedgerContext.ESCALATION_CHAIN,
         answer: result.finalAnswer,
       });
-      await this.storeChainResult(threadId, result, enrichment.transcript, final);
-
-      this.logger.log(
-        `executeInBackground: escalation done — stepUsed=${String(result.stepUsed)}/${String(result.totalSteps)} status=${result.status}`,
+      await this.storeChainResult(
+        threadId,
+        result,
+        enrichment.transcript,
+        final,
+        context.attachmentMemory,
       );
-      this.safeEmitStage(threadId, {
-        label: 'Complete',
-        status: OrchestrationStageStatus.COMPLETED,
-        detail: `Resolved at tier ${String(result.stepUsed)}/${String(result.totalSteps)} (${result.finalProvider}/${result.finalModel})`,
-        stageId: 'escalation:complete',
-      });
-      this.chatStreamService.emitCompletion(threadId, result.finalProvider, result.finalModel);
+
+      this.announceDone(threadId, result);
     } catch (error: unknown) {
       const msg = userFacingErrorText(error, PROVIDER_REQUEST_FAILED_MESSAGE);
       this.logger.error(`executeInBackground: escalation chain failed — ${msg}`);
@@ -180,6 +179,20 @@ export class EscalationChainManager {
         this.logger.error(`executeInBackground: failed to store error message — ${storeMsg}`);
       }
     }
+  }
+
+  /** The run's last log line, stage and stream frame. */
+  private announceDone(threadId: string, result: EscalationChainResult): void {
+    this.logger.log(
+      `executeInBackground: escalation done — stepUsed=${String(result.stepUsed)}/${String(result.totalSteps)} status=${result.status}`,
+    );
+    this.safeEmitStage(threadId, {
+      label: 'Complete',
+      status: OrchestrationStageStatus.COMPLETED,
+      detail: `Resolved at tier ${String(result.stepUsed)}/${String(result.totalSteps)} (${result.finalProvider}/${result.finalModel})`,
+      stageId: 'escalation:complete',
+    });
+    this.chatStreamService.emitCompletion(threadId, result.finalProvider, result.finalModel);
   }
 
   /**
@@ -497,6 +510,7 @@ export class EscalationChainManager {
     result: EscalationChainResult,
     researchTranscript: ResearchTranscript | null,
     final?: MediaFinalStepResult,
+    memory?: readonly AttachmentMemoryPart[],
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -515,6 +529,7 @@ export class EscalationChainManager {
         finalProvider: result.finalProvider,
         finalModel: result.finalModel,
         ...buildMediaMetaPart(final ?? {}),
+        ...attachmentMemoryMetaPart(memory),
         ...(researchTranscript === null ? {} : { researchTranscript }),
       },
     });

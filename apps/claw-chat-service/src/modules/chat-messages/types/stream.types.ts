@@ -1,3 +1,4 @@
+import type { AnswerSegment } from './answer-segment.types';
 import type { NarrationEntry } from './narration.types';
 import type { PluginConsentStreamPayload } from './plugin-consent.types';
 import type { SuggestedModel } from './picked-model-fallback.types';
@@ -159,6 +160,8 @@ export type StreamEvent = {
   researchDetails?: ResearchProgressDetails;
   // NARRATION payload.
   narration?: NarrationEntry;
+  // ASSISTANT_SEGMENT payload.
+  segment?: AnswerSegment;
   // PLUGIN_CONSENT_REQUESTED / PLUGIN_CONSENT_RESOLVED payload (the in-chat consent card).
   pluginConsent?: PluginConsentStreamPayload;
 };

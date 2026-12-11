@@ -61,6 +61,31 @@ docker restart claw-scraper-egress
 
 A page on a port other than 80 or 443, or on a private address, is refused there on purpose.
 
+## Firecrawl up, but it cannot reach its own stores
+
+`claw-firecrawl-api` logs `ENOTFOUND firecrawl-redis` (or `-rabbitmq`, `-postgres`). Its stores are on
+`claw-firecrawl-data`, which only they and the API join (ADR-121 amendment 2026-12-11). A release that stopped half way
+can leave some containers on the old network and some on the new one.
+
+```bash
+for c in api redis rabbitmq postgres; do
+  docker inspect claw-firecrawl-$c --format '{{.Name}} {{range $n, $v := .NetworkSettings.Networks}}{{$n}} {{end}}'
+done
+```
+
+Expected: the API on `claw-firecrawl-data` and `claw-scrapers-internal`, each store on `claw-firecrawl-data` only.
+Otherwise recreate all five in one command (the Postgres data and the RabbitMQ volume are kept; never add `-V`):
+
+```bash
+cd /srv/clawai   # local checkout: ./scripts/claw.sh service:recreate <the five names>
+sudo docker compose --env-file .env -p claw --profile firecrawl \
+  -f docker/docker-compose.prod.databases.yml -f docker/docker-compose.prod.services.yml \
+  up -d --no-build --no-deps --force-recreate \
+  firecrawl-api firecrawl-playwright firecrawl-redis firecrawl-rabbitmq firecrawl-postgres
+```
+
+The other sidecars and research-service are not on that network on purpose. Do not `docker network connect` them.
+
 ## Fix
 
 - Restart the sidecar: `docker restart claw-crawl4ai` (etc.).

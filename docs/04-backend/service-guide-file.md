@@ -658,6 +658,13 @@ those whole seconds. A failed probe falls back to the byte-derived estimate,
 never zero. The choice is a constant map (`transcription.constants.ts`), not an
 env var.
 
+**The connector base is pinned (2026-12-11, ADR-245 amendment).** Both adapters send the recording and the API key to
+a base an administrator typed, so each spreads `pinnedAxiosConfig(url)` into its `httpPost` config: a host no `*_URL`
+variable names is resolved once and the socket goes to a checked address (private allowed, cloud metadata never, no
+redirect, no environment proxy). A refusal is thrown before anything is sent, so no provider cost is booked for it.
+Tests replace `transcriptionResolution` (`constants/transcription-outbound.constants.ts`);
+`adapters/__tests__/transcription-pinned.spec.ts` runs real sockets.
+
 ### Candidate walk (rule 42 item 20, 2026-09-25)
 
 | Step                                                                             | Decided by                                        | Behaviour                                                                                                                                                                                                                 |

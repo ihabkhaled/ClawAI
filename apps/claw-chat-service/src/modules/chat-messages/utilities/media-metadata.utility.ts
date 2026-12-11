@@ -3,20 +3,25 @@ import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import { MediaKind } from '../enums/media-kind.enum';
 import type { LlmResponse } from '../types/execution.types';
 import type { MediaGenerationRef } from '../types/media-tools.types';
+import { answerSegmentsField } from './answer-segment.utility';
 import { buildPluginMetaPart } from './plugin-metadata.utility';
 
 /**
- * The assistant message's media part: `mediaGenerations`, the cards the answer shows under
- * its text. Empty when no media tool produced anything, so ordinary messages gain no key.
- * Spread by every store site that can carry a card (normal chat, Compare lanes).
+ * What a tool loop leaves on a stored answer besides its text: `mediaGenerations`, the cards under
+ * it, and `answerSegments`, the bubbles above it. Empty when there is neither, so ordinary messages
+ * gain no key. Spread by every store site that can carry them (normal chat, Compare lanes, labs).
  */
 export function buildMediaMetaPart(source: {
   mediaGenerations?: readonly MediaGenerationRef[] | undefined;
+  answerSegments?: readonly string[] | undefined;
 }): Record<string, unknown> {
   const generations = source.mediaGenerations;
-  return generations === undefined || generations.length === 0
-    ? {}
-    : { [MEDIA_GENERATIONS_METADATA_KEY]: generations };
+  return {
+    ...(generations === undefined || generations.length === 0
+      ? {}
+      : { [MEDIA_GENERATIONS_METADATA_KEY]: generations }),
+    ...answerSegmentsField(source.answerSegments),
+  };
 }
 
 /** The image generations of a response, for the owner link (image-service fills the message id). */
@@ -26,14 +31,18 @@ export function imageGenerationIds(
   return (generations ?? []).filter((ref) => ref.kind === 'image').map((ref) => ref.id);
 }
 
-/** `{ mediaGenerations }` when the response made media, else nothing: carries it onto a lane result. */
+/** Carries a response's media and interim bubbles onto a lane result or a judged answer. */
 export function mediaGenerationsField(source: {
   mediaGenerations?: readonly MediaGenerationRef[] | undefined;
-}): { mediaGenerations?: readonly MediaGenerationRef[] } {
-  return source.mediaGenerations === undefined ? {} : { mediaGenerations: source.mediaGenerations };
+  answerSegments?: readonly string[] | undefined;
+}): { mediaGenerations?: readonly MediaGenerationRef[]; answerSegments?: readonly string[] } {
+  return {
+    ...(source.mediaGenerations === undefined ? {} : { mediaGenerations: source.mediaGenerations }),
+    ...answerSegmentsField(source.answerSegments),
+  };
 }
 
-/** What the tool loops add to an assistant message: the plugins used and the media made. */
+/** What the tool loops add to an assistant message: plugins used, media made, interim bubbles. */
 export function buildToolMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
   return { ...buildPluginMetaPart(llmResponse), ...buildMediaMetaPart(llmResponse) };
 }

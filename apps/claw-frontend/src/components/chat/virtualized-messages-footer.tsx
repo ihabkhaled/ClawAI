@@ -1,5 +1,6 @@
 'use client';
 
+import { AnswerSegments } from '@/components/chat/answer-segments';
 import { ChatLimitNoticeCard } from '@/components/chat/chat-limit-notice-card';
 import { NarrationLog } from '@/components/chat/narration-log';
 import { PluginConsentPrompts } from '@/components/chat/plugin-consent-prompts';
@@ -22,6 +23,7 @@ export function VirtualizedMessagesFooter({
   judgeModel,
   progressStages,
   narration,
+  answerSegments,
   currentStageLabel,
   streamLive,
   onCancelStream,
@@ -46,6 +48,9 @@ export function VirtualizedMessagesFooter({
           view with two data sources. */}
       {isWaitingForResponse && narration !== undefined && narration.length > 0 ? (
         <NarrationLog entries={narration} isLive t={t} />
+      ) : null}
+      {isWaitingForResponse && answerSegments !== undefined ? (
+        <AnswerSegments segments={answerSegments} />
       ) : null}
       {isWaitingForResponse ? <PluginConsentPrompts /> : null}
       {!isWaitingForResponse && !streamError ? null : (

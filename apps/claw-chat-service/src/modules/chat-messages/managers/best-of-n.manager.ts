@@ -4,6 +4,8 @@ import { MediaFinalStepManager } from './media-final-step.manager';
 import { runInMediaTurn } from '../utilities/media-turn.utility';
 import type { MediaFinalStepResult } from '../types/media-tools.types';
 import { buildMediaMetaPart } from '../utilities/media-metadata.utility';
+import { attachmentMemoryMetaPart } from '../utilities/attachment-memory.utility';
+import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { randomUUID } from 'node:crypto';
 
 import { ModelSelectionMode } from '../../../common/enums/model-selection-mode.enum';
@@ -175,6 +177,7 @@ export class BestOfNManager {
         resolvedSelection,
         enrichment.transcript,
         final,
+        bundle.context.attachmentMemory,
       );
 
       this.safeEmitStage(threadId, {
@@ -256,6 +259,7 @@ export class BestOfNManager {
     selection: AdvancedModelSelectionResolution,
     transcript: ResearchOrchestrationResult['transcript'],
     final?: MediaFinalStepResult,
+    memory?: readonly AttachmentMemoryPart[],
   ): Promise<void> {
     const saved = await this.chatMessagesRepository.create({
       threadId,
@@ -274,6 +278,7 @@ export class BestOfNManager {
         candidates: ranked,
         bestRank: 1,
         ...buildMediaMetaPart(final ?? {}),
+        ...attachmentMemoryMetaPart(memory),
         modelSelection: selection,
         ...(transcript === null ? {} : { researchTranscript: transcript }),
       },

@@ -244,13 +244,25 @@ describe('callProvider upgrades a blind lane with the vision helper', () => {
     answerWith('OPENAI', 'A bar chart. Visible text: "Q3 revenue 1.2M".');
     answerWith('DEEPSEEK', 'Revenue was 1.2M, based on a description of the chart.');
 
+    const attachmentMemory: NonNullable<AssembledContext['attachmentMemory']> = [];
     const response = await build(access, helper).callProvider(
       'DEEPSEEK',
       'deepseek-chat',
-      { ...contextWithImage(), turnId: 'turn-9' },
+      { ...contextWithImage(), turnId: 'turn-9', attachmentMemory },
       Date.now(),
       false,
     );
+
+    // The description is kept for later turns: on the response, and in the turn's shared log.
+    const saved = {
+      fileId: 'img-1',
+      filename: 'chart.png',
+      helperProvider: 'OPENAI',
+      helperModel: 'gpt-4o',
+      text: 'A bar chart. Visible text: "Q3 revenue 1.2M".',
+    };
+    expect(response.imageObservations).toEqual([saved]);
+    expect(attachmentMemory).toContainEqual({ imageObservations: [saved] });
 
     const helperBody = JSON.stringify(httpRequest.mock.calls[1]?.[0].body);
     const laneBody = JSON.stringify(httpRequest.mock.calls[3]?.[0].body);

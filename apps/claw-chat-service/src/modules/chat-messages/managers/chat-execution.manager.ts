@@ -295,6 +295,7 @@ import {
   urlsOfEvidenceBlock,
 } from '../utilities/media-link.utility';
 import { PluginToolLoopManager } from './plugin-tool-loop.manager';
+import { keepAnswerSegment, withAnswerSegments } from '../utilities/answer-segment.utility';
 import { isAbortedSignal, mediaGenerationsField } from '../utilities/media-metadata.utility';
 import { releaseReasonFor, withCallDeadline } from '../utilities/call-deadline.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
@@ -401,8 +402,8 @@ import { InternalGenerateTransportManager } from './internal-generate-transport.
 import { InternalGenerateManager } from './internal-generate.manager';
 import { NativeToolCatalogManager } from './native-tool-catalog.manager';
 import { ProviderReplyManager } from './provider-reply.manager';
-import type { StoredVideoObservations } from '../types/video-memory.types';
-import { videoObservationsPart } from '../utilities/video-observation-memory.utility';
+import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
+import { laneAttachmentMemory } from '../utilities/attachment-memory.utility';
 
 @Injectable()
 export class ChatExecutionManager implements OnModuleInit {
@@ -3727,17 +3728,19 @@ export class ChatExecutionManager implements OnModuleInit {
   ): {
     fileDelivery?: FileDeliveryEntry[];
     helperExecutions?: HelperExecution[];
-    videoObservations?: StoredVideoObservations[];
-  } {
+  } & AttachmentMemoryPart {
     const plan = context.attachmentDelivery;
     if (plan?.provider !== provider || plan.model !== model || plan.decisions.length === 0) {
       return {};
     }
     const helperExecutions = plan.helperExecutions ?? [];
+    const memory = laneAttachmentMemory(plan, context.earlierFileIds);
+    // The turn's shared log: a multi-call mode stores it on its final answer.
+    context.attachmentMemory?.push(memory);
     return {
       fileDelivery: deliveryEntriesOf(plan.decisions),
       ...(helperExecutions.length > 0 ? { helperExecutions } : {}),
-      ...videoObservationsPart(plan.videoFrames),
+      ...memory,
     };
   }
 
@@ -4877,7 +4880,6 @@ export class ChatExecutionManager implements OnModuleInit {
         gracefullyWrapped = true;
       }
     }
-
     const result = this.finalizeToolLoopResult({
       provider,
       model,
@@ -4890,7 +4892,8 @@ export class ChatExecutionManager implements OnModuleInit {
       turns: loopResult.turns,
       lastData,
     });
-    return isAbortedSignal(stopSignal) ? stoppedToolLoopResult(result, lastData) : result;
+    const answer = withAnswerSegments(result, loopResult.segments);
+    return isAbortedSignal(stopSignal) ? stoppedToolLoopResult(answer, lastData) : answer;
   }
 
   // Drives the agentic turn loop until either the model stops emitting
@@ -4922,6 +4925,7 @@ export class ChatExecutionManager implements OnModuleInit {
   }): Promise<ToolLoopOutcome> {
     const messages: OllamaChatMessage[] = [...args.initialBody.messages];
     const turns: OllamaToolTranscriptTurn[] = [];
+    const segments: string[] = []; // what each tool turn said: its own bubble (ADR-289)
     let iteration = 0;
     let capReached = false;
     let lastData: OllamaChatResponse | undefined;
@@ -4952,6 +4956,7 @@ export class ChatExecutionManager implements OnModuleInit {
       });
       lastData = turnResult.data;
       if (turnResult.toolCalls.length === 0 || isAbortedSignal(args.stopSignal)) break;
+      this.keepToolTurnText({ ...args, segments }, turnResult.content);
       await this.advanceToolLoopWithToolCalls({
         messages,
         turns,
@@ -4975,7 +4980,20 @@ export class ChatExecutionManager implements OnModuleInit {
     if (this.toolLoopExhaustedWithPendingCalls(iteration, lastData, args.maxIterations)) {
       capReached = true;
     }
-    return { iteration, capReached, turns, messages, lastData };
+    return { iteration, capReached, turns, messages, lastData, segments };
+  }
+
+  private keepToolTurnText(
+    args: { segments: string[]; context: AssembledContext; streamThreadId: string | undefined },
+    content: string,
+  ): void {
+    keepAnswerSegment({
+      segments: args.segments,
+      content,
+      context: args.context,
+      threadId: args.streamThreadId,
+      stream: this.chatStreamService,
+    });
   }
 
   // Issues ONE final POST without the `tools` field, asking the model to

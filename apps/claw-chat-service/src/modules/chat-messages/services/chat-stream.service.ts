@@ -1,3 +1,4 @@
+import type { AnswerSegment } from '../types/answer-segment.types';
 import type { NarrationEntry } from '../types/narration.types';
 import type { PluginConsentStreamPayload } from '../types/plugin-consent.types';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
@@ -286,6 +287,11 @@ export class ChatStreamService implements OnModuleInit {
       return 'completed';
     }
     return status === OrchestrationStageStatus.ERROR ? 'error' : 'active';
+  }
+
+  /** One interim bubble: what the model said before calling a tool (ADR-289). */
+  emitAssistantSegment(threadId: string, segment: AnswerSegment): void {
+    this.emit({ threadId, type: StreamEventType.ASSISTANT_SEGMENT, segment });
   }
 
   emitSearchContinuation(threadId: string): void {

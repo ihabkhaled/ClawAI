@@ -173,6 +173,8 @@ describe('PAYG credit — the Ollama Cloud tool loop bills every turn', () => {
     });
 
     expect(result.content).toBe('React 19 is the latest release.');
+    // The words before the tool call are their own bubble, and add no paid call (ADR-289).
+    expect(result.answerSegments).toEqual(['let me look that up']);
     expect(accessControl.reserveCredit).toHaveBeenCalledTimes(2);
     expect(accessControl.finalizeCredit).toHaveBeenCalledTimes(2);
 
@@ -185,6 +187,32 @@ describe('PAYG credit — the Ollama Cloud tool loop bills every turn', () => {
     expect(accessControl.reserveCredit.mock.calls[0]?.[0]).toMatchObject({
       workflow: PAYG_WORKFLOW_TOOL_LOOP,
     });
+  });
+
+  it('does not repeat the last turn as a bubble when the capped loop answers with it', async () => {
+    AppConfig.get.mockReturnValue({ ...DEFAULT_APP_CONFIG, OLLAMA_TOOL_LOOP_MAX_ITERATIONS: 1 });
+    httpRequest
+      .mockResolvedValueOnce(toolTurn('let me look that up', true))
+      .mockResolvedValueOnce({ ok: true, status: 200, data: { results: [{ title: 't' }] } })
+      .mockResolvedValueOnce({ ok: false, status: 500, data: {} });
+
+    const result = await manager.runOllamaCloudToolLoop({
+      provider: 'OLLAMA',
+      model: 'deepseek-v4-pro',
+      initialBody: {
+        model: 'deepseek-v4-pro',
+        messages: [{ role: 'user', content: 'what is the latest react version?' }],
+        stream: false,
+      },
+      baseUrl: 'https://ollama.com/api',
+      apiKey: 'k',
+      startTime: Date.now(),
+      usedFallback: false,
+      context: makeContext(),
+    });
+
+    expect(result.content).toBe('let me look that up');
+    expect(result.answerSegments).toBeUndefined();
   });
 
   describe('the one usage record of the loop (shared-meter M1.4)', () => {

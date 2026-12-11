@@ -1415,7 +1415,8 @@ services:
   # PATCH /api/v1/research/fetch-strategies/<KIND> {"enabled": true}.
   # Firecrawl's own Redis/RabbitMQ/Postgres live here (not in the databases
   # file) because they are private to it and must share its compose run for
-  # depends_on to work.
+  # depends_on to work. They sit on `firecrawl-data`, which only firecrawl-api
+  # shares with them: no other sidecar has a route to a store.
   # The sidecars' only way out (TD-047): a forward proxy that resolves every name itself and connects
   # only to public addresses on ports 80 and 443, plus a DNS relay (their network answers no public
   # name). It holds no secret. The healthcheck proves it refuses: a CONNECT to loopback must be 403.
@@ -1546,8 +1547,8 @@ services:
       WORKER_PORT: '3005'
       ENV: local
       USE_DB_AUTHENTICATION: 'false'
-      # Every store has its own credential (rules/68): the headless browsers on claw-scrapers load
-      # untrusted pages, so an open Redis or a default guest RabbitMQ here is a way into the queue.
+      # Every store has its own credential (rules/68) as well as its own network (firecrawl-data):
+      # an open Redis or a default guest RabbitMQ is a way into the queue.
       REDIS_URL: redis://:${FIRECRAWL_REDIS_PASSWORD:?FIRECRAWL_REDIS_PASSWORD is required - set a unique value with scripts/rotate-db-passwords.sh}@firecrawl-redis:6379
       REDIS_RATE_LIMIT_URL: redis://:${FIRECRAWL_REDIS_PASSWORD:?FIRECRAWL_REDIS_PASSWORD is required - set a unique value with scripts/rotate-db-passwords.sh}@firecrawl-redis:6379
       PLAYWRIGHT_MICROSERVICE_URL: http://firecrawl-playwright:3000/scrape
@@ -1591,6 +1592,7 @@ services:
       start_period: 90s
     networks:
       - claw-scrapers
+      - firecrawl-data
 
   firecrawl-playwright:
     labels:
@@ -1651,7 +1653,7 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - claw-scrapers
+      - firecrawl-data
 
   firecrawl-rabbitmq:
     labels:
@@ -1675,7 +1677,7 @@ services:
       retries: 10
       start_period: 20s
     networks:
-      - claw-scrapers
+      - firecrawl-data
 
   firecrawl-postgres:
     labels:
@@ -1699,7 +1701,7 @@ services:
       timeout: 5s
       retries: 10
     networks:
-      - claw-scrapers
+      - firecrawl-data
 
 volumes:
   # The watchdog's 90-day archive (rules/75): point WATCHDOG_OFFSITE_ARCHIVE_PATH at a synced path to make it offsite.
@@ -1764,6 +1766,16 @@ networks:
           # Everyone else is numbered from the upper half, so no container can take
           # scraper-egress's fixed address before it starts.
           ip_range: 10.213.77.128/25
+  # Firecrawl's own Redis, RabbitMQ and Postgres (TD-047). Only firecrawl-api joins them, so a page that
+  # takes over a headless browser on claw-scrapers has no route to a store. Never add another member: the
+  # list is pinned by tools/__tests__/egress-isolation-network.test.mjs.
+  firecrawl-data:
+    name: claw-firecrawl-data
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
   # scraper-egress's route to the internet. Only that proxy is on it.
   scraper-uplink:
     name: claw-scrapers-uplink

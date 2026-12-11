@@ -215,9 +215,10 @@ systemctl list-timers claw-crawler-ranges.timer
 
 ## 8. Firecrawl stores (security audit 2026-11-28)
 
-The Firecrawl sidecar (profile `firecrawl`) has its own Postgres, Redis and RabbitMQ on `claw-scrapers`, the network it shares with
-crawl4ai, flaresolverr and the headless browsers that load untrusted pages. Its Redis used to answer `PONG` to anyone and its RabbitMQ
-still had the default `guest` user. Now `firecrawl-redis` has `--requirepass`, `firecrawl-rabbitmq` has the user `firecrawl` (no `guest`), the
+The Firecrawl sidecar (profile `firecrawl`) has its own Postgres, Redis and RabbitMQ. They used to sit on `claw-scrapers`, the network
+shared with crawl4ai, flaresolverr and the headless browsers that load untrusted pages; since 2026-12-11 they are on
+`claw-firecrawl-data`, which only `firecrawl-api` shares with them (a release creates it; no manual step). Its Redis used to answer
+`PONG` to anyone and its RabbitMQ still had the default `guest` user. Now `firecrawl-redis` has `--requirepass`, `firecrawl-rabbitmq` has the user `firecrawl` (no `guest`), the
 Firecrawl API connects with both, and the production compose files require the passwords (`FIRECRAWL_REDIS_PASSWORD`,
 `FIRECRAWL_RABBITMQ_PASSWORD`, `${VAR:?…}`). None of the three stores publishes a port.
 

@@ -535,5 +535,12 @@ links, Grok clips and Veo clips all go through `downloadProviderMedia`
 the connection is made to a checked one, no redirect is followed, and a body over 256 MB is stopped. dall-e and Grok
 links are public only. A Veo link may be private only when it is on the host of the connector's own base URL (an
 administrator's private proxy); a link to any other host of the deployment is refused by address. A failed download
-keeps the `response.status` shape the failure classifiers read, and a timeout reads as `ECONNABORTED`. The calls to a
-connector's own base (generate, edit, poll) are unchanged and check text only (TD-047).
+keeps the `response.status` shape the failure classifiers read, and a timeout reads as `ECONNABORTED`.
+
+**Calls to a connector's own base are pinned too (2026-12-11, ADR-245 amendment).** `httpGet` and `httpPost` in
+`common/utilities/http-client.utility.ts` (image generate and edit, video start and poll, speech, music) check the URL
+text and then spread `pinnedAxiosConfig`: a host no `*_URL` variable names is resolved once and the socket goes to a
+checked address. Private is allowed (an administrator's own proxy), cloud metadata never, no redirect, no environment
+proxy. axios error shapes are unchanged. Never use these two for a link taken from a provider's answer. Tests replace
+`connectorResolution` (`common/constants/outbound.constants.ts`);
+`common/utilities/__tests__/http-client-pinned.utility.spec.ts` runs real sockets.

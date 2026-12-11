@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
+import { AUTH_STORAGE_KEY } from '../../src/constants/auth.constants';
+import { TOUR_STORAGE_KEY_PREFIX } from '../../src/constants/tour.constants';
+
 import { readAccessToken } from './helpers/web-session';
 
 /**
@@ -48,6 +51,23 @@ async function login(page: Page): Promise<void> {
   await page.locator('input#password').fill(PASSWORD);
   await page.locator('button[type="submit"]').first().click();
   await page.waitForURL(/\/(dashboard|chat)/, { timeout: 45_000 });
+  await switchToursOff(page);
+}
+
+/** The tour offer appears after a delay and covers the + button on a 360px screen. */
+async function switchToursOff(page: Page): Promise<void> {
+  await page.evaluate(
+    ({ authKey, tourPrefix }) => {
+      const stored = JSON.parse(window.localStorage.getItem(authKey) ?? '{}') as {
+        state?: { user?: { id?: string } };
+      };
+      window.localStorage.setItem(
+        `${tourPrefix}:${stored.state?.user?.id ?? ''}`,
+        JSON.stringify({ completed: {}, dismissedOffers: {}, offersDisabled: true }),
+      );
+    },
+    { authKey: AUTH_STORAGE_KEY, tourPrefix: TOUR_STORAGE_KEY_PREFIX },
+  );
 }
 
 async function ensureOnePack(page: Page): Promise<void> {

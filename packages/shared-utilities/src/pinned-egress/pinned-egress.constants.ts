@@ -1,6 +1,9 @@
 /** A name that does not answer in this long is treated as unresolvable. */
 export const PINNED_DNS_TIMEOUT_MS = 5_000;
 
+/** Node's own code for an unresolvable name, for callers that classify transport errors. */
+export const PINNED_UNRESOLVED_SOCKET_CODE = 'ENOTFOUND';
+
 export const PINNED_MAX_REDIRECTS = 5;
 
 export const PINNED_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
