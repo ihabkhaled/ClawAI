@@ -85,6 +85,13 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     chatHint:
       'Ein neuer Chat merkt sich diese Quellen 24 Stunden lang. Schalte dort die Websuche ein: Jede Recherche-Antwort kann bis zu 3 passende nutzen und verwendet bereits gelesene Seiten erneut.',
   },
+  report: {
+    title: 'Bericht',
+    note: 'Von einer KI aus den folgenden Quellen geschrieben. Prüfen Sie Wichtiges dort nach.',
+    writing: 'Der Bericht wird geschrieben…',
+    unavailable: 'Der Bericht konnte nicht geschrieben werden. Die Quellen stehen unten.',
+    sources: 'Im Bericht verwendete Quellen',
+  },
   errors: {
     start: 'Der Auftrag konnte nicht gestartet werden. Versuche es erneut.',
     cancel: 'Der Auftrag konnte nicht abgebrochen werden. Versuche es erneut.',

@@ -97,6 +97,12 @@ export const DEEP_JOB_CALLS_PER_QUERY = 3;
 export const DEEP_JOB_PRIMARY_WEIGHT = 2;
 export const DEEP_JOB_RRF_K = 60;
 
+/** Once per job the topic also goes to the academic platforms that have an official API. */
+export const DEEP_JOB_ACADEMIC_PLATFORMS = 5;
+/** Metered requests that round makes at most (PubMed makes two). */
+export const DEEP_JOB_ACADEMIC_CALLS = 6;
+export const DEEP_JOB_ACADEMIC_WEIGHT = 1;
+
 export const DEEP_JOB_MAX_DRY_QUERIES = 20;
 export const DEEP_JOB_FAILURES_BEFORE_BACKOFF = 3;
 export const DEEP_JOB_MAX_CONSECUTIVE_FAILURES = 12;

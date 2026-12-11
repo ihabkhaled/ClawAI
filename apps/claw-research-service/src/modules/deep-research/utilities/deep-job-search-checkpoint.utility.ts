@@ -43,6 +43,7 @@ export function checkpointAfterSearch(
       queriesUsed: -unsent.length,
       failedQueries: phase.failed,
       searchCalls: totals.searchCalls,
+      platformCalls: totals.platformCalls,
       costMicroUsd: totals.costMicroUsd,
       activeMs: Date.now() - context.startedAt,
     },

@@ -76,7 +76,15 @@ export { HighlightAspect } from './highlight-aspect.enum';
 export { HighlightBoundaryQuality } from './highlight-boundary-quality.enum';
 export { HighlightCategory } from './highlight-category.enum';
 export { HighlightCategoryPack } from './highlight-category-pack.enum';
+export {
+  HIGHLIGHT_CLIP_EDIT_MAX_MS,
+  HIGHLIGHT_CLIP_EDIT_MIN_MS,
+  HIGHLIGHT_CLIP_EDITS_PER_CLIP,
+} from './highlight-clip-edit.constants';
+export { HighlightClipEditStatus } from './highlight-clip-edit-status.enum';
+export { HighlightClipFraming } from './highlight-clip-framing.enum';
 export { HighlightClipStatus } from './highlight-clip-status.enum';
+export { HighlightRefundStatus } from './highlight-refund-status.enum';
 export { HighlightErrorCode } from './highlight-error-code.enum';
 export { HighlightEventType } from './highlight-event-type.enum';
 export { HighlightJobStatus } from './highlight-job-status.enum';

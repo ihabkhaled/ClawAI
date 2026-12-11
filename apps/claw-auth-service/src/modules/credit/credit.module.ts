@@ -22,6 +22,7 @@ import { CreditWalletRepository } from './repositories/credit-wallet.repository'
 import { CreditBillingModeService } from './services/credit-billing-mode.service';
 import { CreditAccountService } from './services/credit-account.service';
 import { CreditDebitLookupService } from './services/credit-debit-lookup.service';
+import { CreditJobRefundService } from './services/credit-job-refund.service';
 import { CreditEventService } from './services/credit-event.service';
 import { CreditFreeAllowanceService } from './services/credit-free-allowance.service';
 import { PlanCallLimitService } from './services/plan-call-limit.service';
@@ -68,6 +69,7 @@ import { ThreadJobBudgetCreditLinkService } from './services/thread-job-budget-c
     CreditAccountService,
     CreditPackageService,
     CreditDebitLookupService,
+    CreditJobRefundService,
     CreditEventService,
     CreditSweeperService,
     CreditTopupInboxService,

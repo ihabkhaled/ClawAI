@@ -83,6 +83,13 @@ export const deepResearchEn: DeepResearchLocaleTranslation = {
     chatHint:
       'A new chat remembers these sources for 24 hours. Turn web research on there: each research turn can use up to 3 that match your question, and reuses pages already read.',
   },
+  report: {
+    title: 'Report',
+    note: 'Written by AI from the sources below. Check anything important against them.',
+    writing: 'Writing the report…',
+    unavailable: 'The report could not be written. The sources are below.',
+    sources: 'Sources used in the report',
+  },
   errors: {
     start: 'Could not start the job. Try again.',
     cancel: 'Could not cancel the job. Try again.',

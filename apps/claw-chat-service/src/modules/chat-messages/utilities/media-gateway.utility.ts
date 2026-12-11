@@ -21,6 +21,7 @@ import type {
   MediaStartRequest,
   MediaStatus,
 } from '../types/media-tools.types';
+import { mayStartTurnGeneration } from './turn-charge.utility';
 
 const logger = new Logger('MediaGateway');
 
@@ -98,6 +99,11 @@ export async function startMedia(
   request: MediaStartRequest,
   signal?: AbortSignal,
 ): Promise<MediaStartOutcome> {
+  // The media service bills each start, so a turn run again after a restart starts none (ADR-286).
+  if (!(await mayStartTurnGeneration())) {
+    logger.warn(`startMedia: kind=${request.kind} already started before a restart`);
+    return { ok: false, reason: 'REJECTED', status: Number(HttpStatus.CONFLICT) };
+  }
   try {
     const response = await httpRequest<unknown>({
       url: `${baseUrl(request.kind)}${MEDIA_GENERATE_SEGMENT}`,

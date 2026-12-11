@@ -84,6 +84,8 @@ import { JudgeRefereeManager } from './managers/judge-referee.manager';
 import { VerifierManager } from './managers/verifier.manager';
 import { PipelineManager } from './managers/pipeline.manager';
 import { InterruptedRunManager } from './managers/interrupted-run.manager';
+import { BackgroundRunRepository } from './repositories/background-run.repository';
+import { TurnChargeRepository } from './repositories/turn-charge.repository';
 import { CostEnsembleManager } from './managers/cost-ensemble.manager';
 import { RolePackManager } from './managers/role-pack.manager';
 import { SearchFirstManager } from './managers/search-first.manager';
@@ -227,6 +229,8 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     VerifierManager,
     PipelineManager,
     InterruptedRunManager,
+    BackgroundRunRepository,
+    TurnChargeRepository,
     CostEnsembleManager,
     RolePackManager,
     SearchFirstManager,

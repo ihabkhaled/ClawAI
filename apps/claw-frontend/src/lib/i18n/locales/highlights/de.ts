@@ -36,6 +36,8 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     searchEmptyDescription:
       'Versuche einen anderen Titel, eine andere Plattform oder einen anderen Status.',
     pageNumber: 'Seite {page}',
+    refunded: '{amount} auf dein Guthaben zurückgebucht',
+    refundPending: 'Erstattung ist unterwegs',
   },
   gate: {
     featureOff:
@@ -332,7 +334,16 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     TALK: 'Gespräche und Podcasts',
     PERFORMANCE: 'Auftritte',
   },
-  aspects: { PORTRAIT: 'Hochformat 9:16', LANDSCAPE: 'Querformat 16:9', BOTH: 'Beide Formate' },
+  aspects: {
+    PORTRAIT: 'Hochformat 9:16',
+    LANDSCAPE: 'Querformat 16:9',
+    BOTH: 'Beide Formate',
+    SQUARE: 'Quadratisch 1:1',
+  },
+  framings: {
+    FILL: 'Bild ausfüllen und der Handlung folgen',
+    FIT: 'Ganzes Bild zeigen',
+  },
   visibility: { PRIVATE: 'Privat', UNLISTED: 'Nicht gelistet', PUBLIC: 'Öffentlich' },
   stages: {
     PREFLIGHT: 'Video wird geprüft',
@@ -441,6 +452,10 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     walletCovered: 'ClawAI bezahlt dieses Video. Von deinem Guthaben wird nichts abgebucht.',
     walletNothing: 'Von deinem Guthaben wurde nichts abgebucht.',
     walletUnknown: 'Die Abbuchung kann gerade nicht abgerufen werden.',
+    walletRefunded:
+      'Dieser Auftrag hat keine Clips erzeugt, deshalb wurden {amount} auf dein Guthaben zurückgebucht.',
+    walletRefundPending:
+      'Dieser Auftrag hat keine Clips erzeugt. Der abgebuchte Betrag wird zurückerstattet.',
     approvedCap: 'Dein freigegebenes Maximum: {cap}',
   },
   clips: {
@@ -494,6 +509,28 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     framesDisputed: 'Bildprüfung widersprach',
     framesUnchecked: 'Bilder nicht von deinen Modellen geprüft',
     proposedBy: 'Von {count} von {total} Juroren vorgeschlagen',
+  },
+  recut: {
+    open: 'Zuschneiden oder Format ändern',
+    title: 'Diesen Clip neu schneiden',
+    description:
+      'Wähle neuen Anfang, neues Ende und Format. Das ist kostenlos. Die neue Version ersetzt die mit demselben Format.',
+    start: 'Anfang',
+    end: 'Ende',
+    timeHint: 'Zeiten im Ausgangsvideo, etwa 1:23 oder 1:02:03.5.',
+    shape: 'Format',
+    framing: 'Bildausschnitt',
+    captions: 'Untertitel fest ins Video einbrennen',
+    captionsHint: 'Übersetzte Untertitel decken keine Teile ab, die im ersten Schnitt fehlten.',
+    submit: 'Neu schneiden',
+    running: 'Dein neuer Schnitt wird erstellt…',
+    failed: 'Der neue Schnitt konnte nicht erstellt werden. {reason}',
+    error: 'Der neue Schnitt konnte nicht angefordert werden.',
+    timeInvalid: 'Gib beide Zeiten wie 1:23 oder 83 ein.',
+    tooShort: 'Ein Clip muss mindestens {seconds} Sekunden lang sein.',
+    tooLong: 'Ein Clip darf höchstens {seconds} Sekunden lang sein.',
+    pastEnd: 'Das Ausgangsvideo endet bei {time}.',
+    noOverlap: 'Der neue Schnitt muss einen Teil des ursprünglichen Clips enthalten.',
   },
   publication: {
     upload: 'Zu YouTube hochladen',
@@ -738,6 +775,10 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     clipChanged:
       'Dieser Clip wurde zwischenzeitlich geändert. Er wurde neu geladen; bearbeite ihn erneut.',
     clipTextInvalid: 'Titel, Beschreibung oder Tags sind ungültig.',
+    clipRangeInvalid: 'Diese Anfangs- und Endzeit sind nicht möglich.',
+    clipEditRunning:
+      'Ein neuer Schnitt wird noch erstellt. Warte, bis er fertig ist, und versuche es dann erneut.',
+    clipEditLimit: 'Für diesen Clip ist die Höchstzahl neuer Schnitte erreicht.',
     mediaLinkExpired: 'Der Medienlink ist abgelaufen. Versuche es erneut.',
     rightsRequired: 'Bestätige vor dem Hochladen deine Rechte am Video.',
     youtubeUnavailable: 'Der YouTube-Upload ist derzeit nicht verfügbar.',

@@ -1,0 +1,189 @@
+import { randomUUID } from 'node:crypto';
+
+import type { WatchdogEvent } from '../shared/event-bus';
+import { logger } from '../shared/logger';
+import { AttackConfidence } from './attack-confidence';
+import { isInRanges, isNonPublicAddress, type AddressRange } from './protected-addresses';
+import {
+  ADMIN_PROTECTION_MS,
+  BLOCK_DURATION_MS,
+  HOUR_MS,
+  MAX_ACTIVE_BLOCKS,
+  MAX_BLOCKS_PER_HOUR,
+  MAX_PENDING_CANDIDATES,
+  SETTLE_DELAY_MS,
+  SKIP_RECORD_REPEAT_MS,
+  UNBLOCK_COOLDOWN_MS,
+} from './response.constants';
+import type {
+  AdminAddressStore,
+  BlockCandidate,
+  BlockRecord,
+  BlockStore,
+  ResponseSettingsStore,
+  SkipReason,
+} from './response.types';
+
+export interface BlockServiceDeps {
+  accessLogPaths: readonly string[];
+  store: BlockStore;
+  settings: ResponseSettingsStore;
+  admins: AdminAddressStore;
+  /** False while the admin addresses are not known yet: then nothing is blocked. */
+  adminsKnown: () => boolean;
+  crawlerRanges: () => Promise<AddressRange[] | null>;
+  ownAddresses: () => Promise<Set<string>>;
+  publish: (active: readonly BlockRecord[], now: Date) => Promise<void>;
+  now?: () => number;
+}
+
+/**
+ * Turns confirmed attacks into 24-hour blocks (ADR-282). It only ever decides and records; the host
+ * helper touches the firewall. Every doubt (a check that cannot be made) means no block. It never
+ * signs an account out, and it never reads anything an AI model produced.
+ */
+export class BlockService {
+  private readonly confidence: AttackConfidence;
+  private readonly pending = new Map<string, BlockCandidate>();
+  private queue: Promise<unknown> = Promise.resolve();
+  private publishFailed = false;
+
+  constructor(private readonly deps: BlockServiceDeps) {
+    this.confidence = new AttackConfidence(deps.accessLogPaths);
+  }
+
+  /** Event-bus listener: only remembers, so a watcher is never held up. */
+  observe(event: WatchdogEvent): void {
+    const candidate = this.confidence.observe(event, this.now());
+    if (candidate === null || this.pending.has(candidate.address)) return;
+    if (this.pending.size >= MAX_PENDING_CANDIDATES) {
+      logger.warn('auto-block: too many addresses waiting; this one is not queued');
+      return;
+    }
+    this.pending.set(candidate.address, candidate);
+  }
+
+  /** True while the last attempt to hand the list to the host helper failed. */
+  isPublishFailing(): boolean {
+    return this.publishFailed;
+  }
+
+  /** Expires old blocks, decides the waiting candidates and hands the list to the host helper. */
+  tick(): Promise<void> {
+    return this.exclusively(async () => {
+      const now = this.now();
+      await this.deps.store.expireDue(new Date(now));
+      for (const candidate of this.pending.values()) {
+        if (now - candidate.queuedAtMs < SETTLE_DELAY_MS) continue;
+        this.pending.delete(candidate.address);
+        await this.decide(candidate);
+      }
+      await this.publish();
+    });
+  }
+
+  /** Lifts an active block. Null when there is no such active block. */
+  unblock(id: string, userId: string): Promise<BlockRecord | null> {
+    return this.exclusively(async () => {
+      const lifted = await this.deps.store.lift(id, userId, new Date(this.now()));
+      if (lifted !== null) {
+        logger.info({ blockId: id, userId }, 'auto-block: unblocked by an admin');
+        await this.publish();
+      }
+      return lifted;
+    });
+  }
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  /** One change at a time, so two ticks can never pass the same cap together. */
+  private exclusively<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(work);
+    this.queue = result.catch(() => null);
+    return result;
+  }
+
+  private async publish(): Promise<void> {
+    try {
+      await this.deps.publish(await this.deps.store.listActive(), new Date(this.now()));
+      this.publishFailed = false;
+    } catch (error) {
+      if (!this.publishFailed) {
+        logger.error({ error: String(error) }, 'auto-block: the block list could not be written');
+      }
+      this.publishFailed = true;
+    }
+  }
+
+  private async decide(candidate: BlockCandidate): Promise<void> {
+    try {
+      const settings = await this.deps.settings.get();
+      if (!settings.enabled) return;
+      if ((await this.deps.store.findActiveByAddress(candidate.address)) !== null) return;
+      const refusal = await this.refusalFor(candidate);
+      if (refusal === null) await this.block(candidate);
+      else await this.recordSkip(candidate, refusal);
+    } catch (error) {
+      logger.warn({ error: String(error) }, 'auto-block: could not decide; nothing was blocked');
+    }
+  }
+
+  /** Why this address must not be blocked, or null when it may be. */
+  private async refusalFor(candidate: BlockCandidate): Promise<SkipReason | null> {
+    const { address } = candidate;
+    if (isNonPublicAddress(address)) return 'protected-network';
+    if ((await this.deps.ownAddresses()).has(address)) return 'own-address';
+    const crawlers = await this.deps.crawlerRanges();
+    if (crawlers === null) return 'crawler-ranges-unavailable';
+    if (isInRanges(address, crawlers)) return 'search-crawler';
+    const now = this.now();
+    if (candidate.hadAdminAccess) return 'recent-admin';
+    if (!this.deps.adminsKnown()) return 'admin-check-unavailable';
+    if (await this.deps.admins.seenSince(address, new Date(now - ADMIN_PROTECTION_MS))) {
+      return 'recent-admin';
+    }
+    if (await this.deps.store.wasLiftedSince(address, new Date(now - UNBLOCK_COOLDOWN_MS))) {
+      return 'unblocked-by-admin';
+    }
+    if ((await this.deps.store.countActive()) >= MAX_ACTIVE_BLOCKS) return 'active-cap';
+    const lastHour = await this.deps.store.countBlockedSince(new Date(now - HOUR_MS));
+    return lastHour >= MAX_BLOCKS_PER_HOUR ? 'hourly-cap' : null;
+  }
+
+  private async block(candidate: BlockCandidate): Promise<void> {
+    const now = this.now();
+    await this.deps.store.insert({
+      ...baseRecord(candidate, now),
+      status: 'active',
+      expiresAt: new Date(now + BLOCK_DURATION_MS),
+    });
+    logger.warn({ kind: candidate.kind }, 'auto-block: an attacking address is blocked for 24 h');
+  }
+
+  private async recordSkip(candidate: BlockCandidate, reason: SkipReason): Promise<void> {
+    const now = this.now();
+    const since = new Date(now - SKIP_RECORD_REPEAT_MS);
+    if (await this.deps.store.hasSkipSince(candidate.address, reason, since)) return;
+    await this.deps.store.insert({ ...baseRecord(candidate, now), skipReason: reason });
+    logger.info({ kind: candidate.kind, reason }, 'auto-block: confirmed attack not blocked');
+  }
+}
+
+function baseRecord(candidate: BlockCandidate, now: number): BlockRecord {
+  return {
+    id: randomUUID(),
+    address: candidate.address,
+    status: 'skipped',
+    kind: candidate.kind,
+    reason: candidate.reason,
+    eventId: candidate.eventId,
+    requests: candidate.requests,
+    createdAt: new Date(now),
+    expiresAt: null,
+    endedAt: null,
+    endedByUserId: null,
+    skipReason: null,
+  };
+}

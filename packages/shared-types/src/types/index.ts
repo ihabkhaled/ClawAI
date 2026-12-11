@@ -165,6 +165,7 @@ export type {
   PluginToolRiskLevel,
   PluginAuthKindName,
   PluginInstallErrorCode,
+  PluginOAuthStartView,
 } from './plugin-installs.type';
 export type {
   CuratedHealthStatus,
@@ -174,6 +175,7 @@ export type {
   AdminServerStatus,
   CuratedLocaleText,
   CuratedAuthInput,
+  CuratedOAuthSettings,
   CuratedToolInput,
   CuratedEntryRequest,
   CuratedToolView,
@@ -220,6 +222,7 @@ export type {
   HighlightProbeRequest,
   HighlightProbeResponse,
   HighlightPublishSettings,
+  HighlightRefundView,
   HighlightResearchNoteView,
   HighlightResumeJobRequest,
   HighlightRetryDraftResponse,
@@ -229,6 +232,8 @@ export type {
   HighlightModelEligibilityResponse,
 } from './highlight-job.type';
 export type {
+  HighlightClipEditRequest,
+  HighlightClipEditView,
   HighlightClipExplanation,
   HighlightClipListResponse,
   HighlightClipView,

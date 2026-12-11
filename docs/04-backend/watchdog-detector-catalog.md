@@ -10,6 +10,39 @@ The numbers below are the default thresholds. Most can be changed by configurati
 
 Signs of a break-in, or of a hostile action that worked.
 
+### `account-sign-in-after-failures`
+
+**A sign-in to an account worked after many failures**
+
+- Watcher: log
+- Dashboard severity: stored as confirmed-threat: critical; stored as suspicious: medium; stored as info: low.
+- What it means: An account had 10 or more failed sign-ins within 15 minutes and then one succeeded. A guessed password looks exactly like this.
+- Common false alarms: The owner who remembered the password after several tries.
+- What to check: Compare the address that succeeded with the ones that failed. Ask the owner whether it was them.
+- When to act: When the owner did not do it. Sign the account out everywhere and have the password changed.
+
+### `secret-leaked`
+
+**A key or token showed up where it should not**
+
+- Watcher: log
+- Dashboard severity: stored as confirmed-threat: critical; stored as suspicious: medium; stored as info: low.
+- What it means: Text shaped like one of our keys or tokens was found in a log file or in a public web page. The alert says which kind and where, never the value. It is critical when it is provably ours or sits in something only our own programs write; in a request line anyone can type such text, so it is only a warning.
+- Common false alarms: A visitor or a scanner sending made-up key-shaped text in a request. An example key in a published help page.
+- What to check: Open the place named in the alert on the server and see whether the key is a real one that works.
+- When to act: Always when it is marked confirmed. Replace the key, then remove the code that wrote it out.
+
+### `egress-after-attack`
+
+**A service contacted a new host right after an attack**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: critical; stored as suspicious: medium; stored as info: low.
+- What it means: A service that should not reach the internet connected to an address it never reached before, within 10 minutes of an attack request that got through to a service. A successful break-in often calls home like this.
+- Common false alarms: A new outside dependency added by a deploy while a scanner happened to be running.
+- What to check: Find out who owns the address, what the service logged at that moment, and what the attack request asked for.
+- When to act: Unless you know why the service must reach that host: cut its network access, keep its logs and replace its keys.
+
 ### `attack-served`
 
 **An attack request was answered with content**
@@ -421,6 +454,61 @@ Signs of a break-in, or of a hostile action that worked.
 
 Hostile activity with no sign that it worked.
 
+### `decoy-hit`
+
+**A decoy address was requested**
+
+- Watcher: log
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: Someone asked for a bait address, such as a fake administrator sign-in page or a fake secrets file. Nothing real is there and no page links to it, so the address was guessed by someone looking for a way in. The same address is reported once an hour.
+- Common false alarms: A person on your team testing the traps, a security scanner you ordered, or someone who followed a link a stranger sent them.
+- What to check: Look at what else that address asked for, before and after. Check whether it also tried to sign in.
+- When to act: When the same address later signs in, reaches a protected page or sends attack text that is answered. Block it.
+
+### `session-changed`
+
+**A signed-in session moved to another device or country**
+
+- Watcher: log
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: A session that was already signed in was used again from a different browser or system, or from a different country. A stolen sign-in cookie looks like this. A changed address alone is shown in the session view but raises no alert.
+- Common false alarms: A VPN being switched on, travel, or a phone browser set to ask for the desktop site.
+- What to check: Compare the old and new place and program in the session view, and ask the owner whether it was them.
+- When to act: When both the program and the address changed and the owner did not do it. End their sessions and have the password changed.
+
+### `account-sign-in-failures`
+
+**Many failed sign-ins for one account**
+
+- Watcher: log
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: One account had 10 failed sign-ins within 15 minutes, counted across all addresses. Someone may be guessing its password from many places.
+- Common false alarms: The owner forgot the password. A program of theirs retrying an old one.
+- What to check: Open the account view and see how many different addresses the failures came from.
+- When to act: When the failures come from many addresses, or the account is an administrator. Ask the owner to change the password.
+
+### `rate-limit-pressure`
+
+**One address keeps hitting rate limits**
+
+- Watcher: log
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: One address was told to slow down 300 times within 10 minutes. The limits are doing their job, but someone is pushing hard against them. A flood on the sign-in page has its own alert and is not counted here.
+- Common false alarms: A broken script or page of ours that retries without waiting. Many people behind one shared office address.
+- What to check: Open the rate-limit view and see which budget it spends: sign-up, chat, payments or general pages.
+- When to act: When it spends the sign-up or payment budget, or the site slows down for others. Block the address.
+
+### `fake-crawler-flood`
+
+**One address keeps posing as a search crawler**
+
+- Watcher: log
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: One address sent 20 requests within an hour claiming to be a search engine crawler, from an address that engine does not use. The web server refuses each of them.
+- Common false alarms: A search engine that started using a new address range before our list was refreshed.
+- What to check: See which crawler it claimed to be, and whether the list of crawler addresses was refreshed recently.
+- When to act: When the claimed engine really did add that range (refresh the list), or when the same address also attacks.
+
 ### `attack-signature`
 
 **A request carried attack text**
@@ -762,6 +850,17 @@ Hostile activity with no sign that it worked.
 - What to check: See which rules the bans came from.
 - When to act: When it continues, or sign-ins succeed from similar addresses.
 
+### `cve-probed`
+
+**A weakness we are exposed to is being probed**
+
+- Watcher: vuln
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: Requests in the logs are the kind used to exploit a published weakness, and the server runs a version that has it.
+- Common false alarms: A product that is installed but not reachable from the internet.
+- What to check: Open the posture page to see which version is running and whether any request was served.
+- When to act: Immediately. Upgrade the product or block the path.
+
 ## Weak settings
 
 A weakness in how something is set up.
@@ -985,6 +1084,50 @@ A weakness in how something is set up.
 - Common false alarms: A renewal that was caught while writing the file.
 - What to check: Open the file and check it with a certificate tool.
 - When to act: When it stays broken. The web server may fail to start. Restore or renew the certificate.
+
+### `exposure-port-open`
+
+**A port is newly open to the internet**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: The outside check connected to a port on our public address that should not be reachable from the internet.
+- Common false alarms: A port that was opened on purpose and not yet added to the expected list.
+- What to check: Look at the firewall rules and at which container publishes that port.
+- When to act: Immediately for a database, queue or Docker port. Close it first, then investigate.
+
+### `exposure-file`
+
+**A private file can be downloaded by anyone**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: The outside check asked our public site for a file such as the environment file or the git folder and received its contents.
+- Common false alarms: A page on purpose published under that name whose text looks like the file.
+- What to check: Request the same path yourself and look at what comes back.
+- When to act: Immediately. Block the path and change every secret the file held.
+
+### `exposure-header`
+
+**A security header is missing from the site**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: The front page of the public site no longer sends one of the headers that tells browsers to protect visitors.
+- Common false alarms: A maintenance page served during a deployment.
+- What to check: Look at the latest change to the web server or website configuration.
+- When to act: When it stays missing after the next check.
+
+### `exposure-tls`
+
+**The secure connection setup is weak or broken**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: The public site still accepts an old TLS version, or presents a certificate that a browser would refuse.
+- Common false alarms: A certificate renewal in progress at the moment of the check.
+- What to check: Check the certificate dates and the allowed protocol versions in the web server.
+- When to act: When the certificate is refused: visitors cannot use the site.
 
 ## Operational problems
 
@@ -1265,6 +1408,17 @@ The system or its monitoring is unwell. No attacker is implied.
 - What to check: The alert names the watchers. Read the watchdog logs and restart it if needed.
 - When to act: When a restart does not help, or other alerts suggest someone is on the server.
 
+### `exposure-unreachable`
+
+**The public site did not answer from outside**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: The outside check could not connect to the web port of our public address.
+- Common false alarms: A short network problem, or a deployment restarting the web server.
+- What to check: Open the site from another network.
+- When to act: When the site is really down.
+
 ## Activity
 
 Recorded for information.
@@ -1334,3 +1488,25 @@ Recorded for information.
 - Common false alarms: Updates that the automatic installer will apply within a day.
 - What to check: See how many are waiting and whether automatic updates are working.
 - When to act: When they stay uninstalled for more than a few days.
+
+### `exposure-fixed`
+
+**An exposure problem is gone**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: Something the outside check reported earlier is no longer there.
+- Common false alarms: A problem that comes and goes will report again.
+- What to check: Nothing, unless you did not expect it to be fixed.
+- When to act: Not needed.
+
+### `deployment`
+
+**A new version was deployed**
+
+- Watcher: container
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: Marks on the timeline when a release went live, so a change in behaviour can be matched to it.
+- Common false alarms: None. It records what the deployment script wrote.
+- What to check: Compare the alerts before and after it.
+- When to act: When nobody on the team started it.

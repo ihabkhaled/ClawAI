@@ -195,6 +195,7 @@ http, `client_max_body_size 16k`, the shared per-address budgets. The routed pat
 - `suppressions`, `suppressions/<id>/revoke`, `false-positives`
 - `heartbeats`, `heartbeats/history`, `events`, `insights`, `actions`, `actions/search`, `export`
 - `dashboard`, `addresses/<ip>`
+- `signals` ([ADR-283](../13-adr/adr-283-watchdog-sets-traps-and-watches-sign-ins-secrets-bots-and-outbound-traffic.md))
 
 The service checks the admin JWT and the live session itself and answers 401/403 to anyone else. A new endpoint is not
 reachable until it is added to the regex in both files. `tools/__tests__/watchdog-admin-route-only.test.mjs` guards this
@@ -212,6 +213,21 @@ polls it (an external heartbeat watcher hits it over its own exposed port on a n
 one is ever opened for that single purpose — never through this nginx, never under `/api/v1/*`). Do not add a
 `location` for it here. A reviewer who sees a PR adding a `security-watchdog` route to this file should treat
 that as a bug, not a feature.
+
+---
+
+## Decoy traps (ADR-283)
+
+Both configs answer a few addresses nothing real links to, so the watchdog can treat a request for one as hostile:
+
+| Path                                                                                        | Answer                                                      |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `/administrator/login`, `/admin-console/login`, `/clawai-admin/login`                       | 200, static form with unnamed inputs, `noindex`, `no-store` |
+| `/backup/env.txt`, `/config/secrets.env`, `/internal/credentials.txt`, `/clawai-backup.env` | 403                                                         |
+
+Nothing behind them is real. Never add one to `robots.txt`, a sitemap or a link. The same list is in
+`apps/claw-security-watchdog/src/signals/decoy/decoy-paths.constants.ts`; change both
+([ADR-283](../13-adr/adr-283-watchdog-sets-traps-and-watches-sign-ins-secrets-bots-and-outbound-traffic.md)).
 
 ---
 

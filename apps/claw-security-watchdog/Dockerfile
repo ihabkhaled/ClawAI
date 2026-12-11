@@ -66,9 +66,11 @@ COPY --from=prod-deps /app/apps/claw-security-watchdog/node_modules ./dist/node_
 COPY --from=builder /app/apps/claw-security-watchdog/package.json ./package.json
 COPY --from=prod-deps /app/packages /app/packages
 COPY --from=builder /app/packages /app/packages
+# The exploit watch reads which package versions this build ships (the image has no npm). ADR-284.
+COPY --from=manifests /app/package-lock.json ./inventory/package-lock.json
 # The retention archive volume copies this owner while it is empty. Root-owned, no archive can be
 # written and retention never deletes anything.
-RUN mkdir -p /var/lib/watchdog/archive && chown 1001:1001 /var/lib/watchdog/archive
+RUN mkdir -p /var/lib/watchdog/archive /block-outbox && chown 1001:1001 /var/lib/watchdog/archive /block-outbox
 USER watchdog
 
 # This container talks to its OWN MongoDB only — a dedicated `mongo-security-watchdog` service on

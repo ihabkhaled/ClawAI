@@ -156,6 +156,17 @@ Code: `watchdog-saved-filters.tsx`, `use-watchdog-saved-filters`, `watchdog-save
 The service defangs evidence; the page still renders it only as a text node inside `<pre dir="ltr">` and cuts it to
 4000 characters with a visible note. No `dangerouslySetInnerHTML`, no links made from evidence.
 
+## Blocks and AI analysis (ADR-282)
+
+- `/admin/security/watchdog/blocks`: the auto-block switch, warnings when the server cannot apply blocks, blocks active
+  now (Unblock asks first) and the history, including confirmed attacks that were not blocked and why.
+- `/admin/security/watchdog/ai`: the AI switch, provider, model, daily spend limit and recent analyses. A limit smaller than one analysis disables Save and
+  names the smallest amount that works.
+- An expanded alert shows "AI analysis" with an Analyse button while AI is on.
+- Code: `use-watchdog-blocks-page.ts`, `use-watchdog-ai-page.ts`, `use-watchdog-alert-ai.ts`,
+  `security-watchdog-response.repository.ts`; strings in `watchdog-response-translations.ts` and
+  `watchdog-ai-translations.ts`.
+
 ## Known limits
 
 - Insights and dashboard charts are plain CSS (no chart library exists in the app, none was added).

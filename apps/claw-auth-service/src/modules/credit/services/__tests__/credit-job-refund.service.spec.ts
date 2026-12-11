@@ -1,0 +1,117 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { CreditLedgerKind } from '../../../../generated/prisma';
+import type { CreditLedgerRepository } from '../../repositories/credit-ledger.repository';
+import type { CreditHoldRefund, CreditRefundableRow } from '../../types/credit-job-refund.types';
+import { CreditJobRefundService } from '../credit-job-refund.service';
+import type { CreditWalletService } from '../credit-wallet.service';
+
+const INPUT = {
+  userId: 'user-1',
+  since: new Date('2026-12-01T00:00:00Z'),
+  requestIds: ['hl:job:analysis:0-600', 'hlm:job:pick', 'hlm:job:pick:repair'],
+};
+
+let rows: CreditRefundableRow[];
+let holds: Array<{ requestId: string; reservationId: string }>;
+const applyJobRefunds = vi.fn(async (params: { refunds: readonly CreditHoldRefund[] }) => {
+  for (const refund of params.refunds) {
+    rows.push({
+      reservationId: refund.reservationId,
+      kind: CreditLedgerKind.PROVIDER_FAILURE_REFUND,
+      grantDeltaMicroUsd: refund.split.grantMicroUsd,
+      purchasedDeltaMicroUsd: refund.split.purchasedMicroUsd,
+      sourceEventId: refund.sourceEventId,
+    });
+  }
+});
+
+const service = new CreditJobRefundService(
+  {
+    findHoldsByRequestIds: async () => holds,
+    findRowsByReservationIds: async () => [...rows],
+  } as unknown as CreditLedgerRepository,
+  { ensure: async () => ({ id: 'wallet-1' }), applyJobRefunds } as unknown as CreditWalletService,
+);
+
+function row(
+  reservationId: string,
+  kind: CreditLedgerKind,
+  grant = 0n,
+  purchased = 0n,
+): CreditRefundableRow {
+  return {
+    reservationId,
+    kind,
+    grantDeltaMicroUsd: grant,
+    purchasedDeltaMicroUsd: purchased,
+    sourceEventId: null,
+  };
+}
+
+const settled = (id: string, grant: bigint, purchased: bigint): CreditRefundableRow[] => [
+  row(id, CreditLedgerKind.RESERVATION),
+  row(id, CreditLedgerKind.RESERVATION_RELEASE),
+  row(id, CreditLedgerKind.CONSUMPTION, -grant, -purchased),
+];
+
+beforeEach(() => {
+  applyJobRefunds.mockClear();
+  holds = [
+    { requestId: 'hl:job:analysis:0-600', reservationId: 'r1' },
+    { requestId: 'hlm:job:pick', reservationId: 'r2' },
+  ];
+  rows = [...settled('r1', 100n, 20n), ...settled('r2', 0n, 7n)];
+});
+
+describe('CreditJobRefundService', () => {
+  it('returns every debit to the bucket it came from', async () => {
+    await expect(service.refund(INPUT)).resolves.toEqual({ pending: false, refundedMicroUsd: 127 });
+
+    expect(applyJobRefunds).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refunds: [
+          {
+            reservationId: 'r1',
+            sourceEventId: 'job-refund:r1',
+            split: { grantMicroUsd: 100n, purchasedMicroUsd: 20n },
+          },
+          {
+            reservationId: 'r2',
+            sourceEventId: 'job-refund:r2',
+            split: { grantMicroUsd: 0n, purchasedMicroUsd: 7n },
+          },
+        ],
+      }),
+    );
+  });
+
+  it('moves nothing the second time and reports the same total', async () => {
+    await service.refund(INPUT);
+
+    await expect(service.refund(INPUT)).resolves.toEqual({ pending: false, refundedMicroUsd: 127 });
+    expect(applyJobRefunds).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits while any hold is still open', async () => {
+    holds.push({ requestId: 'hlm:job:pick:repair', reservationId: 'r3' });
+    rows.push(row('r3', CreditLedgerKind.RESERVATION));
+
+    await expect(service.refund(INPUT)).resolves.toEqual({ pending: true, refundedMicroUsd: 0 });
+    expect(applyJobRefunds).not.toHaveBeenCalled();
+  });
+
+  it('refunds nothing for released holds and unknown request ids', async () => {
+    rows = [
+      row('r1', CreditLedgerKind.RESERVATION),
+      row('r1', CreditLedgerKind.RESERVATION_RELEASE),
+      row('r2', CreditLedgerKind.RESERVATION),
+      row('r2', CreditLedgerKind.RESERVATION_RELEASE),
+    ];
+    await expect(service.refund(INPUT)).resolves.toEqual({ pending: false, refundedMicroUsd: 0 });
+
+    holds = [];
+    await expect(service.refund(INPUT)).resolves.toEqual({ pending: false, refundedMicroUsd: 0 });
+    expect(applyJobRefunds).not.toHaveBeenCalled();
+  });
+});

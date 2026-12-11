@@ -8,6 +8,7 @@ import {
 import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
 import { NO_UNIT_COSTS } from '../../governance/constants/research-governance.constants';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
+import { DeepJobAcademicManager } from '../managers/deep-job-academic.manager';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
 import { DeepJobPagesManager } from '../managers/deep-job-pages.manager';
 import { DeepJobSearchManager } from '../managers/deep-job-search.manager';
@@ -56,10 +57,12 @@ export const makeJob = (overrides: Partial<ResearchJob> = {}): ResearchJob => {
     failedQueries: 0,
     slices: 0,
     searchCalls: 0,
+    platformCalls: 0,
     pageFetches: 0,
     costMicroUsd: 0n,
     activeMs: 0,
     planState: initialPlanState({ topic, questions }),
+    report: null,
     cancelRequested: false,
     leaseToken: null,
     leaseUntil: null,
@@ -332,12 +335,16 @@ export type DeepHarness = {
   finalizer: DeepJobFinalizeManager;
   executeExpansion: Mock;
   fetchPage: Mock;
+  runApiPlatforms: Mock;
   persist: Mock;
+  writeReport: Mock;
+  notify: Mock;
   state: {
     settings: DeepJobSettings;
     plans: DeepJobPlan[];
     facts: DeepJobUserFacts;
     prices: UnitCosts;
+    platforms: Array<Record<string, unknown>>;
   };
 };
 
@@ -348,6 +355,9 @@ export function makeHarness(): DeepHarness {
     plans: [{ ...PLAN }],
     facts: { ...FACTS },
     prices: { ...NO_UNIT_COSTS },
+    platforms: [{ accessMethod: 'SITE_SEARCH', domains: ['news.example'] }] as Array<
+      Record<string, unknown>
+    >,
   };
   const settings = {
     current: async () => ({ settings: state.settings, plans: state.plans }),
@@ -370,23 +380,46 @@ export function makeHarness(): DeepHarness {
     return { content: `Full text of ${url}. Recycling reached 85 percent.`, title: null };
   });
   const persist = vi.fn();
+  const writeReport = vi.fn();
+  const notify = vi.fn();
+  const runApiPlatforms = vi.fn(
+    async (userId: string, platforms: ReadonlyArray<{ slug: string; name: string }>) => {
+      spend.record(userId, ResearchSpendKind.PLATFORM, platforms.length);
+      return platforms.map(({ slug, name }) => ({
+        slug,
+        name,
+        ok: true,
+        results: [
+          {
+            url: `https://${slug}.example/paper`,
+            title: `Paper from ${name}`,
+            snippet: 'Abstract',
+            score: 1,
+            providerKind: `PLATFORM:${slug}`,
+            publishedAt: null,
+          },
+        ],
+      }));
+    },
+  );
   const finalizer = new DeepJobFinalizeManager(
     store as never,
     store as never,
     { persistInBackground: persist } as never,
+    { writeInBackground: writeReport } as never,
+    { notifyInBackground: notify } as never,
   );
   const pacer = { wait: vi.fn(async () => {}), penalize: vi.fn() };
   const slices = new DeepJobSliceManager(
     store as never,
     store as never,
-    {
-      findEnabled: async () => [{ accessMethod: 'SITE_SEARCH', domains: ['news.example'] }],
-    } as never,
+    { findEnabled: async () => state.platforms } as never,
     settings as never,
     { of: async () => state.facts } as never,
     new DeepJobSearchManager({ executeExpansion } as never, store as never, pacer as never),
     new DeepJobPagesManager({ fetchPage } as never, store as never, store as never, spend),
     spend,
+    new DeepJobAcademicManager({ runApiPlatforms } as never),
   );
   const worker = new DeepJobWorkerManager(
     store as never,
@@ -395,5 +428,17 @@ export function makeHarness(): DeepHarness {
     slices,
     finalizer,
   );
-  return { store, worker, slices, finalizer, executeExpansion, fetchPage, persist, state };
+  return {
+    store,
+    worker,
+    slices,
+    finalizer,
+    executeExpansion,
+    fetchPage,
+    runApiPlatforms,
+    persist,
+    writeReport,
+    notify,
+    state,
+  };
 }

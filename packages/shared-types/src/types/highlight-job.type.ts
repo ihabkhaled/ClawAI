@@ -3,6 +3,7 @@ import type { HighlightCategory } from '../enums/highlight-category.enum';
 import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
 import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
 import type { HighlightPauseReason } from '../enums/highlight-pause-reason.enum';
+import type { HighlightRefundStatus } from '../enums/highlight-refund-status.enum';
 import type { HighlightSourceKind } from '../enums/highlight-source-kind.enum';
 import type { HighlightStage } from '../enums/highlight-stage.enum';
 import type { HighlightStageStatus } from '../enums/highlight-stage-status.enum';
@@ -224,6 +225,17 @@ export type HighlightJobSummary = {
    * deleted, so `GET /highlights/jobs/:id/retry-draft` can restore its choices.
    */
   retryable: boolean;
+  /**
+   * ADR-280: a job that delivered no clip is refunded in full, automatically and once. Null for a
+   * job that is owed nothing back. Absent from an older server.
+   */
+  refund?: HighlightRefundView | null;
+};
+
+export type HighlightRefundView = {
+  status: HighlightRefundStatus;
+  /** What went back to the wallet. Null while PENDING; 0 when the job had taken nothing. */
+  amountMicroUsd: number | null;
 };
 
 export type HighlightJobDetail = HighlightJobSummary & {

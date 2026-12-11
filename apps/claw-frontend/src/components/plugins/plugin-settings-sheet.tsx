@@ -1,4 +1,5 @@
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -10,11 +11,14 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertVariant } from '@/enums/alert-variant.enum';
 import { PluginAuthKind } from '@/enums/plugin-auth-kind.enum';
+import { PluginOAuthTargetKind } from '@/enums/plugin-oauth-target-kind.enum';
 import { usePluginSettingsSheet } from '@/hooks/plugins/use-plugin-settings-sheet';
 import type { PluginSettingsSheetProps } from '@/types/plugin-installs.types';
+import { needsInstallSignIn } from '@/utilities/plugin-installs.utility';
 
 import { PluginConsentList } from './plugin-consent-list';
 import { PluginCredentialSection } from './plugin-credential-section';
+import { PluginOAuthSignInButton } from './plugin-oauth-sign-in-button';
 import { PluginSettingsForm } from './plugin-settings-form';
 
 /** Settings, key and consent for one install, in a side sheet that scrolls its own body. */
@@ -65,6 +69,23 @@ export function PluginSettingsSheet({
             <section className="space-y-3">
               <h3 className="text-sm font-semibold">{t('pluginsInstall.sheet.credentialTitle')}</h3>
               <PluginCredentialSection install={install} sheet={sheet} />
+            </section>
+          ) : null}
+
+          {install.authKind === PluginAuthKind.OAuth2Pkce ? (
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold">{t('pluginsOAuth.sheetTitle')}</h3>
+              <p className="text-muted-foreground text-sm">{t('pluginsOAuth.sheetHelp')}</p>
+              {install.credential.hasCredential ? (
+                <Badge variant="success">{t('pluginsOAuth.signedIn')}</Badge>
+              ) : null}
+              {needsInstallSignIn(install) ? (
+                <PluginOAuthSignInButton
+                  target={{ kind: PluginOAuthTargetKind.Install, id: install.id }}
+                  name={install.name}
+                  t={t}
+                />
+              ) : null}
             </section>
           ) : null}
 

@@ -37,6 +37,8 @@ export type HighlightMediaAsset = {
   kind: HighlightAssetKind;
   relativePath: string;
   bytes: bigint;
+  sha256: string;
+  createdAt: Date;
 };
 
 export type HighlightResolvedRange =
@@ -59,6 +61,17 @@ export type HighlightMediaFile = {
   range: { start: number; end: number } | null;
   contentType: string;
   contentDisposition: string;
+} & HighlightMediaValidators;
+
+/** What tells an interrupted download that the file it continues is still the same one. */
+export type HighlightMediaValidators = {
+  etag: string;
+  lastModified: string;
+};
+
+export type HighlightMediaRangeHeaders = {
+  range: string | undefined;
+  ifRange: string | undefined;
 };
 
 /** What the file route sends; a null stream is a range past the end (416). */

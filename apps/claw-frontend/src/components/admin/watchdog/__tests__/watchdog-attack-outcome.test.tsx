@@ -26,6 +26,10 @@ vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: (key: string) => key 
 vi.mock('@/components/admin/watchdog/watchdog-alert-triage', () => ({
   WatchdogAlertTriage: () => null,
 }));
+// The AI section fetches its own data; it has its own test (watchdog-response-ui.test.tsx).
+vi.mock('@/components/admin/watchdog/watchdog-alert-ai', () => ({
+  WatchdogAlertAi: () => null,
+}));
 
 const HOSTILE = '/<script>alert(1)</script>?q=<img src=x onerror=alert(2)>';
 

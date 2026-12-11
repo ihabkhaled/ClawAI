@@ -74,8 +74,9 @@ The sign-in log is read from the collector's copy, so a logrotate needs no actio
 ## 4. Pointing the offsite archiver at real storage (production)
 
 The shipped default (`LocalFilesystemOffsiteArchiver`) is a dev/test stopgap — it writes gzip
-JSONL batch files to `WATCHDOG_OFFSITE_ARCHIVE_PATH`, which is NOT offsite by itself. Before this
-service holds real data for 90 days, do one of:
+JSONL batch files to `WATCHDOG_OFFSITE_ARCHIVE_PATH`, which is NOT offsite by itself. On production the
+nightly [backup](runbook-backups.md), once installed, uploads that folder and the watchdog database to Google Drive,
+encrypted. Without that backup, before this service holds real data for 90 days, do one of:
 
 - **Simplest:** point `WATCHDOG_OFFSITE_ARCHIVE_PATH` at a directory that is itself synced off this
   host — a mounted bucket (`s3fs`, `rclone mount`), an NFS/SMB mount, or a path an existing backup
@@ -161,11 +162,12 @@ compose files already mount it. Commands: [address database](../08-runtime-devop
 
 ```bash
 cd /srv/clawai
-sudo install -m 0644 infra/fail2ban/filter.d/*.conf /etc/fail2ban/filter.d/
-sudo install -m 0644 infra/fail2ban/jail.d/claw-*.local /etc/fail2ban/jail.d/
-sudo fail2ban-client -t && sudo systemctl reload fail2ban
-sudo fail2ban-client status claw-nginx-scan   # must say "File list", not "Journal matches"
+sudo bash infra/host/install-fail2ban-rules.sh --check
+sudo bash infra/host/install-fail2ban-rules.sh --admin-ip "${SSH_CLIENT%% *}"
 ```
+
+The same command installs the helper that applies the watchdog's blocks:
+[auto-block runbook](runbook-watchdog-auto-block.md).
 
 The old filters keep matching the new log lines, so nothing stops banning between the deploy and this step. Details:
 [host hardening, section 3](runbook-production-host-hardening.md).

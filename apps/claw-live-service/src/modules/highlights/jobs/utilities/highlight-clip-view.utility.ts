@@ -1,10 +1,14 @@
 import {
   HighlightCategory,
+  HighlightClipEditStatus,
+  type HighlightClipEditView,
   type HighlightClipExplanation,
+  HighlightClipFraming,
   HighlightClipStatus,
   type HighlightClipView,
   type HighlightClipVoteView,
   HighlightErrorCode,
+  HighlightJobStatus,
   HighlightRenditionAspect,
   HighlightRenditionStatus,
   type HighlightRenditionView,
@@ -12,7 +16,7 @@ import {
 } from '@claw/shared-types';
 
 import { withoutLinksOrMarkup } from '../../../../common/utilities/plain-text.utility';
-import type { HighlightRendition } from '../../../../generated/prisma';
+import type { HighlightClipEdit, HighlightRendition } from '../../../../generated/prisma';
 import { highlightVoteAnsweredBySchema } from '../../contracts/schemas/highlight-candidate.schema';
 import { highlightStoredExplanationSchema } from '../../contracts/schemas/highlight-clip-explanation.schema';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
@@ -80,6 +84,51 @@ function toRenditionView(rendition: HighlightRendition): HighlightRenditionView 
   };
 }
 
+/**
+ * One file per shape: the newest finished one. A shape with nothing finished yet shows its newest
+ * try. Rows arrive by shape, newest first.
+ */
+function currentRenditions(renditions: readonly HighlightRendition[]): HighlightRendition[] {
+  const byAspect = new Map<string, HighlightRendition>();
+  for (const rendition of renditions) {
+    const shown = byAspect.get(rendition.aspect);
+    const ready = String(rendition.status) === String(HighlightRenditionStatus.READY);
+    if (shown === undefined || (ready && String(shown.status) !== String(rendition.status))) {
+      byAspect.set(rendition.aspect, rendition);
+    }
+  }
+  return [...byAspect.values()];
+}
+
+function toEditView(edit: HighlightClipEdit | undefined): HighlightClipEditView | null {
+  if (edit === undefined) return null;
+  const aspect = toEnumMember(HighlightRenditionAspect, edit.aspect);
+  const framing = toEnumMember(HighlightClipFraming, edit.framing);
+  const status = toEnumMember(HighlightClipEditStatus, edit.status);
+  if (aspect === null || framing === null || status === null) return null;
+  return {
+    id: edit.id,
+    startMs: edit.startMs,
+    endMs: edit.endMs,
+    aspect,
+    framing,
+    captions: edit.captions,
+    status,
+    errorCode: errorCodeOf(edit.errorCode),
+    createdAt: edit.createdAt.toISOString(),
+  };
+}
+
+/** Until when this clip can be re-cut: while its job's source video is still kept. */
+function editableUntil(row: HighlightClipRow, now: Date): string | null {
+  const { status, sourceExpiresAt } = row.job;
+  const finished =
+    status === HighlightJobStatus.COMPLETED || status === HighlightJobStatus.COMPLETED_PARTIAL;
+  const kept = sourceExpiresAt instanceof Date && sourceExpiresAt > now;
+  const ready = String(row.status) === String(HighlightClipStatus.READY);
+  return finished && kept && ready ? sourceExpiresAt.toISOString() : null;
+}
+
 /** What is left of a clip once its job's download time is over: where it was, nothing it made. */
 function withoutResults(view: HighlightClipView): HighlightClipView {
   return {
@@ -91,6 +140,8 @@ function withoutResults(view: HighlightClipView): HighlightClipView {
     score: null,
     explanation: null,
     renditions: [],
+    latestEdit: null,
+    editableUntil: null,
   };
 }
 
@@ -116,7 +167,10 @@ export function toHighlightClipView(
     editedByUser: row.editedByUser,
     score: score === null ? null : Math.round(score),
     explanation: toExplanation(row),
-    renditions: row.renditions.map(toRenditionView),
+    renditions: currentRenditions(row.renditions).map(toRenditionView),
+    latestEdit: toEditView(row.edits.at(0)),
+    editableUntil: editableUntil(row, now),
+    sourceDurationMs: row.job.durationMs,
     publications: publications
       .filter((publication) => publication.clipId === row.id)
       .map(toHighlightPublicationView),

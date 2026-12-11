@@ -1,3 +1,5 @@
+import type { LiveOwedChargeInput } from '../../billing/types/live-billing.types';
+
 export type ModelRef = { provider: string; model: string };
 
 export type ModelRates = {
@@ -59,6 +61,8 @@ export type NewEnhancement = {
   costMicroUsd: number;
   requestId: string;
   policyVersion: number;
+  /** Set when chat did not confirm the charge: stored with the answer, collected later. */
+  owed: LiveOwedChargeInput | null;
 };
 
 export type GenerateRequest = {
@@ -70,6 +74,14 @@ export type GenerateRequest = {
   userPrompt: string;
 };
 
-export type GenerateResult = { content: string; costMicroUsd: number };
+export type GenerateUsage = { promptTokens: number; completionTokens: number };
+
+export type GenerateResult = {
+  content: string;
+  /** Present only when chat confirmed the charge of a pay-as-you-go user. */
+  costMicroUsd?: number;
+  /** What the provider reported; absent from a reply without counts. */
+  usage?: GenerateUsage;
+};
 
 export type EnhancePrompt = { systemPrompt: string; userPrompt: string };

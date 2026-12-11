@@ -8,6 +8,7 @@ import { highlightRepository } from '@/repositories/highlights/highlight.reposit
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { UseHighlightJobResult } from '@/types/highlight.types';
 import { hasActiveHighlightPublication } from '@/utilities/highlight-clip.utility';
+import { isHighlightClipRecutting } from '@/utilities/highlight-recut.utility';
 import { isHighlightJobTerminal } from '@/utilities/highlight-stream.utility';
 
 /** One job and its clips: read once, then pushed by the stream, polled only if the stream is lost. */
@@ -33,7 +34,8 @@ export function useHighlightJob(jobId: string): UseHighlightJobResult {
     void client.invalidateQueries({ queryKey: queryKeys.highlights.job(jobId) });
     void client.invalidateQueries({ queryKey: queryKeys.highlights.clips(jobId) });
   }, [client, jobId]);
-  useBoundedPoll(isLost, reload);
+  // A new cut is rendered after the job ended, when no stream is open.
+  useBoundedPoll(isLost || clips.some(isHighlightClipRecutting), reload);
 
   return {
     job,

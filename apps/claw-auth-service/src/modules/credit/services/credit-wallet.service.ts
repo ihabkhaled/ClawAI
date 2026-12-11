@@ -13,6 +13,7 @@ import {
   type CreditSettlement,
   type CreditTopupReversalOutcome,
 } from '../types/credit.types';
+import { type CreditHoldRefund } from '../types/credit-job-refund.types';
 import {
   availableMicroUsd,
   splitDebitAcrossBuckets,
@@ -379,6 +380,46 @@ export class CreditWalletService {
       ...CreditWalletService.expiryStep(params),
       ...CreditWalletService.grantStep(params),
     ]);
+  }
+
+  /**
+   * Returns settled spend to the buckets it came from, one PROVIDER_FAILURE_REFUND row per hold, all
+   * in one transaction. `sourceEventId` is unique, so a hold can never be returned twice: a second
+   * writer is refused by the database and nothing of its batch lands.
+   */
+  async applyJobRefunds(params: {
+    userId: string;
+    walletId: string;
+    refunds: readonly CreditHoldRefund[];
+    reason: string;
+  }): Promise<UserCreditWallet> {
+    this.logger.log(
+      `applyJobRefunds: user=${params.userId} holds=${String(params.refunds.length)}`,
+    );
+    return this.commit(
+      params.walletId,
+      params.refunds.map((refund) => {
+        const { grantMicroUsd, purchasedMicroUsd } = refund.split;
+        const total = grantMicroUsd + purchasedMicroUsd;
+        return {
+          walletUpdate: {
+            grantMicroUsd: { increment: grantMicroUsd },
+            purchasedMicroUsd: { increment: purchasedMicroUsd },
+            lifetimeConsumedMicroUsd: { decrement: total },
+          },
+          ledger: {
+            ...CreditWalletService.baseLedger(params.userId, params.walletId),
+            kind: CreditLedgerKind.PROVIDER_FAILURE_REFUND,
+            amountMicroUsd: total,
+            grantDeltaMicroUsd: grantMicroUsd,
+            purchasedDeltaMicroUsd: purchasedMicroUsd,
+            reservationId: refund.reservationId,
+            sourceEventId: refund.sourceEventId,
+            reason: params.reason,
+          },
+        };
+      }),
+    );
   }
 
   async sumLedger(userId: string): Promise<{ grantMicroUsd: bigint; purchasedMicroUsd: bigint }> {

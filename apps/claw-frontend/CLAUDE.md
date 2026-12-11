@@ -1006,8 +1006,11 @@ Full note: [`docs/05-frontend/plugins-installs.md`](../../docs/05-frontend/plugi
 
 `/plugins/servers` (third `PluginsNav` tab) lists the user's own remote MCP servers. Contract used
 (`/api/v1/plugins/servers`, normalised defensively in `utilities/plugin-servers.utility.ts`): `GET`,
-`POST`, `PATCH|DELETE /:id`, `POST /:id/discover`; codes `PLUGIN_SERVER_URL_REFUSED` and
-`PLUGIN_SERVER_LIMIT_REACHED` map to text in `PLUGIN_SERVER_ERROR_KEYS`. The plan cap comes from the
+`POST` (strict body: never send a field the DTO does not have), `PATCH|DELETE /:id`, `POST /:id/refresh`,
+`POST /:id/approve-changes {toolsHash}`; the `MCP_*` codes map to text in `PLUGIN_SERVER_ERROR_KEYS`.
+OAuth (installs and own servers): `usePluginOAuthSignIn` posts `.../oauth/start` with credentials and follows only an
+`https` `authorizeUrl`; `PluginOAuthReturnNotice` reads `?connected=` on all three plugin pages (copy `pluginsOAuth.*`).
+The plan cap comes from the
 list answer (`limit`: number, `null` unlimited, `0` disabled, absent = no cap shown or enforced; the
 server enforces it again). The header key is write-only: form state only, dropped after the create
 call, never in a query key, toast or log. Add needs the risk consent box; every discovered tool starts

@@ -3,6 +3,8 @@ import {
   HighlightErrorCode,
   type HighlightJobDetail,
   type HighlightJobListResponse,
+  HighlightJobStatus,
+  type HighlightRefundView,
 } from '@claw/shared-types';
 
 import {
@@ -29,6 +31,7 @@ import {
 import {
   toHighlightJobDetail,
   toHighlightJobSummary,
+  toHighlightRefundView,
 } from '../utilities/highlight-job-view.utility';
 import { HighlightRightsService } from './highlight-rights.service';
 import { HighlightYoutubeStatusService } from './highlight-youtube-status.service';
@@ -60,9 +63,15 @@ export class HighlightJobViewService implements JobViewPort {
     );
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
-    const charges = await this.walletCharges(userId, page);
+    const [charges, refunds] = await Promise.all([
+      this.walletCharges(userId, page),
+      this.refunds(page),
+    ]);
+    const now = new Date();
     return {
-      items: page.map((row) => toHighlightJobSummary(row, charges.get(row.id) ?? null)),
+      items: page.map((row) =>
+        toHighlightJobSummary(row, charges.get(row.id) ?? null, now, refunds.get(row.id) ?? null),
+      ),
       nextCursor: rows.length > query.limit && last ? encodeHighlightCursor(last) : null,
     };
   }
@@ -77,10 +86,11 @@ export class HighlightJobViewService implements JobViewPort {
   async snapshot(userId: string, jobId: string): Promise<HighlightJobDetail | null> {
     const row = await this.jobs.findOwned(userId, jobId);
     if (row === null) return null;
-    const [rightsAttested, youtubeUpload, charges] = await Promise.all([
+    const [rightsAttested, youtubeUpload, charges, refunds] = await Promise.all([
       this.rights.hasAttestation(userId, jobId),
       this.youtube.availability(userId, row.platform, true),
       this.walletCharges(userId, [row]),
+      this.refunds([row]),
     ]);
     const walletChargeMicroUsd = charges.get(row.id) ?? null;
     return toHighlightJobDetail(row, {
@@ -88,7 +98,23 @@ export class HighlightJobViewService implements JobViewPort {
       youtubeUpload,
       walletChargeMicroUsd,
       resultRetentionHours: await this.retentionHours(row),
+      refund: refunds.get(row.id) ?? null,
     });
+  }
+
+  /** Only a failed job can have one. A row that cannot be read never fails a read of the job. */
+  private async refunds(
+    jobs: ReadonlyArray<{ id: string; status: string }>,
+  ): Promise<ReadonlyMap<string, HighlightRefundView>> {
+    const failed = jobs.filter((job) => job.status === HighlightJobStatus.FAILED);
+    if (failed.length === 0) return new Map();
+    try {
+      const rows = await this.jobs.listRefunds(failed.map((job) => job.id));
+      return new Map(rows.map((row) => [row.jobId, toHighlightRefundView(row)]));
+    } catch {
+      this.logger.warn('refunds could not be read');
+      return new Map();
+    }
   }
 
   /**

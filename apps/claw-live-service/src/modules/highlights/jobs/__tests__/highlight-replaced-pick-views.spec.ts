@@ -139,6 +139,7 @@ describe('a clip’s votes name the model that gave each vote', () => {
         flags: [],
       },
       renditions: [],
+      edits: [],
       candidate: {
         finalScore: 80,
         votes: [

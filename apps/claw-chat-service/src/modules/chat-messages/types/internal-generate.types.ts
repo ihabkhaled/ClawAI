@@ -1,8 +1,10 @@
 import type { PaygFinalizeUsage, PaygHold } from '@claw/shared-entitlements';
-import type { PaygSurface } from '@claw/shared-types';
+import type { PaygFinalizeOutcome, PaygSurface } from '@claw/shared-types';
 
 import type { InternalGenerateSettlement } from '../enums/internal-generate-settlement.enum';
-import type { LlmResponse } from './execution.types';
+import type { LlmResponse, ResolvedProviderConfig } from './execution.types';
+import type { ChokepointUsage } from './payg.types';
+import type { UnbilledThinkingSpend } from './unbilled-thinking.types';
 
 export type InternalGenerateRequest = {
   /** Who the provider call is billed to. Required: an unattributable paid call is refused. */
@@ -155,4 +157,33 @@ export type NdjsonSink = {
 export type NdjsonResponse = NdjsonSink & {
   once: (event: 'close', listener: () => void) => unknown;
   off: (event: 'close', listener: () => void) => unknown;
+};
+
+/** The connector lookup the chat path and internal generate share. */
+export type ProviderConfigResolver = (provider: string) => Promise<ResolvedProviderConfig>;
+
+/**
+ * The chokepoint's billing steps, as `ChatExecutionManager` implements them, so
+ * internal generate settles and counts through the same code as chat.
+ */
+export type ChokepointLedger = {
+  recordUnbilledThinking: (
+    userId: string,
+    response: UnbilledThinkingSpend,
+    context: string,
+  ) => void;
+  finalizePaygHold: (
+    hold: PaygHold,
+    response: LlmResponse,
+  ) => Promise<PaygFinalizeOutcome | undefined>;
+  paygUsageOf: (response: LlmResponse) => PaygFinalizeUsage;
+  disclosableCostOf: (
+    hold: PaygHold,
+    outcome: PaygFinalizeOutcome | undefined,
+  ) => number | undefined;
+  recordChokepointUsage: (
+    userId: string,
+    response: ChokepointUsage,
+    settledReservationIds?: readonly string[],
+  ) => Promise<void>;
 };

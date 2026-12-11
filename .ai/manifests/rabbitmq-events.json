@@ -676,6 +676,31 @@
       "source": "packages/shared-types/src/events/event-patterns.ts"
     },
     {
+      "key": "PLUGIN_INSTALLED",
+      "pattern": "plugin.installed",
+      "source": "packages/shared-types/src/events/event-patterns.ts"
+    },
+    {
+      "key": "PLUGIN_INVOKED",
+      "pattern": "plugin.invoked",
+      "source": "packages/shared-types/src/events/event-patterns.ts"
+    },
+    {
+      "key": "PLUGIN_SERVER_NEEDS_REVIEW",
+      "pattern": "plugin.server.needs_review",
+      "source": "packages/shared-types/src/events/event-patterns.ts"
+    },
+    {
+      "key": "PLUGIN_SERVER_REGISTERED",
+      "pattern": "plugin.server.registered",
+      "source": "packages/shared-types/src/events/event-patterns.ts"
+    },
+    {
+      "key": "PLUGIN_UNINSTALLED",
+      "pattern": "plugin.uninstalled",
+      "source": "packages/shared-types/src/events/event-patterns.ts"
+    },
+    {
       "key": "ROUTER_TRACE_EMITTED",
       "pattern": "router.trace.emitted",
       "source": "packages/shared-types/src/events/event-patterns.ts"

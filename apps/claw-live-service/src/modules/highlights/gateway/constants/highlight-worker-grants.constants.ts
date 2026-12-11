@@ -30,6 +30,19 @@ export const HIGHLIGHT_WORKER_TABLE_GRANTS: ReadonlyArray<readonly [string, stri
   ['highlight_uploads', 'SELECT'],
   // The worker is the only one that can reach the upload scanner: it upserts the one health row (ADR-259 amendment).
   ['highlight_scanner_health', 'SELECT, INSERT, UPDATE'],
+  // Users' re-cuts (ADR-280): the API queues them; the worker writes only the columns below.
+  ['highlight_clip_edits', 'SELECT'],
+];
+
+/** The only `highlight_clip_edits` columns the worker writes: its claim and the outcome. Never what was asked. */
+export const HIGHLIGHT_WORKER_CLIP_EDIT_COLUMNS: readonly string[] = [
+  'status',
+  'error_code',
+  'active_key',
+  'attempts',
+  'generation',
+  'lease_expires_at',
+  'updated_at',
 ];
 
 /**

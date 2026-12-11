@@ -25,7 +25,16 @@ export type PluginInstallErrorCode =
   | 'PLUGIN_CONSENT_LEVEL_MISMATCH'
   | 'PLUGIN_CREDENTIAL_NOT_SUPPORTED'
   | 'PLUGIN_CREDENTIAL_HEADER_DENIED'
-  | 'PLUGIN_SETTING_INVALID';
+  | 'PLUGIN_SETTING_INVALID'
+  | 'PLUGIN_OAUTH_NOT_SUPPORTED'
+  | 'PLUGIN_OAUTH_NOT_CONFIGURED';
+
+// POST /installs/:id/oauth/start and POST /servers/:id/oauth/start. The answer also sets the HttpOnly
+// cookie that ties the provider's redirect to this browser, so the call must be sent with credentials.
+export interface PluginOAuthStartView {
+  authorizeUrl: string;
+  expiresAt: string;
+}
 
 // POST /installs
 export interface InstallPluginRequest {

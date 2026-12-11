@@ -31,11 +31,14 @@ import {
   reserveCreditSchema,
 } from '../dto/credit-internal.dto';
 import { type CreditDebitLookupDto, creditDebitLookupSchema } from '../dto/credit-debit-lookup.dto';
+import { type CreditJobRefundDto, creditJobRefundSchema } from '../dto/credit-job-refund.dto';
 import { CreditReservationManager } from '../managers/credit-reservation.manager';
 import { CreditAccountService } from '../services/credit-account.service';
 import { CreditDebitLookupService } from '../services/credit-debit-lookup.service';
+import { CreditJobRefundService } from '../services/credit-job-refund.service';
 import { CreditPackageService } from '../services/credit-package.service';
 import { type CreditDebitLookupResult } from '../types/credit-debit-lookup.types';
+import { type CreditJobRefundResult } from '../types/credit-job-refund.types';
 import { toCreditFinalizeInput, toCreditReserveInput } from '../utilities/credit-request.utility';
 
 /**
@@ -57,6 +60,7 @@ export class CreditInternalController {
     private readonly accounts: CreditAccountService,
     private readonly packages: CreditPackageService,
     private readonly debitLookup: CreditDebitLookupService,
+    private readonly jobRefunds: CreditJobRefundService,
   ) {}
 
   @Post('reserve')
@@ -97,6 +101,16 @@ export class CreditInternalController {
     @Body(new ZodValidationPipe(creditDebitLookupSchema)) dto: CreditDebitLookupDto,
   ): Promise<CreditDebitLookupResult> {
     return this.debitLookup.debits({ ...dto, since: new Date(dto.since) });
+  }
+
+  // For live-service: a job that delivered nothing gets back what these holds cost. It can only
+  // return what the user's own wallet paid under the named request ids, and each hold only once.
+  @Post('job-refund')
+  @HttpCode(HttpStatus.OK)
+  async jobRefund(
+    @Body(new ZodValidationPipe(creditJobRefundSchema)) dto: CreditJobRefundDto,
+  ): Promise<CreditJobRefundResult> {
+    return this.jobRefunds.refund({ ...dto, since: new Date(dto.since) });
   }
 
   @Get('wallet/:userId')

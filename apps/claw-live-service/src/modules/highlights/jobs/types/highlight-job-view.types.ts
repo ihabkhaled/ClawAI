@@ -1,4 +1,8 @@
-import type { HighlightConfigResponse, HighlightYoutubeAvailability } from '@claw/shared-types';
+import type {
+  HighlightConfigResponse,
+  HighlightRefundView,
+  HighlightYoutubeAvailability,
+} from '@claw/shared-types';
 
 /** What a job view needs beyond its own rows. */
 export type HighlightJobViewFacts = {
@@ -7,6 +11,8 @@ export type HighlightJobViewFacts = {
   youtubeUpload: HighlightYoutubeAvailability;
   /** Hours after the job finishes in which its results can be downloaded. */
   resultRetentionHours: number;
+  /** Set when the job delivered nothing and is being, or was, refunded. */
+  refund?: HighlightRefundView | null;
 };
 
 export type HighlightApprovalDefaults = Pick<

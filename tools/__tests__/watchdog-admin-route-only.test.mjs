@@ -27,8 +27,19 @@ const ROUTE_LINE = `location ~ ^/api/v1/admin/watchdog/(${[
   'suppressions',
   'suppressions/[A-Za-z0-9_-]+/revoke',
   'false-positives',
+  'on-call',
+  'posture',
+  'ops-status',
   'dashboard',
+  'signals',
   'addresses/[0-9A-Fa-f.:]+',
+  'response',
+  'response/settings',
+  'response/blocks',
+  'response/blocks/[A-Za-z0-9-]+/unblock',
+  'ai',
+  'ai/settings',
+  'ai/analyses/[A-Za-z0-9_-]+',
 ].join('|')})$ {`;
 
 const edge = fs

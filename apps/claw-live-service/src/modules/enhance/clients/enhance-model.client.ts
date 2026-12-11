@@ -49,6 +49,13 @@ export class EnhanceModelClient {
     }
     const parsed = generateResponseSchema.safeParse(response.data);
     if (!parsed.success) throw new BadGatewayException(LiveHistoryErrorCode.ENHANCE_FAILED);
-    return { content: parsed.data.content, costMicroUsd: parsed.data.costMicroUsd ?? 0 };
+    const { content, costMicroUsd, inputTokens, outputTokens } = parsed.data;
+    return {
+      content,
+      ...(costMicroUsd === undefined ? {} : { costMicroUsd }),
+      ...(inputTokens === undefined || outputTokens === undefined
+        ? {}
+        : { usage: { promptTokens: inputTokens, completionTokens: outputTokens } }),
+    };
   }
 }

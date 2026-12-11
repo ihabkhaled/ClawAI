@@ -3,10 +3,14 @@ import { KeyRound, Server, Trash2, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
+import { PluginOAuthTargetKind } from '@/enums/plugin-oauth-target-kind.enum';
+import { PluginServerAuthKind } from '@/enums/plugin-server-auth-kind.enum';
 import { PluginServerStatus } from '@/enums/plugin-server-status.enum';
 import { usePluralText } from '@/hooks/use-plural-text';
 import type { PluginServerCardProps } from '@/types/plugin-servers.types';
+import { needsServerSignIn } from '@/utilities/plugin-servers.utility';
 
+import { PluginOAuthSignInButton } from './plugin-oauth-sign-in-button';
 import { PluginServerStatusBadge } from './plugin-server-status-badge';
 
 /** One of the user's own servers: name, address, status, the switch, and its tools and remove buttons. */
@@ -20,6 +24,8 @@ export function PluginServerCard({
 }: PluginServerCardProps): React.ReactElement {
   const plural = usePluralText();
   const canToggle = server.status === PluginServerStatus.Approved || server.enabled;
+  const needsSignIn = needsServerSignIn(server);
+  const usesOAuth = server.authKind === PluginServerAuthKind.OAuth2Pkce;
   return (
     <Card className="h-full">
       <CardContent className="flex h-full flex-col gap-3 p-4">
@@ -50,22 +56,33 @@ export function PluginServerCard({
           {server.hasCredential ? (
             <span className="text-muted-foreground inline-flex items-center gap-1 text-xs">
               <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('pluginsServers.card.keySaved')}
+              {t(usesOAuth ? 'pluginsOAuth.signedIn' : 'pluginsServers.card.keySaved')}
             </span>
+          ) : null}
+          {needsSignIn ? (
+            <span className="text-muted-foreground text-xs">{t('pluginsOAuth.notSignedIn')}</span>
           ) : null}
         </div>
         <div className="mt-auto flex flex-wrap gap-2 pt-1">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              onTools(server);
-            }}
-          >
-            <Wrench className="me-2 h-4 w-4" aria-hidden="true" />
-            {t('pluginsServers.card.tools')}
-          </Button>
+          {needsSignIn ? (
+            <PluginOAuthSignInButton
+              target={{ kind: PluginOAuthTargetKind.Server, id: server.id }}
+              name={server.name}
+              t={t}
+            />
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                onTools(server);
+              }}
+            >
+              <Wrench className="me-2 h-4 w-4" aria-hidden="true" />
+              {t('pluginsServers.card.tools')}
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

@@ -1,4 +1,4 @@
-import type { Prisma } from '../../../../generated/prisma';
+import type { HighlightRenditionAspect, Prisma } from '../../../../generated/prisma';
 import type { HIGHLIGHT_CLIP_INCLUDE } from '../constants/highlight-clip.constants';
 
 export type HighlightClipRow = Prisma.HighlightClipGetPayload<{
@@ -22,4 +22,16 @@ export type HighlightClipTextUpdate = {
 export type HighlightRemovableAsset = {
   id: string;
   relativePath: string;
+};
+
+/** A re-cut as the API queues it. */
+export type HighlightNewClipEdit = {
+  jobId: string;
+  clipId: string;
+  userId: string;
+  startMs: number;
+  endMs: number;
+  aspect: HighlightRenditionAspect;
+  framing: string;
+  captions: boolean;
 };

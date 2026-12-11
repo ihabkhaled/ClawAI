@@ -67,7 +67,8 @@ sudo grep -F '192.0.2.7' /var/log/fail2ban.log       # every Found / Ban / Unban
 ```
 
 No ban does not mean the attack worked. fail2ban needs 2 matching probes in 1 hour, and not every attack matches its filter.
-The watchdog itself never bans anything. The jails are listed in
+The watchdog blocks a confirmed attacker itself for 24 hours, in the `claw-watchdog` jail: see **Blocks** in the admin
+page and [the auto-block runbook](runbook-watchdog-auto-block.md). The other jails are listed in
 [host hardening, section 3](runbook-production-host-hardening.md#3-fail2ban-the-files-are-in-the-repository-infrafail2ban-adr-232).
 
 ## 5. What to do

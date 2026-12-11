@@ -5,9 +5,9 @@ import {
   Logger,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { EventPattern } from '@claw/shared-types';
 
 import { McpErrorCode } from '../../../common/enums/mcp-error-code.enum';
-import { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import { ServerState } from '../../../common/enums/server-status.enum';
 import { PluginEventsManager } from '../../events/managers/plugin-events.manager';
@@ -64,7 +64,7 @@ export class McpServerReviewService {
     await this.repository.replaceSnapshot(id, userId, this.write(record, snapshot));
     this.logger.warn(`refresh: server=${id} tools changed, status=${this.nextStatus(record)}`);
     if (this.nextStatus(record) === ServerState.NEEDS_REVIEW) {
-      await this.events.publish(PluginEventPattern.SERVER_NEEDS_REVIEW, {
+      await this.events.publish(EventPattern.PLUGIN_SERVER_NEEDS_REVIEW, {
         userId,
         serverId: id,
         urlHost: record.urlHost,

@@ -100,6 +100,34 @@ that was served is an incident (`attack-served`) and mails at once. A refused on
 Rules and reasons: [ADR-278](../../docs/13-adr/adr-278-watchdog-attack-outcome-and-grouping.md). API:
 [explorer API](../../docs/04-backend/watchdog-explorer-api.md).
 
+## Operations: outside check, exploit watch, deployments, posture, on call
+
+`src/operations/` runs four scheduled jobs, all read-only:
+
+- **Outside check** (6 h): ports, TLS, security headers and private files of the first `WATCHDOG_MONITORED_DOMAINS` entry, never
+  any other host. Empty or not a plain host name turns it off.
+- **Exploit watch** (15 min): a CVE seen being probed, matched against the versions we run (`inventory/package-lock.json` in the
+  image, running images from the host collector).
+- **Deployment markers** (1 min): `/deploy-state/history.log` (the repo's `.deploy/`, mounted read-only).
+- **Posture score** (6 h): one record per month, with the reason for every point lost.
+
+The dashboard pages are `on-call` and `posture`. Events export as CEF or OCSF. To check a local stack refuses recorded attack
+shapes: `node tools/security/attack-replay.mjs --target=https://localhost`. Reasons and limits:
+[ADR-284](../../docs/13-adr/adr-284-watchdog-looks-from-outside-and-says-what-needs-action.md).
+
+## Signals: traps, sign-ins, secrets, bots, outbound
+
+`src/signals/` raises its findings as ordinary events, so they email like every other alert:
+
+- **Decoy traps**: a request for a fake file or admin page that nginx answers for this purpose.
+- **Sign-ins**: guessed accounts and changed sessions, read from auth-service every 30 s.
+- **Secret leaks**: our key shapes in logs, and on public pages when `WATCHDOG_SELF_TEST_URL` is set. The value is never kept.
+- **Rate limits and bots**: who gets 429, and verified, fake or other automated clients.
+- **Outbound**: a container reaching a new host within 10 minutes of an attack (needs the host collector).
+
+Admin page `signals`. Thresholds and limits:
+[ADR-283](../../docs/13-adr/adr-283-watchdog-sets-traps-and-watches-sign-ins-secrets-bots-and-outbound-traffic.md).
+
 ## Auto-action safety default
 
 `src/shared/feature-flags.ts` exports `WATCHDOG_AUTO_ACTION_ENABLED`, hard-defaulted to `false`.
@@ -108,6 +136,14 @@ remediation step (stopping a container, banning an IP, rotating a credential, â€
 it as `false` whenever it is unset or set to anything other than the literal string `true`. This
 is deliberate: a model-driven false positive must never be able to act on production on its own.
 See [ADR-274](../../docs/13-adr/adr-274-security-watchdog-service-exists.md).
+
+## Automatic block and AI advice (ADR-282)
+
+The one exception to the flag above: `src/response/` blocks a confirmed attacker for 24 hours (database switch, on by
+default). It writes `/block-outbox/requests.json`; the host service `claw-watchdog-blocker` applies it. `src/ai-alerts/`
+explains alerts with a model (off by default, redacted, capped per day) and can never cause a block.
+[ADR-282](../../docs/13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md) Â·
+[runbook](../../docs/11-runbooks/runbook-watchdog-auto-block.md).
 
 ## Retention (90 days + one offsite copy, before any delete)
 

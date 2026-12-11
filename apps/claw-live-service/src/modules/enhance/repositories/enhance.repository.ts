@@ -31,6 +31,7 @@ export class EnhanceRepository {
   /**
    * Stores the answer and its ENHANCEMENT charge together. The charge row mirrors what the user's
    * wallet paid through chat-service; it is immutable and keyed by the request, so a replay adds nothing.
+   * A charge chat did not confirm is written as owed in the same transaction.
    */
   save(input: NewEnhancement): Promise<StoredEnhancement> {
     return this.prisma.$transaction(async (tx) => {
@@ -57,6 +58,7 @@ export class EnhanceRepository {
           policyVersion: input.policyVersion,
         },
       });
+      if (input.owed !== null) await tx.liveOwedCharge.create({ data: input.owed });
       return row;
     });
   }

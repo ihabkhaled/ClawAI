@@ -45,10 +45,20 @@ export const LIVE_OWED_FIRST_ATTEMPT_MS = 2 * 60_000;
 export const LIVE_OWED_COLLECT_INTERVAL_MS = 60_000;
 export const LIVE_OWED_COLLECT_BATCH = 100;
 
-/** Wait after the Nth attempt; the last one repeats for ever. An owed charge is never given up. */
+/** Wait after the Nth attempt; the last one repeats until the charge is collected or forgiven. */
 export const LIVE_OWED_RETRY_DELAYS_MS: readonly number[] = [
   60_000, 120_000, 300_000, 900_000, 1_800_000, 3_600_000,
 ];
+
+/** Owner decision 2026-12-11: a charge not collected after this many days is forgiven for good. */
+export const LIVE_OWED_FORGIVE_AFTER_DAYS = 30;
+export const LIVE_OWED_FORGIVE_AFTER_MS = LIVE_OWED_FORGIVE_AFTER_DAYS * 24 * 3_600_000;
+
+/**
+ * No attempt starts on a charge past the limit, and it is marked forgiven only this much later, so
+ * an attempt that started just before the limit has ended and cannot take money for a forgiven row.
+ */
+export const LIVE_OWED_FORGIVE_MARGIN_MS = 3_600_000;
 
 /** The wallet cannot pay now: ask again after this long. */
 export const LIVE_OWED_NO_CREDIT_RETRY_MS = 6 * 3_600_000;

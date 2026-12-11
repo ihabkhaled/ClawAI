@@ -125,3 +125,17 @@ as on when absent. A saved policy that holds it is refused by an older image, so
 `HighlightLimitsView` carries `maxSourceHeight` and `maxSourcePixels` so the browser can refuse a video before sending it (absent
 from an older server). The policy gains the optional `partialUploadRetentionHours` (default 24): how long an unfinished upload with
 at least one part waits for the rest ([ADR-254](../../docs/13-adr/adr-254-highlight-video-file-source.md)).
+
+## Re-cuts, refunds, research notices and plugin events (2026-12-11)
+
+All additive.
+
+- Highlight re-cuts ([ADR-280](../../docs/13-adr/adr-280-a-highlight-clip-can-be-cut-again-and-a-job-with-no-clips-is-refunded.md)):
+  `HighlightClipEditStatus`, `HighlightClipFraming`, the length and count limits in `highlight-clip-edit.constants.ts`,
+  the `SQUARE` rendition shape (only a re-cut makes it) and three `HIGHLIGHT_CLIP_*` error codes.
+  `HighlightRefundStatus` says whether a job with no clips was refunded.
+- `DEEP_RESEARCH_READY` and `DEEP_RESEARCH_FAILED` notification kinds. No topic or web text travels with them.
+- The `plugin.*` event payloads (`events/plugin-events.types.ts`, plugin-service to audit-service): ids, names, codes
+  and counts only.
+- Plugin OAuth: `CuratedOAuthSettings` (a public client, no secret), `PluginOAuthStartView` and two
+  `PLUGIN_OAUTH_*` error codes.

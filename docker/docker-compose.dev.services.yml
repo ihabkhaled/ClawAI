@@ -430,7 +430,7 @@ services:
   # Security Watchdog (ADR-274, rules/75). NOT a NestJS service and NEVER exposed: no host
   # port, no nginx route, internal network only. It gets an explicit environment instead of
   # `env_file: ../.env` so it never sees the other services' secrets, and no Docker socket,
-  # no host network and no added capability. Auto-action stays off.
+  # no host network and no added capability. It blocks only through the host helper (ADR-282).
   # ---------------------------------------------------------------------------
   security-watchdog:
     labels:
@@ -456,6 +456,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:-}
       INTER_SERVICE_AUTH_TOKEN: ${INTER_SERVICE_AUTH_TOKEN:-}
       AUTH_SERVICE_URL: https://auth-service:4001
+      # AI analysis of alerts (off until an admin turns it on) asks this service for the provider key.
+      CONNECTOR_SERVICE_URL: https://connector-service:4003
       # Verifies auth-service's TLS certificate for the entitlements and session-state calls (the root CA
       # is in the ../certs mount below). Without it every dashboard request would answer 503.
       NODE_EXTRA_CA_CERTS: /certs/rootCA.pem
@@ -498,12 +500,19 @@ services:
       WATCHDOG_TOR_EXIT_FILE: ${WATCHDOG_TOR_EXIT_FILE:-/ip-data/tor-exit.txt}
     volumes:
       - watchdog-archive-data:/var/lib/watchdog/archive
+      # Auto-block (ADR-282): the ONE thing this container writes for the host, a list of addresses to block.
+      # Dev has no blocker on the host, so the dashboard says blocks are not being applied.
+      - watchdog-block-outbox:/block-outbox
+      # The verified search-engine ranges nginx reads: those addresses are never blocked.
+      - ${NGINX_CRAWLER_RANGES_DIR:-../infra/nginx/verified-crawlers}:/crawler-ranges:ro
       - ../certs:/certs:ro
       - ../infra/nginx:/srv/clawai/infra/nginx:ro
       # Host collector snapshots (infra/host/claw-watchdog-collector.service). Dev has no collector, so the network,
       # host and fail2ban watchers report host-collector-missing here, honestly.
       - /var/lib/claw-watchdog-host:/host-collector:ro
       - /var/lib/claw-watchdog-ip:/ip-data:ro
+      # Deployment history, so a deploy is marked on the event timeline (ADR-284). Dev usually has none.
+      - ../.deploy:/deploy-state:ro
     # Container health = GET /api/v1/health answers 200 (the same URL health-service probes). The heartbeat body (200 or 503)
     # is the watchers' own verdict for the external uptime checker: 503 when a watcher that reported has gone silent;
     # an idle-by-design watcher (declared reason, shown on the dashboard) does not fail it.
@@ -1810,6 +1819,7 @@ services:
 volumes:
   # The watchdog's 90-day archive (rules/75): point WATCHDOG_OFFSITE_ARCHIVE_PATH at a synced path to make it offsite.
   watchdog-archive-data:
+  watchdog-block-outbox:
     driver: local
   firecrawl-postgres-data:
     driver: local

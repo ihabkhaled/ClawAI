@@ -67,12 +67,14 @@ Contract: the service guide, "OAuth sign-in", "Events", "Retention".
   `SafeEgressManager`. `OAuthTokensModule` (store, refresh) is separate from `OAuthModule` (routes) so runtime and
   mcp-servers can use tokens without a cycle. The callback is `@Public()` and trusted only through the single-use state
   **and** the browser cookie set at start: keep both. Its query string is scrubbed from the request log.
-- `modules/events`: `PluginEventsManager.publish`, best effort. Payload types carry ids and codes only; never add
-  arguments, results or anything from a credential. Pattern names are local (`PluginEventPattern`) until a consumer
-  needs them in `@claw/shared-types`.
+- `modules/events`: `PluginEventsManager.publish`, best effort. Names are `EventPattern.PLUGIN_*` and payload types are
+  in `@claw/shared-types` (`events/plugin-events.types.ts`); audit-service consumes all five. Payloads carry ids and
+  codes only; never add arguments, results or anything from a credential.
 - `modules/retention`: the 6-hourly sweep of old invocations, consent requests and expired OAuth states.
+- The web UI for sign-in is built (`docs/05-frontend/plugins-installs.md`, "Signing in with OAuth"). The curated entry
+  view returns `oauth` (addresses, scopes, client id) so the admin form can edit an entry without losing them.
 
-Not built: a frontend for sign-in, a consumer for the events, OAuth client secrets and dynamic client registration.
+Not built: OAuth client secrets and dynamic client registration.
 
 ## What exists (admin curation, ADR-187)
 

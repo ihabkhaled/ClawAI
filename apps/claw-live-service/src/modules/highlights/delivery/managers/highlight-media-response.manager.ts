@@ -5,7 +5,10 @@ import type { Response } from 'express';
 
 import type { HighlightMediaFile, HighlightMediaResponse } from '../types/highlight-delivery.types';
 
-/** Writes one download: 200, 206 or 416, never cached, never sniffed, never a referrer. */
+/**
+ * Writes one download: 200, 206 or 416, never cached, never sniffed, never a referrer. The
+ * validators let a browser resume an interrupted download instead of starting again.
+ */
 @Injectable()
 export class HighlightMediaResponseManager {
   async send(response: Response, file: HighlightMediaResponse): Promise<void> {
@@ -31,6 +34,8 @@ export class HighlightMediaResponseManager {
   private describe(response: Response, file: HighlightMediaFile): void {
     response.setHeader('Content-Type', file.contentType);
     response.setHeader('Content-Disposition', file.contentDisposition);
+    response.setHeader('ETag', file.etag);
+    response.setHeader('Last-Modified', file.lastModified);
     if (file.range === null) {
       response.status(HttpStatus.OK);
       response.setHeader('Content-Length', String(file.totalBytes));

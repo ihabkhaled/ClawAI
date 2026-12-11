@@ -34,6 +34,8 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     searchEmpty: 'По вашему запросу задач не найдено',
     searchEmptyDescription: 'Попробуйте другое название, платформу или статус.',
     pageNumber: 'Страница {page}',
+    refunded: '{amount} возвращено на ваш баланс',
+    refundPending: 'Возврат оформляется',
   },
   gate: {
     featureOff:
@@ -327,7 +329,16 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     TALK: 'Беседы и подкасты',
     PERFORMANCE: 'Выступления',
   },
-  aspects: { PORTRAIT: 'Вертикальный 9:16', LANDSCAPE: 'Горизонтальный 16:9', BOTH: 'Оба формата' },
+  aspects: {
+    PORTRAIT: 'Вертикальный 9:16',
+    LANDSCAPE: 'Горизонтальный 16:9',
+    BOTH: 'Оба формата',
+    SQUARE: 'Квадрат 1:1',
+  },
+  framings: {
+    FILL: 'Заполнить кадр, следуя за действием',
+    FIT: 'Показать картинку целиком',
+  },
   visibility: { PRIVATE: 'Закрытый', UNLISTED: 'По ссылке', PUBLIC: 'Открытый' },
   stages: {
     PREFLIGHT: 'Проверка видео',
@@ -435,6 +446,10 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     walletCovered: 'Это видео оплачивает ClawAI. С вашего баланса ничего не списывается.',
     walletNothing: 'С вашего баланса ничего не списано.',
     walletUnknown: 'Сейчас не удаётся получить сумму списания.',
+    walletRefunded:
+      'Эта задача не создала ни одного клипа, поэтому {amount} возвращено на ваш баланс.',
+    walletRefundPending:
+      'Эта задача не создала ни одного клипа. Списанные с баланса деньги возвращаются.',
     approvedCap: 'Одобренный вами максимум: {cap}',
   },
   clips: {
@@ -487,6 +502,28 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     framesDisputed: 'Проверка кадров не согласна',
     framesUnchecked: 'Кадры не проверены вашими моделями',
     proposedBy: 'Предложили {count} из {total} судей',
+  },
+  recut: {
+    open: 'Обрезать или изменить формат',
+    title: 'Нарезать этот клип заново',
+    description:
+      'Выберите новое начало, конец и формат. Это бесплатно. Новая версия заменит версию того же формата.',
+    start: 'Начало',
+    end: 'Конец',
+    timeHint: 'Время в исходном видео, например 1:23 или 1:02:03.5.',
+    shape: 'Формат',
+    framing: 'Кадрирование',
+    captions: 'Встроить субтитры в видео',
+    captionsHint: 'Переведённые субтитры не покрывают фрагменты, которых не было в первой нарезке.',
+    submit: 'Нарезать заново',
+    running: 'Создаётся новая нарезка…',
+    failed: 'Не удалось создать новую нарезку. {reason}',
+    error: 'Не удалось запросить новую нарезку.',
+    timeInvalid: 'Введите оба значения в виде 1:23 или 83.',
+    tooShort: 'Клип должен длиться не менее {seconds} секунд.',
+    tooLong: 'Клип может длиться не более {seconds} секунд.',
+    pastEnd: 'Исходное видео заканчивается на {time}.',
+    noOverlap: 'Новая нарезка должна включать часть исходного клипа.',
   },
   publication: {
     upload: 'Загрузить на YouTube',
@@ -723,6 +760,9 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     clipNotReady: 'Этот клип ещё не готов.',
     clipChanged: 'Клип изменился за это время. Он загружен заново, отредактируйте ещё раз.',
     clipTextInvalid: 'Недопустимое название, описание или теги.',
+    clipRangeInvalid: 'Такое начало и конец использовать нельзя.',
+    clipEditRunning: 'Предыдущая нарезка ещё создаётся. Дождитесь её и попробуйте снова.',
+    clipEditLimit: 'Для этого клипа достигнут предел повторных нарезок.',
     mediaLinkExpired: 'Ссылка на файл устарела. Повторите попытку.',
     rightsRequired: 'Перед загрузкой подтвердите права на видео.',
     youtubeUnavailable: 'Загрузка на YouTube сейчас недоступна.',

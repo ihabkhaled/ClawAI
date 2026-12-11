@@ -81,6 +81,13 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     chatHint:
       '新聊天会记住这些来源 24 小时。请在其中开启网页研究：每次研究回复最多使用 3 个与问题相关的来源，并复用已读过的网页。',
   },
+  report: {
+    title: '报告',
+    note: '由 AI 根据下面的来源撰写。重要内容请对照来源核实。',
+    writing: '正在撰写报告…',
+    unavailable: '无法撰写报告。来源见下方。',
+    sources: '报告引用的来源',
+  },
   errors: {
     start: '无法开始任务，请重试。',
     cancel: '无法取消任务，请重试。',

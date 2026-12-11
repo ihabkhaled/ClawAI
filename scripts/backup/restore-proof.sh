@@ -102,7 +102,12 @@ for key in file-storage-data watchdog-archive-data; do
 done
 docker run --rm -v cbproof_file-storage-data:/data --entrypoint sh "$PG_IMAGE" -c '
   mkdir -p "/data/user one" && head -c 3000000 /dev/urandom >/data/blob.bin && echo hello >"/data/user one/note with space.txt" && chown -R 1001:1001 /data'
-docker run --rm -v cbproof_watchdog-archive-data:/data --entrypoint sh "$PG_IMAGE" -c 'echo archived-batch >/data/batch-1.jsonl'
+# The watchdog's "offsite" archive as it writes it: <collection>/<collection>-<ms>-<sha>.jsonl.gz, owned by uid 1001
+# (apps/claw-security-watchdog/src/retention/offsite-archiver.ts, mounted at /var/lib/watchdog/archive).
+docker run --rm -v cbproof_watchdog-archive-data:/data --entrypoint sh "$PG_IMAGE" -c '
+  mkdir -p /data/watchdog_events &&
+  echo "{\"summary\":\"archived-batch\"}" | gzip >/data/watchdog_events/watchdog_events-1700000000000-0123456789ab.jsonl.gz &&
+  chown -R 1001:1001 /data'
 
 say "runner: keys, local rclone remote, config"
 # The volumes folder is mounted so volumes are read directly, as root does on the server.
@@ -180,11 +185,21 @@ compare "mongo server_logs excluded" "0" \
   "$(mongo_in cbrestore-cbproof-mongo "print(db.getSiblingDB('claw_server_logs').server_logs.countDocuments())")"
 checksums() {
   docker run --rm -v "$1:/data:ro" --entrypoint sh "$PG_IMAGE" -c \
-    'cd /data && find . -type f -print0 | sort -z | xargs -0 sha256sum && stat -c "owner %u:%g" blob.bin 2>/dev/null || true' |
+    'cd /data && find . -type f -print0 | sort -z | xargs -0 sha256sum && find . -print0 | sort -z | xargs -0 stat -c "%u:%g %n"' |
     sha256sum | cut -c1-32
 }
 compare "file-storage files+owner" "$(checksums cbproof_file-storage-data)" "$(checksums cbrestore-file-storage-data)"
-compare "watchdog archive files" "$(checksums cbproof_watchdog-archive-data)" "$(checksums cbrestore-watchdog-archive-data)"
+compare "watchdog archive files+owner" "$(checksums cbproof_watchdog-archive-data)" "$(checksums cbrestore-watchdog-archive-data)"
+archived_record() {
+  docker run --rm -v "$1:/data:ro" --entrypoint sh "$PG_IMAGE" -c 'zcat /data/watchdog_events/*.jsonl.gz'
+}
+compare "watchdog archived record" "$(archived_record cbproof_watchdog-archive-data)" \
+  "$(archived_record cbrestore-watchdog-archive-data)"
+# Both halves of the watchdog's history must be OFF the server, not only in its local run folder.
+for file in volume__watchdog-archive-data.tar.gz.age \
+  mongo__cbproof-mongo-watchdog__db__claw_security_watchdog.archive.gz.age; do
+  compare "on the remote: ${file%%__*} watchdog" "$file" "$(in_runner "cd /proof/remote/* && ls $file")"
+done
 compare "server .env" "$(in_runner 'sha256sum </proof/server.env')" "$(in_runner 'sha256sum </proof/restored.env')"
 
 say "4b. disaster path: lose data on the ORIGINAL container, restore over it"

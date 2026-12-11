@@ -21,6 +21,11 @@ const DOCKERFILE =
   'FROM ubuntu:24.04\n' +
   'RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends fail2ban python3-systemd iptables >/dev/null 2>&1 && rm -rf /var/lib/apt/lists/*\n';
 
+// fail2ban refuses to load a jail whose log file is missing; the host installer creates the watchdog's.
+const PREPARE_LOGS =
+  'mkdir -p /var/log/claw-nginx && ' +
+  'touch /var/log/claw-nginx/access.log /var/log/fail2ban.log /var/log/claw-watchdog-blocker.log && ';
+
 /** One nginx access-log line in the claw_edge format. */
 const line = (address, request, status, agent, crawler = '', verdict = 'none') =>
   `${address} - - [28/Nov/2026:12:00:00 +0000] "${request}" ${status} 146 "-" "${agent}" crawler=${crawler} verdict=${verdict}`;
@@ -100,6 +105,7 @@ const RECIDIVE_LOG = [
   '2026-11-28 12:30:00,123 fail2ban.actions        [101]: NOTICE  [claw-nginx-crawler-abuse] Ban 66.249.64.1',
   '2026-11-28 12:40:00,123 fail2ban.actions        [101]: NOTICE  [recidive] Ban 203.0.113.9',
   '2026-11-28 12:50:00,123 fail2ban.actions        [101]: NOTICE  [claw-nginx-scan] Unban 203.0.113.9',
+  '2026-11-28 12:52:00,123 fail2ban.actions        [101]: NOTICE  [claw-watchdog] Ban 203.0.113.9',
   '2026-11-28 12:55:00,123 fail2ban.filter         [101]: INFO    [claw-nginx-scan] Found 203.0.113.9 - 2026-11-28 12:55:00',
 ];
 
@@ -172,7 +178,7 @@ describe('fail2ban in a throwaway container (ADR-232)', { skip }, () => {
       IMAGE,
       'sh',
       '-c',
-      'mkdir -p /var/log/claw-nginx && touch /var/log/claw-nginx/access.log /var/log/fail2ban.log && ' +
+      PREPARE_LOGS +
         'cp /src/filter.d/*.conf /etc/fail2ban/filter.d/ && cp /src/jail.d/*.local /etc/fail2ban/jail.d/ && ' +
         'cp /src/fail2ban.d/*.local /etc/fail2ban/fail2ban.d/ && fail2ban-client -t 2>&1',
     ]);
@@ -189,7 +195,7 @@ describe('fail2ban in a throwaway container (ADR-232)', { skip }, () => {
       IMAGE,
       'sh',
       '-c',
-      'mkdir -p /var/log/claw-nginx && touch /var/log/claw-nginx/access.log /var/log/fail2ban.log && ' +
+      PREPARE_LOGS +
         'cp /src/filter.d/*.conf /etc/fail2ban/filter.d/ && cp /src/jail.d/*.local /etc/fail2ban/jail.d/ && ' +
         'cp /src/fail2ban.d/*.local /etc/fail2ban/fail2ban.d/ && fail2ban-client -d 2>&1',
     ]);
@@ -206,6 +212,8 @@ describe('fail2ban in a throwaway container (ADR-232)', { skip }, () => {
     assert.equal(setting('claw-nginx-crawler-abuse', 'bantime.increment'), 'False');
     assert.equal(setting('claw-nginx-scan', 'bantime'), '7d');
     assert.equal(setting('claw-nginx-scan', 'bantime.increment'), 'True');
+    assert.equal(setting('claw-watchdog', 'bantime'), '24h');
+    assert.equal(setting('claw-watchdog', 'bantime.increment'), 'False');
     assert.equal(setting('recidive', 'maxretry'), '3');
     assert.equal(setting('recidive', 'findtime'), '1d');
     assert.equal(setting('recidive', 'bantime'), '7d');
@@ -224,7 +232,7 @@ describe('fail2ban in a throwaway container (ADR-232)', { skip }, () => {
       IMAGE,
       'sh',
       '-c',
-      'mkdir -p /var/log/claw-nginx && touch /var/log/claw-nginx/access.log /var/log/fail2ban.log && ' +
+      PREPARE_LOGS +
         'cp /defaults-debian.conf /etc/fail2ban/jail.d/defaults-debian.conf && ' +
         'cp /src/filter.d/*.conf /etc/fail2ban/filter.d/ && cp /src/jail.d/*.local /etc/fail2ban/jail.d/ && ' +
         'cp /src/fail2ban.d/*.local /etc/fail2ban/fail2ban.d/ && fail2ban-client -d 2>&1',
@@ -275,13 +283,13 @@ describe('fail2ban in a throwaway container (ADR-232)', { skip }, () => {
     });
   }
 
-  test('claw-recidive counts bans from every jail but recidive itself and the crawler-abuse jail', () => {
+  test('claw-recidive counts bans from every jail but recidive, crawler-abuse and the watchdog jail', () => {
     const result = regex('claw-recidive', 'fail2ban.log');
     assert.equal(result.status, 0, result.output);
     const counted = summary(result.output);
     assert.deepEqual(
       { matched: counted.matched, missed: counted.missed },
-      { matched: 3, missed: 4 },
+      { matched: 3, missed: 5 },
       result.output,
     );
   });

@@ -41,6 +41,16 @@ import type { HighlightJobListScope } from '../types/highlight-job-requests.type
 export class HighlightJobRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The refunds of these jobs (the caller already checked they are the user's own). */
+  listRefunds(
+    jobIds: readonly string[],
+  ): Promise<Array<{ jobId: string; refundedMicroUsd: bigint | null }>> {
+    return this.prisma.highlightJobRefund.findMany({
+      where: { jobId: { in: [...jobIds] } },
+      select: { jobId: true, refundedMicroUsd: true },
+    });
+  }
+
   findOwned(userId: string, jobId: string): Promise<HighlightJobDetailRow | null> {
     return this.prisma.highlightJob.findFirst({
       where: { id: jobId, userId, status: { not: HighlightJobStatus.DELETING } },

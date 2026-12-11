@@ -15,6 +15,9 @@ export const TAMPER_SOURCE = 'watchdog-self-protection';
 
 /** `rawEvidence.kind` values that carry an attack signature or an auth/ssh compromise. */
 export const CRITICAL_THREAT_KINDS: readonly string[] = [
+  'secret-leaked',
+  'egress-after-attack',
+  'account-sign-in-after-failures',
   'attack-signature',
   'path-traversal',
   'command-injection',

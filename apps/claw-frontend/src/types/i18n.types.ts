@@ -22,6 +22,7 @@ import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
 import type { PlatformModelsTranslation } from '@/types/platform-models-i18n.types';
 import type { PluginImportLocaleTranslation } from '@/types/plugin-import-i18n.types';
+import type { PluginsOAuthLocaleTranslation } from '@/types/plugin-oauth-i18n.types';
 import type {
   PluginQaFixesLocaleTranslation,
   PluralForms,
@@ -61,6 +62,8 @@ export type TranslationDictionary = {
   threadReview: ThreadReviewLocaleTranslation;
   pluginsInstall: PluginsInstallLocaleTranslation;
   pluginsServers: PluginsServersLocaleTranslation;
+  /** OAuth sign-in for plugins and own MCP servers (plugin-oauth-translations.ts). */
+  pluginsOAuth: PluginsOAuthLocaleTranslation;
   /** Importing a plugin from GitHub or an upload (plugin-import-translations.ts). */
   pluginImport: PluginImportLocaleTranslation;
   pluginQa: PluginQaFixesLocaleTranslation;
@@ -8061,6 +8064,8 @@ export type NotificationsLocaleTranslation = {
     HIGHLIGHTS_READY: NotificationKindTranslation & { deadlineBody: string };
     HIGHLIGHTS_FAILED: NotificationKindTranslation;
     YOUTUBE_REAUTH_REQUIRED: NotificationKindTranslation;
+    DEEP_RESEARCH_READY: NotificationKindTranslation;
+    DEEP_RESEARCH_FAILED: NotificationKindTranslation;
   };
   preferences: {
     title: string;

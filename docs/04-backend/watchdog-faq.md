@@ -52,4 +52,5 @@ To see everything one address did, search `ip:192.0.2.7` (use the real address) 
 - **Anything whose watcher has no input.** A watcher that cannot read its source shows as not receiving input on the dashboard.
   An empty alert list does not prove that everything is monitored.
 
-It also does not block anyone. fail2ban does the banning; the watchdog only records it.
+It does block one thing: an address whose attack the access log confirms, for 24 hours. See
+[the auto-block runbook](../11-runbooks/runbook-watchdog-auto-block.md). Every other ban is fail2ban's own; the watchdog only records those.

@@ -8,7 +8,9 @@ import { DETECTOR_CATALOG, getDetectorGuidance } from '../detector-catalog';
 import { HOST_AUTH_DETECTORS } from '../host-auth-detectors';
 import { MCP_DETECTORS } from '../mcp-detectors';
 import { NETWORK_DETECTORS } from '../network-detectors';
+import { OPERATIONS_DETECTORS } from '../operations-detectors';
 import { SERVER_DETECTORS } from '../server-detectors';
+import { SIGNAL_DETECTORS } from '../signal-detectors';
 import { WEB_DETECTORS } from '../web-detectors';
 
 const verdictKinds = VERDICT_KINDS.flatMap((entry) => entry.kinds);
@@ -34,6 +36,8 @@ describe('detector catalog coverage', () => {
       NETWORK_DETECTORS,
       MCP_DETECTORS,
       CERTIFICATE_DETECTORS,
+      OPERATIONS_DETECTORS,
+      SIGNAL_DETECTORS,
     ];
     expect(parts.flatMap((part) => Object.keys(part))).toHaveLength(entries.length);
   });

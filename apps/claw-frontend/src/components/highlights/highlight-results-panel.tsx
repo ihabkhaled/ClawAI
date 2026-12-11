@@ -4,7 +4,7 @@ import { HighlightRetentionNotice } from '@/components/highlights/highlight-rete
 import { useHighlightResultsDeadline } from '@/hooks/highlights/use-highlight-results-deadline';
 import type { HighlightResultsPanelProps } from '@/types/highlight-component.types';
 import { hasActiveHighlightPublication } from '@/utilities/highlight-clip.utility';
-import { hasHighlightResults } from '@/utilities/highlight-job.utility';
+import { countMadeHighlightClips, hasHighlightResults } from '@/utilities/highlight-job.utility';
 import { isHighlightJobTerminal } from '@/utilities/highlight-stream.utility';
 
 /**
@@ -22,7 +22,7 @@ export function HighlightResultsPanel({
   if (!isHighlightJobTerminal(job)) {
     return <HighlightRetentionNotice hours={job.resultRetentionHours} t={t} locale={locale} />;
   }
-  if (!hasHighlightResults(job, clips.length) || job.clipsExpireAt === null) {
+  if (!hasHighlightResults(job, countMadeHighlightClips(clips)) || job.clipsExpireAt === null) {
     return null;
   }
   if (job.resultsExpired) {

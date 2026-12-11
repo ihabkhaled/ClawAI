@@ -37,6 +37,8 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     searchEmpty: 'Aucun traitement ne correspond à votre recherche',
     searchEmptyDescription: 'Essayez un autre titre, une autre plateforme ou un autre statut.',
     pageNumber: 'Page n° {page}',
+    refunded: '{amount} recrédités sur votre solde',
+    refundPending: 'Remboursement en cours',
   },
   gate: {
     featureOff:
@@ -332,7 +334,16 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     TALK: 'Débats et balados',
     PERFORMANCE: 'Spectacles',
   },
-  aspects: { PORTRAIT: 'Portrait 9:16', LANDSCAPE: 'Paysage 16:9', BOTH: 'Les deux formats' },
+  aspects: {
+    PORTRAIT: 'Portrait 9:16',
+    LANDSCAPE: 'Paysage 16:9',
+    BOTH: 'Les deux formats',
+    SQUARE: 'Carré 1:1',
+  },
+  framings: {
+    FILL: 'Remplir le cadre en suivant l’action',
+    FIT: 'Montrer toute l’image',
+  },
   visibility: { PRIVATE: 'Privée', UNLISTED: 'Non répertoriée', PUBLIC: 'Publique' },
   stages: {
     PREFLIGHT: 'Vérification de la vidéo',
@@ -440,6 +451,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     walletCovered: 'ClawAI paie cette vidéo. Rien n’est prélevé sur votre solde.',
     walletNothing: 'Rien n’a été prélevé sur votre solde.',
     walletUnknown: 'Le montant débité ne peut pas être lu pour le moment.',
+    walletRefunded:
+      'Ce traitement n’a produit aucun extrait : {amount} ont été recrédités sur votre solde.',
+    walletRefundPending:
+      'Ce traitement n’a produit aucun extrait. Le montant prélevé est en cours de remboursement.',
     approvedCap: 'Maximum que vous avez approuvé : {cap}',
   },
   clips: {
@@ -492,6 +507,29 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     framesDisputed: 'La vérification des images diverge',
     framesUnchecked: 'Images non vérifiées par vos modèles',
     proposedBy: 'Proposé par {count} juges sur {total}',
+  },
+  recut: {
+    open: 'Recouper ou recadrer',
+    title: 'Refaire le montage de cet extrait',
+    description:
+      'Choisissez un nouveau début, une nouvelle fin et un format. C’est gratuit. La nouvelle version remplace celle du même format.',
+    start: 'Début',
+    end: 'Fin',
+    timeHint: 'Repères dans la vidéo source, par exemple 1:23 ou 1:02:03.5.',
+    shape: 'Forme',
+    framing: 'Cadrage',
+    captions: 'Incruster les sous-titres dans la vidéo',
+    captionsHint:
+      'Les sous-titres traduits ne couvrent pas les passages absents du premier montage.',
+    submit: 'Créer le nouveau montage',
+    running: 'Création du nouveau montage…',
+    failed: 'Le nouveau montage n’a pas pu être créé. {reason}',
+    error: 'Le nouveau montage n’a pas pu être demandé.',
+    timeInvalid: 'Saisissez les deux repères sous la forme 1:23 ou 83.',
+    tooShort: 'Un extrait doit durer au moins {seconds} secondes.',
+    tooLong: 'Un extrait peut durer au plus {seconds} secondes.',
+    pastEnd: 'La vidéo source se termine à {time}.',
+    noOverlap: 'Le nouveau montage doit reprendre une partie de l’extrait d’origine.',
   },
   publication: {
     upload: 'Envoyer sur YouTube',
@@ -735,6 +773,9 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     clipNotReady: 'Cet extrait n’est pas encore prêt.',
     clipChanged: 'L’extrait a changé entre-temps. Il a été rechargé ; modifiez-le à nouveau.',
     clipTextInvalid: 'Le titre, le descriptif ou les mots-clés ne sont pas valides.',
+    clipRangeInvalid: 'Ce début et cette fin ne peuvent pas être utilisés.',
+    clipEditRunning: 'Un montage est encore en cours. Attendez qu’il se termine, puis réessayez.',
+    clipEditLimit: 'Cet extrait a atteint le nombre maximal de nouveaux montages.',
     mediaLinkExpired: 'Le lien du média a expiré. Réessayez.',
     rightsRequired: 'Confirmez vos droits sur la vidéo avant l’envoi.',
     youtubeUnavailable: 'L’envoi vers YouTube est indisponible pour le moment.',

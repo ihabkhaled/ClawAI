@@ -9,31 +9,20 @@ import {
   type ResolvedEffort,
   type ResolvedSpeed,
   TokenLedgerContext,
-  type TokenUsage,
-  TokenUsageSource,
 } from '@claw/shared-types';
 import type { PaygFinalizeUsage, PaygHold, PaygReleaseReason } from '@claw/shared-entitlements';
 import { randomUUID } from 'node:crypto';
 import {
   declaredHost,
-  extractAnthropicUsage,
-  extractGeminiUsage,
   extractOllamaUsage,
-  extractOpenAiCompatibleUsage,
   knownContextWindow,
   SPEED_PATH_ANTHROPIC_SPEED,
   SPEED_PATH_OPENAI_SERVICE_TIER,
-  unreportedOutputTokens,
   withObservedSpeed,
 } from '@claw/shared-utilities';
 import { AppConfig } from '../../../app/config/app.config';
 import type { HttpResponse } from '../../../common/types';
-import {
-  buildInterServiceAuthHeader,
-  httpRequest,
-  httpStream,
-  recordGet,
-} from '../../../common/utilities';
+import { buildInterServiceAuthHeader, httpRequest, recordGet } from '../../../common/utilities';
 import { withCallerAbort } from '../../../common/utilities/abort-signal.utility';
 import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import {
@@ -85,11 +74,6 @@ import {
   type ToolLoopOutcome,
 } from '../types/execution.types';
 import type { UnbilledThinkingSpend } from '../types/unbilled-thinking.types';
-import {
-  buildInternalGenerateOllamaMessages,
-  buildInternalGenerateOpenAiMessages,
-  withEstimatedImageTokens,
-} from '../utilities/internal-generate-images.utility';
 import type {
   CandidateChainState,
   CandidateOutcome,
@@ -99,11 +83,8 @@ import type {
 } from '../types/execution-outcome.types';
 import { newCandidateChainState } from '../utilities/candidate-chain.utility';
 import type { AttemptRecord } from '../types/fallback-executor.types';
-import type { NormalizedToolCall, TranslatedToolCatalog } from '../types/provider-tool.types';
-import {
-  resolveToolChoicePayload,
-  resolveToolDialect,
-} from '../utilities/provider-tool-dialect.utility';
+import type { NormalizedToolCall } from '../types/provider-tool.types';
+import { resolveToolChoicePayload } from '../utilities/provider-tool-dialect.utility';
 import {
   buildObservedSpeed,
   effortFlagForRequest,
@@ -118,10 +99,8 @@ import {
   buildAnthropicToolTurnMessages,
   buildOllamaToolTurnMessages,
   buildOpenAiToolTurnMessages,
-  normalizeToolCalls,
   toAnthropicToolSpecs,
   toOpenAiToolSpecs,
-  translateToolCatalog,
 } from '../utilities/provider-tool-translation.utility';
 import { isSearchToolName, requestedToolsOf } from '../utilities/pending-search.utility';
 import type { RequestedTool } from '../types/search-continuation.types';
@@ -136,40 +115,13 @@ import {
 } from '../constants/anthropic-prompt-cache.constants';
 import type { JudgeRefereeConfig, JudgeRefereeResult } from '../types/judge-referee.types';
 import type {
+  ChokepointLedger,
   InternalGenerateArgs,
-  InternalGenerateReply,
   InternalGenerateResponse,
   InternalGenerateSettleResponse,
   InternalGenerateStreamOptions,
-  InternalGenerateUsageOwner,
-  PreparedInternalGenerate,
 } from '../types/internal-generate.types';
 import type { InternalGenerateSettleDto } from '../dto/internal-generate-settle.dto';
-import { InternalGenerateSettlement } from '../enums/internal-generate-settlement.enum';
-import { InternalGenerateSettlementVerdict } from '../enums/internal-generate-settlement-verdict.enum';
-import {
-  internalGenerateMaxTokensWithRoom,
-  internalGenerateThinking,
-  internalGenerateWithinAnswerBudget,
-} from '../utilities/internal-generate-thinking.utility';
-import type { FoldedProviderStream } from '../types/internal-generate-stream.types';
-import {
-  INTERNAL_GENERATE_BUFFERED_MAX_MS,
-  INTERNAL_GENERATE_CODE_SETTLEMENT_UNCONFIRMED,
-  INTERNAL_GENERATE_IDLE_TIMEOUT_MS,
-  INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS,
-  INTERNAL_GENERATE_MAX_TOTAL_MS,
-  INTERNAL_GENERATE_PLAN_GATED_SURFACES,
-  INTERNAL_GENERATE_QUOTA_ONLY_SURFACES,
-} from '../constants/internal-generate.constants';
-import { classifyGenerateFailure } from '../utilities/internal-generate-failure.utility';
-import {
-  assertAnswered,
-  assertOllamaReplyAnswered,
-  foldProviderStream,
-  parseJsonObject,
-  resolveFoldedAnswer,
-} from '../utilities/internal-generate-stream.utility';
 import { type AssembledContext } from '../types/context.types';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { AttachmentDeliveryManager } from './attachment-delivery.manager';
@@ -216,10 +168,7 @@ import {
   modelRequiresMaxCompletionTokens,
   openAiEffortField,
 } from '../utilities/openai-request-shape.utility';
-import {
-  OPENAI_RESPONSES_MAX_TOOLS,
-  OPENAI_RESPONSES_PATH,
-} from '../constants/openai-responses.constants';
+import { OPENAI_RESPONSES_PATH } from '../constants/openai-responses.constants';
 import {
   isOpenAiResponsesModel,
   needsOpenAiResponsesApi,
@@ -230,8 +179,6 @@ import { openAiStreamTarget } from '../utilities/openai-responses-stream-target.
 import { type OpenAiResponsesRequest } from '../types/openai-responses-request.types';
 import { type StreamEventTranslator } from '../types/provider-stream.types';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
-import { estimateCancelledStreamUsage } from '../utilities/cancelled-stream-usage.utility';
-import { splitOllamaMessageReasoning } from '../utilities/buffered-reasoning.utility';
 import { boundImageGenerationPrompt } from '../utilities/image-generation-prompt.utility';
 import { buildReferenceImagePrompt } from '../utilities/image-reference-prompt.utility';
 import { transformOpenAiMessagesToOllama } from '../utilities/ollama-message-shape.utility';
@@ -243,7 +190,6 @@ import type { AnthropicMessagesResponse } from '../types/anthropic-message-shape
 import {
   buildAnthropicMessagesUrl,
   buildAnthropicNativeHeaders,
-  readAnthropicMessageContent,
 } from '../utilities/anthropic-messages-response.utility';
 import { withConnectorGatewayHeaders } from '../utilities/connector-gateway-headers.utility';
 import { geminiGenerateContentUrl } from '../utilities/gemini-model-url.utility';
@@ -397,7 +343,6 @@ import {
   PAYG_CREDIT_FALLBACK_ERROR_MESSAGE,
   PAYG_WORKFLOW_COMPARE_LANE,
   PAYG_WORKFLOW_FILE_CONTENT,
-  PAYG_WORKFLOW_INTERNAL_GENERATE,
   PAYG_WORKFLOW_TOOL_LOOP,
   PAYG_WORKFLOW_TOOL_LOOP_WRAPUP,
   PAYG_WORKFLOW_VISION_HELPER,
@@ -432,6 +377,7 @@ import { LabModelRole } from '../../../common/enums/lab-model-role.enum';
 import { LAB_HELPER_SURFACES } from '../constants/lab-run.constants';
 import type { LabCallAdmission } from '../types/lab-run.types';
 import { isLabCall } from '../utilities/lab-run.utility';
+import { assertTurnMayStartGeneration } from '../utilities/turn-charge.utility';
 import {
   IMAGE_GENERATION_PLAN_FEATURE,
   PLAN_ROUTING_REFUSED_MESSAGE,
@@ -448,6 +394,11 @@ import {
   isLocalOnlyMode,
 } from '../utilities/local-only-turn.utility';
 import { VideoGenerationManager } from './video-generation.manager';
+import { InternalGenerateSettlementManager } from './internal-generate-settlement.manager';
+import { InternalGenerateTransportManager } from './internal-generate-transport.manager';
+import { InternalGenerateManager } from './internal-generate.manager';
+import { NativeToolCatalogManager } from './native-tool-catalog.manager';
+import { ProviderReplyManager } from './provider-reply.manager';
 import type { StoredVideoObservations } from '../types/video-memory.types';
 import { videoObservationsPart } from '../utilities/video-observation-memory.utility';
 
@@ -482,6 +433,12 @@ export class ChatExecutionManager implements OnModuleInit {
   // sibling call — each Compare lane's own `callProvider` — runs on its own async chain and still gets
   // its own slot (docs/11-runbooks/dos-resilience-controls.md §3).
   private readonly generationConcurrencyContext = new AsyncLocalStorage<boolean>();
+  // Collaborators built here, not injected: they carry no wiring of their own and
+  // share this chokepoint's connector lookup and billing steps.
+  private readonly toolCatalogs = new NativeToolCatalogManager();
+  private readonly providerReplies = new ProviderReplyManager(this.toolCatalogs);
+  private readonly internalSettlement: InternalGenerateSettlementManager;
+  private readonly internalGenerate: InternalGenerateManager;
 
   constructor(
     private readonly contextAssembly: ContextAssemblyManager,
@@ -529,7 +486,34 @@ export class ChatExecutionManager implements OnModuleInit {
     // Optional for the same reason. Without it no per-user concurrency cap is enforced at all
     // (the pre-fix behaviour); Nest always supplies it.
     @Optional() private readonly generationConcurrency?: GenerationConcurrencyService,
-  ) {}
+  ) {
+    this.internalSettlement = new InternalGenerateSettlementManager(
+      accessControlService,
+      this.chokepointLedger(),
+    );
+    this.internalGenerate = new InternalGenerateManager(
+      accessControlService,
+      (provider) => this.resolveProviderConfig(provider),
+      new InternalGenerateTransportManager(
+        accessControlService,
+        this.providerReplies,
+        this.internalSettlement,
+      ),
+      this.internalSettlement,
+    );
+  }
+
+  private chokepointLedger(): ChokepointLedger {
+    return {
+      recordUnbilledThinking: (userId, response, context) =>
+        this.recordUnbilledThinking(userId, response, context),
+      finalizePaygHold: (hold, response) => this.finalizePaygHold(hold, response),
+      paygUsageOf: (response) => this.paygUsageOf(response),
+      disclosableCostOf: (hold, outcome) => this.disclosableCostOf(hold, outcome),
+      recordChokepointUsage: (userId, response, settledReservationIds) =>
+        this.recordChokepointUsage(userId, response, settledReservationIds),
+    };
+  }
 
   private get providerBreaker(): ProviderCircuitBreakerManager {
     return this.sharedProviderBreaker ?? this.localProviderBreaker;
@@ -2173,7 +2157,7 @@ export class ChatExecutionManager implements OnModuleInit {
       // fragments `arguments` as a JSON string, an Ollama-NDJSON run delivers
       // it as an object. The reader emits whichever its protocol produced.
       const dialect = this.toolDialectForProtocol(base.protocol);
-      const toolCalls = this.extractNativeToolCalls(
+      const toolCalls = this.toolCatalogs.extractNativeToolCalls(
         result.toolCalls,
         base.provider,
         dialect,
@@ -2181,7 +2165,8 @@ export class ChatExecutionManager implements OnModuleInit {
       );
       // With no catalog offered, a tool the model asked for anyway is kept so a promised search can be run.
       const requestedTools =
-        this.resolveNativeToolCatalog(base.provider, dialect, executionOptions) === undefined
+        this.toolCatalogs.resolveNativeToolCatalog(base.provider, dialect, executionOptions) ===
+        undefined
           ? requestedToolsOf(result.toolCalls)
           : [];
       return this.buildExecutorResponse(
@@ -3854,6 +3839,8 @@ export class ChatExecutionManager implements OnModuleInit {
     // Reserving here as well would debit one generation twice, and the response
     // carries no usage to reconcile the second hold against.
     if (isPaygDelegatedProvider(args.provider)) {
+      // That service bills on its own, so a turn run again must not ask it twice (ADR-286).
+      await assertTurnMayStartGeneration();
       return paygUnmeteredHold(args.requestedMax);
     }
     // Typed as `string`, but this is the last gate before real money is spent and
@@ -3931,7 +3918,7 @@ export class ChatExecutionManager implements OnModuleInit {
         model,
         toolsUnavailable:
           this.hasNativeToolCatalog(executionOptions) &&
-          this.resolveNativeToolCatalog(
+          this.toolCatalogs.resolveNativeToolCatalog(
             provider,
             ProviderToolDialect.ANTHROPIC,
             executionOptions,
@@ -4344,628 +4331,26 @@ export class ChatExecutionManager implements OnModuleInit {
 
   /**
    * One buffered completion for another service, outside the chat pipeline.
-   *
-   * `userId` and `surface` are REQUIRED, and that is the whole point of this
-   * signature. This method had neither: workspace-service's AI actions,
-   * multi-model review, chain drafting and implementation handoff all reach a
-   * paid provider through here, and with nobody to bill and no surface to
-   * record, every one of them was free and anonymous spend (audit U1, U8-U10,
-   * U12). Making them required is a breaking contract change on purpose - an
-   * optional user id would have been silently omitted by exactly the callers
-   * that most need it.
-   *
-   * The reply carries `costMicroUsd` for a pay-as-you-go user (and only then),
-   * read from the settled outcome - never an estimate.
+   * `userId` and `surface` are required: an unattributable paid call is refused.
+   * The work is in `InternalGenerateManager`.
    */
   async generateOnce(args: InternalGenerateArgs): Promise<InternalGenerateResponse> {
-    const prepared = await this.prepareInternalGenerate(args);
-    const parsed = await this.postGenerateOnce({
-      prepared,
-      body: this.buildInternalGenerateBody(prepared, args.thinking, false),
-      startTime: Date.now(),
-      timeoutMs: AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS,
-    });
-    return this.settleInternalGenerate(
-      args,
-      prepared.hold,
-      internalGenerateWithinAnswerBudget(parsed, prepared),
-    );
+    return this.internalGenerate.generateOnce(args);
   }
 
-  /**
-   * The same completion as `generateOnce`, read from the provider as a stream
-   * so the caller can tell a model that is still working from one that is stuck
-   * (ADR-175).
-   *
-   * Reserve, settle and release are exactly `generateOnce`'s: the hold is taken
-   * before the provider is dialled, settled against measured usage on success,
-   * and released on any failure. What differs is the clock. The provider call is
-   * aborted after INTERNAL_GENERATE_IDLE_TIMEOUT_MS of silence (reset by every
-   * chunk, thinking included) or INTERNAL_GENERATE_MAX_TOTAL_MS in all, and
-   * when the caller's signal aborts. A provider whose connector says it cannot
-   * stream falls back to one buffered call under
-   * INTERNAL_GENERATE_BUFFERED_MAX_MS and sends no activity at all.
-   */
+  /** `generateOnce`, read from the provider as a stream (ADR-175). */
   async generateOnceStream(
     args: InternalGenerateArgs,
     options: InternalGenerateStreamOptions,
   ): Promise<InternalGenerateResponse> {
-    const prepared = await this.prepareInternalGenerate(args);
-    const startTime = Date.now();
-    const response = prepared.streaming
-      ? await this.streamGenerateOnce({ prepared, request: args, startTime, options })
-      : await this.postGenerateOnce({
-          prepared,
-          body: this.buildInternalGenerateBody(prepared, args.thinking, false),
-          startTime,
-          timeoutMs: INTERNAL_GENERATE_BUFFERED_MAX_MS,
-          clientSignal: options.signal,
-        });
-    return this.settleInternalGenerate(
-      args,
-      prepared.hold,
-      internalGenerateWithinAnswerBudget(response, prepared),
-    );
+    return this.internalGenerate.generateOnceStream(args, options);
   }
 
-  // Surfaces with no model check upstream pass chat's own send gate before any money is held; a quota-only
-  // surface passes just the token quota.
-  private async assertInternalPlanGate(
-    args: InternalGenerateArgs,
-    promptTokens: number,
-  ): Promise<void> {
-    if (INTERNAL_GENERATE_QUOTA_ONLY_SURFACES.includes(args.surface)) {
-      await this.accessControlService.assertCanSendMessage(args.userId, { promptTokens });
-      return;
-    }
-    if (!INTERNAL_GENERATE_PLAN_GATED_SURFACES.includes(args.surface)) {
-      return;
-    }
-    if (args.surface === PaygSurface.HIGHLIGHT_MODELS) {
-      const pick = {
-        provider: args.provider,
-        model: args.model,
-        promptTokens,
-        hasImages: (args.images?.length ?? 0) > 0,
-      };
-      await (args.platformPaid === true
-        ? this.accessControlService.assertCanUsePlatformHighlightPick(args.userId, pick)
-        : this.accessControlService.assertCanUseHighlightPick(args.userId, pick));
-      return;
-    }
-    await this.accessControlService.assertCanSendMessage(args.userId, {
-      provider: args.provider,
-      model: args.model,
-      promptTokens,
-    });
-  }
-
-  /**
-   * Resolves the connector, sizes the request and takes the hold.
-   *
-   * Shared by both endpoints so they cannot disagree about what is reserved:
-   * the connector is resolved first (a missing key costs nothing), then the
-   * hold, then every later step runs under it.
-   */
-  private async prepareInternalGenerate(
-    args: InternalGenerateArgs,
-  ): Promise<PreparedInternalGenerate> {
-    const { provider, model, systemPrompt, userPrompt, maxTokens } = args;
-    const { baseUrl, apiKey, gatewayHeaders, supportsStreaming } =
-      await this.resolveProviderConfig(provider);
-    const isOllamaConnector = provider === OLLAMA_CONNECTOR_PROVIDER;
-    const promptTextForEstimate = `${systemPrompt}\n${userPrompt}`;
-    const images = args.images ?? [];
-    const imagePromptTokens = images.length * INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS;
-    const promptTokens = estimateTokensFromText(promptTextForEstimate) + imagePromptTokens;
-    await this.assertInternalPlanGate(args, promptTokens);
-    // Defensive default: same rationale as buildOllamaChatRequestBody — Ollama
-    // Cloud's server-side num_predict default is too low for long answers.
-    // Bug-hunt 2026-05-31, Fix 4 — pick the ctx baseline by provider so
-    // local-ollama gets a tight 4_096 default and won't time out on CPU.
-    const effectiveMaxTokens =
-      maxTokens ??
-      computeDefaultMaxTokensForProvider(provider, estimateTokensFromText(promptTextForEstimate));
-    const requestedMaxTokens = Math.min(effectiveMaxTokens, HARD_MAX_OUTPUT_TOKENS);
-    const thinkingSetting = internalGenerateThinking(args);
-    const hold = await this.reserveInternalHold(args, promptTokens, requestedMaxTokens);
-    return {
-      hold,
-      ...(thinkingSetting.reasoningEffort === undefined
-        ? {}
-        : { reasoningEffort: thinkingSetting.reasoningEffort }),
-      thinkingRoomTokens: thinkingSetting.extraOutputTokens,
-      provider,
-      model,
-      // Cloud Ollama (and any other provider routed through the OLLAMA
-      // connector) speaks the *native* Ollama chat API at `/api/chat`, not
-      // the OpenAI-compat path. resolveOllamaConnectorBaseUrl already pins
-      // baseUrl to end with `/api`, so the URL here is `${baseUrl}/chat`.
-      url: isOllamaConnector ? `${baseUrl}/chat` : `${baseUrl}/chat/completions`,
-      // Connector baseUrl, declared from the base rather than from `url`.
-      allowedHosts: declaredHost(baseUrl),
-      apiKey,
-      ...(gatewayHeaders === undefined ? {} : { gatewayHeaders }),
-      isOllamaConnector,
-      streaming: supportsStreaming !== false,
-      promptTextForEstimate,
-      systemPrompt,
-      userPrompt,
-      images,
-      imagePromptTokens,
-      // Always the hold's ceiling, never the one we asked for.
-      cappedMaxTokens: Math.min(requestedMaxTokens, hold.maxOutputTokens),
-    };
-  }
-
-  /**
-   * The user's credit hold. A platform-paid call takes none: no wallet moves, and the unmetered shape makes
-   * every later finalize and release a no-op. Its output is bounded by the `maxTokens` the caller stated.
-   */
-  private async reserveInternalHold(
-    args: InternalGenerateArgs,
-    promptTokens: number,
-    requestedMaxTokens: number,
-  ): Promise<PaygHold> {
-    if (args.platformPaid === true) {
-      this.logger.log(
-        `generateOnce: platform-paid surface=${args.surface} requestId=${args.requestId ?? 'none'} ${args.provider}/${args.model} maxTokens=${String(requestedMaxTokens)}`,
-      );
-      return paygUnmeteredHold(requestedMaxTokens);
-    }
-    return this.accessControlService.reserveCredit({
-      userId: args.userId,
-      requestId: args.requestId ?? randomUUID(),
-      ...(args.threadJobBudgetId ? { threadJobBudgetId: args.threadJobBudgetId } : {}),
-      provider: normalizePaygProvider(args.provider),
-      model: args.model,
-      surface: args.surface,
-      workflow: args.workflow ?? PAYG_WORKFLOW_INTERNAL_GENERATE,
-      promptTokens,
-      cachedPromptTokens: 0,
-      requestedMaxOutputTokens: requestedMaxTokens,
-    });
-  }
-
-  /**
-   * The request body. Native Ollama shape (`options.num_predict` instead of
-   * OpenAI's top-level `max_tokens`, and a `think` switch) for the OLLAMA
-   * connector; OpenAI-compatible for everything else.
-   *
-   * `think` is OFF unless the caller asked: Ollama's output budget covers the
-   * thinking AND the answer, so a model left to think can spend all of it
-   * reasoning and return empty content (kimi, 2026-10-13). The chat path made
-   * the same choice for the same reason (`resolveOllamaThink`).
-   */
-  private buildInternalGenerateBody(
-    prepared: PreparedInternalGenerate,
-    thinking: boolean | undefined,
-    stream: boolean,
-  ): OpenAiChatRequest | OllamaChatRequest {
-    const { model, cappedMaxTokens } = prepared;
-    if (prepared.isOllamaConnector) {
-      return {
-        model,
-        messages: buildInternalGenerateOllamaMessages(prepared),
-        stream,
-        options: { num_predict: cappedMaxTokens },
-        think: thinking ?? false,
-      };
-    }
-    return {
-      model,
-      messages: buildInternalGenerateOpenAiMessages(prepared),
-      stream,
-      // Asks for the closing usage frame, so a streamed call settles on
-      // measured tokens rather than an estimate.
-      ...(stream ? { stream_options: { include_usage: true } } : {}),
-      ...(prepared.reasoningEffort === undefined
-        ? {}
-        : { reasoning_effort: prepared.reasoningEffort }),
-      ...this.outputCapField(model, internalGenerateMaxTokensWithRoom(prepared)),
-    };
-  }
-
-  /**
-   * The second half of a caller-settled call (ADR-250). CHARGE settles the named hold on the usage
-   * `generate` reported and counts the tokens once; RELEASE gives it back and counts nothing. Both
-   * can be repeated: auth settles a hold once. An unanswered CHARGE is a 503 the caller repeats.
-   */
+  /** The second half of a caller-settled call (ADR-250): CHARGE or RELEASE the named hold. */
   async settleCallerGenerate(
     dto: InternalGenerateSettleDto,
   ): Promise<InternalGenerateSettleResponse> {
-    const { reservationId, usage, toolCalls } = dto.settlement;
-    const hold: PaygHold =
-      reservationId === null
-        ? paygUnmeteredHold(usage.completionTokens)
-        : { ...paygUnmeteredHold(usage.completionTokens), metered: true, reservationId };
-    const isCharge = dto.verdict === InternalGenerateSettlementVerdict.CHARGE;
-    this.logger.log(
-      `settleCallerGenerate: verdict=${dto.verdict} surface=${dto.surface} requestId=${dto.requestId} ${dto.provider}/${dto.model}`,
-    );
-    if (!isCharge) {
-      if (hold.metered) await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
-      return { settled: false };
-    }
-    const outcome = hold.metered
-      ? await this.accessControlService.finalizeCredit(hold, usage, { toolCalls })
-      : undefined;
-    if (hold.metered && outcome === undefined) {
-      throw new BusinessException(
-        'The credit hold could not be settled yet',
-        INTERNAL_GENERATE_CODE_SETTLEMENT_UNCONFIRMED,
-        HttpStatus.SERVICE_UNAVAILABLE,
-      );
-    }
-    this.recordInternalGenerateUsage(
-      { userId: dto.userId, surface: dto.surface },
-      {
-        inputTokens: usage.promptTokens,
-        outputTokens: usage.completionTokens,
-        provider: dto.provider,
-        model: dto.model,
-      },
-      hold,
-      outcome,
-    );
-    const settledCost = this.disclosableCostOf(hold, outcome);
-    return {
-      settled: outcome?.settled ?? true,
-      ...(settledCost === undefined ? {} : { costMicroUsd: settledCost }),
-    };
-  }
-
-  /** The reply of a caller-settled call: the hold stays open and nothing is counted yet. */
-  private heldForCaller(hold: PaygHold, response: InternalGenerateReply): InternalGenerateResponse {
-    return {
-      content: response.content,
-      provider: response.provider,
-      model: response.model,
-      inputTokens: response.inputTokens,
-      outputTokens: response.outputTokens,
-      durationMs: response.latencyMs,
-      clamped: hold.clamped,
-      ...(response.unreportedOutputTokens === undefined
-        ? {}
-        : { unreportedOutputTokens: response.unreportedOutputTokens }),
-      settlement: {
-        reservationId: hold.metered ? hold.reservationId : null,
-        usage: this.paygUsageOf(response),
-        toolCalls: 0,
-      },
-    };
-  }
-
-  private async settleInternalGenerate(
-    args: InternalGenerateArgs,
-    hold: PaygHold,
-    response: InternalGenerateReply,
-  ): Promise<InternalGenerateResponse> {
-    // A platform-paid caller books its own provider cost, thinking included.
-    if (args.platformPaid !== true) {
-      this.recordUnbilledThinking(args.userId, response, args.surface);
-    }
-    if (args.settlement === InternalGenerateSettlement.CALLER) {
-      return this.heldForCaller(hold, response);
-    }
-    const outcome = await this.finalizePaygHold(hold, response);
-    this.recordInternalGenerateUsage(args, response, hold, outcome);
-    const settledCost = this.disclosableCostOf(hold, outcome);
-    return {
-      content: response.content,
-      provider: response.provider,
-      model: response.model,
-      inputTokens: response.inputTokens,
-      outputTokens: response.outputTokens,
-      durationMs: response.latencyMs,
-      clamped: hold.clamped,
-      ...(settledCost === undefined ? {} : { costMicroUsd: settledCost }),
-      // The caller pays the provider, so it is told every billed token, hidden thinking included.
-      ...(args.platformPaid === true
-        ? {
-            platformPaid: true as const,
-            ...(response.unreportedOutputTokens === undefined
-              ? {}
-              : { unreportedOutputTokens: response.unreportedOutputTokens }),
-          }
-        : {}),
-    };
-  }
-
-  /**
-   * Moves the token quota for one settled internal call. auth's credit settlement does not touch the token
-   * windows, so without this a surface checks a quota it never uses up.
-   *
-   * A surface counts exactly where chat checks its quota (`INTERNAL_GENERATE_PLAN_GATED_SURFACES`). Once per
-   * settled call: `settled: false` means another call with the same request id shared this hold and settled it,
-   * and it was counted there. No reply (an unmetered call, a failed settle) is still a model call that ran.
-   */
-  private recordInternalGenerateUsage(
-    args: InternalGenerateUsageOwner,
-    usage: ChokepointUsage,
-    hold: PaygHold,
-    outcome: PaygFinalizeOutcome | undefined,
-  ): void {
-    const counted =
-      INTERNAL_GENERATE_PLAN_GATED_SURFACES.includes(args.surface) ||
-      INTERNAL_GENERATE_QUOTA_ONLY_SURFACES.includes(args.surface);
-    if (args.platformPaid === true || !counted || outcome?.settled === false) {
-      return;
-    }
-    void this.recordChokepointUsage(args.userId, usage, settledHoldIds(hold, outcome));
-  }
-
-  /**
-   * The provider hop for `generateOnce`, so the hold is released on any throw.
-   *
-   * Split out because the reserve/release pairing has to wrap the request and
-   * the non-2xx branch together: raising the provider error without giving the
-   * hold back would leave the user's money parked until the sweeper reclaimed
-   * it fifteen minutes later.
-   *
-   * With a `clientSignal` (the stream endpoint's buffered fallback) a failure
-   * is also classified: a ceiling hit or a cancelled caller gets its own code
-   * and release reason. Without one the error and the reason are untouched.
-   */
-  private async postGenerateOnce(args: {
-    prepared: PreparedInternalGenerate;
-    body: OpenAiChatRequest | OllamaChatRequest;
-    startTime: number;
-    timeoutMs: number;
-    clientSignal?: AbortSignal;
-  }): Promise<InternalGenerateReply> {
-    const { prepared } = args;
-    try {
-      const response = await httpRequest<OpenAiChatResponse | OllamaChatResponse>({
-        url: prepared.url,
-        allowedHosts: prepared.allowedHosts,
-        method: 'POST',
-        headers: withConnectorGatewayHeaders(
-          { Authorization: `Bearer ${prepared.apiKey}` },
-          prepared.gatewayHeaders,
-        ),
-        body: args.body,
-        timeoutMs: args.timeoutMs,
-        ...(args.clientSignal === undefined ? {} : { signal: args.clientSignal }),
-      });
-      if (!response.ok) {
-        this.logger.error(
-          `generateOnce: ${prepared.provider} returned status=${String(response.status)} body=${redactProviderText(response.data)}`,
-        );
-        throw toProviderHttpFailure({
-          status: response.status,
-          body: response.data,
-          failureCode: providerFailureCode(response.status),
-          fallbackMessage: `Provider ${prepared.provider} returned ${String(response.status)}`,
-        });
-      }
-      const reply = withEstimatedImageTokens(
-        this.parseInternalGenerateReply(response.data, prepared, args.startTime),
-        prepared.imagePromptTokens,
-      );
-      const hidden = unreportedOutputTokens(response.data);
-      return hidden === 0 ? reply : { ...reply, unreportedOutputTokens: hidden };
-    } catch (error: unknown) {
-      if (args.clientSignal === undefined) {
-        await this.accessControlService.releaseCredit(prepared.hold, 'PROVIDER_ERROR');
-        throw error;
-      }
-      const failure = classifyGenerateFailure(error, args.clientSignal);
-      await this.accessControlService.releaseCredit(prepared.hold, failure.releaseReason);
-      throw failure.error;
-    }
-  }
-
-  private parseInternalGenerateReply(
-    data: OpenAiChatResponse | OllamaChatResponse,
-    prepared: PreparedInternalGenerate,
-    startTime: number,
-  ): LlmResponse {
-    const { provider, model, promptTextForEstimate } = prepared;
-    if (prepared.isOllamaConnector) {
-      const reply = data as OllamaChatResponse;
-      // Told apart from an empty envelope before the shared parser (which
-      // serves every chat surface) throws one code for both.
-      assertOllamaReplyAnswered(reply, provider, model);
-      return this.parseOllamaChatResponse(
-        reply,
-        provider,
-        model,
-        startTime,
-        false,
-        promptTextForEstimate,
-      );
-    }
-    return this.parseCloudResponse(
-      data as OpenAiChatResponse,
-      provider,
-      model,
-      startTime,
-      false,
-      promptTextForEstimate,
-    );
-  }
-
-  /**
-   * The streaming provider hop of `generateOnceStream`.
-   *
-   * Aborts on its own clocks (idle, ceiling) and on the caller's signal, and
-   * every exit gives the hold back under the reason that is true. The count of
-   * characters already streamed is logged on a failure: the provider billed us
-   * for those tokens and the hold is released regardless (the existing policy
-   * for a failed call), so the loss has to be measurable.
-   */
-  private async streamGenerateOnce(args: {
-    prepared: PreparedInternalGenerate;
-    request: InternalGenerateArgs;
-    startTime: number;
-    options: InternalGenerateStreamOptions;
-  }): Promise<LlmResponse> {
-    const { prepared, options } = args;
-    let streamedChars = 0;
-    try {
-      const result = await httpStream({
-        url: prepared.url,
-        allowedHosts: prepared.allowedHosts,
-        method: 'POST',
-        headers: withConnectorGatewayHeaders(
-          { Authorization: `Bearer ${prepared.apiKey}` },
-          prepared.gatewayHeaders,
-        ),
-        body: this.buildInternalGenerateBody(prepared, args.request.thinking, true),
-        timeoutMs: INTERNAL_GENERATE_IDLE_TIMEOUT_MS,
-        maxTotalMs: INTERNAL_GENERATE_MAX_TOTAL_MS,
-        signal: options.signal,
-      });
-      if (!result.ok) {
-        this.logger.error(
-          `generateOnceStream: ${prepared.provider} returned status=${String(result.status)} body=${redactProviderText(result.errorBody)}`,
-        );
-        throw toProviderHttpFailure({
-          status: result.status,
-          body: result.errorBody,
-          failureCode: providerFailureCode(result.status),
-          fallbackMessage: `Provider ${prepared.provider} returned ${String(result.status)}`,
-        });
-      }
-      const folded = await foldProviderStream(
-        result.chunks,
-        prepared.isOllamaConnector ? AiStreamProtocol.OLLAMA_NDJSON : AiStreamProtocol.OPENAI_SSE,
-        (chunkChars) => {
-          streamedChars += chunkChars;
-          options.onActivity(chunkChars);
-        },
-      );
-      return this.buildStreamedReply(folded, prepared, args.startTime);
-    } catch (error: unknown) {
-      const failure = classifyGenerateFailure(error, options.signal);
-      // A caller who cancels after text was streamed still pays for it: the
-      // provider generated those tokens. Settled on the character estimate,
-      // capped at the hold; everything else goes back whole.
-      // A caller who settles for itself is never charged by chat on its own (ADR-250).
-      const settleCancelled =
-        failure.releaseReason === 'CANCELLED' &&
-        streamedChars > 0 &&
-        args.request.settlement !== InternalGenerateSettlement.CALLER;
-      this.logger.warn(
-        `generateOnceStream: ${prepared.provider}/${prepared.model} failed after ${String(Date.now() - args.startTime)}ms, streamedChars=${String(streamedChars)}, hold ${settleCancelled ? 'settled on the streamed-character estimate' : `released as ${failure.releaseReason}`}`,
-      );
-      if (settleCancelled) {
-        await this.settleCancelledGenerate(args.request, prepared, streamedChars);
-      } else {
-        await this.accessControlService.releaseCredit(prepared.hold, failure.releaseReason);
-      }
-      throw failure.error;
-    }
-  }
-
-  /** A cancel after text: credit and token quota both settle on the same streamed-character estimate. */
-  private async settleCancelledGenerate(
-    request: InternalGenerateArgs,
-    prepared: PreparedInternalGenerate,
-    streamedChars: number,
-  ): Promise<void> {
-    const estimate = estimateCancelledStreamUsage({
-      streamedChars,
-      promptText: prepared.promptTextForEstimate,
-      outputCeilingTokens: prepared.cappedMaxTokens,
-    });
-    const usage = { ...estimate, promptTokens: estimate.promptTokens + prepared.imagePromptTokens };
-    const outcome = await this.accessControlService.finalizeCredit(prepared.hold, {
-      ...usage,
-      cachedPromptTokens: 0,
-      reasoningTokens: 0,
-    });
-    this.recordInternalGenerateUsage(
-      request,
-      {
-        inputTokens: usage.promptTokens,
-        outputTokens: usage.completionTokens,
-        provider: prepared.provider,
-        model: prepared.model,
-      },
-      prepared.hold,
-      outcome,
-    );
-  }
-
-  /** The folded stream as the response the settlement and the caller read. */
-  private buildStreamedReply(
-    folded: FoldedProviderStream,
-    prepared: PreparedInternalGenerate,
-    startTime: number,
-  ): LlmResponse {
-    const buffered = this.readBufferedReplyFromStream(folded, prepared, startTime);
-    if (buffered !== undefined) {
-      return buffered;
-    }
-    const { content, reasoning } = resolveFoldedAnswer(folded);
-    if (content.trim().length === 0) {
-      // Bounded shape only, never the text itself. Whether the model spent its
-      // budget thinking is what tells an operator to raise the budget or to
-      // switch thinking off.
-      this.logger.warn(
-        `generateOnceStream: ${prepared.provider}/${prepared.model} returned no content (thinkingChars=${String(reasoning.length)} finishReason=${folded.finishReason ?? 'none'} completionTokens=${String(folded.completionTokens ?? 0)})`,
-      );
-    }
-    assertAnswered(content, reasoning, prepared.provider, prepared.model);
-    return {
-      content,
-      provider: prepared.provider,
-      model: prepared.model,
-      // The provider's own count, else an estimate: a settlement on zero would
-      // bill a measured call at nothing.
-      inputTokens:
-        folded.promptTokens ??
-        estimateTokensFromText(prepared.promptTextForEstimate) + prepared.imagePromptTokens,
-      outputTokens: folded.completionTokens ?? estimateTokensFromText(`${content}${reasoning}`),
-      // Absent stays absent: "the provider told us nothing" is not a zero.
-      ...(folded.cachedPromptTokens === undefined
-        ? {}
-        : { cachedPromptTokens: folded.cachedPromptTokens }),
-      ...(folded.cacheCreationPromptTokens === undefined
-        ? {}
-        : { cacheCreationPromptTokens: folded.cacheCreationPromptTokens }),
-      ...(folded.reasoningTokens === undefined ? {} : { reasoningTokens: folded.reasoningTokens }),
-      ...(folded.unreportedOutputTokens === undefined
-        ? {}
-        : { unreportedOutputTokens: folded.unreportedOutputTokens }),
-      ...audioUsageOf(folded),
-      latencyMs: Date.now() - startTime,
-      finishReason: folded.finishReason,
-      usedFallback: false,
-      ...(reasoning.length > 0 ? { reasoning } : {}),
-    };
-  }
-
-  /**
-   * A provider that answered `stream: true` with one plain JSON document (it
-   * cannot stream and its connector did not say so). The SSE reader finds
-   * nothing in it, so the raw body is read as the buffered reply it is. No
-   * activity was sent for it, which is true: no bytes arrived until the end.
-   */
-  private readBufferedReplyFromStream(
-    folded: FoldedProviderStream,
-    prepared: PreparedInternalGenerate,
-    startTime: number,
-  ): LlmResponse | undefined {
-    if (folded.sawFragment || prepared.isOllamaConnector) {
-      return undefined;
-    }
-    const record = parseJsonObject(folded.rawBody);
-    if (record === undefined || !Array.isArray(record['choices'])) {
-      return undefined;
-    }
-    const response = this.parseCloudResponse(
-      record as OpenAiChatResponse,
-      prepared.provider,
-      prepared.model,
-      startTime,
-      false,
-      prepared.promptTextForEstimate,
-    );
-    assertAnswered(response.content, '', prepared.provider, prepared.model);
-    return response;
+    return this.internalSettlement.settleCallerGenerate(dto);
   }
 
   private async callOllama(
@@ -5023,7 +4408,12 @@ export class ChatExecutionManager implements OnModuleInit {
         fallbackMessage: `Ollama service returned status ${String(response.status)}`,
       });
     }
-    return this.buildOllamaResponse(response.data, startTime, usedFallback, requestBody.prompt);
+    return this.providerReplies.buildOllamaResponse(
+      response.data,
+      startTime,
+      usedFallback,
+      requestBody.prompt,
+    );
   }
 
   // Local-Ollama agent lane. Reuses the exact same translation, transcript
@@ -5066,7 +4456,7 @@ export class ChatExecutionManager implements OnModuleInit {
         fallbackMessage: `Ollama service returned status ${String(response.status)}`,
       });
     }
-    return this.parseOllamaChatResponse(
+    return this.providerReplies.parseOllamaChatResponse(
       response.data,
       OLLAMA_PROVIDER,
       resolvedModel,
@@ -5126,48 +4516,6 @@ export class ChatExecutionManager implements OnModuleInit {
     };
   }
 
-  private buildOllamaResponse(
-    data: OllamaGenerateResponse,
-    startTime: number,
-    usedFallback: boolean,
-    promptText?: string,
-  ): LlmResponse {
-    const latencyMs = Date.now() - startTime;
-    const thinkingLength = data.thinking?.length ?? 0;
-    this.logger.debug(
-      `callOllama: response received — done=${String(data.done)} responseLen=${String(data.response.length)}`,
-    );
-    if (data.response.trim().length === 0) {
-      this.logger.warn(
-        `callOllama: model=${data.model} returned no visible answer (thinkingLen=${String(thinkingLength)})`,
-      );
-      throw new BusinessException(
-        'Local model returned no visible answer',
-        'OLLAMA_EMPTY_RESPONSE',
-      );
-    }
-    // Feature 2 — native Ollama generate reports promptEvalCount / evalCount;
-    // estimate the missing side from text when either is absent.
-    const usage = extractOllamaUsage(data, { promptText, completionText: data.response });
-    this.logger.log(
-      `callOllama: completed model=${data.model} latencyMs=${String(latencyMs)} inputTokens=${String(usage.promptTokens)} outputTokens=${String(usage.completionTokens)} tokenSource=${usage.source}`,
-    );
-    return {
-      content: data.response,
-      provider: OLLAMA_PROVIDER,
-      model: data.model,
-      ...this.buildTokenUsageFields(usage),
-      latencyMs,
-      // Propagate the truthful done_reason ("length", "stop", "tool_calls", …)
-      // from Ollama when present so the truncation signal survives — the
-      // previous boolean fallback (`done ? 'stop' : 'incomplete'`) was
-      // throwing away `done_reason: 'length'` and hiding mid-sentence
-      // ctx-size exhaustion. Bug-hunt 2026-05-31, Fix 2.
-      finishReason: data.done_reason ?? (data.done ? 'stop' : 'incomplete'),
-      usedFallback,
-    };
-  }
-
   private async callLlamacpp(
     provider: string,
     model: string,
@@ -5211,7 +4559,7 @@ export class ChatExecutionManager implements OnModuleInit {
     }
 
     const promptText = this.buildPromptTextForEstimate(context);
-    const result = this.parseCloudResponse(
+    const result = this.providerReplies.parseCloudResponse(
       response.data,
       provider,
       model,
@@ -5405,7 +4753,7 @@ export class ChatExecutionManager implements OnModuleInit {
     executionOptions?: ExecutionOptions,
   ): LlmResponse {
     if (this.usesAnthropicNativeTransport(provider, executionOptions)) {
-      return this.parseAnthropicMessagesResponse(
+      return this.providerReplies.parseAnthropicMessagesResponse(
         data as AnthropicMessagesResponse,
         provider,
         model,
@@ -5416,7 +4764,7 @@ export class ChatExecutionManager implements OnModuleInit {
       );
     }
     if (isNativeGemini) {
-      return this.parseGeminiResponse(
+      return this.providerReplies.parseGeminiResponse(
         data as GeminiGenerateContentResponse,
         provider,
         model,
@@ -5426,7 +4774,7 @@ export class ChatExecutionManager implements OnModuleInit {
       );
     }
     return provider === OLLAMA_CONNECTOR_PROVIDER
-      ? this.parseOllamaChatResponse(
+      ? this.providerReplies.parseOllamaChatResponse(
           data as OllamaChatResponse,
           provider,
           model,
@@ -5435,7 +4783,7 @@ export class ChatExecutionManager implements OnModuleInit {
           promptText,
           executionOptions,
         )
-      : this.parseCloudResponse(
+      : this.providerReplies.parseCloudResponse(
           data as OpenAiChatResponse,
           provider,
           model,
@@ -6114,7 +5462,7 @@ export class ChatExecutionManager implements OnModuleInit {
       content: finalContent,
       provider,
       model,
-      ...this.buildTokenUsageFields(usage),
+      ...this.providerReplies.buildTokenUsageFields(usage),
       latencyMs,
       finishReason: lastData?.done_reason ?? (lastData?.done === true ? 'stop' : undefined),
       usedFallback,
@@ -6423,63 +5771,6 @@ export class ChatExecutionManager implements OnModuleInit {
     };
   }
 
-  // Translates the admitted Runtime V2 tool catalog for one request shape.
-  //
-  // The dialect is a property of the request SHAPE we are about to build, not
-  // of the provider: an Anthropic model sent through the OpenAI-compatible
-  // body speaks the OpenAI tool dialect. Callers therefore pass the dialect of
-  // the branch they took rather than letting this derive it from the provider.
-  //
-  // Deterministic on its inputs, so calling it again in the response parser
-  // reproduces exactly the same reverse-lookup table without threading state.
-  private resolveNativeToolCatalog(
-    provider: string,
-    dialect: ProviderToolDialect,
-    executionOptions: ExecutionOptions | undefined,
-    // Given when a request is being built: some models also cap the tool count.
-    model?: string,
-  ): TranslatedToolCatalog | undefined {
-    const definitions = executionOptions?.toolCatalog;
-    if (!definitions || definitions.length === 0) {
-      return undefined;
-    }
-    const config = AppConfig.get();
-    if (!config.CHAT_NATIVE_TOOL_CALLING_ENABLED || dialect === ProviderToolDialect.NONE) {
-      return undefined;
-    }
-    // Two independent conditions, both required. The shape dialect says the
-    // request body CAN carry tools; the provider table says this provider is
-    // known to serve them. An unrecognized provider gets no tools even on an
-    // OpenAI-compatible body, because we have no evidence it will not simply
-    // reject the field.
-    if (resolveToolDialect(provider, true) === ProviderToolDialect.NONE) {
-      this.logger.warn(
-        `resolveNativeToolCatalog: provider ${provider} has no known native tool surface — falling back to the prompt-JSON lane`,
-      );
-      return undefined;
-    }
-    const translated = translateToolCatalog(definitions, dialect);
-    // Over budget is not a reason to fail the turn: the prompt-JSON lane can
-    // still carry every tool, so the run continues there.
-    if (translated.byteSize > config.CHAT_TOOL_CATALOG_MAX_BYTES) {
-      this.logger.warn(
-        `resolveNativeToolCatalog: catalog is ${String(translated.byteSize)} bytes, over the ${String(config.CHAT_TOOL_CATALOG_MAX_BYTES)} byte budget — falling back to the prompt-JSON lane`,
-      );
-      return undefined;
-    }
-    if (
-      model !== undefined &&
-      translated.specs.length > OPENAI_RESPONSES_MAX_TOOLS &&
-      isOpenAiResponsesModel(provider, model)
-    ) {
-      this.logger.warn(
-        `resolveNativeToolCatalog: ${String(translated.specs.length)} tools, over the ${String(OPENAI_RESPONSES_MAX_TOOLS)} that ${model} accepts — falling back to the prompt-JSON lane`,
-      );
-      return undefined;
-    }
-    return translated;
-  }
-
   // True when this call is carrying a Runtime V2 tool catalog at all. Used to
   // steer away from request shapes that cannot express our schemas.
   private hasNativeToolCatalog(executionOptions: ExecutionOptions | undefined): boolean {
@@ -6614,7 +5905,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // This builder always emits the OpenAI-compatible shape, so the tool
     // dialect here is unconditionally OPENAI — including for Anthropic models
     // routed through their OpenAI-compatibility surface.
-    const toolCatalog = this.resolveNativeToolCatalog(
+    const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
       provider,
       ProviderToolDialect.OPENAI,
       executionOptions,
@@ -6689,16 +5980,6 @@ export class ChatExecutionManager implements OnModuleInit {
       return;
     }
     this.setOutputCap(requestBody, model, cap, 'buildChatRequestBody');
-  }
-
-  // The cap as a spreadable field, for bodies built as one literal.
-  private outputCapField(
-    model: string,
-    cap: number,
-  ): { max_tokens: number } | { max_completion_tokens: number } {
-    return modelRequiresMaxCompletionTokens(model)
-      ? { max_completion_tokens: cap }
-      : { max_tokens: cap };
   }
 
   // Writes the cap to the one field this model accepts. Every path that caps
@@ -6893,7 +6174,7 @@ export class ChatExecutionManager implements OnModuleInit {
     if (executionOptions?.anthropicPromptCache !== true) {
       return 0;
     }
-    const toolCatalog = this.resolveNativeToolCatalog(
+    const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
       provider,
       ProviderToolDialect.ANTHROPIC,
       executionOptions,
@@ -6918,7 +6199,7 @@ export class ChatExecutionManager implements OnModuleInit {
     requestBody: AnthropicMessagesRequest,
     executionOptions: ExecutionOptions | undefined,
   ): void {
-    const toolCatalog = this.resolveNativeToolCatalog(
+    const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
       ANTHROPIC_PROVIDER,
       ProviderToolDialect.ANTHROPIC,
       executionOptions,
@@ -6944,53 +6225,6 @@ export class ChatExecutionManager implements OnModuleInit {
     executionOptions: ExecutionOptions | undefined,
   ): boolean {
     return provider === ANTHROPIC_PROVIDER && executionOptions?.anthropicPromptCache === true;
-  }
-
-  // Buffered Messages API response -> LlmResponse. Usage goes through the shared
-  // extractAnthropicUsage, which reassembles the prompt total (input_tokens
-  // EXCLUDES both cache counters) and carries the cache WRITE separately.
-  private parseAnthropicMessagesResponse(
-    data: AnthropicMessagesResponse,
-    provider: string,
-    model: string,
-    startTime: number,
-    usedFallback: boolean,
-    promptText: string,
-    executionOptions?: ExecutionOptions,
-  ): LlmResponse {
-    const message = readAnthropicMessageContent(data);
-    if (!message.hasContent) {
-      this.logger.error(`parseAnthropicMessagesResponse: ${provider} returned no content`);
-      throw new BusinessException(
-        `Cloud provider ${provider} returned no content`,
-        'CLOUD_PROVIDER_EMPTY_RESPONSE',
-      );
-    }
-    const usage = extractAnthropicUsage(data, { promptText, completionText: message.text });
-    this.logger.debug(
-      `parseAnthropicMessagesResponse: inputTokens=${String(usage.promptTokens)} cacheRead=${String(usage.cachedPromptTokens)} cacheWrite=${String(usage.cacheCreationPromptTokens ?? 0)} outputTokens=${String(usage.completionTokens)}`,
-    );
-    // The content blocks go through as they came: normalizeToolCalls keeps the
-    // `tool_use` ones and reverse-maps them onto Runtime tool identity.
-    const toolCalls = this.extractNativeToolCalls(
-      data.content,
-      provider,
-      ProviderToolDialect.ANTHROPIC,
-      executionOptions,
-    );
-    return {
-      content: message.text,
-      provider,
-      model,
-      ...this.buildTokenUsageFields(usage),
-      latencyMs: Date.now() - startTime,
-      finishReason: message.finishReason,
-      usedFallback,
-      ...(message.reasoning.trim().length > 0 ? { reasoning: message.reasoning } : {}),
-      ...(toolCalls.length > 0
-        ? { toolCalls, finishedForTools: message.finishReason === OPENAI_TOOL_CALLS_FINISH_REASON }
-        : {}),
-    };
   }
 
   private toolDialectForProtocol(protocol: AiStreamProtocol): ProviderToolDialect {
@@ -7255,7 +6489,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // Native Ollama `/api/chat` has no forced-tool-choice field, so
     // ToolChoiceMode.REQUIRED cannot be expressed here — resolveToolChoicePayload
     // reports that as `degraded` rather than silently pretending it applied.
-    const toolCatalog = this.resolveNativeToolCatalog(
+    const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
       OLLAMA_CONNECTOR_PROVIDER,
       ProviderToolDialect.OLLAMA,
       executionOptions,
@@ -7293,201 +6527,6 @@ export class ChatExecutionManager implements OnModuleInit {
     return effortFlagForRequest(ollamaEffort) ?? false;
   }
 
-  private parseGeminiResponse(
-    data: GeminiGenerateContentResponse,
-    provider: string,
-    model: string,
-    startTime: number,
-    usedFallback: boolean,
-    promptText?: string,
-  ): LlmResponse {
-    const firstCandidate = data.candidates?.at(0);
-    const responseContent = (firstCandidate?.content?.parts ?? [])
-      .map((part) => part.text ?? '')
-      .join('');
-    if (responseContent.trim().length === 0) {
-      throw new BusinessException(
-        `Cloud provider ${provider} returned no candidate content`,
-        'CLOUD_PROVIDER_EMPTY_RESPONSE',
-      );
-    }
-    const usage = extractGeminiUsage(data, {
-      promptText,
-      completionText: responseContent,
-    });
-    const finishReason =
-      firstCandidate?.finishReason === 'MAX_TOKENS'
-        ? 'length'
-        : firstCandidate?.finishReason?.toLowerCase();
-    return {
-      content: responseContent,
-      provider,
-      model,
-      ...this.buildTokenUsageFields(usage),
-      latencyMs: Date.now() - startTime,
-      finishReason,
-      usedFallback,
-    };
-  }
-
-  private parseCloudResponse(
-    data: OpenAiChatResponse,
-    provider: string,
-    model: string,
-    startTime: number,
-    usedFallback: boolean,
-    promptText?: string,
-    executionOptions?: ExecutionOptions,
-  ): LlmResponse {
-    this.logger.debug(`parseCloudResponse: parsing response from ${provider}/${model}`);
-    const latencyMs = Date.now() - startTime;
-    const firstChoice = data.choices[0];
-
-    const message = firstChoice?.message;
-
-    if (!firstChoice || !message) {
-      this.logger.error(
-        `parseCloudResponse: ${provider} returned no message, finishReason=${firstChoice?.finish_reason ?? 'no choice'}`,
-      );
-      throw new BusinessException(
-        `Cloud provider ${provider} returned no message`,
-        'CLOUD_PROVIDER_EMPTY_RESPONSE',
-      );
-    }
-
-    this.logger.debug(
-      `parseCloudResponse: finishReason=${firstChoice.finish_reason} choiceCount=${String(data.choices.length)}`,
-    );
-    const responseContent = typeof message.content === 'string' ? message.content : '';
-    // Feature 2 — fill any missing native usage from a CHAR_DIV_4 estimate so
-    // every cloud / llama.cpp call yields a complete, tagged TokenUsage. The
-    // extractor prefers native counts and only estimates the missing side.
-    const usage = extractOpenAiCompatibleUsage(data, {
-      promptText,
-      completionText: responseContent,
-    });
-    this.logger.debug(
-      `parseCloudResponse: responseContentLen=${String(responseContent.length)} inputTokens=${String(usage.promptTokens)} outputTokens=${String(usage.completionTokens)} tokenSource=${usage.source}`,
-    );
-
-    const toolCalls = this.extractNativeToolCalls(
-      message.tool_calls,
-      provider,
-      ProviderToolDialect.OPENAI,
-      executionOptions,
-    );
-
-    const hidden = unreportedOutputTokens(data);
-
-    return {
-      content: responseContent,
-      provider,
-      model,
-      ...this.buildTokenUsageFields(usage),
-      ...(hidden === 0 ? {} : { unreportedOutputTokens: hidden }),
-      latencyMs,
-      finishReason: firstChoice.finish_reason,
-      usedFallback,
-      ...(toolCalls.length > 0
-        ? {
-            toolCalls,
-            finishedForTools: firstChoice.finish_reason === OPENAI_TOOL_CALLS_FINISH_REASON,
-          }
-        : {}),
-    };
-  }
-
-  // Reverse-maps provider tool calls onto Runtime tool identity. Rebuilding the
-  // catalog here is intentional: translateToolCatalog is deterministic, so the
-  // lookup is byte-identical to the one used to build the request, with no run
-  // state threaded through the request/response boundary.
-  private extractNativeToolCalls(
-    raw: unknown,
-    provider: string,
-    dialect: ProviderToolDialect,
-    executionOptions: ExecutionOptions | undefined,
-  ): readonly NormalizedToolCall[] {
-    const toolCatalog = this.resolveNativeToolCatalog(provider, dialect, executionOptions);
-    if (!toolCatalog) {
-      return [];
-    }
-    const calls = normalizeToolCalls(raw, dialect, toolCatalog.lookup);
-    if (calls.length > 0) {
-      this.logger.debug(
-        `extractNativeToolCalls: ${String(calls.length)} native tool call(s) — ${calls.map((call) => `${call.toolName}/${call.operation}`).join(', ')}`,
-      );
-    }
-    return calls;
-  }
-
-  private parseOllamaChatResponse(
-    data: OllamaChatResponse,
-    provider: string,
-    model: string,
-    startTime: number,
-    usedFallback: boolean,
-    promptText?: string,
-    executionOptions?: ExecutionOptions,
-  ): LlmResponse {
-    const latencyMs = Date.now() - startTime;
-    // Reasoning never rides in the answer. It arrives two ways: Ollama's
-    // `message.thinking` field, and inline — including GLM's bare `</think>`
-    // with no opening tag (prod 2026-09-25, glm-5.3), which the stream
-    // scanner cannot see. Both go to `reasoning`, the "Model reasoning" panel.
-    const { content: responseContent, reasoning } = splitOllamaMessageReasoning(data.message);
-    const toolCalls = this.extractNativeToolCalls(
-      data.message?.tool_calls,
-      provider,
-      ProviderToolDialect.OLLAMA,
-      executionOptions,
-    );
-
-    // A native tool-call turn legitimately carries EMPTY content — the model
-    // is asking for a tool, not answering. Treating that as an empty response
-    // is what produced the terminal "Cloud provider OLLAMA returned no message
-    // content" failure, so the emptiness check must consider tool calls too.
-    if (responseContent.trim().length === 0 && toolCalls.length === 0) {
-      // Bounded shape only — never the text itself. A reasoning model that
-      // spends the turn thinking and answers nothing is a different fault from
-      // a provider that returned an empty envelope, and the two were
-      // indistinguishable in the logs.
-      const thinkingLength = reasoning.length;
-      // promptEvalCount separates the two ways this can happen, which read
-      // identically without it: a positive count means the provider did read
-      // our prompt and the model chose to say nothing, while zero alongside
-      // doneReason=load means it never evaluated a prompt at all — the request
-      // reached it as a bare model load.
-      this.logger.warn(
-        `callCloudProvider: ${provider}/${model} returned no content ` +
-          `(thinkingChars=${String(thinkingLength)} doneReason=${data.done_reason ?? 'none'} ` +
-          `evalCount=${String(data.eval_count ?? 0)} ` +
-          `promptEvalCount=${String(data.prompt_eval_count ?? 0)})`,
-      );
-      throw new BusinessException(
-        thinkingLength > 0
-          ? `Model ${model} reasoned but produced no answer. Retry, or choose a model that returns a direct answer.`
-          : `Cloud provider ${provider} returned no message content`,
-        'CLOUD_PROVIDER_EMPTY_RESPONSE',
-      );
-    }
-
-    // Feature 2 — native Ollama chat reports prompt_eval_count / eval_count;
-    // estimate the missing side from text when either is absent.
-    const usage = extractOllamaUsage(data, { promptText, completionText: responseContent });
-
-    return {
-      content: responseContent,
-      provider,
-      model,
-      ...this.buildTokenUsageFields(usage),
-      latencyMs,
-      finishReason: data.done_reason ?? (data.done ? 'stop' : undefined),
-      usedFallback,
-      ...(reasoning.length > 0 ? { reasoning } : {}),
-      ...(toolCalls.length > 0 ? { toolCalls, finishedForTools: true } : {}),
-    };
-  }
-
   // Feature 2 — best-effort prompt text used ONLY to estimate prompt tokens
   // when the provider omits native usage. Reuses the same prompt assembly the
   // request used so the estimate tracks the real input size. Never throws; on
@@ -7501,39 +6540,6 @@ export class ChatExecutionManager implements OnModuleInit {
       this.logger.warn(`buildPromptTextForEstimate: falling back to user prompt — ${msg}`);
       return this.extractUserPrompt(context);
     }
-  }
-
-  // Feature 2 — maps a shared TokenUsage onto the LlmResponse token fields.
-  // Never throws; always yields complete input/output counts plus the
-  // estimated flag and NATIVE/ESTIMATED/MIXED source tag.
-  private buildTokenUsageFields(usage: TokenUsage): {
-    inputTokens: number;
-    outputTokens: number;
-    cachedPromptTokens: number;
-    cacheCreationPromptTokens?: number;
-    audioPromptTokens?: number;
-    cachedAudioPromptTokens?: number;
-    reasoningTokens: number;
-    tokenEstimated: boolean;
-    tokenSource: TokenUsageSource;
-  } {
-    return {
-      inputTokens: usage.promptTokens,
-      outputTokens: usage.completionTokens,
-      // Carried onto every buffered response so the PAYG finalize reconciles on
-      // the real price split rather than at the full input rate with zero
-      // reasoning. The shared extractors already clamp each sub-count to the
-      // side it belongs to, so these can never exceed their parent.
-      cachedPromptTokens: usage.cachedPromptTokens,
-      // F093: omitted unless positive, so every non-Anthropic response keeps its shape.
-      ...(usage.cacheCreationPromptTokens === undefined
-        ? {}
-        : { cacheCreationPromptTokens: usage.cacheCreationPromptTokens }),
-      ...audioUsageOf(usage),
-      reasoningTokens: usage.reasoningTokens,
-      tokenEstimated: usage.estimated,
-      tokenSource: usage.source,
-    };
   }
 
   // If image files are attached:

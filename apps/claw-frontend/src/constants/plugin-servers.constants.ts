@@ -1,6 +1,7 @@
 import { PluginRiskLevel } from '@/enums/plugin-risk-level.enum';
+import { PluginServerDialogStep } from '@/enums/plugin-server-dialog-step.enum';
 import { PluginServerStatus } from '@/enums/plugin-server-status.enum';
-import type { PluginServerList } from '@/types/plugin-servers.types';
+import type { PluginServerFormValues, PluginServerList } from '@/types/plugin-servers.types';
 
 /** Badge colour per server status. An unknown status is shown as the server sent it. */
 export const PLUGIN_SERVER_STATUS_VARIANTS: Readonly<
@@ -23,8 +24,13 @@ export const PLUGIN_SERVER_STATUS_KEYS: Readonly<Record<PluginServerStatus, stri
   [PluginServerStatus.Disabled]: 'pluginsServers.status.disabled',
 };
 
-/** Server error codes to text. The backend contract names the first two; the rest are defensive. */
+/** Server error codes to text. plugin-service sends the `MCP_*` codes; the others are older names. */
 export const PLUGIN_SERVER_ERROR_KEYS: Readonly<Record<string, string>> = {
+  MCP_URL_BLOCKED: 'pluginsServers.errors.urlRefused',
+  MCP_SERVER_LIMIT: 'pluginsServers.errors.limitReached',
+  MCP_SERVER_UNREACHABLE: 'pluginsServers.errors.unreachable',
+  MCP_SERVER_NOT_FOUND: 'pluginsServers.errors.notFound',
+  MCP_SERVER_REJECTED: 'pluginsServers.errors.rejected',
   PLUGIN_SERVER_URL_REFUSED: 'pluginsServers.errors.urlRefused',
   PLUGIN_SERVER_LIMIT_REACHED: 'pluginsServers.errors.limitReached',
   PLUGIN_SERVER_UNREACHABLE: 'pluginsServers.errors.unreachable',
@@ -32,11 +38,41 @@ export const PLUGIN_SERVER_ERROR_KEYS: Readonly<Record<string, string>> = {
   PLUGIN_SERVER_REJECTED: 'pluginsServers.errors.rejected',
 };
 
+export const PLUGIN_SERVER_DIALOG_KEYS: Readonly<
+  Record<PluginServerDialogStep, { title: string; description: string }>
+> = {
+  [PluginServerDialogStep.Form]: {
+    title: 'pluginsServers.form.title',
+    description: 'pluginsServers.form.description',
+  },
+  [PluginServerDialogStep.Tools]: {
+    title: 'pluginsServers.tools.titleAdded',
+    description: 'pluginsServers.tools.description',
+  },
+  [PluginServerDialogStep.SignIn]: {
+    title: 'pluginsOAuth.added.title',
+    description: 'pluginsOAuth.added.description',
+  },
+};
+
 export const PLUGIN_SERVER_NAME_MAX_LENGTH = 80;
 export const PLUGIN_SERVER_URL_MAX_LENGTH = 2048;
 export const PLUGIN_SERVER_HEADER_NAME_MAX_LENGTH = 60;
 export const PLUGIN_SERVER_DEFAULT_HEADER_NAME = 'Authorization';
 export const PLUGIN_SERVER_DEFAULT_RISK = PluginRiskLevel.Write;
+
+export const PLUGIN_SERVER_EMPTY_FORM: PluginServerFormValues = {
+  name: '',
+  url: '',
+  headerName: PLUGIN_SERVER_DEFAULT_HEADER_NAME,
+  headerValue: '',
+  signInWithOAuth: false,
+  authorizeUrl: '',
+  tokenUrl: '',
+  clientId: '',
+  scopes: '',
+  acknowledged: false,
+};
 
 export const PLUGIN_SERVER_SKELETON_KEYS: readonly string[] = Array.from(
   { length: 3 },

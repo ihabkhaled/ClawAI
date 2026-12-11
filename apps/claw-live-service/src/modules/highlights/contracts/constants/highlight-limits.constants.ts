@@ -30,6 +30,8 @@ export const HIGHLIGHT_TAGS_MAX_CHARS = 500;
 
 export const HIGHLIGHT_PROBE_TOKEN_TTL_MS = 10 * 60_000;
 export const HIGHLIGHT_MEDIA_TOKEN_TTL_MS = 10 * 60_000;
+/** A download link lives longer: an interrupted download resumes on the same address. */
+export const HIGHLIGHT_MEDIA_DOWNLOAD_TOKEN_TTL_MS = 60 * 60_000;
 
 /** Images on one model call: JPEG only. */
 export const HIGHLIGHT_MODEL_IMAGE_MIME_TYPE = 'image/jpeg';

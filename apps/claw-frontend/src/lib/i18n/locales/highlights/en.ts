@@ -33,6 +33,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     searchEmpty: 'No jobs match your search',
     searchEmptyDescription: 'Try a different title, platform or status.',
     pageNumber: 'Page {page}',
+    refunded: '{amount} returned to your wallet',
+    refundPending: 'Refund on its way',
   },
   gate: {
     featureOff:
@@ -321,6 +323,11 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     PORTRAIT: 'Vertical 9:16',
     LANDSCAPE: 'Horizontal 16:9',
     BOTH: 'Both shapes',
+    SQUARE: 'Square 1:1',
+  },
+  framings: {
+    FILL: 'Fill the frame, following the action',
+    FIT: 'Show the whole picture',
   },
   visibility: { PRIVATE: 'Private', UNLISTED: 'Unlisted', PUBLIC: 'Public' },
   stages: {
@@ -428,6 +435,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     walletCovered: 'ClawAI pays for this video. Nothing is taken from your wallet.',
     walletNothing: 'Nothing has been taken from your wallet.',
     walletUnknown: 'The wallet charge cannot be read right now.',
+    walletRefunded: 'This job made no clips, so {amount} was returned to your wallet.',
+    walletRefundPending: 'This job made no clips. What it took from your wallet is being returned.',
     approvedCap: 'Maximum you approved: {cap}',
   },
   clips: {
@@ -480,6 +489,28 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     framesDisputed: 'Frame check disagreed',
     framesUnchecked: 'Pictures not checked by your models',
     proposedBy: 'Proposed by {count} of {total} judges',
+  },
+  recut: {
+    open: 'Trim or reshape',
+    title: 'Make a new cut of this clip',
+    description:
+      'Choose a new start, end and shape. It is free. The new version takes the place of the one with the same shape.',
+    start: 'Start',
+    end: 'End',
+    timeHint: 'Times in the source video, like 1:23 or 1:02:03.5.',
+    shape: 'Shape',
+    framing: 'Framing',
+    captions: 'Burn captions into the video',
+    captionsHint: 'Translated captions do not cover parts that were not in the first cut.',
+    submit: 'Make new cut',
+    running: 'Making your new cut…',
+    failed: 'The new cut could not be made. {reason}',
+    error: 'The new cut could not be requested.',
+    timeInvalid: 'Type both times like 1:23 or 83.',
+    tooShort: 'A clip must be at least {seconds} seconds long.',
+    tooLong: 'A clip can be at most {seconds} seconds long.',
+    pastEnd: 'The source video ends at {time}.',
+    noOverlap: 'The new cut must include part of the original clip.',
   },
   publication: {
     upload: 'Upload to YouTube',
@@ -711,6 +742,9 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     clipNotReady: 'This clip is not ready yet.',
     clipChanged: 'This clip changed in the meantime. It was reloaded; edit it again.',
     clipTextInvalid: 'The title, description or tags are not valid.',
+    clipRangeInvalid: 'These start and end times cannot be used.',
+    clipEditRunning: 'A new cut is still being made. Wait for it to finish, then try again.',
+    clipEditLimit: 'This clip has reached its limit of new cuts.',
     mediaLinkExpired: 'The media link expired. Try again.',
     rightsRequired: 'Confirm your rights to the video before uploading.',
     youtubeUnavailable: 'YouTube upload is not available right now.',

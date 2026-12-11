@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  EventPattern,
   type PluginInstallLimitDetail,
   type PluginInstallView,
   type PluginMentionView,
@@ -15,7 +16,6 @@ import { InstallState } from '../../../common/enums/install-state.enum';
 import { InstallStatus } from '../../../common/enums/install-status.enum';
 import { PluginErrorCode } from '../../../common/enums/plugin-error-code.enum';
 import { CatalogStatus } from '../../../common/enums/catalog-status.enum';
-import { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { type PluginManifest } from '../../catalog/schemas/plugin-manifest.schema';
 import { parsePluginManifest } from '../../catalog/utilities/parse-plugin-manifest.utility';
 import { resolveLocale } from '../../catalog/utilities/resolve-locale.utility';
@@ -65,7 +65,7 @@ export class PluginInstallsService {
     }
     if (outcome.kind === 'LIMIT') throw this.limitError(cap ?? 0, outcome.current);
     this.logger.log(`install: plugin=${body.slug} install=${outcome.installId}`);
-    await this.events.publish(PluginEventPattern.INSTALLED, {
+    await this.events.publish(EventPattern.PLUGIN_INSTALLED, {
       userId,
       installId: outcome.installId,
       pluginSlug: body.slug,
@@ -125,7 +125,7 @@ export class PluginInstallsService {
     const removed = await this.repository.remove(id, userId);
     if (!removed) throw installNotFound();
     this.logger.log(`remove: install=${id}`);
-    await this.events.publish(PluginEventPattern.UNINSTALLED, {
+    await this.events.publish(EventPattern.PLUGIN_UNINSTALLED, {
       userId,
       installId: id,
       pluginSlug: record.plugin.slug,

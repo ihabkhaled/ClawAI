@@ -466,11 +466,28 @@ export const queryKeys = {
     search: (query: Record<string, unknown>) =>
       [...queryKeys.watchdogAlerts.all, 'search', query] as const,
     openCount: () => [...queryKeys.watchdogAlerts.all, 'openCount'] as const,
+    onCall: () => [...queryKeys.watchdogAlerts.all, 'onCall'] as const,
     detail: (id: string) => [...queryKeys.watchdogAlerts.all, 'detail', id] as const,
+  },
+  watchdogOperations: {
+    all: ['watchdogOperations'] as const,
+    status: () => [...queryKeys.watchdogOperations.all, 'status'] as const,
+    posture: (month: string | null) =>
+      [...queryKeys.watchdogOperations.all, 'posture', month ?? 'current'] as const,
   },
   watchdogTriage: {
     all: ['watchdogTriage'] as const,
     alert: (id: string) => [...queryKeys.watchdogTriage.all, id] as const,
+  },
+  watchdogBlocks: {
+    all: ['watchdogBlocks'] as const,
+    overview: () => [...queryKeys.watchdogBlocks.all, 'overview'] as const,
+    list: () => [...queryKeys.watchdogBlocks.all, 'list'] as const,
+  },
+  watchdogAi: {
+    all: ['watchdogAi'] as const,
+    overview: () => [...queryKeys.watchdogAi.all, 'overview'] as const,
+    alert: (id: string) => [...queryKeys.watchdogAi.all, 'alert', id] as const,
   },
   watchdogSuppressions: {
     all: ['watchdogSuppressions'] as const,
@@ -497,6 +514,10 @@ export const queryKeys = {
     all: ['watchdogHeartbeatHistory'] as const,
     list: (query: Record<string, unknown>) =>
       [...queryKeys.watchdogHeartbeatHistory.all, 'list', query] as const,
+  },
+  watchdogSignals: {
+    all: ['watchdogSignals'] as const,
+    window: (window: string) => [...queryKeys.watchdogSignals.all, window] as const,
   },
   watchdogDashboard: {
     all: ['watchdogDashboard'] as const,
@@ -737,8 +758,9 @@ export const queryKeys = {
     retryDraft: (jobId: string) => [...queryKeys.highlights.all, 'retry-draft', jobId] as const,
     modelEligibility: (catalogue: string) =>
       [...queryKeys.highlights.all, 'model-eligibility', catalogue] as const,
-    media: (clipId: string, kind: string, aspect: string) =>
-      [...queryKeys.highlights.all, 'media', clipId, kind, aspect] as const,
+    // The rendition id too: a new cut of the same shape is another file.
+    media: (clipId: string, kind: string, aspect: string, renditionId: string) =>
+      [...queryKeys.highlights.all, 'media', clipId, kind, aspect, renditionId] as const,
     youtubeAccounts: () => [...queryKeys.highlights.all, 'youtube-accounts'] as const,
     youtubeVideosRoot: () => [...queryKeys.highlights.all, 'youtube-videos'] as const,
     youtubeVideos: (accountId: string, filter: string) =>

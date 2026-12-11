@@ -1,7 +1,6 @@
 import { useState } from 'react';
 
-import { PLUGIN_SERVER_DEFAULT_HEADER_NAME } from '@/constants/plugin-servers.constants';
-import { PluginServerDialogStep } from '@/enums/plugin-server-dialog-step.enum';
+import { PLUGIN_SERVER_EMPTY_FORM } from '@/constants/plugin-servers.constants';
 import { useTranslation } from '@/lib/i18n';
 import type {
   PluginServerFormValues,
@@ -9,37 +8,29 @@ import type {
   UseAddPluginServerDialogReturn,
 } from '@/types/plugin-servers.types';
 import {
+  addServerStep,
   buildCreateServerRequest,
-  isHttpsUrl,
+  isServerFormComplete,
   pluginServerErrorKey,
 } from '@/utilities/plugin-servers.utility';
 
 import { useCreatePluginServer } from './use-create-plugin-server';
 
-const EMPTY_VALUES: PluginServerFormValues = {
-  name: '',
-  url: '',
-  headerName: PLUGIN_SERVER_DEFAULT_HEADER_NAME,
-  headerValue: '',
-  acknowledged: false,
-};
-
 /**
- * The Add server dialog: the form (name, https address, optional header key, risk consent), then
- * the tools step once the backend has accepted the server. Nothing is sent until the user ticks
- * the consent box, and the key is dropped from state as soon as it is sent.
+ * The Add server dialog: the form (name, https address, a header key or an OAuth client, risk
+ * consent), then the tools step, or the sign-in step for an OAuth server. Nothing is sent until
+ * the user ticks the consent box, and the key is dropped from state as soon as it is sent.
  */
 export function useAddPluginServerDialog(onClose: () => void): UseAddPluginServerDialogReturn {
   const { t } = useTranslation();
   const create = useCreatePluginServer();
-  const [values, setValues] = useState<PluginServerFormValues>(EMPTY_VALUES);
+  const [values, setValues] = useState<PluginServerFormValues>(PLUGIN_SERVER_EMPTY_FORM);
   const [created, setCreated] = useState<PluginServerView | undefined>(undefined);
 
-  const canSubmit =
-    values.name.trim() !== '' && isHttpsUrl(values.url) && values.acknowledged && !create.isPending;
+  const canSubmit = isServerFormComplete(values) && !create.isPending;
 
   return {
-    step: created === undefined ? PluginServerDialogStep.Form : PluginServerDialogStep.Tools,
+    step: addServerStep(created),
     values,
     setValue: (key, value) => {
       setValues((current) => ({ ...current, [key]: value }));

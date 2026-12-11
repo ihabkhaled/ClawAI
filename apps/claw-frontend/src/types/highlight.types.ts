@@ -2,6 +2,7 @@ import type {
   HighlightActivityData,
   HighlightAspect,
   HighlightCategory,
+  HighlightClipFraming,
   HighlightClipView,
   HighlightConfigResponse,
   HighlightCreatePublicationRequest,
@@ -402,6 +403,29 @@ export type UseHighlightClipEditResult = {
   save: () => void;
 };
 
+/** The new-cut form as typed (ADR-280). */
+export type HighlightRecutDraft = {
+  start: string;
+  end: string;
+  aspect: HighlightRenditionAspect;
+  framing: HighlightClipFraming;
+  captions: boolean;
+};
+
+/** What is wrong with the form: a dictionary key and its values. */
+export type HighlightRecutProblem = { key: string; params?: Record<string, string | number> };
+
+export type UseHighlightClipRecutResult = {
+  /** Null while the form is closed. */
+  draft: HighlightRecutDraft | null;
+  problem: HighlightRecutProblem | null;
+  isSubmitting: boolean;
+  open: () => void;
+  close: () => void;
+  change: (patch: Partial<HighlightRecutDraft>) => void;
+  submit: () => void;
+};
+
 export type UseHighlightClipCardResult = {
   t: TranslateFunction;
   locale: string;
@@ -410,6 +434,7 @@ export type UseHighlightClipCardResult = {
   downloadingAspect: HighlightRenditionAspect | null;
   download: (aspect: HighlightRenditionAspect) => void;
   edit: UseHighlightClipEditResult;
+  recut: UseHighlightClipRecutResult;
   confirmingDelete: boolean;
   isDeleting: boolean;
   askDelete: () => void;

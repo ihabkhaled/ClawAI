@@ -358,5 +358,35 @@ export const DE_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Sie erhalten diese Nachricht, weil Sie auf ClawAI einen YouTube-Kanal mit Highlight Studio verknüpft haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_READY]: {
+      subject: 'Ihre Tiefenrecherche ist fertig',
+      preheader: 'Öffnen Sie die Tiefenrecherche, um die Ergebnisse zu sehen.',
+      heading: 'Ihre Recherche ist fertig',
+      intro: 'ClawAI hat die von Ihnen gestartete Tiefenrecherche abgeschlossen.',
+      bodyLines: [
+        'Öffnen Sie sie, um die Ergebnisse und Quellen zu lesen oder in einen Chat zu übernehmen.',
+      ],
+      actionLabel: 'Meine Recherche öffnen',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten diese Nachricht, weil Sie auf ClawAI eine Tiefenrecherche gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
+    },
+    [AuthEmailKind.DEEP_RESEARCH_FAILED]: {
+      subject: 'Ihre Tiefenrecherche wurde nicht fertig',
+      preheader: 'Öffnen Sie die Tiefenrecherche, um zu sehen, was passiert ist.',
+      heading: 'Ihre Recherche wurde nicht fertig',
+      intro: 'Die von Ihnen gestartete Tiefenrecherche wurde vorzeitig beendet.',
+      bodyLines: [
+        'Öffnen Sie sie, um zu sehen, was passiert ist und was gesammelt wurde. Sie können eine neue starten.',
+      ],
+      actionLabel: 'Meine Recherche öffnen',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten diese Nachricht, weil Sie auf ClawAI eine Tiefenrecherche gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
+    },
   },
 };

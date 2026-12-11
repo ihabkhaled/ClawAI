@@ -551,11 +551,14 @@ model ResearchJob {
   failedQueries       Int               @default(0)
   slices              Int               @default(0)
   searchCalls         Int               @default(0)
+  platformCalls       Int               @default(0)
   pageFetches         Int               @default(0)
   costMicroUsd        BigInt            @default(0)
   activeMs            Int               @default(0)
   /// `DeepJobPlanState`: pending, in-flight and already scheduled queries.
   planState           Json
+  /// `DeepJobReport`: the model-written summary of a finished job. Null = none was started.
+  report              Json?
   cancelRequested     Boolean           @default(false)
   leaseToken          String?
   leaseUntil          DateTime?

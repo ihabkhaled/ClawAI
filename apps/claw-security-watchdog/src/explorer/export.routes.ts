@@ -2,6 +2,7 @@ import type { RouteResult } from '../alerting/http/admin-watchdog-alerts.routes'
 import { authenticateLiveAdmin } from '../alerting/http/authenticate-admin-request';
 import { HttpError } from '../alerting/http/http-error';
 import { lookupSessionState, type SessionStateLookup } from '../alerting/http/session-state-lookup';
+import { toCef, toOcsf } from '../operations/siem/siem-format';
 import { logger } from '../shared/logger';
 import { toCsv, toMarkdownReport, type ReportDocument } from './export-format';
 import { redactValue } from './export-redact';
@@ -9,13 +10,14 @@ import {
   EXPORT_COLUMNS,
   EXPORT_CONTENT_TYPES,
   EXPORT_DATASETS,
+  EXPORT_FILE_EXTENSIONS,
   EXPORT_ROW_CAP,
   REPORT_ATTACK_ROWS,
   REPORT_DEFAULT_RANGE_MS,
   type ExportDataset,
   type ExportFormat,
 } from './export.constants';
-import type { ExportReaderPort } from './explorer.types';
+import type { ExplorerEventItem, ExportReaderPort } from './explorer.types';
 import {
   parseActionsQuery,
   parseAlertsQuery,
@@ -32,6 +34,11 @@ interface ExportContent {
 
 type TableDataset = Exclude<ExportDataset, 'report'>;
 
+function allowedFormats(dataset: ExportDataset): readonly ExportFormat[] {
+  if (dataset === 'report') return ['json', 'md'];
+  return dataset === 'events' ? ['csv', 'json', 'cef', 'ocsf'] : ['csv', 'json'];
+}
+
 function parseTarget(params: URLSearchParams): { dataset: ExportDataset; format: ExportFormat } {
   const dataset = EXPORT_DATASETS.find((name) => name === params.get('dataset'));
   if (dataset === undefined) {
@@ -41,7 +48,7 @@ function parseTarget(params: URLSearchParams): { dataset: ExportDataset; format:
       `dataset must be one of: ${EXPORT_DATASETS.join(', ')}`,
     );
   }
-  const allowed: readonly ExportFormat[] = dataset === 'report' ? ['json', 'md'] : ['csv', 'json'];
+  const allowed = allowedFormats(dataset);
   const format = allowed.find((name) => name === params.get('format'));
   if (format === undefined) {
     throw new HttpError(400, 'INVALID_QUERY', `format must be one of: ${allowed.join(', ')}`);
@@ -61,6 +68,19 @@ async function readRows(
   return reader.historyRows(parseHistoryQuery(params), limit);
 }
 
+function renderTable(
+  format: ExportFormat,
+  columns: readonly string[],
+  rows: readonly Record<string, unknown>[],
+  envelope: Record<string, unknown>,
+): string {
+  if (format === 'csv') return toCsv(columns, rows);
+  // `allowedFormats` lets these two through for the events dataset only.
+  if (format === 'cef') return toCef(rows as unknown as ExplorerEventItem[]);
+  if (format === 'ocsf') return toOcsf(rows as unknown as ExplorerEventItem[]);
+  return JSON.stringify({ ...envelope, items: rows });
+}
+
 async function buildTable(
   dataset: TableDataset,
   format: ExportFormat,
@@ -76,16 +96,12 @@ async function buildTable(
     .map((row) => redactValue(row) as Record<string, unknown>);
   // eslint-disable-next-line security/detect-object-injection -- `dataset` is a validated enum.
   const columns = EXPORT_COLUMNS[dataset];
-  const body =
-    format === 'csv'
-      ? toCsv(columns, rows)
-      : JSON.stringify({
-          dataset,
-          generatedAt: now.toISOString(),
-          truncated,
-          rowCount: rows.length,
-          items: rows,
-        });
+  const body = renderTable(format, columns, rows, {
+    dataset,
+    generatedAt: now.toISOString(),
+    truncated,
+    rowCount: rows.length,
+  });
   return { body, rowCount: rows.length, truncated };
 }
 
@@ -158,7 +174,8 @@ export async function handleExport(
     file: {
       // eslint-disable-next-line security/detect-object-injection -- `format` is a validated enum.
       contentType: EXPORT_CONTENT_TYPES[format],
-      filename: `watchdog-${dataset}-${fileStamp(at)}.${format}`,
+      // eslint-disable-next-line security/detect-object-injection -- `format` is a validated enum.
+      filename: `watchdog-${dataset}-${fileStamp(at)}.${EXPORT_FILE_EXTENSIONS[format]}`,
       truncated: content.truncated,
     },
   };

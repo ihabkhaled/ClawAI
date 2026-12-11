@@ -1,4 +1,5 @@
 import {
+  DEEP_JOB_ACADEMIC_CALLS,
   DEEP_JOB_BLOCKED_PLANS,
   DEEP_JOB_CALLS_PER_QUERY,
   DEEP_JOB_MINUTES_CEILING,
@@ -91,7 +92,8 @@ export const dearestSearchPrice = (prices: UnitCosts): number =>
 export function worstCaseJobCost(caps: DeepJobCaps, prices: UnitCosts): number {
   return (
     caps.maxQueries * DEEP_JOB_CALLS_PER_QUERY * dearestSearchPrice(prices) +
-    caps.maxPages * prices.pageFetch
+    caps.maxPages * prices.pageFetch +
+    DEEP_JOB_ACADEMIC_CALLS * prices.platformCall
   );
 }
 

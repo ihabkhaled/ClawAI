@@ -10,6 +10,8 @@ const planStateSchema = z.object({
   dryQueries: z.number().int().min(0),
   cachedSearches: z.number().int().min(0),
   providersUsed: z.array(z.string()),
+  // Absent on a job started before academic sources existed.
+  academicAsked: z.boolean().default(false),
 });
 
 export const emptyPlanState = (): DeepJobPlanState => ({
@@ -20,6 +22,7 @@ export const emptyPlanState = (): DeepJobPlanState => ({
   dryQueries: 0,
   cachedSearches: 0,
   providersUsed: [],
+  academicAsked: false,
 });
 
 /** The stored JSON as a plan state; a row that cannot be read gives an empty one. */

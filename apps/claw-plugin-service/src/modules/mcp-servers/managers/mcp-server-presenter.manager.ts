@@ -24,6 +24,7 @@ export class McpServerPresenterManager {
       hasCredential: record.credential !== null,
       credentialUpdatedAt: record.credential?.updatedAt.toISOString() ?? null,
       toolCount: record.tools.length,
+      enabledToolCount: record.tools.filter((tool) => tool.enabled).length,
       toolsHash: record.toolsHash,
       serverInfo: this.serverInfoOf(record.serverInfo),
       lastCheckedAt: record.lastCheckedAt?.toISOString() ?? null,

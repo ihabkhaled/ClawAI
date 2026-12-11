@@ -83,6 +83,13 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
     chatHint:
       'Um novo chat lembra estas fontes por 24 horas. Ative a pesquisa na web nele: cada resposta com pesquisa pode usar até 3 que combinem com sua pergunta e reaproveita as páginas já lidas.',
   },
+  report: {
+    title: 'Relatório',
+    note: 'Escrito por IA a partir das fontes abaixo. Confira nelas tudo o que for importante.',
+    writing: 'Escrevendo o relatório…',
+    unavailable: 'Não foi possível escrever o relatório. As fontes estão abaixo.',
+    sources: 'Fontes usadas no relatório',
+  },
   errors: {
     start: 'Não foi possível iniciar o trabalho. Tente de novo.',
     cancel: 'Não foi possível cancelar o trabalho. Tente de novo.',

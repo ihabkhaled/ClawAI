@@ -77,6 +77,15 @@ Only the listed detail keys are copied. A failed write is **rethrown** (retry, t
 consumer: this trail must not be dropped. The event strings are duplicated in auth's `rbac-audit.constants.ts`.
 `user.role_changed` has no consumer.
 
+## Plugin and MCP trail (2026-12-11)
+
+`PluginAuditConsumer` subscribes to plugin-service's `plugin.installed`, `plugin.uninstalled`, `plugin.invoked`,
+`plugin.server.registered` and `plugin.server.needs_review` (`EventPattern.PLUGIN_*`, payloads in `@claw/shared-types`).
+The row's `action` is the event name; `entityType` is `plugin_install` or `mcp_server` (a call on an own server is filed
+under the server). Severity LOW, except a call whose status is not `OK` and `needs_review` (MEDIUM). Only the keys in
+`constants/plugin-audit.constants.ts` are copied, as short plain values: never add arguments, results or a URL path. A
+failed write is **rethrown** (retry, then dead letter).
+
 ## Forced password change (ADR-265)
 
 - A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global

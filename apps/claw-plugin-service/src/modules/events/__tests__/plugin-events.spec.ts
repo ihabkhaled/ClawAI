@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
+import { EventPattern } from '@claw/shared-types';
 
-import { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import { InvocationAuditManager } from '../../runtime/managers/invocation-audit.manager';
 import { builtinTarget, CALL_ID, USER } from '../../runtime/__tests__/runtime-fixtures';
@@ -36,7 +36,7 @@ describe('PluginEventsManager', () => {
   it('publishes the payload with an event id and a time', async () => {
     const rabbit = { publish: vi.fn().mockResolvedValue(undefined) };
 
-    await new PluginEventsManager(rabbit as never).publish(PluginEventPattern.INSTALLED, {
+    await new PluginEventsManager(rabbit as never).publish(EventPattern.PLUGIN_INSTALLED, {
       userId: USER,
       installId: 'i-1',
       pluginSlug: 'weather',
@@ -58,7 +58,7 @@ describe('PluginEventsManager', () => {
     const rabbit = { publish: vi.fn().mockRejectedValue(new Error('channel closed')) };
 
     await expect(
-      new PluginEventsManager(rabbit as never).publish(PluginEventPattern.UNINSTALLED, {
+      new PluginEventsManager(rabbit as never).publish(EventPattern.PLUGIN_UNINSTALLED, {
         userId: USER,
         installId: 'i-1',
         pluginSlug: 'weather',
@@ -67,7 +67,8 @@ describe('PluginEventsManager', () => {
   });
 
   it('uses the pattern names of the design', () => {
-    expect(Object.values(PluginEventPattern).sort()).toEqual([
+    const names = Object.values(EventPattern).filter((name) => name.startsWith('plugin.'));
+    expect(names.sort()).toEqual([
       'plugin.installed',
       'plugin.invoked',
       'plugin.server.needs_review',
@@ -84,7 +85,7 @@ describe('plugin.invoked', () => {
 
     await new InvocationAuditManager(repository as never, events as never).record(entry());
 
-    expect(events.publish).toHaveBeenCalledWith(PluginEventPattern.INVOKED, {
+    expect(events.publish).toHaveBeenCalledWith(EventPattern.PLUGIN_INVOKED, {
       userId: USER,
       callId: CALL_ID,
       installId: builtinTarget().installId,

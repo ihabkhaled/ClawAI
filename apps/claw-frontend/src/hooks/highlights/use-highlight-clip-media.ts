@@ -19,9 +19,10 @@ export function useHighlightClipMedia(
   kind: HighlightMediaKind,
   aspect: HighlightRenditionAspect | null,
   enabled: boolean,
+  renditionId: string,
 ): { url: string | null; isError: boolean; renew: () => void } {
   const query = useQuery({
-    queryKey: queryKeys.highlights.media(clipId, kind, aspect ?? ''),
+    queryKey: queryKeys.highlights.media(clipId, kind, aspect ?? '', renditionId),
     queryFn: async () => {
       if (aspect === null) {
         return null;

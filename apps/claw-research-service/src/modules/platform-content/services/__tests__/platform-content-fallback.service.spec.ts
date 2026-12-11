@@ -73,7 +73,7 @@ describe('PlatformContentFallbackService', () => {
         publishedAt: null,
       },
     ]);
-    const record = await service.snippet('u1', match);
+    const record = await service.snippet('u1', match, 5000);
     expect(record).toMatchObject({
       provenance: 'snippet',
       title: 'Real',
@@ -86,9 +86,21 @@ describe('PlatformContentFallbackService', () => {
   });
 
   it('snippet: no hit, or a search that throws -> null', async () => {
-    expect(await build({}, []).service.snippet('u1', match)).toBeNull();
+    expect(await build({}, []).service.snippet('u1', match, 5000)).toBeNull();
     const { service, search } = build({});
     search.execute.mockRejectedValue(new Error('no provider'));
-    expect(await service.snippet('u1', match)).toBeNull();
+    expect(await service.snippet('u1', match, 5000)).toBeNull();
+  });
+
+  it('snippet: a search that never answers is left behind when the time is up', async () => {
+    const { service, search } = build({});
+    search.execute.mockReturnValue(new Promise(() => {}));
+    expect(await service.snippet('u1', match, 20)).toBeNull();
+  });
+
+  it('snippet: with no time left no search is started', async () => {
+    const { service, search } = build({});
+    expect(await service.snippet('u1', match, 0)).toBeNull();
+    expect(search.execute).not.toHaveBeenCalled();
   });
 });

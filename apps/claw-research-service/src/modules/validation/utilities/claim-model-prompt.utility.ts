@@ -18,7 +18,7 @@ export function promptLine(text: string): string {
 }
 
 /** Web text and the question go ONLY between these markers; the system text is fixed. */
-function dataBlock(lines: readonly string[], nonce: string): string {
+export function dataBlock(lines: readonly string[], nonce: string): string {
   return [`${CLAIM_MODEL_DATA_OPEN}${nonce}`, ...lines, `${CLAIM_MODEL_DATA_CLOSE}${nonce}`].join(
     '\n',
   );

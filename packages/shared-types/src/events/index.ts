@@ -9,6 +9,14 @@ export type {
 } from './thread-generation-events.types';
 export type { LiveRunEndedPayload } from './live-events.types';
 export type {
+  PluginEventBase,
+  PluginInstalledPayload,
+  PluginUninstalledPayload,
+  PluginInvokedPayload,
+  PluginServerRegisteredPayload,
+  PluginServerNeedsReviewPayload,
+} from './plugin-events.types';
+export type {
   HighlightJobFinishedPayload,
   HighlightPublicationFinishedPayload,
 } from './highlight-events.types';

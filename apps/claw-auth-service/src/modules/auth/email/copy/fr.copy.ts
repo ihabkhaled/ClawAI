@@ -357,5 +357,35 @@ export const FR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Vous recevez ce message parce que vous avez associé une chaîne YouTube à Highlight Studio sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_READY]: {
+      subject: 'Votre recherche approfondie est prête',
+      preheader: 'Ouvrez Recherche approfondie pour voir les résultats.',
+      heading: 'Votre recherche est prête',
+      intro: 'ClawAI a terminé la recherche approfondie que vous avez lancée.',
+      bodyLines: [
+        'Ouvrez-la pour lire les résultats et leurs sources, ou ajoutez-les à une conversation.',
+      ],
+      actionLabel: 'Ouvrir ma recherche',
+      fallbackNote:
+        "Si le bouton ne fonctionne pas, copiez l'adresse ci-dessous dans votre navigateur :",
+      expiryNote: null,
+      securityNote:
+        'Vous recevez ce message parce que vous avez lancé une recherche approfondie sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
+    },
+    [AuthEmailKind.DEEP_RESEARCH_FAILED]: {
+      subject: 'Votre recherche approfondie n’a pas abouti',
+      preheader: 'Ouvrez Recherche approfondie pour voir ce qui s’est passé.',
+      heading: 'Votre recherche n’a pas abouti',
+      intro: 'La recherche approfondie que vous avez lancée s’est arrêtée avant la fin.',
+      bodyLines: [
+        'Ouvrez-la pour voir ce qui s’est passé et ce qui a été collecté. Vous pouvez en lancer une nouvelle.',
+      ],
+      actionLabel: 'Ouvrir ma recherche',
+      fallbackNote:
+        "Si le bouton ne fonctionne pas, copiez l'adresse ci-dessous dans votre navigateur :",
+      expiryNote: null,
+      securityNote:
+        'Vous recevez ce message parce que vous avez lancé une recherche approfondie sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
+    },
   },
 };

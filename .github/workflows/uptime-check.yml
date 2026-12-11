@@ -3,6 +3,8 @@ name: Uptime check
 # The alarm that does not depend on the production server: if the site (or the whole host, and with it every alert
 # the server could send) is down, this run fails and GitHub emails the repository owner.
 # No secrets: it only reads the public health URL. Runbook: docs/11-runbooks/runbook-backups.md
+# GitHub does not keep this schedule: scheduled runs of this repository start hours late. It is the backstop; the
+# alarm that rings within minutes is an outside monitor (same runbook).
 
 on:
   schedule:

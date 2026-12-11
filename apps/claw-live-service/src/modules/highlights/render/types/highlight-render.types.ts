@@ -1,4 +1,4 @@
-import type { HighlightRenditionAspect } from '@claw/shared-types';
+import type { HighlightClipFraming, HighlightRenditionAspect } from '@claw/shared-types';
 import type { z } from 'zod';
 
 import type { BoundedProcessOptions } from '../../../../common/utilities/process.types';
@@ -26,6 +26,15 @@ export type HighlightRenderGeometry = HighlightFrameSize & {
   tier: HighlightRenderTier;
   layout: HighlightRenderLayout;
   fps: number;
+  /** CROP only: the source's width over its height, and where the cut window sits. */
+  sourceAspect?: number;
+  focus?: HighlightCropFocus;
+};
+
+/** Where the crop window sits in the room it has: 0 is left or top, 0.5 the middle, 1 right or bottom. */
+export type HighlightCropFocus = {
+  x: number;
+  y: number;
 };
 
 /** What the geometry is decided from. */
@@ -36,6 +45,8 @@ export type HighlightGeometryInput = {
   aspect: HighlightRenditionAspect;
   /** The plan's largest short side (720 or 1080). */
   maxOutputHeight: number;
+  /** FIT (the default) keeps the whole picture; FILL crops it to the shape. */
+  framing?: HighlightClipFraming;
 };
 
 /** The first loudness pass's measured values, already clamped finite numbers. */
@@ -62,6 +73,13 @@ export type HighlightVideoArgsInput = {
   loudness: HighlightLoudnessMeasurement | null;
   /** The caption file, or null for a clip without captions. */
   assPath: string | null;
+};
+
+export type HighlightFocusArgsInput = {
+  sourcePath: string;
+  outputPath: string;
+  cut: HighlightCutRange;
+  threads: number;
 };
 
 export type HighlightThumbnailArgsInput = {

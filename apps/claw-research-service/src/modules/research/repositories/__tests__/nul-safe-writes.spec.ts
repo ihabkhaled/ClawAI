@@ -1,5 +1,6 @@
 import { type Mock, vi } from 'vitest';
 
+import { DeepJobReportStatus } from '../../../deep-research/enums/deep-job-report-status.enum';
 import { ResearchJobRepository } from '../../../deep-research/repositories/research-job.repository';
 import { FetchJobRepository } from '../../../fetch/repositories/fetch-job.repository';
 import { PageCacheRepository } from '../../../fetch/repositories/page-cache.repository';
@@ -121,6 +122,26 @@ describe('repository writes never carry a NUL character', () => {
     const text = JSON.stringify(writes, (_key, value: unknown) =>
       typeof value === 'bigint' ? value.toString() : value,
     );
+    expect(text).not.toContain('\\u0000');
+    expect(text).toContain('ab');
+  });
+
+  it('the written report of a deep research job', async () => {
+    const db = { researchJob: { updateMany: record() } } as unknown as PrismaService;
+
+    await new ResearchJobRepository(db).saveReport(
+      'j',
+      {
+        status: DeepJobReportStatus.READY,
+        model: 'm',
+        generatedAt: 'now',
+        sections: [{ heading: dirty, paragraphs: [{ text: dirty, sources: [1] }] }],
+        sources: [{ index: 1, title: dirty, url: 'https://a.example/' }],
+      },
+      3,
+    );
+
+    const text = JSON.stringify(writes);
     expect(text).not.toContain('\\u0000');
     expect(text).toContain('ab');
   });

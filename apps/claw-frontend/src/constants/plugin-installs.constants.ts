@@ -35,6 +35,11 @@ export const PLUGIN_ERROR_KEYS: Readonly<Record<string, string>> = {
   PLUGIN_SETTING_INVALID: 'pluginsInstall.errors.settingsInvalid',
   PLUGIN_CREDENTIAL_NOT_SUPPORTED: 'pluginsInstall.errors.credentialUnsupported',
   PLUGIN_CREDENTIAL_HEADER_DENIED: 'pluginsInstall.errors.headerDenied',
+  PLUGIN_OAUTH_NOT_SUPPORTED: 'pluginsOAuth.errors.notSupported',
+  PLUGIN_OAUTH_NOT_CONFIGURED: 'pluginsOAuth.errors.notConfigured',
+  PLUGIN_OAUTH_UNSAFE_URL: 'pluginsOAuth.errors.unsafeUrl',
+  MCP_CREDENTIAL_REQUIRED: 'pluginsOAuth.errors.signInRequired',
+  MCP_REVIEW_HASH_MISMATCH: 'pluginsOAuth.errors.reviewChanged',
 };
 
 export const PLUGIN_ERROR_KEY_CONFLICT = 'pluginsInstall.errors.alreadyInstalled';

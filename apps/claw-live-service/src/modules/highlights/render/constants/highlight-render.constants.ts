@@ -63,3 +63,4 @@ export const HIGHLIGHT_RENDER_VIDEO_FILE = 'video.mp4';
 export const HIGHLIGHT_RENDER_THUMBNAIL_FILE = 'thumbnail.jpg';
 export const HIGHLIGHT_RENDER_ASS_FILE = 'captions.ass';
 export const HIGHLIGHT_RENDER_SRT_FILE = 'captions.srt';
+export const HIGHLIGHT_RENDER_FOCUS_FILE = 'focus.gray';

@@ -7,16 +7,17 @@ change type, is the gate matrix in
 
 ## Workflows
 
-| Workflow                                                                                   | Trigger                                               | Role                                                                                                    |
-| ------------------------------------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| [`ci.yml`](../../.github/workflows/ci.yml)                                                 | every pull request; push to main/develop              | Required checks feed `CI success`; Policy is advisory.                                                  |
-| [`ai-native-os.yml`](../../.github/workflows/ai-native-os.yml)                             | push to main/develop; pull request                    | Separate advisory checks for knowledge, docs, QA and tooling                                            |
-| [`release.yml`](../../.github/workflows/release.yml)                                       | `CI` completed successfully on main                   | Version bump, tag, GitHub release, then deploy                                                          |
-| [`deploy-production.yml`](../../.github/workflows/deploy-production.yml)                   | called by `release.yml`                               | Deploys the exact release commit                                                                        |
-| [`dependency-remediation.yml`](../../.github/workflows/dependency-remediation.yml)         | daily cron; manual                                    | Pins patched releases of new production advisories and pushes one `chore(deps)` commit (ADR-202)        |
-| [`security-scan.yml`](../../.github/workflows/security-scan.yml)                           | weekly cron; manual                                   | Whole-history gitleaks, `npm audit` over every dependency at moderate and above, OSV-Scanner (rules/69) |
-| [`lighthouse.yml`](../../.github/workflows/lighthouse.yml)                                 | frontend paths                                        | Lighthouse CI budgets and accessibility                                                                 |
-| [`research-quality-benchmark.yml`](../../.github/workflows/research-quality-benchmark.yml) | research-service, packages or benchmark paths; manual | Offline [research quality gate](../../tools/research-benchmark/README.md); does not hold back a release |
+| Workflow                                                                                   | Trigger                                               | Role                                                                                                                                    |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](../../.github/workflows/ci.yml)                                                 | every pull request; push to main/develop              | Required checks feed `CI success`; Policy is advisory.                                                                                  |
+| [`ai-native-os.yml`](../../.github/workflows/ai-native-os.yml)                             | push to main/develop; pull request                    | Separate advisory checks for knowledge, docs, QA and tooling                                                                            |
+| [`release.yml`](../../.github/workflows/release.yml)                                       | `CI` completed successfully on main                   | Version bump, tag, GitHub release, then deploy                                                                                          |
+| [`deploy-production.yml`](../../.github/workflows/deploy-production.yml)                   | called by `release.yml`                               | Deploys the exact release commit                                                                                                        |
+| [`dependency-remediation.yml`](../../.github/workflows/dependency-remediation.yml)         | daily cron; manual                                    | Pins patched releases of new production advisories and pushes one `chore(deps)` commit (ADR-202)                                        |
+| [`security-scan.yml`](../../.github/workflows/security-scan.yml)                           | weekly cron; manual                                   | Whole-history gitleaks, `npm audit` over every dependency at moderate and above, OSV-Scanner (rules/69)                                 |
+| [`lighthouse.yml`](../../.github/workflows/lighthouse.yml)                                 | frontend paths                                        | Lighthouse CI budgets and accessibility                                                                                                 |
+| [`research-quality-benchmark.yml`](../../.github/workflows/research-quality-benchmark.yml) | research-service, packages or benchmark paths; manual | Offline [research quality gate](../../tools/research-benchmark/README.md); does not hold back a release                                 |
+| [`uptime-check.yml`](../../.github/workflows/uptime-check.yml)                             | every 10 minutes (often late); manual                 | The public health URL answers. A backstop: the quick alarm is an outside monitor ([backups runbook](../11-runbooks/runbook-backups.md)) |
 
 Node comes from [`.nvmrc`](../../.nvmrc) in every workflow. Third-party actions are
 pinned to commit SHAs; downloaded tools (gitleaks, actionlint, OSV-Scanner) are pinned to a
@@ -153,6 +154,10 @@ reports test fixtures as secrets (CI pins 8.30.1). The working-tree scan covers 
 because `gitleaks dir .` over the directory walks node_modules and caches (over four minutes, 8,489 false findings).
 The whole-history scans read `tools/security/.gitleaksignore`: reviewed historical findings (the retired admin
 password, public identifiers), one commit-specific fingerprint each.
+
+`node tools/security/attack-replay.mjs --target=https://localhost` is a by-hand check, not a CI job: it replays
+recorded attack shapes against a local stack and fails when one gets through (ADR-284). It refuses any target that is
+not this machine.
 
 ## Coverage in CI
 

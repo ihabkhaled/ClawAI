@@ -1,17 +1,22 @@
 import { Module } from '@nestjs/common';
 
 import { FetchModule } from '../fetch/fetch.module';
+import { PlatformsModule } from '../platforms/platforms.module';
 import { ResearchPlatformRepository } from '../platforms/repositories/research-platform.repository';
 import { ResearchRunRepository } from '../research/repositories/research-run.repository';
 import { ResearchSourceRepository } from '../research/repositories/research-source.repository';
 import { ResearchEvidenceStoreService } from '../research/services/research-evidence-store.service';
 import { ResearchAccessGuard } from '../runtime-crawl/guards/research-access.guard';
 import { SearchModule } from '../search/search.module';
+import { ClaimModelClient } from '../validation/clients/claim-model.client';
+import { ClaimModelLedgerRepository } from '../validation/repositories/claim-model-ledger.repository';
 import { ResearchClaimRepository } from '../validation/repositories/research-claim.repository';
 import { DeepResearchAdminController } from './controllers/deep-research-admin.controller';
 import { DeepResearchController } from './controllers/deep-research.controller';
+import { DeepJobAcademicManager } from './managers/deep-job-academic.manager';
 import { DeepJobFinalizeManager } from './managers/deep-job-finalize.manager';
 import { DeepJobPagesManager } from './managers/deep-job-pages.manager';
+import { DeepJobReportManager } from './managers/deep-job-report.manager';
 import { DeepJobSearchManager } from './managers/deep-job-search.manager';
 import { DeepJobSliceManager } from './managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from './managers/deep-job-worker.manager';
@@ -20,6 +25,7 @@ import { ResearchJobSourceRepository } from './repositories/research-job-source.
 import { ResearchJobRepository } from './repositories/research-job.repository';
 import { DeepResearchAdmissionService } from './services/deep-research-admission.service';
 import { DeepResearchFactsService } from './services/deep-research-facts.service';
+import { DeepJobNoticeService } from './services/deep-job-notice.service';
 import { DeepResearchJobsService } from './services/deep-research-jobs.service';
 import { DeepResearchPacerService } from './services/deep-research-pacer.service';
 import { DeepResearchSettingsService } from './services/deep-research-settings.service';
@@ -31,7 +37,7 @@ import { DeepResearchSettingsService } from './services/deep-research-settings.s
  * provides its own instances.
  */
 @Module({
-  imports: [SearchModule, FetchModule],
+  imports: [SearchModule, FetchModule, PlatformsModule],
   controllers: [DeepResearchController, DeepResearchAdminController],
   providers: [
     ResearchAccessGuard,
@@ -49,8 +55,13 @@ import { DeepResearchSettingsService } from './services/deep-research-settings.s
     DeepResearchJobsService,
     DeepResearchPacerService,
     DeepJobSearchManager,
+    DeepJobAcademicManager,
     DeepJobPagesManager,
     DeepJobSliceManager,
+    ClaimModelClient,
+    ClaimModelLedgerRepository,
+    DeepJobReportManager,
+    DeepJobNoticeService,
     DeepJobFinalizeManager,
     DeepJobWorkerManager,
   ],

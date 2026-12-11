@@ -1,4 +1,5 @@
 import {
+  DEEP_JOB_ACADEMIC_CALLS,
   DEEP_JOB_BACKOFF_BASE_MS,
   DEEP_JOB_BACKOFF_MAX_MS,
   DEEP_JOB_CALLS_PER_QUERY,
@@ -77,6 +78,19 @@ export function sliceQueryRoom(job: ResearchJob, prices: UnitCosts): number {
   const left = moneyLeft(job);
   const room = left === null || price === 0 ? byCount : Math.min(byCount, Math.floor(left / price));
   return Math.max(0, room);
+}
+
+/** True when the money cap still covers the academic round and the searches sent beside it. */
+export function academicRoundIsAffordable(
+  job: ResearchJob,
+  prices: UnitCosts,
+  searches: number,
+): boolean {
+  const left = moneyLeft(job);
+  const needed =
+    DEEP_JOB_ACADEMIC_CALLS * prices.platformCall +
+    searches * DEEP_JOB_CALLS_PER_QUERY * dearestSearchPrice(prices);
+  return left === null || prices.platformCall === 0 || left >= needed;
 }
 
 /**

@@ -349,5 +349,33 @@ export const JA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'このメールは、ClawAI の Highlight Studio に YouTube チャンネルを連携したためお送りしています。通知設定でこのメールを停止できます。',
     },
+    [AuthEmailKind.DEEP_RESEARCH_READY]: {
+      subject: '詳細リサーチが完了しました',
+      preheader: '詳細リサーチを開いて結果を確認してください。',
+      heading: 'リサーチが完了しました',
+      intro: '開始した詳細リサーチを ClawAI が完了しました。',
+      bodyLines: ['開いて結果と情報源を読むか、チャットに追加してください。'],
+      actionLabel: 'リサーチを開く',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、ClawAI で詳細リサーチを開始したためお送りしています。通知設定でこのメールを停止できます。',
+    },
+    [AuthEmailKind.DEEP_RESEARCH_FAILED]: {
+      subject: '詳細リサーチは完了しませんでした',
+      preheader: '詳細リサーチを開いて状況を確認してください。',
+      heading: 'リサーチは完了しませんでした',
+      intro: '開始した詳細リサーチは完了前に停止しました。',
+      bodyLines: [
+        '開くと、何が起きたかと収集できた内容を確認できます。新しいリサーチも開始できます。',
+      ],
+      actionLabel: 'リサーチを開く',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、ClawAI で詳細リサーチを開始したためお送りしています。通知設定でこのメールを停止できます。',
+    },
   },
 };

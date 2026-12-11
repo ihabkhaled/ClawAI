@@ -38,7 +38,6 @@ describe('pluginServersRepository', () => {
       name: 'B',
       url: 'https://b.example.com',
       authKind: PluginServerAuthKind.None,
-      acknowledgedRisk: true,
     };
     const server = await pluginServersRepository.create(body);
     expect(apiClient.post).toHaveBeenCalledWith('/plugins/servers', body);
@@ -51,7 +50,6 @@ describe('pluginServersRepository', () => {
       name: 'C',
       url: 'https://c.example.com',
       authKind: PluginServerAuthKind.None,
-      acknowledgedRisk: true,
     });
     expect(server?.id).toBe('s3');
   });
@@ -66,12 +64,28 @@ describe('pluginServersRepository', () => {
     expect(apiClient.delete).toHaveBeenCalledWith('/plugins/servers/s1');
   });
 
-  it('discovers tools with POST /:id/discover', async () => {
+  it('reads the tools again with POST /:id/refresh', async () => {
     vi.mocked(apiClient.post).mockResolvedValue(
-      reply({ tools: [{ name: 'a', description: 'x', riskLevel: 'READ', enabled: true }] }),
+      reply({
+        server: {
+          id: 's1',
+          status: 'NEEDS_REVIEW',
+          toolsHash: 'h1',
+          tools: [{ name: 'a', description: 'x', riskLevel: 'READ', enabled: true }],
+        },
+      }),
     );
-    const tools = await pluginServersRepository.discover('s1');
-    expect(apiClient.post).toHaveBeenCalledWith('/plugins/servers/s1/discover', {});
-    expect(tools).toHaveLength(1);
+    const found = await pluginServersRepository.discover('s1');
+    expect(apiClient.post).toHaveBeenCalledWith('/plugins/servers/s1/refresh', {});
+    expect(found).toMatchObject({ status: 'NEEDS_REVIEW', toolsHash: 'h1' });
+    expect(found.tools).toHaveLength(1);
+  });
+
+  it('approves exactly the list the owner saw', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue(reply({}));
+    await pluginServersRepository.approveChanges('s1', 'h1');
+    expect(apiClient.post).toHaveBeenCalledWith('/plugins/servers/s1/approve-changes', {
+      toolsHash: 'h1',
+    });
   });
 });

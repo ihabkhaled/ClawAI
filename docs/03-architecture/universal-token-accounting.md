@@ -71,9 +71,9 @@ exposes `GET /usage?context=…` for filtering.
 - `extract{OpenAiCompatible,Anthropic,Gemini,Bedrock,Ollama,Llamacpp}Usage(resp, opts)` —
   defensively read native usage; on any missing side, fall back to the estimator.
 
-Each parse method in `ChatExecutionManager` (`parseCloudResponse`,
-`buildOllamaResponse`, `parseOllamaChatResponse`, llamacpp path) now goes through
-these. `LlmResponse` carries `tokenEstimated` + `tokenSource` so the UI can show
+Each parse method in `ProviderReplyManager` (`parseCloudResponse`,
+`buildOllamaResponse`, `parseOllamaChatResponse`) and the llamacpp path in
+`ChatExecutionManager` goes through these. `LlmResponse` carries `tokenEstimated` + `tokenSource` so the UI can show
 "estimated".
 
 ### Preflight (429) policy

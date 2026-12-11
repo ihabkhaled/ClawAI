@@ -78,6 +78,7 @@ export class PlatformContentService {
     }
     // The live read may not use the whole budget: a platform that hangs would otherwise leave the
     // archive already out of time, and a readable (archived) link would answer "could not read".
+    const deadlineAt = Date.now() + timeoutMs;
     const signal = AbortSignal.timeout(timeoutMs);
     const liveSignal = AbortSignal.timeout(
       Math.ceil(timeoutMs * (1 - PLATFORM_CONTENT_ARCHIVE_SHARE)),
@@ -85,7 +86,7 @@ export class PlatformContentService {
     const live = await this.readLive(adapter, match, liveSignal);
     return !isBlocked(live)
       ? { status: PlatformContentStatus.OK, record: normalizeRecord(live) }
-      : this.afterBlock(live, match, request.userId, signal);
+      : this.afterBlock(live, match, request.userId, signal, deadlineAt);
   }
 
   private async readLive(
@@ -111,6 +112,7 @@ export class PlatformContentService {
     match: PlatformContentMatch,
     userId: string,
     signal: AbortSignal,
+    deadlineAt: number,
   ): Promise<PlatformContentOutcome> {
     // A scan refusal is final: the same bytes would be refused from an archive, and a scanner that is down
     // is not a reason to fetch more.
@@ -119,7 +121,7 @@ export class PlatformContentService {
       if (archived !== null) {
         return { status: PlatformContentStatus.OK, record: normalizeRecord(archived) };
       }
-      const snippet = await this.fallback.snippet(userId, match);
+      const snippet = await this.fallback.snippet(userId, match, deadlineAt - Date.now());
       if (snippet !== null) {
         return { status: PlatformContentStatus.OK, record: normalizeRecord(snippet) };
       }

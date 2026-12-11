@@ -4,6 +4,7 @@ import type {
   DeepResearchJobStatus,
   DeepResearchPlanField,
   DeepResearchRefusal,
+  DeepResearchReportStatus,
   DeepResearchSettingField,
   DeepResearchStopReason,
 } from '@/enums/deep-research.enum';
@@ -43,8 +44,33 @@ export type DeepResearchJob = {
   finishedAt: string | null;
 };
 
+export type DeepResearchReportSource = { index: number; title: string; url: string };
+
+export type DeepResearchReportSection = {
+  heading: string;
+  /** `sources` are `index` values of the report's sources. */
+  paragraphs: Array<{ text: string; sources: number[] }>;
+};
+
+export type DeepResearchReport =
+  | { status: DeepResearchReportStatus.WRITING | DeepResearchReportStatus.UNAVAILABLE }
+  | {
+      status: DeepResearchReportStatus.READY;
+      model: string;
+      generatedAt: string;
+      sections: DeepResearchReportSection[];
+      sources: DeepResearchReportSource[];
+    };
+
 export type DeepResearchJobDetail = DeepResearchJob & {
   bundle: ResearchEvidenceBundle | null;
+  /** Absent or null when no report was written (no model is set up for it). */
+  report?: DeepResearchReport | null;
+};
+
+export type DeepResearchReportViewProps = {
+  t: TranslateFunction;
+  report: DeepResearchReport;
 };
 
 export type DeepResearchEligibility = {

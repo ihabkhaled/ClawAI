@@ -99,6 +99,32 @@ describe('catalog curation request builders', () => {
     ).toMatchObject({ kind: 'OAUTH2_PKCE', oauth: { scopes: [] } });
   });
 
+  it('sends the OAuth client id only when one was typed, and keeps stored scopes', () => {
+    const oauth = (oauthClientId: string) =>
+      buildEntryRequest(
+        filled({
+          authKind: 'OAUTH2_PKCE',
+          oauthAuthorizeUrl: 'https://login.example.com/authorize',
+          oauthTokenUrl: 'https://login.example.com/token',
+          oauthClientId,
+          oauthScopes: ['read'],
+        }),
+        false,
+        true,
+      ).auth;
+
+    expect(oauth(' client-1 ')).toEqual({
+      kind: 'OAUTH2_PKCE',
+      oauth: {
+        authorizeUrl: 'https://login.example.com/authorize',
+        tokenUrl: 'https://login.example.com/token',
+        clientId: 'client-1',
+        scopes: ['read'],
+      },
+    });
+    expect(JSON.stringify(oauth(''))).not.toContain('clientId');
+  });
+
   it('turns the plan field into a clean list', () => {
     expect(parsePlanSlugs(' Pro, max ,, FREE ')).toEqual(['pro', 'max', 'free']);
     expect(parsePlanSlugs('')).toEqual([]);

@@ -15,6 +15,12 @@ Every night at about 02:30 UTC `claw-backup.timer` runs `claw-backup.sh`:
 | volume `watchdog-archive-data` (watchdog's 90-day log) | tar + gzip; with the watchdog Mongo this is now its real off-server copy  |
 | `/srv/clawai/.env`                                     | as is (it holds `ENCRYPTION_KEY`: without it stored credentials are lost) |
 
+**The watchdog's "offsite" archive is on the server's own disk.** The watchdog moves records older than 90 days into
+`WATCHDOG_OFFSITE_ARCHIVE_PATH`, which is the volume `watchdog-archive-data`. Only this backup takes a copy off the
+server, so **until the setup below is done there is no copy anywhere else**. Newer records are in the watchdog's own
+MongoDB, backed up as `mongo__claw-mongo-security-watchdog__db__claw_security_watchdog`. The Drive copy is not
+tamper-proof: the server can delete what it uploaded, so someone with root on the server can delete it too.
+
 **Not backed up:** MongoDB `claw_server_logs` and `claw_client_logs` (operational logs, 30-day TTL, most of the 7 GB;
 `claw_audit`, with the usage ledger, IS backed up), Redis, RabbitMQ, Highlight clips and uploads, local AI models,
 Grafana, Prometheus, ClamAV signatures, TLS certificates (reissued).
@@ -92,7 +98,14 @@ age -d -i "$env:USERPROFILE\claw-backup-key.txt" "$env:TEMP\claw-check\env.age" 
 Remove-Item -Recurse -Force "$env:TEMP\claw-check"
 ```
 
-A first line of the server's `.env` means the whole chain works.
+A first line of the server's `.env` means the whole chain works. Then check the security history left the server:
+
+```powershell
+rclone --config "$env:USERPROFILE\claw-drive.conf" lsf gdrive:ClawAI-Backups/<run> --include "*watchdog*"
+```
+
+It must list `volume__watchdog-archive-data.tar.gz.age` and
+`mongo__claw-mongo-security-watchdog__db__claw_security_watchdog.archive.gz.age`.
 
 ## Day to day
 
@@ -155,13 +168,27 @@ If rclone cannot be used, download one run folder from Drive in a browser and pa
 
 ## The outside uptime check
 
-`.github/workflows/uptime-check.yml` asks `https://claw-ai.co/api/v1/health` every 10 minutes, five tries a minute
-apart, and fails when there is no good answer or sign-in or chat is down. GitHub emails a failed scheduled run to the
-person who last changed its schedule (check Settings, Notifications, Actions). It needs no secrets and still works when
-the server and its mail are both dead.
+`.github/workflows/uptime-check.yml` asks `https://claw-ai.co/api/v1/health`, five tries a minute apart, and fails
+when there is no good answer or sign-in or chat is down. GitHub emails a failed scheduled run to the person who last
+changed its schedule (check Settings, Notifications, Actions: email, failed workflows). It needs no secrets and still
+works when the server and its mail are both dead.
+
+```bash
+gh workflow run uptime-check.yml                      # run it now (one read-only GET)
+gh run list --workflow=uptime-check.yml --limit 10    # event "schedule" shows when GitHub really ran it
+```
+
+**It is a backstop, not a fast alarm.** The schedule says every 10 minutes, but GitHub does not keep it: between
+2026-12-04 and 2026-12-10 this repository's daily scheduled workflows started 1 to 15 hours late, and in its first
+6 hours the uptime check was never started by its schedule. A server that dies can go unnoticed for hours.
+
+**For an alarm within minutes (owner, once, free):** add a monitor at an outside service such as UptimeRobot or Better
+Stack. Type: keyword, URL `https://claw-ai.co/api/v1/health`, alert when the text
+`"name":"auth-service","status":"up"` is missing, every 5 minutes, alert to an e-mail address or phone that does not
+depend on this server.
 
 It does **not** see backup age (nothing about backups is published) and does not test the server's mail while the site
-is up. GitHub may delay scheduled runs, and disables them after 60 days without repository activity.
+is up. GitHub also disables scheduled workflows after 60 days without repository activity.
 
 ## Proof
 

@@ -1,7 +1,17 @@
-import type { ResearchJob, ResearchJobSource, ResearchJobStatus } from '../../../generated/prisma';
+import type {
+  ResearchJob,
+  ResearchJobSource,
+  ResearchJobStatus,
+  ResearchPlatform,
+} from '../../../generated/prisma';
 import type { SpendTotals, UnitCosts } from '../../governance/types/research-governance.types';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
+import type {
+  ClaimModelChoice,
+  ClaimModelConnection,
+} from '../../validation/types/claim-model.types';
 import type { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+import type { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import type { DeepJobStep } from '../enums/deep-job-step.enum';
 import type { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 
@@ -99,6 +109,14 @@ export type DeepJobPlanState = {
   dryQueries: number;
   cachedSearches: number;
   providersUsed: string[];
+  /** The one academic round was charged. */
+  academicAsked: boolean;
+};
+
+/** What the academic round of a job found. */
+export type DeepJobAcademicFound = {
+  hits: DeepJobHit[];
+  providersUsed: string[];
 };
 
 export type DeepJobSeeds = {
@@ -154,6 +172,7 @@ export type DeepJobCounter =
   | 'failedQueries'
   | 'slices'
   | 'searchCalls'
+  | 'platformCalls'
   | 'pageFetches'
   | 'costMicroUsd'
   | 'activeMs';
@@ -259,6 +278,8 @@ export type DeepJobSearchStage =
       context: DeepJobSliceContext;
       taken: string[];
       knownKeys: Set<string>;
+      /** Empty unless this slice makes the job's academic round. */
+      academic: ResearchPlatform[];
     };
 
 export type DeepJobView = {
@@ -287,7 +308,58 @@ export type DeepJobView = {
   finishedAt: string | null;
 };
 
-export type DeepJobDetail = DeepJobView & { bundle: EvidenceBundle | null };
+export type DeepJobDetail = DeepJobView & {
+  bundle: EvidenceBundle | null;
+  report: DeepJobReport | null;
+};
+
+/** A source as it is sent to the model that writes the report. */
+export type DeepJobReportMaterial = {
+  index: number;
+  url: string;
+  title: string;
+  excerpt: string;
+};
+
+export type DeepJobReportParagraph = {
+  text: string;
+  /** `index` values of the report's sources; never empty. */
+  sources: number[];
+};
+
+export type DeepJobReportSection = {
+  heading: string;
+  paragraphs: DeepJobReportParagraph[];
+};
+
+export type DeepJobReportSource = {
+  index: number;
+  title: string;
+  url: string;
+};
+
+export type DeepJobReportContent = {
+  sections: DeepJobReportSection[];
+  /** Only the cited sources, each one a source the job collected. */
+  sources: DeepJobReportSource[];
+};
+
+export type DeepJobReport =
+  | { status: DeepJobReportStatus.WRITING }
+  | { status: DeepJobReportStatus.UNAVAILABLE }
+  | ({
+      status: DeepJobReportStatus.READY;
+      model: string;
+      generatedAt: string;
+    } & DeepJobReportContent);
+
+/** A model with its worst case held on the job's ledger row. */
+export type DeepJobReportSession = {
+  choice: ClaimModelChoice;
+  connection: ClaimModelConnection;
+  ledgerKey: string;
+  heldMicroUsd: number;
+};
 
 export type DeepJobEligibility = {
   available: boolean;

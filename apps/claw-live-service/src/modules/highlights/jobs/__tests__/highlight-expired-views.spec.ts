@@ -54,6 +54,7 @@ function clipRow(job: Record<string, unknown> = {}): HighlightClipRow {
         errorCode: null,
       },
     ],
+    edits: [],
     candidate: {
       finalScore: 80,
       votes: [{ modelPosition: 0, score: 80, category: null, comment: 'A generated comment' }],

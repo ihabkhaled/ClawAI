@@ -11,6 +11,10 @@ import { normaliseWatchdogAlertDetail } from '@/utilities/watchdog-alert-normali
 vi.mock('@/components/admin/watchdog/watchdog-alert-triage', () => ({
   WatchdogAlertTriage: () => null,
 }));
+// The AI section fetches its own data; it has its own test (watchdog-response-ui.test.tsx).
+vi.mock('@/components/admin/watchdog/watchdog-alert-ai', () => ({
+  WatchdogAlertAi: () => null,
+}));
 
 const alert: WatchdogAlert = {
   id: 'alert-1',

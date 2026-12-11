@@ -65,6 +65,11 @@ export enum EventPattern {
 | `rbac.role_assigned`            | auth      | audit          | Who gave which role (ADR-240)   |
 | `rbac.role_permissions_changed` | auth      | audit          | Who changed a role (ADR-240)    |
 | `user.deactivated`              | auth      | audit          | Audit deactivation              |
+| `plugin.installed`              | plugin    | audit          | Who installed which plugin      |
+| `plugin.uninstalled`            | plugin    | audit          | Who removed which plugin        |
+| `plugin.invoked`                | plugin    | audit          | One row per tool call           |
+| `plugin.server.registered`      | plugin    | audit          | A user added an own MCP server  |
+| `plugin.server.needs_review`    | plugin    | audit          | A server's tool list changed    |
 | `message.created`               | chat      | routing        | Trigger routing decision        |
 | `message.routed`                | routing   | chat           | Trigger AI execution            |
 | `message.completed`             | chat      | audit, memory  | Record usage + extract memories |

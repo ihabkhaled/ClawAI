@@ -1,3 +1,5 @@
+import { maskSecretShapes } from '../signals/secrets/secret-shapes';
+
 /** Removes credential-shaped text from anything that leaves the service in an export file. */
 export const REDACTED = '[REDACTED]';
 const MAX_DEPTH = 8;
@@ -21,7 +23,8 @@ function decodedName(name: string): string {
 }
 
 export function redactText(text: string): string {
-  return text
+  // Our own key shapes first (ADR-283): one standing alone in a path has no name to give it away.
+  return maskSecretShapes(text, REDACTED)
     .replace(AUTH_HEADER, `$1$2${REDACTED}`)
     .replace(AUTH_SCHEME, `$1$2${REDACTED}`)
     .replace(JWT, REDACTED)

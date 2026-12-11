@@ -125,6 +125,14 @@ export class HighlightRenderRepository {
     return result.count === 1;
   }
 
+  /** A re-cut's finished file. Call only while holding the clip (`lockLiveClip`). */
+  async createReadyRendition(
+    tx: FencedTx,
+    rendition: Prisma.HighlightRenditionUncheckedCreateInput,
+  ): Promise<void> {
+    await tx.highlightRendition.create({ data: rendition });
+  }
+
   /** Call only while holding the clip (`lockLiveClip`). */
   async saveCaptions(tx: FencedTx, clipId: string, captions: Prisma.InputJsonValue): Promise<void> {
     await tx.highlightClip.updateMany({

@@ -55,4 +55,7 @@ RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-rabbitmq && npm run build \
  && cd /app/packages/shared-auth && npm run build
 WORKDIR /app/apps/claw-live-service
+# video-downloader and scraper-egress compile this image on networks with no internet, so the Prisma
+# engine has to be fetched here.
+RUN npm run prisma:generate
 CMD ["sh", "docker-entrypoint.dev.sh"]

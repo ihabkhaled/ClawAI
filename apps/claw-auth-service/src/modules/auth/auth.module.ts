@@ -6,6 +6,8 @@ import { BotCheckController } from './controllers/bot-check.controller';
 import { WebSessionController } from './controllers/web-session.controller';
 import { WebSessionCsrfGuard } from './guards/web-session-csrf.guard';
 import { SessionStateInternalController } from './controllers/session-state-internal.controller';
+import { SecurityActivityInternalController } from './controllers/security-activity-internal.controller';
+import { SecurityActivityService } from './services/security-activity.service';
 import { AbuseDefenseModule } from '../abuse-defense/abuse-defense.module';
 import { AntiAbuseModule } from '../anti-abuse/anti-abuse.module';
 import { AuthService } from './services/auth.service';
@@ -42,6 +44,7 @@ import { AuthRateLimitSuccessInterceptor } from './interceptors/auth-rate-limit-
     VscodeAuthorizationController,
     BotCheckController,
     SessionStateInternalController,
+    SecurityActivityInternalController,
     WebSessionController,
   ],
   providers: [
@@ -70,6 +73,7 @@ import { AuthRateLimitSuccessInterceptor } from './interceptors/auth-rate-limit-
     AuthRateLimitGuard,
     AuthRateLimitSuccessInterceptor,
     WebSessionCsrfGuard,
+    SecurityActivityService,
   ],
   exports: [
     AuthService,

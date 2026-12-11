@@ -7,7 +7,9 @@ import { DATABASE_DETECTORS } from './database-detectors';
 import { HOST_AUTH_DETECTORS } from './host-auth-detectors';
 import { MCP_DETECTORS } from './mcp-detectors';
 import { NETWORK_DETECTORS } from './network-detectors';
+import { OPERATIONS_DETECTORS } from './operations-detectors';
 import { SERVER_DETECTORS } from './server-detectors';
+import { SIGNAL_DETECTORS } from './signal-detectors';
 import { WEB_DETECTORS } from './web-detectors';
 import type { DetectorCatalogEntry, DetectorGuidance } from './detector-catalog.types';
 
@@ -19,6 +21,8 @@ export const DETECTOR_CATALOG: Readonly<Record<string, DetectorCatalogEntry>> = 
   ...NETWORK_DETECTORS,
   ...MCP_DETECTORS,
   ...CERTIFICATE_DETECTORS,
+  ...SIGNAL_DETECTORS,
+  ...OPERATIONS_DETECTORS,
 };
 
 /** The guidance for a kind; a joined `a+b` kind takes the first part that has an entry. */

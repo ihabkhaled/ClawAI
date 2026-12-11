@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 
-import { type PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { type PluginEventPayloads } from '../types/plugin-events.types';
 
 /**
@@ -15,7 +14,7 @@ export class PluginEventsManager {
 
   constructor(private readonly rabbitMQ: RabbitMQService) {}
 
-  async publish<K extends PluginEventPattern>(
+  async publish<K extends keyof PluginEventPayloads>(
     pattern: K,
     payload: PluginEventPayloads[K],
   ): Promise<void> {

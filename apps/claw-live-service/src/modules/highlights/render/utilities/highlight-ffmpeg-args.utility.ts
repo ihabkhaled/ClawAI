@@ -8,9 +8,15 @@ import {
   HIGHLIGHT_THUMBNAIL_CANDIDATE_FRAMES,
   HIGHLIGHT_VIDEO_CODEC_ARGS,
 } from '../constants/highlight-ffmpeg.constants';
+import {
+  HIGHLIGHT_FOCUS_FRAMES,
+  HIGHLIGHT_FOCUS_HEIGHT,
+  HIGHLIGHT_FOCUS_WIDTH,
+} from '../constants/highlight-focus.constants';
 import { HIGHLIGHT_RENDER_MAX_FILE_BYTES } from '../constants/highlight-render.constants';
 import type {
   HighlightCutRange,
+  HighlightFocusArgsInput,
   HighlightLoudnessArgsInput,
   HighlightThumbnailArgsInput,
   HighlightVideoArgsInput,
@@ -81,6 +87,19 @@ export function highlightThumbnailArgs(input: HighlightThumbnailArgsInput): stri
     ...['-filter_complex', graph, '-map', '[v]', '-an', ...HIGHLIGHT_CLEAN_OUTPUT_ARGS],
     ...['-frames:v', '1', '-c:v', 'mjpeg', '-q:v', String(input.quality)],
     ...['-f', 'mjpeg', input.outputPath],
+  ];
+}
+
+/** A few tiny grey frames spread over the clip, as raw bytes: what the crop position is read from. */
+export function highlightFocusArgs(input: HighlightFocusArgsInput): string[] {
+  const rate = `${String(HIGHLIGHT_FOCUS_FRAMES * 1000)}/${String(Math.round(input.cut.durationMs))}`;
+  const filter = `fps=${rate},scale=${String(HIGHLIGHT_FOCUS_WIDTH)}:${String(HIGHLIGHT_FOCUS_HEIGHT)},format=gray`;
+  return [
+    ...HIGHLIGHT_FFMPEG_BASE_ARGS,
+    ...['-loglevel', 'error', '-y'],
+    ...sourceInput(input.sourcePath, input.cut, input.threads),
+    ...['-an', '-sn', '-dn', '-map', '0:v:0', '-vf', filter],
+    ...['-frames:v', String(HIGHLIGHT_FOCUS_FRAMES), '-f', 'rawvideo', input.outputPath],
   ];
 }
 

@@ -75,8 +75,22 @@ export interface LiveSessionAdvance {
 
 export type LiveTx = Prisma.TransactionClient;
 
-/** A new row of the owed-charge outbox. `microUsd` null = not priced yet (the plan was unknown). */
-export interface LiveOwedChargeInput {
+/** A per-token model call as the provider reported it; auth prices it. */
+export interface LiveOwedTokenCall {
+  provider: string;
+  model: string;
+  promptTokens: number;
+  completionTokens: number;
+}
+
+/** What is being collected: a stated price, or a model call auth prices from its tokens. */
+export type LiveOwedAmount = { fixedMicroUsd: bigint } | { call: LiveOwedTokenCall };
+
+/**
+ * A new row of the owed-charge outbox. `microUsd` null = not priced yet (the plan was unknown), or a
+ * token-priced call, which carries the `LiveOwedTokenCall` fields instead.
+ */
+export interface LiveOwedChargeInput extends Partial<LiveOwedTokenCall> {
   chargeKey: string;
   userId: string;
   surface: string;

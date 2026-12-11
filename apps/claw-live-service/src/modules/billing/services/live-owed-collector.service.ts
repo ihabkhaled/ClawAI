@@ -4,15 +4,18 @@ import { currentRoleRunsLiveLoops } from '../../../common/utilities/live-role.ut
 import {
   LIVE_OWED_COLLECT_BATCH,
   LIVE_OWED_COLLECT_INTERVAL_MS,
+  LIVE_OWED_FORGIVE_AFTER_DAYS,
   LIVE_OWED_RETRY_DELAYS_MS,
 } from '../constants/live-billing.constants';
 import { LiveOwedCollectManager } from '../managers/live-owed-collect.manager';
 import { LiveOwedChargeRepository } from '../repositories/live-owed-charge.repository';
+import { owedCollectableAfter, owedForgivableUpTo } from '../utilities/live-owed.utility';
 
 /**
- * Every minute, in the roles that hold the money (`api` and `all`): tries each owed charge that is
- * due. The rows live in the database, so a restart or an outage of any length only delays them.
- * Two replicas are safe: each attempt is claimed on the row first.
+ * Every minute, in the roles that hold the money (`api` and `all`): forgives the owed charges that
+ * are 30 days old, then tries each younger one that is due. The rows live in the database, so a
+ * restart or a shorter outage only delays them. Two replicas are safe: each attempt is claimed on
+ * the row first.
  */
 @Injectable()
 export class LiveOwedCollectorService implements OnModuleInit, OnModuleDestroy {
@@ -45,7 +48,9 @@ export class LiveOwedCollectorService implements OnModuleInit, OnModuleDestroy {
     this.running = true;
     let attempted = 0;
     try {
-      for (const row of await this.owed.findDue(now, LIVE_OWED_COLLECT_BATCH)) {
+      await this.forgiveExpired(now);
+      const young = owedCollectableAfter(now);
+      for (const row of await this.owed.findDue(now, young, LIVE_OWED_COLLECT_BATCH)) {
         const step = Math.min(row.attempts, LIVE_OWED_RETRY_DELAYS_MS.length - 1);
         const delay = LIVE_OWED_RETRY_DELAYS_MS.at(step) ?? LIVE_OWED_COLLECT_INTERVAL_MS;
         if (!(await this.owed.claim(row, new Date(now.getTime() + delay)))) continue;
@@ -64,5 +69,14 @@ export class LiveOwedCollectorService implements OnModuleInit, OnModuleDestroy {
       this.running = false;
     }
     return attempted;
+  }
+
+  /** The log carries a count only: no user, session, key or amount. */
+  private async forgiveExpired(now: Date): Promise<void> {
+    const count = await this.owed.forgive(owedForgivableUpTo(now), now);
+    if (count === 0) return;
+    this.logger.warn(
+      `forgave uncollected charges olderThanDays=${String(LIVE_OWED_FORGIVE_AFTER_DAYS)} count=${String(count)}`,
+    );
   }
 }

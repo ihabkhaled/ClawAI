@@ -69,6 +69,7 @@
       "WeightedUsageRecord"
     ],
     "claw-chat-service": [
+      "BackgroundRun",
       "ChatDailyUsage",
       "ChatMessage",
       "ChatMessageContextReceipt",
@@ -78,7 +79,8 @@
       "ChatThread",
       "FileDeliveryRecord",
       "MessageAttachment",
-      "PromptTemplate"
+      "PromptTemplate",
+      "TurnCharge"
     ],
     "claw-connector-service": [
       "Connector",
@@ -113,8 +115,10 @@
       "HighlightAsset",
       "HighlightCandidate",
       "HighlightClip",
+      "HighlightClipEdit",
       "HighlightJob",
       "HighlightJobModel",
+      "HighlightJobRefund",
       "HighlightModelCall",
       "HighlightOauthState",
       "HighlightObservation",

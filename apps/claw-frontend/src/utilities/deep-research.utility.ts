@@ -6,13 +6,20 @@ import {
   DEEP_RESEARCH_QUESTION_MIN,
   DEEP_RESEARCH_REFUSAL_KEYS,
   DEEP_RESEARCH_REFUSAL_PREFIX,
+  DEEP_RESEARCH_REPORT_START_WINDOW_MS,
   DEEP_RESEARCH_TOPIC_MIN,
 } from '@/constants/deep-research.constants';
-import { DeepResearchPlanField, DeepResearchSettingField } from '@/enums/deep-research.enum';
+import {
+  DeepResearchJobStatus,
+  DeepResearchPlanField,
+  DeepResearchReportStatus,
+  DeepResearchSettingField,
+} from '@/enums/deep-research.enum';
 import { ApiClientError } from '@/services/shared/api-client';
 import type {
   DeepResearchFormDraft,
   DeepResearchJob,
+  DeepResearchJobDetail,
   DeepResearchPlanDraft,
   DeepResearchPlanLimit,
   DeepResearchSettings,
@@ -24,6 +31,19 @@ const MICRO_USD = 1_000_000;
 
 export const isActiveDeepJob = (job: Pick<DeepResearchJob, 'status'>): boolean =>
   DEEP_RESEARCH_ACTIVE_STATUSES.has(job.status);
+
+/** True while a finished job's report is being written, or may be about to start. */
+export function isAwaitingDeepReport(job: DeepResearchJobDetail, now: number): boolean {
+  if (job.report?.status === DeepResearchReportStatus.WRITING) {
+    return true;
+  }
+  return (
+    !job.report &&
+    job.status === DeepResearchJobStatus.COMPLETED &&
+    job.finishedAt !== null &&
+    now - Date.parse(job.finishedAt) < DEEP_RESEARCH_REPORT_START_WINDOW_MS
+  );
+}
 
 /** One question per line; short lines are ignored and at most twenty are sent. */
 export function questionsOf(text: string): string[] {

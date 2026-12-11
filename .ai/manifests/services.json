@@ -66,13 +66,13 @@
       "port": 4007,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 44,
+      "testFiles": 45,
       "testRunner": "vitest"
     },
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 177,
+      "endpointCount": 179,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -127,7 +127,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 303,
+      "testFiles": 306,
       "testRunner": "vitest"
     },
     {
@@ -147,6 +147,7 @@
       "port": 4002,
       "portSource": "shared-constants",
       "prismaModels": [
+        "BackgroundRun",
         "ChatDailyUsage",
         "ChatMessage",
         "ChatMessageContextReceipt",
@@ -156,9 +157,10 @@
         "ChatThread",
         "FileDeliveryRecord",
         "MessageAttachment",
-        "PromptTemplate"
+        "PromptTemplate",
+        "TurnCharge"
       ],
-      "testFiles": 464,
+      "testFiles": 469,
       "testRunner": "vitest"
     },
     {
@@ -306,7 +308,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-live-service",
-      "endpointCount": 83,
+      "endpointCount": 84,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -323,8 +325,10 @@
         "HighlightAsset",
         "HighlightCandidate",
         "HighlightClip",
+        "HighlightClipEdit",
         "HighlightJob",
         "HighlightJobModel",
+        "HighlightJobRefund",
         "HighlightModelCall",
         "HighlightOauthState",
         "HighlightObservation",
@@ -368,7 +372,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 298,
+      "testFiles": 304,
       "testRunner": "vitest"
     },
     {
@@ -583,7 +587,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 179,
+      "testFiles": 182,
       "testRunner": "vitest"
     },
     {

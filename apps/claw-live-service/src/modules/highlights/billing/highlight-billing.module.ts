@@ -12,6 +12,7 @@ import {
 } from '../contracts/constants/highlight-tokens.constants';
 import { HighlightKeyedQueueService } from '../shared/services/highlight-keyed-queue.service';
 import { HighlightAuthDebitClient } from './clients/highlight-auth-debit.client';
+import { HighlightAuthRefundClient } from './clients/highlight-auth-refund.client';
 import { HighlightModelRateClient } from './clients/highlight-model-rate.client';
 import { HIGHLIGHT_PAYG_METER } from './constants/highlight-billing-tokens.constants';
 import { HighlightFixedChargeManager } from './managers/highlight-fixed-charge.manager';
@@ -19,14 +20,18 @@ import { HighlightFixedHoldManager } from './managers/highlight-fixed-hold.manag
 import { HighlightSpendRecoveryManager } from './managers/highlight-spend-recovery.manager';
 import { HighlightSpendManager } from './managers/highlight-spend.manager';
 import { HighlightSplitChargeManager } from './managers/highlight-split-charge.manager';
+import { HighlightRefundRepository } from './repositories/highlight-refund.repository';
 import { HighlightSpendRepository } from './repositories/highlight-spend.repository';
 import { HighlightCallPricingService } from './services/highlight-call-pricing.service';
 import { HighlightChargeService } from './services/highlight-charge.service';
 import { HighlightEstimateService } from './services/highlight-estimate.service';
+import { HighlightRefundService } from './services/highlight-refund.service';
 import { HighlightSpendRecoveryService } from './services/highlight-spend-recovery.service';
 import { HighlightWalletChargeService } from './services/highlight-wallet-charge.service';
 
 /**
+ * It also refunds jobs that delivered no clip (ADR-280).
+ *
  * Highlight Studio money: fixed-price holds (HIGHLIGHT_STUDIO), persisted spend reservations against
  * the job's approved maximum, crash recovery and the estimate. Provides and exports
  * HIGHLIGHT_CHARGE_PORT and HIGHLIGHT_ESTIMATE_PORT, the two ports the models package uses and
@@ -58,6 +63,9 @@ import { HighlightWalletChargeService } from './services/highlight-wallet-charge
     HighlightCallPricingService,
     HighlightEstimateService,
     HighlightSpendRecoveryService,
+    HighlightRefundRepository,
+    HighlightAuthRefundClient,
+    HighlightRefundService,
     HighlightKeyedQueueService,
     HighlightSplitChargeManager,
     { provide: HIGHLIGHT_SPLIT_CHARGE_PORT, useExisting: HighlightSplitChargeManager },

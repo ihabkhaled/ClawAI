@@ -11,21 +11,22 @@ and `nginx.distributed.conf.template`, body cap 16 KB). Auth is the existing adm
 admin). Authentication runs before parameter validation. A bad parameter answers 400 `{ code, message, errorCode }` (`errorCode` is kept
 for the older routes' shape).
 
-| Method and path                     | Purpose                                                                                  |
-| ----------------------------------- | ---------------------------------------------------------------------------------------- |
-| `GET events`                        | search, filter, sort, paginate, facets over `watchdog_events`                            |
-| `GET heartbeats`                    | existing bare array; rows gain `severity` and `intervalSeconds`                          |
-| `GET heartbeats/history`            | state/reason changes plus 5-minute samples                                               |
-| `GET insights?window=24h\|7d\|30d`  | timeline buckets, top lists, anomalies                                                   |
-| `GET actions`                       | existing; rows gain `source` (`auto-action`, `fail2ban`, `host`) and `target` (nullable) |
-| `GET alerts`, `POST alerts/:id/ack` | list and acknowledge; list rows may carry `kind`, `outcome`, `outcomeCounts`             |
-| `GET alerts/:id`                    | one alert with its request, guidance and context                                         |
-| `GET alerts/search`                 | search, filter, sort, paginate, facets over `watchdog_alerts`                            |
-| `GET actions/search`                | the same over `watchdog_actions`                                                         |
-| `GET export`                        | one dataset or the report as a file download                                             |
-| triage, suppressions                | [Triage](#triage)                                                                        |
-| `GET dashboard`                     | [Dashboard](#dashboard)                                                                  |
-| `GET addresses/:ip`                 | [Address profile](#address-profile)                                                      |
+| Method and path                        | Purpose                                                                                  |
+| -------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `GET events`                           | search, filter, sort, paginate, facets over `watchdog_events`                            |
+| `GET heartbeats`                       | existing bare array; rows gain `severity` and `intervalSeconds`                          |
+| `GET heartbeats/history`               | state/reason changes plus 5-minute samples                                               |
+| `GET insights?window=24h\|7d\|30d`     | timeline buckets, top lists, anomalies                                                   |
+| `GET actions`                          | existing; rows gain `source` (`auto-action`, `fail2ban`, `host`) and `target` (nullable) |
+| `GET alerts`, `POST alerts/:id/ack`    | list and acknowledge; list rows may carry `kind`, `outcome`, `outcomeCounts`             |
+| `GET alerts/:id`                       | one alert with its request, guidance and context                                         |
+| `GET alerts/search`                    | search, filter, sort, paginate, facets over `watchdog_alerts`                            |
+| `GET actions/search`                   | the same over `watchdog_actions`                                                         |
+| `GET export`                           | one dataset or the report as a file download                                             |
+| triage, suppressions                   | [Triage](#triage)                                                                        |
+| `GET dashboard`                        | [Dashboard](#dashboard)                                                                  |
+| `GET addresses/:ip`                    | [Address profile](#address-profile)                                                      |
+| `GET on-call`, `posture`, `ops-status` | [Operations](#operations)                                                                |
 
 `events` parameters: `q`, `severity` (csv of low, medium, high, critical), `verdict` (csv), `outcome` (csv, see [Outcome](#outcome)), `domain` (csv), `source`, `kind`, `category` (`threat` or
 `monitoring-gap`), `from`, `to` (ISO 8601), `sort` (`detectedAt` or `severity`), `order` (`desc` default, `asc`), `page`, `pageSize`.
@@ -119,7 +120,8 @@ What the server answered to a web request ([ADR-278](../13-adr/adr-278-watchdog-
 ## Export
 
 `GET export?dataset=events|alerts|actions|history|report&format=csv|json|md` plus the dataset's filters (`page` and `pageSize` are
-ignored). The four datasets give csv or json; `report` gives json or md. Headers: `Content-Type`, `Content-Disposition: attachment;
+ignored). The four datasets give csv or json; `events` also gives `cef` (one CEF line per event, `.cef`) and `ocsf` (a JSON array of
+OCSF 1.3.0 Detection Finding objects, class 2004, `.ocsf.json`) for an outside SIEM; `report` gives json or md. Headers: `Content-Type`, `Content-Disposition: attachment;
 filename="watchdog-<dataset>-<yyyymmdd-hhmm>.<ext>"` (UTC), `X-Watchdog-Export-Truncated`, `Cache-Control: no-store`,
 `X-Content-Type-Options: nosniff`. At most 10000 rows (for the report, 10000 incidents and the top 50 attacks). The report covers
 `from`..`to` (default the last 7 days): totals by verdict, outcome, severity, domain and kind (top 20 each), top sources, every incident with its
@@ -131,6 +133,46 @@ evidence, top attacks and the number of open alerts (all time).
   headers, bearer/basic values, JWTs, passwords inside URLs and credential-named properties.
 - The Markdown report puts every stored value inside a code span, so it cannot become a link, an image or HTML.
 - Each export is logged with the admin id, dataset, format, redacted filters, row count and truncation.
+
+## Operations
+
+Read-only, [ADR-284](../13-adr/adr-284-watchdog-looks-from-outside-and-says-what-needs-action.md). Code: `src/operations/`.
+`watchers` is `{allReporting,total,reporting,problems:[{name,state,reason,message,lastReportAt}]}`.
+
+- `GET on-call`: `{generatedAt,watchers,alerts,total,lastDeployment:{at,sha}|null}`. `alerts` are the open ones that need a person
+  (high, or served), at most 30.
+- `GET ops-status`: `{generatedAt,watchers,exposure:{hostname,report},exploitWatch,deployments:[{at,sha,services,alertsHourBefore,alertsHourAfter}]}`.
+  `hostname`, `report` and `exploitWatch` are null until configured or first run.
+- `GET posture?month=YYYY-MM` (default this month): `{month,isCurrent,record:{month,computedAt,score,deductions:[{rule,points,count,examples}]}|null,history:[{month,score}]}`.
+  A malformed month is 400.
+
+## Signals
+
+Read-only, [ADR-283](../13-adr/adr-283-watchdog-sets-traps-and-watches-sign-ins-secrets-bots-and-outbound-traffic.md). Code:
+`src/signals/`. `GET signals?window=24h|7d|30d` (default `24h`, anything else is 400):
+`{decoys,sessions,accounts,signInFeed:{lastSuccessAt,error},secrets,responseScan,rateLimits:{budgets,addresses},bots:{classes,names,addresses},outbound}`.
+The exact row shapes are in `signals-overview.types.ts`. Accounts are masked; a leaked secret's value is never stored, so it
+cannot be returned.
+
+## Blocks and AI analysis (ADR-282)
+
+All under `/api/v1/admin/watchdog`, admin only.
+
+| Method and path                    | Does                                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------------- |
+| `GET response`                     | switch, limits, active count, helper state                                       |
+| `GET response/blocks`              | `active` and `history`; each block has `enforcement` applied, waiting or refused |
+| `POST response/settings`           | `{ "enabled": boolean }`                                                         |
+| `POST response/blocks/:id/unblock` | lifts an active block                                                            |
+| `GET ai`                           | settings, today's spend, recent analyses                                         |
+| `POST ai/settings`                 | switch, provider, model, daily cap, prices                                       |
+| `GET ai/analyses/:alertId`         | the stored analysis of one alert                                                 |
+| `POST ai/analyses/:alertId`        | asks the model; `409 AI_DISABLED`, `409 AI_BUSY`, `429 AI_DAILY_CAP`             |
+
+Rules: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md).
+
+`POST ai/settings` with the switch on and a daily cap too small for one analysis at those prices (2000 input and 4096
+output tokens) is `400 AI_CAP_TOO_SMALL`; the message names the smallest cap that works.
 
 ## Limits and safety
 

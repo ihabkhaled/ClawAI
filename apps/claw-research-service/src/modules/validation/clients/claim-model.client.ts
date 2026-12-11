@@ -108,8 +108,9 @@ export class ClaimModelClient {
     connection: ClaimModelConnection,
     prompt: ModelPrompt,
     timeoutMs: number,
+    maxOutputTokens: number = CLAIM_MODEL_MAX_OUTPUT_TOKENS,
   ): Promise<ClaimModelReply> {
-    const request = claimModelRequestOf(choice, connection, prompt, CLAIM_MODEL_MAX_OUTPUT_TOKENS);
+    const request = claimModelRequestOf(choice, connection, prompt, maxOutputTokens);
     const unanswered = { content: null, inputTokens: null, outputTokens: null };
     try {
       const response = await httpRequest<unknown>({

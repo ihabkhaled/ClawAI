@@ -2,12 +2,15 @@ import {
   DeepResearchJobStatus,
   DeepResearchPlanField,
   DeepResearchRefusal,
+  DeepResearchReportStatus,
   DeepResearchSettingField,
   DeepResearchStopReason,
 } from '@/enums/deep-research.enum';
 import type { DeepResearchFormDraft } from '@/types/deep-research.types';
 
 export const DEEP_RESEARCH_POLL_MS = 4000;
+/** The report is started just after a job ends, so keep asking this long for it to appear. */
+export const DEEP_RESEARCH_REPORT_START_WINDOW_MS = 60_000;
 export const DEEP_RESEARCH_ELIGIBILITY_STALE_MS = 5 * 60 * 1000;
 export const DEEP_RESEARCH_TOPIC_MIN = 8;
 export const DEEP_RESEARCH_TOPIC_MAX = 500;
@@ -37,6 +40,13 @@ export const DEEP_RESEARCH_STATUS_KEYS: Readonly<Record<DeepResearchJobStatus, s
   [DeepResearchJobStatus.COMPLETED]: 'deepResearch.status.completed',
   [DeepResearchJobStatus.CANCELLED]: 'deepResearch.status.cancelled',
   [DeepResearchJobStatus.FAILED]: 'deepResearch.status.failed',
+};
+
+export const DEEP_RESEARCH_REPORT_STATUS_KEYS: Readonly<
+  Record<DeepResearchReportStatus.WRITING | DeepResearchReportStatus.UNAVAILABLE, string>
+> = {
+  [DeepResearchReportStatus.WRITING]: 'deepResearch.report.writing',
+  [DeepResearchReportStatus.UNAVAILABLE]: 'deepResearch.report.unavailable',
 };
 
 export const DEEP_RESEARCH_STOP_KEYS: Readonly<Record<DeepResearchStopReason, string>> = {

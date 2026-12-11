@@ -11,6 +11,7 @@ import { HIGHLIGHT_POSTER_ROOT_MARGIN } from '@/constants/highlight.constants';
 import { useInView } from '@/hooks/common/use-in-view';
 import { useHighlightClipEdit } from '@/hooks/highlights/use-highlight-clip-edit';
 import { useHighlightClipMedia } from '@/hooks/highlights/use-highlight-clip-media';
+import { useHighlightClipRecut } from '@/hooks/highlights/use-highlight-clip-recut';
 import { useTranslation } from '@/lib/i18n';
 import { highlightRepository } from '@/repositories/highlights/highlight.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
@@ -37,8 +38,10 @@ export function useHighlightClipCard(clip: HighlightClipView): UseHighlightClipC
     HighlightMediaKind.THUMBNAIL,
     withPoster?.aspect ?? null,
     isInView,
+    withPoster?.id ?? '',
   );
   const edit = useHighlightClipEdit(clip, t);
+  const recut = useHighlightClipRecut(clip, t);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const fail = (fallback: string) => (error: Error) => {
     // The server's clock decides: after its "expired" the page reads the job and clips again.
@@ -82,6 +85,7 @@ export function useHighlightClipCard(clip: HighlightClipView): UseHighlightClipC
     downloadingAspect: download.isPending ? (download.variables ?? null) : null,
     download: (aspect) => download.mutate(aspect),
     edit,
+    recut,
     confirmingDelete,
     isDeleting: remove.isPending,
     askDelete: () => setConfirmingDelete(true),

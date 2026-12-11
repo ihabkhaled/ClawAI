@@ -2,10 +2,12 @@ import type {
   HighlightAspect,
   HighlightCategory,
   HighlightCategoryPack,
+  HighlightClipFraming,
   HighlightClipStatus,
   HighlightJobStatus,
   HighlightModerationFlag,
   HighlightPublicationStatus,
+  HighlightRenditionAspect,
   HighlightStage,
   HighlightStageStatus,
   HighlightVisibility,
@@ -53,6 +55,9 @@ export type HighlightsLocaleTranslation = {
     searchEmptyDescription: string;
     /** `{page}`: the Previous jobs tab's own pager (mirrors `admin.pageNumber`). */
     pageNumber: string;
+    /** `{amount}`: a job that made no clips gave its money back (ADR-280). */
+    refunded: string;
+    refundPending: string;
   };
   gate: { featureOff: string; planBlocked: string; planLink: string };
   /** How long a job's results can be downloaded, and what happens after (ADR-249). */
@@ -268,7 +273,8 @@ export type HighlightsLocaleTranslation = {
   };
   categories: Record<HighlightCategory, string>;
   packs: Record<HighlightCategoryPack, string>;
-  aspects: Record<HighlightAspect, string>;
+  aspects: Record<HighlightAspect | HighlightRenditionAspect, string>;
+  framings: Record<HighlightClipFraming, string>;
   visibility: Record<HighlightVisibility, string>;
   stages: Record<HighlightStage, string>;
   stageStatus: Record<HighlightStageStatus, string>;
@@ -295,6 +301,9 @@ export type HighlightsLocaleTranslation = {
     walletCovered: string;
     walletNothing: string;
     walletUnknown: string;
+    /** `{amount}`: the job made no clips, so this went back to the wallet. */
+    walletRefunded: string;
+    walletRefundPending: string;
     approvedCap: string;
     cancel: string;
     cancelTitle: string;
@@ -363,6 +372,32 @@ export type HighlightsLocaleTranslation = {
     framesDisputed: string;
     framesUnchecked: string;
     proposedBy: string;
+  };
+  /** A new cut of one clip: new start and end, shape, framing, captions (ADR-280). */
+  recut: {
+    open: string;
+    title: string;
+    description: string;
+    start: string;
+    end: string;
+    timeHint: string;
+    shape: string;
+    framing: string;
+    captions: string;
+    captionsHint: string;
+    submit: string;
+    running: string;
+    /** `{reason}` is the translated error. */
+    failed: string;
+    error: string;
+    timeInvalid: string;
+    /** `{seconds}` */
+    tooShort: string;
+    /** `{seconds}` */
+    tooLong: string;
+    /** `{time}`: where the source video ends. */
+    pastEnd: string;
+    noOverlap: string;
   };
   publication: {
     upload: string;

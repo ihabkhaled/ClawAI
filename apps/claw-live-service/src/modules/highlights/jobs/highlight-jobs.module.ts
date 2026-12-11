@@ -7,12 +7,14 @@ import {
 import { HighlightClipsController } from './controllers/highlight-clips.controller';
 import { HighlightConfigController } from './controllers/highlight-config.controller';
 import { HighlightJobsController } from './controllers/highlight-jobs.controller';
+import { HighlightClipEditRepository } from './repositories/highlight-clip-edit.repository';
 import { HighlightClipRepository } from './repositories/highlight-clip.repository';
 import { HighlightFinalizeRepository } from './repositories/highlight-finalize.repository';
 import { HighlightJobRepository } from './repositories/highlight-job.repository';
 import { HighlightOutboxRepository } from './repositories/highlight-outbox.repository';
 import { HighlightRightsRepository } from './repositories/highlight-rights.repository';
 import { HighlightAccessService } from '../shared/services/highlight-access.service';
+import { HighlightClipEditService } from './services/highlight-clip-edit.service';
 import { HighlightClipService } from './services/highlight-clip.service';
 import { HighlightConfigService } from './services/highlight-config.service';
 import { HighlightFinalizeStageService } from './services/highlight-finalize-stage.service';
@@ -41,7 +43,7 @@ import { HighlightYoutubeStatusService } from './services/highlight-youtube-stat
  * PublicationPort.cancelForClip.
  *
  * The gate (HighlightAccessService, inside each new-work service, not a class decorator): estimates,
- * eligibility, create, resume and rights need the feature-access rule; config, reads, clip edits,
+ * eligibility, create, resume, rights and clip re-cuts need the feature-access rule; config, reads, clip edits,
  * cancel and delete are open to the owner. `GET /highlights/config` always answers.
  */
 @Global()
@@ -54,6 +56,8 @@ import { HighlightYoutubeStatusService } from './services/highlight-youtube-stat
     HighlightOutboxRepository,
     HighlightRightsRepository,
     HighlightAccessService,
+    HighlightClipEditRepository,
+    HighlightClipEditService,
     HighlightClipService,
     HighlightConfigService,
     HighlightFinalizeStageService,

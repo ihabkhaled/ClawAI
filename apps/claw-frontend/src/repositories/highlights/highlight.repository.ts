@@ -1,5 +1,6 @@
 import type {
   HighlightAttestRightsRequest,
+  HighlightClipEditRequest,
   HighlightClipListResponse,
   HighlightClipView,
   HighlightConfigResponse,
@@ -192,6 +193,15 @@ export const highlightRepository = {
 
   async listClips(jobId: string): Promise<HighlightClipListResponse> {
     const response = await apiClient.get<HighlightClipListResponse>(HIGHLIGHT_API.JOB_CLIPS(jobId));
+    return response.data;
+  },
+
+  /** Asks for a new cut of a clip; it is rendered in the background (ADR-280). */
+  async recutClip(clipId: string, input: HighlightClipEditRequest): Promise<HighlightClipView> {
+    const response = await apiClient.post<HighlightClipView>(
+      HIGHLIGHT_API.CLIP_EDITS(clipId),
+      input,
+    );
     return response.data;
   },
 

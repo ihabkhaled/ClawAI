@@ -296,6 +296,17 @@ Empty today: no running code appends to it. See the [data flow](../03-architectu
 | `servers`     | Cursor of the server stream    |
 | `savedAt`     | Last save                      |
 
+## Auto-block and AI collections (ADR-282)
+
+| Collection                   | One document is               | Fields                                                                                                                                                                    | Kept                    |
+| ---------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `watchdog_blocks`            | one decision about an address | `id`, `address`, `status` (active, lifted, expired, skipped), `kind`, `reason`, `eventId`, `requests`, `createdAt`, `expiresAt`, `endedAt`, `endedByUserId`, `skipReason` | not archived or deleted |
+| `watchdog_admin_addresses`   | an address an admin used      | address and last time seen                                                                                                                                                | expires by TTL index    |
+| `watchdog_response_settings` | the auto-block switch         | `_id: "auto-block"`, `enabled`, who and when. No document means on                                                                                                        | one                     |
+| `watchdog_ai_settings`       | the AI settings               | `_id: "alert-analysis"`, `enabled`, provider, model, daily cap, prices. No document means off                                                                             | one                     |
+| `watchdog_ai_usage`          | one UTC day of AI spend       | spend in micro-USD and number of calls                                                                                                                                    | not deleted             |
+| `watchdog_ai_analyses`       | the analysis of one alert     | `alertId`, status, verdict or failure, model, cost, requester, time                                                                                                       | not deleted             |
+
 ## `watchdog_settings`
 
 | Field                         | Meaning                                                                                    |

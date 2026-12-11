@@ -3,7 +3,11 @@ import {
   HIGHLIGHT_MEDIA_RANGE_PATTERN,
 } from '../constants/highlight-delivery.constants';
 import { HighlightRangeKind } from '../enums/highlight-range-kind.enum';
-import type { HighlightResolvedRange } from '../types/highlight-delivery.types';
+import type {
+  HighlightMediaRangeHeaders,
+  HighlightMediaValidators,
+  HighlightResolvedRange,
+} from '../types/highlight-delivery.types';
 
 function partial(start: number, end: number, totalBytes: number): HighlightResolvedRange {
   return start < totalBytes
@@ -37,4 +41,18 @@ export function resolveHighlightRange(
   return last !== '' && end < start
     ? { kind: HighlightRangeKind.FULL }
     : partial(start, end, totalBytes);
+}
+
+/**
+ * The `Range` to honour. With an `If-Range` that names another file than this one (RFC 9110), the
+ * caller gets the whole file, never a piece to glue onto different bytes.
+ */
+export function highlightRangeToHonour(
+  headers: HighlightMediaRangeHeaders,
+  validators: HighlightMediaValidators,
+): string | undefined {
+  const { range, ifRange } = headers;
+  const same =
+    ifRange === undefined || ifRange === validators.etag || ifRange === validators.lastModified;
+  return same ? range : undefined;
 }

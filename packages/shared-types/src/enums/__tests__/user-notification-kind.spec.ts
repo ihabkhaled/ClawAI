@@ -23,7 +23,13 @@ describe('UserNotificationKind', () => {
     }
   });
 
-  it('has exactly seventeen kinds, so a new one cannot slip in without a test and copy', () => {
-    expect(Object.values(UserNotificationKind)).toHaveLength(17);
+  it('adds the two background research kinds with values equal to their names', () => {
+    for (const kind of ['DEEP_RESEARCH_READY', 'DEEP_RESEARCH_FAILED'] as const) {
+      expect(UserNotificationKind[kind]).toBe(kind);
+    }
+  });
+
+  it('has exactly nineteen kinds, so a new one cannot slip in without a test and copy', () => {
+    expect(Object.values(UserNotificationKind)).toHaveLength(19);
   });
 });

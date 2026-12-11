@@ -24,6 +24,9 @@ export function PluginServerToolsPanel({
         icon={ShieldAlert}
         description={t('pluginsServers.tools.warning')}
       />
+      {state.needsReview ? (
+        <Alert variant={AlertVariant.Info} description={t('pluginsOAuth.review.notice')} />
+      ) : null}
       {state.errorMessage === null ? null : (
         <Alert variant={AlertVariant.Error} description={state.errorMessage} />
       )}
@@ -64,7 +67,7 @@ export function PluginServerToolsPanel({
           {state.isSaving ? (
             <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
           ) : null}
-          {t('pluginsServers.tools.save')}
+          {t(state.needsReview ? 'pluginsOAuth.review.approve' : 'pluginsServers.tools.save')}
         </Button>
       </DialogFooter>
     </div>

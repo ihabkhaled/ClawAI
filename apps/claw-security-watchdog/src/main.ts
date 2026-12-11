@@ -1,8 +1,10 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { start as startAiAlerts } from './ai-alerts/index.js';
 import { start as startAlerting } from './alerting/index.js';
 import { startWatchdogHttpServer } from './http/server.js';
+import { start as startResponse } from './response/index.js';
 import { start as startRetention } from './retention/index.js';
 import { start as startSelfTest } from './self-test/index.js';
 import { logger } from './shared/logger.js';
@@ -110,6 +112,12 @@ async function bootstrap(): Promise<void> {
   await Promise.all([
     watcherStartPromise,
     startCrossCuttingJob('retention', startRetention),
+    startCrossCuttingJob('response', () => {
+      startResponse();
+    }),
+    startCrossCuttingJob('ai-alerts', () => {
+      startAiAlerts();
+    }),
     startCrossCuttingJob('self-test', startSelfTest),
     startCrossCuttingJob('alerting', () => startAlerting({ startHttpServer: false })),
     startCrossCuttingJob('http-server', async () => {

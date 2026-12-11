@@ -93,24 +93,42 @@ The third tab of `PluginsNav`. Files: `plugin-servers-page`, `plugin-server-card
 Backend contract the UI is written against (field names are read defensively, so a renamed field
 shows up as a missing value, not a crash):
 
-| Call                                 | Body                                                                                             | Answer read                                                                  |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `GET /plugins/servers`               |                                                                                                  | array, or `{servers\|items\|data: [...], limit\|maxServers\|cap\|planLimit}` |
-| `POST /plugins/servers`              | `{name, url, authKind: NONE\|API_KEY, credential?: {headerName, value}, acknowledgedRisk: true}` | server, or `{server, discoveredTools}`                                       |
-| `PATCH /plugins/servers/:id`         | `{enabled?}` or `{tools: [{name, enabled, riskLevel}]}`                                          | server                                                                       |
-| `DELETE /plugins/servers/:id`        |                                                                                                  | 204                                                                          |
-| `POST /plugins/servers/:id/discover` | `{}`                                                                                             | tool array, `{tools}`, or a server with `tools`                              |
+| Call                                        | Body                                                                        | Answer read                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `GET /plugins/servers`                      |                                                                             | array, or `{servers\|items\|data: [...], limit\|maxServers\|cap\|planLimit}` |
+| `POST /plugins/servers`                     | `{name, url, authKind, credential?: {headerName, value}}` or `{..., oauth}` | `{server}`                                                                   |
+| `PATCH /plugins/servers/:id`                | `{enabled?}` or `{tools: [{name, enabled, riskLevel}]}`                     | server                                                                       |
+| `DELETE /plugins/servers/:id`               |                                                                             | 204                                                                          |
+| `POST /plugins/servers/:id/refresh`         | `{}`                                                                        | `{server}` with `tools`, `status`, `toolsHash`                               |
+| `POST /plugins/servers/:id/approve-changes` | `{toolsHash}`                                                               | server                                                                       |
 
-A server row: `id`, `name`, `url`, `status` (`APPROVED`, `PENDING_APPROVAL`, `REJECTED`, `DISABLED`,
-`NEEDS_REVIEW`, `UNREACHABLE`; an unknown status prints as sent), `enabled` (default true),
-`hasCredential` or `credentialSet`, `tools` or `discoveredTools`, `toolCount`. A tool: `name`,
-`description`, `riskLevel` or `risk` (missing = WRITE), `enabled` (missing = off).
+The create body is strict: an unknown field is a 400 (the risk consent is asked in the form and not sent).
+
+A server row: `id`, `name`, `url`, `authKind`, `status` (`APPROVED`, `PENDING_APPROVAL`, `REJECTED`, `DISABLED`,
+`NEEDS_REVIEW`, `UNREACHABLE`; an unknown status prints as sent), `hasCredential`, `tools`, `toolCount`,
+`enabledToolCount` (the card's "N tools on"), `toolsHash`. A server with status `DISABLED` shows its switch off. A tool: `name`, `description`,
+`riskLevel` (missing = WRITE), `enabled` (missing = off).
 
 Rules: the cap `limit` is a number (`2 of 5`), `null` (unlimited), `0` (plan has none, Add disabled) or
-absent (nothing shown, nothing blocked); the server refuses again with `PLUGIN_SERVER_LIMIT_REACHED`.
-A refused address (`PLUGIN_SERVER_URL_REFUSED`) is explained on the form without echoing why. Adding
+absent (nothing shown, nothing blocked); the server refuses again with `MCP_SERVER_LIMIT`.
+A refused address (`MCP_URL_BLOCKED`) is explained on the form without echoing why. Adding
 requires the risk consent box and an `https://` address; the key is cleared from state as soon as it is
-sent. Tools the user switches on are saved with one PATCH.
+sent. Tools the user switches on are saved with one PATCH. On a `NEEDS_REVIEW` server the same button
+("Approve and save") then approves exactly the list shown (`toolsHash`).
+
+## Signing in with OAuth
+
+- **Sign in** shows on an OAuth install with no credential (Installed card, plugin page, settings sheet) and on an
+  own OAuth server with no credential (server card, last step of Add server). It posts
+  `.../oauth/start` **with credentials** (the answer sets the HttpOnly cookie the callback checks) and follows
+  `authorizeUrl` only when it is `https` (`hooks/plugins/use-plugin-oauth-sign-in.ts`).
+- **Coming back.** `PluginOAuthReturnNotice` on `/plugins`, `/plugins/[slug]` and `/plugins/servers` reads
+  `?connected=1` or `?connected=0&reason=expired|denied|failed` (plus `&server=<id>`), shows it and removes it from the
+  address.
+- **Add server** has an "OAuth sign-in" choice: authorization address, token address, client ID, scopes, and the
+  redirect address to register (`https://<host>/api/v1/plugins/oauth/callback`).
+- **Admin curation** has a client ID field; an OAuth entry cannot be published without it.
+- Text: `pluginsOAuth.*` in `lib/i18n/locales/plugin-oauth-translations.ts` (13 locales).
 
 ## Open gaps against the service
 

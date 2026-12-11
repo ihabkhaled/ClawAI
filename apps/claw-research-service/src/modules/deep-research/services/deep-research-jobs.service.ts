@@ -17,6 +17,7 @@ import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
+import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
 import { isActiveStatus, toJobView } from '../utilities/deep-job-view.utility';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { DeepJobDetail, DeepJobView } from '../types/deep-research.types';
@@ -40,7 +41,12 @@ export class DeepResearchJobsService {
   async get(userId: string, id: string): Promise<DeepJobDetail> {
     const job = await this.owned(userId, id);
     const run = isActiveStatus(job.status) ? null : await this.runs.findById(job.runId, userId);
-    return { ...toJobView(job, new Date()), bundle: storedBundleOf(run?.bundle) };
+    const now = new Date();
+    return {
+      ...toJobView(job, now),
+      bundle: storedBundleOf(run?.bundle),
+      report: storedReportOf(job.report, job.finishedAt, now),
+    };
   }
 
   /**

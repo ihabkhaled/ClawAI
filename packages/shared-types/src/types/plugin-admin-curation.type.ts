@@ -12,10 +12,18 @@ export type AdminServerStatus =
 
 export type CuratedLocaleText = { name: string; summary: string; description: string };
 
+/** An OAuth entry's public client. It cannot be published, or signed in to, without `clientId`. */
+export interface CuratedOAuthSettings {
+  authorizeUrl: string;
+  tokenUrl: string;
+  scopes: string[];
+  clientId?: string;
+}
+
 export interface CuratedAuthInput {
   kind: PluginAuthKindName;
   headerName?: string;
-  oauth?: { authorizeUrl: string; tokenUrl: string; scopes: string[] };
+  oauth?: CuratedOAuthSettings;
 }
 
 export interface CuratedToolInput {
@@ -62,6 +70,8 @@ export interface CuratedEntryView {
   transport: CuratedTransport | null;
   authKind: PluginAuthKindName;
   authHeaderName: string | null;
+  /** The stored sign-in settings of an OAuth entry (a public client, no secret), for the edit form. */
+  oauth?: CuratedOAuthSettings | null;
   globallyEnabled: boolean;
   featured: boolean;
   deleted: boolean;

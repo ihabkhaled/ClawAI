@@ -79,6 +79,13 @@ export type DeepResearchLocaleTranslation = {
     title: string;
     chatHint: string;
   };
+  report: {
+    title: string;
+    note: string;
+    writing: string;
+    unavailable: string;
+    sources: string;
+  };
   errors: {
     start: string;
     cancel: string;

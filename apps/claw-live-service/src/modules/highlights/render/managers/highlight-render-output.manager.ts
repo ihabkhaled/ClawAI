@@ -19,12 +19,14 @@ import {
 import {
   HIGHLIGHT_RENDER_ASS_FILE,
   HIGHLIGHT_RENDER_DURATION_TOLERANCE_MS,
+  HIGHLIGHT_RENDER_FOCUS_FILE,
   HIGHLIGHT_RENDER_PROGRESS_ENCODE_SHARE,
   HIGHLIGHT_RENDER_PROGRESS_THUMBNAIL,
   HIGHLIGHT_RENDER_SRT_FILE,
   HIGHLIGHT_RENDER_THUMBNAIL_FILE,
   HIGHLIGHT_RENDER_VIDEO_FILE,
 } from '../constants/highlight-render.constants';
+import { HighlightRenderLayout } from '../enums/highlight-render-layout.enum';
 import type { HighlightRenderPorts } from '../types/highlight-render-ports.types';
 import type {
   HighlightProducedPaths,
@@ -34,6 +36,7 @@ import type {
   HighlightRenderRequest,
   HighlightStoredRenderFile,
 } from '../types/highlight-render.types';
+import { highlightCropFocus } from '../utilities/highlight-crop-focus.utility';
 import { HighlightFfmpegManager } from './highlight-ffmpeg.manager';
 
 /**
@@ -64,8 +67,9 @@ export class HighlightRenderOutputManager {
       request.generation,
     );
     try {
-      const video = await this.renderVideo(directory, request);
-      const thumbnail = await this.renderThumbnail(directory, request);
+      const framed = await this.framed(directory, request);
+      const video = await this.renderVideo(directory, framed);
+      const thumbnail = await this.renderThumbnail(directory, framed);
       request.progress(HIGHLIGHT_RENDER_PROGRESS_THUMBNAIL);
       const captions =
         request.srtDocument === null
@@ -78,6 +82,27 @@ export class HighlightRenderOutputManager {
       return await this.keep(request, { video, thumbnail, captions });
     } finally {
       await this.directories.remove(directory);
+    }
+  }
+
+  /** A cropped render first looks where the action is; if that fails the crop stays centred. */
+  private async framed(
+    directory: HighlightRenderDirectory,
+    request: HighlightRenderRequest,
+  ): Promise<HighlightRenderRequest> {
+    const { geometry, sourcePath, cut, threads, signal } = request;
+    if (geometry.layout !== HighlightRenderLayout.CROP) return request;
+    try {
+      const outputPath = this.directories.partialPath(directory, HIGHLIGHT_RENDER_FOCUS_FILE);
+      await this.ffmpeg.writeFocusFrames({ sourcePath, outputPath, cut, threads }, signal);
+      const frames = await this.directories.readPartial(directory, HIGHLIGHT_RENDER_FOCUS_FILE);
+      const outputAspect = geometry.width / geometry.height;
+      const focus = highlightCropFocus(frames, geometry.sourceAspect ?? outputAspect, outputAspect);
+      return { ...request, geometry: { ...geometry, focus } };
+    } catch {
+      signal.throwIfAborted();
+      this.logger.warn(`the crop stays centred renditionId=${request.renditionId}`);
+      return request;
     }
   }
 

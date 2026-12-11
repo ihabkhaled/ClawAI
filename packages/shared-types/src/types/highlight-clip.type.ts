@@ -1,6 +1,8 @@
 import type { HighlightAgreement } from '../enums/highlight-agreement.enum';
 import type { HighlightBoundaryQuality } from '../enums/highlight-boundary-quality.enum';
 import type { HighlightCategory } from '../enums/highlight-category.enum';
+import type { HighlightClipEditStatus } from '../enums/highlight-clip-edit-status.enum';
+import type { HighlightClipFraming } from '../enums/highlight-clip-framing.enum';
 import type { HighlightClipStatus } from '../enums/highlight-clip-status.enum';
 import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
 import type { HighlightMediaDisposition } from '../enums/highlight-media-disposition.enum';
@@ -79,6 +81,36 @@ export type HighlightClipView = {
   renditions: HighlightRenditionView[];
   publications: HighlightPublicationView[];
   expiresAt: string | null;
+  /** The newest re-cut the owner asked for, or null. Absent from an older server. */
+  latestEdit?: HighlightClipEditView | null;
+  /**
+   * Until when this clip can be re-cut: the source video is still kept. Null when it cannot.
+   * Absent from an older server.
+   */
+  editableUntil?: string | null;
+  /** The length of the source video: a re-cut cannot end after it. Absent from an older server. */
+  sourceDurationMs?: number;
+};
+
+/**
+ * `POST /highlights/clips/:id/edits`: cut this clip again from the source with a new start and end,
+ * shape, framing and caption choice. The finished file is a new version of that shape.
+ */
+export type HighlightClipEditRequest = {
+  /** Source time in milliseconds. The new range must overlap the clip. */
+  startMs: number;
+  endMs: number;
+  aspect: HighlightRenditionAspect;
+  framing: HighlightClipFraming;
+  /** Whether the words are burned into the picture. The subtitle file is made either way. */
+  captions: boolean;
+};
+
+export type HighlightClipEditView = HighlightClipEditRequest & {
+  id: string;
+  status: HighlightClipEditStatus;
+  errorCode: HighlightErrorCode | null;
+  createdAt: string;
 };
 
 /** `GET /highlights/jobs/:id/clips` */
@@ -102,7 +134,10 @@ export type HighlightMediaTokenRequest = {
 };
 
 export type HighlightMediaTokenResponse = {
-  /** Same-origin path `/api/v1/highlights/media/<token>`; one asset, 10 minutes. */
+  /**
+   * Same-origin path `/api/v1/highlights/media/<token>`; one asset. A playback link lasts 10 minutes,
+   * a download link 60 so an interrupted download can resume (HTTP Range).
+   */
   url: string;
   expiresAt: string;
 };

@@ -4,19 +4,29 @@ import type { WatchdogAddressTranslation } from './watchdog-address-i18n.types';
 import type { WatchdogAttackTranslation } from './watchdog-attack-i18n.types';
 import type { WatchdogDashboardTranslation } from './watchdog-dashboard-i18n.types';
 import type { WatchdogExplorerTranslation } from './watchdog-explorer-i18n.types';
+import type { WatchdogOperationsTranslation } from './watchdog-operations-i18n.types';
 import type { WatchdogPagesTranslation } from './watchdog-pages-i18n.types';
+import type {
+  WatchdogAiTranslation,
+  WatchdogResponseTranslation,
+} from './watchdog-response-i18n.types';
 import type { WatchdogSavedFilterTranslation } from './watchdog-saved-filter-i18n.types';
+import type { WatchdogSignalsTranslation } from './watchdog-signals-i18n.types';
 import type { WatchdogTriageTranslation } from './watchdog-triage-i18n.types';
 
 /** `adminWatchdog.*`: the admin "Security watchdog" page (`/admin/security/watchdog`). */
 export type AdminWatchdogTranslation = {
+  operations: WatchdogOperationsTranslation;
   triage: WatchdogTriageTranslation;
   savedFilters: WatchdogSavedFilterTranslation;
+  response: WatchdogResponseTranslation;
+  ai: WatchdogAiTranslation;
   kinds: WatchdogKindTranslation;
   explorer: WatchdogExplorerTranslation;
   pages: WatchdogPagesTranslation;
   attack: WatchdogAttackTranslation;
   dashboard: WatchdogDashboardTranslation;
+  signals: WatchdogSignalsTranslation;
   address: WatchdogAddressTranslation;
   title: string;
   description: string;

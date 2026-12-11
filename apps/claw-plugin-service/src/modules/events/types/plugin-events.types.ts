@@ -1,44 +1,21 @@
-import type { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
+import type {
+  EventPattern,
+  PluginEventBase,
+  PluginInstalledPayload,
+  PluginInvokedPayload,
+  PluginServerNeedsReviewPayload,
+  PluginServerRegisteredPayload,
+  PluginUninstalledPayload,
+} from '@claw/shared-types';
 
-/**
- * What each event carries: ids, names, codes and counts. Never arguments, results, URLs with a
- * query, or anything from a credential.
- */
+/** What a caller hands the events manager; it adds the event id and the time. */
+type EventBody<T extends PluginEventBase> = Omit<T, 'eventId' | 'occurredAt'>;
+
+/** The events this service publishes, and what each one carries. */
 export type PluginEventPayloads = {
-  [PluginEventPattern.INSTALLED]: {
-    userId: string;
-    installId: string;
-    pluginSlug: string;
-    version: string;
-  };
-  [PluginEventPattern.UNINSTALLED]: { userId: string; installId: string; pluginSlug: string };
-  [PluginEventPattern.INVOKED]: {
-    userId: string;
-    callId: string;
-    installId: string | null;
-    serverId: string | null;
-    pluginSlug: string;
-    toolName: string;
-    surface: string;
-    status: string;
-    riskLevel: string;
-    consentDecision: string;
-    tainted: boolean;
-    errorCode: string | null;
-    durationMs: number;
-  };
-  [PluginEventPattern.SERVER_REGISTERED]: {
-    userId: string;
-    serverId: string;
-    urlHost: string;
-    authKind: string;
-    status: string;
-    toolCount: number;
-  };
-  [PluginEventPattern.SERVER_NEEDS_REVIEW]: {
-    userId: string;
-    serverId: string;
-    urlHost: string;
-    toolsHash: string;
-  };
+  [EventPattern.PLUGIN_INSTALLED]: EventBody<PluginInstalledPayload>;
+  [EventPattern.PLUGIN_UNINSTALLED]: EventBody<PluginUninstalledPayload>;
+  [EventPattern.PLUGIN_INVOKED]: EventBody<PluginInvokedPayload>;
+  [EventPattern.PLUGIN_SERVER_REGISTERED]: EventBody<PluginServerRegisteredPayload>;
+  [EventPattern.PLUGIN_SERVER_NEEDS_REVIEW]: EventBody<PluginServerNeedsReviewPayload>;
 };

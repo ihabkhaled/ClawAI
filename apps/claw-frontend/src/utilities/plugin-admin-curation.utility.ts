@@ -30,6 +30,8 @@ export function emptyCuratedForm(): CuratedFormValues {
     headerName: 'X-API-Key',
     oauthAuthorizeUrl: '',
     oauthTokenUrl: '',
+    oauthClientId: '',
+    oauthScopes: [],
     probeCredential: '',
     texts: { en: { ...EMPTY_TEXT } },
     tools: [],
@@ -51,6 +53,10 @@ export function formFromEntry(entry: CuratedEntryView): CuratedFormValues {
     transport: entry.transport ?? 'streamable-http',
     authKind: entry.authKind,
     headerName: entry.authHeaderName ?? 'X-API-Key',
+    oauthAuthorizeUrl: entry.oauth?.authorizeUrl ?? '',
+    oauthTokenUrl: entry.oauth?.tokenUrl ?? '',
+    oauthClientId: entry.oauth?.clientId ?? '',
+    oauthScopes: entry.oauth?.scopes ?? [],
     texts: { ...entry.translations },
     tools: entry.tools.map((tool) => ({
       name: tool.name,
@@ -76,12 +82,14 @@ function authFor(values: CuratedFormValues): CuratedEntryRequest['auth'] {
     return { kind: 'NONE' };
   }
   if (values.authKind === 'OAUTH2_PKCE') {
+    const clientId = values.oauthClientId.trim();
     return {
       kind: 'OAUTH2_PKCE',
       oauth: {
         authorizeUrl: values.oauthAuthorizeUrl.trim(),
         tokenUrl: values.oauthTokenUrl.trim(),
-        scopes: [],
+        scopes: values.oauthScopes,
+        ...(clientId === '' ? {} : { clientId }),
       },
     };
   }

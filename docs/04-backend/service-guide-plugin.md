@@ -403,13 +403,17 @@ redirect URI `https://<CLAW_HOSTNAME>/api/v1/plugins/oauth/callback`.
   `approve-changes`.
 - A curated entry publishes with OAuth only when its manifest has `auth.oauth.clientId`; the probe then uses
   `probeCredential` as a bearer token. A health check carries no user token, so such an entry can read as down.
+  The curated entry view returns `oauth: {authorizeUrl, tokenUrl, scopes, clientId?}` (`null` for other kinds).
+- The web UI for all of this: [`plugins-installs.md`](../05-frontend/plugins-installs.md#signing-in-with-oauth).
 
 ## Events (2026-12-10)
 
 Published on `claw.events`, best effort (a bus failure never fails the request): `plugin.installed`,
 `plugin.uninstalled`, `plugin.invoked` (once per audit row), `plugin.server.registered`, `plugin.server.needs_review`.
-Each carries `eventId`, `occurredAt`, ids, names, codes and counts; never arguments, results or credentials. Payloads:
-`modules/events/types/plugin-events.types.ts`. No service consumes them yet.
+Each carries `eventId`, `occurredAt`, ids, names, codes and counts; never arguments, results or credentials. Names:
+`EventPattern.PLUGIN_*`; payload types: `packages/shared-types/src/events/plugin-events.types.ts`. audit-service
+consumes all five (`PluginAuditConsumer`): one audit row each, `action` = the event name, `entityType` `plugin_install`
+or `mcp_server`, severity `MEDIUM` for a call that did not end `OK` and for `needs_review`, otherwise `LOW`.
 
 ## Retention (2026-12-10)
 

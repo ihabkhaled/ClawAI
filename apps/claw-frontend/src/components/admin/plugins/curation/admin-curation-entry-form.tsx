@@ -1,3 +1,4 @@
+import { PluginOAuthRedirectUri } from '@/components/plugins/plugin-oauth-redirect-uri';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
@@ -14,6 +15,7 @@ import {
   ADMIN_CURATION_TRANSPORTS,
   ADMIN_CURATION_URL_MAX,
 } from '@/constants/plugin-admin-curation.constants';
+import { PLUGIN_OAUTH_CLIENT_ID_MAX_LENGTH } from '@/constants/plugin-oauth.constants';
 import { AlertVariant } from '@/enums/alert-variant.enum';
 import type { CuratedEntryFormProps } from '@/types/plugin-admin-curation.types';
 import { categoryLabel } from '@/utilities/plugins.utility';
@@ -189,6 +191,25 @@ export function AdminCurationEntryForm({
         ) : null}
         {values.authKind === 'OAUTH2_PKCE' ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <label htmlFor="curation-client-id" className="text-xs font-medium">
+                {t('pluginsOAuth.form.clientId')}
+              </label>
+              <Input
+                id="curation-client-id"
+                dir="ltr"
+                autoComplete="off"
+                spellCheck={false}
+                value={values.oauthClientId}
+                maxLength={PLUGIN_OAUTH_CLIENT_ID_MAX_LENGTH}
+                onChange={(event) => {
+                  setField('oauthClientId', event.target.value);
+                }}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <PluginOAuthRedirectUri t={t} />
+            </div>
             <Input
               dir="ltr"
               type="url"

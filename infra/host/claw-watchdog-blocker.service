@@ -1,0 +1,44 @@
+[Unit]
+Description=ClawAI watchdog blocker (applies the security watchdog's 24-hour blocks through fail2ban)
+Documentation=file:///srv/clawai/docs/11-runbooks/runbook-watchdog-auto-block.md
+After=fail2ban.service
+Wants=fail2ban.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /srv/clawai/infra/host/claw-watchdog-blocker.py
+Restart=always
+RestartSec=5
+Nice=10
+
+# Root only because the fail2ban socket is root's. It has no capability at all (fail2ban changes the firewall, not this
+# process), no network, and one writable directory: the one it reports into.
+User=root
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/claw-watchdog-host
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+# AF_NETLINK for `ip addr` and `ss`; AF_UNIX for the fail2ban socket.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+UMask=0022
+MemoryMax=128M
+TasksMax=16
+
+[Install]
+WantedBy=multi-user.target

@@ -22,9 +22,9 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 ## Ownership (generated)
 - Port: 4022
 - Database: postgresql
-- Prisma models: HighlightAsset, HighlightCandidate, HighlightClip, HighlightJob, HighlightJobModel, HighlightModelCall, HighlightOauthState, HighlightObservation, HighlightPickReplacement, HighlightPolicyVersion, HighlightProviderCost, HighlightPublication, HighlightRendition, HighlightResearchNote, HighlightRightsAttestation, HighlightScannerHealth, HighlightSignalBucket, HighlightSpendReservation, HighlightStageRun, HighlightTokenHold, HighlightTombstone, HighlightTranscriptSegment, HighlightUpload, HighlightUsageCharge, HighlightVote, HighlightWorkUnit, HighlightYoutubeAccount, HighlightYoutubeAppConfig, HighlightYoutubeQuotaDay, HighlightYoutubeUserQuotaDay, LiveBillingState, LiveEnhancement, LiveFeedEvent, LiveFeedEventVersion, LiveMemorySnapshot, LiveOwedCharge, LivePolicyVersion, LiveProcessingRun, LiveProviderCost, LiveRunTombstone, LiveSessionCoverage, LiveStream, LiveTranscriptSegment, LiveTranslation, LiveUsageCharge, LiveUsageMonth, LiveViewerSession
-- API endpoints: 83 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 298 (vitest)
+- Prisma models: HighlightAsset, HighlightCandidate, HighlightClip, HighlightClipEdit, HighlightJob, HighlightJobModel, HighlightJobRefund, HighlightModelCall, HighlightOauthState, HighlightObservation, HighlightPickReplacement, HighlightPolicyVersion, HighlightProviderCost, HighlightPublication, HighlightRendition, HighlightResearchNote, HighlightRightsAttestation, HighlightScannerHealth, HighlightSignalBucket, HighlightSpendReservation, HighlightStageRun, HighlightTokenHold, HighlightTombstone, HighlightTranscriptSegment, HighlightUpload, HighlightUsageCharge, HighlightVote, HighlightWorkUnit, HighlightYoutubeAccount, HighlightYoutubeAppConfig, HighlightYoutubeQuotaDay, HighlightYoutubeUserQuotaDay, LiveBillingState, LiveEnhancement, LiveFeedEvent, LiveFeedEventVersion, LiveMemorySnapshot, LiveOwedCharge, LivePolicyVersion, LiveProcessingRun, LiveProviderCost, LiveRunTombstone, LiveSessionCoverage, LiveStream, LiveTranscriptSegment, LiveTranslation, LiveUsageCharge, LiveUsageMonth, LiveViewerSession
+- API endpoints: 84 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 304 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

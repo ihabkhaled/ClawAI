@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { type LiveOwedCharge, type LiveOwedOutcome, type Prisma } from '../../../generated/prisma';
+import { type LiveOwedCharge, LiveOwedOutcome, type Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type { LiveOwedChargeInput, LiveTx } from '../types/live-billing.types';
 
@@ -14,9 +14,10 @@ export class LiveOwedChargeRepository {
     await tx.liveOwedCharge.create({ data: input });
   }
 
-  findDue(now: Date, take: number): Promise<LiveOwedCharge[]> {
+  /** Open rows due for an attempt, young enough to still be collected. */
+  findDue(now: Date, createdAfter: Date, take: number): Promise<LiveOwedCharge[]> {
     return this.prisma.liveOwedCharge.findMany({
-      where: { settledAt: null, nextAttemptAt: { lte: now } },
+      where: { settledAt: null, nextAttemptAt: { lte: now }, createdAt: { gt: createdAfter } },
       orderBy: { nextAttemptAt: 'asc' },
       take,
     });
@@ -40,8 +41,9 @@ export class LiveOwedChargeRepository {
     return priced.count === 1;
   }
 
-  async attachHold(chargeKey: string, reservationId: string): Promise<void> {
-    await this.update(chargeKey, { reservationId, releasedSeenAt: null });
+  /** False when the row ended meanwhile (collected, waived or forgiven): the hold is not for it. */
+  attachHold(chargeKey: string, reservationId: string): Promise<boolean> {
+    return this.update(chargeKey, { reservationId, releasedSeenAt: null });
   }
 
   /** The hold is gone and nothing was taken: the next attempt takes a new one. */
@@ -62,10 +64,27 @@ export class LiveOwedChargeRepository {
     await this.update(chargeKey, { settledAt: new Date(), outcome });
   }
 
+  /**
+   * Ends every open row created at or before `createdUpTo`, uncollected, for good: every other write
+   * here needs an open row. The rows stay as the audit record. Returns how many.
+   */
+  async forgive(createdUpTo: Date, forgivenAt: Date): Promise<number> {
+    const forgiven = await this.prisma.liveOwedCharge.updateMany({
+      where: { settledAt: null, createdAt: { lte: createdUpTo } },
+      data: { settledAt: forgivenAt, outcome: LiveOwedOutcome.FORGIVEN },
+    });
+    return forgiven.count;
+  }
+
+  /** Changes an open row. False when it has already ended. */
   private async update(
     chargeKey: string,
     data: Prisma.LiveOwedChargeUpdateManyMutationInput,
-  ): Promise<void> {
-    await this.prisma.liveOwedCharge.updateMany({ where: { chargeKey, settledAt: null }, data });
+  ): Promise<boolean> {
+    const updated = await this.prisma.liveOwedCharge.updateMany({
+      where: { chargeKey, settledAt: null },
+      data,
+    });
+    return updated.count === 1;
   }
 }

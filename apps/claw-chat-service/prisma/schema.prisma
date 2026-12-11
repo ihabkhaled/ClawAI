@@ -97,7 +97,8 @@ model ChatThread {
   createdAt          DateTime    @default(now()) @map("created_at")
   updatedAt          DateTime    @updatedAt @map("updated_at")
 
-  messages ChatMessage[]
+  messages       ChatMessage[]
+  backgroundRuns BackgroundRun[]
 
   @@index([userId])
   @@index([userId, origin])
@@ -124,6 +125,32 @@ model ChatDailyUsage {
 
   @@id([userId, day, kind])
   @@map("chat_daily_usage")
+}
+
+/// One billed effect of one routed turn (ADR-286). A turn delivered again after a
+/// restart finds the row and does not bill that effect a second time.
+model TurnCharge {
+  turnKey   String   @map("turn_key")
+  slot      String
+  runId     String   @map("run_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@id([turnKey, slot])
+  @@index([createdAt])
+  @@map("chat_turn_charges")
+}
+
+/// A lab or Compare run in progress (ADR-286). The replica running it refreshes
+/// heartbeatAt; a row that stops being refreshed is reported as interrupted.
+model BackgroundRun {
+  id          String     @id
+  threadId    String     @map("thread_id")
+  heartbeatAt DateTime   @map("heartbeat_at")
+  createdAt   DateTime   @default(now()) @map("created_at")
+  thread      ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([heartbeatAt])
+  @@map("chat_background_runs")
 }
 
 model ChatMessageContextReceipt {

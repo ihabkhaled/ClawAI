@@ -31,6 +31,7 @@ import { platformModelsFa } from './platform-models/fa';
 import { PLUGIN_CHAT_TRANSLATIONS } from './plugin-chat-translations';
 import { PLUGIN_CONSENT_TRANSLATIONS } from './plugin-consent-translations';
 import { PLUGIN_IMPORT_TRANSLATIONS } from './plugin-import-translations';
+import { PLUGIN_OAUTH_TRANSLATIONS } from './plugin-oauth-translations';
 import { PLUGIN_OWN_SERVERS_TRANSLATIONS } from './plugin-own-servers-translations';
 import { PLUGIN_QA_FIXES_TRANSLATIONS } from './plugin-qa-fixes-translations';
 import { PLUGINS_ACCESS_TRANSLATIONS } from './plugins-access-translations';
@@ -72,6 +73,7 @@ export const fa: TranslationDictionary = {
   threadReview: THREAD_REVIEW_TRANSLATIONS.fa,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.fa,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.fa,
+  pluginsOAuth: PLUGIN_OAUTH_TRANSLATIONS.fa,
   pluginImport: PLUGIN_IMPORT_TRANSLATIONS.fa,
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.fa,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.fa,

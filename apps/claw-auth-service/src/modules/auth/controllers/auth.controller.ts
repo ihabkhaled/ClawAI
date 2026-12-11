@@ -7,6 +7,7 @@ import {
   Post,
   Req,
   Res,
+  UseInterceptors,
   UsePipes,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
@@ -49,6 +50,8 @@ import {
   assertOwnWebAppRequest,
   isWebPageRequest,
 } from '../utilities/web-session-request.utility';
+import { SessionRefreshActivityInterceptor } from '../interceptors/session-refresh-activity.interceptor';
+import { SignInActivityInterceptor } from '../interceptors/sign-in-activity.interceptor';
 
 @Controller('auth')
 export class AuthController {
@@ -77,6 +80,7 @@ export class AuthController {
   @Public()
   @Post('login')
   @AuthRateLimit(AuthRateLimitPolicy.LOGIN)
+  @UseInterceptors(SignInActivityInterceptor)
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(loginSchema))
   async login(
@@ -108,6 +112,7 @@ export class AuthController {
   @Public()
   @Post('refresh')
   @AuthRateLimit(AuthRateLimitPolicy.REFRESH)
+  @UseInterceptors(SessionRefreshActivityInterceptor)
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(refreshTokenSchema))
   async refresh(@Body() dto: RefreshTokenDto, @Req() request: Request): Promise<RefreshResult> {

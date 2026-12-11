@@ -1,0 +1,56 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { RabbitMQService } from '@claw/shared-rabbitmq';
+import {
+  EventPattern,
+  UserNotificationKind,
+  type UserNotificationRequestedPayload,
+} from '@claw/shared-types';
+
+import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
+import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
+import {
+  DEEP_JOB_NOTICE_KEY_PREFIX,
+  DEEP_JOB_NOTICE_LINK,
+} from '../constants/deep-job-notice.constants';
+import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+
+/**
+ * Tells the owner that their job ended (in-app, email and push are auth-service's
+ * job). The notice is fixed copy: no topic and no web text travels. A person who
+ * cancelled their own job is not told.
+ */
+@Injectable()
+export class DeepJobNoticeService {
+  private readonly logger = new Logger(DeepJobNoticeService.name);
+
+  constructor(private readonly rabbit: RabbitMQService) {}
+
+  /** Never throws and is not waited for: a notice that cannot be sent changes nothing. */
+  notifyInBackground(job: ResearchJob, status: ResearchJobStatus, reason: DeepJobStopReason): void {
+    if (reason === DeepJobStopReason.CANCELLED_BY_USER) {
+      return;
+    }
+    const notification: UserNotificationRequestedPayload = {
+      dedupeKey: `${DEEP_JOB_NOTICE_KEY_PREFIX}${job.id}:finished`,
+      userId: job.userId,
+      kind:
+        status === ResearchJobStatus.COMPLETED
+          ? UserNotificationKind.DEEP_RESEARCH_READY
+          : UserNotificationKind.DEEP_RESEARCH_FAILED,
+      link: DEEP_JOB_NOTICE_LINK,
+      params: {},
+    };
+    void this.publish(job.id, notification);
+  }
+
+  private async publish(
+    jobId: string,
+    notification: UserNotificationRequestedPayload,
+  ): Promise<void> {
+    try {
+      await this.rabbit.publishConfirmed(EventPattern.USER_NOTIFICATION_REQUESTED, notification);
+    } catch (error) {
+      this.logger.warn(`research.deep notice not sent job=${jobId}: ${describeErrorForLog(error)}`);
+    }
+  }
+}

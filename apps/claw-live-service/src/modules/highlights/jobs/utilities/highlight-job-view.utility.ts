@@ -9,6 +9,8 @@ import {
   type HighlightJobSummary,
   HighlightPauseReason,
   type HighlightPublishSettings,
+  HighlightRefundStatus,
+  type HighlightRefundView,
   type HighlightResearchNoteView,
   HighlightSourceKind,
   HighlightStage,
@@ -58,6 +60,7 @@ export function toHighlightJobSummary(
   row: HighlightJobSummaryRow,
   walletChargeMicroUsd: number | null,
   now: Date = new Date(),
+  refund: HighlightRefundView | null = null,
 ): HighlightJobSummary {
   const isUpload = String(row.sourceKind) === String(HighlightSourceKind.UPLOAD);
   return {
@@ -88,7 +91,17 @@ export function toHighlightJobSummary(
     clipsExpireAt: isoOrNull(row.clipsExpireAt),
     resultsExpired: isHighlightResultsExpired(row, now),
     retryable: HIGHLIGHT_RETRYABLE_JOB_STATUSES.includes(row.status),
+    refund,
   };
+}
+
+/** What the user is told about the refund of a job that delivered nothing (ADR-280). */
+export function toHighlightRefundView(row: {
+  refundedMicroUsd: bigint | null;
+}): HighlightRefundView {
+  return row.refundedMicroUsd === null
+    ? { status: HighlightRefundStatus.PENDING, amountMicroUsd: null }
+    : { status: HighlightRefundStatus.REFUNDED, amountMicroUsd: Number(row.refundedMicroUsd) };
 }
 
 export function toHighlightPublishSettings(row: HighlightJobDetailRow): HighlightPublishSettings {
@@ -185,7 +198,7 @@ export function toHighlightJobDetail(
   facts: HighlightJobViewFacts,
   now: Date = new Date(),
 ): HighlightJobDetail {
-  const summary = toHighlightJobSummary(row, facts.walletChargeMicroUsd, now);
+  const summary = toHighlightJobSummary(row, facts.walletChargeMicroUsd, now, facts.refund);
   return {
     ...summary,
     resultRetentionHours: facts.resultRetentionHours,

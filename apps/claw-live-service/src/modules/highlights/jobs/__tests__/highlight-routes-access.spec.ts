@@ -91,6 +91,7 @@ async function aliceJobWithClip(): Promise<{ jobId: string; clipId: string }> {
     explanation: {},
     job,
     candidate: { finalScore: 81.4, votes: [] },
+    edits: [],
     renditions: [
       {
         id: 'rendition1',

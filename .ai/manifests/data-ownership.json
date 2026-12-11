@@ -93,6 +93,7 @@
       "database": "postgresql",
       "mongooseModels": [],
       "prismaModels": [
+        "BackgroundRun",
         "ChatDailyUsage",
         "ChatMessage",
         "ChatMessageContextReceipt",
@@ -102,7 +103,8 @@
         "ChatThread",
         "FileDeliveryRecord",
         "MessageAttachment",
-        "PromptTemplate"
+        "PromptTemplate",
+        "TurnCharge"
       ],
       "service": "claw-chat-service"
     },
@@ -170,8 +172,10 @@
         "HighlightAsset",
         "HighlightCandidate",
         "HighlightClip",
+        "HighlightClipEdit",
         "HighlightJob",
         "HighlightJobModel",
+        "HighlightJobRefund",
         "HighlightModelCall",
         "HighlightOauthState",
         "HighlightObservation",

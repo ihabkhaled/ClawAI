@@ -37,6 +37,10 @@ export type CuratedFormValues = {
   headerName: string;
   oauthAuthorizeUrl: string;
   oauthTokenUrl: string;
+  /** The public (PKCE) client id registered with the provider. Required to publish an OAuth entry. */
+  oauthClientId: string;
+  /** Kept as stored so editing an entry does not drop them; the form has no field for them. */
+  oauthScopes: string[];
   probeCredential: string;
   texts: Record<string, CuratedLocaleText>;
   tools: CuratedToolDraft[];

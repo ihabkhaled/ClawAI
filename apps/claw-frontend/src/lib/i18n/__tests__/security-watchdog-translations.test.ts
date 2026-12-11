@@ -65,6 +65,9 @@ describe('security-watchdog translations', () => {
         'admin.pages.facet.verdict',
         'admin.pages.nav.alerts',
         'admin.pages.alerts.occurrences',
+        // File format names.
+        'admin.operations.siemExport.cef',
+        'admin.operations.siemExport.ocsf',
       ]);
       const copied = Object.entries(flat)
         .filter(([key, value]) => !technicalKeys.has(key) && value === english[key])

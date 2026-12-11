@@ -43,14 +43,18 @@ this file disagree, fix one in the same change) - decision:
   `workingSince`; never from `lastCommitAt` (it moves on every renewal). A new worker path that delivers results calls
   `FencedRunWriter.recordWork`. **Delivered usage is never dropped:** every paid fixed-price charge writes a
   `live_owed_charges` row in the same transaction as its ledger row, closed when auth confirms; the collector retries it
-  until collected. A new path that stops, closes or switches a session never zeroes `pendingSeconds` it could not
-  settle for an outage. Service guide "Waiting is free, and delivered usage is always collected".
+  until collected. **After 30 days it is forgiven** (owner 2026-12-11): kept as `FORGIVEN`, never collected, logged as a
+  count only; every write to a row must require `settledAt: null`. A new path that stops, closes or switches a session
+  never zeroes `pendingSeconds` it could not settle for an outage. Service guide "Waiting is free, and delivered usage is
+  always collected".
 - **history** - `GET /live/history`, `/history/:id/events`, `/events/:id/versions`, `POST /history/:id/export` (PDF, Markdown,
   TXT). PDF is rendered by file-generation `POST /api/v1/internal/file-generations/render-pdf`. The download header is built with `contentDispositionHeader` from `@claw/shared-utilities` (rules/07 §8), never by hand.
 - **enhance** - `POST /live/events/:eventId/enhance` (estimate first, then `confirm=true`, user-picked model, idempotent).
   The model call goes to chat `internal/chat/generate` under `PaygSurface.LIVE_ENHANCE` (token-priced). Never send it
   as `LIVE_INTELLIGENCE`: that surface is fixed-price and refuses token calls, so Enhance never worked until
-  2026-11-29. chat applies the plan's send gate to `LIVE_ENHANCE`.
+  2026-11-29. chat applies the plan's send gate to `LIVE_ENHANCE`. An answer with no `costMicroUsd` (chat did not
+  confirm the charge) is stored with a token-priced `live_owed_charges` row; the collector reads the wallet record before
+  it takes anything. A new token-priced call that delivers before its charge is confirmed does the same.
 - **deletion** - `DELETE /live/history` and `/history/:sessionId`, the `user.deleted` consumer, and the orphan-run
   sweeper (every 300 s, Redis lock, 20 runs a pass: tombstones finished runs that no session or coverage references).
 - **admin and policy** - `GET /live/admin/overview`, `POST /live/admin/runs/:runId/stop`, `GET/PUT /live/admin/policy`,
@@ -468,8 +472,8 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   a conditional update; a clip removed mid-render drops its files and releases the hold; one removed before `persist`
   gets its assets recorded as already due and nothing else.
 - **Picture.** 1080 only when the source's short side is at least 1000 and the plan allows it, else 720. Two layouts:
-  PASSTHROUGH (shape matches) or FIT_BLUR (whole picture over a blurred fill). Smart reframing (focus crop, facecam
-  split, HUD inset), re-render, trim, title overlay and cut snapping are NOT built: the clip is cut exactly at its times.
+  PASSTHROUGH (shape matches), FIT_BLUR (whole picture over a blurred fill) or CROP (a re-cut with `FILL`, below).
+  Facecam split, HUD inset, title overlay and cut snapping are NOT built: a job's clips are cut exactly at their times.
 - **ffmpeg safety.** Argument array through `runBoundedProcess` only. Every outside input has `-protocol_whitelist file`
   and `-format_whitelist mov,matroska,webm,mpegts,flv` before `-i` (a disguised playlist is refused, proven). The filter
   graph holds only enums, numbers and one path checked by `highlightFilterPath`; never `drawtext`. Never log stderr.
@@ -484,7 +488,9 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   second shape.
 - **Delivery** (`highlights/delivery`): `ClipStorePort` (`clips/<jobId>/<name>`, copy then rename, links never
   followed), `POST /highlights/clips/:id/media-tokens` and the public `GET /highlights/media/:token`. The token is an
-  HMAC with a key derived from `JWT_SECRET` (`highlight-media.v1`): one user, clip, file and disposition, 10 minutes.
+  HMAC with a key derived from `JWT_SECRET` (`highlight-media.v1`): one user, clip, file and disposition. A playback
+  link lasts 10 minutes, a download link 60, and every answer carries `ETag` (the file's SHA-256) and
+  `Last-Modified`; `If-Range` that does not match gets the whole file, so a download resumes and never splices.
   Every request, each Range included, rechecks the owner, a job that is not DELETING, a clip not deleted or expired, a
   READY rendition holding the asset, and an asset not deleted or due. No feature or plan gate.
 - **The token is in the path, so it must never be logged.** nginx's media location writes a fixed path (`claw_media`),
@@ -493,6 +499,21 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
 - **Real-ffmpeg check** (`render/__tests__/highlight-render-ffmpeg.spec.ts`, skipped unless `HIGHLIGHT_FFMPEG_SPEC=1`;
   `HIGHLIGHT_FFMPEG_OUT` keeps the clips and one golden caption frame per language and shape for a person to read).
   Run it in an image built from the current Dockerfile after any change to a filter, a font or the ASS document.
+
+## Highlight re-cuts, refunds and owed pick charges (ADR-280, 2026-12-11: tests, throwaway Postgres, real ffmpeg; real job, re-cuts, Range download and refund run on the local stack; not deployed)
+
+- **Re-cut.** `POST /highlights/clips/:id/edits` queues a row in `highlight_clip_edits`; the worker's
+  `HighlightClipEditLoopService` renders it from the kept source (lease, 3 attempts) and adds a rendition with the
+  next `renderVersion`. Free, no model: 1 active per clip, 3 per user, 10 per clip, new range overlaps the clip, 3 to
+  180 seconds. A new column the worker writes goes into `HIGHLIGHT_WORKER_CLIP_EDIT_COLUMNS`.
+- **FILL crop** (`highlight-crop-focus.utility.ts`): 12 grey 64x36 frames, one position per clip (edges plus movement,
+  centre bias). No model.
+- **Refunds.** The trigger `highlight_job_refund_enroll` books `highlight_job_refunds` when a job turns `FAILED` with
+  no rendition that ever had a video. `HighlightRefundService` (api/all roles) cancels the job's owed charges first,
+  then calls auth `internal/credit/job-refund`, and closes the row only after 20 minutes. Never refund from code at
+  the failure site, and never delete a refund row. Cancelled jobs and jobs with one clip are not refunded.
+- **Owed picks.** `HighlightModelCallRepository.record(input, owed)` writes the call and its `live_owed_charges` row
+  together; confirming the charge ends the row. The collector first asks 20 minutes later.
 
 ## Highlight Studio media and the egress guard (2026-11-29, work package 5: built; real ffmpeg and yt-dlp in the dev container; no job, Postgres, production image or browser run)
 

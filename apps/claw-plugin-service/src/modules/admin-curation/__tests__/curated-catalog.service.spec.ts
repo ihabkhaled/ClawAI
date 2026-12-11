@@ -114,8 +114,22 @@ describe('admin catalog curation: CuratedCatalogService', () => {
         },
       });
 
-      expect((await harness.service.create(ADMIN, body)).authKind).toBe(AuthKind.OAUTH2_PKCE);
+      const view = await harness.service.create(ADMIN, body);
+
+      expect(view.authKind).toBe(AuthKind.OAUTH2_PKCE);
+      expect(view.oauth).toEqual({
+        authorizeUrl: 'https://login.vendor.example.com/authorize',
+        tokenUrl: 'https://login.vendor.example.com/token',
+        scopes: ['read'],
+        clientId: 'public-client',
+      });
       expect(auditActions(harness)).not.toEqual([]);
+    });
+
+    it('gives an entry that does not sign in with OAuth no sign-in settings', async () => {
+      const harness = buildHarness();
+
+      expect((await harness.service.create(ADMIN, curatedBody())).oauth).toBeNull();
     });
 
     it('stores an OAuth placeholder as a draft', async () => {

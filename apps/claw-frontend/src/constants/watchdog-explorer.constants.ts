@@ -176,6 +176,12 @@ export const WATCHDOG_SEGMENT_CLASSES: Readonly<Record<WatchdogExplorerSeverity,
 export const WATCHDOG_NAV_TABS: ReadonlyArray<{ href: string; labelKey: string }> = [
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG, labelKey: 'adminWatchdog.pages.nav.overview' },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_DASHBOARD, labelKey: 'adminWatchdog.dashboard.nav' },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_ON_CALL, labelKey: 'adminWatchdog.operations.nav.onCall' },
+  {
+    href: ROUTES.ADMIN_SECURITY_WATCHDOG_POSTURE,
+    labelKey: 'adminWatchdog.operations.nav.posture',
+  },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_SIGNALS, labelKey: 'adminWatchdog.signals.nav' },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_ALERTS, labelKey: 'adminWatchdog.pages.nav.alerts' },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_EVENTS, labelKey: 'adminWatchdog.pages.nav.events' },
   {
@@ -185,6 +191,8 @@ export const WATCHDOG_NAV_TABS: ReadonlyArray<{ href: string; labelKey: string }
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_INSIGHTS, labelKey: 'adminWatchdog.pages.nav.insights' },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_ACTIONS, labelKey: 'adminWatchdog.pages.nav.actions' },
   { href: ROUTES.ADMIN_SECURITY_WATCHDOG_SUPPRESSIONS, labelKey: 'adminWatchdog.triage.nav' },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_BLOCKS, labelKey: 'adminWatchdog.response.nav' },
+  { href: ROUTES.ADMIN_SECURITY_WATCHDOG_AI, labelKey: 'adminWatchdog.ai.nav' },
 ];
 
 export const WATCHDOG_VERDICT_ORDER: readonly WatchdogVerdict[] = Object.values(WatchdogVerdict);
@@ -219,6 +227,12 @@ export const WATCHDOG_TABLE_EXPORT_FORMATS: readonly WatchdogExportFormat[] = [
   WatchdogExportFormat.JSON,
 ];
 
+export const WATCHDOG_EVENT_EXPORT_FORMATS: readonly WatchdogExportFormat[] = [
+  ...WATCHDOG_TABLE_EXPORT_FORMATS,
+  WatchdogExportFormat.CEF,
+  WatchdogExportFormat.OCSF,
+];
+
 export const WATCHDOG_REPORT_EXPORT_FORMATS: readonly WatchdogExportFormat[] = [
   WatchdogExportFormat.MARKDOWN,
   WatchdogExportFormat.JSON,
@@ -228,6 +242,8 @@ export const WATCHDOG_EXPORT_LABEL_KEYS: Readonly<Record<WatchdogExportFormat, s
   [WatchdogExportFormat.CSV]: 'adminWatchdog.pages.export.csv',
   [WatchdogExportFormat.JSON]: 'adminWatchdog.pages.export.json',
   [WatchdogExportFormat.MARKDOWN]: 'adminWatchdog.pages.export.markdown',
+  [WatchdogExportFormat.CEF]: 'adminWatchdog.operations.siemExport.cef',
+  [WatchdogExportFormat.OCSF]: 'adminWatchdog.operations.siemExport.ocsf',
 };
 
 export const WATCHDOG_EXPORT_TRUNCATED_HEADER = 'x-watchdog-export-truncated';

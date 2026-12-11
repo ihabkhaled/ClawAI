@@ -63,13 +63,19 @@ After editing: `sudo sshd -t && sudo systemctl reload ssh`, then open a NEW sess
 
   ```bash
   cd /srv/clawai
-  sudo install -m 0644 infra/fail2ban/filter.d/*.conf /etc/fail2ban/filter.d/
-  sudo install -m 0644 infra/fail2ban/jail.d/claw-nginx.local infra/fail2ban/jail.d/claw-recidive.local infra/fail2ban/jail.d/claw-sshd.local /etc/fail2ban/jail.d/
-  sudo install -d /etc/fail2ban/fail2ban.d && sudo install -m 0644 infra/fail2ban/fail2ban.d/claw.local /etc/fail2ban/fail2ban.d/
-  sudo fail2ban-client -t && sudo systemctl reload fail2ban     # -t first: a bad file must never reach the running daemon
-  sudo fail2ban-client status        # sshd, claw-nginx-scan, -flood, -auth, -fakebot, -crawler-abuse, recidive
-  sudo fail2ban-client status claw-nginx-scan   # must say "File list: /var/log/claw-nginx/access.log"
+  sudo bash infra/host/install-fail2ban-rules.sh --check                          # tests the new rules, shows the diff
+  sudo bash infra/host/install-fail2ban-rules.sh --admin-ip "${SSH_CLIENT%% *}"   # installs; safe to run again
   ```
+
+  It tests the new files in a copy (`fail2ban-client -t` and every filter compiled), backs `/etc/fail2ban` up to
+  `/var/backups/claw-fail2ban/<time>/`, installs, reloads, and checks that all eight jails run, the web jails read the
+  log file and `ignoreself` is on. Any failure, or your own address getting banned by the new rules, puts the old files
+  back. Addresses you added to `ignoreip` by hand are kept (`jail.d/zz-claw-keep-ignoreip.local`). It also installs and
+  restarts `claw-watchdog-blocker.service`, which applies the security watchdog's blocks through the `claw-watchdog`
+  jail: [runbook](runbook-watchdog-auto-block.md).
+
+  A dynamic IP needs no allow-list: successful sign-ins and page loads never count. Locked out anyway: from another
+  network (or the provider's console), `sudo fail2ban-client unban <your ip>`.
 
   **A jail that says "Journal matches" never bans.** Some distributions set `backend = systemd` for every jail in
   `jail.d/defaults-debian.conf` (Ubuntu 24.04 does; the production host's Ubuntu 26.04 sets it for `sshd` only). A
@@ -79,6 +85,8 @@ After editing: `sudo sshd -t && sudo systemctl reload ssh`, then open a NEW sess
   `/actuator/env` counts, `/en/blog/actuator-sizing-guide` and `?q=index.php` do not. In the query only a traversal
   that cannot be ordinary text counts (two steps `../../`, an encoded dot followed by a slash, double encoding, or one
   step into `/etc` or `/proc`). Both lists are tested: `tools/__tests__/helpers/fail2ban-scan-samples.mjs`.
+  A search term never counts on the signed-in search routes (security events, server and client logs, audits, chats):
+  `GET …?search=../../etc/passwd` there is an admin looking for an attack. nginx may still answer it with a 404.
 
 - Status: `sudo fail2ban-client status claw-nginx-fakebot`. Unban: `sudo fail2ban-client set <jail> unbanip <ip>`; a banned
   address is also in the ban list of `recidive` (unban it there too), and `sudo iptables -S DOCKER-USER | grep <ip>` shows it.

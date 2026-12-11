@@ -1,5 +1,3 @@
-import { HighlightRenditionAspect } from '@claw/shared-types';
-
 import {
   HIGHLIGHT_MEDIA_NAME_HIDDEN_PATTERN,
   HIGHLIGHT_MEDIA_NAME_MAX_CHARS,
@@ -25,6 +23,6 @@ function titleName(title: string): string {
 /** `<clip title>-portrait.mp4`. The result goes through `contentDispositionHeader`. */
 export function highlightMediaFileName(input: HighlightMediaNameInput): string {
   const base = titleName(input.title) || `clip-${String(input.rank + 1)}`;
-  const shape = input.aspect === HighlightRenditionAspect.PORTRAIT ? 'portrait' : 'landscape';
+  const shape = input.aspect.toLowerCase();
   return `${base}-${shape}.${HIGHLIGHT_STORE_EXTENSIONS[input.kind] ?? 'bin'}`;
 }

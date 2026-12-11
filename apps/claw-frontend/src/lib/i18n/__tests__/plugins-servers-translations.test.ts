@@ -47,6 +47,14 @@ describe('plugins servers translations', () => {
     },
   );
 
+  // Without an isolate, a right-to-left line draws "https://" as "//:https".
+  it.each([Locale.AR, Locale.FA])('%s isolates the left-to-right address scheme', (locale) => {
+    for (const [key, text] of Object.entries(flatten(PLUGINS_SERVERS_TRANSLATIONS[locale]))) {
+      const bare = text.replaceAll('\u2066https://\u2069', '');
+      expect(bare, `${locale}: ${key}`).not.toContain('https://');
+    }
+  });
+
   it('defines every pluginsServers key the constants point at', () => {
     const used = [
       ...Object.values(PLUGIN_SERVER_STATUS_KEYS),

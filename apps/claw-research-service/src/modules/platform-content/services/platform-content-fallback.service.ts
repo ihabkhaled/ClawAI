@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { waitAtMost } from '../../../common/utilities/wait-at-most.utility';
 import { extractPageContent } from '../../fetch/utilities/page-content.utility';
 import {
   toRawSnapshotUrl,
@@ -103,18 +104,33 @@ export class PlatformContentFallbackService {
     };
   }
 
+  /**
+   * `msLeft` is what remains of the reader's deadline. A search provider that hangs is left behind
+   * (the search itself goes on and settles its own usage); with no time left no search is started.
+   */
   async snippet(
     userId: string,
     match: PlatformContentMatch,
+    msLeft: number,
   ): Promise<PlatformContentRecord | null> {
+    if (msLeft <= 0) {
+      return null;
+    }
     try {
-      const run = await this.search.execute(userId, {
+      const search = this.search.execute(userId, {
         query: match.canonicalUrl,
         maxResults: PLATFORM_CONTENT_SNIPPET_MAX_RESULTS,
       });
+      const waited = await waitAtMost(search, msLeft);
+      if (!waited.done) {
+        this.logger.debug('platform-content snippet miss: out of time');
+        return null;
+      }
       const wanted = bareHost(new URL(match.canonicalUrl));
       const hit =
-        run.results.find((result) => this.sameHost(result.url, wanted) && result.snippet) ?? null;
+        waited.value.results.find(
+          (result) => this.sameHost(result.url, wanted) && result.snippet,
+        ) ?? null;
       if (!hit?.snippet) {
         return null;
       }

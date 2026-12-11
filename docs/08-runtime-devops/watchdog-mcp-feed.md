@@ -12,7 +12,7 @@ plugin-service owns the data (`plugin_invocations`, `mcp_servers`). It exposes o
 - Query is strict: `limit` 1-500 (default 200), `since` ISO time (used only when no cursor is given), cursors `<ISO time>|<row id>`. Anything else is a 400.
 - Answer: `{ invocations[], servers[], invocationsCursor, serversCursor }`. Rows are ordered by `(createdAt, id)`; a cursor is the last row the caller already holds.
 - Code: `apps/claw-plugin-service/src/modules/activity-feed` (controller, service, repository, DTO, types, utilities, spec).
-- No RabbitMQ event was used: plugin-service publishes none yet (`plugin.invoked` is still "not built"), and a table read reuses what exists.
+- No RabbitMQ event is used by the watchdog: a table read reuses what exists. The `plugin.*` events go to audit-service only.
 
 ## What the feed never carries
 

@@ -37,6 +37,8 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     searchEmpty: 'Nenhum trabalho corresponde à sua busca',
     searchEmptyDescription: 'Tente outro título, plataforma ou status.',
     pageNumber: 'Página {page}',
+    refunded: '{amount} devolvidos ao seu saldo',
+    refundPending: 'Reembolso a caminho',
   },
   gate: {
     featureOff:
@@ -325,7 +327,16 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     TALK: 'Conversas e podcasts',
     PERFORMANCE: 'Apresentações',
   },
-  aspects: { PORTRAIT: 'Retrato 9:16', LANDSCAPE: 'Paisagem 16:9', BOTH: 'Os dois formatos' },
+  aspects: {
+    PORTRAIT: 'Retrato 9:16',
+    LANDSCAPE: 'Paisagem 16:9',
+    BOTH: 'Os dois formatos',
+    SQUARE: 'Quadrado 1:1',
+  },
+  framings: {
+    FILL: 'Preencher o quadro seguindo a ação',
+    FIT: 'Mostrar a imagem inteira',
+  },
   visibility: { PRIVATE: 'Privado', UNLISTED: 'Não listado', PUBLIC: 'Público' },
   stages: {
     PREFLIGHT: 'Verificando o vídeo',
@@ -432,6 +443,9 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     walletCovered: 'A ClawAI paga este vídeo. Nada é descontado do seu saldo.',
     walletNothing: 'Nada foi descontado do seu saldo.',
     walletUnknown: 'Não é possível ler a cobrança do saldo agora.',
+    walletRefunded: 'Esta tarefa não gerou nenhum clipe, então {amount} voltaram para o seu saldo.',
+    walletRefundPending:
+      'Esta tarefa não gerou nenhum clipe. O valor descontado do seu saldo está sendo devolvido.',
     approvedCap: 'Máximo que você aprovou: {cap}',
   },
   clips: {
@@ -484,6 +498,28 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     framesDisputed: 'A checagem das imagens discordou',
     framesUnchecked: 'Imagens não conferidas pelos seus modelos',
     proposedBy: 'Sugerido por {count} de {total} juízes',
+  },
+  recut: {
+    open: 'Aparar ou mudar formato',
+    title: 'Fazer um novo corte deste clipe',
+    description:
+      'Escolha um novo início, fim e formato. É grátis. A nova versão substitui a do mesmo formato.',
+    start: 'Início',
+    end: 'Fim',
+    timeHint: 'Tempos do vídeo original, como 1:23 ou 1:02:03.5.',
+    shape: 'Formato',
+    framing: 'Enquadramento',
+    captions: 'Gravar legendas no vídeo',
+    captionsHint: 'Legendas traduzidas não cobrem trechos que não estavam no primeiro corte.',
+    submit: 'Criar novo corte',
+    running: 'Criando seu novo corte…',
+    failed: 'Não foi possível criar o novo corte. {reason}',
+    error: 'Não foi possível pedir o novo corte.',
+    timeInvalid: 'Digite os dois tempos como 1:23 ou 83.',
+    tooShort: 'Um clipe precisa ter pelo menos {seconds} segundos.',
+    tooLong: 'Um clipe pode ter no máximo {seconds} segundos.',
+    pastEnd: 'O vídeo original termina em {time}.',
+    noOverlap: 'O novo corte precisa incluir parte do clipe original.',
   },
   publication: {
     upload: 'Enviar ao YouTube',
@@ -721,6 +757,9 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     clipNotReady: 'Este corte ainda não está pronto.',
     clipChanged: 'O corte mudou nesse meio-tempo. Ele foi recarregado; edite novamente.',
     clipTextInvalid: 'Título, descrição ou tags inválidos.',
+    clipRangeInvalid: 'Esses tempos de início e fim não podem ser usados.',
+    clipEditRunning: 'Um corte ainda está sendo criado. Espere terminar e tente de novo.',
+    clipEditLimit: 'Este clipe atingiu o limite de novos cortes.',
     mediaLinkExpired: 'O link do arquivo expirou. Tente de novo.',
     rightsRequired: 'Confirme seus direitos sobre o vídeo antes de enviar.',
     youtubeUnavailable: 'O envio ao YouTube não está disponível agora.',

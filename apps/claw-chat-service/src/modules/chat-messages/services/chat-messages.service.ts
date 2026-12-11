@@ -18,7 +18,6 @@ import {
   LogLevel,
   Permission,
   type RouterTraceEvent,
-  TokenLedgerContext,
   type TurnIntentKind,
 } from '@claw/shared-types';
 import {
@@ -67,11 +66,7 @@ import {
 } from '../utilities/media-link.utility';
 import { ResearchOrchestratorManager } from '../managers/research-orchestrator.manager';
 import { AppConfig } from '../../../app/config/app.config';
-import {
-  classifyResearchWorkflow,
-  recordGet,
-  resolveExplicitFetchMode,
-} from '../../../common/utilities';
+import { classifyResearchWorkflow, resolveExplicitFetchMode } from '../../../common/utilities';
 import {
   FILE_FOLLOW_UP_PREFIXES,
   IMAGE_FOLLOW_UP_PREFIXES,
@@ -106,7 +101,9 @@ import { PipelineManager } from '../managers/pipeline.manager';
 import { RolePackManager } from '../managers/role-pack.manager';
 import { routerTraceEmittedSchema } from '../dto/router-trace.dto';
 import { TurnClientStore } from '../repositories/turn-client.store';
-import { currentClientKind, runWithClientSurface } from '../utilities/client-surface.utility';
+import { TurnChargeRepository } from '../repositories/turn-charge.repository';
+import { runAsChargedTurn, turnChargeKey } from '../utilities/turn-charge.utility';
+import { runWithClientSurface } from '../utilities/client-surface.utility';
 import { RouterTraceStreamService } from './router-trace-stream.service';
 import { RuntimeV2LoopManager } from '../managers/runtime-v2-loop.manager';
 import { ZeroRetentionService } from './zero-retention.service';
@@ -122,11 +119,6 @@ import {
 import { readMaskFileId } from '../utilities/image-mask-refusal.utility';
 import { type CreateMessageDto } from '../dto/create-message.dto';
 import { type ResearchRunResponse } from '../types/research.types';
-import type { CrawlRetrievalContext, CrawlRetrievalPage } from '../types/crawl-retrieval.types';
-import {
-  type ResearchTranscript,
-  type ResearchTranscriptSource,
-} from '../types/research-transcript.types';
 import {
   type AttachmentTurn,
   type UserMessageMetadata,
@@ -165,11 +157,10 @@ import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
 import { userTypedLinkUrls } from '../../../common/utilities/user-link-url.utility';
 import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
 import { RESEARCH_CONVERSATION_MAX_MESSAGES } from '../../../common/constants/research-gate.constants';
-import { fetchStrategiesOf } from '../utilities/research-orchestration.utility';
 import { gatewayRun } from '../utilities/research-gateway.utility';
 import { type ContextSaveDecision, type ContextSaveRecord } from '../types/context-save.types';
 import { ContextSaveOrchestratorManager } from '../managers/context-save-orchestrator.manager';
-import { hasContextSave, withContextSaveNote } from '../utilities/context-save-note.utility';
+import { withContextSaveNote } from '../utilities/context-save-note.utility';
 import {
   SEARCH_CONTINUATION_NOTE_EMPTY,
   SEARCH_CONTINUATION_NOTE_FOUND,
@@ -220,9 +211,6 @@ import { type ListMessagesQueryDto } from '../dto/list-messages-query.dto';
 import {
   type LlmResponse,
   type MessageRoutedData,
-  type ResearchExecutionSummary,
-  type RouteRoadmap,
-  type StoredProgressSummaryStep,
   type ThreadSettings,
 } from '../types/execution.types';
 import { type ConsensusResponse } from '../types/consensus.types';
@@ -269,12 +257,7 @@ import {
 import { THREAD_TITLE_SCAN_LIMIT } from '../../chat-threads/constants/thread-title.constants';
 import { deriveThreadTitle } from '../../chat-threads/utilities/derive-thread-title.utility';
 import type { AssembledContext } from '../types/context.types';
-import { MAX_STORED_REASONING_CHARS } from '../constants/stored-reasoning.constants';
-import { IMAGE_MASK_REFUSAL_METADATA_TYPE } from '../constants/image-mask-refusal.constants';
-import {
-  HELPER_VISION_PLAN_FEATURE,
-  PLAN_FEATURE_REFUSAL_METADATA_TYPE,
-} from '../constants/plan-feature-refusal.constants';
+import { HELPER_VISION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
 import {
   MESSAGE_EDIT_UNCHANGED_CODE,
   MESSAGE_EDIT_UNCHANGED_MESSAGE_KEY,
@@ -303,7 +286,6 @@ import {
 import { fileWriterField, rerouteFileFollowUp } from '../utilities/file-writer.utility';
 import {
   authoritativeTurnIntent,
-  buildTurnIntentMetaPart,
   previousTurnKind,
   turnIntentField,
   withTurnIntent,
@@ -324,6 +306,32 @@ import {
   isTrivialUserText,
   resolveRoutingContent,
 } from '../utilities/attachment-only-turn.utility';
+import {
+  buildRouteRoadmap,
+  buildStoredProgressSummary,
+} from '../utilities/answer-progress.utility';
+import {
+  buildContextMetaPart,
+  buildDisplayNameMetaPart,
+  buildExecutionDetailMetaPart,
+  buildProvenanceMetaPart,
+  buildResearchMetaPart,
+} from '../utilities/assistant-metadata.utility';
+import {
+  buildGenerationMetaPart,
+  buildReasoningMetaPart,
+} from '../utilities/answer-outcome-metadata.utility';
+import { buildResearchTranscriptMetaPart } from '../utilities/research-transcript-metadata.utility';
+import type { AssistantMetadataInput } from '../types/assistant-metadata.types';
+import {
+  buildFeedbackEvent,
+  buildMessageCompletedEvent,
+} from '../utilities/message-events.utility';
+import {
+  extractCrawlRetrieval,
+  extractResearchBundle,
+  extractResearchSummary,
+} from '../utilities/research-record.utility';
 
 @Injectable()
 export class ChatMessagesService implements OnModuleInit {
@@ -387,6 +395,8 @@ export class ChatMessagesService implements OnModuleInit {
     // Last for the same reason. Absent → pasted video and post links are not read (ADR-271).
     @Optional() private readonly mediaLinks?: MediaLinkManager,
     @Optional() private readonly contextGateway?: ChatContextGatewayManager,
+    // Last for the same reason. Absent → a turn run again after a restart is billed again (ADR-286).
+    @Optional() private readonly turnCharges?: TurnChargeRepository,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -976,7 +986,7 @@ export class ChatMessagesService implements OnModuleInit {
       ...(conversation.length > 0 ? { conversation, knownAddresses } : {}),
     });
     if (run !== null) {
-      const bundle = this.extractResearchBundle(run);
+      const bundle = extractResearchBundle(run);
       this.chatStreamService.emitResearchCompleted(
         threadId,
         bundle.itemCount,
@@ -1095,7 +1105,7 @@ export class ChatMessagesService implements OnModuleInit {
       return run;
     }
     this.logger.log(`research: run ${run.id} completed (${resolvedMode})`);
-    const bundle = this.extractResearchBundle(run);
+    const bundle = extractResearchBundle(run);
     await this.researchOrchestrator.narratePagesRead(threadId, run);
     this.chatStreamService.emitResearchCompleted(
       threadId,
@@ -1713,90 +1723,10 @@ export class ChatMessagesService implements OnModuleInit {
     const updated = await this.chatMessagesRepository.updateFeedback(messageId, feedback);
     void this.rabbitMQService.publish(
       EventPattern.MESSAGE_FEEDBACK_SET,
-      this.buildFeedbackEvent(updated, feedback),
+      buildFeedbackEvent(updated, feedback),
     );
     this.logger.log(`setFeedback: completed for message ${messageId}`);
     return updated;
-  }
-
-  private buildFeedbackEvent(
-    updated: ChatMessage,
-    feedback: string | null,
-  ): Record<string, unknown> {
-    const metadata = this.readMetadata(updated.metadata);
-    const routeRoadmap = this.readNestedObject(metadata, 'routeRoadmap');
-    return {
-      messageId: updated.id,
-      threadId: updated.threadId,
-      feedback,
-      routingMessageId: this.readMetaString(metadata, 'sourceMessageId'),
-      provider: updated.provider ?? undefined,
-      model: updated.model ?? undefined,
-      routingMode: updated.routingMode ?? undefined,
-      routerModel: updated.routerModel ?? null,
-      judgeDecision: this.readMetaString(metadata, 'judgeDecision'),
-      judgeConfidence: this.readMetaNumber(metadata, 'judgeConfidence'),
-      detectedCategory: this.readMetaString(routeRoadmap, 'selectedExecutionPath'),
-      timestamp: new Date().toISOString(),
-    };
-  }
-
-  private readNestedObject(
-    source: Record<string, unknown> | null,
-    key: string,
-  ): Record<string, unknown> | null {
-    const value = recordGet(source, key);
-    return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : null;
-  }
-
-  private readMetaString(source: Record<string, unknown> | null, key: string): string | undefined {
-    const value = recordGet(source, key);
-    return typeof value === 'string' ? value : undefined;
-  }
-
-  private readMetaNumber(source: Record<string, unknown> | null, key: string): number | undefined {
-    const value = recordGet(source, key);
-    return typeof value === 'number' ? value : undefined;
-  }
-
-  private readMetadata(value: unknown): Record<string, unknown> | null {
-    return value !== null && typeof value === 'object' ? (value as Record<string, unknown>) : null;
-  }
-
-  /**
-   * Pages `runOllamaCloudRetrievalTurn` can offer as `get_crawled_page`,
-   * read from the SAME `metadata.research.bundle` this method's neighbour
-   * (`synthesizeTranscriptFromBundle`) already reads for the transcript —
-   * no second fetch to research-service, no new field threaded across the
-   * `message.routed` event. `undefined` for every workflow except
-   * SITE_CRAWL: a search-only or search+fetch run's items are already
-   * fully in context, so there is nothing further worth letting the model
-   * ask for. See ADR-093.
-   */
-  private extractCrawlRetrieval(
-    latestUserMetadata: Record<string, unknown> | null,
-  ): CrawlRetrievalContext | undefined {
-    if (!latestUserMetadata) {
-      return undefined;
-    }
-    const researchRecord = this.readNestedObject(latestUserMetadata, 'research');
-    if (researchRecord === null || this.readMetaString(researchRecord, 'mode') !== 'SITE_CRAWL') {
-      return undefined;
-    }
-    const bundleRecord = this.readNestedObject(researchRecord, 'bundle');
-    const items = bundleRecord === null ? undefined : recordGet(bundleRecord, 'items');
-    if (!Array.isArray(items)) {
-      return undefined;
-    }
-    const pages: CrawlRetrievalPage[] = items
-      .filter((item): item is Record<string, unknown> => item !== null && typeof item === 'object')
-      .map((item) => ({
-        url: this.readMetaString(item, 'url') ?? '',
-        title: this.readMetaString(item, 'title') ?? null,
-        content: this.readMetaString(item, 'snippet') ?? '',
-      }))
-      .filter((page) => page.url.length > 0);
-    return pages.length > 0 ? { pages } : undefined;
   }
 
   async regenerateMessage(
@@ -2437,7 +2367,7 @@ export class ChatMessagesService implements OnModuleInit {
         effectivePayload,
         readContext,
         threadSettings,
-        this.extractCrawlRetrieval(latestUserMetadata),
+        extractCrawlRetrieval(latestUserMetadata),
       ));
     const promised = await this.finishPromisedSearch({
       executed,
@@ -2806,7 +2736,7 @@ export class ChatMessagesService implements OnModuleInit {
       query,
     );
     if (run !== null) {
-      const bundle = this.extractResearchBundle(run);
+      const bundle = extractResearchBundle(run);
       this.chatStreamService.emitResearchCompleted(
         threadId,
         bundle.itemCount,
@@ -3034,7 +2964,11 @@ export class ChatMessagesService implements OnModuleInit {
         );
         return;
       }
-      await this.handleMessageRouted(zeroRetention ? { ...parsed, zeroRetention } : parsed);
+      // A restart before the answer is stored delivers this turn again: it is answered again,
+      // and what the first run already billed is not billed twice.
+      await runAsChargedTurn(this.turnCharges, turnChargeKey(parsed), () =>
+        this.handleMessageRouted(zeroRetention ? { ...parsed, zeroRetention } : parsed),
+      );
     } finally {
       if (zeroRetention) await this.zeroRetention?.purgeChatTurn(parsed.threadId, parsed.messageId);
     }
@@ -3213,9 +3147,9 @@ export class ChatMessagesService implements OnModuleInit {
     const storedContent = hasVisibleContent
       ? llmResponse.content
       : 'Warning: no visible final answer was produced for this reply. Please regenerate to retry.';
-    const researchSummary = this.extractResearchSummary(latestUserMetadata);
-    const progressSummary = this.buildStoredProgressSummary(payload, llmResponse, researchSummary);
-    const routeRoadmap = this.buildRouteRoadmap(payload, llmResponse, researchSummary);
+    const researchSummary = extractResearchSummary(latestUserMetadata);
+    const progressSummary = buildStoredProgressSummary(payload, llmResponse, researchSummary);
+    const routeRoadmap = buildRouteRoadmap(payload, llmResponse, researchSummary);
     const metadata = this.buildAssistantMetadata({
       payload,
       llmResponse,
@@ -3313,607 +3247,25 @@ export class ChatMessagesService implements OnModuleInit {
     }
   }
 
-  private buildRouteRoadmap(
-    payload: MessageRoutedData,
-    llmResponse: LlmResponse,
-    researchSummary: ResearchExecutionSummary | null,
-  ): RouteRoadmap {
-    return {
-      routingMode: payload.routingMode,
-      routerModel: payload.routerModel ?? null,
-      selectedProvider: payload.selectedProvider,
-      selectedModel: payload.selectedModel,
-      finalProvider: llmResponse.provider,
-      finalModel: llmResponse.model,
-      finalDisplayName: llmResponse.model,
-      steps: this.buildRouteRoadmapSteps(payload, llmResponse, researchSummary),
-      research: researchSummary,
-      confidence: payload.confidence ?? null,
-      costClass: payload.costClass ?? null,
-    };
-  }
-
-  private buildRouteRoadmapSteps(
-    payload: MessageRoutedData,
-    llmResponse: LlmResponse,
-    researchSummary: ResearchExecutionSummary | null,
-  ): RouteRoadmap['steps'] {
-    const researchStep: RouteRoadmap['steps'] =
-      researchSummary !== null
-        ? [
-            {
-              stage: 'research' as const,
-              provider: 'research-service',
-              model: researchSummary.workflow,
-              displayName: 'Research workflow',
-              description: `${String(researchSummary.itemCount)} evidence items collected`,
-            },
-          ]
-        : [];
-    const executionStep = {
-      stage: 'execution' as const,
-      provider: llmResponse.provider,
-      model: llmResponse.model,
-      displayName: llmResponse.model,
-    };
-    return payload.routingMode === 'AUTO' && payload.routerModel
-      ? [
-          {
-            stage: 'router' as const,
-            provider: 'local-ollama',
-            model: payload.routerModel,
-            displayName: payload.routerModel,
-          },
-          {
-            stage: 'decision' as const,
-            provider: payload.selectedProvider,
-            model: payload.selectedModel,
-          },
-          ...researchStep,
-          executionStep,
-        ]
-      : [...researchStep, executionStep];
-  }
-
-  /**
-   * Persists the chain of thought the model streamed.
-   *
-   * Reasoning was produced by the stream executor, shown live, and then thrown
-   * away — so refreshing the page lost it, and reopening a thread the next day
-   * showed an answer with no trace of how it was reached.
-   *
-   * Capped, because a reasoning model can emit more thinking than answer and
-   * this rides in a JSONB column read on every message page. Truncation is
-   * visible rather than silent, matching how the snapshot sanitizer handles an
-   * over-long message.
-   */
-  private buildReasoningMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    const reasoning = llmResponse.reasoning?.trim();
-    return reasoning === undefined || reasoning.length === 0
-      ? {}
-      : {
-          reasoning:
-            reasoning.length <= MAX_STORED_REASONING_CHARS
-              ? reasoning
-              : `${reasoning.slice(0, MAX_STORED_REASONING_CHARS)}
-
-…`,
-        };
-  }
-
-  private buildAssistantMetadata(args: {
-    payload: MessageRoutedData;
-    llmResponse: LlmResponse;
-    contextMetadata?: StoredContextMetadata;
-    latestUserMetadata?: Record<string, unknown> | null;
-    hasVisibleContent: boolean;
-    routeRoadmap: RouteRoadmap;
-    progressSummary: StoredProgressSummaryStep[];
-    contextSave?: ContextSaveRecord;
-  }): Record<string, unknown> {
-    const {
-      payload,
-      llmResponse,
-      contextMetadata,
-      latestUserMetadata,
-      hasVisibleContent,
-      routeRoadmap,
-      progressSummary,
-      contextSave,
-    } = args;
+  /** What is stored on an answer. Key order is part of it: a later spread wins. */
+  private buildAssistantMetadata(args: AssistantMetadataInput): Record<string, unknown> {
+    const { payload, llmResponse, latestUserMetadata, contextSave } = args;
     return {
       // The saved card renders from this (ADR-134).
       ...(contextSave === undefined ? {} : { contextSave }),
-      ...this.buildContextMetaPart(contextMetadata),
-      ...this.buildResearchMetaPart(latestUserMetadata),
-      ...this.buildResearchTranscriptMetaPart(latestUserMetadata),
-      ...this.buildGenerationMetaPart(llmResponse),
-      ...this.buildReasoningMetaPart(llmResponse),
-      sourceMessageId: payload.messageId,
-      // What the user asked for versus what actually answered. With AUTO the
-      // two differ whenever the chain falls over, and the transcript only ever
-      // recorded the winner — so a reply that quietly came from the third
-      // provider was indistinguishable from one the router picked first.
-      requestedRoutingMode: payload.routingMode,
-      requestedProvider: payload.selectedProvider,
-      requestedModel: payload.selectedModel,
-      respondedProvider: llmResponse.provider,
-      respondedModel: llmResponse.model,
-      ...this.buildReRouteMetaPart(llmResponse),
-      ...this.buildFastPathMetaPart(llmResponse),
-      ...this.buildTokenUsageMetaPart(llmResponse),
-      ...this.buildWorkflowMetaPart(llmResponse, payload),
-      ...this.buildTruncationMetaPart(llmResponse),
-      ...this.buildFileDeliveryMetaPart(llmResponse),
-      ...this.buildPaygMetaPart(llmResponse),
-      ...this.buildFallbackMetaPart(llmResponse, payload),
-      ...this.buildToolTranscriptMetaPart(llmResponse),
+      ...buildContextMetaPart(args.contextMetadata),
+      ...buildResearchMetaPart(latestUserMetadata),
+      ...buildResearchTranscriptMetaPart(latestUserMetadata),
+      ...buildGenerationMetaPart(llmResponse),
+      ...buildReasoningMetaPart(llmResponse),
+      ...buildProvenanceMetaPart(payload, llmResponse),
+      ...buildExecutionDetailMetaPart(payload, llmResponse),
       ...buildToolMetaPart(llmResponse),
-      ...(!hasVisibleContent ? { emptyContent: true } : {}),
-      ...this.buildDisplayNameMetaPart(latestUserMetadata),
-      routeRoadmap,
-      progressSummary,
+      ...(!args.hasVisibleContent ? { emptyContent: true } : {}),
+      ...buildDisplayNameMetaPart(latestUserMetadata),
+      routeRoadmap: args.routeRoadmap,
+      progressSummary: args.progressSummary,
       ...(llmResponse.judgeRefereeMetadata ?? {}),
-    };
-  }
-
-  // A substitute answered for the user's picked model, or a credit model was
-  // refused and an included one answered: the bubble says so. Also the turn's
-  // intent (ADR-218): `turnIntent` for observability, and `intentPickOverridden`
-  // when a chat model answered a TEXT turn instead of the picked generator.
-  private buildFallbackMetaPart(
-    llmResponse: LlmResponse,
-    payload: MessageRoutedData,
-  ): Record<string, unknown> {
-    return {
-      ...buildTurnIntentMetaPart(payload.turnIntent),
-      ...(llmResponse.pickedModelFallback === undefined
-        ? {}
-        : { pickedModelFallback: llmResponse.pickedModelFallback }),
-      ...(llmResponse.creditFallback === undefined
-        ? {}
-        : { creditFallback: llmResponse.creditFallback }),
-    };
-  }
-
-  // What each attachment actually was for the lane that answered — the same
-  // `metadata.fileDelivery` shape compare writes (ADR-120). Single chat used to
-  // record nothing, so "did the model see my image?" had no answer after the
-  // fact. Absent on turns with no attachments.
-  // `helperExecutions` names the helper models that worked for the lane (the
-  // vision helper, ADR-120 batch 5). The message's provider/model stay the
-  // conversational model's; they are never overwritten by a helper.
-  private buildFileDeliveryMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    const helperExecutions = llmResponse.helperExecutions ?? [];
-    return {
-      ...(llmResponse.fileDelivery === undefined || llmResponse.fileDelivery.length === 0
-        ? {}
-        : { fileDelivery: llmResponse.fileDelivery }),
-      ...(helperExecutions.length > 0 ? { helperExecutions } : {}),
-      // What each video's frames showed, so a follow-up still knows (rules/42 item 26).
-      ...(llmResponse.videoObservations === undefined
-        ? {}
-        : { videoObservations: llmResponse.videoObservations }),
-    };
-  }
-
-  // Records that the answer was shortened to fit the user's remaining
-  // pay-as-you-go credit, so the notice survives a page refresh. The live SSE
-  // frame is gone by then, and a short answer with no explanation reads as the
-  // model being bad rather than the wallet being empty. Absent on every
-  // unclamped reply so existing metadata is untouched.
-  private buildPaygMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    return llmResponse.paygClamped === true ? { paygClamped: true } : {};
-  }
-
-  // Persists the Ollama Cloud agentic tool-call transcript so the FE can
-  // render an expandable "Used X web tools" badge under the assistant
-  // message after a page refresh. Empty when the model did not call any
-  // tools (the common path for non-agentic models).
-  private buildToolTranscriptMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    return llmResponse.toolTranscript === undefined
-      ? {}
-      : { toolTranscript: llmResponse.toolTranscript };
-  }
-
-  // Persists the lightweight ResearchEnricherManager transcript so the FE can
-  // render an expandable "Used N web sources" badge under the assistant
-  // message after a page refresh. Empty when research was NONE / undefined or
-  // when the enricher failed without producing a transcript. Distinct from
-  // the heavy `metadata.research` bundle (full EvidenceBundle from
-  // /research/runs) — this is the flat source list with per-run latency and
-  // warnings, mirroring the buildToolTranscriptMetaPart pattern. When the
-  // USER message carries the heavy bundle but no explicit transcript
-  // (normal-chat path that ran the workflow runner instead of the enricher),
-  // we synthesize a transcript from the bundle so every flow that touched
-  // research surfaces the same shape on the assistant message.
-  private buildResearchTranscriptMetaPart(
-    latestUserMetadata: Record<string, unknown> | null | undefined,
-  ): Record<string, unknown> {
-    if (!latestUserMetadata) {
-      return {};
-    }
-    const transcript = latestUserMetadata['researchTranscript'];
-    if (transcript !== undefined && transcript !== null && typeof transcript === 'object') {
-      return { researchTranscript: transcript };
-    }
-    const synthesized = this.synthesizeTranscriptFromBundle(latestUserMetadata);
-    return synthesized !== null ? { researchTranscript: synthesized } : {};
-  }
-
-  // Builds a transcript-shaped record from the heavy `metadata.research.bundle`
-  // payload persisted by the workflow runner. Lets the normal-chat path
-  // expose the same `researchTranscript` shape on the assistant message
-  // without invoking the lightweight enricher twice.
-  private synthesizeTranscriptFromBundle(
-    latestUserMetadata: Record<string, unknown>,
-  ): ResearchTranscript | null {
-    const researchRecord = this.readNestedObject(latestUserMetadata, 'research');
-    if (researchRecord === null) {
-      return null;
-    }
-    const mode = this.readMetaString(researchRecord, 'mode');
-    if (mode === undefined) {
-      return null;
-    }
-    const bundleRecord = this.readNestedObject(researchRecord, 'bundle');
-    if (bundleRecord === null) {
-      return this.emptyTranscript(
-        this.coerceResearchMode(mode),
-        this.readMetaString(latestUserMetadata, 'modelDisplayName') ?? '',
-      );
-    }
-    const items = recordGet(bundleRecord, 'items');
-    const sources: ResearchTranscriptSource[] = Array.isArray(items)
-      ? items
-          .filter(
-            (item): item is Record<string, unknown> => item !== null && typeof item === 'object',
-          )
-          .map((item) => this.toTranscriptSource(item))
-      : [];
-    const warnings = this.readStringArray(bundleRecord, 'warnings');
-    // Counted from what the run actually did, never assumed. These two were
-    // hardcoded zeros, so the panel rendered "0 searches / 0 fetches" directly
-    // underneath "Used 4 sources" — three numbers, none of them measured.
-    const toolsUsed = this.readStringArray(bundleRecord, 'toolsUsed');
-    return {
-      mode: this.coerceResearchMode(mode),
-      query: this.readMetaString(bundleRecord, 'intent') ?? '',
-      sources,
-      latencyMs: 0,
-      warnings,
-      searchRequestCount: toolsUsed.filter((tool) => tool === 'web_search').length,
-      fetchRequestCount: toolsUsed.filter((tool) => tool === 'web_fetch').length,
-      // Pages whose CONTENT reached the model, not links that were listed.
-      pagesRead: sources.filter((source) => source.source === 'fetch' || source.source === 'scrape')
-        .length,
-      linksFound: sources.filter((source) => source.source === 'search').length,
-    };
-  }
-
-  private emptyTranscript(mode: ResearchMode, query: string): ResearchTranscript {
-    return {
-      mode,
-      query,
-      sources: [],
-      latencyMs: 0,
-      warnings: [],
-      searchRequestCount: 0,
-      fetchRequestCount: 0,
-      pagesRead: 0,
-      linksFound: 0,
-    };
-  }
-
-  private toTranscriptSource(item: Record<string, unknown>): ResearchTranscriptSource {
-    const title = this.readMetaString(item, 'title') ?? this.readMetaString(item, 'url') ?? '';
-    const url = this.readMetaString(item, 'url') ?? '';
-    const snippet = this.readMetaString(item, 'snippet');
-    const score = this.readMetaNumber(item, 'confidence');
-    const source = this.readMetaString(item, 'source');
-    // `extracted` was dropped here, so the "Show sources" expander could never
-    // display extracted text on the normal chat path however well extraction
-    // had worked.
-    const extracted = this.readMetaString(item, 'extracted');
-    return {
-      title,
-      url,
-      ...(snippet !== undefined ? { snippet } : {}),
-      ...(extracted !== undefined ? { extracted } : {}),
-      ...(score !== undefined ? { score } : {}),
-      ...(source !== undefined ? { source } : {}),
-    };
-  }
-
-  // Maps the workflow-runner's `mode` string (which may be one of the
-  // ResearchWorkflow enum values like SEARCH_ONLY) onto the lightweight
-  // ResearchMode enum used by the enricher. Unrecognized values default to
-  // SEARCH so the FE always sees a valid mode.
-  private coerceResearchMode(raw: string): ResearchMode {
-    if (raw === ResearchMode.NONE || raw === ResearchMode.SEARCH) {
-      return raw;
-    }
-    return raw === ResearchMode.SEARCH_FETCH || raw === ResearchMode.SEARCH_EXTRACT
-      ? raw
-      : ResearchMode.SEARCH;
-  }
-
-  // Bug-hunt 2026-05-31, Fix 2 — surface mid-sentence truncation in the
-  // assistant message metadata so the FE can render a "context exhausted
-  // — raise ctx_size or shorten prompt" banner instead of silently
-  // showing the cut-off reply. The flag is additive; existing consumers
-  // that don't know about it ignore unknown metadata keys.
-  private buildTruncationMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    return llmResponse.finishReason !== 'length' ? {} : { truncatedAtContextLimit: true };
-  }
-
-  // Feature 2 — persists token usage transparency on the assistant message so
-  // the FE can show whether counts were native or estimated and which context
-  // produced them, surviving a page refresh.
-  private buildTokenUsageMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    return llmResponse.imageGenerationId ||
-      llmResponse.videoGenerationId ||
-      llmResponse.fileGenerationId
-      ? {}
-      : {
-          tokenContext: llmResponse.tokenContext ?? TokenLedgerContext.CHAT,
-          ...(llmResponse.tokenEstimated === undefined
-            ? {}
-            : { tokenEstimated: llmResponse.tokenEstimated }),
-          ...(llmResponse.tokenSource === undefined
-            ? {}
-            : { tokenSource: llmResponse.tokenSource }),
-        };
-  }
-
-  // Phase 6 — persists workflow + search-first outcome on the assistant
-  // message so the FE can render the workflow badge after a page refresh
-  // without re-querying the routing service.
-  private buildWorkflowMetaPart(
-    llmResponse: LlmResponse,
-    payload: MessageRoutedData,
-  ): Record<string, unknown> {
-    const workflow = llmResponse.workflow ?? payload.selectedWorkflow ?? null;
-    const workflowReason = llmResponse.workflowReason ?? payload.workflowReason ?? null;
-    return workflow === null && llmResponse.searchFirst === undefined
-      ? {}
-      : {
-          ...(workflow === null ? {} : { workflow }),
-          ...(workflowReason === null ? {} : { workflowReason }),
-          ...(llmResponse.searchFirst === undefined
-            ? {}
-            : { searchFirst: llmResponse.searchFirst }),
-        };
-  }
-
-  private buildContextMetaPart(
-    contextMetadata: StoredContextMetadata | undefined,
-  ): Record<string, unknown> {
-    if (!contextMetadata) return {};
-    const citations = contextMetadata.citations ?? [];
-    return {
-      memoryCount: contextMetadata.memoryCount,
-      fileIds: contextMetadata.fileIds,
-      ...(citations.length > 0 ? { citations } : {}),
-    };
-  }
-
-  private buildResearchMetaPart(
-    latestUserMetadata: Record<string, unknown> | null | undefined,
-  ): Record<string, unknown> {
-    const persistedResearch = this.extractPersistedResearch(latestUserMetadata);
-    return persistedResearch !== null ? { research: persistedResearch } : {};
-  }
-
-  private buildGenerationMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    if (llmResponse.imageGenerationId) {
-      return { type: 'image_generation', generationId: llmResponse.imageGenerationId };
-    }
-    if (llmResponse.videoGenerationId) {
-      return { type: 'video_generation', generationId: llmResponse.videoGenerationId };
-    }
-    if (llmResponse.fileGenerationId) {
-      return { type: 'file_generation', generationId: llmResponse.fileGenerationId };
-    }
-    // The plan's AI-file allowance was used: the chat shows a translated
-    // notice from these numbers (ADR-110).
-    if (llmResponse.planFeatureRefusal) {
-      // The plan lacks the media feature the turn needed (ADR-122); the chat
-      // renders a translated upgrade notice keyed on `planFeature`.
-      return {
-        type: PLAN_FEATURE_REFUSAL_METADATA_TYPE,
-        planFeature: llmResponse.planFeatureRefusal.feature,
-      };
-    }
-    if (llmResponse.imageMaskRefusal) {
-      // image-service refused the drawn mask (422); the chat renders a translated notice.
-      return {
-        type: IMAGE_MASK_REFUSAL_METADATA_TYPE,
-        maskRefusalCode: llmResponse.imageMaskRefusal.code,
-      };
-    }
-    return llmResponse.fileLimit ? { type: 'file_limit', fileLimit: llmResponse.fileLimit } : {};
-  }
-
-  private buildReRouteMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    return !llmResponse.reRouted
-      ? {}
-      : {
-          reRouted: true,
-          originalProvider: llmResponse.originalProvider,
-          originalModel: llmResponse.originalModel,
-          originalScore: llmResponse.originalScore,
-          reRouteAttempts: llmResponse.reRouteAttempts,
-          reRouteReasons: llmResponse.reRouteReasons,
-        };
-  }
-
-  private buildFastPathMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-    return {
-      ...(llmResponse.fastPathUsed ? { fastPathUsed: true } : {}),
-      ...(llmResponse.fastPathEscalated ? { fastPathEscalated: true } : {}),
-      ...(llmResponse.executionPath ? { executionPath: llmResponse.executionPath } : {}),
-      ...(llmResponse.targetLatencyMs ? { targetLatencyMs: llmResponse.targetLatencyMs } : {}),
-    };
-  }
-
-  private buildDisplayNameMetaPart(
-    latestUserMetadata: Record<string, unknown> | null | undefined,
-  ): Record<string, unknown> {
-    const value = recordGet(latestUserMetadata ?? null, 'modelDisplayName');
-    return typeof value === 'string' && value.length > 0
-      ? { requestedModelDisplayName: value }
-      : {};
-  }
-
-  private buildStoredProgressSummary(
-    payload: MessageRoutedData,
-    llmResponse: LlmResponse,
-    researchSummary: ResearchExecutionSummary | null,
-  ): StoredProgressSummaryStep[] {
-    const modelActor = `${llmResponse.provider} / ${llmResponse.model}`;
-    const steps: StoredProgressSummaryStep[] = [this.buildRequestAcceptedStep()];
-    if (payload.routingMode === 'AUTO') {
-      steps.push(this.buildRoutingStep(payload.routerModel));
-    }
-    if (researchSummary !== null) {
-      steps.push(this.buildResearchStep(researchSummary));
-    }
-    steps.push(this.buildModelSelectedStep(llmResponse, modelActor));
-    if (llmResponse.judgeRefereeMetadata !== undefined) {
-      steps.push(this.buildJudgeStep(llmResponse.judgeRefereeMetadata));
-    }
-    steps.push(this.buildResponseCompleteStep(modelActor));
-    return steps;
-  }
-
-  private buildRequestAcceptedStep(): StoredProgressSummaryStep {
-    return {
-      label: 'Request accepted',
-      description: 'Claw received your message and queued execution.',
-      actorType: 'request',
-      actorName: 'Claw',
-      status: 'completed',
-    };
-  }
-
-  private buildRoutingStep(routerModel: string | null | undefined): StoredProgressSummaryStep {
-    return {
-      label: 'Routing request',
-      description: 'The router selected the execution path for this message.',
-      actorType: 'router',
-      actorName: routerModel ?? 'Auto router',
-      status: 'completed',
-    };
-  }
-
-  private buildResearchStep(researchSummary: ResearchExecutionSummary): StoredProgressSummaryStep {
-    return {
-      label: 'Gathering evidence',
-      description: `${String(researchSummary.itemCount)} evidence items collected with ${researchSummary.toolsUsed.join(', ') || 'research tools'}.${researchSummary.fetchStrategies.length > 0 ? ` Pages read via ${researchSummary.fetchStrategies.join(', ')}.` : ''}`,
-      actorType: 'system',
-      actorName: 'Research workflow',
-      status: 'completed',
-    };
-  }
-
-  private buildModelSelectedStep(
-    llmResponse: LlmResponse,
-    modelActor: string,
-  ): StoredProgressSummaryStep {
-    return {
-      label: 'Model selected',
-      description: `${llmResponse.provider}/${llmResponse.model} prepared the response.`,
-      actorType: 'model',
-      actorName: modelActor,
-      status: 'completed',
-    };
-  }
-
-  private buildJudgeStep(
-    judge: NonNullable<LlmResponse['judgeRefereeMetadata']>,
-  ): StoredProgressSummaryStep {
-    return {
-      label: 'Verifying answer',
-      description: `Judge decision: ${judge.judgeDecision}.`,
-      actorType: 'judge',
-      actorName: judge.judgeModel,
-      status: 'completed',
-    };
-  }
-
-  private buildResponseCompleteStep(modelActor: string): StoredProgressSummaryStep {
-    return {
-      label: 'Response complete',
-      description: 'The final answer was stored successfully.',
-      actorType: 'model',
-      actorName: modelActor,
-      status: 'completed',
-    };
-  }
-
-  private extractResearchSummary(
-    latestUserMetadata?: Record<string, unknown> | null,
-  ): ResearchExecutionSummary | null {
-    const researchRecord = this.readNestedObject(latestUserMetadata ?? null, 'research');
-    if (researchRecord === null) {
-      return null;
-    }
-    const bundleRecord = this.readNestedObject(researchRecord, 'bundle');
-    return bundleRecord === null
-      ? null
-      : {
-          runId: this.readMetaString(researchRecord, 'runId') ?? 'unknown',
-          workflow: this.readMetaString(researchRecord, 'mode') ?? 'unknown',
-          toolsUsed: this.readStringArray(bundleRecord, 'toolsUsed'),
-          helperModels: this.readStringArray(bundleRecord, 'helperModels'),
-          itemCount: this.readArrayLength(bundleRecord, 'items'),
-          warningCount: this.readArrayLength(bundleRecord, 'warnings'),
-          fetchStrategies: fetchStrategiesOf(this.readUnknownArray(bundleRecord, 'items')),
-        };
-  }
-
-  private readStringArray(source: Record<string, unknown>, key: string): string[] {
-    const value = recordGet(source, key);
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
-  }
-
-  private readUnknownArray(source: Record<string, unknown>, key: string): unknown[] {
-    const value = recordGet(source, key);
-    return Array.isArray(value) ? value : [];
-  }
-
-  private readArrayLength(source: Record<string, unknown>, key: string): number {
-    const value = recordGet(source, key);
-    return Array.isArray(value) ? value.length : 0;
-  }
-
-  private extractPersistedResearch(
-    latestUserMetadata?: Record<string, unknown> | null,
-  ): Record<string, unknown> | null {
-    const research = latestUserMetadata?.['research'];
-    return research === null || typeof research !== 'object'
-      ? null
-      : (research as Record<string, unknown>);
-  }
-
-  private extractResearchBundle(run: ResearchRunResponse): ResearchExecutionSummary {
-    const bundle = run.bundle as Record<string, unknown>;
-    const toolsUsed = Array.isArray(bundle['toolsUsed'])
-      ? bundle['toolsUsed'].filter((tool): tool is string => typeof tool === 'string')
-      : [];
-    const helperModels = Array.isArray(bundle['helperModels'])
-      ? bundle['helperModels'].filter((model): model is string => typeof model === 'string')
-      : [];
-
-    return {
-      runId: run.id,
-      workflow: run.workflow,
-      toolsUsed,
-      helperModels,
-      itemCount: Array.isArray(bundle['items']) ? bundle['items'].length : 0,
-      warningCount: Array.isArray(bundle['warnings']) ? bundle['warnings'].length : 0,
-      fetchStrategies: fetchStrategiesOf(Array.isArray(bundle['items']) ? bundle['items'] : []),
     };
   }
 
@@ -3997,105 +3349,23 @@ export class ChatMessagesService implements OnModuleInit {
     messages: ChatMessage[],
     outcomeOverrides?: MessageCompletedOutcomeOverrides,
   ): void {
-    const lastUserMsg = [...messages].reverse().find((m) => m.role === 'USER');
-    void this.rabbitMQService.publish(EventPattern.MESSAGE_COMPLETED, {
-      messageId: payload.messageId,
-      threadId: payload.threadId,
-      assistantMessageId: assistantMessage.id,
-      userId: thread?.userId,
-      // SEC-006: a chat with memory off is not a memory SOURCE either.
-      useMemory: thread?.useMemory ?? true,
-      provider: llmResponse.provider,
-      model: llmResponse.model,
-      inputTokens: llmResponse.inputTokens,
-      outputTokens: llmResponse.outputTokens,
-      latencyMs: llmResponse.latencyMs,
-      usedFallback: llmResponse.usedFallback,
-      routingMode: payload.routingMode as RoutingMode,
-      detectedCategory: payload.detectedCategory,
-      ...this.buildPublishContentPart(payload, assistantMessage, lastUserMsg),
-      timestamp: new Date().toISOString(),
-      ...this.buildPublishOutcomePart(outcomeOverrides),
-      ...this.buildPublishTokenPart(llmResponse),
-      ...(outcomeOverrides?.errorMessage ? { errorMessage: outcomeOverrides.errorMessage } : {}),
-      ...(payload.routerModel ? { routerModel: payload.routerModel } : {}),
-      ...this.buildFastPathMetaPart(llmResponse),
-      ...this.buildPublishReRoutePart(llmResponse),
-      ...this.buildPublishJudgePart(llmResponse),
-    });
+    void this.rabbitMQService.publish(
+      EventPattern.MESSAGE_COMPLETED,
+      buildMessageCompletedEvent({
+        payload,
+        assistantMessage,
+        llmResponse,
+        thread,
+        messages,
+        outcomeOverrides,
+      }),
+    );
     // Token deduction is NOT done here. It happens universally at the
     // ChatExecutionManager.callProvider chokepoint, so EVERY mode (chat,
     // compare per-model, judge critic/judge/revision, consensus, escalation,
     // repair, verify, best-of-n, cost-ensemble, role-pack, pipeline, decompose)
     // consumes the user's daily quota — not only normal chat. This method only
     // publishes the MESSAGE_COMPLETED event for the audit ledger + memory.
-  }
-
-  private buildPublishOutcomePart(
-    outcomeOverrides: MessageCompletedOutcomeOverrides | undefined,
-  ): Record<string, unknown> {
-    return {
-      executionSuccess: outcomeOverrides?.executionSuccess ?? true,
-      finalStatus: outcomeOverrides?.finalStatus ?? 'completed',
-    };
-  }
-
-  // Feature 2 — usage attribution: tag the completed message with the call
-  // context and whether the token counts were estimated / native / mixed.
-  private buildPublishTokenPart(llmResponse: LlmResponse): Record<string, unknown> {
-    const clientSurface = currentClientKind();
-    return {
-      ...(clientSurface === undefined ? {} : { clientSurface }),
-      tokenContext: llmResponse.tokenContext ?? TokenLedgerContext.CHAT,
-      ...(llmResponse.tokenEstimated === undefined
-        ? {}
-        : { tokenEstimated: llmResponse.tokenEstimated }),
-      ...(llmResponse.tokenSource === undefined ? {} : { tokenSource: llmResponse.tokenSource }),
-    };
-  }
-
-  /**
-   * The turn's text, or none of it under zero retention (F055): memory-service
-   * extracts — and keeps — memories from these two fields, and skips a
-   * completion without them. Every usage field is published either way.
-   */
-  private buildPublishContentPart(
-    payload: MessageRoutedData,
-    assistantMessage: ChatMessage,
-    lastUserMessage: ChatMessage | undefined,
-  ): Record<string, unknown> {
-    return payload.zeroRetention === true
-      ? { zeroRetention: true }
-      : {
-          content: assistantMessage.content,
-          // A save turn (ADR-134) was saved on purpose; letting extraction re-mine
-          // the same words would file a duplicate suggestion of what was just saved.
-          userContent: hasContextSave(assistantMessage) ? undefined : lastUserMessage?.content,
-        };
-  }
-
-  private buildPublishReRoutePart(llmResponse: LlmResponse): Record<string, unknown> {
-    return !llmResponse.reRouted
-      ? {}
-      : {
-          reRouted: true,
-          originalProvider: llmResponse.originalProvider,
-          originalModel: llmResponse.originalModel,
-          reRouteAttempts: llmResponse.reRouteAttempts,
-        };
-  }
-
-  private buildPublishJudgePart(llmResponse: LlmResponse): Record<string, unknown> {
-    const judge = llmResponse.judgeRefereeMetadata;
-    return judge === undefined
-      ? {}
-      : {
-          judgeDecision: judge.judgeDecision,
-          criticModel: judge.criticModel,
-          judgeModel: judge.judgeModel,
-          criticScore: judge.criticScore,
-          judgeConfidence: judge.judgeConfidence,
-        };
   }
 
   private async getThreadForMessage(threadId: string, userId: string): Promise<ChatThread> {

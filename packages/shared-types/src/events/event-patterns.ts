@@ -75,6 +75,14 @@ export enum EventPattern {
   // only: never a URL, title, transcript or token.
   HIGHLIGHT_JOB_FINISHED = 'highlight.job_finished',
   HIGHLIGHT_PUBLICATION_FINISHED = 'highlight.publication_finished',
+  // Plugins and MCP (plugin-service -> audit-service). Best effort, once per
+  // fact. Ids, names, codes and counts only: never arguments, results or
+  // anything from a credential. Consumers must tolerate redelivery.
+  PLUGIN_INSTALLED = 'plugin.installed',
+  PLUGIN_UNINSTALLED = 'plugin.uninstalled',
+  PLUGIN_INVOKED = 'plugin.invoked',
+  PLUGIN_SERVER_REGISTERED = 'plugin.server.registered',
+  PLUGIN_SERVER_NEEDS_REVIEW = 'plugin.server.needs_review',
   // Any service asks auth-service to tell one user something: in-app, email and push.
   USER_NOTIFICATION_REQUESTED = 'user.notification_requested',
   MEMORY_EXTRACTED = 'memory.extracted',

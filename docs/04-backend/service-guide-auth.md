@@ -135,6 +135,10 @@ neither route is exposed through nginx:
 
 - `GET /api/v1/internal/sessions/:id/state` (security-watchdog's admin routes): `{ revoked,
 passwordChangeSatisfied }` read from the revocation cache; 503 when Redis cannot answer, so the caller refuses.
+- `GET /api/v1/internal/security-activity?after=N` (security-watchdog,
+  [ADR-283](../13-adr/adr-283-watchdog-sets-traps-and-watches-sign-ins-secrets-bots-and-outbound-traffic.md)): sign-ins and
+  session refreshes after sequence `N`, 500 a page. Kept in Redis only (last 5000, 7 days). The account is a keyed hash
+  plus a masked email. Written by two interceptors on login and refresh; a write that fails never fails the sign-in.
 - `GET /api/v1/internal/plans/retirement-migrations/pending?limit=50`
 - `POST /api/v1/internal/plans/retirement-migrations/:id/outcome`
 
@@ -504,6 +508,7 @@ grant renewal, the reservation sweeper and the PAYG classification;
 | `POST`     | `/api/v1/internal/credit/reserve`                       | Place a hold. Returns the `maxOutputTokens` the caller MUST send the provider.                                                |
 | `POST`     | `/api/v1/internal/credit/finalize`                      | Settle a hold against measured usage. Replies `{ settled, billingMode, settledCostMicroUsd? }`; the cost is PAYG-only (F108). |
 | `POST`     | `/api/v1/internal/credit/release`                       | Give a hold back. Idempotent.                                                                                                 |
+| `POST`     | `/api/v1/internal/credit/job-refund`                    | Return what the wallet paid under the named request ids, once per hold (ADR-280). `pending` while a hold is still open.       |
 | `GET`      | `/api/v1/internal/credit/wallet/:userId`                | Wallet snapshot for another service.                                                                                          |
 | `GET`      | `/api/v1/internal/credit/packages[/:id/active-version]` | Server-side pricing for a top-up.                                                                                             |
 | `GET`      | `/api/v1/credit/me`, `/me/ledger`, `/packages`          | The user's own balance, activity and buyable packages.                                                                        |
@@ -750,7 +755,7 @@ in-turn tool calls (only a count) and image generation as a named tool; the
 
 ## Notifications (ADR-164, 2026-10-08)
 
-`modules/notifications`: consumes `user.notification_requested`, writes `user_notifications` (idempotent on user + dedupe key), emails through `AuthEmailAdapter.sendThreadNotification` in the person's language, and serves the signed-in person's list, read marks and channel preferences under `/api/v1/notifications` (own nginx location). Email kinds `THREAD_READY_FOR_REVIEW`, `THREAD_PUBLISHED`, `THREAD_FAILED` and the community kinds `THREAD_COMMENTED`, `THREAD_COMMENT_REPLIED`, `THREAD_MENTIONED`, `THREAD_REACTED`, `THREAD_COMMENT_REACTED`, `THREAD_CHANGE_REQUESTED` (ADR-180) exist in all 13 copy files. The community kinds carry `params { actorName, actorUsername, title, excerpt }` and a link ending in `#comment-<id>` for comment kinds. See ADR-164 and ADR-180.
+`modules/notifications`: consumes `user.notification_requested`, writes `user_notifications` (idempotent on user + dedupe key), emails through `AuthEmailAdapter.sendThreadNotification` in the person's language, and serves the signed-in person's list, read marks and channel preferences under `/api/v1/notifications` (own nginx location). Email kinds `THREAD_READY_FOR_REVIEW`, `THREAD_PUBLISHED`, `THREAD_FAILED` and the community kinds `THREAD_COMMENTED`, `THREAD_COMMENT_REPLIED`, `THREAD_MENTIONED`, `THREAD_REACTED`, `THREAD_COMMENT_REACTED`, `THREAD_CHANGE_REQUESTED` (ADR-180) exist in all 13 copy files. The community kinds carry `params { actorName, actorUsername, title, excerpt }` and a link ending in `#comment-<id>` for comment kinds. See ADR-164 and ADR-180. research-service sends `DEEP_RESEARCH_READY` and `DEEP_RESEARCH_FAILED` when a background research job ends: fixed copy, no params, link `/deep-research` ([ADR-281](../13-adr/adr-281-a-finished-deep-research-job-asks-academic-apis-writes-a-cited-report-and-tells-its-owner.md)).
 
 ### Web Push (ADR-166, 2026-10-11)
 

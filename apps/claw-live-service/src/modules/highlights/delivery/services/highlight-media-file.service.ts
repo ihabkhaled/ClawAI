@@ -11,12 +11,16 @@ import { HighlightRangeKind } from '../enums/highlight-range-kind.enum';
 import { HighlightMediaRepository } from '../repositories/highlight-media.repository';
 import type {
   HighlightMediaClaims,
+  HighlightMediaRangeHeaders,
   HighlightMediaResponse,
   HighlightMediaTarget,
 } from '../types/highlight-delivery.types';
 import { highlightRenditionHolding } from '../utilities/highlight-media-asset.utility';
 import { highlightMediaFileName } from '../utilities/highlight-media-name.utility';
-import { resolveHighlightRange } from '../utilities/highlight-media-range.utility';
+import {
+  highlightRangeToHonour,
+  resolveHighlightRange,
+} from '../utilities/highlight-media-range.utility';
 import { verifyHighlightMediaToken } from '../utilities/highlight-media-token.utility';
 
 /**
@@ -31,7 +35,7 @@ export class HighlightMediaFileService {
     @Inject(HIGHLIGHT_CLIP_STORE_PORT) private readonly store: ClipStorePort,
   ) {}
 
-  async open(token: string, rangeHeader: string | undefined): Promise<HighlightMediaResponse> {
+  async open(token: string, headers: HighlightMediaRangeHeaders): Promise<HighlightMediaResponse> {
     const now = new Date();
     const claims = verifyHighlightMediaToken(AppConfig.jwtSecret(), token, now.getTime());
     if (claims === null) {
@@ -39,7 +43,11 @@ export class HighlightMediaFileService {
     }
     const target = await this.target(claims, now);
     const totalBytes = Number(target.asset.bytes);
-    const range = resolveHighlightRange(rangeHeader, totalBytes);
+    const validators = {
+      etag: `"${target.asset.sha256}"`,
+      lastModified: target.asset.createdAt.toUTCString(),
+    };
+    const range = resolveHighlightRange(highlightRangeToHonour(headers, validators), totalBytes);
     if (range.kind === HighlightRangeKind.UNSATISFIABLE) return { stream: null, totalBytes };
     const wanted = range.kind === HighlightRangeKind.PARTIAL ? range : null;
     const file = await this.store.openRange(target.asset.relativePath, wanted);
@@ -54,6 +62,7 @@ export class HighlightMediaFileService {
       range: wanted === null ? null : { start: file.start, end: file.end },
       contentType: target.contentType,
       contentDisposition: this.disposition(claims.disposition, target),
+      ...validators,
     };
   }
 

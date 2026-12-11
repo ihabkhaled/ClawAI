@@ -5,6 +5,7 @@ import { type CreditLedgerEntry, CreditLedgerKind } from '../../../generated/pri
 import { FREE_ALLOWANCE_LEDGER_REASON_USED_UNCOUNTED } from '../constants/credit-free-allowance.constants';
 import { type CreditLedgerPageQuery, type CreditMonthConsumptionRow } from '../types/credit.types';
 import { type CreditHoldRow, type CreditSpendRow } from '../types/credit-debit-lookup.types';
+import { type CreditRefundableRow } from '../types/credit-job-refund.types';
 
 /**
  * Read access to the append-only ledger.
@@ -139,6 +140,24 @@ export class CreditLedgerRepository {
         reservationId: { in: [...reservationIds] },
       },
       select: { reservationId: true, amountMicroUsd: true },
+    });
+  }
+
+  /** Every row of those holds: what is still open, what was spent and what was already returned. */
+  async findRowsByReservationIds(
+    userId: string,
+    reservationIds: readonly string[],
+    since: Date,
+  ): Promise<CreditRefundableRow[]> {
+    return this.prisma.creditLedgerEntry.findMany({
+      where: { userId, occurredAt: { gte: since }, reservationId: { in: [...reservationIds] } },
+      select: {
+        reservationId: true,
+        kind: true,
+        grantDeltaMicroUsd: true,
+        purchasedDeltaMicroUsd: true,
+        sourceEventId: true,
+      },
     });
   }
 

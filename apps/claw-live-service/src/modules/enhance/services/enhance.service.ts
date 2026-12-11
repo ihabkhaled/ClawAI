@@ -25,6 +25,7 @@ import type {
 } from '../types/enhance.types';
 import { estimateMicroUsd } from '../utilities/enhance-estimate.utility';
 import { resolveModelRef } from '../utilities/enhance-model.utility';
+import { enhanceOwedCharge } from '../utilities/enhance-owed-charge.utility';
 import { buildEnhancePrompt, sanitizeEnhancedBody } from '../utilities/enhance-prompt.utility';
 import { buildEnhanceRequestId } from '../utilities/enhance-request-id.utility';
 
@@ -133,9 +134,10 @@ export class EnhanceService {
         eventVersion: event.version,
         modelId,
         body,
-        costMicroUsd: answer.costMicroUsd,
+        costMicroUsd: answer.costMicroUsd ?? 0,
         requestId,
         policyVersion: policy.version,
+        owed: enhanceOwedCharge(userId, requestId, ref, answer),
       });
       return this.toResult(saved, false);
     } catch (error) {

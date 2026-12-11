@@ -6,7 +6,7 @@ import { DeepResearchRefusal } from '@/enums/deep-research.enum';
 import { deepResearchRepository } from '@/repositories/research/deep-research.repository';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { DeepResearchQueriesReturn } from '@/types/deep-research.types';
-import { isActiveDeepJob } from '@/utilities/deep-research.utility';
+import { isActiveDeepJob, isAwaitingDeepReport } from '@/utilities/deep-research.utility';
 
 /**
  * The user's eligibility, jobs and the selected job. Polling runs only while a
@@ -34,10 +34,12 @@ export function useDeepResearchQueries(): DeepResearchQueriesReturn {
     queryKey: queryKeys.deepResearch.job(shownId ?? ''),
     queryFn: () => deepResearchRepository.get(shownId ?? ''),
     enabled: shownId !== null,
-    refetchInterval: (query) =>
-      query.state.data !== undefined && isActiveDeepJob(query.state.data)
+    refetchInterval: (query) => {
+      const job = query.state.data;
+      return job !== undefined && (isActiveDeepJob(job) || isAwaitingDeepReport(job, Date.now()))
         ? DEEP_RESEARCH_POLL_MS
-        : false,
+        : false;
+    },
   });
   return { eligibility, jobs, detail, select: setSelectedId };
 }

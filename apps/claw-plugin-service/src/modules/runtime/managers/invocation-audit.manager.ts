@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { EventPattern } from '@claw/shared-types';
 
-import { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { PluginEventsManager } from '../../events/managers/plugin-events.manager';
 import { InvocationAuditRepository } from '../repositories/invocation-audit.repository';
 import { type AuditEntry } from '../types/invoke.types';
@@ -50,7 +50,7 @@ export class InvocationAuditManager {
   }
 
   private announce(entry: AuditEntry): Promise<void> {
-    return this.events.publish(PluginEventPattern.INVOKED, {
+    return this.events.publish(EventPattern.PLUGIN_INVOKED, {
       userId: entry.userId,
       callId: entry.callId,
       installId: entry.target.installId,

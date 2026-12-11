@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { type CuratedEntryView, type CuratedLocaleText, Locale } from '@claw/shared-types';
+import {
+  type CuratedEntryView,
+  type CuratedLocaleText,
+  type CuratedOAuthSettings,
+  Locale,
+} from '@claw/shared-types';
 
 import { AuthKind } from '../../../common/enums/auth-kind.enum';
 import { RuntimeKind } from '../../../common/enums/runtime-kind.enum';
@@ -34,6 +39,7 @@ export class CuratedPresenterManager {
       transport: server?.transport ?? null,
       authKind: auth?.kind ?? AuthKind.NONE,
       authHeaderName: auth !== null && 'headerName' in auth ? auth.headerName : null,
+      oauth: this.oauthOf(auth),
       globallyEnabled: record.globallyEnabled,
       featured: record.featured,
       deleted: record.deletedAt !== null,
@@ -70,6 +76,18 @@ export class CuratedPresenterManager {
 
   private authOf(record: CuratedRecord): PluginManifest['auth'] | null {
     return this.manifestOf(record)?.auth ?? null;
+  }
+
+  /** The public client settings of an OAuth entry, so editing it does not start from nothing. */
+  private oauthOf(auth: PluginManifest['auth'] | null): CuratedOAuthSettings | null {
+    if (auth?.kind !== AuthKind.OAUTH2_PKCE) return null;
+    const { authorizeUrl, tokenUrl, scopes, clientId } = auth.oauth;
+    return {
+      authorizeUrl,
+      tokenUrl,
+      scopes: [...scopes],
+      ...(clientId === undefined ? {} : { clientId }),
+    };
   }
 
   private textsOf(texts: PluginManifestTranslations): Record<string, CuratedLocaleText> {

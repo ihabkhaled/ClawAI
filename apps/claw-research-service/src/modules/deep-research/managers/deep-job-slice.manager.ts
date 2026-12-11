@@ -14,7 +14,9 @@ import { ResearchJobSourceRepository } from '../repositories/research-job-source
 import { DeepResearchFactsService } from '../services/deep-research-facts.service';
 import { DeepResearchSettingsService } from '../services/deep-research-settings.service';
 import { allowingPlanOf } from '../utilities/deep-job-admission.utility';
+import { academicPlatformsOf, withAcademicHits } from '../utilities/deep-job-academic.utility';
 import {
+  academicRoundIsAffordable,
   backoffDelayMs,
   leaseUntilFor,
   sliceQueryRoom,
@@ -24,6 +26,7 @@ import { planStateOf, takeQueries } from '../utilities/deep-job-plan-state.utili
 import { refillPlanState } from '../utilities/deep-job-query-planner.utility';
 import { sitePlatformsOf } from '../utilities/deep-job-sites.utility';
 import { checkpointAfterSearch } from '../utilities/deep-job-search-checkpoint.utility';
+import { DeepJobAcademicManager } from './deep-job-academic.manager';
 import { DeepJobPagesManager } from './deep-job-pages.manager';
 import { DeepJobSearchManager } from './deep-job-search.manager';
 import type { ResearchJob } from '../../../generated/prisma';
@@ -50,6 +53,7 @@ export class DeepJobSliceManager {
     private readonly searches: DeepJobSearchManager,
     private readonly pages: DeepJobPagesManager,
     private readonly spend: ResearchSpendService,
+    private readonly academic: DeepJobAcademicManager,
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
@@ -121,7 +125,14 @@ export class DeepJobSliceManager {
       titles: briefs,
       sites: sitePlatformsOf(platforms),
     });
-    const { state, taken } = takeQueries(refilled, room);
+    // Once per job, in place of one web search, when the cap leaves room for both.
+    const due =
+      !refilled.academicAsked &&
+      room > 1 &&
+      academicRoundIsAffordable(job, context.prices, room - 1);
+    const academic = due ? academicPlatformsOf(platforms) : [];
+    const rounds = academic.length > 0 ? 1 : 0;
+    const { state, taken } = takeQueries(refilled, room - rounds);
     if (taken.length === 0) {
       const reason = DeepJobStopReason.NO_NEW_QUERIES;
       return { result: { step: DeepJobStep.STOP, job, reason } };
@@ -130,8 +141,8 @@ export class DeepJobSliceManager {
       jobId: job.id,
       leaseToken: context.leaseToken,
       leaseUntil: leaseUntilFor(context.settings.searchIntervalMs),
-      planState: state,
-      add: { queriesUsed: taken.length, slices: 1 },
+      planState: { ...state, academicAsked: state.academicAsked || rounds > 0 },
+      add: { queriesUsed: taken.length + rounds, slices: 1 },
     });
     return charged === null
       ? { result: { step: DeepJobStep.LOST } }
@@ -140,6 +151,7 @@ export class DeepJobSliceManager {
           context: { ...context, job: charged },
           taken,
           knownKeys: new Set(briefs.map((brief) => brief.canonicalKey)),
+          academic,
         };
   }
 
@@ -149,15 +161,19 @@ export class DeepJobSliceManager {
   ): Promise<{ job: ResearchJob; stop: DeepJobStopReason | null; rateLimited: boolean } | null> {
     const { context } = stage;
     const scope: SpendScope = { userId: context.job.userId, tally: [], closed: false };
-    const phase = await this.spend.runInScope(scope, () =>
-      this.searches.run(context, stage.taken, stage.knownKeys),
+    const [phase, found] = await this.spend.runInScope(scope, () =>
+      Promise.all([
+        this.searches.run(context, stage.taken, stage.knownKeys),
+        this.academic.run(context.job, stage.academic),
+      ]),
     );
     scope.closed = true;
     if (phase.lost) {
       return null;
     }
+    const totals = totalsOf(scope.tally, context.prices);
     const job = await this.jobs.checkpoint(
-      checkpointAfterSearch(context, phase, totalsOf(scope.tally, context.prices)),
+      checkpointAfterSearch(context, withAcademicHits(phase, found), totals),
     );
     return job === null ? null : { job, stop: phase.stop, rateLimited: phase.rateLimited };
   }

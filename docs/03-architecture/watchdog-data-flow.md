@@ -169,7 +169,8 @@ A job runs at start and then daily. For records older than 90 days (`WATCHDOG_RE
 
 `detectedAt` is stored as text on events and as a date elsewhere; the retention query matches both.
 
-The default archive path is on the same host. It is an offsite copy only if someone syncs that folder elsewhere.
+The default archive path is on the same host. It is an offsite copy only if someone syncs that folder elsewhere; on
+production that is the nightly [backup](../11-runbooks/runbook-backups.md), once installed.
 
 ## What the watchdog cannot see
 

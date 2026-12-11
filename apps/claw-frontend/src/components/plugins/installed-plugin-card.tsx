@@ -7,10 +7,12 @@ import { Switch } from '@/components/ui/switch';
 import { PLUGIN_STATE_LABEL_KEYS } from '@/constants/plugin-installs.constants';
 import { ROUTES } from '@/constants/routes.constants';
 import { PluginAuthKind } from '@/enums/plugin-auth-kind.enum';
+import { PluginOAuthTargetKind } from '@/enums/plugin-oauth-target-kind.enum';
 import type { InstalledPluginCardProps } from '@/types/plugin-installs.types';
-import { isEnabled, isUnavailable } from '@/utilities/plugin-installs.utility';
+import { isEnabled, isUnavailable, needsInstallSignIn } from '@/utilities/plugin-installs.utility';
 
 import { PluginIcon } from './plugin-icon';
+import { PluginOAuthSignInButton } from './plugin-oauth-sign-in-button';
 
 /** One install: state, the enable switch, and the buttons for settings and uninstall. */
 export function InstalledPluginCard({
@@ -23,6 +25,7 @@ export function InstalledPluginCard({
 }: InstalledPluginCardProps): React.ReactElement {
   const unavailable = isUnavailable(install);
   const needsKey = install.authKind === PluginAuthKind.ApiKey;
+  const usesOAuth = install.authKind === PluginAuthKind.OAuth2Pkce;
   return (
     <Card className="h-full">
       <CardContent className="flex h-full flex-col gap-3 p-4">
@@ -61,6 +64,15 @@ export function InstalledPluginCard({
                 : t('pluginsInstall.credential.notSet')}
             </Badge>
           ) : null}
+          {usesOAuth ? (
+            <Badge variant={install.credential.hasCredential ? 'success' : 'warning'}>
+              {t(
+                install.credential.hasCredential
+                  ? 'pluginsOAuth.signedIn'
+                  : 'pluginsOAuth.notSignedIn',
+              )}
+            </Badge>
+          ) : null}
           {install.latestVersion !== null && install.latestVersion !== install.version ? (
             <Badge variant="info">
               {t('pluginsInstall.installed.updateAvailable', { value: install.latestVersion })}
@@ -74,7 +86,14 @@ export function InstalledPluginCard({
           </p>
         ) : null}
 
-        <div className="mt-auto flex flex-wrap gap-2">
+        <div className="mt-auto flex flex-wrap items-start gap-2">
+          {needsInstallSignIn(install) ? (
+            <PluginOAuthSignInButton
+              target={{ kind: PluginOAuthTargetKind.Install, id: install.id }}
+              name={install.name}
+              t={t}
+            />
+          ) : null}
           <Button type="button" variant="outline" size="sm" onClick={() => onSettings(install)}>
             {t('pluginsInstall.installed.settings')}
           </Button>

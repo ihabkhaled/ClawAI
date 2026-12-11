@@ -36,6 +36,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     searchEmpty: 'Nessun lavoro corrisponde alla ricerca',
     searchEmptyDescription: 'Prova un altro titolo, un’altra piattaforma o un altro stato.',
     pageNumber: 'Pagina {page}',
+    refunded: '{amount} restituiti al tuo credito',
+    refundPending: 'Rimborso in arrivo',
   },
   gate: {
     featureOff:
@@ -330,6 +332,11 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     PORTRAIT: 'Verticale 9:16',
     LANDSCAPE: 'Orizzontale 16:9',
     BOTH: 'Entrambi i formati',
+    SQUARE: 'Quadrato 1:1',
+  },
+  framings: {
+    FILL: 'Riempi il riquadro seguendo l’azione',
+    FIT: 'Mostra tutta l’immagine',
   },
   visibility: { PRIVATE: 'Privato', UNLISTED: 'Non in elenco', PUBLIC: 'Pubblico' },
   stages: {
@@ -439,6 +446,10 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     walletCovered: 'ClawAI paga questo video. Dal tuo credito non viene prelevato nulla.',
     walletNothing: 'Non è stato prelevato nulla dal tuo credito.',
     walletUnknown: 'Al momento non è possibile leggere l’addebito.',
+    walletRefunded:
+      'Questo lavoro non ha prodotto clip, quindi {amount} sono tornati sul tuo credito.',
+    walletRefundPending:
+      'Questo lavoro non ha prodotto clip. L’importo prelevato ti sta per essere restituito.',
     approvedCap: 'Massimo che hai approvato: {cap}',
   },
   clips: {
@@ -491,6 +502,28 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     framesDisputed: 'Il controllo dei fotogrammi non concorda',
     framesUnchecked: 'Immagini non controllate dai tuoi modelli',
     proposedBy: 'Proposta da {count} giudici su {total}',
+  },
+  recut: {
+    open: 'Taglia o cambia formato',
+    title: 'Rifai il taglio di questa clip',
+    description:
+      'Scegli un nuovo inizio, una nuova fine e il formato. È gratis. La nuova versione sostituisce quella dello stesso formato.',
+    start: 'Inizio',
+    end: 'Fine',
+    timeHint: 'Tempi del video di origine, per esempio 1:23 o 1:02:03.5.',
+    shape: 'Formato',
+    framing: 'Inquadratura',
+    captions: 'Imprimi i sottotitoli nel video',
+    captionsHint: 'I sottotitoli tradotti non coprono le parti assenti dal primo taglio.',
+    submit: 'Crea il nuovo taglio',
+    running: 'Sto creando il nuovo taglio…',
+    failed: 'Non è stato possibile creare il nuovo taglio. {reason}',
+    error: 'Non è stato possibile richiedere il nuovo taglio.',
+    timeInvalid: 'Scrivi entrambi i tempi come 1:23 o 83.',
+    tooShort: 'Una clip deve durare almeno {seconds} secondi.',
+    tooLong: 'Una clip può durare al massimo {seconds} secondi.',
+    pastEnd: 'Il video di origine finisce a {time}.',
+    noOverlap: 'Il nuovo taglio deve includere parte della clip originale.',
   },
   publication: {
     upload: 'Carica su YouTube',
@@ -729,6 +762,9 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     clipNotReady: 'Questa clip non è ancora pronta.',
     clipChanged: 'La clip è cambiata nel frattempo. È stata ricaricata; modificala di nuovo.',
     clipTextInvalid: 'Titolo, descrizione o tag non validi.',
+    clipRangeInvalid: 'Questi tempi di inizio e fine non si possono usare.',
+    clipEditRunning: 'Un taglio è ancora in preparazione. Attendi che finisca e riprova.',
+    clipEditLimit: 'Questa clip ha raggiunto il limite di nuovi tagli.',
     mediaLinkExpired: 'Il link del file è scaduto. Riprova.',
     rightsRequired: 'Conferma i tuoi diritti sul video prima di caricare.',
     youtubeUnavailable: 'Il caricamento su YouTube non è disponibile ora.',

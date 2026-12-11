@@ -4,4 +4,6 @@ export enum HighlightRenderLayout {
   PASSTHROUGH = 'PASSTHROUGH',
   /** The whole picture over a blurred, cropped copy of itself. Nothing of the source is lost. */
   FIT_BLUR = 'FIT_BLUR',
+  /** The picture fills the frame: scaled up and cut around where the action is. */
+  CROP = 'CROP',
 }

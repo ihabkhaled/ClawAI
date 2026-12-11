@@ -198,25 +198,44 @@ chunk and a restart waiting for a new worker bill nothing; no second before `wor
 `last_commit_at` was used, which moves on every lease renewal, so an `ACTIVE` run doing nothing was billed. Watched
 history (coverage) is unchanged. One-click summaries already bill processed video only.
 
-**Owed charges.** `live_owed_charges` holds every fixed-price charge that was delivered and not confirmed collected
-(Live blocks and Highlight fixed units). It is written in the same transaction as the ledger row and closed when auth
-confirms. `LiveOwedCollectorService` (roles `api`, `all`, every 60 s) retries open rows after 1, 2, 5, 15, 30 minutes,
-then hourly, for as long as it takes. A row is also written when the meter fails three times in a row (every pending
-second, never past the spending cap), when a session closes while the meter is down, and when it closes while the plan
-is unknown (priced later: free seconds of that month first, paid only if the viewer had approved paying).
+**Owed charges.** `live_owed_charges` holds every charge that was delivered and not confirmed collected: Live blocks,
+Highlight fixed units and Enhance answers. It is written in the same transaction as the record of what was delivered and
+closed when auth confirms. `LiveOwedCollectorService` (roles `api`, `all`, every 60 s) retries open rows after 1, 2, 5,
+15, 30 minutes, then hourly, until collected or forgiven. A row is also written when the meter fails three times in a row
+(every pending second, never past the spending cap), when a session closes while the meter is down, and when it closes
+while the plan is unknown (priced later: free seconds of that month first, paid only if the viewer had approved paying).
+
+**Forgiven after 30 days (owner decision 2026-12-11).** A charge still uncollected 30 days after its row was written is
+forgiven and never collected, also when the outage ends or the user tops up. The row is kept with outcome `FORGIVEN` and
+`settled_at` as the audit record. The log line carries a count only (`forgave uncollected charges olderThanDays=30
+count=N`): no user, session, key or amount. No attempt starts on a row 30 days old; it is marked forgiven an hour later,
+so an attempt already running cannot take money for a forgiven row, and a row that ends mid-attempt has its new hold
+released. Constants: `LIVE_OWED_FORGIVE_AFTER_DAYS`, `LIVE_OWED_FORGIVE_MARGIN_MS`.
 
 It never charges twice: it finalizes the stored hold again (auth settles a hold once); if auth says it is not open, it
 reads `internal/credit/job-debits` for that request id; a debit closes the row; only after two readings of "nothing
 debited" 10 minutes apart does it take a new hold. An unreadable answer changes nothing.
 
-Outcomes: `COLLECTED`, `WAIVED` (user not metered, or account deleted), `NOTHING_DUE`. A user without enough credit
-stays owed and is asked again every 6 hours. Open charges:
+**Enhance (2026-12-11).** chat-service takes and settles the hold; its answer states a cost only for a settled
+pay-as-you-go call. An answer without one is stored with an owed row holding the provider, model and token counts. Before
+it takes anything the collector reads the wallet record: a debit closes the row (a subscriber's normal call ends this
+way, about 12 minutes later); after two readings of "nothing debited" it reserves under the same request id (auth hands
+back chat's hold while it is open) and finalizes with the tokens. Cached input tokens are billed at the full input rate
+there, because chat's answer does not split them out.
+
+Outcomes: `COLLECTED`, `WAIVED` (user not metered, or account deleted), `NOTHING_DUE`, `FORGIVEN`. A user without enough
+credit stays owed and is asked again every 6 hours. Open charges:
 `SELECT charge_key, user_id, attempts, next_attempt_at FROM live_owed_charges WHERE settled_at IS NULL;`
 
-Not covered: token-priced calls (Highlight picked models and Enhance), whose holds chat-service settles. Usage lost
-before this release is not billed retroactively.
+**Highlight picked models (2026-12-11, ADR-280).** A usable reply whose hold chat left open is written as an owed row
+(`chargeKey` = the chat request id) together with the call record, and ended when the charge is confirmed. If it is
+never confirmed, the collector takes it once, starting 20 minutes later. A job that is refunded cancels its owed rows
+first. Cached input is billed at the full rate there, and it does not count toward daily tokens.
 
-Migration `20261210000000_live_work_marks` is additive and runs before the new live-service. No auth-service change.
+Usage lost before these releases is not billed retroactively.
+
+Migrations `20261210000000_live_work_marks` and `20261211020000_live_owed_forgiveness_and_tokens` are additive and run
+before the new live-service. No auth-service or chat-service change.
 
 ## Enhance billing (2026-11-29)
 
@@ -225,7 +244,8 @@ Enhance is a per-token model call on the user's own wallet: chat `internal/chat/
 offered, token quota), so a model outside the plan is refused with `MODEL_NOT_ALLOWED_FOR_PLAN`
 before any money is held. Before this it billed as `LIVE_INTELLIGENCE`, a fixed-price surface,
 and every request was refused (`PAYG_PRICING_UNAVAILABLE`), administrators included.
-LIVE_ENHANCE is not on the free credit allowance.
+LIVE_ENHANCE is not on the free credit allowance. A charge chat could not confirm is collected later
+("Waiting is free, and delivered usage is always collected").
 
 ## Researched context and the full export (2026-11-29)
 
@@ -574,9 +594,30 @@ and nothing is charged). Migration `20261201200000_highlight_unusable_reply_mone
 | `chat charged before live could judge the reply` (ERROR)  | chat-service is older than live. Deploy chat                                                      |
 
 **Operating it.** `finalize not confirmed reservationId=…` (ERROR) means a unit is in the ledger but auth did not confirm
-the charge. It stays in `live_owed_charges` and the collector takes the money once, also after auth reclaimed the hold.
-Never re-charge by hand under the same key. `recovered an abandoned spend reservation` (WARN) is normal after a worker crash or deploy. Refunds
-in v1 are an admin credit grant; there is no automatic refund.
+the charge. It stays in `live_owed_charges` and the collector takes the money once, also after auth reclaimed the hold;
+after 30 days it is forgiven. Never re-charge by hand under the same key. `recovered an abandoned spend reservation` (WARN) is normal after a worker crash or deploy. A job
+that delivered no clip is refunded automatically ("Refunds of jobs with no clips"); anything else is an admin credit grant.
+
+#### Refunds of jobs with no clips ([ADR-280](../13-adr/adr-280-a-highlight-clip-can-be-cut-again-and-a-job-with-no-clips-is-refunded.md), 2026-12-11)
+
+A job that turns `FAILED` without one rendered video (it failed, or the judges rejected everything) is refunded in
+full. The database books it in `highlight_job_refunds` in the same transaction; the API role pays it back through auth
+`POST /api/v1/internal/credit/job-refund` every minute until it succeeds, with backoff up to an hour, and checks once
+more after 20 minutes for a late charge. Auth returns each hold once. The job view carries `refund: { status,
+amountMicroUsd }`. Open refunds: `SELECT job_id, attempts, next_attempt_at FROM highlight_job_refunds WHERE
+completed_at IS NULL;` `refund holds are unreadable` (ERROR) needs a person. Deploy auth-service before or with
+live-service. Migration `20261211100000_highlight_clip_edits_and_refunds` is additive; nothing is backfilled.
+
+#### Cutting a clip again (ADR-280)
+
+`POST /api/v1/highlights/clips/:id/edits` with `{ startMs, endMs, aspect: PORTRAIT|SQUARE|LANDSCAPE, framing:
+FILL|FIT, captions }`. Free. Refused with `HIGHLIGHT_CLIP_RANGE_INVALID` (400; the range must overlap the clip and lie
+inside the video), `HIGHLIGHT_CLIP_EDIT_RUNNING` (one per clip, three per user), `HIGHLIGHT_CLIP_EDIT_LIMIT` (ten per
+clip) or `HIGHLIGHT_SOURCE_EXPIRED`. The clip view carries `latestEdit`, `editableUntil` and `sourceDurationMs`.
+Rows live in `highlight_clip_edits`; the worker renders them.
+
+Downloads resume: the media route honours `Range` and `If-Range`, sends `ETag` and `Last-Modified`, and a download link
+lasts 60 minutes.
 
 #### A pick that cannot answer is replaced ([ADR-255](../13-adr/adr-255-a-failed-judge-is-replaced-not-failed.md), 2026-12-02)
 

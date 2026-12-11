@@ -6,11 +6,13 @@ import {
 import { PluginRiskLevel } from '@/enums/plugin-risk-level.enum';
 import { PluginServerAuthKind } from '@/enums/plugin-server-auth-kind.enum';
 import { PluginServerCapState } from '@/enums/plugin-server-cap-state.enum';
+import { PluginServerDialogStep } from '@/enums/plugin-server-dialog-step.enum';
 import { PluginServerStatus } from '@/enums/plugin-server-status.enum';
 import { ApiClientError } from '@/services/shared/api-client';
 import type {
   CreatePluginServerRequest,
   PluginServerCap,
+  PluginServerDiscovery,
   PluginServerFormValues,
   PluginServerLimit,
   PluginServerList,
@@ -19,6 +21,7 @@ import type {
 } from '@/types/plugin-servers.types';
 
 import { pluginErrorKey } from './plugin-installs.utility';
+import { parseOAuthScopes } from './plugin-oauth.utility';
 
 type Dict = Record<string, unknown>;
 
@@ -71,16 +74,20 @@ export function toServerView(raw: unknown): PluginServerView | undefined {
     return undefined;
   }
   const tools = toTools(raw.tools ?? raw.discoveredTools);
-  const count = firstOf(raw, ['toolCount', 'toolsCount']);
+  // The card says "N tools on"; `toolCount` also counts the ones switched off.
+  const count = firstOf(raw, ['enabledToolCount', 'toolCount', 'toolsCount']);
   return {
     id: text(raw.id),
     name: text(raw.name),
     url: text(raw.url),
+    authKind: text(raw.authKind),
     status: text(raw.status),
-    enabled: raw.enabled !== false,
+    // plugin-service says "switched off" with the status, not with a flag.
+    enabled: raw.enabled !== false && raw.status !== PluginServerStatus.Disabled,
     hasCredential: firstOf(raw, ['hasCredential', 'credentialSet']) === true,
     tools,
     toolCount: typeof count === 'number' ? count : tools.filter((tool) => tool.enabled).length,
+    toolsHash: text(raw.toolsHash) || null,
   };
 }
 
@@ -108,12 +115,20 @@ export function toServerList(raw: unknown): PluginServerList {
   return { servers, limit: isDict(raw) ? toLimit(raw) : undefined };
 }
 
-/** POST /plugins/servers/:id/discover: a tool array, `{tools}`, or the server itself. */
+/** A tool list from an answer: a tool array, `{tools}`, or the server itself. */
 export function toDiscoveredTools(raw: unknown): PluginServerTool[] {
   if (Array.isArray(raw)) {
     return toTools(raw);
   }
   return isDict(raw) ? toTools(firstOf(raw, ['tools', 'discoveredTools'])) : [];
+}
+
+/** POST /plugins/servers/:id/refresh answers `{ server }`: its tools, status and list fingerprint. */
+export function toDiscovery(raw: unknown): PluginServerDiscovery {
+  const server = isDict(raw) ? toServerView(raw.server) : undefined;
+  return server === undefined
+    ? { tools: toDiscoveredTools(raw), status: '', toolsHash: null }
+    : { tools: server.tools, status: server.status, toolsHash: server.toolsHash };
 }
 
 /** "2 of 5", unlimited, disabled or unknown, and whether one more can be added. */
@@ -158,15 +173,53 @@ export function knownServerStatus(status: string): PluginServerStatus | undefine
   return Object.values(PluginServerStatus).find((value) => value === status);
 }
 
-/** The create call for the form: a key is sent only when one was typed, under the header the user named. */
+/** True for an OAuth server nobody has signed in to yet: it has no tools until someone does. */
+export function needsServerSignIn(server: PluginServerView): boolean {
+  return server.authKind === PluginServerAuthKind.OAuth2Pkce && !server.hasCredential;
+}
+
+/** Where the Add dialog is: the form, then sign-in for an OAuth server, otherwise its tools. */
+export function addServerStep(created: PluginServerView | undefined): PluginServerDialogStep {
+  if (created === undefined) {
+    return PluginServerDialogStep.Form;
+  }
+  return needsServerSignIn(created) ? PluginServerDialogStep.SignIn : PluginServerDialogStep.Tools;
+}
+
+/** Whether the form holds enough to send. The risk consent is asked here and is not sent. */
+export function isServerFormComplete(values: PluginServerFormValues): boolean {
+  const basics = values.name.trim() !== '' && isHttpsUrl(values.url) && values.acknowledged;
+  if (!values.signInWithOAuth) {
+    return basics;
+  }
+  return (
+    basics &&
+    isHttpsUrl(values.authorizeUrl) &&
+    isHttpsUrl(values.tokenUrl) &&
+    values.clientId.trim() !== ''
+  );
+}
+
+/**
+ * The create call for the form: the OAuth client when the user signs in, otherwise a key only
+ * when one was typed, under the header the user named. The server refuses unknown fields.
+ */
 export function buildCreateServerRequest(
   values: PluginServerFormValues,
 ): CreatePluginServerRequest {
-  const base = {
-    name: values.name.trim(),
-    url: values.url.trim(),
-    acknowledgedRisk: true,
-  } as const;
+  const base = { name: values.name.trim(), url: values.url.trim() };
+  if (values.signInWithOAuth) {
+    return {
+      ...base,
+      authKind: PluginServerAuthKind.OAuth2Pkce,
+      oauth: {
+        authorizeUrl: values.authorizeUrl.trim(),
+        tokenUrl: values.tokenUrl.trim(),
+        clientId: values.clientId.trim(),
+        scopes: parseOAuthScopes(values.scopes),
+      },
+    };
+  }
   if (values.headerValue.trim() === '') {
     return { ...base, authKind: PluginServerAuthKind.None };
   }

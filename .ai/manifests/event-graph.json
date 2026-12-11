@@ -1240,6 +1240,56 @@
     },
     {
       "consumers": [
+        "claw-audit-service"
+      ],
+      "key": "PLUGIN_INSTALLED",
+      "pattern": "plugin.installed",
+      "producers": [
+        "claw-plugin-service"
+      ]
+    },
+    {
+      "consumers": [
+        "claw-audit-service"
+      ],
+      "key": "PLUGIN_INVOKED",
+      "pattern": "plugin.invoked",
+      "producers": [
+        "claw-plugin-service"
+      ]
+    },
+    {
+      "consumers": [
+        "claw-audit-service"
+      ],
+      "key": "PLUGIN_SERVER_NEEDS_REVIEW",
+      "pattern": "plugin.server.needs_review",
+      "producers": [
+        "claw-plugin-service"
+      ]
+    },
+    {
+      "consumers": [
+        "claw-audit-service"
+      ],
+      "key": "PLUGIN_SERVER_REGISTERED",
+      "pattern": "plugin.server.registered",
+      "producers": [
+        "claw-plugin-service"
+      ]
+    },
+    {
+      "consumers": [
+        "claw-audit-service"
+      ],
+      "key": "PLUGIN_UNINSTALLED",
+      "pattern": "plugin.uninstalled",
+      "producers": [
+        "claw-plugin-service"
+      ]
+    },
+    {
+      "consumers": [
         "claw-chat-service"
       ],
       "key": "ROUTER_TRACE_EMITTED",
@@ -1452,6 +1502,7 @@
       "producers": [
         "claw-live-service",
         "claw-plugin-service",
+        "claw-research-service",
         "claw-threads-service"
       ]
     },

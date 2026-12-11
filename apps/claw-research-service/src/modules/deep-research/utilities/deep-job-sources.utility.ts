@@ -8,7 +8,7 @@ import {
   DEEP_JOB_SNIPPET_MAX_CHARS,
 } from '../constants/deep-research.constants';
 import type { FetchResult } from '../../fetch/types/fetch.types';
-import type { SearchResult } from '../../search/types/search.types';
+import type { PlatformTaggedResult } from '../../platforms/types/platform.types';
 import type { DeepJobHit, DeepJobReadPage, DeepJobSourceBrief } from '../types/deep-research.types';
 
 const WEB_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
@@ -21,7 +21,7 @@ export function isWebUrl(raw: string): boolean {
 /** One query's answer as job hits, scored by reciprocal rank (`weight` for the topic itself). */
 export function hitsOfQuery(
   query: string,
-  results: readonly SearchResult[],
+  results: readonly PlatformTaggedResult[],
   weight: number,
 ): DeepJobHit[] {
   return results

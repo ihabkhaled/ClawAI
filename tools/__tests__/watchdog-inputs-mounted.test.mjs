@@ -44,6 +44,7 @@ for (const file of ['dev', 'prod']) {
     assert.match(text, /no-new-privileges:true/u);
     for (const m of mounts) {
       if (m.target === '/var/lib/watchdog/archive') continue; // its own named volume
+      if (m.target === '/block-outbox') continue; // the block requests (ADR-282), checked below
       assert.equal(m.mode, 'ro', `${file}: ${m.source} -> ${m.target} must be read-only`);
     }
   });
@@ -106,6 +107,17 @@ test('prod: the sign-in log is read from the host collector copy, which a rotati
     ),
     'the collector directory is mounted read-only',
   );
+});
+
+// ADR-282: the only host directory the container may write holds the list of addresses to block. The
+// root blocker treats it as hostile input; the container gets no socket, capability or firewall access.
+test('prod: the only writable host directory is the block outbox', () => {
+  const { mounts } = block('prod');
+  const writable = mounts.filter((m) => m.mode !== 'ro').map((m) => `${m.source}:${m.target}`);
+  assert.deepEqual(writable, [
+    'watchdog-archive-data:/var/lib/watchdog/archive',
+    '/var/lib/claw-watchdog-blocks:/block-outbox',
+  ]);
 });
 
 // rules/75 item 4: other files under /var/log can hold secrets.

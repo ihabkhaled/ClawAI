@@ -14,7 +14,8 @@ git-ignored `.clawai-lab/`.
   - `chat_thread_search:10m rate=180r/m` — in-thread search
     (`GET /api/v1/chat-messages/thread/:id/search`).
   - `research_deep_jobs:10m rate=10r/m` — the AI-backed deep-research job queue
-    (`POST /api/v1/research/deep/jobs`).
+    (`POST /api/v1/research/deep/jobs`). Keyed through a `map` on the method, so only the POST counts:
+    the page polls the same URL with GET every 4 s and was getting 429.
 - **`infra/nginx/locations.conf` and the distributed template** each gained three new `location`
   blocks (`location = /api/v1/chat-messages`, `location ~ ^/api/v1/chat-messages/thread/[^/]+/search$`,
   `location = /api/v1/research/deep/jobs`) applying the matching zone, and repeating

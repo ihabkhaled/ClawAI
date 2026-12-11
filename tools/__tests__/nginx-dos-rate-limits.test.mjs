@@ -31,10 +31,12 @@ function blocks(text) {
 const NEW_ZONES = [
   { name: 'chat_send', rate: '90r/m' },
   { name: 'chat_thread_search', rate: '180r/m' },
-  { name: 'research_deep_jobs', rate: '10r/m' },
+  { name: 'research_deep_jobs', rate: '10r/m', key: 'research_deep_start_key' },
 ];
 
-test('each new zone is declared, keyed unconditionally on $binary_remote_addr, in both edge configs', () => {
+const keyOf = (zone) => zone.key ?? 'binary_remote_addr';
+
+test('each new zone is declared with its own key in both edge configs', () => {
   for (const [name, text] of [
     ['nginx.conf', NGINX_CONF],
     ['the distributed template', TEMPLATE],
@@ -43,27 +45,22 @@ test('each new zone is declared, keyed unconditionally on $binary_remote_addr, i
       assert.match(
         text,
         new RegExp(
-          String.raw`limit_req_zone \$binary_remote_addr zone=${zone.name}:10m rate=${zone.rate};`,
+          String.raw`limit_req_zone \$${keyOf(zone)} zone=${zone.name}:10m rate=${zone.rate};`,
           'u',
         ),
-        `${name}: zone ${zone.name} missing or not keyed on $binary_remote_addr`,
+        `${name}: zone ${zone.name} missing or keyed on something else`,
       );
     }
   }
 });
 
-test('the new zones never share a key with the private-address-exempting claw_general map', () => {
-  // claw_general's key comes from $claw_general_key / $claw_addr_key, which is blanked for a
-  // private source address (nginx.conf:150-154). Each new zone's limit_req_zone line must use the
-  // raw $binary_remote_addr variable directly, not one of those derived keys.
+test('deep research counts only job starts, by raw address, so polling is never throttled', () => {
+  // No private-address exemption either: the key is $binary_remote_addr for every POST.
   for (const text of [NGINX_CONF, TEMPLATE]) {
-    for (const zone of NEW_ZONES) {
-      const line = text
-        .split('\n')
-        .find((candidate) => candidate.includes(`zone=${zone.name}:10m`));
-      assert.ok(line, `zone ${zone.name} line not found`);
-      assert.match(line, /limit_req_zone\s+\$binary_remote_addr\s+zone=/u);
-    }
+    assert.match(
+      text,
+      /map \$request_method \$research_deep_start_key \{\s+default "";\s+POST\s+\$binary_remote_addr;\s+\}/u,
+    );
   }
 });
 

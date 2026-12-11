@@ -578,9 +578,9 @@ live-crawl-progress amendment.
 
 A completed `SITE_CRAWL` run's pages are already fully in the initial
 prompt — real crawls have overflowed the context window this way, per
-ADR-095. `ChatMessagesService.extractCrawlRetrieval` reads the same
+ADR-095. `extractCrawlRetrieval` (`utilities/research-record.utility.ts`) reads the same
 `metadata.research.bundle.items` field `synthesizeTranscriptFromBundle`
-already uses for the FE transcript, and — only when the triggering
+(`utilities/research-transcript-metadata.utility.ts`) uses for the FE transcript, and — only when the triggering
 message's research `mode` was literally `'SITE_CRAWL'` — passes a
 `CrawlRetrievalContext` (`modules/chat-messages/types/crawl-retrieval.types.ts`)
 as `execute()`'s new fourth parameter.
@@ -1045,6 +1045,11 @@ chats were capped at 512 and thinking models returned nothing). Explicit thread
 caps, tool-loop / Runtime V2 caps and file generation are unchanged. The final
 `max_tokens` is the minimum of: thread / fast-path cap, `applyQuotaCeiling`, the
 hosted default, the key-credit cap below, and the PAYG hold.
+
+**A window that ran out after admission.** Sends made at the same moment can all
+pass the entry gate. When `applyQuotaCeiling` then finds no useful room left, the
+turn is refused with the window's quota code (`QUOTA_DAILY_EXCEEDED`, 429) before
+any provider is called. It never sends `max_tokens: 0` (fixed 2026-12-11).
 
 **Key-credit pre-flight.** For presets with `creditHeadroom` (OpenRouter),
 `applyProviderCreditCap` asks connector-service for the key's remaining credit
@@ -1951,9 +1956,8 @@ decides what a platform link is, so chat has no host list.
 - **A redelivered `message.routed` does not run again.** A restart between storing the answer and the broker ack
   redelivers the event, which used to call the model and charge a second time. `handleChatTurn` now skips it when an
   assistant row for that user message exists from the event's own `timestamp` on (`hasAnswerSince`). A regenerate or
-  edit publishes a later timestamp, so it still runs. If the check itself fails, the turn is answered. Not covered: a
-  restart before anything is stored re-runs the whole turn, and background lab runs (Pipeline, Escalation) are in
-  memory and end with the process.
+  edit publishes a later timestamp, so it still runs. If the check itself fails, the turn is answered. A restart before
+  anything is stored runs the turn again without billing it again (next section).
 - **A link that was not read says why.** Only login wall, captcha, rate limit, forbidden and script-only pages are
   reported as "the platform blocked it". Not found, unsupported, unavailable and a refused scan each narrate their own
   code (`PLATFORM_CONTENT_FAILURE_CODES`). When a video was described but its download failed, the model is told the
@@ -1963,3 +1967,26 @@ decides what a platform link is, so chat has no host list.
   ([ADR-121 addendum 5](../13-adr/adr-121-pluggable-fetch-strategy-layer.md)).
 - **Older chats do not set the answer language.** The linked-content language note (rules/41 item 19) also fires when
   cross-thread excerpts are in the prompt, on every surface that goes through `ContextAssemblyManager`.
+
+## A restart never bills twice and never leaves a run silent (2026-12-11, ADR-286)
+
+**Chat turns.** A restart before the answer is stored delivers `message.routed` again and the turn is answered again.
+Each billed effect is claimed in `chat_turn_charges` (key: message id plus event timestamp, and a slot such as
+`credit:1` or `usage:2`) just before it is made.
+
+| Effect                                        | On a later delivery                                                        |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| The n-th credit settlement (`finalizeCredit`) | If already made, the new hold is released                                  |
+| The n-th quota count (`recordUsage`)          | If already made, skipped                                                   |
+| Image, video, audio or file generation        | Not started again; the turn says it was interrupted or the tool is refused |
+| A call the first delivery never reached       | Billed as usual                                                            |
+
+If the claim cannot be written the call is billed as usual. Claims are pruned after 7 days.
+
+**Compare and the labs.** Each run has a row in `chat_background_runs`, refreshed every 15 s. A redeploy stores the
+interrupted reply at shutdown. After a kill, the first replica to sweep (on boot, then every 60 s, 20 runs at most)
+claims each row that is 2 minutes without a heartbeat and stores the same reply. The run is not resumed and not
+started again; the user sends it again.
+
+**Not covered.** The coding agent's runs (their own journal); allowances counted by another service (a web search run
+again is counted again); a duplicate `message.routed` published by routing-service with a new timestamp.

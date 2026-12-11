@@ -12,6 +12,8 @@ export const HIGHLIGHT_CHAT_SETTLE_PATH = '/api/v1/internal/chat/generate/settle
 export const HIGHLIGHT_CHAT_SETTLE_TIMEOUT_MS = 15_000;
 /** Waits before the second and third try of one settle. A repeated settle moves no money. */
 export const HIGHLIGHT_SETTLE_RETRY_DELAYS_MS: readonly number[] = [250, 1000];
+/** The collector first looks at an unconfirmed pick charge once auth has released its hold (15 minutes). */
+export const HIGHLIGHT_PICK_OWED_FIRST_ATTEMPT_MS = 20 * 60_000;
 /** Asks the caller of generate to settle: chat takes the hold and charges nothing by itself. */
 export const HIGHLIGHT_CHAT_CALLER_SETTLEMENT = 'CALLER';
 /** Above chat's own provider timeout, so a call chat will charge is not abandoned first. */

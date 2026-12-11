@@ -614,6 +614,13 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 - Metered calls run inside a `ResearchSpendService` scope so the job and the ledger row carry their cost.
 - The result is the shared `EvidenceBundle` on the job's `ResearchRun`; keep new warnings fixed text and numbers.
 
+## What a finished background job adds (ADR-281, 2026-12-11)
+
+- One metered academic round per job, topic text only, at most 5 academic APIs.
+- The report uses the `RESEARCH_VALIDATION` role model and shares its daily cap; cost is held before the call; a
+  citation that names no collected source is dropped; a failed report leaves the result as it was.
+- Ready and did-not-finish notices go through auth-service; a cancel sends none. Deploy auth-service first.
+
 ## The runs list sends cut snippets (2026-12-03)
 
 [Guide](../../docs/04-backend/service-guide-research.md#update-2026-12-03---the-runs-list-sends-cut-snippets).

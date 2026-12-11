@@ -1,4 +1,6 @@
 import {
+  HighlightRenditionAspect,
+  HighlightClipFraming,
   HighlightErrorCode,
   HighlightJobStatus,
   HighlightPublicationStatus,
@@ -11,6 +13,19 @@ export const HIGHLIGHT_TITLE_LIMIT_CHARS = 100;
 export const HIGHLIGHT_DESCRIPTION_LIMIT_BYTES = 5000;
 export const HIGHLIGHT_TAGS_LIMIT_CHARS = 500;
 export const HIGHLIGHT_URL_LIMIT_CHARS = 2048;
+
+/** The shapes and framings a new cut of a clip can have (ADR-280). */
+export const HIGHLIGHT_RECUT_ASPECTS: readonly HighlightRenditionAspect[] = [
+  HighlightRenditionAspect.PORTRAIT,
+  HighlightRenditionAspect.SQUARE,
+  HighlightRenditionAspect.LANDSCAPE,
+];
+export const HIGHLIGHT_RECUT_FRAMINGS: readonly HighlightClipFraming[] = [
+  HighlightClipFraming.FILL,
+  HighlightClipFraming.FIT,
+];
+/** One part of `h:mm:ss`. */
+export const HIGHLIGHT_TIME_PART_PATTERN = /^\d[\d.]{0,8}$/u;
 /** The server's bound on `settings.styleInstructions`. */
 export const HIGHLIGHT_STYLE_INSTRUCTIONS_MAX_CHARS = 500;
 /** `/highlights/new?retry=<jobId>` opens the wizard filled in from that job. */
@@ -38,6 +53,7 @@ export const HIGHLIGHT_API = {
   JOB_PUBLICATIONS: (id: string): string =>
     `/highlights/jobs/${encodeURIComponent(id)}/publications`,
   CLIP: (id: string): string => `/highlights/clips/${encodeURIComponent(id)}`,
+  CLIP_EDITS: (id: string): string => `/highlights/clips/${encodeURIComponent(id)}/edits`,
   CLIP_MEDIA_TOKENS: (id: string): string =>
     `/highlights/clips/${encodeURIComponent(id)}/media-tokens`,
   CLIP_PUBLICATIONS: (id: string): string =>
@@ -175,19 +191,26 @@ export const HIGHLIGHT_MODEL_KEY_PREFIX = 'models/';
 
 /** The strings of a job's wallet charge, by where they are written. */
 export const HIGHLIGHT_WALLET_KEYS: Readonly<
-  Record<HighlightWalletScope, Record<'charged' | 'covered' | 'nothing' | 'unknown', string>>
+  Record<
+    HighlightWalletScope,
+    Record<'charged' | 'covered' | 'nothing' | 'unknown' | 'refunded' | 'refundPending', string>
+  >
 > = {
   [HighlightWalletScope.LIST]: {
     charged: 'highlights.list.spent',
     covered: 'highlights.list.spentCovered',
     nothing: 'highlights.list.spentNothing',
     unknown: 'highlights.list.spentUnknown',
+    refunded: 'highlights.list.refunded',
+    refundPending: 'highlights.list.refundPending',
   },
   [HighlightWalletScope.JOB]: {
     charged: 'highlights.job.walletCharged',
     covered: 'highlights.job.walletCovered',
     nothing: 'highlights.job.walletNothing',
     unknown: 'highlights.job.walletUnknown',
+    refunded: 'highlights.job.walletRefunded',
+    refundPending: 'highlights.job.walletRefundPending',
   },
 };
 

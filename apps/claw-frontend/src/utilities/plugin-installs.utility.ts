@@ -181,3 +181,12 @@ export function formatPluginLimit(
   }
   return value === 0 ? disabledLabel : value.toLocaleString();
 }
+
+/** True for a usable OAuth install nobody has signed in to yet. */
+export function needsInstallSignIn(install: PluginInstallView): boolean {
+  return (
+    install.authKind === PluginAuthKind.OAuth2Pkce &&
+    !install.credential.hasCredential &&
+    !isUnavailable(install)
+  );
+}

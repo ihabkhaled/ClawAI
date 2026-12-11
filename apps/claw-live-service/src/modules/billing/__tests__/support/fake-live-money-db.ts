@@ -4,6 +4,7 @@ import type { PrismaService } from '../../../../infrastructure/database/prisma/p
 // a throw, and the unique ledger and charge keys raise P2002, as Postgres does.
 
 type Row = Record<string, unknown>;
+type Condition = { lte?: Date | number; gt?: Date | number; not?: unknown };
 
 class UniqueViolation extends Error {
   readonly code = 'P2002';
@@ -16,17 +17,14 @@ function matches(row: Row, where: Row): boolean {
       return actual instanceof Date && actual.getTime() === expected.getTime();
     }
     if (expected === null || typeof expected !== 'object') return actual === expected;
-    return matchesCondition(actual, expected as { lte?: Date | number; not?: unknown });
+    return matchesCondition(actual, expected as Condition);
   });
 }
 
-function matchesCondition(
-  actual: unknown,
-  condition: { lte?: Date | number; not?: unknown },
-): boolean {
-  return 'not' in condition
-    ? actual !== condition.not
-    : condition.lte !== undefined && (actual as Date | number) <= condition.lte;
+function matchesCondition(actual: unknown, condition: Condition): boolean {
+  if ('not' in condition) return actual !== condition.not;
+  if (condition.gt !== undefined) return (actual as Date | number) > condition.gt;
+  return condition.lte !== undefined && (actual as Date | number) <= condition.lte;
 }
 
 function apply(row: Row, data: Row): void {
@@ -47,6 +45,7 @@ export class FakeLiveMoneyDb {
   charges: Row[] = [];
   owed: Row[] = [];
   months: Row[] = [];
+  enhancements: Row[] = [];
 
   addSession(overrides: Row = {}): Row {
     const row: Row = {
@@ -71,13 +70,14 @@ export class FakeLiveMoneyDb {
     return {
       ...client,
       $transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> => {
-        const before = [this.sessions, this.charges, this.owed, this.months].map((rows) =>
-          rows.map((row) => ({ ...row })),
+        const before = [this.sessions, this.charges, this.owed, this.months, this.enhancements].map(
+          (rows) => rows.map((row) => ({ ...row })),
         );
         try {
           return await work(client);
         } catch (error: unknown) {
-          [this.sessions, this.charges, this.owed, this.months] = before as [
+          [this.sessions, this.charges, this.owed, this.months, this.enhancements] = before as [
+            Row[],
             Row[],
             Row[],
             Row[],
@@ -106,6 +106,17 @@ export class FakeLiveMoneyDb {
         updateMany: async ({ where, data }: { where: Row; data: Row }) =>
           update(this.sessions, where, data),
       },
+      liveEnhancement: {
+        findUnique: async ({ where }: { where: Row }) => find(this.enhancements, where),
+        create: async ({ data }: { data: Row }) => {
+          if (this.enhancements.some((row) => row['requestId'] === data['requestId'])) {
+            throw new UniqueViolation('requestId');
+          }
+          const row: Row = { id: `enh${String(this.enhancements.length + 1)}`, ...data };
+          this.enhancements.push(row);
+          return { ...row };
+        },
+      },
       liveUsageCharge: {
         findUnique: async ({ where }: { where: Row }) => find(this.charges, where),
         create: async ({ data }: { data: Row }) => {
@@ -125,6 +136,11 @@ export class FakeLiveMoneyDb {
             attempts: 0,
             reservationId: null,
             microUsd: null,
+            workflow: null,
+            provider: null,
+            model: null,
+            promptTokens: null,
+            completionTokens: null,
             releasedSeenAt: null,
             settledAt: null,
             outcome: null,

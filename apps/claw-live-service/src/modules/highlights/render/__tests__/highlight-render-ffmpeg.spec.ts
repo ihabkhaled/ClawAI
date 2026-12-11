@@ -8,6 +8,7 @@ import type { MediaToolPort } from '../../contracts/ports/highlight-media-tool.p
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import type { UnitDoneOutcome } from '../../contracts/types/highlight-stage.types';
 import { HIGHLIGHT_FFMPEG_INPUT_GUARD } from '../constants/highlight-ffmpeg.constants';
+import type { HighlightClaimedEdit } from '../types/highlight-clip-edit.types';
 import type { HighlightRenderedResult } from '../types/highlight-render.types';
 import { highlightAssDocument } from '../utilities/highlight-caption-ass.utility';
 import { highlightCaptionCues } from '../utilities/highlight-caption-timing.utility';
@@ -212,6 +213,71 @@ describe.skipIf(!ENABLED)('RENDER with the real ffmpeg', () => {
     process.stdout.write(`loudness after render: ${String(integrated)} LUFS\n`);
     expect(Math.abs(integrated - -14)).toBeLessThan(1.5);
   }, 180_000);
+
+  it.each([
+    ['SQUARE', 'FILL', true, 1080, 1080],
+    ['PORTRAIT', 'FILL', false, 1080, 1920],
+    ['PORTRAIT', 'FIT', true, 1080, 1920],
+  ])(
+    're-cuts a clip as %s %s (captions %s) from other times',
+    async (aspect, framing, captions, width, height) => {
+      // A flat wide picture whose only detail is on the right.
+      await tool('ffmpeg', [
+        ...['-hide_banner', '-loglevel', 'error', '-y'],
+        ...['-f', 'lavfi', '-i', 'color=c=0x606060:s=1920x1080:r=30:d=14'],
+        ...['-f', 'lavfi', '-i', 'testsrc2=s=420x700:r=30:d=14'],
+        ...['-f', 'lavfi', '-i', 'sine=frequency=440:duration=14'],
+        ...['-filter_complex', '[0][1]overlay=1420:190[v]', '-map', '[v]', '-map', '2:a'],
+        ...['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac'],
+        ...['-f', 'matroska', world.sourcePath],
+      ]);
+      world.transcript.rows.length = 0;
+      world.transcript.add({
+        jobId: 'job1',
+        startMs: 3000,
+        endMs: 9000,
+        text: 'مرحبا بكم في هذا المقطع، لقد فاز اللاعب بالجولة 3 من 5!',
+        language: 'ar',
+      });
+      const edit = {
+        id: 'edit1',
+        jobId: 'job1',
+        clipId: 'clip1',
+        userId: 'alice',
+        startMs: 3000,
+        endMs: 9000,
+        aspect,
+        framing,
+        captions,
+        renderVersion: 2,
+        generation: 1,
+        attempts: 1,
+      } as unknown as HighlightClaimedEdit;
+
+      await world.edits().run(edit, new AbortController().signal);
+
+      const [rendition] = world.renditions.rows;
+      expect(rendition).toMatchObject({ id: 'edit1', status: 'READY', width, height });
+      const stored = world.assets.rows.find((row) => row['kind'] === 'CLIP_VIDEO');
+      const video = join(world.root, String(stored?.['relativePath']));
+      const info = await probe(video);
+      expect(info.streams.find((stream) => stream.codec_type === 'video')).toMatchObject({
+        width,
+        height,
+      });
+      expect(Math.abs(Number(info.format.duration) - 6)).toBeLessThan(0.1);
+      const frame = join(world.root, 'frame.jpg');
+      await tool('ffmpeg', [
+        ...['-hide_banner', '-loglevel', 'error', '-y', '-ss', '2', '-i', video],
+        ...['-frames:v', '1', '-q:v', '3', frame],
+      ]);
+      await keep(frame, `recut-${aspect.toLowerCase()}-${framing.toLowerCase()}-frame.jpg`);
+      await keep(video, `recut-${aspect.toLowerCase()}-${framing.toLowerCase()}.mp4`);
+      expect(await world.workLeftovers()).toEqual([]);
+      expect(world.charges).toEqual([]);
+    },
+    180_000,
+  );
 
   it.each([
     [

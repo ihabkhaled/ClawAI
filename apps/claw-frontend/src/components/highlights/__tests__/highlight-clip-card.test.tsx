@@ -1,4 +1,7 @@
 import {
+  HighlightClipEditStatus,
+  HighlightClipFraming,
+  HighlightErrorCode,
   HighlightMediaDisposition,
   HighlightMediaKind,
   HighlightRenditionAspect,
@@ -18,7 +21,12 @@ import { startHighlightDownload } from '@/utilities/highlight-link.utility';
 
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t: englishT, locale: 'en' }) }));
 vi.mock('@/repositories/highlights/highlight.repository', () => ({
-  highlightRepository: { createMediaToken: vi.fn(), updateClip: vi.fn(), deleteClip: vi.fn() },
+  highlightRepository: {
+    createMediaToken: vi.fn(),
+    updateClip: vi.fn(),
+    deleteClip: vi.fn(),
+    recutClip: vi.fn(),
+  },
 }));
 vi.mock('@/utilities/highlight-link.utility', async (original) => ({
   ...(await original<typeof LinkUtility>()),
@@ -124,5 +132,94 @@ describe('HighlightClipCard', () => {
     expect(screen.getByText(/<img src=x/u)).toBeInTheDocument();
     expect(document.querySelector('img')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Download/u })).not.toBeInTheDocument();
+  });
+
+  it('asks for a new cut with the times, shape and captions chosen', async () => {
+    const user = userEvent.setup();
+    vi.mocked(highlightRepository.recutClip).mockResolvedValue(highlightClip());
+    mount({ clip: highlightClip({ editableUntil: '2099-01-01T00:00:00.000Z' }) });
+    await user.click(screen.getByRole('button', { name: 'Trim or reshape' }));
+    const start = screen.getByLabelText('Start');
+    await user.clear(start);
+    await user.type(start, '1:05');
+    await user.click(screen.getByRole('checkbox', { name: 'Burn captions into the video' }));
+    await user.click(screen.getByRole('button', { name: 'Make new cut' }));
+    await waitFor(() =>
+      expect(highlightRepository.recutClip).toHaveBeenCalledWith('clip-1', {
+        startMs: 65_000,
+        endMs: 95_000,
+        aspect: HighlightRenditionAspect.PORTRAIT,
+        framing: HighlightClipFraming.FILL,
+        captions: false,
+      }),
+    );
+  });
+
+  it('says what is wrong with the times and sends nothing', async () => {
+    const user = userEvent.setup();
+    mount({ clip: highlightClip({ editableUntil: '2099-01-01T00:00:00.000Z' }) });
+    await user.click(screen.getByRole('button', { name: 'Trim or reshape' }));
+    const end = screen.getByLabelText('End');
+    await user.clear(end);
+    await user.type(end, '1:02');
+    expect(screen.getByRole('alert')).toHaveTextContent('at least 3 seconds');
+    expect(screen.getByRole('button', { name: 'Make new cut' })).toBeDisabled();
+    expect(highlightRepository.recutClip).not.toHaveBeenCalled();
+  });
+
+  it('offers no new cut without a kept source or when new work is blocked', () => {
+    mount();
+    mount({
+      clip: highlightClip({ editableUntil: '2099-01-01T00:00:00.000Z' }),
+      allowNewWork: false,
+    });
+    expect(screen.queryByRole('button', { name: 'Trim or reshape' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [HighlightClipEditStatus.RENDERING, null, 'Making your new cut…', true],
+    [
+      HighlightClipEditStatus.FAILED,
+      HighlightErrorCode.HIGHLIGHT_CLIP_EDIT_LIMIT,
+      'The new cut could not be made. This clip has reached its limit of new cuts.',
+      false,
+    ],
+  ])('shows what happened to a %s cut', (status, errorCode, text, busy) => {
+    mount({
+      clip: highlightClip({
+        editableUntil: '2099-01-01T00:00:00.000Z',
+        latestEdit: {
+          id: 'edit-1',
+          startMs: 61_000,
+          endMs: 95_000,
+          aspect: HighlightRenditionAspect.SQUARE,
+          framing: HighlightClipFraming.FILL,
+          captions: true,
+          status,
+          errorCode,
+          createdAt: '2026-12-11T00:00:00.000Z',
+        },
+      }),
+    });
+    expect(screen.getByText(text)).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Trim or reshape' });
+    expect(button.hasAttribute('disabled')).toBe(busy);
+  });
+});
+
+describe('HighlightClipCard player with every shape (a re-cut can make three)', () => {
+  it('lets the shape buttons wrap instead of leaving a narrow card', () => {
+    const base = highlightClip().renditions[0];
+    const renditions = [
+      HighlightRenditionAspect.PORTRAIT,
+      HighlightRenditionAspect.LANDSCAPE,
+      HighlightRenditionAspect.SQUARE,
+    ].map((aspect) => ({ ...base, id: `rendition-${aspect}`, aspect }) as never);
+    vi.mocked(highlightRepository.createMediaToken).mockResolvedValue({ url: '' } as never);
+
+    mount({ clip: highlightClip({ renditions }), isPlaying: true });
+
+    const square = screen.getByRole('button', { name: 'Square 1:1' });
+    expect(square.parentElement).toHaveClass('flex-wrap');
   });
 });

@@ -6,6 +6,7 @@ import {
   HIGHLIGHT_FFMPEG_GRAPH_PATH_PATTERN,
   HIGHLIGHT_LOUDNESS_TARGET,
 } from '../constants/highlight-ffmpeg.constants';
+import { HIGHLIGHT_FOCUS_CENTRE } from '../constants/highlight-focus.constants';
 import { HighlightRenderLayout } from '../enums/highlight-render-layout.enum';
 import type {
   HighlightLoudnessMeasurement,
@@ -44,6 +45,10 @@ function layoutChain(geometry: HighlightRenderGeometry, prefix: string): string 
   const start = `[0:v:0]${prefix},${squarePixels()}`;
   if (layout === HighlightRenderLayout.PASSTHROUGH) {
     return `${start},${fitInside(width, height)},pad=${String(width)}:${String(height)}:(ow-iw)/2:(oh-ih)/2,setsar=1`;
+  }
+  if (layout === HighlightRenderLayout.CROP) {
+    const { x, y } = geometry.focus ?? HIGHLIGHT_FOCUS_CENTRE;
+    return `${start},scale=${String(width)}:${String(height)}:force_original_aspect_ratio=increase:force_divisible_by=2,crop=${String(width)}:${String(height)}:(iw-ow)*${x.toFixed(4)}:(ih-oh)*${y.toFixed(4)},setsar=1`;
   }
   const blurWidth = String(Math.round(width / HIGHLIGHT_RENDER_BLUR_DIVISOR / 2) * 2);
   const blurHeight = String(Math.round(height / HIGHLIGHT_RENDER_BLUR_DIVISOR / 2) * 2);

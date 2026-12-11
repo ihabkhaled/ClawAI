@@ -18,12 +18,14 @@ import {
 } from '../constants/highlight-render.constants';
 import type {
   HighlightFfmpegRunOptions,
+  HighlightFocusArgsInput,
   HighlightLoudnessArgsInput,
   HighlightLoudnessMeasurement,
   HighlightThumbnailArgsInput,
   HighlightVideoArgsInput,
 } from '../types/highlight-render.types';
 import {
+  highlightFocusArgs,
   highlightLoudnessArgs,
   highlightThumbnailArgs,
   highlightVideoArgs,
@@ -75,6 +77,14 @@ export class HighlightFfmpegManager {
         const fraction = highlightProgressFraction(line, durationMs);
         if (fraction !== null) progress(fraction);
       },
+    });
+  }
+
+  /** The sample frames the crop position is read from. */
+  async writeFocusFrames(input: HighlightFocusArgsInput, signal: AbortSignal): Promise<void> {
+    await this.run(highlightFocusArgs(input), {
+      timeoutMs: HIGHLIGHT_THUMBNAIL_TIMEOUT_MS,
+      signal,
     });
   }
 

@@ -1268,6 +1268,11 @@
           "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/internal/credit/job-refund",
+          "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/internal/credit/packages",
           "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
@@ -1371,6 +1376,11 @@
           "method": "POST",
           "route": "/internal/runtime/admissions/release",
           "source": "apps/claw-auth-service/src/modules/entitlements/controllers/runtime-admission-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/internal/security-activity",
+          "source": "apps/claw-auth-service/src/modules/auth/controllers/security-activity-internal.controller.ts"
         },
         {
           "method": "GET",
@@ -2721,6 +2731,11 @@
         {
           "method": "PATCH",
           "route": "/highlights/clips/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-clips.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/clips/:id/edits",
           "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-clips.controller.ts"
         },
         {
@@ -8973,6 +8988,31 @@
         "source": "packages/shared-types/src/events/event-patterns.ts"
       },
       {
+        "key": "PLUGIN_INSTALLED",
+        "pattern": "plugin.installed",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
+        "key": "PLUGIN_INVOKED",
+        "pattern": "plugin.invoked",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
+        "key": "PLUGIN_SERVER_NEEDS_REVIEW",
+        "pattern": "plugin.server.needs_review",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
+        "key": "PLUGIN_SERVER_REGISTERED",
+        "pattern": "plugin.server.registered",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
+        "key": "PLUGIN_UNINSTALLED",
+        "pattern": "plugin.uninstalled",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
         "key": "ROUTER_TRACE_EMITTED",
         "pattern": "router.trace.emitted",
         "source": "packages/shared-types/src/events/event-patterns.ts"
@@ -9700,9 +9740,19 @@
         "route": "/admin/security/watchdog/addresses/[ip]"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/ai/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/ai"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/alerts/page.tsx",
         "kind": "page",
         "route": "/admin/security/watchdog/alerts"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/blocks/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/blocks"
       },
       {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/dashboard/page.tsx",
@@ -9730,9 +9780,24 @@
         "route": "/admin/security/watchdog"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/on-call/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/on-call"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/page.tsx",
         "kind": "page",
         "route": "/admin/security/watchdog"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/posture/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/posture"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/signals/page.tsx",
+        "kind": "page",
+        "route": "/admin/security/watchdog/signals"
       },
       {
         "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/suppressions/page.tsx",
@@ -11281,7 +11346,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6447
+        "value": 6448
       },
       "localeCount": 13,
       "locales": [
@@ -12794,6 +12859,11 @@
           {
             "confidence": "verified",
             "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "value": "BackgroundRun"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-chat-service/prisma/schema.prisma",
             "value": "ChatDailyUsage"
           },
           {
@@ -12840,6 +12910,11 @@
             "confidence": "verified",
             "source": "apps/claw-chat-service/prisma/schema.prisma",
             "value": "PromptTemplate"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "value": "TurnCharge"
           }
         ],
         "provider": {
@@ -13009,12 +13084,22 @@
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightClipEdit"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightJob"
           },
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightJobModel"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightJobRefund"
           },
           {
             "confidence": "verified",
@@ -14180,15 +14265,15 @@
       },
       "claw-audit-service": {
         "runner": "vitest",
-        "testFiles": 44
+        "testFiles": 45
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 303
+        "testFiles": 306
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 464
+        "testFiles": 469
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14208,7 +14293,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1341
+        "testFiles": 1350
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14220,7 +14305,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 298
+        "testFiles": 304
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14244,7 +14329,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 179
+        "testFiles": 182
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -14252,7 +14337,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 171
+        "testFiles": 194
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -15170,10 +15255,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 68,
-    "endpointCount": 1114,
+    "endpointCount": 1117,
     "envVarCount": 433,
-    "eventCount": 193,
-    "frontendRouteCount": 213,
+    "eventCount": 198,
+    "frontendRouteCount": 218,
     "localeCount": 13,
     "nginxRouteCount": 85,
     "permissionCount": 99,
@@ -15182,7 +15267,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4198,
+    "totalTestFiles": 4248,
     "workspaceCount": 30
   }
 }

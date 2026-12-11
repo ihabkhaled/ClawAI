@@ -17,7 +17,7 @@ export function highlightCaptionLineLimit(
   const limits =
     new Map(Object.entries(HIGHLIGHT_CAPTION_LINE_LIMITS)).get(language) ??
     HIGHLIGHT_CAPTION_DEFAULT_LINE_LIMITS;
-  return aspect === HighlightRenditionAspect.PORTRAIT ? limits.portrait : limits.landscape;
+  return aspect === HighlightRenditionAspect.LANDSCAPE ? limits.landscape : limits.portrait;
 }
 
 const graphemeSegmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });

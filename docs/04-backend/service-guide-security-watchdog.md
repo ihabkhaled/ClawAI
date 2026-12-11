@@ -33,7 +33,7 @@ Why this service exists as its own isolated service, and why remediation default
 
 In `docker-compose.{dev,prod}.services.yml` and `*.databases.yml` (its own `mongo-security-watchdog`), the installers and
 the production `.env` manifest. Least privilege: explicit environment, `cap_drop: ALL`, `no-new-privileges`, no host port,
-no Docker socket, auto-action off. What runs and what is idle:
+no Docker socket, `WATCHDOG_AUTO_ACTION_ENABLED` off (the 24-hour block of ADR-282 has its own switch). What runs and what is idle:
 
 - **Live:** its own Mongo, the retention job, the combined HTTP server and `GET /health/heartbeat`, alerting findings and
   the email digest (when `CONTACT_EMAIL_ENABLED=true`).
@@ -110,8 +110,12 @@ The HTTP shapes are in the
 | `src/ip-intel`  | address profile from our own data, plus country and network from an offline database file; no live lookups |
 | `src/self-test` | a harmless known-bad request through the real edge; if it is not refused and recorded, a `monitoring-gap`  |
 
-A suppression rule can never hide a `served`, `server-error` or `unknown` outcome. The AI layer stays off, tripwires are not
-built, and the service still bans nothing.
+A suppression rule can never hide a `served`, `server-error` or `unknown` outcome. The AI layer stays off and the service
+still bans nothing.
+
+`src/signals` ([ADR-283](../13-adr/adr-283-watchdog-sets-traps-and-watches-sign-ins-secrets-bots-and-outbound-traffic.md))
+adds decoy traps, the per-account and session watch (from auth-service's sign-in feed, polled every 30 s), the secret-leak
+watch, 429 and bot counts, and new outbound destinations after an attack. Its page is `/admin/security/watchdog/signals`.
 
 ## Own-database isolation
 
@@ -127,6 +131,18 @@ Every watcher that can take a remediation action (stop a container, ban an IP, r
 credential, …) checks this flag immediately before acting and treats anything other than the
 literal string `"true"` as off — a model-driven false positive must never act on production on
 its own (ADR-274).
+
+## Automatic block and AI advice (ADR-282)
+
+The one exception to the flag above. `src/response/` blocks an address for 24 hours when the access log confirms an
+attack. The switch is a database row, on by default. The container only writes
+`/block-outbox/requests.json`; `claw-watchdog-blocker.service` on the host applies it through the `claw-watchdog`
+fail2ban jail. It never blocks private, own, search-crawler or recent-admin addresses, and never signs anyone out.
+
+`src/ai-alerts/` asks a model to explain alerts. Off until an admin switches it on, redacted input, daily spend cap.
+Nothing it says can cause a block.
+
+Rules and reasons: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md). Install and undo: [runbook](../11-runbooks/runbook-watchdog-auto-block.md).
 
 ## Retention (90 days, offsite copy before delete)
 

@@ -1,12 +1,17 @@
 import { apiClient } from '@/services/shared/api-client';
 import type {
   CreatePluginServerRequest,
+  PluginServerDiscovery,
   PluginServerList,
-  PluginServerTool,
   PluginServerView,
   UpdatePluginServerRequest,
 } from '@/types/plugin-servers.types';
-import { toDiscoveredTools, toServerList, toServerView } from '@/utilities/plugin-servers.utility';
+import {
+  toDiscoveredTools,
+  toDiscovery,
+  toServerList,
+  toServerView,
+} from '@/utilities/plugin-servers.utility';
 
 const BASE_PATH = '/plugins/servers';
 
@@ -47,8 +52,13 @@ export const pluginServersRepository = {
     await apiClient.delete<void>(serverPath(id));
   },
 
-  async discover(id: string): Promise<PluginServerTool[]> {
-    const response = await apiClient.post<unknown>(`${serverPath(id)}/discover`, {});
-    return toDiscoveredTools(response.data);
+  async discover(id: string): Promise<PluginServerDiscovery> {
+    const response = await apiClient.post<unknown>(`${serverPath(id)}/refresh`, {});
+    return toDiscovery(response.data);
+  },
+
+  /** The owner approves exactly the tool list with this fingerprint; a newer list is refused. */
+  async approveChanges(id: string, toolsHash: string): Promise<void> {
+    await apiClient.post<unknown>(`${serverPath(id)}/approve-changes`, { toolsHash });
   },
 };

@@ -19,6 +19,7 @@ import type { EventPort } from '../../../contracts/ports/highlight-event.port';
 import type { MediaToolPort } from '../../../contracts/ports/highlight-media-tool.port';
 import type { MediaWorkspacePort } from '../../../contracts/ports/highlight-media-workspace.port';
 import type { ModelGatewayPort } from '../../../contracts/ports/highlight-model-gateway.port';
+import type { HighlightPolicyPort } from '../../../contracts/ports/highlight-policy.port';
 import type { HighlightFixedCharge } from '../../../contracts/types/highlight-charge.types';
 import type { HighlightNewAsset } from '../../../contracts/types/highlight-media.types';
 import type {
@@ -30,10 +31,12 @@ import { HighlightClipVolumeAdapter } from '../../../delivery/adapters/highlight
 import { FakeTable } from '../../../jobs/__tests__/fixtures/highlight-fake-table.fixture';
 import { HighlightRenderDirectoryAdapter } from '../../adapters/highlight-render-directory.adapter';
 import { HighlightCaptionManager } from '../../managers/highlight-caption.manager';
+import { HighlightClipEditManager } from '../../managers/highlight-clip-edit.manager';
 import { HighlightFfmpegManager } from '../../managers/highlight-ffmpeg.manager';
 import { HighlightRenderOutputManager } from '../../managers/highlight-render-output.manager';
 import { HighlightRenderRecordManager } from '../../managers/highlight-render-record.manager';
 import { HighlightRenderUnitManager } from '../../managers/highlight-render-unit.manager';
+import type { HighlightClipEditQueueRepository } from '../../repositories/highlight-clip-edit-queue.repository';
 import { HighlightRenderRepository } from '../../repositories/highlight-render.repository';
 import { HighlightRenderStageService } from '../../services/highlight-render-stage.service';
 
@@ -217,6 +220,42 @@ export class HighlightRenderWorld {
       tools,
       store,
     );
+  }
+
+  /** The re-cut manager on the same files; the clip is clip1, cut at 2 s to 12 s of a 14 s source. */
+  edits(): HighlightClipEditManager {
+    const repository = new HighlightRenderRepository(this.prisma as unknown as PrismaService);
+    const workspace = this.workspace();
+    const tools = this.tools();
+    const output = new HighlightRenderOutputManager(
+      new HighlightFfmpegManager(),
+      new HighlightRenderDirectoryAdapter(),
+      workspace,
+      tools,
+      new HighlightClipVolumeAdapter(this.root),
+    );
+    const queue = {
+      findTarget: async () => ({
+        ...this.clips.rows[0],
+        startMs: 2000,
+        endMs: 12_000,
+        job: {
+          userId: 'alice',
+          status: 'COMPLETED',
+          durationMs: 14_000,
+          outputLanguage: Locale.AR,
+          policyVersion: 4,
+          planSlug: 'pro',
+        },
+      }),
+      markReady: async () => true,
+      transaction: <TResult>(write: (tx: FencedTx) => Promise<TResult>) => write(this.tx),
+    } as unknown as HighlightClipEditQueueRepository;
+    const policy = {
+      byVersion: async () => ({ config: { ffmpegThreads: 2 } }),
+      planPolicy: () => ({ maxOutputHeight: 1080 }),
+    } as unknown as HighlightPolicyPort;
+    return new HighlightClipEditManager(queue, repository, output, workspace, tools, policy);
   }
 
   private charge(): ChargePort {

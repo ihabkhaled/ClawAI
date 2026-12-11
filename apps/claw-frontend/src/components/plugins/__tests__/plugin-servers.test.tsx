@@ -9,7 +9,7 @@ import { PluginRiskLevel } from '@/enums/plugin-risk-level.enum';
 import { PluginServerAuthKind } from '@/enums/plugin-server-auth-kind.enum';
 import { pluginServersRepository } from '@/repositories/plugins/plugin-servers.repository';
 import { ApiClientError } from '@/services/shared/api-client';
-import type { PluginServerList } from '@/types/plugin-servers.types';
+import type { PluginServerList, PluginServerTool } from '@/types/plugin-servers.types';
 
 import { tStub } from './plugins-fixtures';
 
@@ -31,7 +31,11 @@ vi.mock('@/repositories/plugins/plugin-servers.repository', () => ({
     update: vi.fn(),
     remove: vi.fn(),
     discover: vi.fn(),
+    approveChanges: vi.fn(),
   },
+}));
+vi.mock('@/repositories/plugins/plugin-oauth.repository', () => ({
+  pluginOAuthRepository: { start: vi.fn() },
 }));
 
 const repo = vi.mocked(pluginServersRepository);
@@ -41,6 +45,8 @@ function server(id: string, overrides: Record<string, unknown> = {}) {
     id,
     name: `Server ${id}`,
     url: `https://${id}.example.com/mcp`,
+    authKind: 'NONE',
+    toolsHash: null,
     status: 'APPROVED',
     enabled: true,
     hasCredential: false,
@@ -48,6 +54,10 @@ function server(id: string, overrides: Record<string, unknown> = {}) {
     toolCount: 2,
     ...overrides,
   };
+}
+
+function found(tools: PluginServerTool[], status = 'APPROVED', toolsHash: string | null = null) {
+  return { tools, status, toolsHash };
 }
 
 function list(servers: ReturnType<typeof server>[], limit: PluginServerList['limit']) {
@@ -187,15 +197,17 @@ describe('PluginServersPage', () => {
 
   it('opens the tools dialog, discovers, toggles a tool and saves the choice', async () => {
     list([server('a')], 5);
-    repo.discover.mockResolvedValue([
-      {
-        name: 'search',
-        description: 'Find things',
-        riskLevel: PluginRiskLevel.Write,
-        enabled: false,
-      },
-      { name: 'read_page', description: 'Read', riskLevel: PluginRiskLevel.Read, enabled: true },
-    ]);
+    repo.discover.mockResolvedValue(
+      found([
+        {
+          name: 'search',
+          description: 'Find things',
+          riskLevel: PluginRiskLevel.Write,
+          enabled: false,
+        },
+        { name: 'read_page', description: 'Read', riskLevel: PluginRiskLevel.Read, enabled: true },
+      ]),
+    );
     repo.update.mockResolvedValue(undefined);
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /pluginsServers.card.tools/ }));
@@ -215,6 +227,39 @@ describe('PluginServersPage', () => {
         ],
       });
     });
+  });
+
+  it('approves a server waiting for review after saving its tools', async () => {
+    list([server('a', { status: 'NEEDS_REVIEW' })], 5);
+    repo.discover.mockResolvedValue(
+      found(
+        [{ name: 'search', description: 'Find', riskLevel: PluginRiskLevel.Write, enabled: true }],
+        'NEEDS_REVIEW',
+        'hash-1',
+      ),
+    );
+    repo.update.mockResolvedValue(undefined);
+    repo.approveChanges.mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: /pluginsServers.card.tools/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('search')).toBeInTheDocument();
+    expect(within(dialog).getByText('pluginsOAuth.review.notice')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'pluginsOAuth.review.approve' }));
+    await waitFor(() => {
+      expect(repo.approveChanges).toHaveBeenCalledWith('a', 'hash-1');
+    });
+    expect(repo.update).toHaveBeenCalled();
+  });
+
+  it('offers Sign in, not Tools, for an OAuth server nobody signed in to', async () => {
+    list([server('a', { authKind: 'OAUTH2_PKCE', status: 'NEEDS_REVIEW', toolCount: 0 })], 5);
+    renderPage();
+    expect(
+      await screen.findByRole('button', { name: 'pluginsOAuth.signInTo|Server a' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /pluginsServers.card.tools/ })).toBeNull();
+    expect(screen.getByText('pluginsOAuth.notSignedIn')).toBeInTheDocument();
   });
 
   it('shows a discovery failure in the tools dialog', async () => {
@@ -268,13 +313,15 @@ describe('Add server dialog', () => {
     );
   });
 
-  it('sends the consent and the header key once, then moves to the tools step without the key', async () => {
+  it('sends the header key once, then moves to the tools step without the key', async () => {
     repo.create.mockResolvedValue({
       ...server('new', { status: 'PENDING_APPROVAL', hasCredential: true }),
     });
-    repo.discover.mockResolvedValue([
-      { name: 'search', description: 'Find', riskLevel: PluginRiskLevel.Write, enabled: false },
-    ]);
+    repo.discover.mockResolvedValue(
+      found([
+        { name: 'search', description: 'Find', riskLevel: PluginRiskLevel.Write, enabled: false },
+      ]),
+    );
     const dialog = await openDialog();
     fill(dialog);
     fireEvent.change(within(dialog).getByLabelText('pluginsServers.form.keyLabel'), {
@@ -288,13 +335,56 @@ describe('Add server dialog', () => {
         url: 'https://mcp.example.com/mcp',
         authKind: PluginServerAuthKind.ApiKey,
         credential: { headerName: 'Authorization', value: 'sk-test-123' },
-        acknowledgedRisk: true,
       });
     });
     expect(await within(dialog).findByText('search')).toBeInTheDocument();
     expect(repo.discover).toHaveBeenCalledWith('new');
     expect(screen.queryByDisplayValue('sk-test-123')).toBeNull();
     expect(within(dialog).getByText('pluginsServers.tools.warning')).toBeInTheDocument();
+  });
+
+  it('adds an OAuth server with its client and then asks the user to sign in', async () => {
+    repo.create.mockResolvedValue(
+      server('new', { authKind: 'OAUTH2_PKCE', status: 'NEEDS_REVIEW', toolCount: 0 }),
+    );
+    const dialog = await openDialog();
+    fill(dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'pluginsOAuth.form.methodOAuth' }));
+    expect(within(dialog).getByLabelText('pluginsOAuth.form.redirectLabel')).toHaveValue(
+      `https://${window.location.host}/api/v1/plugins/oauth/callback`,
+    );
+    fireEvent.click(within(dialog).getByRole('checkbox'));
+    const submit = within(dialog).getByRole('button', { name: 'pluginsOAuth.form.submit' });
+    expect(submit).toBeDisabled();
+    const type = (label: string, value: string) => {
+      fireEvent.change(within(dialog).getByLabelText(label), { target: { value } });
+    };
+    type('pluginsOAuth.form.authorizeUrl', 'https://login.example.com/authorize');
+    type('pluginsOAuth.form.tokenUrl', 'https://login.example.com/token');
+    type('pluginsOAuth.form.clientId', 'client-1');
+    type('pluginsOAuth.form.scopes', 'read write');
+    fireEvent.click(submit);
+    await waitFor(() => {
+      expect(repo.create).toHaveBeenCalledWith({
+        name: 'Team tools',
+        url: 'https://mcp.example.com/mcp',
+        authKind: PluginServerAuthKind.OAuth2Pkce,
+        oauth: {
+          authorizeUrl: 'https://login.example.com/authorize',
+          tokenUrl: 'https://login.example.com/token',
+          clientId: 'client-1',
+          scopes: ['read', 'write'],
+        },
+      });
+    });
+    expect(
+      await within(dialog).findByRole('button', { name: 'pluginsOAuth.signInTo|Server new' }),
+    ).toBeInTheDocument();
+    expect(repo.discover).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'pluginsOAuth.added.later' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 
   it('explains an SSRF-refused URL and stays on the form', async () => {

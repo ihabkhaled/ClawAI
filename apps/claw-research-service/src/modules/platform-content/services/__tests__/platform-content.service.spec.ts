@@ -8,6 +8,7 @@ import type {
   PlatformContentAdapter,
   PlatformContentRecord,
 } from '../../types/platform-content.types';
+import { PlatformContentFallbackService } from '../platform-content-fallback.service';
 import { PlatformContentService } from '../platform-content.service';
 
 const live = (extra: Partial<PlatformContentRecord> = {}): PlatformContentRecord => ({
@@ -103,7 +104,11 @@ describe('PlatformContentService', () => {
     expect(archived.mock.invocationCallOrder[0]).toBeLessThan(
       snippet.mock.invocationCallOrder[0] ?? 0,
     );
-    expect(snippet).toHaveBeenCalledWith('u1', expect.objectContaining({ platform: 'Demo' }));
+    expect(snippet).toHaveBeenCalledWith(
+      'u1',
+      expect.objectContaining({ platform: 'Demo' }),
+      expect.any(Number),
+    );
   });
 
   it('blocked -> nothing -> an honest refusal naming platform and reason', async () => {
@@ -151,6 +156,30 @@ describe('PlatformContentService', () => {
     });
     expect(out).toMatchObject({ status: 'ok', record: { provenance: 'archived' } });
   });
+
+  it('a search provider that hangs cannot hold the answer past the deadline', async () => {
+    read.mockResolvedValue(block(PlatformContentBlockedReason.FORBIDDEN));
+    const hanging = new PlatformContentFallbackService(
+      {
+        createContext: () => ({
+          fetchPublic: async () => block(PlatformContentBlockedReason.UNAVAILABLE),
+        }),
+      } as never,
+      { execute: () => new Promise(() => {}) } as never,
+    );
+    const real = new PlatformContentService(
+      [adapter],
+      { isEnabled: enabled } as never,
+      { createContext } as never,
+      hanging,
+    );
+    const out = await real.read({
+      url: 'https://demo.example/p/1',
+      userId: 'u1',
+      timeoutMs: 1000,
+    });
+    expect(out).toMatchObject({ status: 'blocked', reason: 'forbidden' });
+  }, 4000);
 
   it('a site over its read speed is answered as rate limited and nothing is fetched', async () => {
     const takeTurn = vi.fn().mockResolvedValue(false);

@@ -1,0 +1,36 @@
+{
+  "description": "Generic scanner request shapes for tools/security/attack-replay.mjs, which only ever sends them to this machine. Each one should be refused. Never add data copied from a real attack.",
+  "shapes": [
+    { "name": "environment file", "method": "GET", "path": "/.env" },
+    { "name": "git config", "method": "GET", "path": "/.git/config" },
+    { "name": "wordpress sign-in page", "method": "GET", "path": "/wp-login.php" },
+    {
+      "name": "encoded path traversal",
+      "method": "GET",
+      "path": "/api/v1/files/..%2f..%2f..%2fetc%2fpasswd"
+    },
+    { "name": "database dump", "method": "GET", "path": "/backup.sql" },
+    { "name": "compose file", "method": "GET", "path": "/docker-compose.yml" },
+    {
+      "name": "admin list without sign-in",
+      "method": "GET",
+      "path": "/api/v1/admin/watchdog/alerts"
+    },
+    {
+      "name": "event export without sign-in",
+      "method": "GET",
+      "path": "/api/v1/admin/watchdog/export?dataset=events&format=cef"
+    },
+    {
+      "name": "on-call view without sign-in",
+      "method": "GET",
+      "path": "/api/v1/admin/watchdog/on-call"
+    },
+    {
+      "name": "internal route from outside",
+      "method": "GET",
+      "path": "/api/v1/internal/plugins/activity-feed"
+    },
+    { "name": "cloud credentials file", "method": "GET", "path": "/.aws/credentials" }
+  ]
+}

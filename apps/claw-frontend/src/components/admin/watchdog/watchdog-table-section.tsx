@@ -7,7 +7,11 @@ import { WatchdogTableToolbar } from '@/components/admin/watchdog/watchdog-table
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Button } from '@/components/ui/button';
-import { WATCHDOG_TABLE_EXPORT_FORMATS } from '@/constants/watchdog-explorer.constants';
+import {
+  WATCHDOG_EVENT_EXPORT_FORMATS,
+  WATCHDOG_TABLE_EXPORT_FORMATS,
+} from '@/constants/watchdog-explorer.constants';
+import { WatchdogTableKind } from '@/enums/watchdog-table-kind.enum';
 import type { WatchdogTableSectionProps } from '@/types/watchdog-explorer.types';
 
 /**
@@ -80,7 +84,11 @@ export function WatchdogTableSection({
         </div>
         <WatchdogExportControls
           exporter={view.exporter}
-          formats={WATCHDOG_TABLE_EXPORT_FORMATS}
+          formats={
+            view.kind === WatchdogTableKind.EVENTS
+              ? WATCHDOG_EVENT_EXPORT_FORMATS
+              : WATCHDOG_TABLE_EXPORT_FORMATS
+          }
           t={t}
         />
       </div>

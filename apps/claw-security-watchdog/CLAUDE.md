@@ -6,7 +6,7 @@ Watches the production host (server logs, network, nginx, containers, MCP, Postg
 TLS certs, known vulnerabilities), runs AI models to analyze and safely verify suspicious events,
 and alerts an admin via dashboard + email. Full contract and env vars: [`README.md`](README.md).
 
-**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/search,alerts/:id,alerts/:id/ack,alerts/:id/{notes,snooze,resolve,triage},alerts-bulk-ack,suppressions,suppressions/:id/revoke,false-positives,heartbeats,heartbeats/history,events,insights,actions,actions/search,export,dashboard,addresses/:ip}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
+**HTTP surface** (`src/http/server.ts`, port 4100, plain http, no host port): `GET /api/v1/health` (liveness, health-service and the container check), `GET /health/heartbeat` (the watchers' verdict, never routed), `/api/admin/watchdog/{alerts,alerts/search,alerts/:id,alerts/:id/ack,alerts/:id/{notes,snooze,resolve,triage},alerts-bulk-ack,suppressions,suppressions/:id/revoke,false-positives,heartbeats,heartbeats/history,events,insights,actions,actions/search,export,dashboard,signals,addresses/:ip,on-call,posture,ops-status,response,response/settings,response/blocks,response/blocks/:id/unblock,ai,ai/settings,ai/analyses/:id}` (the dashboard API; nginx routes exactly these as `/api/v1/admin/watchdog/*`, the service checks the admin JWT and the live session through auth-service's internal `sessions/:id/state`, failing closed) and `/watchdog/admin/*` (settings, never routed). A path with `..`, a backslash or an encoded dot or slash is refused.
 
 **This is not a NestJS service** — unlike every other `apps/claw-*-service`, it has no DI
 container. Each watcher is a plain module under `src/watchers/<domain>/index.ts` exporting a
@@ -34,6 +34,10 @@ default exports, every third-party library wrapped in its own utility file (`src
 is that wrapper for `pino`; add one the same way for any new library).
 
 ## Safety defaults (do not change without an ADR)
+
+- One action needs no approval (ADR-282): a confirmed attacker is blocked for 24 hours. The container only writes a request
+  file; `claw-watchdog-blocker.service` on the host re-checks it and applies it through fail2ban. Keep the never-block
+  rules and the caps. AI analysis is off by default and never blocks. Everything else still obeys the flag below.
 
 - `WATCHDOG_AUTO_ACTION_ENABLED` (`src/shared/feature-flags.ts`) is hard-defaulted to `false`.
   Every watcher that can take a remediation action (stop a container, ban an IP, rotate a
@@ -194,7 +198,7 @@ in `src/catalog/` (a test fails without it), then regenerate the document:
   `claw-watchdog-collector.service` (`infra/host/`). Never add the docker socket or a host tool to this container. A stale or missing
   snapshot is an idle reason (`host-collector-stale` / `host-collector-missing`), never "all fine".
 - fail2ban acts, this service records: a ban or unban is an event (`fail2ban-ban` / `fail2ban-unban`, domain `network`) plus an actions
-  row (`actionSource: 'fail2ban'`). It never bans on its own.
+  row (`actionSource: 'fail2ban'`). Its only own ban is the ADR-282 block above.
 - Severity classes (low, medium, high, critical) are derived by `src/explorer/classify-severity.ts` and mirrored in
   `severity-expression.ts`; change both together, the parity test fails otherwise. Search is Mongo-powered (no Elasticsearch).
 - Database watchers use read-only identities (`WATCHDOG_POSTGRES_URL`, `WATCHDOG_REDIS_URL`, `WATCHDOG_MONGO_TARGETS_URL`); the MCP
@@ -205,3 +209,12 @@ in `src/catalog/` (a test fails without it), then regenerate the document:
 - Text a user types reaches the logs and the database views the watchers read (sudo TTY, PWD and arguments, Postgres literals). The sudo parser takes the first `; COMMAND=`, searches the whole line for `/etc/sudoers` and flags a repeated `COMMAND=` or `; USER=` (`auth-sudo-ambiguous-line`, and it never narrows the sudoers and root-shell checks: every `COMMAND=` field is checked, and the evidence says `ambiguous`); the query shape redacts plain, `E''` (only when the E is a token of its own) and dollar-quoted strings and everything after an unclosed quote.
 - The ssh and host login baselines fail toward alert: a baseline that cannot be loaded is empty (every new source alerts), never a first run that learns silently. Auth dedupe keys carry the command or target, and the failure counters evict expired and fewest-failure entries first and never an account one failure short of the threshold (the map is hard-capped at five times its size; among equals the youngest entry goes first, so a flood of fresh fake names loses to older real counters), so forged lines or a flood of fake usernames cannot silence or reset a real finding. Forged `logger -t sshd` lines can still pre-learn a source (the plain-text log has no trusted origin): a local-shell risk recorded in ADR-276.
 - The Postgres client in `src/watchers/db-postgres/pg-wire.ts` speaks scram-sha-256 only: md5 and cleartext password methods are refused (CodeQL flagged the md5 hash), so a server must use `scram-sha-256` in `pg_hba.conf` (every ClawAI Postgres does). The fail2ban events tailer treats a changed file birth time like a changed inode, so a deleted and recreated file that reuses its inode is still read from the start.
+
+## Operations (ADR-284)
+
+- `src/operations/`: outside check, exploit watch, deployment markers, posture score, on-call data, CEF/OCSF. All read-only.
+  Reasons and limits: [ADR-284](../../docs/13-adr/adr-284-watchdog-looks-from-outside-and-says-what-needs-action.md).
+- The outside check targets only the first `WATCHDOG_MONITORED_DOMAINS` entry. Never take a host from a request or the database.
+- A new CVE in `PROBE_FAMILY_RULES` needs an entry in `operations/cve-watch/advisories.constants.ts` (a test fails without it).
+- A new scheduled job goes in `operations/job-status.ts`, or the watcher status cannot say it stopped.
+- `tools/security/attack-replay.mjs` sends attack shapes to loopback only. Never add a flag that allows another target.

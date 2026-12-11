@@ -79,6 +79,27 @@ Rules:
 
 See `docs/03-architecture/universal-token-accounting.md` for the full picture.
 
+## Where the split code lives (2026-12-11)
+
+Moved out of the two largest files with no behaviour change. Paths are under `src/modules/chat-messages/`.
+
+| Concern                                                       | File                                                                              |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Internal generate: plan gate, connector, hold                 | `managers/internal-generate.manager.ts`                                           |
+| Internal generate: provider call, buffered and streamed       | `managers/internal-generate-transport.manager.ts`                                 |
+| Internal generate: settle, release, count, `/generate/settle` | `managers/internal-generate-settlement.manager.ts`                                |
+| Provider reply to `LlmResponse` (all four reply shapes)       | `managers/provider-reply.manager.ts`                                              |
+| Native tool catalog and tool-call reverse mapping             | `managers/native-tool-catalog.manager.ts`                                         |
+| Stored assistant metadata parts                               | `utilities/assistant-metadata.utility.ts`, `answer-outcome-metadata.utility.ts`   |
+| Route roadmap and stored progress steps                       | `utilities/answer-progress.utility.ts`                                            |
+| Research record and transcript read off a user turn           | `utilities/research-record.utility.ts`, `research-transcript-metadata.utility.ts` |
+| `message.completed` and `message.feedback_set` payloads       | `utilities/message-events.utility.ts`                                             |
+
+- The five managers are built by `ChatExecutionManager`'s constructor, not registered in the module.
+- Internal generate bills through `ChokepointLedger` (`types/internal-generate.types.ts`): the finalize and
+  `recordChokepointUsage` stay in `ChatExecutionManager`. Never give these managers their own `recordUsage` call.
+- `ChatMessagesService.buildAssistantMetadata` still owns the order of the parts; a later spread wins.
+
 ## One meter for web and agent (2026-11-30)
 
 Full contract and the refusal tables:
@@ -133,11 +154,23 @@ fail, then the failure path's own write failed too, and the unhandled rejection 
 found live on the dev stack). Every write on a background task's failure path is inside `try/catch`
 (`storeRunFailure`, `handleBackgroundFailure` in Repair). Spec: `compare-deleted-thread.spec.ts`.
 
-**A restart ends it, and says so (2026-12-11).** Compare and the nine labs live in memory only. They start from HTTP, so
-nothing replays them and nothing is charged twice. Each is started through `runInMediaTurn` or `trackBackgroundRun`; on
-shutdown `InterruptedRunManager` stores one `RUN_INTERRUPTED_MESSAGE` reply in each thread still running. A new
-background run is started the same way. Not covered: a process killed outright (SIGKILL, out of memory) runs no hook.
-Spec: `interrupted-run.manager.spec.ts`.
+**A restart ends it, and says so (2026-12-11, ADR-286).** Compare and the nine labs live in memory only. They start from
+HTTP, so nothing replays them and nothing is charged twice. Each is started through `runInMediaTurn` or
+`trackBackgroundRun`, which also writes a `chat_background_runs` row; a new background run is started the same way.
+`InterruptedRunManager` stores one `RUN_INTERRUPTED_MESSAGE` reply per run: on shutdown for its own runs, and after a
+kill (SIGKILL, out of memory) when any replica's sweep finds a row with no heartbeat for 2 minutes. Nothing is
+resumed: step outputs are not stored. Specs: `interrupted-run.manager.spec.ts`, `killed-background-run.spec.ts`.
+
+## A routed turn is billed once, however often it is delivered (ADR-286)
+
+A restart before the answer is stored delivers `message.routed` again, and the turn runs again.
+`AccessControlService.finalizeCredit` and `recordUsage` claim a `chat_turn_charges` slot first; a settlement an earlier
+delivery already made releases its hold instead.
+
+- **Settle and record only through those two methods.** A direct `payg.finalize` or quota call bills a redelivery twice.
+- **A new call to a service that bills on its own** asks `mayStartTurnGeneration()` first, as `startMedia` and the
+  delegated branch of `reservePaygHold` do.
+- Spec: `turn-charged-once.spec.ts`.
 
 ## Chat billing gaps: quota, deadlines, caller holds, picked reviewers (2026-11-29)
 

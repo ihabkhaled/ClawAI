@@ -427,9 +427,19 @@
       "route": "/admin/security/watchdog/addresses/[ip]"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/ai/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/ai"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/alerts/page.tsx",
       "kind": "page",
       "route": "/admin/security/watchdog/alerts"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/blocks/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/blocks"
     },
     {
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/dashboard/page.tsx",
@@ -452,9 +462,24 @@
       "route": "/admin/security/watchdog/insights"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/on-call/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/on-call"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/page.tsx",
       "kind": "page",
       "route": "/admin/security/watchdog"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/posture/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/posture"
+    },
+    {
+      "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/signals/page.tsx",
+      "kind": "page",
+      "route": "/admin/security/watchdog/signals"
     },
     {
       "file": "apps/claw-frontend/src/app/(portal)/admin/security/watchdog/suppressions/page.tsx",

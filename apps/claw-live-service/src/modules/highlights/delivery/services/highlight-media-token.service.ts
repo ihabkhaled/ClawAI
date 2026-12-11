@@ -1,12 +1,16 @@
 import {
   HighlightErrorCode,
+  HighlightMediaDisposition,
   type HighlightMediaTokenRequest,
   type HighlightMediaTokenResponse,
 } from '@claw/shared-types';
 import { Injectable } from '@nestjs/common';
 
 import { AppConfig } from '../../../../app/config/app.config';
-import { HIGHLIGHT_MEDIA_TOKEN_TTL_MS } from '../../contracts/constants/highlight-limits.constants';
+import {
+  HIGHLIGHT_MEDIA_DOWNLOAD_TOKEN_TTL_MS,
+  HIGHLIGHT_MEDIA_TOKEN_TTL_MS,
+} from '../../contracts/constants/highlight-limits.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import {
   HIGHLIGHT_MEDIA_ASSET_KINDS,
@@ -42,8 +46,12 @@ export class HighlightMediaTokenService {
     if (assetId === null || asset?.kind !== HIGHLIGHT_MEDIA_ASSET_KINDS[request.kind]) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_CLIP_NOT_READY);
     }
+    const lifetimeMs =
+      request.disposition === HighlightMediaDisposition.ATTACHMENT
+        ? HIGHLIGHT_MEDIA_DOWNLOAD_TOKEN_TTL_MS
+        : HIGHLIGHT_MEDIA_TOKEN_TTL_MS;
     const expiresAtMs = Math.min(
-      now.getTime() + HIGHLIGHT_MEDIA_TOKEN_TTL_MS,
+      now.getTime() + lifetimeMs,
       clip.availableUntil?.getTime() ?? Number.POSITIVE_INFINITY,
     );
     const token = signHighlightMediaToken(AppConfig.jwtSecret(), {

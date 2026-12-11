@@ -94,7 +94,7 @@ export class HighlightMediaRepository {
         deletedAt: null,
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
-      select: { kind: true, relativePath: true, bytes: true },
+      select: { kind: true, relativePath: true, bytes: true, sha256: true, createdAt: true },
     });
   }
 }

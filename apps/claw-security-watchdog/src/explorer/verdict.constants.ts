@@ -7,6 +7,9 @@ export type Verdict = (typeof VERDICTS)[number];
 
 /** Evidence of compromise or of a hostile action that succeeded. */
 const INCIDENT_KINDS: readonly string[] = [
+  'account-sign-in-after-failures',
+  'secret-leaked',
+  'egress-after-attack',
   'attack-served',
   'success-after-attack',
   'probe-succeeded',
@@ -48,6 +51,11 @@ const INCIDENT_KINDS: readonly string[] = [
 
 /** Hostile, with no sign that it succeeded. */
 const ATTACK_KINDS: readonly string[] = [
+  'decoy-hit',
+  'session-changed',
+  'account-sign-in-failures',
+  'rate-limit-pressure',
+  'fake-crawler-flood',
   'attack-signature',
   'path-sweep',
   'method-anomaly',
@@ -79,6 +87,7 @@ const ATTACK_KINDS: readonly string[] = [
   'fail2ban-ban',
   'fail2ban-ban-burst',
   'fail2ban-ban-spike',
+  'cve-probed',
 ];
 
 /** A weakness in how something is configured. */
@@ -103,6 +112,10 @@ const POSTURE_KINDS: readonly string[] = [
   'tls-cert-expired',
   'tls-cert-expiring-soon',
   'tls-cert-unparseable',
+  'exposure-port-open',
+  'exposure-file',
+  'exposure-header',
+  'exposure-tls',
 ];
 
 /** The platform or the monitoring itself is unwell; nobody hostile is implied. */
@@ -132,6 +145,7 @@ const OPERATIONAL_KINDS: readonly string[] = [
   'monitoring-gap',
   'log-input-lost',
   'watchers-silenced',
+  'exposure-unreachable',
 ];
 
 const ACTIVITY_KINDS: readonly string[] = [
@@ -141,6 +155,8 @@ const ACTIVITY_KINDS: readonly string[] = [
   'mcp-server-registered',
   'host-reboot-required',
   'host-security-updates',
+  'exposure-fixed',
+  'deployment',
 ];
 
 export const VERDICT_KINDS: readonly { verdict: Verdict; kinds: readonly string[] }[] = [

@@ -1,4 +1,4 @@
-import { HighlightRenditionAspect } from '@claw/shared-types';
+import { HighlightClipFraming, HighlightRenditionAspect } from '@claw/shared-types';
 
 import {
   HIGHLIGHT_RENDER_ASPECT_TOLERANCE,
@@ -44,6 +44,9 @@ function highlightFrameSize(
   aspect: HighlightRenditionAspect,
   tier: HighlightRenderTier,
 ): HighlightFrameSize {
+  if (aspect === HighlightRenditionAspect.SQUARE) {
+    return { width: tier.shortSide, height: tier.shortSide };
+  }
   return aspect === HighlightRenditionAspect.PORTRAIT
     ? { width: tier.shortSide, height: tier.longSide }
     : { width: tier.longSide, height: tier.shortSide };
@@ -51,8 +54,8 @@ function highlightFrameSize(
 
 /**
  * The output picture. Sizes come only from the two fixed tiers, so they are even and in bounds.
- * A wrong probe (a rotated phone video reports its stored shape) can only pick the other layout,
- * and both layouts keep the whole picture.
+ * A wrong probe (a rotated phone video reports its stored shape) can only pick the other layout or
+ * place a crop less well: the output size is always right.
  */
 export function highlightRenderGeometry(input: HighlightGeometryInput): HighlightRenderGeometry {
   const { sourceWidth, sourceHeight, aspect } = input;
@@ -68,12 +71,17 @@ export function highlightRenderGeometry(input: HighlightGeometryInput): Highligh
   const matches =
     known &&
     Math.abs(sourceWidth / sourceHeight - target) / target <= HIGHLIGHT_RENDER_ASPECT_TOLERANCE;
-  return {
-    ...size,
-    tier,
-    layout: matches ? HighlightRenderLayout.PASSTHROUGH : HighlightRenderLayout.FIT_BLUR,
-    fps: highlightRenderFps(input.sourceFps),
-  };
+  const geometry = { ...size, tier, fps: highlightRenderFps(input.sourceFps) };
+  if (matches) return { ...geometry, layout: HighlightRenderLayout.PASSTHROUGH };
+  // A crop needs the source's shape; without it the whole picture is kept.
+  if (known && input.framing === HighlightClipFraming.FILL) {
+    return {
+      ...geometry,
+      layout: HighlightRenderLayout.CROP,
+      sourceAspect: sourceWidth / sourceHeight,
+    };
+  }
+  return { ...geometry, layout: HighlightRenderLayout.FIT_BLUR };
 }
 
 /**

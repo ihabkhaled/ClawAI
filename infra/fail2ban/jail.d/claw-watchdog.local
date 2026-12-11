@@ -1,0 +1,17 @@
+# Blocks decided by the security watchdog (ADR-282). Install: infra/host/install-fail2ban-rules.sh
+#
+# Nothing is ever banned from a log line here: the filter matches nothing. Only claw-watchdog-blocker.service
+# adds and removes addresses (`fail2ban-client set claw-watchdog banip|unbanip`). A ban lasts 24 hours at most,
+# on every port, in DOCKER-USER (the containers, where the web traffic goes). SSH is left to the sshd jail, so a
+# wrong block never locks the operator out of the server. ignoreip comes from [DEFAULT].
+[claw-watchdog]
+enabled  = true
+filter   = claw-watchdog
+logpath  = /var/log/claw-watchdog-blocker.log
+backend  = auto
+maxretry = 1
+bantime  = 24h
+bantime.increment = false
+banaction = iptables-allports
+chain     = DOCKER-USER
+protocol  = all

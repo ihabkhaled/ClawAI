@@ -40,6 +40,11 @@ need explicit confirmation, with an optional spending cap.
 unlimited get pro's 600, the highest value the owner named, so nothing is over-granted. These are
 assumptions: the owner should confirm or change them in the admin page.
 
+## Owner decision (2026-12-11): an uncollected charge is forgiven after 30 days
+
+Usage that was delivered but could not be charged (an outage, or no credit) stays owed for 30 days. Then it is forgiven:
+never collected, even after a top-up. The record is kept for audit.
+
 ## Owner decisions (2026-11-26): server only, one language, songs, agents, the detailed report
 
 - **Superseded 2026-11-26 (owner: "server only, retry", ADR-221 round 2): no link falls back to the viewer's tab audio or microphone any more.** An unreadable link is read once more after 2 s, then it is `LINK_ONLY` with reason `SERVER_PULL_UNAVAILABLE`. The capture text below describes the old path, kept only for sessions created before then.

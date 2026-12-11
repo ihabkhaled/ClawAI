@@ -139,6 +139,8 @@ beforeEach(async () => {
     kind: 'CLIP_VIDEO',
     relativePath: 'clips/job1/r1-g1.mp4',
     bytes: 10n,
+    sha256: 'abc123',
+    createdAt: new Date('2026-12-11T08:00:00.000Z'),
     deletedAt: null,
     expiresAt: null,
   });
@@ -219,14 +221,17 @@ const errorCode = (reply: Reply): string =>
   (JSON.parse(reply.body) as { errorCode: string }).errorCode;
 
 describe('POST /highlights/clips/:id/media-tokens', () => {
-  it('gives the owner a ten-minute link', async () => {
+  it.each([
+    ['INLINE', 10],
+    ['ATTACHMENT', 60],
+  ])('gives the owner an %s link for %d minutes', async (disposition, minutes) => {
     const before = Date.now();
-    const reply = await askToken();
+    const reply = await askToken('alice', { ...VIDEO, disposition });
     expect(reply.status).toBe(200);
     expect(reply.headers['cache-control']).toBe('private, no-store');
     const { expiresAt } = JSON.parse(reply.body) as { expiresAt: string };
-    expect(Date.parse(expiresAt) - before).toBeGreaterThan(9 * 60_000);
-    expect(Date.parse(expiresAt) - before).toBeLessThanOrEqual(10 * 60_000 + 5000);
+    expect(Date.parse(expiresAt) - before).toBeGreaterThan((minutes - 1) * 60_000);
+    expect(Date.parse(expiresAt) - before).toBeLessThanOrEqual(minutes * 60_000 + 5000);
   });
 
   it('is a 404 for another user, the same as for a missing clip', async () => {
@@ -316,6 +321,32 @@ describe('GET /highlights/media/:token', () => {
     expect(past.body).toBe('');
   });
 
+  it('resumes an interrupted download with the validator it was given', async () => {
+    const path = await link();
+    const first = await call('GET', path);
+    expect(first.headers['etag']).toBe('"abc123"');
+    expect(first.headers['last-modified']).toBe('Fri, 11 Dec 2026 08:00:00 GMT');
+    for (const ifRange of ['"abc123"', 'Fri, 11 Dec 2026 08:00:00 GMT']) {
+      const rest = await call('GET', path, {
+        headers: { range: 'bytes=6-', 'if-range': ifRange },
+      });
+      expect(rest.status).toBe(206);
+      expect(rest.body).toBe('6789');
+      expect(rest.headers['content-range']).toBe('bytes 6-9/10');
+    }
+  });
+
+  it.each(['"another-file"', 'W/"abc123"', 'Thu, 10 Dec 2026 08:00:00 GMT'])(
+    'sends the whole file when If-Range is %s',
+    async (ifRange) => {
+      const reply = await call('GET', await link(), {
+        headers: { range: 'bytes=6-', 'if-range': ifRange },
+      });
+      expect(reply.status).toBe(200);
+      expect(reply.body).toBe(BODY);
+    },
+  );
+
   it('looks up no entitlement: there is no feature or plan gate', async () => {
     const path = await link();
     lookups.length = 0;
@@ -331,9 +362,12 @@ describe('GET /highlights/media/:token', () => {
     expect(reply.headers['cache-control']).toBe('private, no-store');
   });
 
-  it('stops working after ten minutes', async () => {
-    const path = await link();
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 10 * 60_000 + 1000 });
+  it.each([
+    ['INLINE', 10],
+    ['ATTACHMENT', 60],
+  ])('stops an %s link working after %d minutes', async (disposition, minutes) => {
+    const path = await link({ ...VIDEO, disposition });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + minutes * 60_000 + 1000 });
     try {
       await expect(call('GET', path)).resolves.toMatchObject({ status: 403 });
     } finally {

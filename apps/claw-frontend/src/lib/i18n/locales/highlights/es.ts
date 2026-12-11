@@ -37,6 +37,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     searchEmpty: 'Ningún trabajo coincide con tu búsqueda',
     searchEmptyDescription: 'Prueba con otro título, plataforma o estado.',
     pageNumber: 'Página {page}',
+    refunded: '{amount} devueltos a tu saldo',
+    refundPending: 'Reembolso en camino',
   },
   gate: {
     featureOff:
@@ -331,6 +333,11 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     PORTRAIT: 'En vertical 9:16',
     LANDSCAPE: 'Apaisado 16:9',
     BOTH: 'Ambos formatos',
+    SQUARE: 'Cuadrado 1:1',
+  },
+  framings: {
+    FILL: 'Llenar el cuadro siguiendo la acción',
+    FIT: 'Mostrar la imagen completa',
   },
   visibility: { PRIVATE: 'Privado', UNLISTED: 'No listado', PUBLIC: 'Público' },
   stages: {
@@ -439,6 +446,10 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     walletCovered: 'ClawAI paga este video. No se descuenta nada de tu saldo.',
     walletNothing: 'No se ha descontado nada de tu saldo.',
     walletUnknown: 'Ahora no se puede leer el cargo en tu saldo.',
+    walletRefunded:
+      'Este trabajo no generó ningún clip, así que se devolvieron {amount} a tu saldo.',
+    walletRefundPending:
+      'Este trabajo no generó ningún clip. Lo que se descontó de tu saldo se está devolviendo.',
     approvedCap: 'Máximo que aprobaste: {cap}',
   },
   clips: {
@@ -491,6 +502,29 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     framesDisputed: 'La revisión de imágenes discrepó',
     framesUnchecked: 'Tus modelos no comprobaron las imágenes',
     proposedBy: 'Propuesto por {count} de {total} jueces',
+  },
+  recut: {
+    open: 'Recortar o cambiar formato',
+    title: 'Hacer un nuevo corte de este clip',
+    description:
+      'Elige un nuevo inicio, final y formato. Es gratis. La versión nueva sustituye a la del mismo formato.',
+    start: 'Inicio',
+    end: 'Final',
+    timeHint: 'Tiempos del video original, como 1:23 o 1:02:03.5.',
+    shape: 'Formato',
+    framing: 'Encuadre',
+    captions: 'Incrustar subtítulos en el video',
+    captionsHint:
+      'Los subtítulos traducidos no cubren las partes que no estaban en el primer corte.',
+    submit: 'Crear nuevo corte',
+    running: 'Creando tu nuevo corte…',
+    failed: 'No se pudo crear el nuevo corte. {reason}',
+    error: 'No se pudo solicitar el nuevo corte.',
+    timeInvalid: 'Escribe ambos tiempos como 1:23 o 83.',
+    tooShort: 'Un clip debe durar al menos {seconds} segundos.',
+    tooLong: 'Un clip puede durar como máximo {seconds} segundos.',
+    pastEnd: 'El video original termina en {time}.',
+    noOverlap: 'El nuevo corte debe incluir parte del clip original.',
   },
   publication: {
     upload: 'Subir a YouTube',
@@ -729,6 +763,10 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     clipNotReady: 'Este clip todavía no está listo.',
     clipChanged: 'El clip cambió mientras tanto. Se ha recargado; edítalo de nuevo.',
     clipTextInvalid: 'El título, la descripción o las etiquetas no son válidos.',
+    clipRangeInvalid: 'No se pueden usar estos tiempos de inicio y final.',
+    clipEditRunning:
+      'Todavía se está creando un corte. Espera a que termine y vuelve a intentarlo.',
+    clipEditLimit: 'Este clip ha llegado al límite de cortes nuevos.',
     mediaLinkExpired: 'El enlace del archivo caducó. Inténtalo de nuevo.',
     rightsRequired: 'Confirma tus derechos sobre el vídeo antes de subir.',
     youtubeUnavailable: 'La subida a YouTube no está disponible ahora.',

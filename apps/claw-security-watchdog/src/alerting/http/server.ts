@@ -23,8 +23,12 @@ import {
   handleSearchAlerts,
 } from '../../explorer/search.routes';
 import type { AlertDetailReaderPort } from '../../explorer/alert-detail';
+import { routeAiAlerts } from '../../ai-alerts/ai-alerts.routes';
 import { routeDashboard } from '../../dashboard/dashboard.routes';
+import { routeResponse } from '../../response/response.routes';
 import { routeIpIntel } from '../../ip-intel/ip-intel.routes';
+import { routeOperations } from '../../operations/operations.routes';
+import { routeSignals } from '../../signals/signals.routes';
 import { routeTriage } from '../../triage/triage.routes';
 import type {
   ExplorerReaderPort,
@@ -80,7 +84,11 @@ async function routeFeatureModules(
   return (
     (await routeTriage(request, url)) ??
     (await routeDashboard(request, url)) ??
-    (await routeIpIntel(request, url))
+    (await routeSignals(request, url)) ??
+    (await routeIpIntel(request, url)) ??
+    (await routeOperations(request, url)) ??
+    (await routeResponse(request, url)) ??
+    (await routeAiAlerts(request, url))
   );
 }
 

@@ -7,6 +7,12 @@ export enum DeepResearchJobStatus {
   FAILED = 'FAILED',
 }
 
+export enum DeepResearchReportStatus {
+  WRITING = 'WRITING',
+  READY = 'READY',
+  UNAVAILABLE = 'UNAVAILABLE',
+}
+
 export enum DeepResearchStopReason {
   QUERY_CAP = 'QUERY_CAP',
   TIME_CAP = 'TIME_CAP',

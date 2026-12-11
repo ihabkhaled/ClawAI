@@ -35,23 +35,16 @@ import { HighlightRenderResultKind } from '../enums/highlight-render-result-kind
 import { HighlightClipGoneError } from '../errors/highlight-clip-gone.error';
 import { HighlightRenderRepository } from '../repositories/highlight-render.repository';
 import { highlightRenderUnitInputSchema } from '../schemas/highlight-render.schema';
-import type { HighlightCaptionDocument } from '../types/highlight-caption.types';
 import type { HighlightClaimedRendition } from '../types/highlight-render-records.types';
 import type {
   HighlightPreparedRender,
   HighlightUnitPorts,
 } from '../types/highlight-render-ports.types';
 import type {
-  HighlightCaptionFiles,
-  HighlightFrameSize,
   HighlightRenderedResult,
   HighlightRenderUnitInput,
 } from '../types/highlight-render.types';
-import {
-  highlightAssDocument,
-  highlightSrtDocument,
-} from '../utilities/highlight-caption-ass.utility';
-import { highlightCaptionCues } from '../utilities/highlight-caption-timing.utility';
+import { highlightCaptionFiles } from '../utilities/highlight-caption-files.utility';
 import {
   highlightCutRange,
   highlightRenderGeometry,
@@ -147,7 +140,7 @@ export class HighlightRenderUnitManager {
         geometry,
         threads: ctx.policy.ffmpegThreads,
         hasAudio: info.hasAudio,
-        ...this.documents(track.captions, input, geometry),
+        ...highlightCaptionFiles(track.captions, input.aspect, geometry),
         signal,
         progress,
       },
@@ -201,25 +194,6 @@ export class HighlightRenderUnitManager {
       layout,
       fps,
       captions,
-    };
-  }
-
-  /** The burned ASS track and the SubRip download: the same cues, wrapped for this shape. */
-  private documents(
-    captions: HighlightCaptionDocument,
-    input: HighlightRenderUnitInput,
-    frame: HighlightFrameSize,
-  ): HighlightCaptionFiles {
-    const cues = highlightCaptionCues(captions.cues, captions.language, input.aspect);
-    if (cues.length === 0) return { assDocument: null, srtDocument: null };
-    return {
-      assDocument: highlightAssDocument({
-        cues,
-        language: captions.language,
-        aspect: input.aspect,
-        frame,
-      }),
-      srtDocument: highlightSrtDocument(cues),
     };
   }
 

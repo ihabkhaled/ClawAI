@@ -846,8 +846,20 @@ concurrency), then runs slices (`DeepJobSliceManager`): check bounds and plan, c
 paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager` writes the bundle onto the job's
 `ResearchRun` and its sources into the evidence store.
 
+**Academic round, report and notice** ([ADR-281](../13-adr/adr-281-a-finished-deep-research-job-asks-academic-apis-writes-a-cited-report-and-tells-its-owner.md)):
+
+- Once per job the enabled academic platform APIs (at most 5) are asked with the head of the topic. It counts as one
+  query and each request is a metered platform call.
+- A `COMPLETED` job with at least 2 usable sources gets a report from the `RESEARCH_VALIDATION` role model, held and
+  booked under the claim-check daily cap, at most $0.10. Empty role or cap 0 = no report. `GET /research/deep/jobs/:id`
+  returns `report`: `null`, `WRITING`, `UNAVAILABLE` or `READY` with sections whose paragraphs cite numbered sources.
+  Logs: `research.deep report ...` (ids and counts only).
+- The owner gets `DEEP_RESEARCH_READY` or `DEEP_RESEARCH_FAILED` through auth-service (deploy auth first). Not for
+  their own cancel.
+
 **Tables:** `research_job_configs` (singleton), `research_job_plan_limits`, `research_jobs`, `research_job_sources`.
-Migration `20261201150000_research_background_jobs` is additive. Jobs are deleted 30 days after they end.
+Migrations `20261201150000_research_background_jobs` and
+`20261211090000_deep_research_report` are additive. Jobs are deleted 30 days after they end.
 
 **Operations**
 
@@ -979,5 +991,6 @@ read`. A row without an `http(s)` address is skipped; a field of the wrong type 
   Blocked, so they fall back: Reddit `.json`, Rumble, Quora, IMDb, Epic news, Hashnode.
 - **Speed limit.** One read takes a turn from the per-site limit (ADR-121 addendum 5); a full site answers `BLOCKED` /
   `rate-limited`.
-- **Known gaps.** No robots.txt check (the user pasted the link), no per-adapter kill switch. The search-snippet
-  fallback is not bounded by the read deadline.
+- **Deadline.** The search-snippet fallback gets only the time left of the read; a provider that hangs past it gives
+  `BLOCKED`.
+- **Known gaps.** No robots.txt check (the user pasted the link), no per-adapter kill switch.

@@ -8,7 +8,8 @@ and why it must never be reachable from outside the host. Decision record: [ADR-
 
 What this is for: the Docker shape, database, settings and network rules of the watchdog. For whoever deploys it.
 
-> **Status:** deployed with least privilege since 2026-12-06. The AI-analysis pipeline and auto-action are not running.
+> **Status:** deployed with least privilege since 2026-12-06. `WATCHDOG_AUTO_ACTION_ENABLED` is off. Since ADR-282 a
+> confirmed attacker is blocked for 24 hours through a host helper, and admins can switch AI analysis of alerts on.
 > No TLS to the service and no Docker socket, on purpose.
 
 ## Why this service is different from every other `apps/claw-*-service`
@@ -177,6 +178,18 @@ Least privilege (ADR-101, rules/75 item 4): read-only mounts of exactly the need
 - The running and committed nginx config both read the same host files, because `claw-nginx` bind-mounts them; drift between the two is therefore structurally zero until the running config is read from the nginx container (needs a socket, its own ADR).
 - Dev: no host nginx tap, host collector or `auth.log` on Windows Docker, so only the config and TLS paths have real inputs; the log watchers stay idle in dev.
 - Idle until the host side is installed (ADR-276): container, network, host and fail2ban need `claw-watchdog-collector.service` ([host collector](watchdog-host-collector.md)); db-postgres and db-redis-mongo need the read-only identities from `infra/watchdog-db-provision/provision.sh` ([runbook](../11-runbooks/runbook-watchdog-database-monitor.md)); mcp reads plugin-service's activity feed ([MCP feed](watchdog-mcp-feed.md)). None of them gets the Docker socket.
+
+## Auto-block and AI wiring (ADR-282)
+
+| What                            | Where                                                           |
+| ------------------------------- | --------------------------------------------------------------- |
+| `/var/lib/claw-watchdog-blocks` | mounted at `/block-outbox`; the only writable host directory    |
+| `blocker.json`                  | written by the host helper into the read-only `/host-collector` |
+| `infra/nginx/verified-crawlers` | mounted read-only at `/crawler-ranges`                          |
+| `CONNECTOR_SERVICE_URL`         | where AI analysis asks for the provider key at call time        |
+| `claw-watchdog-blocker.service` | root, no capabilities, installed by `install-fail2ban-rules.sh` |
+
+[Runbook](../11-runbooks/runbook-watchdog-auto-block.md).
 
 ## See also
 

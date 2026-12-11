@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 
 import { WatchdogAddressLink } from '@/components/admin/watchdog/watchdog-address-link';
 import { WatchdogAlertActions } from '@/components/admin/watchdog/watchdog-alert-actions';
+import { WatchdogAlertAi } from '@/components/admin/watchdog/watchdog-alert-ai';
 import { WatchdogAlertContext } from '@/components/admin/watchdog/watchdog-alert-context';
 import { WatchdogAlertGuidance } from '@/components/admin/watchdog/watchdog-alert-guidance';
 import { WatchdogAlertRequest } from '@/components/admin/watchdog/watchdog-alert-request';
@@ -62,6 +63,7 @@ export function WatchdogAlertDetail({
           <WatchdogAlertActions data={data} source={source} onCopy={detail.copy} t={t} />
         </>
       )}
+      {detail === undefined ? null : <WatchdogAlertAi alertId={alert.id} t={t} />}
       {detail === undefined ? null : <WatchdogAlertTriage alertId={alert.id} t={t} />}
     </div>
   );

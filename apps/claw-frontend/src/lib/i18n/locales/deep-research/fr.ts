@@ -88,6 +88,13 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     chatHint:
       'Un nouveau chat garde ces sources en mémoire pendant 24 heures. Activez-y la recherche web : chaque tour de recherche peut en utiliser jusqu’à 3 qui correspondent à votre question et réutilise les pages déjà lues.',
   },
+  report: {
+    title: 'Rapport',
+    note: 'Rédigé par une IA à partir des sources ci-dessous. Vérifiez-y tout point important.',
+    writing: 'Rédaction du rapport…',
+    unavailable: 'Le rapport n’a pas pu être rédigé. Les sources sont ci-dessous.',
+    sources: 'Sources utilisées dans le rapport',
+  },
   errors: {
     start: 'Impossible de lancer la tâche. Réessayez.',
     cancel: 'Impossible d’annuler la tâche. Réessayez.',

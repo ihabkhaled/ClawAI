@@ -42,7 +42,7 @@ export const HIGHLIGHT_CAPTION_UNSPACED_LANGUAGES: ReadonlySet<string> = new Set
   'zh',
 ]);
 
-/** The most graphemes one line holds, portrait and landscape. */
+/** The most graphemes one line holds, portrait (and square) and landscape. */
 export const HIGHLIGHT_CAPTION_LINE_LIMITS: Readonly<Record<string, HighlightCaptionLineLimits>> = {
   ar: { portrait: 28, landscape: 44 },
   fa: { portrait: 28, landscape: 44 },
@@ -70,6 +70,12 @@ export const HIGHLIGHT_CAPTION_LAYOUTS: Readonly<
     marginLeftShare: 0.06,
     marginRightShare: 0.12,
     marginBottomShare: 0.22,
+  },
+  [HighlightRenditionAspect.SQUARE]: {
+    fontShare: 0.056,
+    marginLeftShare: 0.07,
+    marginRightShare: 0.07,
+    marginBottomShare: 0.1,
   },
   [HighlightRenditionAspect.LANDSCAPE]: {
     fontShare: 0.062,

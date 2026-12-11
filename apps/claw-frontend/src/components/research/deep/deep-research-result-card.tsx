@@ -1,3 +1,4 @@
+import { DeepResearchReportView } from '@/components/research/deep/deep-research-report-view';
 import { EvidenceViewer } from '@/components/research/evidence-viewer';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,6 +22,7 @@ export function DeepResearchResultCard({
         <CardDescription>{t('deepResearch.result.chatHint')}</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
+        {job.report ? <DeepResearchReportView t={t} report={job.report} /> : null}
         <Button
           className="self-start"
           data-testid="deep-use-in-chat"

@@ -33,6 +33,8 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     searchEmpty: 'هیچ کاری با جست‌وجوی شما مطابقت ندارد',
     searchEmptyDescription: 'عنوان، پلتفرم یا وضعیت دیگری را امتحان کنید.',
     pageNumber: 'صفحهٔ {page}',
+    refunded: '{amount} به کیف پول شما برگشت',
+    refundPending: 'بازپرداخت در راه است',
   },
   gate: {
     featureOff:
@@ -315,7 +317,16 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     TALK: 'گفت‌وگو و پادکست',
     PERFORMANCE: 'اجراها',
   },
-  aspects: { PORTRAIT: 'عمودی 9:16', LANDSCAPE: 'افقی 16:9', BOTH: 'هر دو قالب' },
+  aspects: {
+    PORTRAIT: 'عمودی 9:16',
+    LANDSCAPE: 'افقی 16:9',
+    BOTH: 'هر دو قالب',
+    SQUARE: 'مربع 1:1',
+  },
+  framings: {
+    FILL: 'پر کردن قاب همراه با دنبال کردن صحنه',
+    FIT: 'نمایش کل تصویر',
+  },
   visibility: { PRIVATE: 'خصوصی', UNLISTED: 'فهرست‌نشده', PUBLIC: 'عمومی' },
   stages: {
     PREFLIGHT: 'بررسی ویدیو',
@@ -422,6 +433,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     walletCovered: 'هزینهٔ این ویدیو با ClawAI است. چیزی از کیف پول شما کم نمی‌شود.',
     walletNothing: 'چیزی از کیف پول شما برداشت نشده است.',
     walletUnknown: 'اکنون نمی‌توان مبلغ برداشت از کیف پول را خواند.',
+    walletRefunded: 'این کار هیچ کلیپی نساخت، بنابراین {amount} به کیف پول شما برگشت.',
+    walletRefundPending:
+      'این کار هیچ کلیپی نساخت. مبلغی که از کیف پول شما کم شده بود در حال بازگشت است.',
     approvedCap: 'سقفی که تأیید کردید: {cap}',
   },
   clips: {
@@ -474,6 +488,28 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     framesDisputed: 'بررسی تصویرها موافق نبود',
     framesUnchecked: 'مدل‌های شما تصویرها را بررسی نکردند',
     proposedBy: 'پیشنهاد {count} داور از {total} داور',
+  },
+  recut: {
+    open: 'برش یا تغییر قالب',
+    title: 'برش دوبارهٔ این کلیپ',
+    description:
+      'آغاز، پایان و قالب تازه را انتخاب کنید. رایگان است. نسخهٔ تازه جای نسخهٔ هم‌قالب را می‌گیرد.',
+    start: 'آغاز',
+    end: 'پایان',
+    timeHint: 'زمان در ویدیوی اصلی، مانند 1:23 یا 1:02:03.5.',
+    shape: 'قالب',
+    framing: 'کادربندی',
+    captions: 'نوشتن زیرنویس روی ویدیو',
+    captionsHint: 'زیرنویس ترجمه‌شده بخش‌هایی را که در برش اول نبود پوشش نمی‌دهد.',
+    submit: 'ساخت برش تازه',
+    running: 'برش تازه در حال ساخت است…',
+    failed: 'برش تازه ساخته نشد. {reason}',
+    error: 'درخواست برش تازه ثبت نشد.',
+    timeInvalid: 'هر دو زمان را مانند 1:23 یا 83 بنویسید.',
+    tooShort: 'کلیپ باید دست‌کم {seconds} ثانیه باشد.',
+    tooLong: 'کلیپ حداکثر می‌تواند {seconds} ثانیه باشد.',
+    pastEnd: 'ویدیوی اصلی در {time} تمام می‌شود.',
+    noOverlap: 'برش تازه باید بخشی از کلیپ اصلی را در بر بگیرد.',
   },
   publication: {
     upload: 'بارگذاری در YouTube',
@@ -707,6 +743,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     clipNotReady: 'این کلیپ هنوز آماده نیست.',
     clipChanged: 'در این فاصله کلیپ تغییر کرد. دوباره بارگیری شد؛ از نو ویرایش کنید.',
     clipTextInvalid: 'عنوان، توضیح یا برچسب‌ها معتبر نیستند.',
+    clipRangeInvalid: 'این زمان آغاز و پایان قابل استفاده نیست.',
+    clipEditRunning: 'هنوز یک برش تازه در حال ساخت است. صبر کنید تمام شود و دوباره تلاش کنید.',
+    clipEditLimit: 'این کلیپ به سقف تعداد برش‌های تازه رسیده است.',
     mediaLinkExpired: 'مهلت پیوند رسانه تمام شد. دوباره امتحان کنید.',
     rightsRequired: 'پیش از بارگذاری، حق خود بر ویدیو را تأیید کنید.',
     youtubeUnavailable: 'بارگذاری در YouTube فعلاً ممکن نیست.',

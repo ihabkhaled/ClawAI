@@ -322,5 +322,29 @@ export const AR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'تصلك هذه الرسالة لأنك ربطت قناة YouTube بـ Highlight Studio على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_READY]: {
+      subject: 'بحثك المتعمق جاهز',
+      preheader: 'افتح البحث المتعمق لرؤية النتائج.',
+      heading: 'بحثك جاهز',
+      intro: 'أنهى ClawAI البحث المتعمق الذي بدأته.',
+      bodyLines: ['افتحه لقراءة النتائج ومصادرها، أو أضفها إلى محادثة.'],
+      actionLabel: 'افتح بحثي',
+      fallbackNote: 'إذا لم يعمل الزر، يُرجى نسخ العنوان التالي ولصقه في متصفحك:',
+      expiryNote: null,
+      securityNote:
+        'تصلك هذه الرسالة لأنك بدأت بحثًا متعمقًا على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
+    },
+    [AuthEmailKind.DEEP_RESEARCH_FAILED]: {
+      subject: 'لم يكتمل بحثك المتعمق',
+      preheader: 'افتح البحث المتعمق لمعرفة ما حدث.',
+      heading: 'لم يكتمل بحثك',
+      intro: 'توقف البحث المتعمق الذي بدأته قبل أن يكتمل.',
+      bodyLines: ['افتحه لمعرفة ما حدث وما تم جمعه. يمكنك بدء بحث جديد.'],
+      actionLabel: 'افتح بحثي',
+      fallbackNote: 'إذا لم يعمل الزر، يُرجى نسخ العنوان التالي ولصقه في متصفحك:',
+      expiryNote: null,
+      securityNote:
+        'تصلك هذه الرسالة لأنك بدأت بحثًا متعمقًا على ClawAI. يمكنك إيقاف هذه الرسائل من إعدادات الإشعارات.',
+    },
   },
 };

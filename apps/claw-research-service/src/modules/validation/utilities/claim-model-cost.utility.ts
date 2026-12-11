@@ -53,6 +53,7 @@ export function addModelCall(
   choice: ClaimModelChoice,
   prompt: ModelPrompt,
   reply: ClaimModelReply,
+  maxOutputTokens: number = CLAIM_MODEL_MAX_OUTPUT_TOKENS,
 ): ClaimModelSpend {
   if (!reply.sent) {
     return spend;
@@ -61,7 +62,7 @@ export function addModelCall(
     (prompt.system.length + prompt.user.length) / CLAIM_MODEL_CHARS_PER_TOKEN_UPPER,
   );
   const input = reply.inputTokens ?? upperInput;
-  const output = reply.outputTokens ?? CLAIM_MODEL_MAX_OUTPUT_TOKENS;
+  const output = reply.outputTokens ?? maxOutputTokens;
   return {
     calls: spend.calls + 1,
     inputTokens: spend.inputTokens + input,

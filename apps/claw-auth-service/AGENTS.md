@@ -23,8 +23,8 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Port: 4001
 - Database: postgresql
 - Prisma models: AbuseSignal, AbuseSuspension, BannedDeviceMark, CreditFreeAllowanceUsage, CreditLedgerEntry, CreditPackage, CreditPackageVersion, DeploymentCredential, DeviceAuthorizationGrant, EmailChangeRequest, EmailVerificationToken, EntitlementInboxEvent, FeatureUsageRecord, OpsAccessToken, PasswordResetToken, Plan, PlanFeatureRule, PlanModelAccess, PlanPriceVersion, PlanRetirementMigration, PlanTrialRedemption, PushSubscription, Role, RolePermission, SeedExecution, Session, SessionAdminAudit, SystemSetting, ThreadJobBudget, ThreadJobBudgetCall, TokenUsageLedger, UnbilledThinkingRecord, User, UserClientPresence, UserCreditWallet, UserDeletionOutboxEvent, UserDevice, UserNotification, UserNotificationPreference, UserPlanAssignment, WeightedUsageRecord
-- API endpoints: 177 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 303 (vitest)
+- API endpoints: 179 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 306 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-rabbitmq, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

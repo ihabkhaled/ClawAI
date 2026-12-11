@@ -13,6 +13,7 @@ export enum HighlightEnumSection {
   PUBLICATION_STATUS = 'publicationStatus',
   ACCOUNT_STATUS = 'accountStatus',
   FLAGS = 'flags',
+  FRAMINGS = 'framings',
 }
 
 /** Where the video of a new job comes from (ADR-254). */
@@ -151,6 +152,9 @@ export enum HighlightErrorMessage {
   RESULTS_EXPIRED = 'resultsExpired',
   CLIP_CHANGED = 'clipChanged',
   CLIP_TEXT_INVALID = 'clipTextInvalid',
+  CLIP_RANGE_INVALID = 'clipRangeInvalid',
+  CLIP_EDIT_RUNNING = 'clipEditRunning',
+  CLIP_EDIT_LIMIT = 'clipEditLimit',
   MEDIA_LINK_EXPIRED = 'mediaLinkExpired',
   RIGHTS_REQUIRED = 'rightsRequired',
   YOUTUBE_UNAVAILABLE = 'youtubeUnavailable',

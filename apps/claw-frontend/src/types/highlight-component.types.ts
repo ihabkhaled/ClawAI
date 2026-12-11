@@ -16,7 +16,9 @@ import type { FeatureAccessView } from '@/types/feature-access.types';
 import type {
   HighlightPublishDialogInput,
   HighlightPublishForm,
+  HighlightRecutDraft,
   UseHighlightClipEditResult,
+  UseHighlightClipRecutResult,
   UseHighlightJobPageResult,
   UseHighlightNewPageResult,
   UseHighlightRetryResult,
@@ -118,6 +120,13 @@ export type HighlightClipCardProps = {
 };
 
 export type HighlightClipSectionProps = { clip: HighlightClipView; t: TranslateFunction };
+
+export type HighlightClipRecutDialogProps = {
+  clipId: string;
+  draft: HighlightRecutDraft;
+  recut: UseHighlightClipRecutResult;
+  t: TranslateFunction;
+};
 
 export type HighlightClipPlayerProps = { clip: HighlightClipView };
 

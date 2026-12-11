@@ -28,6 +28,7 @@ import type {
   DeepJobOpenDecision,
   DeepJobOpenInput,
   DeepJobOpenResult,
+  DeepJobReport,
   DeepJobUsage,
   DeepJobUsageWindow,
 } from '../types/deep-research.types';
@@ -225,6 +226,17 @@ export class ResearchJobRepository {
       await this.closeRun(tx, final);
       return true;
     }, TX_OPTIONS);
+  }
+
+  /** The report of a finished job and what writing it cost. The job's result is not touched. */
+  async saveReport(id: string, report: DeepJobReport, costMicroUsd: number): Promise<void> {
+    await this.prisma.researchJob.updateMany({
+      where: { id },
+      data: {
+        report: toInputJson(withoutNulDeep(report)),
+        costMicroUsd: { increment: costMicroUsd },
+      },
+    });
   }
 
   async deleteFinishedBefore(before: Date): Promise<number> {
@@ -427,6 +439,7 @@ export class ResearchJobRepository {
       where: { ledgerKey: runLedgerKey(job.runId) },
       data: {
         searchCalls: job.searchCalls,
+        platformCalls: job.platformCalls,
         pageFetches: job.pageFetches,
         costMicroUsd: job.costMicroUsd,
         heldMicroUsd: held > 0n ? held : 0n,
@@ -450,6 +463,7 @@ export class ResearchJobRepository {
       data: {
         status: completed ? ResearchCostStatus.COMPLETED : ResearchCostStatus.FAILED,
         searchCalls: final.job.searchCalls,
+        platformCalls: final.job.platformCalls,
         pageFetches: final.job.pageFetches,
         costMicroUsd: final.job.costMicroUsd,
         heldMicroUsd: 0n,

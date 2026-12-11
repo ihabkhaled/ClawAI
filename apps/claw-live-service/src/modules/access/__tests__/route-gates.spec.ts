@@ -49,6 +49,7 @@ const SESSIONS = 'sessions/services/live-sessions.service.ts';
 const QUOTE = 'highlights/jobs/services/highlight-quote.service.ts';
 const UPLOADS = 'highlights/upload/services/highlight-upload-route.service.ts';
 const LIFECYCLE = 'highlights/jobs/services/highlight-job-lifecycle.service.ts';
+const RECUT = 'highlights/jobs/services/highlight-clip-edit.service.ts';
 const PUBLISH = 'highlights/youtube/services/highlight-publication-create.service.ts';
 const CONTROL = 'highlights/youtube/services/highlight-publication-control.service.ts';
 const CONNECT = 'highlights/youtube/services/highlight-youtube-connect.service.ts';
@@ -133,6 +134,7 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'GET highlights/jobs/:id/clips': 'OWNER',
   'GET highlights/jobs/:id/stream': 'OWNER',
   'PATCH highlights/clips/:id': 'OWNER',
+  'POST highlights/clips/:id/edits': newWork(RECUT),
   'DELETE highlights/clips/:id': 'OWNER',
   'POST highlights/clips/:id/media-tokens': 'OWNER',
   'GET highlights/media/:token': 'SIGNED_TOKEN',

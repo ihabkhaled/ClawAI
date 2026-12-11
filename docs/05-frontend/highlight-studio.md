@@ -134,6 +134,13 @@ The judges list is searched like the chat picker (2026-12-02): every typed word 
 "Best first" sorts by the server's rank, which follows the score (2026-11-30). Model names (the pick chips, "Judged
 by", each judge's vote and a refused pick) are shown without the catalog's `models/` prefix (`highlightModelName`).
 
+## Cut a clip again (ADR-280, 2026-12-11)
+
+While `editableUntil` is set and new work is allowed, a clip card offers **Trim or reshape**: start and end (`83`,
+`1:23` or `1:02:03.5`), shape (9:16, 1:1, 16:9), framing (fill the frame, or show the whole picture) and burned-in
+captions. `checkHighlightRecut` mirrors the server's rules next to the field. While it renders, the card says so and
+the clips are polled; a failure shows the translated reason. The newest version of each shape is the one shown.
+
 ## How long results last (ADR-249)
 
 Owner rule: results can be downloaded for 4 hours after the job finishes (2 until 2026-12-02; the app reads the hours from the server), then they are deleted and must be generated
@@ -144,6 +151,7 @@ a number into the app's strings.
   A running job shows the same notice.
 - **Ended job:** `HighlightResultsPanel` shows the exact local deadline (with its time zone) and the time left,
   rounded down (`utilities/highlight-deadline.utility.ts`). The job list rows show the same, or "Results deleted".
+  A failed job whose clips all failed to render has no results and shows no deadline (`countMadeHighlightClips`).
 - **Expired:** the panel explains what was deleted and links to a new job; the clip grid is not drawn.
 - **The browser never declares a deletion.** At its deadline `useHighlightResultsDeadline` reads the job again
   (bounded, every 10 s) until the server says `resultsExpired`, so a wrong clock claims nothing. A download refused
@@ -181,6 +189,8 @@ a number into the app's strings.
 
 ## Money and pauses
 
+- A job that made no clips carries `refund`; the list row and the job page then say the money was returned, with the
+  amount, or that it is on its way (ADR-280).
 - Spend is `walletChargeMicroUsd` only (`highlightWalletMessage`), four digits like the credit history: charged,
   "covered by ClawAI" (nothing approved and ClawAI pays the models), "nothing from your wallet", or "unavailable"
   when it cannot be read. `chargedMicroUsd` is the amount counted against the approval and is never shown to a user;
@@ -302,7 +312,7 @@ is a `useQuery` on purpose, so Strict Mode sends it once.
 
 ## Not built
 
-Re-render, trim and caption settings, source previews, and removing a saved Google secret from the admin form.
+Caption styling settings, source previews, and removing a saved Google secret from the admin form.
 
 ## Previous-jobs search (`/highlights`, 2026-12-11)
 

@@ -59,6 +59,7 @@ function clipRow(text: string): HighlightClipRow {
       flags: [],
     },
     renditions: [],
+    edits: [],
     candidate: {
       finalScore: 1,
       votes: [{ modelPosition: 0, score: 5, category: null, comment: text }],

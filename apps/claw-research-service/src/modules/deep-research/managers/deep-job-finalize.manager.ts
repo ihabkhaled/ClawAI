@@ -10,14 +10,17 @@ import {
 } from '../constants/deep-research.constants';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
+import { DeepJobNoticeService } from '../services/deep-job-notice.service';
 import { buildJobBundle, stopTextOf } from '../utilities/deep-job-bundle.utility';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
 import type { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+import { DeepJobReportManager } from './deep-job-report.manager';
 
 /**
  * Ends a job: builds its evidence bundle, writes it onto the job's research run
- * (the shape every consumer of research already reads) and stores its sources.
- * What was found before a cancel or a limit is kept.
+ * (the shape every consumer of research already reads), stores its sources,
+ * starts the written report of a completed job and tells the owner it ended. What
+ * was found before a cancel or a limit is kept.
  */
 @Injectable()
 export class DeepJobFinalizeManager {
@@ -27,6 +30,8 @@ export class DeepJobFinalizeManager {
     private readonly jobs: ResearchJobRepository,
     private readonly sources: ResearchJobSourceRepository,
     private readonly evidence: ResearchEvidenceStoreService,
+    private readonly reports: DeepJobReportManager,
+    private readonly notices: DeepJobNoticeService,
   ) {}
 
   async finalize(
@@ -52,6 +57,10 @@ export class DeepJobFinalizeManager {
     if (bundle !== null) {
       this.storeSources(job, bundle, now);
     }
+    if (bundle !== null && status === ResearchJobStatus.COMPLETED) {
+      this.reports.writeInBackground(job, bundle);
+    }
+    this.notices.notifyInBackground(job, status, reason);
     this.logger.log(
       `research.deep finished job=${job.id} status=${status} reason=${reason} ` +
         `queries=${String(job.queriesUsed)} pagesRead=${String(job.pagesRead)} ` +

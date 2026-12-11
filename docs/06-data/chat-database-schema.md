@@ -66,6 +66,30 @@ Written only under the per-user advisory lock (`chat:<userId>` / `message:<userI
 the row it counts. With no row for the day, the count is the rows stored today. The migration seeded today's rows from
 the stored ones. One row per active user, day and kind; nothing prunes old days. No cascade from threads.
 
+### chat_turn_charges
+
+What each routed turn has been billed, so a redelivery after a restart bills nothing twice (migration
+`20261211120000_turn_charges_and_background_runs`, ADR-286). No content and no user id. Pruned after 7 days.
+
+| Column     | Type     | Nullable | Default | Description                                         |
+| ---------- | -------- | -------- | ------- | --------------------------------------------------- |
+| turn_key   | String   | NO       | -       | User message id plus event timestamp (PK part)      |
+| slot       | String   | NO       | -       | `credit:<n>`, `usage:<n>` or `generation` (PK part) |
+| run_id     | String   | NO       | -       | The delivery that claimed it                        |
+| created_at | DateTime | NO       | `now()` | Indexed, for pruning                                |
+
+### chat_background_runs
+
+Compare and lab runs in progress (same migration). A row is deleted when its run ends. One that stops being
+refreshed is reported to its thread as interrupted.
+
+| Column       | Type     | Nullable | Default | Description                          |
+| ------------ | -------- | -------- | ------- | ------------------------------------ |
+| id           | String   | NO       | -       | Run id (PK)                          |
+| thread_id    | String   | NO       | -       | FK to `chat_threads`, cascade delete |
+| heartbeat_at | DateTime | NO       | -       | Last sign of life, indexed           |
+| created_at   | DateTime | NO       | `now()` | When the run started                 |
+
 ### chat_messages
 
 Stores individual messages within threads.
@@ -161,6 +185,7 @@ TOOL      — Tool call results
 ChatThread (delete)
   -> ChatMessage (cascade)
     -> MessageAttachment (cascade)
+  -> BackgroundRun (cascade)
 ```
 
 Deleting a thread removes all its messages and their attachments. It does not lower the user's daily usage

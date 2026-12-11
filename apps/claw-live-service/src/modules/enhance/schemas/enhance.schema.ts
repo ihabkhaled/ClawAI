@@ -9,4 +9,6 @@ export const rateResponseSchema = z.object({
 export const generateResponseSchema = z.object({
   content: z.string(),
   costMicroUsd: z.number().int().min(0).optional(),
+  inputTokens: z.number().int().min(0).optional(),
+  outputTokens: z.number().int().min(0).optional(),
 });

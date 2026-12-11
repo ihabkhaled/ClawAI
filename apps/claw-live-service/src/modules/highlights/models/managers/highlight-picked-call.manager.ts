@@ -43,6 +43,7 @@ import {
   highlightStorableReply,
   parseHighlightReply,
 } from '../utilities/highlight-model-reply.utility';
+import { highlightPickOwedCharge } from '../utilities/highlight-pick-owed.utility';
 import { assertHighlightModelRequest } from '../utilities/highlight-model-request.utility';
 import {
   highlightBilledOutputTokens,
@@ -288,7 +289,10 @@ export class HighlightPickedCallManager {
     record: HighlightRecordedCallInput,
   ): Promise<boolean> {
     try {
-      return await this.calls.record(record);
+      return await this.calls.record(
+        record,
+        highlightPickOwedCharge(request, dial.chatRequestId, settlement),
+      );
     } catch (error: unknown) {
       await this.book(request, dial, null, false);
       await this.release(request, dial, settlement);

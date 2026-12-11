@@ -355,5 +355,31 @@ export const ES_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Recibes este mensaje porque vinculaste un canal de YouTube a Highlight Studio en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
     },
+    [AuthEmailKind.DEEP_RESEARCH_READY]: {
+      subject: 'Tu investigación a fondo está lista',
+      preheader: 'Abre Investigación a fondo para ver los resultados.',
+      heading: 'Tu investigación está lista',
+      intro: 'ClawAI terminó la investigación a fondo que iniciaste.',
+      bodyLines: ['Ábrela para leer los resultados y sus fuentes, o añádelos a un chat.'],
+      actionLabel: 'Abrir mi investigación',
+      fallbackNote:
+        'Si el botón no funciona, copie la dirección que figura a continuación en su navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recibes este mensaje porque iniciaste una investigación a fondo en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
+    },
+    [AuthEmailKind.DEEP_RESEARCH_FAILED]: {
+      subject: 'Tu investigación a fondo no terminó',
+      preheader: 'Abre Investigación a fondo para ver qué pasó.',
+      heading: 'Tu investigación no terminó',
+      intro: 'La investigación a fondo que iniciaste se detuvo antes de terminar.',
+      bodyLines: ['Ábrela para ver qué pasó y qué se recopiló. Puedes iniciar otra.'],
+      actionLabel: 'Abrir mi investigación',
+      fallbackNote:
+        'Si el botón no funciona, copie la dirección que figura a continuación en su navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recibes este mensaje porque iniciaste una investigación a fondo en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
+    },
   },
 };

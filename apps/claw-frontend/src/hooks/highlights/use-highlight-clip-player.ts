@@ -11,12 +11,20 @@ import { readyHighlightRenditions } from '@/utilities/highlight-clip.utility';
 /** The one open player: orientation, signed URLs, and one fresh URL after a playback error. */
 export function useHighlightClipPlayer(clip: HighlightClipView): UseHighlightClipPlayerResult {
   const { t } = useTranslation();
-  const aspects = readyHighlightRenditions(clip).map((rendition) => rendition.aspect);
+  const renditions = readyHighlightRenditions(clip);
+  const aspects = renditions.map((rendition) => rendition.aspect);
   const [chosen, setChosen] = useState<HighlightRenditionAspect | null>(null);
   const [failures, setFailures] = useState(0);
   const aspect = chosen ?? aspects[0] ?? null;
-  const video = useHighlightClipMedia(clip.id, HighlightMediaKind.VIDEO, aspect, true);
-  const captions = useHighlightClipMedia(clip.id, HighlightMediaKind.CAPTIONS, aspect, true);
+  const renditionId = renditions.find((rendition) => rendition.aspect === aspect)?.id ?? '';
+  const video = useHighlightClipMedia(clip.id, HighlightMediaKind.VIDEO, aspect, true, renditionId);
+  const captions = useHighlightClipMedia(
+    clip.id,
+    HighlightMediaKind.CAPTIONS,
+    aspect,
+    true,
+    renditionId,
+  );
 
   return {
     t,

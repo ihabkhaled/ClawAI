@@ -93,6 +93,8 @@ import type {
 import { isLocalLabProvider } from '../utilities/lab-model-target.utility';
 import { isLocalRuntimeProvider } from '../utilities/local-runtime-model.utility';
 import { currentClientKind } from '../utilities/client-surface.utility';
+import { claimTurnCharge } from '../utilities/turn-charge.utility';
+import { TurnChargeKind } from '../enums/turn-charge-kind.enum';
 import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
 import { UnbilledThinkingClient } from '../clients/unbilled-thinking.client';
 import type { UnbilledThinkingCall } from '../types/unbilled-thinking.types';
@@ -197,12 +199,21 @@ export class AccessControlService {
    * when there is nothing to report (an unmetered hold, a failed request, an
    * auth-service that predates the reply). Callers that only settle ignore it;
    * the one that shows a cost must pass it through `paygDisclosableCost`.
+   *
+   * A routed turn run again after a restart gives its hold back instead, for
+   * as many settlements as an earlier run already made (ADR-286).
    */
   async finalizeCredit(
     hold: PaygHold,
     usage: PaygFinalizeUsage,
     calls?: PaygFinalizeCalls,
   ): Promise<PaygFinalizeOutcome | undefined> {
+    const claim = hold.metered ? claimTurnCharge(TurnChargeKind.CREDIT) : null;
+    if (claim !== null && !(await claim)) {
+      this.logger.warn('finalizeCredit: already charged before a restart; the hold goes back');
+      await this.releaseCredit(hold, 'CANCELLED');
+      return undefined;
+    }
     return this.payg.finalize(hold, usage, calls);
   }
 
@@ -667,14 +678,20 @@ export class AccessControlService {
    *
    * Fails OPEN on a resolve error, exactly as the gate does. A quota lookup
    * that cannot answer must not silence a user's conversation.
+   *
+   * A window that ran out after the entry gate passed (sends made at the same
+   * moment) throws the quota refusal: a ceiling of zero reaches the provider as
+   * `max_tokens: 0`, which every provider rejects as a bad request.
    */
   async resolveOutputCeiling(userId: string, promptTokens: number): Promise<number | null> {
+    let ent: UserEntitlements;
     try {
-      const ent = await this.resolve(userId);
-      return resolveQuotaHeadroom(ent.quota, promptTokens).maxOutputTokens;
+      ent = await this.resolve(userId);
     } catch {
       return null;
     }
+    this.assertQuotaRemaining(ent, userId, promptTokens);
+    return resolveQuotaHeadroom(ent.quota, promptTokens).maxOutputTokens;
   }
 
   // Asserts the user's plan unlocks the given feature. ADMIN bypasses via
@@ -792,6 +809,11 @@ export class AccessControlService {
     /** Credit holds that already recorded this call; auth then writes no second usage row. */
     settledReservationIds?: readonly string[];
   }): Promise<void> {
+    // Counted on the quota by an earlier run of this turn (ADR-286).
+    const claim = claimTurnCharge(TurnChargeKind.USAGE);
+    if (claim !== null && !(await claim)) {
+      return;
+    }
     const clientKind = currentClientKind();
     try {
       await this.adapter.finalizeQuota({

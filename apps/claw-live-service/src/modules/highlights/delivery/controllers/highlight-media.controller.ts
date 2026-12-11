@@ -28,8 +28,9 @@ export class HighlightMediaController {
   async download(
     @Param('token', new ZodValidationPipe(highlightMediaTokenParamSchema)) token: string,
     @Headers('range') range: string | undefined,
+    @Headers('if-range') ifRange: string | undefined,
     @Res() response: Response,
   ): Promise<void> {
-    await this.responses.send(response, await this.files.open(token, range));
+    await this.responses.send(response, await this.files.open(token, { range, ifRange }));
   }
 }

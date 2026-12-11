@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { Injectable } from '@nestjs/common';
@@ -44,6 +44,11 @@ export class HighlightRenderDirectoryAdapter {
     const path = this.finalPath(directory, fileName);
     await rename(this.partialPath(directory, fileName), path);
     return path;
+  }
+
+  /** A small file ffmpeg just wrote under its partial name. */
+  readPartial(directory: HighlightRenderDirectory, fileName: string): Promise<Buffer> {
+    return readFile(this.partialPath(directory, fileName));
   }
 
   async partialBytes(directory: HighlightRenderDirectory, fileName: string): Promise<number> {

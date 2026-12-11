@@ -1,10 +1,20 @@
-import { Controller, HttpCode, HttpStatus, Post, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 
 import { Public } from '../../../app/decorators/public.decorator';
 import { AuthRateLimit } from '../decorators/auth-rate-limit.decorator';
 import { AuthRateLimitPolicy } from '../enums/auth-rate-limit-policy.enum';
 import { WebSessionCsrfGuard } from '../guards/web-session-csrf.guard';
+import { SessionRefreshActivityInterceptor } from '../interceptors/session-refresh-activity.interceptor';
 import { AuthService } from '../services/auth.service';
 import type { WebRefreshResult } from '../types/web-session.types';
 import {
@@ -28,6 +38,7 @@ export class WebSessionController {
   @Public()
   @Post('refresh')
   @AuthRateLimit(AuthRateLimitPolicy.WEB_SESSION_REFRESH)
+  @UseInterceptors(SessionRefreshActivityInterceptor)
   @HttpCode(HttpStatus.OK)
   async refresh(
     @Req() request: Request,

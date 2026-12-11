@@ -107,7 +107,7 @@ export class FakeHighlightMoneyDb {
     settledAt: null,
   }));
   readonly charges = new Table(['idempotencyKey']);
-  readonly owed = new Table(['chargeKey'], () => ({ settledAt: null }));
+  readonly owed = new Table(['chargeKey'], () => ({ settledAt: null, releasedSeenAt: null }));
   /** ADR-255: the models that replaced a pick that could not answer. */
   readonly pickReplacements = new Table([]);
   readonly modelCalls = new Table(['requestId'], () => ({ pendingSettlement: null }));

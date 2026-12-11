@@ -471,13 +471,17 @@ enum LiveOwedOutcome {
   WAIVED
   /// Priced late and nothing was due (free seconds, or no approval to pay).
   NOTHING_DUE
+  /// Still not collected after 30 days (owner decision 2026-12-11). Never collected afterwards.
+  FORGIVEN
 }
 
 /// Usage that was delivered and is not confirmed collected: the durable outbox the collector retries
-/// until it succeeds (Live blocks and Highlight fixed units). Written in the same transaction as the
-/// ledger row it belongs to. A row is never deleted.
+/// until it succeeds or the charge is 30 days old and forgiven (Live blocks, Highlight fixed units
+/// and Enhance calls). Written in the same transaction as the record of what was delivered. A row is
+/// never deleted.
 model LiveOwedCharge {
-  /// The ledger key (`live:<session>:<block>`, or the Highlight charge key) and the auth requestId.
+  /// The ledger key (`live:<session>:<block>`, the Highlight charge key, or the Enhance request id)
+  /// and the auth requestId.
   chargeKey       String           @id @map("charge_key")
   userId          String           @map("user_id")
   /// PaygSurface.
@@ -489,8 +493,13 @@ model LiveOwedCharge {
   seconds         Int              @default(0)
   /// "YYYY-MM" the seconds were delivered in (their free allowance).
   usageMonth      String?          @map("usage_month")
-  /// Null until the plan could be read and the price decided.
+  /// Null until the plan could be read and the price decided. Always null for a token-priced call.
   microUsd        BigInt?          @map("micro_usd")
+  /// A token-priced call (Enhance): what the provider reported. auth prices it. Null otherwise.
+  provider        String?
+  model           String?
+  promptTokens    Int?             @map("prompt_tokens")
+  completionTokens Int?            @map("completion_tokens")
   /// Read only while unpriced: had the viewer approved paying, and what was left under the cap.
   paidApproved    Boolean          @default(false) @map("paid_approved")
   capLeftMicroUsd BigInt?          @map("cap_left_micro_usd")
@@ -647,6 +656,14 @@ enum HighlightAspect {
 enum HighlightRenditionAspect {
   PORTRAIT
   LANDSCAPE
+  SQUARE
+}
+
+enum HighlightClipEditStatus {
+  QUEUED
+  RENDERING
+  READY
+  FAILED
 }
 
 enum HighlightVisibility {
@@ -1206,9 +1223,62 @@ model HighlightClip {
   job        HighlightJob         @relation(fields: [jobId], references: [id], onDelete: Cascade)
   candidate  HighlightCandidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   renditions HighlightRendition[]
+  edits      HighlightClipEdit[]
 
   @@unique([jobId, rank])
   @@map("highlight_clips")
+}
+
+/// A user's re-cut of one clip (new start and end, shape, framing, captions on or off). The worker renders it as a
+/// new rendition whose id is this row's id. Free of charge, capped per clip.
+model HighlightClipEdit {
+  id             String                   @id @default(cuid())
+  jobId          String                   @map("job_id")
+  clipId         String                   @map("clip_id")
+  userId         String                   @map("user_id")
+  startMs        Int                      @map("start_ms")
+  endMs          Int                      @map("end_ms")
+  aspect         HighlightRenditionAspect
+  /// HighlightClipFraming.
+  framing        String
+  captions       Boolean
+  renderVersion  Int                      @map("render_version")
+  status         HighlightClipEditStatus  @default(QUEUED)
+  errorCode      String?                  @map("error_code")
+  /// The clip id while the edit is queued or rendering, else null: one active edit per clip.
+  activeKey      String?                  @unique @map("active_key")
+  attempts       Int                      @default(0)
+  /// Fencing token: a claim bumps it and every worker write names it.
+  generation     Int                      @default(0)
+  leaseExpiresAt DateTime?                @map("lease_expires_at")
+  createdAt      DateTime                 @default(now()) @map("created_at")
+  updatedAt      DateTime                 @updatedAt @map("updated_at")
+
+  clip HighlightClip @relation(fields: [clipId], references: [id], onDelete: Cascade)
+
+  @@index([clipId, createdAt])
+  @@index([status, createdAt])
+  @@index([userId, status])
+  @@map("highlight_clip_edits")
+}
+
+/// A failed job that delivered no clip is refunded in full. A database trigger writes the row in the same
+/// transaction as the FAILED status, so a restart cannot lose it. No foreign key: deleting the job keeps it.
+model HighlightJobRefund {
+  jobId            String    @id @map("job_id")
+  userId           String    @map("user_id")
+  jobCreatedAt     DateTime  @map("job_created_at")
+  /// The wallet holds the job took: [{ kind, reservationKey }].
+  holds            Json
+  /// Null until auth confirmed the refund.
+  refundedMicroUsd BigInt?   @map("refunded_micro_usd")
+  attempts         Int       @default(0)
+  nextAttemptAt    DateTime  @default(now()) @map("next_attempt_at")
+  completedAt      DateTime? @map("completed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  @@index([completedAt, nextAttemptAt])
+  @@map("highlight_job_refunds")
 }
 
 /// One output file of a clip. A re-render is a new renderVersion; the old one stays playable.

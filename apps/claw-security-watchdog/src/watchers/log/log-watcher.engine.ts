@@ -15,6 +15,7 @@ import { CredentialAttackDetector } from './detectors/credential-attack.detector
 import { detectProbeSucceeded } from './detectors/probe-succeeded.detector';
 import { SourceSuccessMemory } from './detectors/source-success.memory';
 import { BehaviourDetectors } from './detectors/behaviour/behaviour-detectors';
+import { isExposureProbeRequest } from '../../operations/exposure/is-exposure-probe';
 import { isSelfProbeRequest } from '../../self-test/is-self-probe';
 import { NO_CONTENT_OUTCOMES } from '../../outcome/attack-outcome.constants';
 import { storedPath, toHttpEvidence } from '../../outcome/http-evidence';
@@ -27,6 +28,7 @@ import {
   type AuthSourceBaselineStore,
 } from './auth-source-baseline';
 import { logger } from '../../shared/logger';
+import { SignalsTap } from '../../signals/signals-tap';
 import type { DetectorFinding, LogLineSource, ParsedLogLine, RawLogLine } from './types';
 
 export type EmitFn = (event: WatchdogEvent) => void;
@@ -51,6 +53,8 @@ export class LogWatcherEngine {
   private readonly successes: SourceSuccessMemory;
   private readonly behaviour: BehaviourDetectors;
   private readonly accessPaths: ReadonlySet<string>;
+  /** Decoys, leaked secrets and traffic counts (ADR-283). */
+  private readonly signals = new SignalsTap();
 
   constructor(
     config: LogWatcherConfig = loadLogWatcherConfig(),
@@ -102,6 +106,7 @@ export class LogWatcherEngine {
 
   /** Call once per line read off disk, in file order. */
   processLine(raw: RawLogLine): void {
+    for (const leak of this.signals.observeLine(raw)) this.publish(leak, raw.filePath);
     const parsed = this.parse(raw.source, raw.line);
     if (!parsed) {
       if (raw.source === 'nginx-access') {
@@ -116,6 +121,9 @@ export class LogWatcherEngine {
       this.publishSelfProbe(parsed, raw.filePath);
       return;
     }
+
+    // Our own outside-in exposure check asks for files an attacker asks for (ADR-284).
+    if (parsed.kind === 'nginx-access' && isExposureProbeRequest(parsed)) return;
 
     this.checkTimeline(raw, parsed.time?.getTime() ?? null);
 
@@ -222,6 +230,9 @@ export class LogWatcherEngine {
       credentialReported: credential !== null,
     });
     for (const finding of behaviour) publishWeb(finding);
+    for (const finding of this.signals.observeAccess(parsed, atMs, attack !== null)) {
+      publishWeb(finding);
+    }
 
     if (findings.length === 0) return;
 

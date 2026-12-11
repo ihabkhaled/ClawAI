@@ -92,6 +92,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Reconnect your YouTube channel',
         body: 'Uploads are on hold until you reconnect.',
       },
+      DEEP_RESEARCH_READY: {
+        title: 'Your deep research is ready',
+        body: 'Open Deep research to see the results.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'Your deep research did not finish',
+        body: 'Open Deep research to see what happened.',
+      },
     },
     preferences: {
       title: 'Notifications',
@@ -190,6 +198,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'أعد ربط قناتك على YouTube',
         body: 'عمليات الرفع متوقفة مؤقتًا حتى تعيد الربط.',
       },
+      DEEP_RESEARCH_READY: {
+        title: 'بحثك المتعمق جاهز',
+        body: 'افتح البحث المتعمق لرؤية النتائج.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'لم يكتمل بحثك المتعمق',
+        body: 'افتح البحث المتعمق لمعرفة ما حدث.',
+      },
     },
     preferences: {
       title: 'الإشعارات',
@@ -287,6 +303,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'Reconnectez votre chaîne YouTube',
         body: 'Les envois sont suspendus jusqu’à la reconnexion.',
+      },
+      DEEP_RESEARCH_READY: {
+        title: 'Votre recherche approfondie est prête',
+        body: 'Ouvrez Recherche approfondie pour voir les résultats.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'Votre recherche approfondie n’a pas abouti',
+        body: 'Ouvrez Recherche approfondie pour voir ce qui s’est passé.',
       },
     },
     preferences: {
@@ -388,6 +412,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Ricollega il tuo canale YouTube',
         body: 'I caricamenti sono in pausa finché non lo ricolleghi.',
       },
+      DEEP_RESEARCH_READY: {
+        title: 'La tua ricerca approfondita è pronta',
+        body: 'Apri Ricerca approfondita per vedere i risultati.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'La tua ricerca approfondita non è terminata',
+        body: 'Apri Ricerca approfondita per vedere cosa è successo.',
+      },
     },
     preferences: {
       title: 'Notifiche',
@@ -487,6 +519,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'Verbinden Sie Ihren YouTube-Kanal erneut',
         body: 'Uploads sind angehalten, bis Sie sich erneut verbinden.',
+      },
+      DEEP_RESEARCH_READY: {
+        title: 'Ihre Tiefenrecherche ist fertig',
+        body: 'Öffnen Sie die Tiefenrecherche, um die Ergebnisse zu sehen.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'Ihre Tiefenrecherche wurde nicht fertig',
+        body: 'Öffnen Sie die Tiefenrecherche, um zu sehen, was passiert ist.',
       },
     },
     preferences: {
@@ -589,6 +629,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Vuelve a conectar tu canal de YouTube',
         body: 'Las subidas están en pausa hasta que vuelvas a conectarlo.',
       },
+      DEEP_RESEARCH_READY: {
+        title: 'Tu investigación a fondo está lista',
+        body: 'Abre Investigación a fondo para ver los resultados.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'Tu investigación a fondo no terminó',
+        body: 'Abre Investigación a fondo para ver qué pasó.',
+      },
     },
     preferences: {
       title: 'Notificaciones',
@@ -687,6 +735,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'Volte a ligar o seu canal do YouTube',
         body: 'Os carregamentos estão em pausa até voltar a ligar.',
+      },
+      DEEP_RESEARCH_READY: {
+        title: 'A sua pesquisa aprofundada está pronta',
+        body: 'Abra a Pesquisa aprofundada para ver os resultados.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'A sua pesquisa aprofundada não terminou',
+        body: 'Abra a Pesquisa aprofundada para ver o que aconteceu.',
       },
     },
     preferences: {
@@ -788,6 +844,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Подключите канал YouTube заново',
         body: 'Загрузки приостановлены, пока вы не подключите его снова.',
       },
+      DEEP_RESEARCH_READY: {
+        title: 'Глубокое исследование готово',
+        body: 'Откройте «Глубокое исследование», чтобы увидеть результаты.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'Глубокое исследование не завершено',
+        body: 'Откройте «Глубокое исследование», чтобы узнать, что произошло.',
+      },
     },
     preferences: {
       title: 'Уведомления',
@@ -885,6 +949,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: '请重新连接你的 YouTube 频道',
         body: '在你重新连接之前，上传会暂停。',
+      },
+      DEEP_RESEARCH_READY: {
+        title: '你的深度研究已完成',
+        body: '打开“深度研究”查看结果。',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: '你的深度研究未能完成',
+        body: '打开“深度研究”查看原因。',
       },
     },
     preferences: {
@@ -984,6 +1056,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'YouTube チャンネルを再接続してください',
         body: '再接続するまでアップロードは保留されます。',
       },
+      DEEP_RESEARCH_READY: {
+        title: '詳細リサーチが完了しました',
+        body: '詳細リサーチを開いて結果を確認してください。',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: '詳細リサーチは完了しませんでした',
+        body: '詳細リサーチを開いて状況を確認してください。',
+      },
     },
     preferences: {
       title: '通知',
@@ -1082,6 +1162,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'अपना YouTube चैनल दोबारा जोड़ें',
         body: 'दोबारा जोड़ने तक अपलोड रुके हुए हैं।',
       },
+      DEEP_RESEARCH_READY: {
+        title: 'आपका गहन शोध तैयार है',
+        body: 'नतीजे देखने के लिए गहन शोध खोलें।',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'आपका गहन शोध पूरा नहीं हुआ',
+        body: 'क्या हुआ यह देखने के लिए गहन शोध खोलें।',
+      },
     },
     preferences: {
       title: 'सूचनाएँ',
@@ -1178,6 +1266,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'เชื่อมต่อช่อง YouTube ของคุณอีกครั้ง',
         body: 'การอัปโหลดถูกพักไว้จนกว่าคุณจะเชื่อมต่อใหม่',
+      },
+      DEEP_RESEARCH_READY: {
+        title: 'การค้นคว้าเชิงลึกของคุณพร้อมแล้ว',
+        body: 'เปิดการค้นคว้าเชิงลึกเพื่อดูผลลัพธ์',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'การค้นคว้าเชิงลึกของคุณไม่เสร็จสมบูรณ์',
+        body: 'เปิดการค้นคว้าเชิงลึกเพื่อดูว่าเกิดอะไรขึ้น',
       },
     },
     preferences: {
@@ -1276,6 +1372,14 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       YOUTUBE_REAUTH_REQUIRED: {
         title: 'کانال یوتیوب خود را دوباره متصل کنید',
         body: 'تا زمان اتصال دوباره، آپلودها متوقف است.',
+      },
+      DEEP_RESEARCH_READY: {
+        title: 'پژوهش عمیق شما آماده است',
+        body: 'برای دیدن نتایج، پژوهش عمیق را باز کنید.',
+      },
+      DEEP_RESEARCH_FAILED: {
+        title: 'پژوهش عمیق شما کامل نشد',
+        body: 'برای دیدن آنچه رخ داده، پژوهش عمیق را باز کنید.',
       },
     },
     preferences: {

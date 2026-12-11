@@ -1,5 +1,6 @@
-import { HighlightJobStatus, HighlightPauseReason } from '@claw/shared-types';
+import { HighlightClipStatus, HighlightJobStatus, HighlightPauseReason } from '@claw/shared-types';
 import type {
+  HighlightClipView,
   HighlightConfigResponse,
   HighlightJobDetail,
   HighlightJobSummary,
@@ -14,6 +15,11 @@ export function hasHighlightResults(job: HighlightJobSummary, clipCount: number)
     job.status === HighlightJobStatus.COMPLETED_PARTIAL ||
     clipCount > 0
   );
+}
+
+/** Clips that count as a result: one whose render failed left nothing to download. */
+export function countMadeHighlightClips(clips: readonly HighlightClipView[]): number {
+  return clips.filter((clip) => clip.status !== HighlightClipStatus.FAILED).length;
 }
 
 /** The sentence that says why a job is paused (`highlights.job.*`); an unnamed reason reads as credit. */

@@ -30,6 +30,8 @@ export type McpServerView = {
   hasCredential: boolean;
   credentialUpdatedAt: string | null;
   toolCount: number;
+  /** How many of them the owner has switched on. */
+  enabledToolCount: number;
   toolsHash: string | null;
   serverInfo: { name: string; version: string } | null;
   lastCheckedAt: string | null;

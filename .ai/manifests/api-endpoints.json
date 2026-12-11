@@ -1241,6 +1241,11 @@
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/credit/job-refund",
+        "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/credit/packages",
         "source": "apps/claw-auth-service/src/modules/credit/controllers/credit-internal.controller.ts"
@@ -1344,6 +1349,11 @@
         "method": "POST",
         "route": "/internal/runtime/admissions/release",
         "source": "apps/claw-auth-service/src/modules/entitlements/controllers/runtime-admission-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/security-activity",
+        "source": "apps/claw-auth-service/src/modules/auth/controllers/security-activity-internal.controller.ts"
       },
       {
         "method": "GET",
@@ -2694,6 +2704,11 @@
       {
         "method": "PATCH",
         "route": "/highlights/clips/:id",
+        "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-clips.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/clips/:id/edits",
         "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-clips.controller.ts"
       },
       {
@@ -5616,5 +5631,5 @@
     ]
   },
   "generated": true,
-  "total": 1114
+  "total": 1117
 }

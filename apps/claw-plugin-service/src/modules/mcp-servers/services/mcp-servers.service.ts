@@ -8,11 +8,10 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { type PluginCredentialStatus } from '@claw/shared-types';
+import { EventPattern, type PluginCredentialStatus } from '@claw/shared-types';
 
 import { AuthKind } from '../../../common/enums/auth-kind.enum';
 import { McpErrorCode } from '../../../common/enums/mcp-error-code.enum';
-import { PluginEventPattern } from '../../../common/enums/plugin-event-pattern.enum';
 import { ServerState } from '../../../common/enums/server-status.enum';
 import { PluginEventsManager } from '../../events/managers/plugin-events.manager';
 import { type PluginEventPayloads } from '../../events/types/plugin-events.types';
@@ -138,12 +137,12 @@ export class McpServersService {
   }
 
   private async announceRegistered(
-    event: PluginEventPayloads[PluginEventPattern.SERVER_REGISTERED],
+    event: PluginEventPayloads[EventPattern.PLUGIN_SERVER_REGISTERED],
   ): Promise<void> {
     this.logger.log(
       `register: server=${event.serverId} host=${event.urlHost} tools=${String(event.toolCount)}`,
     );
-    await this.events.publish(PluginEventPattern.SERVER_REGISTERED, event);
+    await this.events.publish(EventPattern.PLUGIN_SERVER_REGISTERED, event);
   }
 
   async list(userId: string): Promise<McpServerView[]> {

@@ -2,7 +2,7 @@
 // must be generated and paid for again. The user is told before paying, sees the time left and the
 // exact local deadline, and gets an explanation once it has passed.
 
-import { HighlightJobStatus, UserNotificationKind } from '@claw/shared-types';
+import { HighlightClipStatus, HighlightJobStatus, UserNotificationKind } from '@claw/shared-types';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -172,6 +172,19 @@ describe('the job and results screen', () => {
       <HighlightResultsPanel
         job={finished({ status: HighlightJobStatus.FAILED })}
         clips={[]}
+        t={englishT}
+        locale="en"
+        onDeadline={vi.fn()}
+      />,
+    );
+    expect(view.container).toBeEmptyDOMElement();
+  });
+
+  it('asks nobody to download a failed job whose clips never rendered (it was refunded)', () => {
+    const view = render(
+      <HighlightResultsPanel
+        job={finished({ status: HighlightJobStatus.FAILED })}
+        clips={[highlightClip({ status: HighlightClipStatus.FAILED, renditions: [] })]}
         t={englishT}
         locale="en"
         onDeadline={vi.fn()}

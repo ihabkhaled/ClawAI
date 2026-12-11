@@ -33,6 +33,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     searchEmpty: '検索に一致するジョブはありません',
     searchEmptyDescription: '別のタイトル、プラットフォーム、状態でお試しください。',
     pageNumber: '{page} ページ',
+    refunded: '{amount} をウォレットに返金しました',
+    refundPending: '返金手続き中',
   },
   gate: {
     featureOff:
@@ -320,7 +322,16 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     TALK: 'トークとポッドキャスト',
     PERFORMANCE: 'ステージ',
   },
-  aspects: { PORTRAIT: '縦型 9:16', LANDSCAPE: '横型 16:9', BOTH: '両方の形' },
+  aspects: {
+    PORTRAIT: '縦型 9:16',
+    LANDSCAPE: '横型 16:9',
+    BOTH: '両方の形',
+    SQUARE: '正方形 1:1',
+  },
+  framings: {
+    FILL: '動きを追いながら画面いっぱいに表示',
+    FIT: '映像全体を表示',
+  },
   visibility: { PRIVATE: '非公開', UNLISTED: '限定公開', PUBLIC: '公開' },
   stages: {
     PREFLIGHT: '動画を確認中',
@@ -428,6 +439,10 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     walletCovered: 'この動画の費用はClawAIが負担します。ウォレットからは何も引かれません。',
     walletNothing: 'ウォレットからは何も引かれていません。',
     walletUnknown: '現在、ウォレットの請求額を取得できません。',
+    walletRefunded:
+      'このジョブはクリップを作成できなかったため、{amount} をウォレットに返金しました。',
+    walletRefundPending:
+      'このジョブはクリップを作成できませんでした。ウォレットから引かれた分を返金しています。',
     approvedCap: '承認した上限: {cap}',
   },
   clips: {
@@ -480,6 +495,27 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     framesDisputed: '映像確認で異論あり',
     framesUnchecked: '映像はあなたのモデルで未確認',
     proposedBy: '審査員 {total} 人中 {count} 人が提案',
+  },
+  recut: {
+    open: '長さや形を変える',
+    title: 'このクリップを作り直す',
+    description: '開始、終了、形を選び直します。無料です。新しい版は同じ形の版と置き換わります。',
+    start: '開始',
+    end: '終了',
+    timeHint: '元の動画の時刻です。例: 1:23 または 1:02:03.5',
+    shape: '形',
+    framing: '構図',
+    captions: '字幕を動画に焼き込む',
+    captionsHint: '翻訳字幕は、最初の切り抜きになかった部分には表示されません。',
+    submit: '作り直す',
+    running: '新しいクリップを作成しています…',
+    failed: '新しいクリップを作成できませんでした。{reason}',
+    error: '作り直しを依頼できませんでした。',
+    timeInvalid: '両方の時刻を 1:23 や 83 の形式で入力してください。',
+    tooShort: 'クリップは {seconds} 秒以上にしてください。',
+    tooLong: 'クリップは {seconds} 秒以内にしてください。',
+    pastEnd: '元の動画は {time} で終わります。',
+    noOverlap: '新しい範囲には元のクリップの一部を含めてください。',
   },
   publication: {
     upload: 'YouTube にアップロード',
@@ -713,6 +749,9 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     clipNotReady: 'このクリップはまだ完成していません。',
     clipChanged: 'その間にクリップが変更されました。再読み込みしたので、編集し直してください。',
     clipTextInvalid: 'タイトル、説明文、タグのいずれかが無効です。',
+    clipRangeInvalid: 'この開始時刻と終了時刻は使用できません。',
+    clipEditRunning: '別の作り直しがまだ進行中です。完了してからもう一度お試しください。',
+    clipEditLimit: 'このクリップは作り直しの上限に達しました。',
     mediaLinkExpired: 'メディアリンクの期限が切れました。もう一度お試しください。',
     rightsRequired: 'アップロードの前に動画の権利を確認してください。',
     youtubeUnavailable: '現在 YouTube へのアップロードは利用できません。',
