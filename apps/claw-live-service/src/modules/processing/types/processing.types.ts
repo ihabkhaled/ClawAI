@@ -185,6 +185,8 @@ export type TranscribeFailedAttempt = z.infer<typeof transcribeFailedAttemptSche
 export interface TranscribeRefusal {
   isBlocked: boolean;
   isPermanent: boolean;
+  /** No provider will answer until an admin fixes its key or credit. */
+  isProviderRefused: boolean;
   failedAttempts: TranscribeFailedAttempt[];
 }
 

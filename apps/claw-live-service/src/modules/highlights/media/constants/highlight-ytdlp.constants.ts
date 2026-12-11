@@ -56,7 +56,20 @@ const HIGHLIGHT_YTDLP_PROTOCOLS = "[protocol~='^(https?|m3u8|m3u8_native|http_da
 const HIGHLIGHT_YTDLP_NO_UNREADABLE = HIGHLIGHT_YTDLP_UNREADABLE_EXTENSIONS.map(
   (extension) => `[ext!=?${extension}]`,
 ).join('');
-export const HIGHLIGHT_YTDLP_FORMAT = `bv*${HIGHLIGHT_YTDLP_PROTOCOLS}+ba${HIGHLIGHT_YTDLP_PROTOCOLS}/b${HIGHLIGHT_YTDLP_PROTOCOLS}${HIGHLIGHT_YTDLP_NO_UNREADABLE}`;
+/** The two ways to get a video: a picture merged with the best sound, else one file with both. */
+export const HIGHLIGHT_YTDLP_MERGED_VIDEO = `bv*${HIGHLIGHT_YTDLP_PROTOCOLS}`;
+export const HIGHLIGHT_YTDLP_MERGED_AUDIO = `+ba${HIGHLIGHT_YTDLP_PROTOCOLS}`;
+export const HIGHLIGHT_YTDLP_SINGLE_FILE = `b${HIGHLIGHT_YTDLP_PROTOCOLS}${HIGHLIGHT_YTDLP_NO_UNREADABLE}`;
+/**
+ * A stated frame width of 0 is not a picture (UN Web TV lists audio-only MP4 files as 720p and
+ * 1080p beside its real HLS video). `?` keeps a format that states no width at all.
+ */
+export const HIGHLIGHT_YTDLP_HAS_PICTURE = '[width>?0]';
+/**
+ * The share of the byte cap the picture may take. The rest is the sound and the container, and a
+ * site's bit rate is only an estimate.
+ */
+export const HIGHLIGHT_DOWNLOAD_FIT_PERCENT = 90n;
 /** `res` is the smaller side, so a portrait video is judged the same way. */
 export const HIGHLIGHT_YTDLP_SORT_SUFFIX = ',vcodec:h264,acodec:aac';
 

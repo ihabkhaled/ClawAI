@@ -1,6 +1,9 @@
 import {
+  TRANSCRIPTION_HTTP_STATUS_FORBIDDEN,
   TRANSCRIPTION_HTTP_STATUS_NOT_FOUND,
+  TRANSCRIPTION_HTTP_STATUS_PAYMENT_REQUIRED,
   TRANSCRIPTION_HTTP_STATUS_TOO_MANY_REQUESTS,
+  TRANSCRIPTION_HTTP_STATUS_UNAUTHORIZED,
   TRANSCRIPTION_MODALITY_REJECTION_MARKERS,
   TRANSCRIPTION_QUOTA_EXHAUSTED_CODES,
   TRANSCRIPTION_REFUSAL_CURLY_APOSTROPHE,
@@ -115,6 +118,15 @@ export function classifyTranscriptionFailure(error: unknown): TranscriptionFailu
     return isQuotaExhausted(error)
       ? TranscriptionFailureKind.QUOTA_EXHAUSTED
       : TranscriptionFailureKind.RATE_LIMITED;
+  }
+  if (status === TRANSCRIPTION_HTTP_STATUS_PAYMENT_REQUIRED) {
+    return TranscriptionFailureKind.QUOTA_EXHAUSTED;
+  }
+  if (
+    status === TRANSCRIPTION_HTTP_STATUS_UNAUTHORIZED ||
+    status === TRANSCRIPTION_HTTP_STATUS_FORBIDDEN
+  ) {
+    return TranscriptionFailureKind.KEY_REFUSED;
   }
   const isModelRejection =
     status === TRANSCRIPTION_HTTP_STATUS_NOT_FOUND || isAudioModalityRejection(error);

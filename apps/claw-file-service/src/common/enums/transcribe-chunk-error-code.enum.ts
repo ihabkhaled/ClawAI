@@ -17,6 +17,12 @@ export enum TranscribeChunkErrorCode {
    * string (`TRANSCRIBE_CHUNK_BLOCKED_CODE`).
    */
   BLOCKED = 'TRANSCRIBE_CHUNK_BLOCKED',
+  /**
+   * Every provider refused its key or has no credit left (503). No retry helps until an admin
+   * fixes it, and nothing was billed by those calls. live-service matches this string
+   * (`TRANSCRIBE_CHUNK_PROVIDER_REFUSED_CODE`).
+   */
+  PROVIDER_REFUSED = 'TRANSCRIBE_CHUNK_PROVIDER_REFUSED',
   /** No candidate exists, or the capability lookup failed (503). */
   UNAVAILABLE = 'TRANSCRIBE_CHUNK_UNAVAILABLE',
 }

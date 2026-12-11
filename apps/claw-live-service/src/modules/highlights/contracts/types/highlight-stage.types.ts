@@ -78,6 +78,8 @@ export type UnitFailOutcome = {
   errorCode: HighlightErrorCode;
   /** With HIGHLIGHT_ASSET_MISSING: rewind once to the stage that produces the file. */
   rewindTo?: HighlightStage;
+  /** No other unit of the stage can succeed: it fails now with this code and starts no more. */
+  endsStage?: boolean;
 };
 
 /** The job becomes PAUSED_CREDITS. The unit stays pending. */

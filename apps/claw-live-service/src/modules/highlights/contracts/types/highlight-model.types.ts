@@ -100,6 +100,8 @@ export type HighlightModelFailure = {
     | HighlightModelResultKind.INVALID_REPLY
     | HighlightModelResultKind.REFUSED;
   errorCode: HighlightErrorCode;
+  /** Every platform model of the chain was refused for its key or credit: asking again cannot help. */
+  isProviderRefused?: boolean;
   /**
    * ADR-255: set (to a code, never provider text) when the PICK itself failed: its provider or
    * model answered with an error, or its reply was unusable. Only then may the gateway replace the

@@ -49,6 +49,7 @@ import {
   TRANSCRIPTION_PROVIDER_UNAVAILABLE_MESSAGE,
   TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS,
   TRANSCRIPTION_REFUSAL_ERROR,
+  TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS,
   TRANSCRIPTION_TOO_LARGE_MESSAGE,
 } from '../constants/transcription.constants';
 import { TRANSCRIBE_CHUNK_MAX_SECONDS } from '../constants/transcribe-chunk.constants';
@@ -60,6 +61,7 @@ import {
   type TranscriptionCandidateOutcome,
   type TranscriptionCapability,
   type TranscriptionMeterHold,
+  type TranscriptionProviderRefusal,
   type TranscriptionProviderResult,
   type TranscriptionRequestContext,
   type TranscriptionRunOutcome,
@@ -108,6 +110,8 @@ import { type FileRow } from '../types/files.types';
 @Injectable()
 export class TranscriptionManager implements OnModuleInit {
   private readonly logger = new Logger(TranscriptionManager.name);
+  /** In this process only: another instance learns it from its own first refused call. */
+  private readonly refusedProviders = new Map<string, TranscriptionProviderRefusal>();
 
   constructor(
     private readonly filesRepository: FilesRepository,
@@ -395,8 +399,10 @@ export class TranscriptionManager implements OnModuleInit {
    *  - RATE_LIMITED (a transient 429): nothing was processed. One short
    *    backoff and one retry of the same model, once per JOB; after that the
    *    provider is skipped, never looped on.
-   *  - QUOTA_EXHAUSTED (OpenAI `insufficient_quota`): that key cannot pay.
-   *    Skip the provider without retrying.
+   *  - QUOTA_EXHAUSTED (a 402, or OpenAI `insufficient_quota`) and
+   *    KEY_REFUSED (401, 403): that key cannot be used. Skip the provider
+   *    without retrying. When every provider answered one of these the
+   *    outcome says `isEveryProviderRefused`.
    *  - EMPTY_RESPONSE (a 200 with no text, or reasoning-only parts): one
    *    retry of the same model, once per JOB, under the next request id
    *    (`…:GEMINI:2`); after that the next candidate. The provider is not
@@ -430,6 +436,7 @@ export class TranscriptionManager implements OnModuleInit {
       unusable: [],
       last: firstCandidate,
     };
+    this.blockRecentlyRefused(candidates, walk);
     for (const capability of candidates) {
       if (this.isCallPointless(context)) {
         // The caller left, or no call could answer in time: nothing more is paid for.
@@ -457,10 +464,46 @@ export class TranscriptionManager implements OnModuleInit {
       status: TranscriptionAttemptStatus.FAILED,
       reason: this.exhaustedReason(walk.seen),
       isPermanent: false,
+      isEveryProviderRefused: this.isEveryProviderRefused(candidates, walk),
       capability: walk.last,
       model: this.effectiveModel(walk.last, context),
       unusableCalls: walk.unusable,
     };
+  }
+
+  /**
+   * A provider that refused moments ago starts the walk blocked, with the same failure kind, so the
+   * caller gets the answer it would have got by calling it again.
+   */
+  private blockRecentlyRefused(
+    candidates: readonly TranscriptionCapability[],
+    walk: TranscriptionWalkState,
+  ): void {
+    for (const { provider } of candidates) {
+      const refusal = this.refusedProviders.get(provider);
+      if (refusal !== undefined && refusal.until > Date.now()) {
+        walk.blockedProviders.add(provider);
+        walk.seen.add(refusal.kind);
+      }
+    }
+  }
+
+  /** No candidate's provider will take another call until its key or its credit is fixed. */
+  private isEveryProviderRefused(
+    candidates: readonly TranscriptionCapability[],
+    walk: TranscriptionWalkState,
+  ): boolean {
+    return (
+      candidates.every(({ provider }) => walk.blockedProviders.has(provider)) &&
+      [...walk.seen].every((kind) => this.isAccountRefusal(kind))
+    );
+  }
+
+  private isAccountRefusal(kind: TranscriptionFailureKind): boolean {
+    return (
+      kind === TranscriptionFailureKind.QUOTA_EXHAUSTED ||
+      kind === TranscriptionFailureKind.KEY_REFUSED
+    );
   }
 
   /**
@@ -542,13 +585,26 @@ export class TranscriptionManager implements OnModuleInit {
         if (await this.retrySameCandidate(context, kind, walk)) {
           continue;
         }
-        if (this.blocksProvider(kind)) {
-          walk.blockedProviders.add(provider);
-        }
+        this.blockProvider(provider, kind, walk);
         return null;
       }
     }
     return null;
+  }
+
+  /** Out of this walk when the kind says so; a refused account also sits out the next minute. */
+  private blockProvider(
+    provider: string,
+    kind: TranscriptionFailureKind,
+    walk: TranscriptionWalkState,
+  ): void {
+    if (this.blocksProvider(kind)) {
+      walk.blockedProviders.add(provider);
+    }
+    if (this.isAccountRefusal(kind)) {
+      const until = Date.now() + TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS;
+      this.refusedProviders.set(provider, { kind, until });
+    }
   }
 
   /** A sent call that never answered: the platform's cost of it is the most it could have been. */
@@ -606,7 +662,7 @@ export class TranscriptionManager implements OnModuleInit {
       error instanceof TranscriptionResponseError &&
       error.issue === TranscriptionResponseIssue.BLOCKED &&
       !walk.seen.has(TranscriptionFailureKind.RATE_LIMITED) &&
-      !walk.seen.has(TranscriptionFailureKind.QUOTA_EXHAUSTED)
+      ![...walk.seen].some((kind) => this.isAccountRefusal(kind))
     );
   }
 
@@ -669,16 +725,14 @@ export class TranscriptionManager implements OnModuleInit {
    * answer belong to the MODEL, so the provider's next model still gets a turn.
    */
   private blocksProvider(kind: TranscriptionFailureKind): boolean {
-    return (
-      kind === TranscriptionFailureKind.RATE_LIMITED ||
-      kind === TranscriptionFailureKind.QUOTA_EXHAUSTED
-    );
+    return kind === TranscriptionFailureKind.RATE_LIMITED || this.isAccountRefusal(kind);
   }
 
   /**
    * The user-facing reason when every candidate failed recoverably. Busy beats
    * the rest; then what the recording itself told us (nothing heard, or cut
-   * off); then a key out of quota; then a catalog that offered no usable model.
+   * off); then a key refused or out of credit; then a catalog that offered no
+   * usable model.
    */
   private exhaustedReason(seen: ReadonlySet<TranscriptionFailureKind>): string {
     if (seen.has(TranscriptionFailureKind.RATE_LIMITED)) {
@@ -690,7 +744,7 @@ export class TranscriptionManager implements OnModuleInit {
     if (seen.has(TranscriptionFailureKind.INCOMPLETE_RESPONSE)) {
       return TRANSCRIPTION_INCOMPLETE_MESSAGE;
     }
-    return seen.has(TranscriptionFailureKind.QUOTA_EXHAUSTED)
+    return [...seen].some((kind) => this.isAccountRefusal(kind))
       ? TRANSCRIPTION_PROVIDER_UNAVAILABLE_MESSAGE
       : TRANSCRIPTION_NO_USABLE_MODEL_MESSAGE;
   }

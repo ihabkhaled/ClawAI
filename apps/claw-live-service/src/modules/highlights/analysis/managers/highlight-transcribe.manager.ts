@@ -272,6 +272,14 @@ export class HighlightTranscribeManager {
       return { kind: HighlightUnitOutcomeKind.DONE, result: { pieces: results } };
     }
     this.logger.warn(`chunk not transcribed jobId=${jobId} seq=${String(chunk.seq)}`);
+    if (heard.some((p) => p.outcome.kind === HighlightTranscriptionOutcomeKind.PROVIDER_REFUSED)) {
+      // The other chunks would be refused too. Nothing is charged: the analysis never starts.
+      return {
+        kind: HighlightUnitOutcomeKind.FAIL,
+        errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+        endsStage: true,
+      };
+    }
     const errorCode = HighlightErrorCode.HIGHLIGHT_TRANSCRIPTION_FAILED;
     const isRefused = heard.some(
       (piece) => piece.outcome.kind === HighlightTranscriptionOutcomeKind.REJECTED,

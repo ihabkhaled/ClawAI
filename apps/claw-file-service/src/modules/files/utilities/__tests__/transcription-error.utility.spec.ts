@@ -144,6 +144,14 @@ describe('classifyTranscriptionFailure', () => {
     );
   });
 
+  it.each([
+    [402, TranscriptionFailureKind.QUOTA_EXHAUSTED],
+    [401, TranscriptionFailureKind.KEY_REFUSED],
+    [403, TranscriptionFailureKind.KEY_REFUSED],
+  ])('reads a %i as the account being refused, not an outage', (status, kind) => {
+    expect(classifyTranscriptionFailure(axiosLikeError(status, undefined))).toBe(kind);
+  });
+
   it('keeps every other failure terminal', () => {
     expect(classifyTranscriptionFailure(axiosLikeError(500, { error: 'boom' }))).toBe(
       TranscriptionFailureKind.TERMINAL,

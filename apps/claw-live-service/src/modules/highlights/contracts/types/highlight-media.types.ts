@@ -100,6 +100,8 @@ export type HighlightDownloadRequest = HighlightGenerationBound & {
   targetDirectory: string;
   maxBytes: bigint;
   maxHeight: number;
+  /** The video's length: with it the download picks a rendition that fits `maxBytes`. */
+  durationMs?: number;
   timeoutMs: number;
 };
 

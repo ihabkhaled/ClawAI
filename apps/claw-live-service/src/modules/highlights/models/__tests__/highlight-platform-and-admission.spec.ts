@@ -162,6 +162,44 @@ describe('invokePlatform', () => {
     expect(db.providerCosts.rows.map((row) => row['costMicroUsd'])).toEqual([0n, 2n]);
   });
 
+  it.each([401, 402, 403])(
+    'asks the next model on %i and says so when every one refused',
+    async (status) => {
+      providerAnswers = [new Response('{}', { status }), new Response('{}', { status })];
+      await expect(manager.invoke(platformRequest())).resolves.toMatchObject({
+        kind: HighlightModelResultKind.TRANSIENT,
+        isProviderRefused: true,
+      });
+      expect(dialled).toHaveLength(2);
+      expect(db.providerCosts.rows.map((row) => row['costMicroUsd'])).toEqual([0n, 0n]);
+    },
+  );
+
+  it('does not call the chain refused when one model only failed for now', async () => {
+    providerAnswers = [new Response('{}', { status: 402 }), new Response('{}', { status: 500 })];
+    await expect(manager.invoke(platformRequest())).resolves.not.toHaveProperty(
+      'isProviderRefused',
+    );
+  });
+
+  it('asks a connector that refused its account for no other model', async () => {
+    providerAnswers = [new Response('{}', { status: 402 })];
+    const sameConnector = {
+      ...POLICY,
+      platformModelChains: {
+        vision: [
+          { connector: 'GEMINI', model: 'flash', style: 'OPENAI_COMPAT' },
+          { connector: 'GEMINI', model: 'flash-lite', style: 'OPENAI_COMPAT' },
+        ],
+        text: [],
+      },
+    } as unknown as HighlightPolicyConfig;
+    await expect(
+      manager.invoke({ ...platformRequest(), policy: sameConnector }),
+    ).resolves.toMatchObject({ isProviderRefused: true });
+    expect(dialled).toHaveLength(1);
+  });
+
   it('records an unknown cost as null, never zero, and reports invalid replies', async () => {
     providerAnswers = [new Response('{}', { status: 500 }), openAi('not json')];
     const result = await manager.invoke(platformRequest());

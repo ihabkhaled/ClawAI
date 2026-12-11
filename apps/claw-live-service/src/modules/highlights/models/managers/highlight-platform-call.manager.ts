@@ -9,6 +9,7 @@ import type {
   HighlightModelResult,
   HighlightPlatformModelRequest,
 } from '../../contracts/types/highlight-model.types';
+import { HIGHLIGHT_ACCOUNT_REFUSED_STATUSES } from '../constants/highlight-models.constants';
 import { HighlightPlatformModelClient } from '../clients/highlight-platform-model.client';
 import { HighlightBudgetOutcome } from '../enums/highlight-budget-outcome.enum';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
@@ -32,7 +33,7 @@ import type { HighlightCallPricingPort } from '../../contracts/ports/highlight-c
 
 /**
  * A platform-paid call walks one policy chain; the first valid reply wins (the next entry is the
- * repair). Every dialled call writes a HighlightProviderCost row, never a user charge: its maximum
+ * repair). A connector that refuses the key or has no credit is not asked again in that walk. Every dialled call writes a HighlightProviderCost row, never a user charge: its maximum
  * is reserved against the job's daily cap (Free or not) before the dial, then replaced by what it
  * cost. A call of unknown cost counts at a fixed figure, never zero.
  */
@@ -55,8 +56,10 @@ export class HighlightPlatformCallManager {
     const chains = request.policy.platformModelChains;
     const chain = request.chain === HighlightPlatformChain.VISION ? chains.vision : chains.text;
     let invalid = false;
+    const refused = new Set<string>();
     for (const ref of chain) {
       if (request.signal.aborted) break;
+      if (refused.has(ref.connector)) continue;
       const rate = await this.pricing.rateFor(ref.connector, ref.model);
       // Every dialled call costs on its own, a retried unit included.
       const idempotencyKey = `${request.requestId}:${randomUUID()}`;
@@ -88,6 +91,7 @@ export class HighlightPlatformCallManager {
       }
       const cost = this.cost(rate, outcome);
       await this.settle(idempotencyKey, outcome, cost, Date.now() - started);
+      if (this.isAccountRefusal(outcome)) refused.add(ref.connector);
       if (outcome.kind !== HighlightChatOutcomeKind.OK) continue;
       const parsed = parseHighlightReply(outcome.answer.content, request.schema);
       if (!parsed.ok) {
@@ -106,7 +110,18 @@ export class HighlightPlatformCallManager {
         replayed: false,
       };
     }
-    return invalid ? highlightInvalidReply() : highlightTransient();
+    if (invalid) return highlightInvalidReply();
+    const isProviderRefused = chain.length > 0 && chain.every((ref) => refused.has(ref.connector));
+    return isProviderRefused
+      ? { ...highlightTransient(), isProviderRefused }
+      : highlightTransient();
+  }
+
+  private isAccountRefusal(outcome: HighlightPlatformOutcome): boolean {
+    return (
+      outcome.kind === HighlightChatOutcomeKind.REJECTED &&
+      HIGHLIGHT_ACCOUNT_REFUSED_STATUSES.includes(outcome.status)
+    );
   }
 
   /** 0 for a call that was refused or never sent; null when the cost cannot be known. */

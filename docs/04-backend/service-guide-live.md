@@ -834,6 +834,12 @@ error body), apart from `costMicroUsd`.
 | Permanent refusal  | 400, 413, 422: no retry, the chunk is a GAP                | `BLOCKED` skips the piece; other 400, 413, 422 fail the chunk     |
 
 No user charge changes: Live bills viewers by the minute and Highlight by the viewed analysis block.
+
+**Out of credit or key refused (2026-12-11).** On 503 `TRANSCRIBE_CHUNK_PROVIDER_REFUSED` Highlight stops asking,
+fails TRANSCRIBE with `HIGHLIGHT_MODEL_UNAVAILABLE` without starting the remaining chunks, and the user is charged
+nothing (analysis never starts). Live treats it like any temporary failure. The picture analysis (OBSERVE) does
+the same when every platform vision model refuses its key or credit: the other allowed models are tried once, the
+block is not charged and the job fails.
 Before 2026-12-01 Highlight also lost the cost of heard pieces whenever their unit was retried or failed.
 Errors to watch: `speech cost not booked jobId=…`, `speech calls not booked runId=…`.
 
@@ -968,8 +974,14 @@ All parsing is in `modules/sources` (the registry Live and chat links share); th
 - **Query parameters kept** because they name the video: Douyu `rid`, SHOWROOM `id`, Steam `id`, LRT `episode`, TuneIn
   `topicId`. **Dropbox** file names may hold spaces and brackets; they are percent-encoded in the canonical URL.
 - **A live-named extractor** with no finished state is refused, except 17LIVE's `IchinanaLiveClip` and `IchinanaLiveVOD`.
-- **Sound only** (`vcodec` `none`, or an audio file ending with no codec and no frame size) is `HIGHLIGHT_SOURCE_NO_VIDEO`
-  at the probe.
+- **Sound only** (`vcodec` `none`; or no codec named and a stated width of 0; or an audio file ending with no codec and
+  no frame size) is `HIGHLIGHT_SOURCE_NO_VIDEO` at the probe. A width that is absent refuses nothing. The format choice
+  takes every format without a stated width of 0 first: UN Web TV lists audio-only MP4s as 720p and 1080p beside real
+  HLS video, and the HLS video is taken.
+- **Long videos** (2026-12-11): the download first asks for a format whose stated size or bit rate fits 90% of the scan
+  limit, so a 2 h Twitch video takes the 2.1 Mbit/s 720p rendition, not the 4.7 Mbit/s source, and a 1 h Dailymotion
+  video with only 1080p and 288p takes 288p. Where no format states a bit rate, the byte cap still ends it with
+  `HIGHLIGHT_SOURCE_SCAN_LIMIT`.
 - **Containers the download cannot keep** (ogv, mpg, avi, wmv, 3gp and the like) are left out of the single-file format
   choice, for the probe and the download alike: another rendition is taken, or the probe refuses.
 - **No length stated** ([ADR-273](../13-adr/adr-273-highlight-measures-a-missing-length-before-pricing.md)): measured for

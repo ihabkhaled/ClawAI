@@ -176,7 +176,16 @@ export const TRANSCRIPTION_CALLS_PER_CANDIDATE = 2;
 /** The single short pause before retrying a transient 429. Once per job, never per provider. */
 export const TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS = 2_000;
 
+/**
+ * How long a provider that refused its key or credit is not called again. Short, so a topped-up or
+ * replaced key works again by itself.
+ */
+export const TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS = 60_000;
+
 /** HTTP statuses the failure classifier reads off the provider response. */
+export const TRANSCRIPTION_HTTP_STATUS_UNAUTHORIZED = 401;
+export const TRANSCRIPTION_HTTP_STATUS_PAYMENT_REQUIRED = 402;
+export const TRANSCRIPTION_HTTP_STATUS_FORBIDDEN = 403;
 export const TRANSCRIPTION_HTTP_STATUS_NOT_FOUND = 404;
 export const TRANSCRIPTION_HTTP_STATUS_TOO_MANY_REQUESTS = 429;
 

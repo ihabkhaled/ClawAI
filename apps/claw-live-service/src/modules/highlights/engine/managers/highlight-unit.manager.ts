@@ -213,7 +213,7 @@ export class HighlightUnitManager {
       status: HighlightWorkUnitStatus.FAILED,
       errorCode: outcome.errorCode,
     });
-    return {};
+    return outcome.endsStage === true ? { stageError: outcome.errorCode } : {};
   }
 
   /**

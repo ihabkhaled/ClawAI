@@ -274,12 +274,20 @@ export type TranscriptionCandidateOutcome =
       reason: string;
       /** A content-policy block with nothing temporary before it: asking again only pays again. */
       isPermanent: boolean;
+      /** Every provider refused its key or its credit: no retry helps until an admin fixes it. */
+      isEveryProviderRefused?: boolean;
     });
 
 /**
  * The candidate walk's bookkeeping for one job. Mutated as calls happen; lives
  * only for the duration of `runCandidates`.
  */
+/** A provider that refused its key or credit, and until when it is not called. */
+export interface TranscriptionProviderRefusal {
+  kind: TranscriptionFailureKind;
+  until: number;
+}
+
 export interface TranscriptionWalkState {
   /** Provider calls made so far, retries included. */
   calls: number;

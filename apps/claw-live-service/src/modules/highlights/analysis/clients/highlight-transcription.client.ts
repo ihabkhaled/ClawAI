@@ -97,6 +97,9 @@ export class HighlightTranscriptionClient {
     const refusal = await readTranscribeRefusal(response);
     const billed =
       refusal.failedAttempts.length > 0 ? { failedAttempts: refusal.failedAttempts } : {};
+    if (refusal.isProviderRefused) {
+      return { kind: HighlightTranscriptionOutcomeKind.PROVIDER_REFUSED, ...billed };
+    }
     if (refusal.isBlocked) {
       return { kind: HighlightTranscriptionOutcomeKind.BLOCKED, ...billed };
     }

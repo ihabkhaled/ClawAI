@@ -38,6 +38,7 @@ export class HighlightWaveManager {
       running: new Map(),
       pause: null,
       rewound: false,
+      stageError: null,
       failure: null,
     };
     const gate = createAbortGate(signal, this.timings.abortGraceMs);
@@ -74,6 +75,7 @@ export class HighlightWaveManager {
       !request.session.keeper.signal.aborted &&
       wave.pause === null &&
       !wave.rewound &&
+      wave.stageError === null &&
       wave.failure === null &&
       !failsEarly(request.handler, units)
     );
@@ -99,6 +101,7 @@ export class HighlightWaveManager {
         })
         .then((settlement) => {
           wave.rewound ||= settlement.rewound === true;
+          wave.stageError ??= settlement.stageError ?? null;
         })
         .catch((error: unknown) => {
           wave.failure ??= { error };
@@ -160,6 +163,9 @@ export class HighlightWaveManager {
     }
     if (wave.failure !== null) throw wave.failure.error;
     if (wave.rewound) return { kind: HighlightStageResultKind.REWOUND };
+    if (wave.stageError !== null) {
+      return { kind: HighlightStageResultKind.FAIL, errorCode: wave.stageError };
+    }
     const units = await this.waveUnits(request);
     // A stage that cannot succeed fails now: asking the user to pay to resume it would be wrong.
     if (failsEarly(request.handler, units)) return { kind: HighlightStageResultKind.NEXT };

@@ -129,6 +129,27 @@ describe('an outage of something the pipeline depends on', () => {
     expect(runUnit).toHaveBeenCalledTimes(6);
   });
 
+  it('a failure that ends the stage starts no other unit and fails the job', async () => {
+    const runUnit = vi.fn(async () => ({
+      kind: HighlightUnitOutcomeKind.FAIL as const,
+      errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+      endsStage: true,
+    }));
+    const plan = async () =>
+      Array.from({ length: 40 }, (_, at) => ({ unitKey: `chunk:${String(at)}`, phase: 0 }));
+    build({ handlers: { [HighlightStage.TRANSCRIBE]: { runUnit, plan, concurrency: () => 2 } } });
+    const jobId = await seedJob(prisma);
+
+    expect((await run(jobId)).status).toBe('FAILED');
+
+    // The two already running, never the other 38 and never a retry.
+    expect(runUnit).toHaveBeenCalledTimes(2);
+    expect(await readJob(prisma, jobId)).toMatchObject({
+      failureCode: 'HIGHLIGHT_MODEL_UNAVAILABLE',
+      leaseOwner: null,
+    });
+  });
+
   it('an ordinary failure keeps its three tries', async () => {
     const runUnit = vi.fn(async () => {
       throw new Error('a bug');

@@ -121,6 +121,22 @@ describe('OBSERVE charging', () => {
     expect(world.charges).toHaveLength(0);
   });
 
+  it('ends the stage without a second attempt when every model refuses the account', async () => {
+    world.models.invokePlatform.mockResolvedValue({
+      kind: HighlightModelResultKind.TRANSIENT,
+      errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+      isProviderRefused: true,
+    } as never);
+    await expect(run()).resolves.toEqual({
+      kind: HighlightUnitOutcomeKind.FAIL,
+      errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+      endsStage: true,
+    });
+    // One per request already in flight: no retry, and the other batches are never sent.
+    expect(world.models.invokePlatform).toHaveBeenCalledTimes(2);
+    expect(world.charges).toHaveLength(0);
+  });
+
   it('retries a request once and accepts a block with at least 80% of its sheets', async () => {
     const answer = world.models.invokePlatform.getMockImplementation();
     world.models.invokePlatform.mockImplementation(async (request) =>

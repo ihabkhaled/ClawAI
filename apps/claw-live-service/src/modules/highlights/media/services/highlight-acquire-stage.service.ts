@@ -353,6 +353,7 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
         // Never more than the scanner can take: a bigger file would only be refused after it was downloaded.
         maxBytes: highlightLinkSourceMaxBytes(ctx.policy.maxSourceBytes),
         maxHeight: ctx.policy.maxSourceHeight,
+        durationMs: ctx.job.durationMs,
         timeoutMs: HIGHLIGHT_DOWNLOAD_MAX_TIMEOUT_MS,
         generation: ctx.lease.generation,
       },

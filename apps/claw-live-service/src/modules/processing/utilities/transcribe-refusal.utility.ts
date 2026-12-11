@@ -1,6 +1,7 @@
 import {
   TRANSCRIBE_CHUNK_BLOCKED_CODE,
   TRANSCRIBE_CHUNK_BLOCKED_STATUS,
+  TRANSCRIBE_CHUNK_PROVIDER_REFUSED_CODE,
   TRANSCRIBE_PERMANENT_STATUSES,
 } from '../constants/processing.constants';
 import { transcribeRefusalSchema } from '../schemas/processing.schemas';
@@ -15,6 +16,7 @@ export async function readTranscribeRefusal(response: Response): Promise<Transcr
       response.status === TRANSCRIBE_CHUNK_BLOCKED_STATUS &&
       body?.code === TRANSCRIBE_CHUNK_BLOCKED_CODE,
     isPermanent: TRANSCRIBE_PERMANENT_STATUSES.includes(response.status),
+    isProviderRefused: body?.code === TRANSCRIBE_CHUNK_PROVIDER_REFUSED_CODE,
     failedAttempts: body?.failedAttempts ?? [],
   };
 }

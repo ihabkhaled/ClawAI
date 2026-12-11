@@ -76,6 +76,8 @@ export const TRANSCRIBE_CHUNK_TOO_LONG_MESSAGE = 'The audio chunk is longer than
 export const TRANSCRIBE_CHUNK_FAILED_MESSAGE = 'The audio chunk could not be transcribed.';
 export const TRANSCRIBE_CHUNK_BLOCKED_MESSAGE =
   'The speech-to-text provider refused to transcribe this audio chunk.';
+export const TRANSCRIBE_CHUNK_PROVIDER_REFUSED_MESSAGE =
+  'Every speech-to-text provider refused the request for its key or credit.';
 export const TRANSCRIBE_CHUNK_UNAVAILABLE_MESSAGE =
   'No speech-to-text provider is available right now.';
 

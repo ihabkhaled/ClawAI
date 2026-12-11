@@ -16,6 +16,7 @@ import {
   TRANSCRIBE_CHUNK_MAX_BYTES,
   TRANSCRIBE_CHUNK_MAX_SECONDS,
   TRANSCRIBE_CHUNK_PAYERS,
+  TRANSCRIBE_CHUNK_PROVIDER_REFUSED_MESSAGE,
   TRANSCRIBE_CHUNK_TOO_LARGE_MESSAGE,
   TRANSCRIBE_CHUNK_TOO_LONG_MESSAGE,
   TRANSCRIBE_CHUNK_UNAVAILABLE_MESSAGE,
@@ -188,10 +189,7 @@ export class TranscriptionChunkManager {
       this.logger.warn(
         `toResult: requestId=${dto.requestId} status=${outcome.status} provider=${outcome.capability.provider} billedAttempts=${String(failedAttempts.length)}`,
       );
-      throw this.failure(
-        outcome.status === TranscriptionAttemptStatus.FAILED && outcome.isPermanent,
-        failedAttempts,
-      );
+      throw this.failure(outcome, failedAttempts);
     }
     const { provider } = outcome.capability;
     const { costMicroUsd, costKnown } = await this.costs.estimate(
@@ -222,22 +220,32 @@ export class TranscriptionChunkManager {
 
   /** A content-policy block is permanent (422, never retry); everything else may pass (502). */
   private failure(
-    isPermanent: boolean,
+    outcome: TranscriptionRunOutcome,
     failedAttempts: readonly TranscribeChunkFailedAttempt[],
   ): TranscribeChunkException {
-    return isPermanent
-      ? new TranscribeChunkException(
-          TranscribeChunkErrorCode.BLOCKED,
-          TRANSCRIBE_CHUNK_BLOCKED_MESSAGE,
-          HttpStatus.UNPROCESSABLE_ENTITY,
-          failedAttempts,
-        )
-      : new TranscribeChunkException(
-          TranscribeChunkErrorCode.FAILED,
-          TRANSCRIBE_CHUNK_FAILED_MESSAGE,
-          HttpStatus.BAD_GATEWAY,
-          failedAttempts,
-        );
+    const failed = outcome.status === TranscriptionAttemptStatus.FAILED ? outcome : null;
+    if (failed?.isPermanent === true) {
+      return new TranscribeChunkException(
+        TranscribeChunkErrorCode.BLOCKED,
+        TRANSCRIBE_CHUNK_BLOCKED_MESSAGE,
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        failedAttempts,
+      );
+    }
+    if (failed?.isEveryProviderRefused === true) {
+      return new TranscribeChunkException(
+        TranscribeChunkErrorCode.PROVIDER_REFUSED,
+        TRANSCRIBE_CHUNK_PROVIDER_REFUSED_MESSAGE,
+        HttpStatus.SERVICE_UNAVAILABLE,
+        failedAttempts,
+      );
+    }
+    return new TranscribeChunkException(
+      TranscribeChunkErrorCode.FAILED,
+      TRANSCRIBE_CHUNK_FAILED_MESSAGE,
+      HttpStatus.BAD_GATEWAY,
+      failedAttempts,
+    );
   }
 
   private async candidates(): Promise<TranscriptionCapability[]> {

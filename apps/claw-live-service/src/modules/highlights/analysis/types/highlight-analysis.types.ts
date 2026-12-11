@@ -105,7 +105,8 @@ export type HighlightTranscriptionOutcome =
       kind:
         | HighlightTranscriptionOutcomeKind.TRANSIENT
         | HighlightTranscriptionOutcomeKind.REJECTED
-        | HighlightTranscriptionOutcomeKind.BLOCKED;
+        | HighlightTranscriptionOutcomeKind.BLOCKED
+        | HighlightTranscriptionOutcomeKind.PROVIDER_REFUSED;
       /** Billed calls behind this refusal; absent when there were none. */
       failedAttempts?: TranscribeFailedAttempt[];
     };

@@ -144,6 +144,8 @@ export const TRANSCRIBE_PERMANENT_STATUSES: readonly number[] = [400, 413, 422];
 /** file-service's code for a content-policy block (422): the same audio is refused every time. */
 export const TRANSCRIBE_CHUNK_BLOCKED_CODE = 'TRANSCRIBE_CHUNK_BLOCKED';
 export const TRANSCRIBE_CHUNK_BLOCKED_STATUS = 422;
+/** file-service's code (503) when every speech provider refused its key or has no credit left. */
+export const TRANSCRIBE_CHUNK_PROVIDER_REFUSED_CODE = 'TRANSCRIBE_CHUNK_PROVIDER_REFUSED';
 /** file-service makes at most 4 provider calls a request. */
 export const TRANSCRIBE_MAX_FAILED_ATTEMPTS = 8;
 /** Idempotency key prefix of a billed speech call whose answer was not used. */

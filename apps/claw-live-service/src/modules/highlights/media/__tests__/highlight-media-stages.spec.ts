@@ -172,6 +172,7 @@ describe('ACQUIRE', () => {
       expect.objectContaining({
         watchUrl: ctx.job.watchUrl,
         maxHeight: 1080,
+        durationMs: expect.any(Number),
         // The policy allows 8 GiB; a download is capped at what ClamAV can scan (G3).
         maxBytes: BigInt(HIGHLIGHT_CLAMD_MAX_STREAM_BYTES),
         generation: 3,

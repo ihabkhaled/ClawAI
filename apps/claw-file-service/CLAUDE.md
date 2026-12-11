@@ -409,8 +409,9 @@ Three behaviours worth knowing before changing it:
   image / tts / live / non-transcription lines only if nothing stable exists.
   `TranscriptionManager#runCandidates` classifies each failure
   (`classifyTranscriptionFailure`): model refusal → next model; transient 429
-  → one backoff retry per job, then skip the provider; OpenAI
-  `insufficient_quota` → skip, no retry; a 200 with no text (`EMPTY_RESPONSE`:
+  → one backoff retry per job, then skip the provider; no credit (402, or
+  OpenAI `insufficient_quota`) or a refused key (401, 403) → skip the provider,
+  no retry; a 200 with no text (`EMPTY_RESPONSE`:
   whitespace, or only `thought: true` parts) → ONE same-model retry per job
   under the next request id (`…:GEMINI:2`), then the next model; a
   `MAX_TOKENS` cut-off (`INCOMPLETE_RESPONSE`) → next model, no same-model
@@ -653,7 +654,7 @@ and service-auth rules as the generated-image route; the file is the user's, sou
 
 - Live Intelligence STT. Service token only (`@Public()` + `ServiceTokenGuard`). Body `{ contentBase64, mimeType: audio/*, languageHint?, requestId }`. Limits: 2 MiB decoded (413 `TRANSCRIBE_CHUNK_TOO_LARGE`) and 30 s measured by ffprobe (422 `TRANSCRIBE_CHUNK_TOO_LONG`). An unmeasurable chunk fails open to the byte bound.
 - Reuses `TranscriptionManager#runCandidates` with `platformPaid: true`. In that mode `attemptPlatformPaid` takes **no PAYG hold**, its output ceiling is the estimate a hold would have used, and an empty answer COMPLETES with `''` (200 `noSpeech: true`). There is no same-model retry and no fall-through for silence.
-- 200 `{ text, language|null, provider, model|null, durationSeconds, costMicroUsd, costKnown, noSpeech, failedAttempts[] }`. 502 `TRANSCRIBE_CHUNK_FAILED` when the walk fails (temporary); **422 `TRANSCRIBE_CHUNK_BLOCKED`** when the provider's content policy refused the audio (**permanent, never retry**); 503 `TRANSCRIBE_CHUNK_UNAVAILABLE` when there is no candidate.
+- 200 `{ text, language|null, provider, model|null, durationSeconds, costMicroUsd, costKnown, noSpeech, failedAttempts[] }`. 502 `TRANSCRIBE_CHUNK_FAILED` when the walk fails (temporary); **422 `TRANSCRIBE_CHUNK_BLOCKED`** when the provider's content policy refused the audio (**permanent, never retry**); 503 `TRANSCRIBE_CHUNK_UNAVAILABLE` when there is no candidate; 503 `TRANSCRIBE_CHUNK_PROVIDER_REFUSED` when every provider refused its key or has no credit (401, 402, 403, `insufficient_quota`), which live-service does not retry. Such a provider is not called again for 60 s (`TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS`, in memory, per instance); the error stays the same.
 - `failedAttempts` (2026-12-01) lists every earlier call of the request that was billed (or may have been) and gave nothing: `{ provider, model, reason, durationSeconds, inputTokens, outputTokens, costMicroUsd, costKnown, estimated }`. It is on the 200 and on the 502/422 error body. `costMicroUsd` of the 200 is still the successful call only, so the caller adds the two and never counts one twice. A block is permanent only when no rate-limited or out-of-quota provider was skipped before it (that one may read the audio next time).
 - `costMicroUsd` is an ESTIMATE (`utilities/transcribe-chunk-cost.utility.ts`) that prices units the way the meter settles them: OpenAI per measured second, Gemini on reported tokens. LOCAL = 0. Rates come from `TranscriptionRateClient` → routing-service `GET /api/v1/internal/router-models/costs/:provider/:model` (Service auth, 5-min cache, fails soft to `costKnown: false`). This needs `ROUTING_SERVICE_URL`, which is already in the root `.env` and defaults to `https://routing-service:4004`.
 - live-service charges viewers itself on `PaygSurface.LIVE_INTELLIGENCE` and records this cost once in `LiveProviderCost`. file-service never charges a user for a chunk.

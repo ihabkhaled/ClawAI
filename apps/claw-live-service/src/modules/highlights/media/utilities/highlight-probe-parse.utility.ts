@@ -57,12 +57,17 @@ function reportedBytes(
   return positive(size) ?? positive(approximate) ?? (rate === null ? null : rate * 125 * seconds);
 }
 
-/** Sound only: said so by the codec, or an audio file ending with no codec and no frame size. */
+/**
+ * Sound only: said so by the codec, or no codec named and either a stated width of 0 (the format
+ * choice takes every other format first) or an audio file ending with no frame size. An absent
+ * width says nothing: that is only incomplete metadata.
+ */
 function isAudioOnly(info: HighlightProbeInfo): boolean {
   if (info.vcodec === 'none') return true;
-  const unnamed = (info.vcodec ?? null) === null;
+  if ((info.vcodec ?? '') !== '') return false;
+  if (info.width === 0) return true;
   const frameless = positive(info.width) === null && positive(info.height) === null;
-  return unnamed && frameless && HIGHLIGHT_AUDIO_ONLY_EXTENSIONS.has(info.ext ?? '');
+  return frameless && HIGHLIGHT_AUDIO_ONLY_EXTENSIONS.has(info.ext ?? '');
 }
 
 /** A live room read by a live extractor: its name says live and no finished state says otherwise. */

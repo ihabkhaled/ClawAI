@@ -267,6 +267,23 @@ describe('TRANSCRIBE', () => {
     expect(world.db.rows('highlightTranscriptSegment')).toHaveLength(0);
   });
 
+  it('ends the stage at once when every provider refused its key or credit', async () => {
+    withAudio(spokenWav(gaps));
+    world.transcription.transcribe.mockResolvedValue({
+      kind: HighlightTranscriptionOutcomeKind.PROVIDER_REFUSED,
+    });
+    await expect(
+      world.transcribe.run(stageContext(), unit, new AbortController().signal),
+    ).resolves.toEqual({
+      kind: HighlightUnitOutcomeKind.FAIL,
+      errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+      endsStage: true,
+    });
+    // The first two pieces, each asked once; the third is never started.
+    expect(world.transcription.transcribe).toHaveBeenCalledTimes(2);
+    world.transcription.transcribe.mockReset();
+  });
+
   it('removes the audio file even when extraction fails', async () => {
     world.tool.extractAudio.mockRejectedValueOnce(new Error('ffmpeg failed'));
     await expect(
@@ -377,6 +394,13 @@ describe('transcribe-chunk client', () => {
     const fetchMock = call(status, {});
     await expect(send()).resolves.toEqual({ kind });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads a refused key or credit apart from an outage', async () => {
+    call(503, { code: 'TRANSCRIBE_CHUNK_PROVIDER_REFUSED' });
+    await expect(send()).resolves.toEqual({
+      kind: HighlightTranscriptionOutcomeKind.PROVIDER_REFUSED,
+    });
   });
 
   it('is transient on a malformed body and on no answer', async () => {

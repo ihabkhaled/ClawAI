@@ -5,6 +5,7 @@ import { HighlightAssetKind, HighlightChargeKind } from '../../../../generated/p
 import { HIGHLIGHT_SIGNAL_BUCKET_SECONDS } from '../../contracts/constants/highlight-engine.constants';
 import { HighlightChargeOutcomeKind } from '../../contracts/enums/highlight-charge-outcome-kind.enum';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
+import { HighlightProviderRefusedError } from '../../contracts/errors/highlight-provider-refused.error';
 import type { HighlightFixedCharge } from '../../contracts/types/highlight-charge.types';
 import type {
   FencedTx,
@@ -49,7 +50,8 @@ import { HighlightSheetViewerManager } from './highlight-sheet-viewer.manager';
  * One OBSERVE unit is one charge block: at most 10 source minutes, viewed inside its own deadline
  * and charged once under a key that names its source range. Only the viewed share of a block is
  * charged, and a block that cannot be viewed (under 80% of its sheets) is not charged at all. A
- * retried unit reuses the key, so it never charges twice.
+ * retried unit reuses the key, so it never charges twice. When every vision model refuses the key
+ * or has no credit, the stage ends at once.
  */
 @Injectable()
 export class HighlightObserveManager {
@@ -79,18 +81,31 @@ export class HighlightObserveManager {
     }
     const material = await this.material(ctx, block);
     const charge = this.chargeFor(ctx, block, signal);
-    const charged = await this.ports.charge.withFixedCharge(
-      charge,
-      async () => this.view(ctx, unit.unitKey, material, sheets, signal),
-      // Only what was viewed is due: the whole price is held, the viewed share is settled.
-      (viewed) =>
-        highlightAnalyzedDueMicroUsd(
-          charge.amountMicroUsd,
-          viewed.coveredMs,
-          block,
-          ctx.job.durationMs,
-        ),
-    );
+    const charged = await this.ports.charge
+      .withFixedCharge(
+        charge,
+        async () => this.view(ctx, unit.unitKey, material, sheets, signal),
+        // Only what was viewed is due: the whole price is held, the viewed share is settled.
+        (viewed) =>
+          highlightAnalyzedDueMicroUsd(
+            charge.amountMicroUsd,
+            viewed.coveredMs,
+            block,
+            ctx.job.durationMs,
+          ),
+      )
+      // The charge port released the hold before it rethrew.
+      .catch((error: unknown) => {
+        if (error instanceof HighlightProviderRefusedError) return null;
+        throw error;
+      });
+    if (charged === null) {
+      return {
+        kind: HighlightUnitOutcomeKind.FAIL,
+        errorCode: HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE,
+        endsStage: true,
+      };
+    }
     if (charged.kind === HighlightChargeOutcomeKind.PAUSED) {
       return { kind: HighlightUnitOutcomeKind.PAUSE, reason: charged.reason };
     }

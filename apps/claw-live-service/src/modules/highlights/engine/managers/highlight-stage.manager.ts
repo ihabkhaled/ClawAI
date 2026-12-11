@@ -88,6 +88,10 @@ export class HighlightStageManager {
       if (openPhase === null || early) return this.conclude(session, handler, ctx, units);
       const request = { session, handler, job: ctx.job, phase: openPhase };
       const result = await this.waves.run(request);
+      if (result.kind === HighlightStageResultKind.FAIL) {
+        await this.finish(session, handler.stage, HighlightStageStatus.FAILED, result.errorCode);
+        return handler.optional ? { kind: HighlightStageResultKind.NEXT } : result;
+      }
       if (result.kind !== HighlightStageResultKind.NEXT) return result;
     }
   }

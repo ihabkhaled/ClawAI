@@ -672,7 +672,7 @@ Tests replace `transcriptionResolution` (`constants/transcription-outbound.const
 | Rank                                                                             | `selectTranscriptionCandidates`                   | Provider priority GEMINI → OPENAI; ≤2 models per provider (OpenAI once); `flash-lite` → `flash` → other; EXPOSED first; preview / image / tts / live / embedding / non-transcription rows only when nothing stable exists |
 | Model refused (modality 400, 404)                                                | `classifyTranscriptionFailure` → `MODEL_REJECTED` | Next candidate — the same provider's next model first                                                                                                                                                                     |
 | Transient 429                                                                    | `RATE_LIMITED`                                    | One `TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS` retry per job; a second 429 skips the provider                                                                                                                                  |
-| OpenAI `insufficient_quota`                                                      | `QUOTA_EXHAUSTED`                                 | Skip the provider, no retry                                                                                                                                                                                               |
+| 402, or OpenAI `insufficient_quota`; 401 or 403                                  | `QUOTA_EXHAUSTED`; `KEY_REFUSED`                  | Skip the provider, no retry; not called again for 60 s, with the same error                                                                                                                                               |
 | 200, no text / reasoning-only                                                    | `EMPTY_RESPONSE`                                  | ONE same-model retry per job under the next request id (`…:GEMINI:2`), then the next candidate; provider not skipped                                                                                                      |
 | 200 cut off at `MAX_TOKENS`                                                      | `INCOMPLETE_RESPONSE`                             | Next candidate, no same-model retry (same ceiling, same cut)                                                                                                                                                              |
 | 200, text is a model refusing audio ("I cannot process audio files", 2026-11-23) | `MODEL_REJECTED` (issue `REFUSAL`)                | Next candidate; never returned as a transcript or a Live caption (`isModelAudioRefusal`, ≤ 400 chars, patterns in `transcription.constants.ts`)                                                                           |
@@ -686,12 +686,13 @@ Live chunks (`POST /internal/files/transcribe-chunk`, 2026-11-24) use `TRANSCRIB
 route priced only the successful call, and answered a content-policy block with 502, which callers retried (each
 retry billed again). Now:
 
-| Answer                         | Meaning                           | Caller              | Cost of billed failed calls  |
-| ------------------------------ | --------------------------------- | ------------------- | ---------------------------- |
-| 200                            | Transcript or `noSpeech`          | use it              | `failedAttempts` in the body |
-| 422 `TRANSCRIBE_CHUNK_BLOCKED` | Content policy refused this audio | never send it again | `failedAttempts` in the body |
-| 502 `TRANSCRIBE_CHUNK_FAILED`  | The walk failed                   | may retry           | `failedAttempts` in the body |
-| 400 / 413 / 422 (other codes)  | This request is refused           | never send it again | none: no provider call       |
+| Answer                                  | Meaning                                  | Caller              | Cost of billed failed calls  |
+| --------------------------------------- | ---------------------------------------- | ------------------- | ---------------------------- |
+| 200                                     | Transcript or `noSpeech`                 | use it              | `failedAttempts` in the body |
+| 422 `TRANSCRIBE_CHUNK_BLOCKED`          | Content policy refused this audio        | never send it again | `failedAttempts` in the body |
+| 502 `TRANSCRIBE_CHUNK_FAILED`           | The walk failed                          | may retry           | `failedAttempts` in the body |
+| 503 `TRANSCRIBE_CHUNK_PROVIDER_REFUSED` | Every provider refused its key or credit | do not retry        | `failedAttempts` in the body |
+| 400 / 413 / 422 (other codes)           | This request is refused                  | never send it again | none: no provider call       |
 
 `failedAttempts[]` is `{ provider, model, reason, durationSeconds, inputTokens, outputTokens, costMicroUsd,
 costKnown, estimated }`; `reason` is `TranscriptionUnusableReason`. `costMicroUsd` of the 200 did not change meaning.

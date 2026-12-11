@@ -75,6 +75,8 @@ export type HighlightStageResult =
 export type HighlightUnitSettlement = {
   /** The job went back to an earlier stage: leave this one. */
   rewound?: boolean;
+  /** The unit's failure ends the whole stage with this code. */
+  stageError?: HighlightErrorCode;
 };
 
 /** One wave of one stage, as the wave pool runs it. */
@@ -119,6 +121,8 @@ export type HighlightWaveState = {
   running: Map<string, Promise<void>>;
   pause: HighlightPauseReason | null;
   rewound: boolean;
+  /** Set by a unit whose failure ends the stage. */
+  stageError: HighlightErrorCode | null;
   /** The first engine error (a database failure, say); thrown once the wave drained. */
   failure: { error: unknown } | null;
 };

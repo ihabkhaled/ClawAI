@@ -319,6 +319,8 @@ Full reasoning:
     provider first — and after a 429, because a 429 was not processed; a
     transient 429 gets ONE short backoff retry per job, OpenAI
     `insufficient_quota` gets none, and a provider that 429s twice is skipped.
+    A 402 (no credit), 401 or 403 (key refused) also skips the provider with no
+    retry.
     `TRANSCRIPTION_MAX_PROVIDER_CALLS` (4) bounds the whole job, each call is
     its own PAYG hold (`…:PROVIDER`, then `…:PROVIDER:2`), and a 5xx /
     network error / content-policy block (Gemini `SAFETY`, `RECITATION`, …)

@@ -153,6 +153,11 @@ const modalityRejection = (): Error =>
     response: { status: 400, data: { error: { message: 'Audio input modality is not enabled' } } },
   });
 
+const providerStatus = (status: number): Error =>
+  Object.assign(new Error(`Request failed with status code ${String(status)}`), {
+    response: { status },
+  });
+
 /** A caller that waits for its reply. */
 const staying = { hasLeft: () => false, onUndelivered: () => {} };
 
@@ -162,6 +167,7 @@ describe('TranscriptionChunkManager (ADR-221 platform-paid chunk)', () => {
     mockedProbe.mockResolvedValue(6);
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -330,6 +336,74 @@ describe('TranscriptionChunkManager (ADR-221 platform-paid chunk)', () => {
     const result = await harness.manager.transcribe(dto());
 
     expect(result).toMatchObject({ text: 'words', costMicroUsd: 0, costKnown: false });
+  });
+
+  it('503 TRANSCRIBE_CHUNK_PROVIDER_REFUSED when every key is out of credit or refused', async () => {
+    const harness = await buildHarness([GEMINI, OPENAI]);
+    mockedGemini.mockRejectedValue(providerStatus(402));
+    mockedOpenAi.mockRejectedValue(providerStatus(401));
+
+    const error = await refusal(harness.service.transcribeChunk(dto(), staying));
+
+    expect(error.code).toBe(TranscribeChunkErrorCode.PROVIDER_REFUSED);
+    expect(error.getStatus()).toBe(503);
+    // Once each, and a refused call is not billed.
+    expect(mockedGemini).toHaveBeenCalledTimes(1);
+    expect(mockedOpenAi).toHaveBeenCalledTimes(1);
+    expect(error.failedAttempts).toEqual([]);
+  });
+
+  it('does not call refused providers on the next chunk, and answers the same', async () => {
+    const harness = await buildHarness([GEMINI, OPENAI]);
+    mockedGemini.mockRejectedValue(providerStatus(402));
+    mockedOpenAi.mockRejectedValue(providerStatus(401));
+
+    await refusal(harness.service.transcribeChunk(dto(), staying));
+    const second = await refusal(harness.service.transcribeChunk(dto(), staying));
+
+    expect(second.code).toBe(TranscribeChunkErrorCode.PROVIDER_REFUSED);
+    expect(mockedGemini).toHaveBeenCalledTimes(1);
+    expect(mockedOpenAi).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls a refused provider again after a minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const harness = await buildHarness([GEMINI]);
+    mockedGemini.mockRejectedValueOnce(providerStatus(402));
+    mockedGemini.mockResolvedValue({ text: 'topped up' });
+
+    await refusal(harness.service.transcribeChunk(dto(), staying));
+    vi.setSystemTime(Date.now() + 59_000);
+    await refusal(harness.service.transcribeChunk(dto(), staying));
+    expect(mockedGemini).toHaveBeenCalledTimes(1);
+
+    vi.setSystemTime(Date.now() + 2_000);
+    await expect(harness.service.transcribeChunk(dto(), staying)).resolves.toMatchObject({
+      text: 'topped up',
+    });
+  });
+
+  it('a provider out of credit hands the chunk to the next one', async () => {
+    const harness = await buildHarness([GEMINI, OPENAI]);
+    mockedGemini.mockRejectedValue(providerStatus(402));
+    mockedOpenAi.mockResolvedValue({ text: 'hello', durationSeconds: 6 });
+
+    await expect(harness.service.transcribeChunk(dto(), staying)).resolves.toMatchObject({
+      text: 'hello',
+      provider: 'OPENAI',
+    });
+    await harness.service.transcribeChunk(dto(), staying);
+    expect(mockedGemini).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays a temporary failure while one provider is only busy', async () => {
+    const harness = await buildHarness([GEMINI, OPENAI]);
+    mockedGemini.mockRejectedValue(providerStatus(402));
+    mockedOpenAi.mockRejectedValue(providerStatus(500));
+
+    const error = await refusal(harness.service.transcribeChunk(dto(), staying));
+
+    expect(error.code).toBe(TranscribeChunkErrorCode.FAILED);
   });
 
   it('502 TRANSCRIBE_CHUNK_FAILED when every candidate fails', async () => {

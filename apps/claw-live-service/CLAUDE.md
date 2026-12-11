@@ -235,7 +235,7 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   answer (`HIGHLIGHT_OUTAGE_ERROR_CODES`, a network failure or an unreachable worker gateway) gets
   `HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS` (8: then 300 s waits, about 26 minutes), the limit being
   `highlightUnitAttemptLimit(errorCode)`; a stage handler must use it, never a bare 3, to decide a last try for a
-  pick (ADR-250). Five claims with no committed write fail
+  pick (ADR-250). A `FAIL` with `endsStage` fails the stage at once and starts no more of its units. Five claims with no committed write fail
   the job with `HIGHLIGHT_POISON`. A DONE unit that used a fallback is marked `error_code = DEGRADED` and its stage ends
   DEGRADED. A stage's error code is shown to the user only when the stage is FAILED.
 - **Shutdown** aborts every run in `onModuleDestroy`, waits at most 20 s and releases the leases.
@@ -434,6 +434,13 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   `TranscribeChunkPayer.HIGHLIGHT_STUDIO` (`@claw/shared-types`, `highlight-studio`); 400, 413 and
   422 (except a block, next bullet) fail the chunk, anything else retries. No audio track: no unit. Deploy file-service BEFORE live (an older one
   answers 400 to `payer`, which would mark every chunk failed).
+- **A refused key or no credit ends the stage (2026-12-11).** file-service's 503 `TRANSCRIBE_CHUNK_PROVIDER_REFUSED`
+  (every speech provider answered 401, 402 or 403) is the outcome `PROVIDER_REFUSED`: no second ask, and the unit
+  fails with `HIGHLIGHT_MODEL_UNAVAILABLE` and `endsStage: true`, so no other chunk starts and the job fails before
+  any analysis charge. It used to be retried like an outage (about 370 calls a minute on a 440-chunk job).
+  OBSERVE does the same: the platform chain asks a connector that answered 401, 402 or 403 for nothing more,
+  and when all of them did (`isProviderRefused`, also on the gateway reply) the block is not asked again,
+  not charged, and the stage ends.
 - **A blocked piece is permanent (2026-12-01).** file-service's 422 `TRANSCRIBE_CHUNK_BLOCKED` is the outcome
   `BLOCKED`, not `REJECTED`: that piece is never sent again (also on a later unit try: its cost rows,
   `hl-stt-blocked:<job>:<seq>:…`, are the memory) and the other pieces are kept. When every unheard piece is
@@ -547,6 +554,10 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
 - **Download:** canonical https URL only, no generic extractor, 1080p preference (`-S res:`), 60 min, free-space,
   folder-size and 180 s stall watchdog; works in `download.part-<generation>/`, keeps only `source.<ext>`.
   A failed download restarts from zero (no resume).
+- **Format choice (2026-12-11, `formatSelector`):** first a format whose stated size or bit rate keeps the whole video
+  under 90% of the byte cap (so a 2 h video drops a rendition instead of hitting the scan limit), then any format whose
+  width is not stated as 0, then anything. The probe has no size tier. A site that states no bit rate is only stopped by
+  the cap. The cap and the scan never change.
 - **Probe** (`POST /highlights/sources/probe`): feature gate, denied platform before any fetch, caller plan length
   (a disabled plan may probe), one per user and three per replica, 6 a minute and 60 per user per UTC day (counted in
   Redis just before the read, refused probes included; an unavailable counter refuses). The token is
@@ -720,8 +731,8 @@ second scanner or a shell: the worker uses `HighlightClamdClient`, the API role 
   separate; the Live recorded-video path is not covered. Keep the switch server-side only.
 - **A link download is capped at what the scanner can take.** `highlightLinkSourceMaxBytes` = the smaller of the policy's
   `maxSourceBytes` and ClamAV's 2,147,483,645 bytes goes to yt-dlp's `--max-filesize`, the wire cap and the watchdog, so a
-  bigger file stops early (`HIGHLIGHT_SOURCE_SCAN_LIMIT`) instead of being refused after the download. A long 1080p video
-  can exceed it: lower `maxSourceHeight` in the policy to shrink downloads.
+  bigger file stops early (`HIGHLIGHT_SOURCE_SCAN_LIMIT`) instead of being refused after the download. The format choice
+  takes a smaller rendition first, so this happens only when none the site states fits.
 - **The scan endpoint is a contract with file-service** (`file-scan/clients/file-scan.client.ts`): body
   `{ filename, mimeType, contentBase64 }` (a fixed generic name, never a user's), `200 { clean: true }` is the only pass,
   422 is a refusal, **everything else (503, 404 from an older file-service, 401, a malformed 200, a timeout of 15 s) is no

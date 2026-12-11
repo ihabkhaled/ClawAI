@@ -4,6 +4,7 @@ import { HighlightErrorCode, HighlightStage } from '@claw/shared-types';
 import { HIGHLIGHT_MODEL_MAX_IMAGE_BYTES } from '../../contracts/constants/highlight-limits.constants';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightPlatformChain } from '../../contracts/enums/highlight-platform-chain.enum';
+import { HighlightProviderRefusedError } from '../../contracts/errors/highlight-provider-refused.error';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type {
   HighlightModelImage,
@@ -56,7 +57,8 @@ export class HighlightSheetViewerManager {
 
   /**
    * One row per answered request. Throws when too few sheets were viewed, so the block is not
-   * charged and the unit is retried.
+   * charged and the unit is retried. A refused key or no credit throws
+   * HighlightProviderRefusedError and no further request is started.
    */
   async view(request: HighlightViewRequest): Promise<HighlightObserveUnitResult> {
     const batches = batchHighlightSheets(request.sheets);
@@ -69,13 +71,16 @@ export class HighlightSheetViewerManager {
     const seen: HighlightReadableSheet[] = [];
     let failure = HighlightErrorCode.HIGHLIGHT_MODEL_UNAVAILABLE;
     let next = 0;
+    let refused = false;
     const worker = async (): Promise<void> => {
-      while (next < batches.length && !request.signal.aborted) {
+      while (next < batches.length && !refused && !request.signal.aborted) {
         const index = next;
         next += 1;
         const batch = batches.at(index) ?? [];
         const answered = await this.ask(request, batch, index);
-        if (typeof answered === 'string') {
+        if (answered === null) {
+          refused = true;
+        } else if (typeof answered === 'string') {
           failure = answered;
         } else {
           viewing.rows.push(answered);
@@ -92,7 +97,7 @@ export class HighlightSheetViewerManager {
       this.logger.warn(
         `too few sheets viewed jobId=${request.ctx.job.id} unit=${request.unitKey} viewed=${String(viewing.sheetsViewed)}/${String(viewing.sheetsTotal)}`,
       );
-      throw new HighlightError(failure);
+      throw refused ? new HighlightProviderRefusedError() : new HighlightError(failure);
     }
     viewing.rows.sort((first, second) => first.startMs - second.startMs);
     // Sheet by sheet, not request by request: a request may span a part nobody scanned.
@@ -100,12 +105,15 @@ export class HighlightSheetViewerManager {
     return viewing;
   }
 
-  /** The row of one request, or the code it failed with. A second attempt is the repair. */
+  /**
+   * The row of one request, or the code it failed with. A second attempt is the repair. Null when
+   * every model of the chain refused the key or has no credit: that is not asked again.
+   */
   private async ask(
     request: HighlightViewRequest,
     batch: readonly HighlightReadableSheet[],
     index: number,
-  ): Promise<HighlightObservationRow | HighlightErrorCode> {
+  ): Promise<HighlightObservationRow | HighlightErrorCode | null> {
     const images = await this.read(batch);
     if (images === null) return HighlightErrorCode.HIGHLIGHT_ASSET_MISSING;
     const call = { rowKey: `${request.unitKey}#${String(index)}`, batch, images };
@@ -114,7 +122,9 @@ export class HighlightSheetViewerManager {
       if (request.signal.aborted) break;
       const result = await this.invoke(request, call);
       if (result.kind === HighlightModelResultKind.OK) return this.row(call, result);
-      if (result.kind !== HighlightModelResultKind.PAUSED) failure = result.errorCode;
+      if (result.kind === HighlightModelResultKind.PAUSED) continue;
+      if (result.isProviderRefused === true) return null;
+      failure = result.errorCode;
     }
     return failure;
   }

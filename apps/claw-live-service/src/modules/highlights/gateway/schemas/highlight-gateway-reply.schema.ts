@@ -62,6 +62,7 @@ export const highlightGatewayModelReplySchema = z.discriminatedUnion('kind', [
       HighlightModelResultKind.REFUSED,
     ]),
     errorCode: z.enum(HighlightErrorCode),
+    isProviderRefused: z.boolean().optional(),
   }),
 ]);
 
@@ -94,6 +95,10 @@ export const highlightGatewaySpeechReplySchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     kind: z.literal(HighlightTranscriptionOutcomeKind.BLOCKED),
+    failedAttempts: transcribeFailedAttemptsSchema,
+  }),
+  z.object({
+    kind: z.literal(HighlightTranscriptionOutcomeKind.PROVIDER_REFUSED),
     failedAttempts: transcribeFailedAttemptsSchema,
   }),
 ]);

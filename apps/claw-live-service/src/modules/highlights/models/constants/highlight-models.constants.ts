@@ -51,6 +51,8 @@ export const HIGHLIGHT_CONNECTOR_CONFIG_PATH = '/api/v1/internal/connectors/conf
 export const HIGHLIGHT_CONNECTOR_CONFIG_TIMEOUT_MS = 5000;
 export const HIGHLIGHT_CONNECTOR_CONFIG_CACHE_MS = 60_000;
 export const HIGHLIGHT_PLATFORM_CALL_TIMEOUT_MS = 3 * 60_000;
+/** A provider answering these refuses the platform's key or has no credit for it. */
+export const HIGHLIGHT_ACCOUNT_REFUSED_STATUSES: readonly number[] = [401, 402, 403];
 /** Starts the cost row key of every dial of a pick the platform pays for. */
 export const HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX = 'pick:';
 /** chat could not ask auth about the user, so it dialled nobody: nothing was billed. */

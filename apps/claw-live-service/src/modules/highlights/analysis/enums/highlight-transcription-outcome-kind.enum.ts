@@ -10,4 +10,9 @@ export enum HighlightTranscriptionOutcomeKind {
    * other pieces of its chunk are kept.
    */
   BLOCKED = 'BLOCKED',
+  /**
+   * Every provider refused its key or has no credit left. No piece of any chunk can be heard, so
+   * the stage ends at once instead of retrying each chunk.
+   */
+  PROVIDER_REFUSED = 'PROVIDER_REFUSED',
 }

@@ -69,6 +69,60 @@ describe('audio with no video codec named', () => {
   });
 });
 
+describe('a stated frame width of 0', () => {
+  // What yt-dlp printed for UN Web TV: an AAC-only MP4 listed as 1080p.
+  const unWebTv = { duration: 7974, ext: 'mp4', vcodec: '', width: 0, height: 1080, tbr: 4000 };
+
+  it('with no video codec is sound only, refused at the link check', () => {
+    expect(parse({ ...unWebTv, duration: 600 }).errorCode).toBe(
+      HighlightErrorCode.HIGHLIGHT_SOURCE_NO_VIDEO,
+    );
+  });
+
+  it.each([
+    ['no width at all', { width: undefined }],
+    ['a null width', { width: null, height: null }],
+    ['a named video codec', { vcodec: 'h264' }],
+    ['a real width', { width: 1920 }],
+  ])('is not assumed from incomplete metadata: %s', (_name, change) => {
+    expect(parse({ ...unWebTv, duration: 600, ...change }).facts).not.toBeNull();
+  });
+});
+
+describe('which format is taken', () => {
+  const formats = (durationMs?: number) => {
+    const list = highlightDownloadArgs({
+      proxyUrl: 'http://127.0.0.1:5',
+      watchUrl: 'https://www.twitch.tv/videos/1',
+      directory: '/v/x',
+      maxBytes: 2_147_483_645n,
+      maxHeight: 720,
+      durationMs,
+      variant: [],
+    });
+    return list[list.indexOf('--format') + 1] ?? '';
+  };
+
+  it('first one whose bit rate keeps the whole video under the scan limit', () => {
+    // 2 hours into 90% of the limit is 2151 kbit/s: Twitch's 4667 source is out, its 2146 one is in.
+    const [first] = formats(7_188_000).split('+ba');
+    expect(first).toContain('[width>?0][filesize<=?1932735280][tbr<=?2151]');
+  });
+
+  it('then any with a picture, then anything, so the byte cap stays the real limit', () => {
+    const choices = formats(7_188_000).split('/');
+    expect(choices).toHaveLength(6);
+    expect(choices[2]).toContain('[width>?0]');
+    expect(choices[2]).not.toContain('tbr');
+    expect(choices[4]).not.toContain('width');
+  });
+
+  it('asks for a picture only when the length is unknown', () => {
+    expect(formats()).not.toContain('tbr');
+    expect(formats().split('/')).toHaveLength(4);
+  });
+});
+
 describe('containers the download cannot keep', () => {
   const args = [
     highlightProbeArgs({
@@ -92,7 +146,9 @@ describe('containers the download cannot keep', () => {
     (ext) => {
       for (const list of args) {
         const format = list[list.indexOf('--format') + 1] ?? '';
-        expect(format.split('/b[')[1]).toContain(`[ext!=?${ext}]`);
+        for (const single of format.split('/b[').slice(1)) {
+          expect(single).toContain(`[ext!=?${ext}]`);
+        }
       }
     },
   );
