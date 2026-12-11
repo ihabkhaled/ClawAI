@@ -109,6 +109,8 @@ describe('createEventsTailer', () => {
     const tailer = createEventsTailer(eventsFile);
     await tailer.readNewLines();
     await rm(eventsFile);
+    // Linux stamps files in steps of a few ms, and may reuse the inode: a rotation is never this quick.
+    await new Promise((resolve) => setTimeout(resolve, 25));
     await writeFile(eventsFile, line('sshd', 'ban', '203.0.113.3'));
     expect(await tailer.readNewLines()).toHaveLength(1);
   });
