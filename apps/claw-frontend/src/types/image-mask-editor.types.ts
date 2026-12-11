@@ -109,6 +109,13 @@ export type UseComposerMaskEditReturn = {
 
 export type ImageMaskRefusalNoticeProps = { code: ImageMaskRefusalCode };
 
+/** Where "Edit a region" on a generated image goes: the mounted composer, or nowhere. */
+export type ComposerRegionEditStore = {
+  open: ((fileId: string) => void) | null;
+  register: (open: (fileId: string) => void) => void;
+  unregister: (open: (fileId: string) => void) => void;
+};
+
 /** What the attachment tray needs to offer "Mask edit" on an image tile. */
 export type ComposerTrayMaskEdit = {
   /** The image that currently carries a drawn mask, or null. */

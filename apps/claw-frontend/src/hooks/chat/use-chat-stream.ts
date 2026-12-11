@@ -20,6 +20,7 @@ import type {
 import type { NarrationEntry } from '@/types/narration.types';
 import { connectSse, isSimpleProgressStreamEvent, logger } from '@/utilities';
 import { resolveChatStreamError } from '@/utilities/chat-stream-error.utility';
+import { createReplayGapDetector } from '@/utilities/replay-gap.utility';
 
 /**
  * The chat SSE subscription.
@@ -68,6 +69,8 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
   const [streamCompletedAt, setStreamCompletedAt] = useState<number | null>(null);
   // When the model's "I will search" reply was stored and the real answer started (ADR-227).
   const [searchContinuationAt, setSearchContinuationAt] = useState<number | null>(null);
+  // When a reconnect came back with frames missing (ADR-287), so the page reloads from the server.
+  const [replayGapAt, setReplayGapAt] = useState<number | null>(null);
   const [currentStageLabel, setCurrentStageLabel] = useState<string | null>(null);
   /**
    * What the client believes about the connection, shown to the user.
@@ -103,6 +106,8 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
   // whenever an unrelated LIFECYCLE/METRICS/USAGE frame happens to arrive.
   const flushFrameRef = useRef<number | null>(null);
   const hasPendingFlushRef = useRef(false);
+  // True once the live text has a hole: later deltas are ignored rather than glued onto it.
+  const hasReplayGapRef = useRef(false);
   // Mirrors progressStages synchronously so upsertStage can read the
   // just-applied stage (for the sequence guard below) and decide whether to
   // touch currentStageLabel without depending on React's setState-updater
@@ -118,6 +123,8 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     setFallbackAttempts([]);
     setStreamCompletedAt(null);
     setSearchContinuationAt(null);
+    setReplayGapAt(null);
+    hasReplayGapRef.current = false;
     setStreamError(null);
     setStreamErrorCode(null);
     setJudgeEvaluating(false);
@@ -146,6 +153,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
         metrics: event?.metrics ?? prev.metrics,
         usage: event?.usage ?? prev.usage,
         isStreaming,
+        ...(hasReplayGapRef.current ? { isIncomplete: true } : {}),
       }));
     },
     [],
@@ -184,6 +192,16 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     }
     hasPendingFlushRef.current = false;
   }, []);
+
+  // Text with a hole in it is not the answer: take it off screen until the stored one arrives.
+  const dropIncompleteText = useCallback((): void => {
+    cancelScheduledFlush();
+    hasReplayGapRef.current = true;
+    contentRef.current = '';
+    reasoningRef.current = '';
+    flushLive(null, true);
+    setReplayGapAt(Date.now());
+  }, [cancelScheduledFlush, flushLive]);
 
   const settleActiveStages = useCallback((): void => {
     const next = progressStagesRef.current.map((stage) =>
@@ -284,6 +302,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     // Reset per-connection: a terminal event belongs to the run that produced
     // it, and this ref is what tells a clean close whether the run is over.
     sawTerminalEventRef.current = false;
+    const isReplayGap = createReplayGapDetector();
 
     const connection = connectSse(url, {
       shouldReconnectAfterClose: () => !sawTerminalEventRef.current,
@@ -303,6 +322,26 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
             rememberProcessedEventId(parsed.eventId);
           }
 
+          const lostFrames = isReplayGap(parsed);
+          if (parsed.type === StreamEventType.REPLAY_TRUNCATED) {
+            if (lostFrames) {
+              logger.warn({
+                component: 'chat',
+                action: 'sse-replay-gap',
+                message: 'Replay is missing frames, waiting for the stored answer',
+                details: { threadId },
+              });
+              dropIncompleteText();
+            }
+            return;
+          }
+
+          if (parsed.type === StreamEventType.REQUEST_ACCEPTED && hasReplayGapRef.current) {
+            // A new run: its text arrives from the first word.
+            hasReplayGapRef.current = false;
+            flushLive(null, true);
+          }
+
           if (isSimpleProgressStreamEvent(parsed)) {
             upsertStage(parsed, parsed.status ?? VisibleProgressStageStatus.ACTIVE);
           }
@@ -317,12 +356,12 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
             return;
           }
 
-          if (parsed.type === StreamEventType.CONTENT_DELTA) {
+          if (parsed.type === StreamEventType.CONTENT_DELTA && !hasReplayGapRef.current) {
             contentRef.current += parsed.delta ?? '';
             scheduleLiveFlush();
           }
 
-          if (parsed.type === StreamEventType.REASONING_DELTA) {
+          if (parsed.type === StreamEventType.REASONING_DELTA && !hasReplayGapRef.current) {
             reasoningRef.current += parsed.reasoningDelta ?? '';
             flushLive(parsed, true);
           }
@@ -389,6 +428,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
             cancelScheduledFlush();
             contentRef.current = '';
             reasoningRef.current = '';
+            hasReplayGapRef.current = false;
             flushLive(null, true);
             setSearchContinuationAt(Date.now());
           }
@@ -458,6 +498,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     flushLive,
     scheduleLiveFlush,
     cancelScheduledFlush,
+    dropIncompleteText,
     settleActiveStages,
     rememberProcessedEventId,
   ]);
@@ -466,6 +507,7 @@ export function useChatStream(threadId: string, isActive: boolean, replayPastEve
     fallbackAttempts,
     streamCompletedAt,
     searchContinuationAt,
+    replayGapAt,
     streamError,
     streamErrorCode,
     judgeEvaluating,

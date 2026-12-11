@@ -54,6 +54,7 @@ import {
 import { BusinessException } from '../../../common/errors';
 import { supportsImageEdit, supportsImageMask } from '@claw/shared-utilities';
 import { assertValidImageMask, imageEditRefusal } from '../utilities/image-mask.utility';
+import { toUprightImage } from '../utilities/image-orientation.utility';
 import { IMAGE_FALLBACK_CHAIN, IMAGE_LOCAL_PROVIDERS } from '../../../common/constants';
 import {
   IMAGE_AUTO_FALLBACK_MAX_ATTEMPTS,
@@ -494,7 +495,8 @@ export class ImageGenerationService {
       this.executionManager.loadStoredReference(params.maskFileId, params.userId),
       this.executionManager.loadStoredReference(params.referenceFileId, params.userId),
     ]);
-    assertValidImageMask(mask, source);
+    // Against the picture as the user saw it when drawing: EXIF orientation applied.
+    assertValidImageMask(mask, await toUprightImage(source));
     return mask;
   }
 

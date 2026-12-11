@@ -42,6 +42,8 @@ export async function patchWatchdogSettings(
     Pick<
       WatchdogSettingsDocument,
       | 'rowLevelFlaggingEnabled'
+      | 'rowLevelFlaggingSetAt'
+      | 'rowLevelFlaggingSetByUserId'
       | 'autoActionEnabled'
       | 'autoActionConfirmedByUserId'
       | 'autoActionConfirmedAt'
@@ -50,6 +52,8 @@ export async function patchWatchdogSettings(
 
   if (update.rowLevelFlaggingEnabled !== undefined) {
     patch.rowLevelFlaggingEnabled = update.rowLevelFlaggingEnabled;
+    patch.rowLevelFlaggingSetAt = new Date();
+    patch.rowLevelFlaggingSetByUserId = updatedByUserId;
   }
 
   if (update.autoActionEnabled !== undefined) {

@@ -4,6 +4,7 @@ import { BusinessException } from '../../../common/errors';
 import {
   RUNTIME_V2_ACCESS_REFUSAL_CODES,
   RUNTIME_V2_ANNOUNCEMENT_EXCERPT_CHARACTERS,
+  RUNTIME_V2_EMPTY_RESPONSE_CODE,
   RUNTIME_V2_FAILURE_MESSAGE_CHARACTERS,
   RUNTIME_V2_STREAM_ERROR_EVENT_TYPE,
   RUNTIME_V2_UNKNOWN_FAILURE_CODE,
@@ -18,7 +19,9 @@ import {
   RUNTIME_V2_TRUNCATION_REPAIR_INSTRUCTION,
   RUNTIME_V2_TRUNCATION_SHRINK_DEMANDS,
 } from '../constants/runtime-v2-model-output.constants';
+import type { LlmResponse } from '../types/execution.types';
 import type { RuntimeV2TerminalReason } from '../types/runtime-v2-store.types';
+import { classifyModelTurn, isUnansweredTurn } from './model-turn.utility';
 
 /**
  * Turns a thrown value into the bounded reason carried on `run.failed`.
@@ -65,6 +68,22 @@ function truncate(message: string): string {
   return normalized.length <= RUNTIME_V2_FAILURE_MESSAGE_CHARACTERS
     ? normalized
     : `${normalized.slice(0, RUNTIME_V2_FAILURE_MESSAGE_CHARACTERS - 1)}…`;
+}
+
+/**
+ * Refuses a returned turn that has no text and asks for no tool.
+ *
+ * Most providers throw on an empty reply before it gets here, but an
+ * OpenAI-compatible or Anthropic one can return it. Read as a final answer it
+ * ended the run `completed` with nothing in it. It is not asked again: that
+ * reply was already paid for, and a retry would be a further paid call.
+ */
+export function assertRuntimeV2TurnAnswered(response: LlmResponse): void {
+  if (!isUnansweredTurn(classifyModelTurn(response))) return;
+  throw new BusinessException(
+    `Provider ${response.provider} returned no message content`,
+    RUNTIME_V2_EMPTY_RESPONSE_CODE,
+  );
 }
 
 /**

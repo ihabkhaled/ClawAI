@@ -271,6 +271,10 @@ const DOCX = await new JSZip()
   .file('word/document.xml', '<w:document/>')
   .generateAsync({ type: 'nodebuffer' });
 const MP3 = Buffer.concat([Buffer.from('ID3'), Buffer.alloc(40, 1)]);
+const PNG = Buffer.concat([
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  Buffer.alloc(32),
+]);
 const WAV = Buffer.concat([
   Buffer.from('RIFF'),
   Buffer.alloc(4),
@@ -419,6 +423,19 @@ const PATHS: ScannedPath[] = [
     refused: { found: rejected422, down: unavailable503 },
   },
   {
+    name: 'POST /files/upload (image mask, hidden from the library)',
+    call: () =>
+      post('/files/upload', {
+        filename: 'mask-photo.png',
+        mimeType: 'image/png',
+        sizeBytes: PNG.length,
+        content: b64(PNG),
+        purpose: 'IMAGE_MASK',
+      }),
+    downstream: () => spies.filesCreate.mock.calls.length,
+    refused: { found: rejected422, down: unavailable503 },
+  },
+  {
     name: 'POST /internal/files/store-image (already scanned)',
     call: () =>
       post(
@@ -464,6 +481,24 @@ describe('every route that takes bytes scans them first', () => {
         expect(path.downstream()).toBeGreaterThan(0);
       }
     });
+  });
+});
+
+describe('POST /files/upload with a purpose', () => {
+  it('stores a scanned mask as IMAGE_MASK', async () => {
+    const hit = await post('/files/upload', {
+      filename: 'mask-photo.png',
+      mimeType: 'image/png',
+      sizeBytes: PNG.length,
+      content: b64(PNG),
+      purpose: 'IMAGE_MASK',
+    });
+
+    expect(hit.status).toBe(201);
+    expect(scans).toBe(1);
+    expect(spies.filesCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1', purpose: 'IMAGE_MASK' }),
+    );
   });
 });
 

@@ -7,9 +7,11 @@ import type {
   PlatformContentMatch,
   PlatformContentReadResult,
 } from '../types/platform-content.types';
+import type { PlatformCaptionSource } from '../types/platform-transcript.types';
 import { blocked, isBlocked } from '../utilities/blocked.utility';
 import type { OembedUrlMatch } from '../utilities/oembed-match.utility';
 import { oembedToRecord, parseOembed } from '../utilities/oembed-parse.utility';
+import { addTranscript } from '../utilities/transcript.utility';
 
 export type OembedAdapterSpec = {
   id: string;
@@ -23,18 +25,20 @@ export type OembedAdapterSpec = {
   endpoint: (canonicalUrl: string) => string;
   /** The oEmbed `html` carries the post text (X). */
   tweet?: boolean;
+  /** Where the platform publishes captions without a sign-in (ADR-288). */
+  captions?: PlatformCaptionSource;
 };
 
 /**
  * One adapter over a documented public oEmbed endpoint. No cookie, no login, no key: the platform answers or
- * it does not. YouTube captions are NOT read here (capability `transcript` stays false; the yt-dlp path lives
- * in live-service, ADR-271).
+ * it does not. A spec with `captions` also reads the published transcript. YouTube has none here: its captions
+ * need a token, so they stay with live-service (ADR-271, ADR-288).
  */
 export function createOembedAdapter(spec: OembedAdapterSpec): PlatformContentAdapter {
   return {
     id: spec.id,
-    hosts: [spec.host],
-    capabilities: { transcript: false, comments: false },
+    hosts: [spec.host, ...(spec.captions?.hosts ?? [])],
+    capabilities: { transcript: spec.captions !== undefined, comments: false },
     match(url: URL): PlatformContentMatch | null {
       const found = spec.matchUrl(url);
       return found === null
@@ -63,7 +67,11 @@ export function createOembedAdapter(spec: OembedAdapterSpec): PlatformContentAda
           `${spec.platform} returned no readable public data for this link.`,
         );
       }
-      return oembedToRecord(match, data, spec.tweet === true ? { tweet: true } : {});
+      const record = oembedToRecord(match, data, spec.tweet === true ? { tweet: true } : {});
+      const { captions } = spec;
+      return captions === undefined
+        ? record
+        : addTranscript(ctx, record, () => captions.tracks(match, ctx));
     },
   };
 }

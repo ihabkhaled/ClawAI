@@ -10,6 +10,7 @@ import type {
   WatchdogAiTranslation,
   WatchdogResponseTranslation,
 } from './watchdog-response-i18n.types';
+import type { WatchdogRowFlaggingTranslation } from './watchdog-row-flagging.types';
 import type { WatchdogSavedFilterTranslation } from './watchdog-saved-filter-i18n.types';
 import type { WatchdogSignalsTranslation } from './watchdog-signals-i18n.types';
 import type { WatchdogTriageTranslation } from './watchdog-triage-i18n.types';
@@ -20,6 +21,7 @@ export type AdminWatchdogTranslation = {
   triage: WatchdogTriageTranslation;
   savedFilters: WatchdogSavedFilterTranslation;
   response: WatchdogResponseTranslation;
+  rowFlagging: WatchdogRowFlaggingTranslation;
   ai: WatchdogAiTranslation;
   kinds: WatchdogKindTranslation;
   explorer: WatchdogExplorerTranslation;

@@ -2,7 +2,8 @@ name: Uptime check
 
 # The alarm that does not depend on the production server: if the site (or the whole host, and with it every alert
 # the server could send) is down, this run fails and GitHub emails the repository owner.
-# No secrets: it only reads the public health URL. Runbook: docs/11-runbooks/runbook-backups.md
+# No secrets: it only reads two public URLs, the site health and the security watchdog's ok / not-ok check.
+# Runbooks: docs/11-runbooks/runbook-backups.md, docs/11-runbooks/runbook-security-watchdog-setup.md (section 5)
 # GitHub does not keep this schedule: scheduled runs of this repository start hours late. It is the backstop; the
 # alarm that rings within minutes is an outside monitor (same runbook).
 
@@ -42,4 +43,31 @@ jobs:
             if [ "$attempt" -lt "$ATTEMPTS" ]; then sleep "$WAIT_SECONDS"; fi
           done
           echo "::error::claw-ai.co did not report healthy after $ATTEMPTS attempts. Check the server."
+          exit 1
+
+  # Its own job, so a silenced or tampered watchdog fails the run even while the site is fine.
+  watchdog:
+    name: Security watchdog says ok
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check https://claw-ai.co/api/v1/watchdog-check
+        env:
+          CHECK_URL: https://claw-ai.co/api/v1/watchdog-check
+          ATTEMPTS: '6'
+          WAIT_SECONDS: '120'
+        run: |
+          set -euo pipefail
+          # Only {"ok":true} with a 200 passes. Anything else (503, 404, a page, no answer) is a failure.
+          # Retries cover a deploy: the container restarts and needs a moment before it answers.
+          for attempt in $(seq 1 "$ATTEMPTS"); do
+            if body="$(curl --fail --silent --show-error --max-time 30 "$CHECK_URL")" &&
+              jq -e '.ok == true' <<<"$body" >/dev/null; then
+              echo "The watchdog is ok on attempt $attempt."
+              exit 0
+            fi
+            echo "Attempt $attempt of $ATTEMPTS failed."
+            if [ "$attempt" -lt "$ATTEMPTS" ]; then sleep "$WAIT_SECONDS"; fi
+          done
+          echo "::error::The security watchdog did not say ok after $ATTEMPTS attempts. See the runbook, section 5."
           exit 1

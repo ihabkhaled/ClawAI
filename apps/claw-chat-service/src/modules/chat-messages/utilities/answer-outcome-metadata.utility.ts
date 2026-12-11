@@ -3,6 +3,7 @@ import { IMAGE_MASK_REFUSAL_METADATA_TYPE } from '../constants/image-mask-refusa
 import { PLAN_FEATURE_REFUSAL_METADATA_TYPE } from '../constants/plan-feature-refusal.constants';
 import { MAX_STORED_REASONING_CHARS } from '../constants/stored-reasoning.constants';
 import type { LlmResponse } from '../types/execution.types';
+import { classifyModelTurn } from './model-turn.utility';
 
 // The parts of an assistant message's metadata that come from the model response alone.
 
@@ -78,7 +79,7 @@ export function buildToolTranscriptMetaPart(llmResponse: LlmResponse): Record<st
 // showing the cut-off reply. The flag is additive; existing consumers
 // that don't know about it ignore unknown metadata keys.
 export function buildTruncationMetaPart(llmResponse: LlmResponse): Record<string, unknown> {
-  return llmResponse.finishReason !== 'length' ? {} : { truncatedAtContextLimit: true };
+  return classifyModelTurn(llmResponse).cutOff ? { truncatedAtContextLimit: true } : {};
 }
 
 // Feature 2 — persists token usage transparency on the assistant message so

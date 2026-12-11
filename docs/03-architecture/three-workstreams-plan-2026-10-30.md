@@ -46,7 +46,7 @@ harness). Rule 26 intake: pack read whole, repo audited against code, verdicts b
 | Deliverable                                    | Verdict                                                                                                                 |
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Raw provider stop reason kept                  | Partial: `pause_turn` passes through; `end_turn` and `stop_sequence` stay `stop` on purpose (both are finished answers) |
-| Typed model-turn outcome                       | Missing                                                                                                                 |
+| Typed model-turn outcome                       | Done (2026-12-11): `classifyModelTurn`, [service guide](../04-backend/service-guide-chat.md)                            |
 | `length` truncation                            | Partial: banner and fast-path escalation only                                                                           |
 | Thinking-only / empty                          | Partial: Runtime V2 retries, the stream path throws                                                                     |
 | Stale `DONE` replayed into the next run        | Done: a replay is cut at the latest `request_accepted`. No `runId` on events yet                                        |
@@ -59,7 +59,7 @@ harness). Rule 26 intake: pack read whole, repo audited against code, verdicts b
 
 1. **WS1** Node floor: guard, `--pull`, engines, test, ADR-196, runbook. (this commit)
 2. **WS3** `pause_turn` passes through as its own finish reason, with tests (done). A separate `providerStopReason` field was dropped: nothing needs the other two raw values. No Anthropic server tool is sent today, so continuing a paused turn is latent work.
-3. **WS3** pure `classifyModelTurn` and use it in the plugin loop and Runtime V2.
+3. **WS3** pure `classifyModelTurn` and use it in the plugin loop and Runtime V2 (done 2026-12-11, and in the other turn consumers).
 4. **WS3** a replay is cut at the latest `request_accepted`, so a stale `DONE` cannot be replayed (done, server side only). A `runId` on every event and the frontend check were dropped: the cut closes the race without a protocol change.
 5. **WS3** `replay.truncated` gap marker.
 6. **WS2** official text-model prices as seed v13 (done, [ledger](model-price-ledger-2026-10-30.md)). Per-plan call caps: derived from the plan economics, approved by the owner and enforced in the unmetered branch of `CreditReservationManager.reserve` (ADR-197, done).

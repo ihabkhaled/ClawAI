@@ -12,9 +12,6 @@
     "apps/claw-agent-service/src/common/utilities/token.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-agent-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
     "apps/claw-agent-service/src/modules/agent/controllers/__tests__/runtime-protocol.controller.spec.ts": {
       "sort-imports": 1
     },
@@ -74,9 +71,6 @@
     },
     "apps/claw-audit-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
-    },
-    "apps/claw-audit-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
     },
     "apps/claw-audit-service/src/modules/audits/__tests__/llamacpp.consumer.spec.ts": {
       "sort-imports": 1
@@ -364,9 +358,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/repositories/provider-breaker.store.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/services/chat-stream-bus.service.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/services/context-save-choice.service.ts": {
       "@typescript-eslint/prefer-optional-chain": 1,
       "complexity": 1,
@@ -439,9 +430,6 @@
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/router-trace-stage.utility.ts": {
       "unicorn/prefer-ternary": 2
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/runtime-v2-failure.utility.ts": {
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/runtime-v2-model-output.utility.ts": {
       "security/detect-object-injection": 1
@@ -516,9 +504,6 @@
     "apps/claw-client-logs-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-client-logs-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
     "apps/claw-client-logs-service/src/modules/client-logs/repositories/__tests__/client-logs.repository.spec.ts": {
       "sort-imports": 1
     },
@@ -536,9 +521,6 @@
     },
     "apps/claw-connector-service/src/common/utilities/constant-time-equal.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-connector-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
     },
     "apps/claw-connector-service/src/modules/connectors/__tests__/llamacpp.adapter.spec.ts": {
       "sort-imports": 1
@@ -630,9 +612,6 @@
     "apps/claw-frontend/src/hooks/chat/use-parallel-compare-page.ts": {
       "react-hooks/exhaustive-deps": 1
     },
-    "apps/claw-health-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
     "apps/claw-health-service/src/modules/health/controllers/__tests__/health.controller.spec.ts": {
       "sort-imports": 1
     },
@@ -681,9 +660,6 @@
     },
     "apps/claw-llamacpp-service/src/common/utilities/safe-stringify.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-llamacpp-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
     },
     "apps/claw-llamacpp-service/src/modules/hardware/managers/hardware-detector.manager.ts": {
       "unicorn/prefer-ternary": 1
@@ -751,9 +727,6 @@
     },
     "apps/claw-ollama-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
-    },
-    "apps/claw-ollama-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
     },
     "apps/claw-ollama-service/src/modules/ollama/repositories/local-models.repository.ts": {
       "unicorn/prefer-ternary": 1
@@ -1031,9 +1004,6 @@
     "apps/claw-research-service/src/common/utilities/constant-time-equal.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-research-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
-    },
     "apps/claw-research-service/src/modules/fetch/adapters/__tests__/tls-impersonate-fetch.adapter.spec.ts": {
       "sort-imports": 1
     },
@@ -1079,9 +1049,6 @@
     },
     "apps/claw-routing-service/src/common/utilities/record-lookup.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-routing-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
     },
     "apps/claw-routing-service/src/modules/classifier/constants/domain-keywords.constants.ts": {
       "security/detect-unsafe-regex": 1
@@ -1253,9 +1220,6 @@
     },
     "apps/claw-server-logs-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
-    },
-    "apps/claw-server-logs-service/src/main.ts": {
-      "security/detect-non-literal-fs-filename": 2
     },
     "apps/claw-server-logs-service/src/modules/health/services/__tests__/health.service.spec.ts": {
       "sort-imports": 1

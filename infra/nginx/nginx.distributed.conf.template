@@ -94,6 +94,10 @@ http {
     # Anonymous feedback form budget (ADR-141).
     limit_req_zone $binary_remote_addr zone=public_feedback:10m rate=20r/m;
 
+    # The security watchdog's public ok / not-ok check (ADR-285). An uptime monitor asks once a minute or
+    # less often; anything far above that is not a monitor.
+    limit_req_zone $binary_remote_addr zone=watchdog_check:1m rate=12r/m;
+
     # Sign-in / sign-up flood brake, POSTs only (rules/58, ADR-147).
     map $request_method $auth_post_key {
         default "";
@@ -548,11 +552,22 @@ http {
 
         # Security-watchdog admin dashboard API (ADR-274 amendment): the listed endpoints only. The origin is host:port
         # of the watchdog (plain http, no TLS; it is not a Vercel function). It checks the admin JWT itself.
-        location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[0-9a-f]+-[0-9a-f-]+|alerts/[A-Za-z0-9_-]+/ack|alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)|alerts-bulk-ack|suppressions|suppressions/[A-Za-z0-9_-]+/revoke|false-positives|on-call|posture|ops-status|dashboard|signals|addresses/[0-9A-Fa-f.:]+|response|response/settings|response/blocks|response/blocks/[A-Za-z0-9-]+/unblock|ai|ai/settings|ai/analyses/[A-Za-z0-9_-]+)$ {
+        location ~ ^/api/v1/admin/watchdog/(alerts|alerts/search|heartbeats|heartbeats/history|events|insights|actions|actions/search|export|alerts/[0-9a-f]+-[0-9a-f-]+|alerts/[A-Za-z0-9_-]+/ack|alerts/[0-9a-f]+-[0-9a-f-]+/(notes|snooze|resolve|triage)|alerts-bulk-ack|suppressions|suppressions/[A-Za-z0-9_-]+/revoke|false-positives|on-call|posture|ops-status|dashboard|signals|addresses/[0-9A-Fa-f.:]+|response|response/settings|response/blocks|response/blocks/[A-Za-z0-9-]+/unblock|row-flagging|row-flagging/settings|ai|ai/settings|ai/analyses/[A-Za-z0-9_-]+)$ {
             set $backend http://$origin_watchdog;
             rewrite ^/api/v1/admin/watchdog/(.*)$ /api/admin/watchdog/$1 break;
             proxy_pass $backend;
             client_max_body_size 16k;
+        }
+
+        # The watchdog's public ok / not-ok check (ADR-285). Same as locations.conf.
+        location = /api/v1/watchdog-check {
+            set $backend http://$origin_watchdog;
+            rewrite ^ /health/public-check? break;
+            proxy_pass $backend;
+            client_max_body_size 1k;
+            limit_req zone=watchdog_check burst=10 nodelay;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
         }
 
         # Admin RBAC: plans + roles CRUD (auth-service, ADMIN-gated controllers).

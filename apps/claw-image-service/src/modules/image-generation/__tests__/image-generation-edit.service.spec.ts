@@ -10,6 +10,7 @@ import {
   flushImageJobs as flush,
   type InMemoryImageRepo,
 } from './fixtures/in-memory-image-repo.fixture';
+import { rgbaPng, rotatedPhoto } from '../utilities/__tests__/fixtures/rotated-photo.fixture';
 
 const OWNER = 'user-1';
 const OK = { fileId: 'file-out', revisedPrompt: null, latencyMs: 5 };
@@ -124,6 +125,31 @@ describe('ImageGenerationService — edits, masks and the original prompt', () =
     expect(error.code).toBe('IMAGE_MASK_INVALID');
     expect(repo.create).not.toHaveBeenCalled();
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('accepts a mask drawn on an EXIF-rotated photo, sized as the user saw it', async () => {
+    const photo = (await rotatedPhoto(6)).toString('base64');
+    const mask = (await rgbaPng(20, 40)).toString('base64');
+    files({ 'file-mask': mask, 'file-src': photo });
+
+    await service.enqueueGeneration({
+      ...EDIT,
+      referenceImageBase64: photo,
+      maskFileId: 'file-mask',
+    });
+    await flush();
+
+    expect(attempts()[0]?.maskImageBase64).toBe(mask);
+  });
+
+  it('still refuses a mask sized like the stored (unturned) pixels of that photo', async () => {
+    const photo = (await rotatedPhoto(6)).toString('base64');
+    files({ 'file-mask': (await rgbaPng(40, 20)).toString('base64'), 'file-src': photo });
+
+    const error = await refusal({ ...EDIT, maskFileId: 'file-mask' });
+
+    expect(error.code).toBe('IMAGE_MASK_INVALID');
+    expect(repo.create).not.toHaveBeenCalled();
   });
 
   it('refuses a mask the user does not own (file-service owner check)', async () => {

@@ -723,6 +723,7 @@ export const hi: TranslationDictionary = {
       upgradeCta: 'प्लान देखें',
     },
     stream: {
+      replayGap: 'लाइव उत्तर का कुछ हिस्सा छूट गया। तैयार होते ही पूरा उत्तर दिखाई देगा।',
       reconnecting: 'उत्तर स्ट्रीम से पुनः कनेक्ट हो रहा है…',
       connectionLost: 'कनेक्शन टूट गया। आपका उत्तर अब भी बन रहा हो सकता है — जाँचने के लिए पुनः लोड करें।',
       progress: 'प्रगति',
@@ -1308,6 +1309,7 @@ export const hi: TranslationDictionary = {
     notHelpful: 'सहायक नहीं',
     feedbackSaved: 'फ़ीडबैक सहेजा गया',
     maskEdit: {
+      editRegion: 'एक हिस्सा संपादित करें',
       action: 'मास्क से संपादन',
       actionFor: 'मास्क से संपादन: {name}',
       title: 'मास्क से संपादन',
@@ -2010,7 +2012,6 @@ export const hi: TranslationDictionary = {
     descriptionPlaceholder: 'वर्णन करें कि यह पैक किसके लिए है',
     namePlaceholder: 'उदा., Project Alpha संदर्भ',
     scopeOptional: 'स्कोप (वैकल्पिक)',
-    scopePlaceholder: 'उदा., global, project, user',
     typeText: 'पाठ',
     typeFile: 'फ़ाइल',
     typeUrl: 'यूआरएल',

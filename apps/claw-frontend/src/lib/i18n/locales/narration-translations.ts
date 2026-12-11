@@ -89,6 +89,21 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'it is longer than your plan allows',
     mediaSkipPlanUnknown: 'your plan could not be checked',
     mediaSkipLocalOnly: 'this chat uses local models only',
+    mediaReadArchived:
+      'Could not read the live page of “{title}” on {platform}, so I read an archived copy. It may be out of date',
+    mediaReadSnippet:
+      'Could not read the page “{title}” on {platform}. Used only a short preview from a web search',
+    mediaBlockedLoginWall:
+      'the site only shows it to people who are logged in. Paste the text or upload the file instead',
+    mediaBlockedCaptcha:
+      'the site asked for proof that a human is visiting. Paste the text or upload the file instead',
+    mediaBlockedRateLimited: 'the site is limiting requests right now. Try again later',
+    mediaBlockedForbidden:
+      'the site refused access to it. Paste the text or upload the file instead',
+    mediaBlockedJsOnly:
+      'the page only loads in a full browser. Paste the text or upload the file instead',
+    mediaBlockedNotFound: 'the page does not exist or is no longer public',
+    mediaBlockedScanRefused: 'the page did not pass the safety check, so it was not used',
     mediaNoCredit:
       '“{title}” was not transcribed: there is not enough credit. Add credit to transcribe recordings.',
     mediaCreditUnknown:
@@ -191,6 +206,17 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'الفيديو أطول مما تسمح به خطتك',
     mediaSkipPlanUnknown: 'تعذّر التحقق من خطتك',
     mediaSkipLocalOnly: 'هذه المحادثة تستخدم النماذج المحلية فقط',
+    mediaReadArchived:
+      'تعذّرت قراءة الصفحة الحالية «{title}» على {platform}، فقرأت نسخة مؤرشفة منها. قد تكون قديمة',
+    mediaReadSnippet:
+      'تعذّرت قراءة الصفحة «{title}» على {platform}. استُخدم فقط مقتطف قصير من البحث في الويب',
+    mediaBlockedLoginWall: 'يعرضها الموقع لمن سجّل الدخول فقط. الصق النص أو ارفع الملف بدلاً من ذلك',
+    mediaBlockedCaptcha: 'طلب الموقع إثبات أن الزائر إنسان. الصق النص أو ارفع الملف بدلاً من ذلك',
+    mediaBlockedRateLimited: 'يقيّد الموقع عدد الطلبات حالياً. حاول مرة أخرى لاحقاً',
+    mediaBlockedForbidden: 'رفض الموقع الوصول إليها. الصق النص أو ارفع الملف بدلاً من ذلك',
+    mediaBlockedJsOnly: 'لا تُحمَّل الصفحة إلا في متصفح كامل. الصق النص أو ارفع الملف بدلاً من ذلك',
+    mediaBlockedNotFound: 'الصفحة غير موجودة أو لم تعد عامة',
+    mediaBlockedScanRefused: 'لم تجتز الصفحة فحص الأمان، لذلك لم تُستخدم',
     mediaNoCredit: 'لم يتم تفريغ «{title}» نصيًا: الرصيد غير كافٍ. أضف رصيدًا لتفريغ التسجيلات.',
     mediaCreditUnknown: 'لم يتم تفريغ «{title}» نصيًا: تعذّر التحقق من رصيدك. حاول مرة أخرى لاحقًا.',
     count: {
@@ -316,6 +342,22 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'es ist länger, als dein Tarif erlaubt',
     mediaSkipPlanUnknown: 'dein Tarif konnte nicht geprüft werden',
     mediaSkipLocalOnly: 'dieser Chat nutzt nur lokale Modelle',
+    mediaReadArchived:
+      'Die aktuelle Seite „{title}“ auf {platform} war nicht lesbar, deshalb habe ich eine archivierte Kopie gelesen. Sie kann veraltet sein',
+    mediaReadSnippet:
+      'Die Seite „{title}“ auf {platform} war nicht lesbar. Verwendet wurde nur ein kurzer Ausschnitt aus der Websuche',
+    mediaBlockedLoginWall:
+      'die Website zeigt sie nur angemeldeten Personen. Füge stattdessen den Text ein oder lade die Datei hoch',
+    mediaBlockedCaptcha:
+      'die Website verlangt den Nachweis, dass ein Mensch zugreift. Füge stattdessen den Text ein oder lade die Datei hoch',
+    mediaBlockedRateLimited: 'die Website begrenzt gerade die Anfragen. Versuche es später erneut',
+    mediaBlockedForbidden:
+      'die Website hat den Zugriff verweigert. Füge stattdessen den Text ein oder lade die Datei hoch',
+    mediaBlockedJsOnly:
+      'die Seite lädt nur in einem vollwertigen Browser. Füge stattdessen den Text ein oder lade die Datei hoch',
+    mediaBlockedNotFound: 'die Seite existiert nicht oder ist nicht mehr öffentlich',
+    mediaBlockedScanRefused:
+      'die Seite hat die Sicherheitsprüfung nicht bestanden und wurde deshalb nicht verwendet',
     mediaNoCredit:
       '„{title}“ wurde nicht transkribiert: Das Guthaben reicht nicht. Laden Sie Guthaben auf, um Aufnahmen zu transkribieren.',
     mediaCreditUnknown:
@@ -419,6 +461,21 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'es más largo de lo que permite tu plan',
     mediaSkipPlanUnknown: 'no se pudo comprobar tu plan',
     mediaSkipLocalOnly: 'este chat usa solo modelos locales',
+    mediaReadArchived:
+      'No se pudo leer la página actual «{title}» en {platform}, así que leí una copia archivada. Puede estar desactualizada',
+    mediaReadSnippet:
+      'No se pudo leer la página «{title}» en {platform}. Solo se usó un fragmento breve de una búsqueda web',
+    mediaBlockedLoginWall:
+      'el sitio solo la muestra a quienes han iniciado sesión. Pega el texto o sube el archivo',
+    mediaBlockedCaptcha:
+      'el sitio pide demostrar que quien entra es una persona. Pega el texto o sube el archivo',
+    mediaBlockedRateLimited:
+      'el sitio está limitando las solicitudes ahora mismo. Inténtalo más tarde',
+    mediaBlockedForbidden: 'el sitio denegó el acceso. Pega el texto o sube el archivo',
+    mediaBlockedJsOnly:
+      'la página solo carga en un navegador completo. Pega el texto o sube el archivo',
+    mediaBlockedNotFound: 'la página no existe o ya no es pública',
+    mediaBlockedScanRefused: 'la página no superó el control de seguridad, así que no se usó',
     mediaNoCredit:
       '«{title}» no se transcribió: no hay saldo suficiente. Añade saldo para transcribir grabaciones.',
     mediaCreditUnknown:
@@ -521,6 +578,22 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'طولانی‌تر از حد مجاز طرح شماست',
     mediaSkipPlanUnknown: 'طرح شما بررسی نشد',
     mediaSkipLocalOnly: 'این گفتگو فقط از مدل‌های محلی استفاده می‌کند',
+    mediaReadArchived:
+      'صفحهٔ فعلی «{title}» در {platform} خوانده نشد، بنابراین نسخهٔ بایگانی‌شدهٔ آن را خواندم. ممکن است قدیمی باشد',
+    mediaReadSnippet:
+      'صفحهٔ «{title}» در {platform} خوانده نشد. فقط از گزیده‌ای کوتاه از جستجوی وب استفاده شد',
+    mediaBlockedLoginWall:
+      'سایت آن را فقط به کاربران واردشده نشان می‌دهد. به‌جای آن متن را بچسبانید یا فایل را بارگذاری کنید',
+    mediaBlockedCaptcha:
+      'سایت می‌خواهد مطمئن شود بازدیدکننده انسان است. به‌جای آن متن را بچسبانید یا فایل را بارگذاری کنید',
+    mediaBlockedRateLimited:
+      'سایت اکنون تعداد درخواست‌ها را محدود کرده است. بعداً دوباره امتحان کنید',
+    mediaBlockedForbidden:
+      'سایت دسترسی به آن را رد کرد. به‌جای آن متن را بچسبانید یا فایل را بارگذاری کنید',
+    mediaBlockedJsOnly:
+      'صفحه فقط در یک مرورگر کامل باز می‌شود. به‌جای آن متن را بچسبانید یا فایل را بارگذاری کنید',
+    mediaBlockedNotFound: 'صفحه وجود ندارد یا دیگر عمومی نیست',
+    mediaBlockedScanRefused: 'صفحه در بررسی ایمنی پذیرفته نشد، بنابراین از آن استفاده نشد',
     mediaNoCredit:
       'متن «{title}» پیاده نشد: اعتبار کافی نیست. برای پیاده‌سازی ضبط‌ها اعتبار اضافه کنید.',
     mediaCreditUnknown:
@@ -618,6 +691,22 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'elle dépasse la durée autorisée par votre offre',
     mediaSkipPlanUnknown: 'votre offre n’a pas pu être vérifiée',
     mediaSkipLocalOnly: 'cette discussion n’utilise que des modèles locaux',
+    mediaReadArchived:
+      'La page actuelle « {title} » sur {platform} était illisible : j’ai lu une copie archivée. Elle peut être dépassée',
+    mediaReadSnippet:
+      'La page « {title} » sur {platform} était illisible. Seul un court extrait d’une recherche web a été utilisé',
+    mediaBlockedLoginWall:
+      'le site ne l’affiche qu’aux personnes connectées. Collez plutôt le texte ou importez le fichier',
+    mediaBlockedCaptcha:
+      'le site demande de prouver que le visiteur est humain. Collez plutôt le texte ou importez le fichier',
+    mediaBlockedRateLimited: 'le site limite les requêtes pour le moment. Réessayez plus tard',
+    mediaBlockedForbidden:
+      'le site a refusé l’accès. Collez plutôt le texte ou importez le fichier',
+    mediaBlockedJsOnly:
+      'la page ne se charge que dans un navigateur complet. Collez plutôt le texte ou importez le fichier',
+    mediaBlockedNotFound: 'la page n’existe pas ou n’est plus publique',
+    mediaBlockedScanRefused:
+      'la page n’a pas passé le contrôle de sécurité, elle n’a donc pas été utilisée',
     mediaNoCredit:
       '« {title} » n’a pas été transcrit : le crédit est insuffisant. Ajoutez du crédit pour transcrire des enregistrements.',
     mediaCreditUnknown:
@@ -720,6 +809,19 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'यह आपके प्लान की सीमा से लंबा है',
     mediaSkipPlanUnknown: 'आपका प्लान जाँचा नहीं जा सका',
     mediaSkipLocalOnly: 'यह चैट केवल लोकल मॉडल इस्तेमाल करती है',
+    mediaReadArchived:
+      '{platform} पर “{title}” का मौजूदा पेज पढ़ा नहीं जा सका, इसलिए उसकी संग्रहीत प्रति पढ़ी गई। वह पुरानी हो सकती है',
+    mediaReadSnippet:
+      '{platform} पर “{title}” पेज पढ़ा नहीं जा सका। केवल वेब खोज से मिले एक छोटे अंश का उपयोग किया गया',
+    mediaBlockedLoginWall:
+      'साइट इसे केवल लॉग इन किए हुए लोगों को दिखाती है। इसके बजाय टेक्स्ट पेस्ट करें या फ़ाइल अपलोड करें',
+    mediaBlockedCaptcha:
+      'साइट ने यह साबित करने को कहा कि देखने वाला इंसान है। इसके बजाय टेक्स्ट पेस्ट करें या फ़ाइल अपलोड करें',
+    mediaBlockedRateLimited: 'साइट अभी अनुरोधों को सीमित कर रही है। बाद में फिर कोशिश करें',
+    mediaBlockedForbidden: 'साइट ने इसे देखने की अनुमति नहीं दी। इसके बजाय टेक्स्ट पेस्ट करें या फ़ाइल अपलोड करें',
+    mediaBlockedJsOnly: 'पेज केवल पूरे ब्राउज़र में खुलता है। इसके बजाय टेक्स्ट पेस्ट करें या फ़ाइल अपलोड करें',
+    mediaBlockedNotFound: 'पेज मौजूद नहीं है या अब सार्वजनिक नहीं है',
+    mediaBlockedScanRefused: 'पेज सुरक्षा जाँच में पास नहीं हुआ, इसलिए उसका उपयोग नहीं किया गया',
     mediaNoCredit:
       '“{title}” का ट्रांसक्रिप्ट नहीं बना: क्रेडिट पर्याप्त नहीं है। रिकॉर्डिंग का ट्रांसक्रिप्ट बनाने के लिए क्रेडिट जोड़ें।',
     mediaCreditUnknown:
@@ -820,6 +922,22 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'è più lungo di quanto consente il tuo piano',
     mediaSkipPlanUnknown: 'non è stato possibile verificare il tuo piano',
     mediaSkipLocalOnly: 'questa chat usa solo modelli locali',
+    mediaReadArchived:
+      'Impossibile leggere la pagina attuale «{title}» su {platform}, quindi ho letto una copia archiviata. Potrebbe non essere aggiornata',
+    mediaReadSnippet:
+      'Impossibile leggere la pagina «{title}» su {platform}. È stato usato solo un breve estratto di una ricerca web',
+    mediaBlockedLoginWall:
+      'il sito la mostra solo a chi ha effettuato l’accesso. Incolla il testo o carica il file',
+    mediaBlockedCaptcha:
+      'il sito chiede di dimostrare che il visitatore è una persona. Incolla il testo o carica il file',
+    mediaBlockedRateLimited:
+      'il sito sta limitando le richieste in questo momento. Riprova più tardi',
+    mediaBlockedForbidden: 'il sito ha negato l’accesso. Incolla il testo o carica il file',
+    mediaBlockedJsOnly:
+      'la pagina si carica solo in un browser completo. Incolla il testo o carica il file',
+    mediaBlockedNotFound: 'la pagina non esiste o non è più pubblica',
+    mediaBlockedScanRefused:
+      'la pagina non ha superato il controllo di sicurezza, quindi non è stata usata',
     mediaNoCredit:
       '“{title}” non è stato trascritto: il credito non basta. Aggiungi credito per trascrivere le registrazioni.',
     mediaCreditUnknown:
@@ -924,6 +1042,22 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'プランで許可された長さを超えています',
     mediaSkipPlanUnknown: 'プランを確認できませんでした',
     mediaSkipLocalOnly: 'このチャットはローカルモデルのみを使用します',
+    mediaReadArchived:
+      '{platform} の「{title}」の現在のページを読み取れなかったため、アーカイブされたコピーを読み取りました。内容が古い可能性があります',
+    mediaReadSnippet:
+      '{platform} の「{title}」のページを読み取れませんでした。ウェブ検索の短い抜粋だけを使用しました',
+    mediaBlockedLoginWall:
+      'このサイトはログインした人にしか表示しません。代わりに本文を貼り付けるか、ファイルをアップロードしてください',
+    mediaBlockedCaptcha:
+      'サイトが人間であることの確認を求めました。代わりに本文を貼り付けるか、ファイルをアップロードしてください',
+    mediaBlockedRateLimited:
+      'サイトが現在アクセス回数を制限しています。しばらくしてからもう一度お試しください',
+    mediaBlockedForbidden:
+      'サイトがアクセスを拒否しました。代わりに本文を貼り付けるか、ファイルをアップロードしてください',
+    mediaBlockedJsOnly:
+      'このページは通常のブラウザーでしか表示できません。代わりに本文を貼り付けるか、ファイルをアップロードしてください',
+    mediaBlockedNotFound: 'ページが存在しないか、公開されていません',
+    mediaBlockedScanRefused: 'ページが安全性チェックに合格しなかったため、使用しませんでした',
     mediaNoCredit:
       '「{title}」は文字起こしされませんでした。クレジットが不足しています。録音を文字起こしするにはクレジットを追加してください。',
     mediaCreditUnknown:
@@ -1021,6 +1155,22 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'é mais longo do que seu plano permite',
     mediaSkipPlanUnknown: 'não foi possível verificar seu plano',
     mediaSkipLocalOnly: 'esta conversa usa apenas modelos locais',
+    mediaReadArchived:
+      'Não foi possível ler a página atual “{title}” no {platform}, então li uma cópia arquivada. Ela pode estar desatualizada',
+    mediaReadSnippet:
+      'Não foi possível ler a página “{title}” no {platform}. Foi usado apenas um trecho curto de uma busca na web',
+    mediaBlockedLoginWall:
+      'o site só a mostra para quem fez login. Cole o texto ou envie o arquivo',
+    mediaBlockedCaptcha:
+      'o site pede a confirmação de que o visitante é uma pessoa. Cole o texto ou envie o arquivo',
+    mediaBlockedRateLimited:
+      'o site está limitando as solicitações no momento. Tente novamente mais tarde',
+    mediaBlockedForbidden: 'o site negou o acesso. Cole o texto ou envie o arquivo',
+    mediaBlockedJsOnly:
+      'a página só carrega em um navegador completo. Cole o texto ou envie o arquivo',
+    mediaBlockedNotFound: 'a página não existe ou não é mais pública',
+    mediaBlockedScanRefused:
+      'a página não passou na verificação de segurança e por isso não foi usada',
     mediaNoCredit:
       '“{title}” não foi transcrito: o crédito não é suficiente. Adicione crédito para transcrever gravações.',
     mediaCreditUnknown:
@@ -1124,6 +1274,20 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'оно длиннее, чем разрешает ваш тариф',
     mediaSkipPlanUnknown: 'не удалось проверить ваш тариф',
     mediaSkipLocalOnly: 'в этом чате используются только локальные модели',
+    mediaReadArchived:
+      'Не удалось прочитать текущую страницу «{title}» на {platform}, поэтому прочитана архивная копия. Она может быть устаревшей',
+    mediaReadSnippet:
+      'Не удалось прочитать страницу «{title}» на {platform}. Использован только короткий фрагмент из веб-поиска',
+    mediaBlockedLoginWall:
+      'сайт показывает её только после входа в аккаунт. Вставьте текст или загрузите файл',
+    mediaBlockedCaptcha:
+      'сайт просит подтвердить, что посетитель — человек. Вставьте текст или загрузите файл',
+    mediaBlockedRateLimited: 'сайт сейчас ограничивает число запросов. Попробуйте позже',
+    mediaBlockedForbidden: 'сайт отказал в доступе. Вставьте текст или загрузите файл',
+    mediaBlockedJsOnly:
+      'страница открывается только в полноценном браузере. Вставьте текст или загрузите файл',
+    mediaBlockedNotFound: 'страница не существует или больше не является общедоступной',
+    mediaBlockedScanRefused: 'страница не прошла проверку безопасности, поэтому не использовалась',
     mediaNoCredit:
       '«{title}» не расшифровано: недостаточно кредита. Пополните кредит, чтобы расшифровывать записи.',
     mediaCreditUnknown:
@@ -1238,6 +1402,16 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: 'ยาวเกินกว่าที่แพ็กเกจของคุณอนุญาต',
     mediaSkipPlanUnknown: 'ตรวจสอบแพ็กเกจของคุณไม่ได้',
     mediaSkipLocalOnly: 'แชตนี้ใช้เฉพาะโมเดลภายในเครื่อง',
+    mediaReadArchived:
+      'อ่านหน้าปัจจุบันของ “{title}” บน {platform} ไม่ได้ จึงอ่านสำเนาที่เก็บถาวรแทน ข้อมูลอาจไม่เป็นปัจจุบัน',
+    mediaReadSnippet: 'อ่านหน้า “{title}” บน {platform} ไม่ได้ ใช้เพียงข้อความตัวอย่างสั้น ๆ จากการค้นเว็บ',
+    mediaBlockedLoginWall: 'เว็บไซต์แสดงหน้านี้เฉพาะผู้ที่เข้าสู่ระบบ ให้วางข้อความหรืออัปโหลดไฟล์แทน',
+    mediaBlockedCaptcha: 'เว็บไซต์ขอให้ยืนยันว่าผู้เข้าชมเป็นมนุษย์ ให้วางข้อความหรืออัปโหลดไฟล์แทน',
+    mediaBlockedRateLimited: 'ขณะนี้เว็บไซต์จำกัดจำนวนคำขอ ลองอีกครั้งภายหลัง',
+    mediaBlockedForbidden: 'เว็บไซต์ปฏิเสธการเข้าถึง ให้วางข้อความหรืออัปโหลดไฟล์แทน',
+    mediaBlockedJsOnly: 'หน้านี้เปิดได้เฉพาะในเบราว์เซอร์เต็มรูปแบบ ให้วางข้อความหรืออัปโหลดไฟล์แทน',
+    mediaBlockedNotFound: 'ไม่มีหน้านี้ หรือหน้านี้ไม่เป็นสาธารณะแล้ว',
+    mediaBlockedScanRefused: 'หน้านี้ไม่ผ่านการตรวจสอบความปลอดภัย จึงไม่ได้นำมาใช้',
     mediaNoCredit: 'ไม่ได้ถอดคำพูดของ “{title}”: เครดิตไม่พอ เพิ่มเครดิตเพื่อถอดคำพูดจากไฟล์บันทึก',
     mediaCreditUnknown: 'ไม่ได้ถอดคำพูดของ “{title}”: ตรวจสอบเครดิตของคุณไม่ได้ โปรดลองใหม่ภายหลัง',
     count: {
@@ -1331,6 +1505,16 @@ const RAW_TRANSLATIONS: Record<Locale, RawNarrationLocaleTranslation> = {
     mediaSkipPlanTooLong: '视频长度超过套餐允许范围',
     mediaSkipPlanUnknown: '无法核对您的套餐',
     mediaSkipLocalOnly: '此对话仅使用本地模型',
+    mediaReadArchived:
+      '无法读取 {platform} 上“{title}”的当前页面，因此读取了存档副本。内容可能已过时',
+    mediaReadSnippet: '无法读取 {platform} 上的页面“{title}”。仅使用了网页搜索中的一小段摘要',
+    mediaBlockedLoginWall: '该网站仅向已登录的用户显示此页面。请改为粘贴文字或上传文件',
+    mediaBlockedCaptcha: '该网站要求验证访问者是真人。请改为粘贴文字或上传文件',
+    mediaBlockedRateLimited: '该网站目前限制了请求次数。请稍后重试',
+    mediaBlockedForbidden: '该网站拒绝了访问。请改为粘贴文字或上传文件',
+    mediaBlockedJsOnly: '该页面只能在完整的浏览器中加载。请改为粘贴文字或上传文件',
+    mediaBlockedNotFound: '该页面不存在或已不再公开',
+    mediaBlockedScanRefused: '该页面未通过安全检查，因此未被使用',
     mediaNoCredit: '未转写“{title}”：额度不足。请充值后再转写录音。',
     mediaCreditUnknown: '未转写“{title}”：无法核实您的额度。请稍后重试。',
     count: {

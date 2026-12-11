@@ -408,13 +408,16 @@ export const GATES = [
   },
   {
     id: 'uptime-check',
-    what: 'every 10 minutes from GitHub: the public health URL answers, so a dead server still raises an alarm',
-    ci: [{ workflow: 'uptime-check.yml', job: 'health' }],
+    what: 'every 10 minutes from GitHub: the public health URL answers and the security watchdog says ok, so a dead server or a silenced watchdog still raises an alarm',
+    ci: [
+      { workflow: 'uptime-check.yml', job: 'health' },
+      { workflow: 'uptime-check.yml', job: 'watchdog' },
+    ],
     advisory: true,
     local: { point: 'ci-only', reason: 'it watches the live site, so no commit can run it' },
     failable: 'external-state',
     autofix: { kind: 'none', how: '' },
-    human: 'the production site did not answer',
+    human: 'the production site did not answer, or the security watchdog did not say ok',
   },
   {
     id: 'delivery-workflows',

@@ -1,8 +1,17 @@
+import { cache } from 'react';
+
 import type { Locale } from '@/enums/locale.enum';
 import { SUPPORTED_LOCALES } from '@/lib/i18n/i18n.constants';
 import { getPublicThreadPublication } from '@/lib/threads/public-thread-api';
 import type { PublicThreadPublication } from '@/types/thread-publication.types';
 import { decodeThreadSlugParam } from '@/utilities/thread-slug.utility';
+
+/**
+ * One request per render, shared by `generateMetadata` and the page. With two, the metadata could
+ * finish after `<head>` was sent, and Next then wrote the title, description and canonical link
+ * into `<body>`, where a crawler that does not run scripts ignores them.
+ */
+const loadPublicThread = cache(getPublicThreadPublication);
 
 /**
  * The publication a public Thread route stands for. The route parameter arrives percent-encoded,
@@ -14,7 +23,7 @@ export async function loadPublicThreadFromParams(
 ): Promise<PublicThreadPublication | null> {
   const { slug: rawSlug } = await params;
   const slug = decodeThreadSlugParam(rawSlug);
-  return slug === null ? null : getPublicThreadPublication(slug, lang);
+  return slug === null ? null : loadPublicThread(slug, lang);
 }
 
 /**

@@ -1,4 +1,5 @@
 import { WATCHDOG_POSTGRES_ROW_LEVEL_FLAGGING_ENABLED } from '../../shared/feature-flags';
+import { logger } from '../../shared/logger';
 import { parsePostgresUrl, type PgConnectionTarget } from './pg-wire';
 import type { AuthFailureThresholds, ConnectionSpikeThresholds } from './types';
 
@@ -33,11 +34,48 @@ export const DEFAULT_AUTH_FAILURE_THRESHOLDS: AuthFailureThresholds = {
 /**
  * Admin-configurable: whether this watcher may flag that a query touched a
  * sensitive-looking table/column name. OFF by default — see
- * `src/shared/feature-flags.ts` for why. Read as a function (not the raw
- * constant) so callers/tests can override it without touching env vars.
+ * `src/shared/feature-flags.ts` for why. This is the server default only; the
+ * running watcher asks `createRowLevelFlaggingReader`, where the switch an
+ * admin saved on the dashboard wins.
  */
 export function isRowLevelFlaggingEnabled(): boolean {
   return WATCHDOG_POSTGRES_ROW_LEVEL_FLAGGING_ENABLED;
+}
+
+/** How long one answer is reused: a saved change takes effect within this. */
+export const ROW_LEVEL_FLAGGING_REFRESH_MS = 30_000;
+
+export interface RowLevelFlaggingReaderOptions {
+  serverDefault?: () => boolean;
+  refreshMs?: number;
+  now?: () => number;
+}
+
+/**
+ * The switch as it is now: what an admin saved (`readSaved`, null when never saved), else the
+ * server default. If it cannot be read, the last answer stands; before any answer, the default.
+ * Never throws.
+ */
+export function createRowLevelFlaggingReader(
+  readSaved: () => Promise<boolean | null>,
+  options: RowLevelFlaggingReaderOptions = {},
+): () => Promise<boolean> {
+  const serverDefault = options.serverDefault ?? isRowLevelFlaggingEnabled;
+  const refreshMs = options.refreshMs ?? ROW_LEVEL_FLAGGING_REFRESH_MS;
+  const now = options.now ?? Date.now;
+  let last: boolean | null = null;
+  let readAt = Number.NEGATIVE_INFINITY;
+  return async () => {
+    if (now() - readAt >= refreshMs) {
+      readAt = now();
+      try {
+        last = (await readSaved()) ?? serverDefault();
+      } catch (error) {
+        logger.warn({ error: String(error) }, 'row-level flagging setting could not be read');
+      }
+    }
+    return last ?? serverDefault();
+  };
 }
 
 export interface PostgresTargetsConfig {

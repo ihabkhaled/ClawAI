@@ -211,6 +211,13 @@ reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole fa
   (the real route, a fake clamd, FOUND and scanner-down refused, no parser or provider called).
   Runbook: [`skills/add-an-upload-path.md`](../../skills/add-an-upload-path.md).
 
+## `purpose` keeps an image mask out of the library (2026-12-11)
+
+`POST /files/upload` takes `purpose: 'IMAGE_MASK'` (PNG, at most 4 MB). `buildWhereClause` lists
+`LIBRARY` rows only. Reads by id never filter on it, and the upload is scanned like any other: the
+column changes what is listed, nothing else. A new owner-facing list of files must filter the same
+way. Details: `docs/04-backend/service-guide-file.md` → "Image masks are not library files".
+
 ## One way to remove a file (2026-12-03)
 
 `FileRemovalManager.removeTree` removes the file AND every row extracted from it (nested archives

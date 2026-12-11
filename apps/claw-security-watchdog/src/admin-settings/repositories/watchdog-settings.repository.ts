@@ -17,6 +17,12 @@ function defaultDocument(now: Date): WatchdogSettingsDocument {
   };
 }
 
+/** The stored document, or null. A plain read: it never creates one. */
+export async function findWatchdogSettings(): Promise<WatchdogSettingsDocument | null> {
+  const collection = await getWatchdogSettingsCollection<WatchdogSettingsDocument>();
+  return collection.findOne({ _id: WATCHDOG_SETTINGS_SINGLETON_ID });
+}
+
 export async function getOrCreateWatchdogSettings(): Promise<WatchdogSettingsDocument> {
   const collection = await getWatchdogSettingsCollection<WatchdogSettingsDocument>();
   const now = new Date();
@@ -36,6 +42,8 @@ export async function updateWatchdogSettings(
     Pick<
       WatchdogSettingsDocument,
       | 'rowLevelFlaggingEnabled'
+      | 'rowLevelFlaggingSetAt'
+      | 'rowLevelFlaggingSetByUserId'
       | 'autoActionEnabled'
       | 'autoActionConfirmedByUserId'
       | 'autoActionConfirmedAt'

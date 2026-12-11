@@ -11,6 +11,7 @@ import { OLLAMA_PROVIDER } from '../../../common/constants';
 import { ProviderToolDialect } from '../../../common/enums';
 import { BusinessException } from '../../../common/errors';
 import { OPENAI_TOOL_CALLS_FINISH_REASON } from '../constants/provider-tool.constants';
+import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import type { AnthropicMessagesResponse } from '../types/anthropic-message-shape.types';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import type {
@@ -23,6 +24,7 @@ import type { GeminiGenerateContentResponse } from '../types/gemini.types';
 import { readAnthropicMessageContent } from '../utilities/anthropic-messages-response.utility';
 import { audioUsageOf } from '../utilities/audio-usage.utility';
 import { splitOllamaMessageReasoning } from '../utilities/buffered-reasoning.utility';
+import { classifyModelTurn, isUnansweredTurn } from '../utilities/model-turn.utility';
 import type { NativeToolCatalogManager } from './native-tool-catalog.manager';
 
 /** Turns each provider's buffered reply into one LlmResponse, and refuses an empty one. */
@@ -42,7 +44,7 @@ export class ProviderReplyManager {
     this.logger.debug(
       `callOllama: response received — done=${String(data.done)} responseLen=${String(data.response.length)}`,
     );
-    if (data.response.trim().length === 0) {
+    if (isUnansweredTurn(classifyModelTurn({ content: data.response }))) {
       this.logger.warn(
         `callOllama: model=${data.model} returned no visible answer (thinkingLen=${String(thinkingLength)})`,
       );
@@ -132,7 +134,7 @@ export class ProviderReplyManager {
     const responseContent = (firstCandidate?.content?.parts ?? [])
       .map((part) => part.text ?? '')
       .join('');
-    if (responseContent.trim().length === 0) {
+    if (isUnansweredTurn(classifyModelTurn({ content: responseContent }))) {
       throw new BusinessException(
         `Cloud provider ${provider} returned no candidate content`,
         'CLOUD_PROVIDER_EMPTY_RESPONSE',
@@ -250,7 +252,8 @@ export class ProviderReplyManager {
     // is asking for a tool, not answering. Treating that as an empty response
     // is what produced the terminal "Cloud provider OLLAMA returned no message
     // content" failure, so the emptiness check must consider tool calls too.
-    if (responseContent.trim().length === 0 && toolCalls.length === 0) {
+    const turn = classifyModelTurn({ content: responseContent, reasoning, toolCalls });
+    if (isUnansweredTurn(turn)) {
       // Bounded shape only — never the text itself. A reasoning model that
       // spends the turn thinking and answers nothing is a different fault from
       // a provider that returned an empty envelope, and the two were
@@ -268,7 +271,7 @@ export class ProviderReplyManager {
           `promptEvalCount=${String(data.prompt_eval_count ?? 0)})`,
       );
       throw new BusinessException(
-        thinkingLength > 0
+        turn.kind === ModelTurnKind.REASONING_ONLY
           ? `Model ${model} reasoned but produced no answer. Retry, or choose a model that returns a direct answer.`
           : `Cloud provider ${provider} returned no message content`,
         'CLOUD_PROVIDER_EMPTY_RESPONSE',

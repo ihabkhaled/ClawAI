@@ -171,10 +171,11 @@ If rclone cannot be used, download one run folder from Drive in a browser and pa
 `.github/workflows/uptime-check.yml` asks `https://claw-ai.co/api/v1/health`, five tries a minute apart, and fails
 when there is no good answer or sign-in or chat is down. GitHub emails a failed scheduled run to the person who last
 changed its schedule (check Settings, Notifications, Actions: email, failed workflows). It needs no secrets and still
-works when the server and its mail are both dead.
+works when the server and its mail are both dead. A second job in the same workflow asks the security watchdog if it is
+ok ([watchdog runbook, section 5](runbook-security-watchdog-setup.md#5-the-outside-check-on-the-watchdog-itself)).
 
 ```bash
-gh workflow run uptime-check.yml                      # run it now (one read-only GET)
+gh workflow run uptime-check.yml                      # run it now (read-only GETs)
 gh run list --workflow=uptime-check.yml --limit 10    # event "schedule" shows when GitHub really ran it
 ```
 

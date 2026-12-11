@@ -703,6 +703,7 @@ export const zh: TranslationDictionary = {
       upgradeCta: '查看套餐',
     },
     stream: {
+      replayGap: '部分实时回复未能接收。完整回答生成后将自动显示。',
       reconnecting: '正在重新连接响应流…',
       connectionLost: '连接已断开。您的回答可能仍在生成中，请重新加载以查看。',
       progress: '进步',
@@ -1267,6 +1268,7 @@ export const zh: TranslationDictionary = {
     notHelpful: '没有帮助',
     feedbackSaved: '反馈已保存',
     maskEdit: {
+      editRegion: '编辑局部区域',
       action: '蒙版编辑',
       actionFor: '蒙版编辑：{name}',
       title: '蒙版编辑',
@@ -1964,7 +1966,6 @@ export const zh: TranslationDictionary = {
     descriptionPlaceholder: '描述一下这个包的用途',
     namePlaceholder: '例如，Project Alpha 上下文',
     scopeOptional: '范围（可选）',
-    scopePlaceholder: '例如，全局、项目、用户',
     typeText: '文本',
     typeFile: '文件',
     typeUrl: '网址',

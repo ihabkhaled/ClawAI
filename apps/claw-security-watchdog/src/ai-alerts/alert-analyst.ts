@@ -45,7 +45,7 @@ function costMicroUsd(settings: AiSettings, inputTokens: number, outputTokens: n
  * changes what the watchdog does.
  */
 export class AlertAnalyst {
-  private readonly inFlight = new Set<string>();
+  private readonly inFlight = new Map<string, Promise<AnalyseResult>>();
 
   constructor(private readonly deps: AlertAnalystDeps) {}
 
@@ -53,12 +53,21 @@ export class AlertAnalyst {
     const settings = await this.deps.settings.get();
     if (!settings.enabled) return { ok: false, refusal: 'disabled' };
     if (this.inFlight.has(alertId)) return { ok: false, refusal: 'busy' };
-    this.inFlight.add(alertId);
-    try {
-      return await this.run(alertId, requestedByUserId, settings);
-    } finally {
+    const running = this.run(alertId, requestedByUserId, settings).finally(() => {
       this.inFlight.delete(alertId);
-    }
+    });
+    this.inFlight.set(alertId, running);
+    return running;
+  }
+
+  /**
+   * For an alert about to be emailed: resolves once its automatic analysis is stored, or at once when
+   * none will be made. Joins a call already running, so an alert is never paid for twice.
+   */
+  async analyseBeforeEmail(alertId: string, alertCreatedAt: Date): Promise<void> {
+    const { enabled, enabledAt } = await this.deps.settings.get();
+    if (!enabled || enabledAt === null || alertCreatedAt < enabledAt) return;
+    await (this.inFlight.get(alertId) ?? this.analyse(alertId, null));
   }
 
   /** Analyses a few new high alerts. Stops at the first sign the day's budget is spent. */
@@ -70,7 +79,7 @@ export class AlertAnalyst {
     let count = 0;
     for (const id of ids.filter((candidate) => !done.has(candidate)).slice(0, AI_AUTO_PER_TICK)) {
       const result = await this.analyse(id, null);
-      if (!result.ok && result.refusal !== 'alert-not-found') break;
+      if (!result.ok && (result.refusal === 'disabled' || result.refusal === 'daily-cap')) break;
       if (result.ok) count += 1;
     }
     return count;
@@ -81,6 +90,11 @@ export class AlertAnalyst {
     requestedByUserId: string | null,
     settings: AiSettings,
   ): Promise<AnalyseResult> {
+    // By itself an alert is analysed once: the email path and the timer can both pick it.
+    if (requestedByUserId === null) {
+      const existing = await this.deps.analyses.get(alertId);
+      if (existing !== null) return { ok: true, analysis: existing };
+    }
     const now = (this.deps.now ?? (() => new Date()))();
     const detail = await this.deps.alerts.detail(alertId, now);
     if (detail === null) return { ok: false, refusal: 'alert-not-found' };

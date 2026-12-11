@@ -4,10 +4,11 @@ import { test } from 'node:test';
 
 import { repoPath } from '../lib/repo.mjs';
 
-// ADR-274 (amended 2026-12-06): the admin dashboard must be reachable, so nginx routes ONE path to
-// the security watchdog, /api/v1/admin/watchdog. Nothing else of that service may ever get a route:
-// not its heartbeat endpoint, not its settings surface, not its port. The service verifies the admin
-// JWT itself, so an unauthenticated request is answered 401 there.
+// ADR-274 (amended 2026-12-06) and ADR-285: nginx reaches the security watchdog in exactly two
+// places, the admin dashboard list under /api/v1/admin/watchdog and the one public ok / not-ok check.
+// Nothing else of that service may ever get a route: not its detailed heartbeat, not its settings
+// surface, not its port. The service verifies the admin JWT itself, so an unauthenticated request to
+// the dashboard API is answered 401 there.
 
 // The exact, anchored list both edges must route. A new endpoint is added here on purpose.
 const ROUTE_LINE = `location ~ ^/api/v1/admin/watchdog/(${[
@@ -37,6 +38,8 @@ const ROUTE_LINE = `location ~ ^/api/v1/admin/watchdog/(${[
   'response/settings',
   'response/blocks',
   'response/blocks/[A-Za-z0-9-]+/unblock',
+  'row-flagging',
+  'row-flagging/settings',
   'ai',
   'ai/settings',
   'ai/analyses/[A-Za-z0-9_-]+',
@@ -49,9 +52,25 @@ const edge = fs
 const nginxConf = fs.readFileSync(repoPath('infra/nginx/nginx.conf'), 'utf8');
 const proxyTargets = [...edge.matchAll(/security-watchdog[^\s;]*/gu)].map((match) => match[0]);
 
-test('exactly one location reaches the security watchdog, and it is the admin dashboard path', () => {
+const PUBLIC_CHECK_LINE = 'location = /api/v1/watchdog-check {';
+
+/** The public check: one exact path, one fixed upstream path, no query string, its own limit. */
+function assertPublicCheck(block) {
+  assert.ok(block.includes(PUBLIC_CHECK_LINE), 'an exact location, never a prefix or a regex');
+  assert.match(block, /rewrite \^ \/health\/public-check\? break;/u);
+  assert.match(block, /limit_req zone=watchdog_check burst=\d+ nodelay;/u);
+  assert.match(block, /limit_req zone=claw_general/u);
+  assert.doesNotMatch(block, /heartbeat|auth_request|\$request_uri/u);
+}
+
+test('the watchdog is reached in two places only: the dashboard list and the public check', () => {
   const locations = [...edge.matchAll(/location\s+[^{]*\{[^}]*security-watchdog[^}]*\}/gu)];
-  assert.equal(locations.length, 1, 'one location block names the watchdog');
+  assert.equal(locations.length, 2, 'two location blocks name the watchdog');
+  assertPublicCheck(locations[1][0]);
+  assert.match(
+    nginxConf,
+    /limit_req_zone \$binary_remote_addr zone=watchdog_check:1m rate=12r\/m;/u,
+  );
   assert.ok(
     locations[0][0].includes(ROUTE_LINE),
     'an anchored regex of the listed endpoints, never a prefix',
@@ -79,7 +98,11 @@ test('the watchdog container still publishes no host port', () => {
     const start = compose.indexOf('\n  security-watchdog:');
     assert.ok(start > 0, `${file}: the service exists`);
     const rest = compose.slice(start + 1).split(/\n {2}[a-z]/u)[0] ?? '';
-    assert.match(rest, /container_name: claw-security-watchdog/u, `${file}: the whole block was read`);
+    assert.match(
+      rest,
+      /container_name: claw-security-watchdog/u,
+      `${file}: the whole block was read`,
+    );
     assert.doesNotMatch(rest, /\n\s+ports:/u, `${file}: no ports key on security-watchdog`);
   }
 });
@@ -90,8 +113,13 @@ test('the distributed edge routes the same endpoints and nothing else of the wat
     .replaceAll('\r\n', '\n')
     .replaceAll(/^\s*#.*$/gmu, '');
   const locations = [...template.matchAll(/location\s+[^{]*\{[^}]*origin_watchdog[^}]*\}/gu)];
-  assert.equal(locations.length, 1, 'one location names the watchdog origin');
+  assert.equal(locations.length, 2, 'two locations name the watchdog origin');
   assert.ok(locations[0][0].includes(ROUTE_LINE), 'the same list as the single-host edge');
+  assertPublicCheck(locations[1][0]);
+  assert.match(
+    template,
+    /limit_req_zone \$binary_remote_addr zone=watchdog_check:1m rate=12r\/m;/u,
+  );
   assert.match(
     template,
     /map \$host \$origin_watchdog\s*\{ default "\$\{CLAW_WATCHDOG_ORIGIN\}"; \}/u,
@@ -106,7 +134,11 @@ test('the watchdog trusts the internal root CA, or its calls to auth-service wou
     const compose = fs.readFileSync(repoPath(`docker/docker-compose.${file}.services.yml`), 'utf8');
     const start = compose.indexOf('\n  security-watchdog:');
     const block = compose.slice(start + 1).split(/\n {2}[a-z]/u)[0] ?? '';
-    assert.match(block, /AUTH_SERVICE_URL: https:\/\/auth-service:4001/u, `${file}: https upstream`);
+    assert.match(
+      block,
+      /AUTH_SERVICE_URL: https:\/\/auth-service:4001/u,
+      `${file}: https upstream`,
+    );
     assert.match(block, /NODE_EXTRA_CA_CERTS: \/certs\/rootCA\.pem/u, `${file}: root CA set`);
     assert.match(block, /- \.\.\/certs:\/certs:ro/u, `${file}: certs mounted read-only`);
   }

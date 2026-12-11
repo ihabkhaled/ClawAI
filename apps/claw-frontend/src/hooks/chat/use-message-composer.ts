@@ -15,6 +15,7 @@ import { useComposerQuotes } from '@/hooks/chat/use-composer-quotes';
 import { useMessageComposerState } from '@/hooks/chat/use-message-composer-state';
 import { useModelMediaCapabilities } from '@/hooks/chat/use-model-media-capabilities';
 import { useRegisterComposerDropTarget } from '@/hooks/chat/use-register-composer-drop-target';
+import { useRegisterComposerRegionEdit } from '@/hooks/chat/use-register-composer-region-edit';
 import { useMediaQuery } from '@/hooks/ui/use-media-query';
 import { useTranslation } from '@/lib/i18n';
 import type { MessageComposerProps, UseMessageComposerReturn } from '@/types';
@@ -85,6 +86,8 @@ export function useMessageComposer(props: MessageComposerProps): UseMessageCompo
   // A whole-panel drop lands here: the thread panel reads this composer's
   // ingest function from the drop-target store.
   useRegisterComposerDropTarget(state.ingestFiles);
+  // "Edit a region" on a generated image opens this composer's mask editor.
+  useRegisterComposerRegionEdit(state.maskEdit.openEditor);
 
   // Words or files. Still refused while an upload is in flight — that guard
   // lives in validateAndSend, which both Enter and the button go through.

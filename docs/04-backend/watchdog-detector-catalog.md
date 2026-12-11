@@ -817,6 +817,17 @@ Hostile activity with no sign that it worked.
 - What to check: Find which service and query it was.
 - When to act: When a person or an unknown service ran it.
 
+### `watchdog-admin-forged-token`
+
+**Forged sign-in tokens against the watchdog**
+
+- Watcher: network
+- Dashboard severity: stored as confirmed-threat: high; stored as suspicious: medium; stored as info: low.
+- What it means: One address sent several tokens to the watchdog admin API that were not signed by this platform. The watchdog refuses it for an hour (by default); a real admin sign-in is never refused.
+- Common false alarms: A browser still holding a token from before the signing secret was changed. It stops after signing in again.
+- What to check: Look at the address and what else it did in the web log.
+- When to act: When the address also probes other pages, or it keeps returning after the ban ends.
+
 ### `fail2ban-ban`
 
 **An address was blocked**

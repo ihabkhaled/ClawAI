@@ -985,6 +985,12 @@ read`. A row without an `http(s)` address is skipped; a field of the wrong type 
   snippet, else `BLOCKED` with the platform and reason. Timeout 15 s default (1 to 30 s); the live read gets 60% of it,
   so a platform that hangs still leaves time for the archived copy.
 - **Switch.** `platformContentEnabled` (see the governance columns above). No per-adapter switch.
+- **Transcripts** ([ADR-288](../13-adr/adr-288-platform-adapters-read-the-captions-a-platform-publishes.md)). Vimeo,
+  Dailymotion, Rutube, Bluesky (video posts), Wikimedia Commons (video and audio), Internet Archive items and public
+  Substack episodes return `transcript` from the captions the platform publishes (WebVTT or SRT, one track, scanned like
+  every other body). `utilities/transcript.utility.ts` (`addTranscript`) is the one place: no captions leaves the record
+  as it was, an unreadable file adds a warning, a scan refusal ends the read. A paid Substack post and a restricted
+  archive.org item are never asked. YouTube captions come from live-service.
 - **Probe 2026-12-06 (datacenter-like IP).** Clean: oEmbed hosts, Kick, Bilibili, Bluesky, Mastodon, Tumblr, Medium,
   Substack, dev.to, WordPress.com, Blogger, GitHub, GitLab, Stack Exchange, Hacker News, Lobsters, Wikipedia, Steam,
   Telegram, Discord, Apple Podcasts, Goodreads. Metadata only: Facebook, Instagram, Threads, LinkedIn, Twitch.

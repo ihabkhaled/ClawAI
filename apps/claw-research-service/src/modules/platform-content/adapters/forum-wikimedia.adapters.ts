@@ -1,11 +1,17 @@
+import {
+  COMMONS_CAPTION_TYPE,
+  COMMONS_TIMED_MEDIA_PATTERN,
+} from '../constants/platform-transcript.constants';
 import { PlatformContentKind } from '../enums/platform-content-kind.enum';
 import type {
   PlatformContentAdapter,
   PlatformContentContext,
   PlatformContentMatch,
 } from '../types/platform-content.types';
+import type { PlatformCaptionList } from '../types/platform-transcript.types';
 import { isBlocked } from '../utilities/blocked.utility';
 import { clampText, htmlToText, toIsoDate } from '../utilities/text.utility';
+import { addTranscript } from '../utilities/transcript.utility';
 import { bareHost, pathSegments } from '../utilities/url.utility';
 import {
   asArray,
@@ -187,10 +193,29 @@ function meta(info: unknown, key: string): string | undefined {
   return value === undefined ? undefined : decodeEntities(htmlToText(value));
 }
 
+/** The `TimedText:` subtitles of a Commons video or recording, as the public API lists them. */
+async function commonsCaptionTracks(
+  ctx: PlatformContentContext,
+  title: string,
+): Promise<PlatformCaptionList> {
+  const url = `https://commons.wikimedia.org/w/api.php?action=query&prop=videoinfo&viprop=timedtext&format=json&formatversion=2&titles=${encodeURIComponent(title)}`;
+  const result = await fetchJson(ctx, url);
+  if (isBlocked(result)) {
+    return result;
+  }
+  const info = asArray(pick(asArray(pick(result.data, 'query', 'pages'))[0], 'videoinfo'))[0];
+  return asArray(pick(info, 'timedtext')).flatMap((track) => {
+    const src = str(pick(track, 'src'));
+    return src === undefined || str(pick(track, 'type')) !== COMMONS_CAPTION_TYPE
+      ? []
+      : [{ url: src, language: str(pick(track, 'srclang')) }];
+  });
+}
+
 export const wikimediaCommonsAdapter: PlatformContentAdapter = {
   id: 'forum-wikimedia-commons',
   hosts: ['commons.wikimedia.org'],
-  capabilities: { transcript: false, comments: false },
+  capabilities: { transcript: true, comments: false },
   match: matchCommons,
   async read(match, ctx) {
     const url = `https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url%7Csize%7Cmime%7Cextmetadata%7Ctimestamp%7Cuser&iiurlwidth=640&format=json&formatversion=2&titles=${encodeURIComponent(match.params.title ?? '')}`;
@@ -208,7 +233,7 @@ export const wikimediaCommonsAdapter: PlatformContentAdapter = {
     const size = [num(pick(info, 'width')), num(pick(info, 'height'))].every((n) => n !== undefined)
       ? `${num(pick(info, 'width'))}x${num(pick(info, 'height'))} ${str(pick(info, 'mime')) ?? ''}`.trim()
       : undefined;
-    return buildRecord(match, {
+    const record = buildRecord(match, {
       title: meta(info, 'ObjectName') ?? (str(page.title) ?? '').replace(/^File:/u, ''),
       caption: description === undefined ? undefined : richText(description, BODY_CHARS),
       author: meta(info, 'Artist') ?? str(pick(info, 'user')),
@@ -220,5 +245,8 @@ export const wikimediaCommonsAdapter: PlatformContentAdapter = {
       ),
       warnings: [],
     });
+    return COMMONS_TIMED_MEDIA_PATTERN.test(str(pick(info, 'mime')) ?? '')
+      ? addTranscript(ctx, record, () => commonsCaptionTracks(ctx, match.params.title ?? ''))
+      : record;
   },
 };

@@ -2,6 +2,8 @@ import {
   MEDIA_LINK_FAILURE_KEYS,
   MEDIA_TRANSCRIPT_REFUSAL_KEYS,
   MEDIA_WATCH_REFUSAL_KEYS,
+  PLATFORM_BLOCKED_REASON_KEYS,
+  PLATFORM_PROVENANCE_READ_KEYS,
 } from '@/constants/narration.constants';
 import { FETCH_STRATEGY_KEYS } from '@/constants/research.constants';
 import { Locale } from '@/enums/locale.enum';
@@ -125,7 +127,7 @@ export function describeNarrationEntry(
   }
 }
 
-/** The steps of reading a linked video, and why one was not read or watched (ADR-271). */
+/** The steps of reading a linked video or page, and why one was not read or watched (ADR-271, ADR-275). */
 function describeMediaLink(
   kind: NarrationKind,
   params: Record<string, string | number>,
@@ -134,7 +136,10 @@ function describeMediaLink(
   const title = String(params['title'] ?? '');
   switch (kind) {
     case NarrationKind.MEDIA_LINK_READ:
-      return t('narration.mediaRead', { title, platform: String(params['platform'] ?? '') });
+      return t(
+        reasonKey(PLATFORM_PROVENANCE_READ_KEYS, params['provenance'], 'narration.mediaRead'),
+        { title, platform: String(params['platform'] ?? '') },
+      );
     case NarrationKind.MEDIA_LINK_DOWNLOADING:
       return params['media'] === 'image'
         ? t('narration.mediaDownloadingImage', { title })
@@ -160,11 +165,18 @@ function describeMediaLink(
       }
       return t('narration.mediaFailed', {
         host: String(params['host'] ?? ''),
-        reason: t(
-          reasonKey(MEDIA_LINK_FAILURE_KEYS, params['code'], 'narration.mediaFailureUnavailable'),
-        ),
+        reason: t(failureReasonKey(params)),
       });
   }
+}
+
+/** A platform page's own reason when it sent a known one; else the sentence of the failure code. */
+function failureReasonKey(params: Record<string, string | number>): string {
+  return reasonKey(
+    PLATFORM_BLOCKED_REASON_KEYS,
+    params['blockedReason'],
+    reasonKey(MEDIA_LINK_FAILURE_KEYS, params['code'], 'narration.mediaFailureUnavailable'),
+  );
 }
 
 /** A code a newer server sends has no sentence yet: the general one is shown, never the code. */

@@ -262,15 +262,30 @@ describe('ChatStreamService', () => {
       expect(received).toEqual([StreamEventType.REQUEST_ACCEPTED, StreamEventType.DONE]);
     });
 
-    it('ignores the resume id entirely when replay is turned off', async () => {
-      // A fresh send (replay=false) has missed nothing and asks for no replay
-      // at all — passing a resume id there must not resurrect old frames.
+    it('resumes a reconnect even when the first connection asked for no replay', async () => {
+      // A fresh send connects with replay=false. When that connection drops,
+      // the reconnect carries a resume id: without this the frames emitted in
+      // between were gone and nothing said so (ADR-287).
       service.emitRequestAccepted('thread-resume-fresh');
       service.emitCompletion('thread-resume-fresh', 'OLLAMA', 'gemma3:4b');
 
       const received: StreamEventType[] = [];
       const subscription = service
         .streamEvents('thread-resume-fresh', false, 'thread-resume-fresh:1')
+        .subscribe((event) => received.push(event.type));
+      await Promise.resolve();
+      subscription.unsubscribe();
+
+      expect(received).toEqual([StreamEventType.DONE]);
+    });
+
+    it('replays nothing for replay=false when the resume id is not one of ours', async () => {
+      service.emitRequestAccepted('thread-resume-numeric');
+      service.emitCompletion('thread-resume-numeric', 'OLLAMA', 'gemma3:4b');
+
+      const received: StreamEventType[] = [];
+      const subscription = service
+        .streamEvents('thread-resume-numeric', false, '3')
         .subscribe((event) => received.push(event.type));
       await Promise.resolve();
       subscription.unsubscribe();

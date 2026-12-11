@@ -174,6 +174,24 @@ Rules: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day
 `POST ai/settings` with the switch on and a daily cap too small for one analysis at those prices (2000 input and 4096
 output tokens) is `400 AI_CAP_TOO_SMALL`; the message names the smallest cap that works.
 
+## Row-level flagging switch (ADR-285)
+
+Admin only, under `/api/v1/admin/watchdog`.
+
+| Method and path              | Does                                                         |
+| ---------------------------- | ------------------------------------------------------------ |
+| `GET row-flagging`           | `{ "enabled", "updatedAt", "updatedByUserId" }`              |
+| `POST row-flagging/settings` | `{ "enabled": boolean }`; the watcher applies it within 30 s |
+
+Before anyone has saved it, the watcher follows `WATCHDOG_POSTGRES_ROW_LEVEL_FLAGGING_ENABLED`.
+
+## The admin request limit (ADR-285)
+
+Every admin route answers `429` with `Retry-After` past 120 requests a minute from one address without a valid token
+(1200 a minute per signed-in user). Five forged tokens in 10 minutes refuse that address for an hour
+(`TEMPORARILY_BANNED`) and raise `watchdog-admin-forged-token`. A request with a token we signed, expired or not, is
+never counted as forged and never banned.
+
 ## Limits and safety
 
 - `q` at most 200 characters (longer is a 400), control characters dropped. `pageSize` 1 to 100 (default 25). `page` 1 to 10000.

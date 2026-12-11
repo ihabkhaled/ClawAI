@@ -20,7 +20,8 @@ Database: `claw_security_watchdog` (`WATCHDOG_MONGO_DB`), on the watchdog's own 
 | `watchdog_triage_audit`      | Who changed what in triage                  | triage                           | Never                             |
 | `watchdog_notify_state`      | When each scheduled message last went       | notifications                    | A few documents                   |
 | `watchdog_send_outbox`       | One failed message waiting for a retry      | notifications                    | Until sent or given up            |
-| `watchdog_log_chain`         | One link of the tamper-evident hash chain   | nothing today                    | Never                             |
+| `watchdog_log_chain`         | One link of the tamper-evident hash chain   | self-protection                  | About the newest 200,000          |
+| `watchdog_log_chain_marks`   | Where the chain starts and how far it got   | self-protection                  | Single document                   |
 | `watchdog_mcp_feed_cursor`   | Where the MCP feed was read up to           | MCP watcher                      | Single document                   |
 | `watchdog_settings`          | The two admin switches                      | admin settings                   | Single document                   |
 | `watchdog_poller_state`      | Alert poller position; backfill done mark   | alerting, explorer               | Two documents                     |
@@ -276,16 +277,26 @@ deleted when it is picked up and written again only if that retry fails; after 5
 
 ## `watchdog_log_chain`
 
-Empty today: no running code appends to it. See the [data flow](../03-architecture/watchdog-data-flow.md#hash-chain-what-exists-and-what-does-not).
+One entry per stored event. See the [data flow](../03-architecture/watchdog-data-flow.md#hash-chain).
 
-| Field        | Meaning                                                         |
-| ------------ | --------------------------------------------------------------- |
-| `seq`        | Position, from 0, no gaps                                       |
-| `kind`       | `watchdog-event` or `watchdog-action`                           |
-| `recordedAt` | Time of the record                                              |
-| `payload`    | A copy of the event or action                                   |
-| `prevHash`   | Hash of the entry before (64 zeros for the first)               |
-| `hash`       | SHA-256 over `seq`, `kind`, `recordedAt`, `payload`, `prevHash` |
+| Field        | Meaning                                                               |
+| ------------ | --------------------------------------------------------------------- |
+| `seq`        | Position, no gaps (unique index). Pruning removes the lowest          |
+| `kind`       | `watchdog-event` or `watchdog-action`                                 |
+| `recordedAt` | When the entry was written                                            |
+| `payload`    | For an event: `eventId`, `domain`, `severity`, `detectedAt`, `digest` |
+| `prevHash`   | Hash of the entry before (64 zeros for the very first)                |
+| `hash`       | SHA-256 over `seq`, `kind`, `recordedAt`, `payload`, `prevHash`       |
+
+## `watchdog_log_chain_marks`
+
+| Field           | Meaning                                    |
+| --------------- | ------------------------------------------ |
+| `_id`           | `chain-marks`                              |
+| `startSeq`      | First position still kept                  |
+| `startPrevHash` | The `prevHash` that first entry must carry |
+| `headSeq`       | Highest position ever written              |
+| `headHash`      | Its hash                                   |
 
 ## `watchdog_mcp_feed_cursor`
 
@@ -309,15 +320,17 @@ Empty today: no running code appends to it. See the [data flow](../03-architectu
 
 ## `watchdog_settings`
 
-| Field                         | Meaning                                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------ |
-| `_id`                         | Fixed singleton id                                                                         |
-| `rowLevelFlaggingEnabled`     | Admin switch, default false. The Postgres watcher reads the environment variable, not this |
-| `autoActionEnabled`           | Admin switch, default false. The executor reads the environment variable, not this         |
-| `autoActionConfirmedByUserId` | Who confirmed turning it on                                                                |
-| `autoActionConfirmedAt`       | When                                                                                       |
-| `updatedByUserId`             | Last editor                                                                                |
-| `createdAt`, `updatedAt`      | Dates                                                                                      |
+| Field                         | Meaning                                                                            |
+| ----------------------------- | ---------------------------------------------------------------------------------- |
+| `_id`                         | Fixed singleton id                                                                 |
+| `rowLevelFlaggingEnabled`     | Admin switch (dashboard, Heartbeats page). The Postgres watcher uses it once saved |
+| `rowLevelFlaggingSetAt`       | When an admin saved the switch. Absent: the watcher uses the environment variable  |
+| `rowLevelFlaggingSetByUserId` | Who saved it                                                                       |
+| `autoActionEnabled`           | Admin switch, default false. The executor reads the environment variable, not this |
+| `autoActionConfirmedByUserId` | Who confirmed turning it on                                                        |
+| `autoActionConfirmedAt`       | When                                                                               |
+| `updatedByUserId`             | Last editor                                                                        |
+| `createdAt`, `updatedAt`      | Dates                                                                              |
 
 ## `watchdog_model_config`
 

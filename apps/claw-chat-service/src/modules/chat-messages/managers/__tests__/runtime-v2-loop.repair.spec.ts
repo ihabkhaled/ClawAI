@@ -1,6 +1,9 @@
 import { type Mock, vi } from 'vitest';
 import { BusinessException } from '../../../../common/errors';
-import { RUNTIME_V2_UNREPAIRABLE_REQUEST_CODE } from '../../constants/runtime-v2-failure.constants';
+import {
+  RUNTIME_V2_EMPTY_RESPONSE_CODE,
+  RUNTIME_V2_UNREPAIRABLE_REQUEST_CODE,
+} from '../../constants/runtime-v2-failure.constants';
 import {
   RUNTIME_V2_TRUNCATION_REPAIR_ATTEMPTS,
   RUNTIME_V2_TRUNCATION_SHRINK_DEMANDS,
@@ -257,6 +260,33 @@ describe('RuntimeV2LoopManager repair on every turn', () => {
 
     await expect(repair(callProvider)).rejects.toThrow(/quota exhausted/u);
     expect(callProvider).toHaveBeenCalledTimes(1);
+  });
+
+  // An OpenAI-compatible or Anthropic provider can return an empty reply instead
+  // of throwing. It used to be read as the final answer: `run.completed`, no text.
+  it.each([
+    ['no text', { content: '', provider: 'OPENAI' }],
+    ['whitespace only', { content: ' \n ', provider: 'OPENAI' }],
+    ['thinking and no answer', { content: '', provider: 'ANTHROPIC', reasoning: 'Let me see.' }],
+  ])('fails a returned turn with %s, without paying for another call', async (_name, reply) => {
+    const callProvider = vi.fn().mockResolvedValue(reply);
+
+    await expect(repair(callProvider)).rejects.toMatchObject({
+      code: RUNTIME_V2_EMPTY_RESPONSE_CODE,
+    });
+    expect(callProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails an empty repair turn the same way', async () => {
+    const callProvider = vi
+      .fn()
+      .mockResolvedValueOnce({ content: toolJson('workspace.shell') })
+      .mockResolvedValueOnce({ content: '', provider: 'OPENAI' });
+
+    await expect(repair(callProvider)).rejects.toMatchObject({
+      code: RUNTIME_V2_EMPTY_RESPONSE_CODE,
+    });
+    expect(callProvider).toHaveBeenCalledTimes(2);
   });
 
   it('repairs a native call for an operation the catalog does not admit', async () => {

@@ -6,11 +6,16 @@
  * here rather than being imported from the network watcher).
  *
  * This module only decides *when* to ban; it never shells out or touches
- * fail2ban itself. `InMemoryFailBanClient` is both the test double and a
- * safe standalone default until a real `FailBanClient` is wired in.
+ * fail2ban itself.
+ * The running service uses `InMemoryFailBanClient`: a ban only makes this process refuse that
+ * address (`alerting/http/admin-api-gate.ts`), never a firewall rule, and a restart forgets it.
  */
 
+import { setBounded } from '../watchers/bounded-map';
 import type { FailBanClient, SelfProtectionConfig } from './types';
+
+/** Addresses remembered at once, so a flood from many of them cannot grow memory without limit. */
+export const MAX_SELF_BAN_ADDRESSES = 10_000;
 
 export interface SelfAdminAuthGuardOptions {
   /** Consecutive failed attempts from one IP, within `failureWindowMs`, that triggers a ban. */
@@ -65,7 +70,7 @@ export class SelfAdminAuthGuard {
         : { windowStartedAt: now, count: 0 };
 
     windowState.count += 1;
-    this.windows.set(ip, windowState);
+    setBounded(this.windows, ip, windowState, MAX_SELF_BAN_ADDRESSES);
 
     if (windowState.count >= this.failureThreshold) {
       this.windows.delete(ip);
@@ -102,11 +107,9 @@ export function createSelfAdminAuthGuard(
 }
 
 /**
- * In-memory `FailBanClient`. Safe standalone default: enforces bans for
- * this process's own lifetime via a plain Map, with no real firewall
- * effect. Replace with an adapter around the network watcher's real
- * fail2ban integration (or `fail2ban-client` directly) to make a ban here
- * actually block traffic.
+ * In-memory `FailBanClient`: bans for this process's own lifetime, with no
+ * firewall effect. That is deliberate for the admin API: the only action
+ * this service takes on the host without approval is the ADR-282 block.
  */
 export class InMemoryFailBanClient implements FailBanClient {
   private readonly bannedUntil = new Map<string, number>();
@@ -126,8 +129,8 @@ export class InMemoryFailBanClient implements FailBanClient {
   }
 
   async ban(ip: string, durationMs: number, reason: string): Promise<void> {
-    this.bannedUntil.set(ip, this.now() + durationMs);
-    this.reasons.set(ip, reason);
+    setBounded(this.bannedUntil, ip, this.now() + durationMs, MAX_SELF_BAN_ADDRESSES);
+    setBounded(this.reasons, ip, reason, MAX_SELF_BAN_ADDRESSES);
   }
 
   async unban(ip: string): Promise<void> {

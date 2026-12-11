@@ -2,6 +2,8 @@ import type { MediaLinkFailureCode } from '@claw/shared-types';
 
 import { MediaTranscriptRefusal } from '@/enums/media-transcript-refusal.enum';
 import { MediaWatchRefusal } from '@/enums/media-watch-refusal.enum';
+import { PlatformContentBlockedReason } from '@/enums/platform-content-blocked-reason.enum';
+import { PlatformContentProvenance } from '@/enums/platform-content-provenance.enum';
 
 /** Joins the research counters after a work-log line: "Searched with Brave: 6 sources read · 4 queries". */
 export const NARRATION_COUNTER_SEPARATOR = ' · ';
@@ -35,6 +37,30 @@ export const MEDIA_LINK_FAILURE_KEYS: Readonly<Record<`${MediaLinkFailureCode}`,
   TIMEOUT: 'narration.mediaFailureTimeout',
   UNAVAILABLE: 'narration.mediaFailureUnavailable',
   DOWNLOAD_DISABLED: 'narration.mediaFailureDownloadDisabled',
+};
+
+/**
+ * Why a platform page could not be read (`blockedReason`, ADR-275). More exact than the failure code sent with it,
+ * so it is shown instead; a reason with no sentence here falls back to the code's.
+ */
+export const PLATFORM_BLOCKED_REASON_KEYS: Readonly<Record<PlatformContentBlockedReason, string>> =
+  {
+    [PlatformContentBlockedReason.LOGIN_WALL]: 'narration.mediaBlockedLoginWall',
+    [PlatformContentBlockedReason.CAPTCHA]: 'narration.mediaBlockedCaptcha',
+    [PlatformContentBlockedReason.RATE_LIMITED]: 'narration.mediaBlockedRateLimited',
+    [PlatformContentBlockedReason.FORBIDDEN]: 'narration.mediaBlockedForbidden',
+    [PlatformContentBlockedReason.JS_ONLY]: 'narration.mediaBlockedJsOnly',
+    [PlatformContentBlockedReason.NOT_FOUND]: 'narration.mediaBlockedNotFound',
+    [PlatformContentBlockedReason.UNSUPPORTED]: 'narration.mediaFailureUnsupported',
+    [PlatformContentBlockedReason.UNAVAILABLE]: 'narration.mediaFailureUnavailable',
+    [PlatformContentBlockedReason.SCAN_REFUSED]: 'narration.mediaBlockedScanRefused',
+  };
+
+/** The whole "read it" line by where the text came from (`provenance`); chat-service sends it only when not live. */
+export const PLATFORM_PROVENANCE_READ_KEYS: Readonly<Record<PlatformContentProvenance, string>> = {
+  [PlatformContentProvenance.LIVE]: 'narration.mediaRead',
+  [PlatformContentProvenance.ARCHIVED]: 'narration.mediaReadArchived',
+  [PlatformContentProvenance.SNIPPET]: 'narration.mediaReadSnippet',
 };
 
 /** Why chat did not download a linked video to watch it. */

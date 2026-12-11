@@ -38,6 +38,84 @@ export const LIGHTHOUSE_BOARD = {
   didYouMean: null,
 };
 
+// One public Thread article (/en/threads/lighthouse-fixture-thread), so the article template, its
+// JSON-LD and its community section are audited. The page is rendered on the server from the first
+// route below; the browser then calls the rest through the build's /api/v1 rewrite. A missing
+// route is a console error (best-practices), and a missing article is a 404 that fails the run.
+export const ARTICLE_SLUG = LIGHTHOUSE_BOARD.items[0].slug;
+export const ARTICLE_PATH = `/api/v1/thread-publications/public/${ARTICLE_SLUG}`;
+
+export const LIGHTHOUSE_ARTICLE = {
+  slug: ARTICLE_SLUG,
+  title: LIGHTHOUSE_BOARD.items[0].title,
+  contentLocale: 'en',
+  sourceLocale: 'en',
+  translated: false,
+  availableLocales: ['en', 'ar'],
+  publicationType: 'article',
+  content: {
+    markdown: [
+      'This is test data for the Lighthouse job. It is long enough to render the article the way a reader sees it, with headings, a list, a table, a quote and sources.',
+      '## What the page has to show',
+      'A published Thread has a title, an author, a publication date, the text and the sources behind it [1]. Readers can react, comment and suggest a change [2].',
+      '- A table of contents for the headings',
+      '- Numbered sources at the end',
+      '- A comment section below the article',
+      '## A table',
+      '| Part | Purpose |\n| --- | --- |\n| Article | The reviewed text |\n| Sources | Where each claim comes from |',
+      '## A quote',
+      '> A page that is never audited can break without anyone noticing.',
+      '## What comes next',
+      'The budgets for accessibility, best practices and search apply to this page exactly as they do to every other public page.',
+    ].join('\n\n'),
+    citations: [
+      { url: 'https://example.com/source-one' },
+      { url: 'https://example.org/source-two' },
+    ],
+  },
+  publishedAt: LIGHTHOUSE_BOARD.items[0].publishedAt,
+  viewCount: 12,
+  readerCount: 3,
+  owner: { username: 'lighthouse', displayName: 'Lighthouse Fixture' },
+};
+
+const LIGHTHOUSE_COMMENTS = {
+  items: [
+    {
+      id: 'lighthouse-fixture-comment',
+      parentId: null,
+      rootId: null,
+      content: 'A fixture comment, so the comment list is audited too.',
+      createdAt: '2026-01-02T00:00:00.000Z',
+      author: { username: 'reader', displayName: 'Fixture Reader' },
+      replyTo: null,
+      mentions: [],
+      likes: 1,
+      dislikes: 0,
+      viewerReaction: null,
+      replyCount: 0,
+      replies: [],
+      hasMoreReplies: false,
+      removed: false,
+      nextReplyCursor: null,
+    },
+  ],
+  page: 1,
+  pageSize: 20,
+  total: 1,
+  commentTotal: 1,
+  totalPages: 1,
+};
+
+/** What a guest's browser asks for after the article has loaded, keyed by `METHOD path`. */
+export const ARTICLE_ROUTES = {
+  [`GET ${ARTICLE_PATH}`]: LIGHTHOUSE_ARTICLE,
+  [`GET ${ARTICLE_PATH}/comments`]: LIGHTHOUSE_COMMENTS,
+  [`GET ${ARTICLE_PATH}/reactions`]: { likes: 4, dislikes: 0, viewerReaction: null },
+  [`GET ${ARTICLE_PATH}/change-requests/credits`]: [],
+  [`POST ${ARTICLE_PATH}/view`]: { viewCount: 12, readerCount: 3 },
+};
+
 const price = (planId, interval, amountMinor) => ({
   id: `${planId}-${interval.toLowerCase()}`,
   planId,
@@ -84,9 +162,11 @@ export const LIGHTHOUSE_PLAN_CATALOG = [
 export function createCatalogServer(serviceToken) {
   return createServer((request, response) => {
     const path = new URL(request.url ?? '/', 'http://fixture.local').pathname;
-    if (path === BOARD_PATH) {
+    const publicBody =
+      path === BOARD_PATH ? LIGHTHOUSE_BOARD : ARTICLE_ROUTES[`${request.method} ${path}`];
+    if (publicBody !== undefined) {
       response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(JSON.stringify(LIGHTHOUSE_BOARD));
+      response.end(JSON.stringify(publicBody));
       return;
     }
     if (path !== CATALOG_PATH) {

@@ -61,7 +61,8 @@ frontend never sends it.
    not exclude threads with `useCrossThreadContext=false`. **Fixed in Batch 3**:
    memory-off or previous-chats-off threads are never candidates.
 5. **Context-pack scope field is free text** (H) — placeholder suggests values
-   the DTO rejects with 400. Open.
+   the DTO rejects with 400. **Fixed 2026-12-11**: the create form is a select of
+   the four scopes the API accepts.
 
 Defects 3–5 are privacy/correctness issues, queued as their own batch (they touch
 memory-service and need the sensitivity rules read first); they are not silently

@@ -118,3 +118,11 @@ Prisma-schema change earns the full stop → rm → rmi → build cycle.
    and fix the cause (a stale seed value in a spec, a CI job missing the shared build).
 6. A coding-agent change ships through its own repo's `npm run ship` (its CI bumps the
    version); the ClawAI repo then takes one pointer commit for `apps/claw-coding-agent`.
+
+## Two things to know about the CI-side gates (2026-12-11)
+
+- `tools/gates/self-heal.mjs` reads `git status --porcelain` untrimmed: trimming the output
+  ate the leading space of the first ` M path` line and cut the first letter off that path.
+- The `uptime-check` gate has two CI jobs: `health` (the public health URL answers) and
+  `watchdog` (the security watchdog's public check says ok). It is `ci-only` and advisory,
+  so no commit can run it.

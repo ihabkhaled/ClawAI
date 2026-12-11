@@ -1,26 +1,30 @@
 /**
- * `GET /health/heartbeat` — the one HTTP surface a free external uptime
- * checker (UptimeRobot, cron-job.org, ...) polls to know the watchdog is
- * alive, intact and not silenced. Returns 200 only when the hash chain is
- * intact AND every expected watcher is still heartbeating; any other case
- * is a non-200 with a `reason`, so the external checker's "down" alert is
- * the thing that actually notices a silenced/tampered watchdog — see
+ * The watchdog's own health. Healthy only when the hash chain is intact and
+ * being written AND every expected watcher is still heartbeating.
+ *
+ * Two surfaces read it: `GET /health/heartbeat` (every detail, never routed
+ * by nginx) and `GET /health/public-check` (ok or not ok only, routed as
+ * `/api/v1/watchdog-check`), which an outside uptime checker polls, so a
+ * silenced or tampered watchdog is noticed from outside this host — see
  * `types.ts` for why that's the approved design instead of a second server.
  *
- * Wiring this into the real HTTP server (Express/Nest/whatever the service
- * scaffold ends up using) is outside this folder's scope; this module only
- * needs a minimal duck-typed request/response so it compiles and is
- * testable without a framework dependency.
+ * This module only needs a minimal duck-typed request/response, so it is
+ * testable without a server.
  */
 
+import { logger } from '../shared/logger';
 import { runSilencingCheck, SilencingStateTracker } from './silencing-detection';
 import type { SelfRequestThrottle } from './self-throttle';
 import { verifyChainIntegrityFromStore, type HashChainStore } from './hash-chain';
 import type { WatcherHeartbeatRegistry } from './watcher-heartbeats';
-import type { HeartbeatHealthResult, WatchdogEvent } from './types';
+import type { ChainIntegrityResult, HeartbeatHealthResult, WatchdogEvent } from './types';
 
-export interface HeartbeatHealthDeps {
-  chainStore: HashChainStore;
+/** Either a whole chain to walk, or a verifier that walks it in slices. */
+export type HeartbeatChainSource =
+  | { chainStore: HashChainStore; verifyChain?: undefined }
+  | { chainStore?: undefined; verifyChain: () => Promise<ChainIntegrityResult> };
+
+export type HeartbeatHealthDeps = HeartbeatChainSource & {
   heartbeatRegistry: WatcherHeartbeatRegistry;
   /** Watcher names this process is expected to be running (log, network, process, ...). */
   expectedWatchers: readonly string[];
@@ -34,14 +38,19 @@ export interface HeartbeatHealthDeps {
   emit?: (event: WatchdogEvent) => void;
   /** Dedupes silencing events across calls. `createHeartbeatRequestHandler` makes one when absent. */
   silencingTracker?: SilencingStateTracker;
-}
+  /** False when new events are not being added to the chain. */
+  isChainBeingWritten?: () => boolean;
+};
 
 /** Computes the full health result. Pure async function — no HTTP concerns here. */
 export async function getHeartbeatHealth(
   deps: HeartbeatHealthDeps,
 ): Promise<HeartbeatHealthResult> {
   const now = deps.now ?? (() => new Date());
-  const chain = await verifyChainIntegrityFromStore(deps.chainStore);
+  const chain =
+    deps.verifyChain === undefined
+      ? await verifyChainIntegrityFromStore(deps.chainStore)
+      : await deps.verifyChain();
   const watchers = deps.heartbeatRegistry.getStatus(deps.expectedWatchers);
   const silencedWatchers = watchers.filter((w) => w.silenced).map((w) => w.name);
 
@@ -55,12 +64,15 @@ export async function getHeartbeatHealth(
     });
   }
 
-  const healthy = chain.valid && silencedWatchers.length === 0;
+  const beingWritten = deps.isChainBeingWritten?.() ?? true;
+  const healthy = chain.valid && beingWritten && silencedWatchers.length === 0;
   let reason: string | undefined;
   if (!chain.valid) {
     reason = `Hash chain integrity check failed: ${chain.reason ?? 'unknown reason'}`;
   } else if (silencedWatchers.length > 0) {
     reason = `Watcher(s) silenced: ${silencedWatchers.join(', ')}`;
+  } else if (!beingWritten) {
+    reason = 'New events are not being added to the hash chain.';
   }
 
   return { healthy, checkedAt: now(), chain, watchers, reason };
@@ -97,6 +109,14 @@ export function createHeartbeatRequestHandler(
     ...deps,
     silencingTracker: deps.silencingTracker ?? new SilencingStateTracker(),
   };
+  return createHealthRequestHandler(() => getHeartbeatHealth(deduped), throttle);
+}
+
+/** The same endpoint over an already-built health reader (the cached one the service runs). */
+export function createHealthRequestHandler(
+  readHealth: () => Promise<HeartbeatHealthResult>,
+  throttle?: SelfRequestThrottle,
+): HeartbeatRequestHandler {
   return async (req, res) => {
     const throttleKey = req.ip ?? 'unknown';
     if (throttle) {
@@ -111,7 +131,30 @@ export function createHeartbeatRequestHandler(
       }
     }
 
-    const health = await getHeartbeatHealth(deduped);
+    const health = await readHealth();
     res.status(health.healthy ? 200 : 503).json(health);
+  };
+}
+
+/**
+ * The one answer nginx lets the internet see: `{"ok":true}` or `{"ok":false}`, never a watcher
+ * name, a reason or a count. A failure to find out is "not ok".
+ */
+export function createPublicCheckHandler(
+  readHealth: () => Promise<HeartbeatHealthResult>,
+  throttle: SelfRequestThrottle,
+): HeartbeatRequestHandler {
+  return async (req, res) => {
+    if (!throttle.recordRequest(req.ip ?? 'unknown').allowed) {
+      res.status(429).json({ ok: false });
+      return;
+    }
+    let ok = false;
+    try {
+      ok = (await readHealth()).healthy;
+    } catch (error) {
+      logger.warn({ error: String(error) }, 'public watchdog check could not read its health');
+    }
+    res.status(ok ? 200 : 503).json({ ok });
   };
 }

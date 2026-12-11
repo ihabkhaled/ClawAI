@@ -14,6 +14,7 @@ import {
   logger,
 } from '@/utilities';
 import { appendNarrationEntry } from '@/utilities/narration.utility';
+import { appendReplayGapStage, createReplayGapDetector } from '@/utilities/replay-gap.utility';
 
 // Subscribes to /chat-messages/stream/:threadId once a threadId is known,
 // then maps incoming SSE events into the three-row role-pack pipeline
@@ -54,10 +55,15 @@ export function useRolePackStages(
       details: { threadId },
     });
 
+    const isReplayGap = createReplayGapDetector();
     const connection = connectSse(url, {
       onMessage: (data: string) => {
         try {
           const parsed = JSON.parse(data) as StreamEvent;
+          if (isReplayGap(parsed)) {
+            setStages((current) => appendReplayGapStage(current, t('chat.stream.replayGap')));
+            return;
+          }
           if (parsed.type === StreamEventType.NARRATION) {
             // The work log (big files read in parts, long answers continued) rides the same stream.
             setNarration((prev) => appendNarrationEntry(prev, parsed.narration));

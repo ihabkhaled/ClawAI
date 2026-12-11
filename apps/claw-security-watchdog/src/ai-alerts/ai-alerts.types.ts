@@ -29,6 +29,13 @@ export interface AiVerdict {
   suggestedSteps: string[];
 }
 
+/** A verdict as an email prints it: plain one-line strings, already redacted, capped and defanged. */
+export interface AiEmailAdvice {
+  assessment: string;
+  explanation: string;
+  steps: string[];
+}
+
 export type AiFailureCode =
   'connector-unavailable' | 'model-unreachable' | 'model-refused' | 'unreadable-reply';
 

@@ -737,6 +737,7 @@ export const ja: TranslationDictionary = {
       upgradeCta: 'プランを見る',
     },
     stream: {
+      replayGap: 'ライブ応答の一部を受信できませんでした。完成すると回答全体が表示されます。',
       reconnecting: '応答ストリームに再接続しています…',
       connectionLost:
         '接続が切れました。回答はまだ生成中の可能性があります。再読み込みして確認してください。',
@@ -1355,6 +1356,7 @@ export const ja: TranslationDictionary = {
     notHelpful: '参考になりませんでした',
     feedbackSaved: 'フィードバックが保存されました',
     maskEdit: {
+      editRegion: '範囲を編集',
       action: 'マスク編集',
       actionFor: 'マスク編集: {name}',
       title: 'マスク編集',
@@ -2066,7 +2068,6 @@ export const ja: TranslationDictionary = {
     descriptionPlaceholder: 'このパックの目的を説明してください',
     namePlaceholder: '例: プロジェクト アルファ コンテキスト',
     scopeOptional: 'スコープ (オプション)',
-    scopePlaceholder: '例: グローバル、プロジェクト、ユーザー',
     typeText: 'テキスト',
     typeFile: 'ファイル',
     typeUrl: 'URL',

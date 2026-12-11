@@ -16,3 +16,12 @@ export const SSE_RECONNECT_MAX_ATTEMPTS = 10;
  * on the page said anything was wrong.
  */
 export const SSE_STALL_TIMEOUT_MS = 45_000;
+
+/**
+ * The exact `data:` of a heartbeat. The server framework numbers it with its own
+ * per-connection counter, so its `id:` must never be used to resume a stream.
+ */
+export const SSE_HEARTBEAT_DATA = '{"type":"HEARTBEAT"}';
+
+/** Row id of the "some live updates were missed" line on a lab's stage timeline. */
+export const REPLAY_GAP_STAGE_ID = 'replay-gap';

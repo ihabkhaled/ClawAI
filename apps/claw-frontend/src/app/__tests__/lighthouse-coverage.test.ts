@@ -32,9 +32,16 @@ const prConfig = readConfig('lighthouserc.pr.json');
 const auditedPaths = config.ci.collect.url.map((url) => new URL(url).pathname);
 const auditedContentPaths = auditedPaths.map(stripLocaleFromPathname);
 
-/** The group a URL belongs to: its first path segment after the locale. */
+// A Thread article is data, not a registry page. The one audited is served by the job's fixture
+// (tools/__tests__/lighthouse-pricing-fixture.test.mjs proves the fixture answers this slug).
+const FIXTURE_ARTICLE_PATH = '/threads/lighthouse-fixture-thread';
+
+/** The group a URL belongs to: its first path segment after the locale; an article is its own. */
 function groupOf(url: string): string {
-  return new URL(url).pathname.split('/').filter(Boolean)[1] ?? '';
+  const { pathname } = new URL(url);
+  return stripLocaleFromPathname(pathname) === FIXTURE_ARTICLE_PATH
+    ? 'threads/article'
+    : (pathname.split('/').filter(Boolean)[1] ?? '');
 }
 
 describe('lighthouse coverage', () => {
@@ -46,8 +53,17 @@ describe('lighthouse coverage', () => {
 
   it('does not audit a URL with no page behind it', () => {
     const indexable = new Set(getIndexablePages().map((page) => page.canonicalPath));
-    const orphaned = auditedContentPaths.filter((path) => !indexable.has(path));
+    const orphaned = auditedContentPaths.filter(
+      (path) => !indexable.has(path) && path !== FIXTURE_ARTICLE_PATH,
+    );
     expect(orphaned).toEqual([]);
+  });
+
+  it('audits one Thread article, on main and on pull requests', () => {
+    for (const { ci } of [config, prConfig]) {
+      const paths = ci.collect.url.map((url) => stripLocaleFromPathname(new URL(url).pathname));
+      expect(paths).toContain(FIXTURE_ARTICLE_PATH);
+    }
   });
 
   it('audits canonical locale-prefixed URLs only', () => {

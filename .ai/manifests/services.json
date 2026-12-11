@@ -41,7 +41,7 @@
         "ScheduledCommand",
         "TerminalCommand"
       ],
-      "testFiles": 86,
+      "testFiles": 87,
       "testRunner": "vitest"
     },
     {
@@ -127,7 +127,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 306,
+      "testFiles": 307,
       "testRunner": "vitest"
     },
     {
@@ -160,7 +160,7 @@
         "PromptTemplate",
         "TurnCharge"
       ],
-      "testFiles": 469,
+      "testFiles": 470,
       "testRunner": "vitest"
     },
     {
@@ -302,7 +302,7 @@
         "VideoGeneration",
         "VideoGenerationAsset"
       ],
-      "testFiles": 61,
+      "testFiles": 62,
       "testRunner": "vitest"
     },
     {
@@ -400,7 +400,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 29,
+      "testFiles": 30,
       "testRunner": "vitest"
     },
     {
@@ -462,7 +462,7 @@
         "PullJob",
         "RuntimeConfig"
       ],
-      "testFiles": 31,
+      "testFiles": 32,
       "testRunner": "vitest"
     },
     {
@@ -544,7 +544,7 @@
         "PluginToolConsent",
         "PluginVersion"
       ],
-      "testFiles": 106,
+      "testFiles": 107,
       "testRunner": "vitest"
     },
     {
@@ -587,7 +587,7 @@
         "SearchProvider",
         "SearchRun"
       ],
-      "testFiles": 182,
+      "testFiles": 184,
       "testRunner": "vitest"
     },
     {
@@ -633,7 +633,7 @@
         "SeedExecution",
         "TaxonomyRole"
       ],
-      "testFiles": 150,
+      "testFiles": 151,
       "testRunner": "vitest"
     },
     {
@@ -655,7 +655,7 @@
       "port": null,
       "portSource": "env-only (no constant)",
       "prismaModels": [],
-      "testFiles": 12,
+      "testFiles": 13,
       "testRunner": "vitest"
     },
     {

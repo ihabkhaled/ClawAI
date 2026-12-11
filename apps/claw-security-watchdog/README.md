@@ -78,10 +78,10 @@ discovery loop (unchanged — still a plain `readdir` over `src/watchers/`, neve
 watcher is added or removed), it now also starts this service's cross-cutting, non-watcher jobs
 directly, each independently so one failing never stops another: retention, the self-test, alerting (with its own
 listener turned off) and `http/server.ts#startWatchdogHttpServer()`, the one `node:http` server on
-`WATCHDOG_ALERTING_HTTP_PORT`. It serves `GET /api/v1/health`, `GET /health/heartbeat`, the admin API under
+`WATCHDOG_ALERTING_HTTP_PORT`. It serves `GET /api/v1/health`, `GET /health/heartbeat`, `GET /health/public-check`, the admin API under
 `/api/admin/watchdog/` (alerts, triage, suppressions, events, heartbeats, insights, actions, export, dashboard,
 addresses: [explorer API](../../docs/04-backend/watchdog-explorer-api.md)) and `/watchdog/admin/*` (settings). nginx
-routes only the admin API.
+routes only the admin API and the public check (`/api/v1/watchdog-check`, ok or not ok).
 
 ## Did the attack work? (outcome, alerts, guidance)
 
@@ -141,7 +141,8 @@ See [ADR-274](../../docs/13-adr/adr-274-security-watchdog-service-exists.md).
 
 The one exception to the flag above: `src/response/` blocks a confirmed attacker for 24 hours (database switch, on by
 default). It writes `/block-outbox/requests.json`; the host service `claw-watchdog-blocker` applies it. `src/ai-alerts/`
-explains alerts with a model (off by default, redacted, capped per day) and can never cause a block.
+explains alerts with a model (off by default, redacted, capped per day) and can never cause a block. Alert e-mails
+print that explanation when there is one, waiting at most 10 seconds for it.
 [ADR-282](../../docs/13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md) ·
 [runbook](../../docs/11-runbooks/runbook-watchdog-auto-block.md).
 

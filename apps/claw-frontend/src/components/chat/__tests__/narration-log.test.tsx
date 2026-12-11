@@ -154,6 +154,43 @@ describe('NarrationLog', () => {
     ).toBeInTheDocument();
   });
 
+  // ADR-275: every surface draws this component, so a stored platform-page line is checked here once, in a
+  // left-to-right and a right-to-left language.
+  it.each([
+    [
+      Locale.EN,
+      'ltr',
+      'Could not read the link from reddit.com: the site is limiting requests right now. Try again later',
+    ],
+    [
+      Locale.AR,
+      'rtl',
+      'تعذّرت قراءة الرابط من reddit.com: يقيّد الموقع عدد الطلبات حالياً. حاول مرة أخرى لاحقاً',
+    ],
+  ])('says why a stored link could not be read, in %s', (locale, direction, words) => {
+    const stored = getStoredNarration({
+      narration: [
+        entry(NarrationKind.MEDIA_LINK_FAILED, {
+          params: {
+            code: 'BLOCKED_BY_PLATFORM',
+            host: 'reddit.com',
+            blockedReason: 'rate-limited',
+          },
+        }),
+      ],
+    });
+
+    render(
+      <NarrationLog
+        entries={stored}
+        isLive={false}
+        t={(key, params) => getTranslation(locale, key, params)}
+      />,
+    );
+
+    expect(screen.getByText(words)).toHaveAttribute('dir', direction);
+  });
+
   it('renders nothing for an answer that had no work log', () => {
     const { container } = render(<NarrationLog entries={[]} isLive={false} t={t} />);
     expect(container).toBeEmptyDOMElement();

@@ -143,6 +143,12 @@ Every outcome pill, and the question mark beside the Verdict column of the Event
 | Mark as false positive | Records the reason and counts it in the false-positive report. Also stops the reminder and takes it off **Needs attention**. Acknowledge separately |
 | Mark as handled        | Records the reason. Also stops the reminder and takes it off **Needs attention**. Acknowledge separately                                            |
 
+## The switch on the Heartbeats page
+
+**Flag access to sensitive database columns** (off by default). On: the watchdog raises an alert when a Postgres query
+names a table or column such as `password`, `token` or `card`, at most once an hour for the same names. Only the names
+are recorded, never the data. A change applies within a minute.
+
 ## The Suppressions page
 
 A rule stops email and webhook messages for alerts you already know about. The alert is still on the dashboard.

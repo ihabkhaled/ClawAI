@@ -53,6 +53,7 @@ export const WATCHDOG_KINDS = [
   'log-chain-broken',
   'log-input-lost',
   'watchers-silenced',
+  'watchdog-admin-forged-token',
   'unknown-container',
   'privileged-container',
   'docker-socket-mount',

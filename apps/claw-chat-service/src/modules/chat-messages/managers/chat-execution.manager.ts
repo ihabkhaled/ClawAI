@@ -102,7 +102,9 @@ import {
   toAnthropicToolSpecs,
   toOpenAiToolSpecs,
 } from '../utilities/provider-tool-translation.utility';
-import { isSearchToolName, requestedToolsOf } from '../utilities/pending-search.utility';
+import { requestedToolsOf } from '../utilities/pending-search.utility';
+import { classifyModelTurn, isUnansweredTurn } from '../utilities/model-turn.utility';
+import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import type { RequestedTool } from '../types/search-continuation.types';
 import {
   ANTHROPIC_TOOL_DEFAULT_MAX_TOKENS,
@@ -1056,10 +1058,12 @@ export class ChatExecutionManager implements OnModuleInit {
     response: LlmResponse,
     args: RunCandidateArgs,
   ): CandidateOutcome | null {
+    const turn = classifyModelTurn(response);
+    // A reply with no text fails the candidate here too, whatever else came with it.
     if (
-      response.finishReason === 'cancelled' ||
+      turn.kind === ModelTurnKind.CANCELLED ||
       this.isGenerationResponse(response) ||
-      !isProviderErrorResponse(response.content)
+      (turn.hasText && turn.kind !== ModelTurnKind.PROVIDER_ERROR)
     ) {
       return null;
     }
@@ -2223,20 +2227,6 @@ export class ChatExecutionManager implements OnModuleInit {
     }
   }
 
-  /** No text, not stopped, and no tool to run or web search to continue with. */
-  private isEmptyReply(
-    result: StreamExecutionResult,
-    toolCalls: readonly NormalizedToolCall[],
-    requestedTools: readonly RequestedTool[],
-  ): boolean {
-    return (
-      result.content.trim().length === 0 &&
-      !result.cancelled &&
-      toolCalls.length === 0 &&
-      !requestedTools.some((tool) => isSearchToolName(tool.name))
-    );
-  }
-
   private buildExecutorResponse(
     base: Omit<StreamExecutionInput, 'abortSignal'>,
     result: StreamExecutionResult,
@@ -2253,7 +2243,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // successful streamed tool call would terminate the run as an empty
     // response. A web tool asked for with no catalog is the same: the turn
     // continues with that search (ADR-227), it is not a failed model.
-    if (this.isEmptyReply(result, toolCalls, requestedTools)) {
+    if (isUnansweredTurn(classifyModelTurn({ ...result, toolCalls, requestedTools }))) {
       const empty = new BusinessException(
         `Provider ${base.provider} returned no content`,
         'STREAM_EMPTY_RESPONSE',
@@ -2385,7 +2375,7 @@ export class ChatExecutionManager implements OnModuleInit {
         // A reasoning model spends the 512-token fast-path cap thinking and
         // stops mid-sentence ("finish_reason=length" after 65 characters,
         // production 2026-09-19). A cut-off answer is the weakest answer.
-        response.finishReason === 'length'
+        classifyModelTurn(response).cutOff
       )
     ) {
       return { response, escalated: false };

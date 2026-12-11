@@ -740,6 +740,8 @@ export const ru: TranslationDictionary = {
       upgradeCta: 'Смотреть тарифы',
     },
     stream: {
+      replayGap:
+        'Часть ответа в реальном времени пропущена. Полный ответ появится, когда будет готов.',
       reconnecting: 'Переподключение к потоку ответа…',
       connectionLost:
         'Соединение потеряно. Ответ, возможно, ещё формируется — перезагрузите страницу, чтобы проверить.',
@@ -1375,6 +1377,7 @@ export const ru: TranslationDictionary = {
     notHelpful: 'Бесполезно',
     feedbackSaved: 'Отзыв сохранён',
     maskEdit: {
+      editRegion: 'Изменить область',
       action: 'Правка по маске',
       actionFor: 'Правка по маске: {name}',
       title: 'Правка по маске',
@@ -2095,7 +2098,6 @@ export const ru: TranslationDictionary = {
     descriptionPlaceholder: 'Опишите назначение этого пакета',
     namePlaceholder: 'например, Контекст Project Alpha',
     scopeOptional: 'Область (необязательно)',
-    scopePlaceholder: 'например, global, project, user',
     typeText: 'Текст',
     typeFile: 'Файл',
     typeUrl: 'URL',

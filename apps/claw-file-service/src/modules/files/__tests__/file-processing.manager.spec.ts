@@ -45,6 +45,7 @@ const mockFile = {
   isExtracted: false,
   archivePath: null,
   extractionMetadata: null,
+  purpose: 'LIBRARY' as const,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

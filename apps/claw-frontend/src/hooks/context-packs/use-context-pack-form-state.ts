@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { ContextPackScope } from '@/enums';
 import { createContextPackSchema } from '@/lib/validation/context-pack.schema';
 import type {
   ContextPackFormStateParams,
@@ -15,14 +16,14 @@ export function useContextPackFormState({
 }: ContextPackFormStateParams): ContextPackFormStateReturn {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [scope, setScope] = useState('');
+  const [scope, setScope] = useState<ContextPackScope>(ContextPackScope.USER);
   const [fieldErrors, setFieldErrors] = useState<FormFieldErrors>({});
 
   useEffect(() => {
     if (open) {
       setName('');
       setDescription('');
-      setScope('');
+      setScope(ContextPackScope.USER);
       setFieldErrors({});
     }
   }, [open]);
@@ -30,12 +31,9 @@ export function useContextPackFormState({
   const handleSubmit = (e: React.FormEvent): void => {
     e.preventDefault();
 
-    const payload: Record<string, unknown> = { name };
+    const payload: Record<string, unknown> = { name, scope };
     if (description.trim()) {
       payload.description = description;
-    }
-    if (scope.trim()) {
-      payload.scope = scope;
     }
 
     const result = createContextPackSchema.safeParse(payload);

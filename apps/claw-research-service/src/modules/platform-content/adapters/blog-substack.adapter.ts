@@ -1,3 +1,4 @@
+import { SUBSTACK_CAPTION_HOST } from '../constants/platform-transcript.constants';
 import { PlatformContentKind } from '../enums/platform-content-kind.enum';
 import type {
   PlatformContentAdapter,
@@ -5,6 +6,7 @@ import type {
   PlatformContentMatch,
   PlatformContentReadResult,
 } from '../types/platform-content.types';
+import { addTranscript } from '../utilities/transcript.utility';
 import { asArray, asRecord, asString, fetchBlogJson, isBlockedValue } from './blog-fetch.util';
 import { isSafeSegment, segments, subdomainOf } from './blog-host.util';
 import { BLOG_PAYWALL_WARNING, blogRecord } from './blog-record.util';
@@ -14,12 +16,13 @@ import {
   readComments,
   RESERVED,
   SUBSTACK_HOST_RULE,
+  substackCaptionTracks,
 } from './blog-substack.util';
 
 export class SubstackAdapter implements PlatformContentAdapter {
   readonly id = 'blog-substack';
-  readonly hosts: readonly string[] = [SUBSTACK_HOST_RULE];
-  readonly capabilities = { transcript: false, comments: true };
+  readonly hosts: readonly string[] = [SUBSTACK_HOST_RULE, SUBSTACK_CAPTION_HOST];
+  readonly capabilities = { transcript: true, comments: true };
   match(url: URL): PlatformContentMatch | null {
     const name = subdomainOf(url, APEX, RESERVED);
     const parts = segments(url);
@@ -56,7 +59,7 @@ export class SubstackAdapter implements PlatformContentAdapter {
     const previewOnly = body === undefined || paid;
     const byline = asRecord(asArray(post?.['publishedBylines'])[0]);
     const comments = await readComments(ctx, base, post?.['id']);
-    return blogRecord(match, {
+    const record = blogRecord(match, {
       title: asString(post?.['title']),
       html:
         body ??
@@ -69,5 +72,6 @@ export class SubstackAdapter implements PlatformContentAdapter {
       comments: comments.list,
       warnings: [...(previewOnly ? [BLOG_PAYWALL_WARNING] : []), ...comments.warnings],
     });
+    return addTranscript(ctx, record, async () => substackCaptionTracks(post));
   }
 }

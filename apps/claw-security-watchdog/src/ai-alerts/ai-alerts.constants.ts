@@ -25,6 +25,13 @@ export const AI_CONFIG_TIMEOUT_MS = 5_000;
 export const AI_MAX_REPLY_BYTES = 64 * 1024;
 export const AI_RECENT_ANALYSES = 50;
 
+/** The longest an immediate alert email waits for its explanation before it leaves without one. */
+export const AI_EMAIL_WAIT_MS = 10_000;
+/** After one wait ran out, later emails do not wait this long: a slow model must not queue alerts. */
+export const AI_EMAIL_PAUSE_MS = 5 * 60_000;
+/** The longest a message waits to read a stored explanation. */
+export const AI_EMAIL_READ_TIMEOUT_MS = 2_000;
+
 export const AI_FIELD_MAX = 300;
 export const AI_EXPLANATION_MAX = 1_200;
 export const AI_STEP_MAX = 300;

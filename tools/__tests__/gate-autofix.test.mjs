@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
 import test from 'node:test';
 
 import {
@@ -7,7 +12,7 @@ import {
   formattingContentHash,
   lintStagedCovers,
 } from '../gates/autosync.mjs';
-import { isDerivedPath, pushRanges } from '../gates/self-heal.mjs';
+import { dirtyPaths, isDerivedPath, pushRanges } from '../gates/self-heal.mjs';
 import {
   allowlistTemplate,
   chooseFix,
@@ -187,4 +192,36 @@ test('pre-push self-heal commits only derived paths and ranges follow the remote
   assert.deepEqual(pushRanges([{ localSha: 'abc', remoteSha: zero }], 'origin/main'), [
     'origin/main..abc',
   ]);
+});
+
+test('pre-push self-heal keeps the whole first path of git status', (t) => {
+  const repo = mkdtempSync(path.join(tmpdir(), 'claw-self-heal-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  // A hook exports GIT_DIR and friends, which would point these commands at the real repo.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+  );
+  const run = (...args) => execFileSync('git', args, { cwd: repo, env, stdio: 'ignore' });
+  run('init', '--quiet');
+  writeFileSync(path.join(repo, 'AGENTS.md'), 'one\n');
+  run('add', '--', 'AGENTS.md');
+  run(
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@example.invalid',
+    '-c',
+    'commit.gpgsign=false',
+    '-c',
+    'core.hooksPath=no-hooks',
+    'commit',
+    '--quiet',
+    '-m',
+    'init',
+  );
+  assert.deepEqual(dirtyPaths({ cwd: repo, env }), []);
+  // An unstaged edit prints as " M AGENTS.md": the leading space is part of the status.
+  writeFileSync(path.join(repo, 'AGENTS.md'), 'two\n');
+  writeFileSync(path.join(repo, 'new file.md'), 'x\n');
+  assert.deepEqual(dirtyPaths({ cwd: repo, env }), ['AGENTS.md', 'new file.md']);
 });

@@ -2,6 +2,7 @@ import {
   PLATFORM_CONTENT_ACCEPT_JSON,
   PLATFORM_CONTENT_MAX_COMMENTS,
 } from '../constants/platform-content.constants';
+import { BLUESKY_VIDEO_HOST } from '../constants/platform-transcript.constants';
 import { PlatformContentBlockedReason } from '../enums/platform-content-blocked-reason.enum';
 import { PlatformContentKind } from '../enums/platform-content-kind.enum';
 import type {
@@ -13,6 +14,7 @@ import type {
 } from '../types/platform-content.types';
 import { blocked, isBlocked } from '../utilities/blocked.utility';
 import { toIsoDate } from '../utilities/text.utility';
+import { addTranscript } from '../utilities/transcript.utility';
 import { bareHost, pathSegments } from '../utilities/url.utility';
 import {
   BLUESKY_ACTOR,
@@ -23,6 +25,7 @@ import {
   SOCIAL_WARNING_NO_ALT,
 } from './social-adapter.constants';
 import type { SocialBlueskyEmbedParts } from './social-adapter.types';
+import { blueskyCaptionTracks } from './social-bluesky-captions.util';
 import { asArray, asNumber, asRecord, asString, fetchOrBlock, parseJson } from './social-json.util';
 import { socialRecord } from './social-record.util';
 import { count, withCounts } from './social-text.util';
@@ -34,6 +37,10 @@ function collectEmbed(embedValue: unknown): SocialBlueskyEmbedParts {
     return parts;
   }
   const media = asRecord(embed['media']) ?? embed;
+  const playlist = asString(media['playlist']);
+  if (playlist !== undefined) {
+    parts.playlist = playlist;
+  }
   for (const image of asArray(media['images'])) {
     const item = asRecord(image);
     const alt = asString(item?.['alt']);
@@ -151,7 +158,7 @@ async function readBluesky(
   }
   const text = textOf(post);
   const caption = embed.link === undefined ? text : `${text ?? ''}\n\nLink: ${embed.link}`.trim();
-  return socialRecord(match, {
+  const record = socialRecord(match, {
     caption: withCounts(caption, [
       count(asNumber(post['likeCount']), 'likes'),
       count(asNumber(post['repostCount']), 'reposts'),
@@ -164,13 +171,20 @@ async function readBluesky(
     comments,
     warnings,
   });
+  const { playlist } = embed;
+  return playlist === undefined
+    ? record
+    : addTranscript(ctx, record, () => blueskyCaptionTracks(ctx, playlist));
 }
 
-/** Bluesky: public AppView `getPostThread`, no key, no login; replies one level deep. */
+/**
+ * Bluesky: public AppView `getPostThread`, no key, no login; replies one level deep. A video post with captions
+ * also gives its transcript.
+ */
 export const BLUESKY_ADAPTER: PlatformContentAdapter = {
   id: 'social-bluesky',
-  hosts: [BLUESKY_API_HOST],
-  capabilities: { transcript: false, comments: true },
+  hosts: [BLUESKY_API_HOST, BLUESKY_VIDEO_HOST],
+  capabilities: { transcript: true, comments: true },
   match: matchBluesky,
   read: readBluesky,
 };

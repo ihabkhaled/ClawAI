@@ -746,6 +746,8 @@ export const it: TranslationDictionary = {
       upgradeCta: 'Vedi i piani',
     },
     stream: {
+      replayGap:
+        'Una parte della risposta in diretta è andata persa. La risposta completa apparirà quando sarà pronta.',
       reconnecting: 'Riconnessione al flusso di risposta…',
       connectionLost:
         'Connessione persa. La risposta potrebbe essere ancora in generazione: ricarica per verificare.',
@@ -1400,6 +1402,7 @@ export const it: TranslationDictionary = {
     notHelpful: 'Non utile',
     feedbackSaved: 'Feedback salvato',
     maskEdit: {
+      editRegion: 'Modifica un’area',
       action: 'Modifica con maschera',
       actionFor: 'Modifica con maschera: {name}',
       title: 'Modifica con maschera',
@@ -2121,7 +2124,6 @@ export const it: TranslationDictionary = {
     descriptionPlaceholder: 'Descrivi a cosa serve questo pacchetto',
     namePlaceholder: 'es., Contesto Progetto Alpha',
     scopeOptional: 'Ambito (opzionale)',
-    scopePlaceholder: 'es., globale, progetto, utente',
     typeText: 'Testo',
     typeFile: 'File',
     typeUrl: 'URL',

@@ -23,6 +23,7 @@ import {
   handleSearchAlerts,
 } from '../../explorer/search.routes';
 import type { AlertDetailReaderPort } from '../../explorer/alert-detail';
+import { routeRowLevelFlagging } from '../../admin-settings/http/row-level-flagging.routes';
 import { routeAiAlerts } from '../../ai-alerts/ai-alerts.routes';
 import { routeDashboard } from '../../dashboard/dashboard.routes';
 import { routeResponse } from '../../response/response.routes';
@@ -88,6 +89,7 @@ async function routeFeatureModules(
     (await routeIpIntel(request, url)) ??
     (await routeOperations(request, url)) ??
     (await routeResponse(request, url)) ??
+    (await routeRowLevelFlagging(request, url)) ??
     (await routeAiAlerts(request, url))
   );
 }

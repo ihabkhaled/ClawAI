@@ -26,6 +26,7 @@ export function ImageGenerationBubble({
     canCancel,
     isCancelling,
     handleCancel,
+    onEditRegion,
   } = useImageGenerationBubbleState({ generationId });
   const firstAsset = generation?.assets?.[0];
   const blobUrl = useAuthenticatedImage(
@@ -67,7 +68,7 @@ export function ImageGenerationBubble({
         />
       ) : null}
       {generation?.status === ImageGenerationStatus.COMPLETED && blobUrl ? (
-        <ImageCompletedState blobUrl={blobUrl} prompt={prompt} />
+        <ImageCompletedState blobUrl={blobUrl} prompt={prompt} onEditRegion={onEditRegion} />
       ) : null}
       {generation?.status === ImageGenerationStatus.COMPLETED && !blobUrl ? (
         <ImageLoadingState status={t('chat.loadingImage')} prompt={prompt} />

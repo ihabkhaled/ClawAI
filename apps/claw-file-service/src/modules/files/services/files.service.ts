@@ -187,9 +187,7 @@ export class FilesService {
     const contentBuffer = dto.content ? Buffer.from(dto.content, 'base64') : Buffer.alloc(0);
     this.validateDecodedFileSize(dto.sizeBytes, contentBuffer.length);
 
-    return toOwnerFileView(
-      await this.persistUploadedFile(userId, dto.filename, dto.mimeType, contentBuffer),
-    );
+    return toOwnerFileView(await this.persistUploadedFile(userId, dto, contentBuffer));
   }
 
   /**
@@ -276,15 +274,13 @@ export class FilesService {
   /** Shared tail of every upload path: resolve mime, scan, store, create the row, publish, extract. */
   private async persistUploadedFile(
     userId: string,
-    filename: string,
-    declaredMimeType: string,
+    dto: UploadFileDto,
     contentBuffer: Buffer,
   ): Promise<FileRow> {
-    return this.withinMemoryBudget(filename, contentBuffer.length, async () =>
-      this.saveUploadRecord(
-        await this.prepareUpload(userId, filename, declaredMimeType, contentBuffer),
-      ),
-    );
+    return this.withinMemoryBudget(dto.filename, contentBuffer.length, async () => {
+      const record = await this.prepareUpload(userId, dto.filename, dto.mimeType, contentBuffer);
+      return this.saveUploadRecord({ ...record, purpose: dto.purpose });
+    });
   }
 
   /** Resolve mime, scan, store the bytes on disk; returns the row to create, base64 copy included. */

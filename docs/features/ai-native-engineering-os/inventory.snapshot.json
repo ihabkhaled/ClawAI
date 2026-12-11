@@ -10924,7 +10924,7 @@
           "file": "skills/add-a-payment-gateway-flow.md"
         },
         {
-          "bytes": 3932,
+          "bytes": 4420,
           "file": "skills/add-a-platform-adapter.md"
         },
         {
@@ -11236,7 +11236,7 @@
           "file": "skills/run-coding-agent-release-rounds.md"
         },
         {
-          "bytes": 5088,
+          "bytes": 5539,
           "file": "skills/run-gates-once-and-land.md"
         },
         {
@@ -11346,7 +11346,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6448
+        "value": 6449
       },
       "localeCount": 13,
       "locales": [
@@ -11829,6 +11829,12 @@
         "location": "=",
         "port": 4001,
         "service": "auth-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "=",
+        "port": 4100,
+        "service": "security-watchdog",
         "source": "infra/nginx/locations.conf"
       },
       {
@@ -14261,7 +14267,7 @@
       },
       "claw-agent-service": {
         "runner": "vitest",
-        "testFiles": 86
+        "testFiles": 87
       },
       "claw-audit-service": {
         "runner": "vitest",
@@ -14269,11 +14275,11 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 306
+        "testFiles": 307
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 469
+        "testFiles": 470
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14293,7 +14299,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1350
+        "testFiles": 1357
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14301,7 +14307,7 @@
       },
       "claw-image-service": {
         "runner": "vitest",
-        "testFiles": 61
+        "testFiles": 62
       },
       "claw-live-service": {
         "runner": "vitest",
@@ -14309,7 +14315,7 @@
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
-        "testFiles": 29
+        "testFiles": 30
       },
       "claw-memory-service": {
         "runner": "vitest",
@@ -14317,7 +14323,7 @@
       },
       "claw-ollama-service": {
         "runner": "vitest",
-        "testFiles": 31
+        "testFiles": 32
       },
       "claw-payment-service": {
         "runner": "vitest",
@@ -14325,23 +14331,23 @@
       },
       "claw-plugin-service": {
         "runner": "vitest",
-        "testFiles": 106
+        "testFiles": 107
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 182
+        "testFiles": 184
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 150
+        "testFiles": 151
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 194
+        "testFiles": 200
       },
       "claw-server-logs-service": {
         "runner": "vitest",
-        "testFiles": 12
+        "testFiles": 13
       },
       "claw-thread-generation-service": {
         "runner": "vitest",
@@ -15260,14 +15266,14 @@
     "eventCount": 198,
     "frontendRouteCount": 218,
     "localeCount": 13,
-    "nginxRouteCount": 85,
+    "nginxRouteCount": 86,
     "permissionCount": 99,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4248,
+    "totalTestFiles": 4272,
     "workspaceCount": 30
   }
 }

@@ -65,6 +65,25 @@ export function severityForInjectionMatches(matchedNames: readonly string[]): Wa
  */
 export const SENSITIVE_IDENTIFIER_PATTERN = /password|secret|token|card|ssn|iban/i;
 
+const IDENTIFIER = /[A-Za-z_][A-Za-z0-9_]{0,62}/g;
+const MAX_IDENTIFIERS = 100;
+/** SQL words the pattern above would otherwise match (`DISCARD ALL` contains "card"). */
+const NOT_IDENTIFIERS: ReadonlySet<string> = new Set(['discard']);
+
+/**
+ * The names a statement mentions, read from its NORMALIZED text (every literal already replaced),
+ * so no row value can be among them. `pg_stat_activity` has no list of touched columns.
+ */
+export function identifiersIn(normalizedQuery: string): string[] {
+  const found = new Set<string>();
+  for (const [name] of normalizedQuery.matchAll(IDENTIFIER)) {
+    if (NOT_IDENTIFIERS.has(name.toLowerCase())) continue;
+    found.add(name);
+    if (found.size >= MAX_IDENTIFIERS) break;
+  }
+  return [...found];
+}
+
 /** Returns the identifiers (table/column names) that look sensitive. */
 export function matchSensitiveIdentifiers(identifiers: readonly string[]): string[] {
   return identifiers.filter((identifier) => SENSITIVE_IDENTIFIER_PATTERN.test(identifier));

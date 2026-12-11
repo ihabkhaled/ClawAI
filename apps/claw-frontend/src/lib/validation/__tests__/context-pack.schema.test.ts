@@ -17,7 +17,7 @@ describe('createContextPackSchema', () => {
     const result = createContextPackSchema.safeParse({
       ...validInput,
       description: 'A useful pack',
-      scope: 'project',
+      scope: 'PROJECT',
     });
     expect(result.success).toBe(true);
   });
@@ -51,15 +51,12 @@ describe('createContextPackSchema', () => {
     }
   });
 
-  it('rejects scope exceeding 255 characters', () => {
-    const result = createContextPackSchema.safeParse({
-      ...validInput,
-      scope: 's'.repeat(256),
-    });
-    expect(result.success).toBe(false);
-    if (!result.success) {
-      expect(result.error.issues[0]?.message).toBe('Scope must be at most 255 characters');
-    }
+  it.each(['USER', 'WORKSPACE', 'PROJECT', 'THREAD'])('accepts the API scope %s', (scope) => {
+    expect(createContextPackSchema.safeParse({ ...validInput, scope }).success).toBe(true);
+  });
+
+  it.each(['global', 'project', 'user', ''])('rejects the scope "%s" the API refuses', (scope) => {
+    expect(createContextPackSchema.safeParse({ ...validInput, scope }).success).toBe(false);
   });
 
   it('accepts missing description and scope', () => {

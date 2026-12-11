@@ -78,6 +78,26 @@ The same fixture also answers threads-service's public Board list
 best-practices 0.04 from 2026-10-14. **Rule: a public marketing page that reads
 a backend service must get a fixture route here in the same commit that adds the page.**
 
+## The Thread article (`/en/threads/lighthouse-fixture-thread`)
+
+A real Thread article is data, so the job audits one that the fixture serves (added 2026-12-11).
+
+- The server render reads `/api/v1/thread-publications/public/lighthouse-fixture-thread` through
+  `THREADS_SERVICE_URL`. If the fixture stops answering, the page is a 404 and the run fails.
+- The browser then asks for the article, its comments, reactions and change credits, and records a
+  view. `ARTICLE_ROUTES` in the fixture answers each one.
+- Those browser calls reach the fixture because the **build** step sets
+  `CLAW_DEV_API_PROXY_TARGET=http://127.0.0.1:4901`, the app's `/api/v1` rewrite. Next reads
+  rewrites at build time. A page that adds a new call needs a new fixture route, or
+  `errors-in-console` fails.
+- It is not a `CONTENT_REGISTRY` page, so `lighthouse-coverage.test.ts` names it explicitly, and the
+  pull-request sample keeps it as its own group.
+
+The first audit found a real defect: `generateMetadata` and the page fetched the Thread separately,
+so the title, description and canonical link were written into `<body>` and `meta-description`
+failed (SEO 0.91). `lib/threads/public-thread-page-data.ts` now shares one request per render
+(React `cache`). The same applies to any page whose metadata waits for a backend.
+
 ## Running locally
 
 To reproduce the job's pricing pages, start the fixture and pass the same two
@@ -86,8 +106,9 @@ variables to `next start`:
 ```bash
 PORT=4901 SERVICE_TOKEN=lighthouse-fixture node apps/claw-frontend/scripts/lighthouse-pricing-fixture.mjs &
 cd apps/claw-frontend
-AUTH_SERVICE_URL=http://127.0.0.1:4901 INTER_SERVICE_AUTH_TOKEN=lighthouse-fixture \
-  SITE_URL=https://claw.example npx next start -p 3100
+CLAW_DEV_API_PROXY_TARGET=http://127.0.0.1:4901 SITE_URL=https://claw.example npm run build
+AUTH_SERVICE_URL=http://127.0.0.1:4901 THREADS_SERVICE_URL=http://127.0.0.1:4901 \
+  INTER_SERVICE_AUTH_TOKEN=lighthouse-fixture SITE_URL=https://claw.example npx next start -p 3100
 ```
 
 The whole run:
@@ -149,7 +170,8 @@ PR never touched.
 Pull requests therefore audit `lighthouserc.pr.json`, a sample derived by
 `apps/claw-frontend/tools/lighthouse/build-pr-config.mjs`: group the full URL list by its first
 path segment after the locale (so every cluster and every standalone page is
-its own group), keep at most 2 URLs per group. This guarantees every cluster
+its own group; the Thread article is separate from the two `/threads` hubs),
+keep at most 2 URLs per group. This guarantees every cluster
 keeps _some_ coverage on every PR — a bug affecting all of `/learn` cannot slip
 through because only 2 of its 31 pages happen to be sampled — while capping the
 sample's growth as clusters grow.

@@ -18,7 +18,7 @@ export function MaskEditorCanvas({
   const cursor = editor.keyboardCursor;
 
   return (
-    <div className="bg-muted/40 flex justify-center overflow-hidden rounded-lg border p-1">
+    <div className="bg-muted/40 flex shrink-0 justify-center overflow-hidden rounded-lg border p-1">
       <div className="relative w-fit max-w-full" dir="ltr">
         <img
           src={imageUrl}

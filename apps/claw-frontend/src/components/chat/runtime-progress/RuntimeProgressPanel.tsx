@@ -13,6 +13,7 @@ import { RuntimeMetricsHud } from '@/components/chat/runtime-progress/RuntimeMet
 import { RuntimeRawEventsDrawer } from '@/components/chat/runtime-progress/RuntimeRawEventsDrawer';
 import { RuntimeStageTimeline } from '@/components/chat/runtime-progress/RuntimeStageTimeline';
 import { VisibleReasoningPanel } from '@/components/chat/runtime-progress/VisibleReasoningPanel';
+import { ReplayGapNotice } from '@/components/chat/stream/replay-gap-notice';
 import { StreamLiveAnswer } from '@/components/chat/stream/stream-live-answer';
 import { StreamProgressBar } from '@/components/chat/stream/stream-progress-bar';
 import { StreamStageBadge } from '@/components/chat/stream/stream-stage-badge';
@@ -60,7 +61,8 @@ export function RuntimeProgressPanel({
     (streamLive.content.length > 0 ||
       streamLive.reasoning.length > 0 ||
       streamLive.metrics !== undefined ||
-      streamLive.stage !== undefined);
+      streamLive.stage !== undefined ||
+      streamLive.isIncomplete === true);
 
   let statusLabel: string;
   if (judgeEvaluating === true) {
@@ -175,10 +177,14 @@ export function RuntimeProgressPanel({
                     reasoning={streamLive.reasoning}
                     visibility={streamLive.reasoningVisibility}
                   />
-                  <StreamLiveAnswer
-                    content={streamLive.content}
-                    isStreaming={streamLive.isStreaming}
-                  />
+                  {streamLive.isIncomplete === true ? (
+                    <ReplayGapNotice />
+                  ) : (
+                    <StreamLiveAnswer
+                      content={streamLive.content}
+                      isStreaming={streamLive.isStreaming}
+                    />
+                  )}
                   <RuntimeMetricsHud
                     metrics={streamLive.metrics ?? null}
                     usage={streamLive.usage ?? null}

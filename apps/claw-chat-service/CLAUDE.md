@@ -100,6 +100,13 @@ Moved out of the two largest files with no behaviour change. Paths are under `sr
   `recordChokepointUsage` stay in `ChatExecutionManager`. Never give these managers their own `recordUsage` call.
 - `ChatMessagesService.buildAssistantMetadata` still owns the order of the parts; a later spread wins.
 
+## One judgement of a model turn (2026-12-11)
+
+Answered, asks for a tool, empty, cut off, refused or stopped: only `classifyModelTurn`
+(`utilities/model-turn.utility.ts`) decides. A new consumer switches on its `ModelTurnKind` and never re-reads
+`content`, `toolCalls` or `finishReason`. A stopped turn runs no tool and starts no model call. Table and rules:
+[service guide](../../docs/04-backend/service-guide-chat.md#one-judgement-of-a-model-turn-2026-12-11).
+
 ## One meter for web and agent (2026-11-30)
 
 Full contract and the refusal tables:
@@ -2648,3 +2655,13 @@ A pasted link live-service does not read becomes text, never a download. One man
   `MediaLinkManager.prepare`, so all pick this up with no per-surface change. Coding agent stays excluded.
 - Specs: `media-link-platform-content.manager.spec.ts`, `platform-content-link.utility.spec.ts`,
   `platform-content.client.spec.ts`.
+
+## Stream replay gaps (ADR-287)
+
+- `ChatStreamBusService.replay` puts a `REPLAY_TRUNCATED` frame (`sequence` = last frame that is gone, `eventId`
+  `<threadId>:gap:<sequence>`, no label or text) in front of a replay that cannot be complete: a resume whose next
+  sequence has left the Redis list, or a fresh replay of a list at `CHAT_STREAM_REPLAY_LIMIT` with no
+  `REQUEST_ACCEPTED`. It is built at read time from Redis, so any replica reports it; it is never published.
+- `streamEvents(threadId, false, lastEventId)` replays when `lastEventId` carries a sequence: `replay=false` means a
+  fresh send, and a `Last-Event-ID` means that connection already dropped once.
+- Specs: `services/__tests__/chat-stream-bus.service.spec.ts`, `__tests__/chat-stream.service.spec.ts`.

@@ -14,6 +14,7 @@ import {
   matchYoutube,
 } from '../utilities/oembed-match.utility';
 import { createOembedAdapter } from './oembed-adapter.factory';
+import { DAILYMOTION_CAPTIONS, VIMEO_CAPTIONS } from './video-captions.util';
 
 const q = encodeURIComponent;
 
@@ -21,6 +22,7 @@ const q = encodeURIComponent;
  * Documented public oEmbed endpoints, fixed hosts only (probe 2026-12-06: YouTube, Vimeo, X, Pinterest,
  * SoundCloud, Flickr, Spotify give title + author + thumbnail; TikTok only html + thumbnail; Dailymotion
  * needs a real public video id). Tumblr's endpoint is documented but was not probed.
+ * Vimeo and Dailymotion also publish captions, which are read as the transcript (ADR-288).
  */
 export const VIDEO_OEMBED_ADAPTERS: readonly PlatformContentAdapter[] = [
   createOembedAdapter({
@@ -38,6 +40,7 @@ export const VIDEO_OEMBED_ADAPTERS: readonly PlatformContentAdapter[] = [
     host: 'vimeo.com',
     matchUrl: matchVimeo,
     endpoint: (url) => `https://vimeo.com/api/oembed.json?url=${q(url)}`,
+    captions: VIMEO_CAPTIONS,
   }),
   createOembedAdapter({
     id: 'oembed-dailymotion',
@@ -46,6 +49,7 @@ export const VIDEO_OEMBED_ADAPTERS: readonly PlatformContentAdapter[] = [
     host: 'www.dailymotion.com',
     matchUrl: matchDailymotion,
     endpoint: (url) => `https://www.dailymotion.com/services/oembed?url=${q(url)}&format=json`,
+    captions: DAILYMOTION_CAPTIONS,
   }),
   createOembedAdapter({
     id: 'oembed-tiktok',

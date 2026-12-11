@@ -1,3 +1,4 @@
+import { identifiersIn } from './patterns';
 import { normalizeQueryText } from './query-normalizer';
 import { PgConnection, type PgConnectionTarget, type PgRow } from './pg-wire';
 import type {
@@ -144,12 +145,14 @@ export class PostgresLiveDataSource implements PostgresMetadataDataSource {
         if (state.seenQueries.has(key)) {
           continue;
         }
+        const normalizedQuery = normalizeQueryText(row['query'] ?? '');
         events.push({
           timestamp: this.now(),
           database: `${target.host}/${row['datname'] ?? 'unknown'}`,
           queryId: key,
-          normalizedQuery: normalizeQueryText(row['query'] ?? ''),
+          normalizedQuery,
           durationMs: Number.parseInt(row['duration_ms'] ?? '0', 10),
+          columnsTouched: identifiersIn(normalizedQuery),
         });
       }
       state.seenQueries = current;

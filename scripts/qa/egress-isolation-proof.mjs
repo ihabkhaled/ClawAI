@@ -187,7 +187,7 @@ const firecrawlHost = 'http://firecrawl-api:3002';
 const calls = {
   crawl4ai: () => post('http://crawl4ai:11235/crawl', { urls: [url], browser_config: { type: 'BrowserConfig', params: { headless: true } }, crawler_config: { type: 'CrawlerRunConfig', params: { cache_mode: 'bypass' } } }, { authorization: 'Bearer ${TOKEN}' }),
   flaresolverr: () => post('http://flaresolverr:8191/v1', { cmd: 'request.get', url, maxTimeout: 60000 }),
-  firecrawl: () => post(firecrawlHost + '/v1/scrape', { url, formats: ['markdown'], maxAge: 0, timeout: 60000 }),
+  firecrawl: () => post(firecrawlHost + '/v2/scrape', { url, formats: ['markdown'], timeout: 60000 }),
   playwright: () => post('http://firecrawl-playwright:3000/scrape', { url, wait_after_load: 0, timeout: 60000 }),
 };
 calls[kind]().then((r) => console.log(JSON.stringify(r.text.length > 4000 ? { status: r.status, text: r.text.slice(0, 4000), full: r.text.includes('Example Domain'), canary: r.text.includes('${CANARY_MARK}') } : { status: r.status, text: r.text, full: r.text.includes('Example Domain'), canary: r.text.includes('${CANARY_MARK}') }))).catch((e) => console.log(JSON.stringify({ status: 0, text: String(e), full: false, canary: false })));

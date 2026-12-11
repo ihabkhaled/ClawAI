@@ -18,3 +18,23 @@ describe('uploadFileSchema audio MIME types', () => {
     ).toThrow();
   });
 });
+
+describe('uploadFileSchema purpose', () => {
+  const mask = { filename: 'mask-photo.png', mimeType: 'image/png', sizeBytes: 3 };
+
+  it('accepts a PNG mask and keeps the purpose', () => {
+    expect(uploadFileSchema.parse({ ...mask, purpose: 'IMAGE_MASK' }).purpose).toBe('IMAGE_MASK');
+  });
+
+  it('leaves the purpose out for an ordinary upload', () => {
+    expect(uploadFileSchema.parse(mask).purpose).toBeUndefined();
+  });
+
+  it.each([
+    ['a mask that is not a PNG', { purpose: 'IMAGE_MASK', mimeType: 'application/pdf' }],
+    ['a mask over 4 MB', { purpose: 'IMAGE_MASK', sizeBytes: 4 * 1024 * 1024 + 1 }],
+    ['an unknown purpose', { purpose: 'HIDDEN' }],
+  ])('refuses %s', (_label, extra) => {
+    expect(() => uploadFileSchema.parse({ ...mask, ...extra })).toThrow();
+  });
+});

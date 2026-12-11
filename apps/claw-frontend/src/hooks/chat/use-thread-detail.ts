@@ -60,6 +60,7 @@ export function useThreadDetail(threadId: string) {
     fallbackAttempts,
     streamCompletedAt,
     searchContinuationAt,
+    replayGapAt,
     streamError,
     streamErrorCode,
     judgeEvaluating,
@@ -206,6 +207,13 @@ export function useThreadDetail(threadId: string) {
       invalidateThreadMessages(queryClient, threadId);
     }
   }, [searchContinuationAt, queryClient, threadId]);
+
+  // The live text has a hole (ADR-287): reload now, so an answer that already finished shows whole.
+  useEffect(() => {
+    if (replayGapAt !== null) {
+      invalidateThreadMessages(queryClient, threadId);
+    }
+  }, [replayGapAt, queryClient, threadId]);
 
   /**
    * Recovery: a transcript ending in a USER message means a run was started and

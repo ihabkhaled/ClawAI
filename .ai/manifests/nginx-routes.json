@@ -429,6 +429,12 @@
     },
     {
       "location": "=",
+      "port": 4100,
+      "service": "security-watchdog",
+      "source": "infra/nginx/locations.conf"
+    },
+    {
+      "location": "=",
       "port": 4022,
       "service": "live-service",
       "source": "infra/nginx/locations.conf"

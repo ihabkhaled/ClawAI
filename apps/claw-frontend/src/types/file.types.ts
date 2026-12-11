@@ -1,6 +1,7 @@
 import type { VideoProcessingFailureReason } from '@claw/shared-types';
 
 import type { FileIngestionStatus } from '@/enums';
+import type { FilePurpose } from '@/enums/file-purpose.enum';
 
 import type { ArchiveExtractionSummary } from './archive.types';
 import type { ConfirmDialogProps } from './component.types';
@@ -70,6 +71,8 @@ export type UploadFileRequest = {
   sizeBytes: number;
   storagePath: string;
   content?: string;
+  /** `ImageMask` keeps the file out of the library; it is scanned like any upload. */
+  purpose?: FilePurpose;
 };
 
 /** Response shape shared by every chunked-upload endpoint (init/chunk/status). */

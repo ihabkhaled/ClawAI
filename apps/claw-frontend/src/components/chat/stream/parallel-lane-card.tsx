@@ -2,6 +2,7 @@ import { CircleDot, Loader2 } from 'lucide-react';
 
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
 import { NarrationLog } from '@/components/chat/narration-log';
+import { ReplayGapNotice } from '@/components/chat/stream/replay-gap-notice';
 import { StreamLiveAnswer } from '@/components/chat/stream/stream-live-answer';
 import { StreamMetricsHud } from '@/components/chat/stream/stream-metrics-hud';
 import { StreamProgressBar } from '@/components/chat/stream/stream-progress-bar';
@@ -20,6 +21,17 @@ export function ParallelLaneCard({
   attachmentDelivery,
 }: ParallelLaneCardProps): React.ReactElement {
   const { t } = useTranslation();
+
+  let answer: React.ReactElement;
+  if (lane?.isIncomplete === true) {
+    answer = <ReplayGapNotice />;
+  } else if (lane !== undefined && lane.content.length > 0) {
+    answer = <StreamLiveAnswer content={lane.content} isStreaming={lane.isStreaming} />;
+  } else {
+    answer = (
+      <div className="text-muted-foreground text-xs">{t('chat.stream.stage.connecting')}</div>
+    );
+  }
 
   return (
     <Card className="flex flex-col gap-2.5 p-4">
@@ -53,11 +65,7 @@ export function ParallelLaneCard({
       {lane?.narration !== undefined && lane.narration.length > 0 ? (
         <NarrationLog entries={lane.narration} isLive={lane.isStreaming} t={t} />
       ) : null}
-      {lane !== undefined && lane.content.length > 0 ? (
-        <StreamLiveAnswer content={lane.content} isStreaming={lane.isStreaming} />
-      ) : (
-        <div className="text-muted-foreground text-xs">{t('chat.stream.stage.connecting')}</div>
-      )}
+      {answer}
       {lane?.metrics !== undefined ? (
         <StreamMetricsHud metrics={lane.metrics} usage={lane.usage} />
       ) : null}

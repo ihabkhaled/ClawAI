@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ContextSaveCard } from '@/components/chat/context-save-card';
@@ -85,6 +86,71 @@ describe('ContextSaveCard (ADR-134)', () => {
 
     expect(choosePack).toHaveBeenCalledWith('p1');
     expect(chooseNewPack).toHaveBeenCalledTimes(1);
+  });
+
+  const manyPacks = (count: number): ContextSaveRecord => ({
+    status: ContextSaveStatus.NEEDS_PACK_CHOICE,
+    pending: {
+      suggestedName: 'Paris plan',
+      options: Array.from({ length: count }, (_, index) => ({
+        id: `p${String(index + 1)}`,
+        name: `Pack ${String(index + 1)}`,
+      })),
+    },
+  });
+
+  it('keeps a button per pack while there are only a few', () => {
+    render_(manyPacks(3));
+
+    expect(screen.getByRole('button', { name: 'Pack 3' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'chat.contextSave.proposal.packPick' })).toBeNull();
+  });
+
+  it('puts many packs in one menu and saves to the picked one', async () => {
+    const user = userEvent.setup();
+    render_(manyPacks(20));
+
+    expect(screen.queryByRole('button', { name: 'Pack 1' })).toBeNull();
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+    await user.click(screen.getByRole('button', { name: 'chat.contextSave.proposal.packPick' }));
+    expect(screen.getAllByRole('menuitem')).toHaveLength(20);
+    await user.click(screen.getByRole('menuitem', { name: 'Pack 17' }));
+
+    expect(choosePack).toHaveBeenCalledTimes(1);
+    expect(choosePack).toHaveBeenCalledWith('p17');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  // A fixed height ran off the top of a short screen (844x390), hiding the first packs.
+  it('never makes the menu taller than the room beside its button', async () => {
+    const user = userEvent.setup();
+    render_(manyPacks(20));
+
+    await user.click(screen.getByRole('button', { name: 'chat.contextSave.proposal.packPick' }));
+
+    expect(screen.getByRole('menu')).toHaveClass(
+      'max-h-[min(20rem,var(--radix-dropdown-menu-content-available-height))]',
+    );
+  });
+
+  it('switches to the menu at four packs and works from the keyboard', async () => {
+    const user = userEvent.setup();
+    render_(manyPacks(4));
+
+    screen.getByRole('button', { name: 'chat.contextSave.proposal.packPick' }).focus();
+    await user.keyboard('{Enter}');
+    await user.keyboard('{ArrowDown}{Enter}');
+
+    expect(choosePack).toHaveBeenCalledWith('p2');
+  });
+
+  it('still offers a new pack beside the menu', () => {
+    render_(manyPacks(20));
+
+    fireEvent.click(screen.getByRole('button', { name: 'chat.contextSave.newPack:Paris plan' }));
+
+    expect(chooseNewPack).toHaveBeenCalledTimes(1);
+    expect(choosePack).not.toHaveBeenCalled();
   });
 
   it('says why a save failed instead of claiming success', () => {

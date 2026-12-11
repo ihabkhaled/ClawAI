@@ -72,13 +72,6 @@ export const LONG_OUTPUT_MAX_ROUNDS = 20;
 export const LONG_OUTPUT_CONTINUE_NOTE =
   'Your previous reply was cut off by the length limit. It is shown as your last message. Continue EXACTLY where it stopped, mid-sentence if needed, in the same language and format. Do not repeat anything already written, do not summarise it and do not add an introduction.';
 
-/** finishReason values that mean "the output limit cut the answer". */
-export const LONG_OUTPUT_LENGTH_FINISH_REASONS: ReadonlySet<string> = new Set([
-  'length',
-  'max_tokens',
-  'MAX_TOKENS',
-]);
-
 /**
  * Asked once per oversized request: is the request applied to EVERY part (translate, rewrite, convert, copy every
  * line), so each part's result is part of the answer, or answered from notes of the whole? Any language (rule 67).

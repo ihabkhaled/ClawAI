@@ -705,6 +705,7 @@ export const th: TranslationDictionary = {
       upgradeCta: 'ดูแพ็กเกจ',
     },
     stream: {
+      replayGap: 'คำตอบแบบสดบางส่วนขาดหายไป คำตอบฉบับเต็มจะแสดงเมื่อพร้อม',
       reconnecting: 'กำลังเชื่อมต่อสตรีมคำตอบอีกครั้ง…',
       connectionLost: 'การเชื่อมต่อขาดหาย คำตอบของคุณอาจยังกำลังสร้างอยู่ — โหลดใหม่เพื่อตรวจสอบ',
       progress: 'ความคืบหน้า',
@@ -1274,6 +1275,7 @@ export const th: TranslationDictionary = {
     notHelpful: 'ไม่มีประโยชน์',
     feedbackSaved: 'บันทึกความคิดเห็นแล้ว',
     maskEdit: {
+      editRegion: 'แก้ไขเฉพาะบางส่วน',
       action: 'แก้ไขด้วยมาสก์',
       actionFor: 'แก้ไขด้วยมาสก์: {name}',
       title: 'แก้ไขด้วยมาสก์',
@@ -1974,7 +1976,6 @@ export const th: TranslationDictionary = {
     descriptionPlaceholder: 'อธิบายว่าชุดนี้มีไว้เพื่ออะไร',
     namePlaceholder: 'เช่น บริบทของโครงการอัลฟ่า',
     scopeOptional: 'ขอบเขต (ไม่บังคับ)',
-    scopePlaceholder: 'เช่น ทั่วโลก โครงการ ผู้ใช้',
     typeText: 'ข้อความ',
     typeFile: 'ไฟล์',
     typeUrl: 'URL',

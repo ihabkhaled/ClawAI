@@ -86,7 +86,11 @@ says no.
   (ADR-121 addendum 5). They take the same per-site speed limit (2026-12-10); a full site answers `BLOCKED` /
   `rate-limited`. **No per-adapter kill switch**: only the one DB switch.
 - The live read gets 60% of the deadline, so a platform that hangs still leaves time for the archived copy (2026-12-10).
-- YouTube transcripts and captions still come from live-service (`capabilities.transcript` is false here until a
-  caller merges them).
+- Transcripts: Vimeo, Dailymotion, Rutube, Bluesky, Wikimedia Commons, Internet Archive and Substack read the captions
+  the platform publishes ([ADR-288](adr-288-platform-adapters-read-the-captions-a-platform-publishes.md), 2026-12-11).
+  YouTube transcripts and captions still come from live-service (`capabilities.transcript` is false for it here).
 - Warnings and block messages are fixed text; page text never reaches a warning or log.
+- The web work log says both (2026-12-11): why a page could not be read (`blockedReason`) and that a read came from an
+  archived copy or a search snippet (`provenance`), in 13 languages. A new value needs a web sentence too
+  ([SSE and realtime](../05-frontend/sse-and-realtime.md), item 12).
 - Deploy research-service before chat-service. An older research-service has no route, which chat treats as unavailable.

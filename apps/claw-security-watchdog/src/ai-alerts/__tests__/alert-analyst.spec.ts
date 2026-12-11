@@ -89,6 +89,26 @@ describe('AlertAnalyst', () => {
     expect([first.ok, second.ok].sort()).toEqual([false, true]);
   });
 
+  it('by itself never pays for one alert twice, while an admin can ask again', async () => {
+    const shared = analyst();
+    await shared.analyse(ALERT_ID, null);
+    await shared.analyse(ALERT_ID, null);
+    expect(calls).toHaveLength(1);
+    await shared.analyse(ALERT_ID, 'admin-1');
+    expect(calls).toHaveLength(2);
+  });
+
+  it('goes on to the next alert when one is already being analysed', async () => {
+    alerts.ids = ['a', 'b'];
+    const shared = analyst();
+    const [, count] = await Promise.all([
+      shared.analyse('a', 'admin-1'),
+      shared.analyseNewAlerts(),
+    ]);
+    expect(count).toBe(1);
+    expect(analyses.saved.has('b')).toBe(true);
+  });
+
   it('records a failed call without charging for it', async () => {
     answer = async () => {
       throw new ModelCallError('connector-unavailable');

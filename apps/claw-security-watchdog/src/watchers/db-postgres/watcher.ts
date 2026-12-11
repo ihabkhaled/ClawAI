@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { emitWatchdogEvent } from '../../shared/event-bus';
 import { reportWatcherActive, reportWatcherIdle } from '../../self-protection/watcher-reporter';
+import { setBounded } from '../bounded-map';
 import { NullPostgresMetadataDataSource } from './data-source';
 import {
   DEFAULT_AUTH_FAILURE_THRESHOLDS,
@@ -43,8 +44,8 @@ export interface DbPostgresWatcherOptions {
   connectionSpikeThresholds?: ConnectionSpikeThresholds;
   authFailureThresholds?: AuthFailureThresholds;
   postureThresholds?: PosturePostgresThresholds;
-  /** Override for tests; defaults to reading the admin flag in `./config`. */
-  isRowLevelFlaggingEnabled?: () => boolean;
+  /** The switch, asked on every pass; `index.ts` passes the admin's saved one. */
+  isRowLevelFlaggingEnabled?: () => boolean | Promise<boolean>;
   /** Override for tests. */
   now?: () => Date;
   /** Override for tests. */
@@ -53,6 +54,10 @@ export interface DbPostgresWatcherOptions {
 
 /** One connection-spike event per database per this window. */
 const SPIKE_REPEAT_MS = 6 * 60 * 60 * 1000;
+
+/** An application reads its password column all day: one event per database and name set per this. */
+const SENSITIVE_REPEAT_MS = 60 * 60 * 1000;
+const MAX_SENSITIVE_KEYS = 500;
 
 type EmitArgs = Pick<
   Parameters<typeof emitWatchdogEvent>[0],
@@ -76,6 +81,7 @@ export class DbPostgresWatcher {
   private readonly authFailureHistoryByKey = new Map<string, Date[]>();
   private readonly lastAuthAlertAtByKey = new Map<string, number>();
   private readonly lastSpikeAlertAtByDatabase = new Map<string, number>();
+  private readonly lastSensitiveAlertAtByKey = new Map<string, number>();
   private readonly postureMemoryByTarget = new Map<string, PostureMemory>();
 
   constructor(private readonly options: DbPostgresWatcherOptions) {}
@@ -237,9 +243,9 @@ export class DbPostgresWatcher {
   }
 
   private async checkQueryEvents(): Promise<void> {
-    const rowLevelFlaggingEnabled = this.options.isRowLevelFlaggingEnabled
+    const rowLevelFlaggingEnabled = await (this.options.isRowLevelFlaggingEnabled
       ? this.options.isRowLevelFlaggingEnabled()
-      : isRowLevelFlaggingEnabled();
+      : isRowLevelFlaggingEnabled());
     const events = await this.options.dataSource.pollQueryEvents();
 
     for (const event of events) {
@@ -280,6 +286,13 @@ export class DbPostgresWatcher {
     if (sensitiveMatches.length === 0) {
       return;
     }
+    const key = `${event.database}:${[...sensitiveMatches].sort().join(',')}`;
+    const nowMs = this.now().getTime();
+    const lastAlertAt = this.lastSensitiveAlertAtByKey.get(key);
+    if (lastAlertAt !== undefined && nowMs - lastAlertAt < SENSITIVE_REPEAT_MS) {
+      return;
+    }
+    setBounded(this.lastSensitiveAlertAtByKey, key, nowMs, MAX_SENSITIVE_KEYS);
     this.emit({
       severity: 'suspicious',
       source: `db-postgres:${event.database}`,

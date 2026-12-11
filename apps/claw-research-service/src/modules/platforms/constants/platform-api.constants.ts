@@ -73,6 +73,14 @@ export const PLATFORM_API_FIXED_HOSTS: ReadonlySet<string> = new Set([
   'www.threads.com',
   'www.threads.net',
   'www.twitch.tv',
+  // Published caption files (ADR-288).
+  'captions.vimeo.com',
+  'pic.rtbcdn.ru',
+  'player.vimeo.com',
+  'static1.dmcdn.net',
+  'static2.dmcdn.net',
+  'substackcdn.com',
+  'video.bsky.app',
 ]);
 
 /**

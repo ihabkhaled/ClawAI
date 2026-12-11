@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { API_BASE_URL } from '@/constants';
 import { StreamEventType, VisibleProgressStageStatus } from '@/enums';
+import { useTranslation } from '@/lib/i18n';
 import type {
   OrchestrationStage,
   SseConnection,
@@ -11,6 +12,7 @@ import type {
 import type { NarrationEntry } from '@/types/narration.types';
 import { connectSse, logger, mapVisibleStatusToOrchestrationStatus } from '@/utilities';
 import { appendNarrationEntry } from '@/utilities/narration.utility';
+import { appendReplayGapStage, createReplayGapDetector } from '@/utilities/replay-gap.utility';
 
 // Generic SSE -> OrchestrationStage[] projector shared by every
 // orchestration lab page that adopts <OrchestrationPageShell>.
@@ -37,6 +39,10 @@ export function useOrchestrationStages(
   threadId: string | null,
   isActive: boolean,
 ): UseOrchestrationStagesResult {
+  const { t } = useTranslation();
+  // Read through a ref so a new translator identity does not reopen the stream.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [stages, setStages] = useState<OrchestrationStage[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [narration, setNarration] = useState<NarrationEntry[]>([]);
@@ -85,10 +91,15 @@ export function useOrchestrationStages(
       details: { threadId },
     });
 
+    const isReplayGap = createReplayGapDetector();
     const connection = connectSse(url, {
       onMessage: (data: string) => {
         try {
           const parsed = JSON.parse(data) as StreamEvent;
+          if (isReplayGap(parsed)) {
+            setStages((prev) => appendReplayGapStage(prev, tRef.current('chat.stream.replayGap')));
+            return;
+          }
           if (parsed.type === StreamEventType.NARRATION) {
             // The work log rides the same stream: big files read in parts, long answers continued.
             setNarration((prev) => appendNarrationEntry(prev, parsed.narration));

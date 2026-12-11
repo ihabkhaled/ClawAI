@@ -609,6 +609,12 @@ export class ChatStreamService implements OnModuleInit {
    * a RESUME. When it is absent (a fresh open) or unrecognisable (an id from
    * before this existed, or a thread whose buffer already rolled past it), the
    * full buffer is replayed, which is the historical, always-correct fallback.
+   * A replay that can no longer be complete starts with REPLAY_TRUNCATED.
+   *
+   * `replayRecent = false` means "this is a fresh send, nothing was missed".
+   * That stops being true when the same connection drops, so a readable resume
+   * id wins over it: only a reconnect ever sends one, and it returns nothing the
+   * reader has already seen.
    */
   streamEvents(
     threadId: string,
@@ -616,7 +622,7 @@ export class ChatStreamService implements OnModuleInit {
     resumeAfterEventId?: string,
   ): Observable<StreamEvent> {
     const liveEvents = this.eventBus.pipe(filter((event) => event.threadId === threadId));
-    if (!replayRecent) {
+    if (!replayRecent && parseEventSequence(resumeAfterEventId) === undefined) {
       return liveEvents;
     }
 

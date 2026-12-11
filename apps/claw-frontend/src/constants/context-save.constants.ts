@@ -17,6 +17,9 @@ export const DEFAULT_CONTEXT_SAVE_MODE: ContextSaveMode = CONTEXT_SAVE_MODE_ASK;
 /** Fired in this tab when the mode changes, so every subscriber re-reads it. */
 export const CONTEXT_SAVE_MODE_CHANGE_EVENT = 'claw:context-save-mode-change';
 
+/** Up to this many packs the "which pack?" card shows a button each; more go in a menu. */
+export const CONTEXT_SAVE_PACK_BUTTONS_MAX = 3;
+
 /** The pack select's value for "create a new pack". */
 export const CONTEXT_SAVE_NEW_PACK_CHOICE = '__new__';
 

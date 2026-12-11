@@ -216,6 +216,38 @@ describe('connectSse Last-Event-ID resume', () => {
     expect(secondCallHeaders['Last-Event-ID']).toBe('thread-1:7');
   });
 
+  it("does not resume from a heartbeat's id, which is only the server's own counter", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        streamResponse(
+          `id: thread-1:7\ndata: {"type":"X"}\n\nid: 3\ndata: {"type":"HEARTBEAT"}\n\n`,
+        ),
+      )
+      .mockResolvedValue({
+        ok: true,
+        status: 200,
+        body: {
+          getReader: () => ({
+            read: () => new Promise<never>(() => {}),
+            cancel: () => Promise.resolve(),
+          }),
+        },
+      } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    const connection = connectSse('https://claw.local/stream', {
+      onMessage: vi.fn(),
+      onError: vi.fn(),
+      shouldReconnectAfterClose: () => true,
+    });
+    await vi.advanceTimersByTimeAsync(SSE_STALL_TIMEOUT_MS + 5_000);
+    connection.close();
+
+    const secondCallHeaders = fetchMock.mock.calls[1]?.[1]?.headers as Record<string, string>;
+    expect(secondCallHeaders['Last-Event-ID']).toBe('thread-1:7');
+  });
+
   it('ignores lines that are not id: or data:, such as comments and event:', async () => {
     const fetchMock = vi
       .fn()

@@ -241,6 +241,16 @@ export const HOST_AUTH_DETECTORS: Readonly<Record<string, DetectorCatalogEntry>>
     check: 'Check that the file exists and who may read it.',
     escalate: 'When it does not come back, or the file was deleted or locked by someone unknown.',
   },
+  'watchdog-admin-forged-token': {
+    watcher: 'network',
+    title: 'Forged sign-in tokens against the watchdog',
+    meaning:
+      'One address sent several tokens to the watchdog admin API that were not signed by this platform. The watchdog refuses it for an hour (by default); a real admin sign-in is never refused.',
+    falsePositives:
+      'A browser still holding a token from before the signing secret was changed. It stops after signing in again.',
+    check: 'Look at the address and what else it did in the web log.',
+    escalate: 'When the address also probes other pages, or it keeps returning after the ban ends.',
+  },
   'watchers-silenced': {
     watcher: 'network',
     title: 'Part of the watchdog stopped reporting',

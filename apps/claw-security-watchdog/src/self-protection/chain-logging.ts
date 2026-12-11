@@ -1,30 +1,55 @@
 /**
- * Typed convenience wrappers around {@link HashChainStore} for the two kinds
- * of record this service must chain: every `WatchdogEvent` (from
- * `shared/event-bus.ts`) and every `watchdog_actions` entry (from
- * `auto-action/`). Keeping the typed `payload` shaping here means callers
- * elsewhere never have to know the chain's on-disk `Record<string, unknown>`
- * representation.
+ * What goes into the hash chain: every stored `WatchdogEvent` (recorded batch by batch through
+ * the event bus, so no watcher has to remember to do it) and, for whoever wires auto-action's
+ * repository, every `watchdog_actions` entry.
  *
- * `shared/event-bus.ts` is push-only (`emitWatchdogEvent` persists to Mongo
- * directly; there is no subscribe/listener hook to tap into), so this module
- * cannot auto-wire itself to every event the way a pub/sub bus would allow.
- * {@link emitAndChainWatchdogEvent} is the drop-in replacement for a direct
- * `emitWatchdogEvent` call wherever a watcher also wants its events chained.
+ * An event is chained as its identifiers plus a SHA-256 of its content, never the content itself:
+ * the chain stays small, holds nothing sensitive, and every value in it survives a Mongo round
+ * trip unchanged (attacker text with broken characters, or an `undefined`, would otherwise hash
+ * differently when read back and look like tampering).
  */
 
-import { emitWatchdogEvent } from '../shared/event-bus';
-import { logger } from '../shared/logger';
+import { createHash } from 'node:crypto';
+
 import type { AutoActionsRepository } from '../auto-action/watchdog-actions-repository';
-import type { HashChainStore } from './hash-chain';
+import { onWatchdogEventsPersisted } from '../shared/event-bus';
+import type { ChainWriter } from './chain-writer';
+import { stableStringify, type HashChainStore } from './hash-chain';
 import type { AutoActionAuditRecord, HashChainEntry, WatchdogEvent } from './types';
 
-/** Appends one `WatchdogEvent` to the chain. */
-export async function appendWatchdogEventEntry(
-  store: HashChainStore,
-  event: WatchdogEvent,
-): Promise<HashChainEntry> {
-  return store.appendEntry('watchdog-event', eventToPayload(event), new Date(event.detectedAt));
+const MAX_FIELD_LENGTH = 128;
+
+function plainText(value: unknown): string {
+  return Buffer.from(String(value).slice(0, MAX_FIELD_LENGTH), 'utf8').toString('utf8');
+}
+
+function digestOf(event: WatchdogEvent): string {
+  try {
+    const { id, domain, severity, source, detectedAt, summary, rawEvidence } = event;
+    return createHash('sha256')
+      .update(stableStringify({ id, domain, severity, source, detectedAt, summary, rawEvidence }))
+      .digest('hex');
+  } catch {
+    // Content that cannot be written as JSON must not keep the event out of the chain.
+    return 'unavailable';
+  }
+}
+
+export function toChainPayload(event: WatchdogEvent): Record<string, unknown> {
+  return {
+    eventId: plainText(event.id),
+    domain: plainText(event.domain),
+    severity: plainText(event.severity),
+    detectedAt: plainText(event.detectedAt),
+    digest: digestOf(event),
+  };
+}
+
+/** Chains every event from now on, right after it is stored. Returns a stop function. */
+export function recordStoredEventsInChain(writer: ChainWriter): () => void {
+  return onWatchdogEventsPersisted((events) =>
+    writer.append('watchdog-event', events.map(toChainPayload)),
+  );
 }
 
 /** Appends one `watchdog_actions` audit record (`auto-action/watchdog-actions-repository.ts`) to the chain. */
@@ -33,24 +58,6 @@ export async function appendWatchdogActionEntry(
   action: AutoActionAuditRecord,
 ): Promise<HashChainEntry> {
   return store.appendEntry('watchdog-action', actionToPayload(action), action.decidedAt);
-}
-
-/**
- * Emits `event` on the shared event bus (unchanged behavior for every
- * existing caller of `emitWatchdogEvent`) *and* appends it to the
- * tamper-evident chain. Never throws and never blocks the caller on the
- * chain write — same "a watcher's hot path must never stall on I/O"
- * contract `emitWatchdogEvent` itself documents — a failed chain append is
- * logged, not propagated.
- */
-export function emitAndChainWatchdogEvent(store: HashChainStore, event: WatchdogEvent): void {
-  emitWatchdogEvent(event);
-  void appendWatchdogEventEntry(store, event).catch((error: unknown) => {
-    logger.error(
-      { error: describeError(error), eventId: event.id, domain: event.domain },
-      'failed to append watchdog event to the tamper-evident log chain',
-    );
-  });
 }
 
 /**
@@ -72,22 +79,6 @@ export class ChainedAutoActionsRepository implements AutoActionsRepository {
     await this.inner.insert(record);
     await appendWatchdogActionEntry(this.chainStore, record);
   }
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function eventToPayload(event: WatchdogEvent): Record<string, unknown> {
-  return {
-    id: event.id,
-    domain: event.domain,
-    severity: event.severity,
-    source: event.source,
-    detectedAt: event.detectedAt,
-    summary: event.summary,
-    rawEvidence: event.rawEvidence,
-  };
 }
 
 /**

@@ -59,3 +59,21 @@ export function verifyAdminAccessToken(token: string, secret: string): UserAcces
   }
   return decoded;
 }
+
+/**
+ * The subject of a token that really was signed with our secret, whatever else is wrong with it
+ * (expired, another audience), or null for a forged or unreadable one. NOT an authentication: it
+ * only tells a signed-in browser with a stale token from somebody guessing, so the first is never
+ * counted as an attack. Every route still runs `verifyAdminAccessToken`.
+ */
+export function readSignedSubject(token: string, secret: string): string | null {
+  try {
+    const decoded = jwt.verify(token, secret, {
+      algorithms: [JWT_ALGORITHM],
+      ignoreExpiration: true,
+    });
+    return typeof decoded === 'object' && isNonEmptyString(decoded.sub) ? decoded.sub : null;
+  } catch {
+    return null;
+  }
+}

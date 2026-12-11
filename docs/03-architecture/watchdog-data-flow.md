@@ -142,16 +142,23 @@ The watchdog bans nothing. fail2ban on the host bans. The fail2ban watcher reads
 
 `src/ai-analysis` and `src/auto-action` exist in the code, but `src/main.ts` does not start them. No AI verdict is produced today, and no automatic action runs. The alerting module still watches `watchdog_findings` for verdicts, so wiring the pipeline later needs no change there.
 
-## Hash chain: what exists and what does not
+## Hash chain
 
-`watchdog_log_chain` is meant to be a tamper-evident chain: each entry hashes its content plus the previous entry's hash, so editing or deleting an old entry breaks every later hash.
+`watchdog_log_chain` is a tamper-evident chain of the stored events ([ADR-285](../13-adr/adr-285-watchdog-guards-itself-and-publishes-only-ok-or-not-ok.md)).
 
-- **Built:** the hashing, the verification, and the check. `GET /health/heartbeat` verifies the chain and raises `log-chain-broken` if it fails.
-- **Not wired:** no running code appends to the chain. The helpers (`emitAndChainWatchdogEvent`, `ChainedAutoActionsRepository`) have no caller. The chain is empty, and an empty chain verifies as valid.
+1. After the event queue stores a batch in `watchdog_events`, one chain entry per event is appended: id, domain, severity,
+   time and a SHA-256 of the event. Each entry hashes its content and the previous entry's hash.
+2. `watchdog_log_chain_marks` remembers where the chain starts and how far it got, so cutting entries off the end, or
+   emptying the collection, is noticed.
+3. Once a minute the service checks the next slice (at most 5000 entries) and that every expected watcher still reports.
+   A failure raises `log-chain-broken` or `watchers-silenced`. Above about 200,000 entries the oldest are pruned, never
+   while the chain fails to verify.
 
-So today the chain proves nothing about stored events. Do not rely on it as evidence.
+What it does not prove: someone who can write to this database and rewrites both the chain and the marks is not detected.
+fail2ban action rows in `watchdog_actions` are not chained (the event each ban raises is).
 
-The heartbeat check also runs only when something calls `/health/heartbeat`. It raises `watchers-silenced` for a watcher that stopped reporting.
+The same verdict is served at `GET /health/heartbeat` (every detail, internal) and as ok or not ok at
+`/api/v1/watchdog-check` (public, [runbook section 5](../11-runbooks/runbook-security-watchdog-setup.md#5-the-outside-check-on-the-watchdog-itself)).
 
 ## Retention
 

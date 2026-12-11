@@ -151,6 +151,7 @@ describe('blog adapters: match', () => {
         'itunes.apple.com',
         'medium.com',
         'public-api.wordpress.com',
+        'substackcdn.com',
         'www.bbc.com',
       ].sort(),
     );

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 
+import { useGeneratedImageRegionEdit } from '@/hooks/chat/use-generated-image-region-edit';
 import { useImageGenerationListener } from '@/hooks/chat/use-image-generation-listener';
 import { useTranslation } from '@/lib/i18n';
 import { imageGenerationRepository } from '@/repositories/image-generation/image-generation.repository';
@@ -33,6 +34,7 @@ export const useImageGenerationBubbleState = ({
   const cancelInFlight = useRef(false);
   const generation = useImageGenerationListener(activeGenId, restartToken);
   const displayedId = generation?.id ?? activeGenId;
+  const onEditRegion = useGeneratedImageRegionEdit(generation);
 
   const progress = generation?.runtimeProgress ?? null;
   const stageText = progress
@@ -138,5 +140,6 @@ export const useImageGenerationBubbleState = ({
     canCancel: generation !== null && isInProgressImageStatus(generation.status),
     isCancelling,
     handleCancel,
+    onEditRegion,
   };
 };

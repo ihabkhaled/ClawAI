@@ -1639,13 +1639,14 @@ services:
 
   # Firecrawl self-host: API + its Playwright service + its own Redis,
   # RabbitMQ and Postgres. Together 8-12 GB of RAM — the heaviest profile.
-  # Images pinned by digest (Firecrawl publishes no semver tags).
+  # Images pinned by digest. A new pin must ship a Node at or above the security floor (ADR-196,
+  # runbook-node-runtime-floor section 4); the API digest below is upstream's 2.11.946.
   firecrawl-api:
     labels:
       claw.service: firecrawl-api
     logging: *claw-logging
     profiles: ['firecrawl']
-    image: ghcr.io/firecrawl/firecrawl:latest@sha256:9679231e2e5b1433a1dec02d60eed2c573bff9d2478655561687b696b1e1857d
+    image: ghcr.io/firecrawl/firecrawl:latest@sha256:457981e20c205ac65c8b2765b43762a4f33b2f033d5f8393584a5be1df9e0023
     container_name: claw-firecrawl-api
     restart: unless-stopped
     command: ['node', 'dist/src/harness.js', '--start-docker']
@@ -1712,7 +1713,7 @@ services:
       claw.service: firecrawl-playwright
     logging: *claw-logging
     profiles: ['firecrawl']
-    image: ghcr.io/firecrawl/playwright-service:latest@sha256:df1a393ce8bfc3801570a826a9b0dcc400ae48789adb4a0ad9d6cbf0229b059b
+    image: ghcr.io/firecrawl/playwright-service:latest@sha256:227ce3d8059173925a5a0697c63a1e947662cca934a609151651f578774edd5d
     container_name: claw-firecrawl-playwright
     restart: unless-stopped
     # The image's own start script, run directly: its default `pnpm start` downloads pnpm from the

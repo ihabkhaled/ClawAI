@@ -668,6 +668,7 @@ export type TranslationDictionary = {
       upgradeCta: string;
     };
     stream: {
+      replayGap: string;
       reconnecting: string;
       connectionLost: string;
       progress: string;
@@ -1223,6 +1224,7 @@ export type TranslationDictionary = {
     notHelpful: string;
     feedbackSaved: string;
     maskEdit: {
+      editRegion: string;
       action: string;
       actionFor: string;
       title: string;
@@ -1939,7 +1941,6 @@ export type TranslationDictionary = {
     descriptionPlaceholder: string;
     namePlaceholder: string;
     scopeOptional: string;
-    scopePlaceholder: string;
     typeText: string;
     typeFile: string;
     typeUrl: string;
@@ -7155,6 +7156,16 @@ export type NarrationLocaleTranslation = {
   mediaSkipLocalOnly: string;
   mediaNoCredit: string;
   mediaCreditUnknown: string;
+  /** Public platform pages (ADR-275): a read that was not live, then why a page could not be read. */
+  mediaReadArchived: string;
+  mediaReadSnippet: string;
+  mediaBlockedLoginWall: string;
+  mediaBlockedCaptcha: string;
+  mediaBlockedRateLimited: string;
+  mediaBlockedForbidden: string;
+  mediaBlockedJsOnly: string;
+  mediaBlockedNotFound: string;
+  mediaBlockedScanRefused: string;
   count: NarrationCountTranslation;
 };
 

@@ -699,6 +699,8 @@ export type UseImageGenerationBubbleStateReturn = {
   /** A cancel request is in flight (the button is disabled meanwhile). */
   isCancelling: boolean;
   handleCancel: () => void;
+  /** Opens the mask editor on the finished image; undefined when that is not possible. */
+  onEditRegion: (() => void) | undefined;
 };
 
 export type UseMessageComposerStateParams = {

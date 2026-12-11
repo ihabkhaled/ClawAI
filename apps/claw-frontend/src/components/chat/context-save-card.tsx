@@ -3,6 +3,7 @@
 import { BookmarkPlus, Brain, FolderPlus, Layers, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
+import { ContextSavePackOptions } from '@/components/chat/context-save-pack-options';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MEMORY_TYPE_LABELS } from '@/constants';
@@ -125,19 +126,11 @@ export function ContextSaveCard({
         <div className="flex flex-col gap-2">
           <p className="text-muted-foreground">{t('chat.contextSave.choosePack')}</p>
           <div className="flex flex-wrap gap-2">
-            {record.pending.options.map((option) => (
-              <Button
-                key={option.id}
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={card.isPending}
-                onClick={() => card.choosePack(option.id)}
-              >
-                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                {option.name}
-              </Button>
-            ))}
+            <ContextSavePackOptions
+              options={record.pending.options}
+              disabled={card.isPending}
+              onChoose={card.choosePack}
+            />
             <Button type="button" size="sm" disabled={card.isPending} onClick={card.chooseNewPack}>
               <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
               {t('chat.contextSave.newPack', { name: record.pending.suggestedName })}

@@ -14,7 +14,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 
-import { git, gitLines, resolveCommit, ZERO_SHA } from '../lib/git.mjs';
+import { GIT_MAX_BUFFER_BYTES, git, gitLines, resolveCommit, ZERO_SHA } from '../lib/git.mjs';
 import { listFragmentDocs } from '../knowledge/count-fragments.mjs';
 
 function node(script, args, options = {}) {
@@ -40,10 +40,20 @@ function commitThroughHooks(subject, docsTrailer) {
   return git(['rev-parse', '--short', 'HEAD']);
 }
 
-function dirtyPaths() {
-  return gitLines(['status', '--porcelain', '--untracked-files=all']).map((line) =>
-    line.slice(3).replace(/^"|"$/gu, ''),
-  );
+/**
+ * Every changed path in the working tree. Reads git's output untrimmed: the
+ * first line of ` M path` starts with a space, and `git()` would strip it,
+ * shifting the slice into the path.
+ */
+export function dirtyPaths(options = {}) {
+  return execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+    encoding: 'utf8',
+    maxBuffer: GIT_MAX_BUFFER_BYTES,
+    ...options,
+  })
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => line.slice(3).replace(/^"|"$/gu, ''));
 }
 
 /**

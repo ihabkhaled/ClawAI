@@ -750,6 +750,8 @@ export const de: TranslationDictionary = {
       upgradeCta: 'Tarife ansehen',
     },
     stream: {
+      replayGap:
+        'Ein Teil der Live-Antwort ging verloren. Die vollständige Antwort erscheint, sobald sie fertig ist.',
       reconnecting: 'Verbindung zum Antwort-Stream wird wiederhergestellt…',
       connectionLost:
         'Verbindung verloren. Ihre Antwort wird möglicherweise noch erzeugt — neu laden zum Prüfen.',
@@ -1410,6 +1412,7 @@ export const de: TranslationDictionary = {
     notHelpful: 'Nicht hilfreich',
     feedbackSaved: 'Feedback gespeichert',
     maskEdit: {
+      editRegion: 'Bereich bearbeiten',
       action: 'Maske bearbeiten',
       actionFor: 'Maske bearbeiten: {name}',
       title: 'Maskenbearbeitung',
@@ -2138,7 +2141,6 @@ export const de: TranslationDictionary = {
     descriptionPlaceholder: 'Beschreiben Sie, wofür dieser Pack gedacht ist',
     namePlaceholder: 'z. B. Projekt-Alpha-Kontext',
     scopeOptional: 'Geltungsbereich (optional)',
-    scopePlaceholder: 'z. B. global, project, user',
     typeText: 'Text',
     typeFile: 'Datei',
     typeUrl: 'URL',

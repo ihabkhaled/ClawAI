@@ -1,3 +1,4 @@
+import type { AiEmailAdvice } from '../../ai-alerts/ai-alerts.types';
 import { getDetectorGuidance } from '../../catalog/detector-catalog';
 import { classifyVerdict } from '../../explorer/classify-verdict';
 import { addressLabel, isNoise, noiseLine, requestedPath } from '../../notify/report-text';
@@ -87,6 +88,17 @@ function immediateSubject(
   return `[ClawAI Watchdog] ${actionLabel(alert.recommendedAction)} — ${severityLabel} severity${answer}${about}`;
 }
 
+const ADVICE_HEADING = 'AI explanation (advice only, it can be wrong):';
+
+/** Every line starts with our own label, so a model cannot write a line that passes for ours. */
+function adviceLines(advice: AiEmailAdvice): string[] {
+  return [
+    `Assessment: ${advice.assessment}`,
+    `Explanation: ${advice.explanation}`,
+    ...advice.steps.map((step) => `Suggested check: ${step}`),
+  ];
+}
+
 /**
  * This is an operator-mailbox notification, not a user-facing message — like
  * `AuthEmailAdapter.sendDeploymentNotification`, it is deliberately plain English and NOT run
@@ -110,6 +122,7 @@ export function renderImmediateAlertEmail(
     Partial<Pick<WatchdogAlertSummary, 'campaign'>>,
   dashboardUrl: string,
   note?: string,
+  advice: AiEmailAdvice | null = null,
 ): RenderedWatchdogEmail {
   const severityLabel = alert.severity === 'high' ? 'High' : 'Low';
   const subject = immediateSubject(alert, severityLabel);
@@ -127,6 +140,7 @@ export function renderImmediateAlertEmail(
     'What the watchdog found:',
     alert.explanation,
     '',
+    ...(advice === null ? [] : [ADVICE_HEADING, ...adviceLines(advice), '']),
     `Dashboard: ${dashboardUrl}`,
   ].filter((line): line is string => line !== null);
 
@@ -151,6 +165,12 @@ export function renderImmediateAlertEmail(
     `<table>${metaRows}</table>`,
     '<p><strong>What the watchdog found:</strong></p>',
     `<p>${escapeHtml(alert.explanation)}</p>`,
+    ...(advice === null
+      ? []
+      : [
+          `<p><strong>${escapeHtml(ADVICE_HEADING)}</strong></p>`,
+          ...adviceLines(advice).map((line) => `<div>${escapeHtml(line)}</div>`),
+        ]),
     `<p><a href="${escapeHtml(dashboardUrl)}">Open the watchdog dashboard</a></p>`,
   ].join('\n');
 

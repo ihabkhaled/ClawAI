@@ -484,6 +484,9 @@ export const queryKeys = {
     overview: () => [...queryKeys.watchdogBlocks.all, 'overview'] as const,
     list: () => [...queryKeys.watchdogBlocks.all, 'list'] as const,
   },
+  watchdogRowFlagging: {
+    all: ['watchdogRowFlagging'] as const,
+  },
   watchdogAi: {
     all: ['watchdogAi'] as const,
     overview: () => [...queryKeys.watchdogAi.all, 'overview'] as const,

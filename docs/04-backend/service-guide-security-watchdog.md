@@ -35,8 +35,10 @@ In `docker-compose.{dev,prod}.services.yml` and `*.databases.yml` (its own `mong
 the production `.env` manifest. Least privilege: explicit environment, `cap_drop: ALL`, `no-new-privileges`, no host port,
 no Docker socket, `WATCHDOG_AUTO_ACTION_ENABLED` off (the 24-hour block of ADR-282 has its own switch). What runs and what is idle:
 
-- **Live:** its own Mongo, the retention job, the combined HTTP server and `GET /health/heartbeat`, alerting findings and
-  the email digest (when `CONTACT_EMAIL_ENABLED=true`).
+- **Live:** its own Mongo, the retention job, the combined HTTP server and `GET /health/heartbeat`, self-protection
+  ([ADR-285](../13-adr/adr-285-watchdog-guards-itself-and-publishes-only-ok-or-not-ok.md): the event hash chain, a
+  self-check every minute, the admin request limit, the public ok / not-ok check), alerting findings and the email digest
+  (when `CONTACT_EMAIL_ENABLED=true`).
 - **Fed by the host (ADR-276):** the network, container, host-health and fail2ban watchers read snapshots written every 15 s by
   `claw-watchdog-collector.service` (read-only mount `/host-collector`). Without a fresh snapshot they say `host-collector-missing`
   or `host-collector-stale`, never "all fine".
@@ -52,7 +54,8 @@ no Docker socket, `WATCHDOG_AUTO_ACTION_ENABLED` off (the 24-hour block of ADR-2
   routes answer 401, 403 or 503 (fails closed). The container sets `NODE_EXTRA_CA_CERTS` so that call verifies TLS.
   nginx matches exactly those endpoints, and the service itself refuses any raw path containing `..`, a backslash or an
   encoded dot, slash or backslash (`isPathEscapeAttempt` in `src/http/server.ts`), so a routed path cannot be walked to
-  `/health/heartbeat` or `/watchdog/admin/*`.
+  `/health/heartbeat` or `/watchdog/admin/*`. One more exact path is public: `/api/v1/watchdog-check`, which reaches only
+  `/health/public-check` and answers `{"ok":true|false}`.
 
 Full table and rationale: [security-watchdog-infra.md](../08-runtime-devops/security-watchdog-infra.md).
 
@@ -77,10 +80,11 @@ alongside the watcher loop:
 - `alerting/index.ts#start({ startHttpServer: false })` — the findings watcher and digest
   scheduler; its own standalone HTTP listener is turned off because...
 - `http/server.ts#startWatchdogHttpServer()` — the one real `node:http` server for the whole
-  service, on `WATCHDOG_ALERTING_HTTP_PORT`. It mounts, in order: `GET /health/heartbeat`
-  (self-protection), `/api/admin/watchdog/*` (the admin API), `/watchdog/admin/*`
-  (admin-settings). A request target that is not a URL is answered `400`. The heartbeat rate limit counts the socket
-  address, never `X-Forwarded-For`, and remembers at most 10,000 sources.
+  service, on `WATCHDOG_ALERTING_HTTP_PORT`. It mounts, in order: `GET /health/heartbeat` and
+  `GET /health/public-check` (self-protection), `/api/admin/watchdog/*` (the admin API), `/watchdog/admin/*`
+  (admin-settings), the last two behind the admin request limit. A request target that is not a URL is answered `400`.
+  Rate limits count nginx's `X-Real-IP` when the connection comes from a private address, otherwise the socket address,
+  never `X-Forwarded-For`, and remember at most 10,000 sources.
 
 ## From a log line to an alert (ADR-278)
 
@@ -140,7 +144,8 @@ attack. The switch is a database row, on by default. The container only writes
 fail2ban jail. It never blocks private, own, search-crawler or recent-admin addresses, and never signs anyone out.
 
 `src/ai-alerts/` asks a model to explain alerts. Off until an admin switches it on, redacted input, daily spend cap.
-Nothing it says can cause a block.
+Nothing it says can cause a block. The immediate alert e-mail and its reminder print the explanation when there is one
+(`src/ai-alerts/email-advice.ts`): an e-mail waits at most 10 seconds for it and leaves without it otherwise.
 
 Rules and reasons: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md). Install and undo: [runbook](../11-runbooks/runbook-watchdog-auto-block.md).
 

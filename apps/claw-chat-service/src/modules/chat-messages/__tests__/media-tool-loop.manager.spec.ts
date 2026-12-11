@@ -469,6 +469,34 @@ describe('MediaToolLoopManager', () => {
     expect(gateway.startMedia).not.toHaveBeenCalled();
   });
 
+  it('never retries a stopped reply that claims media: no further paid call', async () => {
+    const { manager, planRefusal } = setup();
+    const { callModel } = modelReplying({
+      ...response('Image generated: a red apple\nEnjoy the apple.'),
+      finishReason: 'cancelled',
+    });
+    const result = await manager.run({
+      context: context(),
+      executionOptions: undefined,
+      callModel,
+      planRefusal,
+    });
+    expect(callModel).toHaveBeenCalledTimes(1);
+    expect(result.content).toBe('Enjoy the apple.');
+    expect(result.finishReason).toBe('cancelled');
+  });
+
+  it('starts no generation for a stopped turn that still carries a tool call', async () => {
+    const { manager, planRefusal } = setup();
+    const { callModel } = modelReplying({
+      ...response('', [call(MediaKind.IMAGE, 'c1', { prompt: 'a red apple' })]),
+      finishReason: 'cancelled',
+    });
+    await manager.run({ context: context(), executionOptions: undefined, callModel, planRefusal });
+    expect(gateway.startMedia).not.toHaveBeenCalled();
+    expect(callModel).toHaveBeenCalledTimes(1);
+  });
+
   it('a failed generation does not count as backing a claim', async () => {
     gateway.awaitMedia.mockResolvedValue({
       state: 'failed',

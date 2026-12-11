@@ -20,12 +20,17 @@ import { UserRole } from '@claw/shared-types';
 
 const JWT_SECRET = 'http-server-integration-secret';
 
+// An empty chain, as `MongoChainLedger` reads it.
 const logChainCollectionMock = {
-  // `MongoHashChainStore.listEntries` calls `collection.find({}, { sort }).toArray()` directly
-  // (the sort is passed as a `find` option, not a chained `.sort()` call).
+  createIndex: vi.fn(async () => 'seq_1'),
+  findOne: vi.fn(async () => null),
   find: vi.fn(() => ({ toArray: vi.fn(async () => []) })),
 };
+const chainMarksCollectionMock = { findOne: vi.fn(async () => null) };
 const eventsCollectionMock = {
+  insertMany: vi.fn(async () => {
+    /* no-op: nothing reads the fake inserted-event result in this test */
+  }),
   insertOne: vi.fn(async () => {
     /* no-op: nothing reads the fake inserted-event result in this test */
   }),
@@ -53,6 +58,7 @@ vi.mock('../../shared/mongo-client.js', () => ({
   getWatchdogLogChainCollection: vi.fn(async () => logChainCollectionMock),
   getWatchdogEventsCollection: vi.fn(async () => eventsCollectionMock),
   getWatchdogSettingsCollection: vi.fn(async () => settingsCollectionMock),
+  getDatabase: vi.fn(async () => ({ collection: () => chainMarksCollectionMock })),
 }));
 
 let server: Server;
@@ -133,6 +139,59 @@ describe('the combined watchdog HTTP server', () => {
     const body = (await response.json()) as { watchers: { silenced: boolean }[] };
     expect(body.watchers.length).toBeGreaterThan(0);
     expect(body.watchers.every((w) => !w.silenced)).toBe(true);
+  });
+
+  it('answers the public check with ok or not ok and nothing else', async () => {
+    const response = await fetch(`${baseUrl}/health/public-check`, {
+      headers: { 'x-real-ip': '8.8.4.4' },
+    });
+
+    expect([200, 503]).toContain(response.status);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(Object.keys(body)).toEqual(['ok']);
+    expect(typeof body['ok']).toBe('boolean');
+  });
+
+  it('limits the public check per real address, so one flood does not blind the others', async () => {
+    const ask = (address: string): Promise<Response> =>
+      fetch(`${baseUrl}/health/public-check`, { headers: { 'x-real-ip': address } });
+    let last = await ask('9.9.9.9');
+    for (let index = 0; index < 35; index += 1) {
+      last = await ask('9.9.9.9');
+    }
+    expect(last.status).toBe(429);
+    expect(await last.json()).toEqual({ ok: false });
+    expect((await ask('9.9.9.10')).status).not.toBe(429);
+  });
+
+  it('bans an address that keeps sending forged tokens, but never the admin behind it', async () => {
+    const forged = jwt.sign({ sub: 'x', role: UserRole.ADMIN }, 'not-the-secret');
+    const send = (token: string, address: string): Promise<Response> =>
+      fetch(`${baseUrl}/api/admin/watchdog/heartbeats`, {
+        headers: { Authorization: `Bearer ${token}`, 'x-real-ip': address },
+      });
+
+    for (let index = 0; index < 5; index += 1) {
+      expect((await send(forged, '45.45.45.45')).status).toBe(401);
+    }
+    const banned = await send(forged, '45.45.45.45');
+    expect(banned.status).toBe(429);
+    expect(banned.headers.get('retry-after')).not.toBeNull();
+    expect(((await banned.json()) as { errorCode: string }).errorCode).toBe('TEMPORARILY_BANNED');
+    // The same address with the real admin's token still gets through the gate.
+    sessionStateMock.lookupSessionState.mockResolvedValueOnce({
+      revoked: true,
+      passwordChangeSatisfied: false,
+    });
+    expect((await send(adminToken(), '45.45.45.45')).status).toBe(401);
+    // And another address was never affected.
+    expect((await send(forged, '45.45.45.46')).status).toBe(401);
+    // The settings surface is behind the same gate.
+    const settings = await fetch(`${baseUrl}/watchdog/admin/settings`, {
+      headers: { 'x-real-ip': '45.45.45.45' },
+    });
+    expect(settings.status).toBe(429);
   });
 
   it('answers GET /api/v1/health with 200 and no data, even while every watcher is silent', async () => {

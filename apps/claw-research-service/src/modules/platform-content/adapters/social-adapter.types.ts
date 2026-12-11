@@ -56,6 +56,8 @@ export type SocialBlueskyEmbedParts = {
   unlabelled: number;
   thumb?: string;
   link?: string;
+  /** The HLS master playlist of a video post; its captions are listed there. */
+  playlist?: string;
 };
 
 export type SocialMastodonStatusParts = { account?: string; text: string; publishedAt?: string };

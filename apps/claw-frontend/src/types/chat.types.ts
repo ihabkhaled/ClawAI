@@ -471,6 +471,12 @@ export type NarrationStreamEvent = StreamEventEnvelope & {
   narration?: NarrationEntry;
 };
 
+export type ReplayTruncatedStreamEvent = StreamEventEnvelope & {
+  type: StreamEventType.REPLAY_TRUNCATED;
+  /** The last sequence the server can no longer send. */
+  sequence?: number;
+};
+
 export type ReasoningDeltaStreamEvent = StreamEventEnvelope & {
   type: StreamEventType.REASONING_DELTA;
   reasoningDelta?: string;
@@ -524,7 +530,8 @@ type HandledStreamEventType =
   | StreamEventType.LIFECYCLE
   | StreamEventType.METRICS
   | StreamEventType.USAGE
-  | StreamEventType.NARRATION;
+  | StreamEventType.NARRATION
+  | StreamEventType.REPLAY_TRUNCATED;
 
 // Any StreamEventType not enumerated above (currently just
 // StreamEventType.CHUNK) — kept structurally assignable from the original
@@ -555,6 +562,7 @@ export type RouterStreamEvent =
   | MetricsStreamEvent
   | UsageStreamEvent
   | NarrationStreamEvent
+  | ReplayTruncatedStreamEvent
   | UnhandledStreamEvent;
 
 // The subset of RouterStreamEvent useChatStream actually feeds into
@@ -663,6 +671,8 @@ export type StreamLiveState = {
   metrics?: StreamMetrics;
   usage?: StreamUsage;
   isStreaming: boolean;
+  /** Part of the live text was lost (ADR-287): `content` is empty until the stored answer arrives. */
+  isIncomplete?: boolean;
 };
 
 // Per-lane live state for parallel/compare runs, keyed by `${provider}:${model}`.

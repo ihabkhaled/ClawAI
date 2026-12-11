@@ -338,3 +338,26 @@ The same configuration applies to image generation SSE (`/api/v1/images/`) and f
     `describeNarrationEntry` translates them (`MEDIA_LINK_FAILURE_KEYS`, `MEDIA_WATCH_REFUSAL_KEYS`; an unknown code
     shows the general sentence). `DOWNLOADING` with `media: "image"` is the picture wording.
     `NO_TRANSCRIPT` is a whole sentence per reason (`MEDIA_TRANSCRIPT_REFUSAL_KEYS`).
+    A public platform page (ADR-275) adds two optional params. `FAILED.blockedReason` replaces the code's sentence
+    with why the page said no (`PLATFORM_BLOCKED_REASON_KEYS`: login wall, human check, rate limit, refused, needs a
+    full browser, gone, unsupported, unavailable, failed the safety check). `READ.provenance` `archived` or `snippet`
+    says the text is an archived copy or only a search preview (`PLATFORM_PROVENANCE_READ_KEYS`). A missing or
+    unknown value reads as before. Every surface draws these through the one `NarrationLog` (live chat, the stored
+    answer, Compare lanes, the labs). A new value in chat-service fails
+    `narration-platform-link.utility.test.ts` until the web has its enum member and a sentence in 13 locales.
+
+13. **A replay that lost frames says so** (2026-12-11, ADR-287). The replay buffer holds the last 100 frames
+    of a thread. When a reconnect or a reload needs older ones, the stream starts with
+    `{ type: "replay_truncated", sequence: N }`: everything up to `N` that you did not already receive is gone.
+    Any new consumer of `/chat-messages/stream/:threadId` feeds every frame to `createReplayGapDetector()`
+    (`utilities/replay-gap.utility.ts`); it answers `true` only for a real loss.
+
+    | Consumer                                                          | On a gap                                                                 |
+    | ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
+    | `useChatStream` (chat, Pipeline)                                  | Clears live text, shows `ReplayGapNotice`, reloads messages              |
+    | `useParallelStream` (Compare)                                     | Clears every lane's live text, shows the notice; the poll brings answers |
+    | `useOrchestrationStages`, `useBestOfNStream`, `useRolePackStages` | Add one "missed" row to the timeline; results come from the poll         |
+
+    Live text comes back on `REQUEST_ACCEPTED` or `SEARCH_CONTINUATION`, which start it from the first word.
+    A reconnect resumes from `Last-Event-ID` even on a `?replay=false` connection. `connectSse` never takes a
+    heartbeat's `id:` as the resume point (it is the server framework's own counter).

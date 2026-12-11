@@ -196,23 +196,21 @@ http, `client_max_body_size 16k`, the shared per-address budgets. The routed pat
 - `heartbeats`, `heartbeats/history`, `events`, `insights`, `actions`, `actions/search`, `export`
 - `dashboard`, `addresses/<ip>`
 - `signals` ([ADR-283](../13-adr/adr-283-watchdog-sets-traps-and-watches-sign-ins-secrets-bots-and-outbound-traffic.md))
+- `row-flagging`, `row-flagging/settings` ([ADR-285](../13-adr/adr-285-watchdog-guards-itself-and-publishes-only-ok-or-not-ok.md))
 
 The service checks the admin JWT and the live session itself and answers 401/403 to anyone else. A new endpoint is not
 reachable until it is added to the regex in both files. `tools/__tests__/watchdog-admin-route-only.test.mjs` guards this
 and fails on a published port.
 
-Apart from these paths, `claw-security-watchdog` has **no route in any nginx config, and must never get one.** A watcher
+One more path is public ([ADR-285](../13-adr/adr-285-watchdog-guards-itself-and-publishes-only-ok-or-not-ok.md)):
+`location = /api/v1/watchdog-check` in both files rewrites to `/health/public-check`, which answers only `{"ok":true}`
+or `{"ok":false}`. It drops the query string and has its own zone, `watchdog_check` (12 r/m per address, burst 10).
+
+Apart from these, `claw-security-watchdog` has **no route in any nginx config, and must never get one.** A watcher
 that reads the host's logs, network and databases would be the most valuable target on the host if it answered the
 internet. Its container publishes no host port, and its MongoDB is on the internal docker network only
-([ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md)).
-
-If a future watcher adds its own admin dashboard or heartbeat HTTP surface
-(`GET /health/heartbeat`, self-protection's external-uptime-checker endpoint — see the service's own
-`docs/11-runbooks` setup guide), that surface is reached directly on the internal docker network by whatever
-polls it (an external heartbeat watcher hits it over its own exposed port on a non-standard, firewalled port if
-one is ever opened for that single purpose — never through this nginx, never under `/api/v1/*`). Do not add a
-`location` for it here. A reviewer who sees a PR adding a `security-watchdog` route to this file should treat
-that as a bug, not a feature.
+([ADR-274](../13-adr/adr-274-security-watchdog-service-exists.md)). `GET /health/heartbeat`, which names the watchers,
+stays internal.
 
 ---
 

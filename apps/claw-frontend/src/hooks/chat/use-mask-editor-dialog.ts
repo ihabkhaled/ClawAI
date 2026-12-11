@@ -1,14 +1,14 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useCallback, useId } from 'react';
 
 import { MASK_MIME_TYPE } from '@/constants/image-mask-editor.constants';
+import { FilePurpose } from '@/enums/file-purpose.enum';
 import { MaskBrushMode } from '@/enums/mask-brush-mode.enum';
 import { useAuthenticatedFileBlob } from '@/hooks/chat/use-authenticated-file-blob';
 import { useMaskEditor } from '@/hooks/chat/use-mask-editor';
 import { useAttachmentFileMeta } from '@/hooks/files/use-attachment-file-meta';
 import { useTranslation } from '@/lib/i18n';
 import { filesRepository } from '@/repositories/files/files.repository';
-import { queryKeys } from '@/repositories/shared/query-keys';
 import type {
   UseMaskEditorDialogParams,
   UseMaskEditorDialogReturn,
@@ -20,8 +20,9 @@ import { maskFilenameFor } from '@/utilities/image-mask-canvas.utility';
 /**
  * Everything the mask dialog needs: the source image (authenticated download),
  * the canvas, and "Apply", which exports the mask PNG and uploads it through
- * the ordinary file pipeline. The returned file id is what rides on the send
- * as `maskFileId`; nothing here talks to a model.
+ * the ordinary file pipeline, marked as a mask so the file library does not
+ * list it. The returned file id is what rides on the send as `maskFileId`;
+ * nothing here talks to a model.
  */
 export function useMaskEditorDialog({
   fileId,
@@ -29,7 +30,6 @@ export function useMaskEditorDialog({
   onApplied,
 }: UseMaskEditorDialogParams): UseMaskEditorDialogReturn {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
   const hintId = useId();
   const brushId = useId();
   const { file } = useAttachmentFileMeta(fileId);
@@ -58,11 +58,11 @@ export function useMaskEditorDialog({
         sizeBytes: mask.sizeBytes,
         storagePath: `/uploads/${filename}`,
         content: mask.base64,
+        purpose: FilePurpose.ImageMask,
       });
       return uploaded.id;
     },
     onSuccess: (maskFileId) => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.files.lists() });
       onApplied(fileId, maskFileId);
       onClose();
     },

@@ -3,6 +3,9 @@ import type { PlatformContentScanName } from '../types/platform-content-scan.typ
 
 /** The name and type the scanner judges a body under, from what was asked for. */
 export function scanNameFor(accept: string): PlatformContentScanName {
+  if (accept.startsWith('text/vtt')) {
+    return { filename: 'platform-content.txt', mimeType: 'text/plain' };
+  }
   if (accept.includes('json')) {
     return { filename: 'platform-content.json', mimeType: 'application/json' };
   }

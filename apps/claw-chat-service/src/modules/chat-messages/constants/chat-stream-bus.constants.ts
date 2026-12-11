@@ -35,6 +35,15 @@ export const CHAT_STREAM_REPLAY_KEY_PREFIX = 'claw:chat:replay:';
 export const CHAT_STREAM_REPLAY_LIMIT = 100;
 
 /**
+ * Middle part of a gap marker's eventId (`"<threadId>:gap:<sequence>"`).
+ *
+ * It keeps the marker from colliding with the real frame of that sequence in a
+ * reader's de-duplication, while the last part stays a sequence a reconnect can
+ * resume after.
+ */
+export const CHAT_STREAM_REPLAY_GAP_ID_SEGMENT = 'gap';
+
+/**
  * How long a thread's sequence and replay buffer outlive their last frame.
  *
  * Long enough to cover a reconnect and a slow run, short enough that abandoned

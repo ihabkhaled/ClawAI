@@ -734,6 +734,7 @@ export const fa: TranslationDictionary = {
       upgradeCta: 'دیدن طرح‌ها',
     },
     stream: {
+      replayGap: 'بخشی از پاسخ زنده دریافت نشد. پاسخ کامل پس از آماده شدن نمایش داده می‌شود.',
       reconnecting: 'در حال اتصال دوباره به جریان پاسخ…',
       connectionLost:
         'اتصال قطع شد. ممکن است پاسخ شما هنوز در حال تولید باشد — برای بررسی بارگذاری مجدد کنید.',
@@ -1350,6 +1351,7 @@ export const fa: TranslationDictionary = {
     notHelpful: 'مفید نیست',
     feedbackSaved: 'بازخورد ذخیره شد',
     maskEdit: {
+      editRegion: 'ویرایش بخشی از تصویر',
       action: 'ویرایش با ماسک',
       actionFor: 'ویرایش با ماسک: {name}',
       title: 'ویرایش با ماسک',
@@ -2066,7 +2068,6 @@ export const fa: TranslationDictionary = {
     descriptionPlaceholder: 'توضیح دهید که این بسته برای چه چیزی است',
     namePlaceholder: 'به عنوان مثال، زمینه پروژه آلفا',
     scopeOptional: 'محدوده (اختیاری)',
-    scopePlaceholder: 'به عنوان مثال، جهانی، پروژه، کاربر',
     typeText: 'متن',
     typeFile: 'فایل',
     typeUrl: 'نشانی',

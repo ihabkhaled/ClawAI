@@ -721,6 +721,7 @@ export const ar: TranslationDictionary = {
       upgradeCta: 'عرض الخطط',
     },
     stream: {
+      replayGap: 'فاتك جزء من الرد المباشر. ستظهر الإجابة كاملة عندما تصبح جاهزة.',
       reconnecting: 'جارٍ إعادة الاتصال بتدفق الرد…',
       connectionLost: 'انقطع الاتصال. قد تكون إجابتك قيد الإنشاء — أعد التحميل للتحقق.',
       progress: 'التقدم',
@@ -1309,6 +1310,7 @@ export const ar: TranslationDictionary = {
     notHelpful: 'غير مفيد',
     feedbackSaved: 'تم حفظ التقييم',
     maskEdit: {
+      editRegion: 'تعديل جزء من الصورة',
       action: 'تعديل بقناع',
       actionFor: 'تعديل بقناع: {name}',
       title: 'تعديل بقناع',
@@ -2012,7 +2014,6 @@ export const ar: TranslationDictionary = {
     descriptionPlaceholder: 'صِف الغرض من هذه الحزمة',
     namePlaceholder: 'مثال: سياق مشروع Alpha',
     scopeOptional: 'النطاق (اختياري)',
-    scopePlaceholder: 'مثال: عام، مشروع، مستخدم',
     typeText: 'نص',
     typeFile: 'ملف',
     typeUrl: 'رابط',

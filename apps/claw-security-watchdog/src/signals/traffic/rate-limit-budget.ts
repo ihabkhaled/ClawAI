@@ -41,6 +41,7 @@ export const ROUTE_BUDGETS: readonly RouteBudget[] = [
   { budget: 'public_feedback', route: /^\/api\/v1\/feedback\/public$/ },
   { budget: 'client_logs', route: /^\/api\/v1\/client-logs/, methods: 'post' },
   { budget: 'payment_webhooks', route: /^\/api\/v1\/payments\/webhooks/ },
+  { budget: 'watchdog_check', route: /^\/api\/v1\/watchdog-check$/ },
   { budget: 'display_currency', route: /^\/api\/v1\/billing\/display-currency/ },
   {
     budget: 'payment_writes',

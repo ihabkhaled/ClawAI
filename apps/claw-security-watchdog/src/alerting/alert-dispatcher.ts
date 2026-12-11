@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { emailAdvice, type EmailAdvice } from '../ai-alerts/email-advice';
 import { MongoSendOutbox, queueRetry } from '../notify/send-outbox';
 import { getWatchdogEventsCollection } from '../shared/mongo-client';
 import { logger } from '../shared/logger';
@@ -58,6 +59,7 @@ export class AlertDispatcher {
     private readonly isSuppressed: (event: WatchdogEvent) => Promise<boolean> = suppressesEvent,
     private readonly findEvent: (id: string) => Promise<WatchdogEvent | null> = findStoredEvent,
     private readonly outbox: SendOutboxPort = new MongoSendOutbox(),
+    private readonly advice: Pick<EmailAdvice, 'prepare'> = emailAdvice,
   ) {}
 
   startPendingSweep(): void {
@@ -167,6 +169,12 @@ export class AlertDispatcher {
     if (created.severity === 'low') {
       logger.info({ findingId: sourceId }, 'AlertDispatcher.handleFinding: queued for digest');
       return;
+    }
+
+    // A short, bounded wait for the AI explanation (nothing while AI is off). The alert is still
+    // `pending` here, so a restart during the wait leaves it to the sweep.
+    if (!suppressEmail && this.hasBudget()) {
+      await this.advice.prepare(created);
     }
 
     if (!suppressEmail && !this.hasBudget()) {

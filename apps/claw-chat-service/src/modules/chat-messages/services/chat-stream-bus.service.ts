@@ -19,6 +19,10 @@ import {
 } from '../constants/chat-stream-bus.constants';
 import type { StreamEvent } from '../types/stream.types';
 import {
+  buildReplayTruncatedFrame,
+  findDroppedThroughSequence,
+} from '../utilities/chat-stream-bus-gap.utility';
+import {
   describeStreamError,
   parseStreamFrame,
   scopeToLatestRun,
@@ -113,13 +117,6 @@ export class ChatStreamBusService implements OnModuleInit {
   }
 
   /**
-   * The frames a newly attached client missed.
-   *
-   * Returns an empty list on any failure. A replay is a convenience; refusing to
-   * open the stream because the buffer could not be read would turn a degraded
-   * reconnect into no reconnect at all.
-   */
-  /**
    * Frames buffered for one thread, optionally starting after a known point.
    *
    * `afterSequence` is what makes a reconnect a RESUME rather than a replay of
@@ -132,6 +129,13 @@ export class ChatStreamBusService implements OnModuleInit {
    * the buffer is capped at `CHAT_STREAM_REPLAY_LIMIT` (100), so reading it
    * whole and filtering in the process is cheaper than the round trip a
    * server-side range query would save.
+   *
+   * When frames the reader needs have already left the buffer, the list starts
+   * with a REPLAY_TRUNCATED marker (ADR-287), so the hole is never silent.
+   *
+   * Returns an empty list on any failure. A replay is a convenience; refusing to
+   * open the stream because the buffer could not be read would turn a degraded
+   * reconnect into no reconnect at all.
    */
   async replay(threadId: string, afterSequence?: number): Promise<StreamEvent[]> {
     try {
@@ -142,9 +146,14 @@ export class ChatStreamBusService implements OnModuleInit {
           return parsed === null ? [] : [parsed];
         }),
       );
-      return afterSequence === undefined
-        ? frames
-        : frames.filter((frame) => (frame.sequence ?? 0) > afterSequence);
+      const missed =
+        afterSequence === undefined
+          ? frames
+          : frames.filter((frame) => (frame.sequence ?? 0) > afterSequence);
+      const droppedThrough = findDroppedThroughSequence(frames, raw.length, afterSequence);
+      return droppedThrough === undefined
+        ? missed
+        : [buildReplayTruncatedFrame(threadId, droppedThrough), ...missed];
     } catch (error: unknown) {
       this.logger.error(
         `replay: could not read buffer for ${threadId} — ${describeStreamError(error)}`,

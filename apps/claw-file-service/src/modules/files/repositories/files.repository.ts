@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type File, FileIngestionStatus, Prisma } from '../../../generated/prisma';
+import { type File, FileIngestionStatus, FilePurpose, Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ACCOUNT_WRITE_TRANSACTION_OPTIONS } from '../../../common/constants/account-write.constants';
 import { isOwnerDeleted } from '../../../common/utilities/account-lock.utility';
@@ -494,9 +494,12 @@ export class FilesRepository {
     // Top-level rows unless a parent is named: an archive's children are listed
     // under it, not on the page beside it, where 500 of them would fill every
     // page of the list.
+    // Library files only: an image mask is part of one edit, not a file the owner
+    // keeps. Reads by id (download, content, delete) do not filter on this.
     const where: Prisma.FileWhereInput = {
       userId: filters.userId,
       parentFileId: filters.parentFileId ?? null,
+      purpose: FilePurpose.LIBRARY,
     };
 
     // The status the OWNER sees, not the stored column: a placeholder audio /

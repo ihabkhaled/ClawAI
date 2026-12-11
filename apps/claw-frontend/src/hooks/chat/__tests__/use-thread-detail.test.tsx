@@ -15,6 +15,7 @@ const { mockGetThread, mockResetStream, streamState, virtualizedState } = vi.hoi
     completedAt: null as number | null,
     completionReads: 0,
     lastReplayArg: undefined as boolean | undefined,
+    replayGapAt: null as number | null,
   },
   virtualizedState: {
     messages: [] as ChatMessage[],
@@ -34,6 +35,8 @@ vi.mock('@/hooks/chat/use-chat-stream', () => ({
       fallbackAttempts: [],
       streamCompletedAt:
         isActive && streamState.completionReads++ === 0 ? streamState.completedAt : null,
+      searchContinuationAt: null,
+      replayGapAt: streamState.replayGapAt,
       streamError: null,
       judgeEvaluating: false,
       executingModel: null,
@@ -97,6 +100,7 @@ describe('useThreadDetail', () => {
     streamState.completedAt = null;
     streamState.completionReads = 0;
     streamState.lastReplayArg = undefined;
+    streamState.replayGapAt = null;
     virtualizedState.messages = [buildUserMessage()];
     virtualizedState.isFetching = false;
     virtualizedState.isAwaitingResponseArgs = [];
@@ -132,6 +136,21 @@ describe('useThreadDetail', () => {
     await waitFor(() => expect(result.current.isWaitingForResponse).toBe(true));
 
     expect(streamState.lastReplayArg).toBe(true);
+  });
+
+  it('reloads the messages from the server when the replay has a gap (ADR-287)', () => {
+    virtualizedState.isFetching = true;
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { rerender } = renderHook(() => useThreadDetail('thread-race'), { wrapper });
+    expect(invalidate).not.toHaveBeenCalled();
+
+    streamState.replayGapAt = 1;
+    rerender();
+
+    expect(invalidate).toHaveBeenCalled();
   });
 
   it('keeps waiting while the last answer only promised a search (ADR-227)', async () => {

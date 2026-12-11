@@ -36,10 +36,30 @@ registry has not published the fixed tag yet: wait, do not lower the floor.
 
 ## 4. Third-party images
 
-`claw-firecrawl-api` and `claw-firecrawl-playwright` ship their own Node. On 2026-10-30 they ran
-22.23.3 and 22.23.2 (fixed: 22.23.4). Pull a newer upstream tag and recreate them. Until then the
-exposure is limited to what those services decompress with Brotli. Whether they are reachable from
-outside was not checked.
+`claw-firecrawl-api` and `claw-firecrawl-playwright` ship their own Node. They are pinned by digest
+in both `docker/docker-compose.prod.services.yml` and `docker/docker-compose.dev.services.yml`.
+Since 2026-12-11 both pins carry Node 22.23.5 (API: upstream `2.11.946`; Playwright: `latest` of that
+day). The older pins ran 22.23.3 and 22.23.2, below the fix (22.23.4).
+
+To repin when a floor moves, for `firecrawl` and `playwright-service`:
+
+```bash
+docker buildx imagetools inspect ghcr.io/firecrawl/firecrawl:latest     # the current digest
+docker pull ghcr.io/firecrawl/firecrawl@sha256:<digest>
+docker run --rm --network none --entrypoint node ghcr.io/firecrawl/firecrawl@sha256:<digest> --version
+```
+
+Put the new digest in both compose files, then run
+`./scripts/claw.sh service:recreate firecrawl-playwright firecrawl-api` and
+`node tools/security/node-runtime-floor.mjs --running`. A healthy container is not enough: scrape a
+page too (`scraper-egress` must be running; the API publishes no host port):
+
+```bash
+docker exec claw-firecrawl-api node -e "fetch('http://localhost:3002/v2/scrape',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({url:'https://example.com/',formats:['markdown']})}).then(r=>r.text()).then(t=>console.log(t.slice(0,300)))"
+```
+
+Upstream `2.11.946` has no `/v1` routes (they answer 404) and `/v2/scrape` answers 400 to a body key
+it does not know, `maxAge` included. research-service calls `/v2/scrape` only.
 
 ## 5. A recreated container must not lose work
 

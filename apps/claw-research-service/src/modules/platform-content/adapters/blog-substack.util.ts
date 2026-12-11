@@ -3,6 +3,8 @@ import type {
   PlatformContentContext,
 } from '../types/platform-content.types';
 import { PLATFORM_CONTENT_MAX_COMMENTS } from '../constants/platform-content.constants';
+import { SUBSTACK_PUBLIC_AUDIENCE } from '../constants/platform-transcript.constants';
+import type { PlatformCaptionTrack } from '../types/platform-transcript.types';
 import { asArray, asRecord, asString, fetchBlogJson, isBlockedValue } from './blog-fetch.util';
 import { blogComment } from './blog-record.util';
 
@@ -23,6 +25,37 @@ export const PAID_AUDIENCES: ReadonlySet<string> = new Set([
   'founding',
   'only_free_paid',
 ]);
+
+function captionTracksOf(upload: unknown): PlatformCaptionTrack[] {
+  const transcription = asRecord(asRecord(upload)?.['transcription']);
+  return asArray(transcription?.['signed_captions']).flatMap((node) => {
+    const caption = asRecord(node);
+    const url = asString(caption?.['url']);
+    return url === undefined
+      ? []
+      : [
+          {
+            url,
+            language: asString(caption?.['language']),
+            original: caption?.['original'] === true,
+          },
+        ];
+  });
+}
+
+/**
+ * The captions of a podcast episode, else of a video post, only when the post is open to everyone: a paid post's
+ * transcript is the paid content, so its caption address is never asked for.
+ */
+export function substackCaptionTracks(
+  post: Record<string, unknown> | undefined,
+): PlatformCaptionTrack[] {
+  if (post?.['audience'] !== SUBSTACK_PUBLIC_AUDIENCE) {
+    return [];
+  }
+  const episode = captionTracksOf(post['podcastUpload']);
+  return episode.length > 0 ? episode : captionTracksOf(post['videoUpload']);
+}
 
 /** Top-level comments first, then replies, until the cap. */
 export function flattenComments(list: unknown[]): PlatformContentComment[] {

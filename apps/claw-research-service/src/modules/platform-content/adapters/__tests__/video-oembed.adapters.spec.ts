@@ -131,10 +131,11 @@ describe('video oEmbed adapters', () => {
     expect(await found.adapter.read(found.match, ctx)).toBe(block);
   });
 
-  it('every adapter fetches only its one fixed host, and says transcript is not supported', () => {
+  it('only Vimeo and Dailymotion read captions; every other one keeps its one fixed host', () => {
     for (const adapter of VIDEO_OEMBED_ADAPTERS) {
-      expect(adapter.hosts).toHaveLength(1);
-      expect(adapter.capabilities?.transcript).toBe(false);
+      const captions = ['oembed-vimeo', 'oembed-dailymotion'].includes(adapter.id);
+      expect(adapter.capabilities?.transcript).toBe(captions);
+      expect(adapter.hosts.length > 1).toBe(captions);
     }
   });
 });

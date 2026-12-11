@@ -37,11 +37,21 @@ const PR_CONFIG = resolve(HERE, '../../lighthouserc.pr.json');
 /** At most this many URLs per group. Two = a hub and one child. */
 const MAX_PER_GROUP = 2;
 
-/** The group a URL belongs to: its first path segment after the locale. */
+/** The pages under /threads that are hubs. Anything else there is a Thread article. */
+const THREAD_HUBS = new Set(['discover', 'board']);
+
+/**
+ * The group a URL belongs to: its first path segment after the locale. A Thread article is its own
+ * group, because it is a different template from the two hubs that would otherwise fill the cap.
+ */
 export function groupOf(url) {
   const segments = new URL(url).pathname.split('/').filter(Boolean);
   // segments[0] is the locale prefix; segments[1] is the top-level page.
-  return segments[1] ?? '';
+  const [, top = '', child] = segments;
+  if (top === 'threads' && child !== undefined && !THREAD_HUBS.has(child)) {
+    return 'threads/article';
+  }
+  return top;
 }
 
 export function sampleUrls(urls) {

@@ -75,6 +75,19 @@ calls a day. The prices used for the count are typed by the admin and default ab
 
 Nothing in `src/response/` reads anything `src/ai-alerts/` writes; a test fails if that changes.
 
+The explanation is also printed in the immediate alert e-mail and its reminder, under "AI explanation (advice only, it
+can be wrong)". The e-mail comes first:
+
+- An immediate e-mail waits at most 10 seconds for it. The alert stays `pending` during the wait, so a restart loses
+  nothing, and the claim that follows still allows one send only.
+- After a wait runs out, later e-mails do not wait for 5 minutes. The analysis keeps running, and a reminder or a retry
+  prints it once it is stored.
+- AI off, a failed call, an unreadable reply or a database error: the e-mail is the same as without AI.
+- The model's words are hostile text: secrets, addresses, control characters and angle brackets are removed, length is
+  capped, HTML is escaped and links and domains are broken (`example[.]com`).
+
+The digest, the over-limit summary and the webhook do not carry it.
+
 ## Consequences
 
 - A server step is needed once, or nothing is really blocked. The page says so while the helper is missing.

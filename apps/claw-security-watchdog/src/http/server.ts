@@ -3,9 +3,12 @@
 // admin-settings' admin routes) but none of them bind a socket on their own by default — this is
 // the one place that creates a single `node:http` server and mounts all three, in order:
 //
-//   1. GET /health/heartbeat               (self-protection)
-//   2. /api/admin/watchdog/alerts*         (alerting)
+//   1. GET /health/heartbeat               (self-protection, every detail, never routed)
+//      GET /health/public-check            (self-protection, ok / not ok only, routed by nginx)
+//   2. /api/admin/watchdog/*               (alerting)
 //   3. /watchdog/admin/*                   (admin-settings)
+//
+// 2 and 3 sit behind the self-protection gate (request limit, temporary ban for forged tokens).
 //
 // `src/main.ts` calls `startWatchdogHttpServer()` once at boot, alongside the watcher
 // auto-discovery loop and the other cross-cutting `start()` calls (retention, alerting). This
@@ -13,21 +16,19 @@
 // — alerting's own `http/server.ts` still imports it directly for its own standalone/test use).
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { handleWatchdogAdminSettingsRequest } from '../admin-settings/http/handle-watchdog-admin-settings-request.js';
+import { createAdminApiGate, type AdminApiRefusal } from '../alerting/http/admin-api-gate.js';
 import { getAlertingHttpPort, handleWatchdogAlertingRequest } from '../alerting/index.js';
 import { logger } from '../shared/logger.js';
-import { getWatchdogLogChainCollection } from '../shared/mongo-client.js';
 import {
-  createHeartbeatRequestHandler,
+  clientAddress,
+  createHealthRequestHandler,
   createHeartbeatThrottle,
+  createPublicCheckHandler,
+  createSelfProtectionRuntime,
   loadSelfProtectionConfig,
-  MongoHashChainStore,
-  getWatcherHeartbeatRegistry,
   getWatcherSnapshot,
-  type HashChainEntry,
-  type HashChainEntryKind,
-  type HashChainStore,
-  type MinimalHeartbeatRequest,
   type MinimalHeartbeatResponse,
+  type SelfProtectionRuntime,
 } from '../self-protection/index.js';
 import {
   HeartbeatHistoryRecorder,
@@ -48,43 +49,6 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/**
- * Resolves `getWatchdogLogChainCollection()` on every call instead of once at module load, so a
- * briefly-down Mongo at boot never poisons this store the way a cached failed connection would
- * (same lazy-singleton contract as `shared/mongo-client.ts` itself).
- */
-class LazyWatchdogHashChainStore implements HashChainStore {
-  private async resolveStore(): Promise<MongoHashChainStore> {
-    const collection = await getWatchdogLogChainCollection<HashChainEntry>();
-    return new MongoHashChainStore(collection);
-  }
-
-  async appendEntry(
-    kind: HashChainEntryKind,
-    payload: Record<string, unknown>,
-    recordedAt?: Date,
-  ): Promise<HashChainEntry> {
-    const store = await this.resolveStore();
-    return store.appendEntry(kind, payload, recordedAt);
-  }
-
-  async listEntries(): Promise<HashChainEntry[]> {
-    const store = await this.resolveStore();
-    return store.listEntries();
-  }
-
-  async countEntries(): Promise<number> {
-    const store = await this.resolveStore();
-    return store.countEntries();
-  }
-}
-
-function toMinimalHeartbeatRequest(request: IncomingMessage): MinimalHeartbeatRequest {
-  // The socket address only: `X-Forwarded-For` is whatever the caller typed, and a new value per
-  // request would never reach the limit.
-  return { ip: request.socket.remoteAddress };
-}
-
 function toMinimalHeartbeatResponse(response: ServerResponse): MinimalHeartbeatResponse {
   const minimalResponse: MinimalHeartbeatResponse = {
     status(code: number) {
@@ -99,32 +63,48 @@ function toMinimalHeartbeatResponse(response: ServerResponse): MinimalHeartbeatR
   return minimalResponse;
 }
 
-/**
- * Builds the heartbeat request handler. One registry/throttle/chain-store per server instance
- * (not per request) so heartbeat/throttle state is actually shared across requests.
- */
-function createMountedHeartbeatHandler(): (
-  request: IncomingMessage,
-  response: ServerResponse,
-) => Promise<void> {
-  const config = loadSelfProtectionConfig();
-  // The process singleton the watchers report into, never a private empty registry.
-  const heartbeatRegistry = getWatcherHeartbeatRegistry();
-  const chainStore = new LazyWatchdogHashChainStore();
-  const throttle = createHeartbeatThrottle(config);
-  const handler = createHeartbeatRequestHandler(
-    {
-      chainStore,
-      heartbeatRegistry,
-      expectedWatchers: config.expectedWatchers,
-      emitSilencingEvents: true,
-    },
-    throttle,
-  );
+/** The routed path is `/api/v1/watchdog-check`; nginx rewrites it to this one. */
+const PUBLIC_CHECK_PATH = '/health/public-check';
 
-  return async (request, response) => {
-    await handler(toMinimalHeartbeatRequest(request), toMinimalHeartbeatResponse(response));
-  };
+/** Everything under these is an admin surface. */
+const ADMIN_PATH_PREFIXES = ['/api/admin/watchdog', '/watchdog/admin'] as const;
+
+type HealthRoute = (request: IncomingMessage, response: ServerResponse) => Promise<void>;
+
+/** One throttle per server instance (not per request), so its state is shared across requests. */
+function createHealthRoutes(runtime: SelfProtectionRuntime): Map<string, HealthRoute> {
+  const config = loadSelfProtectionConfig();
+  const heartbeat = createHealthRequestHandler(runtime.readHealth, createHeartbeatThrottle(config));
+  const publicCheck = createPublicCheckHandler(runtime.readHealth, createHeartbeatThrottle(config));
+  return new Map<string, HealthRoute>([
+    [
+      HEARTBEAT_PATH,
+      // The socket address only: `X-Forwarded-For` is whatever the caller typed, and a new value
+      // per request would never reach the limit.
+      (request, response) =>
+        heartbeat({ ip: request.socket.remoteAddress }, toMinimalHeartbeatResponse(response)),
+    ],
+    [
+      PUBLIC_CHECK_PATH,
+      (request, response) => {
+        response.setHeader('Cache-Control', 'no-store');
+        return publicCheck({ ip: clientAddress(request) }, toMinimalHeartbeatResponse(response));
+      },
+    ],
+  ]);
+}
+
+function writeRefusal(response: ServerResponse, refusal: AdminApiRefusal): void {
+  response.statusCode = refusal.statusCode;
+  response.setHeader('Content-Type', 'application/json');
+  response.setHeader('Retry-After', String(refusal.retryAfterSeconds));
+  response.end(
+    JSON.stringify({
+      message: 'Too many requests',
+      code: refusal.errorCode,
+      errorCode: refusal.errorCode,
+    }),
+  );
 }
 
 /**
@@ -170,8 +150,11 @@ export type WatchdogHttpRequestListener = (
  * `startWatchdogHttpServer` and directly by integration tests that want a real server on an
  * ephemeral port.
  */
-export function createWatchdogHttpRequestListener(): WatchdogHttpRequestListener {
-  const heartbeatHandler = createMountedHeartbeatHandler();
+export function createWatchdogHttpRequestListener(
+  runtime: SelfProtectionRuntime = createSelfProtectionRuntime(),
+): WatchdogHttpRequestListener {
+  const healthRoutes = createHealthRoutes(runtime);
+  const adminGate = createAdminApiGate();
 
   return (request, response) => {
     void (async () => {
@@ -193,9 +176,18 @@ export function createWatchdogHttpRequestListener(): WatchdogHttpRequestListener
           return;
         }
 
-        if (method === 'GET' && pathname === HEARTBEAT_PATH) {
-          await heartbeatHandler(request, response);
+        const healthRoute = method === 'GET' ? healthRoutes.get(pathname) : undefined;
+        if (healthRoute !== undefined) {
+          await healthRoute(request, response);
           return;
+        }
+
+        if (ADMIN_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))) {
+          const refusal = await adminGate(request);
+          if (refusal !== null) {
+            writeRefusal(response, refusal);
+            return;
+          }
         }
 
         const handledByAlerting = await handleWatchdogAlertingRequest(request, response);
@@ -233,15 +225,20 @@ export function createWatchdogHttpRequestListener(): WatchdogHttpRequestListener
 export function startWatchdogHttpServer(
   port: number = getAlertingHttpPort(),
   host: string = '0.0.0.0',
-  recordHeartbeatHistory: boolean = true,
+  runBackgroundJobs: boolean = true,
 ): Promise<Server> {
-  const server = createServer(createWatchdogHttpRequestListener());
+  const runtime = createSelfProtectionRuntime();
+  const server = createServer(createWatchdogHttpRequestListener(runtime));
+  // Before listening, and before any watcher has finished loading, so the first event is chained.
+  if (runBackgroundJobs) {
+    server.once('close', runtime.start());
+  }
 
   return new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(port, host, () => {
       logger.info({ port, host }, 'watchdog HTTP server listening');
-      if (recordHeartbeatHistory) {
+      if (runBackgroundJobs) {
         const stop = startHeartbeatHistoryRecorder(
           new HeartbeatHistoryRecorder(new MongoHeartbeatHistoryWriter(), getWatcherSnapshot),
           (error: unknown) =>

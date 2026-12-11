@@ -88,6 +88,40 @@ describe('event-bus', () => {
     ]);
   });
 
+  it('hands each stored batch to a stored-events hook, only after the write', async () => {
+    const release = stallFirstWrite();
+    const { emitWatchdogEvent, onWatchdogEventsPersisted } = await import('../event-bus.js');
+    const hook = vi.fn(async (_events: readonly WatchdogEvent[]) => {});
+    onWatchdogEventsPersisted(hook);
+
+    emitWatchdogEvent(makeEvent());
+    await vi.waitFor(() => expect(insertManyMock).toHaveBeenCalledTimes(1));
+    expect(hook).not.toHaveBeenCalled();
+    release();
+
+    await vi.waitFor(() => expect(hook).toHaveBeenCalledTimes(1));
+    expect(hook.mock.calls[0]?.[0].map((stored) => stored.id)).toEqual(['evt-1']);
+  });
+
+  it('keeps storing events when a stored-events hook fails, and stops calling it once removed', async () => {
+    const { emitWatchdogEvent, onWatchdogEventsPersisted } = await import('../event-bus.js');
+    const hook = vi.fn(async () => {
+      throw new Error('chain is down');
+    });
+    const unsubscribe = onWatchdogEventsPersisted(hook);
+
+    emitWatchdogEvent(makeEvent({ id: 'one' }));
+    await vi.waitFor(() => expect(hook).toHaveBeenCalledTimes(1));
+    emitWatchdogEvent(makeEvent({ id: 'two' }));
+    await vi.waitFor(() => expect(hook).toHaveBeenCalledTimes(2));
+    unsubscribe();
+    emitWatchdogEvent(makeEvent({ id: 'three' }));
+
+    await vi.waitFor(() => expect(inserted().map((e) => e.id)).toEqual(['one', 'two', 'three']));
+    expect(hook).toHaveBeenCalledTimes(2);
+    expect(bulkWriteMock).not.toHaveBeenCalled();
+  });
+
   it('writes what queued up in batches, in order', async () => {
     const release = stallFirstWrite();
     const { emitWatchdogEvent, EVENT_PERSIST_BATCH_SIZE } = await import('../event-bus.js');

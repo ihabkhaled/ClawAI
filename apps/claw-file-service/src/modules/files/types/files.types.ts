@@ -1,4 +1,9 @@
-import { type File, type FileChunk, type FileIngestionStatus } from '../../../generated/prisma';
+import {
+  type File,
+  type FileChunk,
+  type FileIngestionStatus,
+  type FilePurpose,
+} from '../../../generated/prisma';
 
 export interface CreateFileData {
   userId: string;
@@ -17,6 +22,8 @@ export interface CreateFileData {
   // charge the user for text they already have.
   ingestionStatus?: FileIngestionStatus;
   extractedText?: string | null;
+  /** Omitted: LIBRARY. Anything else is left out of the owner's file list. */
+  purpose?: FilePurpose;
 }
 
 /** Who a file made by a sibling service belongs to and what it is. */

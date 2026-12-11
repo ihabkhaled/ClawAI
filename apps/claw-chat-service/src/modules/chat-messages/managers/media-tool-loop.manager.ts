@@ -37,6 +37,7 @@ import { IMAGE_GENERATION_PLAN_FEATURE } from '../constants/plan-feature-refusal
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
 import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import { MediaKind } from '../enums/media-kind.enum';
+import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import { MediaCatalogManager } from './media-catalog.manager';
 import { AccessControlService } from '../services/access-control.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
@@ -58,6 +59,7 @@ import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { claimsMedia, stripMediaClaims } from '../utilities/media-claim.utility';
 import { isAbortedSignal } from '../utilities/media-metadata.utility';
+import { classifyModelTurn } from '../utilities/model-turn.utility';
 import {
   detectTurnAudioKind,
   detectTurnMediaKind,
@@ -275,11 +277,16 @@ export class MediaToolLoopManager {
         toolCatalog: definitions,
         toolChoice,
       });
-      const calls = response.toolCalls ?? [];
-      if (calls.length === 0) {
+      const outcome = classifyModelTurn(response);
+      if (outcome.kind !== ModelTurnKind.TOOL_REQUEST) {
         // The model announced media no tool made: one retry that forces the tool; if it still
         // announces, `finish` strips the claim. A reply never claims media that does not exist.
-        if (!state.claimRetried && this.isFalseClaim(response, state.generations)) {
+        // A stopped reply is never retried: Stop means no further paid call.
+        if (
+          outcome.kind !== ModelTurnKind.CANCELLED &&
+          !state.claimRetried &&
+          this.isFalseClaim(response, state.generations)
+        ) {
           state.claimRetried = true;
           toolChoice = ToolChoiceMode.REQUIRED;
           state.context = this.withClaimRetryNote(state.context);
@@ -288,7 +295,7 @@ export class MediaToolLoopManager {
         return this.finish(response, state);
       }
       toolChoice = ToolChoiceMode.AUTO;
-      const turn = await this.executeCalls(args, state, calls, signal);
+      const turn = await this.executeCalls(args, state, outcome.toolCalls, signal);
       args.context.callAbortSignal?.throwIfAborted();
       state.context = {
         ...state.context,

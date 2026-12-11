@@ -108,6 +108,7 @@ async function drainPersistQueue(): Promise<void> {
         .splice(0, EVENT_PERSIST_BATCH_SIZE)
         .map((event) => ({ ...event, _id: new ObjectId() }));
       await persistUntilWritten(batch);
+      await notifyPersisted(batch);
     }
     if (overflow.report !== null) {
       logger.warn({ dropped: overflow.dropped }, 'watchdog event queue recovered');
@@ -116,6 +117,36 @@ async function drainPersistQueue(): Promise<void> {
     }
   } finally {
     drainState.isDraining = false;
+  }
+}
+
+/** Called with each batch once it is in `watchdog_events`. */
+export type PersistedEventsHook = (events: readonly WatchdogEvent[]) => Promise<void>;
+
+const persistedHooks = new Set<PersistedEventsHook>();
+
+/**
+ * Subscribes to the batches that were really stored, in the order they were stored (at most
+ * {@link EVENT_PERSIST_BATCH_SIZE} events each). The hook is awaited, so it must stay bounded work;
+ * one that fails is logged and never loses or repeats an event. Returns an `unsubscribe` function.
+ */
+export function onWatchdogEventsPersisted(hook: PersistedEventsHook): () => void {
+  persistedHooks.add(hook);
+  return () => {
+    persistedHooks.delete(hook);
+  };
+}
+
+async function notifyPersisted(batch: readonly WatchdogEvent[]): Promise<void> {
+  for (const hook of persistedHooks) {
+    try {
+      await hook(batch);
+    } catch (error) {
+      logger.error(
+        { error: describeError(error), events: batch.length },
+        'a stored-events hook failed; the events themselves are stored',
+      );
+    }
   }
 }
 

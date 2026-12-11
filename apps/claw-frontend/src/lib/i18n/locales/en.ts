@@ -735,6 +735,8 @@ export const en: TranslationDictionary = {
       upgradeCta: 'See plans',
     },
     stream: {
+      replayGap:
+        'Part of the live response was missed. The full answer will appear when it is ready.',
       reconnecting: 'Reconnecting to the response stream…',
       connectionLost: 'Connection lost. Your answer may still be generating — reload to check.',
       progress: 'Progress',
@@ -1347,6 +1349,7 @@ export const en: TranslationDictionary = {
     notHelpful: 'Not helpful',
     feedbackSaved: 'Feedback saved',
     maskEdit: {
+      editRegion: 'Edit a region',
       action: 'Mask edit',
       actionFor: 'Mask edit: {name}',
       title: 'Mask edit',
@@ -2056,7 +2059,6 @@ export const en: TranslationDictionary = {
     descriptionPlaceholder: 'Describe what this pack is for',
     namePlaceholder: 'e.g., Project Alpha context',
     scopeOptional: 'Scope (optional)',
-    scopePlaceholder: 'e.g., global, project, user',
     typeText: 'Text',
     typeFile: 'File',
     typeUrl: 'URL',

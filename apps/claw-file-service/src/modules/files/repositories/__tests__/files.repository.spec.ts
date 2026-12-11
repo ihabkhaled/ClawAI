@@ -272,6 +272,14 @@ describe('FilesRepository', () => {
       expect(args.where).toMatchObject({ userId: 'u1', parentFileId: 'zip-1' });
     });
 
+    it('leaves image masks out of the list and its count', async () => {
+      await repository.findAll({ userId: 'u1' } as never, 1, 20);
+      await repository.countAll({ userId: 'u1' } as never);
+
+      expect(prismaMock.file.findMany.mock.calls[0]?.[0].where.purpose).toBe('LIBRARY');
+      expect(prismaMock.file.count.mock.calls[0]?.[0].where.purpose).toBe('LIBRARY');
+    });
+
     it('always scopes by userId', async () => {
       await repository.findAll({ userId: 'u1' } as never, 1, 20);
       const argsCall = prismaMock.file.findMany.mock.calls[0];

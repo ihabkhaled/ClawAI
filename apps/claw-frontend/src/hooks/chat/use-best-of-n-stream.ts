@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import { API_BASE_URL } from '@/constants';
 import { OrchestrationStageStatus, StreamEventType } from '@/enums';
+import { useTranslation } from '@/lib/i18n';
 import type { OrchestrationStage, SseConnection, StreamEvent } from '@/types';
 import type { NarrationEntry } from '@/types/narration.types';
 import type { UseBestOfNStreamResult } from '@/types/orchestration.types';
 import { connectSse, logger, mapVisibleStatusToOrchestrationStatus } from '@/utilities';
 import { appendNarrationEntry } from '@/utilities/narration.utility';
+import { appendReplayGapStage, createReplayGapDetector } from '@/utilities/replay-gap.utility';
 
 // Subscribes to the chat-service SSE channel for the given threadId and
 // projects orchestration_stage events (carried over RESPONSE_STREAMING
@@ -24,6 +26,10 @@ import { appendNarrationEntry } from '@/utilities/narration.utility';
 // just open the stream when `threadId` becomes non-null and close it on
 // `DONE` / `ERROR` / unmount.
 export function useBestOfNStream(threadId: string | null): UseBestOfNStreamResult {
+  const { t } = useTranslation();
+  // Read through a ref so a new translator identity does not reopen the stream.
+  const tRef = useRef(t);
+  tRef.current = t;
   const [stages, setStages] = useState<OrchestrationStage[]>([]);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [narration, setNarration] = useState<NarrationEntry[]>([]);
@@ -51,10 +57,16 @@ export function useBestOfNStream(threadId: string | null): UseBestOfNStreamResul
       details: { threadId },
     });
 
+    const isReplayGap = createReplayGapDetector();
     const connection = connectSse(url, {
       onMessage: (data: string): void => {
         try {
           const parsed = JSON.parse(data) as StreamEvent;
+
+          if (isReplayGap(parsed)) {
+            setStages((prev) => appendReplayGapStage(prev, tRef.current('chat.stream.replayGap')));
+            return;
+          }
 
           // The work log (big files read in parts, long answers continued) rides the same stream.
           if (parsed.type === StreamEventType.NARRATION) {

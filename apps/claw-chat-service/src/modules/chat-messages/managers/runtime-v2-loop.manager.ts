@@ -50,6 +50,7 @@ import {
   buildRuntimeV2ToolResultRecord,
 } from '../utilities/runtime-v2-transcript.utility';
 import {
+  assertRuntimeV2TurnAnswered,
   excerpt,
   isRuntimeV2AccessRefusal,
   repairAttemptsFor,
@@ -747,6 +748,8 @@ export class RuntimeV2LoopManager {
     let rejection: unknown;
     let repairs = 0;
     for (;;) {
+      // Outside the `try`: an empty reply is not a malformed request to repair.
+      if (turn.response !== undefined) assertRuntimeV2TurnAnswered(turn.response);
       try {
         // A native call the provider layer could not map back is the same kind
         // of mistake as a malformed text request, so it gets the repair turn

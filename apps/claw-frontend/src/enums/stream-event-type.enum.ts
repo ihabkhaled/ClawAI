@@ -15,6 +15,8 @@ export enum StreamEventType {
   // The model only promised a search (ADR-227): its promise is stored, the live text is cleared and the page
   // keeps waiting while the search runs and the answer streams. Never a terminal frame.
   SEARCH_CONTINUATION = 'search_continuation',
+  // Frames up to `sequence` left the server's replay buffer before this reader got them (ADR-287).
+  REPLAY_TRUNCATED = 'replay_truncated',
   DONE = 'done',
   ERROR = 'error',
   FALLBACK_ATTEMPT = 'fallback_attempt',

@@ -45,6 +45,24 @@ async function applyAndReadError(failure: Error): Promise<string | null> {
   return result.current.errorMessage;
 }
 
+describe('useMaskEditorDialog apply', () => {
+  it('uploads the PNG as a mask, so the file library does not list it', async () => {
+    mockedUpload.mockReset().mockResolvedValue({ id: 'mask-1' } as never);
+    const onApplied = vi.fn();
+    const { result } = renderHook(
+      () => useMaskEditorDialog({ fileId: 'file-1', onClose: vi.fn(), onApplied }),
+      { wrapper },
+    );
+
+    act(() => result.current.onApply());
+
+    await waitFor(() => expect(onApplied).toHaveBeenCalledWith('file-1', 'mask-1'));
+    expect(mockedUpload).toHaveBeenCalledWith(
+      expect.objectContaining({ filename: 'mask-photo.png', purpose: 'IMAGE_MASK' }),
+    );
+  });
+});
+
 describe('useMaskEditorDialog upload refusal', () => {
   beforeEach(() => {
     // Braces matter: a function returned from beforeEach runs as a cleanup.

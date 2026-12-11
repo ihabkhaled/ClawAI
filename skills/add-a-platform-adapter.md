@@ -28,6 +28,12 @@ adapter answers `blocked`; it never works around it.
    as is, never retried, never softened.
 6. **Comments: at most 20, first public ones**, each cut to the comment limit (the service enforces both, but cut
    in the adapter too so the parser test shows it). Set `capabilities.comments` truthfully.
+   **Transcripts**
+   ([ADR-288](../docs/13-adr/adr-288-platform-adapters-read-the-captions-a-platform-publishes.md)): only a caption track
+   the platform gives a signed-out visitor. Give `addTranscript(ctx, record, findTracks)`
+   (`utilities/transcript.utility.ts`) a function that lists the tracks, add the caption file's exact host in both host
+   lists, never ask for the captions of paid or restricted content, and set `capabilities.transcript` only after a real
+   file was read.
 7. **Put it in the right family file**, one of `video-oembed`, `social-api`, `forum-dev`, `blog-feed`, `misc-public`
    (`adapters/*.adapters.ts`; the name is `.adapters.ts` because lint forbids constants in `*.adapter.ts`). Edit the
    family file only, never `adapters/index.ts`. A specific adapter goes before a general one in the same list.

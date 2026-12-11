@@ -71,6 +71,9 @@ crawler, recent admin, unblocked by an admin, or a limit (100 at once, 20 an hou
 
 1. A Gemini or OpenAI connector must be set up and working.
 2. **Admin > Security watchdog > AI analysis**: switch it on, set the daily spend limit, save.
-3. New high alerts are analysed within a minute (3 at a time). Any alert can be analysed from its details.
+3. New high alerts are analysed when their e-mail is about to leave, or within a minute (3 at a time). Any alert can be
+   analysed from its details.
+4. The alert e-mail and its reminder include the explanation. It is missing when the model took more than 10 seconds or
+   failed; the AI analysis page shows which. Log line: `ai-alerts: too slow, the email leaves without it`.
 
 "No working connector for this provider" means the connector is missing or disabled. The analysis never blocks anyone.

@@ -338,6 +338,7 @@ ClawAI follows a **database-per-service** pattern. Each microservice owns its da
 | `storage_path`     | String                     | Not null    | --           | Path on disk                |
 | `content`          | String?                    | Nullable    | --           | Extracted full-text content |
 | `ingestion_status` | Enum `FileIngestionStatus` | Indexed     | `COMPLETED`  |                             |
+| `purpose`          | Enum `FilePurpose`         | Not null    | `LIBRARY`    | `IMAGE_MASK` is not listed  |
 | `created_at`       | DateTime                   | Not null    | `now()`      |                             |
 | `updated_at`       | DateTime                   | Not null    | Auto-updated |                             |
 
@@ -346,6 +347,7 @@ ClawAI follows a **database-per-service** pattern. Each microservice owns its da
 **Enums:**
 
 - `FileIngestionStatus`: `PENDING`, `PROCESSING`, `COMPLETED`, `FAILED`
+- `FilePurpose`: `LIBRARY`, `IMAGE_MASK` (migration `20261211120000_add_file_purpose`)
 
 #### `file_chunks`
 

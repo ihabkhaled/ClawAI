@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Logger } from 'nestjs-pino';
 import helmet from 'helmet';
 import { raw } from 'express';
@@ -18,11 +19,12 @@ import {
 } from '../modules/sessions/constants/live-capture.constants';
 import { AppModule } from './app.module';
 import { AppConfig } from './config/app.config';
+import { LIVE_JSON_BODY_LIMIT } from './constants/body-limit.constants';
 
 /** The HTTP service of the `api` and `all` roles. */
 export async function bootstrapLiveApi(): Promise<void> {
   const config = AppConfig.get();
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
     httpsOptions: resolveHttpsOptions(),
     // SSE streams (Live captions, Highlight job progress) stay open for minutes or days and send a
@@ -45,6 +47,8 @@ export async function bootstrapLiveApi(): Promise<void> {
   );
   // The highlight worker gateway: token first, then that route's own body ceiling.
   mountHighlightWorkerGatewayBody(app);
+  // TD-032: every other body is a short form, so the rest of the service stays at 100 kB.
+  app.useBodyParser('json', { limit: LIVE_JSON_BODY_LIMIT });
   app.setGlobalPrefix(API_PREFIX);
   // SIGTERM and SIGINT run the modules' shutdown hooks, so a stopping replica frees its leases at
   // once. Only these two: the no-argument form also traps SIGHUP, SIGUSR2, SIGSEGV and others.

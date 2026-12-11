@@ -3,7 +3,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import {
   LONG_OUTPUT_CONTINUE_NOTE,
-  LONG_OUTPUT_LENGTH_FINISH_REASONS,
   LONG_OUTPUT_MAX_ROUNDS,
 } from '../constants/long-input.constants';
 import { NarrationService } from '../services/narration.service';
@@ -12,6 +11,7 @@ import type { AssembledContext } from '../types/context.types';
 import type { LlmResponse } from '../types/execution.types';
 import type { LongContinuation, LongOutputRequest } from '../types/long-input.types';
 import { withContextSaveNote } from '../utilities/context-save-note.utility';
+import { classifyModelTurn } from '../utilities/model-turn.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 
 /**
@@ -32,11 +32,8 @@ export class LongOutputManager {
   ) {}
 
   isCut(response: LlmResponse): boolean {
-    return (
-      response.finishReason !== undefined &&
-      LONG_OUTPUT_LENGTH_FINISH_REASONS.has(response.finishReason) &&
-      response.content.trim().length > 0
-    );
+    const turn = classifyModelTurn(response);
+    return turn.cutOff && turn.hasText;
   }
 
   /** Normal chat: each continuation goes through the same `execute` chain as the answer it continues. */

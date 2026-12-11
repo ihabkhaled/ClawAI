@@ -1358,6 +1358,8 @@ export type ImageErrorStateProps = {
 export type ImageCompletedStateProps = {
   blobUrl: string;
   prompt: string;
+  /** Absent where no composer can send a masked edit; the button is then not shown. */
+  onEditRegion?: () => void;
 };
 
 export type FileLoadingStateProps = {
@@ -3168,6 +3170,12 @@ export type ContextSaveCardProps = {
   messageId: string;
   threadId: string;
   record: ContextSaveRecord;
+};
+
+export type ContextSavePackOptionsProps = {
+  options: NonNullable<ContextSaveRecord['pending']>['options'];
+  disabled: boolean;
+  onChoose: (packId: string) => void;
 };
 
 export type MessageBranchActionProps = {

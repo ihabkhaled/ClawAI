@@ -351,6 +351,38 @@ auth header on the streaming (`runExecutor`) and buffered
 (`generateOnce`, `generateOnceStream`) send them too. The Ollama-cloud tool-loop
 path does not send them yet.
 
+## One judgement of a model turn (2026-12-11)
+
+`classifyModelTurn`
+(`utilities/model-turn.utility.ts`) says what a reply came back as. Do not read `content`,
+`toolCalls` or `finishReason` to decide this anywhere else. The order is the rule; the first
+match wins:
+
+| `ModelTurnKind`  | When                                                    |
+| ---------------- | ------------------------------------------------------- |
+| `CANCELLED`      | Stop, or the caller gave up                             |
+| `TOOL_REQUEST`   | it asks for an offered tool, with or without text       |
+| `SEARCH_REQUEST` | no text, only a web search although no tool was offered |
+| `REFUSED`        | a refusal or filter finish reason, with or without text |
+| `REASONING_ONLY` | thinking and no answer                                  |
+| `EMPTY`          | nothing                                                 |
+| `PROVIDER_ERROR` | the text is the provider's error body                   |
+| `CUT_OFF`        | text ended by the output limit (`length`, `max_tokens`) |
+| `PAUSED`         | `pause_turn`                                            |
+| `ANSWERED`       | any other text                                          |
+
+`outcome.cutOff` is set whatever the kind; `isUnansweredTurn` is "no text, no request, not
+stopped". Used by the plugin and media tool loops, Runtime V2, the stream and buffered reply
+readers, internal generate, the long-input and long-output continuers, fast-path escalation, the
+truncation banner and the fallback chain's error-envelope check. A thrown provider failure is not
+a turn. Rules that follow from it:
+
+- A stopped turn runs no tool and starts no further model call.
+- Runtime V2 fails a returned empty turn with `CLOUD_PROVIDER_EMPTY_RESPONSE`, without asking
+  again (that reply was already paid for). A **thrown** empty response is still retried twice.
+- The fallback chain still fails a candidate whose reply has no text, a `SEARCH_REQUEST` included.
+- The Ollama Cloud web tool loop reads its raw provider reply itself and does not use this.
+
 ## Judge + Critic Pipeline
 
 **This section describes single-answer review (chat, regenerate, consensus,
@@ -1167,7 +1199,7 @@ container base URL and is unmetered (`PAYG_EXEMPT_PROVIDERS`).
 
 ## Inpainting mask forwarding (2026-09-29)
 
-The composer uploads a mask PNG as a file and sends its id as `maskFileId`. chat-service stores it on the user message metadata and forwards it to image-service with the reference image. image-service 422 codes `IMAGE_MASK_INVALID` and `IMAGE_MASK_NOT_SUPPORTED` become a stored assistant refusal message (`metadata.type = image_mask_refusal`) that the frontend renders as a localized notice. Only OpenAI honours masks; Gemini and Stable Diffusion refuse with `IMAGE_MASK_NOT_SUPPORTED`.
+The composer uploads a mask PNG as a file (`purpose: IMAGE_MASK`, so it is not listed in the file library) and sends its id as `maskFileId`. chat-service stores it on the user message metadata and forwards it to image-service with the reference image. image-service 422 codes `IMAGE_MASK_INVALID` and `IMAGE_MASK_NOT_SUPPORTED` become a stored assistant refusal message (`metadata.type = image_mask_refusal`) that the frontend renders as a localized notice. Only OpenAI honours masks; Gemini and Stable Diffusion refuse with `IMAGE_MASK_NOT_SUPPORTED`.
 
 ## Runtime V2 native tool calling (ADR-129, 2026-09-30)
 

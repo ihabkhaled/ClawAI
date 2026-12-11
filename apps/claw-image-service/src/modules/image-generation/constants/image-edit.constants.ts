@@ -32,3 +32,10 @@ export const OPENAI_EDIT_MASK_FILENAME = 'mask.png';
 export const OPENAI_EDIT_TIMEOUT_MS = 180_000;
 export const OPENAI_DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 export const PNG_MIME_TYPE = 'image/png';
+
+/** EXIF orientation 1 (or no tag) means the pixels are stored the way they are shown. */
+export const EXIF_ORIENTATION_UPRIGHT = 1;
+/** Re-encode quality when a rotated JPEG or WebP is turned upright for a masked edit. */
+export const UPRIGHT_ENCODE_QUALITY = 95;
+/** Most pixels decoded to turn a photo upright: a small file's header can claim far more. */
+export const UPRIGHT_MAX_PIXELS = 64_000_000;

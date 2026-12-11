@@ -1,5 +1,6 @@
 import { type Mock, vi } from 'vitest';
 import { HttpStatus } from '@nestjs/common';
+import sharp from 'sharp';
 
 import { buildInterServiceAuthHeader, httpGet, httpPost } from '@common/utilities';
 
@@ -8,6 +9,7 @@ import { generateWithGemini } from '../../adapters/gemini-image.adapter';
 import { generateWithOpenAI } from '../../adapters/openai-image.adapter';
 import { editWithOpenAI } from '../../adapters/openai-image-edit.adapter';
 import { IMAGE_PAYG_NOMINAL_OUTPUT_TOKENS } from '../../constants/image-payg.constants';
+import { rotatedPhoto } from '../../utilities/__tests__/fixtures/rotated-photo.fixture';
 import { ImageExecutionManager } from '../image-execution.manager';
 import type { ExecuteImageInput } from '../../types/image-generation.types';
 
@@ -117,6 +119,30 @@ describe('ImageExecutionManager — image edits (pack §10/§81)', () => {
         imageUnits: 1,
       }),
     );
+  });
+
+  it.each([
+    ['with a mask: the photo is turned upright to match it', 'bWFzaw==', [20, 40, undefined]],
+    ['without a mask: the photo is sent as it is', undefined, [40, 20, 6]],
+  ])('sends an EXIF-rotated photo to OpenAI %s', async (_label, mask, expected) => {
+    utilities.httpGet.mockResolvedValue({ provider: 'OPENAI', apiKey: 'k', baseUrl: undefined });
+    openaiEdit.editWithOpenAI.mockResolvedValue({ imageBase64: 'AAA', mimeType: 'image/png' });
+
+    await build(meter()).execute(
+      input({
+        provider: 'IMAGE_OPENAI',
+        model: 'gpt-image-1',
+        referenceImageBase64: (await rotatedPhoto(6)).toString('base64'),
+        referenceImageMimeType: 'image/jpeg',
+        maskImageBase64: mask,
+      }),
+    );
+
+    const sent = openaiEdit.editWithOpenAI.mock.calls[0]?.[0];
+    const metadata = await sharp(Buffer.from(sent?.imageBase64 ?? '', 'base64')).metadata();
+    expect([metadata.width, metadata.height, metadata.orientation]).toEqual(expected);
+    expect(sent?.imageMimeType).toBe('image/jpeg');
+    expect(sent?.maskBase64).toBe(mask);
   });
 
   it('refuses an edit on a provider that ignores the reference, before any hold', async () => {

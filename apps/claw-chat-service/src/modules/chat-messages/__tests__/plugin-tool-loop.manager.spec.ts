@@ -151,6 +151,21 @@ describe('PluginToolLoopManager', () => {
     expect(h.invocations[0]).toMatchObject({ conversationId: 'thread-9', messageId: 'message-9' });
   });
 
+  it('runs no tool and asks no further model once the turn was stopped', async () => {
+    const h = harness({
+      rounds: [{ ...response('', [call(FETCH_TOOL, 'c1')]), finishReason: 'cancelled' }],
+    });
+    const result = await h.manager.run({
+      context: context(),
+      executionOptions: undefined,
+      callModel: h.callModel,
+    });
+    expect(h.invocations).toHaveLength(0);
+    expect(h.callModel).toHaveBeenCalledTimes(1);
+    expect(result.finishReason).toBe('cancelled');
+    expect(result.toolCalls).toBeUndefined();
+  });
+
   it('a tool-level mention exposes only that tool of the plugin', async () => {
     const other: ResolvedPluginTool = {
       ...FETCH_TOOL,

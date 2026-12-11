@@ -8,7 +8,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { CONTEXT_PACK_SCOPE_LABEL_KEYS } from '@/constants/context-pack.constants';
+import { ContextPackScope } from '@/enums';
 import { useContextPackFormState } from '@/hooks/context-packs/use-context-pack-form-state';
 import { useTranslation } from '@/lib/i18n';
 import type { ContextPackFormProps } from '@/types';
@@ -73,12 +82,18 @@ export function ContextPackForm({ open, onOpenChange, onSubmit, isPending }: Con
             <label htmlFor="pack-scope" className="text-sm font-medium">
               {t('context.scopeOptional')}
             </label>
-            <Input
-              id="pack-scope"
-              value={scope}
-              onChange={(e) => setScope(e.target.value)}
-              placeholder={t('context.scopePlaceholder')}
-            />
+            <Select value={scope} onValueChange={(value) => setScope(value as ContextPackScope)}>
+              <SelectTrigger id="pack-scope">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {Object.values(ContextPackScope).map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {t(CONTEXT_PACK_SCOPE_LABEL_KEYS[value])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {fieldErrors.scope ? (
               <p className="text-destructive mt-1 text-sm">{fieldErrors.scope[0]}</p>
             ) : null}

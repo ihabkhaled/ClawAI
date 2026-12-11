@@ -110,6 +110,19 @@ describe('small utilities', () => {
     );
     expect(ollamaBase('https://ollama.com')).toBe('https://ollama.com/api');
     expect(ollamaBase('https://ollama.com/api/')).toBe('https://ollama.com/api');
+    expect(ollamaBase('https://ollama.com///')).toBe('https://ollama.com/api');
+    expect(openAiCompatBase('https://g.example/v1beta/openai//')).toBe(
+      'https://g.example/v1beta/openai',
+    );
+  });
+
+  it('trims model base URLs in linear time on a hostile run of slashes', () => {
+    // A backtracking /\/+$/ needs seconds here: the run of slashes never reaches the end.
+    const hostile = `https://g.example${'/'.repeat(200_000)}x`;
+    const startedAt = performance.now();
+    expect(openAiCompatBase(hostile)).toBe(`${hostile}/openai`);
+    expect(ollamaBase(hostile)).toBe(`${hostile}/api`);
+    expect(performance.now() - startedAt).toBeLessThan(1000);
   });
 
   it('dedupes near-identical highlights of the same type within 120 s', () => {

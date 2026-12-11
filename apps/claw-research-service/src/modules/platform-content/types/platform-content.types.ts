@@ -75,8 +75,8 @@ export type PlatformContentContext = {
 /** What an adapter can add beyond the basic record. Documented flags, not code. */
 export type PlatformContentCapabilities = {
   /**
-   * TODO(ADR-271): YouTube captions come from live-service's yt-dlp path, not from this module. The flag stays
-   * false until a caller merges them; adapters here never fetch captions.
+   * The adapter reads the captions the platform publishes without a sign-in, when an item has them (ADR-288).
+   * YouTube stays false: its captions need a token, and live-service reads them (ADR-271).
    */
   transcript: boolean;
   comments: boolean;

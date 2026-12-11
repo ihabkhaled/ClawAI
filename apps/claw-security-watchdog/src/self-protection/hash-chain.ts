@@ -7,11 +7,11 @@
  * covers the previous entry's hash, so deleting, reordering or editing any
  * past entry breaks every hash computed from that point forward —
  * `verifyChainIntegrity` walks the whole chain and recomputes every hash to
- * detect exactly that.
+ * detect exactly that. (The running service does the same walk in bounded
+ * slices, `chain-verifier.ts`.)
  */
 
 import { createHash } from 'node:crypto';
-import type { Collection } from 'mongodb';
 import {
   GENESIS_PREV_HASH,
   type ChainIntegrityResult,
@@ -150,7 +150,10 @@ export function verifyChainIntegrity(entries: readonly HashChainEntry[]): ChainI
   return { valid: true, entryCount: entries.length };
 }
 
-/** Storage boundary for the hash chain. Unit tests use {@link InMemoryHashChainStore}. */
+/**
+ * A chain read as a whole. Used by tests and by the auto-action decorator; the running service
+ * writes and verifies through `chain-ledger.ts`, which never reads the whole chain at once.
+ */
 export interface HashChainStore {
   appendEntry(
     kind: HashChainEntryKind,
@@ -186,42 +189,8 @@ export class InMemoryHashChainStore implements HashChainStore {
   }
 }
 
-/**
- * Mongo-backed store against the `watchdog_log_chain` collection. Takes a
- * `mongodb` driver `Collection` directly (this service's chosen driver per
- * `package.json`) rather than owning connection setup — wiring the real
- * `Db`/`Collection` instance is scaffold work outside this folder.
- *
- * Append is read-then-write (`findOne` the current tail, then `insertOne`),
- * which is correct for a single-writer service; if this service ever runs
- * with concurrent writers appending to the chain, the caller must serialize
- * calls to `appendEntry` (e.g. a mutex) to avoid two entries racing for the
- * same `seq`.
- */
+/** The collection the live chain is stored in (`chain-ledger.ts`). */
 export const WATCHDOG_LOG_CHAIN_COLLECTION = 'watchdog_log_chain';
-
-export class MongoHashChainStore implements HashChainStore {
-  constructor(private readonly collection: Collection<HashChainEntry>) {}
-
-  async appendEntry(
-    kind: HashChainEntryKind,
-    payload: Record<string, unknown>,
-    recordedAt: Date = new Date(),
-  ): Promise<HashChainEntry> {
-    const previous = await this.collection.findOne({}, { sort: { seq: -1 } });
-    const entry = buildNextChainEntry(previous ?? undefined, kind, payload, recordedAt);
-    await this.collection.insertOne(entry);
-    return entry;
-  }
-
-  async listEntries(): Promise<HashChainEntry[]> {
-    return this.collection.find({}, { sort: { seq: 1 } }).toArray();
-  }
-
-  async countEntries(): Promise<number> {
-    return this.collection.countDocuments({});
-  }
-}
 
 /** Convenience: verifies a store's current chain without the caller fetching entries itself. */
 export async function verifyChainIntegrityFromStore(

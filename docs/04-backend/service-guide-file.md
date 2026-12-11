@@ -31,6 +31,7 @@ The file service handles file uploads, local storage, content extraction, and ch
 | parentFileId    | String?             | The archive this file was extracted from  |
 | isExtracted     | Boolean             | True for a file extracted from an archive |
 | archivePath     | String?             | Path inside that archive, e.g. docs/a.md  |
+| purpose         | FilePurpose         | LIBRARY (default) or IMAGE_MASK           |
 
 > `content` and `extractedText` are not interchangeable, and the difference is
 > the whole of ADR-095. `content` is base64 of the bytes as uploaded — correct
@@ -54,6 +55,21 @@ The file service handles file uploads, local storage, content extraction, and ch
 One row per deleted account (ADR-266): `account_hash` (SHA-256 of the user id, primary key),
 `user_id` (cleared once the purge is complete), `event_id`, `deleted_at`, `attempts`,
 `next_attempt_at`, `purged_at`. The row is the permanent block on new files for that account.
+
+## Image masks are not library files (2026-12-11)
+
+The painted area of an image edit is uploaded through `POST /files/upload` with
+`purpose: "IMAGE_MASK"`. `GET /files` (list and count) returns `LIBRARY` rows
+only, so the mask does not appear in the file library or the attachment picker.
+
+- It is an ordinary upload otherwise: same security checks and ClamAV scan, same
+  owner check, retention, deletion and account purge. Reads by id (`GET /files/:id`,
+  download, the internal content route image-service uses) do not filter on it.
+- `IMAGE_MASK` is accepted only for an `image/png` of at most 4 MB (the mask limit
+  image-service enforces), so no other upload can be hidden this way.
+- Chunked uploads and the internal store routes take no `purpose`.
+- No backfill: masks uploaded before the migration stay listed, because they cannot
+  be told apart from a PNG the user uploaded.
 
 ## Supported File Types
 

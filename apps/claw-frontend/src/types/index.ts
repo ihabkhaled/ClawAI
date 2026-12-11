@@ -445,6 +445,7 @@ export type {
   MessageQuotesProps,
   RegenerateWithModelProps,
   ContextSaveCardProps,
+  ContextSavePackOptionsProps,
   MessageEditActionProps,
   ComposerDropzoneProps,
   JumpToLatestButtonProps,

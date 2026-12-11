@@ -345,8 +345,8 @@ Last updated: 2026-09-10
 
 ### TD-032: 16 of the services report a bad request body as a 500 (2026-09-19)
 
-- **Status**: the 500s are FIXED (2026-09-19). The body-limit check under
-  "Also check" is still open.
+- **Status**: FIXED. The 500s on 2026-09-19, the body limits on 2026-12-11 (see
+  "Body limits" below).
   - All 17 filters now call `isClientHttpError` from `@claw/shared-utilities`,
     and file-generation's local copy is gone.
   - `tools/__tests__/exception-filter-client-errors.test.mjs` fails if any
@@ -366,11 +366,54 @@ Last updated: 2026-09-10
   filters (`apps/*/src/app/filters/global-exception.filter.ts`), plus the spec
   from file-generation. Ideally it is one shared helper, because the 17 copies
   have already drifted into 8 variants.
-- **Also check**: that each service's JSON body limit holds its largest DTO
-  ([rules/11 §8](../../rules/11-dtos-and-validation.md)). chat-service
-  (`chat-body-parser.utility.ts`), file-service, image-service,
-  workspace-service and file-generation-service set one. The other 13 use the
-  100 kB default, which is only safe while every DTO of theirs stays small.
+
+#### Body limits (checked 2026-12-11)
+
+Every service now states its own JSON limit
+([rules/11 §8](../../rules/11-dtos-and-validation.md));
+`tools/__tests__/json-body-limits.test.mjs` holds the numbers and fails on a new
+service or a changed one. A raised limit applies to named routes only, and the
+parser checks the caller first, because it runs before every guard. The routes
+and the arithmetic are in each service's `app/constants/body-limit.constants.ts`.
+
+| Service           | Limit                                                                                   | Why                                                                |
+| ----------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| audit             | 100 kB                                                                                  | Largest body is a 20,000 character feedback report.                |
+| client-logs       | 100 kB                                                                                  | The writes are public, so they stay small.                         |
+| connector         | 100 kB                                                                                  | At most 200 model keys or pairs.                                   |
+| health            | 100 kB                                                                                  | No route takes a body.                                             |
+| payment           | 100 kB                                                                                  | Checkout forms and gateway webhooks, a few kB. `rawBody` kept.     |
+| live              | 100 kB; capture 400 kB, upload chunk 4 MB, worker gateway                               | Every other body is a short form.                                  |
+| agent             | 100 kB; command results and chunk pushes 1 MB (bearer)                                  | 65,536 characters each of stdout and stderr.                       |
+| auth              | 100 kB; job debits/refund 512 kB (service token); plan model access 256 kB (user token) | 2,000 request ids; 500 model rows.                                 |
+| llamacpp          | 100 kB; completions 8 MB (service token)                                                | chat-service sends the whole conversation.                         |
+| ollama            | 100 kB; generate and chat 75 MB (service token)                                         | Prompts up to 200,000 characters with images as base64.            |
+| plugin            | 100 kB; curated entry save 2 MB (user token)                                            | 64 tools with 16 KiB schemas.                                      |
+| research          | 100 kB; internal runs and citation check 256 kB (service token)                         | 60 URLs of 2,048 characters; 50 citations.                         |
+| routing           | 100 kB; the routes that take a whole message 1 MB (user token)                          | Messages up to 200,000 characters.                                 |
+| server-logs       | 100 kB; container ingest 1 MB (service token)                                           | Vector never splits one entry, and a line is read up to 256 KiB.   |
+| chat              | 1 MB; internal generate 6 MB (service token)                                            | Unchanged.                                                         |
+| memory            | 4 MB                                                                                    | Unchanged: portable imports.                                       |
+| file-generation   | 8 MB                                                                                    | Unchanged: answer export.                                          |
+| threads           | 8 MB                                                                                    | Unchanged: a 1,000,000 character topic.                            |
+| thread-generation | 16 MB                                                                                   | Unchanged: the topic and the chat snapshot.                        |
+| workspace         | 10 MB; webhooks `WEBHOOK_BODY_MAX_BYTES`                                                | Unchanged.                                                         |
+| file              | 75 MB                                                                                   | Unchanged: base64 uploads, admitted against a memory budget first. |
+| image             | 75 MB                                                                                   | Unchanged: base64 reference images.                                |
+| security-watchdog | 64 KiB and 4 KiB                                                                        | Plain `node:http`, capped in its own readers.                      |
+
+Still open, on purpose:
+
+- memory, file-generation, threads, thread-generation, workspace and image give
+  their large limit to every route, a caller with no credential included.
+  Narrowing them to named routes is separate work.
+- Some DTO ceilings are higher than the transport carries: agent chunk pushes
+  (100 chunks of 64 KiB), the public SAML callback (1 MB), the public client-log
+  batch and the server-log batch (no HTTP caller). Free-form `z.record` fields
+  (agent capability payloads, recipes, routing policy config) have no bound and
+  stay at 100 kB.
+- On a route raised for a user token, an expired token with a body over 100 kB
+  is answered 413, not 401.
 
 ### TD-031: Outbound fetch has no DNS-level SSRF guard (2026-09-11) — FIXED (2026-10-02)
 

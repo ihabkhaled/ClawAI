@@ -7,8 +7,10 @@ import {
   INTERNAL_GENERATE_CODE_REASONED_NO_ANSWER,
   INTERNAL_GENERATE_RAW_BODY_CAP_CHARS,
 } from '../constants/internal-generate.constants';
+import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import type { FoldedProviderStream } from '../types/internal-generate-stream.types';
 import { splitOllamaMessageReasoning } from './buffered-reasoning.utility';
+import { classifyModelTurn, isUnansweredTurn } from './model-turn.utility';
 import { streamHiddenTokens } from './stream-hidden-tokens.utility';
 import { ProviderStreamReader } from './provider-stream-reader.utility';
 import type { NormalizedStreamFragment } from '../types/provider-stream.types';
@@ -130,10 +132,11 @@ export function assertAnswered(
   provider: string,
   model: string,
 ): void {
-  if (content.trim().length > 0) {
+  const turn = classifyModelTurn({ content, reasoning });
+  if (!isUnansweredTurn(turn)) {
     return;
   }
-  if (reasoning.trim().length > 0) {
+  if (turn.kind === ModelTurnKind.REASONING_ONLY) {
     throw new BusinessException(
       `Model ${model} reasoned but produced no answer`,
       INTERNAL_GENERATE_CODE_REASONED_NO_ANSWER,

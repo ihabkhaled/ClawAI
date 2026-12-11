@@ -1,4 +1,5 @@
-import { loadPostgresTargetsConfig } from './config';
+import { readSavedRowLevelFlagging } from '../../admin-settings/services/row-level-flagging.service';
+import { createRowLevelFlaggingReader, loadPostgresTargetsConfig } from './config';
 import { NullPostgresMetadataDataSource } from './data-source';
 import { PostgresLiveDataSource } from './live-data-source';
 import { DbPostgresWatcher, type DbPostgresWatcherOptions } from './watcher';
@@ -45,7 +46,9 @@ function createDbPostgresWatcherController(): DbPostgresWatcherController {
       intervalMs: options.intervalMs,
       connectionSpikeThresholds: options.connectionSpikeThresholds,
       authFailureThresholds: options.authFailureThresholds,
-      isRowLevelFlaggingEnabled: options.isRowLevelFlaggingEnabled,
+      isRowLevelFlaggingEnabled:
+        options.isRowLevelFlaggingEnabled ??
+        createRowLevelFlaggingReader(readSavedRowLevelFlagging),
       now: options.now,
       idGenerator: options.idGenerator,
     });

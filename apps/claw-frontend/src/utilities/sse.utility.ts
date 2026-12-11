@@ -1,4 +1,5 @@
 import {
+  SSE_HEARTBEAT_DATA,
   SSE_RECONNECT_BASE_MS,
   SSE_RECONNECT_MAX_ATTEMPTS,
   SSE_RECONNECT_MAX_BACKOFF_MS,
@@ -213,6 +214,8 @@ async function readSseStream(
 
     const decoder = new TextDecoder();
     let buffer = '';
+    // What the resume point was before the current frame's `id:` line, so a heartbeat can give it back.
+    let resumeBeforeFrame: { id: string | undefined } | null = null;
     callbacks.onHealthChange?.(SseConnectionHealth.LIVE);
 
     while (!signal.aborted) {
@@ -245,12 +248,17 @@ async function readSseStream(
           // later reconnect attempt reads it back out of this same box.
           const id = trimmed.slice(3).trim();
           if (id.length > 0) {
+            resumeBeforeFrame = { id: lastEventId.current };
             lastEventId.current = id;
           }
           continue;
         }
         if (trimmed.startsWith('data:')) {
           const data = trimmed.slice(5).trim();
+          if (data === SSE_HEARTBEAT_DATA && resumeBeforeFrame !== null) {
+            lastEventId.current = resumeBeforeFrame.id;
+          }
+          resumeBeforeFrame = null;
           if (data.length > 0) {
             callbacks.onMessage(data);
           }

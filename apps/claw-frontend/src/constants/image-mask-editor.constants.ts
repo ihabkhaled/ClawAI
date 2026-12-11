@@ -42,3 +42,6 @@ export const MASK_KEYBOARD_TOGGLE_KEYS: readonly string[] = [' ', 'Enter'];
 /** `metadata.type` of an assistant message that is a refused masked edit (chat-service). */
 export const IMAGE_MASK_REFUSAL_METADATA_TYPE = 'image_mask_refusal';
 export const MASK_FULL_PERCENT = 100;
+
+/** A stored file's download path, as a generated image's asset carries it. */
+export const FILE_DOWNLOAD_PATH_PATTERN = /^\/api\/v1\/files\/download\/([\w-]+)$/;

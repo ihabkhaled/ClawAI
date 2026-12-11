@@ -196,7 +196,10 @@ describe('misc public adapters: read', () => {
       created_ts: '2024-01-02T03:04:05',
     });
     const ok = await readUrl(`https://rutube.ru/video/${id}/`, body);
-    expect(ok.seen).toEqual([`https://rutube.ru/api/video/${id}/`]);
+    expect(ok.seen).toEqual([
+      `https://rutube.ru/api/video/${id}/`,
+      `https://rutube.ru/api/play/options/${id}/?format=json`,
+    ]);
     expect(ok.result).toMatchObject({
       title: 'Ролик',
       author: 'Автор',

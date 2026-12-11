@@ -806,9 +806,15 @@ for quiz answers; it used to reach users as raw tag text. `MarkdownRenderer`
 
 An answer with `metadata.contextSave` renders `ContextSaveCard`
 (`components/chat/context-save-card.tsx`, one controller hook
-`useContextSaveCard`, reader `contextSaveOfMessage`). The "which pack?" buttons
+`useContextSaveCard`, reader `contextSaveOfMessage`). The "which pack?" choices
 call `POST /chat-messages/:id/context-save`, then `invalidateThreadMessages` —
 the card always re-renders from the stored record, never from local state.
+`ContextSavePackOptions` shows a button per pack up to
+`CONTEXT_SAVE_PACK_BUTTONS_MAX` (3) and one `DropdownMenu` above that (the
+server offers up to 20). It is a menu, not a `Select`: picking saves at once.
+A context pack's `scope` is a `Select` over `ContextPackScope`
+(USER/WORKSPACE/PROJECT/THREAD, the only values memory-service accepts), never
+free text.
 Failure reasons are `chat.contextSave.reasons.{PLAN,LIMIT,UNAVAILABLE}`; the
 route's codes map in `api-error-message.utility.ts`. Deep links use the params
 in `constants/deep-link.constants.ts`: `useMemoryPage` opens `?memoryId=` in the
@@ -885,7 +891,7 @@ Review fixes (2026-12-03, `2026-12-03-frontend-review-fixes.md`):
 
 ## Inpainting mask editor (2026-09-29)
 
-Image tile in the composer tray offers "Mask edit" -> `MaskEditDialog` (canvas, brush size, erase, clear; pointer, touch, keyboard: Space toggles painting, arrows move, Shift x5). `useMaskEditor` paints a layer the size of the SOURCE image; `exportMask` writes the backend convention (painted = alpha 0, unpainted = opaque, threshold 128) via `paintLayerToMaskPixels`. `useMaskEditorDialog` uploads the PNG through `filesRepository.uploadFile`; `useComposerMaskEdit` keeps one mask, moves the source to `fileIds[0]` (the pipeline edits `imageFiles[0]`) and hands `maskFileId` out once on submit (5th `onSend` arg -> `CreateMessageRequest.maskFileId`). A 422 becomes an assistant message with metadata `image_mask_refusal`, rendered by `ImageMaskRefusalNotice`; both codes also map in `api-error-message.utility.ts`. Keys: `chat.maskEdit.*` (13 locales). Only OpenAI honours masks. Not built: action on generated-image cards; not browser-verified.
+Image tile in the composer tray offers "Mask edit" -> `MaskEditDialog` (canvas, brush size, erase, clear; pointer, touch, keyboard: Space toggles painting, arrows move, Shift x5). `useMaskEditor` paints a layer the size of the SOURCE image; `exportMask` writes the backend convention (painted = alpha 0, unpainted = opaque, threshold 128) via `paintLayerToMaskPixels`. `useMaskEditorDialog` uploads the PNG through `filesRepository.uploadFile` with `purpose: FilePurpose.ImageMask`, so the file library does not list it; `useComposerMaskEdit` keeps one mask, moves the source to `fileIds[0]` (the pipeline edits `imageFiles[0]`) and hands `maskFileId` out once on submit (5th `onSend` arg -> `CreateMessageRequest.maskFileId`). A 422 becomes an assistant message with metadata `image_mask_refusal`, rendered by `ImageMaskRefusalNotice`; both codes also map in `api-error-message.utility.ts`. Keys: `chat.maskEdit.*` (13 locales). Only OpenAI honours masks. A finished generated-image card offers "Edit a region": the composer registers its `openEditor` in `useComposerRegionEditStore` (`useRegisterComposerRegionEdit`), and `useGeneratedImageRegionEdit` calls it with the file id from the asset's download path; no registered composer (Compare page) means no button. Not browser-verified.
 
 ## "Video note" means the in-app recorder (2026-12-04)
 

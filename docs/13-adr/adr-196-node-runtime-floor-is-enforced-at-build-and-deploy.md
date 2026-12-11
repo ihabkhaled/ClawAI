@@ -41,7 +41,8 @@ and the Dockerfiles are broad-impact files, so the next deploy rebuilds the whol
   refresh the advisory needs.
 - A build now fails while the registry still serves a vulnerable tag. That is correct behaviour.
 - Third-party images (Firecrawl API and Playwright) are not ours to patch. They are reported by
-  `--running` and tracked in the runbook until upstream ships a fixed Node.
+  `--running` and tracked in the runbook until upstream ships a fixed Node. (Update 2026-12-11:
+  upstream did; both pins moved to images with Node 22.23.5.)
 - Not done, by design: digest pinning (needs an owner decision on refresh cadence), SBOM and scanner
   in CI, and runtime attestation inside the deploy script. They are in the program plan.
 - `.nvmrc` stays `24` (CI takes the newest 24.x). The coding-agent extension keeps `>=22.13.0`

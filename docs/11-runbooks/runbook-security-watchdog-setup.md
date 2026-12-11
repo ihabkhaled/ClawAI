@@ -91,28 +91,48 @@ Either way, verify it once by hand: force a short retention window
 pass, and confirm an archive file lands at the configured target _and_ the corresponding Mongo
 documents are gone — in that order. Then revert the env var.
 
-## 5. The external heartbeat watcher (self-protection — endpoint built, not yet reachable)
+## 5. The outside check on the watchdog itself
 
-The approved self-protection design (2026-12-05 owner Q&A — no second server) is: this service exposes
-`GET /health/heartbeat`, which checks that every watcher is still reporting and verifies the hash chain (nothing writes
-to the chain yet, see the [data flow](../03-architecture/watchdog-data-flow.md#hash-chain-what-exists-and-what-does-not)).
-The endpoint is **not reachable from outside the host**: nginx does not route it, on purpose. It shares a socket with the
-admin routes, so publishing the port would expose those too; the fix is a single-path nginx route for
-`/health/heartbeat` alone. Once that ships:
+`https://claw-ai.co/api/v1/watchdog-check` answers one thing
+([ADR-285](../13-adr/adr-285-watchdog-guards-itself-and-publishes-only-ok-or-not-ok.md)):
 
-1. Open a free account at an external uptime checker (UptimeRobot or cron-job.org — either is
-   fine; the point is that it is not hosted on this server or this account's own infrastructure).
-   This is the operator's own action; no script in this repo can do it.
-2. Add a new monitor pointed at `https://<this host's address>/health/heartbeat`, on whatever
-   interval the checker allows (UptimeRobot's free tier: 5 minutes).
-3. Configure the checker's alert to the owner's email (and, if available, a second channel — SMS,
-   a messaging webhook) so a silence is noticed from outside this host.
-4. Confirm the endpoint's response distinguishes "healthy" from "a watcher went silent" from "the
-   hash chain itself failed to verify" (`HeartbeatHealthResult` in `src/self-protection/types.ts`)
-   — the checker should alert on anything other than a 200 with `healthy: true`.
+| Answer             | Meaning                                                                        |
+| ------------------ | ------------------------------------------------------------------------------ |
+| `200 {"ok":true}`  | Every watcher is reporting, the event hash chain verifies and is being written |
+| `503 {"ok":false}` | One of those is false, or the service could not find out                       |
+| `429`              | Asked too often (nginx allows 12 a minute per address, burst 10)               |
+| `502`, no answer   | The watchdog or the edge is down                                               |
 
-Until that route and an external monitor both exist, nothing outside this host notices if the watchdog is silently
-disabled. Do not report this step as done before a real external monitor is pointed at the endpoint in production.
+It never says which watcher or why. For that, ask on the server:
+
+```bash
+docker exec claw-security-watchdog node -e "fetch('http://127.0.0.1:4100/health/heartbeat').then(r=>r.text()).then(console.log)"
+```
+
+`reason` names the silenced watcher, the broken chain entry, or says events are not being added to the chain. A watcher
+that is idle by design (no input configured) counts as alive. For 10 minutes after a start, a watcher that has not
+reported yet is not counted against it.
+
+**Who checks it.** The `watchdog` job of `.github/workflows/uptime-check.yml` (six tries, two minutes apart). GitHub runs
+that schedule late, so it is a backstop.
+
+**For an alarm within minutes (owner, once, free; not done by any script):** at an outside service such as UptimeRobot or
+Better Stack add a monitor. Type: keyword, URL `https://claw-ai.co/api/v1/watchdog-check`, alert when the text
+`"ok":true` is missing, every 5 minutes, alert to an address that does not depend on this server.
+
+### If the hash chain is reported broken
+
+Treat it as tampering first: read `reason` above, and compare the named `seq` in `watchdog_log_chain` with the events
+and the server's logins around that time. A broken chain is never repaired or pruned by the service. Only after the cause
+is understood, start a new chain by dropping **both** collections, then restart the container:
+
+```bash
+# in the watchdog's own Mongo (mongo-security-watchdog), in the watchdog database
+db.watchdog_log_chain.drop()
+db.watchdog_log_chain_marks.drop()
+```
+
+Dropping only the first one keeps the check failing, because the marks still say how far the chain had got.
 
 ## 6. Turn on the self-test
 

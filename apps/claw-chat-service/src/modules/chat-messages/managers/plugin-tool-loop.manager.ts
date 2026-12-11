@@ -19,6 +19,7 @@ import {
   PLUGIN_UNTRUSTED_RESULTS_INSTRUCTION,
 } from '../constants/plugin-tools.constants';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
+import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import { PluginConsentState } from '../enums/plugin-consent-state.enum';
 import { PluginInvokeStatus } from '../enums/plugin-invoke-status.enum';
 import { PluginNoticeCode } from '../enums/plugin-notice-code.enum';
@@ -42,6 +43,7 @@ import type {
 import type { NormalizedToolCall } from '../types/provider-tool.types';
 import type { ToolTurn } from '../types/tool-turn.types';
 import { ChatStreamService } from '../services/chat-stream.service';
+import { classifyModelTurn } from '../utilities/model-turn.utility';
 import { toToolTurnCall } from '../utilities/provider-tool-translation.utility';
 import { withoutPluginRefs } from '../utilities/plugin-refs.utility';
 import { fencePluginResult, pluginResultExcerpt } from '../utilities/plugin-result-fence.utility';
@@ -133,10 +135,11 @@ export class PluginToolLoopManager {
         context: state.context,
         options: this.withCatalog(options, definitions, ToolChoiceMode.AUTO),
       });
-      const calls = response.toolCalls ?? [];
-      if (calls.length === 0) {
+      const outcome = classifyModelTurn(response);
+      if (outcome.kind !== ModelTurnKind.TOOL_REQUEST) {
         return this.finish(response, state);
       }
+      const calls = outcome.toolCalls;
       const turn = await this.executeCalls({ args, state, round, calls, byName, maxCallsPerTurn });
       state.context = {
         ...state.context,

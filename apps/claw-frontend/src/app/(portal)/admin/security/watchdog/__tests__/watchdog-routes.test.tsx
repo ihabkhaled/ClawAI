@@ -34,6 +34,14 @@ const nav = vi.hoisted(() => ({
 const saveBlob = vi.hoisted(() => vi.fn());
 
 vi.mock('@/repositories/admin/security-watchdog.repository', () => repo);
+vi.mock('@/repositories/admin/security-watchdog-row-flagging.repository', () => ({
+  getWatchdogRowFlagging: vi.fn(async () => ({
+    enabled: false,
+    updatedAt: null,
+    updatedByUserId: null,
+  })),
+  setWatchdogRowFlagging: vi.fn(),
+}));
 vi.mock('@/utilities/file-download.utility', () => ({ saveBlobDownload: saveBlob }));
 vi.mock('@/hooks/auth/use-permissions', () => ({ usePermissions: () => ({ can: () => true }) }));
 vi.mock('@/lib/i18n', () => ({

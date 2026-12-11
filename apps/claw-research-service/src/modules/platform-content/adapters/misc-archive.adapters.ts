@@ -5,6 +5,10 @@ import {
   PLATFORM_CONTENT_ACCEPT_JSON,
   PLATFORM_CONTENT_MAX_CAPTION_CHARS,
 } from '../constants/platform-content.constants';
+import {
+  ARCHIVE_RECORDING_UNREAD_WARNING,
+  ARCHIVE_SEVERAL_CAPTIONS_WARNING,
+} from '../constants/platform-transcript.constants';
 import { PlatformContentBlockedReason } from '../enums/platform-content-blocked-reason.enum';
 import { PlatformContentKind } from '../enums/platform-content-kind.enum';
 import { PlatformContentProvenance } from '../enums/platform-content-provenance.enum';
@@ -16,7 +20,9 @@ import type {
 } from '../types/platform-content.types';
 import { blocked, isBlocked } from '../utilities/blocked.utility';
 import { clampText, htmlToText, httpsUrlOrUndefined, toIsoDate } from '../utilities/text.utility';
+import { addTranscript } from '../utilities/transcript.utility';
 import { bareHost, hostIs, parsePlatformUrl, pathSegments } from '../utilities/url.utility';
+import { archiveCaptionTracks } from './misc-archive-captions.util';
 import { readDocumentTitle, readPageMeta, stripWaybackToolbar } from './misc-og-page.adapters';
 
 const WAYBACK_PATH = /^\/web\/(\d{4,14})[a-z_]{0,3}\/(https?:\/{1,2}.+)$/iu;
@@ -135,11 +141,14 @@ function joined(value: string | readonly string[] | null | undefined): string {
   return (typeof value === 'string' ? value : (value ?? []).join(', ')).trim();
 }
 
-/** An archive.org item page, read from its public metadata API (`/metadata/<id>`). */
+/**
+ * An archive.org item page, read from its public metadata API (`/metadata/<id>`), with the transcript of one
+ * caption file the item offers to everyone.
+ */
 export const ARCHIVE_ITEM_ADAPTER: PlatformContentAdapter = {
   id: 'misc-archive-item',
   hosts: ['archive.org'],
-  capabilities: { transcript: false, comments: false },
+  capabilities: { transcript: true, comments: false },
   match(url: URL): PlatformContentMatch | null {
     const [section, id] = pathSegments(url);
     if (
@@ -189,7 +198,8 @@ export const ARCHIVE_ITEM_ADAPTER: PlatformContentAdapter = {
     const description = htmlToText(joined(data.description));
     const author = joined(data.creator);
     const publishedAt = toIsoDate(data.date ?? data.publicdate);
-    return {
+    const tracks = archiveCaptionTracks(id, json);
+    const record = {
       platform: match.platform,
       canonicalUrl: match.canonicalUrl,
       kind: KIND_BY_MEDIATYPE.get(data.mediatype ?? '') ?? match.kind,
@@ -200,7 +210,14 @@ export const ARCHIVE_ITEM_ADAPTER: PlatformContentAdapter = {
       thumbnailUrl: `https://archive.org/services/img/${encodeURIComponent(id)}`,
       comments: [],
       provenance: PlatformContentProvenance.LIVE,
-      warnings: ['item metadata only; the files themselves were not read'],
+      warnings:
+        tracks.length === 0
+          ? ['item metadata only; the files themselves were not read']
+          : [
+              ARCHIVE_RECORDING_UNREAD_WARNING,
+              ...(tracks.length > 1 ? [ARCHIVE_SEVERAL_CAPTIONS_WARNING] : []),
+            ],
     };
+    return addTranscript(ctx, record, async () => tracks);
   },
 };

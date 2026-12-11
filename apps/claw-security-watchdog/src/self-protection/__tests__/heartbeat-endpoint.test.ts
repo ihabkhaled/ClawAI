@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryHashChainStore } from '../hash-chain';
 import { WatcherHeartbeatRegistry } from '../watcher-heartbeats';
 import { SelfRequestThrottle } from '../self-throttle';
-import { createHeartbeatRequestHandler, getHeartbeatHealth } from '../heartbeat-endpoint';
+import {
+  createHeartbeatRequestHandler,
+  createPublicCheckHandler,
+  getHeartbeatHealth,
+} from '../heartbeat-endpoint';
 import type { HashChainEntry } from '../types';
 
 function makeHealthyDeps(now: Date) {
@@ -173,5 +177,57 @@ describe('createHeartbeatRequestHandler silencing events', () => {
     });
     expect(health.healthy).toBe(true);
     expect(emitted).toHaveLength(0);
+  });
+});
+
+describe('createPublicCheckHandler', () => {
+  const now = new Date('2026-12-05T00:00:00.000Z');
+  const throttle = (max = 10): SelfRequestThrottle =>
+    new SelfRequestThrottle({ windowMs: 60_000, maxRequestsPerWindow: max });
+
+  it('says only ok for a healthy watchdog', async () => {
+    const deps = makeHealthyDeps(now);
+    const response = new FakeResponse();
+
+    await createPublicCheckHandler(() => getHeartbeatHealth(deps), throttle())({}, response);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toEqual({ ok: true });
+  });
+
+  it('says only not ok when a watcher is silent: no name, no reason', async () => {
+    const deps = { ...makeHealthyDeps(now), expectedWatchers: ['log', 'secret-watcher-name'] };
+    const response = new FakeResponse();
+
+    await createPublicCheckHandler(() => getHeartbeatHealth(deps), throttle())({}, response);
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body).toEqual({ ok: false });
+  });
+
+  it('says not ok, without the error, when the health cannot be read', async () => {
+    const response = new FakeResponse();
+
+    await createPublicCheckHandler(async () => {
+      throw new Error('internal host database.internal is down');
+    }, throttle())({}, response);
+
+    expect(response.statusCode).toBe(503);
+    expect(response.body).toEqual({ ok: false });
+  });
+
+  it('stops reading health for a caller over its limit', async () => {
+    let reads = 0;
+    const handler = createPublicCheckHandler(async () => {
+      reads += 1;
+      return getHeartbeatHealth(makeHealthyDeps(now));
+    }, throttle(2));
+    const response = new FakeResponse();
+
+    for (let index = 0; index < 5; index += 1) await handler({ ip: '1.2.3.4' }, response);
+
+    expect(response.statusCode).toBe(429);
+    expect(response.body).toEqual({ ok: false });
+    expect(reads).toBe(2);
   });
 });

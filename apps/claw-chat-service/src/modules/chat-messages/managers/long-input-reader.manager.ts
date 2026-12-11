@@ -14,7 +14,6 @@ import {
   LONG_INPUT_READ_WORKFLOW,
   LONG_INPUT_STOPPED_PART_NOTE,
   LONG_OUTPUT_CONTINUE_NOTE,
-  LONG_OUTPUT_LENGTH_FINISH_REASONS,
 } from '../constants/long-input.constants';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { NarrationService } from '../services/narration.service';
@@ -27,6 +26,7 @@ import type {
   OversizedFile,
 } from '../types/long-input.types';
 import { mapWithConcurrency } from '../utilities/bounded-parallel.utility';
+import { classifyModelTurn } from '../utilities/model-turn.utility';
 import {
   buildEachPartPrompt,
   buildMergePrompt,
@@ -447,7 +447,11 @@ export class LongInputReaderManager {
       return null;
     }
     let text = reply.content;
-    for (let round = 1; round <= LONG_INPUT_PART_CONTINUE_ROUNDS && this.isCut(reply); round += 1) {
+    for (
+      let round = 1;
+      round <= LONG_INPUT_PART_CONTINUE_ROUNDS && classifyModelTurn(reply).cutOff;
+      round += 1
+    ) {
       reply = await this.call(
         read,
         [prompt, text, LONG_OUTPUT_CONTINUE_NOTE],
@@ -460,12 +464,6 @@ export class LongInputReaderManager {
     }
     const trimmed = text.trim();
     return trimmed.length > 0 ? trimmed : null;
-  }
-
-  private isCut(reply: LlmResponse): boolean {
-    return (
-      reply.finishReason !== undefined && LONG_OUTPUT_LENGTH_FINISH_REASONS.has(reply.finishReason)
-    );
   }
 
   /** One metered call with only the instruction as context (no history, memory or files). Null on failure. */

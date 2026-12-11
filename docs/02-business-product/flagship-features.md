@@ -256,12 +256,12 @@ The status page is **not public**.
 
 ## 15. Reliability — Shipped
 
-| Capability                                                                                           | Evidence                                            | Limits                                                                                    |
-| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| chat-service scales horizontally; any replica serves any stream (Redis pub/sub plus a replay buffer) | `chat-stream-bus.service.ts`; ADR-077               | Replicas default to 1                                                                     |
-| A dropped stream resumes from `Last-Event-ID`                                                        | `chat-stream.controller.ts`                         | Replay holds the last 100 frames; a full page refresh gets the finished answer by polling |
-| Stop works across replicas                                                                           | `stream-cancellation.service.ts`                    | —                                                                                         |
-| Rolling one-replica-at-a-time deploys                                                                | `scripts/deploy-prod.sh` `rolling_recreate_service` | —                                                                                         |
+| Capability                                                                                           | Evidence                                            | Limits                                                                          |
+| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| chat-service scales horizontally; any replica serves any stream (Redis pub/sub plus a replay buffer) | `chat-stream-bus.service.ts`; ADR-077               | Replicas default to 1                                                           |
+| A dropped stream resumes from `Last-Event-ID`                                                        | `chat-stream.controller.ts`                         | Replay holds the last 100 frames and says so when older ones are gone (ADR-287) |
+| Stop works across replicas                                                                           | `stream-cancellation.service.ts`                    | —                                                                               |
+| Rolling one-replica-at-a-time deploys                                                                | `scripts/deploy-prod.sh` `rolling_recreate_service` | —                                                                               |
 
 Decision: [ADR-076](../13-adr/adr-076-chat-stream-durability.md).
 

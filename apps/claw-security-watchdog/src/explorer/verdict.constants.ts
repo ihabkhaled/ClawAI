@@ -84,6 +84,7 @@ const ATTACK_KINDS: readonly string[] = [
   'injection-shaped-query',
   'repeated-auth-failure',
   'sensitive-table-access',
+  'watchdog-admin-forged-token',
   'fail2ban-ban',
   'fail2ban-ban-burst',
   'fail2ban-ban-spike',

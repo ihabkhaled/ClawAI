@@ -43,6 +43,7 @@ import { generateWithOpenAI } from '../adapters/openai-image.adapter';
 import { editWithOpenAI } from '../adapters/openai-image-edit.adapter';
 import { OPENAI_DEFAULT_BASE_URL } from '../constants/image-edit.constants';
 import { assertImageEditSupported, imageExecutionModel } from '../utilities/image-edit.utility';
+import { toUprightImage } from '../utilities/image-orientation.utility';
 import { generateWithGemini } from '../adapters/gemini-image.adapter';
 import { generateWithStableDiffusion } from '../adapters/stable-diffusion.adapter';
 import { generateWithXai } from '../adapters/xai-image.adapter';
@@ -399,6 +400,14 @@ export class ImageExecutionManager {
     }
     if (params.provider === IMAGE_PROVIDER_OPENAI && params.referenceImageBase64 !== undefined) {
       this.logger.debug('dispatchCloudProvider: routing to OpenAI image edit');
+      const attached = {
+        base64: params.referenceImageBase64,
+        mimeType: params.referenceImageMimeType,
+      };
+      // A mask was drawn on the upright picture, so the provider gets those same
+      // pixels. Done here so a retry or successor is covered too.
+      const source =
+        params.maskImageBase64 === undefined ? attached : await toUprightImage(attached);
       return editWithOpenAI({
         baseUrl: config.baseUrl ?? OPENAI_DEFAULT_BASE_URL,
         apiKey: config.apiKey,
@@ -407,8 +416,8 @@ export class ImageExecutionManager {
         width,
         height,
         quality: resolveOpenAiImageQuality(params.model, params.quality),
-        imageBase64: params.referenceImageBase64,
-        imageMimeType: params.referenceImageMimeType,
+        imageBase64: source.base64,
+        imageMimeType: source.mimeType,
         maskBase64: params.maskImageBase64,
       });
     }

@@ -539,7 +539,7 @@ attachment as the REFERENCE asset.
   tokens; the routing seed has no input-image rate, so that cost is not passed
   on (documented gap). **Live verification deferred**: the dev OpenAI key has
   no credit (owner). Unit and contract tests only.
-- **Masks** (API only, no drawing UI): `maskFileId` on
+- **Masks** (drawn in the chat composer): `maskFileId` on
   `POST /internal/images/generate`. Checked BEFORE the row exists
   (`prepareMask`): needs `referenceFileId`; provider must support masks (422
   `IMAGE_MASK_NOT_SUPPORTED`); mask and source are both read through
@@ -549,6 +549,15 @@ attachment as the REFERENCE asset.
   SAME pixel size as the source (PNG/JPEG headers), else 422
   `IMAGE_MASK_INVALID`. Stored as an `ImageGenerationAsset` with role `MASK`;
   `createSuccessor` copies REFERENCE and MASK together.
+- **EXIF orientation (2026-12-11).** A phone photo is stored sideways with a tag;
+  the browser draws the mask on the turned picture. `toUprightImage`
+  (`utilities/image-orientation.utility.ts`, the only `sharp` importer here) bakes
+  the tag into the pixels, same format, at two places: the size check in
+  `prepareMask`, and the bytes sent to OpenAI whenever there is a mask (so retries
+  too). Never compare a mask with the stored header size, and never send a mask
+  with the unturned bytes. An unmasked edit is sent as stored. Over 64 MP and
+  rotated → `IMAGE_MASK_INVALID`. Tests use real EXIF JPEGs
+  (`utilities/__tests__/fixtures/rotated-photo.fixture.ts`).
 - **Original prompt (pack §79).** `image_generations.original_prompt`
   (migration `20260929100000_add_image_edit_mask_and_original_prompt`, which
   also adds the `MASK` enum value) keeps the user's words when chat-service

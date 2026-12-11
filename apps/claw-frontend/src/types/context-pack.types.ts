@@ -3,7 +3,7 @@
 // V1 enum until 2026-08-30, which is what let a V2 value reach a V1-only label
 // lookup and crash the pack page, and what let the picker offer three types the
 // API rejects.
-import type { ContextPackItemTypeV2 } from '@/enums';
+import type { ContextPackItemTypeV2, ContextPackScope } from '@/enums';
 
 import type { FormFieldErrors } from './component.types';
 import type { UseSortableDragArgs, UseSortableDragReturn } from './drag-reorder.types';
@@ -35,13 +35,13 @@ export type ContextPackWithItems = ContextPack & {
 export type CreateContextPackRequest = {
   name: string;
   description?: string;
-  scope?: string;
+  scope?: ContextPackScope;
 };
 
 export type UpdateContextPackRequest = {
   name?: string;
   description?: string;
-  scope?: string;
+  scope?: ContextPackScope;
 };
 
 export type CreateContextPackItemRequest = {
@@ -69,8 +69,8 @@ export type ContextPackFormStateReturn = {
   setName: (value: string) => void;
   description: string;
   setDescription: (value: string) => void;
-  scope: string;
-  setScope: (value: string) => void;
+  scope: ContextPackScope;
+  setScope: (value: ContextPackScope) => void;
   fieldErrors: FormFieldErrors;
   handleSubmit: (e: React.FormEvent) => void;
   handleOpenChange: (nextOpen: boolean) => void;

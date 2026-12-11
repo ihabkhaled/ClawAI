@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { CONTEXT_PACK_ITEM_CONTENT_MAX_CHARS } from '@/constants';
+import { ContextPackScope } from '@/enums';
 
 export const createContextPackSchema = z.object({
   name: z
@@ -8,7 +9,7 @@ export const createContextPackSchema = z.object({
     .min(1, 'Context pack name is required')
     .max(255, 'Name must be at most 255 characters'),
   description: z.string().max(1000, 'Description must be at most 1,000 characters').optional(),
-  scope: z.string().max(255, 'Scope must be at most 255 characters').optional(),
+  scope: z.nativeEnum(ContextPackScope).optional(),
 });
 
 export const createContextPackItemSchema = z.object({
