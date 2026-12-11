@@ -88,18 +88,15 @@ describe('known containers', () => {
     expect(detectUnknownContainer(unknown, policy)?.kind).toBe('unknown-container');
   });
 
-  it('lowers, but still reports, a running temp name with that service image', () => {
+  it('stays a threat for a running temp name even with that service image, and says why', () => {
     const name = '0123456789ab_claw-file-service';
-    for (const image of ['claw-file-service', 'claw-file-service:latest']) {
-      const container = parsed({ name, image, state: 'running' });
-      expect(detectUnknownContainer(container, policy)?.severity).toBe('suspicious');
+    for (const image of ['claw-file-service', 'claw-file-service:latest', 'alpine:3']) {
+      const found = detectUnknownContainer(parsed({ name, image, state: 'running' }), policy);
+      expect(found?.severity).toBe('confirmed-threat');
+      expect(found?.summary).toContain('check the last deploy finished');
     }
-    for (const image of ['alpine:3', 'evil/claw-file-service', 'claw-file-service:evil']) {
-      const container = parsed({ name, image, state: 'running' });
-      expect(detectUnknownContainer(container, policy)?.severity).toBe('confirmed-threat');
-    }
-    const miner = parsed({ name: '0123456789ab_claw-miner', image: 'claw-miner' });
-    expect(detectUnknownContainer(miner, policy)?.severity).toBe('confirmed-threat');
+    const other = detectUnknownContainer(parsed({ name: 'miner', state: 'running' }), policy);
+    expect(other?.summary).not.toContain('deploy');
   });
 
   it('keeps reporting a sensitive mount on such a leftover', () => {

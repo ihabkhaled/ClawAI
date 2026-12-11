@@ -33,11 +33,11 @@ a container left with a deploy temp name).
 - rules/71 already forbade typed model boxes, but only per-screen tests enforced it, so two more screens had their own
   lists. The new guard reads every screen.
 - The watchdog reported a `cat` of a sudoers file as an edit, and raised a high alert for each of our own containers
-  left with a temporary name by an interrupted deploy. The first is no longer reported; the second is reported as
-  low priority.
+  left with a temporary name by an interrupted deploy. The first is no longer reported; the second stays high priority
+  (a name and image can be faked) and now says to check the deploy.
 - Saving a model the platform does not offer while the analysis is switched off answers 200 and keeps the old model.
   The dropdown cannot produce that request.
-- The public watchdog repository was updated with the same changes (commit e10af31 there).
+- The public watchdog repository carries the same changes.
 
 ## Open gaps
 

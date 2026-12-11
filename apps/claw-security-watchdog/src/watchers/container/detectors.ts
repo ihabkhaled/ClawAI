@@ -1,4 +1,4 @@
-import { isDeployLeftover, isRecreateTempName } from './docker-snapshot';
+import { isRecreateTempName } from './docker-snapshot';
 import type { ContainerFinding, ContainerFindingKind, ContainerSummary } from './types';
 
 /** The allow-lists and limits the pure detectors read; a subset of `ContainerWatcherConfig`. */
@@ -42,8 +42,8 @@ function isCrawlerRefreshJob(container: ContainerSummary): boolean {
 }
 
 /**
- * A container whose service is not on the allow-list: a threat, except what looks like the leftover of
- * an interrupted deploy, which is still reported but waits for the digest.
+ * A container whose service is not on the allow-list. A deploy's temporary name only changes the
+ * wording: anyone who can run Docker can fake the name and the image, so it never lowers the alert.
  */
 export function detectUnknownContainer(
   container: ContainerSummary,
@@ -51,14 +51,14 @@ export function detectUnknownContainer(
 ): ContainerFinding | null {
   if (policy.knownComposeServices.has(container.composeService)) return null;
   if (isCrawlerRefreshJob(container)) return null;
-  const leftover = isDeployLeftover(container.name, container.image, policy.knownComposeServices);
+  const hint = isRecreateTempName(container.name)
+    ? ' It has the temporary name a deploy gives; check the last deploy finished.'
+    : '';
   return finding(
     container,
     'unknown-container',
-    leftover ? 'suspicious' : 'confirmed-threat',
-    leftover
-      ? `Container "${container.name}" still has the temporary name a deploy gives it. It runs the expected image; check the deploy finished.`
-      : `Unexpected container "${container.name}" (resolved service "${container.composeService}") is not on the known-service list.`,
+    'confirmed-threat',
+    `Unexpected container "${container.name}" (resolved service "${container.composeService}") is not on the known-service list.${hint}`,
     { image: container.image, state: container.state, status: container.status },
   );
 }

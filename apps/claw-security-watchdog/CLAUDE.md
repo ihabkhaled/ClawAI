@@ -142,8 +142,8 @@ in `src/catalog/` (a test fails without it), then regenerate the document:
   (`served`, `server-error` or `unknown`); with a no-content outcome it is `suspicious`.
 - Container: `/var/lib/docker/volumes/<name>/_data` is normal. Intended binds are normal only read-only: `claw-nginx` ->
   `/etc/letsencrypt`, `claw-log-shipper` -> `/var/lib/docker/containers`. A compose recreate name (`<12 hex>_claw-<service>`) is known
-  only while `created`. Running the image `claw-<service>` (an interrupted deploy) it is still reported, as `suspicious`
-  instead of `confirmed-threat`: anyone with Docker can fake name and image, so never clear it. `claw-crawler-ranges-refresh` (named by `infra/host/refresh-crawler-ranges.sh`) is expected only with a
+  only while `created`. Otherwise it stays `confirmed-threat`, and the message only says it looks like an interrupted
+  deploy: anyone with Docker can fake name and image, so never lower or clear it. `claw-crawler-ranges-refresh` (named by `infra/host/refresh-crawler-ranges.sh`) is expected only with a
   `node:*-alpine` image. A container name resolves to a service only as written or after one `claw-` / `clawai-` prefix and a
   replica number: `x-mongodb` is unknown.
 - Postgres `connection-spike` needs `WATCHDOG_POSTGRES_SPIKE_MIN_CONNECTIONS` (default 40) AND 2.5x the baseline, once per database per 6 h.
