@@ -252,6 +252,46 @@ describe('HostAuthDetector sudo and su', () => {
     expect(JSON.stringify(viaPath.finding)).not.toContain('90-x');
   });
 
+  it.each([
+    '/usr/bin/cat /etc/sudoers.d/nydus',
+    '/bin/ls -la /etc/sudoers.d',
+    '/usr/bin/grep -r NOPASSWD /etc/sudoers',
+  ])('does not call reading sudoers an edit: %s', (command) => {
+    const result = observe(
+      seeded(),
+      line('sudo', `   deploy : TTY=pts/1 ; PWD=/tmp ; USER=root ; COMMAND=${command}`),
+    );
+    expect(result.finding?.kind).not.toBe('auth-sudoers-edit');
+  });
+
+  it.each([
+    '/tmp/cat /etc/sudoers',
+    '/usr/local/bin/cat /etc/sudoers',
+    '/usr/bin/cp /tmp/x /etc/sudoers.d/x',
+    '/usr/bin/sed -i s/a/b/ /etc/sudoers',
+    '/usr/bin/sh -c cat /tmp/x > /etc/sudoers',
+  ])('still calls it an edit: %s', (command) => {
+    const result = observe(
+      seeded(),
+      line('sudo', `   deploy : TTY=pts/1 ; PWD=/tmp ; USER=root ; COMMAND=${command}`),
+    );
+    expect(result.finding?.kind).toBe('auth-sudoers-edit');
+  });
+
+  it.each(['ENV=LD_PRELOAD=/tmp/e.so', 'CHROOT=/tmp/root'])(
+    'does not trust a reader when sudo sets %s',
+    (field) => {
+      const result = observe(
+        seeded(),
+        line(
+          'sudo',
+          `   deploy : TTY=pts/1 ; PWD=/tmp ; USER=root ; ${field} ; COMMAND=/usr/bin/cat /etc/sudoers`,
+        ),
+      );
+      expect(result.finding?.kind).toBe('auth-sudoers-edit');
+    },
+  );
+
   it('flags sudo by a user outside the allowed list', () => {
     const result = observe(
       seeded(),

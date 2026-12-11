@@ -315,3 +315,9 @@ marker and 147 seconds for quoted titles in the topic. Replaced by loops with th
   (budget 500 ms): `citation-markup.linear.spec.ts`, `code-fence.linear.spec.ts`, `redact-excerpt.linear.spec.ts`,
   `research-hints.linear.spec.ts`, `reasoning-blocks.linear.spec.ts`, `accepted-gaps.linear.spec.ts`.
 - QA: `docs/qa-evidence/2026-11-29-threads-linear-text.md`.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

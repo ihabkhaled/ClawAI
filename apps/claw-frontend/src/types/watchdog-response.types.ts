@@ -6,7 +6,9 @@ import type { WatchdogBlockerState } from '@/enums/watchdog-blocker-state.enum';
 import type { WatchdogEnforcement } from '@/enums/watchdog-enforcement.enum';
 import type { WatchdogSkipReason } from '@/enums/watchdog-skip-reason.enum';
 
+import type { ModelPickerGroup } from './component.types';
 import type { TranslateFunction } from './i18n.types';
+import type { PlatformModelChainRowView } from './platform-model.types';
 import type { WatchdogLoadError } from './security-watchdog.types';
 
 export type WatchdogBlock = {
@@ -55,38 +57,39 @@ export type WatchdogAiAnalysis = {
   } | null;
   failure: WatchdogAiFailure | null;
   model: string;
-  costUsd: number;
   automatic: boolean;
   createdAt: string;
 };
 
-export type WatchdogAiSettings = {
+/** What the admin chooses: the form, and the body of the save. */
+export type WatchdogAiForm = {
   enabled: boolean;
   provider: string;
   model: string;
-  dailyCapUsd: number;
-  inputUsdPerMillion: number;
-  outputUsdPerMillion: number;
 };
 
-/** `GET /admin/watchdog/ai`. */
+export type WatchdogAiSettings = WatchdogAiForm & {
+  updatedAt: string | null;
+  updatedByUserId: string | null;
+};
+
+/** `GET /admin/watchdog/ai`, and the answer to saving the settings. */
 export type WatchdogAiOverview = {
   settings: WatchdogAiSettings;
   providers: string[];
-  today: { spentUsd: number; calls: number; maxCalls: number };
+  limits: { callsLastHour: number; maxCallsPerHour: number; maxCallsPerMinute: number };
   analyses: WatchdogAiAnalysis[];
 };
 
 export type WatchdogAlertAiData = { enabled: boolean; analysis: WatchdogAiAnalysis | null };
 
-/** What the form holds while typing: numbers stay text until they are saved. */
-export type WatchdogAiForm = {
-  enabled: boolean;
-  provider: string;
-  model: string;
-  dailyCapUsd: string;
-  inputUsdPerMillion: string;
-  outputUsdPerMillion: string;
+/** The model picker of the AI settings: what it offers and how the chosen model shows. */
+export type WatchdogAiModelPicker = {
+  groups: ModelPickerGroup[];
+  row: PlatformModelChainRowView;
+  isLoading: boolean;
+  /** False while loading or when no allowed provider is listed: nothing is "unavailable" then. */
+  isKnown: boolean;
 };
 
 export type WatchdogResponseQueryState = {
@@ -120,6 +123,7 @@ export type WatchdogAiSettingsFormController = {
 export type WatchdogAiPageController = WatchdogAiSettingsFormController & {
   t: TranslateFunction;
   canManage: boolean;
+  modelPicker: WatchdogAiModelPicker;
   overview: WatchdogResponseQueryState & { data: WatchdogAiOverview | null };
 };
 
@@ -131,8 +135,6 @@ export type WatchdogAutoBlockController = {
 
 export type WatchdogAlertAiController = WatchdogResponseQueryState & {
   data: WatchdogAlertAiData | null;
-  analyse: () => void;
-  isAnalysing: boolean;
 };
 
 export type WatchdogBlockStatusProps = {
@@ -151,7 +153,7 @@ export type WatchdogBlockRowProps = {
 
 export type WatchdogAiSettingsFormProps = {
   form: WatchdogAiForm;
-  providers: string[];
+  modelPicker: WatchdogAiModelPicker;
   onChange: (patch: Partial<WatchdogAiForm>) => void;
   onSave: () => void;
   isValid: boolean;

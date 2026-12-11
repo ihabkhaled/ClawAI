@@ -6,7 +6,7 @@ import {
   ENABLED,
   FakeAiAnalyses,
   FakeAiSettings,
-  FakeAiUsage,
+  FakeAiThrottle,
   GOOD_REPLY,
 } from '../../ai-alerts/__tests__/support/fakes';
 import {
@@ -72,6 +72,7 @@ const anyAlert: AiAlertSource = {
 
 let settings: FakeAiSettings;
 let analyses: FakeAiAnalyses;
+let throttle: FakeAiThrottle;
 let store: FakeAlertStore;
 let model: ReturnType<typeof vi.fn<() => Promise<ModelAnswer>>>;
 let advice: EmailAdvice;
@@ -80,7 +81,7 @@ let dispatcher: AlertDispatcher;
 let mailer: WatchdogAlertMailer;
 
 function answer(content: string): ModelAnswer {
-  return { content, inputTokens: 100, outputTokens: 100 };
+  return { content };
 }
 
 /** A model that answers only when the test says so. */
@@ -101,11 +102,12 @@ beforeEach(() => {
   settings = new FakeAiSettings();
   settings.value = { ...ENABLED, enabledAt: new Date(0) };
   analyses = new FakeAiAnalyses();
+  throttle = new FakeAiThrottle();
   store = new FakeAlertStore();
   model = vi.fn<() => Promise<ModelAnswer>>().mockResolvedValue(answer(GOOD_REPLY));
   analyst = new AlertAnalyst({
     settings,
-    usage: new FakeAiUsage(),
+    throttle,
     analyses,
     alerts: anyAlert,
     callModel: model,
@@ -250,6 +252,22 @@ describe('the AI explanation in alert emails', () => {
     await handled;
 
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends a throttled alert without it, and analyses it later', async () => {
+    const now = new Date();
+    for (let call = 0; call < 3; call += 1) await throttle.take(now);
+
+    await dispatcher.handleFinding(finding());
+
+    expect(model).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(mail().text).not.toContain(HEADING);
+    expect(analyses.saved.size).toBe(0);
+
+    throttle.taken = [];
+    await analyst.analyse('alert-later');
+    expect(model).toHaveBeenCalledTimes(1);
   });
 
   it('does not analyse an alert older than the switch', async () => {

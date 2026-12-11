@@ -1029,3 +1029,9 @@ the platform caps". It replaces the older gate text above wherever they differ (
 - Adding a platform-paid connector: teach both clients to dial it, then add it to
   `PLATFORM_MODEL_API_STYLE_BY_CONNECTOR`.
 - Codes and bodies: [service-guide-live](../../docs/04-backend/service-guide-live.md), "Admins choose platform models".
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

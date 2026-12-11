@@ -1,22 +1,18 @@
 import type { ReactElement } from 'react';
 
+import { PlatformModelPickerField } from '@/components/admin/platform-models/platform-model-picker-field';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { WatchdogAiSettingsFormProps } from '@/types/watchdog-response.types';
-import { watchdogAiMissingCapUsd } from '@/utilities/watchdog-ai-form.utility';
+import { decodeModelValue } from '@/utilities/model-selector.utility';
 
-/** The switch, the model and the daily spend cap. Nothing is sent to a model until it is saved on. */
+/**
+ * The switch and the model. The model is CHOSEN from the chat model list (rules/71), so provider and
+ * model come from one choice. Nothing is sent to a model until it is saved on.
+ */
 export function WatchdogAiSettingsForm({
   form,
-  providers,
+  modelPicker,
   onChange,
   onSave,
   isValid,
@@ -24,10 +20,9 @@ export function WatchdogAiSettingsForm({
   disabled,
   t,
 }: WatchdogAiSettingsFormProps): ReactElement {
-  const missingCap = watchdogAiMissingCapUsd(form);
   return (
     <form
-      className="border-border bg-card flex flex-col gap-3 rounded-lg border p-3 text-sm"
+      className="border-border bg-card flex min-w-0 flex-col gap-3 rounded-lg border p-3 text-sm"
       onSubmit={(event) => {
         event.preventDefault();
         onSave();
@@ -44,80 +39,29 @@ export function WatchdogAiSettingsForm({
           aria-labelledby="watchdog-ai-label"
         />
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="flex flex-col gap-1">
-          <span>{t('adminWatchdog.ai.provider')}</span>
-          <Select
-            value={form.provider}
-            onValueChange={(provider) => onChange({ provider })}
-            disabled={disabled}
-          >
-            <SelectTrigger aria-label={t('adminWatchdog.ai.provider')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {providers.map((provider) => (
-                <SelectItem key={provider} value={provider}>
-                  {provider}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <label className="flex flex-col gap-1">
-          {t('adminWatchdog.ai.model')}
-          <Input
-            dir="ltr"
-            value={form.model}
-            onChange={(event) => onChange({ model: event.target.value })}
-            disabled={disabled}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          {t('adminWatchdog.ai.dailyCap')}
-          <Input
-            type="number"
-            inputMode="decimal"
-            min="0.01"
-            max="20"
-            step="0.01"
-            value={form.dailyCapUsd}
-            onChange={(event) => onChange({ dailyCapUsd: event.target.value })}
-            disabled={disabled}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          {t('adminWatchdog.ai.inputPrice')}
-          <Input
-            type="number"
-            inputMode="decimal"
-            min="0.01"
-            max="200"
-            step="0.01"
-            value={form.inputUsdPerMillion}
-            onChange={(event) => onChange({ inputUsdPerMillion: event.target.value })}
-            disabled={disabled}
-          />
-        </label>
-        <label className="flex flex-col gap-1">
-          {t('adminWatchdog.ai.outputPrice')}
-          <Input
-            type="number"
-            inputMode="decimal"
-            min="0.01"
-            max="200"
-            step="0.01"
-            value={form.outputUsdPerMillion}
-            onChange={(event) => onChange({ outputUsdPerMillion: event.target.value })}
-            disabled={disabled}
-          />
-        </label>
+      <div className="flex w-full min-w-0 flex-col gap-1 sm:max-w-sm">
+        <span>{t('adminWatchdog.ai.model')}</span>
+        <PlatformModelPickerField
+          id="watchdog-ai-model"
+          groups={modelPicker.groups}
+          row={modelPicker.row}
+          isLoading={modelPicker.isLoading}
+          ariaLabel={t('adminWatchdog.ai.model')}
+          disabled={disabled}
+          onChange={(value) => {
+            const picked = value === null ? null : decodeModelValue(value);
+            if (picked !== null) {
+              onChange(picked);
+            }
+          }}
+          t={t}
+        />
+        {!modelPicker.isLoading && !modelPicker.isKnown ? (
+          <p role="alert" className="text-destructive text-xs">
+            {t('platformModels.catalogUnknown')}
+          </p>
+        ) : null}
       </div>
-      {missingCap === null ? null : (
-        <p role="alert" className="text-destructive font-medium">
-          {t('adminWatchdog.ai.capTooSmall', { min: missingCap.toFixed(2) })}
-        </p>
-      )}
       <Button
         type="submit"
         className="touch:min-h-11 self-start"

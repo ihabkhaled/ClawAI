@@ -3,7 +3,7 @@
 import { Copy, Sparkles } from 'lucide-react';
 import type { ReactElement } from 'react';
 
-import { SelectGroupHeader } from '@/components/common/select-group-header';
+import { ModelPicker } from '@/components/chat/model-picker';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,14 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { AiActionPrivacyClass } from '@/enums/ai-action-kind.enum';
 import { useAiActionDialog } from '@/hooks/ai-actions/use-ai-action-dialog';
 import type { AiActionDialogProps } from '@/types/ai-action.types';
@@ -42,6 +34,7 @@ export function AiActionDialog({
     initialContext,
     onGenerated,
     onClose,
+    t,
   });
 
   return (
@@ -62,43 +55,20 @@ export function AiActionDialog({
 
           <div>
             <p className="mb-1 text-sm font-medium">{t('aiActions.dialog.model_label')}</p>
-            <Select
+            <ModelPicker
+              ariaLabel={t('aiActions.dialog.model_label')}
+              groups={ctrl.pickerGroups}
+              autoOption={ctrl.autoOption}
               value={ctrl.selectedKey}
-              onValueChange={ctrl.setSelectedKey}
-              disabled={ctrl.isLoadingModels || ctrl.isPending}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ctrl.groupedModels.map((group) => (
-                  <SelectGroup key={group.provider}>
-                    <SelectGroupHeader>{group.label}</SelectGroupHeader>
-                    {group.models.map((entry) => (
-                      <SelectItem
-                        key={`${entry.provider}::${entry.model}`}
-                        value={`${entry.provider}::${entry.model}`}
-                        disabled={entry.isLocked === true}
-                        className={entry.isLocked === true ? 'opacity-50' : undefined}
-                      >
-                        {entry.displayName}
-                        {entry.scale === undefined ? null : (
-                          <span
-                            title={entry.scale.title}
-                            data-testid="model-scale"
-                            dir="auto"
-                            className="text-muted-foreground ms-2 text-xs"
-                          >
-                            {entry.scale.label}
-                          </span>
-                        )}
-                        {entry.isLocked === true ? ` · ${t('chat.modelSelector.notOnPlan')}` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
+              onChange={ctrl.handleModelChange}
+              isLoading={ctrl.isLoadingModels}
+              disabled={ctrl.isPending}
+              placeholder={ctrl.autoOption.label}
+              loadingPlaceholder={t('chat.modelSelector.loading')}
+              emptyPlaceholder={t('chat.modelSelector.empty')}
+              searchPlaceholder={t('chat.modelSelector.search')}
+              noResultsLabel={t('chat.modelSelector.noResults')}
+            />
           </div>
 
           {ctrl.result !== null ? (

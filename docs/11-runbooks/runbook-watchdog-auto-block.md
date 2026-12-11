@@ -1,7 +1,8 @@
 # Runbook: the watchdog's automatic blocks and AI analysis
 
 What this is for: installing the blocker on the server, undoing a block, switching it off, and switching AI analysis
-on. Why it works this way: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md).
+on. Why it works this way: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md)
+and, for the AI analysis, [ADR-290](../13-adr/adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md).
 
 ## Install (once, after the deploy that brings it)
 
@@ -69,11 +70,21 @@ crawler, recent admin, unblocked by an admin, or a limit (100 at once, 20 an hou
 
 ## AI analysis
 
-1. A Gemini or OpenAI connector must be set up and working.
-2. **Admin > Security watchdog > AI analysis**: switch it on, set the daily spend limit, save.
-3. New high alerts are analysed when their e-mail is about to leave, or within a minute (3 at a time). Any alert can be
-   analysed from its details.
-4. The alert e-mail and its reminder include the explanation. It is missing when the model took more than 10 seconds or
-   failed; the AI analysis page shows which. Log line: `ai-alerts: too slow, the email leaves without it`.
+1. A connector for the provider must be set up and working, with the model exposed. Any chat provider except AWS
+   Bedrock, llama.cpp and custom providers.
+2. **Admin > Security watchdog > AI analysis**: switch it on, pick the provider and model, save.
+3. New high alerts are analysed when their e-mail is about to leave, or by the once-a-minute timer. There is no button.
+4. The alert e-mail and its reminder include the explanation. It is missing when the model took more than 10 seconds,
+   failed or was throttled. Log line for a slow model: `ai-alerts: too slow, the email leaves without it`.
+
+It uses no credit and has no spend limit: at most 3 calls a minute and 30 an hour, fixed in code. Set a budget on the
+provider account if the money matters.
+
+| What you see                       | What to do                                                                                   |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| Save says `AI_MODEL_UNKNOWN`       | Expose the model under Connectors, or pick another.                                          |
+| Save says `AI_CATALOG_UNAVAILABLE` | connector-service is not answering. Switching off still works.                               |
+| An analysis failed, connector      | The connector is missing or disabled, or its base URL is not `https`.                        |
+| Some alerts have no explanation    | The throttle is full (**callsLastHour** on the page). The timer takes the newest ones later. |
 
 "No working connector for this provider" means the connector is missing or disabled. The analysis never blocks anyone.

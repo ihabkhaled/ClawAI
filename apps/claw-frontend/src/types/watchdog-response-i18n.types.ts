@@ -49,22 +49,15 @@ export type WatchdogAiTranslation = {
   loading: string;
   loadFailed: string;
   switchLabel: string;
-  provider: string;
   model: string;
-  dailyCap: string;
-  capTooSmall: string;
-  inputPrice: string;
-  outputPrice: string;
   save: string;
   saved: string;
   saveFailed: string;
-  spentToday: string;
+  usedLastHour: string;
   recentTitle: string;
   recentEmpty: string;
   alertTitle: string;
-  analyse: string;
-  analysing: string;
-  analyseFailed: string;
+  automaticPending: string;
   confidence: string;
   assessment: { likelyReal: string; likelyFalsePositive: string; unclear: string };
   failure: {
@@ -73,5 +66,6 @@ export type WatchdogAiTranslation = {
     modelRefused: string;
     unreadableReply: string;
   };
-  error: { disabled: string; dailyCap: string; busy: string };
+  /** Why a save was refused, by the server's code. */
+  error: { modelUnknown: string; catalogUnavailable: string };
 };

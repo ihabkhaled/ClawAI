@@ -183,3 +183,9 @@ Rules for anyone touching it:
 - Specs: `managers/__tests__/import-scan.manager.spec.ts`, `clients/__tests__/file-scan.client.spec.ts`, and the
   "every byte is scanned before it is read" block of `services/__tests__/plugin-import.service.spec.ts` (an infected or
   unjudged archive is refused with `readArchive` never called and no draft stored).
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

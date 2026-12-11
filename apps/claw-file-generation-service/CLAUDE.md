@@ -113,3 +113,9 @@ characters). Do not put `x+$` or `^x+|x+$` back on a name, a title or a prompt.
 
 - A caller who still has to change their password gets 403 `PASSWORD_CHANGE_REQUIRED`. The global
   exception filter keeps that code (`pickPasswordChangeRefusalCode`); do not drop it when editing the filter.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

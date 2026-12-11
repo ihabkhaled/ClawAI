@@ -141,10 +141,17 @@ See [ADR-274](../../docs/13-adr/adr-274-security-watchdog-service-exists.md).
 
 The one exception to the flag above: `src/response/` blocks a confirmed attacker for 24 hours (database switch, on by
 default). It writes `/block-outbox/requests.json`; the host service `claw-watchdog-blocker` applies it. `src/ai-alerts/`
-explains alerts with a model (off by default, redacted, capped per day) and can never cause a block. Alert e-mails
+explains alerts with a model (off by default, redacted) and can never cause a block. Alert e-mails
 print that explanation when there is one, waiting at most 10 seconds for it.
-[ADR-282](../../docs/13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md) ·
-[runbook](../../docs/11-runbooks/runbook-watchdog-auto-block.md).
+
+That model call uses no credit or quota ([ADR-290](../../docs/13-adr/adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md)):
+
+- Only the timer and the before-e-mail step make it. No HTTP route runs it.
+- At most 3 calls a minute and 30 an hour, fixed in code and counted in Mongo. Failed calls count.
+- Any chat provider with an OpenAI-compatible endpoint, over `https` only. A new model is checked against
+  connector-service when saved (`400 AI_MODEL_UNKNOWN`, `503 AI_CATALOG_UNAVAILABLE`).
+  [ADR-282](../../docs/13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md) ·
+  [runbook](../../docs/11-runbooks/runbook-watchdog-auto-block.md).
 
 ## Retention (90 days + one offsite copy, before any delete)
 

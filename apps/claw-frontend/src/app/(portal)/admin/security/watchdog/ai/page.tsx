@@ -9,7 +9,8 @@ import { useWatchdogAiPage } from '@/hooks/admin/use-watchdog-ai-page';
 
 /** `/admin/security/watchdog/ai` */
 export default function AdminSecurityWatchdogAiPage(): ReactElement {
-  const { t, canManage, overview, form, change, isValid, save, isSaving } = useWatchdogAiPage();
+  const { t, canManage, overview, modelPicker, form, change, isValid, save, isSaving } =
+    useWatchdogAiPage();
   const data = overview.data;
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -28,16 +29,14 @@ export default function AdminSecurityWatchdogAiPage(): ReactElement {
         {data === null || form === null ? null : (
           <>
             <p className="text-sm">
-              {t('adminWatchdog.ai.spentToday', {
-                spent: data.today.spentUsd.toFixed(4),
-                cap: data.settings.dailyCapUsd.toFixed(2),
-                calls: String(data.today.calls),
-                max: String(data.today.maxCalls),
+              {t('adminWatchdog.ai.usedLastHour', {
+                calls: String(data.limits.callsLastHour),
+                max: String(data.limits.maxCallsPerHour),
               })}
             </p>
             <WatchdogAiSettingsForm
               form={form}
-              providers={data.providers}
+              modelPicker={modelPicker}
               onChange={change}
               onSave={save}
               isValid={isValid}

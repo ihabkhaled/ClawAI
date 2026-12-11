@@ -314,3 +314,9 @@ A plan with `ALLOW_COST_CLASSES` refuses every model when `isModelAllowedForUsag
 - Not covered: a block whose BEGIN line is already gone, and drafts approved before this are not scanned again on publish
   (production held none on 2026-12-03).
 - Spec: `publication-private-key.publish-path.spec.ts`.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

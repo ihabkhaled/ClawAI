@@ -7,7 +7,7 @@ import type {
 } from '../enums/ai-action-kind.enum';
 import type { AiActionLength, AiActionTone } from '../enums/ai-action-tone.enum';
 
-import type { GroupedModels } from './component.types';
+import type { GroupedModels, ModelPickerGroup, ModelPickerOption } from './component.types';
 import type { TranslateFunction } from './i18n.types';
 
 export type ModelChoice = {
@@ -17,8 +17,7 @@ export type ModelChoice = {
 };
 
 export type ModelChoiceOrAuto =
-  | { mode: AiActionMode.AUTO }
-  | { mode: AiActionMode.MANUAL; choice: ModelChoice };
+  { mode: AiActionMode.AUTO } | { mode: AiActionMode.MANUAL; choice: ModelChoice };
 
 export type GeneratedBy = {
   provider: string;
@@ -108,10 +107,11 @@ export type UseRunAiActionResult = {
 };
 
 export type UseAiActionDialogResult = {
-  groupedModels: GroupedModels[];
+  pickerGroups: ModelPickerGroup[];
+  autoOption: ModelPickerOption;
   isLoadingModels: boolean;
   selectedKey: string;
-  setSelectedKey: (key: string) => void;
+  handleModelChange: (value: string | null) => void;
   result: AiActionResult | null;
   isPending: boolean;
   error: Error | null;

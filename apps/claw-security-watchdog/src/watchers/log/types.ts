@@ -112,6 +112,8 @@ export interface ParsedOsAuthLine {
   command?: string | null;
   /** sudo: whether the command line mentioned /etc/sudoers (arguments themselves are never kept). */
   touchesSudoers?: boolean;
+  /** sudo: the line sets `ENV=` or `CHROOT=`, so the program named may not be what really ran. */
+  changesEnvironment?: boolean;
   /** sudo: the line carries more than one `COMMAND=` or `; USER=` field, so a part of it may be forged. */
   ambiguous?: boolean;
   /** sudo, only when ambiguous: the first token of every `COMMAND=` field. */

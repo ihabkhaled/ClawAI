@@ -314,9 +314,9 @@ One entry per stored event. See the [data flow](../03-architecture/watchdog-data
 | `watchdog_blocks`            | one decision about an address | `id`, `address`, `status` (active, lifted, expired, skipped), `kind`, `reason`, `eventId`, `requests`, `createdAt`, `expiresAt`, `endedAt`, `endedByUserId`, `skipReason` | not archived or deleted |
 | `watchdog_admin_addresses`   | an address an admin used      | address and last time seen                                                                                                                                                | expires by TTL index    |
 | `watchdog_response_settings` | the auto-block switch         | `_id: "auto-block"`, `enabled`, who and when. No document means on                                                                                                        | one                     |
-| `watchdog_ai_settings`       | the AI settings               | `_id: "alert-analysis"`, `enabled`, provider, model, daily cap, prices. No document means off                                                                             | one                     |
-| `watchdog_ai_usage`          | one UTC day of AI spend       | spend in micro-USD and number of calls                                                                                                                                    | not deleted             |
-| `watchdog_ai_analyses`       | the analysis of one alert     | `alertId`, status, verdict or failure, model, cost, requester, time                                                                                                       | not deleted             |
+| `watchdog_ai_settings`       | the AI settings               | `_id: "alert-analysis"`, `enabled`, provider, model, who and when. No document means off. Old rows also hold an unused cap and prices                                     | one                     |
+| `watchdog_ai_usage`          | the AI call throttle          | `_id: "model-calls"`, `recentCalls`: start times of the last 30 calls. Older per-day spend rows are no longer read                                                        | not deleted             |
+| `watchdog_ai_analyses`       | the analysis of one alert     | `alertId`, status, verdict or failure, model, time. `requestedByUserId` is null; old rows may name an admin and hold a cost                                               | not deleted             |
 
 ## `watchdog_settings`
 

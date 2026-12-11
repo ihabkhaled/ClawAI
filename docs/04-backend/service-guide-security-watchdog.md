@@ -143,8 +143,9 @@ attack. The switch is a database row, on by default. The container only writes
 `/block-outbox/requests.json`; `claw-watchdog-blocker.service` on the host applies it through the `claw-watchdog`
 fail2ban jail. It never blocks private, own, search-crawler or recent-admin addresses, and never signs anyone out.
 
-`src/ai-alerts/` asks a model to explain alerts. Off until an admin switches it on, redacted input, daily spend cap.
-Nothing it says can cause a block. The immediate alert e-mail and its reminder print the explanation when there is one
+`src/ai-alerts/` asks a model to explain alerts. Off until an admin switches it on, redacted input. It uses no credit
+or quota: only the watchdog's own code can run it, at most 3 calls a minute and 30 an hour
+([ADR-290](../13-adr/adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md)). Nothing it says can cause a block. The immediate alert e-mail and its reminder print the explanation when there is one
 (`src/ai-alerts/email-advice.ts`): an e-mail waits at most 10 seconds for it and leaves without it otherwise.
 
 Rules and reasons: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md). Install and undo: [runbook](../11-runbooks/runbook-watchdog-auto-block.md).

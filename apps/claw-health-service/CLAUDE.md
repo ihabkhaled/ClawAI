@@ -100,3 +100,9 @@ row of its own, read from that service's `/health` body with no extra request:
 - Mail is fixed copy plus timestamps: no host, error text or user data.
 - A new `*clamav*` probe row needs a target (a spec fails otherwise).
 - This service now reads `REDIS_URL` and `CONTACT_*` through `app/config/app.config.ts`.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

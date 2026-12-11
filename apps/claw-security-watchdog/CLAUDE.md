@@ -38,6 +38,10 @@ is that wrapper for `pino`; add one the same way for any new library).
 - One action needs no approval (ADR-282): a confirmed attacker is blocked for 24 hours. The container only writes a request
   file; `claw-watchdog-blocker.service` on the host re-checks it and applies it through fail2ban. Keep the never-block
   rules and the caps. AI analysis is off by default and never blocks. Everything else still obeys the flag below.
+- The AI analysis call uses no credit or quota ([ADR-290](../../docs/13-adr/adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md)), so: never add a route (here or
+  in another service) that runs it; only the timer and the before-e-mail path call `AlertAnalyst`; never make the
+  3-a-minute / 30-an-hour throttle configurable; never send the key to anything but `https`. A guard test checks the
+  callers.
 
 - `WATCHDOG_AUTO_ACTION_ENABLED` (`src/shared/feature-flags.ts`) is hard-defaulted to `false`.
   Every watcher that can take a remediation action (stop a container, ban an IP, rotate a
@@ -138,7 +142,8 @@ in `src/catalog/` (a test fails without it), then regenerate the document:
   (`served`, `server-error` or `unknown`); with a no-content outcome it is `suspicious`.
 - Container: `/var/lib/docker/volumes/<name>/_data` is normal. Intended binds are normal only read-only: `claw-nginx` ->
   `/etc/letsencrypt`, `claw-log-shipper` -> `/var/lib/docker/containers`. A compose recreate name (`<12 hex>_claw-<service>`) is known
-  only while `created`. `claw-crawler-ranges-refresh` (named by `infra/host/refresh-crawler-ranges.sh`) is expected only with a
+  only while `created`. Running the image `claw-<service>` (an interrupted deploy) it is still reported, as `suspicious`
+  instead of `confirmed-threat`: anyone with Docker can fake name and image, so never clear it. `claw-crawler-ranges-refresh` (named by `infra/host/refresh-crawler-ranges.sh`) is expected only with a
   `node:*-alpine` image. A container name resolves to a service only as written or after one `claw-` / `clawai-` prefix and a
   replica number: `x-mongodb` is unknown.
 - Postgres `connection-spike` needs `WATCHDOG_POSTGRES_SPIKE_MIN_CONNECTIONS` (default 40) AND 2.5x the baseline, once per database per 6 h.
@@ -206,7 +211,7 @@ in `src/catalog/` (a test fails without it), then regenerate the document:
   `fail2ban` and `host`.
 - Admin-route exemption (`WATCHDOG_ADMIN_ROUTE_EXEMPT_PREFIXES`) applies to a 401 only, on a path-segment boundary, never to a path with
   dot segments, doubled or encoded slashes or backslashes.
-- Text a user types reaches the logs and the database views the watchers read (sudo TTY, PWD and arguments, Postgres literals). The sudo parser takes the first `; COMMAND=`, searches the whole line for `/etc/sudoers` and flags a repeated `COMMAND=` or `; USER=` (`auth-sudo-ambiguous-line`, and it never narrows the sudoers and root-shell checks: every `COMMAND=` field is checked, and the evidence says `ambiguous`); the query shape redacts plain, `E''` (only when the E is a token of its own) and dollar-quoted strings and everything after an unclosed quote.
+- Text a user types reaches the logs and the database views the watchers read (sudo TTY, PWD and arguments, Postgres literals). A line naming `/etc/sudoers` is an edit unless the program is a pure reader at its system path (`cat`, `grep`, `head`, `ls`, `sha256sum`, `stat`, `tail`, `wc`), the line is not ambiguous and it sets no `ENV=` or `CHROOT=`. The sudo parser takes the first `; COMMAND=`, searches the whole line for `/etc/sudoers` and flags a repeated `COMMAND=` or `; USER=` (`auth-sudo-ambiguous-line`, and it never narrows the sudoers and root-shell checks: every `COMMAND=` field is checked, and the evidence says `ambiguous`); the query shape redacts plain, `E''` (only when the E is a token of its own) and dollar-quoted strings and everything after an unclosed quote.
 - The ssh and host login baselines fail toward alert: a baseline that cannot be loaded is empty (every new source alerts), never a first run that learns silently. Auth dedupe keys carry the command or target, and the failure counters evict expired and fewest-failure entries first and never an account one failure short of the threshold (the map is hard-capped at five times its size; among equals the youngest entry goes first, so a flood of fresh fake names loses to older real counters), so forged lines or a flood of fake usernames cannot silence or reset a real finding. Forged `logger -t sshd` lines can still pre-learn a source (the plain-text log has no trusted origin): a local-shell risk recorded in ADR-276.
 - The Postgres client in `src/watchers/db-postgres/pg-wire.ts` speaks scram-sha-256 only: md5 and cleartext password methods are refused (CodeQL flagged the md5 hash), so a server must use `scram-sha-256` in `pg_hba.conf` (every ClawAI Postgres does). The fail2ban events tailer treats a changed file birth time like a changed inode, so a deleted and recreated file that reuses its inode is still read from the start.
 
@@ -218,3 +223,9 @@ in `src/catalog/` (a test fails without it), then regenerate the document:
 - A new CVE in `PROBE_FAMILY_RULES` needs an entry in `operations/cve-watch/advisories.constants.ts` (a test fails without it).
 - A new scheduled job goes in `operations/job-status.ts`, or the watcher status cannot say it stopped.
 - `tools/security/attack-replay.mjs` sends attack shapes to loopback only. Never add a flag that allows another target.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape (`src/ai-alerts/model-catalog.ts`). Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

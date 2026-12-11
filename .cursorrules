@@ -8,6 +8,9 @@ Before editing, run:
   npm run knowledge:context -- --task="<task>"
 and read .ai/local/current-context.md.
 
+A model is picked from the chat dropdown (ModelPicker), never typed and never a list of your own:
+rules/71, skills/pick-a-model-with-the-chat-dropdown.md.
+
 Before you finish any change, update every doc it makes stale (rule 63). The
 hooks will reject it otherwise.
 

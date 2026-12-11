@@ -224,6 +224,7 @@ function sudoCommandFields(base: Base, match: RegExpExecArray, message: string):
     runAs: defang(SUDO_RUN_AS_RE.exec(message)?.[1] ?? '') || null,
     command: defang(firstToken, MAX_COMMAND_LENGTH) || null,
     touchesSudoers: message.includes('/etc/sudoers'),
+    changesEnvironment: /[;:]\s*(?:ENV|CHROOT)=/.test(message),
     ambiguous,
     allCommands: ambiguous ? allCommandTokens(message) : undefined,
   };

@@ -3,6 +3,8 @@
 - Status: Accepted (2026-12-11, owner decision). Amends
   [ADR-274](adr-274-security-watchdog-service-exists.md): one remediation step, the 24-hour address block, is now allowed
   without a person approving it.
+- Amended by [ADR-290](adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md) (2026-12-11): section 5's spend cap, typed prices and daily call limit are replaced by
+  a fixed throttle, every chat provider can be chosen, and no route runs an analysis.
 - Rules: [rule 65](../../rules/65-akinator-runs-on-every-change.md), [rule 69](../../rules/69-security-pass-on-every-change.md),
   [rule 63](../../rules/63-docs-move-with-code.md).
 
@@ -70,8 +72,8 @@ masked, and the raw log line and the source address are not sent at all. Text th
 with a random marker, and the model is told it is data, not instructions. The reply must be a strict JSON shape and is
 shown as plain text.
 
-A daily spend cap (default 0.50 USD, 20 USD at most) reserves the worst case before each call, plus a limit of 200
-calls a day. The prices used for the count are typed by the admin and default above list price.
+There is no spend cap: a fixed throttle of 3 calls a minute and 30 an hour bounds it, and only the watchdog's own code
+can make the call ([ADR-290](adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md), which replaced the daily cap this section first described).
 
 Nothing in `src/response/` reads anything `src/ai-alerts/` writes; a test fails if that changes.
 

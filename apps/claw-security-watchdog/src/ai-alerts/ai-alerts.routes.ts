@@ -1,4 +1,5 @@
 import type { IncomingMessage } from 'node:http';
+import { modelMatchKey } from '@claw/shared-utilities/model-match-key';
 
 import type { RouteResult } from '../alerting/http/admin-watchdog-alerts.routes';
 import { authenticateLiveAdmin } from '../alerting/http/authenticate-admin-request';
@@ -6,97 +7,55 @@ import { HttpError } from '../alerting/http/http-error';
 import { readCappedJsonBody } from '../alerting/http/read-capped-json-body';
 import { lookupSessionState, type SessionStateLookup } from '../alerting/http/session-state-lookup';
 import {
-  AI_MAX_CALLS_PER_DAY,
-  AI_MAX_DAILY_CAP_USD,
-  AI_MAX_OUTPUT_TOKENS,
-  AI_MAX_PROMPT_TOKENS,
-  AI_MAX_USD_PER_MILLION,
-  AI_MIN_DAILY_CAP_USD,
+  AI_MAX_CALLS_PER_HOUR,
+  AI_MAX_CALLS_PER_MINUTE,
   AI_PROVIDERS,
   AI_RECENT_ANALYSES,
 } from './ai-alerts.constants';
 import type { AiAnalysis, AiSettings, AiSettingsInput } from './ai-alerts.types';
-import { usageDay, type AnalyseRefusal } from './alert-analyst';
+import { asAiProvider, isModelId } from './ai-input';
 import { getAiAlertsRuntime, type AiAlertsRuntime } from './index';
 
 const BASE = '/api/admin/watchdog/ai';
 const ANALYSIS_PATH = /^\/api\/admin\/watchdog\/ai\/analyses\/([A-Za-z0-9_-]{1,64})$/u;
-const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,79}$/u;
 
-const REFUSALS: Record<AnalyseRefusal, [number, string, string]> = {
-  disabled: [409, 'AI_DISABLED', 'AI analysis is switched off'],
-  'daily-cap': [429, 'AI_DAILY_CAP', "Today's AI budget is used up"],
-  busy: [409, 'AI_BUSY', 'This alert is being analysed right now'],
-  'alert-not-found': [404, 'NOT_FOUND', 'No alert with that id'],
-};
+/** These routes read and save; nothing handed to them can run a model (ADR-290). */
+type AiStores = Pick<AiAlertsRuntime, 'settings' | 'throttle' | 'analyses' | 'isModelOffered'>;
 
 export interface AiAlertsRouteDeps {
-  runtime?: () => AiAlertsRuntime;
+  runtime?: () => AiStores;
   sessions?: SessionStateLookup;
-}
-
-function amount(value: unknown, min: number, max: number, name: string): number {
-  if (typeof value !== 'number' || !(value >= min && value <= max)) {
-    throw new HttpError(400, 'INVALID_INPUT', `${name} must be between ${min} and ${max}`);
-  }
-  return value;
-}
-
-/**
- * The smallest daily limit that fits one analysis, in whole cents. The cost is booked at its worst
- * case before the call, so under this nothing would ever be analysed.
- */
-function minDailyCapUsd(inputUsdPerMillion: number, outputUsdPerMillion: number): number {
-  const microUsd =
-    AI_MAX_PROMPT_TOKENS * inputUsdPerMillion + AI_MAX_OUTPUT_TOKENS * outputUsdPerMillion;
-  return Math.ceil(microUsd / 10_000) / 100;
-}
-
-function requireRoomForOneAnalysis(input: AiSettingsInput): AiSettingsInput {
-  const min = minDailyCapUsd(input.inputUsdPerMillion, input.outputUsdPerMillion);
-  if (input.enabled && input.dailyCapUsd < min) {
-    throw new HttpError(
-      400,
-      'AI_CAP_TOO_SMALL',
-      `dailyCapUsd must be at least ${min.toFixed(2)} for one analysis at these prices`,
-    );
-  }
-  return input;
 }
 
 export function parseAiSettings(body: unknown): AiSettingsInput {
   const input = (body ?? {}) as Record<string, unknown>;
-  const provider = AI_PROVIDERS.find((candidate) => candidate === input['provider']);
+  const provider = asAiProvider(input['provider']);
   const model = input['model'];
   if (typeof input['enabled'] !== 'boolean' || provider === undefined) {
     throw new HttpError(400, 'INVALID_INPUT', 'enabled and provider are required');
   }
-  if (typeof model !== 'string' || !MODEL_NAME.test(model)) {
+  if (!isModelId(model)) {
     throw new HttpError(400, 'INVALID_INPUT', 'model is not a valid model name');
   }
-  return requireRoomForOneAnalysis({
-    enabled: input['enabled'],
-    provider,
-    model,
-    dailyCapUsd: amount(
-      input['dailyCapUsd'],
-      AI_MIN_DAILY_CAP_USD,
-      AI_MAX_DAILY_CAP_USD,
-      'dailyCapUsd',
-    ),
-    inputUsdPerMillion: amount(
-      input['inputUsdPerMillion'],
-      0.01,
-      AI_MAX_USD_PER_MILLION,
-      'inputUsdPerMillion',
-    ),
-    outputUsdPerMillion: amount(
-      input['outputUsdPerMillion'],
-      0.01,
-      AI_MAX_USD_PER_MILLION,
-      'outputUsdPerMillion',
-    ),
-  });
+  return { enabled: input['enabled'], provider, model };
+}
+
+/**
+ * What may be stored. A new or changed model must be one the catalogue offers (rules/71); the
+ * stored one is never asked about, and switching off always works without storing an unchecked one.
+ */
+async function checkedSettings(stores: AiStores, input: AiSettingsInput): Promise<AiSettingsInput> {
+  const stored = await stores.settings.get();
+  const unchanged =
+    modelMatchKey(input.provider, input.model) === modelMatchKey(stored.provider, stored.model);
+  if (unchanged) return input;
+  const offered = await stores.isModelOffered({ provider: input.provider, model: input.model });
+  if (offered === true) return input;
+  if (!input.enabled) return { enabled: false, provider: stored.provider, model: stored.model };
+  if (offered === null) {
+    throw new HttpError(503, 'AI_CATALOG_UNAVAILABLE', 'The model list cannot be read right now');
+  }
+  throw new HttpError(400, 'AI_MODEL_UNKNOWN', 'The platform does not offer this chat model');
 }
 
 function analysisView(analysis: AiAnalysis): Record<string, unknown> {
@@ -106,7 +65,6 @@ function analysisView(analysis: AiAnalysis): Record<string, unknown> {
     verdict: analysis.verdict,
     failure: analysis.failure,
     model: analysis.model,
-    costUsd: analysis.costMicroUsd / 1_000_000,
     automatic: analysis.requestedByUserId === null,
     createdAt: analysis.createdAt.toISOString(),
   };
@@ -117,27 +75,24 @@ function settingsView(settings: AiSettings): Record<string, unknown> {
     enabled: settings.enabled,
     provider: settings.provider,
     model: settings.model,
-    dailyCapUsd: settings.dailyCapUsd,
-    inputUsdPerMillion: settings.inputUsdPerMillion,
-    outputUsdPerMillion: settings.outputUsdPerMillion,
     updatedAt: settings.updatedAt?.toISOString() ?? null,
     updatedByUserId: settings.updatedByUserId,
   };
 }
 
-async function overview(runtime: AiAlertsRuntime): Promise<Record<string, unknown>> {
-  const [settings, usage, recent] = await Promise.all([
-    runtime.settings.get(),
-    runtime.usage.get(usageDay(new Date())),
-    runtime.analyses.recent(AI_RECENT_ANALYSES),
+async function overview(stores: AiStores): Promise<Record<string, unknown>> {
+  const [settings, callsLastHour, recent] = await Promise.all([
+    stores.settings.get(),
+    stores.throttle.callsLastHour(new Date()),
+    stores.analyses.recent(AI_RECENT_ANALYSES),
   ]);
   return {
     settings: settingsView(settings),
     providers: AI_PROVIDERS,
-    today: {
-      spentUsd: usage.spentMicroUsd / 1_000_000,
-      calls: usage.calls,
-      maxCalls: AI_MAX_CALLS_PER_DAY,
+    limits: {
+      callsLastHour,
+      maxCallsPerHour: AI_MAX_CALLS_PER_HOUR,
+      maxCallsPerMinute: AI_MAX_CALLS_PER_MINUTE,
     },
     analyses: recent.map(analysisView),
   };
@@ -152,36 +107,30 @@ export async function routeAiAlerts(
   const method = request.method ?? 'GET';
   const isOverview = method === 'GET' && url.pathname === BASE;
   const isSettings = method === 'POST' && url.pathname === `${BASE}/settings`;
-  const alertId =
-    method === 'GET' || method === 'POST' ? ANALYSIS_PATH.exec(url.pathname)?.[1] : undefined;
+  const alertId = method === 'GET' ? ANALYSIS_PATH.exec(url.pathname)?.[1] : undefined;
   if (!isOverview && !isSettings && alertId === undefined) return null;
 
   const admin = await authenticateLiveAdmin(
     request.headers.authorization,
     deps.sessions ?? lookupSessionState,
   );
-  const runtime = (deps.runtime ?? getAiAlertsRuntime)();
+  const stores = (deps.runtime ?? getAiAlertsRuntime)();
 
   if (isSettings) {
     const input = parseAiSettings(await readCappedJsonBody(request));
-    await runtime.settings.save(input, admin.id, new Date());
-    return { statusCode: 200, body: await overview(runtime) };
+    await stores.settings.save(await checkedSettings(stores, input), admin.id, new Date());
+    return { statusCode: 200, body: await overview(stores) };
   }
-  if (alertId === undefined) return { statusCode: 200, body: await overview(runtime) };
-  if (method === 'GET') {
-    const [settings, analysis] = await Promise.all([
-      runtime.settings.get(),
-      runtime.analyses.get(alertId),
-    ]);
-    return {
-      statusCode: 200,
-      body: {
-        enabled: settings.enabled,
-        analysis: analysis === null ? null : analysisView(analysis),
-      },
-    };
-  }
-  const result = await runtime.analyst.analyse(alertId, admin.id);
-  if (!result.ok) throw new HttpError(...REFUSALS[result.refusal]);
-  return { statusCode: 200, body: { enabled: true, analysis: analysisView(result.analysis) } };
+  if (alertId === undefined) return { statusCode: 200, body: await overview(stores) };
+  const [settings, analysis] = await Promise.all([
+    stores.settings.get(),
+    stores.analyses.get(alertId),
+  ]);
+  return {
+    statusCode: 200,
+    body: {
+      enabled: settings.enabled,
+      analysis: analysis === null ? null : analysisView(analysis),
+    },
+  };
 }

@@ -381,3 +381,9 @@ Rules for anyone touching it:
 - Specs: `common/utilities/__tests__/file-scan-client.utility.spec.ts`, `outbound-upload-scan.utility.spec.ts`, the three
   adapters' "virus scan before the relay" blocks, `actions/managers/__tests__/action-execution-upload-scan.spec.ts` (real
   adapters, nothing reaches Microsoft or Google when the scan refuses), the chain and draft specs.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

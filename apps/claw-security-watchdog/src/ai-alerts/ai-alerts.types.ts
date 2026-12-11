@@ -5,19 +5,13 @@ export interface AiSettings {
   enabled: boolean;
   provider: AiProvider;
   model: string;
-  dailyCapUsd: number;
-  inputUsdPerMillion: number;
-  outputUsdPerMillion: number;
   /** When it was last switched on: only alerts created after this are analysed by themselves. */
   enabledAt: Date | null;
   updatedAt: Date | null;
   updatedByUserId: string | null;
 }
 
-export type AiSettingsInput = Pick<
-  AiSettings,
-  'enabled' | 'provider' | 'model' | 'dailyCapUsd' | 'inputUsdPerMillion' | 'outputUsdPerMillion'
->;
+export type AiSettingsInput = Pick<AiSettings, 'enabled' | 'provider' | 'model'>;
 
 export type AiAssessment = 'likely-real' | 'likely-false-positive' | 'unclear';
 
@@ -45,15 +39,9 @@ export interface AiAnalysis {
   verdict: AiVerdict | null;
   failure: AiFailureCode | null;
   model: string;
-  costMicroUsd: number;
-  /** An admin's user id, or null when the alert was analysed by itself. */
+  /** Null: analysed by itself. An id is left only on rows an admin asked for before ADR-290. */
   requestedByUserId: string | null;
   createdAt: Date;
-}
-
-export interface AiUsage {
-  spentMicroUsd: number;
-  calls: number;
 }
 
 export interface AiSettingsStore {
@@ -61,12 +49,15 @@ export interface AiSettingsStore {
   save(input: AiSettingsInput, userId: string, now: Date): Promise<AiSettings>;
 }
 
-export interface AiUsageStore {
-  /** Books the worst-case cost before the call. False when it would pass either daily limit. */
-  reserve(day: string, microUsd: number, capMicroUsd: number): Promise<boolean>;
-  /** Replaces the booked amount with what the call really cost. */
-  settle(day: string, differenceMicroUsd: number): Promise<void>;
-  get(day: string): Promise<AiUsage>;
+/** Whether connector-service offers this chat model now. Null: it could not be asked. */
+export type IsModelOffered = (
+  choice: Pick<AiSettings, 'provider' | 'model'>,
+) => Promise<boolean | null>;
+
+export interface AiCallThrottle {
+  /** Counts one model call. False when this minute or this hour is full. Never given back. */
+  take(now: Date): Promise<boolean>;
+  callsLastHour(now: Date): Promise<number>;
 }
 
 export interface AiAnalysisStore {
@@ -93,8 +84,6 @@ export interface ModelCall {
 
 export interface ModelAnswer {
   content: string;
-  inputTokens: number | null;
-  outputTokens: number | null;
 }
 
 export type CallModel = (call: ModelCall) => Promise<ModelAnswer>;

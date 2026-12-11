@@ -360,7 +360,6 @@
     "apps/claw-frontend/src/repositories/context-packs/context-packs.repository.ts": "11b160ce2c35a369f4477cb7d347ea529930beb4fee1a3c8c0c6c513f4011ae3",
     "apps/claw-frontend/src/repositories/local-frontier/local-frontier.repository.ts": "59ee7a083a414c5a91130329eba4e84da6c7e462f2988809ca4c273769753a0e",
     "apps/claw-frontend/src/repositories/routing/routing.repository.ts": "6c94336bb478ef366cdf5751f5dc27fca406297480b0562f3b193982b5f48218",
-    "apps/claw-frontend/src/types/ai-action.types.ts": "86fafe54b27bae3770446941530940adbb21bfa38ddeba2e36a9ede93b555c63",
     "apps/claw-frontend/src/types/hf-search.types.ts": "89d205a9cff490cab0799b5b5300dbd961c8d1397b2a35276b7dff7bb0c26f8a",
     "apps/claw-frontend/src/utilities/__tests__/cn.utility.test.ts": "ec12691ec45fc8b4cf74617bb7e57311f44264704fc64f3ee7bd635b1be70900",
     "apps/claw-frontend/src/utilities/__tests__/topbar-title.utility.test.ts": "5ea35a38524d0afecd58bf37013de0992a582d1818c4bced1e9ea1430e7884a9",

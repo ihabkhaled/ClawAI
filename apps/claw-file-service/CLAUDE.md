@@ -822,3 +822,9 @@ finalize input and the chunk cost. Not confirmed against a live Gemini bill.
 
 - `deleted_accounts` is keyed by SHA-256 of the user id, a lookup key, not a password hash. CodeQL reads any value
   coming from a function named `*Password*` as a password, so the unlock read is `findForUnlockRetry`.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

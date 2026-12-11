@@ -7,6 +7,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminSecurityWatchdogAiPage from '@/app/(portal)/admin/security/watchdog/ai/page';
 import AdminSecurityWatchdogBlocksPage from '@/app/(portal)/admin/security/watchdog/blocks/page';
 import { WatchdogAlertAi } from '@/components/admin/watchdog/watchdog-alert-ai';
+import { Locale } from '@/enums/locale.enum';
+import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
+import { WATCHDOG_AI_TRANSLATIONS } from '@/lib/i18n/locales/watchdog-ai-translations';
+import { ApiClientError } from '@/services/shared/api-client';
+
+const toast = vi.hoisted(() => ({
+  success: vi.fn(),
+  error: vi.fn(),
+  apiError: vi.fn(),
+}));
+vi.mock('@/utilities/toast.utility', () => ({ showToast: toast }));
 
 const repo = vi.hoisted(() => ({
   getWatchdogAutoBlock: vi.fn(),
@@ -16,7 +27,9 @@ const repo = vi.hoisted(() => ({
   getWatchdogAi: vi.fn(),
   saveWatchdogAiSettings: vi.fn(),
   getWatchdogAlertAnalysis: vi.fn(),
-  analyseWatchdogAlert: vi.fn(),
+}));
+const catalog = vi.hoisted(() => ({
+  useAvailableModels: vi.fn(),
 }));
 const t = vi.hoisted(
   () =>
@@ -25,7 +38,9 @@ const t = vi.hoisted(
 );
 
 vi.mock('@/repositories/admin/security-watchdog-response.repository', () => repo);
+vi.mock('@/hooks/chat/use-available-models', () => catalog);
 vi.mock('@/lib/i18n', () => ({ useTranslation: () => ({ t }) }));
+vi.mock('@/lib/i18n/use-translation', () => ({ useTranslation: () => ({ t }) }));
 vi.mock('@/hooks/auth/use-permissions', () => ({ usePermissions: () => ({ can: () => true }) }));
 vi.mock('@/components/admin/watchdog/watchdog-address-link', () => ({
   WatchdogAddressLink: ({ label }: { label: string }) => <span>{label}</span>,
@@ -61,11 +76,62 @@ const block = {
 const settings = {
   enabled: false,
   provider: 'GEMINI',
-  model: 'gemini-3.1-flash-lite',
-  dailyCapUsd: 0.5,
-  inputUsdPerMillion: 1,
-  outputUsdPerMillion: 5,
+  model: 'gemini-flash',
+  updatedAt: null,
+  updatedByUserId: null,
 };
+
+const aiOverview = {
+  settings,
+  providers: ['GEMINI', 'ANTHROPIC'],
+  limits: { callsLastHour: 2, maxCallsPerHour: 30, maxCallsPerMinute: 5 },
+  analyses: [],
+};
+
+const analysis = {
+  alertId: 'alert-1',
+  status: 'done',
+  verdict: {
+    assessment: 'likely-real',
+    confidence: 0.8,
+    explanation: 'A scanner.',
+    suggestedSteps: ['Check the log.'],
+  },
+  failure: null,
+  model: 'gemini-flash',
+  automatic: true,
+  createdAt: '2026-12-11T08:00:00.000Z',
+};
+
+function model(
+  provider: string,
+  id: string,
+  displayName: string,
+  capabilities: ModelCapabilityBadge[] = [],
+) {
+  return { provider, model: id, displayName, capabilities };
+}
+
+const GROUPED = [
+  {
+    provider: 'GEMINI',
+    label: 'Google Gemini',
+    models: [
+      model('GEMINI', 'gemini-flash', 'Gemini Flash'),
+      model('GEMINI', 'gemini-painter', 'Gemini Painter', [ModelCapabilityBadge.ImageOutput]),
+    ],
+  },
+  {
+    provider: 'ANTHROPIC',
+    label: 'Anthropic',
+    models: [{ ...model('ANTHROPIC', 'claude-small', 'Claude Small'), isLocked: true }],
+  },
+  {
+    provider: 'OLLAMA',
+    label: 'Ollama (Connector)',
+    models: [model('OLLAMA', 'gemma4:31b', 'Gemma 4 31B')],
+  },
+];
 
 function show(element: ReactElement): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -78,13 +144,9 @@ beforeEach(() => {
   repo.listWatchdogBlocks.mockResolvedValue({ active: [block], history: [] });
   repo.setWatchdogAutoBlock.mockResolvedValue(undefined);
   repo.unblockWatchdogAddress.mockResolvedValue(undefined);
-  repo.getWatchdogAi.mockResolvedValue({
-    settings,
-    providers: ['GEMINI', 'OPENAI'],
-    today: { spentUsd: 0, calls: 0, maxCalls: 200 },
-    analyses: [],
-  });
-  repo.saveWatchdogAiSettings.mockResolvedValue(undefined);
+  repo.getWatchdogAi.mockResolvedValue(aiOverview);
+  repo.saveWatchdogAiSettings.mockResolvedValue(aiOverview);
+  catalog.useAvailableModels.mockReturnValue({ groupedModels: GROUPED, isLoading: false });
 });
 
 describe('watchdog blocks page', () => {
@@ -119,48 +181,163 @@ describe('watchdog blocks page', () => {
 });
 
 describe('watchdog AI page', () => {
+  const picker = () => screen.findByRole('combobox', { name: 'adminWatchdog.ai.model' });
+  const save = () => screen.getByRole('button', { name: 'adminWatchdog.ai.save' });
+
   it('is off until the admin switches it on and saves', async () => {
     show(<AdminSecurityWatchdogAiPage />);
 
     const toggle = await screen.findByRole('switch');
     expect(toggle).not.toBeChecked();
     await userEvent.click(toggle);
-    await userEvent.click(screen.getByRole('button', { name: 'adminWatchdog.ai.save' }));
+    await userEvent.click(save());
 
     await waitFor(() =>
-      expect(repo.saveWatchdogAiSettings).toHaveBeenCalledWith({ ...settings, enabled: true }),
+      expect(repo.saveWatchdogAiSettings).toHaveBeenCalledWith({
+        enabled: true,
+        provider: 'GEMINI',
+        model: 'gemini-flash',
+      }),
     );
   });
 
-  it('does not offer to save a spend limit above the maximum', async () => {
+  // rules/71: an admin CHOOSES an existing model, and there is nothing else to type.
+  it('renders no text input at all', async () => {
     show(<AdminSecurityWatchdogAiPage />);
 
-    const cap = await screen.findByLabelText('adminWatchdog.ai.dailyCap');
-    await userEvent.clear(cap);
-    await userEvent.type(cap, '500');
-
-    expect(screen.getByRole('button', { name: 'adminWatchdog.ai.save' })).toBeDisabled();
+    expect(await picker()).toHaveTextContent('Gemini Flash');
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(
+      document.querySelectorAll('input:not([type="checkbox"]), textarea, [contenteditable="true"]'),
+    ).toHaveLength(0);
   });
 
-  it('says why a spend limit smaller than one analysis cannot be switched on', async () => {
+  it('offers the chat models of the providers the server allows, without media generators', async () => {
     show(<AdminSecurityWatchdogAiPage />);
 
-    const cap = await screen.findByLabelText('adminWatchdog.ai.dailyCap');
-    await userEvent.clear(cap);
-    await userEvent.type(cap, '0.02');
-    const save = screen.getByRole('button', { name: 'adminWatchdog.ai.save' });
-    // Switched off, the number does not matter.
-    expect(save).toBeEnabled();
-    expect(screen.queryByRole('alert')).toBeNull();
+    await userEvent.click(await picker());
 
+    expect(screen.getByText('Claude Small')).toBeInTheDocument();
+    expect(screen.queryByText('Gemini Painter')).toBeNull();
+    expect(screen.queryByText('Gemma 4 31B')).toBeNull();
+  });
+
+  it('saves provider and model from one choice, even one outside the admin plan', async () => {
+    show(<AdminSecurityWatchdogAiPage />);
+
+    await userEvent.click(await picker());
+    await userEvent.click(screen.getByText('Claude Small'));
+    await userEvent.click(save());
+
+    await waitFor(() =>
+      expect(repo.saveWatchdogAiSettings).toHaveBeenCalledWith({
+        enabled: false,
+        provider: 'ANTHROPIC',
+        model: 'claude-small',
+      }),
+    );
+  });
+
+  it('keeps a saved model that is no longer listed, marked, and never respells it', async () => {
+    repo.getWatchdogAi.mockResolvedValue({
+      ...aiOverview,
+      settings: { ...settings, model: 'gemini-retired' },
+    });
+    show(<AdminSecurityWatchdogAiPage />);
+
+    expect(await picker()).toHaveTextContent('gemini-retired');
+    expect(screen.getByText('platformModels.unavailableNote')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('switch'));
-    expect(save).toBeDisabled();
-    expect(screen.getByRole('alert')).toHaveTextContent('adminWatchdog.ai.capTooSmall|0.03');
+    await userEvent.click(save());
 
-    await userEvent.clear(cap);
-    await userEvent.type(cap, '0.03');
-    expect(save).toBeEnabled();
-    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() =>
+      expect(repo.saveWatchdogAiSettings).toHaveBeenCalledWith({
+        enabled: true,
+        provider: 'GEMINI',
+        model: 'gemini-retired',
+      }),
+    );
+  });
+
+  it('marks nothing while the model list cannot be read', async () => {
+    catalog.useAvailableModels.mockReturnValue({ groupedModels: [], isLoading: false });
+    show(<AdminSecurityWatchdogAiPage />);
+
+    expect(await picker()).toHaveTextContent('gemini-flash');
+    expect(screen.getByRole('alert')).toHaveTextContent('platformModels.catalogUnknown');
+    expect(screen.queryByText('platformModels.unavailableNote')).toBeNull();
+  });
+
+  it.each([
+    [400, 'AI_MODEL_UNKNOWN', 'adminWatchdog.ai.error.modelUnknown'],
+    [503, 'AI_CATALOG_UNAVAILABLE', 'adminWatchdog.ai.error.catalogUnavailable'],
+  ])('says why a save was refused with %i %s', async (status, code, sentence) => {
+    repo.saveWatchdogAiSettings.mockRejectedValue(
+      new ApiClientError({ message: 'server words', status, code }),
+    );
+    show(<AdminSecurityWatchdogAiPage />);
+
+    await userEvent.click(await screen.findByRole('switch'));
+    await userEvent.click(save());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith({
+        title: 'adminWatchdog.ai.saveFailed',
+        description: sentence,
+      }),
+    );
+    // The choice stays on screen, so the admin can change it and save again.
+    expect(screen.getByRole('switch')).toBeChecked();
+  });
+
+  it.each([
+    [400, 'INVALID_INPUT'],
+    [400, 'INVALID_JSON'],
+    [413, 'PAYLOAD_TOO_LARGE'],
+    [401, 'SESSION_REVOKED'],
+    [403, 'FORBIDDEN'],
+    [503, 'AUTH_UNAVAILABLE'],
+    [503, 'SESSION_CHECK_UNAVAILABLE'],
+    [500, undefined],
+  ])('shows no code and no server text for %i %s', async (status, code) => {
+    repo.saveWatchdogAiSettings.mockRejectedValue(
+      new ApiClientError({ message: 'server words', status, code }),
+    );
+    show(<AdminSecurityWatchdogAiPage />);
+
+    await userEvent.click(await screen.findByRole('switch'));
+    await userEvent.click(save());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith({
+        title: 'adminWatchdog.ai.saveFailed',
+        description: undefined,
+      }),
+    );
+    expect(toast.apiError).not.toHaveBeenCalled();
+  });
+
+  it('has both refusal sentences in every language', () => {
+    const english = WATCHDOG_AI_TRANSLATIONS[Locale.EN].error;
+    for (const locale of Object.values(Locale)) {
+      const { error } = WATCHDOG_AI_TRANSLATIONS[locale];
+      for (const key of ['modelUnknown', 'catalogUnavailable'] as const) {
+        expect(error[key].length).toBeGreaterThan(0);
+        if (locale !== Locale.EN) {
+          expect(error[key]).not.toBe(english[key]);
+        }
+      }
+    }
+  });
+
+  it('shows the hourly use and no money', async () => {
+    repo.getWatchdogAi.mockResolvedValue({ ...aiOverview, analyses: [analysis] });
+    show(<AdminSecurityWatchdogAiPage />);
+
+    expect(await screen.findByText('adminWatchdog.ai.usedLastHour|2|30')).toBeInTheDocument();
+    expect(screen.getByTestId('watchdog-ai-analysis')).toHaveTextContent('gemini-flash');
+    expect(document.body.textContent).not.toContain('$');
   });
 });
 
@@ -174,33 +351,33 @@ describe('AI section of an alert', () => {
     expect(screen.queryByText('adminWatchdog.ai.alertTitle')).toBeNull();
   });
 
-  it('asks for an analysis only when the admin presses the button', async () => {
+  it('says the analysis is automatic when there is none yet, and offers no button', async () => {
     repo.getWatchdogAlertAnalysis.mockResolvedValue({ enabled: true, analysis: null });
-    repo.analyseWatchdogAlert.mockResolvedValue({
-      enabled: true,
-      analysis: {
-        alertId: 'alert-1',
-        status: 'done',
-        verdict: {
-          assessment: 'likely-real',
-          confidence: 0.8,
-          explanation: 'A scanner.',
-          suggestedSteps: ['Check the log.'],
-        },
-        failure: null,
-        model: 'gemini-3.1-flash-lite',
-        costUsd: 0.001,
-        automatic: false,
-        createdAt: '2026-12-11T08:00:00.000Z',
-      },
-    });
 
     show(<WatchdogAlertAi alertId="alert-1" t={t} />);
-    const button = await screen.findByRole('button', { name: 'adminWatchdog.ai.analyse' });
-    expect(repo.analyseWatchdogAlert).not.toHaveBeenCalled();
-    await userEvent.click(button);
+
+    expect(await screen.findByText('adminWatchdog.ai.automaticPending')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('shows an existing analysis, also after the feature was switched off', async () => {
+    repo.getWatchdogAlertAnalysis.mockResolvedValue({ enabled: false, analysis });
+
+    show(<WatchdogAlertAi alertId="alert-1" t={t} />);
 
     expect(await screen.findByText('A scanner.')).toBeInTheDocument();
-    expect(repo.analyseWatchdogAlert).toHaveBeenCalledWith('alert-1');
+    expect(screen.queryByText('adminWatchdog.ai.automaticPending')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('keeps each bullet on the page side while the step reads its own direction', async () => {
+    repo.getWatchdogAlertAnalysis.mockResolvedValue({ enabled: true, analysis });
+
+    show(<WatchdogAlertAi alertId="alert-1" t={t} />);
+
+    const step = await screen.findByText('Check the log.');
+    expect(step.tagName).toBe('BDI');
+    expect(step).toHaveAttribute('dir', 'ltr');
+    expect(step.closest('li')).not.toHaveAttribute('dir');
   });
 });

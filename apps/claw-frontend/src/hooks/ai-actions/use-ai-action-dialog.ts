@@ -1,11 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { AUTO_GROUP_PROVIDER, AUTO_MODEL } from '@/constants/ai-actions.constants';
 import type { AiActionKind, AiActionPrivacyClass } from '@/enums/ai-action-kind.enum';
 import { useAvailableModelsForAction } from '@/hooks/ai-actions/use-available-models-for-action';
 import { useRunAiAction } from '@/hooks/ai-actions/use-run-ai-action';
 import type { AiActionResult, UseAiActionDialogResult } from '@/types/ai-action.types';
+import type { TranslateFunction } from '@/types/i18n.types';
 import { buildSelectionKey, resolvePreferredModel } from '@/utilities/ai-action-model.utility';
+import { groupedModelsToPickerGroups } from '@/utilities/model-selector.utility';
 
 export function useAiActionDialog(input: {
   actionKind: AiActionKind;
@@ -13,7 +15,9 @@ export function useAiActionDialog(input: {
   initialContext: string;
   onGenerated?: (result: AiActionResult) => void;
   onClose: () => void;
+  t: TranslateFunction;
 }): UseAiActionDialogResult {
+  const { t } = input;
   const { groupedModels, isLoading: isLoadingModels } = useAvailableModelsForAction(
     input.actionKind,
   );
@@ -22,6 +26,21 @@ export function useAiActionDialog(input: {
     buildSelectionKey(AUTO_GROUP_PROVIDER, AUTO_MODEL.model),
   );
   const [copied, setCopied] = useState(false);
+
+  // AUTO is the picker's own pinned row, so its group is not listed a second time.
+  const pickerGroups = useMemo(
+    () =>
+      groupedModelsToPickerGroups(
+        groupedModels.filter((group) => group.provider !== AUTO_GROUP_PROVIDER),
+        t('chat.credit.modelBadge'),
+        t('chat.modelSelector.notOnPlan'),
+      ),
+    [groupedModels, t],
+  );
+
+  const handleModelChange = useCallback((value: string | null): void => {
+    setSelectedKey(value ?? buildSelectionKey(AUTO_GROUP_PROVIDER, AUTO_MODEL.model));
+  }, []);
 
   const handleGenerate = useCallback((): void => {
     setCopied(false);
@@ -53,10 +72,14 @@ export function useAiActionDialog(input: {
   }
 
   return {
-    groupedModels,
+    pickerGroups,
+    autoOption: {
+      value: buildSelectionKey(AUTO_GROUP_PROVIDER, AUTO_MODEL.model),
+      label: t('chat.modelSelector.autoLabel'),
+    },
     isLoadingModels,
     selectedKey,
-    setSelectedKey,
+    handleModelChange,
     result,
     isPending,
     error,

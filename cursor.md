@@ -11,6 +11,9 @@ where everything lives). This file adds only what is specific to Cursor
 > [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md).** A new flagship or big feature ships its public marketing page in the same change
 > ([rule 66](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
 
+> **A model is picked from the chat dropdown, never typed ([rule 71](rules/71-admins-choose-models-from-the-shared-picker.md));
+> use [`skills/pick-a-model-with-the-chat-dropdown.md`](skills/pick-a-model-with-the-chat-dropdown.md).**
+
 ## Cursor workflow
 
 1. Pin `AGENTS.md` and the touched workspace's `CLAUDE.md` in the tab bar; read

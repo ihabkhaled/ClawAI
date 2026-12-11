@@ -7,9 +7,8 @@ import { WatchdogSkipReason } from '@/enums/watchdog-skip-reason.enum';
 
 export const WATCHDOG_BLOCKS_REFRESH_MS = 15_000;
 
-/** The worst case the watchdog books per analysis (its ai-alerts.constants.ts uses the same two). */
-export const WATCHDOG_AI_MAX_PROMPT_TOKENS = 2_000;
-export const WATCHDOG_AI_MAX_OUTPUT_TOKENS = 4_096;
+/** One stable empty list while the AI overview is loading. */
+export const WATCHDOG_AI_NO_PROVIDERS: readonly string[] = [];
 
 export const WATCHDOG_BLOCK_STATUS_LABEL_KEYS: Readonly<Record<WatchdogBlockStatus, string>> = {
   [WatchdogBlockStatus.ACTIVE]: 'adminWatchdog.response.status.active',
@@ -58,8 +57,8 @@ export const WATCHDOG_AI_FAILURE_LABEL_KEYS: Readonly<Record<WatchdogAiFailure, 
   [WatchdogAiFailure.UNREADABLE_REPLY]: 'adminWatchdog.ai.failure.unreadableReply',
 };
 
-export const WATCHDOG_AI_ERROR_LABEL_KEYS: Readonly<Record<string, string>> = {
-  AI_DISABLED: 'adminWatchdog.ai.error.disabled',
-  AI_DAILY_CAP: 'adminWatchdog.ai.error.dailyCap',
-  AI_BUSY: 'adminWatchdog.ai.error.busy',
-};
+/** The refusal codes of `POST /admin/watchdog/ai/settings` that have their own sentence. */
+export const WATCHDOG_AI_SAVE_ERROR_LABEL_KEYS: ReadonlyMap<string, string> = new Map([
+  ['AI_MODEL_UNKNOWN', 'adminWatchdog.ai.error.modelUnknown'],
+  ['AI_CATALOG_UNAVAILABLE', 'adminWatchdog.ai.error.catalogUnavailable'],
+]);

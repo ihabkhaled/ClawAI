@@ -22,12 +22,16 @@ import {
 type StoredModel = { connector: string; model: string };
 
 /**
- * The chat catalogue's groups, kept to the connectors a platform-paid client can dial and to models
- * that answer in text. The platform pays, so the admin's own plan never locks or dims a model.
+ * The chat catalogue's groups, kept to the connectors the caller can dial and to models that answer
+ * in text. The platform pays, so the admin's own plan never locks or dims a model.
  */
-function callableGroups(groupedModels: GroupedModels[], needsVision: boolean): ModelPickerGroup[] {
+function callableGroups(
+  groupedModels: GroupedModels[],
+  canCall: (provider: string) => boolean,
+  needsVision: boolean,
+): ModelPickerGroup[] {
   const callable = groupedModels
-    .filter((group) => platformModelApiStyleFor(group.provider) !== null)
+    .filter((group) => canCall(group.provider))
     .map((group) => ({
       ...group,
       models: group.models
@@ -46,13 +50,22 @@ export function platformModelCatalog(
   groupedModels: GroupedModels[],
   isLoading: boolean,
 ): PlatformModelCatalog {
-  const text = callableGroups(groupedModels, false);
+  const canCall = (provider: string): boolean => platformModelApiStyleFor(provider) !== null;
+  const text = callableGroups(groupedModels, canCall, false);
   return {
     text,
-    vision: callableGroups(groupedModels, true),
+    vision: callableGroups(groupedModels, canCall, true),
     isLoading,
     isKnown: !isLoading && text.length > 0,
   };
+}
+
+/** The text models of the providers a service says it can dial, for a screen with its own list. */
+export function textModelGroupsForProviders(
+  groupedModels: GroupedModels[],
+  providers: readonly string[],
+): ModelPickerGroup[] {
+  return callableGroups(groupedModels, (provider) => providers.includes(provider), false);
 }
 
 /** The picker value of a stored entry: the chat picker's `provider::model`. */

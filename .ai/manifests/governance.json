@@ -1,7 +1,7 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 12469,
+      "bytes": 13017,
       "file": "CLAUDE.md"
     },
     {
@@ -9,15 +9,15 @@
       "file": "CODEX.md"
     },
     {
-      "bytes": 2350,
+      "bytes": 2585,
       "file": "cursor.md"
     },
     {
-      "bytes": 6107,
+      "bytes": 6102,
       "file": "AGENTS.md"
     },
     {
-      "bytes": 1421,
+      "bytes": 1577,
       "file": ".cursorrules"
     }
   ],
@@ -62,7 +62,7 @@
       "file": "rules/00-master-rules.md"
     },
     {
-      "bytes": 10123,
+      "bytes": 10561,
       "file": "rules/00-non-negotiable-rules.md"
     },
     {
@@ -382,7 +382,7 @@
       "file": "rules/70-dependency-upgrades-only-move-up.md"
     },
     {
-      "bytes": 6035,
+      "bytes": 7002,
       "file": "rules/71-admins-choose-models-from-the-shared-picker.md"
     },
     {
@@ -402,13 +402,13 @@
       "file": "rules/75-a-new-service-is-not-done-until-it-runs-in-production.md"
     },
     {
-      "bytes": 12628,
+      "bytes": 12548,
       "file": "rules/README.md"
     }
   ],
   "skills": [
     {
-      "bytes": 41908,
+      "bytes": 42230,
       "file": "skills/00-index.md"
     },
     {
@@ -758,6 +758,10 @@
     {
       "bytes": 6153,
       "file": "skills/pair-and-use-a-mobile-device-token.md"
+    },
+    {
+      "bytes": 3348,
+      "file": "skills/pick-a-model-with-the-chat-dropdown.md"
     },
     {
       "bytes": 6650,

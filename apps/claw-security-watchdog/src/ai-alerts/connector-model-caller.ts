@@ -1,9 +1,11 @@
+import { getConnectorPreset } from '@claw/shared-utilities/connector-presets';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities/url-guard';
 
 import {
+  AI_BUILT_IN_BASE_URLS,
   AI_CALL_TIMEOUT_MS,
   AI_CONFIG_TIMEOUT_MS,
-  AI_DEFAULT_BASE_URLS,
+  AI_RESERVED_HEADERS,
   CONNECTOR_CONFIG_PATH,
   type AiProvider,
 } from './ai-alerts.constants';
@@ -31,21 +33,55 @@ function trimSlashes(url: string): string {
   return url.slice(0, end);
 }
 
-/** Both providers are called on their OpenAI-compatible chat endpoint. */
+/** The base the OpenAI-compatible `/chat/completions` hangs off, for the stored or default URL. */
 export function chatBaseUrl(provider: AiProvider, configured: unknown): string {
-  if (typeof configured !== 'string' || configured.trim() === '') {
-    // eslint-disable-next-line security/detect-object-injection -- `provider` is from a closed list.
-    return AI_DEFAULT_BASE_URLS[provider];
+  const stored = typeof configured === 'string' ? configured.trim() : '';
+  const fallback =
+    AI_BUILT_IN_BASE_URLS.get(provider) ?? getConnectorPreset(provider)?.defaultBaseUrl ?? '';
+  const base = trimSlashes(stored === '' ? fallback : stored);
+  if (provider === 'GEMINI') return base.endsWith('/openai') ? base : `${base}/openai`;
+  // Ollama cloud is stored with its native `/api` base; its OpenAI surface is `/v1`.
+  if (provider === 'OLLAMA') return `${base.replace(/\/(?:api|v1)$/u, '')}/v1`;
+  return base;
+}
+
+/** The key travels only over https, to a whole URL that carries no credentials of its own. */
+function isSafeToSendKeyTo(base: string): boolean {
+  // `{` is a preset placeholder nobody filled in (Cloudflare without its account id).
+  if (!URL.canParse(base) || base.includes('{')) return false;
+  const url = new URL(base);
+  return url.protocol === 'https:' && url.username === '' && url.password === '';
+}
+
+/** What the connector adds for a gateway in front of the provider, and Anthropic's workspace. */
+function extraHeaders(
+  provider: AiProvider,
+  config: Record<string, unknown>,
+): Record<string, string> {
+  const headers = Object.entries(asRecord(config['gatewayHeaders']))
+    .map(([name, value]): [string, unknown] => [name.toLowerCase(), value])
+    .filter(
+      (entry): entry is [string, string] =>
+        typeof entry[1] === 'string' && !AI_RESERVED_HEADERS.has(entry[0]),
+    );
+  const workspaceId = config['workspaceId'];
+  if (provider === 'ANTHROPIC' && typeof workspaceId === 'string' && workspaceId.trim() !== '') {
+    headers.push(['anthropic-workspace-id', workspaceId.trim()]);
   }
-  const base = trimSlashes(configured.trim());
-  return provider === 'GEMINI' && !base.endsWith('/openai') ? `${base}/openai` : base;
+  return Object.fromEntries(headers);
+}
+
+interface ProviderTarget {
+  apiKey: string;
+  baseUrl: string;
+  headers: Record<string, string>;
 }
 
 async function connectorConfig(
   env: ConnectorEnv,
   provider: AiProvider,
   fetcher: typeof fetch,
-): Promise<{ apiKey: string; baseUrl: string }> {
+): Promise<ProviderTarget> {
   if (env.connectorUrl === null || env.serviceToken === null) {
     throw new ModelCallError('connector-unavailable');
   }
@@ -61,35 +97,26 @@ async function connectorConfig(
     if (typeof apiKey !== 'string' || apiKey === '') {
       throw new ModelCallError('connector-unavailable');
     }
-    return { apiKey, baseUrl: chatBaseUrl(provider, body['baseUrl']) };
+    const baseUrl = chatBaseUrl(provider, body['baseUrl']);
+    // Refused here, before anything is built that carries the key.
+    if (!isSafeToSendKeyTo(baseUrl)) throw new ModelCallError('connector-unavailable');
+    return { apiKey, baseUrl, headers: extraHeaders(provider, body) };
   } catch {
     // Never pass the cause on: it can quote the URL or the reply that holds the key.
     throw new ModelCallError('connector-unavailable');
   }
 }
 
-function tokenCount(value: unknown): number | null {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
-}
-
 function readAnswer(body: unknown): ModelAnswer {
-  const reply = asRecord(body);
-  const choices = reply['choices'];
+  const choices = asRecord(body)['choices'];
   const first = asRecord(Array.isArray(choices) ? choices[0] : null);
   const content = asRecord(first['message'])['content'];
-  const usage = asRecord(reply['usage']);
-  const input = tokenCount(usage['prompt_tokens']);
-  const completion = tokenCount(usage['completion_tokens']);
-  const total = tokenCount(usage['total_tokens']);
-  // Some providers leave thinking tokens out of completion_tokens but bill them.
-  const billed = input !== null && total !== null ? total - input : null;
-  const output =
-    completion === null && billed === null ? null : Math.max(completion ?? 0, billed ?? 0);
-  return {
-    content: typeof content === 'string' ? content : '',
-    inputTokens: input,
-    outputTokens: output,
-  };
+  return { content: typeof content === 'string' ? content : '' };
+}
+
+/** Gemini's catalogue stores ids as `models/<name>`; its OpenAI surface takes the bare name. */
+function providerModelId(call: ModelCall): string {
+  return call.provider === 'GEMINI' ? call.model.replace(/^models\//u, '') : call.model;
 }
 
 /** One chat completion with the platform's own connector key. The key is never stored or logged. */
@@ -105,9 +132,13 @@ export function createConnectorModelCaller(
       response = await fetcher(assertSafeRequestUrl(url, declaredHost(config.baseUrl)), {
         method: 'POST',
         redirect: 'error',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${config.apiKey}` },
+        headers: {
+          ...config.headers,
+          'content-type': 'application/json',
+          authorization: `Bearer ${config.apiKey}`,
+        },
         body: JSON.stringify({
-          model: call.model,
+          model: providerModelId(call),
           stream: false,
           ...(call.provider === 'OPENAI'
             ? { max_completion_tokens: call.maxTokens }

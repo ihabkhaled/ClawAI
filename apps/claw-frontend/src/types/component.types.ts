@@ -2363,6 +2363,19 @@ export type EscalationChainBuilderProps = {
   t: TranslateFunction;
 };
 
+export type UseEscalationModelPickerParams = {
+  chainModels: EscalationChainStep[];
+  onAddModel: (provider: string, model: string) => void;
+};
+
+export type UseEscalationModelPickerResult = {
+  /** Chat's model list without image generators and without what the chain already holds. */
+  groups: ModelPickerGroup[];
+  isLoading: boolean;
+  isMaxReached: boolean;
+  handleChange: (value: string | null) => void;
+};
+
 export type EscalationResultCardProps = {
   result: EscalationChainSynthesisState;
   onViewInThread: () => void;

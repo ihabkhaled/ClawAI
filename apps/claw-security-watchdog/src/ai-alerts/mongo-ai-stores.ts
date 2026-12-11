@@ -1,4 +1,4 @@
-import { MongoServerError, type Collection } from 'mongodb';
+import { MongoServerError, type Collection, type Filter } from 'mongodb';
 
 import { WATCHDOG_ALERTS_OWN_COLLECTION } from '../alerting/constants/alerting.constants';
 import type { AlertDetail } from '../explorer/alert-detail';
@@ -6,34 +6,30 @@ import { MongoSearchReader } from '../explorer/mongo-search';
 import { getDatabase } from '../shared/mongo-client';
 import {
   AI_ANALYSES_COLLECTION,
-  AI_DEFAULT_DAILY_CAP_USD,
-  AI_DEFAULT_INPUT_USD_PER_MILLION,
   AI_DEFAULT_MODEL,
-  AI_DEFAULT_OUTPUT_USD_PER_MILLION,
   AI_DEFAULT_PROVIDER,
-  AI_MAX_CALLS_PER_DAY,
+  AI_MAX_CALLS_PER_HOUR,
+  AI_MAX_CALLS_PER_MINUTE,
   AI_SETTINGS_COLLECTION,
   AI_SETTINGS_ID,
+  AI_THROTTLE_ID,
   AI_USAGE_COLLECTION,
 } from './ai-alerts.constants';
 import type {
   AiAlertSource,
   AiAnalysis,
   AiAnalysisStore,
+  AiCallThrottle,
   AiSettings,
   AiSettingsInput,
   AiSettingsStore,
-  AiUsage,
-  AiUsageStore,
 } from './ai-alerts.types';
+import { asAiProvider, isModelId } from './ai-input';
 
 const DEFAULT_SETTINGS: AiSettings = {
   enabled: false,
   provider: AI_DEFAULT_PROVIDER,
   model: AI_DEFAULT_MODEL,
-  dailyCapUsd: AI_DEFAULT_DAILY_CAP_USD,
-  inputUsdPerMillion: AI_DEFAULT_INPUT_USD_PER_MILLION,
-  outputUsdPerMillion: AI_DEFAULT_OUTPUT_USD_PER_MILLION,
   enabledAt: null,
   updatedAt: null,
   updatedByUserId: null,
@@ -49,8 +45,18 @@ export class MongoAiSettingsStore implements AiSettingsStore {
   async get(): Promise<AiSettings> {
     const document = await (await settingsCollection()).findOne({ _id: AI_SETTINGS_ID });
     if (document === null) return DEFAULT_SETTINGS;
-    const { _id, ...settings } = document;
-    return settings;
+    // Field by field: older rows also hold a spend cap and prices. A provider or model the API
+    // would refuse (a hand-edited row) leaves the switch off.
+    const provider = asAiProvider(document.provider);
+    const usable = provider !== undefined && isModelId(document.model);
+    return {
+      enabled: usable && document.enabled,
+      provider: provider ?? AI_DEFAULT_PROVIDER,
+      model: usable ? document.model : AI_DEFAULT_MODEL,
+      enabledAt: document.enabledAt,
+      updatedAt: document.updatedAt,
+      updatedByUserId: document.updatedByUserId,
+    };
   }
 
   async save(input: AiSettingsInput, userId: string, now: Date): Promise<AiSettings> {
@@ -68,27 +74,40 @@ export class MongoAiSettingsStore implements AiSettingsStore {
   }
 }
 
-type UsageDocument = AiUsage & { _id: string };
-
-async function usageCollection(): Promise<Collection<UsageDocument>> {
-  return (await getDatabase()).collection<UsageDocument>(AI_USAGE_COLLECTION);
+interface ThrottleDocument {
+  _id: string;
+  /** Start times of the latest model calls, newest first, at most one hour's worth. */
+  recentCalls: Date[];
 }
 
-export class MongoAiUsageStore implements AiUsageStore {
-  async reserve(day: string, microUsd: number, capMicroUsd: number): Promise<boolean> {
-    if (microUsd > capMicroUsd) return false;
+async function throttleCollection(): Promise<Collection<ThrottleDocument>> {
+  return (await getDatabase()).collection<ThrottleDocument>(AI_USAGE_COLLECTION);
+}
+
+/** Matches while the `limit`-th newest call is missing or already older than `windowStart`. */
+function roomFor(limit: number, windowStart: Date): Filter<ThrottleDocument> {
+  const oldest = `recentCalls.${limit - 1}`;
+  return { $or: [{ [oldest]: { $exists: false } }, { [oldest]: { $lte: windowStart } }] };
+}
+
+export class MongoAiCallThrottle implements AiCallThrottle {
+  async take(now: Date): Promise<boolean> {
+    const minuteAgo = new Date(now.getTime() - 60_000);
+    const hourAgo = new Date(now.getTime() - 3_600_000);
     try {
-      // One atomic write: the filter only matches while there is room. A day that is full does not
+      // One atomic write: the filter only matches while there is room. A full window does not
       // match, so the upsert collides with the existing document and is refused.
       await (
-        await usageCollection()
+        await throttleCollection()
       ).updateOne(
         {
-          _id: day,
-          spentMicroUsd: { $lte: capMicroUsd - microUsd },
-          calls: { $lt: AI_MAX_CALLS_PER_DAY },
+          _id: AI_THROTTLE_ID,
+          $and: [
+            roomFor(AI_MAX_CALLS_PER_MINUTE, minuteAgo),
+            roomFor(AI_MAX_CALLS_PER_HOUR, hourAgo),
+          ],
         },
-        { $inc: { spentMicroUsd: microUsd, calls: 1 } },
+        { $push: { recentCalls: { $each: [now], $sort: -1, $slice: AI_MAX_CALLS_PER_HOUR } } },
         { upsert: true },
       );
       return true;
@@ -98,15 +117,10 @@ export class MongoAiUsageStore implements AiUsageStore {
     }
   }
 
-  async settle(day: string, differenceMicroUsd: number): Promise<void> {
-    await (
-      await usageCollection()
-    ).updateOne({ _id: day }, { $inc: { spentMicroUsd: differenceMicroUsd } });
-  }
-
-  async get(day: string): Promise<AiUsage> {
-    const document = await (await usageCollection()).findOne({ _id: day });
-    return { spentMicroUsd: document?.spentMicroUsd ?? 0, calls: document?.calls ?? 0 };
+  async callsLastHour(now: Date): Promise<number> {
+    const document = await (await throttleCollection()).findOne({ _id: AI_THROTTLE_ID });
+    const hourAgo = now.getTime() - 3_600_000;
+    return document?.recentCalls.filter((at) => at.getTime() > hourAgo).length ?? 0;
   }
 }
 
@@ -116,8 +130,17 @@ async function analysesCollection(): Promise<Collection<AnalysisDocument>> {
   return (await getDatabase()).collection<AnalysisDocument>(AI_ANALYSES_COLLECTION);
 }
 
-function toAnalysis({ _id, ...analysis }: AnalysisDocument): AiAnalysis {
-  return analysis;
+/** Field by field: older rows also hold what the call cost. */
+function toAnalysis(document: AnalysisDocument): AiAnalysis {
+  return {
+    alertId: document.alertId,
+    status: document.status,
+    verdict: document.verdict,
+    failure: document.failure,
+    model: document.model,
+    requestedByUserId: document.requestedByUserId,
+    createdAt: document.createdAt,
+  };
 }
 
 export class MongoAiAnalysisStore implements AiAnalysisStore {

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 
 import { MAX_CHAIN_STEPS, MIN_CHAIN_STEPS } from '@/constants';
+import { MAX_ADDITIONAL_CHAIN_STEPS } from '@/constants/escalation-chain.constants';
 import { useEscalationPoll } from '@/hooks/chat/use-escalation-poll';
 import { useOrchestrationComposer } from '@/hooks/chat/use-orchestration-composer';
 import { useOrchestrationStages } from '@/hooks/chat/use-orchestration-stages';
@@ -78,8 +79,7 @@ export function useEscalationPage(): UseEscalationPageReturn {
 
   const handleAddModel = useCallback((provider: string, model: string): void => {
     setAdditionalChainModels((prev) => {
-      // -1 because the primary model counts as step 1 of the chain.
-      if (prev.length >= MAX_CHAIN_STEPS - 1) {
+      if (prev.length >= MAX_ADDITIONAL_CHAIN_STEPS) {
         return prev;
       }
       return [...prev, { provider, model }];

@@ -2676,3 +2676,9 @@ A tool loop keeps what the model said before each tool call with `keepAnswerSegm
 (`utilities/answer-segment.utility.ts`); it is stored as `metadata.answerSegments` and, in normal chat only, streamed as
 `assistant_segment` after that round's content deltas. A new tool loop must do the same. `content` stays the final
 answer, and no extra model call, hold or ledger row is involved.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

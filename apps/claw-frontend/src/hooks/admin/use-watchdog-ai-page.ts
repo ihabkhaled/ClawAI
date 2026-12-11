@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 
+import { WATCHDOG_AI_NO_PROVIDERS } from '@/constants/watchdog-response.constants';
 import { Permission } from '@/enums';
+import { useWatchdogAiModelPicker } from '@/hooks/admin/use-watchdog-ai-model-picker';
 import { useWatchdogAiSettingsForm } from '@/hooks/admin/use-watchdog-ai-settings-form';
 import { usePermissions } from '@/hooks/auth/use-permissions';
 import { useTranslation } from '@/lib/i18n';
@@ -18,7 +20,12 @@ export function useWatchdogAiPage(): WatchdogAiPageController {
     queryFn: () => getWatchdogAi(),
   });
   const settingsForm = useWatchdogAiSettingsForm(query.data?.settings);
+  const modelPicker = useWatchdogAiModelPicker(
+    query.data?.providers ?? WATCHDOG_AI_NO_PROVIDERS,
+    settingsForm.form,
+  );
   return {
+    modelPicker,
     t,
     canManage: can(Permission.ADMIN_SYSTEM_VIEW),
     overview: {

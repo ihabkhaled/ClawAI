@@ -634,3 +634,9 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
   still get the whole snippet and `structured`. A new reader of the LIST must not need the full text or
   `structured`; send it to the detail route.
 - Budget (`research-run-list-view.utility.spec.ts`): 30 runs x 40 items, 7.69 MB before, 1.24 MB after, under 1.5 MB.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

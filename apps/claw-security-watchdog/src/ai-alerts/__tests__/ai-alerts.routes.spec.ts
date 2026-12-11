@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { UserRole } from '@claw/shared-types';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   signTestAccessToken,
@@ -9,6 +9,7 @@ import {
 } from '../../alerting/http/__tests__/support/sign-test-token';
 import { HttpError } from '../../alerting/http/http-error';
 import { routeAiAlerts } from '../ai-alerts.routes';
+import type { CallModel, IsModelOffered } from '../ai-alerts.types';
 import { AlertAnalyst } from '../alert-analyst';
 import type { AiAlertsRuntime } from '../index';
 import {
@@ -17,27 +18,47 @@ import {
   FakeAiAlerts,
   FakeAiAnalyses,
   FakeAiSettings,
-  FakeAiUsage,
+  FakeAiThrottle,
   GOOD_REPLY,
 } from './support/fakes';
 
 const bearer = (role: UserRole = UserRole.ADMIN): string =>
   `Bearer ${signTestAccessToken({ role })}`;
 
-const SETTINGS = {
-  enabled: true,
-  provider: 'GEMINI',
-  model: 'gemini-3.1-flash-lite',
-  dailyCapUsd: 1,
-  inputUsdPerMillion: 1,
-  outputUsdPerMillion: 5,
-};
+const SETTINGS = { enabled: true, provider: 'GEMINI', model: 'gemini-3.1-flash-lite' };
+
+const PROVIDERS = [
+  'OPENAI',
+  'ANTHROPIC',
+  'GEMINI',
+  'DEEPSEEK',
+  'GROK',
+  'OLLAMA',
+  'OPENROUTER',
+  'GROQ',
+  'CEREBRAS',
+  'SAMBANOVA',
+  'DEEPINFRA',
+  'FIREWORKS',
+  'TOGETHER',
+  'MISTRAL',
+  'MOONSHOT',
+  'ZAI',
+  'QWEN',
+  'CLOUDFLARE',
+  'VERCEL_AI_GATEWAY',
+  'PERPLEXITY',
+  'COHERE',
+];
 
 describe('AI analysis routes', () => {
   let server: Server;
   let base: string;
   let settings: FakeAiSettings;
-  let usage: FakeAiUsage;
+  let throttle: FakeAiThrottle;
+  let model: ReturnType<typeof vi.fn<CallModel>>;
+  let offered: ReturnType<typeof vi.fn<IsModelOffered>>;
+  let analyst: AlertAnalyst;
 
   const call = async (
     method: string,
@@ -57,19 +78,23 @@ describe('AI analysis routes', () => {
     process.env['JWT_SECRET'] = TEST_JWT_SECRET;
     settings = new FakeAiSettings();
     settings.value = { ...ENABLED, enabled: false };
-    usage = new FakeAiUsage();
+    throttle = new FakeAiThrottle();
     const analyses = new FakeAiAnalyses();
+    model = vi.fn<CallModel>().mockResolvedValue({ content: GOOD_REPLY });
+    analyst = new AlertAnalyst({
+      settings,
+      throttle,
+      analyses,
+      alerts: new FakeAiAlerts(),
+      callModel: model,
+    });
+    offered = vi.fn<IsModelOffered>().mockResolvedValue(true);
     const runtime: AiAlertsRuntime = {
       settings,
-      usage,
+      throttle,
       analyses,
-      analyst: new AlertAnalyst({
-        settings,
-        usage,
-        analyses,
-        alerts: new FakeAiAlerts(),
-        callModel: async () => ({ content: GOOD_REPLY, inputTokens: 1, outputTokens: 1 }),
-      }),
+      analyst,
+      isModelOffered: offered,
     };
     server = createServer((request, response) => {
       const url = new URL(request.url ?? '/', 'http://localhost');
@@ -80,7 +105,7 @@ describe('AI analysis routes', () => {
       })
         .then((result) => {
           response.statusCode = result?.statusCode ?? 404;
-          response.end(JSON.stringify(result?.body ?? {}));
+          response.end(JSON.stringify(result?.body ?? { unknownRoute: true }));
         })
         .catch((error: unknown) => {
           response.statusCode = error instanceof HttpError ? error.statusCode : 500;
@@ -103,39 +128,103 @@ describe('AI analysis routes', () => {
     ['GET', 'ai'],
     ['POST', 'ai/settings'],
     ['GET', `ai/analyses/${ALERT_ID}`],
-    ['POST', `ai/analyses/${ALERT_ID}`],
   ])('%s %s is for admins only', async (method, path) => {
     expect((await call(method, path, undefined, null)).status).toBe(401);
     expect((await call(method, path, undefined, bearer(UserRole.USER))).status).toBe(403);
-    expect(usage.usage.calls).toBe(0);
-  });
-
-  it('starts off and refuses to analyse until switched on', async () => {
-    expect((await call('GET', 'ai')).body).toMatchObject({ settings: { enabled: false } });
-    expect(await call('POST', `ai/analyses/${ALERT_ID}`)).toMatchObject({
-      status: 409,
-      body: { errorCode: 'AI_DISABLED' },
-    });
-    expect((await call('POST', 'ai/settings', SETTINGS)).body).toMatchObject({
-      settings: { enabled: true, dailyCapUsd: 1, updatedByUserId: 'user-1' },
-    });
-    const analysed = await call('POST', `ai/analyses/${ALERT_ID}`);
-    expect(analysed.body).toMatchObject({
-      analysis: { status: 'done', verdict: { assessment: 'likely-real' } },
-    });
-    expect((await call('GET', `ai/analyses/${ALERT_ID}`)).body).toMatchObject({
-      enabled: true,
-      analysis: { alertId: ALERT_ID },
-    });
-    expect((await call('GET', 'ai')).body).toMatchObject({ today: { calls: 1, maxCalls: 200 } });
   });
 
   it.each([
-    { ...SETTINGS, dailyCapUsd: 1_000 },
-    { ...SETTINGS, dailyCapUsd: 0 },
+    ['an admin', bearer()],
+    ['nobody', null],
+  ])('has no route that runs the model, whoever asks: %s', async (_name, authorization) => {
+    settings.value = ENABLED;
+    const analyse = vi.spyOn(analyst, 'analyse');
+    for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+      expect(await call(method, `ai/analyses/${ALERT_ID}`, {}, authorization)).toEqual({
+        status: 404,
+        body: { unknownRoute: true },
+      });
+    }
+    expect(analyse).not.toHaveBeenCalled();
+    expect(model).not.toHaveBeenCalled();
+    expect(throttle.taken).toHaveLength(0);
+  });
+
+  it('no read or settings change runs the model either', async () => {
+    settings.value = ENABLED;
+    await call('GET', 'ai');
+    await call('GET', `ai/analyses/${ALERT_ID}`);
+    await call('POST', 'ai/settings', SETTINGS);
+    expect(model).not.toHaveBeenCalled();
+  });
+
+  it('shows the settings, every provider and the fixed limits', async () => {
+    await throttle.take(new Date());
+    expect((await call('GET', 'ai')).body).toEqual({
+      settings: {
+        enabled: false,
+        provider: 'GEMINI',
+        model: 'gemini-3.1-flash-lite',
+        updatedAt: '2026-12-11T00:00:00.000Z',
+        updatedByUserId: 'admin-1',
+      },
+      providers: PROVIDERS,
+      limits: { callsLastHour: 1, maxCallsPerHour: 30, maxCallsPerMinute: 3 },
+      analyses: [],
+    });
+  });
+
+  it('saves the switch and ignores anything that tries to raise a limit', async () => {
+    const saved = await call('POST', 'ai/settings', {
+      ...SETTINGS,
+      maxCallsPerHour: 9_999,
+      maxCallsPerMinute: 9_999,
+      dailyCapUsd: 20,
+    });
+    expect(saved.body).toMatchObject({
+      settings: { enabled: true, updatedByUserId: 'user-1' },
+      limits: { maxCallsPerHour: 30, maxCallsPerMinute: 3 },
+    });
+    expect(Object.keys(settings.value).sort()).toEqual([
+      'enabled',
+      'enabledAt',
+      'model',
+      'provider',
+      'updatedAt',
+      'updatedByUserId',
+    ]);
+  });
+
+  it.each(PROVIDERS)('accepts %s', async (provider) => {
+    expect((await call('POST', 'ai/settings', { ...SETTINGS, provider })).status).toBe(200);
+    expect(settings.value.provider).toBe(provider);
+  });
+
+  it.each([
+    'gpt-5.4-mini',
+    'models/gemini-3.1-flash-lite',
+    'meta-llama/llama-3.3-70b-instruct:free',
+    '@cf/meta/llama-3.1-8b-instruct',
+    'accounts/fireworks/models/llama-v3p1-8b-instruct',
+    'gpt-oss:120b',
+  ])('accepts the model id %s', async (id) => {
+    expect((await call('POST', 'ai/settings', { ...SETTINGS, model: id })).status).toBe(200);
+  });
+
+  it.each([
     { ...SETTINGS, provider: 'EVIL' },
+    { ...SETTINGS, provider: 'AWS_BEDROCK' },
+    { ...SETTINGS, provider: 'LLAMACPP' },
+    { ...SETTINGS, provider: 'CUSTOM_OPENAI_COMPATIBLE' },
     { ...SETTINGS, model: 'x y; rm' },
-    { ...SETTINGS, inputUsdPerMillion: 0 },
+    { ...SETTINGS, model: 'a/../b' },
+    { ...SETTINGS, model: '../secrets' },
+    { ...SETTINGS, model: '/leading' },
+    { ...SETTINGS, model: 'line\nbreak' },
+    { ...SETTINGS, model: 'trailing\n' },
+    { ...SETTINGS, model: 'a'.repeat(129) },
+    { ...SETTINGS, model: '' },
+    { ...SETTINGS, model: 7 },
     { ...SETTINGS, enabled: 'yes' },
     null,
   ])('refuses bad settings %#', async (body) => {
@@ -143,25 +232,83 @@ describe('AI analysis routes', () => {
     expect(settings.value.enabled).toBe(false);
   });
 
-  it('refuses to switch on with a limit one analysis cannot fit into', async () => {
-    // At 1 and 5 dollars per million the worst case of one call is a little over 2 cents.
-    const small = { ...SETTINGS, inputUsdPerMillion: 1, outputUsdPerMillion: 5, dailyCapUsd: 0.02 };
-    expect(await call('POST', 'ai/settings', small)).toMatchObject({
-      status: 400,
-      body: { errorCode: 'AI_CAP_TOO_SMALL' },
+  // rules/71: the shape of {provider, model} proves nothing; the catalogue is asked.
+  describe('the model choice is checked against the catalogue', () => {
+    const CHANGED = { enabled: true, provider: 'OPENAI', model: 'gpt-made-up' };
+
+    it('saves a model the catalogue offers', async () => {
+      expect((await call('POST', 'ai/settings', CHANGED)).status).toBe(200);
+      expect(offered).toHaveBeenCalledWith({ provider: 'OPENAI', model: 'gpt-made-up' });
+      expect(settings.value).toMatchObject(CHANGED);
     });
-    expect(settings.value.enabled).toBe(false);
-    // The smallest accepted limit really does allow an analysis.
-    expect((await call('POST', 'ai/settings', { ...small, dailyCapUsd: 0.03 })).status).toBe(200);
-    expect((await call('POST', `ai/analyses/${ALERT_ID}`)).status).toBe(200);
-    // Switched off, the number does not matter.
-    expect((await call('POST', 'ai/settings', { ...small, enabled: false })).status).toBe(200);
+
+    it.each([
+      [false, 400, 'AI_MODEL_UNKNOWN'],
+      [null, 503, 'AI_CATALOG_UNAVAILABLE'],
+    ])('refuses a new model when the catalogue says %s', async (answer, status, errorCode) => {
+      offered.mockResolvedValue(answer);
+      expect(await call('POST', 'ai/settings', CHANGED)).toEqual({ status, body: { errorCode } });
+      expect(settings.value).toMatchObject({ enabled: false, provider: 'GEMINI' });
+    });
+
+    it('treats the same id under another provider as a new choice', async () => {
+      offered.mockResolvedValue(false);
+      const moved = { ...SETTINGS, provider: 'OPENAI' };
+      expect((await call('POST', 'ai/settings', moved)).status).toBe(400);
+    });
+
+    it.each(['gemini-3.1-flash-lite', 'models/gemini-3.1-flash-lite'])(
+      'never asks about the stored model, so %s can be switched on during an outage',
+      async (id) => {
+        offered.mockResolvedValue(null);
+        expect((await call('POST', 'ai/settings', { ...SETTINGS, model: id })).status).toBe(200);
+        expect(offered).not.toHaveBeenCalled();
+        expect(settings.value.enabled).toBe(true);
+      },
+    );
+
+    it.each([false, null])('always switches off, also when the answer is %s', async (answer) => {
+      settings.value = ENABLED;
+      offered.mockResolvedValue(answer);
+      expect((await call('POST', 'ai/settings', { ...CHANGED, enabled: false })).status).toBe(200);
+      // Off, with the old choice kept: an unchecked one is never stored.
+      expect(settings.value).toMatchObject({
+        enabled: false,
+        provider: 'GEMINI',
+        model: 'gemini-3.1-flash-lite',
+      });
+      expect((await call('POST', 'ai/settings', CHANGED)).status).toBeGreaterThanOrEqual(400);
+    });
+
+    it('stores a checked new model while switched off', async () => {
+      await call('POST', 'ai/settings', { ...CHANGED, enabled: false });
+      expect(settings.value).toMatchObject({ enabled: false, model: 'gpt-made-up' });
+    });
+
+    it('asks nothing for someone who is not an admin', async () => {
+      await call('POST', 'ai/settings', CHANGED, bearer(UserRole.USER));
+      expect(offered).not.toHaveBeenCalled();
+    });
   });
 
-  it('answers 429 once the budget is gone and 404 for an unknown alert', async () => {
+  it('reads one stored analysis without any cost', async () => {
     settings.value = ENABLED;
-    expect((await call('POST', 'ai/analyses/unknown-alert')).status).toBe(404);
-    usage.usage = { spentMicroUsd: 500_000, calls: 1 };
-    expect((await call('POST', `ai/analyses/${ALERT_ID}`)).status).toBe(429);
+    await analyst.analyse(ALERT_ID);
+    const read = await call('GET', `ai/analyses/${ALERT_ID}`);
+    expect(read.body['enabled']).toBe(true);
+    expect(Object.keys(read.body['analysis'] as object).sort()).toEqual([
+      'alertId',
+      'automatic',
+      'createdAt',
+      'failure',
+      'model',
+      'status',
+      'verdict',
+    ]);
+    expect(read.body['analysis']).toMatchObject({ automatic: true, status: 'done' });
+    expect((await call('GET', 'ai/analyses/unknown-alert')).body).toEqual({
+      enabled: true,
+      analysis: null,
+    });
   });
 });

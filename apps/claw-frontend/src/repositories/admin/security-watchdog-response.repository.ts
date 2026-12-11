@@ -1,7 +1,7 @@
 import { apiClient } from '../../services/shared/api-client';
 import type {
+  WatchdogAiForm,
   WatchdogAiOverview,
-  WatchdogAiSettings,
   WatchdogAlertAiData,
   WatchdogAutoBlockOverview,
   WatchdogBlockLists,
@@ -33,19 +33,15 @@ export async function getWatchdogAi(): Promise<WatchdogAiOverview> {
   return response.data;
 }
 
-export async function saveWatchdogAiSettings(settings: WatchdogAiSettings): Promise<void> {
-  await apiClient.post(`${BASE}/ai/settings`, settings);
+export async function saveWatchdogAiSettings(
+  settings: WatchdogAiForm,
+): Promise<WatchdogAiOverview> {
+  const response = await apiClient.post<WatchdogAiOverview>(`${BASE}/ai/settings`, settings);
+  return response.data;
 }
 
 export async function getWatchdogAlertAnalysis(alertId: string): Promise<WatchdogAlertAiData> {
   const response = await apiClient.get<WatchdogAlertAiData>(
-    `${BASE}/ai/analyses/${encodeURIComponent(alertId)}`,
-  );
-  return response.data;
-}
-
-export async function analyseWatchdogAlert(alertId: string): Promise<WatchdogAlertAiData> {
-  const response = await apiClient.post<WatchdogAlertAiData>(
     `${BASE}/ai/analyses/${encodeURIComponent(alertId)}`,
   );
   return response.data;

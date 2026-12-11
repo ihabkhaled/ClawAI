@@ -164,15 +164,44 @@ All under `/api/v1/admin/watchdog`, admin only.
 | `GET response/blocks`              | `active` and `history`; each block has `enforcement` applied, waiting or refused |
 | `POST response/settings`           | `{ "enabled": boolean }`                                                         |
 | `POST response/blocks/:id/unblock` | lifts an active block                                                            |
-| `GET ai`                           | settings, today's spend, recent analyses                                         |
-| `POST ai/settings`                 | switch, provider, model, daily cap, prices                                       |
-| `GET ai/analyses/:alertId`         | the stored analysis of one alert                                                 |
-| `POST ai/analyses/:alertId`        | asks the model; `409 AI_DISABLED`, `409 AI_BUSY`, `429 AI_DAILY_CAP`             |
+| `GET ai`                           | settings, providers, throttle limits, recent analyses                            |
+| `POST ai/settings`                 | `{ enabled, provider, model }`; answers like `GET ai`                            |
+| `GET ai/analyses/:alertId`         | `{ enabled, analysis }`; `analysis` is null when there is none                   |
 
-Rules: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md).
+No route runs an analysis: `POST ai/analyses/:alertId` was removed and answers 404.
 
-`POST ai/settings` with the switch on and a daily cap too small for one analysis at those prices (2000 input and 4096
-output tokens) is `400 AI_CAP_TOO_SMALL`; the message names the smallest cap that works.
+`GET ai`:
+
+```json
+{
+  "settings": {
+    "enabled": false,
+    "provider": "GEMINI",
+    "model": "gemini-3.1-flash-lite",
+    "updatedAt": null,
+    "updatedByUserId": null
+  },
+  "providers": ["OPENAI", "ANTHROPIC", "GEMINI"],
+  "limits": { "callsLastHour": 0, "maxCallsPerHour": 30, "maxCallsPerMinute": 3 },
+  "analyses": []
+}
+```
+
+`providers` is shortened here; the full list is in ADR-290. Each analysis is
+`{ alertId, status, verdict, failure, model, automatic, createdAt }`.
+
+`POST ai/settings` refusals:
+
+| Code                         | When                                                                     |
+| ---------------------------- | ------------------------------------------------------------------------ |
+| `400 INVALID_INPUT`          | unknown provider, or a model id with spaces, `..` or over 128 characters |
+| `400 AI_MODEL_UNKNOWN`       | a new model that is not an exposed chat model of that provider           |
+| `503 AI_CATALOG_UNAVAILABLE` | a new model, and connector-service cannot be asked                       |
+
+The stored model is never checked again, and `enabled: false` always works (an unconfirmed new model is not stored).
+
+Rules: [ADR-282](../13-adr/adr-282-watchdog-blocks-confirmed-attackers-for-a-day-and-ai-only-advises.md),
+[ADR-290](../13-adr/adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md).
 
 ## Row-level flagging switch (ADR-285)
 

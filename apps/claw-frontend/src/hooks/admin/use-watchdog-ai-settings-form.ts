@@ -10,11 +10,8 @@ import type {
   WatchdogAiSettingsFormController,
 } from '@/types/watchdog-response.types';
 import { showToast } from '@/utilities';
-import {
-  isWatchdogAiFormValid,
-  toWatchdogAiForm,
-  toWatchdogAiSettings,
-} from '@/utilities/watchdog-ai-form.utility';
+import { watchdogAiSaveErrorKey } from '@/utilities/watchdog-ai-error.utility';
+import { isWatchdogAiFormValid, toWatchdogAiForm } from '@/utilities/watchdog-ai-form.utility';
 
 /** The AI settings form. Until the admin types, it shows what is saved. */
 export function useWatchdogAiSettingsForm(
@@ -25,14 +22,18 @@ export function useWatchdogAiSettingsForm(
   const [draft, setDraft] = useState<WatchdogAiForm | null>(null);
   const form = draft ?? (settings ? toWatchdogAiForm(settings) : null);
   const mutation = useMutation({
-    mutationFn: (value: WatchdogAiForm) => saveWatchdogAiSettings(toWatchdogAiSettings(value)),
+    mutationFn: (value: WatchdogAiForm) => saveWatchdogAiSettings(value),
     onSuccess: async () => {
       showToast.success({ title: t('adminWatchdog.ai.saved') });
       await queryClient.invalidateQueries({ queryKey: queryKeys.watchdogAi.all });
       setDraft(null);
     },
     onError: (error: Error) => {
-      showToast.apiError(error, t('adminWatchdog.ai.saveFailed'));
+      const reason = watchdogAiSaveErrorKey(error);
+      showToast.error({
+        title: t('adminWatchdog.ai.saveFailed'),
+        description: reason === null ? undefined : t(reason),
+      });
     },
   });
   const isValid = form !== null && isWatchdogAiFormValid(form);

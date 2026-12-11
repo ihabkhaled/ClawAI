@@ -9,6 +9,7 @@ import { WatchdogAiAssessment } from '@/enums/watchdog-ai-assessment.enum';
 import { WatchdogAiFailure } from '@/enums/watchdog-ai-failure.enum';
 import type { WatchdogAiAnalysisCardProps } from '@/types/watchdog-response.types';
 import { formatDateTimeSafe } from '@/utilities';
+import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 /** What the model said, as plain text. It is advice: nothing acts on it. */
 export function WatchdogAiAnalysisCard({ analysis, t }: WatchdogAiAnalysisCardProps): ReactElement {
@@ -42,18 +43,22 @@ export function WatchdogAiAnalysisCard({ analysis, t }: WatchdogAiAnalysisCardPr
           <p dir="auto" className="[overflow-wrap:anywhere]">
             {verdict.explanation}
           </p>
+          {/* The direction goes on the text, not the item: the bullet follows the item's direction
+              and an English step on an Arabic page lost it outside the padding. */}
           <ul className="list-disc ps-5">
             {verdict.suggestedSteps.map((step) => (
-              <li key={step} dir="auto" className="[overflow-wrap:anywhere]">
-                {step}
+              <li key={step} className="[overflow-wrap:anywhere]">
+                <bdi dir={resolveTextDirection(step)}>{step}</bdi>
               </li>
             ))}
           </ul>
         </>
       )}
       <p className="text-muted-foreground">
-        <span dir="ltr">{analysis.model}</span> · ${analysis.costUsd.toFixed(4)} ·{' '}
-        {formatDateTimeSafe(analysis.createdAt)}
+        <span dir="ltr" className="[overflow-wrap:anywhere]">
+          {analysis.model}
+        </span>{' '}
+        · {formatDateTimeSafe(analysis.createdAt)}
       </p>
     </div>
   );

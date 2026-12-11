@@ -1244,7 +1244,7 @@ copy the file from the matching `@fontsource/<family>` package and add it to `fo
 
 Admin plan model-access page (`use-model-access-page.ts`): in `ALLOW_COST_CLASSES` mode a model without a row is already allowed, so save sends only the rows that differ from the default (blocked, a role switched off, or a daily override). Sending one row per catalogue model passed the auth-service 100 KB JSON limit and failed with "request entity too large" (2026-10-30). Saved overrides are merged over the catalogue defaults on load, so a save does not drop them.
 
-Model pickers dim what the plan excludes (ADR-198). `useModelPlanAccess` asks `POST /chat-messages/model-access` (chunks of 300, cached a minute) and `useAvailableModels` sets `isLocked` on each cloud model; the shared `ModelPicker`, Compare list, escalation builder and AI-action dialog render it dimmed with the "Not on your plan" tag and refuse the click. The server decides: never re-derive a model's class in the browser. A failed lookup locks nothing. Local models are not asked about.
+Model pickers dim what the plan excludes (ADR-198). `useModelPlanAccess` asks `POST /chat-messages/model-access` (chunks of 300, cached a minute) and `useAvailableModels` sets `isLocked` on each cloud model; the shared `ModelPicker` (which the escalation builder and the AI-action dialog use) and the Compare list render it dimmed with the "Not on your plan" tag and refuse the click. The server decides: never re-derive a model's class in the browser. A failed lookup locks nothing. Local models are not asked about.
 
 ### Thread progress follows the newest update
 
@@ -1787,16 +1787,29 @@ Screen specs (feature access, dashboard, axe) and how to run them:
   13 locales and rejects wording about capabilities that have not shipped. Source-check claims carry their limits
   in the same section (ADR-243).
 
-## Admins choose models, they never type them (rules/71, 2026-12-01)
+## Every model choice is the chat dropdown, never typed (rules/71, 2026-12-01)
 
+- This is every place a person chooses a model, user screens and dialogs as much as admin pages. Steps:
+  [pick a model with the chat dropdown](../../skills/pick-a-model-with-the-chat-dropdown.md). The guard
+  `tools/__tests__/model-choice-uses-the-chat-dropdown.test.mjs` reads every screen and fails on a typed model box or a
+  hand-built model list.
 - A screen that selects an existing model uses `components/chat/model-picker.tsx`. For platform-paid chains (Live,
   Highlight Studio) use `usePlatformModelCatalog`, `platformModelChainView` and `PlatformModelPickerField`
   (`components/admin/platform-models/`). Never build a second catalog filter or connector-to-style map.
+- The watchdog AI page (`/admin/security/watchdog/ai`) is a caller: `useWatchdogAiModelPicker` offers the chat models
+  of the providers the service names. A refused save shows its own sentence for `AI_MODEL_UNKNOWN` and
+  `AI_CATALOG_UNAVAILABLE` (`watchdogAiSaveErrorKey`), and "could not save" for anything else. It has no manual
+  "analyse" button: the watchdog analyses alerts by itself and the screen only reads the result.
 - A saved model the catalog no longer lists stays visible and marked; never replace or respell it. Match ids with
   `modelMatchKey` from `@claw/shared-utilities/model-match-key` (the subpath; never the package root in the browser).
 - A new model-selecting screen adds a test that fails if it renders a text input, like
   `admin-highlight-model-chain.test.tsx`.
 - The Smart Router add-entry form has no deployment id box: choosing the model binds it.
+- A `ModelPicker` works inside a `Dialog` as it is: Radix registers the portalled list as part of the dialog's
+  scroll lock, so it scrolls (`ai-action-dialog.test.tsx` pins this). Do not add a `modal` popover for it.
+- The escalation builder uses the picker to ADD a step (`useEscalationModelPicker`, `value={null}`): what the chain
+  already holds and image generators are not offered, and it disables at `MAX_ADDITIONAL_CHAIN_STEPS` (the primary
+  model is step 1 of `MAX_CHAIN_STEPS`).
 
 ## Research budgets (`/research/governance`, ADR-248, 2026-12-01)
 

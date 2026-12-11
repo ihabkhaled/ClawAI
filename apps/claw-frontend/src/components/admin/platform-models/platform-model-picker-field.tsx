@@ -8,6 +8,7 @@ export function PlatformModelPickerField({
   row,
   isLoading,
   ariaLabel,
+  disabled,
   onChange,
   t,
 }: PlatformModelPickerFieldProps): React.ReactElement {
@@ -19,6 +20,7 @@ export function PlatformModelPickerField({
         value={row.value}
         onChange={onChange}
         isLoading={isLoading}
+        disabled={disabled}
         ariaLabel={ariaLabel}
         placeholder={t('platformModels.placeholder')}
         loadingPlaceholder={t('chat.modelSelector.loading')}

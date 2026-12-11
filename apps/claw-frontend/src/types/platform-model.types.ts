@@ -37,6 +37,7 @@ export type PlatformModelPickerFieldProps = {
   row: PlatformModelChainRowView;
   isLoading: boolean;
   ariaLabel: string;
+  disabled?: boolean;
   onChange: (value: string | null) => void;
   t: TranslateFunction;
 };

@@ -134,6 +134,9 @@ async function fillPromptAndSubmit(page: Page, currentSlug: string): Promise<Loc
   // try to tick one picker row here when one is available — it is a
   // safe no-op on pages that don't have the picker.
   await tickFirstExtraPickerRow(page, promptSection, currentSlug);
+  if (currentSlug === 'escalation') {
+    await addEscalationStep(page);
+  }
 
   // Pages whose `isSubmitDisabled` gate is strict (multi-model min,
   // sub-task count, etc.) may still need additional ticks. Loop until
@@ -146,6 +149,15 @@ async function fillPromptAndSubmit(page: Page, currentSlug: string): Promise<Loc
   // the subsequent `waitForOutcome` can race on submit re-enable.
   await page.waitForTimeout(200);
   return submitButton;
+}
+
+// Escalation needs a second step. It is added through the shared model picker.
+async function addEscalationStep(page: Page): Promise<void> {
+  const trigger = page.locator('#escalation-add-model');
+  await expect(trigger).toBeEnabled({ timeout: 20_000 });
+  await trigger.click();
+  // A model outside the plan is listed but cannot be chosen.
+  await page.locator('[role="option"]:not([aria-disabled="true"])').first().click();
 }
 
 async function tickFirstExtraPickerRow(

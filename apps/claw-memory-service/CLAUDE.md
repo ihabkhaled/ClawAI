@@ -216,3 +216,9 @@ returns its snapshot.
   reply of 200,000 openers with no closer took 7 to 13 s.
 - Specs: `common/utilities/__tests__/secret-span-finders.spec.ts`, `json-reply-text.utility.spec.ts` and
   `modules/memory/__tests__/model-reply-parsing.spec.ts` compare with the old code and time the hostile inputs.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

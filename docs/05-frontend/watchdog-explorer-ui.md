@@ -160,9 +160,9 @@ The service defangs evidence; the page still renders it only as a text node insi
 
 - `/admin/security/watchdog/blocks`: the auto-block switch, warnings when the server cannot apply blocks, blocks active
   now (Unblock asks first) and the history, including confirmed attacks that were not blocked and why.
-- `/admin/security/watchdog/ai`: the AI switch, provider, model, daily spend limit and recent analyses. A limit smaller than one analysis disables Save and
-  names the smallest amount that works.
-- An expanded alert shows "AI analysis" with an Analyse button while AI is on.
+- `/admin/security/watchdog/ai`: the AI switch, provider, model, the fixed call limits and recent analyses. There is
+  no spend limit or price field ([ADR-290](../13-adr/adr-290-the-watchdogs-ai-analysis-uses-no-quota-and-only-the-watchdog-can-run-it.md)). A model the platform does not offer is refused on save.
+- An expanded alert shows the stored "AI analysis" while AI is on. There is no button to run one.
 - Code: `use-watchdog-blocks-page.ts`, `use-watchdog-ai-page.ts`, `use-watchdog-alert-ai.ts`,
   `security-watchdog-response.repository.ts`; strings in `watchdog-response-translations.ts` and
   `watchdog-ai-translations.ts`.

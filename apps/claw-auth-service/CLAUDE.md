@@ -1006,3 +1006,9 @@ for forced and ordinary changes alike: a forced change must not "rotate" to the 
 `POST internal/quota/unbilled-thinking` writes `unbilled_thinking_records`: provider cost nobody is billed for. Never
 read that table from quota, credit, billing or statistics code; `unbilled-thinking.endpoint.spec.ts` fails if a second
 file touches it.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

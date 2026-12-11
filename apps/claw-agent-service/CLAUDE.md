@@ -248,3 +248,9 @@ parity spec, or a pattern with no unbounded `*` or `+` that can be retried from 
 **SAML** needs a saved certificate fingerprint, a valid signature and a matching assertion digest. There is no XML
 canonicalization, and expiry, audience, recipient and replay are unchecked, so create no session from the callback.
 See the service guide.
+
+## A model is picked from the chat dropdown, never typed (rules/71)
+
+A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
+list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
+shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).

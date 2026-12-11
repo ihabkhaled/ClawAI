@@ -1,5 +1,5 @@
 import type { AlertDetail } from '../../../explorer/alert-detail';
-import { AI_MAX_CALLS_PER_DAY } from '../../ai-alerts.constants';
+import { AI_MAX_CALLS_PER_HOUR, AI_MAX_CALLS_PER_MINUTE } from '../../ai-alerts.constants';
 import type {
   AiAlertSource,
   AiAnalysis,
@@ -7,8 +7,7 @@ import type {
   AiSettings,
   AiSettingsInput,
   AiSettingsStore,
-  AiUsage,
-  AiUsageStore,
+  AiCallThrottle,
 } from '../../ai-alerts.types';
 
 export const ALERT_ID = '0b6f3a1e-1111-4222-8333-444455556666';
@@ -45,9 +44,6 @@ export const ENABLED: AiSettings = {
   enabled: true,
   provider: 'GEMINI',
   model: 'gemini-3.1-flash-lite',
-  dailyCapUsd: 0.5,
-  inputUsdPerMillion: 1,
-  outputUsdPerMillion: 5,
   enabledAt: new Date('2026-12-11T00:00:00Z'),
   updatedAt: new Date('2026-12-11T00:00:00Z'),
   updatedByUserId: 'admin-1',
@@ -71,25 +67,23 @@ export class FakeAiSettings implements AiSettingsStore {
   }
 }
 
-export class FakeAiUsage implements AiUsageStore {
-  usage: AiUsage = { spentMicroUsd: 0, calls: 0 };
+export class FakeAiThrottle implements AiCallThrottle {
+  taken: Date[] = [];
 
-  async reserve(_day: string, microUsd: number, capMicroUsd: number): Promise<boolean> {
-    if (this.usage.spentMicroUsd + microUsd > capMicroUsd) return false;
-    if (this.usage.calls >= AI_MAX_CALLS_PER_DAY) return false;
-    this.usage = {
-      spentMicroUsd: this.usage.spentMicroUsd + microUsd,
-      calls: this.usage.calls + 1,
-    };
+  async take(now: Date): Promise<boolean> {
+    const lastMinute = this.since(now, 60_000);
+    const lastHour = this.since(now, 3_600_000);
+    if (lastMinute >= AI_MAX_CALLS_PER_MINUTE || lastHour >= AI_MAX_CALLS_PER_HOUR) return false;
+    this.taken.push(now);
     return true;
   }
 
-  async settle(_day: string, difference: number): Promise<void> {
-    this.usage = { ...this.usage, spentMicroUsd: this.usage.spentMicroUsd + difference };
+  async callsLastHour(now: Date): Promise<number> {
+    return this.since(now, 3_600_000);
   }
 
-  async get(): Promise<AiUsage> {
-    return this.usage;
+  private since(now: Date, milliseconds: number): number {
+    return this.taken.filter((at) => now.getTime() - at.getTime() < milliseconds).length;
   }
 }
 

@@ -90,6 +90,11 @@ Every workspace — every `apps/claw-*` service, `apps/claw-frontend`, every
     the production `.env` manifest, the installers, its database started once, and
     a healthy container on the server are all verified, not assumed
     ([rules/75](75-a-new-service-is-not-done-until-it-runs-in-production.md)).
+22. **A model is picked from the chat dropdown, never typed.** Every screen that
+    chooses a model uses the shared picker, builds no list of its own, and the
+    server checks the choice against the catalogue
+    ([rules/71](71-admins-choose-models-from-the-shared-picker.md),
+    [skill](../skills/pick-a-model-with-the-chat-dropdown.md)).
 
 ## Prohibited patterns
 
@@ -140,6 +145,7 @@ git push     # hooks: related tests, build; then CI
   `security-scan` workflow) + **Review checklist**.
 - 19 → **Architecture test** (`tools/__tests__/upload-entry-points-scanned.test.mjs`,
   `npm run knowledge:test`, CI `ai-native-os`) + the abuse tests of each scan site.
+- 22 → **Architecture test** (`tools/__tests__/model-choice-uses-the-chat-dropdown.test.mjs`).
 
 ## Related skills
 

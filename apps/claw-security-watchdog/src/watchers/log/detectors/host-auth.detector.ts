@@ -32,6 +32,9 @@ const SHELL_NAMES: ReadonlySet<string> = new Set([
   'su',
 ]);
 
+/** Programs that cannot change a file they are given. Full system path only: `/tmp/cat` is not `cat`. */
+const FILE_READERS = /^(?:\/usr)?\/bin\/(?:cat|grep|head|ls|sha256sum|stat|tail|wc)$/;
+
 const MAX_DEDUPE_ENTRIES = 1_000;
 /** Protected counters may exceed the cap, but never by more than this factor. */
 const HARD_CAP_FACTOR = 5;
@@ -156,7 +159,14 @@ export class HostAuthDetector {
     // A line with a repeated field may carry forged text: never let it narrow a check, only add to it.
     const ambiguous = parsed.ambiguous === true;
     const evidence = { command, ambiguous };
-    if (parsed.touchesSudoers === true || name === 'visudo' || name === 'sudoedit') {
+    // `sudo LD_PRELOAD=... cat` runs the caller's code as root, so a changed environment is never "just reading".
+    const onlyReads =
+      !ambiguous && parsed.changesEnvironment !== true && FILE_READERS.test(command);
+    if (
+      (parsed.touchesSudoers === true && !onlyReads) ||
+      name === 'visudo' ||
+      name === 'sudoedit'
+    ) {
       return this.emit(
         parsed,
         atMs,

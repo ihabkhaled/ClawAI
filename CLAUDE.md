@@ -25,6 +25,10 @@ working in Claude Code, plus a compact index
 > (`tools/__tests__/upload-entry-points-scanned.test.mjs`) with its scan site. Runbook: [`skills/add-an-upload-path.md`](skills/add-an-upload-path.md), table:
 > [`context/upload-entry-points.md`](context/upload-entry-points.md).
 
+> **A model is picked from the chat dropdown, never typed ([rule 71](rules/71-admins-choose-models-from-the-shared-picker.md)).**
+> Every screen that chooses a model imports `ModelPicker`; no text box, no `<Select>` or button list of its own, and the
+> server checks the choice. Runbook: [`skills/pick-a-model-with-the-chat-dropdown.md`](skills/pick-a-model-with-the-chat-dropdown.md).
+
 > **Akinator runs on every change, with no command ([rule 65](rules/65-akinator-runs-on-every-change.md)).** The plugin is optional: the in-repo
 > [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md) is the source. A new flagship or big feature ships its public marketing page in the
 > same change ([rule 66](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
@@ -113,6 +117,8 @@ for the workspace you touch.
   declarations [rules/12](rules/12-types-enums-constants-and-declaration-ownership.md) ·
   library wrappers [rules/13](rules/13-external-library-wrappers-and-adapters.md) ·
   shared packages [rules/14](rules/14-shared-packages.md)
+- **Choosing a model in any UI:** [rules/71](rules/71-admins-choose-models-from-the-shared-picker.md) ·
+  [skill](skills/pick-a-model-with-the-chat-dropdown.md)
 - **Frontend:** [rules/03](rules/03-frontend-rules.md), [rules/04](rules/04-nextjs-app-router.md)–[rules/06](rules/06-frontend-queries-and-cache.md) ·
   bundle weight [rules/47](rules/47-client-bundle-weight-and-barrel-boundaries.md)
 - **Chat:** every surface shares one pipeline — [rules/59](rules/59-chat-surfaces-are-one-pipeline.md) ·

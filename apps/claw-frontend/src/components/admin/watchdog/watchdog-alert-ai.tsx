@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react';
 
 import { WatchdogAiAnalysisCard } from '@/components/admin/watchdog/watchdog-ai-analysis-card';
-import { Button } from '@/components/ui/button';
 import { useWatchdogAlertAi } from '@/hooks/admin/use-watchdog-alert-ai';
 import type { WatchdogAlertAiProps } from '@/types/watchdog-response.types';
 
@@ -17,19 +16,11 @@ export function WatchdogAlertAi({ alertId, t }: WatchdogAlertAiProps): ReactElem
     <section className="border-border bg-card flex flex-col gap-2 rounded-md border p-2">
       <h4 className="font-semibold">{t('adminWatchdog.ai.alertTitle')}</h4>
       <p className="text-muted-foreground">{t('adminWatchdog.ai.advisory')}</p>
-      {analysis === null ? null : <WatchdogAiAnalysisCard analysis={analysis} t={t} />}
-      {data.enabled ? (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="touch:min-h-11 self-start"
-          onClick={ai.analyse}
-          disabled={ai.isAnalysing}
-        >
-          {t(ai.isAnalysing ? 'adminWatchdog.ai.analysing' : 'adminWatchdog.ai.analyse')}
-        </Button>
-      ) : null}
+      {analysis === null ? (
+        <p>{t('adminWatchdog.ai.automaticPending')}</p>
+      ) : (
+        <WatchdogAiAnalysisCard analysis={analysis} t={t} />
+      )}
     </section>
   );
 }
