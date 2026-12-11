@@ -37,15 +37,15 @@ Frontend:
 ## Why only two wire formats (not seven adapters)
 
 Every cloud provider in ClawAI is reached through one **OpenAI-compatible**
-`/chat/completions` call (`ChatExecutionManager.callCloudProvider`). Local
+`/chat/completions` call (`ProviderTransportManager.callCloudProvider`). Local
 Ollama uses native `/api/generate`; the OLLAMA connector uses native `/api/chat`.
 So the streaming surface is exactly:
 
-| Protocol | Used by | Reader behaviour |
-| --- | --- | --- |
-| `OPENAI_SSE` | OpenAI, Anthropic, Gemini, Grok, DeepSeek, Bedrock (all OpenAI-compat base URLs) + llama.cpp | parses `data: {choices[].delta.content}` + `reasoning_content`/`reasoning` + final `usage`, terminates on `[DONE]` |
-| `OLLAMA_NDJSON` | OLLAMA connector (`/api/chat`) | one JSON object per line: `message.content`/`response`, `thinking`, final stats |
-| `SIMULATED` | local Ollama via ollama-service (no streaming endpoint), and any non-streaming provider | buffered response replayed as chunks; progress labelled estimated |
+| Protocol        | Used by                                                                                      | Reader behaviour                                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `OPENAI_SSE`    | OpenAI, Anthropic, Gemini, Grok, DeepSeek, Bedrock (all OpenAI-compat base URLs) + llama.cpp | parses `data: {choices[].delta.content}` + `reasoning_content`/`reasoning` + final `usage`, terminates on `[DONE]` |
+| `OLLAMA_NDJSON` | OLLAMA connector (`/api/chat`)                                                               | one JSON object per line: `message.content`/`response`, `thinking`, final stats                                    |
+| `SIMULATED`     | local Ollama via ollama-service (no streaming endpoint), and any non-streaming provider      | buffered response replayed as chunks; progress labelled estimated                                                  |
 
 Provider-native reasoning (`reasoning_content`, Ollama `thinking`) →
 `PROVIDER_EXPOSED` / `MODEL_EMITTED`. Model-emitted `<think>…</think>` inside
@@ -66,9 +66,11 @@ escaped text on the FE, never HTML.
 ## Progress engine
 
 `StreamProgressTracker` (one per run):
+
 1. If `maxOutputTokens` known → `45 + 50·(generated/max)` capped 95.
 2. Else asymptotic ramp `45 + 50·(1 − e^(−generated/300))` capped 95.
 3. Other stages use `STAGE_PROGRESS_FLOOR`.
+
 Progress is **monotonic**, capped at 95 % until generation ends, 99 % while
 finalizing, and reaches 100 % only on the explicit `COMPLETE` snapshot. Percent
 is labelled `estimated` unless `EXACT`.
@@ -110,8 +112,9 @@ matched by longest pricing-key substring; unknown → "cost unavailable" (never 
 ## Files
 
 Backend (`apps/claw-chat-service/src/modules/chat-messages/`):
-`managers/provider-stream-executor.manager.ts`, `managers/chat-execution.manager.ts`
-(streaming dispatch), `services/{chat-stream,stream-cancellation,stream-control}.service.ts`,
+`managers/provider-stream-executor.manager.ts`, `managers/provider-stream-transport.manager.ts`
+(streaming dispatch), `managers/simulated-stream.manager.ts`, `managers/chat-execution.manager.ts` (holds and
+settlement), `services/{chat-stream,stream-cancellation,stream-control}.service.ts`,
 `controllers/chat-stream.controller.ts`, `utilities/{provider-stream-reader,thinking-fragment-scanner,stream-progress-tracker,token-estimator,cost-estimator}.utility.ts`,
 `common/utilities/http-client.utility.ts` (`httpStream`).
 

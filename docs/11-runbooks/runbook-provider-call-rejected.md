@@ -90,7 +90,7 @@ back. If you are chasing this again, check the streaming path before concluding
 the fix is not deployed:
 
 ```bash
-docker exec <chat-replica> sh -lc "grep -c max_completion_tokens   dist/modules/chat-messages/managers/chat-execution.manager.js"
+docker exec <chat-replica> sh -lc "grep -c max_completion_tokens   dist/modules/chat-messages/managers/provider-request-body.manager.js"
 ```
 
 Under a multi-replica deployment, check the replica that served the request —

@@ -22,8 +22,8 @@ import type { PluginModelRound } from '../types/plugin-tools.types';
 import { readStoredMediaGenerations } from '../utilities/media-metadata.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
 import answer_repair_source from '../managers/answer-repair.manager.ts?raw';
+import answer_review_source from '../managers/answer-review.manager.ts?raw';
 import best_of_n_source from '../managers/best-of-n.manager.ts?raw';
-import chat_execution_source from '../managers/chat-execution.manager.ts?raw';
 import consensus_source from '../managers/consensus-execution.manager.ts?raw';
 import cost_ensemble_source from '../managers/cost-ensemble.manager.ts?raw';
 import escalation_source from '../managers/escalation-chain.manager.ts?raw';
@@ -302,7 +302,7 @@ describe('every surface that produces an answer carries the media to its saved m
   it('repair keeps the media of the message it rewrites; the judge revision keeps it too', () => {
     expect(answer_repair_source).toContain('readStoredMediaGenerations(source?.metadata)');
     expect(answer_repair_source).toContain('buildMediaMetaPart({ mediaGenerations: preserved })');
-    expect(chat_execution_source).toContain('...mediaGenerationsField(finalResponse)');
+    expect(answer_review_source).toContain('...mediaGenerationsField(finalResponse)');
   });
 });
 

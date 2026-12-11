@@ -42,7 +42,7 @@ The chat service has the richest manager layer — it implements a full AI execu
 
 ### `chat-execution.manager.ts`
 
-**Purpose**: Calls the selected LLM provider with fallback chain.  
+**Purpose**: Calls the selected LLM provider with fallback chain. This file is the billing chokepoint; the rest is split by concern, see [where the code lives](service-guide-chat.md#where-chatexecutionmanagers-code-lives).  
 **Provider routing**:
 
 ```

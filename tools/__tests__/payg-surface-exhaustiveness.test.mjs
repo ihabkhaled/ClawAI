@@ -27,6 +27,8 @@ const PRODUCERS = [
   'apps/claw-chat-service/src/modules/chat-messages/constants/payg.constants.ts',
   'apps/claw-thread-generation-service/src/modules/models/chat-model.client.ts',
   'apps/claw-chat-service/src/modules/chat-messages/managers/chat-execution.manager.ts',
+  'apps/claw-chat-service/src/modules/chat-messages/managers/file-generation-dispatch.manager.ts',
+  'apps/claw-chat-service/src/modules/chat-messages/managers/ollama-tool-turn.manager.ts',
   'apps/claw-chat-service/src/modules/chat-messages/managers/parallel-execution.manager.ts',
   'apps/claw-chat-service/src/modules/chat-messages/managers/runtime-v2-loop.manager.ts',
   'apps/claw-chat-service/src/modules/chat-messages/managers/speech-synthesis.manager.ts',

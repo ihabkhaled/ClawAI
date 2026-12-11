@@ -37,7 +37,8 @@ Do NOT use a Manager when:
 
 ### ChatExecutionManager (chat-service)
 
-Orchestrates the full AI response flow after routing:
+Orchestrates the full AI response flow after routing (split across several managers, see
+[where the code lives](service-guide-chat.md#where-chatexecutionmanagers-code-lives)):
 
 ```
 handleMessageRouted()

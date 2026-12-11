@@ -61,9 +61,16 @@ still carried a CommonJS-era `tsconfig-paths` register from the tsgo migration.
   `tsconfig-paths`. Unit tests never load `main.ts`, and the dev container runs
   the same ESM path, so the first place the bug could surface was the rollout.
 
+## Where the execution code lives
+
+`chat-execution.manager.ts` keeps the billing chokepoint; request bodies, transports, the candidate chain, the tool
+loop and the media lanes are separate classes it builds itself. Table:
+[service guide](../../docs/04-backend/service-guide-chat.md#where-chatexecutionmanagers-code-lives). Money moves only in
+the chokepoint, `generateOnce` and the tool loop's per-turn holds.
+
 ## Llamacpp execution dispatch
 
-`ChatExecutionManager.callLlamacpp()` (`src/modules/chat-messages/managers/chat-execution.manager.ts`) handles BOTH `local-llamacpp` (frontend ModelSelector option) and `LLAMACPP` (registered connector) provider strings. POSTs to `${LLAMACPP_SERVICE_URL}/api/v1/v1/chat/completions` (the OpenAI-compatible passthrough). Bypasses `resolveProviderConfig` — no API key needed, but since ADR-146 it MUST send `Authorization: buildInterServiceAuthHeader()` (llamacpp-service refuses an anonymous call with 401). The same applies to every `/api/v1/ollama/generate`, `/api/v1/ollama/chat` and `/api/v1/internal/ollama/*` call (`callOllama`, `callOllamaChat`, consensus synthesis, research gate, local-model selection). Errors with code `LLAMACPP_REQUEST_FAILED` on non-2xx. `LLAMACPP_SERVICE_URL` Zod-required in `app.config.ts` (default `http://llamacpp-service:4017`).
+`ProviderTransportManager.callLlamacpp()` (`src/modules/chat-messages/managers/provider-transport.manager.ts`) handles BOTH `local-llamacpp` (frontend ModelSelector option) and `LLAMACPP` (registered connector) provider strings. POSTs to `${LLAMACPP_SERVICE_URL}/api/v1/v1/chat/completions` (the OpenAI-compatible passthrough). Bypasses `resolveProviderConfig` — no API key needed, but since ADR-146 it MUST send `Authorization: buildInterServiceAuthHeader()` (llamacpp-service refuses an anonymous call with 401). The same applies to every `/api/v1/ollama/generate`, `/api/v1/ollama/chat` and `/api/v1/internal/ollama/*` call (`callOllama`, `callOllamaChat`, consensus synthesis, research gate, local-model selection). Errors with code `LLAMACPP_REQUEST_FAILED` on non-2xx. `LLAMACPP_SERVICE_URL` Zod-required in `app.config.ts` (default `http://llamacpp-service:4017`).
 
 ## Universal token deduction chokepoint (do not bypass)
 
@@ -1420,7 +1427,7 @@ Both are asked with `AccessControlService.hasPlanFeatureFor(userId, feature)`
 (boolean; throws the 503 when auth-service cannot answer). Never gate these at
 the turn entry — ordinary chat must not 403 because a plan lacks media.
 
-- **Image generation**: `ChatExecutionManager.callImageService` asks
+- **Image generation**: `ImageGenerationDispatchManager.callImageService` asks
   `allowImageGeneration` FIRST, before the vision prompt hop and before
   image-service. "No" (or image-service's own `403 PLAN_FEATURE_DISABLED`) →
   `imagePlanRefusalResponse` (`utilities/plan-feature-refusal.utility.ts`), a
@@ -1931,7 +1938,7 @@ at most 300 characters, and never re-describes the picture.
 
 `cancel` aborts the transport, and an aborted `httpStream` surfaces as an ordinary
 provider error ("connect failed - This operation was aborted"). `runExecutor`
-(`chat-execution.manager.ts`) therefore maps `controller.signal.aborted` to a
+(`provider-stream-transport.manager.ts`) therefore maps an aborted signal to a
 `finishReason: 'cancelled'` response (empty content, 0 tokens). The candidate loop
 treats that as success, so no fallback candidate runs and no deltas follow the
 cancel; the turn is stored as cancelled, not failed. Any new streaming path must
@@ -2127,7 +2134,7 @@ message metadata; the context gateway turns them into `AssembledContext.pluginRe
 
 - **Never edit around the chokepoint.** Each tool round re-enters `callProvider` without `pluginRefs` and
   with its own PAYG key (`paygForPluginRound`). A plugin tool call costs nothing here; plugin-service meters it.
-- **@mentioned plugins are grounding material.** `ChatExecutionManager.hasGroundingMaterial` counts `pluginRefs`, so the AUTO fast path (1k-token context trim, 512-token cap) is never taken for a mention. Without this the model answered "tool not available" in AUTO mode (QA 2026-10-15). The loop also gets `threadId` + `messageId` from `AssembledContext.pluginTurn` (set beside `pluginRefs`) so plugin-service can store them on the consent request.
+- **@mentioned plugins are grounding material.** `hasGroundingMaterial` (`utilities/execution-options.utility.ts`) counts `pluginRefs`, so the AUTO fast path (1k-token context trim, 512-token cap) is never taken for a mention. Without this the model answered "tool not available" in AUTO mode (QA 2026-10-15). The loop also gets `threadId` + `messageId` from `AssembledContext.pluginTurn` (set beside `pluginRefs`) so plugin-service can store them on the consent request.
 - **A tool result is untrusted data.** It goes to the model only through `fencePluginResult` (the shared
   untrusted-fence sanitiser web sources use), and into metadata only as a capped plain-text excerpt. Never put arguments or full results in metadata or logs.
 - **A new surface that answers the user** goes in `PLUGIN_TOOL_SURFACES`, stores `pluginRefsMetadata` on its
@@ -2451,7 +2458,7 @@ numbers in `docs/changes/2026-11-29-chat-linear-text.md`). They are single passe
 **A timed-out Compare lane aborts its provider request.** `ParallelExecutionManager.executeWithTimeout` makes one
 `AbortController` per lane and aborts it with `LaneTimeoutError` (`common/errors/lane-timeout.error.ts`) when the clock
 fires. The signal rides `StreamContext.abortSignal` into `streamModelForLane` and every streaming route of
-`ChatExecutionManager` (cloud SSE, Ollama chat and generate, the simulated replay); `withCallerAbort`
+`ProviderStreamTransportManager` and `SimulatedStreamManager` (cloud SSE, Ollama chat and generate, the simulated replay); `withCallerAbort`
 (`common/utilities/abort-signal.utility.ts`) merges it with the run's own Stop controller, so `httpStream` closes the
 socket and the provider stops generating. The hold settles on what streamed, like Stop; the lane's Stop controller is not
 touched; a cancelled answer is never continued. With no caller signal the code path is the old one, byte for byte, so

@@ -573,7 +573,6 @@
     "docs/04-backend/error-handling-reference.md": "cc9b5fa331c00f40dd08fb316977b521fed9ff6ef1fd935488c8d716d6b8dfa5",
     "docs/04-backend/inter-service-communication.md": "b76395e3ee9df96f3b0f222f8474783ed7ea14c8f04ab2cdd0876a5d7109b842",
     "docs/04-backend/repository-layer-patterns.md": "2c63b1490029db86c98ad0ddd5a99765a1b8d1a24714ce40dfbf3a5877e6ae7d",
-    "docs/04-backend/rich-model-streaming.md": "bdb108172de8376d456320e544ccf0b9208d9f3c3a9a91a8da1824461c2fe10f",
     "docs/04-backend/service-guide-workspace-activation.md": "76f0c54d287a319960bcb41aa3b94bc702d79bb70b3dd1fa9839fe79aa1f7790",
     "docs/04-backend/service-layer-patterns.md": "5ab18d17b1e5f64d292aad0c9770a317a42f6367e757756c130c602c33bef532",
     "docs/05-frontend/i18n-implementation.md": "46473185dc74302f70ff37b44b682f03d6816420d912a0b5b3ca36d4c682923f",

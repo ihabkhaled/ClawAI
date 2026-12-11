@@ -216,13 +216,15 @@ find apps/claw-routing-service/src -name "prompt-builder*"
 
 ## Key Files to Know
 
-| File                                                                                     | Why It Matters                                           |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| `apps/claw-chat-service/src/modules/chat-messages/managers/chat-execution.manager.ts`    | How LLM calls are made, provider routing, fallback chain |
-| `apps/claw-routing-service/src/modules/routing/constants/routing.constants.ts`           | 1650+ routing keywords, 33 capability classes            |
-| `apps/claw-connector-service/src/modules/connectors/managers/adapters/ollama.adapter.ts` | Ollama cloud sync + health check                         |
-| `apps/claw-frontend/src/hooks/chat/use-thread-detail-page.ts`                            | Main chat page controller hook                           |
-| `apps/claw-frontend/src/repositories/shared/query-keys.ts`                               | All TanStack Query key factories                         |
-| `infra/nginx/nginx.conf`                                                                 | All service routes + SSE config                          |
-| `packages/shared-types/src/events/event-patterns.ts`                                     | All RabbitMQ event patterns                              |
-| `packages/shared-constants/src/index.ts`                                                 | All service ports + names                                |
+| File                                                                                      | Why It Matters                                |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------- |
+| `apps/claw-chat-service/src/modules/chat-messages/managers/chat-execution.manager.ts`     | The billing chokepoint and provider dispatch  |
+| `apps/claw-chat-service/src/modules/chat-messages/managers/candidate-chain.manager.ts`    | Fallback chain                                |
+| `apps/claw-chat-service/src/modules/chat-messages/managers/provider-transport.manager.ts` | The HTTP call to each provider                |
+| `apps/claw-routing-service/src/modules/routing/constants/routing.constants.ts`            | 1650+ routing keywords, 33 capability classes |
+| `apps/claw-connector-service/src/modules/connectors/managers/adapters/ollama.adapter.ts`  | Ollama cloud sync + health check              |
+| `apps/claw-frontend/src/hooks/chat/use-thread-detail-page.ts`                             | Main chat page controller hook                |
+| `apps/claw-frontend/src/repositories/shared/query-keys.ts`                                | All TanStack Query key factories              |
+| `infra/nginx/nginx.conf`                                                                  | All service routes + SSE config               |
+| `packages/shared-types/src/events/event-patterns.ts`                                      | All RabbitMQ event patterns                   |
+| `packages/shared-constants/src/index.ts`                                                  | All service ports + names                     |

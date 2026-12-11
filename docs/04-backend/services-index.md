@@ -809,7 +809,7 @@ Backend for the local desktop agent runtime. Manages CLI sessions, human-approve
 **Cross-service integration**:
 
 - **Connector service**: `LLAMACPP` enum value + `LlamacppAdapter` (`/managers/adapters/llamacpp.adapter.ts`) lets users register the service as a connector and sync READY models.
-- **Chat service**: `callLlamacpp` dispatch in `ChatExecutionManager` routes both `local-llamacpp` and `LLAMACPP` selected providers to `${LLAMACPP_SERVICE_URL}/api/v1/v1/chat/completions`.
+- **Chat service**: `callLlamacpp` dispatch in `ProviderTransportManager` routes both `local-llamacpp` and `LLAMACPP` selected providers to `${LLAMACPP_SERVICE_URL}/api/v1/v1/chat/completions`.
 - **Routing service**: `LlamacppHealthManager` polls `/api/v1/health` every 30 s; subscribes to `llamacpp.model.{loaded,unloaded,crashed}` events to update `runtimeHealth['LLAMACPP']` for fallback decisions.
 - **Audit service**: `LlamacppAuditConsumer` subscribes to all 11 `LLAMACPP_*` event patterns; writes audit rows under `entityType='llamacpp_model'`. Progress events are intentionally suppressed (high frequency); summary captured on COMPLETED/FAILED.
 - **Frontend**: `/models/local-frontier` page with hardware panel, filter bar, downloads drawer (live SSE), 3 dialogs (delete, override, runtime config). `local-llamacpp` group appears in chat ModelSelector once a model is READY.

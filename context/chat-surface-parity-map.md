@@ -118,7 +118,7 @@ Service entry points that create threads for Compare/Consensus/Escalation: `chat
   3. **Rewrite or grade an existing answer:** Repair keeps the `mediaGenerations` of the message it repairs
      (`readStoredMediaGenerations(source.metadata)`), never offers tools and never invents or drops a card; the
      judge and critic are never offered tools (they are not in `MEDIA_TOOL_SURFACES`), and a judge revision keeps
-     the answer's `mediaGenerations` (`chat-execution.manager.ts`). Verify has no source message (its DTO carries
+     the answer's `mediaGenerations` (`answer-review.manager.ts`). Verify has no source message (its DTO carries
      text only), so there is nothing to preserve there; it is family 2.
      Budget: 3 generations per user message across the whole orchestration, 2 calls per answer; Compare lanes wait as
      long as normal chat. Stop: single-lane chat and the one final step own the thread's Stop key, abort the wait and

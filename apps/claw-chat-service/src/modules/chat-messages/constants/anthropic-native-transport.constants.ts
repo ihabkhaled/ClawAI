@@ -1,5 +1,5 @@
 // Anthropic native Messages API transport (F093). Wire literals only; the
-// request body lives in chat-execution.manager and the readers in
+// request body lives in anthropic-request-body.manager and the readers in
 // utilities/anthropic-messages-response.utility.ts and
 // utilities/anthropic-stream-frame.utility.ts.
 

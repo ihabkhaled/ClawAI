@@ -246,6 +246,33 @@ sentence. Anything unrecognised stays a toast rather than being guessed at.
 - **JudgeRefereeManager** -- runs the Critic → Judge quality pipeline on top of a single-answer response (chat, consensus, escalation — see [Judge + Critic Pipeline](#judge--critic-pipeline) below)
 - **CompareJudgeManager** -- Compare's judge: ONE comparative call that ranks every completed lane together (ADR-116 — see [Compare's Comparative Judge](#compares-comparative-judge-adr-114) below)
 
+### Where `ChatExecutionManager`'s code lives
+
+`chat-execution.manager.ts` keeps the billing chokepoint (`callProvider`, `streamCandidate`, PAYG holds, usage
+records, Stop, lab admission, attachment delivery) and builds the classes below in its constructor. They are not
+Nest providers. Token money moves only in the chokepoint, the `generateOnce` path and the tool loop's per-turn
+holds (`ollama-tool-turn.manager.ts`). All file names are under `modules/chat-messages/managers/`.
+
+| Concern                                             | File                                                                          |
+| --------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Wiring of the provider-call classes                 | `chat-execution-lanes.manager.ts`                                             |
+| Candidate chain: skip, fail over, final error       | `candidate-chain.manager.ts`                                                  |
+| Before the first call: chain, options, search-first | `execution-preparation.manager.ts`                                            |
+| Fast-path escalation, quality re-route, judge       | `answer-review.manager.ts`                                                    |
+| Output clamps, one retry, circuit breaker           | `provider-recovery.manager.ts`                                                |
+| Request bodies                                      | `provider-request-body.manager.ts`, `provider-request-params.manager.ts`      |
+| Provider-specific bodies                            | `{anthropic,gemini,ollama}-request-body.manager.ts`                           |
+| Connector base URL and key                          | `provider-connector-config.manager.ts`                                        |
+| Buffered HTTP calls                                 | `provider-transport.manager.ts`                                               |
+| Streamed calls                                      | `provider-stream-transport.manager.ts`, `simulated-stream.manager.ts`         |
+| Ollama Cloud tool loop                              | `ollama-tool-loop.manager.ts`                                                 |
+| One paid tool-loop turn; one turn's tool calls      | `ollama-tool-turn.manager.ts`, `ollama-tool-call.manager.ts`                  |
+| Image and file generation lanes                     | `image-generation-dispatch.manager.ts`, `file-generation-dispatch.manager.ts` |
+
+Pure helpers moved to `utilities/` (`execution-options`, `provider-request-shape`, `cloud-provider-request`,
+`candidate-attempt`, `chain-failure`, `prompt-estimate`, `ollama-connector-url`, `payg-refusal`,
+`tool-lifecycle-label`). Log lines keep the `ChatExecutionManager` context.
+
 ## OpenAI-compatible connector presets (ADR-117, batch 2)
 
 `KNOWN_JUDGE_PROVIDERS` and `PROVIDER_BASE_URLS`
@@ -397,7 +424,7 @@ escalation) only. Compare does not use this pipeline any more — see
 
 ### When the pipeline runs
 
-`JudgeRefereeManager.evaluate()` is invoked from `ChatExecutionManager.execute()`
+`JudgeRefereeManager.evaluate()` is invoked from `ChatExecutionManager.execute()` (through `AnswerReviewManager`)
 (step 8a of the message flow above). It activates when **(a)** the
 thread carries `judgeEnabled=true`, or **(b)** the routing decision flagged an
 auto-trigger category (coding, security, medical, legal, finance,
@@ -1731,7 +1758,7 @@ Every chat surface reaches research-service through one client, `utilities/resea
 ## Credit fallback mode: FALLBACK or STOP (ADR-161 amendment, 2026-11-02)
 
 - A used-up credit model either falls to an included model with a notice (`FALLBACK`, the default) or ends the turn with the original 402 (`STOP`). The user picks it in Settings; auth-service owns `User.creditFallbackMode`.
-- `AccessControlService.creditFallbackModeFor(userId)` reads it from `GET /internal/users/:id/entitlements` (absent means `FALLBACK`). `ChatExecutionManager` asks lazily, only after the first 402, so a turn with no credit refusal makes no extra call.
+- `AccessControlService.creditFallbackModeFor(userId)` reads it from `GET /internal/users/:id/entitlements` (absent means `FALLBACK`). `CandidateChainManager` asks lazily, only after the first 402, so a turn with no credit refusal makes no extra call.
 - Under `STOP`, `skipChainCandidate` skips every remaining candidate (`creditFallbackStops`, `skipsAfterCreditStop` in `credit-fallback.utility.ts`; `creditStopped` in `candidate-chain.utility.ts`) and the chain ends in the credit refusal. A provider outage still falls to a substitute under `STOP`. Routing's `withIncludedSafetyNet` is unchanged. Spec: `__tests__/credit-fallback-mode.spec.ts`.
 - Every `message.created` publisher carries the plan's `modelAccessMode` AND `allowedCostClasses` (guard: `services/__tests__/message-created-publishers.spec.ts`). Until 2026-11-23 the main send left the classes out, so routing offered a Free or Starter user no substitute and the FALLBACK above never fired for a picked model (ADR-161 amendment).
 
@@ -2038,7 +2065,7 @@ A turn that writes text and asks for a tool used to lose the text. Each tool loo
 | ---------------- | --------------------------------------------------------------------------- |
 | `@`plugin tools  | `PluginToolLoopManager.toolRounds`                                          |
 | Media tools      | `MediaToolLoopManager.keepSaid` (a claim of unmade media is stripped first) |
-| Ollama web tools | `ChatExecutionManager.driveToolLoopTurns`                                   |
+| Ollama web tools | `OllamaToolLoopManager.driveToolLoopTurns`                                  |
 
 - **Stored:** `metadata.answerSegments: string[]` (at most 10 of 8,000 characters, reasoning removed). `content`
   is the final answer only. Written by `buildToolMetaPart` (chat) and `mediaGenerationsField` (lanes and labs).

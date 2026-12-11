@@ -221,7 +221,8 @@ when there is neither content nor a tool call.
 | `modules/chat-messages/constants/provider-tool.constants.ts`           | Dialect table, name charset, caps                                         |
 | `modules/chat-messages/utilities/provider-tool-translation.utility.ts` | Catalog translation, call normalization, per-dialect transcript rendering |
 | `modules/chat-messages/utilities/provider-tool-dialect.utility.ts`     | Dialect + tool-choice resolution                                          |
-| `modules/chat-messages/managers/chat-execution.manager.ts`             | Attaches tools to requests, parses tool calls off responses               |
+| `modules/chat-messages/managers/*-request-body.manager.ts`             | Attaches tools to requests                                                |
+| `modules/chat-messages/managers/provider-reply.manager.ts`             | Parses tool calls off responses                                           |
 
 Configuration: `CHAT_NATIVE_TOOL_CALLING_ENABLED`, `CHAT_TOOL_CATALOG_MAX_BYTES`
 — see [`docs/06-data/environment-variables.md`](../06-data/environment-variables.md).

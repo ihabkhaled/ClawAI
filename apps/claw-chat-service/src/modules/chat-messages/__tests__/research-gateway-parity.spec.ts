@@ -115,13 +115,13 @@ describe('every surface reaches the web through the gateway', () => {
   });
 
   it('the tool dispatcher sends web_search to the research-backed runner', () => {
-    expect(chatSource('managers/chat-execution.manager.ts')).toMatch(
+    expect(chatSource('managers/ollama-tool-call.manager.ts')).toMatch(
       /executeResearchWebSearch\s*\(/u,
     );
   });
 
   it('a model turn runs its independent tool calls through the bounded parallel map', () => {
-    expect(chatSource('managers/chat-execution.manager.ts')).toMatch(/mapWithConcurrency\s*\(/u);
+    expect(chatSource('managers/ollama-tool-call.manager.ts')).toMatch(/mapWithConcurrency\s*\(/u);
   });
 });
 
@@ -151,7 +151,7 @@ describe('the answer stream starts only after research resolved', () => {
   });
 
   it('search-first is awaited before the model call', () => {
-    expect(chatSource('managers/chat-execution.manager.ts')).toMatch(
+    expect(chatSource('managers/execution-preparation.manager.ts')).toMatch(
       /await this\.maybeRunSearchFirst\(/u,
     );
   });

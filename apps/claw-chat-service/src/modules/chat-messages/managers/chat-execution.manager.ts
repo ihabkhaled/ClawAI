@@ -1,36 +1,18 @@
-import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { HttpStatus, Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   BillingErrorCode,
-  LocalModelRole,
   type PaygFinalizeOutcome,
   PaygSurface,
-  type ResolvedEffort,
-  type ResolvedSpeed,
   TokenLedgerContext,
 } from '@claw/shared-types';
 import type { PaygFinalizeUsage, PaygHold, PaygReleaseReason } from '@claw/shared-entitlements';
 import { randomUUID } from 'node:crypto';
-import {
-  declaredHost,
-  extractOllamaUsage,
-  knownContextWindow,
-  SPEED_PATH_ANTHROPIC_SPEED,
-  SPEED_PATH_OPENAI_SERVICE_TIER,
-  withObservedSpeed,
-} from '@claw/shared-utilities';
-import { AppConfig } from '../../../app/config/app.config';
-import type { HttpResponse } from '../../../common/types';
-import { buildInterServiceAuthHeader, httpRequest, recordGet } from '../../../common/utilities';
+import { recordGet } from '../../../common/utilities';
 import { withCallerAbort } from '../../../common/utilities/abort-signal.utility';
-import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import {
   BusinessException,
   GenerationConcurrencyExceededException,
-  PickedModelFailedException,
-  ProviderCreditExhaustedException,
-  ProviderModelUnavailableException,
   RuntimeRunStoppedException,
 } from '../../../common/errors';
 import { GenerationConcurrencyService } from '../services/generation-concurrency.service';
@@ -38,83 +20,23 @@ import { ModelExposureClient } from '../clients/model-exposure.client';
 import { ModelAuthorizationDenialReason } from '../enums/model-authorization-denial-reason.enum';
 import { ModelAuthorizationMetricsService } from '../services/model-authorization-metrics.service';
 import {
-  ANTHROPIC_PROVIDER,
   FILE_GENERATION_PROVIDER,
-  GEMINI_OPENAI_COMPATIBILITY_SUFFIX,
   GEMINI_PROVIDER,
   IMAGE_PROVIDER_PREFIX,
   LLAMACPP_CONNECTOR_PROVIDER,
   LLAMACPP_PROVIDER,
-  LOCAL_ONLY_ROUTING_MODES,
   OLLAMA_CONNECTOR_PROVIDER,
   OLLAMA_PROVIDER,
-  PROVIDER_BASE_URLS,
   VIDEO_PROVIDER_PREFIX,
 } from '../../../common/constants';
-import {
-  type AnthropicMessagesRequest,
-  type CloudProviderRequestBody,
-  type ConnectorConfigResponse,
-  type FileGenerateResponse,
-  type GeminiNativeChatRequest,
-  type ImageGenerateRequest,
-  type ImageGenerateResponse,
-  type LlmResponse,
-  type MessageRoutedData,
-  type OllamaChatMessage,
-  type OllamaChatRequest,
-  type OllamaChatResponse,
-  type OllamaGenerateRequest,
-  type OllamaGenerateResponse,
-  type OpenAiChatMessage,
-  type OpenAiChatRequest,
-  type OpenAiChatResponse,
-  type ResolvedProviderConfig,
-  type ThreadSettings,
-  type ToolLoopOutcome,
+import type {
+  LlmResponse,
+  MessageRoutedData,
+  OpenAiChatRequest,
+  ThreadSettings,
 } from '../types/execution.types';
 import type { UnbilledThinkingSpend } from '../types/unbilled-thinking.types';
-import type {
-  CandidateChainState,
-  CandidateOutcome,
-  ExecutionMetadata,
-  PreparedExecution,
-  RunCandidateArgs,
-} from '../types/execution-outcome.types';
-import { newCandidateChainState } from '../utilities/candidate-chain.utility';
 import type { AttemptRecord } from '../types/fallback-executor.types';
-import type { NormalizedToolCall } from '../types/provider-tool.types';
-import { resolveToolChoicePayload } from '../utilities/provider-tool-dialect.utility';
-import {
-  buildObservedSpeed,
-  effortFlagForRequest,
-  effortLevelForRequest,
-  isEffortDowngraded,
-  isSpeedUnavailable,
-  resolveExecutionEffort,
-  resolveExecutionSpeed,
-  speedTierForRequest,
-} from '../utilities/provider-effort.utility';
-import {
-  buildAnthropicToolTurnMessages,
-  buildOllamaToolTurnMessages,
-  buildOpenAiToolTurnMessages,
-  toAnthropicToolSpecs,
-  toOpenAiToolSpecs,
-} from '../utilities/provider-tool-translation.utility';
-import { requestedToolsOf } from '../utilities/pending-search.utility';
-import { classifyModelTurn, isUnansweredTurn } from '../utilities/model-turn.utility';
-import { ModelTurnKind } from '../enums/model-turn-kind.enum';
-import type { RequestedTool } from '../types/search-continuation.types';
-import {
-  ANTHROPIC_TOOL_DEFAULT_MAX_TOKENS,
-  OPENAI_TOOL_CALLS_FINISH_REASON,
-} from '../constants/provider-tool.constants';
-import { ANTHROPIC_PAUSED_FINISH_REASON } from '../constants/anthropic-native-transport.constants';
-import {
-  CACHED_JSON_BYTES_PER_TOKEN,
-  CACHED_TOOL_PROMPT_MARGIN_TOKENS,
-} from '../constants/anthropic-prompt-cache.constants';
 import type { JudgeRefereeConfig, JudgeRefereeResult } from '../types/judge-referee.types';
 import type {
   ChokepointLedger,
@@ -124,207 +46,52 @@ import type {
   InternalGenerateStreamOptions,
 } from '../types/internal-generate.types';
 import type { InternalGenerateSettleDto } from '../dto/internal-generate-settle.dto';
-import { type AssembledContext } from '../types/context.types';
+import type { AssembledContext } from '../types/context.types';
 import { ContextAssemblyManager } from './context-assembly.manager';
 import { AttachmentDeliveryManager } from './attachment-delivery.manager';
-import { deliveryEntriesOf, nativeImageContents } from '../utilities/attachment-delivery.utility';
+import { deliveryEntriesOf } from '../utilities/attachment-delivery.utility';
 import type { FileDeliveryEntry } from '../types/file-delivery.types';
 import { QualityCheckManager } from './quality-check.manager';
 import { JudgeRefereeManager } from './judge-referee.manager';
 import { SearchFirstManager } from './search-first.manager';
-import { mapWithConcurrency } from '../utilities/bounded-parallel.utility';
-import { RESEARCH_TOOL_CALL_PARALLEL_LIMIT } from '../constants/research-gateway.constants';
-import { WORKFLOW_KIND_SEARCH_FIRST } from '../constants/search-first.constants';
-import type { SearchFirstOutcome } from '../types/search-first.types';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
 import { isUserStopSignal } from '../utilities/user-stop.utility';
-import { isOllamaTransport, openCallStop, openStreamStop } from '../utilities/ollama-stop.utility';
+import { isOllamaTransport, openCallStop } from '../utilities/ollama-stop.utility';
 import { audioUsageOf } from '../utilities/audio-usage.utility';
-import { stoppedReplayResponse } from '../utilities/stopped-replay.utility';
-import {
-  stoppedToolLoopResult,
-  stoppedToolLoopTurn,
-} from '../utilities/stopped-tool-loop-turn.utility';
 import type {
-  CancelledCallSource,
   HeldDispatchRequest,
   HeldDispatchResult,
   OllamaStop,
-  SimulatedOllamaTarget,
-  ToolLoopTurnResult,
 } from '../types/ollama-stop.types';
 import { ProviderStreamExecutor } from './provider-stream-executor.manager';
-import {
-  AiStreamProtocol,
-  OllamaToolPhase,
-  ProgressActorType,
-  ProviderToolDialect,
-  StreamEventType,
-  ToolChoiceMode,
-} from '../../../common/enums';
-import { modelRejectsSamplingParams } from '../utilities/anthropic-sampling.utility';
-import { SAMPLING_PARAMETER_TEMPERATURE } from '../constants/sampling-parameter.constants';
-import {
-  modelRejectsCustomTemperature,
-  modelRequiresMaxCompletionTokens,
-  openAiEffortField,
-} from '../utilities/openai-request-shape.utility';
-import { OPENAI_RESPONSES_PATH } from '../constants/openai-responses.constants';
-import {
-  isOpenAiResponsesModel,
-  needsOpenAiResponsesApi,
-} from '../utilities/openai-responses-route.utility';
-import { toOpenAiResponsesRequest } from '../utilities/openai-responses-request.utility';
-import { readOpenAiResponsesReply } from '../utilities/openai-responses-reasoning.utility';
-import { openAiStreamTarget } from '../utilities/openai-responses-stream-target.utility';
-import { type OpenAiResponsesRequest } from '../types/openai-responses-request.types';
-import { type StreamEventTranslator } from '../types/provider-stream.types';
-import { estimateTokensFromText } from '../utilities/token-estimator.utility';
-import { boundImageGenerationPrompt } from '../utilities/image-generation-prompt.utility';
-import { buildReferenceImagePrompt } from '../utilities/image-reference-prompt.utility';
-import { transformOpenAiMessagesToOllama } from '../utilities/ollama-message-shape.utility';
-import { transformOpenAiMessagesToAnthropic } from '../utilities/anthropic-message-shape.utility';
-import { appendTailToConversation } from '../utilities/anthropic-turn-tail.utility';
-import { applyAnthropicPromptCache } from '../utilities/anthropic-prompt-cache.utility';
+import { ProgressActorType, ProviderToolDialect, StreamEventType } from '../../../common/enums';
 import { PromptCachePolicyService } from '../services/prompt-cache-policy.service';
-import type { AnthropicMessagesResponse } from '../types/anthropic-message-shape.types';
-import {
-  buildAnthropicMessagesUrl,
-  buildAnthropicNativeHeaders,
-} from '../utilities/anthropic-messages-response.utility';
-import { withConnectorGatewayHeaders } from '../utilities/connector-gateway-headers.utility';
-import { geminiGenerateContentUrl } from '../utilities/gemini-model-url.utility';
-import { buildGeminiRequestBody } from '../utilities/gemini-request-builder.utility';
-import {
-  hasNativeAudioDelivery,
-  nativeAudioTokenEstimate,
-  nativeMediaTokenEstimate,
-} from '../utilities/native-audio.utility';
-import {
-  hasVideoAttachment,
-  resolveVideoAttachmentCandidates,
-} from '../utilities/video-attachment-routing.utility';
-import type { GeminiFileUploadFn, GeminiGenerateContentResponse } from '../types/gemini.types';
+import { nativeAudioTokenEstimate } from '../utilities/native-audio.utility';
 import { GeminiFilesApiManager } from './gemini-files-api.manager';
-import type {
-  StreamContext,
-  StreamExecutionInput,
-  StreamExecutionResult,
-} from '../types/stream-execution.types';
-import type { VisibleProgressStatus } from '../types/stream.types';
+import type { StreamContext } from '../types/stream-execution.types';
 import { LocalModelSelectionService } from '../services/local-model-selection.service';
 import { AccessControlService } from '../services/access-control.service';
-import {
-  DEFAULT_MAX_OUTPUT_TOKENS,
-  FAST_PATH_COMPLEXITY_PATTERN,
-  FAST_PATH_CONTEXT_MAX_CITATIONS,
-  FAST_PATH_MAX_NEWLINES,
-  FAST_PATH_MAX_OUTPUT_TOKENS,
-  FAST_PATH_MAX_PROMPT_CHARS,
-  FAST_PATH_MAX_PROMPT_WORDS,
-  FAST_PATH_MIN_RESPONSE_CHARS,
-  FAST_PATH_OPERATIONAL_PREFIX_PATTERN,
-  FAST_PATH_RESPONSE_CONSTRAINT,
-  FAST_PATH_TARGET_LATENCY_MS,
-  HARD_MAX_OUTPUT_TOKENS,
-  MIN_OUTPUT_TOKENS,
-  STANDARD_TARGET_LATENCY_MS,
-} from '../constants/execution-fast-path.constants';
-import {
-  computeDefaultMaxTokensForProvider,
-  computeWindowFitMaxTokens,
-} from '../constants/output-token-bounds.constants';
+import { computeDefaultMaxTokensForProvider } from '../constants/output-token-bounds.constants';
 import type { ExecutionOptions } from '../types/execution-options.types';
-import { OLLAMA_TOOL_LOOP_WRAPUP_INSTRUCTION } from '../constants/agentic-loop.constants';
-import {
-  executeOllamaCloudToolCall,
-  executeResearchWebFetch,
-  executeResearchWebSearch,
-  truncateResult,
-} from '../utilities/ollama-cloud-tool-runner.utility';
-import {
-  describeProviderErrorResponse,
-  extractSafeProviderErrorMessage,
-  isProviderErrorResponse,
-} from '../utilities/provider-error-response.utility';
-import {
-  TOOL_GET_CRAWLED_PAGE,
-  TOOL_WEB_FETCH,
-  TOOL_WEB_SEARCH,
-} from '../constants/ollama-cloud-tools.constants';
 import {
   buildGetCrawledPageToolDefinition,
-  executeGetCrawledPage,
   numberCrawlPages,
 } from '../utilities/crawl-retrieval-tool.utility';
-import { admitToolLoopWebCall } from '../utilities/tool-loop-web-gate.utility';
-import { MODEL_TOOL_WEB_OFF_MESSAGE } from '../constants/model-research.constants';
-import type { ToolLoopWebBudget, ToolLoopWebGate } from '../types/model-research.types';
-import {
-  assertProvenFetchAddress,
-  buildResearchAddressIndex,
-  toolLoopProvenance,
-} from '../utilities/research-url-provenance.utility';
-import type { ResearchAddressIndex } from '../types/research-url-provenance.types';
 import type { CrawlRetrievalContext } from '../types/crawl-retrieval.types';
-import type {
-  OllamaCloudToolCall,
-  OllamaToolTranscript,
-  OllamaToolTranscriptTurn,
-  ToolLoopHoldLedger,
-} from '../types/ollama-cloud-tool.types';
-import { delay, providerFailureCode } from '../utilities/runtime-v2-provider-failure.utility';
-import {
-  carriesUrl,
-  isAccountExhaustion,
-  providerRetryPlan,
-  redactProviderText,
-  sanitizeUserFacingErrorMessage,
-  toProviderHttpFailure,
-} from '../utilities/provider-http-failure.utility';
-import type { ProviderRetryPlan } from '../types/provider-retry.types';
+import type { ToolLoopHoldLedger } from '../types/ollama-cloud-tool.types';
 import { ModelOutputLimitClient } from '../clients/model-output-limit.client';
 import { ModelUnavailableClient } from '../clients/model-unavailable.client';
 import { ProviderCircuitBreakerManager } from './provider-circuit-breaker.manager';
 import { MediaToolLoopManager } from './media-tool-loop.manager';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
-import {
-  carriesMediaLink,
-  searchedVideosContext,
-  urlsOfEvidenceBlock,
-} from '../utilities/media-link.utility';
 import { PluginToolLoopManager } from './plugin-tool-loop.manager';
-import { keepAnswerSegment, withAnswerSegments } from '../utilities/answer-segment.utility';
-import { isAbortedSignal, mediaGenerationsField } from '../utilities/media-metadata.utility';
+import { isAbortedSignal } from '../utilities/media-metadata.utility';
 import { releaseReasonFor, withCallDeadline } from '../utilities/call-deadline.utility';
 import { wantsMediaTools } from '../utilities/media-tool-eligibility.utility';
 import { hasPluginRefs } from '../utilities/plugin-refs.utility';
 import { paygForPluginRound } from '../utilities/plugin-payg-round.utility';
 import { SamplingParameterSupportManager } from './sampling-parameter-support.manager';
-import {
-  describePickedModelFailure,
-  isPickedModelTurn,
-  isProviderWideFailure,
-  isSubstitutableFailure,
-  pickedCandidateSkipReason,
-  pickedModelCandidateChain,
-  pickedModelFallbackPart,
-  suggestedModelsAfterFailure,
-} from '../utilities/picked-model-fallback.utility';
-import {
-  creditFallbackPart,
-  creditFallbackReason,
-  creditFallbackStops,
-  noteCreditRefusal,
-  refusalSparesCheaperModels,
-  skipsAfterCreditStop,
-  skipsMeteredAfterRefusal,
-} from '../utilities/credit-fallback.utility';
-import {
-  PROVIDER_CREDIT_MIN_OUTPUT_TOKENS,
-  PROVIDER_REQUEST_FAILED_MESSAGE,
-} from '../constants/provider-credit.constants';
 import {
   isPaygDelegatedProvider,
   isPaygExemptProvider,
@@ -333,7 +100,6 @@ import {
   paygSurfaceForTokenContext,
   paygUnmeteredHold,
   paygWorkflowForTokenContext,
-  retryPaygCall,
   settledHoldIds,
   withOutputCeiling,
 } from '../utilities/payg-metering.utility';
@@ -345,9 +111,6 @@ import {
   PAYG_CREDIT_ERROR_MESSAGES,
   PAYG_CREDIT_FALLBACK_ERROR_MESSAGE,
   PAYG_WORKFLOW_COMPARE_LANE,
-  PAYG_WORKFLOW_FILE_CONTENT,
-  PAYG_WORKFLOW_TOOL_LOOP,
-  PAYG_WORKFLOW_TOOL_LOOP_WRAPUP,
   PAYG_WORKFLOW_VISION_HELPER,
   PAYG_WORKFLOW_VISION_PROMPT,
 } from '../constants/payg.constants';
@@ -356,40 +119,14 @@ import { VisionHelperManager } from './vision-helper.manager';
 import { VideoDeliveryManager } from './video-delivery.manager';
 import { VISION_PROMPT_MODEL } from '../constants/vision-prompt.constants';
 import { FileWriterCandidatesClient } from '../clients/file-writer-candidates.client';
-import { ProviderCreditHeadroomClient } from '../clients/provider-credit-headroom.client';
-import type { FileContentCandidate, FileContentCandidateOptions } from '../types/file-writer.types';
-import {
-  detectRequestedFileFormat,
-  fileLimitResponse,
-  fileWriterMemories,
-  fileWriterSystemPrompt,
-  unwrapWholeCodeFence,
-} from '../utilities/file-format.utility';
-import {
-  fileWriterOptionsFor,
-  stripWriterReasoning,
-  toFileContentCandidates,
-} from '../utilities/file-writer.utility';
-import {
-  imageMaskRefusalResponse,
-  readImageMaskRefusalCode,
-  readMaskFileId,
-} from '../utilities/image-mask-refusal.utility';
 import type { ChokepointCall, ChokepointUsage, PaygCallOptions } from '../types/payg.types';
 import { LabModelRole } from '../../../common/enums/lab-model-role.enum';
 import { LAB_HELPER_SURFACES } from '../constants/lab-run.constants';
 import type { LabCallAdmission } from '../types/lab-run.types';
 import { isLabCall } from '../utilities/lab-run.utility';
 import { assertTurnMayStartGeneration } from '../utilities/turn-charge.utility';
-import {
-  IMAGE_GENERATION_PLAN_FEATURE,
-  PLAN_ROUTING_REFUSED_MESSAGE,
-} from '../constants/plan-feature-refusal.constants';
-import {
-  imagePlanRefusalResponse,
-  isPlanFeatureDisabledResponse,
-} from '../utilities/plan-feature-refusal.utility';
-import { assertNotPrivacyRefused } from '../utilities/privacy-first-refusal.utility';
+import { IMAGE_GENERATION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
+import { imagePlanRefusalResponse } from '../utilities/plan-feature-refusal.utility';
 import { isGenerationProvider } from '../utilities/generation-provider.utility';
 import {
   assertLocalOnlyAllows,
@@ -404,44 +141,89 @@ import { NativeToolCatalogManager } from './native-tool-catalog.manager';
 import { ProviderReplyManager } from './provider-reply.manager';
 import type { AttachmentMemoryPart } from '../types/attachment-memory.types';
 import { laneAttachmentMemory } from '../utilities/attachment-memory.utility';
+import { buildChainFailureError } from '../utilities/chain-failure.utility';
+import {
+  normalizeCloudOllamaModel,
+  resolveOllamaConnectorBaseUrl,
+} from '../utilities/ollama-connector-url.utility';
+import { hasNativeToolCatalog } from '../utilities/provider-request-shape.utility';
+import { isGenerationResponse } from '../utilities/candidate-attempt.utility';
+import { cancelledCall, estimatePromptTokens } from '../utilities/prompt-estimate.utility';
+import { isPaygRefusal } from '../utilities/payg-refusal.utility';
+import { ProviderRequestBodyManager } from './provider-request-body.manager';
+import { ProviderConnectorConfigManager } from './provider-connector-config.manager';
+import { ProviderTransportManager } from './provider-transport.manager';
+import { FileGenerationDispatchManager } from './file-generation-dispatch.manager';
+import { ImageGenerationDispatchManager } from './image-generation-dispatch.manager';
+import { OllamaToolLoopManager } from './ollama-tool-loop.manager';
+import { ProviderStreamTransportManager } from './provider-stream-transport.manager';
+import type {
+  ChatExecutionLaneInjections,
+  StreamCloudRequest,
+} from '../types/chat-execution-collaborators.types';
+import { ChatExecutionLanesManager } from './chat-execution-lanes.manager';
+import { ProviderRecoveryManager } from './provider-recovery.manager';
+import { ExecutionPreparationManager } from './execution-preparation.manager';
+import { CandidateChainManager } from './candidate-chain.manager';
 
 @Injectable()
 export class ChatExecutionManager implements OnModuleInit {
   // Admin-managed FILE_WRITER models (F0). A plain instance, like the other
   // per-request clients, so the manager's constructor stays unchanged.
   private readonly fileWriterCandidates = new FileWriterCandidatesClient();
-  // Key-credit pre-flight (OpenRouter 402). A plain instance like the other
-  // per-request clients; it makes no call for a provider without credit endpoints.
-  private readonly providerCreditHeadroom = new ProviderCreditHeadroomClient();
-  // In-memory-only breaker for hand-built instances (specs); Nest injects the
-  // Redis-shared one below (ADR-125 addendum).
-  private readonly localProviderBreaker = new ProviderCircuitBreakerManager();
+
   // Learned "model X rejects sampling parameter Y" (process-wide, TTL'd).
   private readonly samplingSupport = new SamplingParameterSupportManager();
 
   // Compare-lane holds that were sized for the cache-write premium (ADR-153).
   // Identity-keyed: the hold object travels unchanged to the lane's own call.
   private readonly holdsCoveringCachePremium = new WeakSet<PaygHold>();
+
   // Caller-taken holds already handed to a paid pass or given back (see `withCallerHold`).
   private readonly takenCallerHolds = new WeakSet<PaygHold>();
+
   // Hidden thinking a failed stream had already reported, keyed by the error it ended with (ADR-267).
   private readonly thinkingOfFailedStreams = new WeakMap<Error, UnbilledThinkingSpend>();
 
   private readonly logger = new Logger(ChatExecutionManager.name);
+
   private readonly modelExposure = new ModelExposureClient();
+
   private readonly authorizationMetrics = new ModelAuthorizationMetricsService();
+
   // Marks the async chain of an already-slotted generation call, so a nested re-entry into this
   // chokepoint (a plugin tool-loop round, a media tool-loop round, the vision helper's own call) never
   // takes a second concurrency slot for what is still one user-initiated generation. A genuinely
   // sibling call — each Compare lane's own `callProvider` — runs on its own async chain and still gets
   // its own slot (docs/11-runbooks/dos-resilience-controls.md §3).
   private readonly generationConcurrencyContext = new AsyncLocalStorage<boolean>();
+
   // Collaborators built here, not injected: they carry no wiring of their own and
   // share this chokepoint's connector lookup and billing steps.
   private readonly toolCatalogs = new NativeToolCatalogManager();
+
   private readonly providerReplies = new ProviderReplyManager(this.toolCatalogs);
+
   private readonly internalSettlement: InternalGenerateSettlementManager;
+
   private readonly internalGenerate: InternalGenerateManager;
+  private readonly candidateChain: CandidateChainManager;
+
+  private readonly recovery: ProviderRecoveryManager;
+
+  private readonly requestBodies: ProviderRequestBodyManager;
+
+  private readonly connectorConfig: ProviderConnectorConfigManager;
+
+  private readonly transport: ProviderTransportManager;
+
+  private readonly streamTransport: ProviderStreamTransportManager;
+
+  private readonly toolLoop: OllamaToolLoopManager;
+
+  private readonly imageDispatch: ImageGenerationDispatchManager;
+
+  private readonly fileDispatch: FileGenerationDispatchManager;
 
   constructor(
     private readonly contextAssembly: ContextAssemblyManager,
@@ -450,8 +232,8 @@ export class ChatExecutionManager implements OnModuleInit {
     private readonly chatStreamService: ChatStreamService,
     private readonly searchFirstManager: SearchFirstManager,
     private readonly accessControlService: AccessControlService,
-    private readonly geminiFilesApiManager: GeminiFilesApiManager,
-    private readonly localModelSelection?: LocalModelSelectionService,
+    geminiFilesApiManager: GeminiFilesApiManager,
+    localModelSelection?: LocalModelSelectionService,
     private readonly providerStreamExecutor?: ProviderStreamExecutor,
     private readonly streamCancellation?: StreamCancellationService,
     // Optional so the many specs that build this manager by hand keep their
@@ -467,16 +249,16 @@ export class ChatExecutionManager implements OnModuleInit {
     @Optional() private readonly videoDelivery?: VideoDeliveryManager,
     // Optional for the same reason. Without it there is no output-ceiling
     // pre-clamp; an output-limit refusal is still retried once (ADR-125).
-    @Optional() private readonly modelOutputLimits?: ModelOutputLimitClient,
+    @Optional() modelOutputLimits?: ModelOutputLimitClient,
     // Optional for the same reason. Without it the account-exhaustion breaker
     // is per replica, in memory (the pre-addendum behaviour).
-    @Optional() private readonly sharedProviderBreaker?: ProviderCircuitBreakerManager,
+    @Optional() sharedProviderBreaker?: ProviderCircuitBreakerManager,
     // Optional for the same reason. Without it a VIDEO_* provider falls through to
     // the chat path (ADR-137).
     @Optional() private readonly videoGeneration?: VideoGenerationManager,
     // Optional for the same reason. Without it a retired model is still
     // substituted, just never reported to connector-service (ADR-151).
-    @Optional() private readonly modelUnavailable?: ModelUnavailableClient,
+    @Optional() modelUnavailable?: ModelUnavailableClient,
     // Optional for the same reason. Without it no call is ever sent for prompt
     // caching (F093): every Anthropic call keeps the OpenAI-compatible path.
     @Optional() private readonly promptCachePolicy?: PromptCachePolicyService,
@@ -490,13 +272,29 @@ export class ChatExecutionManager implements OnModuleInit {
     // (the pre-fix behaviour); Nest always supplies it.
     @Optional() private readonly generationConcurrency?: GenerationConcurrencyService,
   ) {
+    const lanes = this.buildLanes({
+      geminiFilesApiManager,
+      localModelSelection,
+      modelOutputLimits,
+      sharedProviderBreaker,
+      modelUnavailable,
+    });
+    this.requestBodies = lanes.requestBodies;
+    this.connectorConfig = lanes.connectorConfig;
+    this.transport = lanes.transport;
+    this.streamTransport = lanes.streamTransport;
+    this.toolLoop = lanes.toolLoop;
+    this.imageDispatch = lanes.imageDispatch;
+    this.fileDispatch = lanes.fileDispatch;
+    this.recovery = lanes.recovery;
+    this.candidateChain = this.buildCandidateChainManager();
     this.internalSettlement = new InternalGenerateSettlementManager(
       accessControlService,
       this.chokepointLedger(),
     );
     this.internalGenerate = new InternalGenerateManager(
       accessControlService,
-      (provider) => this.resolveProviderConfig(provider),
+      (provider) => this.connectorConfig.resolveProviderConfig(provider),
       new InternalGenerateTransportManager(
         accessControlService,
         this.providerReplies,
@@ -504,6 +302,50 @@ export class ChatExecutionManager implements OnModuleInit {
       ),
       this.internalSettlement,
     );
+  }
+
+  /** The collaborators of a provider call, wired back to this chokepoint's own steps. */
+  private buildLanes(injected: ChatExecutionLaneInjections): ChatExecutionLanesManager {
+    return new ChatExecutionLanesManager({
+      ...injected,
+      logger: this.logger,
+      contextAssembly: this.contextAssembly,
+      toolCatalogs: this.toolCatalogs,
+      providerReplies: this.providerReplies,
+      samplingSupport: this.samplingSupport,
+      accessControlService: this.accessControlService,
+      chatStreamService: this.chatStreamService,
+      fileWriterCandidates: this.fileWriterCandidates,
+      thinkingOfFailedStreams: this.thinkingOfFailedStreams,
+      providerStreamExecutor: this.providerStreamExecutor,
+      streamCancellation: this.streamCancellation,
+      callProvider: (...args) => this.callProvider(...args),
+      resolveOllamaBaseUrl: (stored, fallback) =>
+        this.resolveOllamaConnectorBaseUrl(stored, fallback),
+      markProviderDispatch: (context, signal) => this.markProviderDispatch(context, signal),
+      buildImagePromptFromVision: (userText, context) =>
+        this.buildImagePromptFromVision(userText, context),
+      withSearchedVideos: (...args) => this.withSearchedVideos(...args),
+      withAttachmentDelivery: (...args) => this.withAttachmentDelivery(...args),
+      paygRequestedMaxOutputTokens: (...args) => this.paygRequestedMaxOutputTokens(...args),
+    });
+  }
+
+  /** The turn's candidate chain, wired back to this chokepoint's calls. */
+  private buildCandidateChainManager(): CandidateChainManager {
+    return new CandidateChainManager({
+      logger: this.logger,
+      chatStreamService: this.chatStreamService,
+      accessControlService: this.accessControlService,
+      qualityCheckManager: this.qualityCheckManager,
+      judgeRefereeManager: this.judgeRefereeManager,
+      searchFirstManager: this.searchFirstManager,
+      attachmentDelivery: this.attachmentDelivery,
+      callProvider: (...args) => this.callProvider(...args),
+      invokeProviderWithProgress: (...args) => this.invokeProviderWithProgress(...args),
+      runJudgeRefereePipeline: (...args) => this.runJudgeRefereePipeline(...args),
+      withSearchedVideos: (...args) => this.withSearchedVideos(...args),
+    });
   }
 
   private chokepointLedger(): ChokepointLedger {
@@ -516,10 +358,6 @@ export class ChatExecutionManager implements OnModuleInit {
       recordChokepointUsage: (userId, response, settledReservationIds) =>
         this.recordChokepointUsage(userId, response, settledReservationIds),
     };
-  }
-
-  private get providerBreaker(): ProviderCircuitBreakerManager {
-    return this.sharedProviderBreaker ?? this.localProviderBreaker;
   }
 
   /**
@@ -583,501 +421,33 @@ export class ChatExecutionManager implements OnModuleInit {
     this.judgeRefereeManager.setExecutionManager(this);
   }
 
+  /** Answers one routed message: the candidate chain, until a model replies. */
   async execute(
     payload: MessageRoutedData,
     context: AssembledContext,
     threadSettings?: ThreadSettings,
     crawlRetrieval?: CrawlRetrievalContext,
   ): Promise<LlmResponse> {
-    const prepared = await this.prepareExecution(payload, context, threadSettings, crawlRetrieval);
-    const { candidates } = prepared;
-    const chain = newCandidateChainState();
-
-    for (let i = 0; i < candidates.length; i++) {
-      const candidate = candidates.at(i);
-      if (!candidate || this.skipChainCandidate(candidate, i, payload, chain)) {
-        continue;
-      }
-      this.logger.debug(
-        `execute: trying candidate ${String(i + 1)}/${String(candidates.length)} - ${candidate.provider}/${candidate.model}`,
-      );
-      const attemptStartedAt = new Date().toISOString();
-      const attemptStartMs = Date.now();
-      const outcome = await this.runCandidate({
-        candidate,
-        candidateIndex: i,
-        candidates,
-        payload,
-        context,
-        executionContext: prepared.executionContext,
-        executionOptions: prepared.executionOptions,
-        threadSettings,
-        startTime: prepared.startTime,
-        userPrompt: prepared.userPrompt,
-        reRouteAttempt: chain.reRouteAttempt,
-        reRouteReasons: chain.reRouteReasons,
-      });
-      chain.attempts.push(
-        this.buildAttemptRecord(candidate, i, attemptStartedAt, attemptStartMs, outcome),
-      );
-      if (outcome.kind === 'success') {
-        return this.succeedChain(outcome.response, candidate, i, payload, prepared, chain);
-      }
-      await this.absorbChainFailure(outcome, candidate, i, payload, chain, context.userId);
-    }
-
-    // A chain that ended on a credit refusal shows that refusal (the upgrade
-    // notice), not a list of models to retry: none of them was the problem.
-    return isPickedModelTurn(payload) && chain.creditRefusal === null
-      ? this.failPickedModelExecution(
-          chain.lastError,
-          chain.attempts,
-          payload,
-          chain.failedProviders,
-        )
-      : this.failExecution(chain.creditRefusal ?? chain.lastError, chain.attempts);
+    return this.candidateChain.execute(payload, context, threadSettings, crawlRetrieval);
   }
 
-  // Everything `execute` settles before the first provider is dialled: the
-  // candidate chain, the options, the context the models will see, and the
-  // optional search-first enrichment.
-  private async prepareExecution(
-    payload: MessageRoutedData,
-    context: AssembledContext,
-    threadSettings: ThreadSettings | undefined,
-    crawlRetrieval: CrawlRetrievalContext | undefined,
-  ): Promise<PreparedExecution> {
-    this.logger.log(
-      `execute: starting for message ${payload.messageId} with provider=${payload.selectedProvider} model=${payload.selectedModel}`,
-    );
-    assertNotPrivacyRefused(payload.routingRefusalCode);
-    if (payload.selectedProvider === 'UNAVAILABLE') {
-      // The plan refused and nothing is down: do not tell the user to enable a connector.
-      if (payload.routingRefusalCode === BillingErrorCode.MODEL_NOT_ALLOWED_FOR_PLAN) {
-        throw new BusinessException(
-          PLAN_ROUTING_REFUSED_MESSAGE,
-          BillingErrorCode.MODEL_NOT_ALLOWED_FOR_PLAN,
-          HttpStatus.FORBIDDEN,
-        );
-      }
-      throw new BusinessException(
-        'No reachable AI text model is available. Enable a cloud connector or start a local model runtime, then retry.',
-        'NO_REACHABLE_EXECUTION_MODEL',
-      );
-    }
-    if (payload.routingMode === 'AUTO') {
-      this.chatStreamService.emitRouterStarted(payload.threadId, payload.routerModel);
-    }
-    const startTime = Date.now();
-    const candidates = resolveVideoAttachmentCandidates(
-      payload,
-      context,
-      this.buildCandidateChain(payload, payload.routingMode),
-      hasVideoAttachment(context)
-        ? await this.attachmentDelivery?.resolveVideoRouting(
-            payload.selectedProvider,
-            payload.selectedModel,
-          )
-        : undefined,
-    );
-    const userPrompt = this.extractUserPrompt(context);
-    const executionOptions = await this.applyQuotaCeiling(
-      context.userId,
-      userPrompt,
-      this.resolveExecutionOptions(
-        payload,
-        userPrompt,
-        threadSettings,
-        crawlRetrieval,
-        this.hasGroundingMaterial(context),
-      ),
-    );
-    const baseExecutionContext = this.buildExecutionContext(
-      context,
-      executionOptions.fastPathEnabled,
-    );
-    const { executionContext, searchOutcome } = await this.maybeRunSearchFirst(
-      payload,
-      baseExecutionContext,
-      userPrompt,
-    );
-    this.logger.debug(`execute: built candidate chain with ${String(candidates.length)} providers`);
-    this.logger.debug(
-      `execute: options fastPath=${String(executionOptions.fastPathEnabled)} maxOutputTokens=${String(executionOptions.maxOutputTokens)}`,
-    );
-    return { startTime, candidates, userPrompt, executionOptions, executionContext, searchOutcome };
+  /** The reply ceiling the remaining allowance pays for. Not private: specs reach it here. */
+  applyQuotaCeiling(
+    ...args: Parameters<ExecutionPreparationManager['applyQuotaCeiling']>
+  ): Promise<ExecutionOptions> {
+    return this.candidateChain.preparation.applyQuotaCeiling(...args);
   }
 
-  // True when this candidate must not be dialled. A candidate that goes ahead on
-  // a picked-model turn also uses up one substitute.
-  private skipChainCandidate(
-    candidate: { provider: string; model: string },
-    index: number,
-    payload: MessageRoutedData,
-    chain: CandidateChainState,
-  ): boolean {
-    const label = `${candidate.provider}/${candidate.model}`;
-    if (skipsAfterCreditStop(chain.creditStopped)) {
-      this.logger.debug(`execute: skipping ${label} (credit refused and the user chose to stop)`);
-      return true;
-    }
-    if (chain.creditRefusedProviders.has(candidate.provider.toUpperCase())) {
-      this.logger.debug(`execute: skipping ${label} (credit already refused for this provider)`);
-      return true;
-    }
-    if (skipsMeteredAfterRefusal(chain.creditGone, candidate)) {
-      this.logger.debug(
-        `execute: skipping ${label} (credit already refused, only included models can answer)`,
-      );
-      return true;
-    }
-    if (isPickedModelTurn(payload) && index > 0) {
-      const skip = pickedCandidateSkipReason(
-        candidate,
-        chain.failedProviders,
-        chain.substituteAttempts,
-      );
-      if (skip !== null) {
-        this.logger.debug(`execute: skipping substitute ${label} (${skip})`);
-        return true;
-      }
-      chain.substituteAttempts++;
-    }
-    return false;
+  /** The SEARCH_FIRST enrichment of a turn. Not private: specs reach it here. */
+  maybeRunSearchFirst(
+    ...args: Parameters<ExecutionPreparationManager['maybeRunSearchFirst']>
+  ): ReturnType<ExecutionPreparationManager['maybeRunSearchFirst']> {
+    return this.candidateChain.preparation.maybeRunSearchFirst(...args);
   }
 
-  // The first answer that comes back ends the chain, stamped with how it got there.
-  private succeedChain(
-    response: LlmResponse,
-    candidate: { provider: string; model: string },
-    index: number,
-    payload: MessageRoutedData,
-    prepared: PreparedExecution,
-    chain: CandidateChainState,
-  ): LlmResponse {
-    const creditAnswer = creditFallbackPart(chain.creditRefusalRecord, candidate);
-    return this.stampWorkflowMetadata(
-      {
-        ...response,
-        attempts: chain.attempts,
-        // The credit notice already says why this model answered; a second
-        // "X failed" notice would only repeat it.
-        ...(creditAnswer.creditFallback === undefined
-          ? pickedModelFallbackPart(payload, candidate, index, chain.attempts)
-          : creditAnswer),
-      },
-      payload,
-      prepared.searchOutcome,
-    );
-  }
-
-  // Records a candidate that did not answer, or throws when its failure ends the chain.
-  private async absorbChainFailure(
-    outcome: Exclude<CandidateOutcome, { kind: 'success' }>,
-    candidate: { provider: string; model: string },
-    index: number,
-    payload: MessageRoutedData,
-    chain: CandidateChainState,
-    userId: string | undefined,
-  ): Promise<void> {
-    if (outcome.kind === 'reRoute') {
-      chain.reRouteReasons = [...chain.reRouteReasons, ...outcome.reasons];
-      chain.reRouteAttempt++;
-      return;
-    }
-    if (this.isPaygRefusal(outcome.error)) {
-      chain.creditRefusal ??= outcome.error;
-      chain.creditRefusalRecord = noteCreditRefusal(
-        chain.creditRefusalRecord,
-        candidate,
-        outcome.error,
-      );
-      chain.creditGone ||= !refusalSparesCheaperModels(creditFallbackReason(outcome.error));
-      // A refusal costs nothing, so it must not use up the substitute allowance.
-      if (isPickedModelTurn(payload) && index > 0) {
-        chain.substituteAttempts--;
-      }
-      chain.creditRefusedProviders.add(candidate.provider.toUpperCase());
-      chain.lastError = outcome.error;
-      chain.creditStopped ||= await this.userChoseCreditStop(userId);
-      return;
-    }
-    if (this.endsCandidateChain(outcome.error, payload, index)) {
-      throw outcome.error;
-    }
-    if (isPickedModelTurn(payload) && isProviderWideFailure(outcome.error)) {
-      chain.failedProviders.add(candidate.provider.toUpperCase());
-    }
-    chain.lastError = outcome.error;
-  }
-
-  /**
-   * The user's choice when a credit model is used up (ADR-161). Read only once a refusal has
-   * happened, so a turn that never meets one pays no lookup. Any failure to read it keeps
-   * today's behaviour (FALLBACK): the setting can only ever narrow, never break, a turn.
-   */
-  private async userChoseCreditStop(userId: string | undefined): Promise<boolean> {
-    if (userId === undefined || userId.length === 0) {
-      return false;
-    }
-    try {
-      return creditFallbackStops(await this.accessControlService.creditFallbackModeFor(userId));
-    } catch (error: unknown) {
-      this.logger.warn(
-        `userChoseCreditStop: mode unreadable for user=${userId}, falling back — ${error instanceof Error ? error.message : String(error)}`,
-      );
-      return false;
-    }
-  }
-
-  /**
-   * Whether this failure ends the chain instead of moving to the next candidate.
-   *
-   * AUTO: a credit refusal does NOT end it (handled in the loop): the next
-   * candidate may be an included or local model that needs no credit. When the
-   * whole chain fails, the first refusal is the error shown, so the upgrade
-   * notice is not buried behind whichever candidate happened to be last.
-   *
-   * A PICKED model (MANUAL_MODEL): a provider failure moves on to a substitute,
-   * and so does a credit refusal (402, decided 2026-10-07): when the credit or
-   * free requests are used up the turn moves to an included (no-credit) model and
-   * the answer carries `creditFallback` so the user is told. Plan/exposure (403)
-   * and quota (429) refusals are still the user's answer and are shown as
-   * themselves. If no included model is on offer the credit refusal is what the
-   * user sees, as before.
-   */
-  private endsCandidateChain(error: unknown, payload: MessageRoutedData, index: number): boolean {
-    return isPickedModelTurn(payload) && index === 0 && !isSubstitutableFailure(error);
-  }
-
-  /**
-   * Every candidate of a picked-model turn failed: one translated error that
-   * names the pick and carries up to three usable models to retry with (none
-   * already tried). The English sentence stays the chain's safe sentence.
-   */
-  private failPickedModelExecution(
-    lastError: unknown,
-    attempts: AttemptRecord[],
-    payload: MessageRoutedData,
-    failedProviders: ReadonlySet<string>,
-  ): never {
-    const base = this.buildChainFailureError(lastError, attempts);
-    const suggestions = suggestedModelsAfterFailure(payload, attempts, failedProviders);
-    // Nothing was tried after the pick and nothing is on offer: the pick's own
-    // (already translated) error stands, exactly as before this feature.
-    if (attempts.length <= 1 && suggestions.length === 0) {
-      return this.failExecution(lastError, attempts);
-    }
-    const baseMessage = base instanceof Error ? base.message : PROVIDER_REQUEST_FAILED_MESSAGE;
-    const error = new PickedModelFailedException(
-      describePickedModelFailure(payload, attempts, baseMessage),
-      payload.selectedProvider,
-      payload.selectedModel,
-      suggestions,
-    );
-    this.logger.warn(
-      `failPickedModelExecution: ${payload.selectedProvider}/${payload.selectedModel} and ${String(Math.max(0, attempts.length - 1))} substitute(s) failed; suggesting ${error.suggestedModels.map((entry) => `${entry.provider}/${entry.model}`).join(',') || 'none'}`,
-    );
-    return this.failExecution(error, attempts);
-  }
-
-  // Phase 5 — converts the existing CandidateOutcome union into the
-  // shared AttemptRecord shape so the FE drawer + (eventually) the
-  // RoutingDecision row can render a uniform per-attempt log.
-  private buildAttemptRecord(
-    candidate: { provider: string; model: string },
-    index: number,
-    startedAt: string,
-    startMs: number,
-    outcome: CandidateOutcome,
-  ): AttemptRecord {
-    const durationMs = Date.now() - startMs;
-    if (outcome.kind === 'success') {
-      return {
-        attemptIndex: index,
-        provider: candidate.provider,
-        model: candidate.model,
-        startedAt,
-        durationMs,
-        status: 'SUCCESS',
-        qualityScore: null,
-      };
-    }
-    return outcome.kind === 'reRoute'
-      ? {
-          attemptIndex: index,
-          provider: candidate.provider,
-          model: candidate.model,
-          startedAt,
-          durationMs,
-          status: 'RE_ROUTE',
-          qualityReasons: outcome.reasons,
-          qualityScore: null,
-        }
-      : {
-          attemptIndex: index,
-          provider: candidate.provider,
-          model: candidate.model,
-          startedAt,
-          durationMs,
-          status: 'FAILURE',
-          qualityScore: null,
-          errorMessage: (outcome.error as Error | undefined)?.message ?? null,
-        };
-  }
-
-  // Phase 6 — stamps workflow + search-first telemetry onto every
-  // successful response so the FE can show the workflow badge and the
-  // SEARCH_FIRST outcome banner without re-querying anything.
-  private stampWorkflowMetadata(
-    response: LlmResponse,
-    payload: MessageRoutedData,
-    searchOutcome: SearchFirstOutcome | null,
-  ): LlmResponse {
-    return {
-      ...response,
-      workflow: payload.selectedWorkflow ?? null,
-      workflowReason: payload.workflowReason ?? null,
-      ...(searchOutcome === null
-        ? {}
-        : {
-            searchFirst: {
-              applied: searchOutcome.applied,
-              resultCount: searchOutcome.results.length,
-              runId: searchOutcome.runId,
-              warning: searchOutcome.warning,
-            },
-          }),
-    };
-  }
-
-  private async runCandidate(args: RunCandidateArgs): Promise<CandidateOutcome> {
-    try {
-      return await this.runCandidateInner(args);
-    } catch (error: unknown) {
-      if (error instanceof BusinessException && error.code === 'STREAM_CANCELLED') {
-        throw error;
-      }
-      this.emitCandidateFailure(
-        error,
-        args.candidate,
-        args.candidateIndex,
-        args.candidates,
-        args.payload,
-      );
-      return { kind: 'failure', error };
-    }
-  }
-
-  private async runCandidateInner(args: RunCandidateArgs): Promise<CandidateOutcome> {
-    const response = await this.invokeProviderWithProgress(
-      args.candidate,
-      args.executionContext,
-      args.startTime,
-      args.candidateIndex,
-      args.threadSettings,
-      args.payload,
-      args.executionOptions,
-    );
-    const envelopeFailure = this.failOnProviderErrorEnvelope(response, args);
-    if (envelopeFailure !== null) {
-      return envelopeFailure;
-    }
-    if (response.finishReason === 'cancelled') {
-      return {
-        kind: 'success',
-        response: {
-          ...response,
-          ...this.buildExecutionMetadata(args.executionOptions, false),
-        },
-      };
-    }
-    const escalation = await this.maybeEscalateFastPath(
-      response,
-      args.candidate,
-      args.context,
-      args.payload,
-      args.executionOptions,
-      args.threadSettings,
-      args.startTime,
-      args.candidateIndex,
-    );
-    const finalProviderResponse = escalation.response;
-    const fastPathEscalated = escalation.escalated;
-    if (finalProviderResponse.finishReason === 'cancelled') {
-      // Stop: no quality re-route and no review, each of which would call another model.
-      return {
-        kind: 'success',
-        response: {
-          ...finalProviderResponse,
-          ...this.buildExecutionMetadata(args.executionOptions, fastPathEscalated),
-        },
-      };
-    }
-
-    if (this.isGenerationResponse(finalProviderResponse)) {
-      return {
-        kind: 'success',
-        response: {
-          ...finalProviderResponse,
-          ...this.buildExecutionMetadata(args.executionOptions, fastPathEscalated),
-        },
-      };
-    }
-
-    const qualityOutcome = this.evaluateQuality({
-      response,
-      finalProviderResponse,
-      candidate: args.candidate,
-      candidates: args.candidates,
-      candidateIndex: args.candidateIndex,
-      payload: args.payload,
-      context: args.context,
-      executionOptions: args.executionOptions,
-      threadSettings: args.threadSettings,
-      userPrompt: args.userPrompt,
-      reRouteAttempt: args.reRouteAttempt,
-      reRouteReasons: args.reRouteReasons,
-    });
-    return qualityOutcome.kind === 'reRoute'
-      ? qualityOutcome
-      : this.finalizeWithJudge(
-          qualityOutcome.response,
-          args.context,
-          args.payload,
-          args.threadSettings,
-          args.executionOptions,
-          fastPathEscalated,
-        );
-  }
-
-  // A provider can answer 200 with an error body. Gemini returned a
-  // RESOURCE_EXHAUSTED envelope that was stored and shown as the assistant's
-  // reply, and because nothing threw, the chain never advanced to a provider
-  // that was working. Treat it as this candidate failing so the next one runs.
-  private failOnProviderErrorEnvelope(
-    response: LlmResponse,
-    args: RunCandidateArgs,
-  ): CandidateOutcome | null {
-    const turn = classifyModelTurn(response);
-    // A reply with no text fails the candidate here too, whatever else came with it.
-    if (
-      turn.kind === ModelTurnKind.CANCELLED ||
-      this.isGenerationResponse(response) ||
-      (turn.hasText && turn.kind !== ModelTurnKind.PROVIDER_ERROR)
-    ) {
-      return null;
-    }
-    const reason = describeProviderErrorResponse(response.content);
-    const error = new BusinessException(reason, 'PROVIDER_ERROR_RESPONSE');
-    this.emitCandidateFailure(
-      error,
-      args.candidate,
-      args.candidateIndex,
-      args.candidates,
-      args.payload,
-    );
-    return { kind: 'failure', error };
+  /** The error a caller sees when every candidate failed. Not private: specs reach it here. */
+  buildChainFailureError(lastError: unknown, attempts: AttemptRecord[]): unknown {
+    return buildChainFailureError(lastError, attempts);
   }
 
   private async invokeProviderWithProgress(
@@ -1276,10 +646,10 @@ export class ChatExecutionManager implements OnModuleInit {
       executionOptions.crawlRetrieval,
       context.researchEvidence,
     );
-    const { baseUrl, apiKey, gatewayHeaders } = await this.resolveProviderConfig(
+    const { baseUrl, apiKey, gatewayHeaders } = await this.connectorConfig.resolveProviderConfig(
       candidate.provider,
     );
-    const initialBody = this.buildOllamaChatRequestBody(
+    const initialBody = this.requestBodies.ollama.buildOllamaChatRequestBody(
       candidate.model,
       context,
       threadSettings,
@@ -1290,7 +660,7 @@ export class ChatExecutionManager implements OnModuleInit {
       buildGetCrawledPageToolDefinition(crawlRetrieval),
     ];
     const holdLedger: ToolLoopHoldLedger = { settled: [], unsettled: 0 };
-    const response = await this.runOllamaCloudToolLoop({
+    const response = await this.toolLoop.runOllamaCloudToolLoop({
       holdLedger,
       provider: candidate.provider,
       model: candidate.model,
@@ -1388,37 +758,6 @@ export class ChatExecutionManager implements OnModuleInit {
     return true;
   }
 
-  /**
-   * Whether this call is sent as Gemini's native generateContent body. A turn
-   * carrying a native tool catalog never is (the native schema subset rejects
-   * the tool schemas), so body, URL, headers and parser all read this one
-   * answer.
-   */
-  private usesGeminiNativeBody(
-    provider: string,
-    context: AssembledContext,
-    executionOptions: ExecutionOptions | undefined,
-  ): boolean {
-    return (
-      !this.hasNativeToolCatalog(executionOptions) &&
-      this.shouldUseGeminiNativeRequest(provider, context)
-    );
-  }
-
-  private shouldUseGeminiNativeRequest(provider: string, context: AssembledContext): boolean {
-    return (
-      provider === GEMINI_PROVIDER &&
-      (AppConfig.get().ENABLE_GEMINI_FILES_API ||
-        hasVideoAttachment(context) ||
-        // A NATIVE_AUDIO decision is only true if the audio really rides the
-        // payload, and only the native request carries it (rule 42 item 22).
-        hasNativeAudioDelivery(context))
-    );
-  }
-
-  // Dispatches a streamable candidate to the right transport: native SSE for
-  // cloud + llama.cpp, native NDJSON for the Ollama connector, and a simulated
-  // chunked replay for local Ollama (ollama-service has no streaming endpoint).
   // Public entry used by the parallel/compare flow to stream ONE model on its
   // own lane. Falls back to the buffered call for non-streamable providers.
   async streamModelForLane(
@@ -1457,6 +796,20 @@ export class ChatExecutionManager implements OnModuleInit {
           TokenLedgerContext.COMPARE,
           paygCall,
         );
+  }
+
+  /** The URL, body and protocol of a cloud stream. Not private: specs reach it here. */
+  resolveStreamCloudRequest(
+    ...args: Parameters<ProviderStreamTransportManager['resolveStreamCloudRequest']>
+  ): Promise<StreamCloudRequest> {
+    return this.streamTransport.resolveStreamCloudRequest(...args);
+  }
+
+  /** One real provider stream under the web Stop. Not private: specs reach it here. */
+  runExecutor(
+    ...args: Parameters<ProviderStreamTransportManager['runExecutor']>
+  ): Promise<LlmResponse> {
+    return this.streamTransport.runExecutor(...args);
   }
 
   /**
@@ -1534,7 +887,7 @@ export class ChatExecutionManager implements OnModuleInit {
         tokenContext,
         call,
       );
-    return this.withProviderRecovery(
+    return this.recovery.withProviderRecovery(
       candidate.provider,
       candidate.model,
       executionOptions,
@@ -1559,7 +912,7 @@ export class ChatExecutionManager implements OnModuleInit {
     const limitedOptions = await this.applyPromptCaching(
       candidate.provider,
       candidate.model,
-      await this.applyProviderLimits(
+      await this.recovery.applyProviderLimits(
         candidate.provider,
         candidate.model,
         context,
@@ -1626,7 +979,7 @@ export class ChatExecutionManager implements OnModuleInit {
     });
     let dispatched: LlmResponse;
     try {
-      dispatched = await this.dispatchStreamCandidate(
+      dispatched = await this.streamTransport.dispatchStreamCandidate(
         candidate,
         context,
         startTime,
@@ -1668,1252 +1021,6 @@ export class ChatExecutionManager implements OnModuleInit {
     return tagged;
   }
 
-  private async dispatchStreamCandidate(
-    candidate: { provider: string; model: string },
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    streamContext: StreamContext,
-  ): Promise<LlmResponse> {
-    if (this.shouldUseGeminiNativeRequest(candidate.provider, context)) {
-      return this.simulateGeminiNativeStream(
-        candidate.provider,
-        candidate.model,
-        context,
-        startTime,
-        usedFallback,
-        threadSettings,
-        executionOptions,
-        streamContext,
-      );
-    }
-    if (candidate.provider === OLLAMA_PROVIDER) {
-      return this.simulateOllamaStream(
-        candidate.model,
-        context,
-        startTime,
-        usedFallback,
-        threadSettings,
-        executionOptions,
-        streamContext,
-      );
-    }
-    return candidate.provider === LLAMACPP_PROVIDER ||
-      candidate.provider === LLAMACPP_CONNECTOR_PROVIDER
-      ? this.streamLlamacpp(
-          candidate.provider,
-          candidate.model,
-          context,
-          startTime,
-          usedFallback,
-          threadSettings,
-          executionOptions,
-          streamContext,
-        )
-      : this.streamCloud(
-          candidate.provider,
-          candidate.model,
-          context,
-          startTime,
-          usedFallback,
-          threadSettings,
-          executionOptions,
-          streamContext,
-        );
-  }
-
-  private async streamCloud(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    streamContext: StreamContext,
-  ): Promise<LlmResponse> {
-    const isOllamaConnector = provider === OLLAMA_CONNECTOR_PROVIDER;
-    if (isOllamaConnector) {
-      // Ollama Cloud agentic models loop on tool_calls; the native
-      // streaming protocol cannot be re-driven mid-stream after the
-      // client executes a tool, so we run the buffered tool loop and
-      // replay the final answer as simulated chunks to keep the UI
-      // animated end-to-end.
-      return this.simulateOllamaCloudStream(
-        provider,
-        model,
-        context,
-        startTime,
-        usedFallback,
-        threadSettings,
-        executionOptions,
-        streamContext,
-      );
-    }
-    const { baseUrl, apiKey, gatewayHeaders } = await this.resolveProviderConfig(provider);
-    const effectiveModel = model;
-    const { url, body, protocol, headers, allowedHosts, translateEvent } =
-      await this.resolveStreamCloudRequest({
-        provider,
-        model,
-        context,
-        threadSettings,
-        executionOptions,
-        baseUrl,
-        apiKey,
-        isOllamaConnector,
-      });
-    return this.runExecutor(
-      {
-        threadId: streamContext.threadId,
-        messageId: streamContext.messageId,
-        laneId: streamContext.laneId,
-        parallelGroupId: streamContext.parallelGroupId,
-        provider,
-        model: effectiveModel,
-        url,
-        allowedHosts,
-        headers: withConnectorGatewayHeaders(headers, gatewayHeaders),
-        body,
-        protocol,
-        ...(translateEvent === undefined ? {} : { translateEvent }),
-        startMs: startTime,
-        promptTokensEstimate: this.estimatePromptTokens(context),
-        maxOutputTokens: executionOptions?.maxOutputTokens,
-        timeoutMs: AppConfig.get().OLLAMA_GENERATE_TIMEOUT_MS,
-      },
-      usedFallback,
-      executionOptions,
-      streamContext.abortSignal,
-    );
-  }
-
-  private async resolveStreamCloudRequest(args: {
-    provider: string;
-    model: string;
-    context: AssembledContext;
-    threadSettings: ThreadSettings | undefined;
-    executionOptions: ExecutionOptions | undefined;
-    baseUrl: string;
-    apiKey: string;
-    isOllamaConnector: boolean;
-  }): Promise<{
-    url: string;
-    body: unknown;
-    protocol: AiStreamProtocol;
-    headers: Record<string, string>;
-    allowedHosts: ReadonlySet<string>;
-    translateEvent?: StreamEventTranslator;
-  }> {
-    const config = AppConfig.get();
-    const { provider, model, context, threadSettings, executionOptions, baseUrl, apiKey } = args;
-    // Every branch below builds its URL from the admin-configured connector
-    // baseUrl, which is on no static allowlist. Declared once, from the BASE
-    // url — declaring the finished url would check nothing.
-    const allowedHosts = declaredHost(baseUrl);
-    if (args.isOllamaConnector) {
-      // Native Ollama emits `message.tool_calls` complete in a single NDJSON
-      // frame rather than fragmented, and the reader accumulates it the same
-      // way it does OpenAI deltas.
-      return {
-        url: `${baseUrl}/chat`,
-        allowedHosts,
-        body: {
-          ...this.buildOllamaChatRequestBody(model, context, threadSettings, executionOptions),
-          stream: true,
-        },
-        protocol: AiStreamProtocol.OLLAMA_NDJSON,
-        headers: { Authorization: `Bearer ${apiKey}` },
-      };
-    }
-    if (this.usesAnthropicNativeTransport(provider, executionOptions)) {
-      // F093: Anthropic's own Messages stream, with prompt-cache breakpoints.
-      return {
-        url: buildAnthropicMessagesUrl(baseUrl),
-        allowedHosts,
-        body: this.buildAnthropicMessagesRequestBody(
-          model,
-          context,
-          threadSettings,
-          executionOptions,
-          true,
-          true,
-        ),
-        protocol: AiStreamProtocol.ANTHROPIC_SSE,
-        headers: buildAnthropicNativeHeaders(apiKey),
-      };
-    }
-    return provider === ANTHROPIC_PROVIDER && config.ENABLE_ANTHROPIC_NATIVE_PDF
-      ? {
-          url: `${baseUrl}/chat/completions`,
-          allowedHosts,
-          body: this.buildAnthropicNativeStreamingBody(
-            model,
-            context,
-            threadSettings,
-            executionOptions,
-          ),
-          protocol: AiStreamProtocol.OPENAI_SSE,
-          headers: { Authorization: `Bearer ${apiKey}` },
-        }
-      : {
-          ...openAiStreamTarget(
-            provider,
-            model,
-            baseUrl,
-            this.buildStreamingChatBody(provider, model, context, threadSettings, executionOptions),
-          ),
-          allowedHosts,
-          protocol: AiStreamProtocol.OPENAI_SSE,
-          headers: { Authorization: `Bearer ${apiKey}` },
-        };
-  }
-
-  private async streamLlamacpp(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    streamContext: StreamContext,
-  ): Promise<LlmResponse> {
-    const config = AppConfig.get();
-    return this.runExecutor(
-      {
-        threadId: streamContext.threadId,
-        messageId: streamContext.messageId,
-        laneId: streamContext.laneId,
-        parallelGroupId: streamContext.parallelGroupId,
-        provider,
-        model,
-        url: `${config.LLAMACPP_SERVICE_URL}/api/v1/v1/chat/completions`,
-        // ADR-144: llama.cpp inference needs a user JWT or the service token.
-        headers: { Authorization: buildInterServiceAuthHeader() },
-        body: this.buildStreamingChatBody(
-          provider,
-          model,
-          context,
-          threadSettings,
-          executionOptions,
-        ),
-        protocol: AiStreamProtocol.OPENAI_SSE,
-        startMs: startTime,
-        promptTokensEstimate: this.estimatePromptTokens(context),
-        maxOutputTokens: executionOptions?.maxOutputTokens,
-        timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
-      },
-      usedFallback,
-      executionOptions,
-      streamContext.abortSignal,
-    );
-  }
-
-  // Local Ollama has no streaming HTTP endpoint, so we reuse the existing
-  // buffered call and replay the result as simulated chunks for a live UI.
-  private simulateOllamaStream(
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    streamContext: StreamContext,
-  ): Promise<LlmResponse> {
-    return this.replayOllamaAnswer(
-      {
-        provider: OLLAMA_PROVIDER,
-        model,
-        context,
-        startTime,
-        usedFallback,
-        maxOutputTokens: executionOptions?.maxOutputTokens,
-        streamContext,
-      },
-      (callContext, signal) =>
-        this.callOllama(
-          model,
-          callContext,
-          startTime,
-          usedFallback,
-          threadSettings,
-          executionOptions,
-          signal,
-        ),
-    );
-  }
-
-  // Ollama Cloud streaming path. Native /api/chat streaming cannot be
-  // re-driven mid-stream after the client executes a tool_call, so for
-  // agentic models (deepseek-v4-pro / kimi-k2 / GLM-5.1) we MUST run
-  // the buffered tool loop and replay the final answer as simulated
-  // chunks. Non-agentic Ollama Cloud models simply do one buffered
-  // call with no tool_calls and the same replay path applies.
-  private simulateOllamaCloudStream(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    streamContext: StreamContext,
-  ): Promise<LlmResponse> {
-    return this.replayOllamaAnswer(
-      {
-        provider,
-        model,
-        context,
-        startTime,
-        usedFallback,
-        maxOutputTokens: executionOptions?.maxOutputTokens,
-        streamContext,
-      },
-      (callContext, signal) =>
-        this.callCloudProvider(
-          provider,
-          model,
-          callContext,
-          startTime,
-          usedFallback,
-          threadSettings,
-          executionOptions,
-          streamContext,
-          signal,
-        ),
-    );
-  }
-
-  /**
-   * Fetches a whole Ollama answer under the web Stop, then replays it as chunks.
-   *
-   * Stop aborts the request in flight. A request the model already had ends as the cancelled answer billed on the
-   * prompt (never released: start-then-Stop would be free model time); one never sent bills nothing. A Stop during
-   * the replay keeps the text shown so far and bills the usage the model reported for the whole answer. A caller's
-   * own deadline (a timed-out Compare lane) is not a Stop and keeps throwing, so its hold goes back as TIMEOUT.
-   */
-  private async replayOllamaAnswer(
-    target: SimulatedOllamaTarget,
-    fetchAnswer: (context: AssembledContext, signal: AbortSignal) => Promise<LlmResponse>,
-  ): Promise<LlmResponse> {
-    const cancellation = this.streamCancellation;
-    if (cancellation === undefined) {
-      throw new BusinessException('Streaming dependencies unavailable', 'STREAM_NOT_AVAILABLE');
-    }
-    const { context, streamContext } = target;
-    const stop = openStreamStop(
-      cancellation,
-      streamContext.laneId ?? streamContext.threadId,
-      streamContext.threadId,
-    );
-    const signal = withCallerAbort(stop.signal, streamContext.abortSignal);
-    let reachedProvider = false;
-    try {
-      const buffered = await fetchAnswer(
-        {
-          ...context,
-          onProviderDispatch: () => {
-            reachedProvider = true;
-          },
-        },
-        signal,
-      );
-      const replay = await this.providerStreamExecutor?.runSimulated({
-        threadId: streamContext.threadId,
-        messageId: streamContext.messageId,
-        laneId: streamContext.laneId,
-        parallelGroupId: streamContext.parallelGroupId,
-        provider: target.provider,
-        model: buffered.model,
-        fullContent: buffered.content,
-        // Already split out of the content by parseOllamaChatResponse (GLM's
-        // bare </think>, or message.thinking). Replayed first so the live
-        // reasoning panel shows it; `buffered.reasoning` is what gets stored.
-        ...(buffered.reasoning === undefined ? {} : { reasoningContent: buffered.reasoning }),
-        inputTokens: buffered.inputTokens,
-        outputTokens: buffered.outputTokens,
-        startMs: target.startTime,
-        promptTokensEstimate: this.estimatePromptTokens(context),
-        maxOutputTokens: target.maxOutputTokens,
-        abortSignal: signal,
-      });
-      return stop.stopped() && replay?.cancelled === true
-        ? stoppedReplayResponse(buffered, replay)
-        : buffered;
-    } catch (error: unknown) {
-      if (!stop.stopped() || isAbortedSignal(streamContext.abortSignal)) {
-        throw error;
-      }
-      return this.cancelledCall(target, reachedProvider);
-    } finally {
-      stop.close();
-    }
-  }
-
-  /** The answer of an Ollama call Stop ended: nothing delivered, the prompt billed only when the model had it. */
-  private cancelledCall(call: CancelledCallSource, reachedProvider: boolean): LlmResponse {
-    return {
-      content: '',
-      provider: call.provider,
-      model: call.model,
-      inputTokens: reachedProvider ? this.estimatePromptTokens(call.context) : 0,
-      outputTokens: 0,
-      latencyMs: Date.now() - call.startTime,
-      finishReason: 'cancelled',
-      usedFallback: call.usedFallback,
-    };
-  }
-
-  private async simulateGeminiNativeStream(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    streamContext: StreamContext,
-  ): Promise<LlmResponse> {
-    const executor = this.providerStreamExecutor;
-    const cancellation = this.streamCancellation;
-    if (cancellation === undefined) {
-      throw new BusinessException('Streaming dependencies unavailable', 'STREAM_NOT_AVAILABLE');
-    }
-    const stop = openStreamStop(
-      cancellation,
-      streamContext.laneId ?? streamContext.threadId,
-      streamContext.threadId,
-    );
-    // Stop aborts the key's signal; a timed-out Compare lane aborts the caller's signal.
-    const signal = withCallerAbort(stop.signal, streamContext.abortSignal);
-    try {
-      const buffered = await this.callCloudProvider(
-        provider,
-        model,
-        context,
-        startTime,
-        usedFallback,
-        threadSettings,
-        executionOptions,
-        streamContext,
-        signal,
-      );
-      if (executor === undefined) {
-        return buffered;
-      }
-      const replay = await executor.runSimulated({
-        threadId: streamContext.threadId,
-        messageId: streamContext.messageId,
-        laneId: streamContext.laneId,
-        parallelGroupId: streamContext.parallelGroupId,
-        provider,
-        model: buffered.model,
-        fullContent: buffered.content,
-        inputTokens: buffered.inputTokens,
-        outputTokens: buffered.outputTokens,
-        startMs: startTime,
-        promptTokensEstimate: this.estimatePromptTokens(context),
-        maxOutputTokens: executionOptions?.maxOutputTokens,
-        abortSignal: signal,
-      });
-      return replay.cancelled
-        ? {
-            ...buffered,
-            content: replay.content,
-            outputTokens: replay.outputTokens ?? estimateTokensFromText(replay.content),
-            finishReason: 'cancelled',
-          }
-        : buffered;
-    } catch (error: unknown) {
-      if (signal.aborted) {
-        throw new BusinessException('Generation cancelled', 'STREAM_CANCELLED');
-      }
-      throw error;
-    } finally {
-      stop.close();
-    }
-  }
-
-  private async runExecutor(
-    base: Omit<StreamExecutionInput, 'abortSignal'>,
-    usedFallback: boolean,
-    executionOptions?: ExecutionOptions,
-    callerSignal?: AbortSignal,
-  ): Promise<LlmResponse> {
-    const executor = this.providerStreamExecutor;
-    const cancellation = this.streamCancellation;
-    if (executor === undefined || cancellation === undefined) {
-      throw new BusinessException('Streaming dependencies unavailable', 'STREAM_NOT_AVAILABLE');
-    }
-    // Lane runs (parallel/compare) register under their laneId so each model
-    // can be cancelled independently; single-chat runs key off threadId. A lane
-    // also follows the run's thread key, the only key the web Stop can name.
-    const stop = openStreamStop(cancellation, base.laneId ?? base.threadId, base.threadId);
-    // A caller that gives up on its own clock (a timed-out Compare lane) aborts
-    // `callerSignal`; either one stops the provider request, so a lane nobody
-    // waits for stops generating.
-    const signal = withCallerAbort(stop.signal, callerSignal);
-    try {
-      const result = await executor.run({ ...base, abortSignal: signal });
-      // The stream's protocol determines the tool dialect: an OpenAI-SSE run
-      // fragments `arguments` as a JSON string, an Ollama-NDJSON run delivers
-      // it as an object. The reader emits whichever its protocol produced.
-      const dialect = this.toolDialectForProtocol(base.protocol);
-      const toolCalls = this.toolCatalogs.extractNativeToolCalls(
-        result.toolCalls,
-        base.provider,
-        dialect,
-        executionOptions,
-      );
-      // With no catalog offered, a tool the model asked for anyway is kept so a promised search can be run.
-      const requestedTools =
-        this.toolCatalogs.resolveNativeToolCatalog(base.provider, dialect, executionOptions) ===
-        undefined
-          ? requestedToolsOf(result.toolCalls)
-          : [];
-      return this.buildExecutorResponse(
-        base,
-        result,
-        { toolCalls, requestedTools },
-        usedFallback,
-        executionOptions,
-      );
-    } catch (error: unknown) {
-      // Stop aborts the transport, which surfaces as an ordinary provider error
-      // ("connect failed - This operation was aborted"). Left as-is the chain
-      // reads it as this candidate failing and falls through to the next
-      // provider, which keeps streaming after the user pressed Stop. Answer
-      // with the same cancelled response a mid-stream stop produces, so the
-      // chain ends, no tokens are billed beyond what was produced (none here),
-      // and the turn is stored as cancelled rather than failed.
-      if (signal.aborted) {
-        return {
-          content: '',
-          provider: base.provider,
-          model: base.model,
-          inputTokens: 0,
-          outputTokens: 0,
-          latencyMs: Date.now() - base.startMs,
-          finishReason: 'cancelled',
-          usedFallback,
-        };
-      }
-      throw error;
-    } finally {
-      stop.close();
-    }
-  }
-
-  // Bug-hunt 2026-05-31, Fix 2 — when the model stopped because it hit the
-  // ctx/length cap, leave a loud trail in the logs so an operator can correlate
-  // a mid-sentence reply with ctx exhaustion (the FE banner is driven by
-  // metadata.truncatedAtContextLimit). A `pause_turn` is the provider pausing a
-  // server-tool turn: the reply is not a finished answer and nothing resumes it yet.
-  private logUnfinishedStream(
-    finishReason: string,
-    base: Omit<StreamExecutionInput, 'abortSignal'>,
-    outputLength: number,
-  ): void {
-    if (finishReason === 'length') {
-      this.logger.warn(
-        `runExecutor: finish_reason=length — likely ctx_size exhausted; provider=${base.provider} model=${base.model} promptTokens=${String(base.promptTokensEstimate)} outputLen=${String(outputLength)}`,
-      );
-    } else if (finishReason === ANTHROPIC_PAUSED_FINISH_REASON) {
-      this.logger.warn(
-        `runExecutor: finish_reason=pause_turn — the provider paused the turn, the reply may be incomplete; provider=${base.provider} model=${base.model} outputLen=${String(outputLength)}`,
-      );
-    }
-  }
-
-  private buildExecutorResponse(
-    base: Omit<StreamExecutionInput, 'abortSignal'>,
-    result: StreamExecutionResult,
-    {
-      toolCalls,
-      requestedTools,
-    }: { toolCalls: readonly NormalizedToolCall[]; requestedTools: readonly RequestedTool[] },
-    usedFallback: boolean,
-    executionOptions: ExecutionOptions | undefined,
-  ): LlmResponse {
-    // A tool-call turn streams NO content — the model is requesting a tool,
-    // not answering. This is the streaming twin of the buffered
-    // CLOUD_PROVIDER_EMPTY_RESPONSE trap: without the tool-call check, every
-    // successful streamed tool call would terminate the run as an empty
-    // response. A web tool asked for with no catalog is the same: the turn
-    // continues with that search (ADR-227), it is not a failed model.
-    if (isUnansweredTurn(classifyModelTurn({ ...result, toolCalls, requestedTools }))) {
-      const empty = new BusinessException(
-        `Provider ${base.provider} returned no content`,
-        'STREAM_EMPTY_RESPONSE',
-      );
-      this.thinkingOfFailedStreams.set(empty, {
-        provider: base.provider,
-        model: base.model,
-        inputTokens: result.inputTokens,
-        unreportedOutputTokens: result.unreportedOutputTokens,
-      });
-      throw empty;
-    }
-    const finishReason = result.cancelled ? 'cancelled' : (result.finishReason ?? 'stop');
-    this.logUnfinishedStream(finishReason, base, result.content.length);
-    return {
-      content: result.content,
-      provider: base.provider,
-      model: base.model,
-      // A Stop ends the stream before the provider's usage frame, so a
-      // cancelled run is billed on the prompt estimate and the characters that
-      // were actually streamed (capped by the hold at settlement), never on 0.
-      inputTokens: result.cancelled
-        ? (result.inputTokens ?? base.promptTokensEstimate)
-        : result.inputTokens,
-      outputTokens: result.outputTokens ?? estimateTokensFromText(result.content),
-      // Absent stays absent. `settlePaygHold` defaults each to 0, which is
-      // the right reading of "the provider told us nothing"; writing 0 here
-      // would instead claim we measured a zero.
-      ...(result.cachedPromptTokens === undefined
-        ? {}
-        : { cachedPromptTokens: result.cachedPromptTokens }),
-      ...(result.cacheCreationPromptTokens === undefined
-        ? {}
-        : { cacheCreationPromptTokens: result.cacheCreationPromptTokens }),
-      ...(result.reasoningTokens === undefined ? {} : { reasoningTokens: result.reasoningTokens }),
-      ...(result.unreportedOutputTokens === undefined
-        ? {}
-        : { unreportedOutputTokens: result.unreportedOutputTokens }),
-      ...audioUsageOf(result),
-      latencyMs: Date.now() - base.startMs,
-      finishReason,
-      usedFallback,
-      // Carried so it can be persisted. Empty for a model that emits none,
-      // and omitted entirely rather than stored as an empty string.
-      ...(result.reasoning.trim().length > 0 ? { reasoning: result.reasoning } : {}),
-      ...(toolCalls.length > 0
-        ? {
-            toolCalls,
-            finishedForTools: finishReason === OPENAI_TOOL_CALLS_FINISH_REASON,
-          }
-        : {}),
-      ...(requestedTools.length > 0 ? { requestedTools } : {}),
-      ...this.buildSpeedReport(base, result, executionOptions),
-    };
-  }
-
-  private buildStreamingChatBody(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-  ): OpenAiChatRequest {
-    const body = this.buildChatRequestBody(
-      provider,
-      model,
-      context,
-      threadSettings,
-      executionOptions,
-    );
-    // Bug-hunt 2026-05-31, Fix 3 — when neither the caller nor the thread
-    // pinned a max_tokens, compute a safe default from the resident
-    // ctx size minus the prompt estimate minus a safety margin. This
-    // bounds runaway generation AND lets `finish_reason: 'length'`
-    // signal "we hit OUR cap" rather than "we hit the runtime's
-    // ctx ceiling" (which is silent and mid-sentence).
-    //
-    // Bug-hunt 2026-05-31, Fix 4 — the ctx baseline is now provider-aware
-    // (local-ollama → 4_096, all others → 32_768) so CPU local-ollama
-    // models don't time out trying to produce ~31_500 tokens.
-    // `??=` on max_tokens alone put the rejected field back on models whose cap
-    // had just been written to max_completion_tokens — so the check is "is any
-    // cap set", not "is max_tokens set".
-    if (body.max_tokens === undefined && body.max_completion_tokens === undefined) {
-      this.setOutputCap(
-        body,
-        model,
-        computeDefaultMaxTokensForProvider(provider, this.estimatePromptTokens(context)),
-        'buildStreamingChatBody',
-      );
-    }
-    if (body.tools !== undefined) {
-      this.logger.debug(
-        `buildStreamingChatBody: streaming with ${String(body.tools.length)} native tool(s) — ProviderStreamReader merges tool_call deltas by index`,
-      );
-    }
-    return {
-      ...body,
-      stream: true,
-      stream_options: { include_usage: true },
-    };
-  }
-
-  private estimatePromptTokens(context: AssembledContext): number {
-    // Native audio and video are prompt tokens the text estimate cannot see;
-    // the hold is sized to cover them, and the charge is still the provider's
-    // measured usage.
-    return (
-      estimateTokensFromText(this.contextAssembly.buildPromptString(context)) +
-      nativeMediaTokenEstimate(context)
-    );
-  }
-
-  private async maybeEscalateFastPath(
-    response: LlmResponse,
-    candidate: { provider: string; model: string },
-    context: AssembledContext,
-    payload: MessageRoutedData,
-    executionOptions: ExecutionOptions,
-    threadSettings: ThreadSettings | undefined,
-    startTime: number,
-    candidateIndex: number,
-  ): Promise<{ response: LlmResponse; escalated: boolean }> {
-    if (
-      !executionOptions.fastPathEnabled ||
-      this.isGenerationResponse(response) ||
-      !(
-        this.shouldEscalateFastPathResponse(response.content) ||
-        // A reasoning model spends the 512-token fast-path cap thinking and
-        // stops mid-sentence ("finish_reason=length" after 65 characters,
-        // production 2026-09-19). A cut-off answer is the weakest answer.
-        classifyModelTurn(response).cutOff
-      )
-    ) {
-      return { response, escalated: false };
-    }
-    this.logger.debug(
-      `execute: escalating fast path to full path for message ${payload.messageId}`,
-    );
-    const escalatedExecutionOptions: ExecutionOptions = {
-      fastPathEnabled: false,
-      maxOutputTokens: this.resolveMaxOutputTokens(
-        payload.routingMode,
-        threadSettings,
-        false,
-        payload.selectedModel,
-      ),
-      applyShortResponseConstraint: false,
-    };
-    const escalated = await this.callProvider(
-      candidate.provider,
-      candidate.model,
-      context,
-      startTime,
-      candidateIndex > 0,
-      threadSettings,
-      payload.routingMode,
-      escalatedExecutionOptions,
-    );
-    // Stopped while escalating: the answer the user already has stays, marked as stopped.
-    return escalated.finishReason === 'cancelled'
-      ? { response: { ...response, finishReason: 'cancelled' }, escalated: false }
-      : { response: escalated, escalated: true };
-  }
-
-  private evaluateQuality(args: {
-    response: LlmResponse;
-    finalProviderResponse: LlmResponse;
-    candidate: { provider: string; model: string };
-    candidates: Array<{ provider: string; model: string }>;
-    candidateIndex: number;
-    payload: MessageRoutedData;
-    context: AssembledContext;
-    executionOptions: ExecutionOptions;
-    threadSettings: ThreadSettings | undefined;
-    userPrompt: string;
-    reRouteAttempt: number;
-    reRouteReasons: string[];
-  }): { kind: 'reRoute'; reasons: string[] } | { kind: 'pass'; response: LlmResponse } {
-    if (args.executionOptions.fastPathEnabled) {
-      return { kind: 'pass', response: args.finalProviderResponse };
-    }
-    const recentAssistantContents = args.context.threadMessages
-      .filter((message) => message.role === 'ASSISTANT')
-      .slice(-3)
-      .map((message) => message.content);
-    const qualityResult = this.qualityCheckManager.checkResponseQuality(
-      args.response.content,
-      args.userPrompt,
-      args.threadSettings,
-      recentAssistantContents,
-    );
-    const reRouteDecision = this.qualityCheckManager.shouldReRoute(
-      qualityResult,
-      args.reRouteAttempt,
-      args.threadSettings,
-    );
-
-    // A picked model is never swapped for a weak-but-successful answer: its
-    // substitutes stand in for provider FAILURES only.
-    if (
-      reRouteDecision.shouldReRoute &&
-      !isPickedModelTurn(args.payload) &&
-      args.candidateIndex < args.candidates.length - 1
-    ) {
-      const nextCandidate = args.candidates.at(args.candidateIndex + 1);
-      this.logger.warn(
-        `Weak response detected from ${args.candidate.provider}/${args.candidate.model} (score: ${String(qualityResult.score.toFixed(2))}). Reasons: ${qualityResult.reasons.join(', ')}. Escalating to ${nextCandidate?.provider ?? 'next'}/${nextCandidate?.model ?? 'next'}.`,
-      );
-      this.chatStreamService.emitFallbackAttempt(args.payload.threadId, {
-        failedProvider: args.candidate.provider,
-        failedModel: args.candidate.model,
-        error: `Weak response (score: ${String(qualityResult.score.toFixed(2))}): ${qualityResult.reasons.join(', ')}`,
-        attempt: args.reRouteAttempt + 1,
-        totalCandidates: args.candidates.length,
-        nextProvider: nextCandidate?.provider,
-        nextModel: nextCandidate?.model,
-      });
-      return { kind: 'reRoute', reasons: qualityResult.reasons };
-    }
-
-    return args.reRouteAttempt > 0
-      ? {
-          kind: 'pass',
-          response: this.addReRouteMetadata(
-            args.response,
-            args.payload,
-            qualityResult.score,
-            args.reRouteAttempt,
-            args.reRouteReasons,
-          ),
-        }
-      : { kind: 'pass', response: args.finalProviderResponse };
-  }
-
-  private async finalizeWithJudge(
-    finalResponse: LlmResponse,
-    context: AssembledContext,
-    payload: MessageRoutedData,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions,
-    fastPathEscalated: boolean,
-  ): Promise<{ kind: 'success'; response: LlmResponse }> {
-    const judgeResult = await this.runJudgeRefereePipeline(
-      finalResponse,
-      context,
-      payload,
-      threadSettings,
-      executionOptions.fastPathEnabled,
-    );
-    if (judgeResult) {
-      const judgedResponse =
-        judgeResult.escalatedResponse ?? judgeResult.revisedResponse ?? finalResponse;
-      return {
-        kind: 'success',
-        response: {
-          ...judgedResponse,
-          // The judge grades or rewrites the TEXT; the media the answer made stays on the message.
-          ...mediaGenerationsField(finalResponse),
-          judgeRefereeMetadata: this.judgeRefereeManager.buildMetadata(judgeResult),
-          ...this.buildExecutionMetadata(executionOptions, fastPathEscalated),
-        },
-      };
-    }
-    return {
-      kind: 'success',
-      response: {
-        ...finalResponse,
-        ...this.buildExecutionMetadata(executionOptions, fastPathEscalated),
-      },
-    };
-  }
-
-  private buildExecutionMetadata(
-    executionOptions: ExecutionOptions,
-    fastPathEscalated: boolean,
-  ): ExecutionMetadata {
-    let executionPath: ExecutionMetadata['executionPath'] = 'standard';
-    if (fastPathEscalated) {
-      executionPath = 'fast_escalated';
-    } else if (executionOptions.fastPathEnabled) {
-      executionPath = 'fast';
-    }
-    return {
-      fastPathUsed: executionOptions.fastPathEnabled,
-      fastPathEscalated,
-      executionPath,
-      targetLatencyMs: executionOptions.fastPathEnabled
-        ? FAST_PATH_TARGET_LATENCY_MS
-        : STANDARD_TARGET_LATENCY_MS,
-    };
-  }
-
-  /**
-   * The error a caller should see when every candidate failed.
-   *
-   * A specific failure is worth keeping: a manual model selection has no
-   * fallback, and "request failed with status 401" tells the user exactly what
-   * to fix, where a generic chain message would not. What must NOT survive is
-   * the vendor's own response body — a credit-exhausted Gemini put raw JSON
-   * with a billing URL into the chat transcript as though the assistant had
-   * said it. So the original error is preserved unless its message is itself a
-   * provider payload, which is precisely the leak.
-   *
-   * A provider payload is not automatically discarded, though: common
-   * OpenAI-compatible envelopes (`{"error":{"message":"..."}}}`, the shape
-   * Groq and most other presets use) carry a plain English sentence that is
-   * already safe to show — `extractSafeProviderErrorMessage` pulls it out
-   * (refusing anything with a URL) and it replaces the generic chain text.
-   */
-  private buildChainFailureError(lastError: unknown, attempts: AttemptRecord[]): unknown {
-    if (lastError === undefined || lastError === null) {
-      return new BusinessException(
-        this.describeChainFailure(attempts, lastError),
-        'LLM_EXECUTION_FAILED',
-      );
-    }
-    const message = lastError instanceof Error ? lastError.message : String(lastError);
-    // A URL anywhere in the message is treated exactly like a provider
-    // payload: the chain's own sentence replaces it. Every provider hop now
-    // classifies its failure (`toProviderHttpFailure`), so this is the last
-    // line, for an error text nobody classified — a truncated body is not
-    // parseable JSON, and that is how the OpenRouter key URL got through.
-    return isProviderErrorResponse(message) || carriesUrl(message)
-      ? new BusinessException(
-          this.describeChainFailure(attempts, lastError, message),
-          'LLM_EXECUTION_FAILED',
-        )
-      : lastError;
-  }
-
-  /**
-   * A user-facing summary of an exhausted fallback chain.
-   *
-   * Names which providers were tried, because "all providers failed" with a
-   * one-provider chain and with a six-provider chain are very different
-   * situations and the difference is what the operator needs. Vendor text is
-   * excluded by default — it is unbounded and has carried billing URLs and
-   * account identifiers — except for the one safe sentence
-   * `extractSafeProviderErrorMessage` can pull out of a recognized envelope.
-   *
-   * A single manually-selected model has no fallback chain to describe, so
-   * "every available provider failed" reads oddly for it; that case gets its
-   * own wording, with the safe provider message appended when there is one.
-   */
-  private describeChainFailure(
-    attempts: AttemptRecord[],
-    lastError: unknown,
-    rawMessage?: string,
-  ): string {
-    const tried = attempts
-      .map((attempt) => `${attempt.provider}/${attempt.model}`)
-      .filter((label, index, all) => all.indexOf(label) === index);
-    const safeMessage = extractSafeProviderErrorMessage(rawMessage);
-    if (tried.length === 0) {
-      return lastError instanceof BusinessException
-        ? lastError.message
-        : 'No AI provider could be reached. Please try again shortly.';
-    }
-    if (tried.length === 1) {
-      return safeMessage === undefined
-        ? `${tried[0]} failed to respond. Please try again shortly.`
-        : `${tried[0]} failed to respond: ${safeMessage}`;
-    }
-    return `Every available AI provider failed to respond (tried ${tried.join(', ')}). Please try again shortly.`;
-  }
-
-  private emitCandidateFailure(
-    error: unknown,
-    candidate: { provider: string; model: string },
-    candidateIndex: number,
-    candidates: Array<{ provider: string; model: string }>,
-    payload: MessageRoutedData,
-  ): void {
-    const rawMsg = error instanceof Error ? error.message : 'Unknown error';
-    // The fallback-attempt event reaches the browser, and the log line a log
-    // store three services can read — neither may carry a provider URL.
-    const errorMsg = sanitizeUserFacingErrorMessage(rawMsg, PROVIDER_REQUEST_FAILED_MESSAGE);
-    this.logger.warn(
-      `Provider ${candidate.provider}/${candidate.model} failed (attempt ${String(candidateIndex + 1)}/${String(candidates.length)}): ${redactProviderText(rawMsg)}`,
-    );
-    const nextCandidate = candidates.at(candidateIndex + 1);
-    this.chatStreamService.emitFallbackAttempt(payload.threadId, {
-      failedProvider: candidate.provider,
-      failedModel: candidate.model,
-      error: errorMsg,
-      attempt: candidateIndex + 1,
-      totalCandidates: candidates.length,
-      nextProvider: nextCandidate?.provider,
-      nextModel: nextCandidate?.model,
-    });
-  }
-
-  private failExecution(lastError: unknown, attempts: AttemptRecord[]): never {
-    const finalError = this.buildChainFailureError(lastError, attempts);
-    // Phase 5 — surface the per-attempt log on the error so callers
-    // (chat-messages.service / SSE listeners) can render the developer
-    // drawer even on full chain exhaustion.
-    if (finalError instanceof BusinessException && attempts.length > 0) {
-      (finalError as BusinessException & { attempts?: AttemptRecord[] }).attempts = attempts;
-    }
-    throw finalError;
-  }
-
-  private buildCandidateChain(
-    payload: MessageRoutedData,
-    routingMode: string,
-  ): Array<{ provider: string; model: string }> {
-    const candidates: Array<{ provider: string; model: string }> = [
-      { provider: payload.selectedProvider, model: payload.selectedModel },
-    ];
-
-    // A picked model: the pick, then at most two substitutes routing-service
-    // ranked for it (same provider first, never a silent pricier one).
-    if (routingMode === 'MANUAL_MODEL') {
-      return pickedModelCandidateChain(payload).map(({ provider, model }) => ({ provider, model }));
-    }
-
-    // Use the full fallback chain from the routing service when available
-    if (payload.fallbackChain && payload.fallbackChain.length > 0) {
-      for (const entry of payload.fallbackChain) {
-        if (!candidates.some((c) => c.provider === entry.provider && c.model === entry.model)) {
-          candidates.push({ provider: entry.provider, model: entry.model });
-        }
-      }
-    } else if (payload.fallbackProvider && payload.fallbackModel) {
-      candidates.push({ provider: payload.fallbackProvider, model: payload.fallbackModel });
-    }
-
-    // Never add cloud providers for privacy-sensitive routing modes
-    if (LOCAL_ONLY_ROUTING_MODES.has(routingMode)) {
-      this.logger.debug(
-        `buildCandidateChain: skipping cloud providers — routingMode=${routingMode}`,
-      );
-      return candidates;
-    }
-
-    return candidates;
-  }
-
-  private extractUserPrompt(context: AssembledContext): string {
-    return latestUserTurnText(context.threadMessages) ?? '';
-  }
-
-  private isGenerationResponse(response: LlmResponse): boolean {
-    return (
-      response.imageGenerationId !== undefined ||
-      response.videoGenerationId !== undefined ||
-      response.fileGenerationId !== undefined
-    );
-  }
-
-  /**
-   * Clamps the reply to what the user's daily allowance can still pay for.
-   *
-   * The entry gate already refuses a request that cannot afford its own prompt.
-   * This is the other half: an ADMITTED request must not overrun either. Before
-   * this, a user one token from their limit could still receive a 1,600-token
-   * essay, and the whole cost landed on the counter afterwards — the overrun
-   * was the entire size of the last answer, with no bound on it.
-   *
-   * Takes the SMALLER of the existing ceiling and the quota ceiling, so a
-   * fast-path or thread-level cap is never widened by this.
-   */
-  private async applyQuotaCeiling(
-    userId: string | undefined,
-    userPrompt: string,
-    options: ExecutionOptions,
-  ): Promise<ExecutionOptions> {
-    if (userId === undefined) {
-      return options;
-    }
-    const quotaCeiling = await this.accessControlService.resolveOutputCeiling(
-      userId,
-      estimateTokensFromText(userPrompt),
-    );
-    if (quotaCeiling === null) {
-      return options;
-    }
-    // `quotaCeiling` is a monthly/daily ALLOWANCE headroom, not a valid
-    // per-reply output size — a user with a large plan and a nearly-untouched
-    // window can have millions of tokens remaining. Sent straight through as
-    // `max_tokens`/`num_predict`, that value exceeded every model's actual
-    // output capacity and every provider call failed outright (glm-5.3,
-    // kimi-k3: "max_tokens exceeds model's maximum output tokens", 2026-09-23).
-    // Bound it by the same HARD ceiling `resolveMaxOutputTokens` already
-    // applies to an explicit thread cap, so a big quota can never widen a
-    // single reply past what a provider will accept.
-    const boundedQuotaCeiling = Math.min(quotaCeiling, HARD_MAX_OUTPUT_TOKENS);
-    const existing = options.maxOutputTokens;
-    const ceiling =
-      existing === undefined ? boundedQuotaCeiling : Math.min(existing, boundedQuotaCeiling);
-    if (ceiling !== existing) {
-      this.logger.debug(
-        `applyQuotaCeiling: capping output to ${String(ceiling)} for the remaining daily allowance`,
-      );
-    }
-    return { ...options, maxOutputTokens: ceiling };
-  }
-
-  private resolveExecutionOptions(
-    payload: MessageRoutedData,
-    userPrompt: string,
-    threadSettings?: ThreadSettings,
-    crawlRetrieval?: CrawlRetrievalContext,
-    hasGroundingMaterial = false,
-  ): ExecutionOptions {
-    // A turn carrying crawled pages, search results or attached files is never
-    // a fast path: that path trims context to 1k tokens and caps the answer at
-    // 512, which threw away the evidence the user asked about.
-    const fastPathEnabled = !hasGroundingMaterial && this.shouldUseFastPath(payload, userPrompt);
-    return {
-      fastPathEnabled,
-      maxOutputTokens: this.resolveMaxOutputTokens(
-        payload.routingMode,
-        threadSettings,
-        fastPathEnabled,
-        payload.selectedModel,
-      ),
-      applyShortResponseConstraint: fastPathEnabled,
-      ...(crawlRetrieval === undefined ? {} : { crawlRetrieval }),
-      ...(payload.selectedProvider === FILE_GENERATION_PROVIDER
-        ? { fileWriters: fileWriterOptionsFor(payload) }
-        : {}),
-    };
-  }
-
-  private shouldUseFastPath(payload: MessageRoutedData, userPrompt: string): boolean {
-    if (payload.routingMode !== 'AUTO') {
-      return false;
-    }
-    if (payload.judgeEnabled === true) {
-      return false;
-    }
-    if (payload.selectedProvider === FILE_GENERATION_PROVIDER) {
-      return false;
-    }
-    if (
-      payload.selectedProvider.startsWith(IMAGE_PROVIDER_PREFIX) ||
-      payload.selectedProvider.startsWith(VIDEO_PROVIDER_PREFIX)
-    ) {
-      return false;
-    }
-
-    const normalizedPrompt = userPrompt.trim();
-    if (!normalizedPrompt) {
-      return false;
-    }
-    if (normalizedPrompt.length > FAST_PATH_MAX_PROMPT_CHARS) {
-      return false;
-    }
-
-    const newlineCount = (normalizedPrompt.match(/\n/g) ?? []).length;
-    if (newlineCount > FAST_PATH_MAX_NEWLINES) {
-      return false;
-    }
-
-    const wordCount = normalizedPrompt.split(/\s+/).filter(Boolean).length;
-    if (wordCount > FAST_PATH_MAX_PROMPT_WORDS) {
-      return false;
-    }
-
-    return FAST_PATH_COMPLEXITY_PATTERN.test(normalizedPrompt)
-      ? false
-      : FAST_PATH_OPERATIONAL_PREFIX_PATTERN.test(normalizedPrompt.toLowerCase()) ||
-          normalizedPrompt.length <= 80;
-  }
-
-  private resolveMaxOutputTokens(
-    routingMode: string,
-    threadSettings: ThreadSettings | undefined,
-    fastPathEnabled: boolean,
-    model: string,
-  ): number | undefined {
-    // Explicit user setting wins, capped at the HARD ceiling so a typo
-    // in the UI can't ask the provider for 10M tokens.
-    if (threadSettings?.maxTokens !== null && threadSettings?.maxTokens !== undefined) {
-      const bounded = Math.min(threadSettings.maxTokens, HARD_MAX_OUTPUT_TOKENS);
-      return Math.max(MIN_OUTPUT_TOKENS, bounded);
-    }
-    // AUTO + fast-path: keep small responses fast for trivial prompts.
-    // Default behavior: return `undefined` so we do NOT send a
-    // max_tokens / num_predict to the provider. The model picks its
-    // own stop token and produces a complete answer. Previously we
-    // were always capping to DEFAULT_MAX_OUTPUT_TOKENS / AUTO_MAX
-    // which truncated substantive answers mid-word (visible in
-    // parallel-compare where every model returned exactly 112 tokens).
-    return (routingMode === 'AUTO' || model === 'AUTO') && fastPathEnabled
-      ? FAST_PATH_MAX_OUTPUT_TOKENS
-      : undefined;
-  }
-
-  private hasGroundingMaterial(context: AssembledContext): boolean {
-    // An @mentioned plugin is grounding too: the AUTO fast path trims the context and caps the
-    // answer, which would drop the tool instructions and leave the model saying the tool is gone.
-    return (
-      context.researchEvidence.length > 0 ||
-      context.researchRequested ||
-      context.fileContents.length > 0 ||
-      hasPluginRefs(context)
-    );
-  }
-
-  private shouldEscalateFastPathResponse(content: string): boolean {
-    const trimmed = content.trim();
-    if (trimmed.length < FAST_PATH_MIN_RESPONSE_CHARS) {
-      return true;
-    }
-    const weakPattern = /(i('?| )don'?t know|not sure|unable to|cannot help|unknown)/i;
-    return weakPattern.test(trimmed);
-  }
-
-  private buildExecutionContext(
-    context: AssembledContext,
-    fastPathEnabled: boolean,
-  ): AssembledContext {
-    if (!fastPathEnabled) {
-      return context;
-    }
-
-    // The fast path trims workspace citations only, never conversation and never memory: it used to keep TWO
-    // memories, so a short "what is the secret I told you?" could not see the secret (owner report 2026-11-28).
-    //
-    // It used to also do `threadMessages.slice(-6)` and clamp the prompt to
-    // 1024 tokens. That inverted the need: a short prompt like "what did we
-    // decide about the database?" is exactly the prompt that depends on a long
-    // history, and it was the prompt most likely to qualify for the fast path
-    // (short, no newlines, no complexity keyword). Conversation is already
-    // bounded by the composer's token budget, so there is nothing left here
-    // for a message-count rule to protect. Output length is still capped —
-    // that is what actually buys the latency. ADR-086.
-    return {
-      ...context,
-      workspaceCitations: context.workspaceCitations.slice(0, FAST_PATH_CONTEXT_MAX_CITATIONS),
-    };
-  }
-
-  // Phase 6 — SEARCH_FIRST execution. Activated only when the routing
-  // decision explicitly selected SEARCH_FIRST. Search-service failures
-  // ALWAYS degrade gracefully: returns the original context plus an
-  // outcome record explaining why search did not apply.
-  private async maybeRunSearchFirst(
-    payload: MessageRoutedData,
-    executionContext: AssembledContext,
-    userPrompt: string,
-  ): Promise<{ executionContext: AssembledContext; searchOutcome: SearchFirstOutcome | null }> {
-    if (payload.selectedWorkflow !== WORKFLOW_KIND_SEARCH_FIRST) {
-      return { executionContext, searchOutcome: null };
-    }
-    this.logger.log(
-      `maybeRunSearchFirst: SEARCH_FIRST workflow active for message ${payload.messageId}`,
-    );
-    const { context: enriched, outcome } = await this.searchFirstManager.run(
-      userPrompt,
-      executionContext,
-    );
-    const watched = await this.withSearchedVideos(
-      enriched,
-      payload.threadId,
-      userPrompt,
-      outcome.results.map((result) => result.url),
-    );
-    return { executionContext: watched, searchOutcome: outcome };
-  }
-
-  private applyShortResponseConstraint(prompt: string): string {
-    return `${prompt}\n\n${FAST_PATH_RESPONSE_CONSTRAINT}`;
-  }
-
   private async runJudgeRefereePipeline(
     response: LlmResponse,
     context: AssembledContext,
@@ -2950,24 +1057,6 @@ export class ChatExecutionManager implements OnModuleInit {
     );
 
     return this.judgeRefereeManager.evaluate(response, context, config, payload, threadSettings);
-  }
-
-  private addReRouteMetadata(
-    response: LlmResponse,
-    originalPayload: MessageRoutedData,
-    originalScore: number,
-    reRouteAttempts: number,
-    reRouteReasons: string[],
-  ): LlmResponse {
-    return {
-      ...response,
-      reRouted: true,
-      originalProvider: originalPayload.selectedProvider,
-      originalModel: originalPayload.selectedModel,
-      originalScore,
-      reRouteAttempts,
-      reRouteReasons,
-    };
   }
 
   /**
@@ -3073,7 +1162,7 @@ export class ChatExecutionManager implements OnModuleInit {
         tokenContext,
         call,
       );
-    return this.withProviderRecovery(
+    return this.recovery.withProviderRecovery(
       provider,
       model,
       executionOptions,
@@ -3111,200 +1200,6 @@ export class ChatExecutionManager implements OnModuleInit {
     await this.accessControlService.releaseCredit(hold, reason);
   }
 
-  /**
-   * Runs one chokepoint attempt and, for the three recoverable refusals, exactly
-   * one more (ADR-124, ADR-125):
-   *  - credit ("can only afford N")      → retry at 90% of N;
-   *  - output limit ("≤ `16384`")        → retry at the stated ceiling, and
-   *                                         remember it for the model;
-   *  - transient upstream rate limit     → wait briefly, retry once.
-   *
-   * A provider whose ACCOUNT is out of credit trips the circuit breaker; while
-   * it is open the provider is refused here with no hold and no call, so AUTO
-   * moves on at once (half-open probe after the window).
-   *
-   * The retry is a distinct paid call: its own hold under its own request id
-   * (rule 37 §15); the failed attempt's hold was already released. No loop: the
-   * retry's own failure is thrown as-is.
-   */
-  private async withProviderRecovery(
-    provider: string,
-    model: string,
-    executionOptions: ExecutionOptions | undefined,
-    paygCall: PaygCallOptions | undefined,
-    attempt: (
-      options: ExecutionOptions | undefined,
-      call: PaygCallOptions | undefined,
-    ) => Promise<LlmResponse>,
-    deadline?: AbortSignal,
-  ): Promise<LlmResponse> {
-    if (!(await this.providerBreaker.allowsCall(provider))) {
-      this.logger.warn(
-        `withProviderRecovery: ${provider} skipped — its account is out of credit (breaker open)`,
-      );
-      throw new ProviderCreditExhaustedException(undefined, true);
-    }
-    try {
-      return await this.trackBreaker(provider, await attempt(executionOptions, paygCall));
-    } catch (error: unknown) {
-      // We gave up, the provider did not answer: it says nothing about its account, and there is no retry.
-      if (isAbortedSignal(deadline)) {
-        throw error;
-      }
-      await this.providerBreaker.recordOutcome(provider, isAccountExhaustion(error));
-      if (error instanceof ProviderModelUnavailableException) {
-        await this.modelUnavailable?.record(provider, model);
-      }
-      const plan = providerRetryPlan(error);
-      if (plan === undefined) {
-        throw error;
-      }
-      await this.prepareProviderRetry(provider, model, plan);
-      const retryOptions =
-        plan.ceiling === undefined
-          ? executionOptions
-          : withOutputCeiling(executionOptions, plan.ceiling);
-      try {
-        return await this.trackBreaker(
-          provider,
-          await attempt(retryOptions, retryPaygCall(paygCall)),
-        );
-      } catch (retryError: unknown) {
-        await this.providerBreaker.recordOutcome(provider, isAccountExhaustion(retryError));
-        throw retryError;
-      }
-    }
-  }
-
-  private async trackBreaker(provider: string, response: LlmResponse): Promise<LlmResponse> {
-    await this.providerBreaker.recordOutcome(provider, false);
-    return response;
-  }
-
-  /**
-   * Before the one retry: remembers a learned output ceiling or a rejected
-   * sampling parameter (so the resent body, and every later one, leaves it
-   * out), and waits out a rate limit.
-   */
-  private async prepareProviderRetry(
-    provider: string,
-    model: string,
-    plan: ProviderRetryPlan,
-  ): Promise<void> {
-    this.logger.warn(
-      `withProviderRecovery: ${provider}/${model} ${plan.reason} — retrying once${plan.ceiling === undefined ? '' : ` with an output cap of ${String(plan.ceiling)}`}`,
-    );
-    if (plan.learnedMaxOutputTokens !== undefined) {
-      await this.modelOutputLimits?.record(provider, model, plan.learnedMaxOutputTokens);
-    }
-    if (plan.dropSamplingParameter !== undefined) {
-      this.samplingSupport.record(model, plan.dropSamplingParameter);
-    }
-    if (plan.delayMs !== undefined) {
-      await delay(plan.delayMs);
-    }
-  }
-
-  /**
-   * Pre-flight clamps, in order: the model's known output ceiling (catalog or
-   * learned, ADR-125), then what the provider key can afford (ADR-124).
-   */
-  private async applyProviderLimits(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    executionOptions: ExecutionOptions | undefined,
-  ): Promise<ExecutionOptions | undefined> {
-    const clamped = await this.applyModelOutputLimit(provider, model, context, executionOptions);
-    const fitted = this.applyWindowFit(provider, model, context, clamped);
-    return this.applyProviderCreditCap(provider, model, context, fitted);
-  }
-
-  /** Never asks for more output than the model's shared window leaves after the prompt. */
-  private applyWindowFit(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    executionOptions: ExecutionOptions | undefined,
-  ): ExecutionOptions | undefined {
-    const requested = this.paygRequestedMaxOutputTokens(provider, context, executionOptions);
-    const fit = computeWindowFitMaxTokens(
-      knownContextWindow(provider, model),
-      this.estimatePromptTokens(context),
-      requested,
-    );
-    if (fit === undefined) {
-      return executionOptions;
-    }
-    this.logger.log(
-      `applyWindowFit: ${provider}/${model} output cap ${String(requested)} -> ${String(fit)} (context window)`,
-    );
-    return withOutputCeiling(executionOptions, fit);
-  }
-
-  /** Never sends a model more `max_tokens` than it is known to accept. */
-  private async applyModelOutputLimit(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    executionOptions: ExecutionOptions | undefined,
-  ): Promise<ExecutionOptions | undefined> {
-    const known = await this.modelOutputLimits?.find(provider, model);
-    if (known === undefined) {
-      return executionOptions;
-    }
-    const requested = this.paygRequestedMaxOutputTokens(provider, context, executionOptions);
-    if (known >= requested) {
-      return executionOptions;
-    }
-    this.logger.log(
-      `applyModelOutputLimit: ${provider}/${model} output cap ${String(requested)} -> ${String(known)} (model ceiling)`,
-    );
-    return withOutputCeiling(executionOptions, known);
-  }
-
-  /**
-   * Pre-flight: lowers the output cap to what the provider KEY can pay for
-   * (OpenRouter pre-authorizes `max_tokens × price` and refuses with a 402).
-   *
-   * Runs before the PAYG hold so the user's reservation is sized to the cap
-   * actually sent. The final ceiling is the smallest of every cap in the chain:
-   * thread / fast-path / quota (`applyQuotaCeiling`), the hosted default, the
-   * PAYG hold, and this. A key that cannot pay for a minimal answer is refused
-   * here with PROVIDER_CREDIT_EXHAUSTED — no hold, no provider call — and the
-   * fallback chain moves on (a 503, not the user's 402). An unknown balance or
-   * price sends no cap; the reactive retry covers what this cannot see.
-   */
-  private async applyProviderCreditCap(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    executionOptions: ExecutionOptions | undefined,
-  ): Promise<ExecutionOptions | undefined> {
-    const affordable = await this.providerCreditHeadroom.affordableOutputTokens(
-      provider,
-      model,
-      this.estimatePromptTokens(context),
-    );
-    if (affordable === undefined) {
-      return executionOptions;
-    }
-    if (affordable < PROVIDER_CREDIT_MIN_OUTPUT_TOKENS) {
-      this.logger.warn(
-        `applyProviderCreditCap: ${provider}/${model} key cannot pay for a minimal answer — refused before the call`,
-      );
-      throw new ProviderCreditExhaustedException(undefined);
-    }
-    const requested = this.paygRequestedMaxOutputTokens(provider, context, executionOptions);
-    if (affordable >= requested) {
-      return executionOptions;
-    }
-    this.logger.log(
-      `applyProviderCreditCap: ${provider}/${model} output cap ${String(requested)} -> ${String(affordable)} to fit the provider key's credit`,
-    );
-    return withOutputCeiling(executionOptions, affordable);
-  }
-
   /** One reserve → dispatch → settle pass of the buffered chokepoint. */
   private async callProviderOnce(
     call: ChokepointCall,
@@ -3316,7 +1211,7 @@ export class ChatExecutionManager implements OnModuleInit {
     const limitedOptions = await this.applyPromptCaching(
       provider,
       model,
-      await this.applyProviderLimits(provider, model, context, requestedOptions),
+      await this.recovery.applyProviderLimits(provider, model, context, requestedOptions),
       paygCall,
     );
     const ledgerContext = tokenContext ?? TokenLedgerContext.CHAT;
@@ -3352,7 +1247,7 @@ export class ChatExecutionManager implements OnModuleInit {
     try {
       // Stopped before this call (an earlier round of the same answer): no hold and no request.
       if (webStop?.stopped() === true) {
-        return { ...this.cancelledCall(call, false), tokenContext: ledgerContext };
+        return { ...cancelledCall(this.contextAssembly, call, false), tokenContext: ledgerContext };
       }
       ({ hold, response } = await this.holdAndDispatch(
         { call, executionOptions, ledgerContext, paygCall, lab, requestedMax },
@@ -3366,7 +1261,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // Feature 2 - tag the produced usage with the call context (CHAT default).
     // Image / file generation responses carry no token usage so we leave them
     // untagged to keep them out of the token ledger.
-    if (this.isGenerationResponse(response)) {
+    if (isGenerationResponse(response)) {
       return response;
     }
     const tagged: LlmResponse = {
@@ -3529,7 +1424,7 @@ export class ChatExecutionManager implements OnModuleInit {
       return { hold, response };
     } catch (error: unknown) {
       return webStop?.stopped() === true && !isAbortedSignal(context.callAbortSignal)
-        ? { hold, response: this.cancelledCall(call, reachedProvider) }
+        ? { hold, response: cancelledCall(this.contextAssembly, call, reachedProvider) }
         : this.abandonDispatch(pass, hold, reachedProvider, error);
     }
   }
@@ -3572,7 +1467,7 @@ export class ChatExecutionManager implements OnModuleInit {
       content: '',
       provider,
       model,
-      inputTokens: this.estimatePromptTokens(context),
+      inputTokens: estimatePromptTokens(this.contextAssembly, context),
       outputTokens: 0,
       latencyMs: Date.now() - startTime,
       finishReason: 'cancelled',
@@ -3627,7 +1522,7 @@ export class ChatExecutionManager implements OnModuleInit {
       if (agentCall) {
         return await this.accessControlService.admitAgentCall({
           userId,
-          promptTokens: this.estimatePromptTokens(context),
+          promptTokens: estimatePromptTokens(this.contextAssembly, context),
           requestedMaxOutputTokens: this.paygRequestedMaxOutputTokens(
             provider,
             context,
@@ -3646,7 +1541,7 @@ export class ChatExecutionManager implements OnModuleInit {
         helper:
           ledgerContext === TokenLedgerContext.FILE_GENERATION ||
           (paygCall?.surface !== undefined && LAB_HELPER_SURFACES.has(paygCall.surface)),
-        promptTokens: this.estimatePromptTokens(context),
+        promptTokens: estimatePromptTokens(this.contextAssembly, context),
         requestedMaxOutputTokens: this.paygRequestedMaxOutputTokens(
           provider,
           context,
@@ -3703,7 +1598,7 @@ export class ChatExecutionManager implements OnModuleInit {
     // audio or video bytes — so the plan must not record NATIVE_AUDIO /
     // NATIVE_VIDEO for it (rule 42 item 14: record == payload).
     const planned = await this.attachmentDelivery.applyToContext(context, provider, model, {
-      nativeMediaTransport: !this.hasNativeToolCatalog(executionOptions),
+      nativeMediaTransport: !hasNativeToolCatalog(executionOptions),
     });
     // A lane that cannot see gets the helper's description of each image
     // instead of only its OCR text (ADR-120 batch 5).
@@ -3846,7 +1741,7 @@ export class ChatExecutionManager implements OnModuleInit {
     const userId: string | undefined = args.context.userId;
     // The tool catalog is prompt too, and on the cached native body it is the
     // first thing written to the cache. The text estimate cannot see it.
-    const cachedToolTokens = this.cachedToolCatalogTokens(
+    const cachedToolTokens = this.requestBodies.anthropic.cachedToolCatalogTokens(
       args.provider,
       args.executionOptions,
       args.context,
@@ -3860,7 +1755,7 @@ export class ChatExecutionManager implements OnModuleInit {
           model: args.model,
           surface: args.paygCall?.surface ?? paygSurfaceForTokenContext(args.ledgerContext),
           workflow: args.paygCall?.workflow ?? paygWorkflowForTokenContext(args.ledgerContext),
-          promptTokens: this.estimatePromptTokens(args.context) + cachedToolTokens,
+          promptTokens: estimatePromptTokens(this.contextAssembly, args.context) + cachedToolTokens,
           cachedPromptTokens: 0,
           // Native audio is held at the model's audio rate when it has one.
           ...(nativeAudioTokenEstimate(args.context) > 0
@@ -3870,10 +1765,27 @@ export class ChatExecutionManager implements OnModuleInit {
           // prompt as a cache WRITE. Settlement is capped at the hold, so the
           // hold must already cover that premium or it is silently absorbed.
           ...(args.executionOptions?.anthropicPromptCache === true
-            ? { cacheWritePromptTokens: this.estimatePromptTokens(args.context) + cachedToolTokens }
+            ? {
+                cacheWritePromptTokens:
+                  estimatePromptTokens(this.contextAssembly, args.context) + cachedToolTokens,
+              }
             : {}),
           requestedMaxOutputTokens: args.requestedMax,
         });
+  }
+
+  /** The OpenAI-compatible body of a call. Not private: specs reach it here. */
+  buildChatRequestBody(
+    ...args: Parameters<ProviderRequestBodyManager['buildChatRequestBody']>
+  ): OpenAiChatRequest {
+    return this.requestBodies.buildChatRequestBody(...args);
+  }
+
+  /** The streamed twin of `buildChatRequestBody`. Not private: specs reach it here. */
+  buildStreamingChatBody(
+    ...args: Parameters<ProviderRequestBodyManager['buildStreamingChatBody']>
+  ): OpenAiChatRequest {
+    return this.requestBodies.buildStreamingChatBody(...args);
   }
 
   /**
@@ -3910,7 +1822,7 @@ export class ChatExecutionManager implements OnModuleInit {
         provider,
         model,
         toolsUnavailable:
-          this.hasNativeToolCatalog(executionOptions) &&
+          hasNativeToolCatalog(executionOptions) &&
           this.toolCatalogs.resolveNativeToolCatalog(
             provider,
             ProviderToolDialect.ANTHROPIC,
@@ -3923,7 +1835,7 @@ export class ChatExecutionManager implements OnModuleInit {
           paygCall?.hold !== undefined &&
           !(
             this.holdsCoveringCachePremium.has(paygCall.hold) &&
-            !this.hasNativeToolCatalog(executionOptions)
+            !hasNativeToolCatalog(executionOptions)
           ),
       });
       return armed
@@ -3977,7 +1889,10 @@ export class ChatExecutionManager implements OnModuleInit {
   ): number {
     return (
       executionOptions?.maxOutputTokens ??
-      computeDefaultMaxTokensForProvider(provider, this.estimatePromptTokens(context))
+      computeDefaultMaxTokensForProvider(
+        provider,
+        estimatePromptTokens(this.contextAssembly, context),
+      )
     );
   }
 
@@ -4224,9 +2139,9 @@ export class ChatExecutionManager implements OnModuleInit {
       return generation;
     }
     if (provider === OLLAMA_CONNECTOR_PROVIDER) {
-      return this.callCloudProvider(
+      return this.transport.callCloudProvider(
         provider,
-        this.normalizeCloudOllamaModel(model),
+        normalizeCloudOllamaModel(model),
         context,
         startTime,
         usedFallback,
@@ -4248,7 +2163,7 @@ export class ChatExecutionManager implements OnModuleInit {
       );
     }
     if (provider === LLAMACPP_PROVIDER || provider === LLAMACPP_CONNECTOR_PROVIDER) {
-      return this.callLlamacpp(
+      return this.transport.callLlamacpp(
         provider,
         model,
         context,
@@ -4259,7 +2174,7 @@ export class ChatExecutionManager implements OnModuleInit {
       );
     }
     this.logger.debug('callProvider: routing to cloud provider');
-    return this.callCloudProvider(
+    return this.transport.callCloudProvider(
       provider,
       model,
       context,
@@ -4287,7 +2202,7 @@ export class ChatExecutionManager implements OnModuleInit {
   ): Promise<LlmResponse> | undefined {
     if (provider === FILE_GENERATION_PROVIDER) {
       this.logger.debug('callProvider: routing to file generation service');
-      return this.callFileGenerationService(
+      return this.fileDispatch.callFileGenerationService(
         context,
         startTime,
         usedFallback,
@@ -4309,7 +2224,7 @@ export class ChatExecutionManager implements OnModuleInit {
     }
     if (provider.startsWith(IMAGE_PROVIDER_PREFIX)) {
       this.logger.debug('callProvider: routing to image service');
-      return this.callImageService(
+      return this.imageDispatch.callImageService(
         provider,
         model,
         context,
@@ -4346,1036 +2261,24 @@ export class ChatExecutionManager implements OnModuleInit {
     return this.internalSettlement.settleCallerGenerate(dto);
   }
 
-  private async callOllama(
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings?: ThreadSettings,
-    executionOptions?: ExecutionOptions,
-    // A timed-out Compare lane's signal (simulateOllamaStream); absent elsewhere.
-    abortSignal?: AbortSignal,
+  private callOllama(
+    ...args: Parameters<ProviderTransportManager['callOllama']>
   ): Promise<LlmResponse> {
-    const resolvedModel = await this.resolveModel(model);
-    this.logger.log(`callOllama: calling model=${resolvedModel}`);
-    const config = AppConfig.get();
-    // `/api/generate` is prompt-completion — no message array, no roles,
-    // nothing to attach tools to. When this call carries a Runtime V2 tool
-    // catalog it must go to the native `/chat` surface instead, which is the
-    // only local-Ollama path that can express a tool call at all.
-    if (this.hasNativeToolCatalog(executionOptions)) {
-      return this.callOllamaChat(
-        resolvedModel,
-        context,
-        startTime,
-        usedFallback,
-        threadSettings,
-        executionOptions,
-        abortSignal,
-      );
-    }
-    const requestBody = this.buildOllamaRequest(
-      resolvedModel,
-      context,
-      threadSettings,
-      executionOptions,
-      model,
-    );
-    this.markProviderDispatch(context, abortSignal);
-    const response = await httpRequest<OllamaGenerateResponse>({
-      url: `${config.OLLAMA_SERVICE_URL}/api/v1/ollama/generate`,
-      method: 'POST',
-      headers: { Authorization: buildInterServiceAuthHeader() },
-      body: requestBody,
-      timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
-      ...(abortSignal === undefined ? {} : { signal: abortSignal }),
-    });
-    if (!response.ok) {
-      this.logger.error(
-        `callOllama: Ollama returned error status=${String(response.status)} body=${redactProviderText(response.data)}`,
-      );
-      throw toProviderHttpFailure({
-        status: response.status,
-        body: response.data,
-        failureCode: 'OLLAMA_REQUEST_FAILED',
-        fallbackMessage: `Ollama service returned status ${String(response.status)}`,
-      });
-    }
-    return this.providerReplies.buildOllamaResponse(
-      response.data,
-      startTime,
-      usedFallback,
-      requestBody.prompt,
-    );
+    return this.transport.callOllama(...args);
   }
 
-  // Local-Ollama agent lane. Reuses the exact same translation, transcript
-  // rendering and reverse mapping as the Cloud-Ollama lane — the only
-  // difference is the hop through ollama-service rather than a direct call.
-  private async callOllamaChat(
-    resolvedModel: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    abortSignal?: AbortSignal,
-  ): Promise<LlmResponse> {
-    const config = AppConfig.get();
-    const body = this.buildOllamaChatRequestBody(
-      resolvedModel,
-      context,
-      threadSettings,
-      executionOptions,
-    );
-    this.logger.log(
-      `callOllamaChat: POST /ollama/chat model=${resolvedModel} tools=${String(body.tools?.length ?? 0)}`,
-    );
-    this.markProviderDispatch(context, abortSignal);
-    const response = await httpRequest<OllamaChatResponse>({
-      url: `${config.OLLAMA_SERVICE_URL}/api/v1/ollama/chat`,
-      method: 'POST',
-      headers: { Authorization: buildInterServiceAuthHeader() },
-      body: { ...body, model: resolvedModel, keepAlive: config.OLLAMA_KEEP_ALIVE },
-      timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
-      ...(abortSignal === undefined ? {} : { signal: abortSignal }),
-    });
-    if (!response.ok) {
-      this.logger.error(`callOllamaChat: failed status=${String(response.status)}`);
-      throw toProviderHttpFailure({
-        status: response.status,
-        body: response.data,
-        failureCode: 'OLLAMA_REQUEST_FAILED',
-        fallbackMessage: `Ollama service returned status ${String(response.status)}`,
-      });
-    }
-    return this.providerReplies.parseOllamaChatResponse(
-      response.data,
-      OLLAMA_PROVIDER,
-      resolvedModel,
-      startTime,
-      usedFallback,
-      this.buildPromptTextForEstimate(context),
-      executionOptions,
-    );
-  }
-
-  private buildOllamaRequest(
-    resolvedModel: string,
-    context: AssembledContext,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    originalModel: string,
-  ): OllamaGenerateRequest {
-    const config = AppConfig.get();
-    this.logger.debug('callOllama: building prompt string from context');
-    const prompt = this.contextAssembly.buildPromptString(context);
-    const constrainedPrompt =
-      executionOptions?.applyShortResponseConstraint === true
-        ? this.applyShortResponseConstraint(prompt)
-        : prompt;
-    this.logger.debug(`callOllama: prompt built — length=${String(prompt.length)} chars`);
-    // Only images this lane's model can see (ADR-120): a text-only local model
-    // gets the OCR note in the prompt, never the bytes.
-    const images = nativeImageContents(context);
-    this.logger.debug(`callOllama: found ${String(images.length)} images for multimodal input`);
-    const resolvedMaxOutputTokens =
-      executionOptions?.maxOutputTokens ??
-      this.resolveMaxOutputTokens('AUTO', threadSettings, false, originalModel);
-    // Bug-hunt 2026-05-31, Fix 3 — local Ollama manages ctx internally,
-    // but we still want to pass an explicit `num_predict` from our side
-    // so the runtime cannot silently truncate at its own ceiling. When
-    // neither the caller nor the thread pinned a cap, compute a safe
-    // default from `ctxSize - promptTokensEstimate - SAFETY_MARGIN`.
-    //
-    // Bug-hunt 2026-05-31, Fix 4 — this is the local-Ollama path; we
-    // explicitly use the OLLAMA_PROVIDER baseline (4_096) here so CPU
-    // 14B/27B models don't time out trying to produce ~31_500 tokens
-    // inside the 5-min HTTP timeout.
-    const maxOutputTokens =
-      resolvedMaxOutputTokens ??
-      computeDefaultMaxTokensForProvider(OLLAMA_PROVIDER, estimateTokensFromText(prompt));
-    return {
-      model: resolvedModel,
-      prompt: constrainedPrompt,
-      stream: false,
-      think: false,
-      keep_alive: config.OLLAMA_KEEP_ALIVE,
-      options: {
-        temperature: threadSettings?.temperature ?? 0.2,
-        num_predict: maxOutputTokens,
-      },
-      ...(images.length > 0 ? { images } : {}),
-    };
-  }
-
-  private async callLlamacpp(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings?: ThreadSettings,
-    executionOptions?: ExecutionOptions,
-  ): Promise<LlmResponse> {
-    this.logger.log(`callLlamacpp: provider=${provider} model=${model}`);
-    const config = AppConfig.get();
-    const requestBody = this.buildChatRequestBody(
-      provider,
-      model,
-      context,
-      threadSettings,
-      executionOptions,
-    );
-    const url = `${config.LLAMACPP_SERVICE_URL}/api/v1/v1/chat/completions`;
-    this.logger.debug(`callLlamacpp: POST ${url}`);
-    this.markProviderDispatch(context, context.callAbortSignal);
-    const response = await httpRequest<OpenAiChatResponse>({
-      url,
-      method: 'POST',
-      headers: { Authorization: buildInterServiceAuthHeader() },
-      body: requestBody,
-      timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
-      ...(context.callAbortSignal === undefined ? {} : { signal: context.callAbortSignal }),
-    });
-
-    if (!response.ok) {
-      this.logger.error(
-        `callLlamacpp: llama.cpp returned error status=${String(response.status)} body=${redactProviderText(response.data)}`,
-      );
-      throw toProviderHttpFailure({
-        status: response.status,
-        body: response.data,
-        failureCode: 'LLAMACPP_REQUEST_FAILED',
-        fallbackMessage: `llama.cpp service returned status ${String(response.status)}`,
-      });
-    }
-
-    const promptText = this.buildPromptTextForEstimate(context);
-    const result = this.providerReplies.parseCloudResponse(
-      response.data,
-      provider,
-      model,
-      startTime,
-      usedFallback,
-      promptText,
-      executionOptions,
-    );
-    this.logger.log(
-      `callLlamacpp: completed model=${model} latencyMs=${String(result.latencyMs)} inputTokens=${String(result.inputTokens ?? 0)} outputTokens=${String(result.outputTokens ?? 0)}`,
-    );
-    return result;
-  }
-
-  private async callCloudProvider(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings?: ThreadSettings,
-    executionOptions?: ExecutionOptions,
-    _streamContext?: StreamContext,
-    abortSignal?: AbortSignal,
-  ): Promise<LlmResponse> {
-    this.logger.log(`callCloudProvider: calling ${provider}/${model}`);
-    const config = AppConfig.get();
-    this.logger.debug(`callCloudProvider: resolving provider config for ${provider}`);
-    const { baseUrl, apiKey, gatewayHeaders } = await this.resolveProviderConfig(provider);
-    this.logger.debug(`callCloudProvider: config resolved — baseUrl=${baseUrl}`);
-
-    const isOllamaConnector = provider === OLLAMA_CONNECTOR_PROVIDER;
-    // The SAME predicate the body builder uses: a tool-carrying Gemini turn is
-    // the OpenAI-compatible body, so it must also go to the compatible URL,
-    // headers and parser (it used to hit :generateContent with a
-    // chat/completions body whenever a video was attached).
-    const isNativeGemini = this.usesGeminiNativeBody(provider, context, executionOptions);
-    const requestBody = await this.buildCloudProviderRequestBody({
-      provider,
-      model,
-      context,
-      apiKey,
-      threadSettings,
-      executionOptions,
-      isOllamaConnector,
-      abortSignal,
-    });
-    const isNativeAnthropic = this.usesAnthropicNativeTransport(provider, executionOptions);
-    // gpt-5.6+ tool turns: URL, body and reply are translated together, here.
-    // For OPENAI the builder always returns the Chat Completions body.
-    const usesResponses = needsOpenAiResponsesApi(
-      provider,
-      model,
-      requestBody as OpenAiChatRequest,
-    );
-    const chatUrl = isNativeAnthropic
-      ? buildAnthropicMessagesUrl(baseUrl)
-      : this.resolveCloudProviderUrl(baseUrl, model, isOllamaConnector, isNativeGemini);
-    const url = usesResponses ? `${baseUrl}${OPENAI_RESPONSES_PATH}` : chatUrl;
-    this.logger.debug(
-      `callCloudProvider: request body built — messageCount=${String(this.countCloudRequestMessages(requestBody))}`,
-    );
-    this.logger.debug(`callCloudProvider: sending POST to ${url}`);
-    this.markProviderDispatch(context, abortSignal);
-    const responseData = await this.postCloudProviderRequest(
-      provider,
-      url,
-      // Connector baseUrl — the native-Gemini branch of resolveCloudProviderUrl
-      // only trims a path suffix, so the host is the baseUrl's either way.
-      declaredHost(baseUrl),
-      apiKey,
-      isNativeGemini,
-      usesResponses ? toOpenAiResponsesRequest(requestBody as OpenAiChatRequest) : requestBody,
-      config.OLLAMA_GENERATE_TIMEOUT_MS,
-      abortSignal,
-      gatewayHeaders,
-      isNativeAnthropic,
-    );
-    this.logger.debug('callCloudProvider: parsing cloud response');
-    const promptText = this.buildPromptTextForEstimate(context);
-    const result = this.parseCloudProviderResponse(
-      usesResponses ? readOpenAiResponsesReply(responseData) : responseData,
-      isNativeGemini,
-      provider,
-      model,
-      startTime,
-      usedFallback,
-      promptText,
-      executionOptions,
-    );
-    this.logger.log(
-      `callCloudProvider: completed ${provider}/${model} latencyMs=${String(result.latencyMs)} inputTokens=${String(result.inputTokens ?? 0)} outputTokens=${String(result.outputTokens ?? 0)}`,
-    );
-    return result;
-  }
-
-  private resolveCloudProviderUrl(
-    baseUrl: string,
-    model: string,
-    isOllamaConnector: boolean,
-    isNativeGemini: boolean,
-  ): string {
-    if (isOllamaConnector) {
-      return `${baseUrl}/chat`;
-    }
-    if (isNativeGemini) {
-      const trimmedBaseUrl = baseUrl.endsWith('/') ? baseUrl.slice(0, -1) : baseUrl;
-      const nativeBaseUrl = trimmedBaseUrl.endsWith(GEMINI_OPENAI_COMPATIBILITY_SUFFIX)
-        ? trimmedBaseUrl.slice(0, -GEMINI_OPENAI_COMPATIBILITY_SUFFIX.length)
-        : trimmedBaseUrl;
-      return geminiGenerateContentUrl(nativeBaseUrl, model);
-    }
-    return `${baseUrl}/chat/completions`;
-  }
-
-  private countCloudRequestMessages(requestBody: CloudProviderRequestBody): number {
-    return 'messages' in requestBody ? requestBody.messages.length : requestBody.contents.length;
-  }
-
-  private async postCloudProviderRequest(
-    provider: string,
-    url: string,
-    allowedHosts: ReadonlySet<string>,
-    apiKey: string,
-    isNativeGemini: boolean,
-    requestBody: CloudProviderRequestBody | OpenAiResponsesRequest,
-    timeoutMs: number,
-    abortSignal?: AbortSignal,
-    gatewayHeaders?: Record<string, string>,
-    isNativeAnthropic = false,
-  ): Promise<
-    | OpenAiChatResponse
-    | OllamaChatResponse
-    | GeminiGenerateContentResponse
-    | AnthropicMessagesResponse
-  > {
-    const providerHeaders = this.cloudAuthHeaders(apiKey, isNativeGemini, isNativeAnthropic);
-    const response = await httpRequest<
-      | OpenAiChatResponse
-      | OllamaChatResponse
-      | GeminiGenerateContentResponse
-      | AnthropicMessagesResponse
-    >({
-      url,
-      allowedHosts,
-      method: 'POST',
-      headers: withConnectorGatewayHeaders(providerHeaders, gatewayHeaders),
-      body: requestBody,
-      timeoutMs,
-      signal: abortSignal,
-    });
-    if (!response.ok) {
-      this.logger.error(
-        `callCloudProvider: ${provider} returned error status=${String(response.status)} body=${redactProviderText(response.data)}`,
-      );
-      throw toProviderHttpFailure({
-        status: response.status,
-        body: response.data,
-        failureCode: providerFailureCode(response.status),
-        fallbackMessage: `Cloud provider ${provider} returned status ${String(response.status)}`,
-      });
-    }
-    return response.data;
-  }
-
-  // Auth headers per wire shape: Anthropic's own Messages API takes x-api-key,
-  // native Gemini x-goog-api-key, everything else a Bearer token.
-  private cloudAuthHeaders(
-    apiKey: string,
-    isNativeGemini: boolean,
-    isNativeAnthropic: boolean,
-  ): Record<string, string> {
-    if (isNativeAnthropic) {
-      return buildAnthropicNativeHeaders(apiKey);
-    }
-    return isNativeGemini ? { 'x-goog-api-key': apiKey } : { Authorization: `Bearer ${apiKey}` };
-  }
-
-  private parseCloudProviderResponse(
-    data:
-      | OpenAiChatResponse
-      | OllamaChatResponse
-      | GeminiGenerateContentResponse
-      | AnthropicMessagesResponse,
-    isNativeGemini: boolean,
-    provider: string,
-    model: string,
-    startTime: number,
-    usedFallback: boolean,
-    promptText: string,
-    executionOptions?: ExecutionOptions,
+  /** A buffered cloud reply as an `LlmResponse`. Not private: specs reach it here. */
+  parseCloudProviderResponse(
+    ...args: Parameters<ProviderTransportManager['parseCloudProviderResponse']>
   ): LlmResponse {
-    if (this.usesAnthropicNativeTransport(provider, executionOptions)) {
-      return this.providerReplies.parseAnthropicMessagesResponse(
-        data as AnthropicMessagesResponse,
-        provider,
-        model,
-        startTime,
-        usedFallback,
-        promptText,
-        executionOptions,
-      );
-    }
-    if (isNativeGemini) {
-      return this.providerReplies.parseGeminiResponse(
-        data as GeminiGenerateContentResponse,
-        provider,
-        model,
-        startTime,
-        usedFallback,
-        promptText,
-      );
-    }
-    return provider === OLLAMA_CONNECTOR_PROVIDER
-      ? this.providerReplies.parseOllamaChatResponse(
-          data as OllamaChatResponse,
-          provider,
-          model,
-          startTime,
-          usedFallback,
-          promptText,
-          executionOptions,
-        )
-      : this.providerReplies.parseCloudResponse(
-          data as OpenAiChatResponse,
-          provider,
-          model,
-          startTime,
-          usedFallback,
-          promptText,
-          executionOptions,
-        );
+    return this.transport.parseCloudProviderResponse(...args);
   }
 
-  // Ollama Cloud agentic tool loop.
-  //
-  // Posts /api/chat with tools enabled, and while the model emits
-  // `tool_calls`, executes each call via /api/web_search or /api/web_fetch,
-  // appends the result as a `tool` message, and re-POSTs. Returns the
-  // final LlmResponse with `toolTranscript` set so the FE can render an
-  // expandable trace under the assistant message.
-  //
-  // Caps: OLLAMA_TOOL_LOOP_MAX_ITERATIONS turns,
-  // OLLAMA_TOOL_LOOP_TOTAL_TIMEOUT_MS wall clock (both env-overridable
-  // via AppConfig — see `app.config.ts`). When either cap is hit, the
-  // loop emits a TOOL_LOOP_CAP_REACHED lifecycle event and issues ONE
-  // final POST without the `tools` field, forcing the model to produce a
-  // text-only synthesis from the evidence already gathered. The
-  // transcript carries `capReached=true` AND `gracefullyWrapped=true` on
-  // that path. If the wrap-up POST itself fails, the partial accumulated
-  // content is returned with `gracefullyWrapped=false` so the FE can
-  // render a clear error hint instead of a misleading complete answer.
-  // METERING: every turn takes its OWN PAYG hold (`<run>:turn:<n>`) and settles
-  // it against that turn's own usage. So a caller must NOT reach this loop
-  // through `callProvider`/`streamCandidate` - the chokepoint's hold would
-  // cover the same completions a second time. Today nothing does; the loop is
-  // entered directly.
-  async runOllamaCloudToolLoop(args: {
-    provider: string;
-    model: string;
-    initialBody: OllamaChatRequest;
-    baseUrl: string;
-    apiKey: string;
-    gatewayHeaders?: Record<string, string>;
-    startTime: number;
-    usedFallback: boolean;
-    context: AssembledContext;
-    streamThreadId?: string;
-    crawlRetrieval?: CrawlRetrievalContext;
-    holdLedger?: ToolLoopHoldLedger;
-  }): Promise<LlmResponse> {
-    const { provider, model, initialBody, baseUrl, apiKey, startTime, streamThreadId } = args;
-    const { holdLedger = { settled: [], unsettled: 0 } } = args;
-    const config = AppConfig.get();
-    const url = `${baseUrl}/chat`;
-    // Declared once from the connector BASE url and threaded through every
-    // turn of the loop, so no hop recomputes it from its own finished url.
-    const allowedHosts = declaredHost(baseUrl);
-    const maxIterations = config.OLLAMA_TOOL_LOOP_MAX_ITERATIONS;
-    const totalTimeoutMs = config.OLLAMA_TOOL_LOOP_TOTAL_TIMEOUT_MS;
-    const promptText = this.buildPromptTextForEstimate(args.context);
-    const usageRunId = `${streamThreadId ?? 'buffered'}:${String(startTime)}`;
-    // What every turn and the wrap-up POST share, hold ledger included.
-    const turnBase = {
-      url,
-      allowedHosts,
-      apiKey,
-      gatewayHeaders: args.gatewayHeaders,
-      provider,
-      model,
-      initialBody,
-      streamThreadId,
-      maxIterations,
-      totalTimeoutMs,
-      userId: args.context.userId,
-      usageRunId,
-      promptText,
-      holdLedger,
-    };
-    const stopSignal = args.context.userStopSignal;
-    const loopResult = await this.driveToolLoopTurns({
-      ...turnBase,
-      stopSignal,
-      baseUrl,
-      startTime,
-      generateTimeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
-      crawlRetrieval: args.crawlRetrieval,
-      context: args.context,
-    });
-    // At either cap with pending tool_calls, one final POST with NO `tools` makes
-    // the model answer from the evidence already gathered.
-    let { lastData } = loopResult;
-    let gracefullyWrapped = false;
-    if (loopResult.capReached && !isAbortedSignal(stopSignal)) {
-      const wrapUp = await this.runToolLoopWrapUp({
-        ...turnBase,
-        stopSignal,
-        messages: loopResult.messages,
-        timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
-        // One past the last turn, so the wrap-up gets its own hold.
-        iteration: loopResult.iteration + 1,
-      });
-      if (wrapUp !== null) {
-        lastData = wrapUp;
-        gracefullyWrapped = true;
-      }
-    }
-    const result = this.finalizeToolLoopResult({
-      provider,
-      model,
-      usedFallback: args.usedFallback,
-      context: args.context,
-      startTime,
-      iteration: loopResult.iteration,
-      capReached: loopResult.capReached,
-      gracefullyWrapped,
-      turns: loopResult.turns,
-      lastData,
-    });
-    const answer = withAnswerSegments(result, loopResult.segments);
-    return isAbortedSignal(stopSignal) ? stoppedToolLoopResult(answer, lastData) : answer;
-  }
-
-  // Drives the agentic turn loop until either the model stops emitting
-  // tool_calls, the iteration cap, or the wall-clock budget is hit.
-  // Mutates a local `messages` list with assistant + tool messages so the
-  // wrap-up POST sees the full history. Returns the accumulated transcript
-  // turns, the final response, and whether either cap fired.
-  private async driveToolLoopTurns(args: {
-    url: string;
-    allowedHosts: ReadonlySet<string>;
-    apiKey: string;
-    gatewayHeaders?: Record<string, string>;
-    baseUrl: string;
-    provider: string;
-    model: string;
-    initialBody: OllamaChatRequest;
-    startTime: number;
-    streamThreadId: string | undefined;
-    maxIterations: number;
-    totalTimeoutMs: number;
-    generateTimeoutMs: number;
-    userId: string;
-    usageRunId: string;
-    promptText: string;
-    crawlRetrieval?: CrawlRetrievalContext;
-    context: AssembledContext; // proves what `web_fetch` may read and vets every web call
-    holdLedger: ToolLoopHoldLedger;
-    stopSignal?: AbortSignal | undefined;
-  }): Promise<ToolLoopOutcome> {
-    const messages: OllamaChatMessage[] = [...args.initialBody.messages];
-    const turns: OllamaToolTranscriptTurn[] = [];
-    const segments: string[] = []; // what each tool turn said: its own bubble (ADR-289)
-    let iteration = 0;
-    let capReached = false;
-    let lastData: OllamaChatResponse | undefined;
-    // One allowance of web calls for the whole answer, whatever its turns ask (ADR-244 amendment).
-    const webBudget: ToolLoopWebBudget = { searches: 0, fetches: 0 };
-    while (iteration < args.maxIterations && !isAbortedSignal(args.stopSignal)) {
-      iteration += 1;
-      if (this.toolLoopTimedOut(args.startTime, iteration, args.totalTimeoutMs)) {
-        capReached = true;
-        break;
-      }
-      const turnResult = await this.postOneToolLoopTurn({
-        url: args.url,
-        allowedHosts: args.allowedHosts,
-        apiKey: args.apiKey,
-        gatewayHeaders: args.gatewayHeaders,
-        initialBody: args.initialBody,
-        messages,
-        provider: args.provider,
-        iteration,
-        timeoutMs: args.generateTimeoutMs,
-        userId: args.userId,
-        model: args.model,
-        baseRequestId: args.usageRunId,
-        promptText: args.promptText,
-        holdLedger: args.holdLedger,
-        stopSignal: args.stopSignal,
-      });
-      lastData = turnResult.data;
-      if (turnResult.toolCalls.length === 0 || isAbortedSignal(args.stopSignal)) break;
-      this.keepToolTurnText({ ...args, segments }, turnResult.content);
-      await this.advanceToolLoopWithToolCalls({
-        messages,
-        turns,
-        turnContent: turnResult.content,
-        toolCalls: turnResult.toolCalls,
-        baseUrl: args.baseUrl,
-        apiKey: args.apiKey,
-        timeoutMs: args.generateTimeoutMs,
-        streamThreadId: args.streamThreadId,
-        provider: args.provider,
-        model: args.model,
-        iteration,
-        userId: args.userId,
-        usageRunId: args.usageRunId,
-        crawlRetrieval: args.crawlRetrieval,
-        context: args.context,
-        webBudget,
-        stopSignal: args.stopSignal,
-      });
-    }
-    if (this.toolLoopExhaustedWithPendingCalls(iteration, lastData, args.maxIterations)) {
-      capReached = true;
-    }
-    return { iteration, capReached, turns, messages, lastData, segments };
-  }
-
-  private keepToolTurnText(
-    args: { segments: string[]; context: AssembledContext; streamThreadId: string | undefined },
-    content: string,
-  ): void {
-    keepAnswerSegment({
-      segments: args.segments,
-      content,
-      context: args.context,
-      threadId: args.streamThreadId,
-      stream: this.chatStreamService,
-    });
-  }
-
-  // Issues ONE final POST without the `tools` field, asking the model to
-  // synthesize a comprehensive answer from the evidence already gathered.
-  // Emits a TOOL_LOOP_CAP_REACHED lifecycle event before the POST so the
-  // FE can render a "research budget reached" hint. Returns the parsed
-  // response on success, or `null` if the POST itself fails — the caller
-  // falls back to the partial accumulated content with
-  // `gracefullyWrapped=false` in that case.
-  private async runToolLoopWrapUp(args: {
-    url: string;
-    allowedHosts: ReadonlySet<string>;
-    apiKey: string;
-    gatewayHeaders?: Record<string, string>;
-    initialBody: OllamaChatRequest;
-    messages: OllamaChatMessage[];
-    provider: string;
-    timeoutMs: number;
-    streamThreadId: string | undefined;
-    maxIterations: number;
-    totalTimeoutMs: number;
-    userId: string;
-    model: string;
-    usageRunId: string;
-    promptText: string;
-    iteration: number;
-    holdLedger: ToolLoopHoldLedger;
-    stopSignal?: AbortSignal | undefined;
-  }): Promise<OllamaChatResponse | null> {
-    const { url, apiKey, initialBody, messages, provider, timeoutMs, streamThreadId } = args;
-    this.emitToolLoopCapReached(streamThreadId, args.maxIterations, args.totalTimeoutMs);
-    // The wrap-up is a real completion against a transcript that is now at its
-    // longest, so it is the most expensive call of the run. It gets its own
-    // hold like every other turn.
-    const hold = await this.reserveToolLoopTurn({
-      userId: args.userId,
-      provider,
-      model: args.model,
-      baseRequestId: args.usageRunId,
-      iteration: args.iteration,
-      promptText: args.promptText,
-      initialBody,
-      wrapUp: true,
-    });
-    const wrappedMessages: OllamaChatMessage[] = [
-      ...messages,
-      { role: 'system', content: OLLAMA_TOOL_LOOP_WRAPUP_INSTRUCTION },
-    ];
-    // Strip the `tools` field so the model has no choice but to produce
-    // a text answer. Keep every other initialBody knob (model, options,
-    // temperature, …) so the wrap-up call stays consistent with the run.
-    const { tools: _omittedTools, ...rest } = initialBody as OllamaChatRequest & {
-      tools?: unknown;
-    };
-    const body: OllamaChatRequest = { ...rest, messages: wrappedMessages };
-    try {
-      const response = await httpRequest<OllamaChatResponse>({
-        url,
-        allowedHosts: args.allowedHosts,
-        method: 'POST',
-        headers: withConnectorGatewayHeaders(
-          { Authorization: `Bearer ${apiKey}` },
-          args.gatewayHeaders,
-        ),
-        body,
-        timeoutMs,
-        ...(args.stopSignal === undefined ? {} : { signal: args.stopSignal }),
-      });
-      if (!response.ok) {
-        await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
-        this.logger.warn(
-          `runToolLoopWrapUp: ${provider} wrap-up POST failed status=${String(response.status)} — falling back to partial content`,
-        );
-        return null;
-      }
-      const content = response.data.message?.content ?? '';
-      await this.finalizeToolLoopTurn(
-        hold,
-        response.data,
-        args.promptText,
-        content,
-        args.holdLedger,
-      );
-      this.logger.log(
-        `runToolLoopWrapUp: wrap-up synthesized ${String(content.length)} chars for ${provider}`,
-      );
-      return response.data;
-    } catch (error: unknown) {
-      await this.closeFailedWrapUp(hold, args);
-      this.logger.warn(
-        `runToolLoopWrapUp: wrap-up POST threw — ${error instanceof Error ? error.message : 'unknown'} — falling back to partial content`,
-      );
-      return null;
-    }
-  }
-
-  // The wrap-up swallows its own failure and returns partial content, so its hold ends here: nothing downstream
-  // knows it exists. A Stop settles it on the prompt the model had; any other failure gives it back.
-  private async closeFailedWrapUp(
-    hold: PaygHold,
-    args: {
-      stopSignal?: AbortSignal | undefined;
-      promptText: string;
-      holdLedger: ToolLoopHoldLedger;
-    },
-  ): Promise<void> {
-    if (isAbortedSignal(args.stopSignal)) {
-      await this.finalizeToolLoopTurn(hold, undefined, args.promptText, '', args.holdLedger);
-      return;
-    }
-    await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
-  }
-
-  // SSE lifecycle event so the FE can render a small "research budget
-  // reached — synthesizing a final answer" note under the assistant
-  // message while the wrap-up POST is in flight.
-  private emitToolLoopCapReached(
-    threadId: string | undefined,
-    maxIterations: number,
-    totalTimeoutMs: number,
-  ): void {
-    if (threadId === undefined) {
-      return;
-    }
-    this.chatStreamService.emitProgressStage(threadId, StreamEventType.TOOL_LOOP_CAP_REACHED, {
-      label: 'Research budget reached',
-      description: `Synthesizing a final answer from the evidence already gathered (cap: ${String(maxIterations)} turns / ${String(Math.round(totalTimeoutMs / 1000))}s).`,
-      actorType: ProgressActorType.SYSTEM,
-      actorName: 'Ollama agentic tools',
-      stageId: 'ollama-tool:cap-reached',
-      status: 'active',
-    });
-  }
-
-  // Wall-clock guard for the agentic loop. Returns true (and warns) when
-  // the cumulative elapsed time since loop entry exceeds the configured
-  // total budget, so the outer loop can flip capReached and bail.
-  private toolLoopTimedOut(startTime: number, iteration: number, totalTimeoutMs: number): boolean {
-    const elapsed = Date.now() - startTime;
-    if (elapsed >= totalTimeoutMs) {
-      this.logger.warn(
-        `runOllamaCloudToolLoop: total timeout reached after ${String(elapsed)}ms — capping at turn ${String(iteration - 1)}`,
-      );
-      return true;
-    }
-    return false;
-  }
-
-  // POST one /chat turn and return the parsed message + tool_calls. Throws
-  // CLOUD_PROVIDER_REQUEST_FAILED on non-2xx so the caller bubbles up to
-  // the normal cloud-provider error path.
-  private async postOneToolLoopTurn(args: {
-    url: string;
-    allowedHosts: ReadonlySet<string>;
-    apiKey: string;
-    gatewayHeaders?: Record<string, string>;
-    initialBody: OllamaChatRequest;
-    messages: OllamaChatMessage[];
-    provider: string;
-    iteration: number;
-    timeoutMs: number;
-    userId: string;
-    model: string;
-    baseRequestId: string;
-    promptText: string;
-    holdLedger: ToolLoopHoldLedger;
-    stopSignal?: AbortSignal | undefined;
-  }): Promise<ToolLoopTurnResult> {
-    const { url, apiKey, initialBody, messages, provider, iteration, timeoutMs } = args;
-    const body: OllamaChatRequest = { ...initialBody, messages };
-    this.logger.debug(
-      `runOllamaCloudToolLoop: turn=${String(iteration)} POST ${url} messageCount=${String(messages.length)}`,
-    );
-    // Each turn takes its OWN hold, keyed `<run>:turn:<n>`. A ten-turn agentic
-    // run is ten paid completions; billing it as one was the U11 finding, and
-    // the transcript grows with every turn so the later ones are the expensive
-    // ones. The turn number in the key keeps the holds distinct while a retry
-    // of the same turn reuses its own.
-    const hold = await this.reserveToolLoopTurn(args);
-    if (isAbortedSignal(args.stopSignal)) {
-      // Stopped while the hold was taken: nothing was sent, so nothing is billed.
-      await this.accessControlService.releaseCredit(hold, 'CANCELLED');
-      return stoppedToolLoopTurn(args.model, false);
-    }
-    let response: Awaited<ReturnType<typeof httpRequest<OllamaChatResponse>>>;
-    try {
-      response = await httpRequest<OllamaChatResponse>({
-        url,
-        allowedHosts: args.allowedHosts,
-        method: 'POST',
-        headers: withConnectorGatewayHeaders(
-          { Authorization: `Bearer ${apiKey}` },
-          args.gatewayHeaders,
-        ),
-        body,
-        timeoutMs,
-        ...(args.stopSignal === undefined ? {} : { signal: args.stopSignal }),
-      });
-    } catch (error: unknown) {
-      if (isAbortedSignal(args.stopSignal)) {
-        // The model had the turn: its hold settles once, on the prompt, with no output.
-        await this.finalizeToolLoopTurn(hold, undefined, args.promptText, '', args.holdLedger);
-        return stoppedToolLoopTurn(args.model, true);
-      }
-      await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
-      throw error;
-    }
-    if (!response.ok) {
-      await this.accessControlService.releaseCredit(hold, 'PROVIDER_ERROR');
-      this.logger.error(
-        `runOllamaCloudToolLoop: turn=${String(iteration)} ${provider} returned status=${String(response.status)} body=${redactProviderText(response.data)}`,
-      );
-      throw toProviderHttpFailure({
-        status: response.status,
-        body: response.data,
-        failureCode: providerFailureCode(response.status),
-        fallbackMessage: `Cloud provider ${provider} returned status ${String(response.status)}`,
-      });
-    }
-    const toolCalls = response.data.message?.tool_calls ?? [];
-    const content = response.data.message?.content ?? '';
-    await this.finalizeToolLoopTurn(hold, response.data, args.promptText, content, args.holdLedger);
-    this.logger.debug(
-      `runOllamaCloudToolLoop: turn=${String(iteration)} contentLen=${String(content.length)} toolCalls=${String(toolCalls.length)}`,
-    );
-    return { data: response.data, toolCalls, content };
-  }
-
-  /** The hold for one agentic turn, or the wrap-up POST that closes the run. */
-  private async reserveToolLoopTurn(args: {
-    userId: string;
-    provider: string;
-    model: string;
-    baseRequestId: string;
-    iteration: number;
-    promptText: string;
-    initialBody: OllamaChatRequest;
-    wrapUp?: boolean;
-  }): Promise<PaygHold> {
-    const requestedMax =
-      args.initialBody.options?.num_predict ??
-      computeDefaultMaxTokensForProvider(args.provider, estimateTokensFromText(args.promptText));
-    return this.accessControlService.reserveCredit({
-      userId: args.userId,
-      requestId: `${args.baseRequestId}:turn:${String(args.iteration)}`,
-      provider: normalizePaygProvider(args.provider),
-      model: args.model,
-      surface: PaygSurface.CHAT,
-      workflow: args.wrapUp === true ? PAYG_WORKFLOW_TOOL_LOOP_WRAPUP : PAYG_WORKFLOW_TOOL_LOOP,
-      promptTokens: estimateTokensFromText(args.promptText),
-      cachedPromptTokens: 0,
-      requestedMaxOutputTokens: requestedMax,
-    });
-  }
-
-  /** Settles one turn's hold against that turn's own usage, not the last turn's. */
-  private async finalizeToolLoopTurn(
-    hold: PaygHold,
-    data: OllamaChatResponse | undefined,
-    promptText: string,
-    completionText: string,
-    holdLedger: ToolLoopHoldLedger,
-  ): Promise<void> {
-    const usage = extractOllamaUsage(data ?? {}, { promptText, completionText });
-    const outcome = await this.accessControlService.finalizeCredit(hold, {
-      promptTokens: usage.promptTokens,
-      completionTokens: usage.completionTokens,
-      cachedPromptTokens: usage.cachedPromptTokens,
-      reasoningTokens: usage.reasoningTokens,
-    });
-    if (hold.metered) {
-      const settled = settledHoldIds(hold, outcome);
-      holdLedger.settled.push(...settled);
-      holdLedger.unsettled += settled.length === 0 ? 1 : 0;
-    }
-  }
-
-  // When the model emitted tool_calls in a turn, echo the assistant
-  // message (carrying the tool_calls) back into history, dispatch every
-  // tool, then append each result as a `tool` message ready for the next
-  // turn's POST. Mutates `messages` and `turns` in place.
-  private async advanceToolLoopWithToolCalls(args: {
-    messages: OllamaChatMessage[];
-    turns: OllamaToolTranscriptTurn[];
-    turnContent: string;
-    toolCalls: OllamaCloudToolCall[];
-    baseUrl: string;
-    apiKey: string;
-    timeoutMs: number;
-    streamThreadId: string | undefined;
-    provider: string;
-    model: string;
-    iteration: number;
-    userId: string;
-    usageRunId: string;
-    crawlRetrieval?: CrawlRetrievalContext;
-    context: AssembledContext;
-    webBudget: ToolLoopWebBudget;
-    stopSignal?: AbortSignal | undefined;
-  }): Promise<void> {
-    const { messages, turns, turnContent, toolCalls } = args;
-    // Decided before this turn's calls run, from what the model was given until now (rule 50 §12).
-    const provenAddresses = buildResearchAddressIndex(
-      toolLoopProvenance({
-        wireMessages: messages,
-        storedMessages: args.context.threadMessages,
-        crawlPages: args.crawlRetrieval?.pages,
-        siteUrl: AppConfig.get().PUBLIC_SITE_URL,
-      }),
-    );
-    const webGate: ToolLoopWebGate = {
-      budget: args.webBudget,
-      context: args.context,
-      toolSources: messages
-        .filter((message) => message.role === 'tool')
-        .map((message) => message.content),
-    };
-    messages.push({ role: 'assistant', content: turnContent, tool_calls: toolCalls });
-    const toolResults = await this.executeToolCalls({
-      toolCalls,
-      baseUrl: args.baseUrl,
-      apiKey: args.apiKey,
-      timeoutMs: args.timeoutMs,
-      streamThreadId: args.streamThreadId,
-      provider: args.provider,
-      model: args.model,
-      iteration: args.iteration,
-      userId: args.userId,
-      usageRunId: args.usageRunId,
-      crawlRetrieval: args.crawlRetrieval,
-      provenAddresses,
-      webGate,
-      stopSignal: args.stopSignal,
-    });
-    for (const entry of toolResults) {
-      messages.push({ role: 'tool', content: entry.result, tool_call_id: entry.toolCallId });
-      turns.push(entry.transcriptTurn);
-    }
-    await this.addSearchedVideos(args, toolResults);
-  }
-
-  /**
-   * A video among a model-called `web_search`'s results is treated like any other search find (ADR-271): read, maybe
-   * watched, and given to the model as data after the tool results. Nothing else of the turn is sent twice.
-   */
-  private async addSearchedVideos(
-    args: {
-      messages: OllamaChatMessage[];
-      context: AssembledContext;
-      streamThreadId: string | undefined;
-      provider: string;
-      model: string;
-      stopSignal?: AbortSignal | undefined;
-    },
-    results: ReadonlyArray<{ result: string; transcriptTurn: OllamaToolTranscriptTurn }>,
-  ): Promise<void> {
-    const urls = results
-      .filter((entry) => entry.transcriptTurn.tool === TOOL_WEB_SEARCH)
-      .flatMap((entry) => urlsOfEvidenceBlock(entry.result))
-      .filter((url) => !carriesMediaLink(args.context, url));
-    if (args.streamThreadId === undefined || isAbortedSignal(args.stopSignal)) {
-      return;
-    }
-    const bare = searchedVideosContext(args.context);
-    const question = latestUserTurnText(args.context.threadMessages) ?? '';
-    const found = await this.withSearchedVideos(bare, args.streamThreadId, question, urls);
-    if (found === bare) {
-      return;
-    }
-    const delivered = await this.withAttachmentDelivery(
-      found,
-      args.provider,
-      args.model,
-      undefined,
-    );
-    const body = this.buildOllamaChatRequestBody(args.model, delivered);
-    // A system message in the middle of a conversation is refused by some providers.
-    args.messages.push(
-      ...body.messages.map((message) =>
-        message.role === 'system' ? { ...message, role: 'user' as const } : message,
-      ),
-    );
+  /** The Ollama Cloud agentic tool loop. It meters itself, turn by turn. */
+  async runOllamaCloudToolLoop(
+    ...args: Parameters<OllamaToolLoopManager['runOllamaCloudToolLoop']>
+  ): Promise<LlmResponse> {
+    return this.toolLoop.runOllamaCloudToolLoop(...args);
   }
 
   private async withSearchedVideos(
@@ -5395,1566 +2298,6 @@ export class ChatExecutionManager implements OnModuleInit {
       urls,
       settings: undefined,
     });
-  }
-
-  // True iff the loop hit the iteration cap AND the model was still
-  // emitting tool_calls — i.e. the agent failed to converge on an answer
-  // within OLLAMA_TOOL_LOOP_MAX_ITERATIONS turns.
-  private toolLoopExhaustedWithPendingCalls(
-    iteration: number,
-    lastData: OllamaChatResponse | undefined,
-    maxIterations: number,
-  ): boolean {
-    if (iteration < maxIterations || lastData === undefined) {
-      return false;
-    }
-    const stillCalling = (lastData.message?.tool_calls ?? []).length > 0;
-    if (stillCalling) {
-      this.logger.warn(
-        `runOllamaCloudToolLoop: max iterations (${String(maxIterations)}) reached with tool_calls still pending`,
-      );
-    }
-    return stillCalling;
-  }
-
-  // Build the final LlmResponse for the agentic loop: resolves visible
-  // content (falling back to a cap-reached marker if empty), computes
-  // token usage + latency, and attaches the tool-transcript metadata for
-  // FE rendering. When `gracefullyWrapped=true`, the lastData carries
-  // the synthesized wrap-up answer; otherwise the cap-reached marker is
-  // used so the user sees a clear hint rather than empty text.
-  private finalizeToolLoopResult(args: {
-    provider: string;
-    model: string;
-    usedFallback: boolean;
-    context: AssembledContext;
-    startTime: number;
-    iteration: number;
-    capReached: boolean;
-    gracefullyWrapped: boolean;
-    turns: OllamaToolTranscriptTurn[];
-    lastData: OllamaChatResponse | undefined;
-  }): LlmResponse {
-    const {
-      provider,
-      model,
-      usedFallback,
-      context,
-      startTime,
-      iteration,
-      capReached,
-      gracefullyWrapped,
-      turns,
-      lastData,
-    } = args;
-    const finalContent = this.resolveFinalToolLoopContent(
-      lastData,
-      capReached,
-      gracefullyWrapped,
-      turns.length,
-    );
-    const promptText = this.buildPromptTextForEstimate(context);
-    const usage = extractOllamaUsage(lastData ?? {}, { promptText, completionText: finalContent });
-    const latencyMs = Date.now() - startTime;
-    const transcript: OllamaToolTranscript = {
-      turns,
-      iterations: iteration,
-      capReached,
-      totalDurationMs: latencyMs,
-      ...(capReached ? { gracefullyWrapped } : {}),
-    };
-    this.logger.log(
-      `runOllamaCloudToolLoop: completed ${provider}/${model} turns=${String(turns.length)} iterations=${String(iteration)} capReached=${String(capReached)} gracefullyWrapped=${String(gracefullyWrapped)} latencyMs=${String(latencyMs)} contentLen=${String(finalContent.length)}`,
-    );
-    return {
-      content: finalContent,
-      provider,
-      model,
-      ...this.providerReplies.buildTokenUsageFields(usage),
-      latencyMs,
-      finishReason: lastData?.done_reason ?? (lastData?.done === true ? 'stop' : undefined),
-      usedFallback,
-      ...(turns.length > 0 ? { toolTranscript: transcript } : {}),
-    };
-  }
-
-  /**
-   * A model's own web call, once the turn may use the web at all and it passes the same vetting and allowance every
-   * other model-written query does (ADR-244 amendment). Any other tool name keeps its own answer.
-   */
-  private async admitModelWebCall(
-    call: OllamaCloudToolCall,
-    toolName: string,
-    userId: string,
-    gate: ToolLoopWebGate,
-  ): Promise<OllamaCloudToolCall> {
-    if (toolName !== TOOL_WEB_SEARCH && toolName !== TOOL_WEB_FETCH) {
-      return call;
-    }
-    if (
-      currentLocalOnlyTurn() !== undefined ||
-      !(await this.accessControlService.hasResearchAccess(userId))
-    ) {
-      throw new BusinessException(MODEL_TOOL_WEB_OFF_MESSAGE, 'OLLAMA_TOOL_CALL_FAILED');
-    }
-    return admitToolLoopWebCall(call, gate);
-  }
-
-  /**
-   * Resolves one call's result text: `get_crawled_page` from memory (no
-   * network, no feature-usage record — the crawl that produced this content
-   * was already metered when it ran), everything else via
-   * `executeOllamaCloudToolCall`'s proxy to Ollama Cloud's own hosted
-   * endpoints. Split out of `executeToolCalls` purely to keep that method
-   * under the file's line-count budget; throws exactly like the call it
-   * replaces, so the caller's existing catch block is unchanged.
-   */
-  private async dispatchOneToolCall(
-    call: OllamaCloudToolCall,
-    toolName: string,
-    callId: string,
-    args: {
-      baseUrl: string;
-      apiKey: string;
-      timeoutMs: number;
-      userId: string;
-      usageRunId: string;
-      iteration: number;
-      crawlRetrieval?: CrawlRetrievalContext;
-      provenAddresses: ResearchAddressIndex;
-      webGate: ToolLoopWebGate;
-      stopSignal?: AbortSignal | undefined;
-    },
-  ): Promise<string> {
-    if (toolName === TOOL_GET_CRAWLED_PAGE) {
-      return args.crawlRetrieval === undefined
-        ? truncateResult(JSON.stringify({ error: 'No crawled pages are available for this turn.' }))
-        : executeGetCrawledPage(call, args.crawlRetrieval);
-    }
-    if (toolName === TOOL_WEB_FETCH) {
-      assertProvenFetchAddress(call, args.provenAddresses);
-    }
-    const admitted = await this.admitModelWebCall(call, toolName, args.userId, args.webGate);
-    if (toolName === TOOL_WEB_FETCH) {
-      return executeResearchWebFetch(admitted, {
-        userId: args.userId,
-        onDispatch: async () =>
-          this.accessControlService.recordFeatureUsage(
-            args.userId,
-            'WEB_FETCH',
-            `${args.usageRunId}:${String(args.iteration)}:${callId}`,
-          ),
-      });
-    }
-    const hosted = {
-      baseUrl: args.baseUrl,
-      apiKey: args.apiKey,
-      timeoutMs: args.timeoutMs,
-      signal: args.stopSignal,
-    };
-    const recordUsage = async (): Promise<void> =>
-      this.accessControlService.recordFeatureUsage(
-        args.userId,
-        toolName === TOOL_WEB_SEARCH ? 'WEB_SEARCH' : 'WEB_FETCH',
-        `${args.usageRunId}:${String(args.iteration)}:${callId}`,
-      );
-    if (toolName === TOOL_WEB_SEARCH) {
-      // The platform's configured providers, all in parallel (ADR-212). The hosted
-      // Ollama search is only the fallback inside; usage is recorded once either way.
-      return executeResearchWebSearch(admitted, {
-        userId: args.userId,
-        onDispatch: recordUsage,
-        hosted,
-      });
-    }
-    return executeOllamaCloudToolCall(call, { ...hosted, onDispatch: recordUsage });
-  }
-
-  // Per-turn dispatcher. A model turn's tool calls are independent of each other (each
-  // names its own query or URL and the model sees the results together), so up to
-  // RESEARCH_TOOL_CALL_PARALLEL_LIMIT run at once (ADR-212). The returned array is in the
-  // model's call order whatever order they finish in, with each call's own id, so the
-  // tool messages that follow line up with the calls. A failure is a result (the model
-  // sees the error and can recover), never a reason to drop the others. Each invocation
-  // tracks its own transcript entry so the FE can show ok/error per call.
-  private async executeToolCalls(args: {
-    toolCalls: OllamaCloudToolCall[];
-    baseUrl: string;
-    apiKey: string;
-    timeoutMs: number;
-    streamThreadId: string | undefined;
-    provider: string;
-    model: string;
-    iteration: number;
-    userId: string;
-    usageRunId: string;
-    crawlRetrieval?: CrawlRetrievalContext;
-    provenAddresses: ResearchAddressIndex;
-    webGate: ToolLoopWebGate;
-    stopSignal?: AbortSignal | undefined;
-  }): Promise<
-    Array<{ toolCallId: string; result: string; transcriptTurn: OllamaToolTranscriptTurn }>
-  > {
-    return mapWithConcurrency(args.toolCalls, RESEARCH_TOOL_CALL_PARALLEL_LIMIT, (call, i) =>
-      this.executeOneToolCall(call, i, args),
-    );
-  }
-
-  private async executeOneToolCall(
-    call: OllamaCloudToolCall,
-    i: number,
-    args: {
-      baseUrl: string;
-      apiKey: string;
-      timeoutMs: number;
-      streamThreadId: string | undefined;
-      iteration: number;
-      userId: string;
-      usageRunId: string;
-      crawlRetrieval?: CrawlRetrievalContext;
-      provenAddresses: ResearchAddressIndex;
-      webGate: ToolLoopWebGate;
-      stopSignal?: AbortSignal | undefined;
-    },
-  ): Promise<{ toolCallId: string; result: string; transcriptTurn: OllamaToolTranscriptTurn }> {
-    const callStart = Date.now();
-    const toolName = call.function.name;
-    const callId = call.id ?? `${toolName}-${String(args.iteration)}-${String(i)}`;
-    this.emitToolLifecycle(
-      args.streamThreadId,
-      toolName,
-      call.function.arguments,
-      OllamaToolPhase.STARTED,
-    );
-    let resultText: string;
-    let ok = true;
-    let errorMessage: string | undefined;
-    try {
-      resultText = await this.dispatchOneToolCall(call, toolName, callId, args);
-    } catch (error: unknown) {
-      ok = false;
-      errorMessage = error instanceof Error ? error.message : 'unknown';
-      // Surface the error to the model so it can recover (e.g. retry
-      // with a different URL). Truncate for safety.
-      resultText = truncateResult(JSON.stringify({ error: errorMessage, tool: toolName }));
-      this.logger.warn(
-        `executeToolCalls: tool=${toolName} call_id=${callId} failed — ${errorMessage}`,
-      );
-    }
-    this.emitToolLifecycle(
-      args.streamThreadId,
-      toolName,
-      call.function.arguments,
-      OllamaToolPhase.COMPLETED,
-    );
-    const transcriptTurn: OllamaToolTranscriptTurn = {
-      turn: args.iteration,
-      tool: toolName,
-      args: call.function.arguments,
-      resultPreview: resultText.slice(0, 500),
-      durationMs: Date.now() - callStart,
-      ok,
-      ...(errorMessage === undefined ? {} : { error: errorMessage }),
-    };
-    return { toolCallId: callId, result: resultText, transcriptTurn };
-  }
-
-  private resolveFinalToolLoopContent(
-    lastData: OllamaChatResponse | undefined,
-    capReached: boolean,
-    gracefullyWrapped: boolean,
-    turnCount: number,
-  ): string {
-    const finalContent = lastData?.message?.content ?? '';
-    if (finalContent.trim().length > 0) {
-      return finalContent;
-    }
-    // Cap reached AND the wrap-up POST failed (or didn't run) — leave a
-    // clear marker so the user knows the assistant ran out of budget
-    // before producing a final answer.
-    if (capReached && !gracefullyWrapped) {
-      const config = AppConfig.get();
-      return `The agentic web tool loop exceeded its safety cap (${String(config.OLLAMA_TOOL_LOOP_MAX_ITERATIONS)} turns / ${String(Math.round(config.OLLAMA_TOOL_LOOP_TOTAL_TIMEOUT_MS / 1000))}s) before the model produced a final answer, and the wrap-up synthesis call also failed. ${String(turnCount)} tool call(s) were executed — see the trace below. Please regenerate or shorten the prompt.`;
-    }
-    return 'The model returned no visible answer. Please regenerate.';
-  }
-
-  private emitToolLifecycle(
-    threadId: string | undefined,
-    toolName: string,
-    toolArgs: Record<string, unknown>,
-    phase: OllamaToolPhase,
-  ): void {
-    if (threadId === undefined) {
-      return;
-    }
-    const label = this.buildToolLifecycleLabel(toolName, toolArgs, phase);
-    const description = this.buildToolLifecycleDescription(toolName, toolArgs);
-    const eventType =
-      phase === OllamaToolPhase.STARTED
-        ? StreamEventType.TOOL_STARTED
-        : StreamEventType.TOOL_COMPLETED;
-    const status: VisibleProgressStatus =
-      phase === OllamaToolPhase.COMPLETED ? 'completed' : 'active';
-    this.chatStreamService.emitProgressStage(threadId, eventType, {
-      label,
-      description,
-      actorType: ProgressActorType.SYSTEM,
-      actorName: 'Ollama agentic tools',
-      stageId: `ollama-tool:${toolName}:${phase}`,
-      status,
-    });
-  }
-
-  private buildToolLifecycleLabel(
-    toolName: string,
-    toolArgs: Record<string, unknown>,
-    phase: OllamaToolPhase,
-  ): string {
-    const started = phase === OllamaToolPhase.STARTED;
-    if (toolName === TOOL_WEB_SEARCH) {
-      return started ? 'Searching the web' : 'Web search complete';
-    }
-    if (toolName === TOOL_WEB_FETCH) {
-      return started ? this.buildWebFetchLabel(toolArgs) : 'Page fetched';
-    }
-    return started ? `Running tool ${toolName}` : `Tool ${toolName} complete`;
-  }
-
-  private buildToolLifecycleDescription(
-    toolName: string,
-    toolArgs: Record<string, unknown>,
-  ): string | undefined {
-    if (toolName === TOOL_WEB_SEARCH && typeof toolArgs.query === 'string') {
-      return `Query: ${toolArgs.query.slice(0, 120)}`;
-    }
-    return toolName === TOOL_WEB_FETCH && typeof toolArgs.url === 'string'
-      ? `URL: ${toolArgs.url.slice(0, 200)}`
-      : undefined;
-  }
-
-  private buildWebFetchLabel(toolArgs: Record<string, unknown>): string {
-    const url = typeof toolArgs.url === 'string' ? toolArgs.url : '';
-    return url.length === 0 ? 'Fetching page' : `Fetching ${url.slice(0, 80)}`;
-  }
-
-  private async resolveProviderConfig(provider: string): Promise<ResolvedProviderConfig> {
-    this.logger.debug(`resolveProviderConfig: fetching connector config for ${provider}`);
-    const connectorConfig = await this.fetchConnectorConfig(provider);
-    this.logger.debug(`resolveProviderConfig: connector config received for ${provider}`);
-    const providerBaseUrls = PROVIDER_BASE_URLS as Readonly<Record<string, string>>;
-    const connectorBaseUrl = connectorConfig.baseUrl?.trim() ?? '';
-    const defaultBaseUrl = recordGet(providerBaseUrls, provider) ?? '';
-    const baseUrl =
-      provider === OLLAMA_CONNECTOR_PROVIDER
-        ? this.resolveOllamaConnectorBaseUrl(connectorBaseUrl, defaultBaseUrl)
-        : (connectorConfig.baseUrl ?? defaultBaseUrl);
-
-    if (!baseUrl) {
-      this.logger.error(`resolveProviderConfig: no base URL for provider ${provider}`);
-      throw new BusinessException(
-        `No base URL configured for provider ${provider}`,
-        'MISSING_PROVIDER_BASE_URL',
-      );
-    }
-
-    if (!connectorConfig.apiKey) {
-      this.logger.error(`resolveProviderConfig: no API key for provider ${provider}`);
-      throw new BusinessException(
-        `No API key configured for provider ${provider}`,
-        'MISSING_PROVIDER_API_KEY',
-      );
-    }
-
-    this.logger.debug(`resolveProviderConfig: resolved baseUrl=${baseUrl} for ${provider}`);
-    return {
-      baseUrl,
-      apiKey: connectorConfig.apiKey,
-      ...(connectorConfig.gatewayHeaders === undefined
-        ? {}
-        : { gatewayHeaders: connectorConfig.gatewayHeaders }),
-      ...(typeof connectorConfig.supportsStreaming === 'boolean'
-        ? { supportsStreaming: connectorConfig.supportsStreaming }
-        : {}),
-    };
-  }
-
-  // True when this call is carrying a Runtime V2 tool catalog at all. Used to
-  // steer away from request shapes that cannot express our schemas.
-  private hasNativeToolCatalog(executionOptions: ExecutionOptions | undefined): boolean {
-    return (
-      AppConfig.get().CHAT_NATIVE_TOOL_CALLING_ENABLED &&
-      (executionOptions?.toolCatalog?.length ?? 0) > 0
-    );
-  }
-
-  private resolveToolChoiceMode(executionOptions: ExecutionOptions | undefined): ToolChoiceMode {
-    return executionOptions?.toolChoice ?? ToolChoiceMode.AUTO;
-  }
-
-  // Resolves the requested effort against what this exact model accepts and
-  // writes the provider parameter, if any. A downgrade is logged at WARN
-  // rather than applied silently: asking for MAX and quietly receiving `low`
-  // is indistinguishable from a model that simply reasoned less, and the user
-  // paid for the former.
-  private resolveEffortForDialect(
-    executionOptions: ExecutionOptions | undefined,
-    dialect: ProviderToolDialect,
-  ): ResolvedEffort | undefined {
-    const resolved = resolveExecutionEffort(executionOptions, dialect);
-    if (resolved === undefined) {
-      return undefined;
-    }
-    if (isEffortDowngraded(resolved)) {
-      this.logger.warn(
-        `resolveEffortForDialect: requested ${resolved.requested} resolved to ${resolved.resolvedProfile} (${resolved.resolutionKind}) — ${resolved.warning ?? 'no detail'}`,
-      );
-    } else if (resolved.warning !== undefined) {
-      this.logger.debug(`resolveEffortForDialect: ${resolved.warning}`);
-    }
-    return resolved;
-  }
-
-  // Resolves the requested speed tier. An unavailable tier is logged at WARN
-  // and leaves the request at standard service with a 1x multiplier — never a
-  // 2x label on a standard run, which would both mislead the user and
-  // over-reserve cost for throughput nobody received.
-  // Reports what the speed contract granted, with MEASURED throughput attached
-  // when the stream actually measured it. Absent when no tier was requested,
-  // so ordinary responses are unchanged.
-  private buildSpeedReport(
-    base: Omit<StreamExecutionInput, 'abortSignal'>,
-    result: StreamExecutionResult,
-    executionOptions: ExecutionOptions | undefined,
-  ): { speed?: ResolvedSpeed } {
-    const resolved = resolveExecutionSpeed(
-      executionOptions,
-      this.speedPathForProtocol(base.protocol),
-    );
-    if (resolved === undefined) {
-      return {};
-    }
-    const observed = buildObservedSpeed(
-      result.finalMetrics?.timeToFirstTokenMs,
-      result.finalMetrics?.tokensPerSecond,
-      Date.now() - base.startMs,
-    );
-    return { speed: withObservedSpeed(resolved, observed) };
-  }
-
-  private resolveSpeedForLane(
-    executionOptions: ExecutionOptions | undefined,
-    parameterPath: string | undefined,
-  ): ResolvedSpeed | undefined {
-    const resolved = resolveExecutionSpeed(executionOptions, parameterPath);
-    if (resolved === undefined) {
-      return undefined;
-    }
-    if (isSpeedUnavailable(resolved)) {
-      this.logger.warn(
-        `resolveSpeedForLane: requested ${resolved.requested} unavailable — running standard at ${String(resolved.resourceMultiplier)}x. ${resolved.warning ?? ''}`,
-      );
-    }
-    return resolved;
-  }
-
-  // The temperature to actually send, or undefined to send none.
-  //
-  // A model that has dropped sampling rejects the whole request rather than
-  // ignoring the parameter, so an unsupported temperature has to be left out
-  // instead of passed through. Silence would be worse than the 400 it prevents,
-  // hence the log line: the answer really is less deterministic than the
-  // thread's setting asks for.
-  //
-  // Three sources say a model rejects it: the static family list, the OpenAI
-  // default-only list, and what a provider refusal taught this process
-  // (`samplingSupport`, recorded by the chokepoint's one retry).
-  private resolveTemperature(
-    model: string,
-    threadSettings: ThreadSettings | undefined,
-    caller: string,
-  ): number | undefined {
-    const temperature = threadSettings?.temperature;
-    if (temperature === null || temperature === undefined) {
-      return undefined;
-    }
-    if (
-      modelRejectsSamplingParams(model) ||
-      modelRejectsCustomTemperature(model) ||
-      this.samplingSupport.rejects(model, SAMPLING_PARAMETER_TEMPERATURE)
-    ) {
-      this.logger.debug(`${caller}: omitting temperature — ${model} rejects sampling params`);
-      return undefined;
-    }
-    this.logger.debug(`${caller}: applying temperature=${String(temperature)}`);
-    return temperature;
-  }
-
-  private buildChatRequestBody(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    threadSettings?: ThreadSettings,
-    executionOptions?: ExecutionOptions,
-  ): OpenAiChatRequest {
-    this.logger.debug(`buildChatRequestBody: building request for model=${model}`);
-    const messages = this.contextAssembly.buildChatMessages(context);
-    const requestMessages =
-      executionOptions?.applyShortResponseConstraint === true
-        ? [
-            {
-              role: 'system',
-              content: FAST_PATH_RESPONSE_CONSTRAINT,
-            },
-            ...messages,
-          ]
-        : messages;
-    this.logger.debug(`buildChatRequestBody: built ${String(messages.length)} chat messages`);
-    // This builder always emits the OpenAI-compatible shape, so the tool
-    // dialect here is unconditionally OPENAI — including for Anthropic models
-    // routed through their OpenAI-compatibility surface.
-    const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
-      provider,
-      ProviderToolDialect.OPENAI,
-      executionOptions,
-      model,
-    );
-    const requestBody: OpenAiChatRequest = {
-      model,
-      messages: [
-        ...requestMessages,
-        ...buildOpenAiToolTurnMessages(
-          context.toolTurns ?? [],
-          provider,
-          isOpenAiResponsesModel(provider, model),
-        ),
-      ],
-      stream: false,
-    };
-
-    if (toolCatalog) {
-      const choice = resolveToolChoicePayload(
-        this.resolveToolChoiceMode(executionOptions),
-        ProviderToolDialect.OPENAI,
-      );
-      requestBody.tools = toOpenAiToolSpecs(toolCatalog.specs);
-      requestBody.tool_choice = choice.openAi;
-      this.logger.debug(
-        `buildChatRequestBody: attached ${String(toolCatalog.specs.length)} native tools (${String(toolCatalog.byteSize)} bytes) toolChoice=${String(choice.openAi)}`,
-      );
-    }
-
-    const openAiEffort = effortLevelForRequest(
-      this.resolveEffortForDialect(executionOptions, ProviderToolDialect.OPENAI),
-    );
-    if (openAiEffort !== undefined) {
-      Object.assign(requestBody, openAiEffortField(provider, openAiEffort));
-    }
-
-    const speedTier = speedTierForRequest(
-      this.resolveSpeedForLane(executionOptions, SPEED_PATH_OPENAI_SERVICE_TIER),
-    );
-    if (speedTier !== undefined) {
-      requestBody.service_tier = speedTier;
-    }
-
-    const temperature = this.resolveTemperature(model, threadSettings, 'buildChatRequestBody');
-    if (temperature !== undefined) {
-      requestBody.temperature = temperature;
-    }
-
-    this.applyOutputCap(requestBody, model, threadSettings, executionOptions);
-
-    return requestBody;
-  }
-
-  // The output cap, written to whichever field this model actually accepts.
-  //
-  // Exactly one of the two is ever set: OpenAI's reasoning families reject
-  // `max_tokens` outright, and every older model — plus the other providers
-  // served by this same OpenAI-compatible builder — does not know the new name.
-  private applyOutputCap(
-    requestBody: OpenAiChatRequest,
-    model: string,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-  ): void {
-    const cap =
-      executionOptions?.maxOutputTokens ??
-      (threadSettings?.maxTokens !== null && threadSettings?.maxTokens !== undefined
-        ? Math.min(threadSettings.maxTokens, HARD_MAX_OUTPUT_TOKENS)
-        : undefined);
-    if (cap === undefined) {
-      return;
-    }
-    this.setOutputCap(requestBody, model, cap, 'buildChatRequestBody');
-  }
-
-  // Writes the cap to the one field this model accepts. Every path that caps
-  // output must go through here: setting `max_tokens` directly is how a default
-  // silently reintroduced the rejected field after the builder had dropped it.
-  private setOutputCap(
-    requestBody: OpenAiChatRequest,
-    model: string,
-    cap: number,
-    caller: string,
-  ): void {
-    if (modelRequiresMaxCompletionTokens(model)) {
-      this.logger.debug(`${caller}: applying max_completion_tokens=${String(cap)}`);
-      requestBody.max_completion_tokens = cap;
-      return;
-    }
-    this.logger.debug(`${caller}: applying max_tokens=${String(cap)}`);
-    requestBody.max_tokens = cap;
-  }
-
-  // Slice D — request-body dispatcher used by callCloudProvider. Picks the
-  // native Anthropic / Gemini shape when the corresponding feature flag is on
-  // and the provider matches; otherwise falls through to the OpenAI-compat
-  // shape (which Gemini and OpenAI both accept) or the native Ollama shape
-  // for the Cloud Ollama connector.
-  private async buildCloudProviderRequestBody(args: {
-    provider: string;
-    model: string;
-    context: AssembledContext;
-    apiKey: string;
-    threadSettings: ThreadSettings | undefined;
-    executionOptions: ExecutionOptions | undefined;
-    isOllamaConnector: boolean;
-    abortSignal?: AbortSignal;
-  }): Promise<CloudProviderRequestBody> {
-    const config = AppConfig.get();
-    const { provider, model, context, apiKey, threadSettings, executionOptions } = args;
-    if (args.isOllamaConnector) {
-      return this.buildOllamaChatRequestBody(model, context, threadSettings, executionOptions);
-    }
-    const carriesTools = this.hasNativeToolCatalog(executionOptions);
-    if (this.usesAnthropicNativeTransport(provider, executionOptions)) {
-      // F093: the real Messages API, with prompt-cache breakpoints. Only reached
-      // for a model an administrator switched caching on for, after the chokepoint
-      // sized the PAYG hold for the cache-write premium.
-      return this.buildAnthropicMessagesRequestBody(
-        model,
-        context,
-        threadSettings,
-        executionOptions,
-        false,
-        true,
-      );
-    }
-    if (provider === ANTHROPIC_PROVIDER && config.ENABLE_ANTHROPIC_NATIVE_PDF) {
-      if (carriesTools) {
-        // The Anthropic-native branch posts a Messages-shaped body to
-        // `/chat/completions` and parses the reply with parseCloudResponse
-        // (OpenAI shape). Attaching Anthropic-shaped tools here would produce
-        // `tool_use` blocks that this parser cannot read, so the run would
-        // look like a silent no-op. Leaving tools off is the truthful outcome:
-        // the drift guard then reports a degraded lane instead of a fake one.
-        // The ANTHROPIC dialect is fully implemented and tested in
-        // provider-tool-translation.utility.ts, ready for a real Messages-API
-        // transport. Note that with ENABLE_ANTHROPIC_NATIVE_PDF off (the
-        // default) Anthropic falls through to the OpenAI branch below and DOES
-        // get native tools.
-        this.logger.warn(
-          `buildCloudProviderRequestBody: native tools suppressed for ${provider} — the ENABLE_ANTHROPIC_NATIVE_PDF body shape has no matching tool-call parser`,
-        );
-      }
-      return this.buildAnthropicMessagesRequestBody(
-        model,
-        context,
-        threadSettings,
-        executionOptions,
-        false,
-        false,
-      );
-    }
-    // Gemini's native generateContent shape uses an OpenAPI subset that rejects
-    // `additionalProperties` and `maxLength` — which every Runtime V2
-    // inputSchema carries. When tools are in play we must take the
-    // OpenAI-compatible branch instead, which accepts the schemas verbatim.
-    return this.usesGeminiNativeBody(provider, context, executionOptions)
-      ? this.buildGeminiNativeRequestBody(
-          model,
-          context,
-          apiKey,
-          threadSettings,
-          executionOptions,
-          args.abortSignal,
-        )
-      : this.buildChatRequestBody(provider, model, context, threadSettings, executionOptions);
-  }
-
-  // Slice D — Anthropic native Messages API body builder. Routes every
-  // OpenAI image_url part through transformOpenAiMessagesToAnthropic so PDFs
-  // land as `document` blocks (Anthropic's only shape that lets the model
-  // actually read PDF bytes) and images land as `image` blocks.
-  private buildAnthropicMessagesRequestBody(
-    model: string,
-    context: AssembledContext,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    stream: boolean,
-    promptCache: boolean,
-  ): AnthropicMessagesRequest {
-    // On the cached body the per-turn tail rides at the END of the conversation:
-    // anything that differs between turns and sits before the messages would make
-    // every message after it a cache miss.
-    const { stableContext, systemTail } = this.splitSystemTail(context, promptCache);
-    const openAiMessages = this.contextAssembly.buildChatMessages(stableContext);
-    const baseMessages = this.applyShortConstraintToOpenAiMessages(
-      openAiMessages,
-      executionOptions,
-    );
-    const { system, conversation } = this.partitionAnthropicSystem(baseMessages);
-    const shape = transformOpenAiMessagesToAnthropic(
-      appendTailToConversation(conversation, systemTail),
-    );
-    if (shape.pdfCount > 0 || shape.imageCount > 0) {
-      this.logger.debug(
-        `buildAnthropicMessagesRequestBody: transformed pdfCount=${String(shape.pdfCount)} imageCount=${String(shape.imageCount)} for model=${model}`,
-      );
-    }
-    for (const warning of shape.warnings) {
-      this.logger.warn(
-        `buildAnthropicMessagesRequestBody: dropped part (reason=${warning.reason}) — ${warning.detail}`,
-      );
-    }
-    const toolTurnMessages = buildAnthropicToolTurnMessages(context.toolTurns ?? []);
-    const requestBody: AnthropicMessagesRequest = {
-      model,
-      messages: [...shape.messages, ...toolTurnMessages],
-      stream,
-    };
-    if (system.length > 0) {
-      requestBody.system = system;
-    }
-    const anthropicTemperature = this.resolveTemperature(
-      model,
-      threadSettings,
-      'buildAnthropicMessagesRequestBody',
-    );
-    if (anthropicTemperature !== undefined) {
-      requestBody.temperature = anthropicTemperature;
-    }
-    const resolvedMaxTokens = this.resolveBoundedMaxTokens(threadSettings, executionOptions);
-    if (resolvedMaxTokens !== undefined) {
-      requestBody.max_tokens = resolvedMaxTokens;
-    } else if (toolTurnMessages.length > 0) {
-      // Anthropic rejects any Messages request that omits max_tokens, and a
-      // tool-loop continuation must never be the request that discovers this.
-      requestBody.max_tokens = ANTHROPIC_TOOL_DEFAULT_MAX_TOKENS;
-    } else if (promptCache) {
-      // The real Messages endpoint REQUIRES max_tokens. Same default the PAYG
-      // hold was sized on, so what is sent is what was reserved.
-      requestBody.max_tokens = computeDefaultMaxTokensForProvider(
-        ANTHROPIC_PROVIDER,
-        this.estimatePromptTokens(context),
-      );
-    }
-    if (promptCache) {
-      this.attachAnthropicTools(requestBody, executionOptions);
-    }
-    const anthropicEffort = effortLevelForRequest(
-      this.resolveEffortForDialect(executionOptions, ProviderToolDialect.ANTHROPIC),
-    );
-    if (anthropicEffort !== undefined) {
-      requestBody.output_config = { effort: anthropicEffort };
-    }
-    const anthropicSpeed = speedTierForRequest(
-      this.resolveSpeedForLane(executionOptions, SPEED_PATH_ANTHROPIC_SPEED),
-    );
-    if (anthropicSpeed !== undefined) {
-      requestBody.speed = anthropicSpeed;
-    }
-    // F093: the one insertion point for Anthropic prompt-cache breakpoints, and
-    // only for the cached native transport: the legacy flag-gated body above has
-    // no reader for cache usage, so a breakpoint there would be an unbilled write.
-    return promptCache ? applyAnthropicPromptCache(requestBody) : requestBody;
-  }
-
-  // Tokens a cached native call carries that the text estimate cannot see: the
-  // tool catalog and the tool-result history. Zero for any other call.
-  private cachedToolCatalogTokens(
-    provider: string,
-    executionOptions: ExecutionOptions | undefined,
-    context: AssembledContext,
-  ): number {
-    if (executionOptions?.anthropicPromptCache !== true) {
-      return 0;
-    }
-    const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
-      provider,
-      ProviderToolDialect.ANTHROPIC,
-      executionOptions,
-    );
-    if (toolCatalog === undefined) {
-      return 0;
-    }
-    // JSON (braces, quotes, enums) tokenizes near 2.5 bytes per token, not the
-    // four of prose, and a short hold is absorbed by the platform. The margin
-    // covers the tool-use system prompt Anthropic adds when tools are sent.
-    const catalogTokens = Math.ceil(toolCatalog.byteSize / CACHED_JSON_BYTES_PER_TOKEN);
-    const toolTurnTokens = Math.ceil(
-      Buffer.byteLength(JSON.stringify(context.toolTurns ?? [])) / CACHED_JSON_BYTES_PER_TOKEN,
-    );
-    return catalogTokens + toolTurnTokens + CACHED_TOOL_PROMPT_MARGIN_TOKENS;
-  }
-
-  // The Runtime tool catalog on the cached native body, in Anthropic's shape. The
-  // tools sit first in the cached prefix (tools, system, messages), so the
-  // system breakpoint covers them: every turn of a run reads them from cache.
-  private attachAnthropicTools(
-    requestBody: AnthropicMessagesRequest,
-    executionOptions: ExecutionOptions | undefined,
-  ): void {
-    const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
-      ANTHROPIC_PROVIDER,
-      ProviderToolDialect.ANTHROPIC,
-      executionOptions,
-    );
-    if (!toolCatalog) {
-      return;
-    }
-    const choice = resolveToolChoicePayload(
-      this.resolveToolChoiceMode(executionOptions),
-      ProviderToolDialect.ANTHROPIC,
-    );
-    requestBody.tools = toAnthropicToolSpecs(toolCatalog.specs);
-    requestBody.tool_choice = choice.anthropic;
-    this.logger.debug(
-      `buildAnthropicMessagesRequestBody: attached ${String(toolCatalog.specs.length)} native tools (${String(toolCatalog.byteSize)} bytes)`,
-    );
-  }
-
-  // F093: true when this call goes to Anthropic's own Messages endpoint. Set by
-  // the chokepoints (applyPromptCaching), never by the provider name alone.
-  private usesAnthropicNativeTransport(
-    provider: string,
-    executionOptions: ExecutionOptions | undefined,
-  ): boolean {
-    return provider === ANTHROPIC_PROVIDER && executionOptions?.anthropicPromptCache === true;
-  }
-
-  private toolDialectForProtocol(protocol: AiStreamProtocol): ProviderToolDialect {
-    if (protocol === AiStreamProtocol.OLLAMA_NDJSON) {
-      return ProviderToolDialect.OLLAMA;
-    }
-    return protocol === AiStreamProtocol.ANTHROPIC_SSE
-      ? ProviderToolDialect.ANTHROPIC
-      : ProviderToolDialect.OPENAI;
-  }
-
-  private speedPathForProtocol(protocol: AiStreamProtocol): string | undefined {
-    if (protocol === AiStreamProtocol.OLLAMA_NDJSON) {
-      return undefined;
-    }
-    return protocol === AiStreamProtocol.ANTHROPIC_SSE
-      ? SPEED_PATH_ANTHROPIC_SPEED
-      : SPEED_PATH_OPENAI_SERVICE_TIER;
-  }
-
-  private buildAnthropicNativeStreamingBody(
-    model: string,
-    context: AssembledContext,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-  ): AnthropicMessagesRequest {
-    return this.buildAnthropicMessagesRequestBody(
-      model,
-      context,
-      threadSettings,
-      executionOptions,
-      true,
-      false,
-    );
-  }
-
-  // Only the cached body moves the tail to the end of the conversation; any other
-  // body keeps it as the last part of the one system message.
-  private splitSystemTail(
-    context: AssembledContext,
-    promptCache: boolean,
-  ): { stableContext: AssembledContext; systemTail: string } {
-    const systemTail = promptCache ? (context.systemPromptTail ?? '') : '';
-    return systemTail.length > 0
-      ? { stableContext: { ...context, systemPromptTail: null }, systemTail }
-      : { stableContext: context, systemTail: '' };
-  }
-
-  private partitionAnthropicSystem(messages: OpenAiChatMessage[]): {
-    system: string;
-    conversation: OpenAiChatMessage[];
-  } {
-    const systemTexts: string[] = [];
-    const conversation: OpenAiChatMessage[] = [];
-    for (const message of messages) {
-      if (message.role.toLowerCase() === 'system') {
-        const text =
-          typeof message.content === 'string'
-            ? message.content
-            : message.content
-                .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
-                .map((p) => p.text)
-                .join('\n');
-        if (text.length > 0) {
-          systemTexts.push(text);
-        }
-        continue;
-      }
-      conversation.push(message);
-    }
-    return { system: systemTexts.join('\n'), conversation };
-  }
-
-  private applyShortConstraintToOpenAiMessages(
-    messages: OpenAiChatMessage[],
-    executionOptions: ExecutionOptions | undefined,
-  ): OpenAiChatMessage[] {
-    return executionOptions?.applyShortResponseConstraint !== true
-      ? messages
-      : [{ role: 'system', content: FAST_PATH_RESPONSE_CONSTRAINT }, ...messages];
-  }
-
-  private resolveBoundedMaxTokens(
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-  ): number | undefined {
-    if (executionOptions?.maxOutputTokens !== undefined) {
-      return executionOptions.maxOutputTokens;
-    }
-    return threadSettings?.maxTokens !== null && threadSettings?.maxTokens !== undefined
-      ? Math.min(threadSettings.maxTokens, HARD_MAX_OUTPUT_TOKENS)
-      : undefined;
-  }
-
-  // Slice D — Gemini native generateContent body builder. Routes every
-  // OpenAI image_url part through buildGeminiRequestBody, uploading large
-  // payloads to the Files API via GeminiFilesApiManager and inlining the
-  // rest as base64. Upload failures propagate so oversized data is never
-  // copied back into an invalid inline request.
-  private async buildGeminiNativeRequestBody(
-    model: string,
-    context: AssembledContext,
-    apiKey: string,
-    threadSettings: ThreadSettings | undefined,
-    executionOptions: ExecutionOptions | undefined,
-    abortSignal?: AbortSignal,
-  ): Promise<GeminiNativeChatRequest> {
-    const config = AppConfig.get();
-    const openAiMessages = this.contextAssembly.buildGeminiChatMessages(context);
-    const baseMessages = this.applyShortConstraintToOpenAiMessages(
-      openAiMessages,
-      executionOptions,
-    );
-    const fileUploadFn = this.buildGeminiFileUploadFn(context, apiKey, abortSignal);
-    const shape = await buildGeminiRequestBody(
-      baseMessages,
-      fileUploadFn,
-      config.GEMINI_FILES_API_SIZE_THRESHOLD_BYTES,
-    );
-    if (shape.fileDataCount > 0 || shape.inlineCount > 0) {
-      this.logger.debug(
-        `buildGeminiNativeRequestBody: parts inline=${String(shape.inlineCount)} file_data=${String(shape.fileDataCount)} for model=${model}`,
-      );
-    }
-    for (const warning of shape.warnings) {
-      this.logger.warn(
-        `buildGeminiNativeRequestBody: part warning (reason=${warning.reason}) — ${warning.detail}`,
-      );
-    }
-    const requestBody: GeminiNativeChatRequest = {
-      contents: shape.body.contents,
-    };
-    if (shape.body.systemInstruction !== undefined) {
-      requestBody.systemInstruction = shape.body.systemInstruction;
-    }
-    const temperature = this.resolveTemperature(
-      model,
-      threadSettings,
-      'buildGeminiNativeRequestBody',
-    );
-    const maxOutputTokens = this.resolveBoundedMaxTokens(threadSettings, executionOptions);
-    if (temperature !== undefined || maxOutputTokens !== undefined) {
-      requestBody.generationConfig = {
-        ...(temperature !== undefined ? { temperature } : {}),
-        ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
-      };
-    }
-    return requestBody;
-  }
-
-  // Builds the per-attachment upload function the Gemini request builder
-  // invokes for each large `image_url` part. We look up the matching file
-  // from the assembled context (matching by base64 content) so we can pass
-  // its `id` as the cache key — same attachment across compare lanes is
-  // uploaded once.
-  private buildGeminiFileUploadFn(
-    context: AssembledContext,
-    apiKey: string,
-    abortSignal?: AbortSignal,
-  ): GeminiFileUploadFn {
-    const manager = this.geminiFilesApiManager;
-    return async (data: Buffer, mimeType: string): Promise<string> => {
-      const fileId = this.resolveGeminiFileIdForUpload(context, data, mimeType);
-      return manager.getCachedOrUpload(fileId, data, mimeType, apiKey, abortSignal);
-    };
-  }
-
-  private resolveGeminiFileIdForUpload(
-    context: AssembledContext,
-    data: Buffer,
-    mimeType: string,
-  ): string {
-    const base64 = data.toString('base64');
-    for (const file of context.fileContents) {
-      if (file.mimeType === mimeType && file.content === base64) {
-        return file.id;
-      }
-    }
-    // Fall back to a content-derived id so identical bytes still dedupe in
-    // the cache even when the file is not in `context.fileContents` (e.g.
-    // synthesised image_url from a tool call).
-    return `inline:${mimeType}:${base64.length}:${base64.slice(0, 16)}`;
-  }
-
-  private buildOllamaChatRequestBody(
-    model: string,
-    context: AssembledContext,
-    threadSettings?: ThreadSettings,
-    executionOptions?: ExecutionOptions,
-  ): OllamaChatRequest {
-    const openAiMessages = this.contextAssembly.buildChatMessages(context);
-    const shape = transformOpenAiMessagesToOllama(openAiMessages);
-    if (shape.imageCount > 0) {
-      this.logger.debug(
-        `buildOllamaChatRequestBody: transformed ${String(shape.imageCount)} image part(s) to native Ollama images[] for model=${model}`,
-      );
-    }
-    for (const warning of shape.warnings) {
-      this.logger.warn(
-        `buildOllamaChatRequestBody: dropped image (reason=${warning.reason}) — ${warning.detail}`,
-      );
-    }
-    const requestBody: OllamaChatRequest = {
-      model: this.normalizeCloudOllamaModel(model),
-      messages: [...shape.messages, ...buildOllamaToolTurnMessages(context.toolTurns ?? [])],
-      stream: false,
-    };
-
-    const ollamaTemperature = this.resolveTemperature(
-      model,
-      threadSettings,
-      'buildOllamaChatRequestBody',
-    );
-    if (ollamaTemperature !== undefined) {
-      requestBody.options = {
-        ...(requestBody.options ?? {}),
-        temperature: ollamaTemperature,
-      };
-    }
-
-    const explicitMaxOutputTokens =
-      executionOptions?.maxOutputTokens ??
-      (threadSettings?.maxTokens !== null && threadSettings?.maxTokens !== undefined
-        ? Math.min(threadSettings.maxTokens, HARD_MAX_OUTPUT_TOKENS)
-        : undefined);
-
-    // Defensive default: when neither the user nor the thread settings supply a
-    // cap, Ollama Cloud's server-side default for num_predict is ~256, which
-    // truncates non-trivial answers (bug 2026-05-31: Ollama Cloud Connector
-    // returning ~750 chars for long prompts). Compute a sensible ctx-aware
-    // default so the model isn't capped by the server side default.
-    //
-    // Bug-hunt 2026-05-31, Fix 4 — this builder is only invoked for the
-    // Ollama *Cloud* connector (isOllamaConnector path), so we use the
-    // OLLAMA_CONNECTOR_PROVIDER baseline (32_768) here. The local-Ollama
-    // path goes through buildOllamaRequest, not this method.
-    const promptTokensEstimate = estimateTokensFromText(
-      shape.messages.map((m) => (typeof m.content === 'string' ? m.content : '')).join('\n'),
-    );
-    const numPredict =
-      explicitMaxOutputTokens ??
-      Math.min(
-        computeDefaultMaxTokensForProvider(OLLAMA_CONNECTOR_PROVIDER, promptTokensEstimate),
-        HARD_MAX_OUTPUT_TOKENS,
-      );
-
-    requestBody.options = {
-      ...(requestBody.options ?? {}),
-      num_predict: numPredict,
-    };
-
-    // Native Ollama tool descriptors. The model decides whether to call them;
-    // non-agentic models ignore the field. This service is responsible for
-    // executing the emitted tool_calls — for Runtime V2 that execution happens
-    // client-side in the extension, across the SSE hop.
-    //
-    // Until now this comment promised an assignment that the code never made
-    // (removed in 9c4106e2, comment left behind), which is why no model on
-    // this lane has ever been offered a tool. The assignment below is that
-    // promise, kept.
-    //
-    // Native Ollama `/api/chat` has no forced-tool-choice field, so
-    // ToolChoiceMode.REQUIRED cannot be expressed here — resolveToolChoicePayload
-    // reports that as `degraded` rather than silently pretending it applied.
-    const toolCatalog = this.toolCatalogs.resolveNativeToolCatalog(
-      OLLAMA_CONNECTOR_PROVIDER,
-      ProviderToolDialect.OLLAMA,
-      executionOptions,
-    );
-    if (toolCatalog) {
-      const choice = resolveToolChoicePayload(
-        this.resolveToolChoiceMode(executionOptions),
-        ProviderToolDialect.OLLAMA,
-      );
-      requestBody.tools = toOpenAiToolSpecs(toolCatalog.specs);
-      this.logger.debug(
-        `buildOllamaChatRequestBody: attached ${String(toolCatalog.specs.length)} native tools (${String(toolCatalog.byteSize)} bytes) toolChoiceDegraded=${String(choice.degraded)}`,
-      );
-    }
-
-    requestBody.think = this.resolveOllamaThink(executionOptions);
-
-    return requestBody;
-  }
-
-  // Native Ollama exposes reasoning as `think`. When the capability registry
-  // has proven level values for this model the resolver returns a level
-  // instead, and the level lane is not expressible here — so only the
-  // boolean form is applied, and the resolver's own warning records that
-  // intermediate levels are indistinguishable on this lane.
-  //
-  // Off unless the caller asked for reasoning, mirroring the local lane which
-  // made the same choice for the same reason. Left to think by default a
-  // reasoning model spends the entire turn in `thinking` and returns empty
-  // `content`: kimi-k2.7-code answered with 148 tokens of reasoning,
-  // done_reason "stop", and nothing to show the user, which surfaced as
-  // CLOUD_PROVIDER_EMPTY_RESPONSE and killed the run.
-  private resolveOllamaThink(executionOptions: ExecutionOptions | undefined): boolean {
-    const ollamaEffort = this.resolveEffortForDialect(executionOptions, ProviderToolDialect.OLLAMA);
-    return effortFlagForRequest(ollamaEffort) ?? false;
-  }
-
-  // Feature 2 — best-effort prompt text used ONLY to estimate prompt tokens
-  // when the provider omits native usage. Reuses the same prompt assembly the
-  // request used so the estimate tracks the real input size. Never throws; on
-  // any failure it falls back to the last user message so a missing estimate
-  // never blocks a response.
-  private buildPromptTextForEstimate(context: AssembledContext): string {
-    try {
-      return this.contextAssembly.buildPromptString(context);
-    } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : 'unknown';
-      this.logger.warn(`buildPromptTextForEstimate: falling back to user prompt — ${msg}`);
-      return this.extractUserPrompt(context);
-    }
-  }
-
-  // If image files are attached:
-  // 1. Use vision model to analyze and build a detailed prompt
-  // 2. Pass the original image as reference for image-to-image generation
-  private async prepareImageReference(
-    originalPrompt: string,
-    context: AssembledContext,
-  ): Promise<{
-    prompt: string;
-    referenceImageBase64?: string;
-    referenceImageMimeType?: string;
-    referenceFileId?: string;
-  }> {
-    const imageFiles = context.fileContents.filter((f) => f.mimeType.startsWith('image/'));
-    if (imageFiles.length === 0) {
-      this.logger.debug('callImageService: no image files attached — using text prompt only');
-      return { prompt: originalPrompt };
-    }
-    this.logger.log(
-      `callImageService: ${String(imageFiles.length)} image files attached — building vision prompt`,
-    );
-    const description = await this.buildImagePromptFromVision(originalPrompt, context);
-    // User's instruction first and verbatim; a failed rewrite sends it alone.
-    const prompt = buildReferenceImagePrompt(originalPrompt, description);
-    this.logger.debug(`callImageService: vision prompt built — length=${String(prompt.length)}`);
-    const firstImage = imageFiles[0];
-    if (!firstImage?.content) {
-      return { prompt };
-    }
-    this.logger.debug(
-      `callImageService: reference image attached — mimeType=${firstImage.mimeType} base64Len=${String(firstImage.content.length)}`,
-    );
-    return {
-      prompt,
-      referenceImageBase64: firstImage.content,
-      referenceImageMimeType: firstImage.mimeType,
-      // The upload's id, so image-service can re-read the same image on a
-      // retry instead of silently regenerating without it.
-      referenceFileId: firstImage.id,
-    };
-  }
-
-  // A refusal image-service answered with, as the translated notice the user
-  // sees; undefined for a reply that is neither. Throws for any other non-2xx.
-  private imageServiceRefusal(
-    response: { status: number; ok: boolean; data: ImageGenerateResponse },
-    call: {
-      provider: string;
-      model: string;
-      startTime: number;
-      usedFallback: boolean;
-      userId: string;
-    },
-  ): LlmResponse | undefined {
-    const { provider, model, startTime, usedFallback, userId } = call;
-    if (isPlanFeatureDisabledResponse(response.status, response.data)) {
-      // The plan changed between the check above and image-service's own gate.
-      this.logger.warn(`callImageService: image-service refused on plan user=${userId}`);
-      return imagePlanRefusalResponse(
-        IMAGE_GENERATION_PLAN_FEATURE,
-        provider,
-        model,
-        startTime,
-        usedFallback,
-      );
-    }
-    const maskRefusal = readImageMaskRefusalCode(response.status, response.data);
-    if (maskRefusal !== undefined) {
-      // A refused mask is the user's to fix: a translated notice, not a failure.
-      this.logger.warn(`callImageService: mask refused code=${maskRefusal} user=${userId}`);
-      return imageMaskRefusalResponse(maskRefusal, provider, model, startTime, usedFallback);
-    }
-    if (!response.ok) {
-      this.logger.error(
-        `callImageService: image service returned error status=${String(response.status)}`,
-      );
-      throw new BusinessException(
-        `Image service returned status ${String(response.status)}`,
-        'IMAGE_SERVICE_REQUEST_FAILED',
-      );
-    }
-    return undefined;
-  }
-
-  private postImageRequest(
-    body: ImageGenerateRequest,
-  ): Promise<HttpResponse<ImageGenerateResponse>> {
-    const config = AppConfig.get();
-    return httpRequest<ImageGenerateResponse>({
-      url: `${config.IMAGE_SERVICE_URL}/api/v1/internal/images/generate`,
-      method: 'POST',
-      // image-service's internal routes are ServiceTokenGuard-protected; without
-      // this header every chat image request is refused with 401.
-      headers: { Authorization: buildInterServiceAuthHeader() },
-      body,
-      timeoutMs: config.OLLAMA_GENERATE_TIMEOUT_MS,
-    });
-  }
-
-  private async callImageService(
-    provider: string,
-    model: string,
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    userId: string,
-    isAutoMode?: boolean,
-  ): Promise<LlmResponse> {
-    this.logger.log(`callImageService: requesting image generation via ${provider}/${model}`);
-    // Checked before the vision prompt hop and before image-service, so a free
-    // plan spends nothing and gets a translated upgrade notice, not an error
-    // (ADR-122). image-service enforces the same gate; this is the clean path.
-    if (
-      !(await this.accessControlService.hasPlanFeatureFor(userId, IMAGE_GENERATION_PLAN_FEATURE))
-    ) {
-      this.logger.warn(`callImageService: image generation not on plan user=${userId}`);
-      return imagePlanRefusalResponse(
-        IMAGE_GENERATION_PLAN_FEATURE,
-        provider,
-        model,
-        startTime,
-        usedFallback,
-      );
-    }
-    const config = AppConfig.get();
-    this.logger.debug('callImageService: extracting last user message for prompt');
-    const lastUserMsg = [...context.threadMessages].reverse().find((m) => m.role === 'USER');
-    // The user's own words, plus any quoted text they asked about (ADR-131).
-    // Kept on the generation row as `originalPrompt` whenever the prompt sent
-    // upstream differs (pack §79).
-    const originalPrompt = latestUserTurnText(context.threadMessages) ?? 'generate an image';
-    this.logger.debug(`callImageService: base prompt length=${String(originalPrompt.length)}`);
-
-    const reference = await this.prepareImageReference(originalPrompt, context);
-    const { referenceImageBase64, referenceImageMimeType, referenceFileId } = reference;
-    const prompt = boundImageGenerationPrompt(reference.prompt);
-    const maskFileId = readMaskFileId(lastUserMsg?.metadata);
-
-    this.logger.debug(
-      `callImageService: sending request to image service at ${config.IMAGE_SERVICE_URL}`,
-    );
-    // The turn's ids, so the ImageGeneration row is linked to its thread and
-    // user message (these columns were always null). The assistant message is
-    // stored from this call's answer, so its id does not exist yet.
-    const body: ImageGenerateRequest = {
-      prompt,
-      provider,
-      model,
-      userId,
-      isAutoMode,
-      threadId: lastUserMsg?.threadId,
-      userMessageId: lastUserMsg?.id,
-      referenceImageBase64,
-      referenceImageMimeType,
-      referenceFileId,
-      // The drawn mask rides only with a reference image: image-service
-      // refuses a mask with nothing to mask (422 IMAGE_MASK_INVALID).
-      ...(referenceFileId === undefined || maskFileId === undefined ? {} : { maskFileId }),
-      ...(prompt === originalPrompt
-        ? {}
-        : { originalPrompt: boundImageGenerationPrompt(originalPrompt) }),
-    };
-    const response = await this.postImageRequest(body);
-
-    const refusal = this.imageServiceRefusal(response, {
-      provider,
-      model,
-      startTime,
-      usedFallback,
-      userId,
-    });
-    if (refusal !== undefined) {
-      return refusal;
-    }
-
-    const latencyMs = Date.now() - startTime;
-    this.logger.log(
-      `callImageService: completed — generationId=${response.data.generationId} latencyMs=${String(latencyMs)}`,
-    );
-
-    return {
-      content: 'Generating image\u2026',
-      provider,
-      model,
-      latencyMs,
-      finishReason: 'stop',
-      usedFallback,
-      imageGenerationId: response.data.generationId,
-    };
-  }
-
-  private async callFileGenerationService(
-    context: AssembledContext,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings?: ThreadSettings,
-    fileWriters?: FileContentCandidateOptions,
-  ): Promise<LlmResponse> {
-    this.logger.log(
-      `callFileGenerationService: starting file generation writer=${fileWriters?.preferred ? `${fileWriters.preferred.provider}/${fileWriters.preferred.model}` : 'list'} localOnly=${String(fileWriters?.localOnly === true)}`,
-    );
-    const prompt = latestUserTurnText(context.threadMessages) ?? 'generate a file';
-    // The routed intent's format first (ADR-218): the keyword list misses most languages.
-    const format = fileWriters?.format ?? detectRequestedFileFormat(prompt);
-    this.logger.debug(
-      `callFileGenerationService: prompt length=${String(prompt.length)} format=${format}`,
-    );
-    // Checked before the model writes anything, so a refusal costs no tokens.
-    const reservation = await this.accessControlService.reserveFeature(
-      context.userId,
-      'FILE_GENERATION',
-      randomUUID(),
-    );
-    if (!reservation.allowed) {
-      this.logger.warn(
-        `callFileGenerationService: file allowance used user=${context.userId} used=${String(reservation.used)} limit=${String(reservation.limit)}`,
-      );
-      return fileLimitResponse(reservation, startTime, usedFallback);
-    }
-    let contentResponse: LlmResponse;
-    let contentFallbackUsed: boolean;
-    let generationId: string;
-    try {
-      ({ contentResponse, contentFallbackUsed } = await this.runFileContentPhase(
-        context,
-        format,
-        startTime,
-        usedFallback,
-        threadSettings,
-        fileWriters,
-      ));
-      if (contentResponse.finishReason === 'cancelled') {
-        // Stopped while the text was written: no file is made and the allowance goes back.
-        await this.accessControlService.settleFeature(reservation.reservationId, 'RELEASE');
-        return {
-          content: '',
-          provider: FILE_GENERATION_PROVIDER,
-          model: 'auto',
-          latencyMs: Date.now() - startTime,
-          finishReason: 'cancelled',
-          usedFallback: usedFallback || contentFallbackUsed,
-        };
-      }
-      const fileContent = unwrapWholeCodeFence(
-        stripWriterReasoning(contentResponse.content),
-        format,
-      );
-      generationId = await this.dispatchFileGeneration(
-        prompt,
-        fileContent,
-        format,
-        contentResponse,
-        context.userId,
-      );
-    } catch (error) {
-      await this.accessControlService.settleFeature(reservation.reservationId, 'RELEASE');
-      throw error;
-    }
-    await this.accessControlService.settleFeature(reservation.reservationId, 'CONSUME');
-    const latencyMs = Date.now() - startTime;
-    this.logger.log(
-      `callFileGenerationService: completed format=${format} generationId=${generationId} latencyMs=${String(latencyMs)}`,
-    );
-    return {
-      content: `Generating ${format.toLowerCase()} file...`,
-      provider: FILE_GENERATION_PROVIDER,
-      model: 'auto',
-      latencyMs,
-      finishReason: 'stop',
-      usedFallback: usedFallback || contentFallbackUsed,
-      fileGenerationId: generationId,
-    };
-  }
-
-  private async runFileContentPhase(
-    context: AssembledContext,
-    format: string,
-    startTime: number,
-    usedFallback: boolean,
-    threadSettings: ThreadSettings | undefined,
-    fileWriters: FileContentCandidateOptions | undefined,
-  ): Promise<{ contentResponse: LlmResponse; contentFallbackUsed: boolean }> {
-    const fileExecutionOptions = this.buildFileGenerationExecutionOptions(threadSettings);
-    const fileContext: AssembledContext = {
-      ...context,
-      systemPrompt: fileWriterSystemPrompt(format),
-      memories: fileWriterMemories(context.memories, format),
-    };
-    const contentCandidates = await this.buildFileContentProviderCandidates(fileWriters);
-    let contentResponse: LlmResponse | null = null;
-    let contentFallbackUsed = false;
-    let lastContentError: unknown = null;
-    for (let index = 0; index < contentCandidates.length; index++) {
-      const candidate = contentCandidates.at(index);
-      if (!candidate) continue;
-      this.logger.debug(
-        `runFileContentPhase: trying content provider ${String(index + 1)}/${String(contentCandidates.length)} - ${candidate.provider}/${candidate.model}`,
-      );
-      try {
-        contentResponse = await this.callProvider(
-          candidate.provider,
-          candidate.model,
-          fileContext,
-          startTime,
-          usedFallback || index > 0,
-          threadSettings,
-          'AUTO',
-          fileExecutionOptions,
-          TokenLedgerContext.FILE_GENERATION,
-          { surface: PaygSurface.FILE_GENERATION, workflow: PAYG_WORKFLOW_FILE_CONTENT },
-        );
-        contentFallbackUsed = index > 0;
-        break;
-      } catch (error: unknown) {
-        // Refusing for lack of credit is not a provider fault, and the next
-        // candidate will be refused for exactly the same reason. Trying all of
-        // them turns one 402 into N pointless round-trips and buries the real
-        // cause behind whichever candidate happened to be last.
-        if (this.isPaygRefusal(error)) {
-          throw error;
-        }
-        lastContentError = error;
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-        this.logger.warn(
-          `runFileContentPhase: content provider ${candidate.provider}/${candidate.model} failed: ${errorMessage}`,
-        );
-      }
-    }
-    if (contentResponse === null) {
-      throw (
-        lastContentError ??
-        new BusinessException(
-          'No file content provider could generate the requested file',
-          'FILE_GENERATION_CONTENT_FAILED',
-        )
-      );
-    }
-    return { contentResponse, contentFallbackUsed };
-  }
-
-  private async dispatchFileGeneration(
-    prompt: string,
-    fileContent: string,
-    format: string,
-    contentResponse: LlmResponse,
-    userId: string,
-  ): Promise<string> {
-    const config = AppConfig.get();
-    const response = await httpRequest<FileGenerateResponse>({
-      url: `${config.FILE_GENERATION_SERVICE_URL}/api/v1/internal/file-generations/generate`,
-      method: 'POST',
-      headers: { Authorization: buildInterServiceAuthHeader() },
-      body: {
-        prompt,
-        content: fileContent,
-        format,
-        provider: contentResponse.provider,
-        model: contentResponse.model,
-        userId,
-      },
-      timeoutMs: 30_000,
-    });
-    if (!response.ok) {
-      this.logger.error(
-        `dispatchFileGeneration: file-gen service returned error status=${String(response.status)}`,
-      );
-      throw new BusinessException(
-        `File generation service returned status ${String(response.status)}`,
-        'FILE_GENERATION_SERVICE_REQUEST_FAILED',
-      );
-    }
-    return response.data.generationId;
-  }
-
-  private buildFileGenerationExecutionOptions(threadSettings?: ThreadSettings): ExecutionOptions {
-    const requestedMaxTokens = threadSettings?.maxTokens;
-    const boundedRequestedMaxTokens =
-      requestedMaxTokens !== null && requestedMaxTokens !== undefined
-        ? Math.min(requestedMaxTokens, HARD_MAX_OUTPUT_TOKENS)
-        : HARD_MAX_OUTPUT_TOKENS;
-
-    return {
-      fastPathEnabled: false,
-      maxOutputTokens: Math.max(DEFAULT_MAX_OUTPUT_TOKENS, boundedRequestedMaxTokens),
-      applyShortResponseConstraint: false,
-    };
-  }
-
-  /**
-   * Who writes the file: the admin's FILE_WRITER models first (Smart Router,
-   * Assistant models), then any local file model. No hard-coded providers:
-   * those failed the exposure gate whenever the admin had not exposed them.
-   */
-  private async buildFileContentProviderCandidates(
-    fileWriters: FileContentCandidateOptions = {},
-  ): Promise<FileContentCandidate[]> {
-    const [admin, local] = await Promise.all([
-      fileWriters.localOnly === true ? Promise.resolve([]) : this.fileWriterCandidates.resolve(),
-      this.localModelSelection?.resolveModelList(3, LocalModelRole.LOCAL_FILE_GENERATION) ??
-        Promise.resolve([]),
-    ]);
-    return toFileContentCandidates(admin, local, fileWriters);
-  }
-
-  private async resolveModel(model: string): Promise<string> {
-    return model !== 'AUTO' ? model : (this.localModelSelection?.resolveDefaultModel() ?? 'AUTO');
   }
 
   private async buildImagePromptFromVision(
@@ -7023,7 +2366,7 @@ Your task:
       // A credit refusal is re-raised, never degraded. Falling back to the raw
       // prompt here would hand the user a visibly worse image and no reason for
       // it, while the 402 that explains it is thrown away.
-      if (this.isPaygRefusal(error)) {
+      if (isPaygRefusal(error)) {
         throw error;
       }
       const msg = error instanceof Error ? error.message : 'Unknown error';
@@ -7032,69 +2375,7 @@ Your task:
     }
   }
 
-  /** True for the 402 the chokepoint raises when credit runs out. */
-  private isPaygRefusal(error: unknown): boolean {
-    return error instanceof BusinessException && error.getStatus() === HttpStatus.PAYMENT_REQUIRED;
-  }
-
-  private async fetchConnectorConfig(provider: string): Promise<ConnectorConfigResponse> {
-    const normalizedProvider = provider.toUpperCase();
-    this.logger.debug(`fetchConnectorConfig: fetching config for provider=${normalizedProvider}`);
-    const config = AppConfig.get();
-    const encodedProvider = encodeURIComponent(normalizedProvider);
-    const url = `${config.CONNECTOR_SERVICE_URL}/api/v1/internal/connectors/config?provider=${encodedProvider}`;
-
-    const response = await httpRequest<ConnectorConfigResponse>({
-      url,
-      method: 'GET',
-      headers: { Authorization: buildInterServiceAuthHeader() },
-      timeoutMs: 10_000,
-    });
-
-    if (!response.ok) {
-      throw toProviderHttpFailure({
-        status: response.status,
-        body: response.data,
-        failureCode: 'CONNECTOR_CONFIG_FETCH_FAILED',
-        fallbackMessage: `Failed to fetch connector config for provider ${provider}`,
-      });
-    }
-
-    return response.data;
-  }
-
-  private normalizeCloudOllamaModel(model: string): string {
-    return model.trim().replace(/:cloud$/i, '');
-  }
-
   private resolveOllamaConnectorBaseUrl(connectorBaseUrl: string, fallbackBaseUrl: string): string {
-    const trimmed = connectorBaseUrl.trim();
-    if (!trimmed) {
-      return fallbackBaseUrl;
-    }
-
-    const normalized = trimTrailingSlashes(trimmed);
-    const isLocalhost = ['localhost', '127.0.0.1', '0.0.0.0'].some((pattern) =>
-      normalized.includes(pattern),
-    );
-    if (isLocalhost) {
-      return fallbackBaseUrl;
-    }
-    if (normalized.endsWith('/api')) {
-      return normalized;
-    }
-    if (normalized.endsWith('/v1')) {
-      return normalized.replace(/\/v1$/, '/api');
-    }
-    let hostname: string;
-    try {
-      const withScheme = normalized.startsWith('http') ? normalized : `https://${normalized}`;
-      hostname = new URL(withScheme).hostname;
-    } catch {
-      hostname = '';
-    }
-    return hostname === 'ollama.com' || hostname.endsWith('.ollama.com')
-      ? `${normalized}/api`
-      : normalized;
+    return resolveOllamaConnectorBaseUrl(connectorBaseUrl, fallbackBaseUrl);
   }
 }

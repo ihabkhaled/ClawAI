@@ -218,7 +218,7 @@ file X" and "show me every model that ever received file Y".
 **Status: TRANSPORT ONLY. The delivery record was never built.**
 
 When `ENABLE_ANTHROPIC_NATIVE_PDF=true`, the Anthropic path
-(`chat-execution.manager.ts:841`, `:3637`) forwards PDFs as the native
+(`provider-request-body.manager.ts`, `provider-stream-transport.manager.ts`) forwards PDFs as the native
 `document` content part instead of routing them through extracted text. That
 half is real.
 

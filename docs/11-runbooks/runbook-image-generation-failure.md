@@ -95,7 +95,7 @@ Pick each one in the composer (or via `POST /api/v1/chat-messages` with
 - `claw-image-service` — any adapter/manager/failure-taxonomy change
 - `claw-chat-service-1` (or all chat-service replicas in prod) — any change to
   `@claw/shared-utilities` `image-output-model/` (also restart `claw-routing-service`) or
-  `chat-execution.manager.ts`'s image dispatch
+  `image-generation-dispatch.manager.ts`
 
 Both are `docker restart` (dev) — the dev entrypoint runs `tsgo --watch` over a
 bind mount, so a plain restart is enough once the code has landed in the main

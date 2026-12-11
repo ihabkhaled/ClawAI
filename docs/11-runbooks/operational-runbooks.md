@@ -27,7 +27,8 @@ ClawAI supports cloud AI providers through the connector system. Adding a new pr
 
 3. **Add provider execution to chat service**
 
-   File: `apps/claw-chat-service/src/modules/chat-messages/managers/chat-execution.manager.ts`
+   File: `apps/claw-chat-service/src/modules/chat-messages/managers/provider-transport.manager.ts` (dispatch is in
+   `chat-execution.manager.ts`)
 
    Add a case for the new provider in the execution switch. Implement the API call using the provider's SDK or HTTP API (wrapped in a utility file).
 
