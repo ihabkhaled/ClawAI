@@ -29,7 +29,7 @@ describe('FeedbackReporter', () => {
     expect(screen.getByTestId('dialog')).toBeInTheDocument();
   });
 
-  it('hides the dialog when it asks to close', () => {
+  it('hides the dialog when it asks to close', async () => {
     useFeedbackDialogStore.setState({ isOpen: true });
     render(<FeedbackReporter />);
 
@@ -37,5 +37,7 @@ describe('FeedbackReporter', () => {
 
     expect(screen.queryByTestId('dialog')).toBeNull();
     expect(useFeedbackDialogStore.getState().isOpen).toBe(false);
+    // Focus returns one frame and one tick later; let it run before the DOM is torn down.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
   });
 });
