@@ -36,9 +36,9 @@ export NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem"
 
 node scripts/qa-lab/research-eval/run-eval.mjs --dry-run --sample 40      # validate and show the sample, no network
 node scripts/qa-lab/research-eval/run-eval.mjs --throwaway-user --sample 42 --seed b9 \
-  --out scripts/qa-lab/results/RESEARCH-EVAL-baseline-b9
+  --out scripts/qa-lab/results/<baseline-run>
 node scripts/qa-lab/research-eval/compare.mjs \
-  --baseline scripts/qa-lab/results/RESEARCH-EVAL-baseline-b9 \
+  --baseline scripts/qa-lab/results/<baseline-run> \
   --candidate scripts/qa-lab/results/<new run>                            # writes comparison.md
 ```
 
