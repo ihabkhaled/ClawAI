@@ -4,6 +4,7 @@ import { finalizeQuotaSchema } from '../../dto/quota.dto';
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
 import { type TokenLedgerRepository } from '../../repositories/token-ledger.repository';
 import { type WeightedUsageRepository } from '../../repositories/weighted-usage.repository';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { type FinalizeInput } from '../../types/quota.types';
 
 /**
@@ -55,6 +56,7 @@ describe('QuotaService.finalize and the credit hold row', () => {
       { getClient: () => client } as unknown as RedisService,
       ledger as unknown as TokenLedgerRepository,
       weighted as unknown as WeightedUsageRepository,
+      createDefaultSettingsReader(),
     );
   });
 

@@ -1,6 +1,12 @@
 import { type Mock, vi } from 'vitest';
 import { QuotaWindow } from '@claw/shared-types';
 import { QuotaService } from '../quota.service';
+import { authSettingsRegistry } from '../../../tunable-settings/settings/auth.settings';
+import {
+  createDefaultSettingsReader,
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
 import { type TokenLedgerRepository } from '../../repositories/token-ledger.repository';
 import { type WeightedUsageRepository } from '../../repositories/weighted-usage.repository';
@@ -90,6 +96,7 @@ describe('QuotaService', () => {
       redis as unknown as RedisService,
       ledger as unknown as TokenLedgerRepository,
       weighted as unknown as WeightedUsageRepository,
+      createDefaultSettingsReader(),
     );
   });
 
@@ -241,6 +248,38 @@ describe('QuotaService', () => {
   });
 
   describe('weighted multi-window reservation', () => {
+    // ARGV 15 is the concurrency slot lifetime and ARGV 20 the credit hold lifetime; the
+    // offset comes from the key count, never a literal index.
+    const reserveArgv = (): string[] => {
+      const call = client.eval.mock.calls[0] as unknown[];
+      return call.slice(2 + Number(call[1])) as string[];
+    };
+
+    it('sends the lifetimes stored in the settings registry to the script', async () => {
+      const { creditHoldTtlSeconds, concurrencySlotTtlSeconds } = authSettingsRegistry.settings;
+      const reader = await createLoadedSettingsReader(async () => [
+        storedRow(creditHoldTtlSeconds.key, '3000'),
+        storedRow(concurrencySlotTtlSeconds.key, '7200'),
+      ]);
+      service = new QuotaService(
+        redis as unknown as RedisService,
+        ledger as unknown as TokenLedgerRepository,
+        weighted as unknown as WeightedUsageRepository,
+        reader,
+      );
+      client.eval.mockResolvedValue([1, '', '0', '0']);
+      await service.reserveWeighted(makeReservationInput(), makeLimits());
+      expect(reserveArgv()[14]).toBe('7200');
+      expect(reserveArgv()[19]).toBe('3000');
+    });
+
+    it('uses the defaults 3600 and 1800 when nothing is stored', async () => {
+      client.eval.mockResolvedValue([1, '', '0', '0']);
+      await service.reserveWeighted(makeReservationInput(), makeLimits());
+      expect(reserveArgv()[14]).toBe('3600');
+      expect(reserveArgv()[19]).toBe('1800');
+    });
+
     it('reserves when every window has room and records the durable row', async () => {
       client.eval.mockResolvedValue([1, '', '0', '0']);
       const result = await service.reserveWeighted(makeReservationInput(), makeLimits());

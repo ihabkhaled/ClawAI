@@ -152,8 +152,6 @@
     "apps/claw-auth-service/src/modules/plans/constants/plan-trial.constants.ts::PLAN_TRIAL_DEFAULT_DAYS": "30",
     "apps/claw-auth-service/src/modules/plans/constants/plan-trial.constants.ts::PLAN_TRIAL_MAX_DAYS": "3650",
     "apps/claw-auth-service/src/modules/plans/constants/plan-trial.constants.ts::PLAN_TRIAL_MIN_DAYS": "1",
-    "apps/claw-auth-service/src/modules/quota/constants/quota-redis.constants.ts::CONCURRENCY_SLOT_TTL_SECONDS": "3600",
-    "apps/claw-auth-service/src/modules/quota/constants/quota-redis.constants.ts::CREDIT_HOLD_TTL_SECONDS": "1800",
     "apps/claw-auth-service/src/modules/quota/constants/quota-redis.constants.ts::QUOTA_UNLIMITED": "-1",
     "apps/claw-auth-service/src/modules/quota/constants/quota.constants.ts::QUOTA_MAX_SETTLED_HOLDS": "128",
     "apps/claw-auth-service/src/modules/sessions/constants/session-admin.constants.ts::GLOBAL_PASSWORD_MAX_FAILURES": "5",

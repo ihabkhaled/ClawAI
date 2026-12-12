@@ -114,8 +114,8 @@ must never be counted against the next one's allowance.
 because purchased credit never expires — a period key there would silently forget
 holds at every month boundary.
 
-**Accepted — `CREDIT_HOLD_TTL_SECONDS` (1800 s) must stay longer than
-`PAYG_RESERVATION_TTL_MS` (900 s).** If the counter expired before the hold the
+**Accepted — the credit hold counter's lifetime (setting `auth.creditHoldTtlSeconds`, default 1800 s, floor 1,500 s since 2026-12-12, ADR-295) must stay longer than
+`PAYG_RESERVATION_TTL_MS` (900 s) plus two sweeps; a registry spec pins the floor.** If the counter expired before the hold the
 sweeper is responsible for, the counter would reset to zero while money was still
 held. Postgres still bounds the total, so the failure mode is a smaller safety
 margin rather than free money — but the ordering is a constraint, not a

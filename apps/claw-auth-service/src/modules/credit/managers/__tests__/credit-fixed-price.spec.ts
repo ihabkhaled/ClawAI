@@ -42,6 +42,8 @@ import {
   toCreditFinalizeInput,
   toCreditReserveInput,
 } from '../../utilities/credit-request.utility';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { CreditReservationManager } from '../credit-reservation.manager';
 
 // Fixed-price surfaces (ADR-221): Live Intelligence is priced by live-service's
@@ -287,6 +289,7 @@ describe('CreditReservationManager — fixed-price surfaces', () => {
           },
         },
         { provide: CreditFreeAllowanceService, useValue: freeAllowance },
+        { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
       ],
     }).compile();
 

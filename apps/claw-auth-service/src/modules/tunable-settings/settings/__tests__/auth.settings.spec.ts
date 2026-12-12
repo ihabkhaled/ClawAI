@@ -5,6 +5,11 @@ import {
   validateValue,
 } from '@claw/shared-settings';
 
+import {
+  PAYG_RESERVATION_SWEEP_INTERVAL_MS,
+  PAYG_RESERVATION_TTL_MS,
+} from '@claw/shared-constants';
+
 import { authSettingsRegistry } from '../auth.settings';
 
 describe('auth settings registry', () => {
@@ -29,12 +34,25 @@ describe('auth settings registry', () => {
     ['emailChangeMaxRequestsPerDay', 5],
     ['securityActivityTtlSeconds', 7 * 24 * 60 * 60],
     ['securityActivityMaxEntries', 5_000],
+    ['creditHoldTtlSeconds', 1_800],
+    ['concurrencySlotTtlSeconds', 3_600],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
 
+  // The hold counter must outlive the oldest hold the sweeper can still reclaim: its age limit plus two sweeps
+  // (one skipped tick). Below that the counter forgets open holds. A change to either sweeper constant fails here.
+  it('keeps the credit hold TTL floor above the sweeper reclaim age plus two sweeps', () => {
+    const floorSeconds = (PAYG_RESERVATION_TTL_MS + 2 * PAYG_RESERVATION_SWEEP_INTERVAL_MS) / 1000;
+    expect(settings.creditHoldTtlSeconds.min).toBeGreaterThanOrEqual(floorSeconds);
+    expect(settings.creditHoldTtlSeconds.default).toBeGreaterThanOrEqual(floorSeconds);
+    expect(settings.creditHoldTtlSeconds.danger).toBe(SettingDanger.Dangerous);
+    expect(settings.creditHoldTtlSeconds.failMode).toBe(SettingFailMode.Default);
+    expect(settings.concurrencySlotTtlSeconds.failMode).toBe(SettingFailMode.Default);
+  });
+
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(15);
+    expect(authSettingsRegistry.definitions).toHaveLength(17);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);

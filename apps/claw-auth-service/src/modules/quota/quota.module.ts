@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { PlansModule } from '../plans/plans.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { QuotaService } from './services/quota.service';
 import { FeaturePolicyService } from './services/feature-policy.service';
 import { ThreadAllowanceService } from './services/thread-allowance.service';
@@ -20,7 +21,7 @@ import { UnbilledThinkingService } from './services/unbilled-thinking.service';
 // rules the policy service reads. Plans does not depend on Quota, so this stays
 // one-directional too.
 @Module({
-  imports: [RedisModule, PlansModule],
+  imports: [RedisModule, PlansModule, TunableSettingsModule],
   controllers: [ProviderCostMetricsInternalController],
   providers: [
     QuotaService,

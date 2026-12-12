@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { AuthMetricsService } from '../../metrics/services/auth-metrics.service';
 import { randomUUID } from 'node:crypto';
 import { QuotaRejectionWindow } from '../../../common/enums/quota-rejection-window.enum';
@@ -22,6 +23,7 @@ import {
   buildQuotaKeys,
   buildReserveArgv,
   parseReserveOutcome,
+  readQuotaCounterTtls,
 } from '../utilities/quota-reservation.utility';
 import {
   type FinalizeInput,
@@ -44,6 +46,7 @@ export class QuotaService {
     private readonly redis: RedisService,
     private readonly ledger: TokenLedgerRepository,
     private readonly weightedUsage: WeightedUsageRepository,
+    private readonly settings: CachedSettingsReader,
     @Optional() private readonly metrics?: AuthMetricsService,
   ) {}
 
@@ -234,7 +237,8 @@ export class QuotaService {
     const now = new Date();
     const periods = buildPeriodKeys(now);
     const keys = buildQuotaKeys(input.userId, periods);
-    const outcome = await this.evaluateReservation(keys, buildReserveArgv(limits, input, now));
+    const argv = buildReserveArgv(limits, input, now, readQuotaCounterTtls(this.settings));
+    const outcome = await this.evaluateReservation(keys, argv);
     if (!outcome.ok) {
       this.logger.warn(
         `reserveWeighted: rejected user=${input.userId} window=${outcome.window} limit=${outcome.limit}`,

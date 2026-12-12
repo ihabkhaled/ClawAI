@@ -1287,7 +1287,16 @@ grace is a longer replay window for a stolen refresh token, so a write needs a r
 | `auth.securityActivityTtlSeconds`    | 604,800 s     | 86,400 to 7,776,000      | none      |
 | `auth.securityActivityMaxEntries`    | 5,000         | 500 to 50,000            | none      |
 
-Each is read on the call that uses it, never at module load. Not converted on purpose: the credit hold lifetimes (money; they need a trade-off note first).
+Each is read on the call that uses it, never at module load.
+
+**The two Redis counter lifetimes (money-adjacent; panel of two lenses, 2026-12-12).** `CREDIT_HOLD_TTL_SECONDS` and `CONCURRENCY_SLOT_TTL_SECONDS` are now keys, and `buildReserveArgv` stays pure (the callers read the settings once per reserve and pass them in; all 21 ARGV positions are unchanged):
+
+| Key                              | Default | Bounds          | Danger    | Applies at |
+| -------------------------------- | ------- | --------------- | --------- | ---------- |
+| `auth.creditHoldTtlSeconds`      | 1,800 s | 1,500 to 7,200  | dangerous | next run   |
+| `auth.concurrencySlotTtlSeconds` | 3,600 s | 1,800 to 14,400 | caution   | next run   |
+
+Trade-offs recorded: (1) the hold floor is the sweeper's reclaim age (900 s) plus two sweeps (300 s each), because below it the counter forgets holds that are still open and concurrent requests can over-hold; a registry spec reads the two sweeper constants so changing either fails the spec; (2) both fail to their default, because `Refuse` would turn an unreadable setting into refusing every paid request, which costs more than the TTL risk; (3) the TTL is set only when a counter is created, so an edit reaches counters created after it (hence "next run"); (4) the slot floor is above the longest ordinary request (an agent turn at its output cap is about 27 minutes, estimated); (5) a too-long value only locks a user out after a crash, never another user, because the keys are per user; (6) `PAYG_RESERVATION_TTL_MS` and the sweep interval stay constants; making either a setting needs a cross-key check first.
 
 **Two money keys (ADR-296, first conversion under rule 76).** The old constants `FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD` and
 `THREAD_FREE_REFUNDS_PER_DAY` are gone; their numbers are keys in the same registry:

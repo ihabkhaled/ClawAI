@@ -3,6 +3,7 @@ import { ModelCostClass, PaygBillingMode, PaygSurface, UserRole } from '@claw/sh
 
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
 import { type AuthRepository } from '../../../auth/repositories/auth.repository';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { type WeightedUsageRepository } from '../../../quota/repositories/weighted-usage.repository';
 import { type SystemSettingService } from '../../../system-settings/services/system-setting.service';
 import { type ConnectorPolicyClient } from '../../clients/connector-policy.client';
@@ -176,6 +177,7 @@ describe('PAYG credit: prompt-cache writes (F093)', () => {
         settleForReservation: vi.fn().mockResolvedValue(undefined),
       } as never,
       { resolve: vi.fn().mockResolvedValue(null) } as never,
+      createDefaultSettingsReader(),
     );
   }
 

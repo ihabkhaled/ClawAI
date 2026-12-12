@@ -7,8 +7,17 @@ import {
   UserRole,
 } from '@claw/shared-types';
 
+import { type CachedSettingsReader } from '@claw/shared-settings';
+
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
 import { type AuthRepository } from '../../../auth/repositories/auth.repository';
+import { authSettingsRegistry } from '../../../tunable-settings/settings/auth.settings';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import { RESERVE_QUOTA_LUA } from '../../../quota/constants/quota-redis.constants';
 import { type WeightedUsageRepository } from '../../../quota/repositories/weighted-usage.repository';
 import { type SystemSettingService } from '../../../system-settings/services/system-setting.service';
 import { type ConnectorPolicyClient } from '../../clients/connector-policy.client';
@@ -149,6 +158,7 @@ describe('CreditReservationManager', () => {
   let billingModes: { resolve: Mock };
   let threadBudgets: { spendCeilingMicroUsd: Mock; settleForReservation: Mock };
   let planLimits: { resolve: Mock };
+  let tunables: CachedSettingsReader;
   let manager: CreditReservationManager;
 
   const build = (): CreditReservationManager =>
@@ -167,9 +177,11 @@ describe('CreditReservationManager', () => {
       billingModes as unknown as CreditBillingModeService,
       threadBudgets as never,
       planLimits as never,
+      tunables,
     );
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    tunables = await createLoadedSettingsReader();
     client = {
       eval: vi.fn().mockResolvedValue([1, '', '0', '0']),
       mget: vi.fn().mockResolvedValue([null, null]),
@@ -505,6 +517,41 @@ describe('CreditReservationManager', () => {
       // Reserve script + the compensating adjust.
       expect(client.eval).toHaveBeenCalledTimes(2);
       expect(usage['deleteByReservationId']).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  // The counter lifetimes are admin settings (rule 76). The hold TTL is ARGV 20 and the
+  // concurrency TTL ARGV 15 of the reserve script; both are located from the key count.
+  describe('counter lifetimes come from the settings registry', () => {
+    const reserveArgv = (): string[] => {
+      const call = client.eval.mock.calls.find((c: unknown[]) => c[0] === RESERVE_QUOTA_LUA);
+      const numKeys = Number((call as unknown[])[1]);
+      return (call as unknown[]).slice(2 + numKeys) as string[];
+    };
+    const HOLD_ARGV_INDEX = 19;
+    const SLOT_ARGV_INDEX = 14;
+
+    it('sends the stored hold and slot lifetimes to the script', async () => {
+      const { creditHoldTtlSeconds, concurrencySlotTtlSeconds } = authSettingsRegistry.settings;
+      tunables = await createLoadedSettingsReader(async () => [
+        storedRow(creditHoldTtlSeconds.key, '2400'),
+        storedRow(concurrencySlotTtlSeconds.key, '5400'),
+      ]);
+      manager = build();
+      await manager.reserve(makeInput());
+      expect(reserveArgv()).toHaveLength(21);
+      expect(reserveArgv()[HOLD_ARGV_INDEX]).toBe('2400');
+      expect(reserveArgv()[SLOT_ARGV_INDEX]).toBe('5400');
+    });
+
+    it('falls to 1800 and 3600 and still reserves when the reader never loaded', async () => {
+      tunables = createSettingsReader(async () => {
+        throw new Error('table unreachable');
+      });
+      manager = build();
+      await expect(manager.reserve(makeInput())).resolves.toMatchObject({ metered: true });
+      expect(reserveArgv()[HOLD_ARGV_INDEX]).toBe('1800');
+      expect(reserveArgv()[SLOT_ARGV_INDEX]).toBe('3600');
     });
   });
 

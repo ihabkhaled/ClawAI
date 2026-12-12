@@ -1,0 +1,35 @@
+# QA evidence - the credit hold and concurrency slot lifetimes become admin settings
+
+Batch: rule 76 conversion in auth-service (ADR-295), money-adjacent keys decided by a two-lens panel
+Date: 2026-12-12
+Commits: see the commit that carries this record
+Verdict: PARTIAL
+
+Scope: CREDIT_HOLD_TTL_SECONDS (1,800) and CONCURRENCY_SLOT_TTL_SECONDS (3,600) become auth.creditHoldTtlSeconds and auth.concurrencySlotTtlSeconds. Defaults equal the old constants, so a deploy changes nothing. buildReserveArgv stays pure and keeps all 21 ARGV positions; the two callers read the settings once per reserve. No running stack was used, so the live lanes are NOT_RUN with the reason.
+
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                                                                                         |
+| ---- | ----------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | auth full vitest 322 files, 4,774 tests pass; new: ARGV utility spec (length 21, TTLs at positions 15 and 20), quota and credit tests that a stored value reaches the script, an unreadable registry falls to 1800 and 3600 and the reserve still succeeds |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | tsc --noEmit exit 0; eslint --max-warnings 0 exit 0 on every changed file; the tunables ratchet passes and its auth baseline lost the two constants                                                                                                        |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN        | the dev auth container was not rebuilt on this change, so a reserve was not run against a live Redis                                                                                                                                                       |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_APPLICABLE | no UI change; the generic admin page lists the new keys from the registry                                                                                                                                                                                  |
+| L05  | Automation e2e (a committed or existing spec was run)                   | PASS           | the registry spec reads the sweeper constants from shared-constants and fails if the hold floor drops below the sweeper reclaim age plus two sweeps (1,500 s)                                                                                              |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_APPLICABLE | no route or permission changed                                                                                                                                                                                                                             |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | no UI change                                                                                                                                                                                                                                               |
+| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | acceptance is an admin editing a key and a new counter getting the new lifetime, which needs the live stack                                                                                                                                                |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | both numbers are editable with bounds, a danger level and a description that says an edit reaches only counters created after it                                                                                                                           |
+| L10  | Business verification (money, limits, copy and claims match the code)   | PASS           | the floor is derived from the sweeper (900 s plus two 300 s sweeps), below which the counter forgets open holds; both fail to default because refusing would stop every paid request                                                                       |
+| L11  | Regression (neighbouring features still work)                           | PASS           | seven existing specs now build with a reader; a wrong comment (the lifetime is not refreshed on writes) was corrected; one old warning was cleared by a same-behaviour change                                                                              |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | counters are per user so a long lifetime can only lock out the same user after a crash; the hold key is dangerous so a write needs a reason                                                                                                                |
+| L13  | Performance and accessibility                                           | NOT_RUN        | one in-memory settings read per reserve; no load test was run                                                                                                                                                                                              |
+| L14  | i18n (13 locales, RTL)                                                  | NOT_APPLICABLE | no user-facing text                                                                                                                                                                                                                                        |
+| L15  | Docs, knowledge delta and GitHub gates read                             | PASS           | auth guide (trade-off note), ADR-295 addendum, ADR-080 passage and auth CLAUDE updated; tunables baseline for auth refreshed                                                                                                                               |
+
+## Findings
+
+- The panel disagreed on the slot floor (900 s versus 1,800 s); the higher one is used because a long agent turn at its output cap is about 27 minutes (estimated, not measured).
+- The sweeper age and sweep interval stay constants; making them settings needs a cross-key check first.
+
+## Open gaps
+
+- Not run against a live Redis; the keys are seeded on the next auth boot.

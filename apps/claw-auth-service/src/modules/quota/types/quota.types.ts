@@ -114,6 +114,14 @@ export type QuotaPeriodKeys = {
   monthKey: string;
 };
 
+// Lifetimes (seconds) given to a counter when it is first created, read from
+// the settings registry once per reserve (`auth.concurrencySlotTtlSeconds`,
+// `auth.creditHoldTtlSeconds`).
+export type QuotaCounterTtls = {
+  concurrencySlotSeconds: number;
+  creditHoldSeconds: number;
+};
+
 export type WeightedReserveResult =
   | { ok: true; reservationId: string; estimatedWeightedTokens: number }
   | {

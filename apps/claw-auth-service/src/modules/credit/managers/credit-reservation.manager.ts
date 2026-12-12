@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { PAYG_ENABLED_SETTING_KEY, PAYG_MIN_VIABLE_OUTPUT_TOKENS } from '@claw/shared-constants';
 import {
   BillingErrorCode,
@@ -33,6 +34,7 @@ import {
   buildQuotaKeys,
   buildReserveArgv,
   parseReserveOutcome,
+  readQuotaCounterTtls,
 } from '../../quota/utilities/quota-reservation.utility';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 import { ConnectorPolicyClient } from '../clients/connector-policy.client';
@@ -136,6 +138,7 @@ export class CreditReservationManager {
     private readonly billingModes: CreditBillingModeService,
     private readonly threadBudgets: ThreadJobBudgetCreditLinkService,
     private readonly planLimits: PlanCallLimitService,
+    private readonly tunables: CachedSettingsReader,
   ) {}
 
   async reserve(input: CreditReserveInput): Promise<PaygReservationOutcome> {
@@ -894,6 +897,7 @@ export class CreditReservationManager {
           buildCreditLimits(wallet),
           buildCreditReservationInput(input, split),
           now,
+          readQuotaCounterTtls(this.tunables),
         ),
       );
     const outcome = parseReserveOutcome(raw);

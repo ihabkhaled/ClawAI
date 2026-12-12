@@ -7,6 +7,7 @@ import { buildCreditReservationInput } from '../../../credit/utilities/credit-re
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
 import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { type AuthMetricsService } from '../../../metrics/services/auth-metrics.service';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { finalizeQuotaSchema } from '../../dto/quota.dto';
 import { type TokenLedgerRepository } from '../../repositories/token-ledger.repository';
 import { WeightedUsageRepository } from '../../repositories/weighted-usage.repository';
@@ -129,6 +130,7 @@ describe('weighted_usage_records.client_kind', () => {
         } as unknown as RedisService,
         { addUsage: vi.fn() } as unknown as TokenLedgerRepository,
         { recordSettledUsage } as unknown as WeightedUsageRepository,
+        createDefaultSettingsReader(),
         { recordModelRequest } as unknown as AuthMetricsService,
       );
     });

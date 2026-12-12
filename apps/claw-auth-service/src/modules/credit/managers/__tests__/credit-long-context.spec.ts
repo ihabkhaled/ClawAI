@@ -3,6 +3,7 @@ import { PaygBillingMode, PaygSurface, UserRole } from '@claw/shared-types';
 import { httpRequest } from '@claw/shared-utilities';
 
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { ModelRateClient } from '../../clients/model-rate.client';
 import { CreditReservationManager } from '../credit-reservation.manager';
 
@@ -134,6 +135,7 @@ const build = (): {
       settleForReservation: vi.fn().mockResolvedValue(undefined),
     } as never,
     { resolve: vi.fn().mockResolvedValue(null) } as never,
+    createDefaultSettingsReader(),
   );
   return { manager, wallets, usage };
 };

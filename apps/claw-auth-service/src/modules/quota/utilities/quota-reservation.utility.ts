@@ -1,3 +1,6 @@
+import { type CachedSettingsReader } from '@claw/shared-settings';
+
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import {
   isoWeekKey,
   secondsUntilEndOfIsoWeek,
@@ -8,9 +11,7 @@ import {
 } from '../../../common/utilities/period-key.utility';
 import {
   chatsKey,
-  CONCURRENCY_SLOT_TTL_SECONDS,
   concurrencyKey,
-  CREDIT_HOLD_TTL_SECONDS,
   creditGrantHoldKey,
   creditPurchasedHoldKey,
   messagesKey,
@@ -21,6 +22,7 @@ import {
 import { QuotaRejectionWindow } from '../../../common/enums/quota-rejection-window.enum';
 import {
   type QuotaAdjustmentDeltas,
+  type QuotaCounterTtls,
   type QuotaLimits,
   type QuotaPeriodKeys,
   type WeightedReservationInput,
@@ -30,7 +32,7 @@ import {
 // `null` means unlimited and `0` means disabled. Collapsing them here — in one
 // place — is what keeps the two from blurring together at call sites.
 export function toRedisLimit(value: number | null): string {
-  return String(value === null ? QUOTA_UNLIMITED : value);
+  return String(value ?? QUOTA_UNLIMITED);
 }
 
 export function toRedisCostLimit(value: bigint | null): string {
@@ -59,10 +61,20 @@ export function buildQuotaKeys(userId: string, periods: QuotaPeriodKeys): string
   ];
 }
 
+// One read of the two lifetime settings per reserve. Both keys fail to their
+// registry default, so this never throws.
+export function readQuotaCounterTtls(reader: CachedSettingsReader): QuotaCounterTtls {
+  return {
+    concurrencySlotSeconds: reader.get(authSettingsRegistry.settings.concurrencySlotTtlSeconds),
+    creditHoldSeconds: reader.get(authSettingsRegistry.settings.creditHoldTtlSeconds),
+  };
+}
+
 export function buildReserveArgv(
   limits: QuotaLimits,
   input: WeightedReservationInput,
   now: Date,
+  ttls: QuotaCounterTtls,
 ): string[] {
   return [
     toRedisLimit(limits.dailyWeightedTokens),
@@ -79,12 +91,12 @@ export function buildReserveArgv(
     String(secondsUntilEndOfUtcDay(now)),
     String(secondsUntilEndOfIsoWeek(now)),
     String(secondsUntilEndOfUtcMonth(now)),
-    String(CONCURRENCY_SLOT_TTL_SECONDS),
+    String(ttls.concurrencySlotSeconds),
     toRedisCostLimit(limits.creditGrantMicroUsd),
     toRedisCostLimit(limits.creditPurchasedMicroUsd),
     input.creditGrantMicroUsd.toString(),
     input.creditPurchasedMicroUsd.toString(),
-    String(CREDIT_HOLD_TTL_SECONDS),
+    String(ttls.creditHoldSeconds),
     String(input.concurrencyDelta),
   ];
 }

@@ -237,9 +237,6 @@
     "apps/claw-auth-service/src/modules/quota/services/__tests__/feature-policy.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-auth-service/src/modules/quota/utilities/quota-reservation.utility.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 1
-    },
     "apps/claw-auth-service/src/modules/quota/utilities/quota-window.utility.ts": {
       "unicorn/prefer-ternary": 2
     },

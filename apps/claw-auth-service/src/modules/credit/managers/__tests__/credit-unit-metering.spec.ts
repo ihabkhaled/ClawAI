@@ -35,6 +35,8 @@ import {
   type CreditReserveInput,
   type PaygRateSnapshot,
 } from '../../types/credit.types';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { CreditReservationManager } from '../credit-reservation.manager';
 
 // Unit metering end to end through the REAL reservation manager and the REAL
@@ -307,6 +309,7 @@ describe('CreditReservationManager — unit metering', () => {
           provide: CreditFreeAllowanceService,
           useValue: { tryAdmit: vi.fn(), resolvePolicy: vi.fn().mockResolvedValue(null) },
         },
+        { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
       ],
     }).compile();
 

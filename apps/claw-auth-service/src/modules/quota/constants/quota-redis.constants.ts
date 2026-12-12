@@ -14,19 +14,19 @@
 
 export const QUOTA_UNLIMITED = -1;
 
-// Safety net so a crashed request cannot leak a concurrency slot forever.
-export const CONCURRENCY_SLOT_TTL_SECONDS = 3600;
-
-// How long a PAYG hold counter survives with no further writes.
+// The two counter lifetimes are admin settings, not constants (rule 76):
+// `auth.concurrencySlotTtlSeconds` (default 3600) and `auth.creditHoldTtlSeconds`
+// (default 1800). They travel to the Lua script as ARGV 15 and 20.
 //
-// Deliberately longer than PAYG_RESERVATION_TTL_MS (15 minutes) so the counter
-// outlives every hold the sweeper is responsible for reclaiming. If it expired
-// first the counter would reset to zero while money was still held, and the
-// next request would be measured against a balance that ignores the in-flight
-// one. Postgres still bounds the total (the clamp reads `available` from the
+// Each TTL is set ONLY when a counter is first created (the INCRBY that takes it
+// from zero runs EXPIRE); later reserves and every adjust (SET ... KEEPTTL) leave
+// it alone, so it is not refreshed on writes. A change therefore affects only
+// counters created after it; counters already alive keep the lifetime they were
+// given. The credit hold TTL must stay longer than the longest hold the sweeper
+// can still reclaim, or the counter would reset to zero while money is still
+// held; Postgres still bounds the total (the clamp reads `available` from the
 // wallet, which is net of `reservedMicroUsd`), so the failure mode is a smaller
 // safety margin rather than free money.
-export const CREDIT_HOLD_TTL_SECONDS = 1800;
 
 export function weightedQuotaKey(userId: string, window: string, periodKey: string): string {
   return `quota:w:${userId}:${window}:${periodKey}`;
