@@ -30,6 +30,12 @@ Docker compose files, and CI.
    directly. The `local-ai` profile gates heavy AI components (default OFF).
 7. **Defaults documented.** Every new var has a working dev value and a one-line
    description; flags default to the safe/off setting.
+8. **An env var is for a secret or a bootstrap value only.** Credentials, URLs,
+   ports and connection strings. A limit, cap, threshold, timeout, retry count,
+   retention period, rate or an operator switch is a registry setting through
+   `@claw/shared-settings`, never a new env var
+   ([rules/76](76-business-and-operational-numbers-are-registry-settings.md),
+   [skills/convert-a-constant-to-a-setting](../skills/convert-a-constant-to-a-setting.md)).
 
 ## Prohibited patterns
 
@@ -37,6 +43,8 @@ Docker compose files, and CI.
 - Adding a var to `.env.example` but not the installers/compose/docs.
 - Adding a DB/service to one compose file but not the others (deploy fails "container not found").
 - Storing `http://localhost:<port>` for an inter-service URL.
+- A new env var that holds a tunable number or an operator switch (use a registry
+  setting, rule 76).
 
 ## Correct pattern
 
@@ -52,6 +60,9 @@ const model = this.config.memoryExtractionModel; // Zod-validated at boot
 - **Knowledge check** — `.ai/manifests/{environment-variables,docker-services,ports}.json`
   are verified by `knowledge:check` for drift.
 - **CI job** — test env-var lists must include new vars for affected services.
+- **Tunables ratchet** — `npm run tunables:check` (added with rule 76) fails a new
+  tunable-looking constant that is not a registry key or an `invariant(...)` note. It is
+  not yet a CI step (owner approval pending); a tunable env var is caught in review.
 
 ## Related skills
 
@@ -67,3 +78,5 @@ const model = this.config.memoryExtractionModel; // Zod-validated at boot
 - [ ] `.env.example`, `.env`, both installers, docs updated.
 - [ ] All relevant compose files (+ GPU overlays) updated consistently.
 - [ ] Inter-service URLs use container name + port.
+- [ ] A new env var holds a secret or a bootstrap value; any tunable number is a registry
+      setting (rule 76).

@@ -1,6 +1,6 @@
 ---
 name: add-config-value
-summary: Add a Zod-validated AppConfig value and propagate the env var to .env, installers, and docs.
+summary: Add a Zod-validated AppConfig value for a secret, a bootstrap value or a URL and propagate the env var to .env, installers, and docs. A tunable number is a registry setting instead.
 task_keywords:
   [
     env var,
@@ -27,13 +27,20 @@ validation_lane: the hooks (git commit, then git push) gate this change for its 
 
 Configuration is Zod-validated in `src/app/config/app.config.ts`. Code reads from `AppConfig`, never `process.env`. Adding an env var means updating the schema AND every place the variable is declared.
 
+Env vars are only for **secrets and bootstrap values** ([rule 76](../rules/76-business-and-operational-numbers-are-registry-settings.md),
+[rules/15](../rules/15-configuration-and-environment.md) rule 8). A number an operator might retune is a registry setting.
+
 ## When to use
 
-- A new tunable, threshold, feature flag, timeout, URL, or credential reference is needed by a service.
+- A new secret or credential reference, a URL or port, a connection string, or another bootstrap value the service needs
+  before it can read the database.
 
 ## When NOT to use
 
-- The value is a constant that never changes per environment → put it in `src/common/constants/`.
+- The value is a limit, cap, threshold, timeout, retry count, retention period, rate, weight or an operator switch → it is a
+  registry setting: [`convert-a-constant-to-a-setting`](convert-a-constant-to-a-setting.md). Do not add an env var for it.
+- The value is an invariant that never changes (wire format, column size, provider limit, security bound, unit table, math) →
+  a constant in `src/common/constants/` with `// invariant(<category>): <why>`.
 - The value is a secret being exposed to the frontend → forbidden.
 
 ## Read first

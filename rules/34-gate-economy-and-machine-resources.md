@@ -81,6 +81,10 @@ runs, and the git hooks in `.husky/`.
     `docker restart <container>`. Only a dependency or Prisma-schema change
     justifies the full stop → rm → rmi → build cycle. Rebuilding by reflex is the
     single most expensive habit in this repo.
+11. **At most 4 heavy jobs at a time.** Tests, typecheck, build and browser runs of
+    every slice go through `npm run slice:queue -- <command>` (4 slots; the rest
+    wait), and live tests share one dev stack through `npm run slice:lease`
+    ([rules/77](77-work-lands-in-small-slices.md)).
 
 ## Prohibited patterns
 

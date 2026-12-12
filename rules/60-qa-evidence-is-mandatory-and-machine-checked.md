@@ -43,7 +43,10 @@ i18n (13 locales) - L15 docs, knowledge delta, GitHub gates read.
 7. **Same rules for every agent and person.** Claude, Codex, Cursor, Gemini, Kimi, GLM, Qwen,
    DeepSeek, Mistral and a human developer all start at [QA-WORKFLOW.md](../QA-WORKFLOW.md); every
    router carries this rule.
-8. **Test data is cleaned.** A QA run deletes what it created, through the API, and says so in the record.
+8. **A slice records a scoped evidence record** ([rules/77](77-work-lands-in-small-slices.md)). A lane the slice
+   cannot touch is `NOT_RUN` with a one-line reason that **names what the slice changed** (owner-approved
+   application of this rule); a lane it can touch is walked in full, and a `NOT_RUN` without that reason is rejected.
+9. **Test data is cleaned.** A QA run deletes what it created, through the API, and says so in the record.
 
 ## What it costs when ignored
 

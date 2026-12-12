@@ -31,6 +31,15 @@ exactly those gates for exactly that tree
 
 Before release: `npm run release:preflight` runs the all-workspace gate.
 
+### Landing as a slice ([rules/77](77-work-lands-in-small-slices.md))
+
+Work lands as small one-concern slices; the hooks gate every commit and push inside a slice exactly as above.
+Added in this change (`tools/slice/`): `npm run slice:start -- <name>` opens branch `slice/<name>` and worktree
+`../claw-slices/<name>`; `slice:check` (file count, lockfile alone, merge-conflict probe); `slice:queue -- <cmd>` (heavy
+jobs, 4 slots); `slice:lease` (the one shared dev stack); `slice:land` (pull request labelled `slice`); `slice:status`
+(the reconciler: a batch is not done while it exits 1); `slice:hold` (one deploy for a wave of 3 or more). GitHub
+auto-merge and branch protection are **not on** until the owner approves them: the lead merges until then.
+
 ## What the hooks run
 
 **pre-commit** (staged changes only):

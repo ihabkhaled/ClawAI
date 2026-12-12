@@ -182,6 +182,17 @@ measured coverage that only rises. Policy and the dated path to 92 %:
 | `knowledge-freshness`     | `npm run knowledge:build && npm run audit`, commit the result                                                                                                                    |
 | `knowledge-integrity`     | The listed stale reference, hand-written count, copied section, missing `Docs:` trailer or contradiction — fix the doc ([rules/63](../../rules/63-docs-move-with-code.md))       |
 
+## Slices
+
+Work lands as small one-concern slices ([rules/77](../../rules/77-work-lands-in-small-slices.md),
+[ADR-294](../13-adr/adr-294-work-lands-in-small-slices-with-a-ledger.md)): a short-lived branch `slice/<name>` and a pull
+request labelled `slice`, which runs the same `ci.yml` as any pull request; `CI success` is the check that must be green.
+**Status: auto-merge is off until the owner approves it.** Not switched on: auto-merge, the branch protection on `main`
+(required `ci-success`, not "require branch to be up to date"), delete branch on merge, the release bot's right to push to
+`main`, and the CI step that reads the deploy-hold variable `CLAW_DEPLOY_HOLD` (set by `npm run slice:hold`). Until then
+the lead merges a green slice, and every push to `main` that passes `CI success` still releases and deploys. The tunables
+ratchet (`npm run tunables:check`, rule 76) is likewise not yet a CI step.
+
 ## Adding a new workspace
 
 `tools/affected` discovers workspaces from the root `package.json`, so a new

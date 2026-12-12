@@ -33,6 +33,16 @@ working in Claude Code, plus a compact index
 > [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md) is the source. A new flagship or big feature ships its public marketing page in the
 > same change ([rule 66](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
 
+> **Every tunable number is a registry setting, never a constant or an env var ([rule 76](rules/76-business-and-operational-numbers-are-registry-settings.md)).**
+> Limits, caps, thresholds, timeouts, retry counts, retention and rates are admin-editable, audited settings with a seeded
+> default (`@claw/shared-settings`); constants stay only for invariants, with `// invariant(<category>): <why>`; env vars only for
+> secrets and bootstrap. `npm run tunables:check` freezes the old ones (not yet a CI step). Runbook:
+> [`skills/convert-a-constant-to-a-setting.md`](skills/convert-a-constant-to-a-setting.md).
+
+> **Work lands in small slices ([rule 77](rules/77-work-lands-in-small-slices.md)).** One concern per `slice/<name>` branch and
+> worktree (`npm run slice:start`), heavy jobs through `npm run slice:queue`, a pull request labelled `slice`, and a batch is
+> not done while `npm run slice:status` exits 1. GitHub auto-merge and branch protection are off until the owner approves them.
+
 ## Read order for a task
 
 1. `npm run knowledge:context -- --task="<task>"`, then `.ai/local/current-context.md`.
@@ -92,6 +102,7 @@ for the workspace you touch.
   [skills/choose-the-subagent-model.md](skills/choose-the-subagent-model.md) ·
   [context/subagent-model-ladder.md](context/subagent-model-ladder.md)
 - **Landing a change, hooks, CI:** [rules/23](rules/23-git-commits-hooks-and-release-gates.md) ·
+  [rules/77 slices](rules/77-work-lands-in-small-slices.md) ·
   [rules/34](rules/34-gate-economy-and-machine-resources.md) ·
   [rules/48](rules/48-lint-and-test-only-what-changed.md) ·
   [CI pipeline](docs/08-runtime-devops/ci-cd-pipeline.md)
@@ -125,6 +136,7 @@ for the workspace you touch.
   [parity map](context/chat-surface-parity-map.md) ·
   [skill](skills/propagate-a-chat-change-to-every-mode.md)
 - **Config, auth, events:** [rules/15](rules/15-configuration-and-environment.md) ·
+  [rules/76 tunable numbers are settings](rules/76-business-and-operational-numbers-are-registry-settings.md) ·
   [rules/16](rules/16-authentication-and-authorization.md) ·
   [rules/17](rules/17-rabbitmq-events-and-jobs.md) ·
   [env vars](docs/06-data/environment-variables.md)

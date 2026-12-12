@@ -36,6 +36,10 @@ with the repo instead of with the change is a gate people start bypassing.
    by ADR-061, even when a user asks. Reduce cost with changed-file checks and
    tree-bound receipts.
 
+6. **A slice runs scoped checks.** Changed files and their workspaces only; a build
+   only when a shared package, a config or a Dockerfile changed; heavy jobs through
+   `npm run slice:queue` ([rules/77](77-work-lands-in-small-slices.md)).
+
 ## What this costs when ignored
 
 A one-file change ran the full ESLint pass for a workspace (tens of seconds to

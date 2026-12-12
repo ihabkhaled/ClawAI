@@ -95,6 +95,16 @@ Every workspace — every `apps/claw-*` service, `apps/claw-frontend`, every
     server checks the choice against the catalogue
     ([rules/71](71-admins-choose-models-from-the-shared-picker.md),
     [skill](../skills/pick-a-model-with-the-chat-dropdown.md)).
+23. **Business and operational numbers are registry settings.** A limit, cap,
+    threshold, timeout, retry count, retention period or rate is an admin-editable,
+    audited registry setting with a seeded default, never a new constant or env var;
+    constants stay only for invariants, with a `// invariant(<category>): <why>` note
+    ([rules/76](76-business-and-operational-numbers-are-registry-settings.md),
+    [skill](../skills/convert-a-constant-to-a-setting.md)).
+24. **Work lands in small slices.** One concern per `slice/<name>` branch and
+    worktree, scoped checks, a pull request labelled `slice`, and a batch is never
+    called done while `npm run slice:status` exits 1
+    ([rules/77](77-work-lands-in-small-slices.md)).
 
 ## Prohibited patterns
 
@@ -109,6 +119,8 @@ Every workspace — every `apps/claw-*` service, `apps/claw-frontend`, every
   `skills/`, `docs/`, `context/` or `.ai/` — and no stated reason why none applied.
 - "I'll document it in a follow-up." The follow-up does not happen.
 - A new `rules/*.md` or `skills/*.md` that no index references.
+- A new tunable-looking numeric constant or env var that is not a registry key and has no
+  `invariant(...)` note; a multi-concern batch instead of slices.
 - Hand-editing anything under `.ai/**` or the inventory snapshot.
 - "Tested and working" with nothing behind it — and reporting a check, a
   screenshot, a number or a lane you did not actually run.
@@ -146,6 +158,10 @@ git push     # hooks: related tests, build; then CI
 - 19 → **Architecture test** (`tools/__tests__/upload-entry-points-scanned.test.mjs`,
   `npm run knowledge:test`, CI `ai-native-os`) + the abuse tests of each scan site.
 - 22 → **Architecture test** (`tools/__tests__/model-choice-uses-the-chat-dropdown.test.mjs`).
+- 23 → **Tunables ratchet** (`npm run tunables:check`, added with rule 76; not yet a CI step, owner approval pending)
+  - **Review checklist**.
+- 24 → **Slice tools** (`slice:check`, `slice:status`, `tools/slice/`) + **Git hooks** and **CI** on every slice pull
+  request; GitHub auto-merge and branch protection are not on until the owner approves.
 
 ## Related skills
 
