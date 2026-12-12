@@ -87,6 +87,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** downgrade a dependency or action ([rules/70](rules/70-dependency-upgrades-only-move-up.md)).
 - **NEVER** use a user's bytes before ClamAV and the multi-check pipeline cleared them, on any route ([rules/73](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
 - **NEVER** type or hand-list a model ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
+- **NEVER** add a new tunable-looking numeric constant or env var (limit, cap, threshold, timeout, retry count, retention, rate): use a registry setting ([rules/76](rules/76-business-and-operational-numbers-are-registry-settings.md)); and **NEVER** land a multi-concern batch: use a slice ([rules/77](rules/77-work-lands-in-small-slices.md)).
 - **NEVER** invent a repository fact — derive it from `.ai/manifests/` or the code.
 - Delegated agents, any tool: smallest fast model only to read, strong model to code and QA, never a flagship; unsure, ask the owner ([rules/64](rules/64-subagent-model-selection.md)).
 
