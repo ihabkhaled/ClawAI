@@ -122,6 +122,10 @@
     },
     {
       "from": "claw-chat-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-chat-service",
       "to": "@claw/shared-types"
     },
     {
@@ -451,6 +455,10 @@
     {
       "from": "claw-routing-service",
       "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "claw-routing-service",
+      "to": "@claw/shared-settings"
     },
     {
       "from": "claw-routing-service",
