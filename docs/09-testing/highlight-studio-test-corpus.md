@@ -38,7 +38,7 @@ platforms". This page is the corpus that proves it and the way to run it.
   design (14 videos, 10 platforms, a 2 h+ video, Arabic, 5 spoken languages), and Ctrl-C winds the
   run down instead of cutting it off.
 
-- **Status 2026-12-12 (R12 still not met: 14 videos, 9 platforms, 4 spoken languages).** The second
+- **Status 2026-12-12 (before the production run below: 14 videos, 9 platforms, 4 spoken languages).** The second
   attempt at a French spoken video (PeerTube, `framatube.org/videos/watch/8e693b9a-e51c-4f5e-a50b-5a322ff383a5`,
   21:23) and at UN Web TV (HS15) failed in ACQUIRE with `HIGHLIGHT_SOURCE_INCOMPLETE` and
   `HIGHLIGHT_SOURCE_TIMEOUT`. Cause: **the host's outbound network, not the code.** The live-service log
@@ -57,6 +57,24 @@ platforms". This page is the corpus that proves it and the way to run it.
   A short UN Web TV video is the cheaper 10th platform than HS15 (estimate $0.31-$0.43 against $2): the PGA
   Spokesperson's Briefing, `https://webtv.un.org/en/asset/k1t/k1tozmj7wg`, 8:33, English speech, official UN
   upload, probed RECORDED on 2026-12-12.
+- **Production run 2026-12-12 (two new passes: a French spoken video and a 10th platform).** Run on `https://claw-ai.co` as the
+  admin QA account (admin bypass, no token windows, no credit meter; `chargedMicroUsd` and `walletChargeMicroUsd` read 0 for an
+  admin, so the real provider cost is the difference of `providerCostTodayMicroUsd` in `GET /highlights/admin/overview` before and
+  after each job, with no other job running). Picks: `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-2.5-flash-lite`
+  (admitted by `POST /highlights/models/eligibility`). Both jobs: `publish: PRIVATE, autoUpload: false`, output language `fr`,
+  LANDSCAPE, 2 clips, then the clips were downloaded through the public media route and read. Each job ran about 2 to 5 minutes. Evidence:
+  `.clawai-lab/prod-qa/highlight/adm-*-verify.json`. The jobs were deleted afterwards (both answer 404).
+
+  | Video                                                                                 | Platform  | Spoken | Length | Job result                                                                                                                                                                                                                                                                     | Clips | Cost                                |
+  | ------------------------------------------------------------------------------------- | --------- | ------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----- | ----------------------------------- |
+  | Tutoriel Framapad (`framatube.org/videos/watch/4ebf637e-83d1-4fd7-b255-2716cfd7447b`) | PeerTube  | fr     | 4:11   | PASS: COMPLETED, 2 of 2 READY, 1280x720, lengths 32.63 s and 27.87 s match the clip ranges within 0.03 s, Range request 206, no-store, attachment, French titles, descriptions and tags. JUDGE and COPY ended DEGRADED (a replacement pick answered), the job still completed. | 2     | about $0.014 (estimate $0.17-$0.21) |
+  | PGA Spokesperson's Briefing (`webtv.un.org/en/asset/k1t/k1tozmj7wg`)                  | UN Web TV | en     | 8:33   | PASS: COMPLETED, 2 of 2 READY, 1920x1080, lengths 28.93 s and 32.30 s match within 0.03 s, same media checks, French copy. JUDGE and COPY ended DEGRADED as above.                                                                                                             | 2     | about $0.027 (estimate $0.21-$0.26) |
+
+  The first attempt the same day, as a QA account with no subscription (platform-paid), paused in JUDGE with `pauseReason: TOKENS`
+  (that account's token windows were empty) and was cancelled at $0.00. Not checked: the spoken language was not measured on its own
+  (the clip copy is French and the speech was transcribed, but no language detector was run), and the clip text was not read by a person.
+  With these two the record is 16 videos, 10 platforms and 5 spoken languages (English, Arabic, French, Russian, Italian), provided the
+  earlier rows still stand.
 
 ## How the videos were chosen
 
