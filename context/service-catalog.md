@@ -10,7 +10,7 @@ Last verified: 2026-10-04.
 Every service depends on `@claw/shared-constants`, `@claw/shared-types`,
 `@claw/shared-utilities` (health depends on shared-utilities only); most also on
 `@claw/shared-rabbitmq` and `@claw/shared-entitlements`. Only agent, payment,
-research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat also use `@claw/shared-settings` (their own settings registry, rule 76); `@claw/shared-settings-nest` is the shared Nest module the next services adopt (ADR-300). All 17 non-health services publish
+research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat also use `@claw/shared-settings` (their own settings registry, rule 76); threads, thread-generation, file and research host theirs through `@claw/shared-settings-nest`, the shared Nest module (ADR-300, ADR-301); live-service has no registry on purpose. All 17 non-health services publish
 `log.server`.
 
 ---

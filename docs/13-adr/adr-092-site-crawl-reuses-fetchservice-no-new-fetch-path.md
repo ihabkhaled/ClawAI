@@ -53,7 +53,7 @@ node, browsable independently of any one answer) is real future scope, not
 built speculatively now — nothing today needs to browse a crawl's shape
 outside of the one answer it produced.
 
-**Bounded, not configurable, for v1.** `CRAWL_DEFAULT_MAX_PAGES` (20),
+**Bounded, not configurable, for v1.** (Amended 2026-12-12: the default page count is now the registry setting `research.crawlDefaultMaxPages`, 1 to 100, default 20, and the 200-page hard ceiling stays a constant, [ADR-301](adr-301-second-money-panel-and-first-adopters-of-the-shared-registry-module.md).) The default page count (20),
 `CRAWL_CONCURRENCY` (4 in flight via `runWithConcurrencyLimit`),
 `CRAWL_MAX_SITEMAP_FETCHES` (5) are fixed constants, not per-request
 parameters. One failed page is a warning, never an aborted crawl — the same
@@ -155,7 +155,7 @@ grounding is for.
 
 ## Amendment: live crawl progress via Redis pub/sub, not RabbitMQ (2026-09-12)
 
-A `SITE_CRAWL` run can take tens of seconds (up to `CRAWL_DEFAULT_MAX_PAGES`
+A `SITE_CRAWL` run can take tens of seconds (up to the default page count, `research.crawlDefaultMaxPages`,
 sequential+concurrent fetches, plus robots/sitemap/feed discovery), and until
 now chat-service's SSE stream stayed silent for the whole thing — the existing
 `emitResearchStarted`/`emitResearchCompleted` calls in

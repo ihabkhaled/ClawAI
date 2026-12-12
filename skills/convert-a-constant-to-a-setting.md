@@ -139,6 +139,12 @@ A service that has no registry yet does **not** copy another service's `modules/
 7. The nginx location when the route prefix is not proxied yet, the frontend `REGISTRY_SETTINGS_API_BASES` entry and the translated
    `registry-setting-text/<scope>.ts` block.
 
+Adopted so far (ADR-301): threads, thread-generation, file and research; live-service has none. Scope names are lowercase letters, digits and hyphens
+(`/^[a-z][a-z0-9-]{0,31}$/`), so `thread-generation`, never `threadGeneration`. Shapes already used: **tighten-only** (default = maximum, for a spend or
+security guard), **raise-only** (default = minimum, for a retention that deletes data) and **effective value = min(setting, a code ceiling)** for a number that is
+only right in relation to another constant; in every shape a `DELETE` or rollback must land on the old constant, and a value that cannot be undone once
+applied (a forgiveness window) stays a constant.
+
 Then convert constants one by one with the eight steps above. The audit line and the change metric come from the history row the request wrote;
 do not read the history table to build either.
 

@@ -130,6 +130,8 @@ list. Nothing in `apps/*` changed.
 
 ## Status
 
+**Update 2026-12-12 ([ADR-301](adr-301-second-money-panel-and-first-adopters-of-the-shared-registry-module.md)):** threads, thread-generation, file and research have adopted the package (seven first keys); live-service deliberately has no registry. The paragraph below is the state when the package landed.
+
 Accepted and built. Not done: no service uses the package yet (the four existing copies are unchanged), so the wiring is proven by specs on an in-memory
 Prisma client and a real Nest app, not by a live PostgreSQL. The first adopter is chosen separately; threads, thread-generation, file, research and live
 follow the recipe above.

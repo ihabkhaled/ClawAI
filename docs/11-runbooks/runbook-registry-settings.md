@@ -4,11 +4,28 @@ Rule: [rules/76](../../rules/76-business-and-operational-numbers-are-registry-se
 Decisions: [ADR-295](../13-adr/adr-295-business-and-operational-numbers-are-registry-settings.md),
 [ADR-296](../13-adr/adr-296-the-free-turn-ceiling-is-one-auth-owned-setting.md),
 [ADR-297](../13-adr/adr-297-payment-service-hosts-its-own-settings-registry.md),
-[ADR-298](../13-adr/adr-298-chat-and-routing-settings-registries.md) ·
+[ADR-298](../13-adr/adr-298-chat-and-routing-settings-registries.md),
+[ADR-301](../13-adr/adr-301-second-money-panel-and-first-adopters-of-the-shared-registry-module.md) ·
 Screen: [admin registry settings](../05-frontend/admin-registry-settings.md)
 
-Four services host a registry: **auth**, **payment**, **routing**, **chat** (more adopt the shared `@claw/shared-settings-nest` module, [ADR-300](../13-adr/adr-300-shared-tunable-settings-nest-module.md)). Each has its own `tunable_settings` and
-`tunable_setting_history` tables and the page `/admin/settings/<scope>`.
+Eight services host a registry: **auth**, **payment**, **routing**, **chat**, and (on the shared `@claw/shared-settings-nest` module,
+[ADR-300](../13-adr/adr-300-shared-tunable-settings-nest-module.md), first keys in [ADR-301](../13-adr/adr-301-second-money-panel-and-first-adopters-of-the-shared-registry-module.md))
+**threads**, **thread-generation**, **file** and **research**. Each has its own `tunable_settings` and `tunable_setting_history` tables and the page
+`/admin/settings/<scope>`. **live-service has no registry on purpose** (its one candidate number stays a constant, ADR-301).
+
+| Service           | Scope               | Route prefix (under `/api/v1`)             | Metric prefix of the settings series |
+| ----------------- | ------------------- | ------------------------------------------ | ------------------------------------ |
+| auth              | `auth`              | `admin/tunable-settings`                   | `claw_auth_settings_*`               |
+| payment           | `payment`           | `admin/billing/tunable-settings`           | `claw_payment_settings_*`            |
+| routing           | `routing`           | `routing/tunable-settings`                 | `claw_routing_settings_*`            |
+| chat              | `chat`              | `admin/chat/tunable-settings`              | `claw_chat_settings_*`               |
+| threads           | `threads`           | `admin/threads/tunable-settings`           | `claw_threads_settings_*`            |
+| thread-generation | `thread-generation` | `admin/thread-generation/tunable-settings` | `claw_threadgen_settings_*`          |
+| file              | `file`              | `files/admin/tunable-settings`             | `claw_file_settings_*`               |
+| research          | `research`          | `admin/research/tunable-settings`          | `claw_research_settings_*`           |
+
+`admin/threads`, `admin/thread-generation` and `admin/research` need their own nginx location to the service (added in `infra/nginx/locations.conf`), because the generic `/api/v1/admin`
+prefix goes to auth-service; `files/admin` is already covered by `/api/v1/files`.
 
 ## Change a number
 
@@ -23,11 +40,14 @@ Four services host a registry: **auth**, **payment**, **routing**, **chat** (mor
 - **Reset** on the row deletes the stored value, so the default applies again. The next change starts from a higher version, never an old one.
 - A stale page (someone else changed it) answers 409: press Reload and try again.
 - **Rollback of a deploy:** an older image ignores the two tables; nothing to undo in the database.
+- **A tighten-only or raise-only key** (`routing.syncedPriceMaxChangeFactor`, `threads.formatAttemptsPerDay`, `file.chunkedUploadMaxOpenSessionsPerUser`,
+  `research.sourceRetentionDays`) resets to its default, which is the old constant: the loosest value for the first three, the minimum (30 days) for
+  retention. A reset therefore never gives a looser or shorter-lived result than before the setting existed, and needs the same reason and audit.
 
 ## When the registry cannot be read
 
 - A key with failMode **Default** serves its default (or the last valid value it cached); a key with **Refuse** refuses the request it guards.
-- Alerts: `ClawAuthSettings*`, `ClawPaymentSettings*`, `ClawRoutingSettings*`, `ClawChatSettings*` (invalid value, load failures, stale
+- Alerts: `ClawAuthSettings*`, `ClawPaymentSettings*`, `ClawRoutingSettings*`, `ClawChatSettings*` plus `ClawThreadsSettings*`, `ClawThreadGenSettings*`, `ClawFileSettings*`, `ClawResearchSettings*` (rules in `infra/prometheus/rules/<service>-settings.rules.yml`) and the two cap alerts `ClawThreadGenClaimsDeferredSustained` and `ClawFileChunkedUploadSessionCapHit` (invalid value, load failures, stale
   cache, unexpected change burst, replicas on different versions). Series are `claw_<service>_settings_*`; a value never appears in a label.
 - Check the database: the two tables exist and `tunable_settings` has one row per key (the boot seeder adds missing keys and never overwrites).
 

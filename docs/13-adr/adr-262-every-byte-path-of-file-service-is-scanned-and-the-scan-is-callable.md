@@ -56,7 +56,7 @@ report "clean" in production, and a service that held bytes of its own had no wa
    `receiveChunk` refuses (413 `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`) any chunk that takes the bytes staged for the
    session over the size it declared (a re-sent chunk replaces its own bytes), and `init` refuses (429
    `CHUNKED_UPLOAD_TOO_MANY_SESSIONS`) a user who already holds **10** open sessions
-   (`CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER`): at most 10 x 50 MB = 500 MB per user for at most 24 h. `complete` still
+   (the registry setting `file.chunkedUploadMaxOpenSessionsPerUser`, default and ceiling 10, an administrator can only lower it, [ADR-301](adr-301-second-money-panel-and-first-adopters-of-the-shared-registry-module.md); it replaced a fixed constant): at most 10 x 50 MB = 500 MB per user for at most 24 h. `complete` still
    requires the exact declared size, then scans the assembled file once.
 7. **Production refuses a switched-off scanner.** `AppConfig.validate` throws when `NODE_ENV=production` and
    `CLAMAV_ENABLED=false`; development and test keep the switch. The `.env` example, both installers and every compose
