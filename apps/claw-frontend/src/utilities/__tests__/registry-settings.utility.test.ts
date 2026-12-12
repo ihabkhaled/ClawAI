@@ -139,6 +139,13 @@ describe('registry settings utility', () => {
     expect(isValidRegistryScope('../x')).toBe(false);
   });
 
+  it('accepts a scope with a hyphen and refuses one that could escape the path', () => {
+    expect(isValidRegistryScope('thread-generation')).toBe(true);
+    expect(isValidRegistryScope('-thread')).toBe(false);
+    expect(isValidRegistryScope('thread/generation')).toBe(false);
+    expect(isValidRegistryScope('thread_generation')).toBe(false);
+  });
+
   it('sorts a refused write by status or code', () => {
     expect(registryFailureOf({ status: 409, message: 'x' }).kind).toBe(
       RegistrySettingFailure.Conflict,

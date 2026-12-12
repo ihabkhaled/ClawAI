@@ -1,8 +1,12 @@
 import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-abuse-accounts';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
 import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat';
+import { FILE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file';
 import { PAYMENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/payment';
+import { RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research';
 import { ROUTING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing';
+import { THREAD_GENERATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/thread-generation';
+import { THREADS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/threads';
 import type { RegistrySettingTextDictionary } from '@/types/registry-settings-i18n.types';
 
 /**
@@ -16,4 +20,8 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...PAYMENT_SETTING_TEXT,
   ...ROUTING_SETTING_TEXT,
   ...CHAT_SETTING_TEXT,
+  ...THREADS_SETTING_TEXT,
+  ...THREAD_GENERATION_SETTING_TEXT,
+  ...FILE_SETTING_TEXT,
+  ...RESEARCH_SETTING_TEXT,
 };

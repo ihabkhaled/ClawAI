@@ -8,7 +8,7 @@ import {
 
 /**
  * Where each service serves its registry settings: `GET {base}`, `PUT|DELETE {base}/:key`, `GET {base}/:key/history`.
- * Auth, payment, routing and chat so far. routing-service lives under its own `/routing` prefix, which nginx already sends to it. payment-service sits under `/admin/billing` because nginx sends that prefix to it and the
+ * Auth, payment, routing, chat, threads, thread-generation, file and research so far (a scope may hold a hyphen, `thread-generation`; the key prefix and the settings file carry the same name). routing-service lives under its own `/routing` prefix, which nginx already sends to it. payment-service sits under `/admin/billing` because nginx sends that prefix to it and the
  * bare `/admin` prefix to auth-service (ADR-297).
  */
 export const REGISTRY_SETTINGS_API_BASES: Readonly<Record<string, string>> = {
@@ -16,6 +16,10 @@ export const REGISTRY_SETTINGS_API_BASES: Readonly<Record<string, string>> = {
   payment: '/admin/billing/tunable-settings',
   routing: '/routing/tunable-settings',
   chat: '/admin/chat/tunable-settings',
+  threads: '/admin/threads/tunable-settings',
+  'thread-generation': '/admin/thread-generation/tunable-settings',
+  file: '/files/admin/tunable-settings',
+  research: '/admin/research/tunable-settings',
 };
 
 /** A scope is the first part of a setting key, a service name (`auth`). Same shape the server accepts. */

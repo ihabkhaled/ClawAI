@@ -2,13 +2,13 @@
 
 Frontend half of [ADR-295](../13-adr/adr-295-business-and-operational-numbers-are-registry-settings.md) and
 [rule 76](../../rules/76-business-and-operational-numbers-are-registry-settings.md). One generic page,
-`/admin/settings/[scope]` (`scope` is a service name; `auth`, `payment`, `routing` and `chat` have a registry so far), lists the setting
+`/admin/settings/[scope]` (`scope` is a service name; `auth`, `payment`, `routing`, `chat`, `threads`, `thread-generation`, `file` and `research` have a registry so far; a scope may hold a hyphen), lists the setting
 definitions a service serves and edits them one key at a time. A new setting appears on the page with no
 frontend change: the server sends the definition.
 
 ## Translated setting text
 
-The server sends each setting's title (its key), description, group and unit in English. The page shows them in the reader's language from a frontend dictionary (`src/lib/i18n/locales/registry-setting-text/` per scope, `registry-setting-group-translations.ts`, `registry-setting-unit-translations.ts`), looked up by `utilities/registry-settings-text.utility.ts`. A missing entry falls back to the server's English (a missing title to the raw key, which always stays as a small line under the title). Number and unit render in an LTR `<bdi>` so right-to-left languages read "30000 ms". A new scope is one more block plus one row in the guard's `SCOPES` list; `src/lib/i18n/__tests__/registry-setting-text-guard.test.ts` fails when a key, group or unit has no text in any of the 13 locales.
+The server sends each setting's title (its key), description, group and unit in English. The page shows them in the reader's language from a frontend dictionary (`src/lib/i18n/locales/registry-setting-text/` per scope, `registry-setting-group-translations.ts`, `registry-setting-unit-translations.ts`), looked up by `utilities/registry-settings-text.utility.ts`. A missing entry falls back to the server's English (a missing title to the raw key, which always stays as a small line under the title). Number and unit render in an LTR `<bdi>` so right-to-left languages read "30000 ms". A new scope is one more text file, one entry in `REGISTRY_SETTINGS_API_BASES` and one row in the guard's `SCOPES` list; `src/lib/i18n/__tests__/registry-setting-text-guard.test.ts` fails when a key, group or unit has no text in any of the 13 locales, when an API base has no setting text under its key prefix, when the bases and the guard rows differ, and when a service ships a `*.settings.ts` registry file the guard does not list.
 
 ## Contract
 
@@ -29,7 +29,7 @@ Routes the repository calls (`repositories/admin/registry-settings.repository.ts
 `:key` is the full key (`auth.someName`), URL-encoded. The prefix stays under `/admin/settings` so the existing
 gateway rule reaches auth-service. If the backend serves other paths, change the base constant and the two
 path helpers in the repository only. The base is per scope (`REGISTRY_SETTINGS_API_BASES`): `auth` is
-`/admin/tunable-settings`, `payment` is `/admin/billing/tunable-settings` (nginx sends that prefix to payment-service, ADR-297), `routing` is `/routing/tunable-settings` (the `/routing` prefix already reaches routing-service) and `chat` is `/admin/chat/tunable-settings` (a nginx location for chat-service, ADR-298).
+`/admin/tunable-settings`, `payment` is `/admin/billing/tunable-settings` (nginx sends that prefix to payment-service, ADR-297), `routing` is `/routing/tunable-settings` (the `/routing` prefix already reaches routing-service) `chat` is `/admin/chat/tunable-settings` (a nginx location for chat-service, ADR-298), `threads` is `/admin/threads/tunable-settings`, `thread-generation` is `/admin/thread-generation/tunable-settings`, `file` is `/files/admin/tunable-settings` and `research` is `/admin/research/tunable-settings` (the last four are the paths the frontend calls; the edge and each service's controller must serve them, see the Not done list).
 
 ## What the page does
 
@@ -84,3 +84,23 @@ Payment scope text: `registry-setting-text/payment.ts` also covers `payment.auto
 Chat scope text: `registry-setting-text/chat.ts` covers thirteen keys now; five more (`modelResearchSearchesPerRun`, `pluginCallsPerTurn`,
 `mediaToolCallsPerAnswer`, `researchPlannerMaxPages`, `providerBreakerOpenMs`) brought two new groups into
 `registry-setting-group-translations.ts`, and the guard test's scope table lists them.
+
+Threads, Thread generation, File and Research scope text (ADR-300): four more files in `registry-setting-text/` (`threads.ts` with three keys:
+`maxActiveGenerationsPerOwner` in "Generation", `formatAttemptsPerDay` in "Formatting" and `commentsPerMinute` in "Community"; `thread-generation.ts`
+with `ownerMaxRunning`, group "Generation", Dangerous; `file.ts` with `chunkedUploadMaxOpenSessionsPerUser`, group "Anti-abuse"; `research.ts` with
+`crawlDefaultMaxPages` in "Crawl" and `sourceRetentionDays` in "Retention"), seven titles and seven descriptions in 13 languages. The descriptions say
+what the server says: `formatAttemptsPerDay` and the file session cap can only be lowered from 10, `sourceRetentionDays` can only be raised from 30, and a
+change applies to the next start, upload or cleanup while running work is kept. New groups Formatting, Community, Crawl and Retention and the new unit
+`days` (`registry-setting-group-translations.ts`, `registry-setting-unit-translations.ts`; `generations`, `attempts`, `pages` and `count` already
+existed). The scope `thread-generation` has a hyphen: the route pattern (`REGISTRY_SETTING_SCOPE_PATTERN`) already allows it, the key prefix is
+`thread-generation.`, the text file is `thread-generation.ts` and `utilities/__tests__/registry-settings.utility.test.ts` pins the pattern. The number and its unit
+go through the same LTR `<bdi>` rendering as `ms`; nothing in it changed (not looked at in an Arabic or Persian browser view yet). English text is the service's own sentence (the guard
+compares them), and `"too many comments"`, `file-service` and the product word `Thread` stay as written in every language.
+
+## Not done (scopes added with ADR-300)
+
+- The native-speaker review of the Arabic, Persian, Thai and Hindi text (and of the Japanese and Chinese ones) of these seven settings is still pending; the
+  other locales were checked by the same translator only. The guard checks that a text exists and was not left in English, not that it is good.
+- Not seen in a browser yet: the four new pages (`/admin/settings/threads`, `/thread-generation`, `/file`, `/research`) and a real save (PUT) were not
+  exercised, because the nginx locations and the controllers for the last four bases are owned by other slices. The frontend base paths above are the contract
+  those slices must serve.

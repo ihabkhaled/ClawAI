@@ -1,8 +1,9 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { REGISTRY_SETTINGS_API_BASES } from '@/constants/registry-settings.constants';
 import { Locale } from '@/enums/locale.enum';
 import { REGISTRY_SETTING_GROUP_TRANSLATIONS } from '@/lib/i18n/locales/registry-setting-group-translations';
 import { REGISTRY_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text-translations';
@@ -13,7 +14,10 @@ import type { RegistrySettingLocaleTexts } from '@/types/registry-settings-i18n.
  * The admin settings page shows each registered setting's title and description, its group heading and its
  * unit in the viewer's language. The English text lives in each service's registry, so this guard reads those
  * source files and fails when a registered key, group or unit has no text in every locale: the next registry
- * key fails here instead of shipping in English. A new service scope is one more row in SCOPES.
+ * key fails here instead of shipping in English. A new service scope is one more row in SCOPES, one more entry in
+ * REGISTRY_SETTINGS_API_BASES and one more text file; the two last tests below fail when any of the three is missing.
+ * A scope may hold a hyphen (`thread-generation`): its keys start `thread-generation.`, its settings file is
+ * `thread-generation.settings.ts` and its text file `registry-setting-text/thread-generation.ts`.
  */
 const APPS = path.resolve(__dirname, '../../../../..');
 const SETTINGS_DIR = 'src/modules/tunable-settings/settings';
@@ -22,6 +26,14 @@ const SCOPES = [
   { scope: 'payment', service: 'claw-payment-service', file: 'payment.settings.ts' },
   { scope: 'routing', service: 'claw-routing-service', file: 'routing.settings.ts' },
   { scope: 'chat', service: 'claw-chat-service', file: 'chat.settings.ts' },
+  { scope: 'threads', service: 'claw-threads-service', file: 'threads.settings.ts' },
+  {
+    scope: 'thread-generation',
+    service: 'claw-thread-generation-service',
+    file: 'thread-generation.settings.ts',
+  },
+  { scope: 'file', service: 'claw-file-service', file: 'file.settings.ts' },
+  { scope: 'research', service: 'claw-research-service', file: 'research.settings.ts' },
 ] as const;
 const LOCALES = Object.values(Locale);
 const FOREIGN = LOCALES.filter((locale) => locale !== Locale.EN);
@@ -36,6 +48,9 @@ const KEPT_AS_WRITTEN = [
   'auth-service',
   'payment-service',
   'chat-service',
+  'file-service',
+  'Thread',
+  '"too many comments"',
   'Compare',
   'Consensus',
   'Escalation',
@@ -63,6 +78,7 @@ const SAME_AS_ENGLISH = new Set([
   'group:Plugins:de',
   'group:Plugins:fr',
   'group:Plugins:pt',
+  'group:Community:de',
 ]);
 
 type SourceSetting = { key: string; group: string; unit: string; description: string };
@@ -192,3 +208,40 @@ for (const { scope, service, file } of SCOPES) {
     );
   });
 }
+
+describe('registry setting scopes are wired end to end', () => {
+  it('has a guard row and an API base for the same scopes, and a hyphen in a scope is a valid route', () => {
+    const guarded = SCOPES.map((row) => row.scope).sort();
+    expect(Object.keys(REGISTRY_SETTINGS_API_BASES).sort()).toEqual(guarded);
+    for (const base of Object.values(REGISTRY_SETTINGS_API_BASES)) {
+      expect(base).toMatch(/^\/[a-z0-9/-]+$/u);
+    }
+  });
+
+  it.each(Object.keys(REGISTRY_SETTINGS_API_BASES))(
+    'scope "%s" has registry setting text under its own key prefix',
+    (scope) => {
+      const keys = Object.keys(REGISTRY_SETTING_TEXT).filter((key) => key.startsWith(`${scope}.`));
+      expect(
+        keys.length,
+        `scope ${scope} is served by an API base but has no setting text`,
+      ).toBeGreaterThan(0);
+    },
+  );
+
+  it.skipIf(!existsSync(APPS))(
+    'every service that ships a registry settings file has a guard row',
+    () => {
+      const services = readdirSync(APPS).filter((name) =>
+        existsSync(path.join(APPS, name, SETTINGS_DIR)),
+      );
+      const found = services.flatMap((service) =>
+        readdirSync(path.join(APPS, service, SETTINGS_DIR))
+          .filter((file) => file.endsWith('.settings.ts'))
+          .map((file) => `${service}/${file}`),
+      );
+      const guarded = SCOPES.map((row) => `${row.service}/${row.file}`);
+      expect(found.sort()).toEqual(guarded.sort());
+    },
+  );
+});

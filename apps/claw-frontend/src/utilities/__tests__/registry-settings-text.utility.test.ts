@@ -49,4 +49,18 @@ describe('registry setting text lookup', () => {
     expect(registryUnitLabel('seconds', 'de')).toBe('Sekunden');
     expect(registryUnitLabel('seconds', 'en')).toBe('seconds');
   });
+
+  it('writes the days unit and the new group names for a hyphenated scope key', () => {
+    expect(registryUnitLabel('days', 'ar')).toBe('أيام');
+    expect(registryUnitLabel('days', 'ja')).toBe('日');
+    expect(registryGroupLabel('Retention', 'de')).toBe('Aufbewahrung');
+    const key = 'thread-generation.ownerMaxRunning';
+    const text = registrySettingText(
+      { ...known, key, unit: 'generations' } as RegistrySettingView,
+      'fr',
+    );
+    expect(text.hasTitle).toBe(true);
+    expect(text.title).toBe('Tâches de génération en cours par utilisateur');
+    expect(text.unit).toBe('générations');
+  });
 });
