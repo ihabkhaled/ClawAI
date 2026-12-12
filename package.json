@@ -65,6 +65,8 @@
     "qa:evidence:check": "node tools/qa/evidence.mjs check",
     "qa:evidence:lanes": "node tools/qa/evidence.mjs lanes",
     "gates:receipt": "node tools/affected/index.mjs gates",
+    "ci:parity": "node tools/gates/ci-parity.mjs",
+    "ci:watch": "node tools/gates/ci-watch.mjs",
     "gates:receipt:show": "node tools/gates/receipt.mjs show",
     "gates:receipt:clear": "node tools/gates/receipt.mjs clear",
     "knowledge:build": "node tools/knowledge/build.mjs",

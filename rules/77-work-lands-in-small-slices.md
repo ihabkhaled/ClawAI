@@ -7,12 +7,10 @@
 **ADR:** [ADR-294](../docs/13-adr/adr-294-work-lands-in-small-slices-with-a-ledger.md)
 
 **Built status, stated plainly.** Added in this change, under `tools/slice/`: `npm run slice:start`, `slice:check`,
-`slice:land`, `slice:status`, `slice:queue`, `slice:lease` and `slice:hold`. **Not switched on, and off by default until
-the owner approves each one:** GitHub **auto-merge**, **branch protection** on `main` (the required `ci-success` check),
-**delete branch on merge**, the **release bot's right to push to main**, the **CI step** that reads the deploy-hold
-variable (`CLAW_DEPLOY_HOLD`), and the CI step for the tunables ratchet. Until then a slice is still opened, checked and
-tracked by the tools, a pull request is still opened, and **the lead merges it by hand**. The sections below say "auto-merge"
-for the end state; read it as "when the owner has approved it".
+`slice:land`, `slice:status`, `slice:queue`, `slice:lease` and `slice:hold`. **On (owner approved 2026-12-12):** the `slice` label, repository auto-merge and delete-branch-on-merge, the deploy hold
+(`CLAW_DEPLOY_HOLD`, read by `release.yml`) and the CI step for the tunables ratchet. **Not on:** branch protection on `main`
+(required `ci-success`) and the release bot's right to push past it, so `gh pr merge --auto` would not wait for CI.
+`slice:land` watches the pull request's CI itself and merges only when it is green; read "auto-merge" below as that.
 
 ## Purpose
 
@@ -50,6 +48,7 @@ costs it one command.
 8. **A red CI is fixed by the same agent, with no retry limit** on the fixing, because a slice is small and the cause is in
    it. Each wait is **capped at 40 minutes**; after **3 identical failures** change the approach (read the log, bisect,
    ask) instead of pushing the same fix again. A flaky test is quarantined, not retried ([rules/23](23-git-commits-hooks-and-release-gates.md) rule 7).
+   The wait is `npm run ci:watch -- --sha <sha>`: it exits 0 only when every check for the commit is green ([rules/23](23-git-commits-hooks-and-release-gates.md) rule 8).
 9. **Generated files are regenerated, never hand-merged.** `.ai/**`, the workspace `AGENTS.md`, the per-model routers and the
    inventory snapshot come from `npm run knowledge:build`. **Locale files and the ADR index are union-merged** (keep both
    sides' additions, then run the checks). **The lockfile is a slice of its own**: never resolve its conflict by hand,
@@ -106,8 +105,9 @@ npm run slice:status                               # must exit 0 before the batc
   warns above 80 files; `slice:status` exits 1 on any disagreement; `slice:queue` and `slice:lease` serialize heavy work and
   the dev stack. Tests: `tools/__tests__/slice-ledger.test.mjs` and the tests beside each tool. **All added in this change.**
 - **Git hooks and CI** gate every commit, push and pull request as before ([rules/23](23-git-commits-hooks-and-release-gates.md)).
-- **GitHub settings** (protected `main`, required `ci-success`, auto-merge, delete branch on merge): **not on, owner
-  approval pending.** Until then enforcement of "merge when green" is the lead.
+- **GitHub settings** (protected `main`, required `ci-success`, auto-merge, delete branch on merge): auto-merge and
+  delete branch on merge are on; protection and required `ci-success` are **not on** (the release bot pushes with the built-in token).
+  Enforcement of "merge when green" is `slice:land`'s own CI watch.
 - **QA evidence** check per record ([rules/60](60-qa-evidence-is-mandatory-and-machine-checked.md)).
 - **Review checklist** for what no tool sees: one concern, the handoff note, the `NOT_RUN` reasons.
 

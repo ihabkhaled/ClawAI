@@ -36,7 +36,7 @@ working in Claude Code, plus a compact index
 > **Every tunable number is a registry setting, never a constant or an env var ([rule 76](rules/76-business-and-operational-numbers-are-registry-settings.md)).**
 > Limits, caps, thresholds, timeouts, retry counts, retention and rates are admin-editable, audited settings with a seeded
 > default (`@claw/shared-settings`); constants stay only for invariants, with `// invariant(<category>): <why>`; env vars only for
-> secrets and bootstrap. `npm run tunables:check` freezes the old ones (not yet a CI step). Runbook:
+> secrets and bootstrap. `npm run tunables:check` freezes the old ones (also a CI policy step). Runbook:
 > [`skills/convert-a-constant-to-a-setting.md`](skills/convert-a-constant-to-a-setting.md).
 
 > **Work lands in small slices ([rule 77](rules/77-work-lands-in-small-slices.md)).** One concern per `slice/<name>` branch and

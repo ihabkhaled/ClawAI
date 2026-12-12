@@ -39,7 +39,7 @@ export function scrub(text, env = process.env) {
 const WINDOWS_CMD = new Set(['npm', 'npx']);
 
 function quoteForWindowsShell(arg) {
-  return /[\s"&|<>^()%!]/u.test(arg) ? `"${arg.replace(/"/gu, '\\"')}"` : arg;
+  return /[\s"&|<>^()%!]/u.test(arg) ? `"${arg.replace(/\\/gu, '\\\\').replace(/"/gu, '\\"')}"` : arg;
 }
 
 /**

@@ -182,16 +182,36 @@ measured coverage that only rises. Policy and the dated path to 92 %:
 | `knowledge-freshness`     | `npm run knowledge:build && npm run audit`, commit the result                                                                                                                    |
 | `knowledge-integrity`     | The listed stale reference, hand-written count, copied section, missing `Docs:` trailer or contradiction — fix the doc ([rules/63](../../rules/63-docs-move-with-code.md))       |
 
+## Catching a red job before the push, and watching it after
+
+Two commands close the gap between "passes here" and "passes on GitHub" ([rules/23](../../rules/23-git-commits-hooks-and-release-gates.md)
+rule 8, [skill](../../skills/never-push-a-red-github-check.md)):
+
+- `npm run ci:parity` (`tools/gates/ci-parity.mjs`). A workflow job with no install step (no `./.github/actions/prepare`,
+  no `npm ci`) runs on a bare checkout, so a script that imports a dependency fails there while it passes on a developer
+  machine and in the Linux receipt, which installs first (the 2026-12 `Deploy rehearsal` failure, `ERR_MODULE_NOT_FOUND`
+  `yaml`). The gate parses `.github/workflows/*.yml` (`js-yaml`), takes each such job's plain `npm run <script>`, `npm test`,
+  `node <file>` and `npx <bin>` steps, and runs them in a clean `git archive` export of the tree in a fresh temp directory
+  outside the repository (no `node_modules`, `CI=true`, minimal environment, the Node major of the job's `setup-node`, the
+  job's `timeout-minutes` capped at 10 minutes). Steps with an expression, a secret, a matrix value, a pipeline, docker,
+  curl or a multi-line script are listed as skipped in the output. `--changed` (pre-push) runs only steps the diff
+  against the base can affect; `--all` is for `gates:receipt`; a pass is cached by tree in `.ai/local/ci-parity-receipt.json`.
+- `npm run ci:watch -- --sha <sha>` (`tools/gates/ci-watch.mjs`). After the push it polls `gh run list --commit <sha>` until
+  every run has completed, prints one line per run and job as it changes, and exits 0 only when all are success or skipped,
+  1 with the failing job, the first failing step and the last 40 log lines (tokens scrubbed), 2 when `gh` is unavailable,
+  4 after the 40-minute cap. A re-run counts by its latest attempt. `--with-release` also watches the release and deploy
+  runs for 10 minutes after CI is green.
+
 ## Slices
 
 Work lands as small one-concern slices ([rules/77](../../rules/77-work-lands-in-small-slices.md),
 [ADR-294](../13-adr/adr-294-work-lands-in-small-slices-with-a-ledger.md)): a short-lived branch `slice/<name>` and a pull
 request labelled `slice`, which runs the same `ci.yml` as any pull request; `CI success` is the check that must be green.
-**Status: auto-merge is off until the owner approves it.** Not switched on: auto-merge, the branch protection on `main`
-(required `ci-success`, not "require branch to be up to date"), delete branch on merge, the release bot's right to push to
-`main`, and the CI step that reads the deploy-hold variable `CLAW_DEPLOY_HOLD` (set by `npm run slice:hold`). Until then
-the lead merges a green slice, and every push to `main` that passes `CI success` still releases and deploys. The tunables
-ratchet (`npm run tunables:check`, rule 76) is likewise not yet a CI step.
+**Status (owner approved 2026-12-12):** on: the `slice` label, repository auto-merge, delete branch on merge, and the deploy
+hold: `release.yml` skips its `deploy` job while the repository variable `CLAW_DEPLOY_HOLD` (set by `npm run slice:hold`) is non-empty, so
+clear it and dispatch `deploy-production` once for the wave. The tunables ratchet (`npm run tunables:check`, rule 76) is a step of the
+`policy` job. **Not on:** branch protection on `main` (required `ci-success`), because the release bot pushes with the built-in token
+and would be blocked; `slice:land` watches CI and merges only when green. A push to `main` that passes `CI success` still releases and deploys.
 
 ## Adding a new workspace
 

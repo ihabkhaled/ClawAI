@@ -160,9 +160,7 @@ export const GATES = [
   {
     id: 'tunables-ratchet',
     what: 'a numeric constant named like a limit, timeout, TTL or quota is a registry setting, frozen in the tunables baseline, or carries an invariant note; the baseline only shrinks',
-    // The CI claim ({ workflow: CI, job: 'policy', step: 'Tunables ratchet' }) is added
-    // together with the ci.yml policy step, which the owner approves.
-    ci: [],
+    ci: [{ workflow: CI, job: 'policy', step: 'Tunables ratchet' }],
     advisory: true,
     local: {
       point: 'pre-commit',
@@ -386,6 +384,17 @@ export const GATES = [
     failable: 'yes-needs-judgment',
     autofix: { kind: 'none', how: '' },
     human: 'a deploy-script defect',
+  },
+  {
+    id: 'ci-parity',
+    what: "every workflow job with no dependency-install step runs its plain npm/node/npx steps in a clean git-archive export of the tree (no node_modules, CI=true), so a job that only works with a developer machine's dependencies fails before the push, not on GitHub",
+    // No CI claim: this gate exists to catch what a workflow job without an install step would fail.
+    ci: [],
+    local: { point: 'pre-push', via: 'tools/gates/pre-push.mjs', invokes: 'ci-parity' },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human:
+      'the job needs its install step (uses ./.github/actions/prepare) or the script must stop importing a dependency; deciding which is a workflow edit',
   },
   {
     id: 'research-quality-benchmark',

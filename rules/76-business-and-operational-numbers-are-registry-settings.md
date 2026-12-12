@@ -8,8 +8,7 @@
 **Skill:** [convert-a-constant-to-a-setting](../skills/convert-a-constant-to-a-setting.md)
 
 **Built status, stated plainly.** Added in this change: the package `@claw/shared-settings` (`packages/shared-settings`) and
-the ratchet `tools/tunables/` with `npm run tunables:check`. **Not switched on yet:** the CI step that runs the ratchet
-(it needs the owner's explicit approval) and the conversion of the constants that already exist (they are frozen in the
+the ratchet `tools/tunables/` with `npm run tunables:check`. The CI step that runs the ratchet is on (advisory, in the `policy` job). **Not done yet:** the conversion of the constants that already exist (they are frozen in the
 baseline and move one by one, money and limits first). Anything below that says "the registry does X" describes the
 package as added in this change; a service that has not been converted still reads its constant.
 
@@ -143,8 +142,7 @@ const ceiling = await this.settings.get(FREE_TURN_CEILING_MICRO_USD);
 
 - **The ratchet**: `npm run tunables:check` reads `tools/tunables/baseline/<workspace>.json` and fails on a new
   tunable-looking constant without a registry key or an `invariant(<category>): <why>` note, and on a retuned baselined
-  value. Added in this change. **Not yet a CI step**: wiring it into a workflow needs the owner's explicit approval, so today it
-  runs where a developer or the hooks run it.
+  value. Added in this change. It also runs in the CI `policy` job (advisory, owner approved 2026-12-12) and in the pre-commit hook (blocking).
 - **Unit tests** in `@claw/shared-settings` (seed idempotence, bounds fallback and report, last-known-good, TTL and
   jitter, `expectedVersion` conflict, reset to default) and per converted key (the skill's three tests).
 - **Review checklist** for the cases a token list cannot see: a renamed constant, a number inside a template, a number

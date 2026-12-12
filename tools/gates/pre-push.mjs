@@ -32,6 +32,7 @@ import { downgradeProblem } from '../deps/no-downgrade.mjs';
 import { parsePrePushRefs, resolveDefaultBase, treeOf } from '../lib/git.mjs';
 import { isMain } from '../lib/repo.mjs';
 import { runPrePushSecurity } from '../security/pre-push-security.mjs';
+import { runCiParity } from './ci-parity.mjs';
 import { receiptCovers } from './receipt.mjs';
 import { healDependencies, healGenerated, pushRanges, qaEvidenceProblem } from './self-heal.mjs';
 
@@ -166,6 +167,11 @@ export async function prePush(stdinText, { security = runPrePushSecurity } = {})
         `pre-push: ${ref.localRef} fully covered by receipts for tree ${tree.slice(0, 12)}`,
       );
     } else if (!(await gateCheckedOutTree(tree, result))) {
+      return false;
+    }
+    // GitHub jobs that install nothing, replayed in a clean export (the 'yaml' incident, rules/23).
+    if (!runCiParity({ tree, mode: 'changed', base }).ok) {
+      console.error('✖ pre-push ci-parity failed');
       return false;
     }
     gated.add(tree);

@@ -416,6 +416,14 @@ jobs:
           else
             echo "No comparable base; nothing to compare."
           fi
+      - name: Tunables ratchet
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node tools/tunables/ratchet.mjs check
+          if [ -n "$BASE_REF" ] && git cat-file -e "${BASE_REF}^{commit}" 2>/dev/null; then
+            node tools/tunables/ratchet.mjs check-baseline --base="$BASE_REF"
+          fi
       - name: Production dependency audit (high/critical, reviewed allowlist)
         run: node tools/security/npm-audit.mjs
       - name: actionlint (pinned release, pinned checksum)

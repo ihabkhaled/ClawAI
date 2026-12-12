@@ -180,7 +180,9 @@ jobs:
 
   deploy:
     needs: release
-    if: needs.release.outputs.released == 'true'
+    # CLAW_DEPLOY_HOLD (repository variable, set by `npm run slice:hold`, rule 77) pauses the automatic
+    # rollout while a wave of slices lands; clear it and dispatch deploy-production once for the wave.
+    if: needs.release.outputs.released == 'true' && vars.CLAW_DEPLOY_HOLD == ''
     uses: ./.github/workflows/deploy-production.yml
     with:
       target_sha: ${{ needs.release.outputs.target_sha }}

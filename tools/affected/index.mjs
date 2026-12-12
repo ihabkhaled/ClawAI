@@ -24,6 +24,7 @@ import { assertCommit, git, gitLines, resolveDefaultBase } from '../lib/git.mjs'
 import { npmInvocation } from '../lib/npm.mjs';
 import { isMain, repoPath } from '../lib/repo.mjs';
 import { listFragmentDocs } from '../knowledge/count-fragments.mjs';
+import { runCiParity } from '../gates/ci-parity.mjs';
 import { recordReceipt } from '../gates/receipt.mjs';
 import { formatSummary, gateJobs, runPool } from './pool.mjs';
 import { planRootChecks } from './root-checks.mjs';
@@ -458,6 +459,7 @@ async function gatesAndRecord(base) {
 
   if (!(await runRootChecks(result.files, { tooling: true }))) return false;
   recordReceipt(tree, 'root', ['repo']);
+  if (!runCiParity({ tree, mode: 'all' }).ok) return false;
   for (const [script, options] of [
     ['typecheck', {}],
     ['test', { related: true }],

@@ -1,6 +1,6 @@
 # ADR-294: Work lands in small slices, each with its own branch, worktree and ledger entry
 
-- Status: Accepted (2026-12-12, owner decision). Tools added in this change; GitHub auto-merge, branch protection and the CI read of the deploy hold are **not switched on** and need the owner's explicit approval.
+- Status: Accepted (2026-12-12, owner decision). Tools added in this change; Owner approved 2026-12-12: the `slice` label, repository auto-merge, delete-branch-on-merge and the CI read of the deploy hold are **on**. Branch protection on `main` is **not** on (see below).
 - Related: [rules/77](../../rules/77-work-lands-in-small-slices.md), [rules/23](../../rules/23-git-commits-hooks-and-release-gates.md), [rules/34](../../rules/34-gate-economy-and-machine-resources.md), [rules/48](../../rules/48-lint-and-test-only-what-changed.md), [rules/60](../../rules/60-qa-evidence-is-mandatory-and-machine-checked.md), [rules/39](../../rules/39-worktree-branch-completion-pr-and-release-notes.md), [CI pipeline](../08-runtime-devops/ci-cd-pipeline.md#slices)
 
 ## Context
@@ -56,8 +56,9 @@ and a rollback meant reverting all of it. Nothing recorded which parts existed, 
 
 ## Trade-offs and residual risks
 
-- **Auto-merge is not on.** Until the owner approves the GitHub settings, the lead merges, and "merge when green" depends on a
-  person remembering. `slice:status` shows a green pull request that has not merged.
+- **Branch protection is not on, so `gh pr merge --auto` would merge at once.** Auto-merge is allowed on the repository, but with no
+  required check it does not wait for CI; `slice:land` therefore watches CI itself and merges only when green (`CLAW_SLICE_AUTOMERGE` stays
+  off). Protecting `main` needs a ruleset that lets the release bot (the built-in token) push, which is not set up. `slice:status` shows a green pull request that has not merged.
 - **Without "require branch to be up to date" two slices can each be green and red together.** The next slice's CI and the post-merge
   CI on `main` are the check. The risk is accepted for throughput; the fix for a red `main` is a revert slice.
 - **A held deploy has no CI enforcement yet.** The hold variable is set, but until a workflow reads it every push to `main` still deploys.

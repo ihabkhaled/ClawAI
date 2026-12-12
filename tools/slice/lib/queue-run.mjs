@@ -34,7 +34,7 @@ export function jobEnv(baseEnv, slot) {
 }
 
 function quoteForCmd(arg) {
-  return /^[\w./:=@%+-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`;
+  return /^[\w./:=@%+-]+$/.test(arg) ? arg : `"${arg.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
 }
 
 /** The single command line for the Windows shell fallback (`npx`, `pnpm`, any .cmd shim). */
