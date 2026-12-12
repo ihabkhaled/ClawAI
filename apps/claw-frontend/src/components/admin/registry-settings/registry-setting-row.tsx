@@ -5,6 +5,7 @@ import { RegistrySettingBadges } from '@/components/admin/registry-settings/regi
 import { RegistrySettingFacts } from '@/components/admin/registry-settings/registry-setting-facts';
 import { Button } from '@/components/ui/button';
 import { RegistrySettingInputKind } from '@/enums/registry-setting.enum';
+import { useRegistrySettingText } from '@/hooks/admin/use-registry-setting-text';
 import type { RegistrySettingRowProps } from '@/types/registry-settings-ui.types';
 import { registryInputKind } from '@/utilities/registry-settings.utility';
 
@@ -18,6 +19,7 @@ export function RegistrySettingRow({
   onHistory,
 }: RegistrySettingRowProps): ReactElement {
   const kind = registryInputKind(setting);
+  const text = useRegistrySettingText(setting);
   const mayWrite = canManage && setting.canEdit && !setting.orphan;
   return (
     <li
@@ -25,10 +27,23 @@ export function RegistrySettingRow({
       data-testid={`registry-setting-${setting.key}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <code className="text-sm font-semibold break-all">{setting.key}</code>
+        <div className="flex min-w-0 flex-col">
+          {text.hasTitle ? (
+            <>
+              <h3 className="text-sm font-semibold">{text.title}</h3>
+              <code className="text-muted-foreground text-xs break-all" dir="ltr">
+                {setting.key}
+              </code>
+            </>
+          ) : (
+            <code className="text-sm font-semibold break-all" dir="ltr">
+              {setting.key}
+            </code>
+          )}
+        </div>
         <RegistrySettingBadges setting={setting} t={t} />
       </div>
-      <p className="text-muted-foreground text-sm">{setting.description}</p>
+      <p className="text-muted-foreground text-sm">{text.description}</p>
       <RegistrySettingFacts setting={setting} t={t} />
       {kind === RegistrySettingInputKind.Unsupported ? (
         <p className="text-muted-foreground text-xs" data-testid="registry-setting-unsupported">

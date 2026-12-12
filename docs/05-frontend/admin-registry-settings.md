@@ -6,6 +6,10 @@ Frontend half of [ADR-295](../13-adr/adr-295-business-and-operational-numbers-ar
 definitions a service serves and edits them one key at a time. A new setting appears on the page with no
 frontend change: the server sends the definition.
 
+## Translated setting text
+
+The server sends each setting's title (its key), description, group and unit in English. The page shows them in the reader's language from a frontend dictionary (`src/lib/i18n/locales/registry-setting-text/` per scope, `registry-setting-group-translations.ts`, `registry-setting-unit-translations.ts`), looked up by `utilities/registry-settings-text.utility.ts`. A missing entry falls back to the server's English (a missing title to the raw key, which always stays as a small line under the title). Number and unit render in an LTR `<bdi>` so right-to-left languages read "30000 ms". A new scope is one more block plus one row in the guard's `SCOPES` list; `src/lib/i18n/__tests__/registry-setting-text-guard.test.ts` fails when a key, group or unit has no text in any of the 13 locales.
+
 ## Contract
 
 The wire shapes are `packages/shared-settings/src/schemas/setting-contract.schemas.ts`. The frontend does not

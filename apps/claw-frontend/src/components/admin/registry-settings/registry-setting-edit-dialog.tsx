@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { REGISTRY_SETTING_FIELD_ID_PREFIX } from '@/constants/registry-settings.constants';
 import { RegistrySettingDanger } from '@/enums/registry-setting.enum';
 import { useRegistrySettingEditForm } from '@/hooks/admin/use-registry-setting-edit-form';
+import { useRegistrySettingText } from '@/hooks/admin/use-registry-setting-text';
 import type { RegistrySettingDialogProps } from '@/types/registry-settings-ui.types';
 
 /**
@@ -29,19 +30,27 @@ export function RegistrySettingEditDialog({
 }: RegistrySettingDialogProps): ReactElement {
   const form = useRegistrySettingEditForm(scope, setting, onClose);
   const { t } = form;
+  const text = useRegistrySettingText(setting);
   const fieldId = `${REGISTRY_SETTING_FIELD_ID_PREFIX}-${setting.key}`;
   return (
     <>
       <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
         <DialogContent className="max-w-lg" data-testid="registry-edit-dialog">
           <DialogHeader>
-            <DialogTitle className="break-all">{setting.key}</DialogTitle>
-            <DialogDescription>{setting.description}</DialogDescription>
+            <DialogTitle className={text.hasTitle ? undefined : 'break-all'}>
+              {text.title}
+            </DialogTitle>
+            {text.hasTitle ? (
+              <code className="text-muted-foreground text-xs break-all" dir="ltr">
+                {setting.key}
+              </code>
+            ) : null}
+            <DialogDescription>{text.description}</DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
             <label htmlFor={fieldId} className="text-sm font-medium">
               {t('registrySettings.form.value')}
-              {setting.unit === '' ? '' : ` (${setting.unit})`}
+              {text.unit === '' ? '' : ` (${text.unit})`}
             </label>
             <RegistrySettingValueField
               id={fieldId}

@@ -14476,7 +14476,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1367
+        "testFiles": 1369
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15470,7 +15470,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 7,
     "staleClaimCount": 0,
-    "totalTestFiles": 4434,
+    "totalTestFiles": 4436,
     "workspaceCount": 31
   }
 }
