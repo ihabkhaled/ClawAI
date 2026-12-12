@@ -271,7 +271,7 @@ suggestions, marketplace installs (each listing's install count goes down) and t
 memberships, and organizations the user is the ONLY member of (with policy, members and the org's access policies).
 
 Decisions: an organization with other members is NEVER deleted (their data is not the user's); only the user's membership
-goes, so a shared organization whose sole OWNER left has no OWNER. Other users' installs of a deleted listing stay (their
+goes; when the only OWNER of a shared organization is deleted, `OrganizationHandoverRepository.leave` promotes the longest-standing ADMIN (else MEMBER; createdAt then id) to OWNER in the same row-locked transaction that removes them, and an organization left with no member is deleted with its access policies. Other users' installs of a deleted listing stay (their
 recipe is already a local copy). A `reviewedBy` stamp the user left on someone else's capability invocation is set to null
 and the row stays. The service has no websocket gateway and no in-memory per-user state (the capability SSE bus is a
 filtered in-process stream), so nothing else needs closing. Nothing here holds provider-side grants. Specs:

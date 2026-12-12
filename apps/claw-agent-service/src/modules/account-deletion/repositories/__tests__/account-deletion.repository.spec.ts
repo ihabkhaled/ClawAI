@@ -50,9 +50,6 @@ const NAMES = [
   'agentSuggestion',
   'marketplaceInstall',
   'marketplaceListing',
-  'organization',
-  'accessPolicy',
-  'organizationMember',
 ] as const;
 
 function build(seed: Partial<Record<(typeof NAMES)[number], Row[]>> = {}) {
@@ -124,7 +121,6 @@ describe('Agent AccountDeletionRepository', () => {
       'activityMemoryEntry',
       'agentSuggestion',
       'marketplaceInstall',
-      'organizationMember',
     ] as const) {
       expect(tables[name].findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { userId: 'user-1' } }),
@@ -191,49 +187,6 @@ describe('Agent AccountDeletionRepository', () => {
       where: { id: { in: ['mine'] }, publisherUserId: 'user-1' },
     });
     expect(counts).toMatchObject({ installs: 1, listings: 1 });
-  });
-
-  it('deletes only organizations the user is alone in, with their access policies', async () => {
-    const { tables, repository } = build({ organization: rows('org-1') });
-    tables.organization.findMany.mockResolvedValueOnce([{ id: 'org-1' }]).mockResolvedValueOnce([]);
-
-    const counts = await repository.deleteRemaining('user-1');
-
-    const alone = { members: { some: { userId: 'user-1' }, none: { userId: { not: 'user-1' } } } };
-    expect(tables.organization.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: alone }),
-    );
-    expect(tables.organization.deleteMany).toHaveBeenCalledWith({
-      where: { id: { in: ['org-1'] }, ...alone },
-    });
-    expect(tables.accessPolicy.deleteMany).toHaveBeenCalledWith({
-      where: { orgId: { in: ['org-1'] } },
-    });
-    expect(counts.organizations).toBe(1);
-  });
-
-  it('keeps access policies of an organization that survived because someone joined', async () => {
-    const { tables, repository } = build();
-    tables.organization.findMany
-      .mockResolvedValueOnce([{ id: 'org-1' }])
-      .mockResolvedValueOnce([{ id: 'org-1' }])
-      .mockResolvedValue([]);
-    tables.organization.deleteMany.mockResolvedValueOnce({ count: 0 });
-
-    await repository.deleteRemaining('user-1');
-
-    expect(tables.accessPolicy.deleteMany).toHaveBeenCalledWith({ where: { orgId: { in: [] } } });
-  });
-
-  it('removes the membership of the user in shared organizations and nothing else of theirs', async () => {
-    const { tables, repository } = build({ organizationMember: rows('m1') });
-
-    const counts = await repository.deleteRemaining('user-1');
-
-    expect(tables.organizationMember.deleteMany).toHaveBeenCalledWith({
-      where: { id: { in: ['m1'] }, userId: 'user-1' },
-    });
-    expect(counts.memberships).toBe(1);
   });
 
   it('works through a large account in bounded batches', async () => {

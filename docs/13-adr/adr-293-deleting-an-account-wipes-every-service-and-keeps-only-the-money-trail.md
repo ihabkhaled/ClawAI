@@ -75,3 +75,18 @@ person's chats, memories, prompts, images and billing profile were still on our 
   deliveries from one outbox already give.
 - A sweeper that asks auth whether each user id still exists: it would also erase system and seed ids that are not in auth.
 - Keeping ledger rows with the real id: a payment ledger needs numbers and dates, not the person.
+
+## Addendum (2026-12-12): a deleted owner hands the agent organization to the next person
+
+- **Decision (owner):** when the only OWNER of an agent organization is deleted, the longest-standing ADMIN becomes OWNER; with no
+  admin, the longest-standing MEMBER; with nobody left, the organization and all its data are deleted. Longest-standing is the
+  earliest membership `createdAt`, the membership id breaking a tie. This supersedes the Consequences line that a shared
+  organization may keep existing without an OWNER (agent-service only; nothing else changed).
+- **Why:** an organization with no OWNER cannot be managed by anyone (only an OWNER grants OWNER), and the members could not fix
+  it. Deleting an account must still always wipe the person's data, so an organization with no other member goes too.
+- **How:** one transaction per organization under a row lock; promotion and removal commit together, so no committed state
+  lacks an OWNER; a repeated event finds no membership and does nothing. See the
+  [service guide](../04-backend/service-guide-agent.md#organizations-when-a-member-is-deleted-ownership-is-handed-over-2026-12-12-adr-293-addendum).
+- **Rollback:** revert the change; the previous behaviour (remove the membership, delete only organizations the user was alone
+  in) returns. No migration to undo, and organizations already handed over keep their new OWNER.
+- **Not done:** the promoted person is not notified (needs a shared-types notification kind and auth-service text).

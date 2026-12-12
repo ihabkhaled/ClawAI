@@ -26,9 +26,6 @@ const REMAINING = {
   suggestions: 1,
   listings: 1,
   installs: 1,
-  organizations: 1,
-  organizationPolicies: 0,
-  memberships: 1,
 };
 
 function build() {
@@ -41,6 +38,10 @@ function build() {
       .mockResolvedValue({ devices: 0, refreshTokens: 0, routines: 0, routineSecrets: 0 }),
     deleteRemaining: vi.fn().mockResolvedValue(REMAINING),
   };
+  const organizations = {
+    takeOrganizationIds: vi.fn().mockResolvedValue([]),
+    leave: vi.fn().mockResolvedValue({ outcome: 'absent', policies: 0 }),
+  };
   const cache = {
     clearInbox: vi.fn().mockResolvedValue(undefined),
     forgetRemoteTriggerKeysPage: vi.fn().mockResolvedValue({ cursor: '0', removed: 0 }),
@@ -50,7 +51,12 @@ function build() {
   return {
     repository,
     cache,
-    service: new AccountDeletionService(repository as never, cache as never),
+    organizations,
+    service: new AccountDeletionService(
+      repository as never,
+      cache as never,
+      organizations as never,
+    ),
   };
 }
 
@@ -118,6 +124,76 @@ describe('Agent AccountDeletionService', () => {
     expect(text).toContain('round=2');
     expect(text).toContain('sessions=3');
     expect(text).not.toContain('user-secret-id');
+  });
+
+  it('leaves each organization of the user and logs only counts of the hand-over', async () => {
+    const lines: string[] = [];
+    vi.spyOn(Logger.prototype, 'log').mockImplementation((message: unknown) => {
+      lines.push(String(message));
+    });
+    const { service, organizations } = build();
+    organizations.takeOrganizationIds.mockResolvedValueOnce(['org-a', 'org-b', 'org-c', 'org-d']);
+    organizations.leave
+      .mockResolvedValueOnce({ outcome: 'promoted', policies: 0 })
+      .mockResolvedValueOnce({ outcome: 'deleted', policies: 3 })
+      .mockResolvedValueOnce({ outcome: 'left', policies: 0 })
+      .mockResolvedValueOnce({ outcome: 'absent', policies: 0 });
+
+    await service.handle(EVENT);
+
+    expect(organizations.leave.mock.calls).toEqual([
+      ['org-a', 'user-secret-id'],
+      ['org-b', 'user-secret-id'],
+      ['org-c', 'user-secret-id'],
+      ['org-d', 'user-secret-id'],
+    ]);
+    const text = lines.join('\n');
+    expect(text).toContain('organizations=1');
+    expect(text).toContain('organizationPolicies=3');
+    expect(text).toContain('memberships=2');
+    expect(text).toContain('ownersPromoted=1');
+    expect(text).not.toContain('org-a');
+    expect(text).not.toContain('user-secret-id');
+  });
+
+  it('leaves the organizations after the rest of the data is gone', async () => {
+    const { service, repository, organizations } = build();
+    organizations.takeOrganizationIds.mockResolvedValueOnce(['org-a']);
+    organizations.leave.mockResolvedValueOnce({ outcome: 'left', policies: 0 });
+
+    await service.handle(EVENT);
+
+    expect(repository.deleteRemaining.mock.invocationCallOrder[0]).toBeLessThan(
+      organizations.leave.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('lets an organization failure propagate so the broker retries the whole event', async () => {
+    const { service, organizations } = build();
+    organizations.takeOrganizationIds.mockResolvedValueOnce(['org-a']);
+    organizations.leave.mockRejectedValueOnce(new Error('db down'));
+
+    await expect(service.handle(EVENT)).rejects.toThrow('db down');
+  });
+
+  it('throws on a hand-over conflict so the broker retries instead of dropping the owner', async () => {
+    const { service, organizations } = build();
+    organizations.takeOrganizationIds.mockResolvedValueOnce(['org-a']);
+    organizations.leave.mockResolvedValueOnce({ outcome: 'conflict', policies: 0 });
+
+    await expect(service.handle(EVENT)).rejects.toThrow('no successor to promote');
+  });
+
+  it('repeats the event with nothing promoted the second time', async () => {
+    const { service, organizations } = build();
+    organizations.takeOrganizationIds.mockResolvedValueOnce(['org-a']).mockResolvedValue([]);
+    organizations.leave.mockResolvedValueOnce({ outcome: 'promoted', policies: 0 });
+
+    await service.handle(EVENT);
+    await expect(service.handle({ ...EVENT, round: 1 })).resolves.toBeUndefined();
+    await expect(service.handle({ ...EVENT, round: 2 })).resolves.toBeUndefined();
+
+    expect(organizations.leave).toHaveBeenCalledTimes(1);
   });
 
   it('is a no-op the second time: nothing is found and it still succeeds', async () => {

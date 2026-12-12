@@ -50,9 +50,10 @@ export class AccountDeletionRepository {
    * Everything else the user owns, once commands and devices are gone: routines without a device,
    * sessions with their repos, file events and runner credentials, pairing and device-code
    * requests the user approved, capability invocations, recipes with their runs and steps,
-   * activity memory, suggestions, marketplace listings and installs, and organizations. Every
-   * lookup and delete carries the user id from the event. Bounded batches, children first; a
-   * second run finds nothing.
+   * activity memory, suggestions and marketplace listings and installs. Organizations are NOT
+   * here: they need a hand-over of ownership (`OrganizationHandoverRepository`). Every lookup and
+   * delete carries the user id from the event. Bounded batches, children first; a second run
+   * finds nothing.
    */
   async deleteRemaining(userId: string): Promise<RemainingCounts> {
     const routineSecrets = await drainInBatches(
@@ -162,12 +163,6 @@ export class AccountDeletionRepository {
           where: { id: { in: ids }, publisherUserId: userId },
         }),
     );
-    const organizations = await this.deleteSoleOrganizations(userId);
-    const memberships = await drainInBatches(
-      () =>
-        this.ids(this.prisma.organizationMember.findMany({ where: { userId }, ...this.page() })),
-      (ids) => this.prisma.organizationMember.deleteMany({ where: { id: { in: ids }, userId } }),
-    );
     return {
       routines,
       routineSecrets,
@@ -186,9 +181,6 @@ export class AccountDeletionRepository {
       suggestions,
       listings,
       installs,
-      organizations: organizations.organizations,
-      organizationPolicies: organizations.policies,
-      memberships,
     };
   }
 
@@ -212,39 +204,6 @@ export class AccountDeletionRepository {
         return removed;
       },
     );
-  }
-
-  /**
-   * An organization the user is the ONLY member of goes, with its policy, members and access
-   * policies. One that has other members stays: their data is not the user's to take, and only
-   * the user's own membership is removed afterwards. The delete itself re-checks "no other
-   * member", so someone joining in between keeps the organization.
-   */
-  private async deleteSoleOrganizations(
-    userId: string,
-  ): Promise<{ organizations: number; policies: number }> {
-    const alone = {
-      members: { some: { userId }, none: { userId: { not: userId } } },
-    };
-    let policies = 0;
-    const organizations = await drainInBatches(
-      () => this.ids(this.prisma.organization.findMany({ where: alone, ...this.page() })),
-      async (ids) => {
-        const removed = await this.prisma.organization.deleteMany({
-          where: { id: { in: ids }, ...alone },
-        });
-        const kept = await this.ids(
-          this.prisma.organization.findMany({ where: { id: { in: ids } }, select: { id: true } }),
-        );
-        const gone = ids.filter((id) => !kept.includes(id));
-        const removedPolicies = await this.prisma.accessPolicy.deleteMany({
-          where: { orgId: { in: gone } },
-        });
-        policies += removedPolicies.count;
-        return removed;
-      },
-    );
-    return { organizations, policies };
   }
 
   private page(): { select: { id: true }; take: number } {

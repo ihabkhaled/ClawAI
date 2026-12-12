@@ -590,9 +590,35 @@ agent-service has one durable queue and one subscriber (`AccountDeletionConsumer
    remaining routines and secrets; local repos, file-watch events, runner credentials, sessions; pairing and device-code
    requests the user approved; capability invocations (and the `reviewedBy` stamp on others' rows is nulled); recipe steps,
    runs, recipes; activity memory; agent suggestions; marketplace installs (listing counters go down) and the user's listings;
-   organizations the user is the only member of (with policy, members, access policies); the user's remaining memberships.
+   then the organizations (below).
 
-Kept: organizations with other members (only the user's membership goes; a shared organization may end up with no OWNER), and
+Kept: organizations with other members (only the user's membership goes, and ownership is handed over, see below), and
 other users' installs of a deleted listing. There is no websocket gateway or in-memory per-user state to close. Any failure,
 and the 2,000-turn cap, throws, so RabbitMQ retries (5, 10, 15 s, then dead letter) and the +1h and +24h rounds repeat it; a
 second run deletes nothing and succeeds.
+
+### Organizations when a member is deleted: ownership is handed over (2026-12-12, ADR-293 addendum)
+
+Last step of `AccountDeletionService.handle`, after the rest of the data: `OrganizationHandoverRepository.takeOrganizationIds`
+lists the user's memberships (batches of 500) and `leave(organizationId, userId)` runs **one transaction per organization**:
+
+1. `SELECT ... FROM "organizations" WHERE "id" = ? FOR UPDATE` (the row lock; a concurrent `addMember` holds a key-share lock
+   on the same row, so it waits too). No row: nothing to do.
+2. No membership for the user: nothing to do. This is what makes the +1h and +24h rounds, a broker retry and a second replica
+   harmless: the first run removed the membership, so the next finds nothing and promotes nobody.
+3. Nobody else in the organization: delete it with its policy and members (cascade), its `AccessPolicy` rows (`orgId`, no
+   foreign key) and the `orgId` on devices.
+4. The user is OWNER and no other OWNER stays: promote the **longest-standing ADMIN**, else the **longest-standing MEMBER**
+   (earliest `OrganizationMember.createdAt`, the membership id breaks a tie so every replica agrees) with a guarded
+   `updateMany` (`role != OWNER`), THEN delete the leaving membership, in the same transaction. A co-OWNER means no promotion.
+5. Anything else (an ADMIN or MEMBER leaves): delete the membership.
+
+No schema change and no migration (`organization_members.createdAt`, `role` and the unique `(organizationId, userId)` exist).
+If no successor can be made OWNER (cannot happen under the lock), the transaction writes nothing and returns `conflict`; the
+service throws and the broker retries. Logs carry the event id, round and the counts `organizations`, `organizationPolicies`,
+`memberships`, `ownersPromoted`, never a user or organization id. There is no audit table in this service and the log line is
+the record. **The promoted member is not told:** a `user.notification_requested` path exists (auth-service sends it) but needs
+a new `UserNotificationKind` in shared-types and its text in auth-service, so it is left for a change that owns both.
+Organizations that already lost their only OWNER before this change are not repaired.
+Specs: `repositories/__tests__/organization-handover.repository.spec.ts` (an in-memory transactional database with a row lock),
+`services/__tests__/account-deletion.service.spec.ts`.

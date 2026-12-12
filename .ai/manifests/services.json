@@ -41,7 +41,7 @@
         "ScheduledCommand",
         "TerminalCommand"
       ],
-      "testFiles": 94,
+      "testFiles": 95,
       "testRunner": "vitest"
     },
     {

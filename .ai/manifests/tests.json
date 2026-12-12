@@ -30,7 +30,7 @@
     },
     "claw-agent-service": {
       "runner": "vitest",
-      "testFiles": 94
+      "testFiles": 95
     },
     "claw-audit-service": {
       "runner": "vitest",
@@ -126,5 +126,5 @@
     }
   },
   "generated": true,
-  "total": 4436
+  "total": 4437
 }

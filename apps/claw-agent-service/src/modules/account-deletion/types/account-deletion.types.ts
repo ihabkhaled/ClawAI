@@ -28,12 +28,32 @@ export type RemainingCounts = {
   suggestions: number;
   listings: number;
   installs: number;
+};
+
+/** How one organization ended for the departing user, from `OrganizationHandoverRepository.leave`. */
+export type OrganizationDeparture = {
+  /**
+   * `absent`: nothing to do (already handled, or the organization is gone). `conflict`: no
+   * successor could be promoted; NOTHING was written, and the caller throws so the broker retries.
+   */
+  outcome: 'absent' | 'left' | 'promoted' | 'deleted' | 'conflict';
+  /** Access policies removed with a deleted organization. */
+  policies: number;
+};
+
+/** What the organization step removed or handed over, summed over every organization of the user. */
+export type OrganizationHandoverCounts = {
+  /** Organizations deleted because the user was the last member. */
   organizations: number;
   organizationPolicies: number;
+  /** Memberships removed from organizations that stay (a promotion counts here too). */
   memberships: number;
+  /** Organizations whose only OWNER left and whose longest-standing admin or member became OWNER. */
+  ownersPromoted: number;
 };
 
 export type AccountDeletionCounts = RemainingCounts &
+  OrganizationHandoverCounts &
   DeviceBatchCounts & {
     commands: number;
     remoteTriggerKeys: number;

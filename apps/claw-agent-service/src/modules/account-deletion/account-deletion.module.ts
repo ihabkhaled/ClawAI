@@ -4,6 +4,7 @@ import { RevocationCacheService } from '../agent/services/revocation-cache.servi
 import { AccountDeletionConsumer } from './consumers/account-deletion.consumer';
 import { AccountDeletionCacheRepository } from './repositories/account-deletion-cache.repository';
 import { AccountDeletionRepository } from './repositories/account-deletion.repository';
+import { OrganizationHandoverRepository } from './repositories/organization-handover.repository';
 import { AccountDeletionService } from './services/account-deletion.service';
 
 @Module({
@@ -11,6 +12,7 @@ import { AccountDeletionService } from './services/account-deletion.service';
     AccountDeletionConsumer,
     AccountDeletionRepository,
     AccountDeletionCacheRepository,
+    OrganizationHandoverRepository,
     AccountDeletionService,
     RevocationCacheService,
   ],

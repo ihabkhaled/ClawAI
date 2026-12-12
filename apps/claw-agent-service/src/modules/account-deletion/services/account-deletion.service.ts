@@ -3,8 +3,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ACCOUNT_DELETION_SCAN_MAX_TURNS } from '../constants/account-deletion.constants';
 import { AccountDeletionCacheRepository } from '../repositories/account-deletion-cache.repository';
 import { AccountDeletionRepository } from '../repositories/account-deletion.repository';
+import { OrganizationHandoverRepository } from '../repositories/organization-handover.repository';
 import { userDeletedEventSchema } from '../schemas/user-deleted-event.schema';
-import type { AccountDeletionCounts } from '../types/account-deletion.types';
+import type {
+  AccountDeletionCounts,
+  OrganizationHandoverCounts,
+} from '../types/account-deletion.types';
 import { drainInBatches } from '../utilities/drain-in-batches.utility';
 
 @Injectable()
@@ -14,6 +18,7 @@ export class AccountDeletionService {
   constructor(
     private readonly repository: AccountDeletionRepository,
     private readonly cache: AccountDeletionCacheRepository,
+    private readonly organizations: OrganizationHandoverRepository,
   ) {}
 
   /**
@@ -50,8 +55,10 @@ export class AccountDeletionService {
       },
     );
     const remaining = await this.repository.deleteRemaining(userId);
+    const organizations = await this.leaveOrganizations(userId);
     const counts: AccountDeletionCounts = {
       ...remaining,
+      ...organizations,
       commands,
       remoteTriggerKeys,
       devices: devices.devices,
@@ -65,6 +72,43 @@ export class AccountDeletionService {
     this.logger.log(
       `handle: event=${parsed.data.eventId} round=${String(parsed.data.round ?? 0)} ${summary}`,
     );
+  }
+
+  /**
+   * The user leaves every organization, one transaction each. A sole OWNER hands ownership to the
+   * longest-standing admin (else member) inside that same transaction; an organization with nobody
+   * left is deleted. A repeated event finds no membership and does nothing.
+   */
+  private async leaveOrganizations(userId: string): Promise<OrganizationHandoverCounts> {
+    const counts: OrganizationHandoverCounts = {
+      organizations: 0,
+      organizationPolicies: 0,
+      memberships: 0,
+      ownersPromoted: 0,
+    };
+    await drainInBatches(
+      () => this.organizations.takeOrganizationIds(userId),
+      async (organizationIds) => {
+        let left = 0;
+        for (const organizationId of organizationIds) {
+          const departure = await this.organizations.leave(organizationId, userId);
+          if (departure.outcome === 'conflict') {
+            throw new Error('Organization hand-over found no successor to promote');
+          }
+          if (departure.outcome === 'deleted') {
+            counts.organizations += 1;
+            counts.organizationPolicies += departure.policies;
+          } else if (departure.outcome !== 'absent') {
+            counts.memberships += 1;
+            if (departure.outcome === 'promoted') counts.ownersPromoted += 1;
+          }
+          if (departure.outcome !== 'absent') left += 1;
+        }
+        // A batch that removed nothing would be found again forever: stop it with the loop cap.
+        return { count: left };
+      },
+    );
+    return counts;
   }
 
   /** Sweeps the user's remote-trigger keys page by page; a scan that never ends throws. */
