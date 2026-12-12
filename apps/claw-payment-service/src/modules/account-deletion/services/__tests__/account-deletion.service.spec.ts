@@ -106,18 +106,45 @@ describe('Payment AccountDeletionService', () => {
     expect(text).not.toContain('user-secret-id');
   });
 
-  it('still erases when the gateway cancel failed (best effort) and says so', async () => {
-    const warnings: string[] = [];
-    vi.spyOn(Logger.prototype, 'warn').mockImplementation((message: unknown) => {
-      warnings.push(String(message));
+  it.each([[undefined], [0], [1]])(
+    'keeps the ledger untouched and fails the event when the gateway cancel failed (round %s)',
+    async (round) => {
+      const { repository, gatewayCancel, service } = build();
+      gatewayCancel.cancelAll.mockResolvedValue({ cancelled: 0, failed: 1, skipped: 0 });
+
+      await expect(service.handle({ ...EVENT, round })).rejects.toThrow(
+        'gateway cancellation failed',
+      );
+
+      expect(repository.deleteNonLedgerData).toHaveBeenCalledTimes(1);
+      expect(repository.anonymiseLedger).not.toHaveBeenCalled();
+    },
+  );
+
+  it('goes on in the final round after a failed cancel, and says so as an error', async () => {
+    const errors: string[] = [];
+    vi.spyOn(Logger.prototype, 'error').mockImplementation((message: unknown) => {
+      errors.push(String(message));
     });
     const { repository, gatewayCancel, service } = build();
     gatewayCancel.cancelAll.mockResolvedValue({ cancelled: 0, failed: 1, skipped: 0 });
 
-    await expect(service.handle(EVENT)).resolves.toBeUndefined();
+    await expect(service.handle({ ...EVENT, round: 2 })).resolves.toBeUndefined();
 
     expect(repository.anonymiseLedger).toHaveBeenCalledTimes(1);
-    expect(warnings.join('\n')).toContain('gatewayFailed=1');
+    expect(errors.join('\n')).toContain('gatewayFailed=1');
+    expect(errors.join('\n')).not.toContain('user-secret-id');
+  });
+
+  it('retries a failed cancel: the next round finds the subscription still live and succeeds', async () => {
+    const { repository, gatewayCancel, service } = build();
+    gatewayCancel.cancelAll.mockResolvedValueOnce({ cancelled: 0, failed: 1, skipped: 0 });
+
+    await expect(service.handle(EVENT)).rejects.toThrow('gateway cancellation failed');
+    await expect(service.handle({ ...EVENT, round: 1 })).resolves.toBeUndefined();
+
+    expect(repository.findGatewayBoundSubscriptions).toHaveBeenCalledTimes(2);
+    expect(repository.anonymiseLedger).toHaveBeenCalledTimes(1);
   });
 
   it.each([

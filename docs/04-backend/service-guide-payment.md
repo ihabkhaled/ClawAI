@@ -408,3 +408,11 @@ does **not** revoke the plan entitlement (ADR-064).
 by walking back from the end. The pattern it replaced (`/\/+$/`) retried a slash run from every start and cost the square of the
 run (200,000 slashes: 12 to 14 s, measured 2026-11-29). Same result, linear. Use it for every new base-URL trim; each service
 keeps its own copy (services do not share code outside the `@claw/shared-*` packages).
+
+## Account deletion (2026-12-12)
+
+The one `user.deleted` subscriber cancels live PayPal subscriptions first (a failed cancel fails the event so it is retried; only the +24h round goes on, with an error log), deletes checkout, proration,
+idempotency, payment-method and outbox rows, then anonymises the invoice, transaction, refund, subscription and billing
+customer rows in one transaction (they stay for law and accounting). Order, the migration that lets the immutable-invoice
+trigger accept an `erased:` user id, and the known edge:
+[`apps/claw-payment-service/CLAUDE.md`](../../apps/claw-payment-service/CLAUDE.md), section "Account deletion" ([ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).

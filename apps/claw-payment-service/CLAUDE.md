@@ -262,10 +262,11 @@ The same event id is re-published at +1h and +24h (`round` 1 and 2); every step 
 is left. Any failure throws, so the broker retries 3 times (5/10/15 s) and then dead-letters. Logs carry the event id,
 round and counts, never the user id or a provider reference. Order matters:
 
-1. **Gateway first, best effort.** Live PayPal subscriptions (status PENDING, INCOMPLETE, ACTIVE, PAST_DUE, PAUSED,
+1. **Gateway first, fail closed until the final round.** Live PayPal subscriptions (status PENDING, INCOMPLETE, ACTIVE, PAST_DUE, PAUSED,
    CANCEL_AT_PERIOD_END) are cancelled through `PaypalAdapter.cancelSubscription`. The provider id is decrypted with the
-   row's own user id as AAD, so this must run before anonymisation. A failure is counted and logged, and does not stop the
-   erasure. Paymob has no provider-side recurring object here (renewal is our scheduler), so nothing to call. Gateway
+   row's own user id as AAD, so this must run before anonymisation. A failure is counted and logged, and the event FAILS before the ledger is anonymised (the
+   provider id stays decryptable, the subscription stays live), so the broker and the +1h/+24h rounds retry; only round 2
+   goes on, with an error log. Paymob has no provider-side recurring object here (renewal is our scheduler), so nothing to call. Gateway
    payment-method tokens: no adapter has a delete call; our encrypted copy is deleted, and the gateway-side token is
    unusable without it.
 2. **Deleted (batches of 500, cap 400):** `CheckoutSession`, `ProrationQuote`, `IdempotencyRecord`, `PaymentMethod`

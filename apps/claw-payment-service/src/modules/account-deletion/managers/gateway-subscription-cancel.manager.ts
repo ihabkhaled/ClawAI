@@ -9,9 +9,9 @@ import { ACCOUNT_DELETION_CANCEL_REASON } from '../constants/account-deletion.co
 import { type GatewayCancelCounts } from '../types/account-deletion.types';
 
 /**
- * Stops provider-side recurring billing for a deleted account, best effort. It must run BEFORE the
+ * Stops provider-side recurring billing for a deleted account. It must run BEFORE the
  * subscription is anonymised: the stored provider id is bound to the user id it was written with.
- * A failure is counted and logged (never the provider id), and does not stop the erasure.
+ * A failure is counted and logged (never the provider id), and the service retries the event.
  */
 @Injectable()
 export class GatewaySubscriptionCancelManager {

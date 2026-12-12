@@ -9,6 +9,9 @@ export const ACCOUNT_DELETION_MAX_BATCHES = 400;
 /** Cancelling a provider subscription is capped so one slow call cannot stall the purge. */
 export const ACCOUNT_DELETION_MAX_GATEWAY_CANCELS = 500;
 
+/** The last re-publish of `user.deleted` (+24h). Only here may erasure go on after a gateway cancel failed. */
+export const ACCOUNT_DELETION_FINAL_ROUND = 2;
+
 /** A kept ledger row carries this prefix, then a one-way hash. The invoice trigger checks it. */
 export const ERASED_USER_ID_PREFIX = 'erased:';
 
