@@ -228,13 +228,20 @@ function currentSha(cwd) {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
+/** `gh run list --commit` matches a full id only, so a short id is expanded first. */
+function fullSha(short, cwd) {
+  const r = runGit(['rev-parse', '--verify', `${short}^{commit}`], { cwd });
+  return r.status === 0 ? r.stdout.trim() : null;
+}
+
 async function main() {
   const { values } = parseArgs({
     options: { sha: { type: 'string' }, 'with-release': { type: 'boolean', default: false } },
     allowPositionals: false,
   });
   const cwd = process.cwd();
-  const sha = values.sha ?? currentSha(cwd);
+  const given = values.sha ?? currentSha(cwd);
+  const sha = given && given.length < 40 ? (fullSha(given, cwd) ?? given) : given;
   if (!sha || !/^[0-9a-f]{7,40}$/iu.test(sha)) {
     console.error(
       'ci:watch: pass --sha <commit> (a 7-40 character hex id) or run it inside a repository',
