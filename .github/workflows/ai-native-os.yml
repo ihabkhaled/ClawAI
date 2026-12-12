@@ -145,9 +145,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # The rehearsal tests import dev dependencies (yaml), so node_modules must exist (it failed
+      # with ERR_MODULE_NOT_FOUND whenever a change touched deploy paths).
+      - uses: ./.github/actions/prepare
         with:
-          node-version-file: .nvmrc
+          build-outputs: 'false'
       - name: End-to-end deploy rehearsal
         run: npm run knowledge:test:rehearsal
 
