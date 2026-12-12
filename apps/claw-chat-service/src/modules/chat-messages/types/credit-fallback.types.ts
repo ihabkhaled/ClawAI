@@ -1,3 +1,5 @@
+import type { UserEntitlements } from '@claw/shared-entitlements';
+
 import type { CreditFallbackReason } from '../enums/credit-fallback-reason.enum';
 
 /** The setting that picked the wording of a credit notice, stored with it. */
@@ -26,8 +28,14 @@ export type CreditFallbackNotice = CreditRefusalRecord;
  */
 export type CreditGuardFacts = {
   mode: CreditGuardMode;
-  wallet: { grantAvailableMicroUsd: number; purchasedMicroUsd: number } | null;
+  wallet: CreditGuardWallet | null;
 };
+
+/**
+ * The wallet the entitlements payload carries, taken from the shared contract (rules 12/14), never
+ * declared again here. `turnCeilingMicroUsd` is auth's `auth.freeTurnCeilingMicroUsd` (ADR-296).
+ */
+export type CreditGuardWallet = NonNullable<UserEntitlements['paygWallet']>;
 
 /** The three settings. An absent value is today's behaviour, FALLBACK. */
 export type CreditGuardMode = 'ASK' | 'FALLBACK' | 'STOP';

@@ -12,8 +12,18 @@ import {
 } from '../credit-guard.utility';
 import type { CreditGuardFacts } from '../../types/credit-fallback.types';
 
-const EMPTY_ALLOWANCE = { grantAvailableMicroUsd: 0, purchasedMicroUsd: 1_000_000 };
-const FULL_ALLOWANCE = { grantAvailableMicroUsd: 5_000_000, purchasedMicroUsd: 1_000_000 };
+// The ceiling travels in the entitlements wallet (ADR-296); the figure here is a test fixture, not a default.
+const CEILING = 200_000;
+const EMPTY_ALLOWANCE = {
+  grantAvailableMicroUsd: 0,
+  purchasedMicroUsd: 1_000_000,
+  turnCeilingMicroUsd: CEILING,
+};
+const FULL_ALLOWANCE = {
+  grantAvailableMicroUsd: 5_000_000,
+  purchasedMicroUsd: 1_000_000,
+  turnCeilingMicroUsd: CEILING,
+};
 const CHAIN = [{ provider: 'OPENAI' }, { provider: 'ANTHROPIC' }, { provider: 'OLLAMA' }];
 
 const facts = (mode: CreditGuardFacts['mode'], wallet: CreditGuardFacts['wallet']) => ({
@@ -37,20 +47,60 @@ describe('wouldSpendPurchasedCredit', () => {
   it('is true when purchased credit exists and the allowance cannot cover a turn', () => {
     expect(wouldSpendPurchasedCredit(EMPTY_ALLOWANCE)).toBe(true);
     expect(
-      wouldSpendPurchasedCredit({ grantAvailableMicroUsd: 149_999, purchasedMicroUsd: 1 }),
+      wouldSpendPurchasedCredit({
+        grantAvailableMicroUsd: CEILING - 1,
+        purchasedMicroUsd: 1,
+        turnCeilingMicroUsd: CEILING,
+      }),
     ).toBe(true);
   });
   it('is false when the allowance covers the turn (allowance first)', () => {
     expect(wouldSpendPurchasedCredit(FULL_ALLOWANCE)).toBe(false);
     expect(
-      wouldSpendPurchasedCredit({ grantAvailableMicroUsd: 150_000, purchasedMicroUsd: 1_000_000 }),
+      wouldSpendPurchasedCredit({
+        grantAvailableMicroUsd: CEILING,
+        purchasedMicroUsd: 1_000_000,
+        turnCeilingMicroUsd: CEILING,
+      }),
     ).toBe(false);
+  });
+  it('follows the ceiling it is sent: a higher ceiling guards an allowance a lower one covers', () => {
+    const wallet = { grantAvailableMicroUsd: 300_000, purchasedMicroUsd: 1 };
+    expect(wouldSpendPurchasedCredit({ ...wallet, turnCeilingMicroUsd: 300_000 })).toBe(false);
+    expect(wouldSpendPurchasedCredit({ ...wallet, turnCeilingMicroUsd: 300_001 })).toBe(true);
   });
   it('is false when there is no purchased credit to spend, or no figures', () => {
     expect(wouldSpendPurchasedCredit({ grantAvailableMicroUsd: 0, purchasedMicroUsd: 0 })).toBe(
       false,
     );
     expect(wouldSpendPurchasedCredit(null)).toBe(false);
+  });
+  // No ceiling the guard can trust = no guard (the same as a null wallet); it never clamps or guesses.
+  it.each([
+    ['absent', undefined],
+    ['zero', 0],
+    ['negative', -1],
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['non-integer', 150_000.5],
+    ['beyond a safe integer', Number.MAX_SAFE_INTEGER + 1],
+    ['a string', '200000'],
+    ['null', null],
+  ])('does not fire when the ceiling is %s', (_label, ceiling) => {
+    const wallet = {
+      grantAvailableMicroUsd: 0,
+      purchasedMicroUsd: 1_000_000,
+      turnCeilingMicroUsd: ceiling,
+    } as unknown as CreditGuardFacts['wallet'];
+    expect(wouldSpendPurchasedCredit(wallet)).toBe(false);
+    expect(
+      creditGuardVerdict({
+        facts: { mode: 'STOP', wallet },
+        candidates: CHAIN,
+        index: 0,
+        released: false,
+      }),
+    ).toBe('RUN');
   });
 });
 

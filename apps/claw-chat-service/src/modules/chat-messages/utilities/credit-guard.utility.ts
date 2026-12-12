@@ -4,7 +4,6 @@ import { HttpStatus } from '@nestjs/common';
 
 import { BusinessException } from '../../../common/errors';
 import { recordGet } from '../../../common/utilities/record-lookup.utility';
-import { CREDIT_GUARD_ALLOWANCE_COVERS_TURN_MICRO_USD } from '../constants/credit-guard.constants';
 import { PAYG_CREDIT_ERROR_MESSAGES } from '../constants/payg.constants';
 import { CreditFallbackReason } from '../enums/credit-fallback-reason.enum';
 import type {
@@ -33,14 +32,23 @@ export function isCreditSpendingProvider(provider: string): boolean {
 /**
  * True when a metered call from this wallet would reach the PURCHASED credit: some is held, and
  * the plan allowance cannot cover a turn. Plan allowance first, credit last (owner, 2026-12-12).
- * No figures (null) means no guard.
+ *
+ * The turn ceiling is auth's `paygWallet.turnCeilingMicroUsd` (ADR-296); chat keeps no copy of the
+ * number. No figures (null), or a ceiling that is absent, not a number, not a safe integer or not
+ * above zero, means no guard: never clamped, never guessed.
  */
 export function wouldSpendPurchasedCredit(wallet: CreditGuardFacts['wallet']): boolean {
   return (
     wallet !== null &&
+    isUsableTurnCeiling(wallet.turnCeilingMicroUsd) &&
     wallet.purchasedMicroUsd > 0 &&
-    wallet.grantAvailableMicroUsd < CREDIT_GUARD_ALLOWANCE_COVERS_TURN_MICRO_USD
+    wallet.grantAvailableMicroUsd < wallet.turnCeilingMicroUsd
   );
+}
+
+/** A ceiling the guard trusts: a safe integer above zero. Anything else is "no ceiling", never repaired. */
+function isUsableTurnCeiling(ceiling: unknown): ceiling is number {
+  return typeof ceiling === 'number' && Number.isSafeInteger(ceiling) && ceiling > 0;
 }
 
 /** The mode a user's setting resolves to: absent or unknown is today's FALLBACK. */

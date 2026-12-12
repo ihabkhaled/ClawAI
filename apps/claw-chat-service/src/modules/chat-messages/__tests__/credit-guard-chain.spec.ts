@@ -12,6 +12,7 @@ import type { AccessControlService } from '../services/access-control.service';
 import type { ChatStreamService } from '../services/chat-stream.service';
 import type { AssembledContext } from '../types/context.types';
 import type { MessageRoutedData } from '../types/execution.types';
+import type { CreditGuardWallet } from '../types/credit-fallback.types';
 import { BusinessException } from '../../../common/errors';
 import { createFakePaygAccessControl } from './helpers/fake-payg-access-control.helper';
 
@@ -144,12 +145,27 @@ const WITH_FREE = [FREE_MODEL];
 const PAID_ONLY = [OTHER_PAID];
 
 // An allowance of 0 and $1 of purchased credit: a paid model would reach the credit.
-const SPENDS_CREDIT = { grantAvailableMicroUsd: 0, purchasedMicroUsd: 1_000_000 };
+const CEILING = 200_000; // sent by auth in the wallet (ADR-296); a fixture here, not a default
+const SPENDS_CREDIT = {
+  grantAvailableMicroUsd: 0,
+  purchasedMicroUsd: 1_000_000,
+  turnCeilingMicroUsd: CEILING,
+};
 // The plan allowance still covers the turn.
-const ALLOWANCE_COVERS = { grantAvailableMicroUsd: 5_000_000, purchasedMicroUsd: 1_000_000 };
-const NO_PURCHASED = { grantAvailableMicroUsd: 0, purchasedMicroUsd: 0 };
+const ALLOWANCE_COVERS = {
+  grantAvailableMicroUsd: 5_000_000,
+  purchasedMicroUsd: 1_000_000,
+  turnCeilingMicroUsd: CEILING,
+};
+const NO_PURCHASED = {
+  grantAvailableMicroUsd: 0,
+  purchasedMicroUsd: 0,
+  turnCeilingMicroUsd: CEILING,
+};
+// An older auth-service sends no ceiling: the guard must not fire.
+const NO_CEILING = { grantAvailableMicroUsd: 0, purchasedMicroUsd: 1_000_000 };
 
-type Wallet = { grantAvailableMicroUsd: number; purchasedMicroUsd: number } | null;
+type Wallet = CreditGuardWallet | null;
 
 const withFacts = (
   access: ReturnType<typeof createFakePaygAccessControl>,
@@ -284,6 +300,18 @@ describe('AUTO credit guard: plan allowance first, purchased credit last (ADR-16
       expect(response.creditFallback).toBeUndefined();
       expect(factsFor).not.toHaveBeenCalled();
     });
+
+    it.each(['ASK', 'FALLBACK', 'STOP'] as const)(
+      '%s: a wallet with no ceiling from auth means no guard, the paid model answers',
+      async (mode) => {
+        const access = createFakePaygAccessControl();
+        withFacts(access, mode, NO_CEILING);
+        queueProvider(cloudOk);
+        const response = await build(access).execute(autoPayload(WITH_FREE), makeContext());
+        expect(response.provider).toBe('OPENAI');
+        expect(response.creditFallback).toBeUndefined();
+      },
+    );
 
     it('an unreadable setting or wallet means no guard: today behaviour', async () => {
       const access = createFakePaygAccessControl();
