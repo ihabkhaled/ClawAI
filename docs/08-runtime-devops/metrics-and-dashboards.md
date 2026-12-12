@@ -241,3 +241,33 @@ label rules (a registry key, its danger level or the table fingerprint, never a 
 `loaded_timestamp_seconds`. Written by `TunableSettingsMetricsExporter`. Rules: `infra/prometheus/rules/payment-settings.rules.yml`
 (`ClawPaymentSettingsInvalidValue`, `Stale`, `LoadFailing`, `DangerousKeyChanged`, `ReplicasDiverge`; tests in
 `rule-tests/payment-settings.rules.test.yml`, `promtool test rules`). A change to `payment.checkoutSessionTtlMs` fires the dangerous-key alert.
+
+### Settings registry: threads, thread-generation, file and research (ADR-295 addendum, ADR-300, 2026-12-12)
+
+Four more services write the same settings series through the shared `TunableSettingsMetricsExporter`
+(`packages/shared-settings-nest`). Series, labels (a registry key, its danger level or the table fingerprint, never a value) and the five
+registry alerts match the payment section above; only the prefix, the scrape job and the alert names differ. All four are internal only
+(no nginx route for `/api/v1/metrics`) and each runs one instance, so the rules do not aggregate over replicas.
+
+| Service                                    | Scrape job                   | Series prefix              | Rule file (tests in `rule-tests/`, same name with `.test.yml`) | Alert names (`Claw<Name>Settings...`)                                                               |
+| ------------------------------------------ | ---------------------------- | -------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| threads-service (`threads-service:4019`)   | `claw-threads-settings`      | `claw_threads_settings_`   | `infra/prometheus/rules/threads-settings.rules.yml`            | `ClawThreadsSettingsInvalidValue`, `Stale`, `LoadFailing`, `DangerousKeyChanged`, `ReplicasDiverge` |
+| thread-generation-service (`:4020`)        | `claw-threadgen-settings`    | `claw_threadgen_settings_` | `infra/prometheus/rules/thread-generation-settings.rules.yml`  | `ClawThreadGenSettings...` (same five) and `ClawThreadGenClaimsDeferredSustained`                   |
+| file-service (`file-service:4006`)         | `claw-file-media` (existing) | `claw_file_settings_`      | `infra/prometheus/rules/file-settings.rules.yml`               | `ClawFileSettings...` (same five) and `ClawFileChunkedUploadSessionCapHit`                          |
+| research-service (`research-service:4016`) | `claw-research` (existing)   | `claw_research_settings_`  | `infra/prometheus/rules/research-settings.rules.yml`           | `ClawResearchSettings...` (same five)                                                               |
+
+- **No duplicate scrape.** file-service and research-service already had a job (`claw-file-media`, `claw-research`); their settings series join
+  the same page (`registerSection`), so a second job would double every series. The series names carry the service prefix, so a rule never reads
+  another service's table.
+- **`claw_threadgen_claim_deferred_total`** (counter, no label, declared at 0): claims the worker declined because the job's owner already runs
+  `thread-generation.ownerMaxRunning` jobs. A deferral is delay, never loss: the job stays QUEUED and the recovery sweep re-publishes it after
+  the 30 s dispatch lease. `ClawThreadGenClaimsDeferredSustained` fires when `sum(rate(...[15m])) * 60 > 5` holds for 30 minutes. One job parked
+  behind a running one adds about 2 a minute, so the threshold needs roughly three jobs parked at all times for half an hour: the cap is too low
+  for the load, or a worker slot never frees.
+- **`claw_file_chunked_upload_refusals_total{reason}`** (counter): chunked uploads refused at init. `ClawFileChunkedUploadSessionCapHit` fires when
+  `reason="too_many_sessions"` exceeds 30 in 30 minutes for 10 minutes: a client leaking sessions, someone probing the cap, or an admin who
+  tightened `file.chunkedUploadMaxOpenSessionsPerUser` below real use. The series has no user label (rules/19); the log line names the user.
+- **Dangerous keys today:** `thread-generation.ownerMaxRunning` and `research.sourceRetentionDays`. threads and file have none yet; their
+  `DangerousKeyChanged` rules are armed for the first one.
+- Verified with `promtool check rules` and `promtool test rules` (image `prom/prometheus:v3.5.0`, entrypoint `promtool`).
+  `prometheus.yml` changed, so recreate `prometheus` on deploy (`scripts/deploy-prod.sh` already does for that directory).

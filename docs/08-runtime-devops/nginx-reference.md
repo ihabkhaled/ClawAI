@@ -73,9 +73,10 @@ All routes are prefixed with `/api/v1/`. Nginx uses dynamic variables for upstre
 
 ### File Service (port 4006)
 
-| Frontend Path     | Backend Destination        | Notes                |
-| ----------------- | -------------------------- | -------------------- |
-| `/api/v1/files/*` | `http://file-service:4006` | Upload, list, chunks |
+| Frontend Path                          | Backend Destination        | Notes                                                                                                          |
+| -------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/files/*`                      | `http://file-service:4006` | Upload, list, chunks                                                                                           |
+| `/api/v1/files/admin/tunable-settings` | `http://file-service:4006` | Admin settings registry (rule 76). Inside the `/api/v1/files` prefix above, so it needs no location of its own |
 
 ### Audit Service (port 4007)
 
@@ -125,9 +126,24 @@ All routes are prefixed with `/api/v1/`. Nginx uses dynamic variables for upstre
 
 ### Threads Service (port 4019)
 
-| Frontend Path                  | Backend Destination            | Notes                                                                        |
-| ------------------------------ | ------------------------------ | ---------------------------------------------------------------------------- |
-| `/api/v1/thread-publications*` | `https://threads-service:4019` | Public Thread publications; the legacy `/api/v1/threads` alias stays on chat |
+| Frontend Path                  | Backend Destination            | Notes                                                                                                                                                                                                                        |
+| ------------------------------ | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/thread-publications*` | `https://threads-service:4019` | Public Thread publications; the legacy `/api/v1/threads` alias stays on chat                                                                                                                                                 |
+| `/api/v1/admin/threads/*`      | `https://threads-service:4019` | Admin settings registry (`/api/v1/admin/threads/tunable-settings`, ADR-300); a longer prefix than the generic `/api/v1/admin` that goes to auth-service. Body cap 256k and the same rate-limit zones as `/api/v1/admin/chat` |
+
+### Thread Generation Service (port 4020)
+
+| Frontend Path                       | Backend Destination                      | Notes                                                                                                                                                                                                       |
+| ----------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/admin/thread-generation/*` | `https://thread-generation-service:4020` | Admin settings registry (`/api/v1/admin/thread-generation/tunable-settings`, ADR-300); the only public route of this service. Body cap 256k. The distributed template reads `CLAW_THREAD_GENERATION_ORIGIN` |
+
+### Research Service (port 4016)
+
+| Frontend Path              | Backend Destination             | Notes                                                                                                                                                                                                   |
+| -------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/admin/research/*` | `https://research-service:4016` | Admin settings registry (`/api/v1/admin/research/tunable-settings`, ADR-300); a longer prefix than the generic `/api/v1/admin`. Body cap 256k. The public research routes stay under `/api/v1/research` |
+
+`GET /api/v1/metrics` of these four services and file-service has no nginx route: Prometheus scrapes it on the internal network.
 
 ### Plugin Service (port 4021)
 

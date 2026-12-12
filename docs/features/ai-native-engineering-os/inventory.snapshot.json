@@ -11568,6 +11568,24 @@
         "source": "infra/nginx/locations.conf"
       },
       {
+        "location": "/api/v1/admin/research",
+        "port": 4016,
+        "service": "research-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "/api/v1/admin/thread-generation",
+        "port": 4020,
+        "service": "thread-generation-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
+        "location": "/api/v1/admin/threads",
+        "port": 4019,
+        "service": "threads-service",
+        "source": "infra/nginx/locations.conf"
+      },
+      {
         "location": "/api/v1/agent",
         "port": 4015,
         "service": "agent-service",
@@ -15547,7 +15565,7 @@
     "eventCount": 198,
     "frontendRouteCount": 220,
     "localeCount": 13,
-    "nginxRouteCount": 87,
+    "nginxRouteCount": 90,
     "permissionCount": 100,
     "portCount": 20,
     "portCoverageGapCount": 2,

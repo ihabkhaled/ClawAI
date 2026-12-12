@@ -460,6 +460,8 @@ test('slow-client protection is set, and the multi-MB chat, Threads and upload b
     ['the template', TEMPLATE],
   ]) {
     for (const block of blocks(text)) {
+      // An admin settings location takes a small JSON body on purpose (256k, like /api/v1/admin/chat).
+      if (/^location\s+(?:~\s+)?\S*\/admin\//u.test(block.head)) continue;
       if (
         !/^location\s+(?:~\s+)?\S*(?:\/chat-messages|\/chat-threads|\/threads|\/messages|\/thread-publications|\/files|\/images|\/file-generations|\/workspace|\/memor|\/context|\/research|\/live|\/plugins)/u.test(
           block.head,

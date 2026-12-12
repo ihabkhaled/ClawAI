@@ -1,0 +1,165 @@
+# promtool unit tests for rules/thread-generation-settings.rules.yml. Run:
+#   promtool test rules infra/prometheus/rule-tests/thread-generation-settings.rules.test.yml
+rule_files:
+  - ../rules/thread-generation-settings.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # An invalid value that is fixed inside 5 minutes does not fire; one that stays does.
+  - interval: 1m
+    input_series:
+      - series: 'claw_threadgen_settings_invalid_keys{instance="a"}'
+        values: '0 1 1 1 0 0 0 0 0 0 1x12'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ClawThreadGenSettingsInvalidValue
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ClawThreadGenSettingsInvalidValue
+        exp_alerts:
+          - exp_labels:
+              instance: a
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'A stored thread-generation setting is invalid and is not being used (a)'
+              description: 'The reader serves the last good value or the default. Find the key in the thread-generation-service log line "holds an invalid value" or in the admin settings page (source "invalid"), then fix or reset it. Runbook: docs/04-backend/service-guide-thread-generation.md.'
+
+  # Staleness over 300 s fires after a minute.
+  - interval: 1m
+    input_series:
+      - series: 'claw_threadgen_settings_stale_seconds{instance="a"}'
+        values: '0 0 100 200 310 360 420 480'
+      - series: 'claw_threadgen_settings_stale_seconds{instance="b"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ClawThreadGenSettingsStale
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ClawThreadGenSettingsStale
+        exp_alerts:
+          - exp_labels:
+              instance: a
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'The thread-generation settings table has not loaded for over 5 minutes (a)'
+              description: 'A change made now would not reach this replica. Check the thread-generation database connection. The last good values are still served.'
+
+  # One failed load does not fire; a stretch of failures does.
+  - interval: 1m
+    input_series:
+      - series: 'claw_threadgen_settings_load_failures_total{instance="a"}'
+        values: '0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'claw_threadgen_settings_load_failures_total{instance="b"}'
+        values: '0 0 0 0 0 0 0 0 0 5 10 15 20 25 30 35 40 45 50 55'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ClawThreadGenSettingsLoadFailing
+        exp_alerts: []
+      - eval_time: 19m
+        alertname: ClawThreadGenSettingsLoadFailing
+        exp_alerts:
+          - exp_labels:
+              instance: b
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'The thread-generation settings table keeps failing to load (b)'
+              description: 'More than one failed load in 10 minutes. Check the thread-generation database. The last good values are still served.'
+
+  # A dangerous key edited fires at once; a plain edit does not; it clears after the window.
+  - interval: 1m
+    input_series:
+      - series: 'claw_threadgen_settings_changes_total{instance="a",key="thread-generation.ownerMaxRunning",danger="dangerous"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'claw_threadgen_settings_changes_total{instance="a",key="thread-generation.plainKey",danger="none"}'
+        values: '0 0 0 1 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ClawThreadGenSettingsDangerousKeyChanged
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ClawThreadGenSettingsDangerousKeyChanged
+        exp_alerts:
+          - exp_labels:
+              key: thread-generation.ownerMaxRunning
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'A dangerous thread-generation setting was changed or reset (thread-generation.ownerMaxRunning)'
+              description: 'Look up the actor, reason and values in the settings.changed audit line and the key history on the admin settings page. If nobody on the team made this change, treat it as an incident.'
+      - eval_time: 19m
+        alertname: ClawThreadGenSettingsDangerousKeyChanged
+        exp_alerts: []
+
+  # Replicas on different tables: pending 15 minutes, then firing. Agreeing replicas never fire.
+  - interval: 1m
+    input_series:
+      - series: 'claw_threadgen_settings_loaded_info{instance="a",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_threadgen_settings_loaded_info{instance="b",fingerprint="bbbb"}'
+        values: '1x30'
+      - series: 'claw_threadgen_settings_loaded_info{instance="c",fingerprint="aaaa"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ClawThreadGenSettingsReplicasDiverge
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ClawThreadGenSettingsReplicasDiverge
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'thread-generation-service replicas serve different settings tables'
+              description: 'More than one loaded-table fingerprint for 15 minutes. A replica is not loading (see ClawThreadGenSettingsStale) or is on a different database.'
+
+  - interval: 1m
+    input_series:
+      - series: 'claw_threadgen_settings_loaded_info{instance="a",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_threadgen_settings_loaded_info{instance="b",fingerprint="aaaa"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ClawThreadGenSettingsReplicasDiverge
+        exp_alerts: []
+
+  # Deferred claims: a trickle (one job parked behind a running one, about 2 a minute) never fires; more than 5 a
+  # minute held for 30 minutes does, and clears once the deferrals stop.
+  - interval: 1m
+    input_series:
+      - series: 'claw_threadgen_claim_deferred_total{instance="a"}'
+        values: '0+2x70'
+      - series: 'claw_threadgen_claim_deferred_total{instance="b"}'
+        values: '0+6x40 240x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ClawThreadGenClaimsDeferredSustained
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: ClawThreadGenClaimsDeferredSustained
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: thread-generation
+            exp_annotations:
+              summary: 'Thread generation claims keep being deferred at the owner running cap'
+              description: 'More than 5 deferred claims a minute for 30 minutes. Jobs are delayed, not lost. Check whether thread-generation.ownerMaxRunning was lowered (ClawThreadGenSettingsDangerousKeyChanged) or a running job is stuck, then raise the cap or free the worker. Runbook: docs/04-backend/service-guide-thread-generation.md.'
+      - eval_time: 69m
+        alertname: ClawThreadGenClaimsDeferredSustained
+        exp_alerts: []
+
+  # A trickle alone (2 a minute) never fires.
+  - interval: 1m
+    input_series:
+      - series: 'claw_threadgen_claim_deferred_total{instance="a"}'
+        values: '0+2x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ClawThreadGenClaimsDeferredSustained
+        exp_alerts: []

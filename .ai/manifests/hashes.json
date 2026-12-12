@@ -10,7 +10,7 @@
     ".ai/manifests/frontend-routes.json": "a83caacd",
     ".ai/manifests/governance.json": "78682a5a",
     ".ai/manifests/i18n.json": "b5dcbb6e",
-    ".ai/manifests/nginx-routes.json": "56e2ab26",
+    ".ai/manifests/nginx-routes.json": "22d718b3",
     ".ai/manifests/packages.json": "806796cd",
     ".ai/manifests/permissions.json": "e09f276d",
     ".ai/manifests/ports.json": "06f9f223",

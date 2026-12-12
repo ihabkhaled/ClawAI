@@ -115,8 +115,34 @@ scrape_configs:
     static_configs:
       - targets: ['routing-service:4004']
 
+  # The threads settings registry's health (ADR-295 addendum, ADR-300): same series and labels as the payment job above,
+  # prefixed claw_threads_settings_. threads-service keeps no counter of its own, so this is its whole metrics page.
+  # Internal only, no nginx route, never a value or a customer in a label. One instance, so a static target.
+  - job_name: claw-threads-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: threads-service
+    static_configs:
+      - targets: ['threads-service:4019']
+
+  # The thread-generation settings registry's health (ADR-295 addendum, ADR-300): the same series prefixed
+  # claw_threadgen_settings_, plus claw_threadgen_claim_deferred_total (claims declined at the owner running cap).
+  # Internal only, no nginx route. One instance, so a static target.
+  - job_name: claw-threadgen-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: thread-generation-service
+    static_configs:
+      - targets: ['thread-generation-service:4020']
+
   # Research: search provider and platform calls, page fetches, run counts and
   # latency, depth limits and the estimated spend. Bounded enum labels only.
+  # The research settings registry (claw_research_settings_*) joins this same page, so this one job carries it:
+  # there is no second scrape of research-service (a duplicate job would double every series).
   - job_name: claw-research
     metrics_path: /api/v1/metrics
     scheme: https
