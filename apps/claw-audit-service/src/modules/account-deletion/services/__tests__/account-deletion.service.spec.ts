@@ -46,7 +46,8 @@ describe('Audit AccountDeletionService', () => {
       'user-1',
       ACCOUNT_DELETION_BATCH_SIZE,
     );
-    expect(placeholder).not.toContain('user-1');
+    // The fixed prefix is itself "deleted-user-", so a random id starting with 1 would contain "user-1" by chance.
+    expect(placeholder.replace(/^deleted-user-/, '')).not.toContain('user-1');
   });
 
   it('repeats a step until a short batch and reports the totals', async () => {

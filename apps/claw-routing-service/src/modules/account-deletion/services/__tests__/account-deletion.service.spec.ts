@@ -48,7 +48,8 @@ describe('Routing AccountDeletionService', () => {
     const [id, placeholder] = repository.detachUserReferences.mock.calls[0] as [string, string];
     expect(id).toBe('user-1');
     expect(placeholder).toMatch(/^deleted-user-[0-9a-f-]{36}$/);
-    expect(placeholder).not.toContain('user-1');
+    // The fixed prefix is itself "deleted-user-", so a random id starting with 1 would contain "user-1" by chance.
+    expect(placeholder.replace(/^deleted-user-/, '')).not.toContain('user-1');
   });
 
   it('is a no-op that succeeds when nothing is left (second run)', async () => {
