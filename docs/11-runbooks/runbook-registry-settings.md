@@ -7,7 +7,7 @@ Decisions: [ADR-295](../13-adr/adr-295-business-and-operational-numbers-are-regi
 [ADR-298](../13-adr/adr-298-chat-and-routing-settings-registries.md) ·
 Screen: [admin registry settings](../05-frontend/admin-registry-settings.md)
 
-Four services host a registry: **auth**, **payment**, **routing**, **chat**. Each has its own `tunable_settings` and
+Four services host a registry: **auth**, **payment**, **routing**, **chat** (more adopt the shared `@claw/shared-settings-nest` module, [ADR-300](../13-adr/adr-300-shared-tunable-settings-nest-module.md)). Each has its own `tunable_settings` and
 `tunable_setting_history` tables and the page `/admin/settings/<scope>`.
 
 ## Change a number
@@ -30,6 +30,14 @@ Four services host a registry: **auth**, **payment**, **routing**, **chat**. Eac
 - Alerts: `ClawAuthSettings*`, `ClawPaymentSettings*`, `ClawRoutingSettings*`, `ClawChatSettings*` (invalid value, load failures, stale
   cache, unexpected change burst, replicas on different versions). Series are `claw_<service>_settings_*`; a value never appears in a label.
 - Check the database: the two tables exist and `tunable_settings` has one row per key (the boot seeder adds missing keys and never overwrites).
+
+## New service adoption (developers)
+
+A service with no registry registers the shared Nest module instead of copying one: [ADR-300](../13-adr/adr-300-shared-tunable-settings-nest-module.md)
+holds the recipe (registry file, one wrapper module with `TunableSettingsModule.register`, a required actor resolver, two Prisma models and an
+`IF NOT EXISTS` migration, the package and Dockerfile lines, a metrics class, scrape job and rules, the nginx location and the frontend scope entry).
+Check after the first deploy: the two tables exist, `tunable_settings` has one row per key, `GET /api/v1/metrics` shows `claw_<service>_settings_loaded_rows`, and
+`/admin/settings/<scope>` lists the keys. Rollback is reverting the service's adoption commit; the tables are unchanged.
 
 ## Add a number (developers)
 

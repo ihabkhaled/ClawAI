@@ -37,6 +37,16 @@
       "name": "@claw/shared-settings"
     },
     {
+      "dir": "packages/shared-settings-nest",
+      "internalDeps": [
+        "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
+        "@claw/shared-types",
+        "@claw/shared-utilities"
+      ],
+      "name": "@claw/shared-settings-nest"
+    },
+    {
       "dir": "packages/shared-types",
       "internalDeps": [],
       "name": "@claw/shared-types"

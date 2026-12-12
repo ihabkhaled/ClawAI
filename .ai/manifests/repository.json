@@ -6,6 +6,6 @@
   "name": "ClawAI",
   "reverseProxy": "nginx",
   "serviceCount": 22,
-  "sharedPackageCount": 7,
-  "workspaceCount": 31
+  "sharedPackageCount": 8,
+  "workspaceCount": 32
 }

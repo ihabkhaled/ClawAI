@@ -18,7 +18,14 @@ task_keywords:
     make it a setting,
     admin setting,
   ]
-applies_to: [backend, apps/claw-<service>-service, packages/shared-settings, apps/claw-frontend]
+applies_to:
+  [
+    backend,
+    apps/claw-<service>-service,
+    packages/shared-settings,
+    packages/shared-settings-nest,
+    apps/claw-frontend,
+  ]
 required_rules:
   [
     76-business-and-operational-numbers-are-registry-settings,
@@ -26,7 +33,8 @@ required_rules:
     28-billing-integrity-and-api-contracts,
   ]
 required_context: [ai-context-pack]
-affected_workspaces: [apps/claw-<service>-service, packages/shared-settings]
+affected_workspaces:
+  [apps/claw-<service>-service, packages/shared-settings, packages/shared-settings-nest]
 required_tests:
   [default equals the old value, out-of-range refused and reported, a change takes effect]
 required_docs: [docs/06-data/environment-variables.md]
@@ -113,6 +121,26 @@ Money and limits first: a wrong number there costs money or lets abuse through, 
    ([rules/60](../rules/60-qa-evidence-is-mandatory-and-machine-checked.md)) and the security pass
    ([rules/69](../rules/69-security-pass-on-every-change.md)): a setting that moves money is an attack surface (who can write
    it, is the write audited, can a low-permission admin reach it).
+
+## New service adoption (a service with no registry yet)
+
+A service that has no registry yet does **not** copy another service's `modules/tunable-settings`: it registers
+`@claw/shared-settings-nest` ([ADR-300](../docs/13-adr/adr-300-shared-tunable-settings-nest-module.md), recipe in full there). About eight files:
+
+1. `settings/<svc>.settings.ts` (the registry) and its spec pinning each default to the old constant.
+2. `tunable-settings.module.ts`: one wrapper module that calls `TunableSettingsModule.register` (registry, prisma, actorResolver, createException, metrics,
+   audit, controller, imports) and has `exports: [TunableSettingsModule]`; other modules import the wrapper and inject `CachedSettingsReader`.
+3. The **actor resolver** class (required, no default: payment's rule gives an ADMIN both permissions, auth's reads its real role matrix) and the
+   exception factory (the service's own `BusinessException`).
+4. The two Prisma models and one `IF NOT EXISTS` migration (copy payment's, ADR-297; the actor columns carry no foreign key unless the service owns users).
+5. `package.json`, `Dockerfile` and `Dockerfile.dev`: add `@claw/shared-settings` and `@claw/shared-settings-nest` (COPY, both `--workspace` stages,
+   build lines after `shared-rabbitmq` and `shared-settings`).
+6. A metrics class with `registerSection` serving `/api/v1/metrics` internally (prefix `claw_<service>`), the Prometheus scrape job, rules and rule tests.
+7. The nginx location when the route prefix is not proxied yet, the frontend `REGISTRY_SETTINGS_API_BASES` entry and the translated
+   `registry-setting-text/<scope>.ts` block.
+
+Then convert constants one by one with the eight steps above. The audit line and the change metric come from the history row the request wrote;
+do not read the history table to build either.
 
 ## Security considerations
 

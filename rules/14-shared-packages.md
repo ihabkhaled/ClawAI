@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Seven `packages/shared-*` workspaces hold everything used by two or more services.
+Eight `packages/shared-*` workspaces hold everything used by two or more services.
 They exist to kill duplication and to give cross-cutting concerns (types, events,
 auth, RabbitMQ, entitlements, settings, utilities) a single owner. Editing them has repo-wide
 blast radius, so they carry the strictest wiring rules.
 
 ## Applies to
 
-`packages/shared-{auth,constants,entitlements,rabbitmq,settings,types,utilities}`.
+`packages/shared-{auth,constants,entitlements,rabbitmq,settings,settings-nest,types,utilities}`.
 
 ## Mandatory rules
 
@@ -20,6 +20,7 @@ blast radius, so they carry the strictest wiring rules.
    - `@claw/shared-auth` — guards/decorators (`AuthGuard`, `RolesGuard`, `@Public`, `@Roles`, `@CurrentUser`).
    - `@claw/shared-rabbitmq` — `RabbitMQModule`/`RabbitMQService` (retry + DLQ), `StructuredLogger`.
    - `@claw/shared-entitlements` — plan/feature gate evaluation.
+   - `@claw/shared-settings` — the pure registry rules (rule 76); `@claw/shared-settings-nest` — its NestJS module, one `TunableSettingsModule.register({...})` per service (ADR-300).
 2. **Promote on the second copy.** The moment a helper exists identically in two
    services, move it to `@claw/shared-utilities` and import in both.
 3. **Compile with TypeScript 7.** Shared packages build via

@@ -20,6 +20,10 @@
       "runner": "vitest",
       "testFiles": 6
     },
+    "@claw/shared-settings-nest": {
+      "runner": "vitest",
+      "testFiles": 21
+    },
     "@claw/shared-types": {
       "runner": "vitest",
       "testFiles": 11
@@ -126,5 +130,5 @@
     }
   },
   "generated": true,
-  "total": 4437
+  "total": 4458
 }

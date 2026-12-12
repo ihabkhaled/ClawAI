@@ -31,6 +31,12 @@
       "lines": 80,
       "statements": 80
     },
+    "@claw/shared-settings-nest": {
+      "branches": 80,
+      "functions": 80,
+      "lines": 80,
+      "statements": 80
+    },
     "@claw/shared-types": {
       "branches": 80,
       "functions": 80,
@@ -214,6 +220,12 @@
       "statements": 80
     },
     "@claw/shared-settings": {
+      "branches": 80,
+      "functions": 80,
+      "lines": 80,
+      "statements": 80
+    },
+    "@claw/shared-settings-nest": {
       "branches": 80,
       "functions": 80,
       "lines": 80,

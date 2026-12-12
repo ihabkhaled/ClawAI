@@ -29,6 +29,22 @@
       "to": "@claw/shared-types"
     },
     {
+      "from": "@claw/shared-settings-nest",
+      "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "@claw/shared-settings-nest",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "@claw/shared-settings-nest",
+      "to": "@claw/shared-types"
+    },
+    {
+      "from": "@claw/shared-settings-nest",
+      "to": "@claw/shared-utilities"
+    },
+    {
       "from": "@claw/shared-utilities",
       "to": "@claw/shared-constants"
     },
