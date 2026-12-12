@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-auth",
-  "version": "1.293.0",
+  "version": "1.294.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
