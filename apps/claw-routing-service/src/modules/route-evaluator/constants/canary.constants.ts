@@ -1,7 +1,6 @@
 // SCAFFOLD: stream R.1/R.3 (02-r1r3-v2-evaluator-canary)
 
 export const CANARY_HASH_SALT = 'routing-v2-canary';
-export const CANARY_ROLLING_WINDOW_REQUESTS = 100;
 export const CANARY_ROLLING_WINDOW_MS = 5 * 60 * 1000;
 export const CANARY_WARMUP_GRACE_REQUESTS = 50;
 

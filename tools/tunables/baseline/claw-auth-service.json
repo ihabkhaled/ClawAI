@@ -1,6 +1,5 @@
 {
   "entries": {
-    "apps/claw-auth-service/src/common/constants/pagination.constants.ts::MAX_PAGE_SIZE": "100",
     "apps/claw-auth-service/src/modules/abuse-defense/constants/abuse-defense.constants.ts::ABUSE_PERSIST_INTERVAL_SECONDS": "60",
     "apps/claw-auth-service/src/modules/abuse-defense/constants/abuse-defense.constants.ts::ABUSE_RETENTION_BATCH_SIZE": "1000",
     "apps/claw-auth-service/src/modules/abuse-defense/constants/abuse-defense.constants.ts::ABUSE_RETENTION_INTERVAL_MS": "21600000",
@@ -119,12 +118,10 @@
     "apps/claw-auth-service/src/modules/credit/constants/credit.constants.ts::RATE_CACHE_SCAN_COUNT": "200",
     "apps/claw-auth-service/src/modules/credit/constants/credit.constants.ts::RATE_CACHE_SCAN_MAX_ITERATIONS": "1000",
     "apps/claw-auth-service/src/modules/credit/constants/thread-job-budget.constants.ts::THREAD_FREE_REFUND_WINDOW_MS": "86400000",
-    "apps/claw-auth-service/src/modules/deployment/constants/deployment-trigger.constants.ts::DEPLOYMENT_TRIGGER_CONFLICT_GRACE_MS": "1800000",
     "apps/claw-auth-service/src/modules/deployment/constants/deployment-trigger.constants.ts::GITHUB_DISPATCH_TIMEOUT_MS": "10000",
     "apps/claw-auth-service/src/modules/deployment/constants/deployment-trigger.constants.ts::GITHUB_MAX_JOBS": "50",
     "apps/claw-auth-service/src/modules/deployment/constants/deployment-trigger.constants.ts::GITHUB_MAX_RUN_PROBES": "3",
     "apps/claw-auth-service/src/modules/deployment/constants/deployment-trigger.constants.ts::GITHUB_MAX_STEPS_PER_JOB": "100",
-    "apps/claw-auth-service/src/modules/entitlements/constants/runtime-admission.constants.ts::RUNTIME_ADMISSION_TTL_SECONDS": "86400",
     "apps/claw-auth-service/src/modules/entitlements/constants/thread-job-budget-retry.constants.ts::THREAD_BUDGET_STALE_AFTER_MS": "43200000",
     "apps/claw-auth-service/src/modules/entitlements/constants/thread-job-budget-retry.constants.ts::THREAD_BUDGET_SWEEP_BATCH_SIZE": "50",
     "apps/claw-auth-service/src/modules/entitlements/constants/thread-job-budget-retry.constants.ts::THREAD_BUDGET_SWEEP_INTERVAL_MS": "600000",

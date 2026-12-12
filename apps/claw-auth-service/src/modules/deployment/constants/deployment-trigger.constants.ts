@@ -50,9 +50,6 @@ export const GITHUB_REPOSITORY_PATTERN = /^[A-Za-z0-9._-]{1,100}\/[A-Za-z0-9._-]
 /** Git ref a manual dispatch may target — a plain branch name, no globs or paths. */
 export const GITHUB_REF_PATTERN = /^[A-Za-z0-9._/-]{1,255}$/;
 
-/** How long a rollout may report nothing before a manual dispatch may pre-empt it. */
-export const DEPLOYMENT_TRIGGER_CONFLICT_GRACE_MS = 30 * 60 * 1000;
-
 /**
  * Primary key of the single deployment-credential row. The table holds exactly
  * one configuration; pinning the id makes that a property of every write

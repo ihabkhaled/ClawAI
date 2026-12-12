@@ -1,7 +1,5 @@
 import { BillingErrorCode, QuotaWindow } from '@claw/shared-types';
 
-export const RUNTIME_ADMISSION_TTL_SECONDS = 86_400;
-
 /** What a client sends for provider or model when the platform should route the run. */
 export const RUNTIME_ADMISSION_AUTO_ROUTE_SENTINEL = 'AUTO';
 

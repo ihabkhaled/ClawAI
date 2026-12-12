@@ -1,6 +1,3 @@
-/// Minimum sample size before learned-score updates affect rank.
-export const LEARNED_SAMPLE_THRESHOLD = 10;
-
 /// Per-event bounded adjustment to successRate.
 export const POSITIVE_DELTA = 0.02;
 export const NEGATIVE_DELTA = -0.03;

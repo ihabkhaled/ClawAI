@@ -12,5 +12,4 @@ export const LEARNED_BIAS_REASON_THREAD_STICKY = 'learned_bias_thread_sticky';
 export const LEARNED_BIAS_REASON_THREAD_STICKY_UNHEALTHY =
   'learned_bias_sticky_unhealthy_fallthrough';
 
-export const LEARNED_BIAS_CACHE_TTL_MS = 5 * 60 * 1000;
 export const LEARNED_BIAS_FETCH_LIMIT = 50;

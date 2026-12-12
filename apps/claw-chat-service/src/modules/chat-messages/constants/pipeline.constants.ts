@@ -1,8 +1,6 @@
 import type { PipelineStage } from '../types/pipeline.types';
 
-export const PIPELINE_STAGE_TIMEOUT_MS = 120_000;
 export const DEFAULT_PIPELINE_MODEL = 'AUTO';
-export const MAX_PIPELINE_STAGES = 5;
 
 export const PIPELINE_TEMPLATES: Record<string, PipelineStage[]> = {
   'analyze-reason-format': [
