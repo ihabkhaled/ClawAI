@@ -104,6 +104,8 @@ export const ROUTES = {
   WORKSPACE_IMPL_HANDOFFS: '/workspace/impl-handoffs',
   ADMIN_USERS: '/admin/users',
   ADMIN_USER_SESSIONS: (userId: string) => `/admin/users/${userId}/sessions` as const,
+  ADMIN_SETTINGS: '/admin/settings',
+  ADMIN_SETTINGS_SCOPE: (scope: string) => `/admin/settings/${scope}` as const,
   ADMIN_SECURITY_SESSIONS: '/admin/security/sessions',
   ADMIN_SECURITY_SIGNUP: '/admin/security/sign-up',
   ADMIN_SECURITY_ABUSE: '/admin/security/abuse',

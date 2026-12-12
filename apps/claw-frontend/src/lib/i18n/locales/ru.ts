@@ -40,6 +40,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceRu } from './research-governance/ru';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -474,6 +475,7 @@ export const ru: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ru.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.ru.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.ru.navigationLabel,
+    adminSettings: REGISTRY_SETTINGS_TRANSLATIONS.ru.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ru.navigationLabel,
     adminCredit: ADMIN_CREDIT_TRANSLATIONS.ru.navigationLabel,
     adminPaymentGateways: 'Платёжные шлюзы',
@@ -5131,6 +5133,7 @@ export const ru: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.ru.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.ru.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.ru.admin,
+  registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.ru.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ru.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ru.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ru,

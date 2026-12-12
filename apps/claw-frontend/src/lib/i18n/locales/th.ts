@@ -40,6 +40,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceTh } from './research-governance/th';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -450,6 +451,7 @@ export const th: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.th.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.th.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.th.navigationLabel,
+    adminSettings: REGISTRY_SETTINGS_TRANSLATIONS.th.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.th.navigationLabel,
     adminCredit: ADMIN_CREDIT_TRANSLATIONS.th.navigationLabel,
     adminPaymentGateways: 'เกตเวย์การชำระเงิน',
@@ -4890,6 +4892,7 @@ export const th: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.th.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.th.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.th.admin,
+  registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.th.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.th.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.th.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.th,

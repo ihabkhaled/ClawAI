@@ -40,6 +40,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceZh } from './research-governance/zh';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -448,6 +449,7 @@ export const zh: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.zh.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.zh.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.zh.navigationLabel,
+    adminSettings: REGISTRY_SETTINGS_TRANSLATIONS.zh.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.zh.navigationLabel,
     adminCredit: ADMIN_CREDIT_TRANSLATIONS.zh.navigationLabel,
     adminPaymentGateways: '支付网关',
@@ -4853,6 +4855,7 @@ export const zh: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.zh.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.zh.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.zh.admin,
+  registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.zh.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.zh.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.zh.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.zh,

@@ -40,6 +40,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceHi } from './research-governance/hi';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -463,6 +464,7 @@ export const hi: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.hi.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.hi.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.hi.navigationLabel,
+    adminSettings: REGISTRY_SETTINGS_TRANSLATIONS.hi.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.hi.navigationLabel,
     adminCredit: ADMIN_CREDIT_TRANSLATIONS.hi.navigationLabel,
     adminPaymentGateways: 'भुगतान गेटवे',
@@ -4965,6 +4967,7 @@ export const hi: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.hi.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.hi.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.hi.admin,
+  registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.hi.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.hi.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.hi.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.hi,

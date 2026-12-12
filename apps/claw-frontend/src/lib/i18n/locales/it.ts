@@ -40,6 +40,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceIt } from './research-governance/it';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -475,6 +476,7 @@ export const it: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.it.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.it.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.navigationLabel,
+    adminSettings: REGISTRY_SETTINGS_TRANSLATIONS.it.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.it.navigationLabel,
     adminCredit: ADMIN_CREDIT_TRANSLATIONS.it.navigationLabel,
     adminPaymentGateways: 'Gateway di pagamento',
@@ -5164,6 +5166,7 @@ export const it: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.it.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.it.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.it.admin,
+  registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.it.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.it.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.it.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.it,

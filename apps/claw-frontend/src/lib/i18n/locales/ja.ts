@@ -40,6 +40,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceJa } from './research-governance/ja';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -474,6 +475,7 @@ export const ja: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ja.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.ja.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.ja.navigationLabel,
+    adminSettings: REGISTRY_SETTINGS_TRANSLATIONS.ja.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ja.navigationLabel,
     adminCredit: ADMIN_CREDIT_TRANSLATIONS.ja.navigationLabel,
     adminPaymentGateways: '決済ゲートウェイ',
@@ -5083,6 +5085,7 @@ export const ja: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.ja.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.ja.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.ja.admin,
+  registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.ja.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ja.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ja.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ja,

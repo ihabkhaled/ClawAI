@@ -187,6 +187,10 @@ export const queryKeys = {
     userAbuse: (userId: string) => ['admin', 'users', 'abuse', userId] as const,
     // Every SystemSetting row; the Sign-up protection page reads its security.* keys from it.
     systemSettings: ['admin', 'system-settings'] as const,
+    // The generic registry settings of one service scope (ADR-295), and one key's change history.
+    registrySettings: (scope: string) => ['admin', 'registry-settings', scope] as const,
+    registrySettingHistory: (scope: string, key: string) =>
+      ['admin', 'registry-settings', scope, 'history', key] as const,
     // What is really in force on sign-up: captcha keys from a saved setting OR the
     // server environment, and the built-in throwaway-list size. Refreshed on save.
     signupProtectionStatus: ['admin', 'signup-protection', 'status'] as const,

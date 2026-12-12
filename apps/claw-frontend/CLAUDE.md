@@ -2042,3 +2042,13 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
 - Gated on `Permission.ADMIN_SYSTEM_VIEW`; the service itself requires the admin role.
 - A failed or malformed answer shows an error, never an empty "all fine".
 - Words, 13 locales: `security-watchdog-translations.ts` and `watchdog-{attack,triage,dashboard,address,kind,saved-filter,timeline}-translations.ts`.
+
+## Registry settings page (ADR-295, 2026-12-12)
+
+- `/admin/settings/[scope]` is the ONE page for every service registry setting; a new setting appears with no frontend edit.
+  Never add a per-feature settings screen or write a bound, default or range in the frontend: validate with the `min`,
+  `max` and `options` the server sent (`utilities/registry-settings.utility.ts`) and show the server's own sentence.
+- Reading is `ADMIN_SYSTEM_VIEW` (route), writing `ADMIN_SETTINGS_MANAGE` plus the row's `canEdit`. Every write sends
+  `expectedVersion` and a reason; a 409 says "changed by someone else" and offers Reload. A `model_id` setting uses the shared
+  `ModelPicker` (rule 71). Wire enums are mirrored in `enums/registry-setting.enum.ts`: change them with the package.
+  Note: [`docs/05-frontend/admin-registry-settings.md`](../../docs/05-frontend/admin-registry-settings.md).

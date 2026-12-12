@@ -23,6 +23,9 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<RoutePermission> = [
   },
   { prefix: ROUTES.ADMIN_WEBHOOK_DELIVERIES, permission: Permission.ADMIN_SYSTEM_VIEW },
   { prefix: ROUTES.ADMIN_DEPLOYMENT, permission: Permission.ADMIN_SYSTEM_VIEW },
+  // Registry settings (ADR-295): reading a scope's definitions is ADMIN_SYSTEM_VIEW. Writing needs
+  // ADMIN_SETTINGS_MANAGE, which the page checks before it shows an edit, reset or save control.
+  { prefix: ROUTES.ADMIN_SETTINGS, permission: Permission.ADMIN_SYSTEM_VIEW },
   // Sign-up protection: GET /admin/settings is ADMIN_SYSTEM_VIEW. Saving needs the
   // PUT's own permission, which the page checks before enabling the button.
   { prefix: ROUTES.ADMIN_SECURITY_SIGNUP, permission: Permission.ADMIN_SYSTEM_VIEW },

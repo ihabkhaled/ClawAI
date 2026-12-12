@@ -131,4 +131,7 @@ export enum Permission {
   // Highlight Studio: using it (every user by default) and operating policy, jobs and the Google app.
   HIGHLIGHTS_USE = 'HIGHLIGHTS_USE',
   ADMIN_HIGHLIGHTS_MANAGE = 'ADMIN_HIGHLIGHTS_MANAGE',
+
+  // Rule 76: writing an admin-tunable registry setting (reading is ADMIN_SYSTEM_VIEW).
+  ADMIN_SETTINGS_MANAGE = 'ADMIN_SETTINGS_MANAGE',
 }

@@ -1,0 +1,60 @@
+import { BadgeVariant } from '@/enums/badge-variant.enum';
+import {
+  RegistrySettingAppliesAt,
+  RegistrySettingChangeAction,
+  RegistrySettingDanger,
+  RegistrySettingDraftIssue,
+} from '@/enums/registry-setting.enum';
+
+/** Where each service serves its registry settings: `GET {base}`, `PUT|DELETE {base}/:key`, `GET {base}/:key/history`. Auth is the only one so far. */
+export const REGISTRY_SETTINGS_API_BASES: Readonly<Record<string, string>> = {
+  auth: '/admin/tunable-settings',
+};
+
+/** A scope is the first part of a setting key, a service name (`auth`). Same shape the server accepts. */
+// invariant(wire): the scope format is shared with the settings API and every service's registry
+export const REGISTRY_SETTING_SCOPE_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
+
+/** A whole number written in full; the server refuses anything else for an integer setting. */
+// invariant(wire): decimal integer text, the form a bigint setting travels in
+export const REGISTRY_SETTING_INTEGER_PATTERN = /^-?\d+$/u;
+
+/** The scope the admin navigation opens; the only service that has a registry so far. */
+export const REGISTRY_SETTINGS_DEFAULT_SCOPE = 'auth';
+
+export const REGISTRY_SETTING_DANGER_BADGE: Readonly<
+  Record<RegistrySettingDanger, BadgeVariant | null>
+> = {
+  [RegistrySettingDanger.None]: null,
+  [RegistrySettingDanger.Caution]: BadgeVariant.SECONDARY,
+  [RegistrySettingDanger.Dangerous]: BadgeVariant.DESTRUCTIVE,
+};
+
+export const REGISTRY_SETTING_FIELD_ID_PREFIX = 'registry-setting';
+
+/** The sentence key for each reason a typed value cannot be sent. `{min}` and `{max}` come from the server. */
+export const REGISTRY_SETTING_ISSUE_KEYS: Readonly<Record<RegistrySettingDraftIssue, string>> = {
+  [RegistrySettingDraftIssue.Empty]: 'registrySettings.issue.empty',
+  [RegistrySettingDraftIssue.NotANumber]: 'registrySettings.issue.notANumber',
+  [RegistrySettingDraftIssue.NotWhole]: 'registrySettings.issue.notWhole',
+  [RegistrySettingDraftIssue.BelowMin]: 'registrySettings.issue.belowMin',
+  [RegistrySettingDraftIssue.AboveMax]: 'registrySettings.issue.aboveMax',
+  [RegistrySettingDraftIssue.NotAnOption]: 'registrySettings.issue.notAnOption',
+};
+
+export const REGISTRY_SETTING_DANGER_KEYS: Readonly<Record<RegistrySettingDanger, string>> = {
+  [RegistrySettingDanger.None]: 'registrySettings.danger.none',
+  [RegistrySettingDanger.Caution]: 'registrySettings.danger.caution',
+  [RegistrySettingDanger.Dangerous]: 'registrySettings.danger.dangerous',
+};
+
+export const REGISTRY_SETTING_APPLIES_AT_KEYS: Readonly<Record<RegistrySettingAppliesAt, string>> =
+  {
+    [RegistrySettingAppliesAt.Live]: 'registrySettings.appliesAt.live',
+    [RegistrySettingAppliesAt.NextRun]: 'registrySettings.appliesAt.nextRun',
+  };
+
+export const REGISTRY_SETTING_ACTION_KEYS: Readonly<Record<RegistrySettingChangeAction, string>> = {
+  [RegistrySettingChangeAction.Update]: 'registrySettings.history.update',
+  [RegistrySettingChangeAction.Reset]: 'registrySettings.history.reset',
+};

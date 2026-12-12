@@ -1,6 +1,7 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
 import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { ADMIN_CREDIT_TRANSLATIONS } from './admin-credit-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
@@ -474,6 +475,7 @@ export const fr: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.fr.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.fr.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.fr.navigationLabel,
+    adminSettings: REGISTRY_SETTINGS_TRANSLATIONS.fr.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.fr.navigationLabel,
     adminCredit: ADMIN_CREDIT_TRANSLATIONS.fr.navigationLabel,
     adminPaymentGateways: 'Passerelles de paiement',
@@ -5187,6 +5189,7 @@ export const fr: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.fr.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.fr.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.fr.admin,
+  registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.fr.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.fr.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.fr.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.fr,

@@ -29,6 +29,7 @@ import type {
   PluralForms,
   RawPluralForms,
 } from '@/types/plugin-qa-fixes-i18n.types';
+import type { RegistrySettingsSectionTranslation } from '@/types/registry-settings-i18n.types';
 import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
 import type { ResearchNoticeLocaleTranslation } from '@/types/research-notice-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
@@ -44,6 +45,8 @@ export type TranslationDictionary = {
   adminSecurity: AdminSecurityTranslation;
   /** Admin "Abuse protection" page and the user dialog's abuse history (abuse-defense-translations.ts). */
   adminAbuse: AdminAbuseTranslation;
+  /** Generic admin settings page, `/admin/settings/[scope]` (registry-settings-translations.ts). */
+  registrySettings: RegistrySettingsSectionTranslation;
   /** Admin "Security watchdog" page: heartbeat strip, alerts and the action review timeline (security-watchdog-translations.ts). */
   adminWatchdog: AdminWatchdogTranslation;
   adminCredit: AdminCreditTranslation;
@@ -429,6 +432,8 @@ export type TranslationDictionary = {
     adminSecuritySignup: string;
     /** Abuse protection (auto-suspension settings, ADR-233). */
     adminSecurityAbuse: string;
+    /** Service settings: the generic admin settings page (ADR-295). */
+    adminSettings: string;
     /** Security watchdog: alerts, heartbeat strip and the auto-action review timeline. */
     adminSecurityWatchdog: string;
     adminCredit: string;

@@ -9832,6 +9832,11 @@
         "route": "/admin/security/watchdog/suppressions"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/admin/settings/[scope]/page.tsx",
+        "kind": "page",
+        "route": "/admin/settings/[scope]"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/smart-router/model-costs/page.tsx",
         "kind": "page",
         "route": "/admin/smart-router/model-costs"
@@ -11393,7 +11398,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6463
+        "value": 6465
       },
       "localeCount": 13,
       "locales": [
@@ -14365,7 +14370,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1364
+        "testFiles": 1367
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15347,7 +15352,7 @@
     "endpointCount": 1121,
     "envVarCount": 433,
     "eventCount": 198,
-    "frontendRouteCount": 218,
+    "frontendRouteCount": 219,
     "localeCount": 13,
     "nginxRouteCount": 86,
     "permissionCount": 100,
@@ -15356,7 +15361,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 7,
     "staleClaimCount": 0,
-    "totalTestFiles": 4377,
+    "totalTestFiles": 4380,
     "workspaceCount": 31
   }
 }

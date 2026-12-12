@@ -41,6 +41,12 @@ describe('ROUTE_PERMISSIONS', () => {
     );
   });
 
+  it('gates the registry settings pages on the system view permission', () => {
+    expect(requiredPermissionForPath(ROUTES.ADMIN_SETTINGS_SCOPE('auth'))).toBe(
+      Permission.ADMIN_SYSTEM_VIEW,
+    );
+  });
+
   it('leaves /live open for managing history and gates its admin page on ADMIN_LIVE_MANAGE', () => {
     expect(requiredPermissionForPath(ROUTES.LIVE)).toBeNull();
     expect(requiredPermissionForPath(ROUTES.ADMIN_LIVE)).toBe(Permission.ADMIN_LIVE_MANAGE);

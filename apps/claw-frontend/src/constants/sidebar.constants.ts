@@ -64,6 +64,7 @@ import {
 import { OptionalService } from '@/enums/optional-service.enum';
 
 import { CODING_AGENT_PATH } from './coding-agent.constants';
+import { REGISTRY_SETTINGS_DEFAULT_SCOPE } from './registry-settings.constants';
 import { ROUTES } from './routes.constants';
 
 export type SidebarItem = {
@@ -310,6 +311,11 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
         labelKey: 'nav.adminRuntimeProgress',
         href: ROUTES.ADMIN_RUNTIME_PROGRESS,
         icon: Gauge,
+      },
+      {
+        labelKey: 'nav.adminSettings',
+        href: ROUTES.ADMIN_SETTINGS_SCOPE(REGISTRY_SETTINGS_DEFAULT_SCOPE),
+        icon: SlidersHorizontal,
       },
       {
         labelKey: 'nav.adminDeployment',

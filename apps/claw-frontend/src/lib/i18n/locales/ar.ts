@@ -40,6 +40,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceAr } from './research-governance/ar';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
@@ -462,6 +463,7 @@ export const ar: TranslationDictionary = {
     adminSecuritySessions: ADMIN_SESSIONS_TRANSLATIONS.ar.navigationLabel,
     adminSecuritySignup: ANTI_ABUSE_TRANSLATIONS.ar.navigationLabel,
     adminSecurityAbuse: ABUSE_DEFENSE_TRANSLATIONS.ar.navigationLabel,
+    adminSettings: REGISTRY_SETTINGS_TRANSLATIONS.ar.navigationLabel,
     adminSecurityWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ar.navigationLabel,
     adminCredit: ADMIN_CREDIT_TRANSLATIONS.ar.navigationLabel,
     adminPaymentGateways: 'بوابات الدفع',
@@ -4965,6 +4967,7 @@ export const ar: TranslationDictionary = {
   adminSessions: ADMIN_SESSIONS_TRANSLATIONS.ar.section,
   adminSecurity: ANTI_ABUSE_TRANSLATIONS.ar.admin,
   adminAbuse: ABUSE_DEFENSE_TRANSLATIONS.ar.admin,
+  registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.ar.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ar.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ar.admin,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ar,
