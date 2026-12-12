@@ -1,0 +1,149 @@
+import {
+  SettingAppliesAt,
+  SettingDanger,
+  SettingFailMode,
+  validateValue,
+} from '@claw/shared-settings';
+
+import { routingSettingsRegistry } from '../routing.settings';
+
+describe('routing settings registry', () => {
+  const { settings } = routingSettingsRegistry;
+
+  // The behaviour must not change on deploy: every default is the number the code used before.
+  it.each([
+    // CB_FAILURE_THRESHOLD = 3
+    ['cbFailureThreshold', 3],
+    // CB_FAILURE_WINDOW_MS = 60_000
+    ['cbFailureWindowMs', 60_000],
+    // CB_OPEN_DURATION_MS = 60_000
+    ['cbOpenDurationMs', 60_000],
+    // AI_ROUTE_PLANNER_TIMEOUT_MS = 15_000
+    ['plannerTimeoutMs', 15_000],
+    // AI_ROUTE_PLANNER_MAX_ATTEMPTS = 2
+    ['plannerMaxAttempts', 2],
+    // SEMANTIC_ANALYZER_TIMEOUT_MS = 12_000
+    ['semanticAnalyzerTimeoutMs', 12_000],
+    // SEMANTIC_ANALYZER_MAX_ATTEMPTS = 2
+    ['semanticAnalyzerMaxAttempts', 2],
+  ] as const)('%s defaults to the value the old constant had', (name, expected) => {
+    expect(settings[name].default).toBe(expected);
+  });
+
+  it('keeps every key under the routing scope with a unit, description, group and appliesAt', () => {
+    expect(routingSettingsRegistry.definitions).toHaveLength(7);
+    for (const definition of routingSettingsRegistry.definitions) {
+      expect(definition.key.startsWith('routing.')).toBe(true);
+      expect(definition.description.length).toBeGreaterThan(20);
+      expect(definition.unit.length).toBeGreaterThan(0);
+      expect(definition.group.length).toBeGreaterThan(0);
+      expect(Object.values(SettingAppliesAt)).toContain(definition.appliesAt);
+      expect(Object.values(SettingFailMode)).toContain(definition.failMode);
+    }
+  });
+
+  it('pins the bounds of every key', () => {
+    const bounds = Object.fromEntries(
+      routingSettingsRegistry.definitions.map((definition) => [
+        definition.key,
+        [definition.min, definition.max],
+      ]),
+    );
+    expect(bounds).toEqual({
+      'routing.cbFailureThreshold': [1, 20],
+      'routing.cbFailureWindowMs': [10_000, 600_000],
+      'routing.cbOpenDurationMs': [5_000, 3_600_000],
+      'routing.plannerTimeoutMs': [2_000, 60_000],
+      'routing.plannerMaxAttempts': [1, 4],
+      'routing.semanticAnalyzerTimeoutMs': [2_000, 60_000],
+      'routing.semanticAnalyzerMaxAttempts': [1, 4],
+    });
+  });
+
+  it('marks the three breaker keys dangerous and the planner and analyzer keys caution', () => {
+    for (const name of ['cbFailureThreshold', 'cbFailureWindowMs', 'cbOpenDurationMs'] as const) {
+      expect(settings[name].danger).toBe(SettingDanger.Dangerous);
+    }
+    for (const name of [
+      'plannerTimeoutMs',
+      'plannerMaxAttempts',
+      'semanticAnalyzerTimeoutMs',
+      'semanticAnalyzerMaxAttempts',
+    ] as const) {
+      expect(settings[name].danger).toBe(SettingDanger.Caution);
+    }
+  });
+
+  // A router that refused to plan or to trip a breaker because the registry was unreadable would stop routing.
+  it('fails every key to its default and applies it live, because each is read at the moment of use', () => {
+    for (const definition of routingSettingsRegistry.definitions) {
+      expect(definition.failMode).toBe(SettingFailMode.Default);
+      expect(definition.appliesAt).toBe(SettingAppliesAt.Live);
+    }
+  });
+
+  it('keeps every default inside its own bounds', () => {
+    for (const definition of routingSettingsRegistry.definitions) {
+      expect(validateValue(definition, definition.default).ok).toBe(true);
+    }
+  });
+
+  // The open duration may be shorter or longer than the failure window: no relation is required between them.
+  it('accepts an open duration shorter than the failure window and a longer one', () => {
+    expect(validateValue(settings.cbOpenDurationMs, 5_000).ok).toBe(true);
+    expect(validateValue(settings.cbFailureWindowMs, 600_000).ok).toBe(true);
+    expect(validateValue(settings.cbOpenDurationMs, 3_600_000).ok).toBe(true);
+    expect(validateValue(settings.cbFailureWindowMs, 10_000).ok).toBe(true);
+  });
+
+  it.each([
+    ['cbFailureThreshold', 1],
+    ['cbFailureThreshold', 20],
+    ['cbFailureWindowMs', 10_000],
+    ['cbFailureWindowMs', 600_000],
+    ['cbOpenDurationMs', 5_000],
+    ['cbOpenDurationMs', 3_600_000],
+    ['plannerTimeoutMs', 2_000],
+    ['plannerTimeoutMs', 60_000],
+    ['plannerMaxAttempts', 1],
+    ['plannerMaxAttempts', 4],
+    ['semanticAnalyzerTimeoutMs', 2_000],
+    ['semanticAnalyzerTimeoutMs', 60_000],
+    ['semanticAnalyzerMaxAttempts', 1],
+    ['semanticAnalyzerMaxAttempts', 4],
+  ] as const)('accepts %s = %i, the edge of its bounds', (name, value) => {
+    expect(validateValue(settings[name], value).ok).toBe(true);
+  });
+
+  it.each([
+    ['cbFailureThreshold', 0],
+    ['cbFailureThreshold', 21],
+    ['cbFailureWindowMs', 9_999],
+    ['cbFailureWindowMs', 600_001],
+    ['cbOpenDurationMs', 4_999],
+    ['cbOpenDurationMs', 3_600_001],
+    ['plannerTimeoutMs', 1_999],
+    ['plannerTimeoutMs', 60_001],
+    ['plannerMaxAttempts', 0],
+    ['plannerMaxAttempts', 5],
+    ['semanticAnalyzerTimeoutMs', 1_999],
+    ['semanticAnalyzerTimeoutMs', 60_001],
+    ['semanticAnalyzerMaxAttempts', 0],
+    ['semanticAnalyzerMaxAttempts', 5],
+    ['cbFailureThreshold', -1],
+  ] as const)('refuses %s = %i and never clamps it', (name, value) => {
+    expect(validateValue(settings[name], value).ok).toBe(false);
+  });
+
+  it('holds no key outside the keys a production reader exists for', () => {
+    expect([...routingSettingsRegistry.keys()].sort()).toEqual([
+      'routing.cbFailureThreshold',
+      'routing.cbFailureWindowMs',
+      'routing.cbOpenDurationMs',
+      'routing.plannerMaxAttempts',
+      'routing.plannerTimeoutMs',
+      'routing.semanticAnalyzerMaxAttempts',
+      'routing.semanticAnalyzerTimeoutMs',
+    ]);
+  });
+});

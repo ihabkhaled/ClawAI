@@ -2,6 +2,12 @@ import { type Mock, vi } from 'vitest';
 import { AIRoutePlannerManager } from '../ai-route-planner.manager';
 import { httpRequest } from '../../../../common/utilities/http-client.utility';
 import { AppConfig } from '../../../../app/config/app.config';
+import {
+  createDefaultSettingsReader,
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import type { AIRoutePlannerInput, PlannerCandidate } from '../../types/ai-route-plan.types';
 import type { SemanticIntentAnalysis } from '../../types/semantic-intent-analysis.types';
 
@@ -130,7 +136,7 @@ describe('AIRoutePlannerManager', () => {
     mockedHttpRequest.mockReset();
     mockedGetConfig.mockReset();
     mockedGetConfig.mockReturnValue(baseConfig(true));
-    manager = new AIRoutePlannerManager();
+    manager = new AIRoutePlannerManager(createDefaultSettingsReader());
   });
 
   it('returns SKIPPED_FLAG_DISABLED without calling Ollama when flag is off', async () => {
@@ -328,5 +334,91 @@ describe('AIRoutePlannerManager', () => {
     expect(secondPromptCall).toBeDefined();
     const secondPrompt = secondPromptCall?.[0].body.prompt as string;
     expect(secondPrompt).toContain('Your previous response could not be parsed');
+  });
+});
+
+describe('AIRoutePlannerManager registry settings', () => {
+  const garbage = { ok: true, status: 200, data: { response: 'not json at all' } };
+
+  beforeEach(() => {
+    mockedHttpRequest.mockReset();
+    mockedGetConfig.mockReset();
+    mockedGetConfig.mockReturnValue(baseConfig(true));
+  });
+
+  it('waits 15 seconds and tries twice by default, the old constants', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const r = await new AIRoutePlannerManager(createDefaultSettingsReader()).plan(makeInput());
+
+    expect(r.attempts).toBe(2);
+    expect(mockedHttpRequest).toHaveBeenCalledTimes(2);
+    expect(mockedHttpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 15_000 }));
+  });
+
+  it('waits for the timeout an admin stored', async () => {
+    mockedHttpRequest.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      data: { response: validPlan },
+    });
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('routing.plannerTimeoutMs', '30000'),
+    ]);
+
+    await new AIRoutePlannerManager(settings).plan(makeInput());
+
+    expect(mockedHttpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 30_000 }));
+  });
+
+  it('asks only once when an admin stored one attempt', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('routing.plannerMaxAttempts', '1'),
+    ]);
+
+    const r = await new AIRoutePlannerManager(settings).plan(makeInput());
+
+    expect(r.status).toBe('INVALID_JSON_AFTER_RETRY');
+    expect(r.attempts).toBe(1);
+    expect(mockedHttpRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks as many times as an admin stored, and a validation failure honours the same number', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('routing.plannerMaxAttempts', '3'),
+    ]);
+
+    const r = await new AIRoutePlannerManager(settings).plan(makeInput());
+
+    expect(r.attempts).toBe(3);
+    expect(mockedHttpRequest).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the old numbers when a stored value is out of range, never a clamped one', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('routing.plannerTimeoutMs', '900000'),
+      storedRow('routing.plannerMaxAttempts', '9'),
+    ]);
+
+    const r = await new AIRoutePlannerManager(settings).plan(makeInput());
+
+    expect(r.attempts).toBe(2);
+    expect(mockedHttpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 15_000 }));
+  });
+
+  it('plans on the defaults, and never throws, when the registry cannot be read', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const settings = createSettingsReader(async () => {
+      throw new Error('database unavailable');
+    });
+    await settings.refresh();
+
+    const r = await new AIRoutePlannerManager(settings).plan(makeInput());
+
+    expect(r.status).toBe('INVALID_JSON_AFTER_RETRY');
+    expect(r.attempts).toBe(2);
+    expect(mockedHttpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 15_000 }));
   });
 });

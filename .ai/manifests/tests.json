@@ -102,7 +102,7 @@
     },
     "claw-routing-service": {
       "runner": "vitest",
-      "testFiles": 154
+      "testFiles": 168
     },
     "claw-security-watchdog": {
       "runner": "vitest",
@@ -126,5 +126,5 @@
     }
   },
   "generated": true,
-  "total": 4404
+  "total": 4418
 }

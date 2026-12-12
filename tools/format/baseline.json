@@ -445,7 +445,6 @@
     "apps/claw-routing-service/src/app/decorators/roles.decorator.ts": "20f45dd952f109d08f65993ccc1c7b14fdf109678e6f0e9e3ce2628569254ffe",
     "apps/claw-routing-service/src/app/guards/auth.guard.ts": "435e64658b71e77e0e4a9ba1fcca31ead24e653c694ec565bd9f9d31713dc706",
     "apps/claw-routing-service/src/app/guards/roles.guard.ts": "67bb1d796688b119abd3b9717bab109485e0b539fc552c1b9a7c4bb65a623f11",
-    "apps/claw-routing-service/src/common/errors/business.exception.ts": "9eb6a81b6960dc2ed6634a4f1041cdb7cc78c478014065ed8485fc5ce517ed73",
     "apps/claw-routing-service/src/common/errors/index.ts": "d19428dfaca4da08096182c1bc3ed928b64d88f7ca5762ecee214bf07d7fb6eb",
     "apps/claw-routing-service/src/common/types/authenticated-request.type.ts": "96c5be2afe12a699684a3e2b9cbb881f2ca80f9c77a813ba1cf647126fac5e5d",
     "apps/claw-routing-service/src/common/types/index.ts": "67a24a12fa7b60ee1e4fa98d05721f11bd926432d510edd99c4cb8c75319aa9c",

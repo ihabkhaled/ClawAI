@@ -3,6 +3,7 @@
 
 import { Module } from '@nestjs/common';
 
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { AIRoutePlannerManager } from './managers/ai-route-planner.manager';
 import { ConsensusModeManager } from './managers/consensus-mode.manager';
 import { CostQualitySliderManager } from './managers/cost-quality-slider.manager';
@@ -16,6 +17,7 @@ import { RegionRouterManager } from './managers/region-router.manager';
 import { SemanticIntentAnalyzerManager } from './managers/semantic-intent-analyzer.manager';
 
 @Module({
+  imports: [TunableSettingsModule],
   providers: [
     PromptLengthGuardManager,
     LatencyCircuitBreakerManager,

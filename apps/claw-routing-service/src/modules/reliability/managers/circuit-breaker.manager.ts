@@ -1,12 +1,9 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventPattern } from '@claw/shared-types';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { CircuitBreakerState } from '../../../common/enums';
-import {
-  CB_FAILURE_THRESHOLD,
-  CB_FAILURE_WINDOW_MS,
-  CB_OPEN_DURATION_MS,
-} from '../constants/reliability.constants';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 import { CircuitBreakerRepository } from '../repositories/circuit-breaker.repository';
 import { type CircuitBreakerRecord, type CircuitBreakerSnapshot } from '../types/reliability.types';
 
@@ -16,6 +13,7 @@ export class CircuitBreakerManager {
 
   constructor(
     private readonly repo: CircuitBreakerRepository,
+    private readonly settings: CachedSettingsReader,
     @Optional() private readonly rabbitMQ?: RabbitMQService,
   ) {}
 
@@ -57,10 +55,11 @@ export class CircuitBreakerManager {
     }
 
     const withinWindow =
-      now.getTime() - existing.lastTransitionAt.getTime() <= CB_FAILURE_WINDOW_MS;
+      now.getTime() - existing.lastTransitionAt.getTime() <=
+      this.settings.get(routingSettingsRegistry.settings.cbFailureWindowMs);
     const newFailureCount = withinWindow ? existing.failureCount + 1 : 1;
 
-    if (newFailureCount >= CB_FAILURE_THRESHOLD) {
+    if (newFailureCount >= this.settings.get(routingSettingsRegistry.settings.cbFailureThreshold)) {
       const saved = await this.repo.upsert(scope, CircuitBreakerState.OPEN, newFailureCount, now);
       void this.safePublish(EventPattern.ROUTING_CIRCUIT_BREAKER_OPENED, {
         scope,
@@ -122,10 +121,8 @@ export class CircuitBreakerManager {
   private adjustOpenForExpiry(record: CircuitBreakerRecord, now: Date): CircuitBreakerRecord {
     if (record.state !== CircuitBreakerState.OPEN || record.openedAt === null) return record;
     const elapsed = now.getTime() - record.openedAt.getTime();
-    if (elapsed >= CB_OPEN_DURATION_MS) {
-      return { ...record, state: CircuitBreakerState.HALF_OPEN };
-    }
-    return record;
+    const expired = elapsed >= this.settings.get(routingSettingsRegistry.settings.cbOpenDurationMs);
+    return expired ? { ...record, state: CircuitBreakerState.HALF_OPEN } : record;
   }
 
   private toSnapshot(record: CircuitBreakerRecord): CircuitBreakerSnapshot {

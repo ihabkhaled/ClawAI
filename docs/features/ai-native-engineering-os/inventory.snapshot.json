@@ -4459,6 +4459,11 @@
         },
         {
           "method": "GET",
+          "route": "/metrics",
+          "source": "apps/claw-routing-service/src/modules/metrics/controllers/metrics.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/router-models/costs",
           "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost.controller.ts"
         },
@@ -4816,6 +4821,26 @@
           "method": "GET",
           "route": "/routing/taxonomy/roles/:id",
           "source": "apps/claw-routing-service/src/modules/taxonomy/controllers/taxonomy.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/routing/tunable-settings",
+          "source": "apps/claw-routing-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/routing/tunable-settings/:key",
+          "source": "apps/claw-routing-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/routing/tunable-settings/:key",
+          "source": "apps/claw-routing-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/routing/tunable-settings/:key/history",
+          "source": "apps/claw-routing-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
         }
       ],
       "claw-server-logs-service": [
@@ -14051,6 +14076,16 @@
             "confidence": "verified",
             "source": "apps/claw-routing-service/prisma/schema.prisma",
             "value": "TaxonomyRole"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "value": "TunableSetting"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "value": "TunableSettingHistory"
           }
         ],
         "provider": {
@@ -14445,7 +14480,7 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 154
+        "testFiles": 168
       },
       "claw-security-watchdog": {
         "runner": "vitest",
@@ -15387,7 +15422,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 69,
-    "endpointCount": 1126,
+    "endpointCount": 1131,
     "envVarCount": 432,
     "eventCount": 198,
     "frontendRouteCount": 220,
@@ -15399,7 +15434,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 7,
     "staleClaimCount": 0,
-    "totalTestFiles": 4404,
+    "totalTestFiles": 4418,
     "workspaceCount": 31
   }
 }

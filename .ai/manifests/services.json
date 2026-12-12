@@ -600,7 +600,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-routing-service",
-      "endpointCount": 78,
+      "endpointCount": 83,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -639,9 +639,11 @@
         "RoutingOutcomeRecord",
         "RoutingPolicy",
         "SeedExecution",
-        "TaxonomyRole"
+        "TaxonomyRole",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
-      "testFiles": 154,
+      "testFiles": 168,
       "testRunner": "vitest"
     },
     {

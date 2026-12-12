@@ -292,7 +292,9 @@
       "RoutingOutcomeRecord",
       "RoutingPolicy",
       "SeedExecution",
-      "TaxonomyRole"
+      "TaxonomyRole",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-thread-generation-service": [
       "ThreadDeletedAccount",

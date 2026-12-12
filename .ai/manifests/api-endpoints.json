@@ -4432,6 +4432,11 @@
       },
       {
         "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-routing-service/src/modules/metrics/controllers/metrics.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/router-models/costs",
         "source": "apps/claw-routing-service/src/modules/router-models/controllers/model-cost.controller.ts"
       },
@@ -4789,6 +4794,26 @@
         "method": "GET",
         "route": "/routing/taxonomy/roles/:id",
         "source": "apps/claw-routing-service/src/modules/taxonomy/controllers/taxonomy.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/routing/tunable-settings",
+        "source": "apps/claw-routing-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/routing/tunable-settings/:key",
+        "source": "apps/claw-routing-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/routing/tunable-settings/:key",
+        "source": "apps/claw-routing-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/routing/tunable-settings/:key/history",
+        "source": "apps/claw-routing-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
       }
     ],
     "claw-server-logs-service": [
@@ -5676,5 +5701,5 @@
     ]
   },
   "generated": true,
-  "total": 1126
+  "total": 1131
 }

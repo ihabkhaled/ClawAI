@@ -9,6 +9,7 @@
 // shadow output; Phase 5's FallbackExecutorManager will consume it.
 
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { AppConfig } from '../../../app/config/app.config';
 import {
@@ -17,14 +18,12 @@ import {
   outerBraceSpan,
 } from '../../../common/utilities';
 import {
-  AI_ROUTE_PLANNER_MAX_ATTEMPTS,
   AI_ROUTE_PLANNER_MAX_CANDIDATES_IN_PROMPT,
   AI_ROUTE_PLANNER_MAX_TOKENS,
   AI_ROUTE_PLANNER_MESSAGE_TRUNCATE_CHARS,
   AI_ROUTE_PLANNER_RAW_OUTPUT_MAX_CHARS,
   AI_ROUTE_PLANNER_RETRY_PROMPT,
   AI_ROUTE_PLANNER_SYSTEM_PROMPT,
-  AI_ROUTE_PLANNER_TIMEOUT_MS,
 } from '../constants/ai-route-planner.constants';
 import { aiRoutePlanSchema } from '../schemas/ai-route-plan.schema';
 import type {
@@ -38,10 +37,13 @@ import type {
 } from '../types/ai-route-plan.types';
 import { formatPlannerCandidateLine } from '../utilities/planner-candidate-line.utility';
 import { isLocalOnlyRoutingMode } from '../../routing/utilities/local-only-routing.utility';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 
 @Injectable()
 export class AIRoutePlannerManager {
   private readonly logger = new Logger(AIRoutePlannerManager.name);
+
+  constructor(private readonly settings: CachedSettingsReader) {}
 
   async plan(input: AIRoutePlannerInput): Promise<AIRoutePlanRecord> {
     const start = Date.now();
@@ -62,8 +64,10 @@ export class AIRoutePlannerManager {
     const userPrompt = this.buildUserPrompt(input);
     let lastRaw = '';
     let attempts = 0;
+    // Read once per plan, at the moment of use: a change applies to the next turn, never mid-turn.
+    const maxAttempts = this.settings.get(routingSettingsRegistry.settings.plannerMaxAttempts);
 
-    while (attempts < AI_ROUTE_PLANNER_MAX_ATTEMPTS) {
+    while (attempts < maxAttempts) {
       attempts += 1;
       const isRetry = attempts > 1;
       const fullPrompt = isRetry
@@ -109,7 +113,7 @@ export class AIRoutePlannerManager {
         `plan: validation failed thread=${input.threadId} attempts=${String(attempts)} issues=${validationIssues.map((i) => i.code).join(',')}`,
       );
 
-      if (attempts < AI_ROUTE_PLANNER_MAX_ATTEMPTS) {
+      if (attempts < maxAttempts) {
         continue; // retry once more with stricter prompt
       }
 
@@ -294,7 +298,7 @@ export class AIRoutePlannerManager {
           keepAlive: config.OLLAMA_KEEP_ALIVE,
           options: { temperature: 0, num_predict: AI_ROUTE_PLANNER_MAX_TOKENS },
         },
-        timeoutMs: AI_ROUTE_PLANNER_TIMEOUT_MS,
+        timeoutMs: this.settings.get(routingSettingsRegistry.settings.plannerTimeoutMs),
       });
       if (!response.ok) {
         return {

@@ -768,3 +768,55 @@ purge cannot reach them. They still hold prompt text. Closing it needs an owner 
 
 Retry behaviour: failure throws, the broker retries (5/10/15 s) then dead-letters; each batch removes the rows from its
 own filter, so the +1 h and +24 h re-deliveries find nothing and succeed.
+
+## Admin-tunable settings (rule 76, ADR-295, ADR-298)
+
+routing-service hosts a settings registry for the `routing.*` keys (`modules/tunable-settings/`, scope `routing`); the design is auth's
+([auth guide](service-guide-auth.md#admin-tunable-settings-rule-76-adr-295)) and payment's ([payment guide](service-guide-payment.md#admin-tunable-settings-rule-76-adr-295-adr-297)).
+
+**Keys** (each default is the old constant, pinned by `routing.settings.spec.ts`; every key fails to its default and applies live, read at the
+moment of use):
+
+| Key                                   | Default | Bounds (step)              | Danger    | Replaces                         |
+| ------------------------------------- | ------- | -------------------------- | --------- | -------------------------------- |
+| `routing.cbFailureThreshold`          | 3       | 1 to 20 (1)                | dangerous | `CB_FAILURE_THRESHOLD`           |
+| `routing.cbFailureWindowMs`           | 60,000  | 10,000 to 600,000 (1,000)  | dangerous | `CB_FAILURE_WINDOW_MS`           |
+| `routing.cbOpenDurationMs`            | 60,000  | 5,000 to 3,600,000 (1,000) | dangerous | `CB_OPEN_DURATION_MS`            |
+| `routing.plannerTimeoutMs`            | 15,000  | 2,000 to 60,000 (500)      | caution   | `AI_ROUTE_PLANNER_TIMEOUT_MS`    |
+| `routing.plannerMaxAttempts`          | 2       | 1 to 4 (1)                 | caution   | `AI_ROUTE_PLANNER_MAX_ATTEMPTS`  |
+| `routing.semanticAnalyzerTimeoutMs`   | 12,000  | 2,000 to 60,000 (500)      | caution   | `SEMANTIC_ANALYZER_TIMEOUT_MS`   |
+| `routing.semanticAnalyzerMaxAttempts` | 2       | 1 to 4 (1)                 | caution   | `SEMANTIC_ANALYZER_MAX_ATTEMPTS` |
+
+The three breaker keys are read by `CircuitBreakerManager`; a breaker already open keeps counting from when it opened. The planner and
+analyzer keys are read by `AiRoutePlannerManager` and `SemanticIntentAnalyzerManager` on every call. A timeout or network error in the
+analyzer is never retried; only an invalid JSON reply uses a further attempt.
+
+**Not converted yet:** `SYNCED_PRICE_MAX_CHANGE_FACTOR` and `CLOUD_ROUTER_MAX_CANDIDATES` decide what a user is charged or routed to, so
+they need a money panel first ([ADR-298](../13-adr/adr-298-chat-and-routing-settings-registries.md)).
+
+**Why every key fails to its default.** A router that refused to plan or to trip a breaker because the settings table was unreadable would
+stop routing, which is worse than the old numbers. The reader serves the last good value, and the default before the first load or when a
+stored value is invalid (the value is refused and counted, never clamped).
+
+**Tables** (migration `20261212140000_tunable_settings`, additive, idempotent, no seeded rows; the boot seeder inserts missing defaults with
+`ON CONFLICT DO NOTHING`, soft-fails, and then loads the reader): `tunable_settings` and the append-only `tunable_setting_history`. The
+actor columns are opaque auth user ids with no foreign key.
+
+**Routes** (`/api/v1/routing/tunable-settings`; nginx already sends `/api/v1/routing` here, and the bare `/api/v1/admin` prefix is auth's):
+
+| Route                                              | Permission              | Notes                                                                                                                        |
+| -------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /routing/tunable-settings`                    | `ADMIN_SYSTEM_VIEW`     | `{ scope: 'routing', items }` with bounds, default, value, version, source, danger, canEdit                                  |
+| `GET /routing/tunable-settings/:key/history?limit` | `ADMIN_SYSTEM_VIEW`     | newest first                                                                                                                 |
+| `PUT /routing/tunable-settings/:key`               | `ADMIN_SETTINGS_MANAGE` | body `{ value, reason, expectedVersion }`; 400 out of bounds or wrong type (with `min`, `max`), 409 stale (`currentVersion`) |
+| `DELETE /routing/tunable-settings/:key`            | `ADMIN_SETTINGS_MANAGE` | body `{ reason, expectedVersion? }`; resets to the default                                                                   |
+
+The admin page is the generic one at `/admin/settings/routing` (frontend maps scope `routing` to this base).
+
+**Observability.** `GET /api/v1/metrics` is new on this service (`modules/metrics`, `RoutingMetricsService`, internal only, no nginx route);
+series `claw_routing_settings_*` (invalid, invalid keys, load failures, staleness, admin changes, loaded fingerprint, rows, max version,
+load timestamp). Scraped as `claw-routing-settings` (`routing-service:4004`, one instance); alerts `ClawRoutingSettings*` (five) in
+`infra/prometheus/rules/routing-settings.rules.yml`. A setting's value is never a label, sample or log field.
+
+**Runbook.** A bad edit: `DELETE` the key (the default returns, audited). Release rollback: an older image ignores the two tables and
+reads its constants.

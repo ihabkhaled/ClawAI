@@ -104,6 +104,17 @@ scrape_configs:
     static_configs:
       - targets: ['payment-service:4018']
 
+  # The routing settings registry's health (ADR-295 addendum): same series and labels as the payment job above,
+  # prefixed claw_routing_settings_. Internal only, no nginx route, never a value or a customer in a label.
+  - job_name: claw-routing-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: routing-service
+    static_configs:
+      - targets: ['routing-service:4004']
+
   # Research: search provider and platform calls, page fetches, run counts and
   # latency, depth limits and the estimated spend. Bounded enum labels only.
   - job_name: claw-research

@@ -1047,12 +1047,6 @@
     "apps/claw-routing-service/src/modules/observability/utilities/count-by.utility.ts": {
       "security/detect-object-injection": 2
     },
-    "apps/claw-routing-service/src/modules/reliability/__tests__/circuit-breaker.manager.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-routing-service/src/modules/reliability/managers/circuit-breaker.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-routing-service/src/modules/route-evaluator/__tests__/route-evaluator-learning-loop.spec.ts": {
       "sort-imports": 1,
       "unicorn/no-useless-undefined": 4

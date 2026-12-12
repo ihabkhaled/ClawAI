@@ -384,7 +384,9 @@
         "RoutingOutcomeRecord",
         "RoutingPolicy",
         "SeedExecution",
-        "TaxonomyRole"
+        "TaxonomyRole",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-routing-service"
     },

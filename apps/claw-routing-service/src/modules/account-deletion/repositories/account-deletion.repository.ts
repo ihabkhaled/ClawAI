@@ -55,6 +55,16 @@ export class AccountDeletionRepository {
         where: { setBy: userId },
         data: { setBy: placeholder },
       }),
+      // An admin who edited a setting: the registry keeps the change, not the account (same end state as auth's
+      // ON DELETE SET NULL). The history stays append-only otherwise.
+      await this.prisma.tunableSettingHistory.updateMany({
+        where: { actorUserId: userId },
+        data: { actorUserId: null },
+      }),
+      await this.prisma.tunableSetting.updateMany({
+        where: { updatedByUserId: userId },
+        data: { updatedByUserId: null },
+      }),
     ];
     return results.reduce((total, result) => total + result.count, 0);
   }

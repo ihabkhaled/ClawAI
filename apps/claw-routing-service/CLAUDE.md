@@ -610,3 +610,23 @@ of those decisions), provider attempts and candidate scores. Shared configuratio
 `ModelCostVersion.createdByUserId` and `RouterConfiguration.publishedBy` become null, `RouterAdminOverride.setBy` a random
 placeholder. **Not covered:** decisions written before the column existed have `userId` null and cannot be attributed.
 A failure throws (broker retries, then dead letter); a second run finds nothing and succeeds.
+
+## Admin-tunable settings live here (rule 76, ADR-295, ADR-298, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-routing.md#admin-tunable-settings-rule-76-adr-295-adr-298). routing-service is on
+`@claw/shared-settings`: `modules/tunable-settings/` owns the `routing.*` keys, mirroring auth's module.
+
+- **A number an admin may retune is a key in `settings/routing.settings.ts`, not a constant.** Read it where it is used with
+  `this.settings.get(routingSettingsRegistry.settings.<name>)` from the injected `CachedSettingsReader` (import `TunableSettingsModule`), never
+  in a constructor. Today: `cbFailureThreshold`, `cbFailureWindowMs`, `cbOpenDurationMs` (dangerous), `plannerTimeoutMs`,
+  `plannerMaxAttempts`, `semanticAnalyzerTimeoutMs`, `semanticAnalyzerMaxAttempts`. Their old constants are gone; each `default` is the
+  old value, pinned by `routing.settings.spec.ts`. **Every key fails to its default**: a router that refused to route because a table was
+  unreadable is a worse outage than the old numbers.
+- **Routes are `/api/v1/routing/tunable-settings`** (not `admin/...`, which nginx sends to auth): `GET` list and `GET :key/history` need
+  `ADMIN_SYSTEM_VIEW`; `PUT` and `DELETE :key` need `ADMIN_SETTINGS_MANAGE`, a written reason and `expectedVersion`. Out of bounds is a 400,
+  never clamped.
+- **The boot seeder is `INSERT ... ON CONFLICT DO NOTHING`.** Never turn it into an upsert: a deploy would overwrite what an admin set.
+- **Not converted, on purpose:** `SYNCED_PRICE_MAX_CHANGE_FACTOR` and `CLOUD_ROUTER_MAX_CANDIDATES` need a money panel first (ADR-298).
+  `npm run tunables:check` freezes the rest.
+- **Metrics:** `GET /api/v1/metrics` (`modules/metrics`, internal only, no nginx route), series `claw_routing_settings_*`, scrape job
+  `claw-routing-settings`, alerts in `infra/prometheus/rules/routing-settings.rules.yml`. A value is never a label or a log field.

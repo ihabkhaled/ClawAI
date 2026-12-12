@@ -32,6 +32,7 @@ import { SyncModule } from '../modules/sync/sync.module';
 import { TaxonomyModule } from '../modules/taxonomy/taxonomy.module';
 import { WorkflowsModule } from '../modules/workflows/workflows.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
   imports: [
@@ -98,6 +99,7 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
     PlaygroundModule,
     SyncModule,
     AccountDeletionModule,
+    TunableSettingsModule,
     ThrottlerModule.forRoot(
       buildThrottlerOptions({
         ttl: Number(process.env['THROTTLE_TTL'] ?? 60000),

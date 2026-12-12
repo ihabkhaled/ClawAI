@@ -10,7 +10,8 @@ import { pickPasswordChangeRefusalCode } from '@claw/shared-auth';
 import { isClientHttpError } from '@claw/shared-utilities';
 import { Response } from 'express';
 import { BusinessException } from '../../common/errors';
-import { ErrorResponseBody } from './types/error-response-body.type';
+import { pickSettingsErrorDetails } from './utilities/settings-error-details.utility';
+import type { ErrorResponseBody, SettingsErrorDetails } from './types/error-response-body.type';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -24,6 +25,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let message = 'Internal server error';
     let code: string | undefined;
     let errors: unknown[] | undefined;
+    let settingsDetails: SettingsErrorDetails | undefined;
 
     if (exception instanceof BusinessException) {
       status = exception.getStatus();
@@ -32,6 +34,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         const responseObj = exResponse as Record<string, unknown>;
         message = (responseObj['message'] as string) ?? message;
         code = responseObj['code'] as string | undefined;
+        settingsDetails = pickSettingsErrorDetails(responseObj['details']);
       }
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -67,6 +70,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
 
     if (errors) {
       body.errors = errors;
+    }
+
+    if (settingsDetails !== undefined) {
+      Object.assign(body, settingsDetails);
     }
 
     response.status(status).json(body);

@@ -17,6 +17,8 @@ function build(decisions: Array<{ id: string; threadId: string }>) {
     modelCostVersion: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     routerConfiguration: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     routerAdminOverride: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    tunableSetting: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    tunableSettingHistory: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
   };
   return { tx, prisma, repository: new AccountDeletionRepository(prisma as never) };
 }
@@ -93,7 +95,16 @@ describe('Routing AccountDeletionRepository', () => {
         where: { setBy: 'user-1' },
         data: { setBy: 'deleted-user-x' },
       });
-      expect(changed).toBe(3);
+      // A settings author is a person too: the registry keeps the change, not the account.
+      expect(prisma.tunableSettingHistory.updateMany).toHaveBeenCalledWith({
+        where: { actorUserId: 'user-1' },
+        data: { actorUserId: null },
+      });
+      expect(prisma.tunableSetting.updateMany).toHaveBeenCalledWith({
+        where: { updatedByUserId: 'user-1' },
+        data: { updatedByUserId: null },
+      });
+      expect(changed).toBe(6);
     });
   });
 });

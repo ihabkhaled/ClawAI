@@ -12,6 +12,7 @@
 // regardless of analyzer health.
 
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { AppConfig } from '../../../app/config/app.config';
 import {
@@ -21,14 +22,12 @@ import {
 } from '../../../common/utilities';
 import {
   SEMANTIC_ANALYZER_KEYWORD_SIGNALS_LIMIT,
-  SEMANTIC_ANALYZER_MAX_ATTEMPTS,
   SEMANTIC_ANALYZER_MAX_TOKENS,
   SEMANTIC_ANALYZER_MESSAGE_TRUNCATE_CHARS,
   SEMANTIC_ANALYZER_RAW_OUTPUT_MAX_CHARS,
   SEMANTIC_ANALYZER_RECENT_MESSAGES_LIMIT,
   SEMANTIC_ANALYZER_RETRY_PROMPT,
   SEMANTIC_ANALYZER_SYSTEM_PROMPT,
-  SEMANTIC_ANALYZER_TIMEOUT_MS,
 } from '../constants/semantic-intent-analyzer.constants';
 import { semanticIntentAnalysisSchema } from '../schemas/semantic-intent-analysis.schema';
 import type {
@@ -39,10 +38,13 @@ import type {
   SemanticIntentAnalyzerInput,
 } from '../types/semantic-intent-analysis.types';
 import { isLocalOnlyRoutingMode } from '../../routing/utilities/local-only-routing.utility';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 
 @Injectable()
 export class SemanticIntentAnalyzerManager {
   private readonly logger = new Logger(SemanticIntentAnalyzerManager.name);
+
+  constructor(private readonly settings: CachedSettingsReader) {}
 
   // Runs the analyzer end-to-end. Always returns a record — failures
   // surface in the `status` field rather than throwing.
@@ -83,8 +85,12 @@ export class SemanticIntentAnalyzerManager {
     const userPrompt = this.buildUserPrompt(input);
     let lastRaw = '';
     let attempts = 0;
+    // Read once per analysis, at the moment of use: a change applies to the next turn, never mid-turn.
+    const maxAttempts = this.settings.get(
+      routingSettingsRegistry.settings.semanticAnalyzerMaxAttempts,
+    );
 
-    while (attempts < SEMANTIC_ANALYZER_MAX_ATTEMPTS) {
+    while (attempts < maxAttempts) {
       attempts += 1;
       const isRetry = attempts > 1;
       const fullPrompt = isRetry
@@ -214,7 +220,7 @@ export class SemanticIntentAnalyzerManager {
             num_predict: SEMANTIC_ANALYZER_MAX_TOKENS,
           },
         },
-        timeoutMs: SEMANTIC_ANALYZER_TIMEOUT_MS,
+        timeoutMs: this.settings.get(routingSettingsRegistry.settings.semanticAnalyzerTimeoutMs),
       });
 
       if (!response.ok) {

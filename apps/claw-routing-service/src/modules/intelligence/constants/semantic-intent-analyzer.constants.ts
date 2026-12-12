@@ -2,8 +2,6 @@
 // load-bearing artifact — keep it auditable here rather than buried in
 // the manager body, and update it as we expand the taxonomy.
 
-export const SEMANTIC_ANALYZER_MAX_ATTEMPTS = 2;
-export const SEMANTIC_ANALYZER_TIMEOUT_MS = 12_000;
 export const SEMANTIC_ANALYZER_MAX_TOKENS = 800;
 export const SEMANTIC_ANALYZER_RAW_OUTPUT_MAX_CHARS = 4_000;
 export const SEMANTIC_ANALYZER_RECENT_MESSAGES_LIMIT = 6;

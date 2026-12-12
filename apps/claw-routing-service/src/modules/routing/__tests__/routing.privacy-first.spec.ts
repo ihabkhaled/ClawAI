@@ -11,6 +11,7 @@ import { RouterShadowEvaluationManager } from '../managers/router-shadow-evaluat
 import { RoutingManager } from '../managers/routing.manager';
 import { SemanticIntentAnalyzerManager } from '../../intelligence/managers/semantic-intent-analyzer.manager';
 import { AIRoutePlannerManager } from '../../intelligence/managers/ai-route-planner.manager';
+import { createDefaultSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
 import { httpRequest } from '../../../common/utilities';
 import { type RoutingContext, type RoutingDecisionResult } from '../types/routing.types';
 
@@ -297,13 +298,15 @@ describe('what runs after the privacy-first handler', () => {
   it.each([RoutingMode.PRIVACY_FIRST, RoutingMode.LOCAL_ONLY])(
     'the semantic analyzer and the route planner send no %s prompt anywhere',
     async (mode) => {
-      const analysis = await new SemanticIntentAnalyzerManager().analyzeWithForceEnabled({
+      const analysis = await new SemanticIntentAnalyzerManager(
+        createDefaultSettingsReader(),
+      ).analyzeWithForceEnabled({
         threadId: 't1',
         message: 'my diagnosis',
         routingMode: mode,
         keywordSignals: [],
       });
-      const plan = await new AIRoutePlannerManager().plan({
+      const plan = await new AIRoutePlannerManager(createDefaultSettingsReader()).plan({
         threadId: 't1',
         message: 'my diagnosis',
         routingMode: mode,

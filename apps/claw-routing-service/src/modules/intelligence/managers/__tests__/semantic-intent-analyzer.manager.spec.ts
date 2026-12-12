@@ -2,6 +2,12 @@ import { type Mock, vi } from 'vitest';
 import { SemanticIntentAnalyzerManager } from '../semantic-intent-analyzer.manager';
 import { httpRequest } from '../../../../common/utilities/http-client.utility';
 import { AppConfig } from '../../../../app/config/app.config';
+import {
+  createDefaultSettingsReader,
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import type { SemanticIntentAnalyzerInput } from '../../types/semantic-intent-analysis.types';
 
 vi.mock('../../../../common/utilities/http-client.utility', () => ({
@@ -74,7 +80,7 @@ describe('SemanticIntentAnalyzerManager', () => {
     mockedHttpRequest.mockReset();
     mockedGetConfig.mockReset();
     mockedGetConfig.mockReturnValue(baseConfig(true));
-    manager = new SemanticIntentAnalyzerManager();
+    manager = new SemanticIntentAnalyzerManager(createDefaultSettingsReader());
   });
 
   describe('feature flag gating', () => {
@@ -546,5 +552,93 @@ describe('SemanticIntentAnalyzerManager', () => {
       const record = await manager.analyze(makeInput());
       expect(record.rawOutputExcerpt).toBeUndefined();
     });
+  });
+});
+
+describe('SemanticIntentAnalyzerManager registry settings', () => {
+  const garbage = { ok: true, status: 200, data: { response: 'not json at all' } };
+
+  beforeEach(() => {
+    mockedHttpRequest.mockReset();
+    mockedGetConfig.mockReset();
+    mockedGetConfig.mockReturnValue(baseConfig(true));
+  });
+
+  it('waits 12 seconds and tries twice by default, the old constants', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const record = await new SemanticIntentAnalyzerManager(createDefaultSettingsReader()).analyze(
+      makeInput(),
+    );
+
+    expect(record.attempts).toBe(2);
+    expect(mockedHttpRequest).toHaveBeenCalledTimes(2);
+    expect(mockedHttpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 12_000 }));
+  });
+
+  it('waits for the timeout an admin stored', async () => {
+    mockedHttpRequest.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      data: { response: validAnalysisJson },
+    });
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('routing.semanticAnalyzerTimeoutMs', '25000'),
+    ]);
+
+    await new SemanticIntentAnalyzerManager(settings).analyze(makeInput());
+
+    expect(mockedHttpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 25_000 }));
+  });
+
+  it('asks only once when an admin stored one attempt', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('routing.semanticAnalyzerMaxAttempts', '1'),
+    ]);
+
+    const record = await new SemanticIntentAnalyzerManager(settings).analyze(makeInput());
+
+    expect(record.status).toBe('INVALID_JSON_AFTER_RETRY');
+    expect(record.attempts).toBe(1);
+    expect(mockedHttpRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks as many times as an admin stored', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('routing.semanticAnalyzerMaxAttempts', '3'),
+    ]);
+
+    const record = await new SemanticIntentAnalyzerManager(settings).analyze(makeInput());
+
+    expect(record.attempts).toBe(3);
+    expect(mockedHttpRequest).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the old numbers when a stored value is out of range, never a clamped one', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('routing.semanticAnalyzerTimeoutMs', '1'),
+      storedRow('routing.semanticAnalyzerMaxAttempts', '0'),
+    ]);
+
+    const record = await new SemanticIntentAnalyzerManager(settings).analyze(makeInput());
+
+    expect(record.attempts).toBe(2);
+    expect(mockedHttpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 12_000 }));
+  });
+
+  it('analyses on the defaults, and never throws, when the registry cannot be read', async () => {
+    mockedHttpRequest.mockResolvedValue(garbage);
+    const settings = createSettingsReader(async () => {
+      throw new Error('database unavailable');
+    });
+    await settings.refresh();
+
+    const record = await new SemanticIntentAnalyzerManager(settings).analyze(makeInput());
+
+    expect(record.status).toBe('INVALID_JSON_AFTER_RETRY');
+    expect(record.attempts).toBe(2);
+    expect(mockedHttpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 12_000 }));
   });
 });

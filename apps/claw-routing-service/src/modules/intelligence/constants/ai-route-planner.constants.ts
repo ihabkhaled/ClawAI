@@ -1,9 +1,10 @@
 // Constants for AIRoutePlannerManager. The system prompt is the
 // load-bearing artifact — keep it auditable here rather than buried
 // in the manager body.
+//
+// The attempt count and the call timeout are registry settings, not constants
+// (`routing.plannerMaxAttempts`, `routing.plannerTimeoutMs`; rule 76).
 
-export const AI_ROUTE_PLANNER_MAX_ATTEMPTS = 2;
-export const AI_ROUTE_PLANNER_TIMEOUT_MS = 15_000;
 export const AI_ROUTE_PLANNER_MAX_TOKENS = 1_200;
 export const AI_ROUTE_PLANNER_RAW_OUTPUT_MAX_CHARS = 4_000;
 export const AI_ROUTE_PLANNER_MAX_CANDIDATES_IN_PROMPT = 30;
