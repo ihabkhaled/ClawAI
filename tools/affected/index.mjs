@@ -290,6 +290,14 @@ export function planGate(
   const scoped = entries.filter((entry) => has(entry.name, script));
 
   const tasks = scoped.map((entry) => {
+    // CI's static job runs the lint RATCHET (no error, no warning above the baseline), not a bare eslint.
+    if (script === 'lint')
+      return {
+        name: `${entry.name} (lint ratchet)`,
+        command: process.execPath,
+        args: ['tools/lint/ratchet.mjs', 'check', `--workspace=${entry.name}`],
+        options: {},
+      };
     if (script !== 'test') return npmTask(entry.name, ['run', script, '--workspace', entry.name]);
     const invocation = related
       ? testInvocation(entry, byName.get(entry.name))
@@ -461,6 +469,7 @@ async function gatesAndRecord(base) {
   recordReceipt(tree, 'root', ['repo']);
   if (!runCiParity({ tree, mode: 'all' }).ok) return false;
   for (const [script, options] of [
+    ['lint', {}],
     ['typecheck', {}],
     ['test', { related: true }],
     ['build', {}],
@@ -470,7 +479,7 @@ async function gatesAndRecord(base) {
     recordReceipt(tree, script, scope);
   }
   console.log(
-    `gates:receipt recorded for tree ${tree.slice(0, 12)} (root, typecheck, test, build)`,
+    `gates:receipt recorded for tree ${tree.slice(0, 12)} (root, lint, typecheck, test, build)`,
   );
   return true;
 }

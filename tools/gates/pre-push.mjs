@@ -37,6 +37,7 @@ import { receiptCovers } from './receipt.mjs';
 import { healDependencies, healGenerated, pushRanges, qaEvidenceProblem } from './self-heal.mjs';
 
 const GATES = [
+  ['lint', {}],
   ['typecheck', { kinds: ['dependent'] }],
   ['test', { related: true }],
   ['build', {}],

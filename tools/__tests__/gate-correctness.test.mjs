@@ -306,6 +306,18 @@ test('a shared change tests only the package locally; dependents are typechecked
   ]);
 });
 
+test('the lint gate runs CI\'s lint ratchet for each direct workspace, never a bare eslint', () => {
+  const result = computeAffectedFromFiles(['apps/claw-chat-service/src/x.ts'], fake);
+  const { scope, tasks } = planGate('lint', result, fake);
+  assert.deepEqual(scope, ['claw-chat-service']);
+  assert.equal(tasks.length, 1);
+  assert.deepEqual(tasks[0].args, [
+    'tools/lint/ratchet.mjs',
+    'check',
+    '--workspace=claw-chat-service',
+  ]);
+});
+
 test('a shared package never builds in the same pool as its dependents', () => {
   const result = computeAffectedFromFiles(
     ['packages/shared-utilities/package.json', 'apps/claw-chat-service/src/a.ts'],

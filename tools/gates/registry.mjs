@@ -47,6 +47,19 @@ export const GATES = [
       'keep the higher version; a real rollback (broken or compromised release) needs a reviewed, expiring waiver',
   },
   {
+    id: 'lint-ratchet',
+    what: 'the ESLint ratchet of every workspace the change touches: no error, no warning above the baseline',
+    ci: [{ workflow: CI, job: 'static', step: 'Lint (no error; no warning above the baseline)' }],
+    local: {
+      point: 'pre-push',
+      via: 'tools/gates/pre-push.mjs',
+      invokes: "['lint', {}]",
+    },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human: 'a lint error is a code defect; `eslint --fix` fixes the import-order and format ones',
+  },
+  {
     id: 'typecheck',
     what: 'tsc/tsgo typecheck of every workspace the change affects',
     ci: [],

@@ -153,6 +153,9 @@ CI job by job, and how a red job blocks release:
    in a clean `git archive` export (no `node_modules`), the case the Linux receipt cannot see because it installs first
    ([skill](../skills/never-push-a-red-github-check.md)). A tool a no-install job loads (such as `tools/affected/index.mjs`)
    imports no package statically: `ci:parity` walks the imports of every `node <file>` a multi-line step starts.
+   The receipt and the pre-push also run CI's per-workspace **lint ratchet** (`tools/lint/ratchet.mjs check`) for every
+   workspace the change touches: lint-staged only sees the staged files, so an import-order error elsewhere in the
+   workspace used to reach GitHub (the 2026-12 `fr.ts` failure).
 
 ## Prohibited patterns
 
