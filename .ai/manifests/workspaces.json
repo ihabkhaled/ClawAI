@@ -858,6 +858,22 @@
       "type": "shared-package"
     },
     {
+      "dir": "packages/shared-settings",
+      "internalDeps": [],
+      "name": "@claw/shared-settings",
+      "scripts": [
+        "build",
+        "lint",
+        "lint:fix",
+        "test",
+        "test:related",
+        "test:watch",
+        "typecheck"
+      ],
+      "source": "packages/shared-settings/package.json",
+      "type": "shared-package"
+    },
+    {
       "dir": "packages/shared-types",
       "internalDeps": [],
       "name": "@claw/shared-types",

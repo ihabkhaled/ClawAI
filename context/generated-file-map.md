@@ -20,7 +20,7 @@ Produced by `npm run knowledge:build` (`tools/knowledge/build.mjs`). These are
 | -------------------------------------------- | --------------------------------------------------------------------------------- |
 | `services.json`                              | per-service dir, port, DB, models, deps, endpoint/test counts                     |
 | `ports.json`                                 | the 16 `*_SERVICE_PORT` constants                                                 |
-| `packages.json`                              | the <!-- count:sharedPackages -->6<!-- /count --> shared packages + internal deps |
+| `packages.json`                              | the <!-- count:sharedPackages -->7<!-- /count --> shared packages + internal deps |
 | `workspaces.json`                            | full workspace inventory                                                          |
 | `workspace-dependency-graph.json`            | package/service dependency edges                                                  |
 | `rabbitmq-events.json`                       | event contract detail                                                             |

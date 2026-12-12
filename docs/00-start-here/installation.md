@@ -335,7 +335,7 @@ This installs dependencies for all workspaces:
 - Root workspace (shared tooling)
 - All 17 service apps
 - `apps/claw-frontend` (Next.js)
-- All <!-- count:sharedPackages -->6<!-- /count --> shared packages
+- All <!-- count:sharedPackages -->7<!-- /count --> shared packages
 
 ### 3. Build Shared Packages
 

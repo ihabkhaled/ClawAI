@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Six `packages/shared-*` workspaces hold everything used by two or more services.
+Seven `packages/shared-*` workspaces hold everything used by two or more services.
 They exist to kill duplication and to give cross-cutting concerns (types, events,
-auth, RabbitMQ, entitlements, utilities) a single owner. Editing them has repo-wide
+auth, RabbitMQ, entitlements, settings, utilities) a single owner. Editing them has repo-wide
 blast radius, so they carry the strictest wiring rules.
 
 ## Applies to
 
-`packages/shared-{auth,constants,entitlements,rabbitmq,types,utilities}`.
+`packages/shared-{auth,constants,entitlements,rabbitmq,settings,types,utilities}`.
 
 ## Mandatory rules
 

@@ -47,7 +47,7 @@ npm run typecheck
 
 - `apps/claw-frontend`
 - All <!-- count:services -->22<!-- /count --> `apps/claw-*-service` workspaces
-- All <!-- count:sharedPackages -->6<!-- /count --> `packages/*` workspaces
+- All <!-- count:sharedPackages -->7<!-- /count --> `packages/*` workspaces
 
 **What a failure here means:** Type contracts between layers are broken. A frontend type does not match a backend DTO. A shared package change broke a downstream service. A new enum value was added without updating all switch statements.
 

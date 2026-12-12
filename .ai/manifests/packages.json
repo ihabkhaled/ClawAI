@@ -32,6 +32,11 @@
       "name": "@claw/shared-rabbitmq"
     },
     {
+      "dir": "packages/shared-settings",
+      "internalDeps": [],
+      "name": "@claw/shared-settings"
+    },
+    {
       "dir": "packages/shared-types",
       "internalDeps": [],
       "name": "@claw/shared-types"

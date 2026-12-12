@@ -9,7 +9,7 @@ the **`typescript7`** alias (`"typescript7": "npm:typescript@7.x"`) and invoked
 through [`tools/typescript/run-ts7.mjs`](../../tools/typescript/run-ts7.mjs) —
 plus **`tsc-alias`** to rewrite path aliases after compilation. This applies to
 **all <!-- count:services -->22<!-- /count --> backend services AND all
-<!-- count:sharedPackages -->6<!-- /count --> shared packages**. The frontend
+<!-- count:sharedPackages -->7<!-- /count --> shared packages**. The frontend
 
 (`claw-frontend`) typechecks with TypeScript 7 (`apps/claw-frontend/scripts/typecheck-ts7.mjs`) and
 bundles/tests with Next.js + Vitest.

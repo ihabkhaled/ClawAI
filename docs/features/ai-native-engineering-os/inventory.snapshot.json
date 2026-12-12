@@ -10597,7 +10597,7 @@
           "file": "rules/13-external-library-wrappers-and-adapters.md"
         },
         {
-          "bytes": 4887,
+          "bytes": 4908,
           "file": "rules/14-shared-packages.md"
         },
         {
@@ -14268,6 +14268,10 @@
         "runner": "vitest",
         "testFiles": 2
       },
+      "@claw/shared-settings": {
+        "runner": "vitest",
+        "testFiles": 6
+      },
       "@claw/shared-types": {
         "runner": "vitest",
         "testFiles": 11
@@ -15231,6 +15235,22 @@
         "type": "shared-package"
       },
       {
+        "dir": "packages/shared-settings",
+        "internalDeps": [],
+        "name": "@claw/shared-settings",
+        "scripts": [
+          "build",
+          "lint",
+          "lint:fix",
+          "test",
+          "test:related",
+          "test:watch",
+          "typecheck"
+        ],
+        "source": "packages/shared-settings/package.json",
+        "type": "shared-package"
+      },
+      {
         "dir": "packages/shared-types",
         "internalDeps": [],
         "name": "@claw/shared-types",
@@ -15282,9 +15302,9 @@
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
-    "sharedPackageCount": 6,
+    "sharedPackageCount": 7,
     "staleClaimCount": 0,
-    "totalTestFiles": 4364,
-    "workspaceCount": 30
+    "totalTestFiles": 4370,
+    "workspaceCount": 31
   }
 }

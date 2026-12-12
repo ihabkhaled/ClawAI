@@ -20,7 +20,7 @@ ComfyUI, Stable Diffusion), with memory, context packs, workspace connectors,
 and a desktop agent — all behind one authenticated gateway.
 
 It is an **npm-workspace monorepo**: **<!-- count:services -->22<!-- /count --> NestJS microservices + 1 Next.js
-frontend + <!-- count:sharedPackages -->6<!-- /count --> shared packages** = <!-- count:workspaces -->30<!-- /count --> workspaces (each with a `package.json` under
+frontend + <!-- count:sharedPackages -->7<!-- /count --> shared packages** = <!-- count:workspaces -->31<!-- /count --> workspaces (each with a `package.json` under
 `apps/`/`packages/`; the frontend counts as an app). See
 [workspace-map.md](workspace-map.md).
 
@@ -214,7 +214,7 @@ Six packages under `packages/` carry everything cross-service. The rule:
 **types → `@claw/shared-types`, values → `@claw/shared-constants`, functions →
 `@claw/shared-utilities`**, plus `@claw/shared-auth` (guards/decorators),
 `@claw/shared-rabbitmq` (event bus module), `@claw/shared-entitlements` (plan
-gates). Internal dependency edges are in
+gates), `@claw/shared-settings` (admin-editable registry settings, rule 76). Internal dependency edges are in
 `.ai/manifests/workspace-dependency-graph.json`. See
 [package-boundaries.md](package-boundaries.md).
 
