@@ -117,3 +117,8 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   filename, magic-byte, archive-bomb and ClamAV verdict first; an unsure scanner refuses. A new entry point fails
   `tools/__tests__/upload-entry-points-scanned.test.mjs` until it is listed with its scan site; the table is
   [upload-entry-points.md](upload-entry-points.md) ([rules/73](../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
+- **A tunable number is a registry setting, not a constant or an env var.** auth, payment, routing and chat each host their own
+  `tunable_settings` + `tunable_setting_history` tables behind `@claw/shared-settings`; an admin edits them at
+  `/admin/settings/<scope>` with a reason, bounds and an audit row, live within the 60 s cache. The seeder is `ON CONFLICT DO NOTHING`:
+  never turn it into an upsert. Never check the whole codebase locally to land one ([rules/76](../rules/76-business-and-operational-numbers-are-registry-settings.md),
+  [rules/77](../rules/77-work-lands-in-small-slices.md) item 14, [runbook](../docs/11-runbooks/runbook-registry-settings.md)).

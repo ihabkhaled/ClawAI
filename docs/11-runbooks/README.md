@@ -72,6 +72,7 @@
 - [runbook-scraper-sidecar-down.md](runbook-scraper-sidecar-down.md)
 - [runbook-public-feedback-spam.md](runbook-public-feedback-spam.md)
 - [runbook-auth-rate-limits.md](runbook-auth-rate-limits.md)
+- [runbook-registry-settings.md](runbook-registry-settings.md)
 - [runbook-server-overloaded-by-builds.md](runbook-server-overloaded-by-builds.md)
 - [runbook-high-latency.md](runbook-high-latency.md)
 - [runbook-backups.md](runbook-backups.md) — nightly encrypted backups to Google Drive, install, restore, and the outside uptime check
