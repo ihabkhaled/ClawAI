@@ -185,3 +185,101 @@ describe('DeletionRepository.deleteForScope', () => {
     });
   });
 });
+
+describe('DeletionRepository.anonymiseAccountRecords', () => {
+  const buildRepo = () => {
+    const tx = {
+      liveUsageMonth: { deleteMany: vi.fn() },
+      liveBillingState: { deleteMany: vi.fn() },
+      liveUsageCharge: { updateMany: vi.fn() },
+      liveOwedCharge: { updateMany: vi.fn() },
+      livePolicyVersion: { updateMany: vi.fn() },
+    };
+    const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
+    return { repository: new DeletionRepository(prisma as never), tx };
+  };
+
+  it('deletes the counters and keeps the ledgers under a placeholder, scoped to that user only', async () => {
+    const { repository, tx } = buildRepo();
+    await repository.anonymiseAccountRecords('u1', 'deleted:abc');
+    expect(tx.liveUsageMonth.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+    expect(tx.liveBillingState.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+    expect(tx.liveUsageCharge.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      data: { userId: 'deleted:abc', sessionId: null },
+    });
+    expect(tx.liveOwedCharge.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+      data: { userId: 'deleted:abc', sessionId: null },
+    });
+    expect(tx.livePolicyVersion.updateMany).toHaveBeenCalledWith({
+      where: { createdBy: 'u1' },
+      data: { createdBy: null },
+    });
+  });
+
+  it('never deletes a ledger row, and lets a database failure propagate', async () => {
+    const { repository, tx } = buildRepo();
+    tx.liveOwedCharge.updateMany.mockRejectedValue(new Error('db down'));
+    await expect(repository.anonymiseAccountRecords('u1', 'deleted:abc')).rejects.toThrow(
+      'db down',
+    );
+    expect('deleteMany' in tx.liveUsageCharge).toBe(false);
+    expect('deleteMany' in tx.liveOwedCharge).toBe(false);
+  });
+});
+
+describe('DeletionRepository.deleteOwnStreams', () => {
+  const buildRepo = (streams: { id: string; runs: { id: string }[] }[]) => {
+    const tx = {
+      liveStream: {
+        findMany: vi.fn().mockResolvedValue(streams),
+        deleteMany: vi.fn().mockResolvedValue({ count: streams.length }),
+      },
+      liveTranslation: { deleteMany: vi.fn() },
+      liveRunTombstone: { createMany: vi.fn() },
+    };
+    const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
+    return { repository: new DeletionRepository(prisma as never), tx };
+  };
+
+  it('asks only for this user private and summary streams that no viewer or worker holds', async () => {
+    const { repository, tx } = buildRepo([{ id: 'st1', runs: [{ id: 'r1' }, { id: 'r2' }] }]);
+    await expect(repository.deleteOwnStreams('u1', 100)).resolves.toBe(1);
+    const call = tx.liveStream.findMany.mock.calls[0]?.[0] as {
+      where: {
+        accessScope: { in: string[] };
+        sessions: unknown;
+        runs: { none: { status: { in: string[] } } };
+      };
+      take: number;
+    };
+    expect(call.where.accessScope.in).toEqual(['PRIVATE:u1', 'SUMMARY:u1']);
+    expect(call.where.sessions).toEqual({ none: {} });
+    expect(call.where.runs.none.status.in).toEqual(['PENDING', 'ACTIVE', 'DELAYED', 'STOPPING']);
+    expect(call.take).toBe(100);
+    expect(tx.liveTranslation.deleteMany).toHaveBeenCalledWith({
+      where: { runId: { in: ['r1', 'r2'] } },
+    });
+    expect(tx.liveStream.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['st1'] } } });
+  });
+
+  it('writes the run tombstones before the rows go, so a late worker cannot recreate anything', async () => {
+    const { repository, tx } = buildRepo([{ id: 'st1', runs: [{ id: 'r1' }] }]);
+    await repository.deleteOwnStreams('u1', 10);
+    expect(tx.liveRunTombstone.createMany).toHaveBeenCalledWith({
+      data: [{ runId: 'r1' }],
+      skipDuplicates: true,
+    });
+    expect(tx.liveRunTombstone.createMany.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.liveStream.deleteMany.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('does nothing when none is left, so a repeated event is a no-op', async () => {
+    const { repository, tx } = buildRepo([]);
+    await expect(repository.deleteOwnStreams('u1', 100)).resolves.toBe(0);
+    expect(tx.liveStream.deleteMany).not.toHaveBeenCalled();
+    expect(tx.liveTranslation.deleteMany).not.toHaveBeenCalled();
+  });
+});

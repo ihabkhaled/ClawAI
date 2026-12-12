@@ -32,6 +32,7 @@ export const BITBUCKET_SYNC_PRS_PER_REPO = 20;
 export const SLACK_API_BASE = 'https://slack.com/api';
 export const SLACK_AUTH_URL = 'https://slack.com/oauth/v2/authorize';
 export const SLACK_TOKEN_URL = 'https://slack.com/api/oauth.v2.access';
+export const SLACK_REVOKE_URL = 'https://slack.com/api/auth.revoke';
 
 // ─── Jira (Atlassian) adapter URLs ────────────────────────────────────────────
 export const JIRA_API_BASE = 'https://api.atlassian.com';
@@ -44,6 +45,7 @@ export const GOOGLE_API_BASE = 'https://www.googleapis.com';
 export const GOOGLE_DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3';
 export const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
+export const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
 // ─── Gmail adapter URLs ───────────────────────────────────────────────────────
 export const GMAIL_API_BASE = 'https://gmail.googleapis.com/gmail/v1';

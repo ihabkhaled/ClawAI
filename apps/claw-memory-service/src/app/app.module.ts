@@ -24,6 +24,7 @@ import { ContextPackPortableModule } from '../modules/context-pack-portable/cont
 import { MemoryPortableModule } from '../modules/memory-portable/memory-portable.module';
 import { EmbeddingsModule } from '../modules/embeddings/embeddings.module';
 import { HealthModule } from '../modules/health/health.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
   imports: [
@@ -81,6 +82,7 @@ import { HealthModule } from '../modules/health/health.module';
     ContextPackPortableModule,
     MemoryPortableModule,
     EmbeddingsModule,
+    AccountDeletionModule,
     HealthModule,
     ThrottlerModule.forRoot(
       buildThrottlerOptions({

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { guardedFetch } from '../../../common/utilities/guarded-fetch.utility';
+import { revokeGoogleTokens } from '../utilities/google-token-revoke.utility';
 
 import { WorkspaceActionType } from '../../../common/enums/workspace-action-type.enum';
 import {
@@ -242,6 +243,10 @@ export class GmailAdapter implements WorkspaceAdapter {
     }
     const data = (await response.json()) as GoogleTokenResponse;
     return this.normalizeTokenResponse(data);
+  }
+
+  async revokeToken(tokens: OAuthTokenSet): Promise<boolean> {
+    return revokeGoogleTokens(tokens);
   }
 
   async validateOAuthAppConfig(appCredentials: AdapterAppCredentials): Promise<HealthCheckResult> {

@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import {
   ConflictException,
   Inject,
@@ -13,9 +15,15 @@ import { LiveSessionState } from '../../../generated/prisma';
 import { LIVE_REDIS_CLIENT } from '../../../infrastructure/redis/constants/redis.constants';
 import { HIGHLIGHT_USER_PURGE_PORT } from '../../highlights/contracts/constants/highlight-tokens.constants';
 import type { HighlightUserPurgePort } from '../../highlights/contracts/ports/highlight-user-purge.port';
-import { REPLAY_KEY_PREFIX } from '../constants/deletion.constants';
+import {
+  DELETED_ACCOUNT_PLACEHOLDER_PREFIX,
+  OWN_STREAM_BATCH,
+  OWN_STREAM_MAX_BATCHES,
+  REPLAY_KEY_PREFIX,
+} from '../constants/deletion.constants';
 import { DeletionRepository } from '../repositories/deletion.repository';
 import { userDeletedEventSchema } from '../schemas/user-deleted-event.schema';
+import { userRedisKeys } from '../utilities/user-redis-keys.utility';
 import type { DeletionResult, DeletionScope, DeletionSummary } from '../types/deletion.types';
 
 @Injectable()
@@ -78,7 +86,37 @@ export class DeletionService {
     this.logger.log(
       `handleUserDeleted: event=${parsed.data.eventId} sessions=${String(summary.sessionsDeleted)} runs=${String(summary.runsDeleted)}`,
     );
+    await this.removeAccountRemains(parsed.data.userId, parsed.data.eventId);
     await this.purgeHighlights(parsed.data.userId, parsed.data.eventId);
+  }
+
+  /**
+   * What the session deletion leaves of an account: its own streams and runs, its metering rows
+   * (anonymised, never kept under the user id) and its Redis counters. Bounded, idempotent, and a
+   * database failure is thrown so the broker delivers the event again.
+   */
+  private async removeAccountRemains(userId: string, eventId: string): Promise<void> {
+    await this.repository.anonymiseAccountRecords(
+      userId,
+      `${DELETED_ACCOUNT_PLACEHOLDER_PREFIX}${randomUUID()}`,
+    );
+    let streams = 0;
+    for (let batch = 0; batch < OWN_STREAM_MAX_BATCHES; batch += 1) {
+      const removed = await this.repository.deleteOwnStreams(userId, OWN_STREAM_BATCH);
+      streams += removed;
+      if (removed < OWN_STREAM_BATCH) break;
+    }
+    await this.clearUserKeys(userId);
+    this.logger.log(`handleUserDeleted: event=${eventId} streams=${String(streams)}`);
+  }
+
+  /** Counters expire by themselves, so a Redis failure is logged and does not fail the event. */
+  private async clearUserKeys(userId: string): Promise<void> {
+    try {
+      await this.redis.del(...userRedisKeys(userId, new Date()));
+    } catch {
+      this.logger.warn('clearUserKeys: could not delete the account counters');
+    }
   }
 
   private async purgeHighlights(userId: string, eventId: string): Promise<void> {

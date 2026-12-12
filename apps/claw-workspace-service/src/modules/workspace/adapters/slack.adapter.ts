@@ -8,6 +8,7 @@ import {
   OAUTH_PROBE_INVALID_REDIRECT_URI,
   SLACK_API_BASE,
   SLACK_AUTH_URL,
+  SLACK_REVOKE_URL,
   SLACK_TOKEN_URL,
   WRITE_EXECUTION_TIMEOUT_MS,
 } from '../../../common/constants/workspace.constants';
@@ -129,6 +130,23 @@ export class SlackAdapter implements WorkspaceAdapter {
     _appCredentials: AdapterAppCredentials,
   ): Promise<OAuthTokenSet> {
     throw new Error('Slack does not support token refresh via refresh_token flow');
+  }
+
+  /** Slack `auth.revoke` ends the access token. Best effort: never throws, never logs the token. */
+  async revokeToken(tokens: OAuthTokenSet): Promise<boolean> {
+    if (tokens.accessToken.length === 0) return false;
+    try {
+      const response = await guardedFetch(SLACK_REVOKE_URL, SLACK_REVOKE_URL, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${tokens.accessToken}` },
+        signal: AbortSignal.timeout(HEALTH_CHECK_TIMEOUT_MS),
+      });
+      if (!response.ok) return false;
+      const data = (await response.json()) as { ok?: boolean; error?: string };
+      return data.ok === true || data.error === 'token_revoked' || data.error === 'invalid_auth';
+    } catch {
+      return false;
+    }
   }
 
   async validateOAuthAppConfig(appCredentials: AdapterAppCredentials): Promise<HealthCheckResult> {

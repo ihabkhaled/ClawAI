@@ -5,3 +5,9 @@ export type AccountDeletionCounts = {
   invocations: number;
   servers: number;
 };
+
+/** What the batched audit delete did: the rows removed, and whether none are left. */
+export type InvocationPurge = {
+  removed: number;
+  complete: boolean;
+};

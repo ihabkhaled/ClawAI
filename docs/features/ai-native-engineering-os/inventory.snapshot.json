@@ -14278,11 +14278,11 @@
       },
       "claw-agent-service": {
         "runner": "vitest",
-        "testFiles": 87
+        "testFiles": 94
       },
       "claw-audit-service": {
         "runner": "vitest",
-        "testFiles": 45
+        "testFiles": 49
       },
       "claw-auth-service": {
         "runner": "vitest",
@@ -14294,7 +14294,7 @@
       },
       "claw-client-logs-service": {
         "runner": "vitest",
-        "testFiles": 7
+        "testFiles": 10
       },
       "claw-connector-service": {
         "runner": "vitest",
@@ -14322,7 +14322,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 304
+        "testFiles": 305
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -14330,7 +14330,7 @@
       },
       "claw-memory-service": {
         "runner": "vitest",
-        "testFiles": 38
+        "testFiles": 42
       },
       "claw-ollama-service": {
         "runner": "vitest",
@@ -14358,7 +14358,7 @@
       },
       "claw-server-logs-service": {
         "runner": "vitest",
-        "testFiles": 13
+        "testFiles": 16
       },
       "claw-thread-generation-service": {
         "runner": "vitest",
@@ -14366,11 +14366,11 @@
       },
       "claw-threads-service": {
         "runner": "vitest",
-        "testFiles": 153
+        "testFiles": 154
       },
       "claw-workspace-service": {
         "runner": "vitest",
-        "testFiles": 136
+        "testFiles": 141
       }
     },
     "workspaces": [
@@ -15284,7 +15284,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4334,
+    "totalTestFiles": 4362,
     "workspaceCount": 30
   }
 }

@@ -1461,18 +1461,24 @@
     },
     {
       "consumers": [
+        "claw-agent-service",
+        "claw-audit-service",
         "claw-chat-service",
+        "claw-client-logs-service",
         "claw-connector-service",
         "claw-file-generation-service",
         "claw-file-service",
         "claw-image-service",
         "claw-live-service",
+        "claw-memory-service",
         "claw-payment-service",
         "claw-plugin-service",
         "claw-research-service",
         "claw-routing-service",
+        "claw-server-logs-service",
         "claw-thread-generation-service",
-        "claw-threads-service"
+        "claw-threads-service",
+        "claw-workspace-service"
       ],
       "key": "USER_DELETED",
       "pattern": "user.deleted",

@@ -7,6 +7,10 @@ import {
   type Prisma,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import {
+  PRIVATE_ACCESS_SCOPE_PREFIX,
+  SUMMARY_ACCESS_SCOPE_PREFIX,
+} from '../../sources/constants/sources.constants';
 import { RUN_STATUSES_FINISHED, RUN_STATUSES_IN_USE } from '../constants/deletion.constants';
 import type { DeletionResult, DeletionScope } from '../types/deletion.types';
 
@@ -73,6 +77,69 @@ export class DeletionRepository {
         if (await this.tombstoneRunIfOrphaned(tx, runId)) tombstonedRunIds.push(runId);
       }
       return { sessionsDeleted: sessionIds.length, skippedActive, tombstonedRunIds };
+    });
+  }
+
+  /**
+   * What is left of a deleted account's metering, in ONE transaction. Nothing here is content: the
+   * free-seconds counters go, the ledger rows (`LiveUsageCharge`, `LiveOwedCharge`) keep their amounts
+   * and lose the user and the session (replaced by `placeholder`, a random id nothing maps back), and
+   * an administrator's name is taken off the policy versions it signed. An owed charge still open is
+   * closed first by `deleteForScope` (WAIVED: there is no wallet left to collect from), so none
+   * vanishes unrecorded. A second run matches nothing.
+   */
+  async anonymiseAccountRecords(userId: string, placeholder: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.liveUsageMonth.deleteMany({ where: { userId } });
+      await tx.liveBillingState.deleteMany({ where: { userId } });
+      await tx.liveUsageCharge.updateMany({
+        where: { userId },
+        data: { userId: placeholder, sessionId: null },
+      });
+      await tx.liveOwedCharge.updateMany({
+        where: { userId },
+        data: { userId: placeholder, sessionId: null },
+      });
+      await tx.livePolicyVersion.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: null },
+      });
+    });
+  }
+
+  /**
+   * The user's own streams (`PRIVATE:<id>` and `SUMMARY:<id>` scopes: they hold the pasted link, which
+   * may carry a token, and the title) with their runs, whose rows cascade. Only a stream no viewer is
+   * attached to and no worker still uses; the rest is the next event's. Returns how many it removed.
+   */
+  async deleteOwnStreams(userId: string, limit: number): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const streams = await tx.liveStream.findMany({
+        where: {
+          accessScope: {
+            in: [
+              `${PRIVATE_ACCESS_SCOPE_PREFIX}${userId}`,
+              `${SUMMARY_ACCESS_SCOPE_PREFIX}${userId}`,
+            ],
+          },
+          sessions: { none: {} },
+          runs: { none: { status: { in: RUN_STATUSES_IN_USE } } },
+        },
+        select: { id: true, runs: { select: { id: true } } },
+        take: limit,
+      });
+      if (streams.length === 0) return 0;
+      const runIds = streams.flatMap((stream) => stream.runs.map((run) => run.id));
+      // Translations keep a plain run id, so no cascade reaches them.
+      await tx.liveTranslation.deleteMany({ where: { runId: { in: runIds } } });
+      await tx.liveRunTombstone.createMany({
+        data: runIds.map((runId) => ({ runId })),
+        skipDuplicates: true,
+      });
+      const { count } = await tx.liveStream.deleteMany({
+        where: { id: { in: streams.map((stream) => stream.id) } },
+      });
+      return count;
     });
   }
 

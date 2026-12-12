@@ -103,3 +103,97 @@ describe('AccountDeletionRepository', () => {
     expect(tx.pluginCatalogEntry.updateMany).not.toHaveBeenCalled();
   });
 });
+
+describe('AccountDeletionRepository batches and admin references', () => {
+  it('deletes the invocation audit in bounded batches of that user only', async () => {
+    const findMany = vi
+      .fn()
+      .mockResolvedValueOnce([{ id: 'i1' }, { id: 'i2' }])
+      .mockResolvedValueOnce([{ id: 'i3' }])
+      .mockResolvedValueOnce([]);
+    const deleteMany = vi
+      .fn()
+      .mockResolvedValueOnce({ count: 2 })
+      .mockResolvedValueOnce({ count: 1 });
+    const repository = new AccountDeletionRepository({
+      pluginInvocation: { findMany, deleteMany },
+    } as never);
+    await expect(repository.deleteInvocationsInBatches('user-1', 2, 10)).resolves.toEqual({
+      removed: 3,
+      complete: true,
+    });
+    expect(findMany).toHaveBeenCalledWith({
+      where: { userId: 'user-1' },
+      select: { id: true },
+      take: 2,
+    });
+    expect(deleteMany).toHaveBeenNthCalledWith(1, {
+      where: { userId: 'user-1', id: { in: ['i1', 'i2'] } },
+    });
+  });
+
+  it('reports incomplete when the cap is reached with rows left, and removes nothing when there are none', async () => {
+    const full = new AccountDeletionRepository({
+      pluginInvocation: {
+        findMany: vi.fn().mockResolvedValue([{ id: 'x' }]),
+        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
+    } as never);
+    await expect(full.deleteInvocationsInBatches('user-1', 1, 3)).resolves.toEqual({
+      removed: 3,
+      complete: false,
+    });
+    const deleteMany = vi.fn();
+    const empty = new AccountDeletionRepository({
+      pluginInvocation: { findMany: vi.fn().mockResolvedValue([]), deleteMany },
+    } as never);
+    await expect(empty.deleteInvocationsInBatches('user-1', 1, 3)).resolves.toEqual({
+      removed: 0,
+      complete: true,
+    });
+    expect(deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('names a deleted administrator nowhere, touching only rows that carry that id', async () => {
+    const tables = {
+      pluginAdminAudit: { updateMany: vi.fn() },
+      pluginHostRule: { updateMany: vi.fn() },
+      mcpServer: { updateMany: vi.fn() },
+      pluginSetting: { updateMany: vi.fn() },
+    };
+    const repository = new AccountDeletionRepository({
+      ...tables,
+      $transaction: vi.fn(async (work: unknown[]) => Promise.all(work)),
+    } as never);
+    await repository.anonymiseAdminReferences('user-1', 'deleted:abc');
+    expect(tables.pluginAdminAudit.updateMany).toHaveBeenCalledWith({
+      where: { actorId: 'user-1' },
+      data: { actorId: 'deleted:abc' },
+    });
+    expect(tables.pluginHostRule.updateMany).toHaveBeenCalledWith({
+      where: { createdBy: 'user-1' },
+      data: { createdBy: 'deleted:abc' },
+    });
+    expect(tables.mcpServer.updateMany).toHaveBeenCalledWith({
+      where: { decidedBy: 'user-1' },
+      data: { decidedBy: null },
+    });
+    expect(tables.pluginSetting.updateMany).toHaveBeenCalledWith({
+      where: { updatedBy: 'user-1' },
+      data: { updatedBy: null },
+    });
+  });
+
+  it('lets a database failure propagate', async () => {
+    const repository = new AccountDeletionRepository({
+      pluginAdminAudit: { updateMany: vi.fn().mockRejectedValue(new Error('db down')) },
+      pluginHostRule: { updateMany: vi.fn() },
+      mcpServer: { updateMany: vi.fn() },
+      pluginSetting: { updateMany: vi.fn() },
+      $transaction: vi.fn(async (work: Promise<unknown>[]) => Promise.all(work)),
+    } as never);
+    await expect(repository.anonymiseAdminReferences('user-1', 'deleted:abc')).rejects.toThrow(
+      'db down',
+    );
+  });
+});

@@ -387,3 +387,20 @@ Rules for anyone touching it:
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion (2026-12-12)
+
+`modules/account-deletion` is the one subscriber to `user.deleted` (the event arrives again at +1 h and +24 h with the same
+`eventId`; every step is idempotent). Per owned connector, in batches of 25: the stored OAuth tokens are decrypted and
+revoked at the provider through the adapter's optional `revokeToken` (Google Drive, Gmail, Google Calendar: the Google
+revocation endpoint; Slack: `auth.revoke`; best effort, never blocking, never logged; Microsoft and the other providers
+have no usable revocation endpoint, so their tokens are only deleted here). Then the rows without a foreign key to the
+connector (webhook deliveries, workspace events, grants, grant audit log) and the cascade children (objects, actions, sync
+runs, health events) are removed in batches of 500, the connector last (so a failed run still finds it on retry). Then
+every row keyed by the user: chains and runs, approval queue, actions, objects, suggestion dedup, handoffs, digest
+snapshots and preferences, automation preferences, email signatures and templates, grants held by the user. Shared
+configuration is kept but stops naming the person: `AiActionPolicy.createdBy`, `SuggestionTriggerRule.createdBy` and
+`WorkspaceAction.reviewedBy` become null; `WorkspaceProviderAppConfig.createdBy`, grants and grant-audit `grantedBy` /
+`revokedBy` become one random `deleted-user-<uuid>` placeholder. A failure throws (broker retries 3 times, then the dead
+letter queue). Not removed: other users' queue entries / chain steps that reference a deleted connector id (their own
+data), Redis `oauth:state:*` (expires on its own, minutes) and the in-memory rate-limit buckets.

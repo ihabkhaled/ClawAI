@@ -52,3 +52,10 @@ Baseline rules for every backend service (commands, absolute rules, declarations
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion (2026-12-12)
+
+`modules/account-deletion` subscribes to `user.deleted` (re-published at +1 h and +24 h). Server log lines are operational
+records and stay; in batches of 1000 the `userId` field is removed (`$unset`) from every line that carries the user's id.
+Not covered: an id or e-mail inside the free `message`, `errorMessage` or `metadata` text, and the raw container lines
+(they expire by the 30-day TTL). A failure throws; a second run finds nothing and succeeds.

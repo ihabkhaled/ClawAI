@@ -41,3 +41,6 @@ export const HIGHLIGHT_PURGE_MAX_ROUNDS = 200;
 export const HIGHLIGHT_PARTIAL_MAX_DEPTH = 3;
 export const HIGHLIGHT_PARTIAL_MAX_ENTRIES = 5000;
 export const HIGHLIGHT_PARTIAL_GENERATION_PATTERN = /^\d{1,10}/u;
+
+/** The owner of a metering row kept after its account was deleted: this prefix and a random id. */
+export const HIGHLIGHT_DELETED_ACCOUNT_PREFIX = 'deleted:';

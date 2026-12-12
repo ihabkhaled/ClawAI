@@ -321,3 +321,10 @@ marker and 147 seconds for quoted titles in the topic. Replaced by loops with th
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion (2026-12-12)
+
+`AccountDeletionRepository.applyDeletion` records the tombstone first, then deletes the owner's jobs in batches of 20 (500
+batches at most; jobs left fail the event). It always erases, also when the tombstone already exists: auth re-publishes the
+same `user.deleted` event at +1 h and +24 h (`round`) to catch a job a request still in flight created. Never make a repeat
+a no-op again. A new table with an owner id belongs in this repository, with a test.

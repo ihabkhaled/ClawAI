@@ -41,7 +41,7 @@
         "ScheduledCommand",
         "TerminalCommand"
       ],
-      "testFiles": 87,
+      "testFiles": 94,
       "testRunner": "vitest"
     },
     {
@@ -66,7 +66,7 @@
       "port": 4007,
       "portSource": "shared-constants",
       "prismaModels": [],
-      "testFiles": 45,
+      "testFiles": 49,
       "testRunner": "vitest"
     },
     {
@@ -181,7 +181,7 @@
       "port": null,
       "portSource": "env-only (no constant)",
       "prismaModels": [],
-      "testFiles": 7,
+      "testFiles": 10,
       "testRunner": "vitest"
     },
     {
@@ -372,7 +372,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 304,
+      "testFiles": 305,
       "testRunner": "vitest"
     },
     {
@@ -433,7 +433,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 38,
+      "testFiles": 42,
       "testRunner": "vitest"
     },
     {
@@ -655,7 +655,7 @@
       "port": null,
       "portSource": "env-only (no constant)",
       "prismaModels": [],
-      "testFiles": 13,
+      "testFiles": 16,
       "testRunner": "vitest"
     },
     {
@@ -719,7 +719,7 @@
         "ThreadPublicationTranslation",
         "ThreadPublicationView"
       ],
-      "testFiles": 153,
+      "testFiles": 154,
       "testRunner": "vitest"
     },
     {
@@ -768,7 +768,7 @@
         "WorkspaceProviderDefinition",
         "WorkspaceSyncRun"
       ],
-      "testFiles": 136,
+      "testFiles": 141,
       "testRunner": "vitest"
     }
   ]

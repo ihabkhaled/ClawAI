@@ -74,4 +74,43 @@ export class HighlightPurgeRepository {
       this.prisma.highlightYoutubeAccount.deleteMany({ where: { userId } }),
     ]);
   }
+
+  /**
+   * What the account's jobs leave behind, in ONE transaction. Refunds and token holds go: both are
+   * claims on a wallet and a token window that died with the account, so nothing is left to pay or
+   * release. The rights, charge, tombstone and absorbed-cost rows are metering: they keep their
+   * amounts and dates and lose the user (`placeholder`, a random id nothing maps back), the address
+   * hash and the locale, and the source hash is replaced too. An administrator's name is taken off
+   * the policy and app-config rows it signed. A second run matches nothing.
+   */
+  async anonymiseUserRecords(userId: string, placeholder: string): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.highlightJobRefund.deleteMany({ where: { userId } }),
+      this.prisma.highlightTokenHold.deleteMany({ where: { userId } }),
+      this.prisma.highlightUsageCharge.updateMany({
+        where: { userId },
+        data: { userId: placeholder },
+      }),
+      this.prisma.highlightRightsAttestation.updateMany({
+        where: { userId },
+        data: { userId: placeholder, ipHash: null, locale: null, sourceHash: placeholder },
+      }),
+      this.prisma.highlightTombstone.updateMany({
+        where: { userId },
+        data: { userId: placeholder },
+      }),
+      this.prisma.highlightProviderCost.updateMany({
+        where: { absorbedUserId: userId },
+        data: { absorbedUserId: placeholder },
+      }),
+      this.prisma.highlightPolicyVersion.updateMany({
+        where: { createdBy: userId },
+        data: { createdBy: null },
+      }),
+      this.prisma.highlightYoutubeAppConfig.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: null },
+      }),
+    ]);
+  }
 }

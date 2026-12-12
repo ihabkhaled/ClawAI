@@ -112,7 +112,10 @@ in `claw_live` (migrations `20261129200000_highlight_studio`, `20261129210000_hi
   day (`highlight_youtube_user_quota_days`, no foreign key, so deleting a job never lowers a user's count).
 - **`user.deleted`** has one subscriber (`AccountDeletionConsumer`). `DeletionService.handleUserDeleted` deletes Live data,
   then calls the optional `HighlightUserPurgePort` (retention provides it); a missing port changes nothing, a throwing
-  port fails the event after Live's work is committed so the broker retries.
+  port fails the event after Live's work is committed so the broker retries. The same event is delivered again at +1 h and
+  +24 h (`round`): every step is idempotent. After the sessions it anonymises metering (`anonymiseAccountRecords`), deletes
+  the user's own `PRIVATE:`/`SUMMARY:` streams (`deleteOwnStreams`) and the user-keyed Redis counters (`userRedisKeys`);
+  Highlight's purge ends with `anonymiseUserRecords`. A new table with a user id must be added to one of these, with a test.
 - **The gate (lead decisions 2026-11-29, binding for the routes).** `HIGHLIGHTS_USE` (every user holds it) never opens the
   feature alone. `featureEnabled: false` or `killSwitch` blocks NEW work (probe, estimate, create, resume, re-render,
   publish) and stops running jobs; a user's OWN job reads, clip downloads (media tokens) and deletes stay allowed so people
@@ -959,7 +962,7 @@ failedAttempts }` and never retries a 400, 413 or 422 (`TRANSCRIBE_PERMANENT_STA
 - Still here: `ffmpeg`/`ffprobe` decode downloaded media inside `live-service`, next to its secrets (scanned first;
   the Highlight worker is the isolated decoder).
 - Guard: `tools/__tests__/egress-isolation-network.test.mjs`. Live proof: `scripts/qa/egress-isolation-proof.mjs`.
-- `scraper-egress` and its DNS relay (`src/scraper-egress.main.ts`) are the research sidecars' way out (ADR-121).
+- `scraper-egress` and its DNS relay (`src/scraper-egress.main.ts`) are the research sidecars' and the research headless browser's way out (ADR-121, ADR-292). It is always on (no profile) and sits on four internal networks (one per sidecar group and the browser's) with a fixed `.2` address on each, plus its uplink; a new network it joins is a security change (`tools/__tests__/egress-isolation-network.test.mjs`).
 
 ## Child tools see no secrets (security, 2026-11-29)
 

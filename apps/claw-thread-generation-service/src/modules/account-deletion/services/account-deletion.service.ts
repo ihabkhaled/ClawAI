@@ -12,11 +12,14 @@ export class AccountDeletionService {
     const parsed = userDeletedEventSchema.safeParse(rawEvent);
     if (!parsed.success) throw new Error('Invalid user deletion event');
     const event = parsed.data;
-    const applied = await this.repository.applyDeletion(
+    const outcome = await this.repository.applyDeletion(
       event.userId,
       event.eventId,
       new Date(event.deletedAt),
     );
-    this.logger.log(`handle: event=${event.eventId} outcome=${applied ? 'applied' : 'duplicate'}`);
+    if (!outcome.complete) throw new Error('Generation jobs not fully deleted');
+    this.logger.log(
+      `handle: event=${event.eventId} outcome=${outcome.firstTime ? 'applied' : 'repeat'}`,
+    );
   }
 }

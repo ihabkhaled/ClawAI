@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { guardedFetch } from '../../../common/utilities/guarded-fetch.utility';
+import { revokeGoogleTokens } from '../utilities/google-token-revoke.utility';
 
 import {
   CALENDAR_SYNC_LOOKAHEAD_DAYS,
@@ -176,6 +177,10 @@ export class GoogleCalendarAdapter implements WorkspaceAdapter {
         data.expires_in !== undefined ? new Date(Date.now() + data.expires_in * 1000) : undefined,
       scopes: [],
     };
+  }
+
+  async revokeToken(tokens: OAuthTokenSet): Promise<boolean> {
+    return revokeGoogleTokens(tokens);
   }
 
   async validateOAuthAppConfig(appCredentials: AdapterAppCredentials): Promise<HealthCheckResult> {

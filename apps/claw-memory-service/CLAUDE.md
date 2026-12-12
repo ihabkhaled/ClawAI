@@ -222,3 +222,21 @@ returns its snapshot.
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion wipes the user's memory data (2026-12-12)
+
+`modules/account-deletion` subscribes to `user.deleted` (the ONE subscriber for that pattern here; extend it, never add a
+second). Auth re-publishes the same `eventId` at +1h and +24h (`round` 1, 2), so the handler is idempotent and cheap when
+nothing is left. It hard-deletes, scoped by the event's user id only, in batches of 500 (packs 100), children first, with a
+2,000-turn cap that THROWS (the broker retries 3 times, then dead-letters):
+
+- `memory_records` (with their embedding vectors), `memory_suggestions`, `memory_usages`, `memory_audit_logs` (the audit
+  log is wiped too: it survives a memory row but not the account), `memory_preferences`;
+- `context_packs` where `userId` OR `ownerUserId` is the user, with their items, versions, usages and attachments, then
+  `context_pack_usages` the user caused on any pack and `context_pack_attachments` they attached;
+- `workspace_object_embeddings` (vector rows and the 2 KB snippet).
+
+Kept, and why: `context_pack_templates` is seeded by the service (system templates only; cloning creates a normal pack) and has no user
+column, so nothing in it is the user's. Portable exports/imports are streamed, never stored. No Redis keys are keyed by user (Redis here only answers the health probe); no files are held
+(pack items carry a `fileId` only; file-service deletes the file itself on the same event). A failure throws: never swallow
+it in the consumer. Specs: `modules/account-deletion/**/__tests__`.

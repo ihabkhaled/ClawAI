@@ -72,6 +72,13 @@ export interface WorkspaceAdapter {
    */
   validateOAuthAppConfig?(appCredentials: AdapterAppCredentials): Promise<HealthCheckResult>;
 
+  /**
+   * Optional: revoke the user's grant at the provider (RFC 7009 style) so the stored tokens stop
+   * working there. Best effort: returns true when the provider confirmed, false otherwise, and
+   * never throws. Used when a user account is deleted. Providers with no revocation endpoint omit it.
+   */
+  revokeToken?(tokens: OAuthTokenSet): Promise<boolean>;
+
   getCapabilities(): AdapterCapabilities;
 
   /**

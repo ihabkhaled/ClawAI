@@ -16,6 +16,7 @@ import { RolesGuard } from './guards/roles.guard';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 import { AuditsModule } from '../modules/audits/audits.module';
 import { FeedbackModule } from '../modules/feedback/feedback.module';
 import { HealthModule } from '../modules/health/health.module';
@@ -70,6 +71,7 @@ import { HealthModule } from '../modules/health/health.module';
       interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,
     }),
     AuditsModule,
+    AccountDeletionModule,
     FeedbackModule,
     HealthModule,
     ThrottlerModule.forRoot(

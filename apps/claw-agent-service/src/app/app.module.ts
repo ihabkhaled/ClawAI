@@ -23,6 +23,7 @@ import { ActivityMemoryModule } from '../modules/activity-memory/activity-memory
 import { FleetModule } from '../modules/fleet/fleet.module';
 import { MarketplaceModule } from '../modules/marketplace/marketplace.module';
 import { ChannelsModule } from '../modules/channels/channels.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
   imports: [
@@ -131,6 +132,7 @@ import { ChannelsModule } from '../modules/channels/channels.module';
     FleetModule,
     MarketplaceModule,
     ChannelsModule,
+    AccountDeletionModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

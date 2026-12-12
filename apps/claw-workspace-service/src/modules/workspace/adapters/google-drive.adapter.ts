@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { guardedFetch } from '../../../common/utilities/guarded-fetch.utility';
+import { revokeGoogleTokens } from '../utilities/google-token-revoke.utility';
 import {
   scanOutboundBytes,
   uploadRefusalMessage,
@@ -206,6 +207,10 @@ export class GoogleDriveAdapter implements WorkspaceAdapter {
       ? new Date(Date.now() + data['expires_in'] * 1000)
       : undefined;
     return { accessToken: data['access_token'], refreshToken, expiresAt, scopes: [] };
+  }
+
+  async revokeToken(tokens: OAuthTokenSet): Promise<boolean> {
+    return revokeGoogleTokens(tokens);
   }
 
   async validateOAuthAppConfig(appCredentials: AdapterAppCredentials): Promise<HealthCheckResult> {

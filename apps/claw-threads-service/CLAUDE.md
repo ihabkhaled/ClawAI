@@ -174,7 +174,7 @@ Start and retry bodies go through `ZodValidationPipe(schema, ThreadGenerationErr
 - **Mentions**: `parseMentionUsernames` (linear regex, code-aware, max 10) then `resolveByUsername`; unknown names and the author are dropped; stored in `thread_publication_comment_mentions`.
 - **Notices never fail a request.** `CommunityNotificationService` -> `ThreadNotificationService.dispatchBestEffort`. Matrix and keys are in `community-notification.utility.ts` (reply > comment > mention, one per person, never the actor; reaction keys carry no time). Params contract: `ThreadCommunityNotificationParams` in `@claw/shared-types`.
 - **A removed comment is a placeholder only while it has visible replies** (`removed: true`, `[removed]`, no author); never leak its text or author.
-- **Account deletion** must also delete `thread_publication_comment_reactions` and `..._mentions` rows of the user and null `replyToUserId` (`AccountDeletionRepository`; its spec checks each).
+- **Account deletion** (`AccountDeletionRepository`, spec checks each step) deletes the user's Threads (public too), reactions, comments, votes, mentions, suggestions and reader traces, anonymises filed reports, and recomputes the Board counts it moved. A comment others answered is tombstoned (`DELETED`, empty), never deleted: the `parentId`/`rootId` cascade would delete their replies. The event repeats at +1 h and +24 h and every run executes every step. A new table with a user id belongs there, with a test.
 - Specs run on the swc-free vitest config when Smart App Control blocks `@swc/core`: all new classes are built by hand with mocks, so no Nest DI metadata is needed.
 
 ## Healing pool and same-provider fallbacks (ADR-181, 2026-10-14)

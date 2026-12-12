@@ -254,3 +254,25 @@ See the service guide.
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion wipes the user's agent data (2026-12-12)
+
+`modules/account-deletion` subscribes to `user.deleted` (the ONE subscriber for that pattern; extend it, never add a second).
+Auth re-publishes the same `eventId` at +1h and +24h (`round` 1, 2): idempotent, cheap when nothing is left. Scoped by the
+event's user id only, batches of 500, children first, a 2,000-turn cap that THROWS so the broker retries 3 times.
+
+Order in `AccountDeletionService.handle`: (1) Redis first, so a retry can still find the rows that name a key: the channel
+inbox `agent:channel:inbox:<userId>`, the user's remote-trigger idempotency keys (`SCAN` with the id glob-escaped), then per
+command batch the output and cancel keys `agent:cmd:<commandId>:chunks|cancel` (24-hour keys holding command output), then
+per device batch a revocation mark; (2) database rows. Hard-deleted: terminal commands, devices with their refresh tokens,
+scheduled commands (routines) and routine secrets, sessions with repos, file-watch events and runner credentials, pairing and
+device-code requests the user approved, capability invocations, recipes with runs and steps, activity memory entries, agent
+suggestions, marketplace installs (each listing's install count goes down) and the user's own listings, the user's
+memberships, and organizations the user is the ONLY member of (with policy, members and the org's access policies).
+
+Decisions: an organization with other members is NEVER deleted (their data is not the user's); only the user's membership
+goes, so a shared organization whose sole OWNER left has no OWNER. Other users' installs of a deleted listing stay (their
+recipe is already a local copy). A `reviewedBy` stamp the user left on someone else's capability invocation is set to null
+and the row stays. The service has no websocket gateway and no in-memory per-user state (the capability SSE bus is a
+filtered in-process stream), so nothing else needs closing. Nothing here holds provider-side grants. Specs:
+`modules/account-deletion/**/__tests__`, `infrastructure/redis/__tests__/redis-scan-delete.spec.ts`.

@@ -41,7 +41,8 @@ always comes from the JWT; another user's install id answers `404 PLUGIN_INSTALL
   (`globallyEnabled`, `featured`, per-tool `disabledByAdmin`), `GET|PATCH /plugins/admin/settings` (known keys, range
   checked, all-or-nothing). A globally disabled plugin leaves the catalog and its installs read `UNAVAILABLE`.
 - `user.deleted` consumer (`modules/account-deletion`) deletes the user's credentials, consents, installs and
-  invocations, idempotently. `plugin_invocations` exists but nothing writes it until the invoke path.
+  invocations, idempotently (audit in batches first; an admin's name on platform rows becomes a random placeholder; the
+  event repeats at +1 h and +24 h). A new table with a user id belongs in `AccountDeletionRepository`, with a test. `plugin_invocations` exists but nothing writes it until the invoke path.
 
 ## What exists (Batch 3: user MCP servers, the egress guard and the invoke path)
 

@@ -185,3 +185,108 @@ describe('HighlightUserPurgeService', () => {
     expect(world.ids()).toEqual(['a1', 'b1']);
   });
 });
+
+describe('HighlightUserPurgeService keeps metering without the user', () => {
+  function meteredWorld() {
+    const world = build();
+    world.seed('a1', 'alice', 'COMPLETED');
+    world.seed('b1', 'bob', 'COMPLETED');
+    for (const userId of ['alice', 'bob']) {
+      world.prisma.highlightUsageCharge.add({ userId, jobId: `${userId}-job`, microUsd: 5n });
+      world.prisma.highlightJobRefund.add({ userId, jobId: `${userId}-job` });
+      world.prisma.highlightTokenHold.add({ userId, jobId: `${userId}-job` });
+      world.prisma.highlightProviderCost.add({ absorbedUserId: userId, costMicroUsd: 7n });
+      world.prisma.highlightPolicyVersion.add({ createdBy: userId, version: 1 });
+      world.prisma.highlightYoutubeAppConfig.add({ updatedBy: userId });
+    }
+    for (const row of world.prisma.highlightRightsAttestation.rows) {
+      row['ipHash'] = 'ip';
+      row['locale'] = 'en';
+      row['sourceHash'] = 'src';
+    }
+    return world;
+  }
+
+  it('deletes refunds and token holds, and anonymises the ledgers, for that user only', async () => {
+    const world = meteredWorld();
+    await world.users.purgeUser('alice');
+    const { prisma } = world;
+    expect(prisma.highlightJobRefund.rows.map((row) => row['userId'])).toEqual(['bob']);
+    expect(prisma.highlightTokenHold.rows.map((row) => row['userId'])).toEqual(['bob']);
+    const charges = prisma.highlightUsageCharge.rows;
+    expect(charges).toHaveLength(2);
+    expect(charges.find((row) => row['jobId'] === 'alice-job')?.['userId']).toMatch(/^deleted:/u);
+    expect(charges.find((row) => row['jobId'] === 'bob-job')?.['userId']).toBe('bob');
+    expect(charges.find((row) => row['jobId'] === 'alice-job')?.['microUsd']).toBe(5n);
+    const owners = [
+      ...prisma.highlightUsageCharge.rows,
+      ...prisma.highlightRightsAttestation.rows,
+      ...prisma.highlightTombstone.rows,
+    ].map((row) => row['userId']);
+    expect(owners).not.toContain('alice');
+    expect(owners).toContain('bob');
+    const attestation = prisma.highlightRightsAttestation.rows.find((row) =>
+      String(row['userId']).startsWith('deleted:'),
+    );
+    expect(attestation).toMatchObject({ ipHash: null, locale: null });
+    expect(attestation?.['sourceHash']).toMatch(/^deleted:/u);
+    expect(prisma.highlightProviderCost.rows.map((row) => row['absorbedUserId'])).not.toContain(
+      'alice',
+    );
+    expect(prisma.highlightPolicyVersion.rows.map((row) => row['createdBy'])).toEqual([
+      null,
+      'bob',
+    ]);
+    expect(prisma.highlightYoutubeAppConfig.rows.map((row) => row['updatedBy'])).toEqual([
+      null,
+      'bob',
+    ]);
+  });
+
+  it('uses one placeholder per deletion and a different one for the next', async () => {
+    const world = meteredWorld();
+    await world.users.purgeUser('alice');
+    const first = world.prisma.highlightUsageCharge.rows.find(
+      (row) => row['jobId'] === 'alice-job',
+    )?.['userId'];
+    world.seed('c1', 'carol', 'COMPLETED');
+    world.prisma.highlightUsageCharge.add({ userId: 'carol', jobId: 'carol-job' });
+    await world.users.purgeUser('carol');
+    const second = world.prisma.highlightUsageCharge.rows.find(
+      (row) => row['jobId'] === 'carol-job',
+    )?.['userId'];
+    expect(first).not.toBe(second);
+  });
+
+  it('is a no-op the second time (a redelivered event)', async () => {
+    const world = meteredWorld();
+    await world.users.purgeUser('alice');
+    const before = JSON.stringify(world.prisma.highlightUsageCharge.rows, (_k, v) =>
+      typeof v === 'bigint' ? String(v) : v,
+    );
+    await expect(world.users.purgeUser('alice')).resolves.toBeUndefined();
+    const after = JSON.stringify(world.prisma.highlightUsageCharge.rows, (_k, v) =>
+      typeof v === 'bigint' ? String(v) : v,
+    );
+    expect(after).toBe(before);
+  });
+
+  it('anonymises even when a step failed, and still fails the event', async () => {
+    const world = meteredWorld();
+    world.publications.purgeUser.mockRejectedValue(new Error('google'));
+    await expect(world.users.purgeUser('alice')).rejects.toThrow('HIGHLIGHT_USER_PURGE_INCOMPLETE');
+    expect(
+      world.prisma.highlightUsageCharge.rows.find((row) => row['jobId'] === 'alice-job')?.[
+        'userId'
+      ],
+    ).toMatch(/^deleted:/u);
+  });
+
+  it('lets a database failure of the anonymisation reach the broker', async () => {
+    const world = meteredWorld();
+    world.prisma.highlightUsageCharge.updateMany = async () => {
+      throw new Error('db down');
+    };
+    await expect(world.users.purgeUser('alice')).rejects.toThrow('db down');
+  });
+});

@@ -14,6 +14,10 @@ export class FakeHighlightPrisma {
   readonly highlightYoutubeUserQuotaDay = new FakeTable('userday');
   readonly highlightYoutubeQuotaDay = new FakeTable('day');
   readonly highlightProviderCost = new FakeTable('cost');
+  readonly highlightUsageCharge = new FakeTable('charge');
+  readonly highlightJobRefund = new FakeTable('refund');
+  readonly highlightTokenHold = new FakeTable('hold');
+  readonly highlightYoutubeAppConfig = new FakeTable('appconfig');
   readonly highlightJob = new FakeTable('job', () => ({
     // The column's own default (schema.prisma).
     sourceKind: 'LINK',

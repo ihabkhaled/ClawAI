@@ -14,6 +14,7 @@ import { RolesGuard } from './guards/roles.guard';
 import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 import { ClientLogsModule } from '../modules/client-logs/client-logs.module';
 import { HealthModule } from '../modules/health/health.module';
 
@@ -63,6 +64,7 @@ import { HealthModule } from '../modules/health/health.module';
     MongooseDatabaseModule,
     RedisModule,
     ClientLogsModule,
+    AccountDeletionModule,
     HealthModule,
     ThrottlerModule.forRoot(
       buildThrottlerOptions({

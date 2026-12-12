@@ -96,3 +96,17 @@ failed write is **rethrown** (retry, then dead letter).
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion (2026-12-12)
+
+`modules/account-deletion` subscribes to `user.deleted` (re-published at +1 h and +24 h, same `eventId`). Feedback tickets
+of the user (`feedback_tickets.userId`) are **deleted**. Audit and usage rows are **kept** (security trail, cost totals)
+with the person removed: one placeholder `deleted-user-<sha256(eventId)[0..32]>` per deleted user (stable across rounds,
+not derivable from the account id) replaces the id. `audit_logs`: where the user is the actor, `userId` is replaced,
+`ipAddress` removed and the identifying detail keys listed in `constants/account-deletion.constants.ts` (email, ip,
+user agent, names, filenames, free text, thread/message ids ...) removed; where the user is only the target (`entityId`,
+`details.targetUserId`, approver/reviewer ids) just the id is replaced. Action, severity and time are never touched.
+`usage_ledger`: `userId` replaced, `metadata.messageId` / `threadId` removed, amounts and context kept. Other users'
+feedback tickets that carry the user as staff (`history[].actorId`, `lastActorId`) get the placeholder and an empty email.
+Not covered: public (signed-out) feedback tickets, which are matched only by e-mail (the event carries none), and
+attachments (file-service owns the bytes). Batches of 500; a failure throws; a second run is a no-op.

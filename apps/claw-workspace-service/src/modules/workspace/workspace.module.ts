@@ -134,6 +134,8 @@ import { WorkspaceEntitlementService } from './services/workspace-entitlement.se
     ProviderAppConfigService,
     SyncHealthService,
     WorkspaceSyncSchedulerManager,
+    WorkspaceAdapterFactory,
+    OAuthTokenManager,
   ],
 })
 export class WorkspaceModule {}

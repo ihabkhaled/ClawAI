@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import {
@@ -8,6 +10,7 @@ import type { PublicationPort } from '../../contracts/ports/highlight-publicatio
 import type { HighlightUploadPort } from '../../contracts/ports/highlight-upload.port';
 import type { HighlightUserPurgePort } from '../../contracts/ports/highlight-user-purge.port';
 import {
+  HIGHLIGHT_DELETED_ACCOUNT_PREFIX,
   HIGHLIGHT_PURGE_BATCH,
   HIGHLIGHT_PURGE_MAX_ROUNDS,
 } from '../constants/highlight-retention.constants';
@@ -17,7 +20,8 @@ import { HighlightJobPurgeService } from './highlight-job-purge.service';
 /**
  * `user.deleted`, called by Live's DeletionService (the one subscriber). Every job in any status is
  * erased at once (the tombstone fences a worker still running it), then the Google grants are
- * revoked and the account's YouTube rows removed. Idempotent; it throws when something is left, so
+ * revoked and the account's YouTube rows removed, then what the jobs leave (refunds and token
+ * holds deleted; rights, charge, tombstone and absorbed-cost rows kept without the user). Idempotent; it throws when something is left, so
  * the broker delivers the event again. The log never carries the account id.
  */
 @Injectable()
@@ -39,6 +43,11 @@ export class HighlightUserPurgeService implements HighlightUserPurgePort {
     const jobsGone = await this.purgeJobs(userId);
     const grantsGone = await this.purgeYoutube(userId);
     const uploadsGone = await this.purgeUploads(userId);
+    // Always, also when a step above failed: the next delivery finishes what is left.
+    await this.repository.anonymiseUserRecords(
+      userId,
+      `${HIGHLIGHT_DELETED_ACCOUNT_PREFIX}${randomUUID()}`,
+    );
     if (!jobsGone || !grantsGone || !uploadsGone) {
       throw new Error('HIGHLIGHT_USER_PURGE_INCOMPLETE');
     }

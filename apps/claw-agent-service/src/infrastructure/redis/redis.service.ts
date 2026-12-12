@@ -2,6 +2,7 @@ import { Inject, Injectable, OnModuleDestroy } from '@nestjs/common';
 import Redis from 'ioredis';
 import { REDIS_CLIENT } from './constants/redis.constants';
 import { REDIS_FIXED_WINDOW_SCRIPT } from './constants/redis-window.constants';
+import type { RedisScanPage } from './types/redis-scan.types';
 import type { FixedWindowHit } from './types/redis-window.types';
 
 @Injectable()
@@ -25,6 +26,17 @@ export class RedisService implements OnModuleDestroy {
 
   async del(key: string): Promise<void> {
     await this.client.del(key);
+  }
+
+  /** Removes many keys in one round trip; returns how many existed. */
+  async delMany(keys: string[]): Promise<number> {
+    return keys.length === 0 ? 0 : this.client.del(...keys);
+  }
+
+  /** One SCAN turn over `pattern`. A returned cursor of `'0'` means the scan is complete. */
+  async scan(cursor: string, pattern: string, count: number): Promise<RedisScanPage> {
+    const [next, keys] = await this.client.scan(cursor, 'MATCH', pattern, 'COUNT', count);
+    return { cursor: next, keys };
   }
 
   async exists(key: string): Promise<boolean> {

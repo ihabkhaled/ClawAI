@@ -34,6 +34,7 @@ import { EmailSignaturesModule } from '../modules/email-signatures/email-signatu
 import { EmailTemplatesModule } from '../modules/email-templates/email-templates.module';
 import { ConnectorAccessModule } from '../modules/connector-access/connector-access.module';
 import { ChainsModule } from '../modules/chains/chains.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
   imports: [
@@ -116,6 +117,7 @@ import { ChainsModule } from '../modules/chains/chains.module';
     EmailTemplatesModule,
     ConnectorAccessModule,
     ChainsModule,
+    AccountDeletionModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },
