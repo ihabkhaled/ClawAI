@@ -1,5 +1,6 @@
 import type { UserNotificationKind } from '@claw/shared-types';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { BusinessException } from '../../../common/errors';
 import { AuthEmailAdapter } from '../../auth/adapters/auth-email.adapter';
@@ -7,7 +8,6 @@ import { WebPushAdapter } from '../adapters/web-push.adapter';
 import {
   NOTIFICATION_EMAIL_KIND,
   NOTIFICATION_EMAIL_TITLE_FALLBACK,
-  PUSH_MAX_SUBSCRIPTIONS_PER_USER,
 } from '../constants/notifications.constants';
 import {
   type NotificationListQueryDto,
@@ -15,6 +15,7 @@ import {
   type PushSubscriptionDto,
   userNotificationRequestedSchema,
 } from '../dto/notifications.dto';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { UserNotificationsRepository } from '../repositories/user-notifications.repository';
 import type {
   NotificationPage,
@@ -43,6 +44,7 @@ export class NotificationsService {
     private readonly notifications: UserNotificationsRepository,
     private readonly email: AuthEmailAdapter,
     private readonly push: WebPushAdapter,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /** Handles one `user.notification_requested` event. A malformed or unknown-recipient event is dropped. */
@@ -98,7 +100,7 @@ export class NotificationsService {
     };
     const known = await this.notifications.hasSubscription(userId, input.endpoint);
     const count = known ? 0 : await this.notifications.countSubscriptions(userId);
-    if (count >= PUSH_MAX_SUBSCRIPTIONS_PER_USER) {
+    if (count >= this.settings.get(authSettingsRegistry.settings.pushMaxSubscriptionsPerUser)) {
       throw new BusinessException(
         'Too many browsers are subscribed',
         'PUSH_TOO_MANY_BROWSERS',

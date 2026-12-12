@@ -53,15 +53,15 @@ issued a sibling in family …`. That was a race the grace absorbed.
 
 ## 3. Where each defence lives
 
-| Failure                                     | Defence                                                         | File                                                 |
-| ------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------- |
-| two tabs or windows refresh together        | 30 s reuse grace issues a sibling                               | `token-session.manager.ts`, `REFRESH_REUSE_GRACE_MS` |
-| two tabs in one browser                     | Web Locks `claw-auth-refresh`; sign-in and sign-out take it too | `apps/claw-frontend/src/lib/session-refresh.ts`      |
-| background tab writes an old session back   | `setUser` reads the session from storage; `storage` events      | `stores/auth.store.ts`                               |
-| offline or 5xx during refresh               | only 400/401/403 end a session                                  | `SESSION_ENDING_REFRESH_STATUSES`                    |
-| a login in another tab while this one fails | retry once with the new cookie (`signedInAt` changed)           | `session-refresh.ts`                                 |
-| page load with no access token yet          | bounded restore, retried on `online` and `focus`                | `lib/session-restore.ts`                             |
-| "Remember me" off after browser restart     | a cookie with no expiry, plus the marker cookie                 | `web-refresh-cookie.utility.ts`, `auth.store.ts`     |
+| Failure                                     | Defence                                                         | File                                                   |
+| ------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------ |
+| two tabs or windows refresh together        | 30 s reuse grace issues a sibling                               | `token-session.manager.ts`, `auth.refreshReuseGraceMs` |
+| two tabs in one browser                     | Web Locks `claw-auth-refresh`; sign-in and sign-out take it too | `apps/claw-frontend/src/lib/session-refresh.ts`        |
+| background tab writes an old session back   | `setUser` reads the session from storage; `storage` events      | `stores/auth.store.ts`                                 |
+| offline or 5xx during refresh               | only 400/401/403 end a session                                  | `SESSION_ENDING_REFRESH_STATUSES`                      |
+| a login in another tab while this one fails | retry once with the new cookie (`signedInAt` changed)           | `session-refresh.ts`                                   |
+| page load with no access token yet          | bounded restore, retried on `online` and `focus`                | `lib/session-restore.ts`                               |
+| "Remember me" off after browser restart     | a cookie with no expiry, plus the marker cookie                 | `web-refresh-cookie.utility.ts`, `auth.store.ts`       |
 
 ## 4. Do not
 

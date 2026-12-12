@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { WebPushAdapter } from './adapters/web-push.adapter';
 import { NotificationsController } from './controllers/notifications.controller';
 import { UserNotificationRequestedConsumer } from './consumers/user-notification-requested.consumer';
@@ -12,7 +13,7 @@ import { NotificationsService } from './services/notifications.service';
  * exports: sending mail stays in one place, in the person's own language.
  */
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, TunableSettingsModule],
   controllers: [NotificationsController],
   providers: [
     NotificationsService,

@@ -2,6 +2,12 @@ import { UserNotificationKind } from '@claw/shared-types';
 
 import { AuthEmailKind } from '../../../auth/enums/auth-email-kind.enum';
 import { UserLanguagePreference } from '../../../../generated/prisma';
+import { type CachedSettingsReader } from '@claw/shared-settings';
+import {
+  createDefaultSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { NotificationsService } from '../notifications.service';
 
 const recipient = {
@@ -25,6 +31,7 @@ function build(overrides?: {
   recipient?: typeof recipient | null;
   preferences?: { inAppEnabled: boolean; emailEnabled: boolean; pushEnabled: boolean };
   created?: boolean;
+  settings?: CachedSettingsReader;
 }) {
   const repository = {
     findRecipient: vi
@@ -54,7 +61,12 @@ function build(overrides?: {
     getConfig: vi.fn().mockReturnValue({ enabled: true, publicKey: 'pub' }),
     send: vi.fn().mockResolvedValue('SENT'),
   };
-  const service = new NotificationsService(repository as never, email as never, push as never);
+  const service = new NotificationsService(
+    repository as never,
+    email as never,
+    push as never,
+    overrides?.settings ?? createDefaultSettingsReader(),
+  );
   return { service, repository, email, push };
 }
 
@@ -290,6 +302,46 @@ describe('NotificationsService push', () => {
     await expect(service.subscribePush('user-1', body)).rejects.toThrow('Too many');
     repository.hasSubscription.mockResolvedValue(true);
     await expect(service.subscribePush('user-1', body)).resolves.toBeUndefined();
+  });
+
+  // Rule 76: the cap is the registry setting auth.pushMaxSubscriptionsPerUser (default 10).
+  describe('browser cap from the settings registry', () => {
+    async function readerWith(
+      load: () => Promise<ReturnType<typeof storedRow>[]>,
+    ): Promise<CachedSettingsReader> {
+      const reader = createSettingsReader(load);
+      await reader.refresh();
+      return reader;
+    }
+
+    it('a stored cap of 3 refuses the fourth browser', async () => {
+      const settings = await readerWith(async () => [
+        storedRow('auth.pushMaxSubscriptionsPerUser', '3'),
+      ]);
+      const { service, repository } = build({ settings });
+      repository.countSubscriptions.mockResolvedValue(3);
+      await expect(service.subscribePush('user-1', body)).rejects.toThrow('Too many');
+    });
+
+    it('a stored cap of 25 accepts the eleventh browser the default would refuse', async () => {
+      const settings = await readerWith(async () => [
+        storedRow('auth.pushMaxSubscriptionsPerUser', '25'),
+      ]);
+      const { service, repository } = build({ settings });
+      repository.countSubscriptions.mockResolvedValue(10);
+      await expect(service.subscribePush('user-1', body)).resolves.toBeUndefined();
+    });
+
+    it('falls back to the default of 10 when the registry read fails', async () => {
+      const settings = await readerWith(async () => {
+        throw new Error('registry down');
+      });
+      const { service, repository } = build({ settings });
+      repository.countSubscriptions.mockResolvedValue(10);
+      await expect(service.subscribePush('user-1', body)).rejects.toThrow('Too many');
+      repository.countSubscriptions.mockResolvedValue(9);
+      await expect(service.subscribePush('user-1', body)).resolves.toBeUndefined();
+    });
   });
 
   it('switches the channel off only when the last browser is removed', async () => {

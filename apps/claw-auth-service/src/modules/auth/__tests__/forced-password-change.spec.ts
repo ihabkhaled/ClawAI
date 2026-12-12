@@ -22,6 +22,7 @@ import { type AuthRepository } from '../repositories/auth.repository';
 import { type AccountBanGateService } from '../services/account-ban-gate.service';
 import { SessionRevocationCacheService } from '../services/session-revocation-cache.service';
 import { type UserPresenceService } from '../services/user-presence.service';
+import { createDefaultSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('@common/utilities', () => ({
   signAccessToken: vi.fn().mockReturnValue('access-token'),
@@ -59,6 +60,7 @@ describe('forced password change: the access token (ADR-265)', () => {
       { assertNotBanned: vi.fn() } as unknown as AccountBanGateService,
       { touch: vi.fn() } as unknown as UserPresenceService,
       { record: vi.fn() } as unknown as AbuseSignalService,
+      createDefaultSettingsReader(),
     );
     await manager.issue(account(mustChangePassword), { kind: SessionClientKind.WEB });
     return vi.mocked(signAccessToken).mock.calls[0]?.[0] as unknown as Record<string, unknown>;

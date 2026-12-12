@@ -71,8 +71,8 @@ export const DEPLOYMENT_TOKEN_LAST_FOUR_LENGTH = 4;
 export const DEPLOYMENT_TOKEN_MIN_LENGTH = 20;
 export const DEPLOYMENT_TOKEN_MAX_LENGTH = 512;
 
-/** Reading run progress is on the page's poll path, so it fails fast. */
-export const GITHUB_READ_TIMEOUT_MS = 8_000;
+// GITHUB_READ_TIMEOUT_MS is the registry setting `auth.githubReadTimeoutMs` (rule 76): a progress read is on the
+// page's poll path, so it fails fast.
 
 /**
  * Bounds on what a progress read will accept from GitHub. The deployment

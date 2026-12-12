@@ -146,5 +146,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (details.retryAfterSeconds !== undefined) {
       body.retryAfterSeconds = details.retryAfterSeconds;
     }
+    if (details.min !== undefined) {
+      body.min = details.min;
+    }
+    if (details.max !== undefined) {
+      body.max = details.max;
+    }
+    if (details.currentVersion !== undefined) {
+      body.currentVersion = details.currentVersion;
+    }
   }
 }

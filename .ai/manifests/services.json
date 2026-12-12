@@ -72,11 +72,12 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-auth-service",
-      "endpointCount": 179,
+      "endpointCount": 183,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -116,6 +117,8 @@
         "ThreadJobBudget",
         "ThreadJobBudgetCall",
         "TokenUsageLedger",
+        "TunableSetting",
+        "TunableSettingHistory",
         "UnbilledThinkingRecord",
         "User",
         "UserClientPresence",
@@ -127,7 +130,7 @@
         "UserPlanAssignment",
         "WeightedUsageRecord"
       ],
-      "testFiles": 310,
+      "testFiles": 317,
       "testRunner": "vitest"
     },
     {

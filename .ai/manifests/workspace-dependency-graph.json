@@ -94,6 +94,10 @@
     },
     {
       "from": "claw-auth-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-auth-service",
       "to": "@claw/shared-types"
     },
     {

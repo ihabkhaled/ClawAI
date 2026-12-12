@@ -8,6 +8,7 @@ import { type AccountBanGateService } from '../../services/account-ban-gate.serv
 import { type SessionRevocationCacheService } from '../../services/session-revocation-cache.service';
 import { type UserPresenceService } from '../../services/user-presence.service';
 import { TokenSessionManager } from '../token-session.manager';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('@claw/shared-utilities', () => ({
   hashBearerToken: vi.fn((token: string) => `digest:${token}`),
@@ -42,6 +43,7 @@ describe('TokenSessionManager, browser session', () => {
       {} as AccountBanGateService,
       {} as UserPresenceService,
       {} as AbuseSignalService,
+      createDefaultSettingsReader(),
     );
   });
 

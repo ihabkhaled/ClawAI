@@ -1,6 +1,6 @@
 # ADR-295: Business and operational numbers are per-service registry settings, not constants
 
-- Status: Accepted (2026-12-12, owner decision). Package and ratchet added in this change; the CI step for the ratchet is **not switched on** (owner approval pending); existing constants convert one by one.
+- Status: Accepted (2026-12-12, owner decision). Package and ratchet added in this change; the CI step for the ratchet is on in the `policy` job (owner approved 2026-12-12); existing constants convert one by one.
 - Related: [rules/76](../../rules/76-business-and-operational-numbers-are-registry-settings.md), [rules/15](../../rules/15-configuration-and-environment.md), [rules/71](../../rules/71-admins-choose-models-from-the-shared-picker.md), [rules/28](../../rules/28-billing-integrity-and-api-contracts.md), [skill](../../skills/convert-a-constant-to-a-setting.md), [ADR-294](adr-294-work-lands-in-small-slices-with-a-ledger.md)
 
 ## Context
@@ -69,8 +69,8 @@ already drifted.
   `appliesAt`.
 - **Bounds drift is removed, not moved.** The server ships the bounds to the page; there is no second copy in the frontend. A wrong bound
   in the definition is one bug in one place.
-- **The CI step for the ratchet is not on.** Until the owner approves a workflow change, `npm run tunables:check` runs where a developer
-  or a hook runs it, so a new constant can reach a pull request; review catches it.
+- **The CI ratchet is advisory.** The `policy` job it runs in is `continue-on-error`, so a failing ratchet shows red there without blocking
+  `CI success`; the pre-commit hook is the blocking check, and review catches what slips past.
 - **An admin can set a bad value inside the bounds.** The bounds are a safety net, not a policy; a `danger` key gets a stricter permission and a
   reason on every write.
 
@@ -84,5 +84,5 @@ default and is reported.
 ## Status
 
 Accepted. `@claw/shared-settings` (`packages/shared-settings`) and `tools/tunables/` with `npm run tunables:check` are added in this change.
-Not on: the CI step that runs the ratchet (owner approval pending). Not done: converting the existing constants; the first two are the duplicated
+The CI step that runs the ratchet is on (advisory). **First service wired (2026-12-12):** auth-service hosts the registry for its own keys (`modules/tunable-settings`, tables `tunable_settings` and `tunable_setting_history`, `/api/v1/admin/tunable-settings`, permission `ADMIN_SETTINGS_MANAGE`) and converted four low-risk constants as the pilot (`auth.refreshReuseGraceMs`, `auth.sessionOnlyRefreshTtlSeconds`, `auth.pushMaxSubscriptionsPerUser`, `auth.githubReadTimeoutMs`); see the auth service guide. Not done: converting the remaining existing constants; the first two are the duplicated
 $0.15 free-turn ceiling in auth-service and chat-service, converted together.

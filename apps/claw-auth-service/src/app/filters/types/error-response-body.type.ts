@@ -27,5 +27,9 @@ export interface ErrorResponseBody {
   used?: number;
   limit?: number;
   window?: string | null;
+  // Registry setting refusals (rule 76): the server-owned bounds and the current version on a conflict.
+  min?: number | string | null;
+  max?: number | string | null;
+  currentVersion?: number;
   timestamp: string;
 }

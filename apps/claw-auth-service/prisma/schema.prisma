@@ -156,6 +156,8 @@ model User {
   abuseSignals            AbuseSignal[]
   abuseSuspensions        AbuseSuspension[]
   clientPresences         UserClientPresence[]
+  tunableSettingsUpdated  TunableSetting[]        @relation("TunableSettingUpdatedBy")
+  tunableSettingChanges   TunableSettingHistory[] @relation("TunableSettingHistoryActor")
 
   @@index([email])
   @@index([status])
@@ -736,6 +738,45 @@ model DeploymentCredential {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("deployment_credentials")
+}
+
+// Admin-tunable numbers owned by auth-service (rule 76, ADR-295, `@claw/shared-settings`). A row exists only
+// once an admin changed a key or the boot seeder inserted its default; no row means "the registry default".
+// `value` is the canonical text of the value (a decimal string for numbers, "true"/"false" for flags), never
+// clamped. `version` starts at 1 and is the compare-and-set token of every write. `defaultHash` is the hash of the
+// default the row was seeded with, so a later change of the default shows up as drift. Reset deletes the row.
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  updatedBy User? @relation("TunableSettingUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@map("tunable_settings")
+}
+
+// Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated
+// or deleted by code. The actor link is nulled by the database when that account is deleted (ADR-293).
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor User? @relation("TunableSettingHistoryActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
 }
 
 model SystemSetting {

@@ -1034,6 +1034,26 @@
         },
         {
           "method": "GET",
+          "route": "/admin/tunable-settings",
+          "source": "apps/claw-auth-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/admin/tunable-settings/:key",
+          "source": "apps/claw-auth-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/admin/tunable-settings/:key",
+          "source": "apps/claw-auth-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/admin/tunable-settings/:key/history",
+          "source": "apps/claw-auth-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/admin/usage-analytics",
           "source": "apps/claw-auth-service/src/modules/admin-statistics/controllers/admin-usage-analytics.controller.ts"
         },
@@ -10605,7 +10625,7 @@
           "file": "rules/15-configuration-and-environment.md"
         },
         {
-          "bytes": 10234,
+          "bytes": 10271,
           "file": "rules/16-authentication-and-authorization.md"
         },
         {
@@ -11123,7 +11143,7 @@
           "file": "skills/debug-a-failed-thread-generation.md"
         },
         {
-          "bytes": 4359,
+          "bytes": 4377,
           "file": "skills/debug-a-sign-out.md"
         },
         {
@@ -12008,6 +12028,11 @@
       {
         "confidence": "verified",
         "source": "packages/shared-types/src/enums/permission.enum.ts",
+        "value": "ADMIN_SETTINGS_MANAGE"
+      },
+      {
+        "confidence": "verified",
+        "source": "packages/shared-types/src/enums/permission.enum.ts",
         "value": "ADMIN_SYSTEM_VIEW"
       },
       {
@@ -12829,6 +12854,16 @@
             "confidence": "verified",
             "source": "apps/claw-auth-service/prisma/schema.prisma",
             "value": "TokenUsageLedger"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "TunableSetting"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "TunableSettingHistory"
           },
           {
             "confidence": "verified",
@@ -14306,7 +14341,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 310
+        "testFiles": 317
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -14465,6 +14500,7 @@
           "@claw/shared-auth",
           "@claw/shared-constants",
           "@claw/shared-rabbitmq",
+          "@claw/shared-settings",
           "@claw/shared-types",
           "@claw/shared-utilities"
         ],
@@ -15308,19 +15344,19 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 69,
-    "endpointCount": 1117,
+    "endpointCount": 1121,
     "envVarCount": 433,
     "eventCount": 198,
     "frontendRouteCount": 218,
     "localeCount": 13,
     "nginxRouteCount": 86,
-    "permissionCount": 99,
+    "permissionCount": 100,
     "portCount": 20,
     "portCoverageGapCount": 2,
     "serviceCount": 22,
     "sharedPackageCount": 7,
     "staleClaimCount": 0,
-    "totalTestFiles": 4370,
+    "totalTestFiles": 4377,
     "workspaceCount": 31
   }
 }

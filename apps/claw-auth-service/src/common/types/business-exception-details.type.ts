@@ -21,4 +21,9 @@ export interface BusinessExceptionDetails {
   field?: string;
   /** Seconds to wait; the filter also sends it as the `Retry-After` header. */
   retryAfterSeconds?: number;
+  /** Registry setting refusals (rule 76): the bounds the value broke, as the wire carries them. */
+  min?: number | string | null;
+  max?: number | string | null;
+  /** SETTING_VERSION_CONFLICT: the version the row has now. */
+  currentVersion?: number;
 }

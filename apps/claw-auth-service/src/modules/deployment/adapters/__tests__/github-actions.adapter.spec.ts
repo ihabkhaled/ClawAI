@@ -5,6 +5,11 @@ import { resetInternalHostAllowlist } from '@claw/shared-utilities';
 import { AppConfig, type AppConfigType } from '../../../../app/config/app.config';
 import { encrypt } from '../../../../common/utilities';
 import { type DeploymentCredentialRepository } from '../../repositories/deployment-credential.repository';
+import {
+  createDefaultSettingsReader,
+  createSettingsReader,
+  storedRow as settingRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { GithubActionsAdapter } from '../github-actions.adapter';
 
 const KEY = 'a'.repeat(64);
@@ -55,7 +60,8 @@ describe('GithubActionsAdapter', () => {
   const fetchMock = vi.fn();
   const find = vi.fn();
   const repository = { find } as unknown as DeploymentCredentialRepository;
-  const adapter = (): GithubActionsAdapter => new GithubActionsAdapter(repository);
+  const adapter = (): GithubActionsAdapter =>
+    new GithubActionsAdapter(repository, createDefaultSettingsReader());
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -520,6 +526,45 @@ describe('GithubActionsAdapter', () => {
     await expect(adapter().latestRun()).resolves.toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  // Rule 76: the read timeout is the registry setting auth.githubReadTimeoutMs (default 8 s).
+  describe('progress read timeout from the settings registry', () => {
+    async function timeoutUsedWith(
+      load: (() => Promise<ReturnType<typeof settingRow>[]>) | undefined,
+    ): Promise<number | undefined> {
+      mockConfig();
+      fetchMock.mockResolvedValue({ ok: false, status: 500 });
+      const reader = createSettingsReader(load);
+      await reader.refresh();
+      const timeout = vi.spyOn(AbortSignal, 'timeout');
+      await new GithubActionsAdapter(repository, reader).latestRun();
+      return timeout.mock.calls[0]?.[0];
+    }
+
+    it('uses the default of 8000 ms when nothing is stored', async () => {
+      await expect(timeoutUsedWith(undefined)).resolves.toBe(8_000);
+    });
+
+    it('uses a stored value', async () => {
+      await expect(
+        timeoutUsedWith(async () => [settingRow('auth.githubReadTimeoutMs', '3000')]),
+      ).resolves.toBe(3_000);
+    });
+
+    it('falls back to the default when the registry read fails', async () => {
+      await expect(
+        timeoutUsedWith(async () => {
+          throw new Error('registry down');
+        }),
+      ).resolves.toBe(8_000);
+    });
+
+    it('ignores a stored value outside its bounds instead of clamping it', async () => {
+      await expect(
+        timeoutUsedWith(async () => [settingRow('auth.githubReadTimeoutMs', '900000')]),
+      ).resolves.toBe(8_000);
+    });
+  });
 });
 
 // TD-040. Every GitHub call carries the deploy token, so its URL is checked
@@ -532,7 +577,8 @@ describe('GithubActionsAdapter outbound URL guard', () => {
   const repository = {
     find: vi.fn().mockResolvedValue(null),
   } as unknown as DeploymentCredentialRepository;
-  const adapter = (): GithubActionsAdapter => new GithubActionsAdapter(repository);
+  const adapter = (): GithubActionsAdapter =>
+    new GithubActionsAdapter(repository, createDefaultSettingsReader());
 
   beforeEach(() => {
     vi.clearAllMocks();

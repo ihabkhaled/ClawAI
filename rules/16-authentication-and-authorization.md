@@ -45,7 +45,7 @@ and the frontend feature-gate hook.
    `ServiceTokenGuard`; do not leave internal endpoints open.
 8. **A session outlives many tabs, windows and flaky networks**
    ([ADR-106](../docs/13-adr/adr-106-multi-tab-sessions-and-remember-me.md)).
-   - **Server:** a refresh token reused within `REFRESH_REUSE_GRACE_MS`
+   - **Server:** a refresh token reused within `auth.refreshReuseGraceMs` (a registry setting, default 30 s)
      (30 s) gets a sibling. Reuse after that, or of a revoked or expired
      token, revokes the family. Never widen the window without a threat
      review, and never drop reuse detection.

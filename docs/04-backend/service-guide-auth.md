@@ -564,12 +564,12 @@ Table `ops_access_tokens` (migration `20260919120000_add_ops_access_tokens`).
 
 ## Sessions across tabs and "Remember me" (ADR-106, 2026-09-19)
 
-| Field / constant                   | Meaning                                                                                             |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `Session.persistent`               | "Remember me". Default `true`; set from `rememberMe` on `POST /auth/login`, kept on rotation        |
-| `JWT_REFRESH_EXPIRY`               | refresh lifetime of a remembered session (7 d, sliding)                                             |
-| `SESSION_ONLY_REFRESH_TTL_SECONDS` | refresh lifetime with remember me off (12 h, sliding); the web client also ends it on browser close |
-| `REFRESH_REUSE_GRACE_MS`           | 30 s: a just-used token presented again gets a sibling instead of revoking the family               |
+| Field / constant                                       | Meaning                                                                                                                  |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `Session.persistent`                                   | "Remember me". Default `true`; set from `rememberMe` on `POST /auth/login`, kept on rotation                             |
+| `JWT_REFRESH_EXPIRY`                                   | refresh lifetime of a remembered session (7 d, sliding)                                                                  |
+| `auth.sessionOnlyRefreshTtlSeconds` (registry setting) | refresh lifetime with remember me off (default 12 h, sliding; 1 h to 30 d); the web client also ends it on browser close |
+| `auth.refreshReuseGraceMs` (registry setting)          | default 30 s (0 to 5 min): a just-used token presented again gets a sibling instead of revoking the family               |
 
 `rememberMe` is optional and strictly boolean. VS Code and the device flow do
 not send it and keep the long session.
@@ -1246,3 +1246,56 @@ column (default 0; rows already published stay published).
 
 **Operating.** To see where a deletion is: `select event_id, status, round, available_at, user_id is not null from user_deletion_outbox_events order by created_at desc`.
 To replay a round now (dev or a stuck production row): `update user_deletion_outbox_events set available_at = now() where event_id = '<id>' and status = 'PENDING'`.
+
+## Admin-tunable settings (rule 76, ADR-295)
+
+auth-service is the first service wired to `@claw/shared-settings`. `modules/tunable-settings/` hosts the registry for the `auth.*` keys:
+the definitions (`settings/auth.settings.ts`), a Prisma-backed `SettingsStore` (`TunableSettingsRepository`), the boot seeder, one process-wide
+`CachedSettingsReader` that other auth modules inject, and the admin API.
+
+**Tables** (migration `20261212120000_tunable_settings`, idempotent, no seeded rows): `tunable_settings` (`key` unique, `value` as canonical text,
+`version`, `default_hash`, `updated_at`, `updated_by_user_id`) and the append-only `tunable_setting_history` (key, action `update` or
+`reset`, old and new value, version, reason, actor, time). The two user links are `ON DELETE SET NULL`, so deleting an administrator account
+(ADR-293) keeps the trail without the person. No row for a key means "the registry default".
+
+**The four pilot keys** (default = the value of the constant they replaced; bounds are the real limit, not default plus a margin):
+
+| Key                                 | Default     | Bounds             | Danger    | Applies at | Fail mode |
+| ----------------------------------- | ----------- | ------------------ | --------- | ---------- | --------- |
+| `auth.refreshReuseGraceMs`          | 30,000 ms   | 0 to 300,000       | dangerous | live       | default   |
+| `auth.sessionOnlyRefreshTtlSeconds` | 43,200 s    | 3,600 to 2,592,000 | caution   | next run   | default   |
+| `auth.pushMaxSubscriptionsPerUser`  | 10 browsers | 1 to 50            | none      | live       | default   |
+| `auth.githubReadTimeoutMs`          | 8,000 ms    | 1,000 to 60,000    | none      | live       | default   |
+
+All four fail to their default, never closed: none moves money, quota or an entitlement. `refreshReuseGraceMs` is dangerous because a longer
+grace is a longer replay window for a stolen refresh token, so a write needs a reason of at least ten characters.
+
+**Admin API** (under the proxied `/api/v1/admin` prefix, no new nginx route; ADMIN role on every route):
+
+| Route                                            | Permission              | Notes                                                                                                            |
+| ------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/tunable-settings`                    | `ADMIN_SYSTEM_VIEW`     | `{ scope, items }`: per key min, max, step, unit, description, default, value, version, source, danger, canEdit  |
+| `GET /admin/tunable-settings/:key/history?limit` | `ADMIN_SYSTEM_VIEW`     | newest first; default 50, at most 200                                                                            |
+| `PUT /admin/tunable-settings/:key`               | `ADMIN_SETTINGS_MANAGE` | body `{ value, reason, expectedVersion }`; 400 out of bounds or wrong type, 409 stale version (`currentVersion`) |
+| `DELETE /admin/tunable-settings/:key`            | `ADMIN_SETTINGS_MANAGE` | body `{ reason, expectedVersion? }`; resets to the default by deleting the row                                   |
+
+Refusals carry the shared codes (`SETTING_OUT_OF_BOUNDS`, `SETTING_WRONG_TYPE`, `SETTING_VERSION_CONFLICT`, `SETTING_REASON_REQUIRED`,
+`SETTING_NOT_PERMITTED`, `SETTING_UNKNOWN_KEY`) and, for bounds and conflicts, `min`, `max` and `currentVersion` in the body (the exception filter
+copies those three fields). A value outside its bounds is refused, **never clamped**. The actor is the signed-in account.
+`ADMIN_SETTINGS_MANAGE` is a new permission: in the enum, the admin catalogue (`seed.cjs`, `seed-permissions.cjs`), granted to ADMIN by the boot
+reconciler, never in the USER defaults.
+
+**Seeding.** `TunableSettingsSeederService.onModuleInit` inserts every missing default with `INSERT ... ON CONFLICT DO NOTHING` (never an
+upsert), reports orphan rows and rows on a superseded default, and loads the reader. It soft-fails: a database blip at boot leaves the reader on
+the registry defaults, and the reader retries every 5 s.
+
+**Reading.** `CachedSettingsReader` loads the whole table in one query, caches 60 s (plus or minus 20 %), keeps the last good value when the
+database fails, and never clamps: a stored value that fails its bounds falls back to the last valid value, else the default, and is counted
+(`settings_invalid{key}`) and logged. A write refreshes the replica that took it at once; the others converge within the TTL. The
+counters live in `TunableSettingsMetricsSink`; they are not on `GET /metrics` yet (the shared meter has no gauge).
+
+**Audit.** Every change and reset writes the history row in the same transaction, then the structured audit line `settings.changed` (actor id,
+key, change, version, reason, old and new value of a number; never the value of a secret-like key). The line is best effort; the history row is the
+record.
+
+**Rollback.** `DELETE` a key to return it to its default. An older image ignores both tables and reads the constants it still has.

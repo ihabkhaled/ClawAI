@@ -24,6 +24,7 @@ import { PasswordResetRepository } from './repositories/password-reset.repositor
 import { UsersRepository } from '../users/repositories/users.repository';
 import { RolesModule } from '../roles/roles.module';
 import { PlansModule } from '../plans/plans.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { EmailVerificationService } from './services/email-verification.service';
 import { EmailVerificationRepository } from './repositories/email-verification.repository';
 import { AuthEmailAdapter } from './adapters/auth-email.adapter';
@@ -38,7 +39,14 @@ import { AuthRateLimitGuard } from './guards/auth-rate-limit.guard';
 import { AuthRateLimitSuccessInterceptor } from './interceptors/auth-rate-limit-success.interceptor';
 
 @Module({
-  imports: [RolesModule, PlansModule, RedisModule, AntiAbuseModule, AbuseDefenseModule],
+  imports: [
+    RolesModule,
+    PlansModule,
+    RedisModule,
+    AntiAbuseModule,
+    AbuseDefenseModule,
+    TunableSettingsModule,
+  ],
   controllers: [
     AuthController,
     VscodeAuthorizationController,

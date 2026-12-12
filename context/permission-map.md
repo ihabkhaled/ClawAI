@@ -38,7 +38,7 @@ taking `ADMIN_*` / `PLUGINS_ADMIN` needs the super administrator
 `ADMIN_USERS_MANAGE`, `ADMIN_PLANS_MANAGE`, `ADMIN_PERMISSIONS_MANAGE`,
 `ADMIN_CONNECTORS_MANAGE`, `ADMIN_MODELS_MANAGE`, `ADMIN_ROUTING_MANAGE`,
 `ADMIN_WORKSPACE_AUTOMATION_MANAGE`, `ADMIN_WORKSPACES_VIEW`, `ADMIN_USAGE_VIEW`,
-`ADMIN_LOGS_VIEW`, `ADMIN_SYSTEM_VIEW`
+`ADMIN_LOGS_VIEW`, `ADMIN_SYSTEM_VIEW`, `ADMIN_SETTINGS_MANAGE` (writes to the admin-tunable settings registry, rule 76; ADMIN-only)
 
 **Live Intelligence (ADR-221)**
 `LIVE_USE` (granted to every signed-in USER by default). live-service enforces it since
@@ -211,3 +211,14 @@ New Thread generation requires `THREAD_GENERATION_USE`, the plan's `THREAD_GENER
 (`LIVE_USE`) and Highlight Studio (`HIGHLIGHTS_USE`) follow the same rule, `resolveFeatureAccess`. Publication read/create/update/publish are
 user permissions; report moderation requires `THREAD_PUBLICATIONS_MODERATE`.
 Authenticated public contributions do not require generation entitlement.
+
+## Admin-tunable settings (rule 76)
+
+| Endpoint                                          | Service | Permission              |
+| ------------------------------------------------- | ------- | ----------------------- |
+| `GET /api/v1/admin/tunable-settings`              | auth    | `ADMIN_SYSTEM_VIEW`     |
+| `GET /api/v1/admin/tunable-settings/:key/history` | auth    | `ADMIN_SYSTEM_VIEW`     |
+| `PUT /api/v1/admin/tunable-settings/:key`         | auth    | `ADMIN_SETTINGS_MANAGE` |
+| `DELETE /api/v1/admin/tunable-settings/:key`      | auth    | `ADMIN_SETTINGS_MANAGE` |
+
+`ADMIN_SETTINGS_MANAGE` is ADMIN-only (in the admin catalogue, in no default user grant). A key may name a stricter `editPermission`.

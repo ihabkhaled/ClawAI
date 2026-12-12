@@ -1007,6 +1007,26 @@
       },
       {
         "method": "GET",
+        "route": "/admin/tunable-settings",
+        "source": "apps/claw-auth-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/admin/tunable-settings/:key",
+        "source": "apps/claw-auth-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/admin/tunable-settings/:key",
+        "source": "apps/claw-auth-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/admin/tunable-settings/:key/history",
+        "source": "apps/claw-auth-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/admin/usage-analytics",
         "source": "apps/claw-auth-service/src/modules/admin-statistics/controllers/admin-usage-analytics.controller.ts"
       },
@@ -5631,5 +5651,5 @@
     ]
   },
   "generated": true,
-  "total": 1117
+  "total": 1121
 }

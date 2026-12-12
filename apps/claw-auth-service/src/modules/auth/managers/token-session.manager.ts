@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { USER_TOKEN_KIND } from '@claw/shared-constants';
 import { type ClientSurface, resolveClientSurface } from '@claw/shared-types';
 import { hashBearerToken } from '@claw/shared-utilities';
@@ -15,13 +16,12 @@ import {
   DEFAULT_ACCESS_TOKEN_TTL_SECONDS,
   DEFAULT_REFRESH_TOKEN_TTL_SECONDS,
   HEARTBEAT_ONLY_PRESENCE_KINDS,
-  REFRESH_REUSE_GRACE_MS,
-  SESSION_ONLY_REFRESH_TTL_SECONDS,
   TOKEN_TYPE,
   UNKNOWN_SESSION_ORIGIN,
 } from '../constants/token-session.constants';
 import { AuthRepository } from '../repositories/auth.repository';
 import { AccountBanGateService } from '../services/account-ban-gate.service';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { SessionRevocationCacheService } from '../services/session-revocation-cache.service';
 import { UserPresenceService } from '../services/user-presence.service';
 import type {
@@ -46,6 +46,7 @@ export class TokenSessionManager {
     private readonly banGate: AccountBanGateService,
     private readonly presence: UserPresenceService,
     private readonly abuse: AbuseSignalService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /**
@@ -98,7 +99,10 @@ export class TokenSessionManager {
     }
 
     // A replay after the grace window is treated as theft.
-    if (currentSession.usedAt && !isWithinReuseGrace(currentSession.usedAt, now)) {
+    if (
+      currentSession.usedAt &&
+      !isWithinReuseGrace(currentSession.usedAt, now, this.reuseGraceMs())
+    ) {
       await this.revokeFamily(currentSession.familyId, SessionTerminationReason.TOKEN_REUSE);
       await this.flagTokenReuse(currentSession.userId);
       throw new InvalidRefreshTokenException();
@@ -215,7 +219,11 @@ export class TokenSessionManager {
     familyId: string,
   ): Promise<TokenPair> {
     const latest = await this.authRepository.findSessionById(sessionId);
-    if (latest?.usedAt && !latest.revokedAt && isWithinReuseGrace(latest.usedAt, new Date())) {
+    if (
+      latest?.usedAt &&
+      !latest.revokedAt &&
+      isWithinReuseGrace(latest.usedAt, new Date(), this.reuseGraceMs())
+    ) {
       return this.issueSibling(user, latest);
     }
     await this.revokeFamily(familyId, SessionTerminationReason.TOKEN_REUSE);
@@ -240,7 +248,7 @@ export class TokenSessionManager {
   /** A new token in the same family; whoever holds the first replacement keeps it. */
   private issueSibling(user: TokenSessionUser, session: Session): Promise<TokenPair> {
     this.logger.log(
-      `rotate: refresh token reused within ${String(REFRESH_REUSE_GRACE_MS)}ms; issued a sibling in family ${session.familyId}`,
+      `rotate: refresh token reused within ${String(this.reuseGraceMs())}ms; issued a sibling in family ${session.familyId}`,
     );
     return this.createSessionTokens(user, {
       familyId: session.familyId,
@@ -284,7 +292,12 @@ export class TokenSessionManager {
   private refreshTtlSeconds(persistent: boolean): number {
     return persistent
       ? expirySeconds(AppConfig.get().JWT_REFRESH_EXPIRY, DEFAULT_REFRESH_TOKEN_TTL_SECONDS)
-      : SESSION_ONLY_REFRESH_TTL_SECONDS;
+      : this.settings.get(authSettingsRegistry.settings.sessionOnlyRefreshTtlSeconds);
+  }
+
+  /** The registry setting `auth.refreshReuseGraceMs`, read from the cached reader (default 30 s). */
+  private reuseGraceMs(): number {
+    return this.settings.get(authSettingsRegistry.settings.refreshReuseGraceMs);
   }
 
   private createTokenPair(

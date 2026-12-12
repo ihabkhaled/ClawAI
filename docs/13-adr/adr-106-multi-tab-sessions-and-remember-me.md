@@ -40,7 +40,7 @@ extension signed itself out too. All of the following was reproduced live on
 ## Decision
 
 1. **Reuse grace, server side.** A refresh token used within
-   `REFRESH_REUSE_GRACE_MS` (30 s) may be presented again, and it gets a
+   `auth.refreshReuseGraceMs` (30 s, a registry setting since ADR-295) may be presented again, and it gets a
    sibling token in the same family instead of a revoked family. A lost
    `rotateSession` race re-reads the session: if another rotation used it
    within the window, the loser gets a sibling; if it was revoked (logout),
@@ -69,11 +69,11 @@ sibling in family …` (no token in the line).
    `rememberMe`, and the session row stores it as `persistent` (migration
    `20260919160000_add_session_persistent`). Rotation keeps it.
 
-   | Remember me                                  | Refresh lifetime (sliding)                | Browser restart                                 |
-   | -------------------------------------------- | ----------------------------------------- | ----------------------------------------------- |
-   | on                                           | `JWT_REFRESH_EXPIRY` (7 d)                | stays signed in                                 |
-   | off                                          | `SESSION_ONLY_REFRESH_TTL_SECONDS` (12 h) | signed out: the no-expiry marker cookie is gone |
-   | not sent (VS Code, device flow, old clients) | long, as before                           | unchanged                                       |
+   | Remember me                                  | Refresh lifetime (sliding)                 | Browser restart                                 |
+   | -------------------------------------------- | ------------------------------------------ | ----------------------------------------------- |
+   | on                                           | `JWT_REFRESH_EXPIRY` (7 d)                 | stays signed in                                 |
+   | off                                          | `auth.sessionOnlyRefreshTtlSeconds` (12 h) | signed out: the no-expiry marker cookie is gone |
+   | not sent (VS Code, device flow, old clients) | long, as before                            | unchanged                                       |
 
    Sessions stored before this change have no `persistent` field and are read
    as remembered, so nobody is signed out by the deploy.

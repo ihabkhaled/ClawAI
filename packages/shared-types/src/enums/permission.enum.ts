@@ -183,4 +183,7 @@ export enum Permission {
   // heartbeat display, the Postgres row-level flagging toggle and the
   // auto-action toggle. ADMIN-only — there is no non-admin use of this surface.
   ADMIN_SECURITY_WATCHDOG_MANAGE = 'ADMIN_SECURITY_WATCHDOG_MANAGE',
+
+  // Rule 76: writing an admin-tunable registry setting (reading is ADMIN_SYSTEM_VIEW). ADMIN-only.
+  ADMIN_SETTINGS_MANAGE = 'ADMIN_SETTINGS_MANAGE',
 }

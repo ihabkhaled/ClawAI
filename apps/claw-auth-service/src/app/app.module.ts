@@ -34,6 +34,7 @@ import { NotificationsModule } from '../modules/notifications/notifications.modu
 import { AdminStatisticsModule } from '../modules/admin-statistics/admin-statistics.module';
 import { GrafanaAccessModule } from '../modules/grafana-access/grafana-access.module';
 import { UsageAttributionModule } from '../modules/usage-attribution/usage-attribution.module';
+import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
   imports: [
@@ -105,6 +106,7 @@ import { UsageAttributionModule } from '../modules/usage-attribution/usage-attri
     AdminStatisticsModule,
     GrafanaAccessModule,
     UsageAttributionModule,
+    TunableSettingsModule,
     ThrottlerModule.forRoot(
       buildThrottlerOptions({
         ttl: Number(process.env['THROTTLE_TTL'] ?? 60000),

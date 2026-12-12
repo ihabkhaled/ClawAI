@@ -139,3 +139,5 @@ All additive.
   and counts only.
 - Plugin OAuth: `CuratedOAuthSettings` (a public client, no secret), `PluginOAuthStartView` and two
   `PLUGIN_OAUTH_*` error codes.
+- `Permission.ADMIN_SETTINGS_MANAGE` (admin): writes to a service's registry settings (ADR-295). Reading them needs the existing
+  `ADMIN_SYSTEM_VIEW`.

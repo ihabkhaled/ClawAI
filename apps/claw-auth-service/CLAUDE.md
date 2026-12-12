@@ -511,7 +511,7 @@ Rule: [28-billing-integrity-and-api-contracts](../../rules/28-billing-integrity-
 
 ## Sessions across tabs and "Remember me" (ADR-106, 2026-09-19)
 
-- **A refresh token may be reused for 30 s** (`REFRESH_REUSE_GRACE_MS`), and
+- **A refresh token may be reused for 30 s** (setting `auth.refreshReuseGraceMs`, default 30 s), and
   gets a sibling in the same family. Two tabs, two VS Code windows or a lost
   response do this; every one of them used to revoke the family and sign the
   user out everywhere. Reuse after 30 s, or of a revoked or expired token,
@@ -519,7 +519,7 @@ Rule: [28-billing-integrity-and-api-contracts](../../rules/28-billing-integrity-
 - A lost `rotateSession` race re-reads the session (`findSessionById`) before
   deciding. A logout that won the race still revokes.
 - `Session.persistent` is "Remember me": `rememberMe` on login, kept on every
-  rotation. Off means 12 h (`SESSION_ONLY_REFRESH_TTL_SECONDS`); on means
+  rotation. Off means 12 h (setting `auth.sessionOnlyRefreshTtlSeconds`); on means
   `JWT_REFRESH_EXPIRY`. Absent means on, which covers VS Code, the device flow
   and old clients.
 - Prove any change with `scripts/qa-lab/session-refresh-experiment.mjs`
@@ -1033,3 +1033,22 @@ close the sessions, delete the user (the database cascades the rest), **erase wh
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Admin-tunable settings live here (rule 76, ADR-295, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-auth.md#admin-tunable-settings-rule-76-adr-295). auth-service is the first service on
+`@claw/shared-settings`: `modules/tunable-settings/` owns the `auth.*` keys.
+
+- **A number an admin may retune is a key in `settings/auth.settings.ts`, not a constant.** Read it with
+  `reader.get(authSettingsRegistry.settings.<name>)` from the injected `CachedSettingsReader` (import `TunableSettingsModule`).
+  Today: `refreshReuseGraceMs`, `sessionOnlyRefreshTtlSeconds`, `pushMaxSubscriptionsPerUser`, `githubReadTimeoutMs`. Their old constants are gone;
+  the definition's `default` is the old value, pinned by `auth.settings.spec.ts`.
+- **Routes are `/api/v1/admin/tunable-settings`** (not `admin/settings`, which is the older `SystemSetting` store): `GET` list and
+  `GET :key/history` need `ADMIN_SYSTEM_VIEW`; `PUT :key` and `DELETE :key` need the new `ADMIN_SETTINGS_MANAGE` (ADMIN only), a written
+  reason and `expectedVersion`. Out of bounds is a 400, never clamped; a stale version is a 409 with `currentVersion`.
+- **The boot seeder is `INSERT ... ON CONFLICT DO NOTHING`** (`TunableSettingsSeederService`). Never turn it into an upsert: a deploy would
+  overwrite what an admin set. It soft-fails; the reader then serves the registry defaults.
+- **Every change writes a history row (`tunable_setting_history`, append-only) and the audit line `settings.changed`**, ids and keys,
+  never the value of a secret-like key. A secret is never a setting.
+- A change is live on the replica that took it at once and on the others within the cache TTL (60 s, plus or minus 20 %).
+- Rollback: `DELETE` the key (back to its default); an older image ignores the two tables.

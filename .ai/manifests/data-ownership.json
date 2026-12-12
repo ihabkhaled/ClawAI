@@ -76,6 +76,8 @@
         "ThreadJobBudget",
         "ThreadJobBudgetCall",
         "TokenUsageLedger",
+        "TunableSetting",
+        "TunableSettingHistory",
         "UnbilledThinkingRecord",
         "User",
         "UserClientPresence",

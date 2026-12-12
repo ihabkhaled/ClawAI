@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import {
   DeploymentCredentialSource,
   type DeploymentRunJob,
@@ -18,7 +19,6 @@ import {
   GITHUB_DISPATCH_TIMEOUT_MS,
   GITHUB_MAX_JOBS,
   GITHUB_MAX_RUN_PROBES,
-  GITHUB_READ_TIMEOUT_MS,
   GITHUB_REF_PATTERN,
   GITHUB_RELEASE_WORKFLOW_FILE,
   GITHUB_REPOSITORY_PATTERN,
@@ -31,6 +31,7 @@ import {
   toDeploymentRunJob,
   toDeploymentRunView,
 } from '../utilities/deployment-run.utility';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { DeploymentCredentialRepository } from '../repositories/deployment-credential.repository';
 import {
   type GithubDeployCredentials,
@@ -60,7 +61,10 @@ import { type GithubRunCandidate } from '../types/github-run.types';
 export class GithubActionsAdapter {
   private readonly logger = new Logger(GithubActionsAdapter.name);
 
-  constructor(private readonly credentials: DeploymentCredentialRepository) {}
+  constructor(
+    private readonly credentials: DeploymentCredentialRepository,
+    private readonly settings: CachedSettingsReader,
+  ) {}
 
   /**
    * The credentials manual deployment would use right now, or null when
@@ -204,7 +208,9 @@ export class GithubActionsAdapter {
           authorization: `Bearer ${token}`,
           'x-github-api-version': GITHUB_API_VERSION,
         },
-        signal: AbortSignal.timeout(GITHUB_READ_TIMEOUT_MS),
+        signal: AbortSignal.timeout(
+          this.settings.get(authSettingsRegistry.settings.githubReadTimeoutMs),
+        ),
         redirect: 'error',
       });
     } catch {

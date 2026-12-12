@@ -20,6 +20,7 @@ import { AuthRateLimitService } from '../auth-rate-limit.service';
 import { type SessionRevocationCacheService } from '../session-revocation-cache.service';
 import { type UserPresenceService } from '../user-presence.service';
 import { VscodeAuthorizationService } from '../vscode-authorization.service';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('@common/utilities', () => ({
   signAccessToken: vi.fn().mockReturnValue('access-token'),
@@ -77,6 +78,7 @@ describe('the headless CLI sign-in sequence', () => {
       { assertNotBanned: vi.fn() } as unknown as AccountBanGateService,
       presence as unknown as UserPresenceService,
       { record: vi.fn() } as unknown as AbuseSignalService,
+      createDefaultSettingsReader(),
     );
     const values = new Map<string, string>();
     authorization = new VscodeAuthorizationService(

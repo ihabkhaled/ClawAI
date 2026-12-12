@@ -9,6 +9,11 @@ import { TokenSessionManager } from '../token-session.manager';
 import { type SessionRevocationCacheService } from '../../services/session-revocation-cache.service';
 import { type AccountBanGateService } from '../../services/account-ban-gate.service';
 import { type UserPresenceService } from '../../services/user-presence.service';
+import {
+  createDefaultSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('@common/utilities', () => ({
   signAccessToken: vi.fn().mockReturnValue('access-token'),
@@ -92,6 +97,7 @@ describe('TokenSessionManager', () => {
       banGate as unknown as AccountBanGateService,
       presence as unknown as UserPresenceService,
       { record: abuseRecord } as unknown as AbuseSignalService,
+      createDefaultSettingsReader(),
     );
   });
 
@@ -357,5 +363,105 @@ describe('TokenSessionManager', () => {
       userFixture.id,
       'USER_LOGOUT',
     );
+  });
+
+  // Rule 76: the grace window and the session-only lifetime are registry settings, read through the cached
+  // reader, with the old constants as their seeded defaults.
+  describe('reads its numbers from the settings registry', () => {
+    const REGISTRY_DOWN = new Error('registry down');
+
+    async function managerWith(
+      rows: ReturnType<typeof storedRow>[] | Error,
+    ): Promise<TokenSessionManager> {
+      const reader = createSettingsReader(async () => {
+        if (rows instanceof Error) {
+          throw rows;
+        }
+        return rows;
+      });
+      await reader.refresh();
+      return new TokenSessionManager(
+        repository as unknown as AuthRepository,
+        revocationCache as unknown as SessionRevocationCacheService,
+        banGate as unknown as AccountBanGateService,
+        presence as unknown as UserPresenceService,
+        { record: abuseRecord } as unknown as AbuseSignalService,
+        reader,
+      );
+    }
+
+    it('a stored 60 s grace gives a token used 45 s ago a sibling', async () => {
+      const custom = await managerWith([storedRow('auth.refreshReuseGraceMs', '60000')]);
+      repository.findSessionByRefreshTokenHash.mockResolvedValue({
+        ...sessionFixture,
+        usedAt: new Date(Date.now() - 45_000),
+      });
+
+      await custom.rotate('raw-refresh-token');
+
+      expect(repository.revokeSessionFamily).not.toHaveBeenCalled();
+      expect(repository.createSession).toHaveBeenCalled();
+    });
+
+    it('a stored 0 grace revokes a token used 2 s ago', async () => {
+      const custom = await managerWith([storedRow('auth.refreshReuseGraceMs', '0')]);
+      repository.findSessionByRefreshTokenHash.mockResolvedValue({
+        ...sessionFixture,
+        usedAt: new Date(Date.now() - 2_000),
+      });
+
+      await expect(custom.rotate('raw-refresh-token')).rejects.toThrow(
+        InvalidRefreshTokenException,
+      );
+      expect(repository.revokeSessionFamily).toHaveBeenCalled();
+    });
+
+    it('falls back to the 30 s default when the registry cannot be read', async () => {
+      const custom = await managerWith(REGISTRY_DOWN);
+      repository.findSessionByRefreshTokenHash.mockResolvedValue({
+        ...sessionFixture,
+        usedAt: new Date(Date.now() - 45_000),
+      });
+
+      await expect(custom.rotate('raw-refresh-token')).rejects.toThrow(
+        InvalidRefreshTokenException,
+      );
+
+      repository.findSessionByRefreshTokenHash.mockResolvedValue({
+        ...sessionFixture,
+        usedAt: new Date(Date.now() - 2_000),
+      });
+      await expect(custom.rotate('raw-refresh-token')).resolves.toBeDefined();
+    });
+
+    it('a stored session-only lifetime of 2 h applies to a login without remember me', async () => {
+      const custom = await managerWith([storedRow('auth.sessionOnlyRefreshTtlSeconds', '7200')]);
+
+      const issued = await custom.issue(userFixture, {
+        kind: SessionClientKind.WEB,
+        persistent: false,
+      });
+
+      expect(issued.refreshExpiresIn).toBe(7_200);
+    });
+
+    it('a stored session-only lifetime never touches a remember-me login', async () => {
+      const custom = await managerWith([storedRow('auth.sessionOnlyRefreshTtlSeconds', '7200')]);
+
+      const issued = await custom.issue(userFixture, { kind: SessionClientKind.WEB });
+
+      expect(issued.refreshExpiresIn).toBe(604_800);
+    });
+
+    it('falls back to the 12 h default when the registry cannot be read', async () => {
+      const custom = await managerWith(REGISTRY_DOWN);
+
+      const issued = await custom.issue(userFixture, {
+        kind: SessionClientKind.WEB,
+        persistent: false,
+      });
+
+      expect(issued.refreshExpiresIn).toBe(12 * 60 * 60);
+    });
   });
 });

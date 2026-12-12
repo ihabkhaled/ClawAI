@@ -11,6 +11,7 @@ import { TokenSessionManager } from '../token-session.manager';
 import { type SessionRevocationCacheService } from '../../services/session-revocation-cache.service';
 import { type AccountBanGateService } from '../../services/account-ban-gate.service';
 import { type UserPresenceService } from '../../services/user-presence.service';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('@common/utilities', () => ({
   signAccessToken: vi.fn().mockReturnValue('access-token'),
@@ -97,6 +98,7 @@ describe('TokenSessionManager session origin and termination (ADR-204)', () => {
       { assertNotBanned: vi.fn().mockResolvedValue(undefined) } as unknown as AccountBanGateService,
       { touch: vi.fn().mockResolvedValue(true) } as unknown as UserPresenceService,
       { record: vi.fn().mockResolvedValue(undefined) } as unknown as AbuseSignalService,
+      createDefaultSettingsReader(),
     );
   });
 

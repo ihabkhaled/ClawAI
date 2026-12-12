@@ -9,6 +9,7 @@ import { type SessionRevocationCacheService } from '../../services/session-revoc
 import { type UserPresenceService } from '../../services/user-presence.service';
 import { type AbuseSignalService } from '../../../abuse-defense/services/abuse-signal.service';
 import { TokenSessionManager } from '../token-session.manager';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('@common/utilities', () => ({
   signAccessToken: vi.fn().mockReturnValue('access-token'),
@@ -76,6 +77,7 @@ describe('TokenSessionManager with the ban gate (real AccountBanGateService)', (
       new AccountBanGateService({ clearBan } as unknown as UsersRepository),
       presence as unknown as UserPresenceService,
       { record: vi.fn().mockResolvedValue(undefined) } as unknown as AbuseSignalService,
+      createDefaultSettingsReader(),
     );
   });
 
