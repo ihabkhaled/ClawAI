@@ -10550,7 +10550,7 @@
     "governance": {
       "aiEntrypoints": [
         {
-          "bytes": 14316,
+          "bytes": 14576,
           "file": "CLAUDE.md"
         },
         {
@@ -11380,7 +11380,7 @@
           "file": "skills/run-the-file-model-matrix.md"
         },
         {
-          "bytes": 6571,
+          "bytes": 7299,
           "file": "skills/run-the-qa-team.md"
         },
         {

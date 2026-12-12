@@ -135,6 +135,14 @@ real command and output, FAIL, NOT_RUN or NOT_APPLICABLE with a reason) and run
 record. Plain-language version for anyone: [QA-WORKFLOW.md](../QA-WORKFLOW.md). The lane ids map to this
 skill: L03 = section 1, L04 = section 3, L06 = section 2, L07 = section 4. A change with only unit tests is PARTIAL.
 
+## The QA accounts are in one git-ignored file (2026-12-12)
+
+A live QA lane on claw-ai.co (one admin, and one regular user each on Pro, Starter and Free) reads its logins from
+`.clawai-lab/qa-accounts/accounts.txt` (`kind | plan | email | password`). Never ask the owner for them again, never print,
+echo, log, screenshot or paste a password, and never copy the file anywhere that git tracks (`.clawai-lab/` is in `.gitignore`;
+confirm with `git check-ignore`). A script reads the file at run time. These are production accounts: read-only checks and
+the owner-approved Highlight corpus only, no pentest ([rule 74](../rules/74-pentest-reports-stay-local.md)). If the file is missing, say so; do not create or reset an account.
+
 ## Writing a QA script that is committed
 
 A script under `scripts/` is scanned by CodeQL like product code. Do not disable certificate validation (use

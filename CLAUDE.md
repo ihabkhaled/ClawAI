@@ -83,6 +83,9 @@ Try <Model Y> at <effort Z>?`).
 - **Fresh worktree**: `npm ci`, then `npm run affected:shared-build` and
   `npm run prisma:generate --workspaces --if-present` before trusting a gate.
   Never commit while a background agent writes in the same tree.
+- **QA logins** for claw-ai.co (admin plus Pro, Starter and Free users) are in `.clawai-lab/qa-accounts/accounts.txt`, git-ignored.
+  Read them from there, never ask again, never print or commit them
+  ([skills/run-the-qa-team.md](skills/run-the-qa-team.md)).
 - **Never** `--no-verify` or any other hook bypass
   ([ADR-061](docs/13-adr/adr-061-git-hook-policy-no-bypass.md)).
 
