@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type MetricCounter, type MetricHistogram, MetricsRegistry } from '@claw/shared-utilities';
 
 import type {
+  ClamScanOutcome,
   MediaJobKind,
   TranscriptionAttemptStatus,
   TranscriptionMetricOutcome,
@@ -9,6 +10,7 @@ import type {
   VideoProcessingOutcome,
 } from '../../../common/enums';
 import {
+  ANTIVIRUS_SCAN_METRIC,
   MEDIA_QUEUE_WAIT_METRIC,
   MS_PER_SECOND,
   TRANSCRIPTION_ATTEMPT_METRIC,
@@ -34,6 +36,7 @@ export class FileMediaMetricsService {
   private readonly videoDuration: MetricHistogram = this.registry.histogram(
     VIDEO_PROCESSING_DURATION_METRIC,
   );
+  private readonly antivirusScans: MetricCounter = this.registry.counter(ANTIVIRUS_SCAN_METRIC);
   private readonly queueWait: MetricHistogram = this.registry.histogram(MEDIA_QUEUE_WAIT_METRIC);
 
   recordTranscriptionAttempt(provider: string, outcome: TranscriptionMetricOutcome): void {
@@ -46,6 +49,10 @@ export class FileMediaMetricsService {
     elapsedMs: number,
   ): void {
     this.transcriptionJobs.observe({ source, status }, elapsedMs / MS_PER_SECOND);
+  }
+
+  recordAntivirusScan(outcome: ClamScanOutcome): void {
+    this.antivirusScans.inc({ outcome });
   }
 
   recordVideoJob(outcome: VideoProcessingOutcome, elapsedMs: number): void {

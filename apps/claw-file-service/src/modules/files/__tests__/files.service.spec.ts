@@ -106,6 +106,9 @@ const mockFilesRepository = (): Record<keyof FilesRepository, Mock> => ({
   findExtractedChildPaths: vi.fn(),
   findRemovableByUser: vi.fn(),
   countByOwner: vi.fn(),
+  failIfUnfinished: vi.fn(),
+  settleStalePending: vi.fn(),
+  findOwnerIdsAfter: vi.fn(),
 });
 
 const mockFileChunksRepository = (): Record<keyof FileChunksRepository, Mock> => ({

@@ -23,6 +23,8 @@ import { AppConfig } from '../../../app/config/app.config';
 import { FilesRepository } from '../repositories/files.repository';
 import {
   EXTRACTION_INTERRUPTED_MESSAGE,
+  EXTRACTION_NEVER_STARTED_MESSAGE,
+  STALE_PENDING_TIMEOUT_MS,
   STALE_PROCESSING_TIMEOUT_MS,
 } from '../constants/file-processing.constants';
 import { type RemovableFile } from '../types/file-removal.types';
@@ -73,6 +75,34 @@ export class FileRetentionSweeperManager {
     }
   }
 
+  /**
+   * Closes out rows that never began extraction. `reapStaleProcessing` only sees PROCESSING, so a
+   * row whose process died between the insert and the first status write stayed PENDING for ever
+   * (14 image rows on production, 2026-10-15 to 2026-11-29: published copies and generated images
+   * from paths that started no job and left the column default, since fixed). An archive ends FAILED
+   * with a stated reason; any other row ends COMPLETED and is read on first use, like a legacy row.
+   * The stored bytes were scanned before the row existed and are not read here, so no byte is used
+   * without its verdict (rule 73). Bounded by the batch limit; never blocks the retention sweep.
+   */
+  private async reapStalePending(now: Date, limit: number): Promise<void> {
+    const cutoff = new Date(now.getTime() - STALE_PENDING_TIMEOUT_MS);
+    try {
+      const ended = await this.filesRepository.settleStalePending(
+        cutoff,
+        limit,
+        EXTRACTION_NEVER_STARTED_MESSAGE,
+      );
+      if (ended.failed + ended.completed > 0) {
+        this.logger.warn(
+          `reapStalePending: ended ${String(ended.failed)} archive(s) FAILED and ${String(ended.completed)} other row(s) COMPLETED, created before ${cutoff.toISOString()}`,
+        );
+      }
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`reapStalePending: failed (non-blocking) — ${message}`);
+    }
+  }
+
   // Cron expression is read once at module load (NestJS reads the decorator
   // metadata eagerly). Default '0 2 * * *' = every day at 02:00.
   @Cron(AppConfig.get().FILE_RETENTION_SWEEP_CRON)
@@ -84,6 +114,7 @@ export class FileRetentionSweeperManager {
     );
 
     await this.reapStaleProcessing(cutoff, limit);
+    await this.reapStalePending(cutoff, limit);
 
     try {
       const expired = await this.filesRepository.findExpiredBefore(cutoff, limit);

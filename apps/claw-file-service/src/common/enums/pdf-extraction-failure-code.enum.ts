@@ -8,4 +8,6 @@ export enum PdfExtractionFailureCode {
   EMPTY = 'PDF_EMPTY',
   /** The text was read but the database refused to keep it. */
   TEXT_NOT_STORED = 'PDF_TEXT_NOT_STORED',
+  /** The PDF is locked with a password (RC4 or AES); same code the extract-text route answers with. */
+  PASSWORD_PROTECTED = 'PDF_PASSWORD_PROTECTED',
 }

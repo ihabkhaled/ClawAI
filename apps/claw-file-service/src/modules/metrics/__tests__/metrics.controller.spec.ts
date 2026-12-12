@@ -3,6 +3,7 @@ import { PROMETHEUS_TEXT_CONTENT_TYPE } from '@claw/shared-utilities';
 
 import { IS_PUBLIC_KEY } from '../../../app/decorators/public.decorator';
 import {
+  ClamScanOutcome,
   MediaJobKind,
   TranscriptionAttemptStatus,
   TranscriptionMetricOutcome,
@@ -31,11 +32,13 @@ describe('file-service /metrics', () => {
       1_500,
     );
     metrics.recordVideoJob(VideoProcessingOutcome.NO_SPEECH, 2_000);
+    metrics.recordAntivirusScan(ClamScanOutcome.UNAVAILABLE);
     metrics.recordQueueWait(MediaJobKind.VIDEO, new Date(9_000).toISOString(), 10_000);
     metrics.recordQueueWait(MediaJobKind.VIDEO, 'not a date', 10_000);
     metrics.recordQueueWait(MediaJobKind.VIDEO, new Date(20_000).toISOString(), 10_000);
 
     const text = module.get(MetricsController).scrape();
+    expect(text).toContain('claw_file_antivirus_scans_total{outcome="unavailable"} 1');
     expect(text).toContain(
       'claw_file_transcription_attempts_total{provider="openai",outcome="rate_limited"} 1',
     );

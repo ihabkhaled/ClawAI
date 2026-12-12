@@ -1462,7 +1462,9 @@
     {
       "consumers": [
         "claw-connector-service",
+        "claw-file-generation-service",
         "claw-file-service",
+        "claw-image-service",
         "claw-live-service",
         "claw-payment-service",
         "claw-plugin-service",

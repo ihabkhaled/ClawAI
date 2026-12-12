@@ -52,7 +52,10 @@ import {
   MAX_PUBLISHED_COPY_BYTES,
   PUBLISHABLE_COPY_MIME_TYPES,
 } from '../constants/published-copy.constants';
-import { EXTRACTION_REQUIRED_MIME_TYPES } from '../constants/file-processing.constants';
+import {
+  EXTRACTION_NEVER_STARTED_MESSAGE,
+  EXTRACTION_REQUIRED_MIME_TYPES,
+} from '../constants/file-processing.constants';
 import { throwIfSecurityRefused } from '../../../common/utilities/security-verdict.utility';
 import { VIDEO_PROCESSING_STALE_MS } from '../constants/video-processing.constants';
 import {
@@ -370,7 +373,19 @@ export class FilesService {
       this.logger.error(
         `startExtraction: fileId=${file.id} threw outside processFile — ${message}`,
       );
+      // Left alone the row stays PENDING for ever (production had 14); the age sweep is the net,
+      // this ends it now with a reason.
+      return this.endUnstartedExtraction(file.id);
     });
+  }
+
+  private async endUnstartedExtraction(fileId: string): Promise<void> {
+    try {
+      await this.filesRepository.failIfUnfinished(fileId, EXTRACTION_NEVER_STARTED_MESSAGE);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
+      this.logger.error(`endUnstartedExtraction: fileId=${fileId} not ended — ${message}`);
+    }
   }
 
   private publishUploadStarted(args: {

@@ -14295,11 +14295,11 @@
       },
       "claw-file-generation-service": {
         "runner": "vitest",
-        "testFiles": 22
+        "testFiles": 26
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 140
+        "testFiles": 145
       },
       "claw-frontend": {
         "runner": "vitest",
@@ -14311,7 +14311,7 @@
       },
       "claw-image-service": {
         "runner": "vitest",
-        "testFiles": 63
+        "testFiles": 67
       },
       "claw-live-service": {
         "runner": "vitest",
@@ -15277,7 +15277,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4302,
+    "totalTestFiles": 4315,
     "workspaceCount": 30
   }
 }

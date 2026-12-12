@@ -62,6 +62,41 @@ describe('FileSecurityManager antivirus outcome', () => {
   });
 });
 
+describe('FileSecurityManager records every scan outcome for the scanner alert', () => {
+  const record = (): { recordAntivirusScan: ReturnType<typeof vi.fn> } => ({
+    recordAntivirusScan: vi.fn(),
+  });
+
+  it.each([
+    [ClamScanOutcome.CLEAN, { clean: true, outcome: ClamScanOutcome.CLEAN, reason: 'clean' }],
+    [ClamScanOutcome.INFECTED, { clean: false, outcome: ClamScanOutcome.INFECTED, reason: 'x' }],
+    [ClamScanOutcome.UNAVAILABLE, unavailable],
+  ])('counts %s once per scan', async (outcome, result) => {
+    const metrics = record();
+    const manager = new FileSecurityManager(
+      clamavReturning(result) as ClamavClient,
+      metrics as never,
+    );
+
+    await manager.runAllChecks('notes.txt', 'text/plain', PLAIN_TEXT);
+
+    expect(metrics.recordAntivirusScan).toHaveBeenCalledTimes(1);
+    expect(metrics.recordAntivirusScan).toHaveBeenCalledWith(outcome);
+  });
+
+  it('still counts the scan when another check also failed', async () => {
+    const metrics = record();
+    const manager = new FileSecurityManager(
+      clamavReturning(unavailable) as ClamavClient,
+      metrics as never,
+    );
+
+    await manager.runAllChecks('evil.exe', 'text/plain', PLAIN_TEXT);
+
+    expect(metrics.recordAntivirusScan).toHaveBeenCalledWith(ClamScanOutcome.UNAVAILABLE);
+  });
+});
+
 describe('FileSecurityManager.assertClean and the name-free logs (rule 73, ADR-262)', () => {
   const clean: ClamScanResult = { clean: true, outcome: ClamScanOutcome.CLEAN, reason: 'clean' };
   const infected: ClamScanResult = {

@@ -21,3 +21,11 @@ export const ACCOUNT_STANDING_TIMEOUT_MS = 5_000;
 /** A failed removal is retried for ever, waiting longer each time up to the cap. */
 export const ACCOUNT_PURGE_RETRY_BASE_MS = 60_000;
 export const ACCOUNT_PURGE_RETRY_MAX_MS = 60 * 60 * 1000;
+
+// Owners whose account is gone but whose files stayed (deleted before ADR-266, or an event lost).
+/** How often a batch of owners is checked against auth-service. */
+export const ORPHAN_OWNER_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
+/** Owners asked about per pass; the walk continues where it stopped, so every owner is reached. */
+export const ORPHAN_OWNER_SWEEP_OWNERS_PER_PASS = 20;
+/** The event id of a deletion this sweep recorded (the purge confirms it with auth again). */
+export const ORPHAN_OWNER_EVENT_ID_PREFIX = 'orphan-sweep:';

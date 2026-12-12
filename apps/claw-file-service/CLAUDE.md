@@ -117,7 +117,8 @@ crafted-PDF check and no controller-level 422 test yet. ODT/ODS/ODP have no read
 refuses 0x00 in text (22021), so `extractPdfText` strips it (`stripNulCharacters`, also OCR text); a zero-byte PDF ends
 `FAILED` `PDF_EMPTY: ...` before parsing; a Prisma refusal on a PDF ends `PDF_TEXT_NOT_STORED: ...` and its chunks are
 deleted (`describeProcessingFailure`, PDF only; other types keep their message). The code is the `extractionError`
-prefix (`PdfExtractionFailureCode`); keep codes there, never a raw library or database text.
+prefix (`PdfExtractionFailureCode`); keep codes there, never a raw library or database text. A locked PDF (RC4 or AES-256) ends
+`FAILED` `PDF_PASSWORD_PROTECTED: ...` through the same detector as `/files/extract-text` (`isPdfPasswordError`), never "No password given".
 
 ## ClamAV: retried to a deadline, then fail closed (2026-09-25)
 
@@ -218,6 +219,20 @@ reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole fa
 column changes what is listed, nothing else. A new owner-facing list of files must filter the same
 way. Details: `docs/04-backend/service-guide-file.md` → "Image masks are not library files".
 
+## Stale PENDING rows, orphaned owners, reload grace (2026-12-12)
+
+- `FileRetentionSweeperManager.reapStalePending` settles a row PENDING for 6 h (`STALE_PENDING_TIMEOUT_MS`): an archive ends
+  FAILED (`EXTRACTION_NEVER_STARTED_MESSAGE`), anything else COMPLETED with no text (read on first use by `healLegacyRowIfNeeded`).
+  `FilesService.startExtraction` ends the row FAILED when the job throws outside `processFile` (`failIfUnfinished`). A new route
+  that stores a row and starts no job must still store `COMPLETED` itself.
+- `OrphanOwnerSweeperManager` (account-deletion) hands an owner that auth-service says is gone (404 only) to the ordinary account
+  purge, 20 owners an hour. Never remove a file by any other path.
+- A password retry reuses existing entries by `archivePath` (`zip-expansion-password-retry-real.spec.ts` proves it with real
+  encrypted ZIPs). Keep that spec when touching `findAlreadyExtracted`.
+- ClamAV reload: `ClamavClient.ping` reads up for `CLAMAV_HEALTH_GRACE_MS` after a PONG and `scanStream` retries a connection never
+  made for `CLAMAV_STREAM_RECONNECT_GRACE_MS`. Scans never consult the health reading and still fail closed. Every scan is counted in
+  `claw_file_antivirus_scans_total{outcome}`.
+
 ## One way to remove a file (2026-12-03)
 
 `FileRemovalManager.removeTree` removes the file AND every row extracted from it (nested archives
@@ -233,6 +248,9 @@ published-page create); they return `null` for a deleted account, and the caller
 and throws `AccountDeletedError`. Details: the service guide → "Deleting an account".
 The purge removes nothing until auth-service's identity route answers 404 `ENTITY_NOT_FOUND`, and a
 deletion the database refuses waits in `FILE_STORAGE_PATH/.pending-deletions/`.
+**The same event comes again (2026-12-12):** auth re-publishes it at +1 h and +24 h (`round` 1 and 2, same `eventId`).
+`DeletedAccountsRepository.record` must stay a no-op for a repeat of an open deletion and must reopen a completed one
+(`round > 0`); do not make a repeat an error. Stored names carry no owner, so a per-user disk sweep is not possible.
 
 ## An archive's text is its manifest (2026-09-23)
 

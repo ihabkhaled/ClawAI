@@ -19,6 +19,7 @@ import { LoggingInterceptor } from './interceptors/logging.interceptor';
 import { ImageGenerationModule } from '../modules/image-generation/image-generation.module';
 import { VideoGenerationModule } from '../modules/video-generation/video-generation.module';
 import { AudioGenerationModule } from '../modules/audio-generation/audio-generation.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 import { HealthModule } from '../modules/health/health.module';
 import { MetricsModule } from '../modules/metrics/metrics.module';
 
@@ -78,6 +79,7 @@ import { MetricsModule } from '../modules/metrics/metrics.module';
     ImageGenerationModule,
     VideoGenerationModule,
     AudioGenerationModule,
+    AccountDeletionModule,
     HealthModule,
     MetricsModule,
     ThrottlerModule.forRoot(

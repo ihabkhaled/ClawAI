@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { ClamScanOutcome } from '../../../common/enums/clam-scan-outcome.enum';
 import { ClamavClient } from '../../../infrastructure/clamav/clamav.client';
 import {
@@ -13,6 +13,7 @@ import { readStreamHead } from '../../../common/utilities/stream-head.utility';
 import { CLAMAV_STREAM_IDLE_TIMEOUT_MS } from '../../../common/constants/clamav.constants';
 import { inspectOoxmlPackage } from '../../../common/utilities/ooxml-package-check.utility';
 import { throwIfSecurityRefused } from '../../../common/utilities/security-verdict.utility';
+import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { OOXML_MIME_TYPES } from '../constants/ooxml.constants';
 import {
   MEDIA_ARCHIVE_REFUSED_REASON,
@@ -25,7 +26,11 @@ import type { FileSecurityCheck, FileSecurityCheckResult } from '../types/file-s
 export class FileSecurityManager {
   private readonly logger = new Logger(FileSecurityManager.name);
 
-  constructor(private readonly clamav: ClamavClient) {}
+  /** `metrics` is absent only in a test that builds the manager by hand. */
+  constructor(
+    private readonly clamav: ClamavClient,
+    @Optional() private readonly metrics?: FileMediaMetricsService,
+  ) {}
 
   async runAllChecks(
     filename: string,
@@ -57,6 +62,7 @@ export class FileSecurityManager {
     }
 
     const scanResult = await this.clamav.scan(buffer);
+    this.metrics?.recordAntivirusScan(scanResult.outcome);
     checks.push({ name: 'antivirus_scan', passed: scanResult.clean, reason: scanResult.reason });
 
     const allPassed = checks.every((c) => c.passed);
@@ -130,6 +136,7 @@ export class FileSecurityManager {
       signal: options.signal,
       expectedBytes: options.declaredBytes,
     });
+    this.metrics?.recordAntivirusScan(scanResult.outcome);
     checks.push({ name: 'antivirus_scan', passed: scanResult.clean, reason: scanResult.reason });
     const antivirusUnavailable = scanResult.outcome === ClamScanOutcome.UNAVAILABLE;
     if (!scanResult.clean) {

@@ -211,6 +211,85 @@ describe('FilesRepository', () => {
     });
   });
 
+  describe('failIfUnfinished', () => {
+    it('ends the row only while it is PENDING or PROCESSING', async () => {
+      const wrote = await repository.failIfUnfinished('f1', 'reason');
+
+      expect(prismaMock.file.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'f1',
+          ingestionStatus: { in: [FileIngestionStatus.PENDING, FileIngestionStatus.PROCESSING] },
+        },
+        data: { extractionError: 'reason', ingestionStatus: FileIngestionStatus.FAILED },
+      });
+      expect(wrote).toBe(true);
+    });
+
+    it('reports false when the row had already finished', async () => {
+      prismaMock.file.updateMany.mockResolvedValue({ count: 0 });
+
+      expect(await repository.failIfUnfinished('f1', 'reason')).toBe(false);
+    });
+  });
+
+  describe('settleStalePending', () => {
+    const cutoff = new Date('2026-12-01T00:00:00Z');
+
+    it('ends an archive FAILED with the reason and any other row COMPLETED, only while PENDING', async () => {
+      prismaMock.file.findMany.mockResolvedValue([
+        { id: 'zip', mimeType: 'application/zip' },
+        { id: 'img-1', mimeType: 'image/png' },
+        { id: 'img-2', mimeType: 'image/jpeg' },
+      ]);
+      prismaMock.file.updateMany
+        .mockResolvedValueOnce({ count: 1 })
+        .mockResolvedValueOnce({ count: 2 });
+
+      const outcome = await repository.settleStalePending(cutoff, 7, 'reason');
+
+      expect(prismaMock.file.findMany).toHaveBeenCalledWith({
+        where: { ingestionStatus: FileIngestionStatus.PENDING, createdAt: { lt: cutoff } },
+        select: { id: true, mimeType: true },
+        take: 7,
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(prismaMock.file.updateMany).toHaveBeenNthCalledWith(1, {
+        where: { id: { in: ['zip'] }, ingestionStatus: FileIngestionStatus.PENDING },
+        data: { extractionError: 'reason', ingestionStatus: FileIngestionStatus.FAILED },
+      });
+      expect(prismaMock.file.updateMany).toHaveBeenNthCalledWith(2, {
+        where: { id: { in: ['img-1', 'img-2'] }, ingestionStatus: FileIngestionStatus.PENDING },
+        data: { ingestionStatus: FileIngestionStatus.COMPLETED },
+      });
+      expect(outcome).toEqual({ failed: 1, completed: 2 });
+    });
+
+    it('writes nothing when no row is stale', async () => {
+      prismaMock.file.findMany.mockResolvedValue([]);
+
+      expect(await repository.settleStalePending(cutoff, 7, 'reason')).toEqual({
+        failed: 0,
+        completed: 0,
+      });
+      expect(prismaMock.file.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findOwnerIdsAfter', () => {
+    it('lists each owner once, in id order after the cursor, bounded', async () => {
+      prismaMock.file.findMany.mockResolvedValue([{ userId: 'a' }, { userId: 'b' }]);
+
+      expect(await repository.findOwnerIdsAfter('0', 20)).toEqual(['a', 'b']);
+      expect(prismaMock.file.findMany).toHaveBeenCalledWith({
+        where: { userId: { gt: '0' } },
+        distinct: ['userId'],
+        select: { userId: true },
+        orderBy: { userId: 'asc' },
+        take: 20,
+      });
+    });
+  });
+
   describe('findAll', () => {
     it('paginates with skip/take and createdAt desc', async () => {
       await repository.findAll({ userId: 'u1' } as never, 2, 10);

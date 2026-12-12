@@ -1,6 +1,8 @@
 /** The sentence after the code. English on purpose: the frontend picks its localized text from the code. */
 export const PDF_EMPTY_MESSAGE = 'The PDF file is empty (0 bytes).';
 export const PDF_TEXT_NOT_STORED_MESSAGE = 'The text of this PDF could not be saved.';
+export const PDF_PASSWORD_PROTECTED_MESSAGE =
+  'The PDF is password protected, so its text cannot be read.';
 
 /** Prisma's error classes all start with this; nothing else is treated as a database refusal. */
 export const DATABASE_ERROR_NAME_PREFIX = 'PrismaClient';

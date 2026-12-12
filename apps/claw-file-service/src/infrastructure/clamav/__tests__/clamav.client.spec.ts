@@ -6,6 +6,7 @@ import { ClamScanOutcome } from '../../../common/enums/clam-scan-outcome.enum';
 import {
   ANTIVIRUS_UNAVAILABLE_REASON,
   CLAMAV_FAIL_FAST_WINDOW_MS,
+  CLAMAV_HEALTH_GRACE_MS,
   CLAMAV_SCAN_DEADLINE_MS,
 } from '../../../common/constants/clamav.constants';
 import { sendInstream, sendPing } from '../../../common/utilities/clamav-scanner.utility';
@@ -205,6 +206,47 @@ describe('ClamavClient', () => {
     it('is false (never throws) when clamd refuses the connection', async () => {
       ping.mockRejectedValue(refused());
       await expect(client.ping()).resolves.toBe(false);
+    });
+
+    describe('the reload grace', () => {
+      it('still reports up for a few seconds after a PONG, while clamd reloads its signatures', async () => {
+        ping.mockResolvedValueOnce('PONG');
+        await client.ping();
+        ping.mockRejectedValue(refused());
+        await vi.advanceTimersByTimeAsync(CLAMAV_HEALTH_GRACE_MS - 1_000);
+
+        await expect(client.ping()).resolves.toBe(true);
+      });
+
+      it('reports down once the grace has passed without a PONG', async () => {
+        ping.mockResolvedValueOnce('PONG');
+        await client.ping();
+        ping.mockRejectedValue(refused());
+        await vi.advanceTimersByTimeAsync(CLAMAV_HEALTH_GRACE_MS + 1_000);
+
+        await expect(client.ping()).resolves.toBe(false);
+      });
+
+      it('reports down at once when clamd has never answered', async () => {
+        ping.mockRejectedValue(refused());
+
+        await expect(client.ping()).resolves.toBe(false);
+      });
+
+      it('never lets a scan through while clamd is down, whatever the health reading says', async () => {
+        ping.mockResolvedValueOnce('PONG');
+        await client.ping();
+        instream.mockRejectedValue(refused());
+
+        const scan = client.scan(Buffer.from('x'));
+        await vi.advanceTimersByTimeAsync(CLAMAV_SCAN_DEADLINE_MS + 10_000);
+
+        await expect(scan).resolves.toMatchObject({
+          clean: false,
+          outcome: ClamScanOutcome.UNAVAILABLE,
+        });
+        await expect(client.ping()).resolves.toBe(false);
+      });
     });
 
     it('reports null (not measured) when ClamAV is disabled', async () => {

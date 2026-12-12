@@ -112,3 +112,27 @@ export const CLAMAV_STREAM_CALLER_ERROR_CODES: ReadonlySet<string> = new Set([
  * words (a signature name, an error line) are never kept: they would reach a response or a log.
  */
 export const ANTIVIRUS_STREAM_INFECTED_REASON = 'infected';
+
+/**
+ * The daily signature reload (and a clamd restart) makes clamd refuse connections for a few seconds.
+ * Two grace periods ride it out; neither lets an unscanned byte through (rule 73), and both end at a
+ * fixed deadline after which the scan is `UNAVAILABLE` and the upload is refused as before.
+ *
+ * - Health: a failed PING right after a PONG is reported as up for this long. A clamd that stays gone
+ *   past it is reported down at once; the operator mail (ADR-268) still waits 10 minutes on top.
+ * - Stream: a stream scan cannot be replayed once bytes are sent, but a connection REFUSED before the
+ *   first byte can be tried again. It is, every `CLAMAV_STREAM_RECONNECT_DELAY_MS`, until this much time.
+ */
+export const CLAMAV_HEALTH_GRACE_MS = 20_000;
+export const CLAMAV_STREAM_RECONNECT_GRACE_MS = 10_000;
+export const CLAMAV_STREAM_RECONNECT_DELAY_MS = 1_000;
+/**
+ * Socket errors that mean the connection was never made, so no byte of a stream was read or sent and
+ * trying again is safe. A timeout or a reset can come after bytes moved and is not in this set.
+ */
+export const CLAMAV_STREAM_NEVER_CONNECTED_ERROR_CODES: ReadonlySet<string> = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+]);

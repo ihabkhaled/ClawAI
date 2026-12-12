@@ -14,7 +14,10 @@ export class DeletedAccountsRepository {
 
   /**
    * Remembers the deletion. Waits for every write of that account already running, and from the
-   * commit on no write can make anything for it. False when it was already known.
+   * commit on no write can make anything for it. False when it was already known and nothing
+   * needs doing. Auth publishes the same event again at +1h and +24h (`round` 1 and 2): one that
+   * finds the deletion already completed opens it again for one more cheap pass (the id comes
+   * back only until that pass completes); one that finds it still open changes nothing.
    */
   async record(event: UserDeletedEvent): Promise<boolean> {
     // An empty id would match nothing here, but it must never reach a `where: { userId }` delete.
@@ -23,10 +26,11 @@ export class DeletedAccountsRepository {
     }
     return this.prisma.$transaction(async (transaction) => {
       await lockAccountForDeletion(transaction, event.userId);
+      const hash = accountHash(event.userId);
       const { count } = await transaction.deletedAccount.createMany({
         data: [
           {
-            accountHash: accountHash(event.userId),
+            accountHash: hash,
             userId: event.userId,
             eventId: event.eventId,
             deletedAt: new Date(event.deletedAt),
@@ -34,7 +38,14 @@ export class DeletedAccountsRepository {
         ],
         skipDuplicates: true,
       });
-      return count > 0;
+      if (count > 0 || (event.round ?? 0) === 0) {
+        return count > 0;
+      }
+      const reopened = await transaction.deletedAccount.updateMany({
+        where: { accountHash: hash, purgedAt: { not: null } },
+        data: { userId: event.userId, purgedAt: null, attempts: 0, nextAttemptAt: new Date() },
+      });
+      return reopened.count > 0;
     }, ACCOUNT_WRITE_TRANSACTION_OPTIONS);
   }
 

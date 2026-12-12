@@ -4,6 +4,7 @@ import {
   METRIC_DEFAULT_DURATION_BUCKETS_SECONDS,
 } from '@claw/shared-utilities';
 
+import { ClamScanOutcome } from '../../../common/enums/clam-scan-outcome.enum';
 import {
   MediaJobKind,
   TranscriptionAttemptStatus,
@@ -55,6 +56,16 @@ export const MEDIA_QUEUE_WAIT_METRIC: HistogramDefinition = {
   help: 'Seconds between a media job being published and a consumer starting it, by job.',
   labels: { job: Object.values(MediaJobKind) },
   buckets: [0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 300],
+};
+
+/**
+ * Every ClamAV scan this service ran, by what it concluded. `unavailable` and `unexpected` are the scanner
+ * failing (the upload was refused); `infected` is a file. Alerted on in `infra/prometheus/rules/scanner.rules.yml`.
+ */
+export const ANTIVIRUS_SCAN_METRIC: CounterDefinition = {
+  name: 'claw_file_antivirus_scans_total',
+  help: 'ClamAV scans, by outcome (clean, infected, unavailable, unexpected, disabled).',
+  labels: { outcome: Object.values(ClamScanOutcome) },
 };
 
 export const MS_PER_SECOND = 1_000;

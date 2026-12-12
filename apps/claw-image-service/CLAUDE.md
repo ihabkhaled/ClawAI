@@ -685,3 +685,15 @@ allowed because an administrator may type a LAN base, cloud metadata never, no r
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion (2026-12-12)
+
+`modules/account-deletion` subscribes to `user.deleted` (the one and only subscriber; extend it, never add a second).
+It hard-deletes every `ImageGeneration`, `VideoGeneration` and `AudioGeneration` row of that user id, in batches of 500
+with a cap of 400 batches per table (a capped run throws so the retry resumes). Asset and event rows go with them
+(`ON DELETE CASCADE`). The stored bytes are **not** in this service: every generated image, clip and sound is a
+file-service file owned by the same user id, and file-service's own account purge removes them (ADR-266). Redis holds
+nothing per user here (health ping only). Nothing is kept: no ledger row lives in this service (money is settled in
+auth-service). The same event id is re-published at +1h and +24h (`round` 1 and 2) to catch a job that finished after
+the first pass; the handler is idempotent and finds nothing the second time. Any failure throws, so the broker retries
+3 times (5/10/15 s) and then dead-letters. Log lines carry the event id, round and counts, never the user id.

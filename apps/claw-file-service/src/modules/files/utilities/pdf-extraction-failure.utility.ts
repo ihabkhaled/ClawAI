@@ -4,8 +4,10 @@ import {
   DATABASE_ERROR_NAME_PREFIX,
   NUL_CHARACTER,
   PDF_EMPTY_MESSAGE,
+  PDF_PASSWORD_PROTECTED_MESSAGE,
   PDF_TEXT_NOT_STORED_MESSAGE,
 } from '../constants/pdf-extraction-failure.constants';
+import { isPdfPasswordError } from './pdf-read-error.utility';
 
 /** PostgreSQL refuses 0x00 in text (22021), so it is removed before any write. */
 export function stripNulCharacters(text: string): string {
@@ -35,6 +37,10 @@ function otherFailureText(error: unknown): string {
 export function describePdfExtractionFailure(error: unknown): string {
   if (error instanceof PdfExtractionFailureError) {
     return `${error.code}: ${error.message}`;
+  }
+  // Same detection as POST /files/extract-text; the library sentence ("No password given") is never kept.
+  if (isPdfPasswordError(error)) {
+    return `${PdfExtractionFailureCode.PASSWORD_PROTECTED}: ${PDF_PASSWORD_PROTECTED_MESSAGE}`;
   }
   if (isDatabaseRefusal(error)) {
     return `${PdfExtractionFailureCode.TEXT_NOT_STORED}: ${PDF_TEXT_NOT_STORED_MESSAGE}`;

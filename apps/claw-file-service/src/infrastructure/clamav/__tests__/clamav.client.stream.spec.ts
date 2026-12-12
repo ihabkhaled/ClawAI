@@ -5,6 +5,10 @@ import { ClamScanOutcome } from '../../../common/enums/clam-scan-outcome.enum';
 import { ClamavSocketError } from '../../../common/errors/clamav-socket.error';
 import { sendInstreamStream } from '../../../common/utilities/clamav-scanner.utility';
 import { AppConfig } from '../../../app/config/app.config';
+import {
+  CLAMAV_STREAM_RECONNECT_DELAY_MS,
+  CLAMAV_STREAM_RECONNECT_GRACE_MS,
+} from '../../../common/constants/clamav.constants';
 import { ClamavClient } from '../clamav.client';
 
 vi.mock('../../../common/utilities/clamav-scanner.utility', async (importOriginal) => {
@@ -73,14 +77,63 @@ describe('ClamavClient.scanStream', () => {
     expect(lines.join(' ')).not.toContain('size limit');
   });
 
-  it('is UNAVAILABLE once for every failure of clamd, transient or not, and never retries', async () => {
-    for (const code of ['ECONNREFUSED', 'ETIMEDOUT', 'CLAMAV_EMPTY_REPLY', 'EPROTO', 'UNKNOWN']) {
+  it('is UNAVAILABLE once for every failure of clamd that may follow sent bytes, and never retries', async () => {
+    for (const code of ['ETIMEDOUT', 'CLAMAV_EMPTY_REPLY', 'ECONNRESET', 'EPROTO', 'UNKNOWN']) {
       send.mockReset();
       send.mockRejectedValue(new ClamavSocketError(code, 'no'));
       const result = await new ClamavClient().scanStream(body(1), options(1));
       expect(result).toMatchObject({ clean: false, outcome: ClamScanOutcome.UNAVAILABLE });
       expect(send).toHaveBeenCalledTimes(1);
     }
+  });
+
+  describe('a clamd that is not accepting connections yet (the daily signature reload)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('scans the same body once clamd is back, inside the grace', async () => {
+      send
+        .mockRejectedValueOnce(new ClamavSocketError('ECONNREFUSED', 'no'))
+        .mockRejectedValueOnce(new ClamavSocketError('ECONNREFUSED', 'no'))
+        .mockResolvedValueOnce('stream: OK');
+      const source = body(1);
+
+      const pending = new ClamavClient().scanStream(source, options(1));
+      await vi.advanceTimersByTimeAsync(2_000);
+
+      await expect(pending).resolves.toMatchObject({ clean: true, outcome: ClamScanOutcome.CLEAN });
+      expect(send).toHaveBeenCalledTimes(3);
+      expect(send.mock.calls.every((call) => call[2] === source)).toBe(true);
+    });
+
+    it('still fails closed when clamd stays gone past the grace', async () => {
+      send.mockRejectedValue(new ClamavSocketError('ECONNREFUSED', 'no'));
+
+      const pending = new ClamavClient().scanStream(body(1), options(1));
+      await vi.advanceTimersByTimeAsync(CLAMAV_STREAM_RECONNECT_GRACE_MS + 5_000);
+
+      await expect(pending).resolves.toMatchObject({
+        clean: false,
+        outcome: ClamScanOutcome.UNAVAILABLE,
+      });
+      expect(send.mock.calls.length).toBeLessThanOrEqual(
+        CLAMAV_STREAM_RECONNECT_GRACE_MS / CLAMAV_STREAM_RECONNECT_DELAY_MS + 1,
+      );
+    });
+
+    it('does not wait for a sender that already left', async () => {
+      send.mockRejectedValue(new ClamavSocketError('ECONNREFUSED', 'no'));
+      const controller = new AbortController();
+      controller.abort();
+
+      const result = await new ClamavClient().scanStream(body(1), {
+        signal: controller.signal,
+        expectedBytes: 1,
+      });
+
+      expect(result).toMatchObject({ outcome: ClamScanOutcome.UNAVAILABLE });
+      expect(send).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("rethrows what is the caller's doing: too long, too short, the sender left", async () => {

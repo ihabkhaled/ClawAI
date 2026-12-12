@@ -26,6 +26,13 @@ export const EXTRACTION_REQUIRED_MIME_TYPES = new Set<string>([
 // Comfortably above OCR_TIMEOUT_MS (30s default) so a slow-but-live extraction
 // is never reaped out from under itself.
 export const STALE_PROCESSING_TIMEOUT_MS = 10 * 60 * 1000;
+// A row still PENDING after this never began extraction (the process died between the row and the
+// job, or the first status write failed). Far above the longest legitimate wait: an uploaded
+// archive waits PENDING for its turn behind the one expansion slot, and every expansion is bounded.
+export const STALE_PENDING_TIMEOUT_MS = 6 * 60 * 60 * 1000;
+/** The reason stored on a row whose extraction never began. */
+export const EXTRACTION_NEVER_STARTED_MESSAGE =
+  'Extraction never started: the file was stored but processing did not begin';
 /** The reason stored on a row whose extraction a restart ended. */
 export const EXTRACTION_INTERRUPTED_MESSAGE =
   'Extraction did not finish before the service restarted';

@@ -17,6 +17,7 @@ import {
   type ArchiveParentRow,
 } from '../types/archive-entries.types';
 import { type FindFileOptions, type OwnerFileView } from '../types/owner-file-view.types';
+import { type StalePendingOutcome } from '../types/stale-pending.types';
 import { type VideoExtractionWrite } from '../types/video-processing.types';
 import { ARCHIVE_MIME_TYPES } from '../constants/archive-formats.constants';
 import { REMOVAL_REQUESTED_EXPIRY } from '../constants/file-removal.constants';
@@ -197,6 +198,69 @@ export class FilesRepository {
   }
 
   /**
+   * Ends one row whose job died outside its own handler. Conditional: a row that already reached
+   * COMPLETED or FAILED keeps what it has. Returns whether this call wrote.
+   */
+  async failIfUnfinished(id: string, reason: string): Promise<boolean> {
+    const { count } = await this.prisma.file.updateMany({
+      where: {
+        id,
+        ingestionStatus: { in: [FileIngestionStatus.PENDING, FileIngestionStatus.PROCESSING] },
+      },
+      data: { extractionError: reason, ingestionStatus: FileIngestionStatus.FAILED },
+    });
+    return count === 1;
+  }
+
+  /**
+   * Ends rows that were stored and never began extraction: PENDING since before `cutoff`. The
+   * process died, or the first status write failed, between the row and the job, or the row came
+   * from a path that starts no job and used to leave the column default (published copies and
+   * generated images before 2026-11-30), and nothing else would move them while the file-list
+   * poller keeps asking.
+   *
+   * An archive ends FAILED with `archiveReason`: its text is its manifest and none was made. Any
+   * other row ends COMPLETED with no text: its bytes were scanned before the row existed and are
+   * not read here, and `healLegacyRowIfNeeded` extracts it on first use, as for every legacy row.
+   *
+   * Bounded by `limit`; each write is conditional on the row still being PENDING, so a row that
+   * finished meanwhile is never touched. Reads ids and types only (a row can be 100 MB).
+   */
+  async settleStalePending(
+    cutoff: Date,
+    limit: number,
+    archiveReason: string,
+  ): Promise<StalePendingOutcome> {
+    const stale = await this.prisma.file.findMany({
+      where: { ingestionStatus: FileIngestionStatus.PENDING, createdAt: { lt: cutoff } },
+      select: { id: true, mimeType: true },
+      take: limit,
+      orderBy: { createdAt: 'asc' },
+    });
+    const archiveIds = stale
+      .filter((row) => ARCHIVE_MIME_TYPES.includes(row.mimeType))
+      .map((row) => row.id);
+    const otherIds = stale
+      .filter((row) => !ARCHIVE_MIME_TYPES.includes(row.mimeType))
+      .map((row) => row.id);
+    const failed =
+      archiveIds.length === 0
+        ? { count: 0 }
+        : await this.prisma.file.updateMany({
+            where: { id: { in: archiveIds }, ingestionStatus: FileIngestionStatus.PENDING },
+            data: { extractionError: archiveReason, ingestionStatus: FileIngestionStatus.FAILED },
+          });
+    const completed =
+      otherIds.length === 0
+        ? { count: 0 }
+        : await this.prisma.file.updateMany({
+            where: { id: { in: otherIds }, ingestionStatus: FileIngestionStatus.PENDING },
+            data: { ingestionStatus: FileIngestionStatus.COMPLETED },
+          });
+    return { failed: failed.count, completed: completed.count };
+  }
+
+  /**
    * Archives created before `before` that were never opened: no bytes, oldest first. `skipIds` are
    * the ones this run has already taken.
    */
@@ -318,6 +382,18 @@ export class FilesRepository {
         omit: { content: true },
       });
     }, ACCOUNT_WRITE_TRANSACTION_OPTIONS);
+  }
+
+  /** The next owners that have a file, in id order after `afterUserId`, for the orphan-owner sweep. */
+  async findOwnerIdsAfter(afterUserId: string, limit: number): Promise<string[]> {
+    const rows = await this.prisma.file.findMany({
+      where: { userId: { gt: afterUserId } },
+      distinct: ['userId'],
+      select: { userId: true },
+      orderBy: { userId: 'asc' },
+      take: limit,
+    });
+    return rows.map((row) => row.userId);
   }
 
   /** The next files of one account in id order, for its purge. */

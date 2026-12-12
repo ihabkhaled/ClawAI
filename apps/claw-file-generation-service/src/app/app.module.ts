@@ -15,6 +15,7 @@ import { GlobalExceptionFilter } from './filters/global-exception.filter';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
 import { FileGenerationModule } from '../modules/file-generation/file-generation.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 import { HealthModule } from '../modules/health/health.module';
 
 @Module({
@@ -63,6 +64,7 @@ import { HealthModule } from '../modules/health/health.module';
     PrismaModule,
     RedisModule,
     FileGenerationModule,
+    AccountDeletionModule,
     HealthModule,
     ThrottlerModule.forRoot(
       buildThrottlerOptions({

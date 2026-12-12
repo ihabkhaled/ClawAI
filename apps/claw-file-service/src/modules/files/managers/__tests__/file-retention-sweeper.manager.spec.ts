@@ -62,6 +62,7 @@ const buildFile = (overrides: Partial<File> = {}): File =>
 const mockFilesRepository = (): Partial<Record<keyof FilesRepository, Mock>> => ({
   findExpiredBefore: vi.fn(),
   findStaleProcessingBefore: vi.fn().mockResolvedValue([]),
+  settleStalePending: vi.fn().mockResolvedValue({ failed: 0, completed: 0 }),
   markForRemoval: vi.fn(),
   findChildrenForRemoval: vi.fn().mockResolvedValue([]),
   deleteIfPresent: vi.fn().mockResolvedValue(true),
@@ -278,5 +279,34 @@ describe('FileRetentionSweeperManager', () => {
   // honest by referencing the imported symbol so the import is not tree-shaken.
   it('imports AppConfig', () => {
     expect(AppConfig).toBeDefined();
+  });
+  describe('rows that never began extraction (stale PENDING)', () => {
+    it('settles them with a stated reason, bounded by the batch limit and a six hour age', async () => {
+      filesRepo.findExpiredBefore!.mockResolvedValue([]);
+      filesRepo.settleStalePending!.mockResolvedValue({ failed: 1, completed: 2 });
+      const before = Date.now();
+
+      await manager.runSweep();
+
+      expect(filesRepo.settleStalePending).toHaveBeenCalledTimes(1);
+      const [cutoff, limit, reason] = filesRepo.settleStalePending!.mock.calls[0] as [
+        Date,
+        number,
+        string,
+      ];
+      expect(limit).toBe(5);
+      expect(reason).toContain('never started');
+      expect(before - cutoff.getTime()).toBeGreaterThanOrEqual(6 * 60 * 60 * 1000);
+      expect(before - cutoff.getTime()).toBeLessThan(6 * 60 * 60 * 1000 + 60_000);
+    });
+
+    it('keeps the retention sweep going when ending them throws', async () => {
+      filesRepo.settleStalePending!.mockRejectedValue(new Error('database down'));
+      filesRepo.findExpiredBefore!.mockResolvedValue([buildFile({ id: 'f1' })]);
+
+      await manager.runSweep();
+
+      expect(filesRepo.deleteIfPresent).toHaveBeenCalledWith('f1');
+    });
   });
 });

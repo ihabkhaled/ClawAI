@@ -38,6 +38,17 @@ describe('describePdfExtractionFailure', () => {
     );
   });
 
+  it('writes a password refusal as the code and a fixed sentence, never the library text', () => {
+    const locked = new Error('No password given');
+    locked.name = 'PasswordException';
+
+    expect(describePdfExtractionFailure(locked)).toBe(
+      'PDF_PASSWORD_PROTECTED: The PDF is password protected, so its text cannot be read.',
+    );
+    expect(describeProcessingFailure(locked, true)).toMatch(/^PDF_PASSWORD_PROTECTED: /u);
+    expect(describeProcessingFailure(locked, false)).toBe('No password given');
+  });
+
   it('keeps any other sentence, without a NUL, and survives a value that is not an Error', () => {
     expect(describePdfExtractionFailure(new Error(`Invalid${NUL} PDF structure.`))).toBe(
       'Invalid PDF structure.',

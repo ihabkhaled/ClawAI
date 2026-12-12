@@ -5,6 +5,7 @@ import {
   ANTIVIRUS_UNAVAILABLE_REASON,
   ANTIVIRUS_UNEXPECTED_REASON_PREFIX,
   CLAMAV_FAIL_FAST_WINDOW_MS,
+  CLAMAV_HEALTH_GRACE_MS,
   CLAMAV_PING_TIMEOUT_MS,
   CLAMAV_PONG_REPLY,
   CLAMAV_SCAN_DEADLINE_MS,
@@ -13,6 +14,9 @@ import {
   CLAMAV_STREAM_CONNECT_TIMEOUT_MS,
   CLAMAV_STREAM_FRAME_BYTES,
   CLAMAV_STREAM_IDLE_TIMEOUT_MS,
+  CLAMAV_STREAM_NEVER_CONNECTED_ERROR_CODES,
+  CLAMAV_STREAM_RECONNECT_DELAY_MS,
+  CLAMAV_STREAM_RECONNECT_GRACE_MS,
   CLAMAV_STREAM_SHORT_ERROR_CODE,
   CLAMAV_STREAM_TOO_LARGE_ERROR_CODE,
 } from '../../common/constants/clamav.constants';
@@ -45,6 +49,8 @@ export class ClamavClient {
   private readonly logger = new Logger(ClamavClient.name);
   /** Until when a scan tries once instead of waiting a whole deadline again. */
   private failFastUntilMs = 0;
+  /** When clamd last answered PONG, for the health grace. 0 = never (a fresh process reports it plainly). */
+  private lastPongAtMs = 0;
 
   async scan(buffer: Buffer): Promise<ClamScanResult> {
     const config = AppConfig.get();
@@ -120,13 +126,7 @@ export class ClamavClient {
       return { clean: true, outcome: ClamScanOutcome.DISABLED, reason: 'scan_disabled' };
     }
     try {
-      const reply = await sendInstreamStream(config.CLAMAV_HOST, config.CLAMAV_PORT, chunks, {
-        signal: options.signal,
-        expectedBytes: options.expectedBytes,
-        connectMs: CLAMAV_STREAM_CONNECT_TIMEOUT_MS,
-        idleMs: CLAMAV_STREAM_IDLE_TIMEOUT_MS,
-        frameBytes: CLAMAV_STREAM_FRAME_BYTES,
-      });
+      const reply = await this.streamWithReconnectGrace(config, chunks, options);
       return this.interpret(reply, true);
     } catch (error: unknown) {
       const code = clamErrorCode(error);
@@ -145,21 +145,70 @@ export class ClamavClient {
   }
 
   /**
-   * clamd readiness: true on PONG, false when it does not answer in
-   * CLAMAV_PING_TIMEOUT_MS, null when ClamAV is disabled (not measured).
+   * A stream scan that rides out a clamd that is not accepting connections yet (the daily signature
+   * reload, a restart). Only a connection that was NEVER made is tried again: `sendInstreamStream`
+   * reads the body only after it connects, so no byte was consumed and none was sent, and the same
+   * body can be offered again. Any other failure, and the end of the grace, is returned to the caller
+   * unchanged, which fails closed (`UNAVAILABLE`) exactly as before.
+   */
+  private async streamWithReconnectGrace(
+    config: ReturnType<typeof AppConfig.get>,
+    chunks: AsyncIterable<Buffer>,
+    options: ClamStreamScanOptions,
+  ): Promise<string> {
+    const startedAt = Date.now();
+    for (;;) {
+      try {
+        return await sendInstreamStream(config.CLAMAV_HOST, config.CLAMAV_PORT, chunks, {
+          signal: options.signal,
+          expectedBytes: options.expectedBytes,
+          connectMs: CLAMAV_STREAM_CONNECT_TIMEOUT_MS,
+          idleMs: CLAMAV_STREAM_IDLE_TIMEOUT_MS,
+          frameBytes: CLAMAV_STREAM_FRAME_BYTES,
+        });
+      } catch (error: unknown) {
+        const code = clamErrorCode(error);
+        const elapsed = Date.now() - startedAt;
+        if (
+          !CLAMAV_STREAM_NEVER_CONNECTED_ERROR_CODES.has(code) ||
+          options.signal.aborted ||
+          elapsed + CLAMAV_STREAM_RECONNECT_DELAY_MS > CLAMAV_STREAM_RECONNECT_GRACE_MS
+        ) {
+          throw error;
+        }
+        this.logger.warn(
+          `scanStream: clamd not accepting connections (${code}), trying again in ${String(CLAMAV_STREAM_RECONNECT_DELAY_MS)} ms`,
+        );
+        await this.sleep(CLAMAV_STREAM_RECONNECT_DELAY_MS);
+      }
+    }
+  }
+
+  /**
+   * clamd readiness: true on PONG, false when it does not answer in CLAMAV_PING_TIMEOUT_MS, null when
+   * ClamAV is disabled (not measured). A failed PING within CLAMAV_HEALTH_GRACE_MS of the last PONG is
+   * still reported up: the daily signature reload refuses connections for a few seconds and must not
+   * turn the status page or an alert red. This is a READING only; no scan consults it, so a clamd that
+   * is really gone still fails every upload closed.
    */
   async ping(): Promise<boolean | null> {
     const config = AppConfig.get();
     if (!config.CLAMAV_ENABLED) {
       return null;
     }
+    let answered = false;
     try {
       const reply = await sendPing(config.CLAMAV_HOST, config.CLAMAV_PORT, CLAMAV_PING_TIMEOUT_MS);
-      return reply === CLAMAV_PONG_REPLY;
+      answered = reply === CLAMAV_PONG_REPLY;
     } catch (error: unknown) {
       this.logger.debug(`ping: clamd unreachable (${clamErrorCode(error)})`);
-      return false;
     }
+    const now = Date.now();
+    if (answered) {
+      this.lastPongAtMs = now;
+      return true;
+    }
+    return this.lastPongAtMs > 0 && now - this.lastPongAtMs < CLAMAV_HEALTH_GRACE_MS;
   }
 
   /** `redact`: the stream route keeps neither a signature name nor the scanner's words, in the result or a log. */

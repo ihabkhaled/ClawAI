@@ -231,7 +231,7 @@
         "FileGenerationAsset",
         "FileGenerationEvent"
       ],
-      "testFiles": 22,
+      "testFiles": 26,
       "testRunner": "vitest"
     },
     {
@@ -257,7 +257,7 @@
         "PublishedArtifact",
         "TranscriptionPlatformCost"
       ],
-      "testFiles": 140,
+      "testFiles": 145,
       "testRunner": "vitest"
     },
     {
@@ -302,7 +302,7 @@
         "VideoGeneration",
         "VideoGenerationAsset"
       ],
-      "testFiles": 63,
+      "testFiles": 67,
       "testRunner": "vitest"
     },
     {
