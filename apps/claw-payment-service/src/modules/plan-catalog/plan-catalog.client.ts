@@ -6,9 +6,7 @@ import { httpRequest } from '@claw/shared-utilities';
 import { AppConfig } from '../../app/config/app.config';
 import { BillingException } from '../../common/errors';
 import {
-  CREDIT_PACKAGE_CACHE_TTL_MS,
   CREDIT_PACKAGE_PATHS,
-  PLAN_CATALOG_CACHE_TTL_MS,
   PLAN_CATALOG_PATHS,
   PLAN_PRICE_VERSION_CACHE_TTL_MS,
 } from './constants/plan-catalog.constants';
@@ -63,7 +61,7 @@ export class PlanCatalogClient {
       this.logger.error('listCatalog: catalog response failed schema validation');
       throw new BillingException(BillingErrorCode.PLAN_CATALOG_UNAVAILABLE);
     }
-    await this.writeCache(cacheKey, parsed.data, PLAN_CATALOG_CACHE_TTL_MS);
+    await this.writeCache(cacheKey, parsed.data, this.listCacheTtlMs());
     return parsed.data;
   }
 
@@ -137,7 +135,7 @@ export class PlanCatalogClient {
       this.logger.error('listCreditPackages: response failed schema validation');
       throw new BillingException(BillingErrorCode.PLAN_CATALOG_UNAVAILABLE);
     }
-    await this.writeCache(cacheKey, parsed.data, CREDIT_PACKAGE_CACHE_TTL_MS);
+    await this.writeCache(cacheKey, parsed.data, this.listCacheTtlMs());
     return parsed.data;
   }
 
@@ -203,6 +201,11 @@ export class PlanCatalogClient {
       );
       throw new BillingException(BillingErrorCode.PLAN_CATALOG_UNAVAILABLE);
     }
+  }
+
+  // Display lists only. The charge path (requireActivePrice, requireActiveCreditPackage) never reads a cache.
+  private listCacheTtlMs(): number {
+    return this.settings.get(paymentSettingsRegistry.settings.planCatalogCacheTtlMs);
   }
 
   private async readCache(key: string): Promise<unknown> {

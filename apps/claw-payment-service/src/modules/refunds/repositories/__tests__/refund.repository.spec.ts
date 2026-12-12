@@ -7,6 +7,11 @@ import {
 
 import { RefundStatus } from '../../../../generated/prisma';
 import { REFUNDABLE_CHARGE_TYPES } from '../../constants/refundable-charge.constants';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { RefundRepository } from '../refund.repository';
 
 describe('RefundRepository', () => {
@@ -23,7 +28,7 @@ describe('RefundRepository', () => {
       update: vi.fn(),
     },
   };
-  const repository = new RefundRepository(prisma as never);
+  const repository = new RefundRepository(prisma as never, createSettingsReader());
   const capturedCharge = {
     id: 'charge-1',
     userId: 'user-1',
@@ -345,6 +350,95 @@ describe('RefundRepository', () => {
         status: RefundStatus.SUCCEEDED,
       },
       _sum: { amountMinor: true },
+    });
+  });
+
+  describe('markAutomaticAttemptFailed retry delay', () => {
+    const now = new Date('2026-12-12T10:00:00.000Z');
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(now);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function nextAttemptAfter(repo: RefundRepository, attempts: number): Promise<number> {
+      prisma.refund.findUnique.mockResolvedValueOnce({ ...refund, attempts });
+      prisma.refund.update.mockResolvedValueOnce(refund);
+      await repo.markAutomaticAttemptFailed('refund-1', 'GATEWAY_DOWN');
+      const data = prisma.refund.update.mock.calls[0]?.[0].data as { nextAttemptAt: Date };
+      return data.nextAttemptAt.getTime() - now.getTime();
+    }
+
+    it('waits 60 s after the first failure by default, the old constant, and doubles each time', async () => {
+      await expect(nextAttemptAfter(repository, 0)).resolves.toBe(60_000);
+      vi.clearAllMocks();
+      await expect(nextAttemptAfter(repository, 1)).resolves.toBe(120_000);
+      vi.clearAllMocks();
+      await expect(nextAttemptAfter(repository, 6)).resolves.toBe(60_000 * 64);
+      vi.clearAllMocks();
+      await expect(nextAttemptAfter(repository, 20)).resolves.toBe(60_000 * 64);
+    });
+
+    it('records the failure and counts the attempt', async () => {
+      prisma.refund.findUnique.mockResolvedValueOnce({ ...refund, attempts: 0 });
+      prisma.refund.update.mockResolvedValueOnce(refund);
+
+      await repository.markAutomaticAttemptFailed('refund-1', 'GATEWAY_DOWN');
+
+      expect(prisma.refund.update).toHaveBeenCalledWith({
+        where: { id: 'refund-1' },
+        data: {
+          status: RefundStatus.PENDING,
+          failureCode: 'GATEWAY_DOWN',
+          attempts: { increment: 1 },
+          nextAttemptAt: new Date(now.getTime() + 60_000),
+        },
+      });
+    });
+
+    it('treats a missing row as the first attempt', async () => {
+      prisma.refund.findUnique.mockResolvedValueOnce(null);
+      prisma.refund.update.mockResolvedValueOnce(refund);
+
+      await repository.markAutomaticAttemptFailed('refund-1', 'GATEWAY_DOWN');
+
+      const data = prisma.refund.update.mock.calls[0]?.[0].data as { nextAttemptAt: Date };
+      expect(data.nextAttemptAt.getTime() - now.getTime()).toBe(60_000);
+    });
+
+    it('uses the base an admin stored', async () => {
+      const settings = await createLoadedSettingsReader(async () => [
+        storedRow('payment.automaticRefundRetryBaseMs', '300000'),
+      ]);
+
+      await expect(
+        nextAttemptAfter(new RefundRepository(prisma as never, settings), 2),
+      ).resolves.toBe(300_000 * 4);
+    });
+
+    it('keeps 60 s when the stored base is out of range, never a clamped value', async () => {
+      const settings = await createLoadedSettingsReader(async () => [
+        storedRow('payment.automaticRefundRetryBaseMs', '5000'),
+      ]);
+
+      await expect(
+        nextAttemptAfter(new RefundRepository(prisma as never, settings), 0),
+      ).resolves.toBe(60_000);
+    });
+
+    it('keeps 60 s when the registry could never be read', async () => {
+      const settings = createSettingsReader(async () => {
+        throw new Error('registry down');
+      });
+      await settings.refresh().catch(() => undefined);
+
+      await expect(
+        nextAttemptAfter(new RefundRepository(prisma as never, settings), 0),
+      ).resolves.toBe(60_000);
     });
   });
 });

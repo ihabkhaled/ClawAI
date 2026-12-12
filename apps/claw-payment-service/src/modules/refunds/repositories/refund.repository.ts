@@ -1,7 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PaymentTransactionStatus, PaymentTransactionType } from '@claw/shared-types';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
 import { type Prisma, RefundStatus } from '../../../generated/prisma';
 import {
   type AutomaticCompensationInput,
@@ -12,10 +14,7 @@ import {
   type RefundRecord,
   type ReserveRefundInput,
 } from '../types/refund.types';
-import {
-  AUTOMATIC_REFUND_ACTOR,
-  AUTOMATIC_REFUND_RETRY_BASE_MS,
-} from '../constants/payment-compensation.constants';
+import { AUTOMATIC_REFUND_ACTOR } from '../constants/payment-compensation.constants';
 import { REFUNDABLE_CHARGE_TYPES } from '../constants/refundable-charge.constants';
 import { toRefundableChargeType } from '../utilities/refundable-charge-type.utility';
 
@@ -23,7 +22,10 @@ import { toRefundableChargeType } from '../utilities/refundable-charge-type.util
 export class RefundRepository {
   private readonly logger = new Logger(RefundRepository.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: CachedSettingsReader,
+  ) {}
 
   async findByIdempotencyKey(
     requestedByUserId: string,
@@ -65,7 +67,8 @@ export class RefundRepository {
         providerTransactionId: { not: null },
       },
     });
-    if (charge === null || charge.providerTransactionId === null) {
+    const providerTransactionId = charge?.providerTransactionId ?? null;
+    if (charge === null || providerTransactionId === null) {
       return null;
     }
     const type = toRefundableChargeType(charge.type);
@@ -82,7 +85,7 @@ export class RefundRepository {
       currency: charge.currency,
       providerAmountMinor: charge.providerAmountMinor ?? charge.amountMinor,
       providerCurrency: charge.providerCurrency ?? charge.currency,
-      providerTransactionId: charge.providerTransactionId,
+      providerTransactionId,
     };
   }
 
@@ -290,17 +293,18 @@ export class RefundRepository {
     return rows.flatMap((row) => {
       const providerTransactionId = row.paymentTransaction.providerTransactionId;
       const checkoutSessionId = row.paymentTransaction.checkoutSessionId;
-      if (providerTransactionId === null || checkoutSessionId === null) {
-        return [];
-      }
-      return [{ refund: row, providerTransactionId, checkoutSessionId }];
+      return providerTransactionId === null || checkoutSessionId === null
+        ? []
+        : [{ refund: row, providerTransactionId, checkoutSessionId }];
     });
   }
 
   async markAutomaticAttemptFailed(id: string, failureCode: string): Promise<void> {
     const refund = await this.prisma.refund.findUnique({ where: { id } });
     const attempts = (refund?.attempts ?? 0) + 1;
-    const delayMs = AUTOMATIC_REFUND_RETRY_BASE_MS * 2 ** Math.min(attempts - 1, 6);
+    // Read outside any transaction: the delay is settled first, then the row is written once.
+    const baseMs = this.settings.get(paymentSettingsRegistry.settings.automaticRefundRetryBaseMs);
+    const delayMs = baseMs * 2 ** Math.min(attempts - 1, 6);
     await this.prisma.refund.update({
       where: { id },
       data: {

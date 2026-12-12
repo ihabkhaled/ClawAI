@@ -1,10 +1,9 @@
-// The catalog changes only when an administrator publishes a new price
-// version, so it is cached briefly to keep a checkout burst from stampeding
-// auth-service. Short enough that a newly published price is live in a minute.
-export const PLAN_CATALOG_CACHE_TTL_MS = 60_000;
+// The display lists (plan catalog, credit packages) are cached for the admin setting
+// `payment.planCatalogCacheTtlMs` (registry, rule 76), not a constant.
 
 // A price version is IMMUTABLE once created, so it can be cached far longer —
 // the row it describes can never change, only be retired.
+// invariant(db-column): a plan price version row never changes, so its cache lifetime cannot change an amount
 export const PLAN_PRICE_VERSION_CACHE_TTL_MS = 3_600_000;
 
 export const PLAN_CATALOG_PATHS = {
@@ -19,8 +18,3 @@ export const PLAN_CATALOG_PATHS = {
 export const CREDIT_PACKAGE_PATHS = {
   PACKAGES: '/api/v1/internal/credit/packages',
 } as const;
-
-// Cached only as long as the plan catalog. A package's ACTIVE version changes
-// the moment an operator publishes a new price, and a stale hit here would sell
-// yesterday's ratio.
-export const CREDIT_PACKAGE_CACHE_TTL_MS = PLAN_CATALOG_CACHE_TTL_MS;

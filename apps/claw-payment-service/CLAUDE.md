@@ -296,7 +296,9 @@ service on `@claw/shared-settings`: `modules/tunable-settings/` owns the `paymen
 - **A number an admin may retune is a key in `settings/payment.settings.ts`, not a constant.** Read it with
   `settings.get(paymentSettingsRegistry.settings.<name>)` from the injected `CachedSettingsReader` (import `TunableSettingsModule`).
   Today: `checkoutSessionTtlMs` (dangerous, **fail closed**), `planCatalogTimeoutMs`, `outboxDrainBatchSize`,
-  `invoiceDeliveryBatchSize`, `adminUserRecentInvoiceLimit`. Their old constants are gone; each definition's `default` is the old value,
+  `invoiceDeliveryBatchSize`, `adminUserRecentInvoiceLimit`, `automaticRefundRetryBaseMs` (60 to 300 s, caution, read before the `nextAttemptAt`
+  write; it only paces retries, the idempotency key and `providerRefundId` stop a double refund) and `planCatalogCacheTtlMs` (15 to 300 s,
+  display lists only; the charge path stays uncached). `PLAN_PRICE_VERSION_CACHE_TTL_MS` stays a constant, `invariant(db-column)` (ADR-299). Their old constants are gone; each definition's `default` is the old value,
   pinned by `payment.settings.spec.ts`. **The batch ceilings follow the locks:** `outboxDrainBatchSize` max 100 (lock 300 s) and
   `invoiceDeliveryBatchSize` max 30 (lock 30 s, no row claim): a larger batch outlives its lock and a second replica repeats the work.
 - **A checkout session's expiry is `checkoutSessionExpiry(settings)`** (`modules/checkout/utilities`), the only place a session lifetime is

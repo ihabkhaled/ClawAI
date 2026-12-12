@@ -12,9 +12,16 @@ import { PaymentCompensationService } from './services/payment-compensation.serv
 import { RefundQueryService } from './services/refund-query.service';
 import { RefundWebhookService } from './services/refund-webhook.service';
 import { ScheduledJobsModule } from '../scheduled-jobs/scheduled-jobs.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 
 @Module({
-  imports: [BillingModule, GatewaysModule, OutboxModule, ScheduledJobsModule],
+  imports: [
+    BillingModule,
+    GatewaysModule,
+    OutboxModule,
+    ScheduledJobsModule,
+    TunableSettingsModule,
+  ],
   controllers: [RefundController],
   providers: [
     RefundManager,

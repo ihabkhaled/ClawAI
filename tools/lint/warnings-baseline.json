@@ -909,10 +909,6 @@
     "apps/claw-payment-service/src/modules/refunds/managers/refund.manager.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-payment-service/src/modules/refunds/repositories/refund.repository.ts": {
-      "@typescript-eslint/prefer-optional-chain": 1,
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-payment-service/src/modules/refunds/services/refund-webhook.service.ts": {
       "complexity": 1
     },

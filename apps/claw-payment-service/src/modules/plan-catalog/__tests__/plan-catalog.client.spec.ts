@@ -7,6 +7,7 @@ import type { RedisService } from '../../../infrastructure/redis/redis.service';
 import {
   createDefaultSettingsReader,
   createLoadedSettingsReader,
+  createSettingsReader,
   storedRow,
 } from '../../tunable-settings/__tests__/support/settings-reader.helper';
 import { PlanCatalogClient } from '../plan-catalog.client';
@@ -72,5 +73,80 @@ describe('PlanCatalogClient', () => {
     const client = new PlanCatalogClient(buildRedis(), createDefaultSettingsReader());
 
     await expect(client.listCatalog()).rejects.toBeInstanceOf(BillingException);
+  });
+
+  describe('display list cache lifetime (payment.planCatalogCacheTtlMs)', () => {
+    const redisSetSeconds = (redis: RedisService): number =>
+      vi.mocked(redis.set).mock.calls[0]?.[2] as number;
+
+    it('caches the plan catalog and the credit packages for 60 seconds by default, the old constant', async () => {
+      const redis = buildRedis();
+      const client = new PlanCatalogClient(redis, createDefaultSettingsReader());
+
+      await client.listCatalog();
+      expect(redisSetSeconds(redis)).toBe(60);
+
+      const packages = buildRedis();
+      await new PlanCatalogClient(packages, createDefaultSettingsReader()).listCreditPackages();
+      expect(redisSetSeconds(packages)).toBe(60);
+    });
+
+    it('caches both lists for the lifetime an admin stored', async () => {
+      const settings = await createLoadedSettingsReader(async () => [
+        storedRow('payment.planCatalogCacheTtlMs', '150000'),
+      ]);
+      const catalog = buildRedis();
+      const packages = buildRedis();
+
+      await new PlanCatalogClient(catalog, settings).listCatalog();
+      await new PlanCatalogClient(packages, settings).listCreditPackages();
+
+      expect(redisSetSeconds(catalog)).toBe(150);
+      expect(redisSetSeconds(packages)).toBe(150);
+    });
+
+    it('keeps 60 seconds when the stored lifetime is out of range, never a clamped value', async () => {
+      const settings = await createLoadedSettingsReader(async () => [
+        storedRow('payment.planCatalogCacheTtlMs', '1000'),
+      ]);
+      const redis = buildRedis();
+
+      await new PlanCatalogClient(redis, settings).listCatalog();
+
+      expect(redisSetSeconds(redis)).toBe(60);
+    });
+
+    it('keeps 60 seconds when the registry could never be read', async () => {
+      const settings = createSettingsReader(async () => {
+        throw new Error('registry down');
+      });
+      await settings.refresh().catch(() => undefined);
+      const redis = buildRedis();
+
+      await new PlanCatalogClient(redis, settings).listCatalog();
+
+      expect(redisSetSeconds(redis)).toBe(60);
+    });
+
+    it('never caches the charge path: the active price and active package are read from auth every time', async () => {
+      vi.mocked(httpRequest).mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: null,
+      } as never);
+      const redis = buildRedis();
+      const client = new PlanCatalogClient(redis, createDefaultSettingsReader());
+
+      await expect(client.requireActivePrice('plan-1', 'MONTHLY')).rejects.toBeInstanceOf(
+        BillingException,
+      );
+      await expect(client.requireActiveCreditPackage('pkg-1')).rejects.toBeInstanceOf(
+        BillingException,
+      );
+
+      expect(redis.get).not.toHaveBeenCalled();
+      expect(redis.set).not.toHaveBeenCalled();
+      expect(httpRequest).toHaveBeenCalledTimes(2);
+    });
   });
 });

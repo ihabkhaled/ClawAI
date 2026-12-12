@@ -79,3 +79,5 @@ Tests: the page test, `utilities/__tests__/registry-settings.utility.test.ts` an
 
 Routing scope text: `registry-setting-text/routing.ts` carries the title, description, group and unit of every routing key in all 13
 languages (eight keys since `routing.cloudRouterMaxCandidates`, group "Route planner", unit "entries"); the guard test fails when a key has none.
+Payment scope text: `registry-setting-text/payment.ts` also covers `payment.automaticRefundRetryBaseMs` and `payment.planCatalogCacheTtlMs`
+(seven keys in all, ADR-299); the refund key sits in the existing "Lifecycle" group.

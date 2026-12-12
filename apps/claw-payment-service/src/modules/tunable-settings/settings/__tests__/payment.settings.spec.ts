@@ -24,12 +24,16 @@ describe('payment settings registry', () => {
     ['adminUserRecentInvoiceLimit', 24],
     // BILLING_GRACE_PERIOD_MS env default = 3 days
     ['billingGracePeriodMs', 3 * 24 * 60 * 60 * 1000],
+    // AUTOMATIC_REFUND_RETRY_BASE_MS = 60_000
+    ['automaticRefundRetryBaseMs', 60_000],
+    // PLAN_CATALOG_CACHE_TTL_MS = CREDIT_PACKAGE_CACHE_TTL_MS = 60_000
+    ['planCatalogCacheTtlMs', 60_000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
 
   it('keeps every key under the payment scope with a unit, description, group and appliesAt', () => {
-    expect(paymentSettingsRegistry.definitions).toHaveLength(6);
+    expect(paymentSettingsRegistry.definitions).toHaveLength(8);
     for (const definition of paymentSettingsRegistry.definitions) {
       expect(definition.key.startsWith('payment.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -50,6 +54,8 @@ describe('payment settings registry', () => {
       'invoiceDeliveryBatchSize',
       'adminUserRecentInvoiceLimit',
       'billingGracePeriodMs',
+      'automaticRefundRetryBaseMs',
+      'planCatalogCacheTtlMs',
     ] as const) {
       expect(settings[name].failMode).toBe(SettingFailMode.Default);
     }
@@ -72,6 +78,28 @@ describe('payment settings registry', () => {
     expect(validateValue(settings.billingGracePeriodMs, 604_800_000).ok).toBe(true);
     expect(validateValue(settings.billingGracePeriodMs, 604_800_001).ok).toBe(false);
     expect(validateValue(settings.billingGracePeriodMs, -1).ok).toBe(false);
+  });
+
+  // The compensation cron fires every minute (below 60 s changes nothing); at 300 s the longest wait between tries
+  // is 300 s x 64 = about 5.3 h, which caps how long a captured payment waits for its refund.
+  it('pins the automatic refund retry base: 60 - 300 s in 30 s steps, caution, next run, default on failure', () => {
+    const base = settings.automaticRefundRetryBaseMs;
+    expect([base.min, base.max, base.step]).toEqual([60_000, 300_000, 30_000]);
+    expect(base.unit).toBe('ms');
+    expect(base.danger).toBe(SettingDanger.Caution);
+    expect(base.failMode).toBe(SettingFailMode.Default);
+    expect(base.appliesAt).toBe(SettingAppliesAt.NextRun);
+    expect((base.max * 2 ** 6) / 3_600_000).toBeCloseTo(5.33, 2);
+  });
+
+  // Display lists only: the charge path (requireActivePrice, requireActiveCreditPackage) is uncached.
+  it('pins the plan catalog cache lifetime: 15 - 300 s in 15 s steps, caution, live, default on failure', () => {
+    const ttl = settings.planCatalogCacheTtlMs;
+    expect([ttl.min, ttl.max, ttl.step]).toEqual([15_000, 300_000, 15_000]);
+    expect(ttl.unit).toBe('ms');
+    expect(ttl.danger).toBe(SettingDanger.Caution);
+    expect(ttl.failMode).toBe(SettingFailMode.Default);
+    expect(ttl.appliesAt).toBe(SettingAppliesAt.Live);
   });
 
   it('marks the catalog timeout as caution and the batch and list sizes as harmless', () => {
@@ -110,6 +138,10 @@ describe('payment settings registry', () => {
     ['adminUserRecentInvoiceLimit', 101],
     ['billingGracePeriodMs', 604_800_001],
     ['billingGracePeriodMs', -1],
+    ['automaticRefundRetryBaseMs', 59_999],
+    ['automaticRefundRetryBaseMs', 300_001],
+    ['planCatalogCacheTtlMs', 14_999],
+    ['planCatalogCacheTtlMs', 300_001],
   ] as const)('refuses %s = %i and never clamps it', (name, value) => {
     const result = validateValue(settings[name], value);
     expect(result.ok).toBe(false);
@@ -118,10 +150,12 @@ describe('payment settings registry', () => {
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...paymentSettingsRegistry.keys()].sort()).toEqual([
       'payment.adminUserRecentInvoiceLimit',
+      'payment.automaticRefundRetryBaseMs',
       'payment.billingGracePeriodMs',
       'payment.checkoutSessionTtlMs',
       'payment.invoiceDeliveryBatchSize',
       'payment.outboxDrainBatchSize',
+      'payment.planCatalogCacheTtlMs',
       'payment.planCatalogTimeoutMs',
     ]);
   });

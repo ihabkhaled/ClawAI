@@ -425,15 +425,26 @@ actor and the scrape.
 
 **Keys** (each default is the old constant, pinned by `payment.settings.spec.ts`):
 
-| Key                                   | Default            | Bounds               | Danger / fail mode                         | Replaces                          |
-| ------------------------------------- | ------------------ | -------------------- | ------------------------------------------ | --------------------------------- |
-| `payment.checkoutSessionTtlMs`        | 1,800,000 (30 min) | 600,000 to 7,200,000 | dangerous, **refuse** until the first load | `CHECKOUT_SESSION_TTL_MS`         |
-| `payment.planCatalogTimeoutMs`        | 5,000              | 1,000 to 30,000      | caution, default                           | `PLAN_CATALOG_TIMEOUT_MS`         |
-| `payment.outboxDrainBatchSize`        | 50                 | 1 to 500             | none, default                              | `OUTBOX_DRAIN_BATCH_SIZE`         |
-| `payment.invoiceDeliveryBatchSize`    | 20                 | 1 to 100             | none, default                              | `INVOICE_DELIVERY_BATCH_SIZE`     |
-| `payment.adminUserRecentInvoiceLimit` | 24                 | 1 to 100             | none, default                              | `ADMIN_USER_RECENT_INVOICE_LIMIT` |
+| Key                                   | Default            | Bounds               | Danger / fail mode                         | Replaces                                                      |
+| ------------------------------------- | ------------------ | -------------------- | ------------------------------------------ | ------------------------------------------------------------- |
+| `payment.checkoutSessionTtlMs`        | 1,800,000 (30 min) | 600,000 to 7,200,000 | dangerous, **refuse** until the first load | `CHECKOUT_SESSION_TTL_MS`                                     |
+| `payment.planCatalogTimeoutMs`        | 5,000              | 1,000 to 30,000      | caution, default                           | `PLAN_CATALOG_TIMEOUT_MS`                                     |
+| `payment.outboxDrainBatchSize`        | 50                 | 1 to 100             | none, default                              | `OUTBOX_DRAIN_BATCH_SIZE`                                     |
+| `payment.invoiceDeliveryBatchSize`    | 20                 | 1 to 30              | none, default                              | `INVOICE_DELIVERY_BATCH_SIZE`                                 |
+| `payment.adminUserRecentInvoiceLimit` | 24                 | 1 to 100             | none, default                              | `ADMIN_USER_RECENT_INVOICE_LIMIT`                             |
+| `payment.automaticRefundRetryBaseMs`  | 60,000 (1 min)     | 60,000 to 300,000    | caution, default, next run                 | `AUTOMATIC_REFUND_RETRY_BASE_MS`                              |
+| `payment.planCatalogCacheTtlMs`       | 60,000 (1 min)     | 15,000 to 300,000    | caution, default, live                     | `PLAN_CATALOG_CACHE_TTL_MS` and `CREDIT_PACKAGE_CACHE_TTL_MS` |
 
 `IDEMPOTENCY_RETENTION_MS` had no reader and is deleted. A session already open keeps the expiry stored on its row.
+
+**Two money-adjacent keys (ADR-299, 2026-12-12).** `payment.automaticRefundRetryBaseMs` is the first wait before an automatic refund is retried
+(`RefundRepository.markAutomaticAttemptFailed` reads it before it writes `nextAttemptAt`, outside any transaction; each further failure doubles
+it, at most 64 times). The compensation cron fires every minute, so less than 60 s does nothing; at 300 s the longest wait is about 5.3 h, which
+caps how long a customer's captured payment waits for its refund. A double refund is stopped by the idempotency key and the `providerRefundId`
+guard, never by this number. `payment.planCatalogCacheTtlMs` is the one lifetime of the two display lists `listCatalog` and `listCreditPackages`
+(they used to share a constant); 15 s is the floor so a short value cannot stampede auth-service. The charge path (`requireActivePrice`,
+`requireActiveCreditPackage`) is uncached and stays so. `PLAN_PRICE_VERSION_CACHE_TTL_MS` (1 h) stays a constant, `invariant(immutable-row)`:
+a price version row never changes, so its cache lifetime cannot change an amount.
 
 **Tables** (migration `20261212130000_tunable_settings`, additive, idempotent, no seeded rows): `tunable_settings` and the append-only
 `tunable_setting_history`. The actor columns are opaque auth user ids with no foreign key; account erasure nulls them in the same
