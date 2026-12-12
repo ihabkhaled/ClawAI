@@ -1,13 +1,13 @@
 {
   "generated": true,
   "hashes": {
-    ".ai/BOOTSTRAP.md": "f633288b",
+    ".ai/BOOTSTRAP.md": "664d43bb",
     ".ai/manifests/api-endpoints.json": "492a926a",
     ".ai/manifests/data-ownership.json": "a9dc6dcd",
     ".ai/manifests/docker-services.json": "11b289e8",
     ".ai/manifests/environment-variables.json": "842fbe8e",
     ".ai/manifests/event-graph.json": "a91bf885",
-    ".ai/manifests/frontend-routes.json": "a2048590",
+    ".ai/manifests/frontend-routes.json": "a83caacd",
     ".ai/manifests/governance.json": "27f36d33",
     ".ai/manifests/i18n.json": "b5dcbb6e",
     ".ai/manifests/nginx-routes.json": "a3039686",
