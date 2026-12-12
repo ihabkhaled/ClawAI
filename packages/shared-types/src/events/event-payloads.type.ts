@@ -89,10 +89,17 @@ export interface UserCreatedPayload extends BaseEventPayload {
   role: UserRole;
 }
 
+/**
+ * An account was deleted (ADR-266, ADR-293). The same event (same `eventId`) is delivered three
+ * times: `round` 0 at once, 1 after an hour and 2 after a day, so a consumer that failed, or a
+ * write that landed after the first pass, is cleaned up. A consumer must be idempotent and must not
+ * skip a repeated `eventId`. `round` is absent on events published before ADR-293.
+ */
 export interface UserDeletedPayload extends BaseEventPayload {
   eventId: string;
   userId: string;
   deletedAt: string;
+  round?: number;
 }
 
 export interface UserRoleChangedPayload extends BaseEventPayload {

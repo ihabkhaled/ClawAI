@@ -103,10 +103,17 @@ export type UserEntitlements = {
   featureAccess?: Partial<FeatureAccessMap>;
   // Optional during rolling upgrades; explicit modes disambiguate unrestricted
   // access from an empty allow-list or deny-all policy.
-  // The user's choice when a picked credit model is used up (ADR-161). Absent reads as
-  // 'FALLBACK' (today's behaviour): answer from an included model with a notice. 'STOP' ends the
-  // turn with the credit refusal instead. Optional so a rolling deploy never changes behaviour.
-  creditFallbackMode?: 'FALLBACK' | 'STOP';
+  // The user's choice when a turn would spend, or has used up, their credit (ADR-161, amended
+  // 2026-12-12). Absent reads as 'FALLBACK' (today's behaviour, shown as Auto-free): answer from an
+  // included model with a notice. 'ASK' does the same swap and tells the user, with a link to the
+  // setting. 'STOP' ends the turn with the credit refusal instead. Optional so a rolling deploy
+  // never changes behaviour.
+  creditFallbackMode?: 'ASK' | 'FALLBACK' | 'STOP';
+  // What the wallet holds, as two integers (micro-USD), for the AUTO credit guard only: the plan
+  // allowance bucket still available (net of open holds) and the purchased credit. null = no PAYG
+  // wallet (administrator, metering off) or unreadable. Optional and absent = no guard, so a
+  // rolling deploy never changes behaviour.
+  paygWallet?: { grantAvailableMicroUsd: number; purchasedMicroUsd: number } | null;
   modelAccessMode?: PlanModelAccessMode;
   allowedCostClasses?: ModelCostClass[];
   // Optional during rolling deploys. ALLOW_COST_CLASSES fails closed when absent.
