@@ -786,13 +786,21 @@ moment of use):
 | `routing.plannerMaxAttempts`          | 2       | 1 to 4 (1)                 | caution   | `AI_ROUTE_PLANNER_MAX_ATTEMPTS`  |
 | `routing.semanticAnalyzerTimeoutMs`   | 12,000  | 2,000 to 60,000 (500)      | caution   | `SEMANTIC_ANALYZER_TIMEOUT_MS`   |
 | `routing.semanticAnalyzerMaxAttempts` | 2       | 1 to 4 (1)                 | caution   | `SEMANTIC_ANALYZER_MAX_ATTEMPTS` |
+| `routing.cloudRouterMaxCandidates`    | 30      | 5 to 100 (1)               | caution   | `CLOUD_ROUTER_MAX_CANDIDATES`    |
 
 The three breaker keys are read by `CircuitBreakerManager`; a breaker already open keeps counting from when it opened. The planner and
 analyzer keys are read by `AiRoutePlannerManager` and `SemanticIntentAnalyzerManager` on every call. A timeout or network error in the
 analyzer is never retried; only an invalid JSON reply uses a further attempt.
 
-**Not converted yet:** `SYNCED_PRICE_MAX_CHANGE_FACTOR` and `CLOUD_ROUTER_MAX_CANDIDATES` decide what a user is charged or routed to, so
-they need a money panel first ([ADR-298](../13-adr/adr-298-chat-and-routing-settings-registries.md)).
+`routing.cloudRouterMaxCandidates` is how many models the cloud router lists in its prompt. `CloudRouterEligibilityManager.resolveEligibleDeployments`
+reads it where the list is cut, on every call, so a change applies to the next AUTO turn. A caller that passes its own pool (the picked-model
+substitute ranking asks for 200) is not affected. **Trade-off:** every name costs router tokens and a long list lowers pick quality, while a short
+list hides connected providers from the router; the cut is round-robin across providers, so a lower number keeps one model per provider first. The
+minimum is 5, not 1: the plan gate takes a first pick plus three fallbacks (`PlanUnsatisfiedDecisionManager`), and a window-fit decision is made
+per picked model ([rule 51](../../rules/51-router-candidates-and-model-window-fit.md)), so the cut cannot lower what window fit assumes.
+
+**Not converted yet:** `SYNCED_PRICE_MAX_CHANGE_FACTOR` decides what a user is charged, so it needs a money panel first
+([ADR-298](../13-adr/adr-298-chat-and-routing-settings-registries.md)).
 
 **Why every key fails to its default.** A router that refused to plan or to trip a breaker because the settings table was unreadable would
 stop routing, which is worse than the old numbers. The reader serves the last good value, and the default before the first load or when a

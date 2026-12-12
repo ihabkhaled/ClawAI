@@ -2,6 +2,7 @@ import { RouterModelsModule } from '../router-models/router-models.module';
 import { Module } from '@nestjs/common';
 import { IntelligenceModule } from '../intelligence/intelligence.module';
 import { WorkflowsModule } from '../workflows/workflows.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { GeminiRouterAdapter } from './adapters/gemini-router.adapter';
 import { LegacyLocalRouterAdapter } from './adapters/legacy-local-router.adapter';
 import { OllamaCloudRouterAdapter } from './adapters/ollama-cloud-router.adapter';
@@ -45,7 +46,7 @@ import { RouterShadowEvaluationManager } from './managers/router-shadow-evaluati
   // RouterModelsModule supplies the execution catalog the route planner now
   // reasons over — before this it was handed the deterministic pick with every
   // capability field blank.
-  imports: [IntelligenceModule, WorkflowsModule, RouterModelsModule],
+  imports: [IntelligenceModule, WorkflowsModule, RouterModelsModule, TunableSettingsModule],
   controllers: [RoutingController],
   providers: [
     RoutingService,

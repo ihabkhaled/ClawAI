@@ -26,12 +26,14 @@ describe('routing settings registry', () => {
     ['semanticAnalyzerTimeoutMs', 12_000],
     // SEMANTIC_ANALYZER_MAX_ATTEMPTS = 2
     ['semanticAnalyzerMaxAttempts', 2],
+    // CLOUD_ROUTER_MAX_CANDIDATES = 30
+    ['cloudRouterMaxCandidates', 30],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
 
   it('keeps every key under the routing scope with a unit, description, group and appliesAt', () => {
-    expect(routingSettingsRegistry.definitions).toHaveLength(7);
+    expect(routingSettingsRegistry.definitions).toHaveLength(8);
     for (const definition of routingSettingsRegistry.definitions) {
       expect(definition.key.startsWith('routing.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -57,10 +59,12 @@ describe('routing settings registry', () => {
       'routing.plannerMaxAttempts': [1, 4],
       'routing.semanticAnalyzerTimeoutMs': [2_000, 60_000],
       'routing.semanticAnalyzerMaxAttempts': [1, 4],
+      // 5 = a first pick plus the three fallbacks the plan gate takes (rule 51); 100 keeps the router prompt bounded.
+      'routing.cloudRouterMaxCandidates': [5, 100],
     });
   });
 
-  it('marks the three breaker keys dangerous and the planner and analyzer keys caution', () => {
+  it('marks the three breaker keys dangerous and the planner, analyzer and candidate-list keys caution', () => {
     for (const name of ['cbFailureThreshold', 'cbFailureWindowMs', 'cbOpenDurationMs'] as const) {
       expect(settings[name].danger).toBe(SettingDanger.Dangerous);
     }
@@ -69,6 +73,7 @@ describe('routing settings registry', () => {
       'plannerMaxAttempts',
       'semanticAnalyzerTimeoutMs',
       'semanticAnalyzerMaxAttempts',
+      'cloudRouterMaxCandidates',
     ] as const) {
       expect(settings[name].danger).toBe(SettingDanger.Caution);
     }
@@ -111,6 +116,8 @@ describe('routing settings registry', () => {
     ['semanticAnalyzerTimeoutMs', 60_000],
     ['semanticAnalyzerMaxAttempts', 1],
     ['semanticAnalyzerMaxAttempts', 4],
+    ['cloudRouterMaxCandidates', 5],
+    ['cloudRouterMaxCandidates', 100],
   ] as const)('accepts %s = %i, the edge of its bounds', (name, value) => {
     expect(validateValue(settings[name], value).ok).toBe(true);
   });
@@ -130,6 +137,8 @@ describe('routing settings registry', () => {
     ['semanticAnalyzerTimeoutMs', 60_001],
     ['semanticAnalyzerMaxAttempts', 0],
     ['semanticAnalyzerMaxAttempts', 5],
+    ['cloudRouterMaxCandidates', 4],
+    ['cloudRouterMaxCandidates', 101],
     ['cbFailureThreshold', -1],
   ] as const)('refuses %s = %i and never clamps it', (name, value) => {
     expect(validateValue(settings[name], value).ok).toBe(false);
@@ -140,6 +149,7 @@ describe('routing settings registry', () => {
       'routing.cbFailureThreshold',
       'routing.cbFailureWindowMs',
       'routing.cbOpenDurationMs',
+      'routing.cloudRouterMaxCandidates',
       'routing.plannerMaxAttempts',
       'routing.plannerTimeoutMs',
       'routing.semanticAnalyzerMaxAttempts',

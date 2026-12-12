@@ -5,6 +5,12 @@ import { ModalityKind, RouterProvider } from '../../../generated/prisma';
 import { CloudRouterEligibilityManager } from '../managers/cloud-router-eligibility.manager';
 import { PlanRoutingAccessManager } from '../managers/plan-routing-access.manager';
 import { type RoutingContext } from '../types/routing.types';
+import {
+  createDefaultSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../tunable-settings/__tests__/support/settings-reader.helper';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 
 const baseContext: RoutingContext = { message: 'hello', threadId: 'thread-1' };
 
@@ -39,12 +45,17 @@ const EXPOSED = new Set([
   'OLLAMA/glm-5.2',
 ]);
 
-const build = (exposed: ReadonlySet<string> | null, routable = ROUTABLE) =>
+const build = (
+  exposed: ReadonlySet<string> | null,
+  routable = ROUTABLE,
+  settings: CachedSettingsReader = createDefaultSettingsReader(),
+) =>
   new CloudRouterEligibilityManager(
     {
       findRoutableForCloudRouting: vi.fn().mockResolvedValue(routable),
     } as never,
     { exposedChatModels: vi.fn().mockResolvedValue(exposed) } as never,
+    settings,
   );
 
 const providers = (list: Array<{ provider: string }>) =>
@@ -140,6 +151,77 @@ describe('CloudRouterEligibilityManager.resolveEligibleDeployments', () => {
   });
 });
 
+// rule 76: the length of the router's candidate list is the `routing.cloudRouterMaxCandidates` setting.
+// 40 ACTIVE models over three providers, so the cut (not the filters) decides how many come back.
+describe('CloudRouterEligibilityManager candidate cut (routing.cloudRouterMaxCandidates)', () => {
+  const PROVIDER_CYCLE = [RouterProvider.OPENAI, RouterProvider.ANTHROPIC, RouterProvider.GEMINI];
+  const MANY = Array.from({ length: 40 }, (_, index) =>
+    row(
+      `m${String(index)}`,
+      PROVIDER_CYCLE[index % PROVIDER_CYCLE.length] ?? RouterProvider.OPENAI,
+      `model-${String(index)}`,
+      'ACTIVE',
+    ),
+  );
+  const KEY = 'routing.cloudRouterMaxCandidates';
+
+  it('cuts at 30 with an empty table: the number the router prompt always had', async () => {
+    const result = await build(null, MANY).resolveEligibleDeployments(baseContext);
+
+    expect(result).toHaveLength(30);
+  });
+
+  it('cuts at the stored value, and a lower one keeps every provider in view', async () => {
+    const settings = createSettingsReader(async () => [storedRow(KEY, '6')]);
+    await settings.refresh();
+
+    const result = await build(null, MANY, settings).resolveEligibleDeployments(baseContext);
+
+    expect(result).toHaveLength(6);
+    expect(providers(result)).toEqual(['ANTHROPIC', 'GEMINI', 'OPENAI']);
+  });
+
+  it('lists more models when the stored value is raised above 30', async () => {
+    const settings = createSettingsReader(async () => [storedRow(KEY, '40')]);
+    await settings.refresh();
+
+    const result = await build(null, MANY, settings).resolveEligibleDeployments(baseContext);
+
+    expect(result).toHaveLength(40);
+  });
+
+  it('gives the default, 30, and never throws when the settings table cannot be read', async () => {
+    const settings = createSettingsReader(async () => {
+      throw new Error('database unavailable');
+    });
+    await settings.refresh();
+
+    const result = await build(null, MANY, settings).resolveEligibleDeployments(baseContext);
+
+    expect(result).toHaveLength(30);
+  });
+
+  it('keeps a pool a caller asks for, so the substitute ranking is not cut by the setting', async () => {
+    const settings = createSettingsReader(async () => [storedRow(KEY, '5')]);
+    await settings.refresh();
+
+    const result = await build(null, MANY, settings).resolveEligibleDeployments(baseContext, 200);
+
+    expect(result).toHaveLength(40);
+  });
+
+  // Rule 51: the cut never decides whether a prompt fits a window (that is per picked model). What it must
+  // keep is a first pick plus the three fallbacks the plan gate takes, hence the registry minimum of 5.
+  it('registry minimum of 5 still leaves a first pick and three fallbacks', async () => {
+    const settings = createSettingsReader(async () => [storedRow(KEY, '5')]);
+    await settings.refresh();
+
+    const result = await build(null, MANY, settings).resolveEligibleDeployments(baseContext);
+
+    expect(result.length).toBeGreaterThanOrEqual(1 + 3);
+  });
+});
+
 describe('CloudRouterEligibilityManager free plan price limit (ADR-162)', () => {
   // Output prices, micro-USD per million tokens.
   const PRICES: Record<string, number> = {
@@ -153,6 +235,7 @@ describe('CloudRouterEligibilityManager free plan price limit (ADR-162)', () => 
     new CloudRouterEligibilityManager(
       { findRoutableForCloudRouting: vi.fn().mockResolvedValue(ROUTABLE) } as never,
       { exposedChatModels: vi.fn().mockResolvedValue(exposed) } as never,
+      createDefaultSettingsReader(),
       {
         buildChecker: vi.fn(
           async (cap: number | null | undefined) => (_provider: string, model: string) =>
@@ -212,6 +295,7 @@ describe('CloudRouterEligibilityManager cost-class plan (Free, Starter)', () => 
     new CloudRouterEligibilityManager(
       { findRoutableForCloudRouting: vi.fn().mockResolvedValue(ROUTABLE) } as never,
       { exposedChatModels: vi.fn().mockResolvedValue(exposed) } as never,
+      createDefaultSettingsReader(),
       undefined,
       new PlanRoutingAccessManager({ resolveCostClasses } as never),
     );
@@ -281,6 +365,7 @@ describe('CloudRouterEligibilityManager.rankDecisionByModalityFit', () => {
     const manager = new CloudRouterEligibilityManager(
       { findRoutableForCloudRouting: find } as never,
       { exposedChatModels: vi.fn() } as never,
+      createDefaultSettingsReader(),
     );
 
     expect(await manager.rankDecisionByModalityFit(decision, baseContext)).toBe(decision);

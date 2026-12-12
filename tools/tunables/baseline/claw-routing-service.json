@@ -32,7 +32,6 @@
     "apps/claw-routing-service/src/modules/routing/constants/adaptive-learning.constants.ts::ADAPTIVE_INSIGHTS_WINDOW_DAYS": "30",
     "apps/claw-routing-service/src/modules/routing/constants/adaptive-learning.constants.ts::MAX_REASON_TAGS": "10",
     "apps/claw-routing-service/src/modules/routing/constants/adaptive-learning.constants.ts::MIN_DECISIONS_FOR_INSIGHT": "1",
-    "apps/claw-routing-service/src/modules/routing/constants/cloud-router-eligibility.constants.ts::CLOUD_ROUTER_MAX_CANDIDATES": "30",
     "apps/claw-routing-service/src/modules/routing/constants/cloud-router-eligibility.constants.ts::EXPOSED_MODELS_TIMEOUT_MS": "3000",
     "apps/claw-routing-service/src/modules/routing/constants/cloud-router-eligibility.constants.ts::EXPOSED_MODELS_TTL_MS": "60000",
     "apps/claw-routing-service/src/modules/routing/constants/complexity.constants.ts::COMPLEXITY_THRESHOLD_COMPLEX": "0.6",

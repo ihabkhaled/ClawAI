@@ -31,13 +31,6 @@ export const CLOUD_ROUTER_NON_ANSWERING_PROVIDERS: readonly RouterProvider[] = [
   RouterProvider.OLLAMA_CLOUD,
 ];
 
-/**
- * How many models the router prompt lists. Every name costs router tokens and
- * a long list lowers pick quality; 30, balanced across providers, keeps every
- * connected provider in view.
- */
-export const CLOUD_ROUTER_MAX_CANDIDATES = 30;
-
 export const EXPOSED_MODELS_TTL_MS = 60_000;
 
 export const EXPOSED_MODELS_TIMEOUT_MS = 3_000;

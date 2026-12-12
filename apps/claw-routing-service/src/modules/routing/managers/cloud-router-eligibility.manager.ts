@@ -1,5 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
-import { CLOUD_ROUTER_MAX_CANDIDATES } from '../constants/cloud-router-eligibility.constants';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 import { ModelDeploymentRepository } from '../repositories/model-deployment.repository';
 import { ExposedModelsService } from '../services/exposed-models.service';
 import { ModelOutputPriceService } from '../services/model-output-price.service';
@@ -38,6 +39,7 @@ export class CloudRouterEligibilityManager {
   constructor(
     private readonly deployments: ModelDeploymentRepository,
     private readonly exposedModels: ExposedModelsService,
+    private readonly settings: CachedSettingsReader,
     // Optional: without it the free plan's price limit is simply not applied here.
     @Optional() private readonly modelPrices?: ModelOutputPriceService,
     // Without a cost service the default reads only an explicit plan list.
@@ -69,13 +71,16 @@ export class CloudRouterEligibilityManager {
   }
 
   /**
-   * `max` defaults to the router prompt's list size; the picked-model
-   * substitute ranking asks for a larger pool (same-provider models first).
+   * `max` defaults to the router prompt's list size (the `routing.cloudRouterMaxCandidates` setting,
+   * read here at the moment of the cut); the picked-model substitute ranking asks for a larger pool
+   * (same-provider models first).
    */
   async resolveEligibleDeployments(
     context: RoutingContext,
-    max: number = CLOUD_ROUTER_MAX_CANDIDATES,
+    max?: number,
   ): Promise<EligibleDeploymentRecord[]> {
+    const limit =
+      max ?? this.settings.get(routingSettingsRegistry.settings.cloudRouterMaxCandidates);
     const [allRoutable, exposed, isAboveCap] = await Promise.all([
       this.deployments.findRoutableForCloudRouting(),
       this.exposedModels.exposedChatModels(),
@@ -90,7 +95,7 @@ export class CloudRouterEligibilityManager {
       exposed,
       allowed,
       connectorHealth: context.connectorHealth ?? {},
-      max,
+      max: limit,
       requiredModalities: context.requiredModalities ?? [],
       transformableModalities: context.transformableModalities ?? [],
     });

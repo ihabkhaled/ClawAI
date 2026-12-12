@@ -125,4 +125,19 @@ export const routingSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  cloudRouterMaxCandidates: defineSetting({
+    key: 'routing.cloudRouterMaxCandidates',
+    type: SettingType.Int,
+    default: 30,
+    min: 5,
+    max: 100,
+    step: 1,
+    unit: 'entries',
+    description:
+      'How many models the cloud router lists in its prompt when it picks a model for an AUTO turn, balanced across providers. Every name costs router tokens and a long list lowers pick quality; a short one hides connected providers from the router. 30 is the list routing ran with. Never below 5, so a plan-limited turn still has a first pick and three fallbacks.',
+    group: 'Route planner',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
 });
