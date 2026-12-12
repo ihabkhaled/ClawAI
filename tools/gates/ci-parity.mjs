@@ -24,11 +24,18 @@
 // .ai/local/ci-parity-receipt.json, so a second run on the same tree is instant.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { builtinModules, createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-
-import yaml from 'js-yaml';
 
 import { normalizeEol } from '../lib/fact.mjs';
 import { GIT_MAX_BUFFER_BYTES, resolveDefaultBase } from '../lib/git.mjs';
@@ -49,7 +56,21 @@ const INSTALL_RUN =
   /(?:^|[\s;&|(])(?:npm\s+(?:ci|install|i)|pnpm\s+(?:install|i)|yarn\s+install)\b/u;
 const SCRIPT_NAME = /^[A-Za-z0-9_:.-]+$/u;
 const CONTEXT_REF = /\b(?:github|needs|matrix|secrets|env|steps|inputs|vars|runner|job)\./u;
+const MULTI_LINE = 'multi-line shell script';
 const FILE_TOKEN = /[A-Za-z0-9_@./-]+\.(?:mjs|cjs|js|ts)\b/gu;
+// `node tools/x.mjs` inside a longer script: its imports are still checked in a clean checkout.
+const NODE_FILE_IN_SCRIPT =
+  /(?:^|[\s;&|(`])node\s+(?:--[\w-]+(?:=\S+)?\s+)*((?:\.\/)?[\w@./-]+\.(?:mjs|cjs|js))\b/gu;
+const STATIC_IMPORT = /(?:^|[\n;])\s*(?:import|export)\s+(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gu;
+const BUILTINS = new Set(builtinModules);
+
+/**
+ * js-yaml is a dependency, so it must not be a static import: this file is loaded by tools that run
+ * in jobs with no install (tools/affected/index.mjs does, in the CI "Detect affected workspaces" job).
+ */
+function loadYaml() {
+  return createRequire(import.meta.url)('js-yaml');
+}
 /** Changes to these files can alter what a clean checkout resolves for every step. */
 const ROOT_INVARIANT = /^(?:package\.json|package-lock\.json|\.nvmrc|\.npmrc|\.github\/actions\/)/u;
 
@@ -127,7 +148,7 @@ function words(line) {
 export function classifyCommand(run) {
   const text = String(run).trim();
   if (text === '') return { skip: 'empty command' };
-  if (/\r?\n/u.test(text)) return { skip: 'multi-line shell script' };
+  if (/\r?\n/u.test(text)) return { skip: MULTI_LINE };
   if (text.includes('${{')) return { skip: 'contains an expression' };
   const parts = words(text);
   if (parts === null) return { skip: 'needs a real shell (variables, pipes or redirects)' };
@@ -147,6 +168,47 @@ export function classifyCommand(run) {
       : { skip: 'npx with flags other than --yes' };
   }
   return { skip: `not a plain npm/node/npx command (${head})` };
+}
+
+/** The `node <file>` entry points a multi-line script runs. */
+export function nodeFilesIn(script) {
+  return [
+    ...new Set(
+      [...String(script).matchAll(NODE_FILE_IN_SCRIPT)].map((m) => m[1].replace(/^\.\//u, '')),
+    ),
+  ];
+}
+
+/**
+ * Walk the static import graph of `files` inside `root` and report every bare package (not a Node
+ * built-in, not a relative path) a module needs at load time. In a job with no install these cannot
+ * resolve. Dynamic `import()` and `createRequire(...)` are deliberately not followed: they only run
+ * on the path that needs them.
+ */
+export function findBarePackageImports(files, root) {
+  const seen = new Set();
+  const found = [];
+  const walk = (rel, chain) => {
+    if (seen.has(rel)) return;
+    seen.add(rel);
+    const file = join(root, rel);
+    if (!existsSync(file)) {
+      found.push({ pkg: `(missing file ${rel})`, chain });
+      return;
+    }
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(STATIC_IMPORT)) {
+      const spec = m[1];
+      if (spec.startsWith('node:') || BUILTINS.has(spec)) continue;
+      if (spec.startsWith('.')) {
+        walk(join(dirname(rel), spec).replace(/\\/gu, '/'), [...chain, rel]);
+        continue;
+      }
+      found.push({ pkg: spec, chain: [...chain, rel] });
+    }
+  };
+  for (const f of files) walk(f, []);
+  return found;
 }
 
 /** True when a job installs dependencies, so a clean checkout is not what it runs on. */
@@ -221,7 +283,7 @@ export function planJobs({ tree, cwd = REPO_ROOT, readFile, listWorkflows }) {
   for (const file of files) {
     let doc;
     try {
-      doc = yaml.load(read(`.github/workflows/${file}`) ?? '') ?? {};
+      doc = loadYaml().load(read(`.github/workflows/${file}`) ?? '') ?? {};
     } catch (error) {
       throw new Error(`.github/workflows/${file} is not valid YAML: ${error.message}`);
     }
@@ -239,6 +301,18 @@ export function planJobs({ tree, cwd = REPO_ROOT, readFile, listWorkflows }) {
         const label = String(step.name ?? step.run ?? '').split(/\r?\n/u)[0];
         const reason = stepSkipReason(step, job);
         if (typeof step.run !== 'string') continue;
+        // Whatever stops a multi-line script from being replayed, the node files it starts still have
+        // to load with no install: that part needs no environment, secret or context.
+        const files = /\r?\n/u.test(step.run) ? nodeFilesIn(step.run) : [];
+        if (files.length > 0)
+          entry.steps.push({
+            name: `${label} (imports of ${files.join(', ')})`,
+            run: `imports ${files.join(' ')}`,
+            command: { kind: 'imports', files },
+            timeoutMs: timeoutMs(step, job),
+            env: {},
+            workdir: '.',
+          });
         if (reason) {
           entry.skipped.push({ step: label, reason });
           continue;
@@ -268,6 +342,7 @@ export function planJobs({ tree, cwd = REPO_ROOT, readFile, listWorkflows }) {
 /** Repo files a plain command reads, found by following npm scripts (bounded). */
 export function stepInputs(command, scripts, depth = 0) {
   if (command.kind === 'node') return [command.file];
+  if (command.kind === 'imports') return command.files;
   if (command.kind !== 'npm-run' || depth > 3) return [];
   const text = scripts?.[command.script];
   if (typeof text !== 'string') return [];
@@ -401,6 +476,18 @@ function tail(text, lines = TAIL_LINES) {
 
 /** Run one step in the clean checkout. Returns { ok, status, output, timedOut, ms }. */
 export function runStep(step, root, env = cleanEnv(step.env)) {
+  if (step.command.kind === 'imports') {
+    const bare = findBarePackageImports(step.command.files, root);
+    return {
+      ok: bare.length === 0,
+      status: bare.length === 0 ? 0 : 1,
+      output: bare
+        .map((b) => `${b.pkg} is imported with no install: ${b.chain.join(' -> ')}`)
+        .join('\n'),
+      timedOut: false,
+      ms: 0,
+    };
+  }
   const [file, args, options] = invocation(step.command);
   const started = Date.now();
   const result = spawnSync(file, args, {

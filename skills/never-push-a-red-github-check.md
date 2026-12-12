@@ -52,7 +52,8 @@ install, and failed on `ERR_MODULE_NOT_FOUND 'yaml'`. Locally (node_modules pres
    repository, with no `node_modules`, `CI=true` and the Node major of the job's `setup-node`. The pre-push hook runs
    `ci:parity --changed` (only steps the diff can affect; a pass is cached by tree). Steps with expressions, secrets,
    matrix values, shell pipelines, docker, curl or git push are listed as skipped, so read that list: a skipped step is
-   not a proven one.
+   not a proven one. A multi-line script is skipped as a whole, but the `node <file>` files it starts are still
+   import-checked: a tool that a no-install job loads must not statically import a package (load it lazily).
 2. **Push** through the hooks (`git push`, never `--no-verify`). Check the real exit code and
    `git log origin/<branch>..HEAD` is empty.
 3. **After the push.** `npm run ci:watch -- --sha <sha>` (default: `HEAD`). It prints one line per run and job as it

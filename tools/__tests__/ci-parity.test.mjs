@@ -7,11 +7,13 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   classifyCommand,
   cleanEnv,
   exportTree,
+  findBarePackageImports,
   jobInstalls,
   planJobs,
   runCiParity,
@@ -141,11 +143,15 @@ test('the incident: a job with no install step whose script imports a package fa
     log: (l) => lines.push(l),
   });
   assert.equal(result.ok, false);
-  assert.equal(result.failures.length, 1);
-  assert.equal(result.failures[0].job, 'no-install');
-  assert.equal(result.failures[0].step, 'needs a package');
-  assert.match(result.failures[0].tail, /ERR_MODULE_NOT_FOUND/u);
-  assert.match(result.failures[0].tail, /fakepkg/u);
+  // The plain step fails by really running; the multi-line step of another job fails the import check.
+  assert.equal(result.failures.length, 2);
+  const plain = result.failures.find((f) => f.job === 'no-install');
+  assert.equal(plain.step, 'needs a package');
+  assert.match(plain.tail, /ERR_MODULE_NOT_FOUND/u);
+  assert.match(plain.tail, /fakepkg/u);
+  const multi = result.failures.find((f) => f.job === 'expressions');
+  assert.match(multi.step, /multi-line \(imports of script\.mjs\)/u);
+  assert.match(multi.tail, /fakepkg is imported with no install: script\.mjs/u);
   assert.match(lines.join('\n'), /no-install \/ needs a package: FAIL[\s\S]*last 40 lines/u);
 });
 
@@ -173,7 +179,11 @@ test('expressions, secrets, pipes, variables, docker, curl, scripts and context 
     'script.mjs': IMPORTS_A_PACKAGE,
   });
   const job = planJobs({ tree, cwd: dir }).find((j) => j.job === 'expressions');
-  assert.equal(job.steps.length, 0, 'nothing in this job is reproducible');
+  // Only the multi-line script is reproduced, and only as an import check of its node file.
+  assert.deepEqual(
+    job.steps.map((s) => s.command.kind),
+    ['imports'],
+  );
   assert.deepEqual(
     job.skipped.map((s) => s.step),
     [
@@ -383,4 +393,65 @@ test('the real workflows parse and every selected step is a plain command', () =
   const plan = planJobs({ tree, cwd: process.cwd() });
   assert.ok(plan.length > 0);
   for (const job of plan) for (const step of job.steps) assert.ok(!step.run.includes('${{'));
+});
+
+test('the CI incident: a node file run inside a multi-line script must not statically import a package', () => {
+  const workflow = `name: fixture
+on: push
+jobs:
+  detect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@0000000000000000000000000000000000000000
+      - name: matrix
+        run: |
+          set -euo pipefail
+          result="$(node tools/matrix.mjs --full)"
+          echo "$result"
+`;
+  const base = { '.github/workflows/w.yml': workflow };
+  // matrix.mjs reaches a package through a helper: the old gate skipped the whole step.
+  const bad = fixtureRepo({
+    ...base,
+    'tools/matrix.mjs': "import { helper } from './helper.mjs';\nhelper();\n",
+    'tools/helper.mjs': "import yaml from 'fakepkg';\nexport const helper = () => yaml;\n",
+  });
+  const failed = runCiParity({
+    tree: bad.tree,
+    mode: 'all',
+    cwd: bad.dir,
+    useCache: false,
+    log: quiet,
+  });
+  assert.equal(failed.ok, false);
+  assert.match(
+    failed.failures[0].tail,
+    /fakepkg is imported with no install: tools\/matrix\.mjs -> tools\/helper\.mjs/u,
+  );
+
+  // Built-ins, relative files and a lazy createRequire are fine.
+  const good = fixtureRepo({
+    ...base,
+    'tools/matrix.mjs':
+      "import { readFileSync } from 'node:fs';\nimport path from 'path';\nimport { helper } from './helper.mjs';\nvoid [readFileSync, path, helper];\n",
+    'tools/helper.mjs':
+      "import { createRequire } from 'node:module';\nexport const helper = () => createRequire(import.meta.url)('fakepkg');\n",
+  });
+  const passed = runCiParity({
+    tree: good.tree,
+    mode: 'all',
+    cwd: good.dir,
+    useCache: false,
+    log: quiet,
+  });
+  assert.equal(passed.ok, true);
+});
+
+test('ci-parity and the affected-matrix entry point import no package at load time', () => {
+  const root = new URL('../../', import.meta.url);
+  const bare = findBarePackageImports(
+    ['tools/gates/ci-parity.mjs', 'tools/affected/index.mjs'],
+    fileURLToPath(root),
+  );
+  assert.deepEqual(bare, []);
 });

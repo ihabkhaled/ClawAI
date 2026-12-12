@@ -194,7 +194,7 @@ rule 8, [skill](../../skills/never-push-a-red-github-check.md)):
   `node <file>` and `npx <bin>` steps, and runs them in a clean `git archive` export of the tree in a fresh temp directory
   outside the repository (no `node_modules`, `CI=true`, minimal environment, the Node major of the job's `setup-node`, the
   job's `timeout-minutes` capped at 10 minutes). Steps with an expression, a secret, a matrix value, a pipeline, docker,
-  curl or a multi-line script are listed as skipped in the output. `--changed` (pre-push) runs only steps the diff
+  curl or a multi-line script are listed as skipped in the output; for a multi-line script the `node <file>` entry points it starts are still checked, by walking their static imports for any package that a bare checkout cannot resolve (the 2026-12 `Calculate affected matrix` failure, `js-yaml`: a tool loaded by a no-install job must import packages lazily). `--changed` (pre-push) runs only steps the diff
   against the base can affect; `--all` is for `gates:receipt`; a pass is cached by tree in `.ai/local/ci-parity-receipt.json`.
 - `npm run ci:watch -- --sha <sha>` (`tools/gates/ci-watch.mjs`). After the push it polls `gh run list --commit <sha>` until
   every run has completed, prints one line per run and job as it changes, and exits 0 only when all are success or skipped,

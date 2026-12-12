@@ -190,7 +190,7 @@
       "file": "rules/22-testing-and-coverage.md"
     },
     {
-      "bytes": 16759,
+      "bytes": 16939,
       "file": "rules/23-git-commits-hooks-and-release-gates.md"
     },
     {
@@ -768,7 +768,7 @@
       "file": "skills/navigate-codebase.md"
     },
     {
-      "bytes": 4085,
+      "bytes": 4285,
       "file": "skills/never-push-a-red-github-check.md"
     },
     {
