@@ -34,7 +34,7 @@ describe('buildAuditRowUpdate', () => {
     });
   });
 
-  it('only replaces the id when the user is the target of someone else action', () => {
+  it('replaces the id and drops identifying details when the user is the target of someone else action', () => {
     const update = buildAuditRowUpdate(
       {
         _id: 'a2',
@@ -50,9 +50,33 @@ describe('buildAuditRowUpdate', () => {
     expect(update).toEqual({
       $set: {
         entityId: P,
-        details: { targetUserId: P, previousStatus: 'ACTIVE', email: 'admin@example.com' },
+        details: { targetUserId: P, previousStatus: 'ACTIVE' },
       },
     });
+  });
+
+  it('drops identifying details when the user is named only inside the details', () => {
+    const update = buildAuditRowUpdate(
+      {
+        _id: 'a2b',
+        userId: 'admin-9',
+        details: { approverUserId: USER, name: 'Some Person', status: 'OK' },
+      },
+      USER,
+      P,
+    );
+
+    expect(update).toEqual({ $set: { details: { approverUserId: P, status: 'OK' } } });
+  });
+
+  it('keeps identifying details on a row that does not mention the user', () => {
+    const update = buildAuditRowUpdate(
+      { _id: 'a2c', userId: 'admin-9', details: { name: 'Other Person' } },
+      USER,
+      P,
+    );
+
+    expect(update).toBeNull();
   });
 
   it('replaces the id inside arrays and nested objects', () => {

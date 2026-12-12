@@ -105,7 +105,8 @@ with the person removed: one placeholder `deleted-user-<sha256(eventId)[0..32]>`
 not derivable from the account id) replaces the id. `audit_logs`: where the user is the actor, `userId` is replaced,
 `ipAddress` removed and the identifying detail keys listed in `constants/account-deletion.constants.ts` (email, ip,
 user agent, names, filenames, free text, thread/message ids ...) removed; where the user is only the target (`entityId`,
-`details.targetUserId`, approver/reviewer ids) just the id is replaced. Action, severity and time are never touched.
+`details.targetUserId`, approver/reviewer ids) the id is replaced and the same identifying detail keys are removed too (a target
+row's e-mail or name can be the target's). Action, severity and time are never touched.
 `usage_ledger`: `userId` replaced, `metadata.messageId` / `threadId` removed, amounts and context kept. Other users'
 feedback tickets that carry the user as staff (`history[].actorId`, `lastActorId`) get the placeholder and an empty email.
 Not covered: public (signed-out) feedback tickets, which are matched only by e-mail (the event carries none), and
