@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-entitlements",
-  "version": "1.289.0",
+  "version": "1.290.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
