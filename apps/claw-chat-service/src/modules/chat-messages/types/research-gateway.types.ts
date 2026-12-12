@@ -28,6 +28,8 @@ export type ResearchGatewayUserSearchInput = ResearchGatewaySearchInput & {
 /** A search made on the service-token route, naming the user (no bearer in reach). */
 export type ResearchGatewayInternalSearchInput = ResearchGatewaySearchInput & {
   userId: string;
+  /** The turn's Stop: aborting it closes the request to research-service, which then stops its provider calls. */
+  signal?: AbortSignal;
 };
 
 export type ResearchGatewaySearchOutcome = {

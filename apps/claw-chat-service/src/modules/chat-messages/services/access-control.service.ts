@@ -94,6 +94,8 @@ import { isLocalLabProvider } from '../utilities/lab-model-target.utility';
 import { isLocalRuntimeProvider } from '../utilities/local-runtime-model.utility';
 import { currentClientKind } from '../utilities/client-surface.utility';
 import { claimTurnCharge } from '../utilities/turn-charge.utility';
+import { toCreditGuardMode } from '../utilities/credit-guard.utility';
+import type { CreditGuardFacts } from '../types/credit-fallback.types';
 import { TurnChargeKind } from '../enums/turn-charge-kind.enum';
 import { currentLabRun, isLabRunStopped } from '../utilities/lab-run.utility';
 import { UnbilledThinkingClient } from '../clients/unbilled-thinking.client';
@@ -1115,6 +1117,19 @@ export class AccessControlService {
   /** The user's choice for a used-up credit model (ADR-161). Absent reads as FALLBACK. */
   async creditFallbackModeFor(userId: string): Promise<UserEntitlements['creditFallbackMode']> {
     return (await this.resolve(userId)).creditFallbackMode;
+  }
+
+  /**
+   * What the AUTO credit guard reads (ADR-161 amendment 2026-12-12): the user's setting and the
+   * two wallet figures, from one entitlements read. Throws when entitlements are unreadable; the
+   * caller treats that as "no guard", so the guard can only ever narrow a turn, never break it.
+   */
+  async creditGuardFactsFor(userId: string): Promise<CreditGuardFacts> {
+    const entitlements = await this.resolve(userId);
+    return {
+      mode: toCreditGuardMode(entitlements.creditFallbackMode),
+      wallet: entitlements.paygWallet ?? null,
+    };
   }
 
   private async resolve(userId: string): Promise<UserEntitlements> {

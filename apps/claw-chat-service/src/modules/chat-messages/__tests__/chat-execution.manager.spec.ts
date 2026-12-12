@@ -665,8 +665,10 @@ describe('ChatExecutionManager', () => {
     );
     cancellationController.abort();
 
-    await expect(execution).rejects.toMatchObject({ code: 'STREAM_CANCELLED' });
-    expect(httpRequest).toHaveBeenCalledTimes(2);
+    // Ends as a cancelled answer, like every stopped stream (it used to throw, which could not be billed).
+    await expect(execution).resolves.toMatchObject({ finishReason: 'cancelled', content: '' });
+    // Only the connector lookup: the Stop was down before the model request could leave, so none is sent.
+    expect(httpRequest).toHaveBeenCalledTimes(1);
     expect(streamService.emitFallbackAttempt).not.toHaveBeenCalled();
     expect(runSimulated).not.toHaveBeenCalled();
     expect(releaseCancellation).toHaveBeenCalledWith('thread-cancel');

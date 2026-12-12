@@ -769,33 +769,40 @@ export class ChatExecutionManager implements OnModuleInit {
     streamContext: StreamContext,
     paygCall?: PaygCallOptions,
   ): Promise<LlmResponse> {
-    return !this.canStreamCandidate(provider) ||
-      hasPluginRefs(context) ||
-      this.offersMediaTools(context, provider, model, undefined)
-      ? this.callProvider(
+    const offersMedia = this.offersMediaTools(context, provider, model, undefined);
+    if (!this.canStreamCandidate(provider) || hasPluginRefs(context) || offersMedia) {
+      const answer = (laneContext: AssembledContext): Promise<LlmResponse> =>
+        this.callProvider(
           provider,
           model,
-          // The buffered path (plugins, media tools, a provider that cannot stream) must stop with the lane too.
-          withCallDeadline(context, streamContext.abortSignal),
+          laneContext,
           startTime,
           false,
           threadSettings,
           undefined,
           undefined,
-          TokenLedgerContext.COMPARE,
-          paygCall,
-        )
-      : this.streamCandidate(
-          { provider, model },
-          context,
-          startTime,
-          false,
-          threadSettings,
-          undefined,
-          streamContext,
           TokenLedgerContext.COMPARE,
           paygCall,
         );
+      // The buffered path (plugins, media tools, a provider that cannot stream) must stop with the lane too. The
+      // media loop holds the thread's Stop key itself; a plugin lane holds it for its whole answer, so a Stop that
+      // arrives while one tool runs ends the rest of the round (the loop reads this turn signal, not the registry).
+      const deadlined = withCallDeadline(context, streamContext.abortSignal);
+      return offersMedia
+        ? answer(deadlined)
+        : this.underTurnStop(provider, deadlined, streamContext.threadId, answer);
+    }
+    return this.streamCandidate(
+      { provider, model },
+      context,
+      startTime,
+      false,
+      threadSettings,
+      undefined,
+      streamContext,
+      TokenLedgerContext.COMPARE,
+      paygCall,
+    );
   }
 
   /** The URL, body and protocol of a cloud stream. Not private: specs reach it here. */
@@ -995,6 +1002,10 @@ export class ChatExecutionManager implements OnModuleInit {
       );
       this.recordFailedStreamThinking(error, context.userId, ledgerContext);
       throw error;
+    }
+    // The Stop beat the request to the network: the provider had nothing, so nothing is billed or counted.
+    if (await this.releaseNeverSent(hold, dispatched)) {
+      return { ...dispatched, tokenContext: dispatched.tokenContext ?? ledgerContext };
     }
     // Universal token deduction for the streaming path. The buffered
     // `callProvider` path records via `recordChokepointUsage` at the
@@ -1258,6 +1269,10 @@ export class ChatExecutionManager implements OnModuleInit {
         this.closeBufferedStop(webStop, call, paygCall);
       }
     }
+    // The Stop beat the request to the network: the provider had nothing, so nothing is billed or counted.
+    if (await this.releaseNeverSent(hold, response)) {
+      return { ...response, tokenContext: ledgerContext };
+    }
     // Feature 2 - tag the produced usage with the call context (CHAT default).
     // Image / file generation responses carry no token usage so we leave them
     // untagged to keep them out of the token ledger.
@@ -1427,6 +1442,15 @@ export class ChatExecutionManager implements OnModuleInit {
         ? { hold, response: cancelledCall(this.contextAssembly, call, reachedProvider) }
         : this.abandonDispatch(pass, hold, reachedProvider, error);
     }
+  }
+
+  /** Gives the hold of a call the Stop ended before its request left back as CANCELLED; true when it did. */
+  private async releaseNeverSent(hold: PaygHold, response: LlmResponse): Promise<boolean> {
+    if (response.requestNeverSent !== true) {
+      return false;
+    }
+    await this.accessControlService.releaseCredit(hold, 'CANCELLED');
+    return true;
   }
 
   /** A dispatch that failed: a stopped agent call the model had is billed; any other gives its hold back. */

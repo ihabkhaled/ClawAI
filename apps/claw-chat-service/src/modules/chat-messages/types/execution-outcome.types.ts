@@ -1,5 +1,9 @@
 import type { AssembledContext } from './context.types';
-import type { CreditRefusalRecord } from './credit-fallback.types';
+import type {
+  CreditFallbackNotice,
+  CreditGuardFacts,
+  CreditRefusalRecord,
+} from './credit-fallback.types';
 import type { AttemptRecord } from './fallback-executor.types';
 import type { SearchFirstOutcome } from './search-first.types';
 import type { ExecutionOptions } from './execution-options.types';
@@ -88,4 +92,11 @@ export type CandidateChainState = {
   creditGone: boolean;
   // The user chose STOP (ADR-161) and a credit refusal was recorded: no candidate is tried after it.
   creditStopped: boolean;
+  // The AUTO credit guard (ADR-161 amendment 2026-12-12): what it read for this user (undefined =
+  // not asked yet, null = unreadable, no guard), the candidates it set aside for the last pass,
+  // whether the last pass has begun (credit is spent last), and the first paid model it skipped.
+  creditGuardFacts: CreditGuardFacts | null | undefined;
+  creditGuardDeferred: number[];
+  creditGuardReleased: boolean;
+  creditGuardSkipRecord: CreditFallbackNotice | null;
 };

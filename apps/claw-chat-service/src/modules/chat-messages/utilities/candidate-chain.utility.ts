@@ -14,5 +14,9 @@ export function newCandidateChainState(): CandidateChainState {
     creditRefusalRecord: null,
     creditGone: false,
     creditStopped: false,
+    creditGuardFacts: undefined,
+    creditGuardDeferred: [],
+    creditGuardReleased: false,
+    creditGuardSkipRecord: null,
   };
 }

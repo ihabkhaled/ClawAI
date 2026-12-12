@@ -52,6 +52,7 @@ import type {
   CandidateInvoker,
 } from '../types/chat-execution-collaborators.types';
 import { AnswerReviewManager } from './answer-review.manager';
+import { CreditGuardManager } from './credit-guard.manager';
 import { ExecutionPreparationManager } from './execution-preparation.manager';
 
 /**
@@ -61,6 +62,7 @@ import { ExecutionPreparationManager } from './execution-preparation.manager';
 export class CandidateChainManager {
   readonly preparation: ExecutionPreparationManager;
   private readonly review: AnswerReviewManager;
+  private readonly creditGuard: CreditGuardManager;
   private readonly logger: Logger;
   private readonly chatStreamService: ChatStreamService;
   private readonly accessControlService: AccessControlService;
@@ -71,6 +73,7 @@ export class CandidateChainManager {
     this.chatStreamService = deps.chatStreamService;
     this.accessControlService = deps.accessControlService;
     this.invokeProviderWithProgress = deps.invokeProviderWithProgress;
+    this.creditGuard = new CreditGuardManager(deps.logger, deps.accessControlService);
     this.preparation = new ExecutionPreparationManager(
       deps.logger,
       deps.chatStreamService,
@@ -104,37 +107,58 @@ export class CandidateChainManager {
     const { candidates } = prepared;
     const chain = newCandidateChainState();
 
-    for (let i = 0; i < candidates.length; i++) {
-      const candidate = candidates.at(i);
-      if (!candidate || this.skipChainCandidate(candidate, i, payload, chain)) {
-        continue;
+    // The first pass tries every candidate in order. The AUTO credit guard may set a paid one
+    // aside (it would spend purchased credit and an included model can answer); a second pass
+    // then runs those, so credit is spent last and only when nothing included answered.
+    let pass = candidates.map((_, index) => index);
+    while (pass.length > 0) {
+      for (const i of pass) {
+        const candidate = candidates.at(i);
+        if (!candidate || this.skipChainCandidate(candidate, i, payload, chain)) {
+          continue;
+        }
+        if (
+          (await this.creditGuard.verdictFor(
+            candidate,
+            i,
+            candidates,
+            payload,
+            chain,
+            context.userId,
+          )) !== 'RUN'
+        ) {
+          continue;
+        }
+        this.logger.debug(
+          `execute: trying candidate ${String(i + 1)}/${String(candidates.length)} - ${candidate.provider}/${candidate.model}`,
+        );
+        const attemptStartedAt = new Date().toISOString();
+        const attemptStartMs = Date.now();
+        const outcome = await this.runCandidate({
+          candidate,
+          candidateIndex: i,
+          candidates,
+          payload,
+          context,
+          executionContext: prepared.executionContext,
+          executionOptions: prepared.executionOptions,
+          threadSettings,
+          startTime: prepared.startTime,
+          userPrompt: prepared.userPrompt,
+          reRouteAttempt: chain.reRouteAttempt,
+          reRouteReasons: chain.reRouteReasons,
+        });
+        chain.attempts.push(
+          buildAttemptRecord(candidate, i, attemptStartedAt, attemptStartMs, outcome),
+        );
+        if (outcome.kind === 'success') {
+          return this.succeedChain(outcome.response, candidate, i, payload, prepared, chain);
+        }
+        await this.absorbChainFailure(outcome, candidate, i, payload, chain, context.userId);
       }
-      this.logger.debug(
-        `execute: trying candidate ${String(i + 1)}/${String(candidates.length)} - ${candidate.provider}/${candidate.model}`,
-      );
-      const attemptStartedAt = new Date().toISOString();
-      const attemptStartMs = Date.now();
-      const outcome = await this.runCandidate({
-        candidate,
-        candidateIndex: i,
-        candidates,
-        payload,
-        context,
-        executionContext: prepared.executionContext,
-        executionOptions: prepared.executionOptions,
-        threadSettings,
-        startTime: prepared.startTime,
-        userPrompt: prepared.userPrompt,
-        reRouteAttempt: chain.reRouteAttempt,
-        reRouteReasons: chain.reRouteReasons,
-      });
-      chain.attempts.push(
-        buildAttemptRecord(candidate, i, attemptStartedAt, attemptStartMs, outcome),
-      );
-      if (outcome.kind === 'success') {
-        return this.succeedChain(outcome.response, candidate, i, payload, prepared, chain);
-      }
-      await this.absorbChainFailure(outcome, candidate, i, payload, chain, context.userId);
+      pass = chain.creditGuardDeferred;
+      chain.creditGuardDeferred = [];
+      chain.creditGuardReleased = true;
     }
 
     // A chain that ended on a credit refusal shows that refusal (the upgrade
@@ -196,7 +220,13 @@ export class CandidateChainManager {
     prepared: PreparedExecution,
     chain: CandidateChainState,
   ): LlmResponse {
-    const creditAnswer = creditFallbackPart(chain.creditRefusalRecord, candidate);
+    // A real refusal explains the swap first; else the guard's own skip; and a paid AUTO answer
+    // that reached purchased credit because nothing included answered says so (never silent).
+    const creditAnswer = creditFallbackPart(
+      chain.creditRefusalRecord ?? chain.creditGuardSkipRecord,
+      candidate,
+    );
+    const spentLast = this.creditGuard.spentLastNotice(candidate, payload, chain);
     return stampWorkflowMetadata(
       {
         ...response,
@@ -206,6 +236,7 @@ export class CandidateChainManager {
         ...(creditAnswer.creditFallback === undefined
           ? pickedModelFallbackPart(payload, candidate, index, chain.attempts)
           : creditAnswer),
+        ...(spentLast === undefined ? {} : { creditFallback: spentLast }),
       },
       payload,
       prepared.searchOutcome,

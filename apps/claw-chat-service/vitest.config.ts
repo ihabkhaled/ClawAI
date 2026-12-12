@@ -32,7 +32,7 @@ export default defineConfig({
     // Nest reads decorator metadata through reflect-metadata's global shim.
     // Loading it here rather than relying on some import pulling it in first is
     // what the old Jest setupFiles entry was for.
-    setupFiles: ['reflect-metadata'],
+    setupFiles: ['reflect-metadata', './src/__tests__/setup/declared-destination-fetch.setup.ts'],
     testTimeout: 30_000,
     coverage: {
       provider: 'v8',

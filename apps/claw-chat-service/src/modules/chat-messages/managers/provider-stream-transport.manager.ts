@@ -349,8 +349,13 @@ export class ProviderStreamTransportManager {
     // `callerSignal`; either one stops the provider request, so a lane nobody
     // waits for stops generating.
     const signal = withCallerAbort(stop.signal, callerSignal);
+    // The request left unless the signal was already down when the stream was asked to open: the provider has the
+    // prompt of every later abort, and a Stop bills it.
+    const requestLeft = !signal.aborted;
     try {
       const result = await executor.run({ ...base, abortSignal: signal });
+      // A stream that shows nothing when the lane's own clock runs out is released as TIMEOUT (see the method).
+      this.refuseUndeliveredLaneDeadline(result.content, stop.signal, callerSignal);
       // The stream's protocol determines the tool dialect: an OpenAI-SSE run
       // fragments `arguments` as a JSON string, an Ollama-NDJSON run delivers
       // it as an object. The reader emits whichever its protocol produced.
@@ -380,23 +385,44 @@ export class ProviderStreamTransportManager {
       // reads it as this candidate failing and falls through to the next
       // provider, which keeps streaming after the user pressed Stop. Answer
       // with the same cancelled response a mid-stream stop produces, so the
-      // chain ends, no tokens are billed beyond what was produced (none here),
-      // and the turn is stored as cancelled rather than failed.
+      // chain ends, the prompt the provider had is billed (the Stop rule of a
+      // buffered call), and the turn is stored as cancelled rather than failed.
       if (signal.aborted) {
+        // The lane's own deadline, with no word shown: the throw releases the hold as TIMEOUT, and also ends here
+        // the refusal a successful but empty stream raised above.
+        this.refuseUndeliveredLaneDeadline('', stop.signal, callerSignal);
         return {
           content: '',
           provider: base.provider,
           model: base.model,
-          inputTokens: 0,
+          inputTokens: requestLeft ? base.promptTokensEstimate : 0,
           outputTokens: 0,
           latencyMs: Date.now() - base.startMs,
           finishReason: 'cancelled',
           usedFallback,
+          // A request that never left is not billed: the chokepoint releases its hold instead of settling it.
+          ...(requestLeft ? {} : { requestNeverSent: true }),
         };
       }
       throw error;
     } finally {
       stop.close();
+    }
+  }
+
+  /**
+   * A Compare lane whose own deadline ended the stream before any word reached it delivered nothing: the lane is
+   * shown as timed out, so its hold goes back as TIMEOUT instead of being billed (the rule of a buffered lane).
+   * Never for a user Stop (the prompt the provider had is billed), and never for a stream that already showed text
+   * (that text is billed like a Stop's).
+   */
+  private refuseUndeliveredLaneDeadline(
+    content: string,
+    stopSignal: AbortSignal,
+    callerSignal: AbortSignal | undefined,
+  ): void {
+    if (callerSignal?.aborted === true && !stopSignal.aborted && content.trim().length === 0) {
+      callerSignal.throwIfAborted();
     }
   }
 

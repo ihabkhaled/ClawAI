@@ -205,9 +205,15 @@ export async function gatewaySearch(
 }
 
 /** `runResearch` already answers null on failure; this keeps the gateway's "never throws" promise whatever happens under it. */
-async function runSafely(request: ResearchRequest): Promise<ResearchRunResponse | null> {
+async function runSafely(
+  request: ResearchRequest,
+  signal?: AbortSignal,
+): Promise<ResearchRunResponse | null> {
   try {
-    return await runResearch(AppConfig.get().RESEARCH_SERVICE_URL, request);
+    const baseUrl = AppConfig.get().RESEARCH_SERVICE_URL;
+    return signal === undefined
+      ? await runResearch(baseUrl, request)
+      : await runResearch(baseUrl, request, signal);
   } catch (error: unknown) {
     logger.warn(
       `run: ${mapResearchGatewayFailure(error)} - ${error instanceof Error ? error.message : 'unknown'}`,
@@ -228,16 +234,19 @@ export async function gatewaySearchForUser(
   logger.log(
     `search: start route=internal maxResults=${String(input.maxResults)} explicitProvider=${String(input.providerId !== undefined)}`,
   );
-  const run = await runSafely({
-    userToken: '',
-    userId: input.userId,
-    intent: input.query,
-    workflow: ResearchWorkflow.SEARCH_ONLY,
-    searchProviderId: input.providerId,
-    maxResults: input.maxResults,
-    searchQuery: input.query,
-    timeoutMs: RESEARCH_GATEWAY_SEARCH_TIMEOUT_MS,
-  });
+  const run = await runSafely(
+    {
+      userToken: '',
+      userId: input.userId,
+      intent: input.query,
+      workflow: ResearchWorkflow.SEARCH_ONLY,
+      searchProviderId: input.providerId,
+      maxResults: input.maxResults,
+      searchQuery: input.query,
+      timeoutMs: RESEARCH_GATEWAY_SEARCH_TIMEOUT_MS,
+    },
+    input.signal,
+  );
   const bundle = bundleOf(run);
   if (run === null || bundle === null) {
     return emptySearchOutcome(ResearchGatewayFailure.UNAVAILABLE);
@@ -363,7 +372,7 @@ export async function gatewayRun(request: ResearchRequest): Promise<ResearchRunR
 
 /** One page for the `web_fetch` tool (robots, SSRF and the escalation tiers apply, ADR-121). */
 export async function gatewayToolFetch(
-  request: { userId: string; url: string; timeoutMs?: number },
+  request: { userId: string; url: string; timeoutMs?: number; signal?: AbortSignal },
   baseUrl: string = AppConfig.get().RESEARCH_SERVICE_URL,
 ): Promise<ResearchToolFetchOutcome> {
   return fetchPageViaResearch(baseUrl, request);

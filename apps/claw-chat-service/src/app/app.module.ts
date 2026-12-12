@@ -33,6 +33,7 @@ import { PromptLibraryModule } from '../modules/prompt-library/prompt-library.mo
 import { ChatMessagesModule } from '../modules/chat-messages/chat-messages.module';
 import { ContextReceiptsModule } from '../modules/context-receipts/context-receipts.module';
 import { ContextPreviewModule } from '../modules/context-preview/context-preview.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
   imports: [
@@ -100,6 +101,7 @@ import { ContextPreviewModule } from '../modules/context-preview/context-preview
     ChatMessagesModule,
     ContextReceiptsModule,
     ContextPreviewModule,
+    AccountDeletionModule,
     // Redis-backed so the budget is shared across every chat-service replica (4 in production)
     // instead of each replica keeping its own in-memory counter
     // (docs/11-runbooks/dos-resilience-controls.md §1, ADR-077).

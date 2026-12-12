@@ -204,6 +204,12 @@ export type LlmResponse = {
   settledCostMicroUsd?: number;
   latencyMs: number;
   finishReason?: string;
+  /**
+   * Set on a cancelled answer whose request never left for the provider (the Stop beat it to the network). The
+   * chokepoint gives its hold back as CANCELLED instead of settling it, so nothing is billed or counted, and a free
+   * allowance slot goes back to the user. A cancelled answer without it was sent: its prompt is billed.
+   */
+  requestNeverSent?: boolean;
   usedFallback: boolean;
   /**
    * The chain of thought the model streamed, if it streamed one.

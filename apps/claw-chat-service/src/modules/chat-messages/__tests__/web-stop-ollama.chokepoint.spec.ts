@@ -793,12 +793,10 @@ describe('web Stop on the other Ollama steps of a turn', () => {
 
     expect(response.finishReason).toBe('cancelled');
     expect(calls).toHaveLength(0);
-    expect(harness.access.releaseCredit).not.toHaveBeenCalled();
-    expect(harness.access.finalizeCredit).toHaveBeenCalledTimes(1);
-    expect(harness.access.finalizeCredit.mock.calls[0]?.[1]).toMatchObject({
-      promptTokens: 0,
-      completionTokens: 0,
-    });
+    // The request never left: the hold is given back, not settled at zero.
+    expect(harness.access.finalizeCredit).not.toHaveBeenCalled();
+    expect(harness.access.releaseCredit).toHaveBeenCalledTimes(1);
+    expect(harness.access.releaseCredit.mock.calls[0]?.[1]).toBe('CANCELLED');
   });
 
   it('hands a Stop on a vision helper on to the answer it serves', async () => {

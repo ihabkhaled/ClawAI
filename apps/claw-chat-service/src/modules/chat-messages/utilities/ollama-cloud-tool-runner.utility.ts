@@ -51,6 +51,8 @@ export async function executeOllamaCloudToolCall(
   const endpointPath = resolveEndpointPath(toolName);
   const payload = buildPayload(toolName, args);
   const url = `${stripTrailingSlash(options.baseUrl)}/${endpointPath}`;
+  // A Stop that beat this call to the network: nothing is sent, and no usage is counted for a request that never left.
+  throwIfToolStopped(options.signal, toolName);
 
   try {
     await options.onDispatch?.();
@@ -113,6 +115,7 @@ export async function executeResearchWebFetch(
   options: ExecuteResearchWebFetchOptions,
 ): Promise<string> {
   const { url } = buildPayload(TOOL_WEB_FETCH, call.function.arguments) as { url: string };
+  throwIfToolStopped(options.signal, TOOL_WEB_FETCH);
   try {
     await options.onDispatch?.();
   } catch (error: unknown) {
@@ -120,9 +123,16 @@ export async function executeResearchWebFetch(
     logger.warn(`executeResearchWebFetch: accounting failed - ${message}`);
   }
   const outcome = await gatewayToolFetch(
-    { userId: options.userId, url, timeoutMs: options.timeoutMs },
+    {
+      userId: options.userId,
+      url,
+      timeoutMs: options.timeoutMs,
+      ...(options.signal === undefined ? {} : { signal: options.signal }),
+    },
     options.researchServiceUrl,
   );
+  // The page of a Stop is thrown away: the model is not asked again.
+  throwIfToolStopped(options.signal, TOOL_WEB_FETCH);
   if (!outcome.ok) {
     logger.warn(`executeResearchWebFetch: refused or failed status=${String(outcome.status)}`);
     throw new BusinessException(
@@ -162,15 +172,16 @@ export async function executeResearchWebSearch(
     query: string;
     max_results?: number;
   };
+  // A Stop that beat this search to the network: research-service is not asked, and no search is counted.
+  throwIfToolStopped(options.hosted.signal, TOOL_WEB_SEARCH);
   const outcome = await gatewaySearchForUser({
     userId: options.userId,
     query: payload.query,
     maxResults: payload.max_results ?? RESEARCH_TOOL_SEARCH_DEFAULT_MAX_RESULTS,
+    ...(options.hosted.signal === undefined ? {} : { signal: options.hosted.signal }),
   });
-  // A Stop that arrived while the gateway searched: no hosted search is started after it.
-  if (options.hosted.signal?.aborted === true) {
-    throw new BusinessException('Ollama tool call web_search stopped', 'OLLAMA_TOOL_CALL_FAILED');
-  }
+  // A Stop that arrived while the gateway searched: its answer is thrown away and no hosted search follows it.
+  throwIfToolStopped(options.hosted.signal, TOOL_WEB_SEARCH);
   if (!outcome.ok || isNoProviderConfigured(outcome)) {
     logger.warn(
       `executeResearchWebSearch: gateway unavailable (${outcome.failure ?? 'no provider'}) - using the hosted search`,
@@ -197,6 +208,13 @@ export async function executeResearchWebSearch(
     `executeResearchWebSearch: ok providers=${String(providers.length)} results=${String(outcome.entries.length)} resultChars=${String(fenced.length)}`,
   );
   return truncateResult(fenced);
+}
+
+/** Ends a web tool call the turn's Stop reached: the error is the tool's result, so the model is never asked again. */
+export function throwIfToolStopped(signal: AbortSignal | undefined, toolName: string): void {
+  if (signal?.aborted === true) {
+    throw new BusinessException(`Ollama tool call ${toolName} stopped`, 'OLLAMA_TOOL_CALL_FAILED');
+  }
 }
 
 // Hard-truncates a stringified tool result to OLLAMA_TOOL_RESULT_MAX_CHARS.

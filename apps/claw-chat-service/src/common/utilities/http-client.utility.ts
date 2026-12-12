@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { assertSafeRequestUrl } from '@claw/shared-utilities';
 import { StreamCeilingError, StreamIdleTimeoutError } from '../errors';
+import { fetchDeclaredDestination } from './declared-destination-fetch.utility';
 import {
   type HttpBinaryReadOptions,
   type HttpBinaryResponse,
@@ -37,7 +38,7 @@ export async function httpRequest<T>(options: HttpRequestOptions): Promise<HttpR
 
   try {
     logger.debug(`httpRequest: sending ${method} request to ${url}`);
-    const response = await fetch(safeUrl, {
+    const response = await fetchDeclaredDestination(safeUrl, {
       method,
       headers: {
         'Content-Type': 'application/json',
@@ -110,7 +111,7 @@ export async function httpReadBinaryBase64(options: HttpBinaryReadOptions): Prom
     // failure", and a refused URL is a failure like any other. The refusal is
     // still observable — no fetch is issued and the warn below names it.
     const safeUrl = assertSafeRequestUrl(url, allowedHosts);
-    const response = await fetch(safeUrl, {
+    const response = await fetchDeclaredDestination(safeUrl, {
       method: 'GET',
       headers: { ...headers },
       signal: controller.signal,
@@ -152,7 +153,7 @@ export async function httpPostBinary(options: HttpPostBinaryOptions): Promise<Ht
   }
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(safeUrl, {
+    const response = await fetchDeclaredDestination(safeUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
@@ -182,7 +183,7 @@ export async function httpStreamBinary(options: HttpBinaryStreamOptions): Promis
     // Inside the try for the same reason as httpReadBinaryBase64: the contract
     // is "false without writing anything on failure", and a refused URL is one.
     const safeUrl = assertSafeRequestUrl(url, allowedHosts);
-    const response = await fetch(safeUrl, {
+    const response = await fetchDeclaredDestination(safeUrl, {
       method: 'GET',
       headers: { ...headers },
       signal: controller.signal,
@@ -246,7 +247,7 @@ export async function httpStream(options: HttpStreamOptions): Promise<HttpStream
 
   let response: Response;
   try {
-    response = await fetch(safeUrl, {
+    response = await fetchDeclaredDestination(safeUrl, {
       method,
       headers: { 'Content-Type': 'application/json', ...headers },
       body: body !== undefined ? JSON.stringify(body) : undefined,

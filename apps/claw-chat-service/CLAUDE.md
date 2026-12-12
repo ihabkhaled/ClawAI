@@ -212,7 +212,9 @@ through `withCallDeadline`.
 - The plugin loop starts no further tool, resumes no approved consent and asks no further model. The media loop
   cancels the running generation. It must not mark the turn stopped: lanes share one turn key.
 - Never put the signal on a context shared by lanes: `VisionHelperManager.helperContext` strips it.
-- Streaming Compare lanes keep using `StreamContext.abortSignal` (partial text is billed, like Stop).
+- Streaming Compare lanes keep using `StreamContext.abortSignal` (partial text is billed, like Stop). A deadline that
+  fires before any text was shown throws in `runExecutor` (`refuseUndeliveredLaneDeadline`), so the hold is released
+  as `TIMEOUT` instead of being billed (ADR-291).
 
 **3. A caller's hold is used once or given back.** `callProvider` and `streamCandidate` run inside `withCallerHold`.
 A hold passed in `paygCall.hold` is taken by exactly one paid pass (`takeCallerHold`). Anything that ends the call
@@ -955,6 +957,26 @@ working from one that is stuck. `generate` is unchanged for workspace-service.
   `__tests__/internal-generate-idle-timeout.spec.ts` (300 s / 600 s / cancel with
   the real HTTP client, only `fetch` faked), `common/utilities/__tests__/http-stream-timers.spec.ts`,
   `utilities/__tests__/internal-generate-*.spec.ts`.
+
+## Provider base URLs are pinned (2026-12-12, ADR-292, closes TD-047)
+
+Every helper in `common/utilities/http-client.utility.ts` (`httpRequest`, `httpStream`, `httpStreamBinary`,
+`httpReadBinaryBase64`, `httpPostBinary`) sends through ONE function, `fetchDeclaredDestination`
+(`common/utilities/declared-destination-fetch.utility.ts`), after `assertSafeRequestUrl`:
+
+- A host this deployment chose (`isPlatformChosenHost`: a `*_SERVICE_URL` / `*_BASE_URL` / `*_API_URL` / `*_ENDPOINT`
+  variable, so Ollama, llama.cpp, the local speech container and every sibling service, or `EXTERNAL_ENDPOINT_HOSTS`)
+  keeps the ordinary `fetch`. A private runtime stays reachable only by being named in the environment.
+- Any other host (a connector `baseUrl` an administrator typed, or a provider host written in code, passed through
+  `declaredHost(baseUrl)`) goes through `pinnedFetch` with `allowPrivate: false`: resolved once, every answer judged,
+  the connection made to a checked address, a private, loopback or metadata address and a redirect refused, no
+  environment proxy, a new connection per call.
+- **Never call `fetch` on a URL from a connector, a provider or a request in this service**; use a helper above. A new
+  provider-facing helper ends in `fetchDeclaredDestination`. A self-hosted OpenAI-compatible server on a private
+  address needs a `*_BASE_URL` variable on chat-service (the deployment decides, not an admin screen).
+- Unit specs: `src/__tests__/setup/declared-destination-fetch.setup.ts` (a vitest setup file) makes `pinnedFetch`
+  use the spec's own `globalThis.fetch`, so a spec that fakes a provider host
+  works as before. A spec that tests pinning restores the real module (`declared-destination-fetch.utility.spec.ts`).
 
 ## Provider-key credit and provider error text (ADR-124, 2026-09-25)
 
@@ -1945,6 +1967,16 @@ cancel; the turn is stored as cancelled, not failed. Any new streaming path must
 check the abort signal in its catch before the error is read as a provider failure.
 Test: `chat-execution-stop-abort.manager.spec.ts`.
 
+**What a stopped call bills (2026-12-12, ADR-291).** A request that left is finalized: the prompt estimate (also when
+the stream ended before its first byte) plus the streamed text. A request that never left (`LlmResponse.requestNeverSent`,
+set by `runExecutor` and `cancelledCall`) is released as `CANCELLED` by `releaseNeverSent`: no usage, no free-allowance
+slot. Native Gemini shares the Ollama replay (`replayBufferedAnswer`), so its Stop returns a cancelled answer; it no
+longer throws `STREAM_CANCELLED`. A Compare lane's buffered branch (plugins, media tools) runs under `underTurnStop` +
+`withCallDeadline`, so Stop and the lane deadline reach the plugin loop. The hosted and platform `web_search` / `web_fetch`
+calls check `throwIfToolStopped` before dispatch and after the reply, pass the signal to research-service, and a stopped
+reply is thrown away. Never add a second Stop mechanism for these. Specs: `lane-stop-and-deadline-billing.chokepoint.spec.ts`,
+`compare-plugin-lane-stop.chokepoint.spec.ts`, `web-search-stop.chokepoint.spec.ts`, `web-tool-stop.spec.ts`.
+
 ## A picked model that fails gets a labelled substitute (2026-10-02, ADR-151)
 
 `MANUAL_MODEL` used to be a one-candidate chain. routing-service now adds
@@ -2300,11 +2332,12 @@ catalog call itself fails.
 
 Gemini video is `gemini-omni-1.1-flash` (Interactions API, about $0.10/s, routing seed v16). Google shut Veo 3.1 down on 2026-10-22; image-service walks a refused Veo pick to Omni. The media tool, its fallback and the AUTO video route (`media-tools.constants.ts`) use Omni.
 
-## Credit fallback mode: FALLBACK or STOP (ADR-161 amendment, 2026-11-02)
+## Credit fallback mode: ASK, FALLBACK (Auto-free) or STOP (ADR-161 amendments 2026-11-02 and 2026-12-12)
 
-- A used-up credit model either falls to an included model with a notice (`FALLBACK`, the default) or ends the turn with the original 402 (`STOP`). The user picks it in Settings; auth-service owns `User.creditFallbackMode`.
+- A used-up credit model either falls to an included model with a notice (`FALLBACK`, shown as Auto-free; `ASK` does the same with a banner linking the setting and is the start value of a new account) or ends the turn with the original 402 (`STOP`). The user picks it in Settings; auth-service owns `User.creditFallbackMode`.
 - `AccessControlService.creditFallbackModeFor(userId)` reads it from `GET /internal/users/:id/entitlements` (absent means `FALLBACK`). `ChatExecutionManager` asks lazily, only after the first 402, so a turn with no credit refusal makes no extra call.
 - Under `STOP`, `skipChainCandidate` skips every remaining candidate (`creditFallbackStops`, `skipsAfterCreditStop` in `credit-fallback.utility.ts`; `creditStopped` in `candidate-chain.utility.ts`) and the chain ends in the credit refusal. A provider outage still falls to a substitute under `STOP`. Routing's `withIncludedSafetyNet` is unchanged. Spec: `__tests__/credit-fallback-mode.spec.ts`.
+- **The AUTO credit guard (2026-12-12): plan allowance first, purchased credit last, never silently.** `CreditGuardManager` (`managers/credit-guard.manager.ts`, pure rules in `utilities/credit-guard.utility.ts`) runs in `CandidateChainManager.execute` for AUTO turns only (a picked model is the user's own choice). For a credit-spending provider (`PAYG_DEFAULT_PROVIDERS` minus the exempt set) it reads `AccessControlService.creditGuardFactsFor` once per turn, lazily: the mode plus `paygWallet` (`grantAvailableMicroUsd`, `purchasedMicroUsd`) from the entitlements payload. It "would spend purchased credit" when purchased > 0 and the allowance is under `CREDIT_GUARD_ALLOWANCE_COVERS_TURN_MICRO_USD` (`constants/credit-guard.constants.ts`). Then: `ASK` and `FALLBACK` set the paid candidate aside (`creditGuardDeferred`) while an included candidate is still to come, so the included model answers first with `creditFallback.reason = WOULD_SPEND_CREDIT` and `mode`; `STOP` ends the turn with the 402 `PAYG_CREDIT_EXHAUSTED` before any hold; with no included candidate left the paid model runs in the second pass and the answer says `CREDIT_USED_NO_INCLUDED_MODEL`. Facts unreadable or null (admin, metering off) = no guard. A new credit-spending path in AUTO goes through the chain, never around it. Specs: `__tests__/credit-guard-chain.spec.ts`, `utilities/__tests__/credit-guard.utility.spec.ts`.
 
 ## Model access carries cost marks (ADR-198 amendment, 2026-11-02)
 
@@ -2689,3 +2722,21 @@ answer, and no extra model call, hold or ledger row is involved.
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion wipes everything of the user (2026-12-12)
+
+`modules/account-deletion` is the **only** `user.deleted` subscriber of this service (the broker allows one per
+pattern; extend it, never add a second). auth-service publishes the same event (same `eventId`) at once and again at
++1h and +24h (`round` 1 and 2), so the handler is idempotent and one query per phase when nothing is left.
+Contract and table list: [service guide](../../docs/04-backend/service-guide-chat.md#account-deletion-2026-12-12).
+
+- **Order:** public shares (file-service copies asked to delete first, best effort) -> per batch of 200 threads: their
+  messages in pages of 500 (attachments, delivery records, receipts, billing slots, messages), the thread's Redis keys,
+  then the threads -> leftover receipts, delivery records, prompt templates -> daily counters -> the user's Redis keys.
+- **Hard delete, nothing kept.** Every clause carries the user id, directly or through the thread or share that user
+  owns. No message, receipt, template, share or counter is kept or anonymised.
+- **Throw on any failure** (Prisma, Redis, bad event). The broker retries 3 times (5/10/15 s), then dead-letters; the next
+  delivery resumes from what is left. A loop that reaches `ACCOUNT_DELETION_MAX_ITERATIONS` throws.
+- **A new table or Redis key that holds a user's data** is added to `AccountDeletionRepository` /
+  `AccountDeletionCacheStore` and its spec in the same change. Never log the user id; the log has the event id and counts.
+- Specs: `modules/account-deletion/**/__tests__`.

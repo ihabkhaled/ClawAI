@@ -18,7 +18,10 @@ export function estimatePromptTokens(
   );
 }
 
-/** The answer of an Ollama call Stop ended: nothing delivered, the prompt billed only when the model had it. */
+/**
+ * The answer of a buffered call Stop ended: nothing delivered, the prompt billed only when the model had it. A call
+ * the model never had is marked `requestNeverSent`, which the chokepoint releases instead of settling.
+ */
 export function cancelledCall(
   contextAssembly: ContextAssemblyManager,
   call: CancelledCallSource,
@@ -33,5 +36,6 @@ export function cancelledCall(
     latencyMs: Date.now() - call.startTime,
     finishReason: 'cancelled',
     usedFallback: call.usedFallback,
+    ...(reachedProvider ? {} : { requestNeverSent: true }),
   };
 }

@@ -9,7 +9,6 @@ import { openStreamStop } from '../utilities/ollama-stop.utility';
 import { stoppedReplayResponse } from '../utilities/stopped-replay.utility';
 import type { SimulatedOllamaTarget } from '../types/ollama-stop.types';
 import { type ProviderStreamExecutor } from './provider-stream-executor.manager';
-import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import type { StreamContext } from '../types/stream-execution.types';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import { isAbortedSignal } from '../utilities/media-metadata.utility';
@@ -39,7 +38,7 @@ export class SimulatedStreamManager {
     executionOptions: ExecutionOptions | undefined,
     streamContext: StreamContext,
   ): Promise<LlmResponse> {
-    return this.replayOllamaAnswer(
+    return this.replayBufferedAnswer(
       {
         provider: OLLAMA_PROVIDER,
         model,
@@ -78,7 +77,7 @@ export class SimulatedStreamManager {
     executionOptions: ExecutionOptions | undefined,
     streamContext: StreamContext,
   ): Promise<LlmResponse> {
-    return this.replayOllamaAnswer(
+    return this.replayBufferedAnswer(
       {
         provider,
         model,
@@ -111,7 +110,7 @@ export class SimulatedStreamManager {
    * the replay keeps the text shown so far and bills the usage the model reported for the whole answer. A caller's
    * own deadline (a timed-out Compare lane) is not a Stop and keeps throwing, so its hold goes back as TIMEOUT.
    */
-  private async replayOllamaAnswer(
+  private async replayBufferedAnswer(
     target: SimulatedOllamaTarget,
     fetchAnswer: (context: AssembledContext, signal: AbortSignal) => Promise<LlmResponse>,
   ): Promise<LlmResponse> {
@@ -169,7 +168,12 @@ export class SimulatedStreamManager {
     }
   }
 
-  async simulateGeminiNativeStream(
+  /**
+   * Native Gemini (a video, native audio or the Files API in the request) answers whole, so it is fetched and replayed
+   * exactly like Ollama Cloud: the same Stop (a request the model had is billed on its prompt, one never sent on
+   * nothing) and the same deadline (a timed-out Compare lane throws, so its hold is released as TIMEOUT).
+   */
+  simulateGeminiNativeStream(
     provider: string,
     model: string,
     context: AssembledContext,
@@ -179,63 +183,15 @@ export class SimulatedStreamManager {
     executionOptions: ExecutionOptions | undefined,
     streamContext: StreamContext,
   ): Promise<LlmResponse> {
-    const executor = this.providerStreamExecutor;
-    const cancellation = this.streamCancellation;
-    if (cancellation === undefined) {
-      throw new BusinessException('Streaming dependencies unavailable', 'STREAM_NOT_AVAILABLE');
-    }
-    const stop = openStreamStop(
-      cancellation,
-      streamContext.laneId ?? streamContext.threadId,
-      streamContext.threadId,
+    return this.simulateOllamaCloudStream(
+      provider,
+      model,
+      context,
+      startTime,
+      usedFallback,
+      threadSettings,
+      executionOptions,
+      streamContext,
     );
-    // Stop aborts the key's signal; a timed-out Compare lane aborts the caller's signal.
-    const signal = withCallerAbort(stop.signal, streamContext.abortSignal);
-    try {
-      const buffered = await this.transport.callCloudProvider(
-        provider,
-        model,
-        context,
-        startTime,
-        usedFallback,
-        threadSettings,
-        executionOptions,
-        streamContext,
-        signal,
-      );
-      if (executor === undefined) {
-        return buffered;
-      }
-      const replay = await executor.runSimulated({
-        threadId: streamContext.threadId,
-        messageId: streamContext.messageId,
-        laneId: streamContext.laneId,
-        parallelGroupId: streamContext.parallelGroupId,
-        provider,
-        model: buffered.model,
-        fullContent: buffered.content,
-        inputTokens: buffered.inputTokens,
-        outputTokens: buffered.outputTokens,
-        startMs: startTime,
-        promptTokensEstimate: estimatePromptTokens(this.contextAssembly, context),
-        maxOutputTokens: executionOptions?.maxOutputTokens,
-        abortSignal: signal,
-      });
-      return replay.cancelled
-        ? {
-            ...buffered,
-            content: replay.content,
-            outputTokens: replay.outputTokens ?? estimateTokensFromText(replay.content),
-            finishReason: 'cancelled',
-          }
-        : buffered;
-    } catch (error: unknown) {
-      if (signal.aborted) {
-        throw new BusinessException('Generation cancelled', 'STREAM_CANCELLED');
-      }
-      throw error;
-    } finally {
-      stop.close();
-    }
   }
 }

@@ -35,6 +35,8 @@ const logger = new Logger('ResearchClient');
 export async function runResearch(
   baseUrl: string,
   request: ResearchRequest,
+  /** The caller's Stop: aborting it closes the request, so research-service stops searching for a user who left. */
+  signal?: AbortSignal,
 ): Promise<ResearchRunResponse | null> {
   const start = Date.now();
   try {
@@ -67,6 +69,7 @@ export async function runResearch(
         (request.workflow === ResearchWorkflow.SITE_CRAWL
           ? RESEARCH_CRAWL_REQUEST_TIMEOUT_MS
           : RESEARCH_REQUEST_TIMEOUT_MS),
+      ...(signal === undefined ? {} : { signal }),
     });
     if (!response.ok) {
       logger.warn(
@@ -93,7 +96,7 @@ export async function runResearch(
  */
 export async function fetchPageViaResearch(
   baseUrl: string,
-  request: { userId: string; url: string; timeoutMs?: number },
+  request: { userId: string; url: string; timeoutMs?: number; signal?: AbortSignal },
 ): Promise<ResearchToolFetchOutcome> {
   try {
     const response = await httpRequest<ResearchToolFetchView & { message?: unknown }>({
@@ -102,6 +105,7 @@ export async function fetchPageViaResearch(
       headers: { Authorization: buildInterServiceAuthHeader() },
       body: { userId: request.userId, url: request.url },
       timeoutMs: request.timeoutMs ?? RESEARCH_TOOL_FETCH_TIMEOUT_MS,
+      ...(request.signal === undefined ? {} : { signal: request.signal }),
     });
     if (!response.ok) {
       const message = typeof response.data.message === 'string' ? response.data.message : '';

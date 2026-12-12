@@ -70,6 +70,8 @@ export type ExecuteResearchWebFetchOptions = {
   timeoutMs?: number;
   /** Called immediately before a validated fetch is requested (feature-usage accounting). */
   onDispatch?: () => Promise<void>;
+  /** The turn's web Stop: a fetch it beat to the network is not sent or counted, one in flight is closed. */
+  signal?: AbortSignal | undefined;
 };
 
 /**

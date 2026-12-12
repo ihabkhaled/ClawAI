@@ -108,6 +108,7 @@ export class OllamaToolCallManager {
             'WEB_FETCH',
             `${args.usageRunId}:${String(args.iteration)}:${callId}`,
           ),
+        signal: args.stopSignal,
       });
     }
     const hosted = {
