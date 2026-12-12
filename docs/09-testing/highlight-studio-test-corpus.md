@@ -38,6 +38,26 @@ platforms". This page is the corpus that proves it and the way to run it.
   design (14 videos, 10 platforms, a 2 h+ video, Arabic, 5 spoken languages), and Ctrl-C winds the
   run down instead of cutting it off.
 
+- **Status 2026-12-12 (R12 still not met: 14 videos, 9 platforms, 4 spoken languages).** The second
+  attempt at a French spoken video (PeerTube, `framatube.org/videos/watch/8e693b9a-e51c-4f5e-a50b-5a322ff383a5`,
+  21:23) and at UN Web TV (HS15) failed in ACQUIRE with `HIGHLIGHT_SOURCE_INCOMPLETE` and
+  `HIGHLIGHT_SOURCE_TIMEOUT`. Cause: **the host's outbound network, not the code.** The live-service log
+  line is `download of <host>/… failed: exit=1 <code>` (the download itself, not the file check: yt-dlp
+  ended with a fragment error after its retries, which `HIGHLIGHT_YTDLP_ERROR_RULES` maps to INCOMPLETE and
+  retries three times, about 8 minutes each); probes of both hosts timed out in the same hour; other services
+  logged 245 connection errors (ETIMEDOUT, ENOTFOUND, fetch failed) in that UTC hour. Re-checked the next day
+  on a stable network through the project's own path (`HighlightDownloadManager` and `EgressProxyService`,
+  policy limits): the PeerTube video downloads in 58 s (511 MB HLS, ffprobe 1283.1 s against 1283 s stated,
+  decode of the first, middle and last 300 s ranges covers 100%), UN Web TV HS15 in 222 s (1.3 GB, 7974.4 s
+  against 7974 s), and both probe cleanly. No SSRF refusal, extractor gap or TLS issue exists for either host.
+  Not re-run end to end: the dev stack's speech and vision providers cannot answer today (Gemini answers 402,
+  the OpenAI connector is DOWN, the Ollama vision models are UNEXPOSED, so the temporary policy chain is
+  refused with `HIGHLIGHT_POLICY_MODEL_UNKNOWN`). That is a credentials and catalogue state, not a Highlight
+  defect: restore a working local key (or expose one vision model) and run `--only` for the two entries below.
+  A short UN Web TV video is the cheaper 10th platform than HS15 (estimate $0.31-$0.43 against $2): the PGA
+  Spokesperson's Briefing, `https://webtv.un.org/en/asset/k1t/k1tozmj7wg`, 8:33, English speech, official UN
+  upload, probed RECORDED on 2026-12-12.
+
 ## How the videos were chosen
 
 - **Only content that is clearly fine to analyse:** a first-party Creative Commons upload, a
