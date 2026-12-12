@@ -410,3 +410,11 @@ in production) while ollama.com reports `vision` for it. Now `ollama.adapter.ts`
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion (2026-12-12)
+
+Connector-service holds no per-user rows: connectors, models, health events and sync runs are administrator-owned platform
+configuration (checked: `Connector`, `ConnectorModel`, `ConnectorModelEvent`, `ConnectorHealthEvent`, `ModelSyncRun`,
+`ConnectorProviderDefinition`). The only trace of a person is `ConnectorProviderDefinition.createdBy` / `updatedBy`.
+`modules/account-deletion` subscribes to `user.deleted` (re-published at +1 h and +24 h) and sets those to null; the
+definition stays. A failure throws (broker retries, then dead letter); a second run finds nothing and succeeds.

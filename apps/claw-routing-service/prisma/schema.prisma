@@ -319,6 +319,9 @@ model RoutingDecision {
   id                      String                  @id @default(cuid())
   messageId               String?                 @map("message_id")
   threadId                String                  @map("thread_id")
+  // The sender. Lets account deletion find the rows that hold this person's prompt text. Rows written
+  // before this column existed carry null and cannot be attributed.
+  userId                  String?                 @map("user_id")
   messageContent          String?                 @map("message_content")
   selectedProvider        String                  @map("selected_provider")
   selectedModel           String                  @map("selected_model")
@@ -364,6 +367,7 @@ model RoutingDecision {
 
   @@index([messageId])
   @@index([threadId])
+  @@index([userId])
   @@index([routingMode])
   @@index([selectedProvider, selectedModel])
   @@index([detectedCategory])

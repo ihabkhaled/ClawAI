@@ -31,6 +31,7 @@ import { ScoringModule } from '../modules/scoring/scoring.module';
 import { SyncModule } from '../modules/sync/sync.module';
 import { TaxonomyModule } from '../modules/taxonomy/taxonomy.module';
 import { WorkflowsModule } from '../modules/workflows/workflows.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
   imports: [
@@ -96,6 +97,7 @@ import { WorkflowsModule } from '../modules/workflows/workflows.module';
     ObservabilityModule,
     PlaygroundModule,
     SyncModule,
+    AccountDeletionModule,
     ThrottlerModule.forRoot(
       buildThrottlerOptions({
         ttl: Number(process.env['THROTTLE_TTL'] ?? 60000),

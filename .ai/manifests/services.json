@@ -208,7 +208,7 @@
         "ConnectorProviderDefinition",
         "ModelSyncRun"
       ],
-      "testFiles": 74,
+      "testFiles": 77,
       "testRunner": "vitest"
     },
     {
@@ -503,7 +503,7 @@
         "Subscription",
         "WebhookEvent"
       ],
-      "testFiles": 113,
+      "testFiles": 120,
       "testRunner": "vitest"
     },
     {
@@ -633,7 +633,7 @@
         "SeedExecution",
         "TaxonomyRole"
       ],
-      "testFiles": 151,
+      "testFiles": 154,
       "testRunner": "vitest"
     },
     {

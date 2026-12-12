@@ -18,6 +18,7 @@ import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
 import { HealthModule } from '../modules/health/health.module';
 import { ConnectorsModule } from '../modules/connectors/connectors.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
   imports: [
@@ -66,6 +67,7 @@ import { ConnectorsModule } from '../modules/connectors/connectors.module';
     RedisModule,
     HealthModule,
     ConnectorsModule,
+    AccountDeletionModule,
     EntitlementsModule.forRoot({
       authServiceUrl: AppConfig.get().AUTH_SERVICE_URL,
       interServiceToken: AppConfig.get().INTER_SERVICE_AUTH_TOKEN,

@@ -586,7 +586,7 @@ export class RoutingService implements OnModuleInit {
     const substitutes = (await this.pickedModelSubstitutes?.resolve(decision, context)) ?? [];
     const selected =
       substitutes.length === 0 ? decision : { ...decision, pickedModelSubstitutes: substitutes };
-    await this.storeAndPublishDecision(messageId, threadId, content, selected);
+    await this.storeAndPublishDecision(messageId, threadId, content, selected, context.userId);
   }
 
   private async applyPlanAccessGate(
@@ -823,6 +823,7 @@ export class RoutingService implements OnModuleInit {
     threadId: string,
     messageContent: string,
     decision: RoutingDecisionResult,
+    userId?: string,
   ): Promise<void> {
     const fallback = decision.fallbackChain[0];
     const modelInventorySnapshot = await this.promptBuilder.getInstalledModels();
@@ -831,6 +832,7 @@ export class RoutingService implements OnModuleInit {
     await this.decisionsRepository.create({
       messageId,
       threadId,
+      ...(userId === undefined ? {} : { userId }),
       messageContent: messageContent.slice(0, 2000),
       selectedProvider: decision.selectedProvider,
       selectedModel: decision.selectedModel,

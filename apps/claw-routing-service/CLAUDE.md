@@ -599,3 +599,14 @@ replace a value or touch another rate. [Change note](../../docs/changes/2026-12-
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion (2026-12-12)
+
+A `RoutingDecision` keeps up to 2000 characters of the prompt (`messageContent`) and had no owner. It now records
+`userId` (set from the `message.created` event; migration `20261212090000_routing_decision_user_id`, nullable, indexed).
+`modules/account-deletion` subscribes to `user.deleted` (re-published at +1 h and +24 h) and, in transactions of 200
+decisions, deletes the user's decisions with their replay cases, feedback and outcome records (also matched by the thread
+of those decisions), provider attempts and candidate scores. Shared configuration stays but loses the name:
+`ModelCostVersion.createdByUserId` and `RouterConfiguration.publishedBy` become null, `RouterAdminOverride.setBy` a random
+placeholder. **Not covered:** decisions written before the column existed have `userId` null and cannot be attributed.
+A failure throws (broker retries, then dead letter); a second run finds nothing and succeeds.

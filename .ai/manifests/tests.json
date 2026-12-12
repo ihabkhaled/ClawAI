@@ -46,7 +46,7 @@
     },
     "claw-connector-service": {
       "runner": "vitest",
-      "testFiles": 74
+      "testFiles": 77
     },
     "claw-file-generation-service": {
       "runner": "vitest",
@@ -86,7 +86,7 @@
     },
     "claw-payment-service": {
       "runner": "vitest",
-      "testFiles": 113
+      "testFiles": 120
     },
     "claw-plugin-service": {
       "runner": "vitest",
@@ -98,7 +98,7 @@
     },
     "claw-routing-service": {
       "runner": "vitest",
-      "testFiles": 151
+      "testFiles": 154
     },
     "claw-security-watchdog": {
       "runner": "vitest",
@@ -122,5 +122,5 @@
     }
   },
   "generated": true,
-  "total": 4289
+  "total": 4302
 }

@@ -254,3 +254,35 @@ keeps its own copy (services do not share code outside the `@claw/shared-*` pack
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion (2026-12-12)
+
+`modules/account-deletion` subscribes to `user.deleted` (the one and only subscriber; extend it, never add a second).
+The same event id is re-published at +1h and +24h (`round` 1 and 2); every step is idempotent and cheap when nothing
+is left. Any failure throws, so the broker retries 3 times (5/10/15 s) and then dead-letters. Logs carry the event id,
+round and counts, never the user id or a provider reference. Order matters:
+
+1. **Gateway first, best effort.** Live PayPal subscriptions (status PENDING, INCOMPLETE, ACTIVE, PAST_DUE, PAUSED,
+   CANCEL_AT_PERIOD_END) are cancelled through `PaypalAdapter.cancelSubscription`. The provider id is decrypted with the
+   row's own user id as AAD, so this must run before anonymisation. A failure is counted and logged, and does not stop the
+   erasure. Paymob has no provider-side recurring object here (renewal is our scheduler), so nothing to call. Gateway
+   payment-method tokens: no adapter has a delete call; our encrypted copy is deleted, and the gateway-side token is
+   unusable without it.
+2. **Deleted (batches of 500, cap 400):** `CheckoutSession`, `ProrationQuote`, `IdempotencyRecord`, `PaymentMethod`
+   (soft-deleted too) and every `OutboxEvent` whose `payloadJson.userId` is the user (pending or published).
+3. **Kept but anonymised, in one transaction** (`anonymiseLedger`): `Invoice` (+ lines), `PaymentTransaction`,
+   `Refund`, `Subscription`, `BillingCustomer`. Law and accounting need the invoice numbers, amounts, tax, currency and
+   dates. Changed: `userId` becomes `erased:<32 hex>` (SHA-256 of event id and user id, same value every round);
+   `Refund.reason` becomes `ACCOUNT_ERASED` (operator free text can name the person) and `Refund.requestedByUserId` is
+   replaced when the deleted account was the operator; `Subscription` provider id and lookup hash are nulled, live ones
+   become CANCELLED so nothing renews; `BillingCustomer` provider customer id and `billingEmail` are nulled and its status
+   is `ERASED` (the row stays only because kept subscriptions point at it). `InvoiceDelivery` rows (they hold the
+   recipient e-mail) are deleted. Invoice PDFs are not stored: they are rendered on demand from the invoice row, carry no
+   name or e-mail, and so need no body deletion. Invoice lines hold plan slug and interval only.
+4. **Migration `20261212100000_allow_account_erasure_invoice_anonymisation`.** The immutable-invoice trigger refused any
+   `user_id` change. It now accepts exactly one: a value starting `erased:` written inside a transaction that set
+   `claw.account_erasure = 'on'` (`set_config(..., true)`). Every other issued fact stays immutable and a delete is still
+   refused (ADR-065). Rule 28 item 1 stays true: no amount, date or number is ever edited.
+
+Known edge: a payment that a gateway captures after the checkout session was deleted has no local session to match
+(reconciliation reports it); a user who deletes the account mid-payment is the only way to reach it.

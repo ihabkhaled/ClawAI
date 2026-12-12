@@ -36,6 +36,7 @@ import { RefundsModule } from '../modules/refunds/refunds.module';
 import { BillingDashboardModule } from '../modules/billing-dashboard/billing-dashboard.module';
 import { AdminUserBillingModule } from '../modules/admin-user-billing/admin-user-billing.module';
 import { GatewayConfigModule } from '../modules/gateway-config/gateway-config.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 
 @Module({
   imports: [
@@ -105,6 +106,7 @@ import { GatewayConfigModule } from '../modules/gateway-config/gateway-config.mo
     BillingDashboardModule,
     AdminUserBillingModule,
     GatewayConfigModule,
+    AccountDeletionModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

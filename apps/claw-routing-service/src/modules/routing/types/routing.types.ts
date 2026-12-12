@@ -228,6 +228,8 @@ export interface PolicyFilters {
 export interface CreateDecisionData {
   messageId?: string;
   threadId: string;
+  /** The sender, kept so account deletion can find this row. Absent when the event carried none. */
+  userId?: string;
   messageContent?: string;
   selectedProvider: string;
   selectedModel: string;

@@ -14291,7 +14291,7 @@
       },
       "claw-connector-service": {
         "runner": "vitest",
-        "testFiles": 74
+        "testFiles": 77
       },
       "claw-file-generation-service": {
         "runner": "vitest",
@@ -14331,7 +14331,7 @@
       },
       "claw-payment-service": {
         "runner": "vitest",
-        "testFiles": 113
+        "testFiles": 120
       },
       "claw-plugin-service": {
         "runner": "vitest",
@@ -14343,7 +14343,7 @@
       },
       "claw-routing-service": {
         "runner": "vitest",
-        "testFiles": 151
+        "testFiles": 154
       },
       "claw-security-watchdog": {
         "runner": "vitest",
@@ -15277,7 +15277,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4289,
+    "totalTestFiles": 4302,
     "workspaceCount": 30
   }
 }

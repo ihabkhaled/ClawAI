@@ -1461,9 +1461,12 @@
     },
     {
       "consumers": [
+        "claw-connector-service",
         "claw-file-service",
         "claw-live-service",
+        "claw-payment-service",
         "claw-plugin-service",
+        "claw-routing-service",
         "claw-thread-generation-service",
         "claw-threads-service"
       ],

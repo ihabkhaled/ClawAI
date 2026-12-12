@@ -409,6 +409,29 @@ describe('RoutingService', () => {
       );
     });
 
+    it('records the sender on the stored decision so account deletion can wipe it', async () => {
+      await service.onModuleInit();
+      const messageCall = rabbitMQ.subscribe.mock.calls.find(
+        ([pattern]) => pattern === EventPattern.MESSAGE_CREATED,
+      );
+      const handler = messageCall?.[1] as (data: unknown) => Promise<void>;
+
+      await handler({
+        messageId: 'message-1',
+        threadId: 'thread-1',
+        content: 'Hello',
+        userId: 'user-7',
+      });
+      expect(decisionsRepo.create).toHaveBeenLastCalledWith(
+        expect.objectContaining({ threadId: 'thread-1', userId: 'user-7' }),
+      );
+
+      decisionsRepo.create?.mockClear();
+      await handler({ messageId: 'message-2', threadId: 'thread-2', content: 'Hello' });
+      const stored = decisionsRepo.create?.mock.calls[0]?.[0] as Record<string, unknown>;
+      expect('userId' in stored).toBe(false);
+    });
+
     describe('the free plan price limit (ADR-162)', () => {
       const AUTO_DECISION = {
         selectedProvider: 'ANTHROPIC',
