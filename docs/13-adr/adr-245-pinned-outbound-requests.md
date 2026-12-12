@@ -124,16 +124,18 @@ _The network isolation below was built on 2026-12-10
   proxy container with the private-range and metadata refusal, and each sidecar configured to use it (FlareSolverr's
   `proxy` request field, Crawl4AI's browser proxy settings, Firecrawl's `PROXY_SERVER`). Not done: it changes the compose
   files and the containers, which this track may not.
-- The proxy steers only a client that uses it. Code execution inside Chromium could open its own socket.
+- Closed by ADR-292: the browser has no route except the guarded proxy.
 
 ### chat-service
 
-Reviewed and left as it is. `common/utilities/http-client.utility.ts` sends the provider calls (chat completions and streams,
-speech, binary reads) with the ordinary `fetch` to a connector's base URL, which an administrator typed. No chat call
-takes a URL from a user's message, a model or a web page: those only reach research-service, a fixed internal address.
-Pinning every provider connection was tried and reverted: it removes keep-alive and `HTTP_PROXY` support from all chat
-traffic, including streaming, to close a hole that needs an administrator to type a hostile address. Revisit it only with
-measured numbers.
+**Reversed 2026-12-12 ([ADR-292](adr-292-the-browser-and-each-sidecar-have-no-route-out-and-provider-bases-are-pinned.md)).**
+The decision of 2026-12-03 was that provider calls (chat completions and streams, speech, binary reads) went out with
+the ordinary `fetch` to a connector's base URL, which an administrator typed, because pinning was thought to cost
+keep-alive and `HTTP_PROXY` support on all chat traffic. The owner reversed it. Now every helper in
+`common/utilities/http-client.utility.ts` ends in `fetchDeclaredDestination`: a host the deployment chose
+(`isPlatformChosenHost`: Ollama, llama.cpp, the local speech container, sibling services, the constant list) keeps the
+ordinary client; every other host goes through `pinnedFetch` with `allowPrivate: false` and no redirect. The cost
+(a new connection per call, no environment proxy for those hosts) is accepted.
 
 ### connector-service
 
@@ -177,6 +179,6 @@ starts.
 
 - Crawl4AI, FlareSolverr and Firecrawl fetch from their own containers: see the amendment above. Their network
   isolation is the containment (ADR-121 §6); since 2026-12-10 it is an internal network behind a guarded proxy.
-- The proxy steers only a client that uses it. Code execution inside Chromium could open its own socket.
-- chat-service's provider calls check text only: reviewed and left as they are (amendment of 2026-12-03).
+- Nothing is left open. Chromium moved into its own container with no route out (ADR-292), each sidecar has its own
+  network (ADR-292), and chat-service's provider calls are pinned (ADR-292, which reverses the amendment of 2026-12-03).
   connector-service, image-service and file-service transcription are covered.

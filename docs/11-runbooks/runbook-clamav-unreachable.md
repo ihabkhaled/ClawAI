@@ -68,6 +68,18 @@ uploads made during the 12-02 window returned 201. `ConcurrentDatabaseReload` is
 11-25 took about 7 minutes. A buffered upload retries for 90 s; the streaming scan does not retry. Only memory
 headroom removes the stall. Do not restart `clamav` for a single bucket that has already recovered.
 
+## Reload grace and the alert rules (2026-12-12)
+
+- **Grace.** A failed PING within 20 s of the last PONG is still reported up, and a stream scan retries a refused connection
+  for 10 s before it reads a byte, so the daily reload neither turns the status page red nor refuses a recording sent at that
+  moment. A clamd that stays gone past the grace is reported down and every scan still fails closed.
+- **Alert rules** (`infra/prometheus/rules/scanner.rules.yml`, unit tests `infra/prometheus/rule-tests/scanner.rules.test.yml`,
+  `tools/__tests__/scanner-alert-rules.test.mjs`): `ClawVirusScannerDown` (probe 0 for 10 min, file-service and Highlight),
+  `ClawVirusScannerSignaturesOld` (30 min) and `ClawVirusScansFailing` (more than half of at least 3 scans in 15 min ended
+  `unavailable` or `unexpected`, for 10 min). They show on Prometheus `/alerts`; there is no Alertmanager, the operator mail is
+  still health-service's (ADR-268). A rule that fires = look at `claw_file_antivirus_scans_total` by outcome first: `unexpected`
+  means clamd answered oddly (config), `unavailable` means no answer.
+
 ## Diagnose
 
 ```bash

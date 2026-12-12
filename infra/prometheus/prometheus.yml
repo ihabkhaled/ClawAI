@@ -20,6 +20,11 @@ global:
   external_labels:
     stack: clawai
 
+# Alert rules (ADR-268 addendum). Evaluated here and shown on /alerts; there is no Alertmanager, the
+# operator mail for a scanner that stays down is health-service's. A new rule file goes in this directory.
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
 scrape_configs:
   # The platform: one target that reports every service's health, because
   # health-service already checks all of them.

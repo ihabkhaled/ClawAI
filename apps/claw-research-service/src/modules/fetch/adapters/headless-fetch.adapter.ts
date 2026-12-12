@@ -1,12 +1,11 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { type Browser, chromium, type Response as PageResponse, type Route } from 'patchright';
 
-import { AppConfig } from '../../../app/config/app.config';
 import {
   HEADLESS_BLOCKED_RESOURCE_TYPES,
+  HEADLESS_BROWSER_CONNECT_TIMEOUT_MS,
+  HEADLESS_BROWSER_ENDPOINT,
   HEADLESS_IDLE_WAIT_MS,
-  HEADLESS_LAUNCH_ARGS,
-  HEADLESS_PROXY_BYPASS,
   HEADLESS_RENDER_MAX_BYTES,
   HEADLESS_RENDER_NAVIGATION_TIMEOUT_MS,
 } from '../../../common/constants/headless-fetch.constants';
@@ -15,11 +14,7 @@ import {
   FETCH_MAX_LINKS,
 } from '../../../common/constants/fetch.constants';
 import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
-import { researchEgressProxy } from '../../../common/utilities/research-egress-proxy.utility';
-import {
-  assertSafeOutboundUrl,
-  isHostExplicitlyAllowlisted,
-} from '../../../common/utilities/url-safety.utility';
+import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
 import { FetchStrategyKind } from '../../../generated/prisma';
 import { desktopChromeUserAgent } from '../utilities/browser-user-agent.utility';
 import { extractPageContent } from '../utilities/page-content.utility';
@@ -36,12 +31,18 @@ import type { FetchRequest, FetchResult } from '../types/fetch.types';
  * `HeadlessChrome` User-Agent is replaced below) that make some sites serve
  * a blank page to an obvious bot. Same API, same browser binary family.
  *
- * Every in-page request gets the SAME anti-SSRF check the top-level navigation
- * gets. Chromium resolves names itself, so it is also started behind the pinned
- * egress proxy (ADR-245): every connection it opens, redirect hops and
- * WebSockets included (neither reaches `page.route`), is resolved, checked and
- * connected to the checked address there. One Chromium is shared across calls;
- * each call gets its own throwaway context, so no cookies survive.
+ * Chromium does NOT run in this process (TD-047, ADR-245 amendment). It runs in the
+ * `research-browser` container, on a network that holds only this service and the
+ * `scraper-egress` proxy, and this adapter connects to it. Whatever code the page
+ * runs, including a socket it opens itself, has no route to an internal address,
+ * the host or cloud metadata: the proxy refuses them on every hop, after resolving
+ * the name itself. The checks below stay as early, readable refusals; they are no
+ * longer what contains the browser. The tier never reaches a private host, an
+ * allow-listed one included: the proxy has no allow-list.
+ *
+ * Every in-page request gets the same anti-SSRF check the top-level navigation
+ * gets. One browser connection is shared across calls; each call gets its own
+ * throwaway context, so no cookies survive.
  */
 @Injectable()
 export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestroy {
@@ -51,9 +52,7 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
 
   async fetchPage(request: FetchRequest): Promise<FetchResult> {
     const start = Date.now();
-    const allowedHosts = AppConfig.get().RESEARCH_DOMAIN_ALLOWLIST;
-    const allowPrivateHosts = isHostExplicitlyAllowlisted(request.url, allowedHosts);
-    await this.assertDestinationAllowed(request.url, allowPrivateHosts);
+    await this.assertDestinationAllowed(request.url);
 
     const browser = await this.getBrowser();
     const context = await browser.newContext({
@@ -61,7 +60,7 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
     });
     try {
       const page = await context.newPage();
-      await page.route('**/*', (route) => this.guardInPageRequest(route, allowPrivateHosts));
+      await page.route('**/*', (route) => this.guardInPageRequest(route));
       const timeoutMs = request.timeoutMs ?? HEADLESS_RENDER_NAVIGATION_TIMEOUT_MS;
       const response = await page.goto(request.url, { timeout: timeoutMs, waitUntil: 'load' });
       // A page that keeps a socket open never goes "idle"; waiting a bounded
@@ -70,7 +69,7 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
         .waitForLoadState('networkidle', { timeout: HEADLESS_IDLE_WAIT_MS })
         .catch(() => null);
       const finalUrl = page.url();
-      await this.assertRedirectChainSafe(response, finalUrl, allowedHosts);
+      await this.assertRedirectChainSafe(response, finalUrl);
 
       const html = await page.content();
       if (html.length > HEADLESS_RENDER_MAX_BYTES) {
@@ -110,7 +109,6 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
   private async assertRedirectChainSafe(
     response: PageResponse | null,
     finalUrl: string,
-    allowedHosts: readonly string[],
   ): Promise<void> {
     const urls = [finalUrl];
     let hop = response?.request().redirectedFrom() ?? null;
@@ -119,27 +117,27 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
       hop = hop.redirectedFrom();
     }
     for (const url of urls) {
-      await this.assertDestinationAllowed(url, isHostExplicitlyAllowlisted(url, allowedHosts));
+      await this.assertDestinationAllowed(url);
     }
   }
 
   /**
    * The syntactic guard, then DNS: an early, readable refusal. The connection
-   * itself is checked and pinned by the egress proxy.
+   * itself is made by the egress proxy, which judges the address again.
    */
-  private async assertDestinationAllowed(url: string, allowPrivate: boolean): Promise<void> {
-    const target = assertSafeOutboundUrl(url, { allowPrivateHosts: allowPrivate });
-    await resolvePinnedAddress(target.hostname, { allowPrivate });
+  private async assertDestinationAllowed(url: string): Promise<void> {
+    const target = assertSafeOutboundUrl(url, { allowPrivateHosts: false });
+    await resolvePinnedAddress(target.hostname, { allowPrivate: false });
   }
 
-  private async guardInPageRequest(route: Route, allowPrivateHosts: boolean): Promise<void> {
+  private async guardInPageRequest(route: Route): Promise<void> {
     const request = route.request();
     if (HEADLESS_BLOCKED_RESOURCE_TYPES.has(request.resourceType())) {
       void route.abort();
       return;
     }
     try {
-      await this.assertDestinationAllowed(request.url(), allowPrivateHosts);
+      await this.assertDestinationAllowed(request.url());
     } catch {
       this.logger.warn(`Blocked in-page request to unsafe target ${request.url()}`);
       void route.abort();
@@ -149,7 +147,7 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
   }
 
   private async getBrowser(): Promise<Browser> {
-    this.browserPromise ??= this.launchBrowser();
+    this.browserPromise ??= this.connectBrowser();
     try {
       return await this.browserPromise;
     } catch (error: unknown) {
@@ -158,13 +156,15 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
     }
   }
 
-  private async launchBrowser(): Promise<Browser> {
-    const server = await researchEgressProxy.url();
-    return chromium.launch({
-      headless: true,
-      proxy: { server, bypass: HEADLESS_PROXY_BYPASS },
-      args: [...HEADLESS_LAUNCH_ARGS],
+  private async connectBrowser(): Promise<Browser> {
+    const browser = await chromium.connect(HEADLESS_BROWSER_ENDPOINT, {
+      timeout: HEADLESS_BROWSER_CONNECT_TIMEOUT_MS,
     });
+    // The container restarted or the connection dropped: connect again on the next page.
+    browser.on('disconnected', () => {
+      this.browserPromise = null;
+    });
+    return browser;
   }
 
   async onModuleDestroy(): Promise<void> {

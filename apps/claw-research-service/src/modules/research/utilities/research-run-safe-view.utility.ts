@@ -4,6 +4,11 @@ import {
   safeTraceEntry,
 } from '../../../common/utilities/stored-failure-text.utility';
 import type { Prisma, ResearchRun } from '../../../generated/prisma';
+import type { ResearchRunView } from '../types/research-run-view.types';
+import {
+  researchRunErrorCodeOf,
+  researchRunErrorMessageKeyOf,
+} from './research-run-error-code.utility';
 
 const isJsonObject = (value: unknown): value is Prisma.JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -29,10 +34,13 @@ function safeBundle(bundle: Prisma.JsonValue): Prisma.JsonValue {
 
 /**
  * The run as a browser may read it: rows written before 2026-12-03 hold driver and provider error
- * text in `errorMessage`, `bundle.warnings` and `trace`. A copy only; the row is untouched, and a
- * run with nothing to replace is returned as it is.
+ * text in `errorMessage`, `bundle.warnings` and `trace`. A copy only; the row is untouched.
+ *
+ * A run with an error also gets the stable `errorCode` and the `errorMessageKey` a client translates; they
+ * are read from the already-safe sentence, so what identifies the failure is never stored text. A run with
+ * no error and nothing to replace is returned as it is.
  */
-export function toSafeRunView(run: ResearchRun): ResearchRun {
+export function toSafeRunView(run: ResearchRun): ResearchRunView {
   const errorMessage =
     typeof run.errorMessage === 'string' ? safeFailureText(run.errorMessage) : run.errorMessage;
   const bundle = safeBundle(run.bundle);
@@ -40,5 +48,10 @@ export function toSafeRunView(run: ResearchRun): ResearchRun {
     ? changed(run.trace, (entry) => safeTraceEntry(entry))
     : run.trace;
   const same = errorMessage === run.errorMessage && bundle === run.bundle && trace === run.trace;
-  return same ? run : { ...run, errorMessage, bundle, trace };
+  const base: ResearchRun = same ? run : { ...run, errorMessage, bundle, trace };
+  if (typeof errorMessage !== 'string') {
+    return base;
+  }
+  const errorCode = researchRunErrorCodeOf(errorMessage);
+  return { ...base, errorCode, errorMessageKey: researchRunErrorMessageKeyOf(errorCode) };
 }

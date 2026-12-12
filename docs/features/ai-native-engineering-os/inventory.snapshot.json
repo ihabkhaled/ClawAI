@@ -6071,6 +6071,13 @@
           "docker/docker-compose.dev.services.yml",
           "docker/docker-compose.prod.services.yml"
         ],
+        "name": "research-browser"
+      },
+      {
+        "files": [
+          "docker/docker-compose.dev.services.yml",
+          "docker/docker-compose.prod.services.yml"
+        ],
         "name": "research-service"
       },
       {
@@ -10896,7 +10903,7 @@
           "file": "skills/add-a-catalog-plugin.md"
         },
         {
-          "bytes": 6366,
+          "bytes": 6594,
           "file": "skills/add-a-fetch-strategy.md"
         },
         {
@@ -14339,7 +14346,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 184
+        "testFiles": 190
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -14347,7 +14354,7 @@
       },
       "claw-security-watchdog": {
         "runner": "vitest",
-        "testFiles": 203
+        "testFiles": 204
       },
       "claw-server-logs-service": {
         "runner": "vitest",
@@ -15264,7 +15271,7 @@
   "summary": {
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
-    "dockerServiceCount": 68,
+    "dockerServiceCount": 69,
     "endpointCount": 1117,
     "envVarCount": 433,
     "eventCount": 198,
@@ -15277,7 +15284,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 6,
     "staleClaimCount": 0,
-    "totalTestFiles": 4315,
+    "totalTestFiles": 4322,
     "workspaceCount": 30
   }
 }

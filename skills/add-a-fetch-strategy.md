@@ -27,10 +27,12 @@ that, and no new strategy may (rule 50, prohibited list).
    restart. Proof: `docker logs claw-crawl4ai` no longer says "ephemeral
    token for this loopback session".
 2. `./scripts/claw.sh up` — creates only the named sidecars, on the isolated
-   `claw-scrapers` network (Firecrawl's three stores on `firecrawl-data`, which
+   own network (`scraper-<name>`, internal, with `scraper-egress` at its `.2` and the
+   sidecar's `dns:` pointing there; Firecrawl's three stores on `firecrawl-data`, which
    only `firecrawl-api` shares with them). Wait for `docker ps` to show it
    healthy. A sidecar with private stores gets the same split: its stores never
-   join `claw-scrapers`.
+   join its page-loading network. A new sidecar gets its own network, never a shared one
+   (`tools/__tests__/egress-isolation-network.test.mjs`).
 3. Enable it DB-level as an admin:
    `PATCH /api/v1/research/fetch-strategies/CRAWL4AI {"enabled": true}`
    (`GET /api/v1/research/fetch-strategies` lists every tier's state).
@@ -92,7 +94,7 @@ proving and run it beside the stack on the same networks:
 docker build -f apps/claw-research-service/Dockerfile -t claw-research-service:verify .
 docker run -d --name claw-research-verify --env-file <path to the stack's .env> \
   -v <certs dir>:/certs:ro --network claw-network claw-research-service:verify
-docker network connect claw-scrapers-internal claw-research-verify   # only if sidecars run
+docker network connect claw-scraper-crawl4ai claw-research-verify   # one per running sidecar's network
 ```
 
 Then POST `/api/v1/research/fetch` to it with an admin bearer and read

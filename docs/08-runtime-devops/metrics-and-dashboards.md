@@ -146,6 +146,16 @@ histogram_quantile(0.95, sum by (le, job) (rate(claw_file_media_queue_wait_secon
 
 Adding one: [`skills/add-a-service-metric.md`](../../skills/add-a-service-metric.md).
 
+## Alert rules: the virus scanner (ADR-268 addendum, 2026-12-12)
+
+`prometheus.yml` has `rule_files: /etc/prometheus/rules/*.yml`; both compose files mount `infra/prometheus/rules` read only (a change
+recreates the container through `CONFIG_DIR_SERVICES`). `infra/prometheus/rules/scanner.rules.yml` holds three alerts built on `claw_service_up`
+(`clamav`, `highlight-clamav`, `highlight-clamav-signatures`) and the new `claw_file_antivirus_scans_total{outcome}` from
+file-service. They are evaluated and shown on `/alerts`; nothing is sent from Prometheus (no Alertmanager). Their `for:` is never
+shorter than health-service's mail debounce (a test ties them). Rule unit tests: `promtool test rules
+infra/prometheus/rule-tests/scanner.rules.test.yml`, run by `tools/__tests__/scanner-alert-rules.test.mjs`. A new rule file goes in the
+rules directory and a test next to it in `rule-tests/`.
+
 ## Users and requests by app (ADR-238, 2026-11-30)
 
 auth-service serves `GET /api/v1/metrics` (internal only, no nginx route), scraped as `claw-auth-clients` by DNS

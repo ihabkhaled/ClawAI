@@ -12,10 +12,10 @@ vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: { get: vi.fn() },
 }));
 vi.mock('patchright', () => ({
-  chromium: { launch: vi.fn() },
+  chromium: { connect: vi.fn() },
 }));
 
-const { chromium } = (await vi.importMock('patchright')) as { chromium: { launch: Mock } };
+const { chromium } = (await vi.importMock('patchright')) as { chromium: { connect: Mock } };
 
 /**
  * The strategies that hand a URL to another client (a headless browser or a
@@ -121,7 +121,12 @@ describe('delegated fetch strategies check DNS', () => {
         newPage: vi.fn().mockResolvedValue(page),
         close: vi.fn().mockResolvedValue(undefined),
       });
-      chromium.launch.mockResolvedValue({ newContext, close: vi.fn(), version: () => '140.0.0.0' });
+      chromium.connect.mockResolvedValue({
+        newContext,
+        close: vi.fn(),
+        on: vi.fn(),
+        version: () => '140.0.0.0',
+      });
     });
 
     it.each(PRIVATE_ANSWERS)('never opens a name resolving to %s', async (address) => {
@@ -159,14 +164,15 @@ describe('delegated fetch strategies check DNS', () => {
       ).rejects.toThrow(/private\/loopback/u);
     });
 
-    it('keeps an operator-allowlisted private host renderable', async () => {
+    it('refuses an operator-allowlisted private host: the browser reads public hosts only (ADR-292)', async () => {
       appConfigGet.mockReturnValue({ RESEARCH_DOMAIN_ALLOWLIST: ['inside.example.com'] });
       resolveByName('10.0.0.7');
       finalUrl.mockReturnValue(INSIDE);
 
-      await expect(new HeadlessFetchAdapter().fetchPage({ url: INSIDE })).resolves.toMatchObject({
-        finalUrl: INSIDE,
-      });
+      await expect(new HeadlessFetchAdapter().fetchPage({ url: INSIDE })).rejects.toThrow(
+        /private\/loopback/u,
+      );
+      expect(goto).not.toHaveBeenCalled();
     });
   });
 });

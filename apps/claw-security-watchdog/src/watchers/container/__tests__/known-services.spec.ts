@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+
+import { ALLOWED_EGRESS_SERVICES } from '../../network/allowed-egress.config';
+import {
+  DEFAULT_BACKEND_COMPOSE_SERVICES,
+  DEFAULT_KNOWN_COMPOSE_SERVICES,
+} from '../known-services';
+
+describe('known compose services: research scraper tier', () => {
+  it.each(['crawl4ai', 'flaresolverr', 'firecrawl-api', 'scraper-egress', 'research-browser'])(
+    'lists %s once',
+    (name) => {
+      expect(DEFAULT_KNOWN_COMPOSE_SERVICES.filter((s) => s === name)).toHaveLength(1);
+    },
+  );
+
+  it('has no duplicate names', () => {
+    expect(new Set(DEFAULT_KNOWN_COMPOSE_SERVICES).size).toBe(
+      DEFAULT_KNOWN_COMPOSE_SERVICES.length,
+    );
+  });
+
+  it('keeps research-browser out of the backend list and the egress allow-list (it exits only through scraper-egress)', () => {
+    expect(DEFAULT_BACKEND_COMPOSE_SERVICES).not.toContain('research-browser');
+    expect(
+      ALLOWED_EGRESS_SERVICES.some((r) => r.containerPattern.includes('research-browser')),
+    ).toBe(false);
+  });
+});

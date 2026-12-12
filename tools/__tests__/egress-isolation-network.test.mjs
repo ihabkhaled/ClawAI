@@ -7,9 +7,11 @@ import { parse } from 'yaml';
 import { repoPath } from '../lib/repo.mjs';
 
 // Two network boundaries around code that reads hostile web content, in both services compose files:
-//   1. The scraping sidecars (TD-047): on an internal network, so a page, a redirect or a DNS answer
-//      cannot send them to an internal address. Their only way out is scraper-egress. Firecrawl's
-//      own stores sit on a second internal network that only firecrawl-api shares with them.
+//   1. The scraping sidecars and research-service's headless browser (TD-047): each on an internal network
+//      of its OWN, shared with research-service and the egress proxy and with nothing else, so a page,
+//      a redirect or a DNS answer cannot send one to an internal address or to another sidecar. Their
+//      only way out is scraper-egress. Firecrawl's own stores sit on a further internal network that only
+//      firecrawl-api shares with them.
 //   2. yt-dlp for live-service: in video-downloader, which holds no secret and reaches only
 //      live-service, whose egress proxy is its way out.
 // The live proof of both is scripts/qa/egress-isolation-proof.mjs.
@@ -19,15 +21,23 @@ const COMPOSE = new Map(
   FILES.map((file) => [file, parse(readFileSync(repoPath(file), 'utf8'), { merge: true })]),
 );
 
-/** The sidecars that load pages, and the setting that sends each one through the proxy. */
-const SIDECARS = {
+/** Each network of a page-loading group: its subnet and the containers that may be on it besides the two shared ones. */
+const GROUPS = {
+  'scraper-crawl4ai': { subnet: '10.213.80', members: ['crawl4ai'] },
+  'scraper-flaresolverr': { subnet: '10.213.81', members: ['flaresolverr'] },
+  'scraper-firecrawl': { subnet: '10.213.82', members: ['firecrawl-api', 'firecrawl-playwright'] },
+  'research-browser-link': { subnet: '10.213.83', members: ['research-browser'] },
+};
+/** The setting that sends each page-loading container through the proxy. */
+const PROXY_SETTING = {
   crawl4ai: 'CRAWL4AI_UPSTREAM_PROXY',
   flaresolverr: 'PROXY_URL',
   'firecrawl-api': 'PROXY_SERVER',
   'firecrawl-playwright': 'PROXY_SERVER',
+  'research-browser': 'HEADLESS_EGRESS_PROXY',
 };
-/** Everything that may sit on the sidecars' network. A new member is a security review. */
-const SCRAPER_MEMBERS = [...Object.keys(SIDECARS), 'research-service', 'scraper-egress'].sort();
+/** The two containers that are on every group's network by design. */
+const SHARED_MEMBERS = ['research-service', 'scraper-egress'];
 /** Firecrawl's own stores: no page-loading container but firecrawl-api may reach them. */
 const FIRECRAWL_STORES = ['firecrawl-postgres', 'firecrawl-rabbitmq', 'firecrawl-redis'];
 const FIRECRAWL_DATA_MEMBERS = ['firecrawl-api', ...FIRECRAWL_STORES].sort();
@@ -50,25 +60,86 @@ function assertIsolated(compose, key, label) {
 }
 
 for (const [file, compose] of COMPOSE) {
+  test(`${file}: every sidecar and the browser has a network of its own, shared with nobody else`, () => {
+    // The old shared network is the path between one sidecar and another: it must be gone.
+    assert.equal(compose.networks['claw-scrapers'], undefined, 'the shared claw-scrapers network');
+    for (const [key, group] of Object.entries(GROUPS)) {
+      assertIsolated(compose, key, file);
+      assert.deepEqual(
+        membersOf(compose, key),
+        [...group.members, ...SHARED_MEMBERS].sort(),
+        `${key}: a new member is a security review`,
+      );
+      const [{ subnet, ip_range: pool }] = compose.networks[key].ipam.config;
+      assert.equal(subnet, `${group.subnet}.0/24`);
+      // The proxy's fixed address is outside the pool, so nothing else can be handed it.
+      assert.equal(pool, `${group.subnet}.128/25`);
+      assert.equal(
+        compose.services['scraper-egress'].networks[key].ipv4_address,
+        `${group.subnet}.2`,
+      );
+    }
+    const subnets = Object.values(GROUPS).map((group) => group.subnet);
+    assert.equal(new Set(subnets).size, subnets.length, 'no two groups share a subnet');
+    for (const [name, service] of Object.entries(compose.services)) {
+      if (SHARED_MEMBERS.includes(name)) continue;
+      const groups = networksOf(service).filter((key) => key in GROUPS);
+      assert.ok(groups.length <= 1, `${name} is on ${groups.join(', ')}: a sidecar reaches only itself`);
+    }
+  });
+
   test(`${file}: the scraping sidecars have no way out but scraper-egress`, () => {
-    assertIsolated(compose, 'claw-scrapers', file);
-    assert.deepEqual(membersOf(compose, 'claw-scrapers'), SCRAPER_MEMBERS);
-    const address = compose.services['scraper-egress'].networks['claw-scrapers'].ipv4_address;
-    // Its address is fixed (the sidecars' `dns:` names it), so nothing else may be handed it.
-    const [{ ip_range: pool }] = compose.networks['claw-scrapers'].ipam.config;
-    assert.equal(pool, '10.213.77.128/25');
-    assert.ok(Number(address.split('.').at(-1)) < 128, 'the fixed address is outside the pool');
-    for (const [name, proxySetting] of Object.entries(SIDECARS)) {
-      const sidecar = compose.services[name];
-      const expected =
-        name === 'firecrawl-api' ? ['claw-scrapers', 'firecrawl-data'] : ['claw-scrapers'];
-      assert.deepEqual(networksOf(sidecar), expected, name);
-      assert.equal(sidecar.environment[proxySetting], 'http://scraper-egress:3128', name);
-      assert.deepEqual(sidecar.dns, [address], `${name} resolves names through the proxy host`);
-      for (const key of ['network_mode', 'extra_hosts', 'ports', 'env_file', 'cap_add']) {
-        assert.equal(sidecar[key], undefined, `${name}: ${key} would step around the boundary`);
+    for (const [key, group] of Object.entries(GROUPS)) {
+      const address = `${group.subnet}.2`;
+      for (const name of group.members) {
+        const container = compose.services[name];
+        assert.deepEqual(networksOf(container), name === 'firecrawl-api' ? [key, 'firecrawl-data'].sort() : [key], name);
+        const proxy = name === 'research-browser' ? `http://${address}:3128` : 'http://scraper-egress:3128';
+        assert.equal(container.environment[PROXY_SETTING[name]], proxy, name);
+        if (name !== 'research-browser') {
+          assert.deepEqual(container.dns, [address], `${name} resolves names through the proxy host`);
+        }
+        for (const forbidden of ['network_mode', 'extra_hosts', 'ports', 'env_file', 'cap_add']) {
+          assert.equal(container[forbidden], undefined, `${name}: ${forbidden} would step around the boundary`);
+        }
       }
     }
+  });
+
+  test(`${file}: research-service reaches every group, and no other application container does`, () => {
+    const research = networksOf(compose.services['research-service']);
+    assert.deepEqual(research.filter((key) => key in GROUPS), Object.keys(GROUPS).sort());
+    assert.ok(research.includes('claw-network'));
+    for (const [name, service] of Object.entries(compose.services)) {
+      if (['research-service', 'scraper-egress', ...Object.values(GROUPS).flatMap((g) => g.members)].includes(name)) continue;
+      assert.deepEqual(
+        networksOf(service).filter((key) => key in GROUPS),
+        [],
+        `${name} must not be on a scraper network`,
+      );
+    }
+  });
+
+  test(`${file}: the headless browser holds no secret and is the one place Chromium runs`, () => {
+    const browser = compose.services['research-browser'];
+    assert.deepEqual(browser.cap_drop, ['ALL']);
+    assert.ok(browser.security_opt.includes('no-new-privileges:true'));
+    for (const key of ['env_file', 'ports', 'secrets']) {
+      assert.equal(browser[key], undefined, `research-browser must not have ${key}`);
+    }
+    assert.deepEqual(Object.keys(browser.environment), ['HEADLESS_EGRESS_PROXY']);
+    for (const volume of browser.volumes ?? []) {
+      assert.match(volume, /^\.\.\/apps\/claw-research-service\/src:.*:ro$/u, 'only the read-only source of a dev build');
+    }
+    assert.equal(browser.image, compose.services['research-service'].image);
+    // research-service finds it by this name and port, which its code holds as a constant.
+    const constants = readFileSync(
+      repoPath('apps/claw-research-service/src/common/constants/headless-fetch.constants.ts'),
+      'utf8',
+    );
+    assert.match(constants, /HEADLESS_BROWSER_PORT = 3300/u);
+    assert.match(constants, /ws:\/\/research-browser:/u);
+    assert.match(browser.healthcheck.test.at(-1), /3300/u);
   });
 
   test(`${file}: only firecrawl-api reaches the Firecrawl stores`, () => {
@@ -87,13 +158,15 @@ for (const [file, compose] of COMPOSE) {
 
   test(`${file}: scraper-egress is the only bridge to the internet and holds nothing`, () => {
     const egress = compose.services['scraper-egress'];
-    assert.deepEqual(networksOf(egress), ['claw-scrapers', 'scraper-uplink']);
+    assert.deepEqual(networksOf(egress), [...Object.keys(GROUPS), 'scraper-uplink'].sort());
     assert.deepEqual(membersOf(compose, 'scraper-uplink'), ['scraper-egress']);
     assert.deepEqual(egress.cap_drop, ['ALL']);
     for (const key of ['env_file', 'environment', 'volumes', 'ports']) {
       assert.equal(egress[key], undefined, `scraper-egress must not have ${key}`);
     }
-    assert.deepEqual([...egress.profiles].sort(), ['crawl4ai', 'firecrawl', 'flaresolverr']);
+    // Always on: the headless browser needs it whatever scraper profiles an install chose.
+    assert.equal(egress.profiles, undefined);
+    assert.equal(compose.services['research-browser'].profiles, undefined);
   });
 
   test(`${file}: the video downloader holds no secret and reaches only live-service`, () => {
@@ -133,4 +206,15 @@ test('both live-service images pin the same yt-dlp build', () => {
   );
   assert.ok(pins[0] && pins[1], 'both pin a version and its checksum');
   assert.deepEqual(pins[0].slice(1), pins[1].slice(1));
+});
+
+// A mutation guard: the checks above must fail on the very mistakes they exist for.
+test('the guard fails when two sidecars share a network', () => {
+  const [, compose] = [...COMPOSE][0];
+  const broken = structuredClone(compose);
+  broken.services.flaresolverr.networks = ['scraper-crawl4ai'];
+  assert.notDeepEqual(
+    membersOf(broken, 'scraper-crawl4ai'),
+    [...GROUPS['scraper-crawl4ai'].members, ...SHARED_MEMBERS].sort(),
+  );
 });

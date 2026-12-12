@@ -18,7 +18,7 @@ seeded default; nothing to fix.
 
 ## How it is measured
 
-research-service (on `claw-scrapers`) probes each ENABLED sidecar once per 15 s
+research-service (on each sidecar's own network) probes each ENABLED sidecar once per 15 s
 at most, 2 s timeout, no credential: Crawl4AI `GET /health`, FlareSolverr
 `GET /`, Firecrawl `GET /`, against the row's `publicConfig.baseUrl`.
 health-service lifts `services.<key>` into a row (`DEPENDENCY_PROBES`); it never
@@ -73,7 +73,7 @@ for c in api redis rabbitmq postgres; do
 done
 ```
 
-Expected: the API on `claw-firecrawl-data` and `claw-scrapers-internal`, each store on `claw-firecrawl-data` only.
+Expected: the API on `claw-firecrawl-data` and `claw-scraper-firecrawl`, each store on `claw-firecrawl-data` only.
 Otherwise recreate all five in one command (the Postgres data and the RabbitMQ volume are kept; never add `-V`):
 
 ```bash

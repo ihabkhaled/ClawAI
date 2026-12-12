@@ -56,7 +56,7 @@ export function resolveSidecarBaseUrl(
 
 /**
  * POSTs JSON to one of our own scraping sidecars (Crawl4AI, FlareSolverr,
- * Firecrawl) on the private `claw-scrapers` network and parses the reply.
+ * Firecrawl) on its own private network and parses the reply.
  *
  * The sidecar's base URL is an internal compose name, so it is not run
  * through the outbound SSRF guard (it IS a private host, on purpose) — but

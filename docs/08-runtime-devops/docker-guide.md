@@ -380,7 +380,7 @@ customer billing, and admin billing. Distributed deployments set
 `CLAW_PAYMENT_ORIGIN`; neither configuration exposes `/api/v1/internal/payments`
 or any other internal payment contract.
 
-### Scraping sidecars (`claw-scrapers` network, ADR-121)
+### Scraping sidecars (one network each, ADR-121 and ADR-292)
 
 research-service's fetch escalation chain can use three optional sidecars,
 each behind its own compose profile in `docker-compose.{dev,prod}.services.yml`:
@@ -388,15 +388,26 @@ each behind its own compose profile in `docker-compose.{dev,prod}.services.yml`:
 service + private Redis/RabbitMQ/Postgres, 8-12 GB). `CLAW_SCRAPER_PROFILES`
 in `.env` (e.g. `crawl4ai,flaresolverr`) decides which exist; `scripts/claw.sh`
 adds them to `COMPOSE_PROFILES`, and `down`/`status` always include all three.
-They publish no port and have no nginx route. The page-loading sidecars sit only
-on the compose-managed `claw-scrapers` network (Docker name
-`claw-scrapers-internal`), which is `internal`: no route to the internet, the
-host or cloud metadata. Firecrawl's Redis, RabbitMQ and Postgres sit only on a
+They publish no port and have no nginx route. Each page-loading sidecar sits only
+on its own network (`scraper-crawl4ai` 10.213.80.0/24, `scraper-flaresolverr`
+10.213.81.0/24, `scraper-firecrawl` 10.213.82.0/24 for `firecrawl-api` and
+`firecrawl-playwright`; Docker names `claw-scraper-*`), each `internal`: no route to the
+internet, the host, cloud metadata or another sidecar. Only research-service joins all
+of them (2026-12-12; they used to share one network, `claw-scrapers-internal`, which compose no
+longer defines: on a host that ran it, `docker network rm claw-scrapers-internal` once
+after the deploy). Firecrawl's Redis, RabbitMQ and Postgres sit only on a
 second internal network, `firecrawl-data` (`claw-firecrawl-data`), shared with
 `firecrawl-api` and nothing else, so no other sidecar can reach them. Their one way
-out is `scraper-egress` (started with any of the three profiles), which connects
-only to public addresses on ports 80 and 443 and relays their DNS.
-research-service is the one application container on that network. A running
+out is `scraper-egress` (always started since 2026-12-12: the headless browser needs it
+too), which connects only to public addresses on ports 80 and 443 and relays their DNS.
+research-service is the one application container on those networks.
+
+`research-browser` (`claw-research-browser`, ADR-292) is research-service's headless Chromium, in its own
+container from the `claw-research-service` image (`node dist/browser-server.main.js`): no `env_file`, no secret,
+no published port, `cap_drop: ALL`, a `noexec` tmpfs, one variable (`HEADLESS_EGRESS_PROXY`) and one internal
+network, `research-browser-link` (`claw-research-browser-link`, 10.213.83.0/24), shared with research-service and
+`scraper-egress` only. Health: a TCP connect to its port 3300. Proof:
+`node --env-file=.env scripts/qa/headless-browser-isolation-proof.mjs` (dev stack up). A running
 sidecar is still unused until its tier is enabled DB-level
 (`PATCH /api/v1/research/fetch-strategies/<KIND>`); see
 `skills/add-a-fetch-strategy.md`. `crawl4ai` also needs `CRAWL4AI_API_TOKEN`

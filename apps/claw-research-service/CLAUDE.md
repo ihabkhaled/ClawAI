@@ -461,10 +461,20 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
 
 - `pinnedFetch` sends through the shared `sendPinnedRequest` (`agent: false`). Node's default agent reused a pooled
   socket without calling the pinned `lookup`: never pass a pinned lookup to `http.request` without `agent: false`.
-- impit (`ImpersonatingHttpClient`) and headless Chromium resolve names themselves, so both go through the one
-  loopback proxy (`common/utilities/research-egress-proxy.utility.ts`), which resolves, checks and pins every
-  connection (redirect hops and WebSockets included). Never construct impit without `proxyUrl` or launch Chromium
-  without `proxy` and `bypass: <-loopback>`. `RESEARCH_DOMAIN_ALLOWLIST` hosts may be private there; metadata never.
+- impit (`ImpersonatingHttpClient`) resolves names itself, so it goes through the one loopback proxy
+  (`common/utilities/research-egress-proxy.utility.ts`), which resolves, checks and pins every connection (redirect
+  hops included). Never construct impit without `proxyUrl`. `RESEARCH_DOMAIN_ALLOWLIST` hosts may be private there;
+  metadata never.
+- **Chromium is not in this container (2026-12-12, ADR-292, closes TD-047).** `HeadlessFetchAdapter` only
+  `chromium.connect`s to `HEADLESS_BROWSER_ENDPOINT` (`ws://research-browser:3300/browser`); the `research-browser`
+  container (same image, `node dist/browser-server.main.js`, `src/browser-server.main.ts`) runs `chromium.launchServer`,
+  holds no secret and sits on an internal network whose only exit is `scraper-egress`. **Never launch Chromium in this
+  process again** (a socket opened by code inside the browser would then use this container's network), never put a
+  secret, `env_file` or published port on `research-browser`, and never read `AppConfig` in `browser-server.main.ts`.
+  Launch options live in `buildHeadlessLaunchOptions` (proxy with an empty bypass, `--host-resolver-rules=MAP *
+~NOTFOUND, EXCLUDE <proxy host>`, WebRTC non-proxied UDP off). The headless tier reads public hosts on ports 80 and
+  443 only; `assertDestinationAllowed` always runs with `allowPrivate: false` (an allowlisted private host reaches the
+  built-in tiers only). A change to this container's networks fails `tools/__tests__/egress-isolation-network.test.mjs`.
 - **The sidecars (Crawl4AI, FlareSolverr, Firecrawl) fetch from their own containers: nothing here can pin that.** What
   research-service does (ADR-245 amendment, 2026-12-03): the page URL is judged (syntax, every resolved answer) before
   it is handed over; the sidecar's address is the constant `SIDECAR_DEFAULT_BASE_URL`, whatever a config row says
@@ -472,8 +482,10 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
   the token goes to Crawl4AI's own address only; the reply is capped (8 MiB) and bounded by the caller's deadline; the
   final URL is judged again. Never call `resolveStrategyBaseUrl` for a sidecar and never add a sidecar field that takes
   an address. These are early refusals: the containment is the network (ADR-121 amendment 2026-12-10). The sidecars have
-  no route out except `scraper-egress`, which refuses private addresses on every hop. A new sidecar goes on that network
-  with the proxy setting, or `tools/__tests__/egress-isolation-network.test.mjs` fails.
+  no route out except `scraper-egress`, which refuses private addresses on every hop. Since 2026-12-12 each sidecar is on
+  its own internal network (`scraper-crawl4ai`, `scraper-flaresolverr`, `scraper-firecrawl`), shared with
+  research-service and `scraper-egress` only. A new sidecar gets its own network with the proxy setting, or
+  `tools/__tests__/egress-isolation-network.test.mjs` fails.
   Tests: `sidecar-egress-guard.spec.ts`, `delegated-fetch-dns-guard.spec.ts`.
 
 ## Validation, captions and the frontier (research engine B5+B6, ADR-243, 2026-12-01)
@@ -640,3 +652,32 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Account deletion wipes the user's research data (2026-12-12)
+
+`modules/account-deletion` subscribes to `user.deleted` (the ONE subscriber for that pattern; extend it, never add a second).
+Auth re-publishes the same `eventId` at +1h and +24h (`round` 1, 2): the handler is idempotent and cheap on an empty user.
+Scoped by the event's user id only, batches of 500, children first, a 2,000-turn cap that THROWS so the broker retries.
+
+Hard-deleted: `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs` (bundle and trace with them),
+`research_job_sources`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`.
+
+Kept with every personal identifier removed (they feed the PLATFORM's monthly money budget, per-plan allowances and the
+$1/day speech budget; deleting them would let spend go uncounted): `research_cost_entries` (userId becomes a fresh random
+`deleted:<uuid>`, `threadId` and `jobRef` null, a `direct:<userId>:<day>` ledger key is rewritten; a `run:<runId>` key stays
+so a run still closing finds its row, and that cuid names no one) and `research_media_transcriptions` (userId replaced; the
+row never held a URL, name or text). Admin settings rows whose `updatedBy` named the user get `updatedBy = null`.
+
+Not the user's, so it stays: `page_cache` (shared by URL), search providers, platforms, fetch strategy memory, the search
+result cache (`research:search:v1:`, keyed by a hash of query and providers). Redis `research:media:v1:<sha256(userId\nurl)>`
+(a delivered transcript) cannot be listed by user; it expires on its own within 1 hour (`SPEECH_CACHE_TTL_SECONDS`), before
+the +1h round. Nothing is written to disk by user. A deep job or run still in flight for the deleted user loses its rows and
+its later writes fail; the +1h and +24h rounds remove anything it managed to write after the first pass.
+
+## A run's error is a code and a key (2026-12-12)
+
+Every route that returns a `ResearchRun` to a browser (`GET /research/runs`, `GET /research/runs/:id`, and `POST /research/runs`
+through `ResearchService.runForUser`) goes through `toSafeRunView`. A run with an `errorMessage` carries `errorCode`
+(`ResearchRunErrorCode`) and `errorMessageKey` (`research.runError.<code>`), both read from the already-safe sentence, never from stored
+text; `errorMessage` stays as the fixed sentence. A new route returning a run must use the same view. Guide:
+`docs/04-backend/service-guide-research.md` -> "Update 2026-12-12".

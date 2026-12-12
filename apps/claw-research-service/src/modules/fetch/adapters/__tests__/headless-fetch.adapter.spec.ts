@@ -1,13 +1,9 @@
 import { type Mock, vi } from 'vitest';
-import { AppConfig } from '../../../../app/config/app.config';
-import { researchEgressProxy } from '../../../../common/utilities/research-egress-proxy.utility';
+import { HEADLESS_BROWSER_ENDPOINT } from '../../../../common/constants/headless-fetch.constants';
 import { HeadlessFetchAdapter } from '../headless-fetch.adapter';
 
-vi.mock('../../../../app/config/app.config', () => ({
-  AppConfig: { get: vi.fn() },
-}));
 vi.mock('patchright', () => ({
-  chromium: { launch: vi.fn() },
+  chromium: { connect: vi.fn() },
 }));
 
 type RouteHandler = (route: {
@@ -17,17 +13,16 @@ type RouteHandler = (route: {
 }) => Promise<void>;
 
 const { chromium } = (await vi.importMock('patchright')) as {
-  chromium: { launch: Mock };
+  chromium: { connect: Mock };
 };
 
 /**
- * `chromium.launch` is mocked entirely — this suite proves the adapter's OWN
+ * `chromium.connect` is mocked entirely — this suite proves the adapter's OWN
  * logic (one browser shared across calls, extraction reuses `extractHtml`,
  * every in-page request goes through the same anti-SSRF check the top-level
  * navigation gets), not Playwright's own behavior.
  */
 describe('HeadlessFetchAdapter.fetchPage', () => {
-  const appConfigGet = AppConfig.get as Mock;
   let adapter: HeadlessFetchAdapter;
   let newContextMock: Mock;
   let closeContextMock: Mock;
@@ -36,11 +31,12 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
   let gotoMock: Mock;
   let urlMock: Mock;
   let contentMock: Mock;
+  let disconnected: (() => void) | null;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    appConfigGet.mockReturnValue({ RESEARCH_DOMAIN_ALLOWLIST: [] });
     routeHandler = null;
+    disconnected = null;
 
     gotoMock = vi.fn().mockResolvedValue({
       status: () => 200,
@@ -68,32 +64,41 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
       close: closeContextMock,
     });
     closeBrowserMock = vi.fn().mockResolvedValue(undefined);
-    chromium.launch.mockResolvedValue({
+    chromium.connect.mockResolvedValue({
       newContext: newContextMock,
       close: closeBrowserMock,
       version: () => '140.0.0.0',
+      on: vi.fn((_event: string, handler: () => void) => {
+        disconnected = handler;
+      }),
     });
     adapter = new HeadlessFetchAdapter();
   });
 
-  it('starts Chromium behind the pinned egress proxy, loopback included (ADR-245)', async () => {
+  it('connects to the research-browser container, and starts no Chromium of its own (TD-047)', async () => {
     await adapter.fetchPage({ url: 'https://example.com/' });
 
-    const [options] = chromium.launch.mock.calls[0] as [
-      { proxy: { server: string; bypass: string }; args: string[] },
-    ];
-    expect(options.proxy.server).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/u);
-    expect(options.proxy.bypass).toBe('<-loopback>');
-    expect(options.args).toContain('--force-webrtc-ip-handling-policy=disable_non_proxied_udp');
+    expect(chromium.connect).toHaveBeenCalledTimes(1);
+    expect(chromium.connect.mock.calls[0]?.[0]).toBe(HEADLESS_BROWSER_ENDPOINT);
+    expect(HEADLESS_BROWSER_ENDPOINT).toBe('ws://research-browser:3300/browser');
   });
 
-  it('launches nothing when the proxy cannot start', async () => {
-    const original = researchEgressProxy.url;
-    researchEgressProxy.url = (): Promise<string> => Promise.reject(new Error('no proxy'));
+  it('fails the fetch, with nothing launched here, when the browser container is unreachable', async () => {
+    chromium.connect.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
 
-    await expect(adapter.fetchPage({ url: 'https://example.com/' })).rejects.toThrow('no proxy');
-    expect(chromium.launch).not.toHaveBeenCalled();
-    researchEgressProxy.url = original;
+    await expect(adapter.fetchPage({ url: 'https://example.com/' })).rejects.toThrow(
+      'ECONNREFUSED',
+    );
+    await adapter.fetchPage({ url: 'https://example.com/' });
+    expect(chromium.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('connects again after the container restarted', async () => {
+    await adapter.fetchPage({ url: 'https://example.com/a' });
+    disconnected?.();
+    await adapter.fetchPage({ url: 'https://example.com/b' });
+
+    expect(chromium.connect).toHaveBeenCalledTimes(2);
   });
 
   it('renders the page and extracts its content', async () => {
@@ -105,11 +110,11 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
     expect(result.finalUrl).toBe('https://example.com/');
   });
 
-  it('launches the browser only once across multiple fetches', async () => {
+  it('connects to the browser only once across multiple fetches', async () => {
     await adapter.fetchPage({ url: 'https://example.com/a' });
     await adapter.fetchPage({ url: 'https://example.com/b' });
 
-    expect(chromium.launch).toHaveBeenCalledTimes(1);
+    expect(chromium.connect).toHaveBeenCalledTimes(1);
     expect(newContextMock).toHaveBeenCalledTimes(2);
   });
 

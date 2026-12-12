@@ -29,6 +29,7 @@ import { ResearchModule } from '../modules/research/research.module';
 import { RuntimeCrawlModule } from '../modules/runtime-crawl/runtime-crawl.module';
 import { ScrapeModule } from '../modules/scrape/scrape.module';
 import { SearchModule } from '../modules/search/search.module';
+import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
 import { AbuseSignalModule } from '../common/services/abuse-signal.module';
 import { ResearchUsageModule } from '../common/services/research-usage.module';
 
@@ -102,6 +103,7 @@ import { ResearchUsageModule } from '../common/services/research-usage.module';
     ResearchModule,
     DeepResearchModule,
     RuntimeCrawlModule,
+    AccountDeletionModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

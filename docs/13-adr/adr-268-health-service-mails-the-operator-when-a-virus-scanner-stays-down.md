@@ -48,3 +48,11 @@ which need a kind, a user id and copy in 13 locales) and one operator mail, the 
   container, for three conditions.
 - A `user.notification_requested` event to admin accounts: needs a new kind, 13 email copies, frontend keys, and the
   admin user ids; and it depends on auth-service and RabbitMQ.
+
+## Addendum 2026-12-12: Prometheus rules next to the mail
+
+Owner order: the scanner also gets Prometheus alert rules. Prometheus still has no Alertmanager, so the mail stays the only
+notification; the rules (`infra/prometheus/rules/scanner.rules.yml`) are evaluated and visible on `/alerts` and add the one case the
+mail cannot see, scans failing while the probe answers (`claw_file_antivirus_scans_total`, new). Same 10-minute debounce, tied by a
+test. The daily reload no longer shows as down for its first 20 seconds (`CLAMAV_HEALTH_GRACE_MS`) and a stream scan retries a
+refused connection for 10 seconds; scans themselves still fail closed. Runbook: `runbook-clamav-unreachable.md`.

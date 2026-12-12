@@ -1468,6 +1468,7 @@
         "claw-live-service",
         "claw-payment-service",
         "claw-plugin-service",
+        "claw-research-service",
         "claw-routing-service",
         "claw-thread-generation-service",
         "claw-threads-service"

@@ -30,14 +30,33 @@ export const HEADLESS_BLOCKED_RESOURCE_TYPES: ReadonlySet<string> = new Set([
 
 /**
  * Chromium keeps loopback traffic off its proxy by default. This removes that exception, so
- * `http://127.0.0.1/` from a page goes to the pinned egress proxy and is judged there (ADR-245).
+ * `http://127.0.0.1/` from a page goes to the egress proxy and is refused there (TD-047).
  */
 export const HEADLESS_PROXY_BYPASS = '<-loopback>';
 
 /** WebRTC opens UDP past the proxy unless it is told not to. */
 export const HEADLESS_LAUNCH_ARGS: readonly string[] = [
   '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+  '--webrtc-ip-handling-policy=disable_non_proxied_udp',
+  '--disable-background-networking',
 ];
+
+/**
+ * Chromium never asks a resolver itself: every name that is not the proxy's own is unresolvable
+ * inside the browser, so a page cannot learn or rebind an address. The proxy resolves each name
+ * once and dials the address it checked.
+ */
+export const HEADLESS_HOST_RESOLVER_NO_ANSWER = 'MAP * ~NOTFOUND';
+
+/**
+ * Where the browser lives (TD-047): its own container, `research-browser`, on a network that holds only
+ * it, research-service and the `scraper-egress` proxy. The address is a constant: a configuration
+ * row or a request can never point the tier at another host.
+ */
+export const HEADLESS_BROWSER_PORT = 3300;
+export const HEADLESS_BROWSER_WS_PATH = 'browser';
+export const HEADLESS_BROWSER_ENDPOINT = `ws://research-browser:${String(HEADLESS_BROWSER_PORT)}/${HEADLESS_BROWSER_WS_PATH}`;
+export const HEADLESS_BROWSER_CONNECT_TIMEOUT_MS = 10_000;
 
 /** Hard cap on the rendered HTML's own byte length, mirroring FETCH_MAX_BYTES. */
 export const HEADLESS_RENDER_MAX_BYTES = 4 * 1024 * 1024;

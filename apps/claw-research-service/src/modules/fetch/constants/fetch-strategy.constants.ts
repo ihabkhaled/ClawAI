@@ -54,7 +54,7 @@ export const FETCH_STRATEGY_DEFAULT_TIMEOUT_MS: Readonly<Record<FetchStrategyKin
 
 /**
  * Default `publicConfig.baseUrl` for the sidecars — internal compose service
- * names on the private `claw-scrapers` network. Never exposed through nginx.
+ * names, each on its sidecar's own private network. Never exposed through nginx.
  */
 export const SIDECAR_DEFAULT_BASE_URL: Readonly<Partial<Record<FetchStrategyKind, string>>> = {
   [FetchStrategyKind.CRAWL4AI]: 'http://crawl4ai:11235',

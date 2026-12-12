@@ -304,7 +304,8 @@ test('the worker is healthy only while its heartbeat file is under 60 seconds ol
   assert.ok(check.start_period, 'a boot that waits for live-service tables needs a start period');
 });
 
-test('the deployer plans every container of the image from the REAL production compose and builds it once', () => {
+/** The deployer's plan for one changed file, against the REAL production compose. */
+function planFor(changedFile) {
   const root = mkdtempSync(join(tmpdir(), 'claw-plan-highlight-'));
   try {
     mkdirSync(join(root, 'docker'), { recursive: true });
@@ -317,7 +318,7 @@ test('the deployer plans every container of the image from the REAL production c
       join(root, '.ai', 'manifests', 'workspace-dependency-graph.json'),
       '{"edges":[]}\n',
     );
-    writeFileSync(join(root, 'changed.txt'), 'apps/claw-live-service/src/main.ts\n');
+    writeFileSync(join(root, 'changed.txt'), `${changedFile}\n`);
     const result = spawnSync(
       bashBinary,
       [
@@ -339,18 +340,30 @@ test('the deployer plans every container of the image from the REAL production c
     );
     const output = `${result.stdout}${result.stderr}`.replaceAll('\r', '');
     assert.equal(result.status, 0, output);
-    assert.match(
-      output,
-      /services:\n {2}live-service\n {2}video-downloader\n {2}highlight-db-relay\n {2}highlight-egress\n {2}highlight-worker\n/u,
-    );
-    assert.match(output, /builds:\n {2}live-service\nshared images:\n/u);
-    assert.match(
-      output,
-      / {2}claw-live-service: live-service video-downloader highlight-db-relay highlight-egress highlight-worker\n/u,
-    );
+    return output;
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+}
+
+test('the deployer plans every container of the image from the REAL production compose and builds it once', () => {
+  const output = planFor('apps/claw-live-service/src/main.ts');
+  // `scraper-egress` is always on since 2026-12-12 (the headless browser needs it), so it rides this image.
+  assert.match(
+    output,
+    /services:\n {2}live-service\n {2}video-downloader\n {2}highlight-db-relay\n {2}highlight-egress\n {2}highlight-worker\n {2}scraper-egress\n/u,
+  );
+  assert.match(output, /builds:\n {2}live-service\nshared images:\n/u);
+  assert.match(
+    output,
+    / {2}claw-live-service: live-service video-downloader highlight-db-relay highlight-egress highlight-worker scraper-egress\n/u,
+  );
+});
+
+test('research-service and its headless browser are one image, planned and built once (ADR-292)', () => {
+  const output = planFor('apps/claw-research-service/src/main.ts');
+  assert.match(output, /builds:\n {2}research-service\nshared images:\n/u);
+  assert.match(output, / {2}claw-research-service: research-service research-browser\n/u);
 });
 
 test('the deployer makes the upload scanner healthy BEFORE it recreates any application container (ADR-259)', () => {

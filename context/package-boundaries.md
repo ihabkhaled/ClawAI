@@ -99,7 +99,7 @@ The PAYG error code set in `@claw/shared-types` (`billing-error-code.enum.ts`, `
 
 The same set also carries `PLAN_CALL_LIMIT_EXCEEDED` (ADR-197): one platform-paid request is larger than the plan allows for a single call. It is a 402 with no figure, and the remedy is a shorter prompt or a cheaper model, never a top-up.
 
-`@claw/shared-types` gained `CreditFallbackMode` (FALLBACK, STOP; `credit-fallback-mode.enum.ts`) and `PaygSurface.TRANSCRIPTION_READ` (the billed audio/video read in file-service, ADR-216). `@claw/shared-entitlements` `UserEntitlements` carries an optional `creditFallbackMode` (absent reads as FALLBACK), which chat-service reads lazily after the first credit refusal (ADR-161 amendment 2026-11-02).
+`@claw/shared-types` gained `CreditFallbackMode` (ASK, FALLBACK, STOP; ASK added 2026-12-12; `credit-fallback-mode.enum.ts`) and `PaygSurface.TRANSCRIPTION_READ` (the billed audio/video read in file-service, ADR-216). `@claw/shared-entitlements` `UserEntitlements` carries an optional `creditFallbackMode` (absent reads as FALLBACK) and an optional `paygWallet` (the AUTO credit guard's two figures), which chat-service reads lazily after the first credit refusal (ADR-161 amendment 2026-11-02).
 
 `@claw/shared-types` gained `PaygSurface.LIVE_ENHANCE` (2026-11-29): the token-priced model call behind Live "Enhance", kept apart from the fixed-price `LIVE_INTELLIGENCE`. Every consumer that lists surfaces (the frontend usage labels, 13 locales) names it.
 

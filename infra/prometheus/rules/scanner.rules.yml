@@ -1,0 +1,54 @@
+# The virus-scanner alert rules (ADR-268 addendum, 2026-12-12).
+#
+# Prometheus here has no Alertmanager. These rules are EVALUATED, so a firing scanner alert is on the
+# Prometheus /alerts page and in the `ALERTS` series Grafana reads; the operator MAIL for a scanner that
+# stays down is still sent by health-service (ADR-268). The two use the same 10-minute debounce, and a test
+# (tools/__tests__/scanner-alert-rules.test.mjs) ties this file to health-service's constants.
+#
+# Why 10 minutes: the daily signature reload refuses connections for a few seconds, and the longest reload
+# seen was about 7 minutes (docs/11-runbooks/runbook-clamav-unreachable.md). file-service and the stream
+# scan also ride the short blip out themselves; a clamd that is really gone still fails every upload closed.
+groups:
+  - name: claw-virus-scanner
+    rules:
+      # health-service's reading of each scanner: 0 = the scanner did not answer its probe.
+      - alert: ClawVirusScannerDown
+        expr: claw_service_up{service=~"clamav|highlight-clamav"} == 0
+        for: 10m
+        labels:
+          severity: critical
+          component: virus-scanner
+        annotations:
+          summary: 'A virus scanner has not answered for 10 minutes ({{ $labels.service }})'
+          description: 'Uploads that need this scanner are refused (fail closed). Runbook: docs/11-runbooks/runbook-clamav-unreachable.md (file-service), docs/11-runbooks/runbook-highlight-worker.md (Highlight).'
+
+      # The Highlight scanner answers but its signatures are older than two days.
+      - alert: ClawVirusScannerSignaturesOld
+        expr: claw_service_up{service="highlight-clamav-signatures"} == 0
+        for: 30m
+        labels:
+          severity: warning
+          component: virus-scanner
+        annotations:
+          summary: 'The Highlight virus scanner signatures are older than 2 days'
+          description: 'Videos are still scanned, against old definitions. Runbook: docs/11-runbooks/runbook-highlight-worker.md.'
+
+      # The scanner answers its probe but the scans themselves fail: file-service counts every scan by outcome.
+      # `unavailable` = no verdict (upload refused), `unexpected` = a reply that was neither OK nor FOUND.
+      # At least 3 scans in the window, so one failed upload never fires it.
+      - alert: ClawVirusScansFailing
+        expr: |
+          (
+            sum(increase(claw_file_antivirus_scans_total{outcome=~"unavailable|unexpected"}[15m]))
+            /
+            sum(increase(claw_file_antivirus_scans_total{outcome!="disabled"}[15m]))
+          ) > 0.5
+          and
+          sum(increase(claw_file_antivirus_scans_total{outcome!="disabled"}[15m])) >= 3
+        for: 10m
+        labels:
+          severity: critical
+          component: virus-scanner
+        annotations:
+          summary: 'More than half of the upload scans in the last 15 minutes failed'
+          description: 'file-service scans are ending unavailable or unexpected, not clean or infected. Uploads are being refused. Runbook: docs/11-runbooks/runbook-clamav-unreachable.md.'

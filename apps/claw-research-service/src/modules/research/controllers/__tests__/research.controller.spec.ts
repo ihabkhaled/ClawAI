@@ -32,7 +32,7 @@ const build = (): {
     run: vi.fn(),
   };
   const asManager = manager as unknown as ResearchManager;
-  return { controller: new ResearchController(asManager, new ResearchService(asManager)), manager };
+  return { controller: new ResearchController(new ResearchService(asManager)), manager };
 };
 
 const snippetOf = (run: ResearchRun): string =>

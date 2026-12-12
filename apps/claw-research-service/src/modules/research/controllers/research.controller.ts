@@ -5,10 +5,9 @@ import { Permission } from '@claw/shared-types';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type ExecuteResearchDto, executeResearchSchema } from '../dto/execute-research.dto';
-import { ResearchManager } from '../managers/research.manager';
 import { ResearchService } from '../services/research.service';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
-import type { ResearchRun } from '../../../generated/prisma';
+import type { ResearchRunView } from '../types/research-run-view.types';
 
 // All /research/runs/* endpoints back the standalone Research UI's "Research
 // Runs" page (admin observability) — the compare ResearchEnricher uses
@@ -17,32 +16,32 @@ import type { ResearchRun } from '../../../generated/prisma';
 @Controller('research/runs')
 @RequirePermissions(Permission.ADMIN_SYSTEM_VIEW)
 export class ResearchController {
-  constructor(
-    private readonly manager: ResearchManager,
-    private readonly service: ResearchService,
-  ) {}
+  constructor(private readonly service: ResearchService) {}
 
   @Post()
   @HttpCode(HttpStatus.OK)
   run(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(executeResearchSchema)) dto: ExecuteResearchDto,
-  ): Promise<ResearchRun> {
-    return this.manager.run(user.id, dto);
+  ): Promise<ResearchRunView> {
+    return this.service.runForUser(user.id, dto);
   }
 
   @Get()
   list(
     @CurrentUser() user: AuthenticatedUser,
     @Query('limit') limit?: string,
-  ): Promise<ResearchRun[]> {
+  ): Promise<ResearchRunView[]> {
     const parsed = limit === undefined ? 20 : Number.parseInt(limit, 10);
     const safe = Number.isFinite(parsed) && parsed > 0 && parsed <= 100 ? parsed : 20;
     return this.service.listRunsForList(user.id, safe);
   }
 
   @Get(':id')
-  getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<ResearchRun> {
+  getOne(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ): Promise<ResearchRunView> {
     return this.service.getRunOrThrow(id, user.id);
   }
 }

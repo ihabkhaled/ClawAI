@@ -249,7 +249,18 @@ address). `firecrawl-redis`, `firecrawl-rabbitmq` and `firecrawl-postgres` are o
 and on `claw-scrapers`; nothing else joins. The passwords stay.
 
 **Consequences.** No other container on `claw-scrapers`, research-service included, reaches a store by name or
-address. `firecrawl-api` still shares `claw-scrapers` with the browsers, which can reach its API.
+address. `firecrawl-api` still shares `claw-scrapers` with the browsers, which can reach its API (until 2026-12-12,
+next section).
+
+## Amendment 2026-12-12: one network per sidecar, and the browser in its own container
+
+[ADR-292](adr-292-the-browser-and-each-sidecar-have-no-route-out-and-provider-bases-are-pinned.md). The shared
+`claw-scrapers` network (above) is replaced by `scraper-crawl4ai`, `scraper-flaresolverr` and `scraper-firecrawl`
+(`firecrawl-api` and `firecrawl-playwright`), each internal and isolated, each with `scraper-egress` at a fixed `.2`
+address and each sidecar's `dns:` set to it. Only research-service joins all of them, so a sidecar reaches no other
+sidecar. research-service's headless Chromium moved to the `research-browser` container on `research-browser-link`
+(same proxy). `scraper-egress` is no longer profile-gated. On a host that ran the old stack,
+`docker network rm claw-scrapers-internal` once after the deploy.
 
 **Rollout.** No existing network is renamed, removed or changed, so compose has nothing to tear down. The changed
 compose file makes `scripts/deploy-prod.sh` plan every container; the five Firecrawl ones have no `build:`, so they are

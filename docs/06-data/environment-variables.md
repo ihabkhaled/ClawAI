@@ -437,6 +437,12 @@ a safety one: every in-page request is SSRF-checked either way).
 decided before anything runs; a started sidecar is still off until enabled
 in the DB. See ADR-121 and `skills/add-a-fetch-strategy.md`.
 
+`HEADLESS_EGRESS_PROXY` (ADR-292) is read only by the `research-browser` container
+(`src/browser-server.main.ts`) and is set by both compose files to the egress proxy's fixed address on
+`research-browser-link` (`http://10.213.83.2:3128`). It is not in `.env`, `.env.example` or `AppConfig`: that container
+holds no secret and no `env_file`. `RESEARCH_HEADLESS_RENDER_ENABLED` still switches the tier off; with it on, the tier
+needs `research-browser` running (a connect failure is one failed attempt of the chain, never an error to the user).
+
 **Notes:**
 
 - Inside Docker, use the container service name as host (`claw-ollama`).

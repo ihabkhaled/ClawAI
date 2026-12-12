@@ -64,6 +64,8 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
   'firecrawl-rabbitmq',
   'firecrawl-postgres',
   'scraper-egress',
+  // Headless Chromium of research-service's rendering tier (ADR-292): internal network only, exit via scraper-egress
+  'research-browser',
 
   // Databases (docker-compose.prod.databases.yml)
   'pg-auth',

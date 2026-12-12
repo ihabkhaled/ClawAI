@@ -838,6 +838,7 @@ services:
     build:
       context: ..
       dockerfile: apps/claw-research-service/Dockerfile.dev
+    image: claw-research-service
     container_name: claw-research-service
     restart: unless-stopped
     cap_drop:
@@ -870,8 +871,12 @@ services:
       start_period: 45s
     networks:
       - claw-network
-      # The only ClawAI container on the isolated scraper network (ADR-121).
-      - claw-scrapers
+      # The only ClawAI container on the isolated scraper networks (ADR-121, TD-047): one per sidecar and
+      # one for the headless browser, so nothing but this service reaches any of them.
+      - scraper-crawl4ai
+      - scraper-flaresolverr
+      - scraper-firecrawl
+      - research-browser-link
 
   # ---------------------------------------------------------------------------
   payment-service:
@@ -1455,6 +1460,7 @@ services:
       - '--web.listen-address=:9090'
     volumes:
       - ../infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../infra/prometheus/rules:/etc/prometheus/rules:ro
       - ../certs:/certs:ro
       - prometheus-data:/prometheus
     labels:
@@ -1522,10 +1528,10 @@ services:
   # COMPOSE_PROFILES), e.g. CLAW_SCRAPER_PROFILES=crawl4ai,flaresolverr.
   #
   # Internal-only: no published port, no nginx route, and attached ONLY to the
-  # `claw-scrapers` network, which is internal: no route to the internet, the
+  # network of its own (`scraper-<name>`), which is internal: no route to the internet, the
   # host, cloud metadata or any ClawAI database, whatever a page or a request
   # tells them. Their one way out is `scraper-egress` below (TD-047).
-  # research-service is the one application container on that network. Starting
+  # research-service is the one application container on those networks. Starting
   # a profile does NOT turn the strategy on: enablement is
   # DB-level (FetchStrategyConfig, seeded DISABLED) — start the profile, then
   # PATCH /api/v1/research/fetch-strategies/<KIND> {"enabled": true}.
@@ -1541,7 +1547,6 @@ services:
     labels:
       claw.service: scraper-egress
     logging: *claw-logging
-    profiles: ['crawl4ai', 'flaresolverr', 'firecrawl']
     build:
       context: ..
       dockerfile: apps/claw-live-service/Dockerfile.dev
@@ -1570,9 +1575,64 @@ services:
       retries: 4
       start_period: 180s
     networks:
-      claw-scrapers:
-        ipv4_address: 10.213.77.2
+      scraper-crawl4ai:
+        ipv4_address: 10.213.80.2
+      scraper-flaresolverr:
+        ipv4_address: 10.213.81.2
+      scraper-firecrawl:
+        ipv4_address: 10.213.82.2
+      research-browser-link:
+        ipv4_address: 10.213.83.2
       scraper-uplink: {}
+
+  # The headless Chromium of research-service's rendering tier (TD-047, ADR-245 amendment). It used to run
+  # inside research-service, where code in a page could open its own socket. It now has no route but the
+  # `scraper-egress` proxy (public addresses, ports 80 and 443): its network is internal, has no host
+  # address and holds only this container, research-service (which drives it over a WebSocket) and the
+  # proxy. No env_file, no certificate, no secret, no volume. Same image as research-service.
+  research-browser:
+    labels:
+      claw.service: research-browser
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-research-service/Dockerfile.dev
+    image: claw-research-service
+    container_name: claw-research-browser
+    restart: unless-stopped
+    # The development image carries source from build time: the current source is mounted, built here and run.
+    command: ['sh', '-c', 'npm run build && exec node dist/browser-server.main.js']
+    volumes:
+      - ../apps/claw-research-service/src:/app/apps/claw-research-service/src:ro
+    init: true
+    shm_size: '1gb'
+    mem_limit: 2g
+    pids_limit: 512
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=1g
+    environment:
+      HEADLESS_EGRESS_PROXY: http://10.213.83.2:3128
+    depends_on:
+      scraper-egress:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "require('node:net').connect({ host: '127.0.0.1', port: 3300, timeout: 3000 }).on('connect', () => process.exit(0)).on('timeout', () => process.exit(1)).on('error', () => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 240s
+    networks:
+      - research-browser-link
 
   crawl4ai:
     labels:
@@ -1598,7 +1658,7 @@ services:
       # It resolves and pins each address itself, then dials it through this proxy.
       CRAWL4AI_UPSTREAM_PROXY: http://scraper-egress:3128
     dns:
-      - 10.213.77.2
+      - 10.213.80.2
     depends_on:
       - scraper-egress
     healthcheck:
@@ -1608,7 +1668,7 @@ services:
       retries: 3
       start_period: 40s
     networks:
-      - claw-scrapers
+      - scraper-crawl4ai
 
   flaresolverr:
     labels:
@@ -1626,7 +1686,7 @@ services:
       TZ: UTC
       PROXY_URL: http://scraper-egress:3128
     dns:
-      - 10.213.77.2
+      - 10.213.81.2
     depends_on:
       - scraper-egress
     healthcheck:
@@ -1636,7 +1696,7 @@ services:
       retries: 3
       start_period: 30s
     networks:
-      - claw-scrapers
+      - scraper-flaresolverr
 
   # Firecrawl self-host: API + its Playwright service + its own Redis,
   # RabbitMQ and Postgres. Together 8-12 GB of RAM — the heaviest profile.
@@ -1684,7 +1744,7 @@ services:
       HARNESS_STARTUP_TIMEOUT_MS: '60000'
       PROXY_SERVER: http://scraper-egress:3128
     dns:
-      - 10.213.77.2
+      - 10.213.82.2
     depends_on:
       scraper-egress:
         condition: service_started
@@ -1707,7 +1767,7 @@ services:
       retries: 5
       start_period: 90s
     networks:
-      - claw-scrapers
+      - scraper-firecrawl
       - firecrawl-data
 
   firecrawl-playwright:
@@ -1732,11 +1792,11 @@ services:
       MAX_CONCURRENT_PAGES: '4'
       PROXY_SERVER: http://scraper-egress:3128
     dns:
-      - 10.213.77.2
+      - 10.213.82.2
     depends_on:
       - scraper-egress
     networks:
-      - claw-scrapers
+      - scraper-firecrawl
 
   firecrawl-redis:
     labels:
@@ -1861,11 +1921,16 @@ networks:
     driver_opts:
       com.docker.network.bridge.gateway_mode_ipv4: isolated
       com.docker.network.bridge.inhibit_ipv4: 'true'
-  # The scraping sidecars (ADR-121, TD-047). internal + no host address: a sidecar cannot reach the
-  # internet, the host or cloud metadata except through scraper-egress, which refuses every private
-  # address. A new name, because Docker will not turn the old `claw-scrapers` bridge into this.
-  claw-scrapers:
-    name: claw-scrapers-internal
+  # One internal network per scraping sidecar (ADR-121, TD-047) and one for the headless browser: a member
+  # reaches only research-service and scraper-egress, never another sidecar. internal + no host address: it
+  # cannot reach the internet, the host or cloud metadata except through scraper-egress, which refuses every
+  # private address. scraper-egress has the fixed address .2 on each (the `dns:` of the sidecars and the
+  # browser's proxy name it); the other members are numbered from the upper half, so none can take it.
+  # Pinned by tools/__tests__/egress-isolation-network.test.mjs. The earlier single network
+  # `claw-scrapers-internal` (10.213.77.0/24) is gone; a host that ran it keeps it empty until
+  # `docker network rm claw-scrapers-internal` (deployment guide).
+  scraper-crawl4ai:
+    name: claw-scraper-crawl4ai
     driver: bridge
     internal: true
     driver_opts:
@@ -1873,12 +1938,43 @@ networks:
       com.docker.network.bridge.inhibit_ipv4: 'true'
     ipam:
       config:
-        - subnet: 10.213.77.0/24
-          # Everyone else is numbered from the upper half, so no container can take
-          # scraper-egress's fixed address before it starts.
-          ip_range: 10.213.77.128/25
+        - subnet: 10.213.80.0/24
+          ip_range: 10.213.80.128/25
+  scraper-flaresolverr:
+    name: claw-scraper-flaresolverr
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
+    ipam:
+      config:
+        - subnet: 10.213.81.0/24
+          ip_range: 10.213.81.128/25
+  scraper-firecrawl:
+    name: claw-scraper-firecrawl
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
+    ipam:
+      config:
+        - subnet: 10.213.82.0/24
+          ip_range: 10.213.82.128/25
+  research-browser-link:
+    name: claw-research-browser
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
+      com.docker.network.bridge.inhibit_ipv4: 'true'
+    ipam:
+      config:
+        - subnet: 10.213.83.0/24
+          ip_range: 10.213.83.128/25
   # Firecrawl's own Redis, RabbitMQ and Postgres (TD-047). Only firecrawl-api joins them, so a page that
-  # takes over a headless browser on claw-scrapers has no route to a store. Never add another member: the
+  # takes over a headless browser on scraper-firecrawl has no route to a store. Never add another member: the
   # list is pinned by tools/__tests__/egress-isolation-network.test.mjs.
   firecrawl-data:
     name: claw-firecrawl-data

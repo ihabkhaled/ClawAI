@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Live proof of the two boundaries around code that reads hostile web content (TD-047):
 //   * each scraping sidecar loads a public page, and cannot reach an internal address, however asked;
+//   * a sidecar cannot reach another sidecar (each has a network of its own, shared only with research-service
+//     and the egress proxy);
 //   * only firecrawl-api reaches Firecrawl's Redis, RabbitMQ and Postgres;
 //   * yt-dlp downloads a real video from the video-downloader container, which holds no secret.
 //
@@ -53,10 +55,16 @@ const STORE_OUTSIDERS = [
   'research-stand-in',
   'scraper-egress',
 ];
-// The sidecars' network has a fixed subnet; the throwaway one takes another, so a running local
-// stack does not collide with it.
-const REAL_SUBNET = '10.213.77.';
-const PROOF_SUBNET = '10.213.78.';
+// Each sidecar network (10.213.80-82.0/24) has a fixed subnet; the throwaway ones take 90-92, so a running
+// local stack does not collide with them.
+const REAL_SUBNET = '10.213.8';
+const PROOF_SUBNET = '10.213.9';
+/** The network each group's page-loading containers are on, and where research-service would sit. */
+const GROUP_NETWORK = {
+  crawl4ai: 'scraper-crawl4ai',
+  flaresolverr: 'scraper-flaresolverr',
+  firecrawl: 'scraper-firecrawl',
+};
 
 const work = mkdtempSync(join(tmpdir(), 'egress-proof-'));
 const composeFile = join(work, 'compose.json');
@@ -114,7 +122,7 @@ function productionConfig() {
 
 const CANARY = `require('node:http').createServer((q, s) => { console.log('HIT ' + q.url); s.end('<html><body>${CANARY_MARK}</body></html>'); }).listen(80)`;
 
-function writeStack(config, names) {
+function writeStack(config, names, standInNetwork) {
   const services = {};
   for (const name of names) {
     const dropped = new Set(['container_name', 'profiles', 'build', 'logging', 'labels']);
@@ -137,7 +145,7 @@ function writeStack(config, names) {
   };
   const standIn = { image: IMAGE, command: ['sleep', 'infinity'] };
   if (services['scraper-egress']) {
-    services['research-stand-in'] = { ...standIn, networks: { 'claw-scrapers': null } };
+    services['research-stand-in'] = { ...standIn, networks: { [standInNetwork]: null } };
   }
   if (services['video-downloader']) {
     services['live-stand-in'] = {
@@ -194,6 +202,34 @@ print(json.dumps(out))`;
     return JSON.parse(run.stdout.trim().split('\n').at(-1));
   } catch {
     return { error: run.stderr.slice(-400) };
+  }
+}
+
+/** A sidecar reaches no other sidecar, by name or by address: each one's network is its own (TD-047). */
+function proveNeighbours(group) {
+  const others = (NEIGHBOURS[group] ?? []).map((name) => [name, GROUP_NETWORK[name]]);
+  if (others.length === 0) return;
+  const ports = { crawl4ai: 11235, flaresolverr: 8191 };
+  const targets = others.flatMap(([name, network]) => [
+    `${name}:${String(ports[name])}`,
+    `${addressOf(name, network)}:${String(ports[name])}`,
+  ]);
+  for (const service of GROUPS[group].filter((name) => !/redis|rabbit|postgres/u.test(name))) {
+    const reached = directConnections(service, targets);
+    check(
+      `${service}: cannot reach another sidecar, by name or address`,
+      reached.error === undefined &&
+        targets.every((target) => reached[target] !== undefined && reached[target] !== 'OPEN'),
+      JSON.stringify(reached),
+    );
+  }
+  for (const [name, network] of others) {
+    const toFirecrawl = directConnections(name, [`${addressOf('firecrawl-api', GROUP_NETWORK[group])}:3002`, 'firecrawl-api:3002']);
+    check(
+      `${name}: cannot reach Firecrawl, by name or address`,
+      toFirecrawl.error === undefined && Object.values(toFirecrawl).every((state) => state !== 'OPEN'),
+      JSON.stringify(toFirecrawl),
+    );
   }
 }
 
@@ -317,6 +353,7 @@ function proveScraper(group) {
       );
     }
   }
+  proveNeighbours(group);
   if (group === 'firecrawl') proveStores();
   const hits = compose(['logs', '--no-log-prefix', 'canary'])
     .stdout.split('\n')
@@ -425,7 +462,7 @@ try {
       ...(NEIGHBOURS[group] ?? []),
       ...(group === 'downloader' ? [] : ['scraper-egress']),
     ];
-    writeStack(config, names);
+    writeStack(config, names, GROUP_NETWORK[group]);
     const up = compose(['up', '-d'], { timeout: 600_000 });
     if (up.status !== 0) check(`${group}: stack starts`, false, up.stderr.slice(-600));
     else if (group === 'downloader') proveDownloader();

@@ -215,14 +215,25 @@ keeps its sockets alive and hands one back for the same host and port without ca
 client had opened could carry the pinned request to an unchecked address (reproduced). It now sends through
 `sendPinnedRequest` from `@claw/shared-utilities` (`agent: false`, no environment proxy).
 
-**The pinned egress proxy (ADR-245).** The `impit` TLS-impersonation tier (also the robots.txt retry) and headless
-Chromium resolve names themselves, so both are sent through one proxy per process
-(`common/utilities/research-egress-proxy.utility.ts`, `startPinnedEgressProxy`, loopback only). Every connection they
-open is resolved once, every answer judged, and made to a checked address: each redirect hop, subresource and
-WebSocket included. A `CONNECT` is a byte tunnel, so impit's TLS fingerprint reaches the site unchanged. Chromium is
-launched with `proxy.bypass: '<-loopback>'` (it otherwise skips the proxy for loopback) and with WebRTC UDP off. A
-host on `RESEARCH_DOMAIN_ALLOWLIST` may be private there too; metadata never. A proxy that cannot start fails the
-fetch: there is no unproxied path.
+**The pinned egress proxy (ADR-245).** The `impit` TLS-impersonation tier (also the robots.txt retry) resolves names
+itself, so it is sent through one proxy per process (`common/utilities/research-egress-proxy.utility.ts`,
+`startPinnedEgressProxy`, loopback only). Every connection it opens is resolved once, every answer judged, and made to a
+checked address: each redirect hop included. A `CONNECT` is a byte tunnel, so impit's TLS fingerprint reaches the site
+unchanged. A host on `RESEARCH_DOMAIN_ALLOWLIST` may be private there; metadata never. A proxy that cannot start fails
+the fetch: there is no unproxied path.
+
+**The headless browser is its own container (2026-12-12, ADR-292).** Chromium no longer runs inside research-service.
+`research-browser` (the same image, `node dist/browser-server.main.js`, built by `src/browser-server.main.ts`) runs
+`chromium.launchServer` on port 3300 and nothing else; `HeadlessFetchAdapter` connects with
+`chromium.connect(HEADLESS_BROWSER_ENDPOINT)` (`ws://research-browser:3300/browser`, constants in
+`headless-fetch.constants.ts`) and reconnects after a `disconnected` event. The container is on the internal network
+`research-browser-link` with research-service and `scraper-egress` only, holds no secret and no `env_file`, and its one
+variable is `HEADLESS_EGRESS_PROXY` (the proxy's address on that network). Launch options (`buildHeadlessLaunchOptions`):
+`proxy` with `<-loopback>` emptied, `--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE <proxy host>` (the browser resolves
+no name itself), WebRTC `disable_non_proxied_udp`, `--disable-background-networking`. A page's own `fetch`,
+`WebSocket`, WebRTC, a rebinding name or a raw socket from the container reaches nothing: the network refuses it.
+Behaviour: the headless tier reads public hosts on ports 80 and 443 only, a `RESEARCH_DOMAIN_ALLOWLIST` private host
+included; the built-in tiers keep the allowlist. Proof: `scripts/qa/headless-browser-isolation-proof.mjs`.
 
 **Strategies that hand the URL to another client (2026-11-30).** The headless
 browser and the Crawl4AI, FlareSolverr and Firecrawl sidecars used to check the
@@ -231,17 +242,15 @@ tier, the escalation chain read that as an unknown error, and a later tier could
 fetch it. All four now resolve and check the name before handing it over; the
 sidecars check the final URL they report, and the headless adapter checks every
 in-page request and every URL of the navigation's redirect chain. An operator
-allowlisted host keeps its private access in the headless adapter (the sidecars
-never had it). Those checks stay as early refusals; for Chromium the proxy above
-is what pins, and it also covers the redirect hop and the WebSocket that
-`page.route` never sees. The three sidecars fetch from their own containers and
+allowlisted host no longer keeps private access in the headless adapter
+(2026-12-12: the browser container has no route to a private host). Those checks stay
+as early refusals; the browser's network is what contains it. The three sidecars fetch from their own containers and
 follow redirects themselves; their network is the containment (since
 2026-12-10, ADR-121 amendment): no route out except `scraper-egress`, which
-refuses every private address on every hop. Firecrawl's Redis, RabbitMQ and
-Postgres are on a separate network that only `firecrawl-api` joins (2026-12-11), so
-neither the other sidecars nor research-service can reach them. **Residual (TD-047):** research-service's
-own headless proxy steers only a client that uses it: code execution inside its
-Chromium could open its own socket.
+refuses every private address on every hop. Since 2026-12-12 each sidecar is on its own
+internal network (`scraper-crawl4ai`, `scraper-flaresolverr`, `scraper-firecrawl`), so none reaches another.
+Firecrawl's Redis, RabbitMQ and Postgres are on a separate network that only `firecrawl-api` joins (2026-12-11), so
+neither the other sidecars nor research-service can reach them. TD-047 is closed (ADR-292).
 
 **Sidecar address and reply (2026-12-03, ADR-245 amendment).** The address a page
 URL and Crawl4AI's token are handed to is the constant in
@@ -400,9 +409,9 @@ winning tier first (≤ 7 days; never the reader/archive).
 (`followRedirectsSafely`) for plain, impit, official API, archive and robots
 fetches. Patchright: the route guard aborts unsafe in-page requests, and the
 navigation's whole redirect chain is re-checked after load. Sidecars: target
-checked before, final URL after, and they run on the isolated `claw-scrapers`
-network, which research-service joins and no ClawAI database does (Firecrawl's
-own stores are on `firecrawl-data`, out of its reach).
+checked before, final URL after, and each runs on its own isolated network
+(`scraper-crawl4ai`, `scraper-flaresolverr`, `scraper-firecrawl`), which research-service joins and no ClawAI
+database does (Firecrawl's own stores are on `firecrawl-data`, out of its reach).
 
 **One extraction for every tier.** `extractPageContent` = `extractHtml`
 (links, canonical/hreflang/OG/JSON-LD, feed autodiscovery) + Readability on
@@ -1003,3 +1012,35 @@ read`. A row without an `http(s)` address is skipped; a field of the wrong type 
 - **Deadline.** The search-snippet fallback gets only the time left of the read; a provider that hangs past it gives
   `BLOCKED`.
 - **Known gaps.** No robots.txt check (the user pasted the link), no per-adapter kill switch.
+
+## Account deletion (2026-12-12)
+
+Auth publishes `user.deleted` when it hard-deletes a user, and again at +1h and +24h with the same `eventId` (`round` 1, 2).
+research-service has one durable queue and one subscriber (`AccountDeletionConsumer` -> `AccountDeletionService.handle`).
+
+| Treatment                 | Tables                                                                                                                                                                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Hard-deleted              | `research_claim_evidence`, `research_claims`, `research_sources`, `research_runs`, `research_job_sources`, `research_jobs`, `runtime_crawl_pages`, `runtime_crawl_runs`, `search_runs`, `fetch_jobs`                                                                     |
+| Kept, identifiers removed | `research_cost_entries`, `research_media_transcriptions`: userId becomes a random `deleted:<uuid>`; thread and job references null; a per-day `direct:` ledger key rewritten. They feed the platform's monthly money budget, plan allowances and the daily speech budget |
+| Stamp cleared             | `updatedBy` on the five admin settings tables when it named the user                                                                                                                                                                                                     |
+| Not the user's            | `page_cache`, providers, platforms, strategy memory, the shared search-result cache                                                                                                                                                                                      |
+
+The speech transcript cache key (`research:media:v1:` + a hash of user id and URL) cannot be listed by user and expires within
+one hour. Batches of 500, `id IN (...) AND userId`, children first; any failure or the 2,000-turn cap throws so RabbitMQ retries
+(5, 10, 15 s, then dead letter) and the +1h and +24h rounds repeat it. A second run deletes nothing and succeeds.
+
+## Update 2026-12-12 - a run's error is a code and a key, never stored text
+
+`GET /research/runs`, `GET /research/runs/:id` and `POST /research/runs` all pass every run through `toSafeRunView`
+(`utilities/research-run-safe-view.utility.ts`). The POST used to return the manager's run as it was; it now goes through
+`ResearchService.runForUser`. A run with an `errorMessage` also carries, additively:
+
+- `errorCode` (`ResearchRunErrorCode`: `PLAN_ALLOWANCE`, `PROVIDER_FAILED`, `HTTP_ERROR`, `HUMAN_CHECK`, `ADDRESS_NOT_ALLOWED`,
+  `BLOCKED_BY_ROBOTS`, `TOO_LARGE`, `TIMEOUT`, `UNREACHABLE`, `SEARCH_FAILED`, `UNKNOWN`), read from the already-safe sentence
+  by `researchRunErrorCodeOf` (`constants/research-run-error.constants.ts`), never from the stored text;
+- `errorMessageKey` = `research.runError.<errorCode>`, the key a client translates.
+
+`errorMessage` stays, as the fixed English sentence (old rows holding a driver or provider error are mapped to a fixed sentence,
+as before); a run with no error has neither new field and keeps its identity. Test:
+`controllers/__tests__/research-runs-stored-text.spec.ts`. Not done here: the web app still shows `errorMessage`; the
+`research.runError.*` keys are not in its 13 locale files yet, so nothing reads the key until it is wired there.

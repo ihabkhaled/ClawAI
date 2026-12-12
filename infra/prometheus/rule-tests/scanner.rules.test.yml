@@ -1,0 +1,129 @@
+# promtool unit tests for rules/scanner.rules.yml. Run from tools/__tests__/scanner-alert-rules.test.mjs, or:
+#   promtool test rules infra/prometheus/rule-tests/scanner.rules.test.yml
+rule_files:
+  - ../rules/scanner.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # The daily reload blip: a few minutes of 0, then back. Must NOT fire.
+  - interval: 1m
+    input_series:
+      - series: 'claw_service_up{service="clamav"}'
+        values: '1 1 1 0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ClawVirusScannerDown
+        exp_alerts: []
+
+  # Down and staying down: pending for 10 minutes, then firing.
+  - interval: 1m
+    input_series:
+      - series: 'claw_service_up{service="clamav"}'
+        values: '1 1 0x30'
+      - series: 'claw_service_up{service="live-service"}'
+        values: '0x32'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: ClawVirusScannerDown
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: ClawVirusScannerDown
+        exp_alerts:
+          - exp_labels:
+              service: clamav
+              severity: critical
+              component: virus-scanner
+            exp_annotations:
+              summary: 'A virus scanner has not answered for 10 minutes (clamav)'
+              description: 'Uploads that need this scanner are refused (fail closed). Runbook: docs/11-runbooks/runbook-clamav-unreachable.md (file-service), docs/11-runbooks/runbook-highlight-worker.md (Highlight).'
+
+  # The Highlight scanner is judged too; an unrelated service being down is not a scanner alert.
+  - interval: 1m
+    input_series:
+      - series: 'claw_service_up{service="highlight-clamav"}'
+        values: '0x30'
+      - series: 'claw_service_up{service="chat-service"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ClawVirusScannerDown
+        exp_alerts:
+          - exp_labels:
+              service: highlight-clamav
+              severity: critical
+              component: virus-scanner
+            exp_annotations:
+              summary: 'A virus scanner has not answered for 10 minutes (highlight-clamav)'
+              description: 'Uploads that need this scanner are refused (fail closed). Runbook: docs/11-runbooks/runbook-clamav-unreachable.md (file-service), docs/11-runbooks/runbook-highlight-worker.md (Highlight).'
+
+  # Old Highlight signatures: only after 30 minutes.
+  - interval: 1m
+    input_series:
+      - series: 'claw_service_up{service="highlight-clamav-signatures"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ClawVirusScannerSignaturesOld
+        exp_alerts: []
+      - eval_time: 45m
+        alertname: ClawVirusScannerSignaturesOld
+        exp_alerts:
+          - exp_labels:
+              service: highlight-clamav-signatures
+              severity: warning
+              component: virus-scanner
+            exp_annotations:
+              summary: 'The Highlight virus scanner signatures are older than 2 days'
+              description: 'Videos are still scanned, against old definitions. Runbook: docs/11-runbooks/runbook-highlight-worker.md.'
+
+  # Scans failing while the probe says up: every scan since minute 5 is `unavailable`.
+  - interval: 1m
+    input_series:
+      - series: 'claw_file_antivirus_scans_total{outcome="clean"}'
+        values: '0+1x5 5x40'
+      - series: 'claw_file_antivirus_scans_total{outcome="unavailable"}'
+        values: '0x5 0+2x40'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ClawVirusScansFailing
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: ClawVirusScansFailing
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              component: virus-scanner
+            exp_annotations:
+              summary: 'More than half of the upload scans in the last 15 minutes failed'
+              description: 'file-service scans are ending unavailable or unexpected, not clean or infected. Uploads are being refused. Runbook: docs/11-runbooks/runbook-clamav-unreachable.md.'
+
+  # One failed upload among healthy ones, and a lone failure with too few scans, never fire.
+  - interval: 1m
+    input_series:
+      - series: 'claw_file_antivirus_scans_total{outcome="clean"}'
+        values: '0+3x40'
+      - series: 'claw_file_antivirus_scans_total{outcome="unavailable"}'
+        values: '0 0 0 0 0 1x35'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ClawVirusScansFailing
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'claw_file_antivirus_scans_total{outcome="unavailable"}'
+        values: '0 0 0 0 0 1x35'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ClawVirusScansFailing
+        exp_alerts: []
+
+  # Infected files are the scanner working, not failing.
+  - interval: 1m
+    input_series:
+      - series: 'claw_file_antivirus_scans_total{outcome="infected"}'
+        values: '0+5x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ClawVirusScansFailing
+        exp_alerts: []

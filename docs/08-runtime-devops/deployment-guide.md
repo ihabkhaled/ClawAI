@@ -373,8 +373,12 @@ services that build the same Dockerfile into the same named image are ONE image
 run as several containers. The first such group is Highlight Studio's: `live-service`
 (`LIVE_ROLE=api`), `highlight-worker` (`LIVE_ROLE=highlight-worker`) and the worker's
 sidecars `highlight-db-relay` and `highlight-egress` (their own command), plus
-`video-downloader` (live-service's yt-dlp) and, when a scraper profile is on, `scraper-egress`, all
-built from `apps/claw-live-service/Dockerfile` into `claw-live-service`. The upload scanner `highlight-clamav` is
+`video-downloader` (live-service's yt-dlp) and `scraper-egress` (always on since 2026-12-12), all
+built from `apps/claw-live-service/Dockerfile` into `claw-live-service`. `research-service` and `research-browser`
+(its headless Chromium, ADR-292) are the second such group: one `claw-research-service` image, two containers.
+**First deploy of ADR-292:** the sidecars change networks and are recreated (a brief gap; research-service falls to
+the built-in tiers and reports `degraded`); afterwards run `docker network rm claw-scrapers-internal` once (empty,
+no longer in compose). The upload scanner `highlight-clamav` is
 an image-only service (the pinned official ClamAV image) and the one image-only service the deployer does NOT leave
 for last: `ensure_highlight_scanner` creates it (force-recreate when `infra/clamav` or the compose file changed,
 `--no-recreate` when only the worker's code moved) and waits for it to be healthy, bounded by
