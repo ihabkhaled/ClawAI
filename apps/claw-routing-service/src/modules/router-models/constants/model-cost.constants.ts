@@ -63,12 +63,5 @@ export const CUSTOM_COST_PROVIDER_PREFIX = 'CUSTOM_';
 /** Provider-published prices above $1000 per million tokens are treated as a unit mix-up. */
 export const SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK = 1_000_000_000;
 
-/**
- * A synced price that moves an existing price by more than this factor in
- * either direction is held back: far more likely a parse or unit error than a
- * real repricing, and an administrator can publish it deliberately.
- */
-export const SYNCED_PRICE_MAX_CHANGE_FACTOR = 20;
-
 /** Names listed in the coverage warning, so one log line stays readable. */
 export const PRICE_COVERAGE_LOG_SAMPLE_SIZE = 20;

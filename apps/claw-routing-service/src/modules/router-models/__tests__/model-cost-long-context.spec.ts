@@ -7,9 +7,13 @@ import { ModelCostService } from '../services/model-cost.service';
 import { toModelCostCatalogRow } from '../utilities/model-cost-catalog.utility';
 import { ratesAreUnchanged, toModelCostSnapshot } from '../utilities/model-cost-record.utility';
 import { buildSyncedPriceInput, isRejection } from '../utilities/synced-model-price.utility';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 
 // The long-prompt tier: stored per price version, carried over like every other rate, shown to the
 // admin price screen, and applied by the pre-flight estimate and the settlement figure.
+
+// The registry default of routing.syncedPriceMaxChangeFactor: what the old constant was.
+const MAX_CHANGE_FACTOR = routingSettingsRegistry.settings.syncedPriceMaxChangeFactor.default;
 
 const row = (overrides: Partial<ModelCostVersion> = {}): ModelCostVersion =>
   ({
@@ -197,7 +201,7 @@ describe('synced prices and the tier', () => {
   const stored = row({ provider: 'OPENROUTER', modelKey: 'google/gemini-3.1-pro-preview' });
 
   it('keeps the stored tier when the listing publishes none', () => {
-    const built = buildSyncedPriceInput(listed, stored);
+    const built = buildSyncedPriceInput(listed, stored, MAX_CHANGE_FACTOR);
     expect(isRejection(built)).toBe(false);
     expect(built).toMatchObject({
       longContextThresholdTokens: 200_000n,
@@ -219,6 +223,7 @@ describe('synced prices and the tier', () => {
         },
       },
       stored,
+      MAX_CHANGE_FACTOR,
     );
     expect(built).toMatchObject({
       audioInputPerMillionMicroUsd: 3_000_000n,
@@ -231,7 +236,13 @@ describe('synced prices and the tier', () => {
   });
 
   it('refuses an unusable audio or tier price instead of storing it', () => {
-    expect(buildSyncedPriceInput({ ...listed, audioInputPerMillionMicroUsd: 0 }, stored)).toEqual({
+    expect(
+      buildSyncedPriceInput(
+        { ...listed, audioInputPerMillionMicroUsd: 0 },
+        stored,
+        MAX_CHANGE_FACTOR,
+      ),
+    ).toEqual({
       applied: false,
       reason: 'INVALID_PRICE',
     });
@@ -249,6 +260,7 @@ describe('synced prices and the tier', () => {
         imageOutputPerMillionMicroUsd: 120_000_000,
       },
       null,
+      MAX_CHANGE_FACTOR,
     );
     expect(built).toMatchObject({
       outputPerMillionMicroUsd: 120_000_000n,
@@ -267,6 +279,7 @@ describe('synced prices and the tier', () => {
           cachedInputPerMillionMicroUsd: undefined,
         },
         null,
+        MAX_CHANGE_FACTOR,
       ),
     ).toEqual({ applied: false, reason: 'NOT_A_TOKEN_MODEL' });
   });
@@ -283,6 +296,7 @@ describe('synced prices and the tier', () => {
           imageOutputPerMillionMicroUsd: 120_000_000,
         },
         null,
+        MAX_CHANGE_FACTOR,
       ),
     ).toEqual({ applied: false, reason: 'NOT_A_TOKEN_MODEL' });
   });

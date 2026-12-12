@@ -2,6 +2,7 @@ import { recordGet } from '../../../common/utilities/record-lookup.utility';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { RouterModelRegistryRepository } from '../../router-models/repositories/router-model-registry.repository';
 import { RouterModelRegistryManager } from '../../router-models/managers/router-model-registry.manager';
 import { ModelCostCatalogService } from '../../router-models/services/model-cost-catalog.service';
@@ -12,6 +13,7 @@ import {
   lookupLocalFamilyEnrichment,
   mergeEnrichmentRespectingOverrides,
 } from '../../router-models/utilities/model-intelligence-merge.utility';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 import { UPSTREAM_SNAPSHOT_ENDPOINTS } from '../constants/sync.constants';
 import {
   type SyncProviderResult,
@@ -36,6 +38,7 @@ export class RouterSyncManager {
     private readonly registryManager: RouterModelRegistryManager,
     private readonly costs: ModelCostService,
     private readonly costCatalog: ModelCostCatalogService,
+    private readonly settings: CachedSettingsReader,
     @Optional() private readonly rabbitMQ?: RabbitMQService,
   ) {}
 
@@ -53,15 +56,29 @@ export class RouterSyncManager {
       'http://llamacpp-service:4017',
     );
 
+    // Read ONCE for the whole run (appliesAt NextRun), never per model.
+    const maxPriceChangeFactor = this.readPriceGuard();
     const perProvider: SyncProviderResult[] = [];
     perProvider.push(
-      await this.syncOne('CLOUD', `${baseConnector}${UPSTREAM_SNAPSHOT_ENDPOINTS.CONNECTOR}`),
+      await this.syncOne(
+        'CLOUD',
+        `${baseConnector}${UPSTREAM_SNAPSHOT_ENDPOINTS.CONNECTOR}`,
+        maxPriceChangeFactor,
+      ),
     );
     perProvider.push(
-      await this.syncOne('OLLAMA', `${baseOllama}${UPSTREAM_SNAPSHOT_ENDPOINTS.OLLAMA}`),
+      await this.syncOne(
+        'OLLAMA',
+        `${baseOllama}${UPSTREAM_SNAPSHOT_ENDPOINTS.OLLAMA}`,
+        maxPriceChangeFactor,
+      ),
     );
     perProvider.push(
-      await this.syncOne('LLAMACPP', `${baseLlamacpp}${UPSTREAM_SNAPSHOT_ENDPOINTS.LLAMACPP}`),
+      await this.syncOne(
+        'LLAMACPP',
+        `${baseLlamacpp}${UPSTREAM_SNAPSHOT_ENDPOINTS.LLAMACPP}`,
+        maxPriceChangeFactor,
+      ),
     );
 
     const finishedAt = new Date();
@@ -98,6 +115,20 @@ export class RouterSyncManager {
    */
   private readonly fallbackHosts = new Set<string>();
 
+  // The price guard fails closed (failMode Refuse, ADR-299): when the registry cannot be read
+  // no listing price is written this run, because a guess could loosen the guard. The registry
+  // upserts still run, and the next run retries.
+  private readPriceGuard(): number | null {
+    try {
+      return this.settings.get(routingSettingsRegistry.settings.syncedPriceMaxChangeFactor);
+    } catch (error) {
+      this.logger.warn(
+        `syncAll: provider prices not applied this run — price guard setting unreadable: ${(error as Error).message}`,
+      );
+      return null;
+    }
+  }
+
   // A coverage hole (an exposed paid model nobody priced) is logged the day it
   // appears. Never allowed to fail the sync itself.
   private async auditPriceCoverage(): Promise<void> {
@@ -110,8 +141,12 @@ export class RouterSyncManager {
 
   // Provider-published prices flow into the price book here. A failure to
   // price one model never fails its registry upsert.
-  private async applyPublishedPrices(upstream: UpstreamModelSnapshot): Promise<void> {
+  private async applyPublishedPrices(
+    upstream: UpstreamModelSnapshot,
+    maxPriceChangeFactor: number | null,
+  ): Promise<void> {
     if (
+      maxPriceChangeFactor === null ||
       upstream.isLocal === true ||
       upstream.inputCostPerMTokMicroUsd === undefined ||
       upstream.outputCostPerMTokMicroUsd === undefined
@@ -119,17 +154,20 @@ export class RouterSyncManager {
       return;
     }
     try {
-      const outcome = await this.costs.applyPublishedPrices({
-        provider: upstream.provider,
-        modelKey: upstream.modelKey,
-        inputPerMillionMicroUsd: upstream.inputCostPerMTokMicroUsd,
-        outputPerMillionMicroUsd: upstream.outputCostPerMTokMicroUsd,
-        cachedInputPerMillionMicroUsd: upstream.cachedInputCostPerMTokMicroUsd,
-        audioInputPerMillionMicroUsd: upstream.audioInputCostPerMTokMicroUsd,
-        cachedAudioInputPerMillionMicroUsd: upstream.cachedAudioInputCostPerMTokMicroUsd,
-        imageOutputPerMillionMicroUsd: upstream.imageOutputCostPerMTokMicroUsd,
-        longContext: toPublishedLongContext(upstream.longContextPrices),
-      });
+      const outcome = await this.costs.applyPublishedPrices(
+        {
+          provider: upstream.provider,
+          modelKey: upstream.modelKey,
+          inputPerMillionMicroUsd: upstream.inputCostPerMTokMicroUsd,
+          outputPerMillionMicroUsd: upstream.outputCostPerMTokMicroUsd,
+          cachedInputPerMillionMicroUsd: upstream.cachedInputCostPerMTokMicroUsd,
+          audioInputPerMillionMicroUsd: upstream.audioInputCostPerMTokMicroUsd,
+          cachedAudioInputPerMillionMicroUsd: upstream.cachedAudioInputCostPerMTokMicroUsd,
+          imageOutputPerMillionMicroUsd: upstream.imageOutputCostPerMTokMicroUsd,
+          longContext: toPublishedLongContext(upstream.longContextPrices),
+        },
+        maxPriceChangeFactor,
+      );
       if (outcome.applied) {
         this.logger.log(
           `applyPublishedPrices: ${upstream.provider}/${upstream.modelKey} priced from provider listing v${String(outcome.version)}`,
@@ -163,7 +201,11 @@ export class RouterSyncManager {
     }
   }
 
-  private async syncOne(source: string, url: string): Promise<SyncProviderResult> {
+  private async syncOne(
+    source: string,
+    url: string,
+    maxPriceChangeFactor: number | null,
+  ): Promise<SyncProviderResult> {
     this.logger.debug(`syncOne: source=${source} url=${url}`);
     const outcome = await fetchSnapshot(url, this.fallbackHosts);
     if (outcome.status === 'UPSTREAM_404') {
@@ -188,13 +230,14 @@ export class RouterSyncManager {
         errorMessage: outcome.message,
       };
     }
-    return this.applySnapshot(source, url, outcome.models);
+    return this.applySnapshot(source, url, outcome.models, maxPriceChangeFactor);
   }
 
   private async applySnapshot(
     source: string,
     url: string,
     snapshots: ReadonlyArray<UpstreamModelSnapshot>,
+    maxPriceChangeFactor: number | null,
   ): Promise<SyncProviderResult> {
     let upserted = 0;
     let skipped = 0;
@@ -226,7 +269,7 @@ export class RouterSyncManager {
           { ...upsertInput.update, lastSyncedAt: new Date() },
         );
         upserted += 1;
-        await this.applyPublishedPrices(upstream);
+        await this.applyPublishedPrices(upstream, maxPriceChangeFactor);
       } catch (error) {
         this.logger.error(
           `syncOne(${source}): failed to upsert ${upstream.provider}/${upstream.modelKey}: ${(error as Error).message}`,

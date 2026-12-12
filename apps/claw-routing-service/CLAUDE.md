@@ -627,7 +627,8 @@ A failure throws (broker retries, then dead letter); a second run finds nothing 
   `ADMIN_SYSTEM_VIEW`; `PUT` and `DELETE :key` need `ADMIN_SETTINGS_MANAGE`, a written reason and `expectedVersion`. Out of bounds is a 400,
   never clamped.
 - **The boot seeder is `INSERT ... ON CONFLICT DO NOTHING`.** Never turn it into an upsert: a deploy would overwrite what an admin set.
-- **Not converted, on purpose:** `SYNCED_PRICE_MAX_CHANGE_FACTOR` needs a money panel first (ADR-298).
-  `npm run tunables:check` freezes the rest.
+- **`routing.syncedPriceMaxChangeFactor`** (2 to 20, default and maximum 20, Dangerous, Refuse, NextRun) is a tighten-only guard read once per sync
+  run by `RouterSyncManager` and passed to `applyPublishedPrices`; raising it is impossible by design and a repricing beyond it goes through the
+  audited admin publish (ADR-299). `npm run tunables:check` freezes the rest.
 - **Metrics:** `GET /api/v1/metrics` (`modules/metrics`, internal only, no nginx route), series `claw_routing_settings_*`, scrape job
   `claw-routing-settings`, alerts in `infra/prometheus/rules/routing-settings.rules.yml`. A value is never a label or a log field.

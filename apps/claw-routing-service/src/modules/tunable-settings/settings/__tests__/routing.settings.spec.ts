@@ -28,12 +28,14 @@ describe('routing settings registry', () => {
     ['semanticAnalyzerMaxAttempts', 2],
     // CLOUD_ROUTER_MAX_CANDIDATES = 30
     ['cloudRouterMaxCandidates', 30],
+    // SYNCED_PRICE_MAX_CHANGE_FACTOR = 20 (and 20 is also the highest the setting allows)
+    ['syncedPriceMaxChangeFactor', 20],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
 
   it('keeps every key under the routing scope with a unit, description, group and appliesAt', () => {
-    expect(routingSettingsRegistry.definitions).toHaveLength(8);
+    expect(routingSettingsRegistry.definitions).toHaveLength(9);
     for (const definition of routingSettingsRegistry.definitions) {
       expect(definition.key.startsWith('routing.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -61,6 +63,8 @@ describe('routing settings registry', () => {
       'routing.semanticAnalyzerMaxAttempts': [1, 4],
       // 5 = a first pick plus the three fallbacks the plan gate takes (rule 51); 100 keeps the router prompt bounded.
       'routing.cloudRouterMaxCandidates': [5, 100],
+      // The default IS the maximum: the setting can only make the price guard stricter (ADR-299).
+      'routing.syncedPriceMaxChangeFactor': [2, 20],
     });
   });
 
@@ -80,10 +84,34 @@ describe('routing settings registry', () => {
   });
 
   // A router that refused to plan or to trip a breaker because the registry was unreadable would stop routing.
-  it('fails every key to its default and applies it live, because each is read at the moment of use', () => {
+  it('fails every key but the price guard to its default and applies it live, because each is read at the moment of use', () => {
     for (const definition of routingSettingsRegistry.definitions) {
+      if (definition.key === settings.syncedPriceMaxChangeFactor.key) {
+        continue;
+      }
       expect(definition.failMode).toBe(SettingFailMode.Default);
       expect(definition.appliesAt).toBe(SettingAppliesAt.Live);
+    }
+  });
+
+  // ADR-299: an unreadable registry must not loosen the guard on a charged rate, and the sync reads it once per run.
+  it('makes the synced price guard dangerous, fail closed and applied at the next sync run', () => {
+    const guard = settings.syncedPriceMaxChangeFactor;
+    expect(guard.danger).toBe(SettingDanger.Dangerous);
+    expect(guard.failMode).toBe(SettingFailMode.Refuse);
+    expect(guard.appliesAt).toBe(SettingAppliesAt.NextRun);
+    expect(guard.default).toBe(guard.max);
+    expect(guard.step).toBe(1);
+  });
+
+  it('can only lower the price guard: nothing above 20, nothing below 2, and no fraction', () => {
+    const guard = settings.syncedPriceMaxChangeFactor;
+    for (const ok of [2, 5, 19, 20]) {
+      expect(validateValue(guard, ok).ok).toBe(true);
+    }
+    // BigInt(factor) throws on a fraction, so the type is an integer.
+    for (const bad of [1, 0, -1, 21, 100, 2.5, 19.9]) {
+      expect(validateValue(guard, bad).ok).toBe(false);
     }
   });
 
@@ -118,6 +146,8 @@ describe('routing settings registry', () => {
     ['semanticAnalyzerMaxAttempts', 4],
     ['cloudRouterMaxCandidates', 5],
     ['cloudRouterMaxCandidates', 100],
+    ['syncedPriceMaxChangeFactor', 2],
+    ['syncedPriceMaxChangeFactor', 20],
   ] as const)('accepts %s = %i, the edge of its bounds', (name, value) => {
     expect(validateValue(settings[name], value).ok).toBe(true);
   });
@@ -139,6 +169,8 @@ describe('routing settings registry', () => {
     ['semanticAnalyzerMaxAttempts', 5],
     ['cloudRouterMaxCandidates', 4],
     ['cloudRouterMaxCandidates', 101],
+    ['syncedPriceMaxChangeFactor', 1],
+    ['syncedPriceMaxChangeFactor', 21],
     ['cbFailureThreshold', -1],
   ] as const)('refuses %s = %i and never clamps it', (name, value) => {
     expect(validateValue(settings[name], value).ok).toBe(false);
@@ -154,6 +186,7 @@ describe('routing settings registry', () => {
       'routing.plannerTimeoutMs',
       'routing.semanticAnalyzerMaxAttempts',
       'routing.semanticAnalyzerTimeoutMs',
+      'routing.syncedPriceMaxChangeFactor',
     ]);
   });
 });

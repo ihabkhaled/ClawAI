@@ -78,7 +78,7 @@ Tests: the page test, `utilities/__tests__/registry-settings.utility.test.ts` an
 - No test compares the mirrored wire enums with `@claw/shared-settings`.
 
 Routing scope text: `registry-setting-text/routing.ts` carries the title, description, group and unit of every routing key in all 13
-languages (eight keys since `routing.cloudRouterMaxCandidates`, group "Route planner", unit "entries"); the guard test fails when a key has none.
+languages (nine keys since `routing.syncedPriceMaxChangeFactor`, which sits in group "Providers" with unit "count"; `routing.cloudRouterMaxCandidates` is in group "Route planner", unit "entries"); the guard test fails when a key has none.
 Payment scope text: `registry-setting-text/payment.ts` also covers `payment.automaticRefundRetryBaseMs` and `payment.planCatalogCacheTtlMs`
 (seven keys in all, ADR-299); the refund key sits in the existing "Lifecycle" group.
 Chat scope text: `registry-setting-text/chat.ts` covers thirteen keys now; five more (`modelResearchSearchesPerRun`, `pluginCallsPerTurn`,

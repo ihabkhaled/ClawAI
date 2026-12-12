@@ -1,11 +1,15 @@
 import { type Mock, vi } from 'vitest';
 import { type ModelCostRepository } from '../repositories/model-cost.repository';
 import { ModelCostService } from '../services/model-cost.service';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 
 // Gemini through OpenRouter. OpenRouter's model list gives one `prompt` and one
 // `completion` price per model; routing sync turns them into the price book.
 // Rates below are the ones https://openrouter.ai/api/v1/models listed on
 // 2026-11-30.
+
+// The registry default of routing.syncedPriceMaxChangeFactor: what the old constant was.
+const MAX_CHANGE_FACTOR = routingSettingsRegistry.settings.syncedPriceMaxChangeFactor.default;
 
 const listed = (modelKey: string, input: number, output: number) => ({
   provider: 'OPENROUTER',
@@ -38,7 +42,7 @@ describe('a price synced from OpenRouter', () => {
   ])(
     'classes the first price of %s (%i in, %i out) as %s',
     async (modelKey, input, output, expected) => {
-      await service.applyPublishedPrices(listed(modelKey, input, output));
+      await service.applyPublishedPrices(listed(modelKey, input, output), MAX_CHANGE_FACTOR);
 
       expect(repository.publish).toHaveBeenCalledWith(
         expect.objectContaining({ costClass: expected }),
@@ -53,7 +57,7 @@ describe('a price synced from OpenRouter', () => {
     ['vendor/tiny', 10_000, 20_000],
     ['vendor/just-under-premium', 1_000_000, 5_999_999],
   ])('keeps %s STANDARD', async (modelKey, input, output) => {
-    await service.applyPublishedPrices(listed(modelKey, input, output));
+    await service.applyPublishedPrices(listed(modelKey, input, output), MAX_CHANGE_FACTOR);
 
     expect(repository.publish).toHaveBeenCalledWith(
       expect.objectContaining({ costClass: 'STANDARD' }),
@@ -73,7 +77,10 @@ describe('a price synced from OpenRouter', () => {
   ])(
     'does not price the media model %s from its text token price',
     async (modelKey, input, output) => {
-      const outcome = await service.applyPublishedPrices(listed(modelKey, input, output));
+      const outcome = await service.applyPublishedPrices(
+        listed(modelKey, input, output),
+        MAX_CHANGE_FACTOR,
+      );
 
       expect(outcome).toEqual({ applied: false, reason: 'NOT_A_TOKEN_MODEL' });
       expect(repository.publish).not.toHaveBeenCalled();
@@ -86,7 +93,10 @@ describe('a price synced from OpenRouter', () => {
     'google/gemini-3.8-flash:batch',
     '~google/gemini-flash-latest',
   ])('still prices the chat model %s', async (modelKey) => {
-    const outcome = await service.applyPublishedPrices(listed(modelKey, 750_000, 3_750_000));
+    const outcome = await service.applyPublishedPrices(
+      listed(modelKey, 750_000, 3_750_000),
+      MAX_CHANGE_FACTOR,
+    );
 
     expect(outcome).toEqual({ applied: true, version: 1 });
   });

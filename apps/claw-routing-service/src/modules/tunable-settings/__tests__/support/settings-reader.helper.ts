@@ -33,8 +33,8 @@ export function createDefaultSettingsReader(): CachedSettingsReader {
 }
 
 /**
- * Like {@link createSettingsReader}, but already loaded once. A fail-closed key (`FailMode.Refuse`; none exists
- * in this registry yet) throws until the first load, so a spec that is not about the load itself
+ * Like {@link createSettingsReader}, but already loaded once. A fail-closed key (`FailMode.Refuse`, such as
+ * `routing.syncedPriceMaxChangeFactor`) throws until the first load, so a spec that is not about the load itself
  * starts from a loaded table, as the seeder's `ensureLoaded` leaves a booted service.
  */
 export async function createLoadedSettingsReader(

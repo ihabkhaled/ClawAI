@@ -1,6 +1,8 @@
 import { type Mock, type Mocked, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createLoadedSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
 import { RouterModelRegistryManager } from '../../router-models/managers/router-model-registry.manager';
 import { RouterModelRegistryRepository } from '../../router-models/repositories/router-model-registry.repository';
 import { ModelCostCatalogService } from '../../router-models/services/model-cost-catalog.service';
@@ -75,6 +77,7 @@ describe('RouterSyncManager parameter counts', () => {
           provide: ModelCostCatalogService,
           useValue: { auditCoverage: vi.fn().mockResolvedValue({ unpriced: 0, fallback: 0 }) },
         },
+        { provide: CachedSettingsReader, useValue: await createLoadedSettingsReader() },
         { provide: RabbitMQService, useValue: { publish: vi.fn(() => Promise.resolve()) } },
       ],
     }).compile();

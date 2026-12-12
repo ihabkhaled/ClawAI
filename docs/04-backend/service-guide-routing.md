@@ -774,8 +774,8 @@ own filter, so the +1 h and +24 h re-deliveries find nothing and succeed.
 routing-service hosts a settings registry for the `routing.*` keys (`modules/tunable-settings/`, scope `routing`); the design is auth's
 ([auth guide](service-guide-auth.md#admin-tunable-settings-rule-76-adr-295)) and payment's ([payment guide](service-guide-payment.md#admin-tunable-settings-rule-76-adr-295-adr-297)).
 
-**Keys** (each default is the old constant, pinned by `routing.settings.spec.ts`; every key fails to its default and applies live, read at the
-moment of use):
+**Keys** (each default is the old constant, pinned by `routing.settings.spec.ts`; every key but the last fails to its default and applies live, read at the
+moment of use; the last, the price-move guard, is the one exception and is described below):
 
 | Key                                   | Default | Bounds (step)              | Danger    | Replaces                         |
 | ------------------------------------- | ------- | -------------------------- | --------- | -------------------------------- |
@@ -787,6 +787,7 @@ moment of use):
 | `routing.semanticAnalyzerTimeoutMs`   | 12,000  | 2,000 to 60,000 (500)      | caution   | `SEMANTIC_ANALYZER_TIMEOUT_MS`   |
 | `routing.semanticAnalyzerMaxAttempts` | 2       | 1 to 4 (1)                 | caution   | `SEMANTIC_ANALYZER_MAX_ATTEMPTS` |
 | `routing.cloudRouterMaxCandidates`    | 30      | 5 to 100 (1)               | caution   | `CLOUD_ROUTER_MAX_CANDIDATES`    |
+| `routing.syncedPriceMaxChangeFactor`  | 20      | 2 to 20 (1), integer       | dangerous | `SYNCED_PRICE_MAX_CHANGE_FACTOR` |
 
 The three breaker keys are read by `CircuitBreakerManager`; a breaker already open keeps counting from when it opened. The planner and
 analyzer keys are read by `AiRoutePlannerManager` and `SemanticIntentAnalyzerManager` on every call. A timeout or network error in the
@@ -799,10 +800,24 @@ list hides connected providers from the router; the cut is round-robin across pr
 minimum is 5, not 1: the plan gate takes a first pick plus three fallbacks (`PlanUnsatisfiedDecisionManager`), and a window-fit decision is made
 per picked model ([rule 51](../../rules/51-router-candidates-and-model-window-fit.md)), so the cut cannot lower what window fit assumes.
 
-**Not converted yet:** `SYNCED_PRICE_MAX_CHANGE_FACTOR` decides what a user is charged, so it needs a money panel first
-([ADR-298](../13-adr/adr-298-chat-and-routing-settings-registries.md)).
+**The synced-price guard is tighten-only (money panel, [ADR-299](../13-adr/adr-299-money-adjacent-numbers-panel-verdicts.md)).**
+`routing.syncedPriceMaxChangeFactor` is the factor, up or down, by which the provider price sync may move an existing stored rate in one run;
+a listing that moves a rate further answers `IMPLAUSIBLE_CHANGE` and the model keeps its price. It is the only unattended guard between a
+third-party price listing and a charged rate, so it differs from every other key here:
 
-**Why every key fails to its default.** A router that refused to plan or to trip a breaker because the settings table was unreadable would
+- **Default 20 is the maximum (2 to 20, integer).** The setting can only make the guard stricter. Raising it would let a settings
+  administrator move charged rates without `ADMIN_MODELS_MANAGE` and its audit trail; a real repricing beyond the factor goes through the
+  audited admin price publish (`POST /router-models/costs/price`). Integer because the guard computes `BigInt(factor)`, which throws on a fraction.
+- **Dangerous, `failMode: Refuse`, `appliesAt: NextRun`.** `RouterSyncManager.syncAll` reads it ONCE per sync run (not per model) and passes
+  the number down to `ModelCostService.applyPublishedPrices(prices, maxChangeFactor)` and `buildSyncedPriceInput(prices, active, maxChangeFactor, billedFrom)`,
+  so the pure utility stays pure. If the registry cannot be read (before its first load) the run applies no listing price at all, logs one
+  warning and still upserts the registry rows; the next run retries. It never falls back to a looser number.
+- **Not touched:** a first price (no previous rate, or a previous rate of 0) is never checked against the factor, and
+  `SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK` (an absurd price, $1000 per million tokens) stays a constant.
+- **Tests:** `model-cost-provider-sync.spec.ts` (default 20 equals the old behaviour at the exact bound, a lower factor changes the verdict, a first
+  price is never checked), `router-sync.manager.spec.ts` (read once per run, unreadable registry writes no price), `routing.settings.spec.ts` (bounds 2..20, default 20).
+
+**Why every other key fails to its default.** A router that refused to plan or to trip a breaker because the settings table was unreadable would
 stop routing, which is worse than the old numbers. The reader serves the last good value, and the default before the first load or when a
 stored value is invalid (the value is refused and counted, never clamped).
 

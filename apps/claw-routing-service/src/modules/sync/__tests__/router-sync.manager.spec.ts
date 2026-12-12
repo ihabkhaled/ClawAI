@@ -1,6 +1,13 @@
 import { type Mock, type Mocked, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../tunable-settings/__tests__/support/settings-reader.helper';
 import { EventPattern } from '@claw/shared-types';
 import { RouterModelRegistryManager } from '../../router-models/managers/router-model-registry.manager';
 import { RouterModelRegistryRepository } from '../../router-models/repositories/router-model-registry.repository';
@@ -36,6 +43,21 @@ describe('RouterSyncManager', () => {
   let costs: { applyPublishedPrices: Mock };
   let costCatalog: { auditCoverage: Mock };
 
+  async function buildManager(settings: CachedSettingsReader): Promise<RouterSyncManager> {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        RouterSyncManager,
+        { provide: RouterModelRegistryRepository, useValue: registryRepo },
+        { provide: RouterModelRegistryManager, useValue: registryManager },
+        { provide: ModelCostService, useValue: costs },
+        { provide: ModelCostCatalogService, useValue: costCatalog },
+        { provide: CachedSettingsReader, useValue: settings },
+        { provide: RabbitMQService, useValue: rabbitMQ },
+      ],
+    }).compile();
+    return module.get<RouterSyncManager>(RouterSyncManager);
+  }
+
   beforeEach(async () => {
     registryRepo = {
       findByProviderAndModelKey: vi.fn().mockResolvedValue(null),
@@ -50,17 +72,7 @@ describe('RouterSyncManager', () => {
       publish: vi.fn(() => Promise.resolve()),
     } as unknown as Mocked<RabbitMQService>;
 
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        RouterSyncManager,
-        { provide: RouterModelRegistryRepository, useValue: registryRepo },
-        { provide: RouterModelRegistryManager, useValue: registryManager },
-        { provide: ModelCostService, useValue: costs },
-        { provide: ModelCostCatalogService, useValue: costCatalog },
-        { provide: RabbitMQService, useValue: rabbitMQ },
-      ],
-    }).compile();
-    manager = module.get<RouterSyncManager>(RouterSyncManager);
+    manager = await buildManager(await createLoadedSettingsReader());
   });
 
   afterEach(() => {
@@ -158,13 +170,50 @@ describe('RouterSyncManager', () => {
 
       await manager.syncAll();
 
-      expect(costs.applyPublishedPrices).toHaveBeenCalledWith({
-        provider: 'OPENAI',
-        modelKey: 'gpt-4o',
-        inputPerMillionMicroUsd: 2_500_000,
-        outputPerMillionMicroUsd: 10_000_000,
-        cachedInputPerMillionMicroUsd: 1_250_000,
-      });
+      // 20 is the registry default of routing.syncedPriceMaxChangeFactor: the old constant's value.
+      expect(costs.applyPublishedPrices).toHaveBeenCalledWith(
+        {
+          provider: 'OPENAI',
+          modelKey: 'gpt-4o',
+          inputPerMillionMicroUsd: 2_500_000,
+          outputPerMillionMicroUsd: 10_000_000,
+          cachedInputPerMillionMicroUsd: 1_250_000,
+        },
+        20,
+      );
+    });
+
+    it('passes the stored price guard to every model, read once for the whole run', async () => {
+      const reader = createSettingsReader(async () => [
+        storedRow(routingSettingsRegistry.settings.syncedPriceMaxChangeFactor.key, '5'),
+      ]);
+      await reader.refresh();
+      const getSpy = vi.spyOn(reader, 'get');
+      manager = await buildManager(reader);
+      globalThis.fetch = mock200([
+        priced,
+        { ...priced, modelKey: 'gpt-4o-mini' },
+      ]) as unknown as typeof fetch;
+
+      await manager.syncAll();
+
+      expect(costs.applyPublishedPrices).toHaveBeenCalledTimes(6);
+      for (const call of costs.applyPublishedPrices.mock.calls) {
+        expect(call[1]).toBe(5);
+      }
+      expect(getSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes no price when the price guard cannot be read, but still upserts the registry', async () => {
+      // A reader that never loaded refuses (failMode Refuse): the guard must not fall back to a looser number.
+      manager = await buildManager(createSettingsReader());
+      globalThis.fetch = mock200([priced]) as unknown as typeof fetch;
+
+      const result = await manager.syncAll();
+
+      expect(costs.applyPublishedPrices).not.toHaveBeenCalled();
+      expect(registryRepo.upsert).toHaveBeenCalled();
+      expect(result.totals.upsertedCount).toBe(3);
     });
 
     it('does not price an entry that published no prices, or a local model', async () => {

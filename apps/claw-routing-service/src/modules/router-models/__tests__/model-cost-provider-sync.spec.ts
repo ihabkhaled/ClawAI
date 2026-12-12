@@ -14,6 +14,7 @@ import { type ModelCostSnapshot } from '../types/model-cost.types';
 import { resolvePriceBasis } from '../utilities/model-cost-catalog.utility';
 import { buildSyncedPriceInput, isRejection } from '../utilities/synced-model-price.utility';
 import { paginateUnpriced } from '../utilities/unpriced-model-page.utility';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 
 vi.mock('../utilities/connector-exposed-models.utility', () => ({
   fetchExposedConnectorModels: vi.fn().mockResolvedValue([]),
@@ -68,9 +69,12 @@ const prices = (overrides: Record<string, number | undefined> = {}) => ({
   ...overrides,
 });
 
+// The registry default of routing.syncedPriceMaxChangeFactor: what the old constant was.
+const MAX_CHANGE_FACTOR = routingSettingsRegistry.settings.syncedPriceMaxChangeFactor.default;
+
 describe('buildSyncedPriceInput', () => {
   it('supersedes a SEED row and carries unpublished columns over', () => {
-    const built = buildSyncedPriceInput(prices(), record());
+    const built = buildSyncedPriceInput(prices(), record(), MAX_CHANGE_FACTOR);
 
     expect(isRejection(built)).toBe(false);
     expect(built).toMatchObject({
@@ -87,25 +91,31 @@ describe('buildSyncedPriceInput', () => {
   });
 
   it('creates a priced row when none exists', () => {
-    const built = buildSyncedPriceInput(prices(), null);
+    const built = buildSyncedPriceInput(prices(), null, MAX_CHANGE_FACTOR);
 
     // $10.40 per million output is PREMIUM by the seed's own bands ($6 to under $40).
     expect(built).toMatchObject({ costClass: 'PREMIUM', inputPerMillionMicroUsd: 2_600_000n });
   });
 
   it('never replaces an administrator override', () => {
-    expect(buildSyncedPriceInput(prices(), record({ isAdminOverride: true }))).toEqual({
+    expect(
+      buildSyncedPriceInput(prices(), record({ isAdminOverride: true }), MAX_CHANGE_FACTOR),
+    ).toEqual({
       applied: false,
       reason: 'ADMIN_OVERRIDE_ACTIVE',
     });
-    expect(buildSyncedPriceInput(prices(), record({ source: 'ADMIN_OVERRIDE' }))).toEqual({
+    expect(
+      buildSyncedPriceInput(prices(), record({ source: 'ADMIN_OVERRIDE' }), MAX_CHANGE_FACTOR),
+    ).toEqual({
       applied: false,
       reason: 'ADMIN_OVERRIDE_ACTIVE',
     });
   });
 
   it('never replaces a provider-reported cost', () => {
-    expect(buildSyncedPriceInput(prices(), record({ source: 'PROVIDER_REPORTED' }))).toEqual({
+    expect(
+      buildSyncedPriceInput(prices(), record({ source: 'PROVIDER_REPORTED' }), MAX_CHANGE_FACTOR),
+    ).toEqual({
       applied: false,
       reason: 'PROVIDER_REPORTED_ACTIVE',
     });
@@ -120,14 +130,16 @@ describe('buildSyncedPriceInput', () => {
     ['over $1000 per Mtok', { inputPerMillionMicroUsd: 2_000_000_000 }],
     ['zero cached', { cachedInputPerMillionMicroUsd: 0 }],
   ])('refuses %s', (_label, override) => {
-    expect(buildSyncedPriceInput(prices(override), record())).toEqual({
+    expect(buildSyncedPriceInput(prices(override), record(), MAX_CHANGE_FACTOR)).toEqual({
       applied: false,
       reason: 'INVALID_PRICE',
     });
   });
 
   it('refuses to describe a per-unit (image) row with a token price', () => {
-    expect(buildSyncedPriceInput(prices(), record({ imagePerUnitMicroUsd: 40_000n }))).toEqual({
+    expect(
+      buildSyncedPriceInput(prices(), record({ imagePerUnitMicroUsd: 40_000n }), MAX_CHANGE_FACTOR),
+    ).toEqual({
       applied: false,
       reason: 'NOT_A_TOKEN_MODEL',
     });
@@ -135,12 +147,74 @@ describe('buildSyncedPriceInput', () => {
 
   it('holds back a 20x+ move as a likely unit error', () => {
     expect(
-      buildSyncedPriceInput(prices({ inputPerMillionMicroUsd: 90_000_000 }), record()),
+      buildSyncedPriceInput(
+        prices({ inputPerMillionMicroUsd: 90_000_000 }),
+        record(),
+        MAX_CHANGE_FACTOR,
+      ),
     ).toEqual({ applied: false, reason: 'IMPLAUSIBLE_CHANGE' });
-    expect(buildSyncedPriceInput(prices({ outputPerMillionMicroUsd: 100_000 }), record())).toEqual({
+    expect(
+      buildSyncedPriceInput(
+        prices({ outputPerMillionMicroUsd: 100_000 }),
+        record(),
+        MAX_CHANGE_FACTOR,
+      ),
+    ).toEqual({
       applied: false,
       reason: 'IMPLAUSIBLE_CHANGE',
     });
+  });
+});
+
+describe('buildSyncedPriceInput price-move guard (routing.syncedPriceMaxChangeFactor, ADR-299)', () => {
+  // The stored input rate is 2_500_000.
+  const implausible = { applied: false, reason: 'IMPLAUSIBLE_CHANGE' };
+
+  it('keeps the old behaviour at the default of 20: exactly 20x either way passes, one micro-USD past it is held', () => {
+    expect(MAX_CHANGE_FACTOR).toBe(20);
+    const at = (input: number) =>
+      buildSyncedPriceInput(prices({ inputPerMillionMicroUsd: input }), record(), 20);
+    expect(isRejection(at(50_000_000))).toBe(false);
+    expect(at(50_000_001)).toEqual(implausible);
+    expect(isRejection(at(125_000))).toBe(false);
+    expect(at(124_999)).toEqual(implausible);
+  });
+
+  it('a lower setting changes the verdict for the same listing, in both directions', () => {
+    const rise = prices({ inputPerMillionMicroUsd: 25_000_000 });
+    const fall = prices({ inputPerMillionMicroUsd: 250_000 });
+    expect(isRejection(buildSyncedPriceInput(rise, record(), 20))).toBe(false);
+    expect(buildSyncedPriceInput(rise, record(), 5)).toEqual(implausible);
+    expect(isRejection(buildSyncedPriceInput(fall, record(), 20))).toBe(false);
+    expect(buildSyncedPriceInput(fall, record(), 5)).toEqual(implausible);
+  });
+
+  it('applies the same limit to the output rate and holds at the exact bound of a lower factor', () => {
+    const output = (value: number) =>
+      buildSyncedPriceInput(prices({ outputPerMillionMicroUsd: value }), record(), 4);
+    expect(isRejection(output(40_000_000))).toBe(false);
+    expect(output(40_000_001)).toEqual(implausible);
+    expect(isRejection(output(2_500_000))).toBe(false);
+    expect(output(2_499_999)).toEqual(implausible);
+  });
+
+  it('never checks a first price, whatever the setting', () => {
+    expect(isRejection(buildSyncedPriceInput(prices(), null, 2))).toBe(false);
+    expect(
+      isRejection(
+        buildSyncedPriceInput(
+          prices({ inputPerMillionMicroUsd: 900_000_000 }),
+          record({ inputPerMillionMicroUsd: 0n, outputPerMillionMicroUsd: 0n }),
+          2,
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it('still refuses an absurd price at the factor ceiling (the $1000 per Mtok constant is untouched)', () => {
+    expect(
+      buildSyncedPriceInput(prices({ inputPerMillionMicroUsd: 2_000_000_000 }), null, 20),
+    ).toEqual({ applied: false, reason: 'INVALID_PRICE' });
   });
 });
 
@@ -168,7 +242,7 @@ describe('ModelCostService.applyPublishedPrices', () => {
       modelKey === 'gpt-4o' ? record() : null,
     );
 
-    const outcome = await service.applyPublishedPrices(prices());
+    const outcome = await service.applyPublishedPrices(prices(), MAX_CHANGE_FACTOR);
 
     expect(outcome).toEqual({ applied: true, version: 4 });
     expect(repository.publish).toHaveBeenCalledWith(
@@ -187,7 +261,7 @@ describe('ModelCostService.applyPublishedPrices', () => {
       }),
     );
 
-    const outcome = await service.applyPublishedPrices(prices());
+    const outcome = await service.applyPublishedPrices(prices(), MAX_CHANGE_FACTOR);
 
     expect(outcome).toEqual({ applied: false, reason: 'RATES_UNCHANGED' });
     expect(repository.publish).not.toHaveBeenCalled();
@@ -197,11 +271,31 @@ describe('ModelCostService.applyPublishedPrices', () => {
 
   it('writes nothing for an admin-pinned model or an invalid price', async () => {
     repository.findActive.mockResolvedValue(record({ isAdminOverride: true }));
-    await service.applyPublishedPrices(prices());
+    await service.applyPublishedPrices(prices(), MAX_CHANGE_FACTOR);
     repository.findActive.mockResolvedValue(null);
-    await service.applyPublishedPrices(prices({ inputPerMillionMicroUsd: 0 }));
+    await service.applyPublishedPrices(prices({ inputPerMillionMicroUsd: 0 }), MAX_CHANGE_FACTOR);
 
     expect(repository.publish).not.toHaveBeenCalled();
+  });
+
+  it('uses the factor it is given: a 10x move is applied at 20 and held back, unpublished, at 5', async () => {
+    repository.findActive.mockImplementation(async (_provider: string, modelKey: string) =>
+      modelKey === 'gpt-4o' ? record() : null,
+    );
+    const tenfold = prices({ inputPerMillionMicroUsd: 25_000_000 });
+
+    await expect(service.applyPublishedPrices(tenfold, 5)).resolves.toEqual({
+      applied: false,
+      reason: 'IMPLAUSIBLE_CHANGE',
+    });
+    expect(repository.publish).not.toHaveBeenCalled();
+    expect(rabbit.publish).not.toHaveBeenCalled();
+
+    await expect(service.applyPublishedPrices(tenfold, 20)).resolves.toEqual({
+      applied: true,
+      version: 4,
+    });
+    expect(repository.publish).toHaveBeenCalledTimes(1);
   });
 });
 

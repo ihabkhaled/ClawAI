@@ -400,10 +400,15 @@ export class ModelCostService {
   // Precedence ADMIN_OVERRIDE > PROVIDER_SYNC > SEED; see buildSyncedPriceInput
   // for what is refused. Idempotent, and the cost-published event fires only
   // when a rate actually changed (applySyncedRates owns that).
-  async applyPublishedPrices(prices: PublishedModelPrices): Promise<ApplySyncedCostResult> {
+  // `maxChangeFactor` is the routing.syncedPriceMaxChangeFactor setting, read once
+  // per sync run by the caller (ADR-299); a first price is never checked against it.
+  async applyPublishedPrices(
+    prices: PublishedModelPrices,
+    maxChangeFactor: number,
+  ): Promise<ApplySyncedCostResult> {
     const active = await this.repository.findActive(prices.provider, prices.modelKey);
     const billedFrom = active ?? (await this.findAliasRecord(prices.provider, prices.modelKey));
-    const built = buildSyncedPriceInput(prices, active, billedFrom);
+    const built = buildSyncedPriceInput(prices, active, maxChangeFactor, billedFrom);
     return isRejection(built) ? built : this.applySyncedRates(built);
   }
 

@@ -7,11 +7,15 @@ import { publishModelCostSchema } from '../dto/publish-model-cost.dto';
 import { ModelCostRepository } from '../repositories/model-cost.repository';
 import { type ModelCostCatalogService } from '../services/model-cost-catalog.service';
 import { ModelCostService } from '../services/model-cost.service';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 
 // A publish mints a whole new version. The admin Model Prices form sends only
 // four rates, so every rate it does not send has to be carried over from the
 // version being replaced, or usage is billed at the wrong price. Real pipe,
 // controller, service and repository; only Prisma is faked.
+
+// The registry default of routing.syncedPriceMaxChangeFactor: what the old constant was.
+const MAX_CHANGE_FACTOR = routingSettingsRegistry.settings.syncedPriceMaxChangeFactor.default;
 
 const row = (overrides: Partial<ModelCostVersion> = {}): ModelCostVersion =>
   ({
@@ -238,13 +242,16 @@ describe('publishing a model price keeps the rates the request does not mention'
     });
     const { service, createdData } = buildStack([tokenOnly]);
 
-    await service.applyPublishedPrices({
-      provider: 'ANTHROPIC',
-      modelKey: 'claude-haiku-4-5-20251001',
-      inputPerMillionMicroUsd: 1_100_000,
-      outputPerMillionMicroUsd: 5_500_000,
-      cachedInputPerMillionMicroUsd: undefined,
-    });
+    await service.applyPublishedPrices(
+      {
+        provider: 'ANTHROPIC',
+        modelKey: 'claude-haiku-4-5-20251001',
+        inputPerMillionMicroUsd: 1_100_000,
+        outputPerMillionMicroUsd: 5_500_000,
+        cachedInputPerMillionMicroUsd: undefined,
+      },
+      MAX_CHANGE_FACTOR,
+    );
 
     expect(createdData()).toMatchObject({
       cacheWritePerMillionMicroUsd: 1_250_000n,
@@ -265,13 +272,16 @@ describe('publishing a model price keeps the rates the request does not mention'
     const { service, rows } = buildStack([row()]);
 
     await expect(
-      service.applyPublishedPrices({
-        provider: 'ANTHROPIC',
-        modelKey: 'claude-haiku-4-5-20251001',
-        inputPerMillionMicroUsd: 1_100_000,
-        outputPerMillionMicroUsd: 5_500_000,
-        cachedInputPerMillionMicroUsd: undefined,
-      }),
+      service.applyPublishedPrices(
+        {
+          provider: 'ANTHROPIC',
+          modelKey: 'claude-haiku-4-5-20251001',
+          inputPerMillionMicroUsd: 1_100_000,
+          outputPerMillionMicroUsd: 5_500_000,
+          cachedInputPerMillionMicroUsd: undefined,
+        },
+        MAX_CHANGE_FACTOR,
+      ),
     ).resolves.toEqual({ applied: false, reason: 'NOT_A_TOKEN_MODEL' });
 
     expect(rows).toHaveLength(1);

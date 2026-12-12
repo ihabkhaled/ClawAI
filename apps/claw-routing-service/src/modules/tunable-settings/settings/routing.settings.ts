@@ -140,4 +140,21 @@ export const routingSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  // ADR-299 (money panel): the default IS the maximum, so this number can only make the guard stricter. Raising it
+  // would let a settings administrator move charged rates without ADMIN_MODELS_MANAGE and its audit trail.
+  syncedPriceMaxChangeFactor: defineSetting({
+    key: 'routing.syncedPriceMaxChangeFactor',
+    type: SettingType.Int,
+    default: 20,
+    min: 2,
+    max: 20,
+    step: 1,
+    unit: 'count',
+    description:
+      'The largest factor, up or down, by which the provider price sync may move the stored rate of a model in one run. A listing that moves a rate further is held back as a likely unit error and the model keeps its price. 20 is the value routing ran with and the highest allowed: this number can only be lowered, to make the guard stricter. A real repricing beyond it goes through the audited admin price publish. If the setting cannot be read, the sync writes no price.',
+    group: 'Providers',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Refuse,
+  }),
 });

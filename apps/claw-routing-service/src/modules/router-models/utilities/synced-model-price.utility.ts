@@ -6,10 +6,7 @@ import {
   type ModelCostVersion,
 } from '../../../generated/prisma';
 import { costClassForRates } from './aggregator-cost-seed.utility';
-import {
-  SYNCED_PRICE_MAX_CHANGE_FACTOR,
-  SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK,
-} from '../constants/model-cost.constants';
+import { SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK } from '../constants/model-cost.constants';
 import {
   type ModelCostLongContextInput,
   type PublishedModelPrices,
@@ -95,12 +92,21 @@ function hasUnitPrice(active: ModelCostVersion): boolean {
   );
 }
 
-function isImplausibleMove(previous: bigint | null, next: number): boolean {
+/**
+ * A first price (no previous rate) is never checked. `maxChangeFactor` is the registry setting
+ * `routing.syncedPriceMaxChangeFactor` (an integer from 2 to 20, read once per sync run): BigInt(factor)
+ * throws on a fraction, and the setting can only be lowered from 20, so the guard only gets stricter (ADR-299).
+ */
+function isImplausibleMove(
+  previous: bigint | null,
+  next: number,
+  maxChangeFactor: number,
+): boolean {
   if (previous === null || previous <= 0n) {
     return false;
   }
   const incoming = BigInt(next);
-  const factor = BigInt(SYNCED_PRICE_MAX_CHANGE_FACTOR);
+  const factor = BigInt(maxChangeFactor);
   return incoming > previous * factor || incoming * factor < previous;
 }
 
@@ -142,11 +148,13 @@ function firstSyncedCostClass(input: number, output: number): CostClass {
  * from the row being replaced so a sync never erases a cache-write or reasoning
  * rate. `billedFrom` is that row: the active one, or the alias or dated-family
  * row a model with no row of its own is priced from. Only `active` decides who
- * may be replaced.
+ * may be replaced. `maxChangeFactor` is how far an existing rate may move (the
+ * `routing.syncedPriceMaxChangeFactor` setting, passed in so this stays pure).
  */
 export function buildSyncedPriceInput(
   prices: PublishedModelPrices,
   active: ModelCostVersion | null,
+  maxChangeFactor: number,
   billedFrom: ModelCostVersion | null = active,
 ): PublishModelCostInput | SyncedPriceRejection {
   const { inputPerMillionMicroUsd: input, outputPerMillionMicroUsd: textOutput } = prices;
@@ -169,8 +177,8 @@ export function buildSyncedPriceInput(
   }
   if (
     active !== null &&
-    (isImplausibleMove(active.inputPerMillionMicroUsd, input) ||
-      isImplausibleMove(active.outputPerMillionMicroUsd, output))
+    (isImplausibleMove(active.inputPerMillionMicroUsd, input, maxChangeFactor) ||
+      isImplausibleMove(active.outputPerMillionMicroUsd, output, maxChangeFactor))
   ) {
     return { applied: false, reason: 'IMPLAUSIBLE_CHANGE' };
   }

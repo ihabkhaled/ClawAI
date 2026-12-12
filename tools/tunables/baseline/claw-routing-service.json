@@ -19,7 +19,6 @@
     "apps/claw-routing-service/src/modules/router-models/constants/model-cost-seed-aggregators.constants.ts::AGGREGATOR_CHEAP_BELOW_RATE_MICRO_USD": "1000000",
     "apps/claw-routing-service/src/modules/router-models/constants/model-cost-seed-aggregators.constants.ts::AGGREGATOR_PREMIUM_BELOW_RATE_MICRO_USD": "40000000",
     "apps/claw-routing-service/src/modules/router-models/constants/model-cost-seed-aggregators.constants.ts::AGGREGATOR_STANDARD_BELOW_RATE_MICRO_USD": "6000000",
-    "apps/claw-routing-service/src/modules/router-models/constants/model-cost.constants.ts::SYNCED_PRICE_MAX_CHANGE_FACTOR": "20",
     "apps/claw-routing-service/src/modules/router-models/constants/model-cost.constants.ts::SYNCED_PRICE_MAX_MICRO_USD_PER_MTOK": "1000000000",
     "apps/claw-routing-service/src/modules/router-models/constants/model-discovery.constants.ts::DISCOVERY_TIMEOUT_MS": "15000",
     "apps/claw-routing-service/src/modules/router-models/constants/model-parameter-count.constants.ts::MAX_PARAMETER_COUNT_BILLIONS": "100000",

@@ -10,11 +10,15 @@ import { ModelCostService } from '../services/model-cost.service';
 import { toModelCostCatalogRow } from '../utilities/model-cost-catalog.utility';
 import { ratesAreUnchanged, toModelCostSnapshot } from '../utilities/model-cost-record.utility';
 import { buildSyncedPriceInput } from '../utilities/synced-model-price.utility';
+import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
 
 // Google lists cached AUDIO apart from other cached input (2.5 Flash-Lite $0.03
 // against $0.01 per million), so the price book carries a rate for it. It follows
 // the same rules as every other rate. Real pipe, controller, service and
 // repository; only Prisma is faked.
+
+// The registry default of routing.syncedPriceMaxChangeFactor: what the old constant was.
+const MAX_CHANGE_FACTOR = routingSettingsRegistry.settings.syncedPriceMaxChangeFactor.default;
 
 const row = (overrides: Partial<ModelCostVersion> = {}): ModelCostVersion =>
   ({
@@ -152,6 +156,7 @@ describe('the cached audio rate in the price book', () => {
         videoPerUnitMicroUsd: null,
         ttsPerCharacterMicroUsd: null,
       }),
+      MAX_CHANGE_FACTOR,
     );
 
     expect(built).toMatchObject({ cachedAudioInputPerMillionMicroUsd: 150_000n });
