@@ -9,6 +9,8 @@ import { AuthModule } from '../auth/auth.module';
 import { RolesModule } from '../roles/roles.module';
 import { PlansModule } from '../plans/plans.module';
 import { UserDeletionOutboxRepository } from './repositories/user-deletion-outbox.repository';
+import { UserErasureRepository } from './repositories/user-erasure.repository';
+import { UserRedisPurgeService } from './services/user-redis-purge.service';
 import { UserDeletionOutboxPublisher } from './services/user-deletion-outbox.publisher';
 import { UserAdminActionsService } from './services/user-admin-actions.service';
 import { PasswordChangeMarkerService } from './services/password-change-marker.service';
@@ -29,6 +31,8 @@ import { AccountStandingService } from './services/account-standing.service';
     UsersRepository,
     UserRoleRepository,
     UserDeletionOutboxRepository,
+    UserErasureRepository,
+    UserRedisPurgeService,
     UserDeletionOutboxPublisher,
   ],
   exports: [UsersService],

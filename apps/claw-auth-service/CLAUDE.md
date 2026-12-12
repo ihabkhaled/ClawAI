@@ -856,10 +856,10 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
 
 ## Credit fallback mode is a PREFERENCE (ADR-161 amendment, 2026-11-02)
 
-- `User.creditFallbackMode` (enum `CreditFallbackMode`, `@claw/shared-types`): `FALLBACK` (default) or `STOP`. Column added by the idempotent migration `20261102100000_add_user_credit_fallback_mode`.
+- `User.creditFallbackMode` (enum `CreditFallbackMode`, `@claw/shared-types`): `ASK` (default for new accounts since 2026-12-12), `FALLBACK` (shown as Auto-free; every account that existed before keeps it) or `STOP`. Column added by `20261102100000_add_user_credit_fallback_mode`; `ASK` by `20261212100000_credit_fallback_mode_add_ask` and the new default by `20261212100100_credit_fallback_mode_new_accounts_ask` (two files on purpose: a value added in a transaction cannot be used in it). A dev database whose types are owned by the old superuser needs the `ALTER TYPE` run as the owner, then `prisma migrate resolve --applied`.
 - Written through `PATCH /users/me/preferences` (`creditFallbackMode`, validated in `update-preferences.dto.ts`), returned on `/auth/me` and in `GET /internal/users/:id/entitlements` as the optional `UserEntitlements.creditFallbackMode`. Absent means `FALLBACK`, so an old caller keeps today's behaviour.
 - Entitlements are read fresh per call; nothing caches the mode. chat-service reads it only after the first 402 of a turn.
-- `STOP` ends the turn with the original credit refusal; `FALLBACK` answers from an included model with a notice. See [ADR-161](../../docs/13-adr/adr-161-used-up-credit-falls-back-to-an-included-model.md).
+- `STOP` ends the turn with the original credit refusal; `FALLBACK` answers from an included model with a notice; `ASK` does the same swap and tells the user. The payload also carries `paygWallet` (`grantAvailableMicroUsd` = grant bucket net of holds, `purchasedMicroUsd`; null for an admin, with metering off or unreadable) for chat-service's AUTO credit guard (`utilities/payg-wallet-figures.utility.ts`). See [ADR-161](../../docs/13-adr/adr-161-used-up-credit-falls-back-to-an-included-model.md).
 - Honest gap: not run against a live database or API yet (QA record `2026-11-02-credit-fallback-user-setting`).
 
 ## Anti-abuse screening (incident 2026-11-27, ADR-222)
@@ -1006,6 +1006,27 @@ for forced and ordinary changes alike: a forced change must not "rotate" to the 
 `POST internal/quota/unbilled-thinking` writes `unbilled_thinking_records`: provider cost nobody is billed for. Never
 read that table from quota, credit, billing or statistics code; `unbilled-thinking.endpoint.spec.ts` fails if a second
 file touches it.
+
+## Account deletion (ADR-293, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-auth.md#account-deletion-adr-293). `DELETE /users/me` is one transaction:
+close the sessions, delete the user (the database cascades the rest), **erase what no foreign key reaches**
+(`UserErasureRepository`), write the outbox event.
+
+- **Wiped:** token ledger, feature usage, entitlement inbox, free-allowance counters, plan-retirement rows.
+- **Kept without the person** (id -> one random `deleted:<uuid>` per account): credit wallet and the append-only credit
+  ledger (both user and actor id), `weighted_usage_records`, `unbilled_thinking_records`, `session_admin_audit` (actor and
+  target), `banned_device_marks` (a ban must survive deleting the account). Administrator-authorship columns on other
+  people's rows (`banned_by_user_id`, `terminated_by_user_id`, `assigned_by_user_id`, `approved_by_user_id` and the
+  like) are nulled; the ops access tokens the account minted are revoked.
+- **A new table with a user id and no foreign key goes in `UserErasureRepository`** in the same change (wipe it, or keep
+  it with the placeholder and say why in ADR-293). A new Redis key for a user goes in `user-redis-keys.utility.ts`.
+- **The event goes out three times** (`USER_DELETION_DELIVERY_DELAYS_MS`: now, +1 h, +24 h, same `eventId`, `round` 0/1/2)
+  from the outbox row (`round` column). The row keeps the user id until the last delivery. Never publish it unconfirmed,
+  never skip a round, never make a consumer skip a repeated `eventId`. Before each delivery the publisher clears the
+  user's quota keys in Redis, best effort (3 s bound, never blocks).
+- Tests: `user-erasure.repository.spec.ts`, `user-deletion-outbox.{repository,publisher}.spec.ts`,
+  `user-redis-purge.service.spec.ts`, `user-redis-keys.utility.spec.ts`.
 
 ## A model is picked from the chat dropdown, never typed (rules/71)
 

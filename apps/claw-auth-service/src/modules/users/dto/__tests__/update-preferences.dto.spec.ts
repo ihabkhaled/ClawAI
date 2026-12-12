@@ -132,11 +132,14 @@ describe('updatePreferencesSchema', () => {
   });
 
   describe('creditFallbackMode (ADR-161)', () => {
-    it.each([CreditFallbackMode.FALLBACK, CreditFallbackMode.STOP])('accepts %s alone', (mode) => {
-      const result = updatePreferencesSchema.safeParse({ creditFallbackMode: mode });
-      expect(result.success).toBe(true);
-      expect(result.data?.creditFallbackMode).toBe(mode);
-    });
+    it.each([CreditFallbackMode.ASK, CreditFallbackMode.FALLBACK, CreditFallbackMode.STOP])(
+      'accepts %s alone',
+      (mode) => {
+        const result = updatePreferencesSchema.safeParse({ creditFallbackMode: mode });
+        expect(result.success).toBe(true);
+        expect(result.data?.creditFallbackMode).toBe(mode);
+      },
+    );
 
     it.each(['stop', 'NONE', '', null, 1])('refuses %s', (mode) => {
       expect(updatePreferencesSchema.safeParse({ creditFallbackMode: mode }).success).toBe(false);

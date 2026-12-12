@@ -315,6 +315,11 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       expect((await service.getForUser('u1')).creditFallbackMode).toBe(CreditFallbackMode.STOP);
     });
 
+    it('projects ASK when the user chose it (2026-12-12)', async () => {
+      withMode(CreditFallbackMode.ASK);
+      expect((await service.getForUser('u1')).creditFallbackMode).toBe(CreditFallbackMode.ASK);
+    });
+
     it('projects FALLBACK when the user chose it', async () => {
       withMode(CreditFallbackMode.FALLBACK);
       expect((await service.getForUser('u1')).creditFallbackMode).toBe(CreditFallbackMode.FALLBACK);
@@ -360,6 +365,47 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
     it('fails closed when the wallet read throws', async () => {
       walletMock.getBalances.mockRejectedValue(new Error('db down'));
       expect((await service.getForUser('u1')).hasPaygCredit).toBe(false);
+    });
+
+    describe('paygWallet figures for the AUTO credit guard (ADR-161 amendment)', () => {
+      const wallet = (grant: bigint, purchased: bigint, reserved: bigint) =>
+        ({
+          availableMicroUsd: grant + purchased - reserved,
+          wallet: {
+            grantMicroUsd: grant,
+            purchasedMicroUsd: purchased,
+            reservedMicroUsd: reserved,
+          },
+        }) as unknown as Awaited<ReturnType<CreditWalletService['getBalances']>>;
+
+      it('carries the allowance still free and the purchased credit', async () => {
+        walletMock.getBalances.mockResolvedValue(wallet(400_000n, 1_000_000n, 100_000n));
+        expect((await service.getForUser('u1')).paygWallet).toEqual({
+          grantAvailableMicroUsd: 300_000,
+          purchasedMicroUsd: 1_000_000,
+        });
+      });
+
+      it('never reports a negative allowance when holds exceed it', async () => {
+        walletMock.getBalances.mockResolvedValue(wallet(50_000n, 1_000_000n, 200_000n));
+        expect((await service.getForUser('u1')).paygWallet).toEqual({
+          grantAvailableMicroUsd: 0,
+          purchasedMicroUsd: 1_000_000,
+        });
+      });
+
+      it('is null when metering is off, when the wallet cannot be read and for an admin', async () => {
+        settingsMock.isEnabled.mockResolvedValue(false);
+        expect((await service.getForUser('u1')).paygWallet).toBeNull();
+        settingsMock.isEnabled.mockResolvedValue(true);
+        walletMock.getBalances.mockRejectedValue(new Error('db down'));
+        expect((await service.getForUser('u1')).paygWallet).toBeNull();
+        authRepoMock.findUserById.mockResolvedValue({
+          ...baseUser,
+          role: UserRole.ADMIN,
+        } as unknown as Awaited<ReturnType<AuthRepository['findUserById']>>);
+        expect((await service.getForUser('u1')).paygWallet).toBeNull();
+      });
     });
 
     it('is false for an admin without touching the wallet', async () => {

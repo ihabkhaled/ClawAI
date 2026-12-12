@@ -2,13 +2,24 @@ import { Injectable } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { type UserDeletionOutboxEvent } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { USER_DELETION_OUTBOX_BATCH_SIZE } from '../constants/user-deletion-outbox.constants';
+import {
+  ERASED_USER_PLACEHOLDER_PREFIX,
+  USER_DELETION_DELIVERY_DELAYS_MS,
+  USER_DELETION_OUTBOX_BATCH_SIZE,
+} from '../constants/user-deletion-outbox.constants';
+import { UserErasureRepository } from './user-erasure.repository';
 
 @Injectable()
 export class UserDeletionOutboxRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly erasure: UserErasureRepository,
+  ) {}
 
-  /** Returns the ids of the sessions that were open, for the revocation cache. */
+  /**
+   * One transaction: close the sessions, delete the user, erase what no foreign key reaches, and
+   * write the outbox event. Returns the ids of the sessions that were open, for the revocation cache.
+   */
   async deleteAccount(userId: string, deletedAt = new Date()): Promise<string[]> {
     return this.prisma.$transaction(async (transaction) => {
       const open = await transaction.session.findMany({
@@ -20,6 +31,12 @@ export class UserDeletionOutboxRepository {
         data: { revokedAt: deletedAt },
       });
       await transaction.user.delete({ where: { id: userId } });
+      await this.erasure.erase(
+        transaction,
+        userId,
+        `${ERASED_USER_PLACEHOLDER_PREFIX}${randomUUID()}`,
+        deletedAt,
+      );
       await transaction.userDeletionOutboxEvent.create({
         data: {
           eventId: randomUUID(),
@@ -61,6 +78,26 @@ export class UserDeletionOutboxRepository {
     return claimed;
   }
 
+  /**
+   * The delivery of round `event.round` succeeded and another is due: keep the user id (the next
+   * delivery needs it) and wait for the next delay, counted from the deletion (ADR-293).
+   */
+  async scheduleNextRound(event: UserDeletionOutboxEvent): Promise<void> {
+    const next = event.round + 1;
+    const delay = USER_DELETION_DELIVERY_DELAYS_MS.at(next) ?? 0;
+    await this.prisma.userDeletionOutboxEvent.update({
+      where: { id: event.id },
+      data: {
+        status: 'PENDING',
+        round: next,
+        attempts: 0,
+        lastErrorCode: null,
+        availableAt: new Date(event.deletedAt.getTime() + delay),
+      },
+    });
+  }
+
+  /** The last delivery succeeded: forget the user id, keep only the fact that it was published. */
   async markPublished(id: string): Promise<void> {
     await this.prisma.userDeletionOutboxEvent.update({
       where: { id },

@@ -3,7 +3,9 @@ import { Interval } from '@nestjs/schedule';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 import { UserDeletionOutboxRepository } from '../repositories/user-deletion-outbox.repository';
+import { UserRedisPurgeService } from './user-redis-purge.service';
 import {
+  USER_DELETION_DELIVERY_DELAYS_MS,
   USER_DELETION_OUTBOX_POLL_INTERVAL_MS,
   USER_DELETION_OUTBOX_RETRY_BASE_DELAY_MS,
   USER_DELETION_OUTBOX_RETRY_MAX_DELAY_MS,
@@ -17,6 +19,7 @@ export class UserDeletionOutboxPublisher {
   constructor(
     private readonly repository: UserDeletionOutboxRepository,
     private readonly rabbit: RabbitMQService,
+    private readonly redisPurge: UserRedisPurgeService,
   ) {}
 
   @Interval(USER_DELETION_OUTBOX_POLL_INTERVAL_MS)
@@ -39,15 +42,23 @@ export class UserDeletionOutboxPublisher {
     let published = 0;
     for (const event of events) {
       if (!event.userId) continue;
+      await this.redisPurge.purge(event.userId);
       try {
-        // Confirmed: the row forgets the user id once marked, so a dropped publish is final.
+        // Confirmed: the row forgets the user id after the last delivery, so a dropped publish is final.
         await this.rabbit.publishConfirmed(EventPattern.USER_DELETED, {
           eventId: event.eventId,
           userId: event.userId,
           deletedAt: event.deletedAt.toISOString(),
           timestamp: event.deletedAt.toISOString(),
+          round: event.round,
         });
-        await this.repository.markPublished(event.id);
+        // The same event goes out again after an hour and after a day (ADR-293); only the last
+        // delivery lets the row forget the user id.
+        if (event.round + 1 < USER_DELETION_DELIVERY_DELAYS_MS.length) {
+          await this.repository.scheduleNextRound(event);
+        } else {
+          await this.repository.markPublished(event.id);
+        }
         published += 1;
       } catch {
         const attempts = event.attempts;

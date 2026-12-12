@@ -48,8 +48,12 @@ export type UserEntitlements = {
   // PAYG metering is on and the wallet has spendable credit (ADR-139). Lets a
   // plan-locked media feature through; the PAYG reservation still gates spend.
   hasPaygCredit: boolean;
-  // What a used-up credit model does (ADR-161). FALLBACK = answer from an included model.
+  // What a turn does when it would spend, or has used up, the credit (ADR-161): FALLBACK/ASK answer from an included model, STOP refuses.
   creditFallbackMode: CreditFallbackMode;
+  // The plan allowance bucket (net of open holds) and the purchased credit, for chat-service's
+  // AUTO credit guard (ADR-161 amendment 2026-12-12). null for an administrator, with metering
+  // off, or when the wallet cannot be read.
+  paygWallet: PaygWalletFigures | null;
   // The dearest model the plan's free credit-connector requests cover: its OUTPUT price in
   // micro-USD per million tokens. AUTO routing avoids anything dearer. null = no limit, and always
   // null for an administrator (ADR-162).
@@ -66,4 +70,23 @@ export type UserEntitlements = {
     unlimited: boolean;
     adminBypass: boolean;
   };
+};
+
+// The two wallet figures chat-service's AUTO credit guard reads, in integer micro-USD.
+export type PaygWalletFigures = {
+  grantAvailableMicroUsd: number;
+  purchasedMicroUsd: number;
+};
+
+// What one wallet read yields for the entitlements payload.
+export type PaygWalletFacts = {
+  hasPaygCredit: boolean;
+  paygWallet: PaygWalletFigures | null;
+};
+
+// The three wallet buckets (integer micro-USD) the entitlements payload is built from.
+export type WalletBuckets = {
+  grantMicroUsd: bigint;
+  purchasedMicroUsd: bigint;
+  reservedMicroUsd: bigint;
 };

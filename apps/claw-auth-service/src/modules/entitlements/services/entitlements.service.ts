@@ -10,7 +10,9 @@ import { type ActiveTrialState, type PlanWithAccess } from '../../plans/types/pl
 import { CreditWalletService } from '../../credit/services/credit-wallet.service';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 import { QuotaService } from '../../quota/services/quota.service';
-import { type UserEntitlements } from '../types/entitlements.types';
+import { type PaygWalletFacts, type UserEntitlements } from '../types/entitlements.types';
+import { NO_PAYG_WALLET } from '../constants/payg-wallet.constants';
+import { toPaygWalletFigures } from '../utilities/payg-wallet-figures.utility';
 import {
   ADMIN_ENTITLEMENT_PLAN,
   ADMIN_FEATURE_ACCESS,
@@ -52,6 +54,7 @@ export class EntitlementsService {
 
     const quota = await this.resolveQuota(userId, isAdmin, plan);
     const modelAccess = pickAllowedModelAccess(plan);
+    const wallet = isAdmin ? NO_PAYG_WALLET : await this.resolvePaygWallet(userId);
 
     return {
       userId,
@@ -64,7 +67,8 @@ export class EntitlementsService {
       allowedCostClasses: isAdmin
         ? []
         : ((plan?.allowedCostClasses ?? []) as UserEntitlements['allowedCostClasses']),
-      hasPaygCredit: isAdmin ? false : await this.resolveHasPaygCredit(userId),
+      hasPaygCredit: wallet.hasPaygCredit,
+      paygWallet: wallet.paygWallet,
       creditFallbackMode: user.creditFallbackMode ?? CreditFallbackMode.FALLBACK,
       freeCreditMaxModelOutputMicroUsd: resolveFreeCreditCeiling(isAdmin, plan),
       allowedModels: modelAccess.map((m) => ({
@@ -105,20 +109,24 @@ export class EntitlementsService {
     return { ...snapshot, unlimited: false, adminBypass: false };
   }
 
-  // Spendable PAYG credit with metering on. Fails closed: an unreadable wallet
-  // or setting means no unlock, never a guess (ADR-139).
-  private async resolveHasPaygCredit(userId: string): Promise<boolean> {
+  // Spendable PAYG credit with metering on, and the two wallet figures the AUTO credit guard reads
+  // (ADR-161 amendment 2026-12-12). Fails closed: an unreadable wallet or setting means no unlock
+  // and no figures, never a guess (ADR-139).
+  private async resolvePaygWallet(userId: string): Promise<PaygWalletFacts> {
     try {
       if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) {
-        return false;
+        return NO_PAYG_WALLET;
       }
       const balances = await this.creditWallets.getBalances(userId);
-      return balances.availableMicroUsd > 0n;
+      return {
+        hasPaygCredit: balances.availableMicroUsd > 0n,
+        paygWallet: toPaygWalletFigures(balances.wallet),
+      };
     } catch (error) {
       this.logger.warn(
-        `resolveHasPaygCredit: wallet unavailable for ${userId}: ${error instanceof Error ? error.message : 'unknown'}`,
+        `resolvePaygWallet: wallet unavailable for ${userId}: ${error instanceof Error ? error.message : 'unknown'}`,
       );
-      return false;
+      return NO_PAYG_WALLET;
     }
   }
 

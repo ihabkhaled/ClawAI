@@ -72,13 +72,15 @@ enum CurrencyPreferenceMode {
   MANUAL
 }
 
-// What happens when the user's picked credit model is used up (ADR-161).
-// FALLBACK answers from an included model with a notice (the behaviour every
-// account had before this setting existed); STOP ends the turn with the credit
-// refusal. Mirrors @claw/shared-types CreditFallbackMode.
+// What happens when a turn would spend, or has used up, the user's credit (ADR-161 and its
+// 2026-12-12 amendment). ASK: an included model answers and the bubble says the paid one was
+// skipped (new accounts). FALLBACK is shown as "Auto-free" and is what every account had before
+// ASK existed (the stored value is unchanged). STOP ends the turn with the credit refusal.
+// Mirrors @claw/shared-types CreditFallbackMode.
 enum CreditFallbackMode {
   FALLBACK
   STOP
+  ASK
 }
 
 model User {
@@ -115,8 +117,9 @@ model User {
   // @claw/shared-constants TTS_VOICES_BY_PROVIDER; null = each provider's
   // default voice. Presentation state, like the display currency.
   ttsVoice               String?                  @map("tts_voice") @db.VarChar(32)
-  // Used-up credit model behaviour (ADR-161). Default FALLBACK = today's behaviour.
-  creditFallbackMode     CreditFallbackMode       @default(FALLBACK) @map("credit_fallback_mode")
+  // Credit model behaviour (ADR-161). New accounts start on ASK; every account that existed
+  // before keeps FALLBACK (shown as Auto-free), which is today's behaviour.
+  creditFallbackMode     CreditFallbackMode       @default(ASK) @map("credit_fallback_mode")
   // Where the account registered from (ADR-200). PERSONAL DATA, ADMIN-ONLY: never
   // in a public profile, a token or a self-service response. Country is resolved
   // offline from the address (geoip-country) and is null for a private address.
@@ -1424,6 +1427,8 @@ model UserDeletionOutboxEvent {
   userIdDigest  String?   @map("user_id_digest")
   deletedAt     DateTime  @map("deleted_at")
   status        String    @default("PENDING")
+  /// Which delivery of the same event is next: 0 now, 1 after an hour, 2 after a day (ADR-293).
+  round         Int       @default(0)
   attempts      Int       @default(0)
   lastErrorCode String?   @map("last_error_code")
   availableAt   DateTime  @default(now()) @map("available_at")
