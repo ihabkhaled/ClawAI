@@ -137,7 +137,7 @@ describe('TunableSettingsMetricsExporter', () => {
 
     const labelNames = new Set([...text.matchAll(/(\w+)="/gu)].map((match) => match[1]));
     expect([...labelNames].sort()).toEqual(['danger', 'fingerprint', 'key']);
-    expect(text).not.toMatch(/value=|reason=|actor=|user=|email/iu);
+    expect(text).not.toMatch(/value=|reason=|actor=|user=|email=/iu);
   });
 
   it('answers with nothing, not an error, when it cannot read the reader', () => {

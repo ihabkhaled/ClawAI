@@ -2,6 +2,10 @@ import { type Mock, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 
 import { AppConfig } from '../../../../app/config/app.config';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { TrialDecisionReason } from '../../enums/trial-decision-reason.enum';
 import { type UserDeviceRepository } from '../../repositories/user-device.repository';
 import { DeviceTrustService } from '../device-trust.service';
@@ -13,7 +17,7 @@ describe('DeviceTrustService', () => {
   let devices: { countTrialsSharingDevice: Mock; countNetworkTrialsSince: Mock; upsert: Mock };
   let service: DeviceTrustService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.spyOn(AppConfig, 'get').mockReturnValue({
       ENCRYPTION_KEY: 'a'.repeat(64),
     } as ReturnType<typeof AppConfig.get>);
@@ -22,7 +26,10 @@ describe('DeviceTrustService', () => {
       countNetworkTrialsSince: vi.fn().mockResolvedValue(0),
       upsert: vi.fn().mockResolvedValue(undefined),
     };
-    service = new DeviceTrustService(devices as unknown as UserDeviceRepository);
+    service = new DeviceTrustService(
+      devices as unknown as UserDeviceRepository,
+      await createLoadedSettingsReader(),
+    );
   });
 
   afterEach(() => {
@@ -64,6 +71,30 @@ describe('DeviceTrustService', () => {
     });
     devices.countNetworkTrialsSince.mockResolvedValue(3);
     await expect(service.decideTrial(DEVICE, '198.51.100.0/24', NOW)).resolves.toEqual({
+      grant: false,
+      reason: TrialDecisionReason.SHARED_NETWORK,
+    });
+  });
+
+  // Rule 76: the limit and window are the registry settings auth.networkTrialLimit / networkTrialWindowMs.
+  it('a stored limit of 1 refuses the second trial from a network, and a stored 2 h window is used', async () => {
+    const tuned = new DeviceTrustService(
+      devices as unknown as UserDeviceRepository,
+      await createLoadedSettingsReader(async () => [
+        storedRow('auth.networkTrialLimit', '1'),
+        storedRow('auth.networkTrialWindowMs', '7200000'),
+      ]),
+    );
+    devices.countNetworkTrialsSince.mockResolvedValue(0);
+    await expect(tuned.decideTrial(DEVICE, '198.51.100.0/24', NOW)).resolves.toMatchObject({
+      grant: true,
+    });
+    expect(devices.countNetworkTrialsSince).toHaveBeenLastCalledWith(
+      '198.51.100.0/24',
+      new Date('2026-11-27T08:00:00.000Z'),
+    );
+    devices.countNetworkTrialsSince.mockResolvedValue(1);
+    await expect(tuned.decideTrial(DEVICE, '198.51.100.0/24', NOW)).resolves.toEqual({
       grant: false,
       reason: TrialDecisionReason.SHARED_NETWORK,
     });

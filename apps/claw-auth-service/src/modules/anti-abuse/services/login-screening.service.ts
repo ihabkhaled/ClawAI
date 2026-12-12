@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
-import {
-  LOGIN_BOT_CHECK_FAILURE_THRESHOLD,
-  LOGIN_FAILURE_WINDOW_SECONDS,
-} from '../constants/anti-abuse.constants';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { SOURCE_AUTH_SIGNIN } from '../../abuse-defense/constants/abuse-defense.constants';
 import { AbuseSignalCode } from '../../abuse-defense/enums/abuse-signal-code.enum';
 import { AbuseSignalService } from '../../abuse-defense/services/abuse-signal.service';
@@ -21,7 +19,8 @@ import { SecurityEventService } from './security-event.service';
 
 /**
  * Sign-in asks for the bot checks only once an IP or an address has
- * LOGIN_BOT_CHECK_FAILURE_THRESHOLD failed sign-ins in the last 15 minutes.
+ * `auth.loginBotCheckFailureThreshold` failed sign-ins in the last `auth.loginFailureWindowSeconds`
+ * (15 minutes by default).
  *
  * The failures are counted in their OWN windows, not read off the route rate
  * limiter: the limiter counts every attempt (successes are refunded or reset
@@ -41,6 +40,7 @@ export class LoginScreeningService {
     private readonly events: SecurityEventService,
     private readonly bannedDevices: BannedDeviceService,
     private readonly abuse: AbuseSignalService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /** Throws BOT_CHECK_REQUIRED / BOT_CHECK_FAILED when checks are due and missing or wrong. */
@@ -71,10 +71,11 @@ export class LoginScreeningService {
   /** One wrong password (or unknown address): counted per IP and per address. */
   async recordFailure(email: string, origin: ScreeningOrigin): Promise<void> {
     const keys = [loginFailureEmailKey(email), loginFailureIpKey(origin.ip)];
+    const windowSeconds = this.settings.get(
+      authSettingsRegistry.settings.loginFailureWindowSeconds,
+    );
     await Promise.all(
-      keys.map(async (key) =>
-        key === null ? null : this.counters.hit(key, LOGIN_FAILURE_WINDOW_SECONDS),
-      ),
+      keys.map(async (key) => (key === null ? null : this.counters.hit(key, windowSeconds))),
     );
     this.logger.debug('recordFailure: failed sign-in counted');
   }
@@ -132,6 +133,9 @@ export class LoginScreeningService {
     const counts = await Promise.all(
       keys.map(async (key) => (key === null ? null : this.counters.read(key))),
     );
-    return counts.some((count) => count !== null && count >= LOGIN_BOT_CHECK_FAILURE_THRESHOLD);
+    const threshold = this.settings.get(
+      authSettingsRegistry.settings.loginBotCheckFailureThreshold,
+    );
+    return counts.some((count) => count !== null && count >= threshold);
   }
 }

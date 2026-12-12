@@ -1,9 +1,15 @@
 import { vi } from 'vitest';
 import { Test } from '@nestjs/testing';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { HttpMethod, SubscriptionStatus } from '@claw/shared-types';
 import { httpRequest } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../../app/config/app.config';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import { authSettingsRegistry } from '../../../tunable-settings/settings/auth.settings';
 import { PaymentEntitlementClient } from '../payment-entitlement.client';
 
 vi.mock('@claw/shared-utilities', () => ({
@@ -20,10 +26,30 @@ describe('PaymentEntitlementClient', () => {
       PAYMENT_SERVICE_URL: 'http://payment-service:4018',
       INTER_SERVICE_AUTH_TOKEN: 'service-token-with-at-least-32-characters',
     } as ReturnType<typeof AppConfig.get>);
+    client = await buildClient();
+  });
+
+  async function buildClient(
+    load?: Parameters<typeof createLoadedSettingsReader>[0],
+  ): Promise<PaymentEntitlementClient> {
     const module = await Test.createTestingModule({
-      providers: [PaymentEntitlementClient],
+      providers: [
+        PaymentEntitlementClient,
+        { provide: CachedSettingsReader, useValue: await createLoadedSettingsReader(load) },
+      ],
     }).compile();
-    client = module.get(PaymentEntitlementClient);
+    return module.get(PaymentEntitlementClient);
+  }
+
+  it('sends the timeout setting with the request, as it is when the request is made', async () => {
+    vi.mocked(httpRequest).mockResolvedValue({ ok: true, status: 200, data: paidEntitlement() });
+    const tuned = await buildClient(async () => [
+      storedRow(authSettingsRegistry.settings.paymentEntitlementTimeoutMs.key, '12000'),
+    ]);
+
+    await tuned.getAuthoritativeEntitlement('user-1');
+
+    expect(httpRequest).toHaveBeenCalledWith(expect.objectContaining({ timeoutMs: 12_000 }));
   });
 
   it('uses service authentication and validates the authoritative response', async () => {

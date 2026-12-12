@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { RedisModule } from '../../infrastructure/redis/redis.module';
 import { AbuseDefenseModule } from '../abuse-defense/abuse-defense.module';
 import { SystemSettingsModule } from '../system-settings/system-settings.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { CaptchaHttpAdapter } from './adapters/captcha-http.adapter';
 import { DnsLookupAdapter } from './adapters/dns-lookup.adapter';
 import { AdminLinkedAccountsController } from './controllers/admin-linked-accounts.controller';
@@ -32,7 +33,7 @@ import { SignupVelocityService } from './services/signup-velocity.service';
  * services AuthService calls and the bot-check service that controller uses.
  */
 @Module({
-  imports: [SystemSettingsModule, RedisModule, AbuseDefenseModule],
+  imports: [SystemSettingsModule, RedisModule, AbuseDefenseModule, TunableSettingsModule],
   controllers: [AdminLinkedAccountsController, AdminSignupProtectionController],
   providers: [
     CaptchaHttpAdapter,

@@ -1,6 +1,7 @@
 import { type Mock, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 
+import { createLoadedSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { CaptchaHttpAdapter } from '../../adapters/captcha-http.adapter';
 import { BotCheckAction } from '../../enums/bot-check-action.enum';
 import { CaptchaOutcome } from '../../enums/captcha-outcome.enum';
@@ -20,10 +21,12 @@ describe('CaptchaVerificationService (real adapter, fetch mocked)', () => {
   let fetchMock: Mock;
   let service: CaptchaVerificationService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    service = new CaptchaVerificationService(new CaptchaHttpAdapter());
+    service = new CaptchaVerificationService(
+      new CaptchaHttpAdapter(await createLoadedSettingsReader()),
+    );
   });
 
   afterEach(() => {

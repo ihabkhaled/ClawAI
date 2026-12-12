@@ -88,7 +88,7 @@ export const CAPTCHA_VERIFY_HOSTS: ReadonlySet<string> = new Set([
   new URL(TURNSTILE_VERIFY_URL).host,
   new URL(RECAPTCHA_VERIFY_URL).host,
 ]);
-export const CAPTCHA_VERIFY_TIMEOUT_MS = 4000;
+// The captcha verify timeout is the registry setting `auth.captchaVerifyTimeoutMs` (rule 76).
 export const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded';
 
 // ── Mail domain (DNS) ──────────────────────────────────────────────────────────
@@ -117,13 +117,13 @@ export const ANTI_ABUSE_REDIS_TIMEOUT_MS = 250;
 
 // ── Sign-in: bot checks after repeated failures ────────────────────────────────
 
-export const LOGIN_BOT_CHECK_FAILURE_THRESHOLD = 5;
-export const LOGIN_FAILURE_WINDOW_SECONDS = 15 * 60;
+// The failure threshold and window are the registry settings `auth.loginBotCheckFailureThreshold` and
+// `auth.loginFailureWindowSeconds` (rule 76).
 
 // ── One trial per device / network ─────────────────────────────────────────────
 
-export const NETWORK_TRIAL_LIMIT = 3;
-export const NETWORK_TRIAL_WINDOW_MS = 24 * 60 * 60 * 1000;
+// The per-network trial limit and window are the registry settings `auth.networkTrialLimit` and
+// `auth.networkTrialWindowMs` (rule 76).
 export const IPV4_NETWORK_PREFIX_BITS = 24;
 export const IPV6_NETWORK_PREFIX_BITS = 48;
 export const IPV6_HEXTET_COUNT = 8;

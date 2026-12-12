@@ -1,12 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { deriveScopedKey } from '../../../common/utilities/scoped-token.utility';
-import {
-  DEVICE_PEPPER_KEY_CONTEXT,
-  NETWORK_TRIAL_LIMIT,
-  NETWORK_TRIAL_WINDOW_MS,
-} from '../constants/anti-abuse.constants';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
+import { DEVICE_PEPPER_KEY_CONTEXT } from '../constants/anti-abuse.constants';
 import { TrialDecisionReason } from '../enums/trial-decision-reason.enum';
 import { UserDeviceRepository } from '../repositories/user-device.repository';
 import type {
@@ -23,15 +21,18 @@ import { hashDevice } from '../utilities/device-hash.utility';
  * - it sent no device object (old client or API script: untrusted);
  * - any account seen on the same fingerprint OR device id already redeemed a
  *   trial (granted or refused, it is the device that has had its turn);
- * - its registration /24 (IPv6 /48) produced NETWORK_TRIAL_LIMIT redemptions in
- *   the last 24 h (a heavily reused network).
+ * - its registration /24 (IPv6 /48) produced `auth.networkTrialLimit` redemptions in
+ *   the last `auth.networkTrialWindowMs` (24 h by default; a heavily reused network).
  * Device identifiers are compared as peppered hashes only.
  */
 @Injectable()
 export class DeviceTrustService {
   private readonly logger = new Logger(DeviceTrustService.name);
 
-  constructor(private readonly devices: UserDeviceRepository) {}
+  constructor(
+    private readonly devices: UserDeviceRepository,
+    private readonly settings: CachedSettingsReader,
+  ) {}
 
   hash(device: DeviceInput | undefined): HashedDevice | null {
     return hashDevice(device, this.pepper());
@@ -49,9 +50,10 @@ export class DeviceTrustService {
       return { grant: false, reason: TrialDecisionReason.SHARED_DEVICE };
     }
     if (network !== null) {
-      const since = new Date(now.getTime() - NETWORK_TRIAL_WINDOW_MS);
+      const { networkTrialLimit, networkTrialWindowMs } = authSettingsRegistry.settings;
+      const since = new Date(now.getTime() - this.settings.get(networkTrialWindowMs));
       const recent = await this.devices.countNetworkTrialsSince(network, since);
-      if (recent >= NETWORK_TRIAL_LIMIT) {
+      if (recent >= this.settings.get(networkTrialLimit)) {
         return { grant: false, reason: TrialDecisionReason.SHARED_NETWORK };
       }
     }

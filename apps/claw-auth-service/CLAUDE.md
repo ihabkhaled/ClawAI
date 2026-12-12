@@ -1041,7 +1041,7 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 
 - **A number an admin may retune is a key in `settings/auth.settings.ts`, not a constant.** Read it with
   `reader.get(authSettingsRegistry.settings.<name>)` from the injected `CachedSettingsReader` (import `TunableSettingsModule`).
-  Today: `refreshReuseGraceMs`, `sessionOnlyRefreshTtlSeconds`, `pushMaxSubscriptionsPerUser`, `githubReadTimeoutMs`, `freeTurnCeilingMicroUsd`, `threadFreeRefundsPerDay`. Their old constants are gone;
+  Today: `refreshReuseGraceMs`, `sessionOnlyRefreshTtlSeconds`, `pushMaxSubscriptionsPerUser`, `githubReadTimeoutMs`, `freeTurnCeilingMicroUsd`, `threadFreeRefundsPerDay`, `networkTrialLimit`, `networkTrialWindowMs`, `loginBotCheckFailureThreshold`, `loginFailureWindowSeconds`, `captchaVerifyTimeoutMs`, `paymentEntitlementTimeoutMs`, `emailChangeMaxRequestsPerDay`, `securityActivityTtlSeconds`, `securityActivityMaxEntries`. Their old constants are gone;
   the definition's `default` is the old value, pinned by `auth.settings.spec.ts`.
 - **Routes are `/api/v1/admin/tunable-settings`** (not `admin/settings`, which is the older `SystemSetting` store): `GET` list and
   `GET :key/history` need `ADMIN_SYSTEM_VIEW`; `PUT :key` and `DELETE :key` need the new `ADMIN_SETTINGS_MANAGE` (ADMIN only), a written

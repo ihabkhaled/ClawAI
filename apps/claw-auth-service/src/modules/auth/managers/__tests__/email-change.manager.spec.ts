@@ -3,7 +3,11 @@ import { constantTimeTokenHashEquals, hashBearerToken } from '@claw/shared-utili
 import { AppConfig } from '../../../../app/config/app.config';
 import { BusinessException } from '../../../../common/errors';
 import { verifyPassword } from '../../../../common/utilities';
-import { EMAIL_CHANGE_MAX_REQUESTS_PER_DAY } from '../../constants/email-change.constants';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import { authSettingsRegistry } from '../../../tunable-settings/settings/auth.settings';
 import { EmailChangeStage } from '../../enums/email-change-stage.enum';
 import { EmailChangeManager } from '../email-change.manager';
 
@@ -14,6 +18,7 @@ vi.mock('@claw/shared-utilities', () => ({
 vi.mock('../../../../common/utilities', () => ({ verifyPassword: vi.fn() }));
 
 describe('EmailChangeManager', () => {
+  const defaultDailyLimit = authSettingsRegistry.settings.emailChangeMaxRequestsPerDay.default;
   const users = {
     findByEmail: vi.fn(),
     findById: vi.fn(),
@@ -29,7 +34,7 @@ describe('EmailChangeManager', () => {
     recordOldEmailFailure: vi.fn(),
     updateOldEmailOtp: vi.fn(),
   };
-  const manager = new EmailChangeManager(users as never, repository as never);
+  let manager: EmailChangeManager;
   const currentUser = {
     id: 'user-1',
     email: 'current@example.com',
@@ -46,8 +51,13 @@ describe('EmailChangeManager', () => {
     lastSentAt: null,
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetAllMocks();
+    manager = new EmailChangeManager(
+      users as never,
+      repository as never,
+      await createLoadedSettingsReader(),
+    );
     vi.spyOn(AppConfig, 'get').mockReturnValue({ JWT_SECRET: 'test-secret' } as never);
     users.findById.mockResolvedValue(currentUser);
     users.findByEmail.mockResolvedValue(null);
@@ -77,10 +87,30 @@ describe('EmailChangeManager', () => {
   });
 
   it('enforces the daily request cap', async () => {
-    repository.countRecentForUser.mockResolvedValue(EMAIL_CHANGE_MAX_REQUESTS_PER_DAY);
+    repository.countRecentForUser.mockResolvedValue(defaultDailyLimit);
     await expect(manager.request('user-1', 'correct', 'new@example.com')).rejects.toThrow(
       BusinessException,
     );
+  });
+
+  it('reads the daily cap from the setting: a limit of 1 refuses the second request', async () => {
+    const limitOfOne = new EmailChangeManager(
+      users as never,
+      repository as never,
+      await createLoadedSettingsReader(async () => [
+        storedRow(authSettingsRegistry.settings.emailChangeMaxRequestsPerDay.key, '1'),
+      ]),
+    );
+    repository.createRequest.mockResolvedValue({ id: 'request-1' });
+    repository.countRecentForUser.mockResolvedValueOnce(0).mockResolvedValueOnce(1);
+
+    await expect(limitOfOne.request('user-1', 'correct', 'new@example.com')).resolves.toMatchObject(
+      { oldEmail: 'current@example.com' },
+    );
+    await expect(limitOfOne.request('user-1', 'correct', 'new@example.com')).rejects.toThrow(
+      BusinessException,
+    );
+    expect(repository.createRequest).toHaveBeenCalledTimes(1);
   });
 
   it('increments attempts for a wrong OTP', async () => {

@@ -1270,6 +1270,25 @@ the definitions (`settings/auth.settings.ts`), a Prisma-backed `SettingsStore` (
 All four fail to their default, never closed: none moves money, quota or an entitlement. `refreshReuseGraceMs` is dangerous because a longer
 grace is a longer replay window for a stolen refresh token, so a write needs a reason of at least ten characters.
 
+**Nine more keys (second conversion under rule 76, 2026-12-12).** The old constants `NETWORK_TRIAL_LIMIT`, `NETWORK_TRIAL_WINDOW_MS`,
+`LOGIN_BOT_CHECK_FAILURE_THRESHOLD`, `LOGIN_FAILURE_WINDOW_SECONDS`, `CAPTCHA_VERIFY_TIMEOUT_MS`, `PAYMENT_ENTITLEMENT_TIMEOUT_MS`,
+`EMAIL_CHANGE_MAX_REQUESTS_PER_DAY`, `SECURITY_ACTIVITY_TTL_SECONDS` and `SECURITY_ACTIVITY_MAX_ENTRIES` are gone. All fail to their default
+(none moves money or an entitlement; the abuse numbers only decide when a bot check or an over trial is asked for):
+
+| Key                                  | Default       | Bounds                   | Danger    |
+| ------------------------------------ | ------------- | ------------------------ | --------- |
+| `auth.networkTrialLimit`             | 3 trials      | 1 to 50                  | dangerous |
+| `auth.networkTrialWindowMs`          | 86,400,000 ms | 3,600,000 to 604,800,000 | dangerous |
+| `auth.loginBotCheckFailureThreshold` | 5 failures    | 2 to 20                  | dangerous |
+| `auth.loginFailureWindowSeconds`     | 900 s         | 300 to 3,600             | caution   |
+| `auth.captchaVerifyTimeoutMs`        | 4,000 ms      | 1,000 to 15,000          | caution   |
+| `auth.paymentEntitlementTimeoutMs`   | 5,000 ms      | 1,000 to 30,000          | caution   |
+| `auth.emailChangeMaxRequestsPerDay`  | 5             | 1 to 20                  | caution   |
+| `auth.securityActivityTtlSeconds`    | 604,800 s     | 86,400 to 7,776,000      | none      |
+| `auth.securityActivityMaxEntries`    | 5,000         | 500 to 50,000            | none      |
+
+Each is read on the call that uses it, never at module load. Not converted on purpose: the credit hold lifetimes (money; they need a trade-off note first).
+
 **Two money keys (ADR-296, first conversion under rule 76).** The old constants `FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD` and
 `THREAD_FREE_REFUNDS_PER_DAY` are gone; their numbers are keys in the same registry:
 

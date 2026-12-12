@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppConfig } from '../../../../app/config/app.config';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import { authSettingsRegistry } from '../../../tunable-settings/settings/auth.settings';
 import { SecurityActivityType } from '../../enums/security-activity-type.enum';
 import { SecurityActivityService } from '../security-activity.service';
 import { toActivityPage } from '../../utilities/security-activity.utility';
@@ -9,16 +14,22 @@ import * as jwtUtility from '../../../../common/utilities';
 const evalScript = vi.fn();
 const findSessionById = vi.fn();
 const findUserById = vi.fn();
-const service = new SecurityActivityService(
-  { getClient: () => ({ eval: evalScript }) } as never,
-  { findSessionById, findUserById } as never,
-);
+const buildService = (
+  settings: Awaited<ReturnType<typeof createLoadedSettingsReader>>,
+): SecurityActivityService =>
+  new SecurityActivityService(
+    { getClient: () => ({ eval: evalScript }) } as never,
+    { findSessionById, findUserById } as never,
+    settings,
+  );
+let service: SecurityActivityService;
 const headers = { 'user-agent': 'Mozilla/5.0 Chrome/140.0' };
 const stored = (): Record<string, unknown> =>
   JSON.parse(String(evalScript.mock.calls[0]?.[4])) as Record<string, unknown>;
 
 describe('SecurityActivityService', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    service = buildService(await createLoadedSettingsReader());
     vi.restoreAllMocks();
     evalScript.mockReset().mockResolvedValue(1);
     findSessionById.mockReset();
@@ -36,6 +47,25 @@ describe('SecurityActivityService', () => {
       sessionId: null,
     });
     expect(String(evalScript.mock.calls[0]?.[4])).not.toContain('jane.doe');
+  });
+
+  it('passes the default cap and lifetime to the script as strings', async () => {
+    await service.recordSignIn('jane@example.test', true, headers, undefined);
+
+    expect(evalScript.mock.calls[0]?.slice(5)).toEqual(['5000', '604800']);
+  });
+
+  it('passes the stored cap and lifetime to the script', async () => {
+    const tuned = buildService(
+      await createLoadedSettingsReader(async () => [
+        storedRow(authSettingsRegistry.settings.securityActivityMaxEntries.key, '1500'),
+        storedRow(authSettingsRegistry.settings.securityActivityTtlSeconds.key, '172800'),
+      ]),
+    );
+
+    await tuned.recordSignIn('jane@example.test', true, headers, undefined);
+
+    expect(evalScript.mock.calls[0]?.slice(5)).toEqual(['1500', '172800']);
   });
 
   it('gives one account one key however the address is typed', async () => {

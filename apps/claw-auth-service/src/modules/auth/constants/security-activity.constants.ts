@@ -1,8 +1,6 @@
 /** The sign-in feed the security watchdog reads (ADR-283): a capped Redis list, newest first. */
 export const SECURITY_ACTIVITY_SEQUENCE_KEY = 'auth:security-activity:seq';
 export const SECURITY_ACTIVITY_LIST_KEY = 'auth:security-activity';
-export const SECURITY_ACTIVITY_MAX_ENTRIES = 5000;
-export const SECURITY_ACTIVITY_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const SECURITY_ACTIVITY_PAGE_SIZE = 500;
 /** Keeps the hash of an address from matching the same hash made anywhere else. */
 export const SECURITY_ACTIVITY_KEY_PURPOSE = 'security-activity';

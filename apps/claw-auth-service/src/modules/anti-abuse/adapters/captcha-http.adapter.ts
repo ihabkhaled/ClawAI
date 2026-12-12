@@ -1,12 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { assertSafeRequestUrl } from '@claw/shared-utilities';
 
-import {
-  CAPTCHA_VERIFY_HOSTS,
-  CAPTCHA_VERIFY_TIMEOUT_MS,
-  FORM_CONTENT_TYPE,
-} from '../constants/anti-abuse.constants';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
+import { CAPTCHA_VERIFY_HOSTS, FORM_CONTENT_TYPE } from '../constants/anti-abuse.constants';
 
 /**
  * The only place a captcha siteverify call leaves the process.
@@ -20,6 +18,8 @@ import {
 export class CaptchaHttpAdapter {
   private readonly logger = new Logger(CaptchaHttpAdapter.name);
 
+  constructor(private readonly settings: CachedSettingsReader) {}
+
   async postForm(url: string, form: URLSearchParams): Promise<unknown> {
     this.logger.debug(`postForm: verifying a token with ${new URL(url).host}`);
     let response: Response;
@@ -29,7 +29,9 @@ export class CaptchaHttpAdapter {
         method: 'POST',
         headers: { 'content-type': FORM_CONTENT_TYPE },
         body: form.toString(),
-        signal: AbortSignal.timeout(CAPTCHA_VERIFY_TIMEOUT_MS),
+        signal: AbortSignal.timeout(
+          this.settings.get(authSettingsRegistry.settings.captchaVerifyTimeoutMs),
+        ),
         redirect: 'error',
       });
     } catch (error: unknown) {

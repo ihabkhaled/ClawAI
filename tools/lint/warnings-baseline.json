@@ -146,9 +146,6 @@
     "apps/claw-auth-service/src/modules/auth/managers/__tests__/device-authorization.manager.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-auth-service/src/modules/auth/managers/email-change.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-auth-service/src/modules/auth/repositories/__tests__/device-authorization.repository.spec.ts": {
       "sort-imports": 1
     },

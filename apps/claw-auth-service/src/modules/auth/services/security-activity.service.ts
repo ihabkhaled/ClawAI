@@ -1,19 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { hashBearerToken } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { verifyAccessToken } from '../../../common/utilities';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { maskEmail } from '../../admin-statistics/utilities/usage-row-mapper.utility';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import {
   SECURITY_ACTIVITY_KEY_PURPOSE,
   SECURITY_ACTIVITY_LIST_KEY,
-  SECURITY_ACTIVITY_MAX_ENTRIES,
   SECURITY_ACTIVITY_PAGE_SIZE,
   SECURITY_ACTIVITY_PUSH_SCRIPT,
   SECURITY_ACTIVITY_READ_SCRIPT,
   SECURITY_ACTIVITY_SEQUENCE_KEY,
-  SECURITY_ACTIVITY_TTL_SECONDS,
 } from '../constants/security-activity.constants';
 import { SecurityActivityType } from '../enums/security-activity-type.enum';
 import { AuthRepository } from '../repositories/auth.repository';
@@ -38,6 +38,7 @@ export class SecurityActivityService {
   constructor(
     private readonly redis: RedisService,
     private readonly repository: AuthRepository,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   async recordSignIn(
@@ -107,6 +108,9 @@ export class SecurityActivityService {
   }
 
   private async push(record: SecurityActivityRecord): Promise<void> {
+    // Both limits are Lua ARGV strings, read per call so an admin change applies to the next entry.
+    const maxEntries = this.settings.get(authSettingsRegistry.settings.securityActivityMaxEntries);
+    const ttlSeconds = this.settings.get(authSettingsRegistry.settings.securityActivityTtlSeconds);
     await this.redis
       .getClient()
       .eval(
@@ -115,8 +119,8 @@ export class SecurityActivityService {
         SECURITY_ACTIVITY_SEQUENCE_KEY,
         SECURITY_ACTIVITY_LIST_KEY,
         JSON.stringify(record),
-        String(SECURITY_ACTIVITY_MAX_ENTRIES),
-        String(SECURITY_ACTIVITY_TTL_SECONDS),
+        String(maxEntries),
+        String(ttlSeconds),
       );
   }
 

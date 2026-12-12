@@ -1,6 +1,12 @@
 import { type Mock, vi } from 'vitest';
 import { Logger } from '@nestjs/common';
 
+import { type CachedSettingsReader } from '@claw/shared-settings';
+
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { BotCheckAction } from '../../enums/bot-check-action.enum';
 import { BotCheckOutcome } from '../../enums/bot-check-outcome.enum';
 import { BotCheckReason } from '../../enums/bot-check-reason.enum';
@@ -31,7 +37,19 @@ describe('LoginScreeningService', () => {
   let abuseRecord: Mock;
   let service: LoginScreeningService;
 
-  beforeEach(() => {
+  function build(settings: CachedSettingsReader): LoginScreeningService {
+    return new LoginScreeningService(
+      { evaluate } as unknown as BotCheckService,
+      counters as unknown as AntiAbuseCounterRepository,
+      deviceTrust as unknown as DeviceTrustService,
+      { record } as unknown as SecurityEventService,
+      { isMarked } as unknown as BannedDeviceService,
+      { record: abuseRecord } as unknown as AbuseSignalService,
+      settings,
+    );
+  }
+
+  beforeEach(async () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
     counts = new Map();
     counters = {
@@ -47,14 +65,7 @@ describe('LoginScreeningService', () => {
     record = vi.fn();
     isMarked = vi.fn().mockResolvedValue(false);
     abuseRecord = vi.fn().mockResolvedValue(undefined);
-    service = new LoginScreeningService(
-      { evaluate } as unknown as BotCheckService,
-      counters as unknown as AntiAbuseCounterRepository,
-      deviceTrust as unknown as DeviceTrustService,
-      { record } as unknown as SecurityEventService,
-      { isMarked } as unknown as BannedDeviceService,
-      { record: abuseRecord } as unknown as AbuseSignalService,
-    );
+    service = build(await createLoadedSettingsReader());
   });
 
   afterEach(() => {
@@ -85,6 +96,34 @@ describe('LoginScreeningService', () => {
       code: 'BOT_CHECK_REQUIRED',
       reason: BotCheckReason.POW_MISSING,
     });
+  });
+
+  // Rule 76: threshold and window are the registry settings auth.loginBotCheckFailureThreshold / loginFailureWindowSeconds.
+  it('a stored threshold of 2 asks for the bot check after 2 failures', async () => {
+    const tuned = build(
+      await createLoadedSettingsReader(async () => [
+        storedRow('auth.loginBotCheckFailureThreshold', '2'),
+      ]),
+    );
+    counts.set(EMAIL_KEY, 2);
+    await expect(tuned.assertAllowed(EMAIL, {}, ORIGIN)).rejects.toMatchObject({
+      code: 'BOT_CHECK_REQUIRED',
+    });
+    counts.set(EMAIL_KEY, 1);
+    evaluate.mockClear();
+    await expect(tuned.assertAllowed(EMAIL, {}, ORIGIN)).resolves.toBeUndefined();
+    expect(evaluate).not.toHaveBeenCalled();
+  });
+
+  it('a stored failure window of 600 s is the window each failure is counted for', async () => {
+    const tuned = build(
+      await createLoadedSettingsReader(async () => [
+        storedRow('auth.loginFailureWindowSeconds', '600'),
+      ]),
+    );
+    await tuned.recordFailure(EMAIL, ORIGIN);
+    expect(counters.hit).toHaveBeenCalledWith(EMAIL_KEY, 600);
+    expect(counters.hit).toHaveBeenCalledWith(IP_KEY, 600);
   });
 
   it('refuses a failed check with 403', async () => {

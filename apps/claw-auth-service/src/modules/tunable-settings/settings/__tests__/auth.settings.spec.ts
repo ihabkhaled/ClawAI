@@ -19,12 +19,22 @@ describe('auth settings registry', () => {
     // ADR-296: the old FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD ($0.15) and THREAD_FREE_REFUNDS_PER_DAY.
     ['freeTurnCeilingMicroUsd', 150_000],
     ['threadFreeRefundsPerDay', 5],
+    // Rule 76 conversions: the old anti-abuse, email-change, activity and entitlement constants.
+    ['networkTrialLimit', 3],
+    ['networkTrialWindowMs', 24 * 60 * 60 * 1000],
+    ['loginBotCheckFailureThreshold', 5],
+    ['loginFailureWindowSeconds', 15 * 60],
+    ['paymentEntitlementTimeoutMs', 5_000],
+    ['captchaVerifyTimeoutMs', 4_000],
+    ['emailChangeMaxRequestsPerDay', 5],
+    ['securityActivityTtlSeconds', 7 * 24 * 60 * 60],
+    ['securityActivityMaxEntries', 5_000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
 
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(6);
+    expect(authSettingsRegistry.definitions).toHaveLength(15);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);

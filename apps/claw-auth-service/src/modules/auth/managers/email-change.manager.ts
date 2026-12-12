@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { constantTimeTokenHashEquals, hashBearerToken } from '@claw/shared-utilities';
 import { AppConfig } from '../../../app/config/app.config';
 import {
@@ -9,9 +10,9 @@ import {
 } from '../../../common/errors';
 import { verifyPassword } from '../../../common/utilities';
 import type { EmailChangeRequest } from '../../../generated/prisma';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { UsersRepository } from '../../users/repositories/users.repository';
 import {
-  EMAIL_CHANGE_MAX_REQUESTS_PER_DAY,
   EMAIL_CHANGE_NEW_EMAIL_TOKEN_BYTES,
   EMAIL_CHANGE_NEW_EMAIL_TOKEN_TTL_MS,
   EMAIL_CHANGE_OTP_MAX_ATTEMPTS,
@@ -32,6 +33,7 @@ export class EmailChangeManager {
   constructor(
     private readonly usersRepository: UsersRepository,
     private readonly emailChangeRepository: EmailChangeRepository,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   async request(
@@ -69,7 +71,9 @@ export class EmailChangeManager {
 
     const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const recentCount = await this.emailChangeRepository.countRecentForUser(userId, since);
-    if (recentCount >= EMAIL_CHANGE_MAX_REQUESTS_PER_DAY) {
+    if (
+      recentCount >= this.settings.get(authSettingsRegistry.settings.emailChangeMaxRequestsPerDay)
+    ) {
       throw new BusinessException(
         'Daily email change request limit reached. Please try again tomorrow.',
         'EMAIL_CHANGE_DAILY_LIMIT',
