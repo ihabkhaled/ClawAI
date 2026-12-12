@@ -28,10 +28,13 @@ export const GENERATION_WORKER_SLOT_IDS: readonly string[] = Array.from(
   (_, index) => `threads-worker-${String(index + 1)}`,
 );
 /**
- * Jobs of one owner running at once. A user who queues a dozen jobs holds at most this many
- * slots, so the rest of the slots stay available to other users.
+ * The most jobs one owner may run at once, whatever the setting says: half of a replica's job slots.
+ * The cap itself is the registry setting `thread-generation.ownerMaxRunning` (default 2, so a user who
+ * queues a dozen jobs holds at most two slots and the rest stay available to other users); this is only
+ * the ceiling that keeps a setting from asking for more than the replica prefetch can serve to one user.
  */
-export const GENERATION_OWNER_MAX_RUNNING = 2;
+// invariant(math): half of GENERATION_REPLICA_CONCURRENCY, so one owner can never take a whole replica and the owner cap stays below the prefetch
+export const GENERATION_OWNER_CAP_CEILING = Math.floor(GENERATION_REPLICA_CONCURRENCY / 2);
 /** Jobs the recovery pass re-publishes per interval, taken one per owner per round. */
 export const GENERATION_DISPATCH_BATCH = 10;
 /** Extra time past a lease before a job with no owner or no heartbeat is treated as abandoned. */

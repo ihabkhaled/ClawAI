@@ -196,7 +196,7 @@ close that retried for ever.
 | ------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Jobs per replica (RabbitMQ prefetch)        | 6 (was 3 until ADR-183)             | `GENERATION_REPLICA_CONCURRENCY`, `app.module.ts`                                                                  |
 | Jobs across all replicas (worker slot rows) | 12 (was 6 until ADR-183)            | `GENERATION_WORKER_SLOT_COUNT`, migrations `20261014120000_...` and `20261014180000_threads_generation_more_slots` |
-| Running jobs per user                       | 2                                   | `GENERATION_OWNER_MAX_RUNNING`                                                                                     |
+| Running jobs per user                       | 2 (setting, 1 to 3)                 | `thread-generation.ownerMaxRunning`, never above half a replica (`GENERATION_OWNER_CAP_CEILING`)                   |
 | Jobs re-published per 15 s sweep            | 10, one per user per round          | `GENERATION_DISPATCH_BATCH`, `findDispatchable`                                                                    |
 | Budget close tries                          | 8, back-off 15 s doubling to 30 min | `BUDGET_CLOSE_*`                                                                                                   |
 | Queued longer than                          | 3 h is failed `QUEUE_EXPIRED`       | `GENERATION_QUEUE_MAX_AGE_MS`                                                                                      |
@@ -408,3 +408,47 @@ with a failing last character, which the scanner did not add); the heading regex
 single model line of `# a`, many blanks and a letter cost the cube of its length. It now reuses the format guard's
 `parseHeadingLine`, which already gave the same capture for every line (`accepted-gaps.linear.spec.ts` compares them on
 40,000 generated lines).
+
+## Admin-tunable settings (rule 76, ADR-295, ADR-300)
+
+thread-generation-service is the first service wired to the shared Nest package `@claw/shared-settings-nest` (ADR-300): `modules/tunable-settings/`
+holds only what is its own (the registry, the actor resolver, the exception factory and the wrapper module that calls
+`TunableSettingsModule.register({...})` once); the seeder, reader, audit, admin controller and metrics series come from the package. Other modules import
+the wrapper and inject `CachedSettingsReader`.
+
+**Key** (the default is the old constant, pinned by `thread-generation.settings.spec.ts`):
+
+| Key                                 | Default | Bounds | Step | Unit          | Group      | Danger    | Fail mode | Applies | Replaces                       |
+| ----------------------------------- | ------- | ------ | ---- | ------------- | ---------- | --------- | --------- | ------- | ------------------------------ |
+| `thread-generation.ownerMaxRunning` | 2       | 1 to 3 | 1    | `generations` | Generation | dangerous | default   | live    | `GENERATION_OWNER_MAX_RUNNING` |
+
+The scope is `thread-generation` (a registry scope is lowercase letters, digits and hyphens). The value is the most Thread generation jobs one user runs
+at once. The effective cap is `min(setting, GENERATION_OWNER_CAP_CEILING)` where the ceiling is `floor(GENERATION_REPLICA_CONCURRENCY / 2)` (3), so a
+setting can never exceed what a replica's prefetch can serve to one user while another user still runs (`invariant(math)`).
+`effectiveOwnerMaxRunning(reader)` is read in both places that enforce it: `findDispatchable` (the recovery sweep's fair re-publish) and `claim` (the
+consumer). In `findDispatchable` the number is a **bound SQL parameter**, never text in the statement; `claim` compares the count it just took under the
+owner advisory lock.
+
+**Lowering never kills a running job.** Only a new claim reads the cap. A user who runs 3 jobs when an admin sets 1 keeps all 3 running to the end; their
+queued jobs are deferred (the claim answers null, the message is acked, the job stays QUEUED with no attempt used, the sweep re-publishes it after the
+30 s dispatch lease) until the running count drops below the new cap. Raising it lets the next claim or sweep through at once on the replica that took the
+change and within the reader cache TTL (60 s, plus or minus 20 %) on the others.
+
+**Metric.** `claw_threadgen_claim_deferred_total` counts claims deferred because the owner is at the cap (a claim that finds no free worker slot is not
+counted). It has no label. A sustained rate with an idle queue means the cap is too low for the load; a rate with all slots busy is the cap doing its job.
+
+**Tables** (migration `20261212140000_tunable_settings`, additive, idempotent, no seeded rows): `tunable_settings` and the append-only
+`tunable_setting_history`. The actor columns are opaque auth user ids, no foreign key.
+
+**Routes** (`/api/v1/admin/thread-generation/tunable-settings`, ADMIN role, read `ADMIN_SYSTEM_VIEW`, write `ADMIN_SETTINGS_MANAGE`): `GET` list,
+`GET :key/history`, `PUT :key` (`{ value, reason, expectedVersion }`; a dangerous key needs a reason of at least 10 characters), `DELETE :key`. Out of
+bounds is a 400 with `min` and `max`, a stale version is a 409 with `currentVersion`. The service has no global exception filter: the refusal is an
+`HttpException` whose body carries `statusCode`, `message`, `code` and only those three details. The permission decorators are enforced by
+`PermissionGuard` (`EntitlementsModule.forRoot` in `app.module.ts`, an ADMIN passes on the token). **Reachability:** nginx sends `/api/v1/admin` to
+auth-service, so this prefix needs its own `location /api/v1/admin/thread-generation` to this service before the page works; until then the routes exist
+inside the Docker network only.
+
+**Observability.** `GET /api/v1/metrics` is new on this service (internal only, no nginx route, `modules/metrics`, the dependency-free
+`MetricsRegistry` of `@claw/shared-utilities`); prefix `claw_threadgen`, so the registry series are `claw_threadgen_settings_*`.
+
+**Runbook.** A bad edit: `DELETE` the key (the default returns, audited). Rollback of the release: the older image ignores the two tables.

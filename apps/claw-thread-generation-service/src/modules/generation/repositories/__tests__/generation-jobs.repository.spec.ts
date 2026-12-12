@@ -1,4 +1,5 @@
 import { GenerationJobsRepository } from '../generation-jobs.repository';
+import { repositoryDeps } from './support/repository-deps.helper';
 import { Prisma, ThreadGenerationStatus } from '../../../../generated/prisma';
 import { GENERATION_WORKER_SLOT_IDS } from '../../constants/generation.constants';
 
@@ -26,7 +27,7 @@ function buildRepository(overrides: Record<string, unknown> = {}) {
     ...tx,
     $transaction: vi.fn(async (operation: (transaction: typeof tx) => unknown) => operation(tx)),
   };
-  return { repository: new GenerationJobsRepository(prisma as never), tx };
+  return { repository: new GenerationJobsRepository(prisma as never, ...repositoryDeps()), tx };
 }
 
 describe('GenerationJobsRepository recovery', () => {
@@ -218,7 +219,7 @@ describe('GenerationJobsRepository recovery', () => {
         operation(transaction),
       ),
     };
-    const repository = new GenerationJobsRepository(prisma as never);
+    const repository = new GenerationJobsRepository(prisma as never, ...repositoryDeps());
     const input = {
       ownerId: 'owner-1',
       parentJobId: 'parent-job',

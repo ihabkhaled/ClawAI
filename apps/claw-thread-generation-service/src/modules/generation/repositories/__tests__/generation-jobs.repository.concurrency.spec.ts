@@ -3,15 +3,23 @@ import {
   BUDGET_CLOSE_ABANDONED_STATUS,
   BUDGET_CLOSE_MAX_ATTEMPTS,
   budgetCloseDelayMs,
-  GENERATION_OWNER_MAX_RUNNING,
+  GENERATION_OWNER_CAP_CEILING,
   GENERATION_QUEUE_MAX_AGE_MS,
   GENERATION_STALE_BATCH,
 } from '../../constants/generation.constants';
 import { GenerationJobsRepository } from '../generation-jobs.repository';
+import { ThreadGenerationMetricsService } from '../../../metrics/services/thread-generation-metrics.service';
+import { threadGenerationSettingsRegistry } from '../../../tunable-settings/settings/thread-generation.settings';
+import {
+  createLoadedSettingsReader,
+  DEFAULT_OWNER_MAX_RUNNING,
+  repositoryDeps,
+  storedRow,
+} from './support/repository-deps.helper';
 
 const NOW = new Date('2026-10-14T10:00:00.000Z');
 
-function build() {
+function build(settings?: Parameters<typeof repositoryDeps>[0]) {
   const job = {
     findFirst: vi.fn().mockResolvedValue({ ownerId: 'owner-1' }),
     findUnique: vi.fn().mockResolvedValue({ id: 'job-1', attemptCount: 1, evidenceBundle: {} }),
@@ -30,7 +38,14 @@ function build() {
     $queryRaw: vi.fn().mockResolvedValue([]),
     $transaction: vi.fn(async (operation: (transaction: typeof tx) => unknown) => operation(tx)),
   };
-  return { repository: new GenerationJobsRepository(prisma as never), tx, job, prisma };
+  const metrics = new ThreadGenerationMetricsService();
+  return {
+    repository: new GenerationJobsRepository(prisma as never, ...repositoryDeps(settings, metrics)),
+    tx,
+    job,
+    prisma,
+    metrics,
+  };
 }
 
 describe('GenerationJobsRepository fair claim', () => {
@@ -64,7 +79,7 @@ describe('GenerationJobsRepository fair claim', () => {
 
   it('leaves a job queued, untouched, when its owner already runs the maximum', async () => {
     const { repository, tx, job } = build();
-    job.count.mockResolvedValue(GENERATION_OWNER_MAX_RUNNING);
+    job.count.mockResolvedValue(DEFAULT_OWNER_MAX_RUNNING);
 
     await expect(repository.claim('job-1', 'worker-1')).resolves.toBeNull();
 
@@ -75,7 +90,7 @@ describe('GenerationJobsRepository fair claim', () => {
 
   it('claims while the owner is under the maximum', async () => {
     const { repository, job } = build();
-    job.count.mockResolvedValue(GENERATION_OWNER_MAX_RUNNING - 1);
+    job.count.mockResolvedValue(DEFAULT_OWNER_MAX_RUNNING - 1);
 
     await expect(repository.claim('job-1', 'worker-1')).resolves.toMatchObject({ id: 'job-1' });
   });
@@ -118,9 +133,109 @@ describe('GenerationJobsRepository fair claim', () => {
     );
     const results = await Promise.all(claims);
 
-    expect(results.filter((claimed) => claimed !== null)).toHaveLength(
-      GENERATION_OWNER_MAX_RUNNING,
-    );
+    expect(results.filter((claimed) => claimed !== null)).toHaveLength(DEFAULT_OWNER_MAX_RUNNING);
+  });
+});
+
+describe('GenerationJobsRepository owner cap from the settings registry', () => {
+  const ownerMaxRunningKey = threadGenerationSettingsRegistry.settings.ownerMaxRunning.key;
+
+  it('serves the old constant (2) when the table holds no row', () => {
+    expect(DEFAULT_OWNER_MAX_RUNNING).toBe(2);
+  });
+
+  it('defers a claim at the stored cap, counts the deferral and touches nothing', async () => {
+    const reader = await createLoadedSettingsReader(async () => [
+      storedRow(ownerMaxRunningKey, '1'),
+    ]);
+    const { repository, job, tx, metrics } = build(reader);
+    job.count.mockResolvedValue(1);
+
+    await expect(repository.claim('job-1', 'worker-1')).resolves.toBeNull();
+
+    expect(job.updateMany).not.toHaveBeenCalled();
+    expect(tx.threadGenerationAttempt.create).not.toHaveBeenCalled();
+    expect(metrics.render()).toContain('claw_threadgen_claim_deferred_total 1\n');
+  });
+
+  it('claims a third job when the stored cap is 3 and the owner runs two', async () => {
+    const reader = await createLoadedSettingsReader(async () => [
+      storedRow(ownerMaxRunningKey, '3'),
+    ]);
+    const { repository, job, metrics } = build(reader);
+    job.count.mockResolvedValue(2);
+
+    await expect(repository.claim('job-1', 'worker-1')).resolves.toMatchObject({ id: 'job-1' });
+
+    expect(metrics.render()).toContain('claw_threadgen_claim_deferred_total 0\n');
+  });
+
+  it('counts a deferral at the default cap too (the old constant, 2)', async () => {
+    const { repository, job, metrics } = build();
+    job.count.mockResolvedValue(DEFAULT_OWNER_MAX_RUNNING);
+
+    await repository.claim('job-1', 'worker-1');
+    await repository.claim('job-1', 'worker-2');
+
+    expect(metrics.render()).toContain('claw_threadgen_claim_deferred_total 2\n');
+  });
+
+  it('does not count a claim that finds no free worker slot as an owner deferral', async () => {
+    const { repository, job, tx, metrics } = build();
+    job.count.mockResolvedValue(0);
+    tx.threadGenerationWorkerSlot.updateMany.mockResolvedValue({ count: 0 });
+
+    await expect(repository.claim('job-1', 'worker-1')).resolves.toBeNull();
+
+    expect(metrics.render()).toContain('claw_threadgen_claim_deferred_total 0\n');
+  });
+
+  it('binds the same stored cap in the dispatch query as the claim uses', async () => {
+    const reader = await createLoadedSettingsReader(async () => [
+      storedRow(ownerMaxRunningKey, '1'),
+    ]);
+    const { repository, prisma, job } = build(reader);
+    job.count.mockResolvedValue(1);
+
+    await repository.findDispatchable(10);
+    await expect(repository.claim('job-1', 'worker-1')).resolves.toBeNull();
+
+    const query = prisma.$queryRaw.mock.calls[0]?.[0] as Prisma.Sql;
+    // A bound parameter, never text in the SQL.
+    expect(query.values).toEqual(expect.arrayContaining([10, 1]));
+    expect(query.sql).not.toMatch(/< 1\b/u);
+    expect(query.sql).toContain(') < ?');
+  });
+
+  it('follows a change at once: a cap raised from 1 to 2 lets the next claim through', async () => {
+    let rows = [storedRow(ownerMaxRunningKey, '1')];
+    const reader = await createLoadedSettingsReader(async () => rows);
+    const { repository, job } = build(reader);
+    job.count.mockResolvedValue(1);
+    await expect(repository.claim('job-1', 'worker-1')).resolves.toBeNull();
+
+    rows = [storedRow(ownerMaxRunningKey, '2', 2)];
+    await reader.refresh();
+
+    await expect(repository.claim('job-1', 'worker-1')).resolves.toMatchObject({ id: 'job-1' });
+  });
+
+  it('never kills a running job when the cap is lowered: only the claim path reads it', async () => {
+    const reader = await createLoadedSettingsReader(async () => [
+      storedRow(ownerMaxRunningKey, '1'),
+    ]);
+    const { repository, job } = build(reader);
+    job.count.mockResolvedValue(2);
+
+    await expect(repository.claim('job-1', 'worker-1')).resolves.toBeNull();
+
+    // A deferral is a read and a null: no status, lease or slot write of any job.
+    expect(job.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps the ceiling at half a replica, the highest value the setting allows', () => {
+    const { max } = threadGenerationSettingsRegistry.settings.ownerMaxRunning;
+    expect(max).toBeLessThanOrEqual(GENERATION_OWNER_CAP_CEILING);
   });
 });
 
@@ -137,7 +252,7 @@ describe('GenerationJobsRepository fair dispatch', () => {
     expect(query.sql).toContain('j."status" = \'QUEUED\'');
     expect(query.sql).toContain('r."status" = \'RUNNING\'');
     expect(query.values).toContain(10);
-    expect(query.values).toContain(GENERATION_OWNER_MAX_RUNNING);
+    expect(query.values).toContain(DEFAULT_OWNER_MAX_RUNNING);
   });
 });
 

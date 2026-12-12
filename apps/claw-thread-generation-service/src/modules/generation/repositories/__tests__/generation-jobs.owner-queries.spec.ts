@@ -1,5 +1,6 @@
 import { ThreadGenerationStatus } from '../../../../generated/prisma';
 import { GenerationJobsRepository } from '../generation-jobs.repository';
+import { repositoryDeps } from './support/repository-deps.helper';
 
 function build() {
   const job = {
@@ -14,7 +15,7 @@ function build() {
       operation({ threadGenerationJob: job }),
     ),
   };
-  const repository = new GenerationJobsRepository(prisma as never);
+  const repository = new GenerationJobsRepository(prisma as never, ...repositoryDeps());
   return { repository, job };
 }
 

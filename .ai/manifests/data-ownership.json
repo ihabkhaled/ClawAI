@@ -411,7 +411,9 @@
         "ThreadGenerationStep",
         "ThreadGenerationWorkerSlot",
         "ThreadModelCommunication",
-        "ThreadRevisionDraft"
+        "ThreadRevisionDraft",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-thread-generation-service"
     },

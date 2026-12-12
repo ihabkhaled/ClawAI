@@ -1,4 +1,5 @@
 import { GenerationJobsRepository } from '../generation-jobs.repository';
+import { repositoryDeps } from './support/repository-deps.helper';
 
 describe('saved model checkpoints', () => {
   it('replaces a stale input checkpoint and keeps an already matching one', async () => {
@@ -34,10 +35,13 @@ describe('saved model checkpoints', () => {
       threadGenerationJob: { findFirst: vi.fn().mockResolvedValue({ id: 'job-1' }) },
       threadModelCommunication: communication,
     };
-    const repository = new GenerationJobsRepository({
-      threadModelCommunication: communication,
-      $transaction: (run: (value: typeof tx) => unknown) => run(tx),
-    } as never);
+    const repository = new GenerationJobsRepository(
+      {
+        threadModelCommunication: communication,
+        $transaction: (run: (value: typeof tx) => unknown) => run(tx),
+      } as never,
+      ...repositoryDeps(),
+    );
     const input = {
       jobId: 'job-1',
       attempt: 2,

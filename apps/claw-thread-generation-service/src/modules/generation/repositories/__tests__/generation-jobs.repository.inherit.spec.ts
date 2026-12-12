@@ -1,4 +1,5 @@
 import { GenerationJobsRepository } from '../generation-jobs.repository';
+import { repositoryDeps } from './support/repository-deps.helper';
 
 type Reply = {
   role: string;
@@ -41,7 +42,11 @@ function build(options: {
     },
   };
   const prisma = { $transaction: (fn: (client: unknown) => unknown) => fn(tx) };
-  return { repository: new GenerationJobsRepository(prisma as never), update, createMany };
+  return {
+    repository: new GenerationJobsRepository(prisma as never, ...repositoryDeps()),
+    update,
+    createMany,
+  };
 }
 
 const reply = (role: string): Reply => ({
@@ -125,9 +130,12 @@ describe('GenerationJobsRepository.inheritCheckpoints (ADR-181)', () => {
 describe('last successful role model', () => {
   it('reads the newest saved response for the exact author and its vote roles', async () => {
     const findFirst = vi.fn().mockResolvedValue({ providerKey: 'GROK', modelKey: 'grok' });
-    const repository = new GenerationJobsRepository({
-      threadModelCommunication: { findFirst },
-    } as never);
+    const repository = new GenerationJobsRepository(
+      {
+        threadModelCommunication: { findFirst },
+      } as never,
+      ...repositoryDeps(),
+    );
 
     expect(await repository.findLastSuccessfulModel('job-1', 'author-1')).toEqual({
       provider: 'GROK',
@@ -152,9 +160,12 @@ describe('GenerationJobsRepository.saveMergedEvidence (ADR-193)', () => {
 
   it('replaces the bundle and its hash, fenced on the running attempt', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const repository = new GenerationJobsRepository({
-      threadGenerationJob: { updateMany },
-    } as never);
+    const repository = new GenerationJobsRepository(
+      {
+        threadGenerationJob: { updateMany },
+      } as never,
+      ...repositoryDeps(),
+    );
 
     expect(await repository.saveMergedEvidence('job-1', 2, evidence)).toBe(true);
     expect(updateMany).toHaveBeenCalledWith({
@@ -165,9 +176,12 @@ describe('GenerationJobsRepository.saveMergedEvidence (ADR-193)', () => {
 
   it('reports a lost lease when no row matched', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 0 });
-    const repository = new GenerationJobsRepository({
-      threadGenerationJob: { updateMany },
-    } as never);
+    const repository = new GenerationJobsRepository(
+      {
+        threadGenerationJob: { updateMany },
+      } as never,
+      ...repositoryDeps(),
+    );
 
     expect(await repository.saveMergedEvidence('job-1', 2, evidence)).toBe(false);
   });

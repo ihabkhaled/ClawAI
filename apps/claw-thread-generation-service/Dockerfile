@@ -12,7 +12,10 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY packages/shared-auth/package.json packages/shared-auth/
 COPY packages/shared-constants/package.json packages/shared-constants/
+COPY packages/shared-entitlements/package.json packages/shared-entitlements/
 COPY packages/shared-rabbitmq/package.json packages/shared-rabbitmq/
+COPY packages/shared-settings/package.json packages/shared-settings/
+COPY packages/shared-settings-nest/package.json packages/shared-settings-nest/
 COPY packages/shared-types/package.json packages/shared-types/
 COPY packages/shared-utilities/package.json packages/shared-utilities/
 COPY apps/claw-thread-generation-service/package.json apps/claw-thread-generation-service/
@@ -23,7 +26,10 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
     --workspace=claw-thread-generation-service \
     --workspace=packages/shared-auth \
     --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
     --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-settings \
+    --workspace=packages/shared-settings-nest \
     --workspace=packages/shared-types \
     --workspace=packages/shared-utilities
 
@@ -33,7 +39,10 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
     --workspace=claw-thread-generation-service \
     --workspace=packages/shared-auth \
     --workspace=packages/shared-constants \
+    --workspace=packages/shared-entitlements \
     --workspace=packages/shared-rabbitmq \
+    --workspace=packages/shared-settings \
+    --workspace=packages/shared-settings-nest \
     --workspace=packages/shared-types \
     --workspace=packages/shared-utilities
 # --ignore-scripts skips Prisma's download, and the runtime user must never have to fetch an engine.
@@ -53,7 +62,10 @@ RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-types && npm run build \
  && cd /app/packages/shared-utilities && npm run build \
  && cd /app/packages/shared-rabbitmq && npm run build \
- && cd /app/packages/shared-auth && npm run build
+ && cd /app/packages/shared-settings && npm run build \
+ && cd /app/packages/shared-settings-nest && npm run build \
+ && cd /app/packages/shared-auth && npm run build \
+ && cd /app/packages/shared-entitlements && npm run build
 WORKDIR /app/apps/claw-thread-generation-service
 RUN npm run build
 # These hold build tools only. Anything the runtime needs comes from prod-deps.

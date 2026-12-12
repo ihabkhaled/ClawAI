@@ -9,6 +9,8 @@ import { GenerationJobsService } from './services/generation-jobs.service';
 import { GenerationProgressService } from './services/generation-progress.service';
 import { StepRecorder } from './services/step-recorder.service';
 import { GenerationJobsInternalController } from './controllers/generation-jobs-internal.controller';
+import { ThreadGenerationMetricsModule } from '../metrics/thread-generation-metrics.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { SourceSnapshotsModule } from '../source-snapshots/source-snapshots.module';
 import { ThreadBudgetClient } from './services/thread-budget.client';
 import { GenerationSpendSyncService } from './services/generation-spend-sync.service';
@@ -16,7 +18,13 @@ import { FormatPreviewInternalController } from './controllers/format-preview-in
 import { FormatPreviewService } from './services/format-preview.service';
 
 @Module({
-  imports: [ModelsModule, ResearchModule, SourceSnapshotsModule],
+  imports: [
+    ModelsModule,
+    ResearchModule,
+    SourceSnapshotsModule,
+    TunableSettingsModule,
+    ThreadGenerationMetricsModule,
+  ],
   controllers: [GenerationJobsInternalController, FormatPreviewInternalController],
   providers: [
     GenerationPipelineManager,

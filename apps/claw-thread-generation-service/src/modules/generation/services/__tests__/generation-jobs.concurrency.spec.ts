@@ -1,11 +1,14 @@
 import { Locale } from '@claw/shared-types';
 
 import {
-  GENERATION_OWNER_MAX_RUNNING,
   GENERATION_REPLICA_CONCURRENCY,
   GENERATION_WORKER_SLOT_COUNT,
 } from '../../constants/generation.constants';
+import { threadGenerationSettingsRegistry } from '../../../tunable-settings/settings/thread-generation.settings';
 import { GenerationJobsService } from '../generation-jobs.service';
+
+/** The fake repository below enforces the cap the registry serves by default (the old constant, 2). */
+const OWNER_MAX_RUNNING = threadGenerationSettingsRegistry.settings.ownerMaxRunning.default;
 
 type Event = { jobId: string; correlationId: string };
 type FakeJob = {
@@ -110,7 +113,7 @@ function createStore(jobs: FakeJob[], slots: number) {
         const running = [...byId.values()].filter(
           (other) => other.ownerId === job.ownerId && other.status === 'RUNNING',
         ).length;
-        if (job.status !== 'QUEUED' || running >= GENERATION_OWNER_MAX_RUNNING) return null;
+        if (job.status !== 'QUEUED' || running >= OWNER_MAX_RUNNING) return null;
         if (slotOwners.size >= slots) return null;
         job.status = 'RUNNING';
         job.attemptCount += 1;
@@ -275,8 +278,8 @@ describe('GenerationJobsService concurrency', () => {
     for (const job of jobs) run.broker.publish(job.id);
     await flush();
 
-    expect(run.started).toHaveLength(GENERATION_OWNER_MAX_RUNNING);
-    expect(run.peak()).toBe(GENERATION_OWNER_MAX_RUNNING);
+    expect(run.started).toHaveLength(OWNER_MAX_RUNNING);
+    expect(run.peak()).toBe(OWNER_MAX_RUNNING);
   });
 
   it('runs a duplicate delivery of one job exactly once (at-least-once safe)', async () => {

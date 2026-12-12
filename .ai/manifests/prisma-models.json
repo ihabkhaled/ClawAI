@@ -306,7 +306,9 @@
       "ThreadGenerationStep",
       "ThreadGenerationWorkerSlot",
       "ThreadModelCommunication",
-      "ThreadRevisionDraft"
+      "ThreadRevisionDraft",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-threads-service": [
       "ThreadBoardWord",

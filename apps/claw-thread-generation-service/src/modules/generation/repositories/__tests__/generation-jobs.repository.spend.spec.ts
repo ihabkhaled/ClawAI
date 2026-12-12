@@ -1,9 +1,13 @@
 import { GenerationJobsRepository } from '../generation-jobs.repository';
+import { repositoryDeps } from './support/repository-deps.helper';
 
 function build() {
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   const prisma = { threadGenerationJob: { updateMany } };
-  return { repository: new GenerationJobsRepository(prisma as never), updateMany };
+  return {
+    repository: new GenerationJobsRepository(prisma as never, ...repositoryDeps()),
+    updateMany,
+  };
 }
 
 describe('GenerationJobsRepository.addSpend', () => {
@@ -63,9 +67,12 @@ describe('GenerationJobsRepository.syncSpend', () => {
 describe('GenerationJobsRepository.findLastFailureCode', () => {
   it('reads the code of the newest failed step that has one', async () => {
     const findFirst = vi.fn().mockResolvedValue({ code: 'MODEL_IDLE_TIMEOUT' });
-    const repository = new GenerationJobsRepository({
-      threadGenerationStep: { findFirst },
-    } as never);
+    const repository = new GenerationJobsRepository(
+      {
+        threadGenerationStep: { findFirst },
+      } as never,
+      ...repositoryDeps(),
+    );
 
     await expect(repository.findLastFailureCode('job-1')).resolves.toBe('MODEL_IDLE_TIMEOUT');
     expect(findFirst).toHaveBeenCalledWith({
@@ -76,9 +83,12 @@ describe('GenerationJobsRepository.findLastFailureCode', () => {
   });
 
   it('is null when no failed step exists', async () => {
-    const repository = new GenerationJobsRepository({
-      threadGenerationStep: { findFirst: vi.fn().mockResolvedValue(null) },
-    } as never);
+    const repository = new GenerationJobsRepository(
+      {
+        threadGenerationStep: { findFirst: vi.fn().mockResolvedValue(null) },
+      } as never,
+      ...repositoryDeps(),
+    );
 
     await expect(repository.findLastFailureCode('job-1')).resolves.toBeNull();
   });

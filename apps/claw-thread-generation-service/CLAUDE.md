@@ -97,7 +97,7 @@ frame type is ignored; the `message` text is never read or forwarded, only the m
   (3); each delivery is handled on its own and holds its message until the job ends, so a replica runs at most
   three jobs. `GENERATION_WORKER_SLOT_COUNT` (6, one `thread_generation_worker_slots` row each, seeded by
   migrations) caps all replicas together; raise it only with a migration that inserts the rows, and keep it at
-  least replicas x 3. `GENERATION_OWNER_MAX_RUNNING` (2) caps one user.
+  least replicas x 3. The setting `thread-generation.ownerMaxRunning` (2) caps one user.
 - **`claim` may answer null and that is not an error.** It takes `pg_advisory_xact_lock(hashtext(ownerId))`,
   counts that owner's RUNNING jobs, and refuses at the cap; a refused or slotless claim leaves the job QUEUED with
   no attempt used, the message is acked, and the sweep re-publishes it after the 30 s dispatch lease. Never throw
@@ -328,3 +328,20 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 batches at most; jobs left fail the event). It always erases, also when the tombstone already exists: auth re-publishes the
 same `user.deleted` event at +1 h and +24 h (`round`) to catch a job a request still in flight created. Never make a repeat
 a no-op again. A new table with an owner id belongs in this repository, with a test.
+
+## Admin-tunable settings live here (rule 76, ADR-295, ADR-300, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-thread-generation.md#admin-tunable-settings-rule-76-adr-295-adr-300). First service on the shared package
+`@claw/shared-settings-nest`: `modules/tunable-settings/` holds the registry, the actor resolver, the exception factory and one wrapper module.
+
+- **`thread-generation.ownerMaxRunning`** (2, 1 to 3, dangerous, live, default on failure) replaces `GENERATION_OWNER_MAX_RUNNING`. Read it only through
+  `effectiveOwnerMaxRunning(reader)` (`min(setting, GENERATION_OWNER_CAP_CEILING)`, an `invariant(math)` of half a replica): `findDispatchable` binds it
+  as a SQL parameter and `claim` compares it, both from the same reader. Never put the number back in a constants file or in the SQL text.
+- **Lowering never kills a running job**: only a new claim reads the cap; a deferred claim stays QUEUED, is counted in
+  `claw_threadgen_claim_deferred_total` and is re-published by the sweep.
+- A scope is lowercase letters, digits and hyphens, so the key is `thread-generation.ownerMaxRunning` and the page `/admin/settings/thread-generation`.
+- Routes are `/api/v1/admin/thread-generation/tunable-settings` (ADMIN, `ADMIN_SYSTEM_VIEW` to read, `ADMIN_SETTINGS_MANAGE` to write); nginx needs its own
+  location for that prefix. `GET /api/v1/metrics` is internal only (`modules/metrics`).
+- Specs that build `GenerationJobsRepository` pass `...repositoryDeps()` (`repositories/__tests__/support/repository-deps.helper.ts`): a real reader over
+  the registry and a fresh metrics service.
+- Migration `20261212140000_tunable_settings` is additive and idempotent; the actor columns are opaque ids with no foreign key. Rollback: `DELETE` the key.

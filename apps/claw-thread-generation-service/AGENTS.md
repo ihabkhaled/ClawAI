@@ -22,9 +22,9 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 ## Ownership (generated)
 - Port: 4020
 - Database: postgresql
-- Prisma models: ThreadDeletedAccount, ThreadGenerationAttempt, ThreadGenerationCheckpoint, ThreadGenerationJob, ThreadGenerationStep, ThreadGenerationWorkerSlot, ThreadModelCommunication, ThreadRevisionDraft
-- API endpoints: 10 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 113 (vitest)
+- Prisma models: ThreadDeletedAccount, ThreadGenerationAttempt, ThreadGenerationCheckpoint, ThreadGenerationJob, ThreadGenerationStep, ThreadGenerationWorkerSlot, ThreadModelCommunication, ThreadRevisionDraft, TunableSetting, TunableSettingHistory
+- API endpoints: 11 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 120 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

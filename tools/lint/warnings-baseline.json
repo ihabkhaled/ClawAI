@@ -1202,10 +1202,6 @@
     "apps/claw-thread-generation-service/src/modules/generation/managers/__tests__/generation-pipeline.manager.spec.ts": {
       "@typescript-eslint/no-shadow": 1
     },
-    "apps/claw-thread-generation-service/src/modules/generation/repositories/generation-jobs.repository.ts": {
-      "@typescript-eslint/explicit-function-return-type": 13,
-      "@typescript-eslint/prefer-optional-chain": 3
-    },
     "apps/claw-thread-generation-service/src/modules/generation/services/step-recorder.service.ts": {
       "complexity": 1
     },

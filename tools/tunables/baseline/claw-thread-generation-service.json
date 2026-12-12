@@ -41,7 +41,6 @@
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::GENERATION_DISPATCH_LEASE_MS": "30000",
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::GENERATION_HEARTBEAT_MS": "20000",
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::GENERATION_LEASE_MS": "90000",
-    "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::GENERATION_OWNER_MAX_RUNNING": "2",
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::GENERATION_QUEUE_MAX_AGE_MS": "10800000",
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::GENERATION_RECOVERY_INTERVAL_MS": "15000",
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::GENERATION_STALE_BATCH": "20",

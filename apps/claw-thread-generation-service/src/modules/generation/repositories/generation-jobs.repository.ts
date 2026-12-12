@@ -1,16 +1,19 @@
 import { Injectable } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import type { ThreadHealingCandidate } from '@claw/shared-types';
 import { createHash } from 'node:crypto';
 import { Prisma, ThreadGenerationStage, ThreadGenerationStatus } from '../../../generated/prisma';
 import { z } from 'zod';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { ThreadGenerationMetricsService } from '../../metrics/services/thread-generation-metrics.service';
 import { type EnqueueGenerationDto, enqueueGenerationSchema } from '../dto/enqueue-generation.dto';
 import type { EnqueueRevisionReviewDto } from '../dto/enqueue-revision-review.dto';
 import type { GenerationPipelineResult } from '../types/generation-pipeline.types';
 import type { StepRow } from '../types/step-recorder.types';
 import type { ChatModelResponse } from '../../models/chat-model.client';
 import { isSameRequest } from '../utilities/same-request.utility';
+import { effectiveOwnerMaxRunning } from '../utilities/owner-max-running.utility';
 import { stableJson } from '../utilities/stable-json.utility';
 import { GenerationJobStorageResult } from '../../../common/enums/generation-job-storage-result.enum';
 import type {
@@ -48,7 +51,6 @@ import {
   budgetCloseDelayMs,
   GENERATION_DISPATCH_LEASE_MS,
   GENERATION_LEASE_MS,
-  GENERATION_OWNER_MAX_RUNNING,
   GENERATION_QUEUE_MAX_AGE_MS,
   GENERATION_STALE_BATCH,
   GENERATION_STALE_GRACE_MS,
@@ -65,7 +67,11 @@ import {
 
 @Injectable()
 export class GenerationJobsRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: CachedSettingsReader,
+    private readonly metrics: ThreadGenerationMetricsService,
+  ) {}
 
   async findByIdempotencyKey(
     input: EnqueueGenerationDto,
@@ -379,6 +385,8 @@ export class GenerationJobsRepository {
   async findDispatchable(limit: number): Promise<GenerationJobDispatchable[]> {
     // An ISO string cast to timestamp keeps the UTC clock Prisma stores, whatever the session zone.
     const nowText = new Date().toISOString();
+    // Read once and bound as a parameter: the SQL never embeds the number.
+    const ownerMaxRunning = effectiveOwnerMaxRunning(this.settings);
     return this.prisma.$queryRaw<GenerationJobDispatchable[]>(Prisma.sql`
       SELECT ranked."id" FROM (
         SELECT j."id", j."next_attempt_at", j."created_at",
@@ -395,7 +403,7 @@ export class GenerationJobsRepository {
           AND (
             SELECT COUNT(*) FROM "thread_generation_jobs" r
             WHERE r."owner_id" = j."owner_id" AND r."status" = 'RUNNING'
-          ) < ${GENERATION_OWNER_MAX_RUNNING}
+          ) < ${ownerMaxRunning}
       ) ranked
       ORDER BY ranked.owner_rank, ranked."next_attempt_at", ranked."created_at", ranked."id"
       LIMIT ${limit}
@@ -810,7 +818,8 @@ export class GenerationJobsRepository {
 
   /**
    * Takes a QUEUED job for this worker, or returns null and leaves it queued untouched when it
-   * is not runnable, its owner already runs GENERATION_OWNER_MAX_RUNNING jobs, or no worker slot
+   * is not runnable, its owner already runs the most jobs the setting `thread-generation.ownerMaxRunning`
+   * allows (the deferral is counted in `claw_threadgen_claim_deferred_total`), or no worker slot
    * is free. Null is never an error: the message is acked and the recovery sweep re-publishes the
    * job once its dispatch lease lapses, so a deferred job is delayed, not lost.
    */
@@ -832,7 +841,11 @@ export class GenerationJobsRepository {
       const running = await tx.threadGenerationJob.count({
         where: { ownerId: candidate.ownerId, status: ThreadGenerationStatus.RUNNING },
       });
-      if (running >= GENERATION_OWNER_MAX_RUNNING) return null;
+      // Only a new claim waits: a job already running is never touched by a lowered cap.
+      if (running >= effectiveOwnerMaxRunning(this.settings)) {
+        this.metrics.recordClaimDeferred();
+        return null;
+      }
       const claimed = await tx.threadGenerationJob.updateMany({
         where: {
           id,
