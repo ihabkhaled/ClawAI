@@ -1,0 +1,22 @@
+{
+  "entries": {
+    "apps/claw-audit-service/src/common/constants/pagination.constants.ts::MAX_PAGE_SIZE": "100",
+    "apps/claw-audit-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_BATCH_SIZE": "500",
+    "apps/claw-audit-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_MAX_ITERATIONS": "2000",
+    "apps/claw-audit-service/src/modules/account-deletion/constants/account-deletion.constants.ts::AUDIT_DETAILS_MAX_DEPTH": "6",
+    "apps/claw-audit-service/src/modules/audits/constants/observability.constants.ts::OBSERVABILITY_DEFAULT_HOURS": "24",
+    "apps/claw-audit-service/src/modules/audits/constants/observability.constants.ts::OBSERVABILITY_DEFAULT_LIMIT": "20",
+    "apps/claw-audit-service/src/modules/audits/constants/observability.constants.ts::OBSERVABILITY_MAX_HOURS": "720",
+    "apps/claw-audit-service/src/modules/audits/constants/observability.constants.ts::OBSERVABILITY_MAX_LIMIT": "100",
+    "apps/claw-audit-service/src/modules/audits/constants/observability.constants.ts::OBSERVABILITY_MAX_TIME_MS": "20000",
+    "apps/claw-audit-service/src/modules/audits/constants/plugin-audit.constants.ts::PLUGIN_AUDIT_TEXT_MAX": "256",
+    "apps/claw-audit-service/src/modules/feedback/constants/feedback-public.constants.ts::FEEDBACK_IDENTITY_TIMEOUT_MS": "3000",
+    "apps/claw-audit-service/src/modules/feedback/constants/feedback-public.constants.ts::FEEDBACK_PUBLIC_EMAIL_LIMIT": "3",
+    "apps/claw-audit-service/src/modules/feedback/constants/feedback-public.constants.ts::FEEDBACK_PUBLIC_IP_LIMIT": "5",
+    "apps/claw-audit-service/src/modules/feedback/constants/feedback-public.constants.ts::FEEDBACK_PUBLIC_WINDOW_SECONDS": "3600",
+    "apps/claw-audit-service/src/modules/feedback/constants/feedback-sanitizer.constants.ts::FEEDBACK_MAX_DECODE_PASSES": "5"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

@@ -1,0 +1,15 @@
+{
+  "entries": {
+    "packages/shared-auth/src/password-change.constants.ts::PASSWORD_CHANGE_MARKER_REFRESH_MS": "60000",
+    "packages/shared-auth/src/password-change.constants.ts::PASSWORD_CHANGE_REQUIRED_TTL_SECONDS": "300",
+    "packages/shared-auth/src/session-revocation.constants.ts::REVOCATION_CHECK_TIMEOUT_MS": "150",
+    "packages/shared-auth/src/session-revocation.constants.ts::REVOCATION_CONNECT_TIMEOUT_MS": "1000",
+    "packages/shared-auth/src/session-revocation.constants.ts::REVOCATION_RETRY_BASE_MS": "200",
+    "packages/shared-auth/src/session-revocation.constants.ts::REVOCATION_RETRY_MAX_MS": "5000",
+    "packages/shared-auth/src/throttle/throttle-tracker.constants.ts::TRUSTED_PROXY_CACHE_TTL_MS": "60000",
+    "packages/shared-auth/src/throttle/throttle-tracker.constants.ts::TRUSTED_PROXY_MIN_REFRESH_MS": "5000"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

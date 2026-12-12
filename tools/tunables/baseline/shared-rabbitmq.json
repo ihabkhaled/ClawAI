@@ -1,0 +1,10 @@
+{
+  "entries": {
+    "packages/shared-rabbitmq/src/rabbitmq.service.ts::MAX_RETRIES": "3",
+    "packages/shared-rabbitmq/src/rabbitmq.service.ts::MESSAGE_TTL_MS": "86400000",
+    "packages/shared-rabbitmq/src/rabbitmq.service.ts::RETRY_DELAY_MS": "5000"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

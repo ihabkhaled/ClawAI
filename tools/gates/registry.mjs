@@ -158,6 +158,23 @@ export const GATES = [
     },
   },
   {
+    id: 'tunables-ratchet',
+    what: 'a numeric constant named like a limit, timeout, TTL or quota is a registry setting, frozen in the tunables baseline, or carries an invariant note; the baseline only shrinks',
+    // The CI claim ({ workflow: CI, job: 'policy', step: 'Tunables ratchet' }) is added
+    // together with the ci.yml policy step, which the owner approves.
+    ci: [],
+    advisory: true,
+    local: {
+      point: 'pre-commit',
+      via: 'tools/gates/pre-commit.mjs',
+      invokes: 'checkStagedTunables',
+    },
+    failable: 'yes-needs-judgment',
+    autofix: { kind: 'none', how: '' },
+    human:
+      'a new tunable number must become a registry setting (skills/convert-a-constant-to-a-setting.md) or state why it can never change; autosync only prunes baseline entries whose constant is gone',
+  },
+  {
     id: 'npm-audit',
     what: 'no unreviewed high/critical advisory in production dependencies',
     ci: [

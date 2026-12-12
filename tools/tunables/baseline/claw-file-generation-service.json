@@ -1,0 +1,24 @@
+{
+  "entries": {
+    "apps/claw-file-generation-service/src/common/constants/http.constants.ts::DEFAULT_HTTP_TIMEOUT": "5000",
+    "apps/claw-file-generation-service/src/common/constants/http.constants.ts::JSON_BODY_LIMIT_BYTES": "8388608",
+    "apps/claw-file-generation-service/src/common/constants/pagination.constants.ts::MAX_PAGE_SIZE": "100",
+    "apps/claw-file-generation-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_BATCH_SIZE": "500",
+    "apps/claw-file-generation-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_MAX_BATCHES": "400",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/document-render.constants.ts::MAX_HEADING_LEVEL": "6",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/document-render.constants.ts::PPTX_MAX_LINES_PER_SLIDE": "9",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/document-render.constants.ts::XLSX_MAX_COLUMN_WIDTH": "60",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/document-render.constants.ts::XLSX_MAX_SHEETS": "50",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/document-render.constants.ts::XLSX_MAX_SHEET_NAME": "31",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/document-render.constants.ts::XLSX_MIN_COLUMN_WIDTH": "8",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/document-render.constants.ts::ZIP_MAX_FILES": "50",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/document-render.constants.ts::ZIP_MAX_HINT_DIRECTORIES": "4",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/file-asset.constants.ts::FILE_ASSET_SWEEP_BATCH": "100",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/file-asset.constants.ts::FILE_ASSET_SWEEP_INTERVAL_MS": "300000",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/file-asset.constants.ts::FILE_ASSET_TTL_MS": "3600000",
+    "apps/claw-file-generation-service/src/modules/file-generation/constants/file-asset.constants.ts::PROMPT_TITLE_MAX_WORDS": "8"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

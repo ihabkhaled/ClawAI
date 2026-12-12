@@ -1,0 +1,15 @@
+{
+  "entries": {
+    "apps/claw-server-logs-service/src/common/constants/batch.constants.ts::MAX_BATCH_SIZE": "100",
+    "apps/claw-server-logs-service/src/common/constants/pagination.constants.ts::MAX_PAGE_SIZE": "100",
+    "apps/claw-server-logs-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_BATCH_SIZE": "1000",
+    "apps/claw-server-logs-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_MAX_ITERATIONS": "5000",
+    "apps/claw-server-logs-service/src/modules/ops/constants/ops-access.constants.ts::OPS_TOKEN_CACHE_MAX_ENTRIES": "100",
+    "apps/claw-server-logs-service/src/modules/ops/constants/ops-access.constants.ts::OPS_TOKEN_CACHE_TTL_MS": "30000",
+    "apps/claw-server-logs-service/src/modules/ops/constants/ops-access.constants.ts::OPS_TOKEN_VERIFY_TIMEOUT_MS": "3000",
+    "apps/claw-server-logs-service/src/modules/server-logs/constants/container-log.constants.ts::CONTAINER_LOG_BATCH_MAX": "1000"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

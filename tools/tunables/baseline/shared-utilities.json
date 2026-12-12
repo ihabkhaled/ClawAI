@@ -1,0 +1,24 @@
+{
+  "entries": {
+    "packages/shared-utilities/src/generation-request/generation-mention.constants.ts::MENTION_ENUMERATION_MIN_COMMAS": "2",
+    "packages/shared-utilities/src/generation-request/generation-mention.constants.ts::MENTION_ENUMERATION_MIN_VERBS": "2",
+    "packages/shared-utilities/src/generation-request/generation-request.constants.ts::PASTED_DOCUMENT_MIN_HEADINGS": "2",
+    "packages/shared-utilities/src/image-intent/image-intent.constants.ts::IMAGE_INTENT_COMBO_WINDOW": "6",
+    "packages/shared-utilities/src/image-intent/image-intent.constants.ts::IMAGE_INTENT_EXPLICIT_WINDOW": "3",
+    "packages/shared-utilities/src/image-intent/image-intent.constants.ts::IMAGE_INTENT_FIGURATIVE_WINDOW": "3",
+    "packages/shared-utilities/src/pinned-egress/pinned-egress.constants.ts::PINNED_DNS_TIMEOUT_MS": "5000",
+    "packages/shared-utilities/src/pinned-egress/pinned-egress.constants.ts::PINNED_IDLE_TIMEOUT_MS": "300000",
+    "packages/shared-utilities/src/pinned-egress/pinned-egress.constants.ts::PINNED_MAX_REDIRECTS": "5",
+    "packages/shared-utilities/src/pinned-egress/pinned-egress.constants.ts::PINNED_PROXY_CONNECT_TIMEOUT_MS": "15000",
+    "packages/shared-utilities/src/pinned-egress/pinned-egress.constants.ts::PINNED_PROXY_IDLE_TIMEOUT_MS": "120000",
+    "packages/shared-utilities/src/pinned-egress/pinned-egress.constants.ts::PINNED_PROXY_MAX_HEADER_BYTES": "65536",
+    "packages/shared-utilities/src/runtime-progress/extract-final-timings.utility.ts::NS_PER_MS": "1000000",
+    "packages/shared-utilities/src/url-detection/url-detection.constants.ts::DETECT_URLS_DEFAULT_MAX": "10",
+    "packages/shared-utilities/src/video-generation/video-generation.constants.ts::VIDEO_DURATION_SECONDS_DEFAULT": "4",
+    "packages/shared-utilities/src/video-generation/video-generation.constants.ts::VIDEO_DURATION_SECONDS_MAX": "8",
+    "packages/shared-utilities/src/video-generation/video-generation.constants.ts::VIDEO_DURATION_SECONDS_MIN": "4"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

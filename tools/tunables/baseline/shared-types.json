@@ -1,0 +1,10 @@
+{
+  "entries": {
+    "packages/shared-types/src/enums/highlight-clip-edit.constants.ts::HIGHLIGHT_CLIP_EDIT_MAX_MS": "180000",
+    "packages/shared-types/src/enums/highlight-clip-edit.constants.ts::HIGHLIGHT_CLIP_EDIT_MIN_MS": "3000",
+    "packages/shared-types/src/enums/platform-model-api-style.constants.ts::HIGHLIGHT_PLATFORM_CHAIN_MAX_MODELS": "5"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

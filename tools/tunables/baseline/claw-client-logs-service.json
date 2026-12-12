@@ -1,0 +1,11 @@
+{
+  "entries": {
+    "apps/claw-client-logs-service/src/common/constants/pagination.constants.ts::MAX_PAGE_SIZE": "100",
+    "apps/claw-client-logs-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_BATCH_SIZE": "1000",
+    "apps/claw-client-logs-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_MAX_ITERATIONS": "5000",
+    "apps/claw-client-logs-service/src/modules/client-logs/constants/client-logs.constants.ts::CLIENT_LOG_BATCH_MAX_EVENTS": "100"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

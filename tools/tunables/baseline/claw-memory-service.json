@@ -1,0 +1,30 @@
+{
+  "entries": {
+    "apps/claw-memory-service/src/common/constants/dependency-circuit.constants.ts::DEPENDENCY_CIRCUIT_FAILURE_THRESHOLD": "3",
+    "apps/claw-memory-service/src/common/constants/dependency-circuit.constants.ts::DEPENDENCY_CIRCUIT_OPEN_MS": "30000",
+    "apps/claw-memory-service/src/common/constants/entitlements.constants.ts::ENTITLEMENTS_TIMEOUT_MS": "5000",
+    "apps/claw-memory-service/src/common/constants/memory-retrieval.constants.ts::CONTEXT_RETRIEVAL_MAX": "100",
+    "apps/claw-memory-service/src/common/constants/memory-retrieval.constants.ts::DEFAULT_AUTO_APPROVE_THRESHOLD": "0.85",
+    "apps/claw-memory-service/src/common/constants/memory-retrieval.constants.ts::DEFAULT_SEMANTIC_BUDGET_CONTEXT": "12",
+    "apps/claw-memory-service/src/common/constants/memory-retrieval.constants.ts::DEFAULT_SEMANTIC_BUDGET_MEMORY": "50",
+    "apps/claw-memory-service/src/common/constants/memory-retrieval.constants.ts::MEMORY_RETRIEVAL_MAX": "50",
+    "apps/claw-memory-service/src/common/constants/pagination.constants.ts::MAX_PAGE_SIZE": "100",
+    "apps/claw-memory-service/src/common/constants/sensitivity-classifier.constants.ts::SENSITIVITY_CLASSIFIER_MAX_INPUT": "1500",
+    "apps/claw-memory-service/src/common/constants/sensitivity-classifier.constants.ts::SENSITIVITY_CLASSIFIER_TIMEOUT_MS": "5000",
+    "apps/claw-memory-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_BATCH_SIZE": "500",
+    "apps/claw-memory-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_MAX_BATCHES": "2000",
+    "apps/claw-memory-service/src/modules/account-deletion/constants/account-deletion.constants.ts::ACCOUNT_DELETION_PACK_BATCH_SIZE": "100",
+    "apps/claw-memory-service/src/modules/context-pack-portable/constants/context-pack-portable.constants.ts::CONTEXT_PACK_IMPORT_MAX_ITEMS": "200",
+    "apps/claw-memory-service/src/modules/context-packs/constants/context-packs-for-chat.constants.ts::CHAT_PACKS_MAX": "20",
+    "apps/claw-memory-service/src/modules/context-packs/constants/context-packs-for-chat.constants.ts::CHAT_PACK_OPTIONS_LIMIT": "50",
+    "apps/claw-memory-service/src/modules/embeddings/constants/embeddings.constants.ts::EMBEDDING_HTTP_TIMEOUT_MS": "15000",
+    "apps/claw-memory-service/src/modules/memory-portable/constants/memory-portable.constants.ts::MEMORY_IMPORT_MAX_LINES": "1000",
+    "apps/claw-memory-service/src/modules/memory-portable/constants/memory-portable.constants.ts::MEMORY_IMPORT_TIME_BUDGET_MS": "30000",
+    "apps/claw-memory-service/src/modules/memory-preferences/constants/memory-preference.constants.ts::DEFAULT_MEMORY_PREFERENCE.autoApproveThreshold": "0.85",
+    "apps/claw-memory-service/src/modules/memory/constants/memory-embedding.constants.ts::MEMORY_EMBED_MAX_IN_FLIGHT": "4",
+    "apps/claw-memory-service/src/modules/memory/constants/memory-extraction.constants.ts::MEMORY_EXTRACTION_TIMEOUT_MS": "10000"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

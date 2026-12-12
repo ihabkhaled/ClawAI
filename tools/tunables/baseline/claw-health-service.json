@@ -1,0 +1,23 @@
+{
+  "entries": {
+    "apps/claw-health-service/src/common/constants/http.constants.ts::DEFAULT_HTTP_TIMEOUT": "5000",
+    "apps/claw-health-service/src/modules/health/constants/health.constants.ts::HEALTH_CHECK_TIMEOUT_MS": "5000",
+    "apps/claw-health-service/src/modules/health/constants/metrics.constants.ts::METRICS_SNAPSHOT_TTL_MS": "14000",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_DOWN_AFTER_MS": "600000",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_MAX_ATTEMPTS": "24",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_MAX_GAP_MS": "180000",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_MIN_DOWN_PERCENT": "50",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_OPEN_TTL_SECONDS": "2592000",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_PENDING_TTL_SECONDS": "300",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_RECOVERED_AFTER_MS": "600000",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_REDIS_TIMEOUT_MS": "2000",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_RETRY_MS": "300000",
+    "apps/claw-health-service/src/modules/health/constants/scanner-alert.constants.ts::SCANNER_ALERT_TICK_MS": "30000",
+    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::INCIDENT_WINDOW_SECONDS": "604800",
+    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::MAX_INCIDENTS": "50",
+    "apps/claw-health-service/src/modules/health/constants/status-page.constants.ts::PROMETHEUS_QUERY_TIMEOUT_MS": "5000"
+  },
+  "generatedBy": "node tools/tunables/ratchet.mjs bootstrap",
+  "instructions": "Frozen legacy numeric constants. Never edit by hand: autosync prunes entries whose constant is gone; only bootstrap adds.",
+  "schemaVersion": 1
+}

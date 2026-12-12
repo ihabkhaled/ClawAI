@@ -11,20 +11,23 @@
 //   2. lint baseline      drop entries for staged source files (lint-staged just
 //                         proved them at 0 warnings with --max-warnings 0) and
 //                         for deleted files
-//   3. coverage table     `thresholds.mjs sync` when a vitest config is staged
+//   3. tunables baseline  drop entries whose file left the index or whose staged
+//                         bytes no longer declare the constant (never adds one)
+//   4. coverage table     `thresholds.mjs sync` when a vitest config is staged
 //                         (records declared thresholds, never lowers one)
-//   4. dependency audit   tools/security/audit-fix.mjs --hook (throttled)
+//   5. dependency audit   tools/security/audit-fix.mjs --hook (throttled)
 //
 // A baseline file with UNSTAGED edits is never touched (that would sweep
 // someone's in-flight work into the commit).
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { createHash } from 'node:crypto';
 
 import { git, gitLines } from '../lib/git.mjs';
 import { normalizeEol, stableStringify } from '../lib/fact.mjs';
 import { isMain, readJson, repoPath } from '../lib/repo.mjs';
+import { analyzeText, deadTunableEntries } from '../tunables/lib.mjs';
 
 /** Same digest tools/format/ratchet.mjs records (kept local: that module loads prettier). */
 export const formattingContentHash = (source) =>
@@ -32,6 +35,7 @@ export const formattingContentHash = (source) =>
 
 const FORMAT_BASELINE = 'tools/format/baseline.json';
 const LINT_BASELINE = 'tools/lint/warnings-baseline.json';
+const TUNABLES_BASELINE_DIR = 'tools/tunables/baseline';
 const COVERAGE_TABLE = 'tools/coverage/thresholds.json';
 const LINTED = /\.(?:ts|tsx|js|jsx)$/u;
 
@@ -143,6 +147,36 @@ function syncLintBaseline(index, staged) {
   );
 }
 
+function syncTunablesBaseline(index, staged) {
+  const dir = repoPath(TUNABLES_BASELINE_DIR);
+  if (!existsSync(dir)) return;
+  const stagedSet = new Set(staged);
+  const liveKeys = (path) => {
+    if (!stagedSet.has(path)) return null;
+    const blob = stagedBlob(path);
+    return new Set(
+      (blob === null ? [] : analyzeText(path, blob)).filter((f) => !f.exempt).map((f) => f.key),
+    );
+  };
+  for (const file of readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .sort()) {
+    const rel = `${TUNABLES_BASELINE_DIR}/${file}`;
+    const document = readJson(repoPath(rel));
+    if (!document?.entries) continue;
+    const dead = deadTunableEntries(document.entries, { inIndex: (p) => index.has(p), liveKeys });
+    if (dead.length === 0 || hasUnstaged(rel)) continue;
+    const entries = Object.fromEntries(
+      Object.entries(document.entries).filter(([key]) => !dead.includes(key)),
+    );
+    writeAndStage(
+      rel,
+      stableStringify({ ...document, entries }),
+      `tunables baseline ${file.slice(0, -5)} shrank by ${dead.length} entr${dead.length === 1 ? 'y' : 'ies'} (staged)`,
+    );
+  }
+}
+
 function syncCoverageTable(staged) {
   if (
     !staged.some((f) => /(^|\/)vitest\.config\.[cm]?[jt]s$/u.test(f)) ||
@@ -174,6 +208,7 @@ export function autosync() {
   const index = indexPaths();
   syncFormatBaseline(index);
   syncLintBaseline(index, staged);
+  syncTunablesBaseline(index, staged);
   syncCoverageTable(staged);
   return syncAudit();
 }
