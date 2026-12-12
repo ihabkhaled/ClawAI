@@ -31,6 +31,8 @@
     "@claw/shared-constants": "*",
     "@claw/shared-entitlements": "*",
     "@claw/shared-rabbitmq": "*",
+    "@claw/shared-settings": "*",
+    "@claw/shared-settings-nest": "*",
     "@claw/shared-types": "*",
     "@claw/shared-utilities": "*",
     "@mozilla/readability": "^0.6.0",

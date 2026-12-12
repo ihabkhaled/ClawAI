@@ -230,6 +230,14 @@
     },
     {
       "from": "claw-file-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-file-service",
+      "to": "@claw/shared-settings-nest"
+    },
+    {
+      "from": "claw-file-service",
       "to": "@claw/shared-types"
     },
     {
@@ -450,6 +458,14 @@
     },
     {
       "from": "claw-research-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-research-service",
+      "to": "@claw/shared-settings-nest"
+    },
+    {
+      "from": "claw-research-service",
       "to": "@claw/shared-types"
     },
     {
@@ -530,7 +546,19 @@
     },
     {
       "from": "claw-thread-generation-service",
+      "to": "@claw/shared-entitlements"
+    },
+    {
+      "from": "claw-thread-generation-service",
       "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "claw-thread-generation-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-thread-generation-service",
+      "to": "@claw/shared-settings-nest"
     },
     {
       "from": "claw-thread-generation-service",
@@ -555,6 +583,14 @@
     {
       "from": "claw-threads-service",
       "to": "@claw/shared-rabbitmq"
+    },
+    {
+      "from": "claw-threads-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-threads-service",
+      "to": "@claw/shared-settings-nest"
     },
     {
       "from": "claw-threads-service",
