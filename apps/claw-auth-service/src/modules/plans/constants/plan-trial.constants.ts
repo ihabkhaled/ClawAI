@@ -3,6 +3,8 @@ export const PLAN_TRIAL_MIN_DAYS = 1;
 /** Ten years. A ceiling against a typo (36500), not an expected value. */
 export const PLAN_TRIAL_MAX_DAYS = 3650;
 /** Length a fresh database seeds the free plan with. Editable per plan afterwards. */
+// invariant(db-column): only the fallback when the free plan has no length of its own. The length is Plan.trialDurationDays (ADR-140), edited
+// under ADMIN_PLANS_MANAGE; a second editable number would be a second authority (money panel, ADR-299).
 export const PLAN_TRIAL_DEFAULT_DAYS = 30;
 /**
  * Milliseconds in a day. A trial is a fixed duration from its grant instant, so

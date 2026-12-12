@@ -33,5 +33,6 @@ export const FEATURE_ACCESS_REFUSAL_MESSAGES: ReadonlyMap<FeatureAccessErrorCode
  * The rolling window platform-failure refunds are counted in. The cap itself is the admin setting
  * `auth.threadFreeRefundsPerDay` (ADR-296).
  */
-// invariant(window): the definition of "a day" the refund cap is counted over; the cap is the tunable.
+// invariant(security): the denominator of the refund cap. Shortening it lets deliberately failing jobs earn more refunds than the cap
+// allows (cap 20 over one minute is about 28,800 a day), so only the cap is tunable (money panel, ADR-299).
 export const THREAD_FREE_REFUND_WINDOW_MS = 24 * 60 * 60 * 1000;

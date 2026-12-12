@@ -1365,3 +1365,11 @@ key, change, version, reason, old and new value of a number; never the value of 
 record.
 
 **Rollback.** `DELETE` a key to return it to its default. An older image ignores both tables and reads the constants it still has.
+
+### Money-adjacent constants that stay constants (ADR-299)
+
+A three-lens panel judged ten numbers next to money. In auth these four stay constants, each with an `invariant(...)` note naming why:
+`MODEL_COST_TIMEOUT_MS` and `CONNECTOR_PAYG_POLICY_TIMEOUT_MS` (the caller gives reserve 5 s in total, so raising either fails the
+reserve), `THREAD_FREE_REFUND_WINDOW_MS` (the denominator of `auth.threadFreeRefundsPerDay`), `CREDIT_GRANT_RENEWAL_INTERVAL_MS` (bound by
+`@Interval` at boot) and `PLAN_TRIAL_DEFAULT_DAYS` (only a fallback; the length is `Plan.trialDurationDays`). Do not turn them into settings
+without reading the ADR.
