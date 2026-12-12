@@ -6340,11 +6340,6 @@
       {
         "confidence": "verified",
         "source": ".env.example",
-        "value": "BILLING_GRACE_PERIOD_MS"
-      },
-      {
-        "confidence": "verified",
-        "source": ".env.example",
         "value": "BILLING_RECONCILIATION_CRON"
       },
       {
@@ -15391,7 +15386,7 @@
     "contradictionCount": 0,
     "dockerServiceCount": 69,
     "endpointCount": 1126,
-    "envVarCount": 433,
+    "envVarCount": 432,
     "eventCount": 198,
     "frontendRouteCount": 220,
     "localeCount": 13,

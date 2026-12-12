@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { randomUUID } from 'node:crypto';
 import {
   BillingErrorCode,
@@ -11,10 +12,10 @@ import {
   SubscriptionStatus,
 } from '@claw/shared-types';
 
-import { AppConfig } from '../../../app/config/app.config';
 import { BillingException } from '../../../common/errors';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { OutboxRepository } from '../../outbox/repositories/outbox.repository';
+import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
 import { resolveUniqueActiveKey } from '../../../common/utilities/subscription-state-machine.utility';
 import { BILLING_EVENT_SCHEMA_VERSION, PAYMENT_PRODUCER } from '../constants/billing.constants';
 import { BillingRecordService } from './billing-record.service';
@@ -45,6 +46,7 @@ export class SubscriptionLifecycleService {
     private readonly prisma: PrismaService,
     private readonly outbox: OutboxRepository,
     private readonly records: BillingRecordService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   async activateFromVerifiedPayment(input: ActivateSubscriptionInput): Promise<ActivationResult> {
@@ -57,103 +59,132 @@ export class SubscriptionLifecycleService {
     }
 
     return this.prisma.$transaction(async (tx) => {
-      const subscription = await tx.subscription.create({
-        data: {
-          userId: input.userId,
-          billingCustomerId: input.billingCustomerId,
-          planId: input.planId,
-          planSlug: input.planSlug,
-          planPriceVersionId: input.planPriceVersionId,
-          gateway: input.gateway,
-          status: SubscriptionStatus.ACTIVE,
-          billingInterval: input.billingInterval,
-          currency: input.baseCurrency,
-          amountMinor: input.baseAmountMinor,
-          currentPeriodStart: new Date(input.periodStartMs),
-          currentPeriodEnd: new Date(input.periodEndMs),
-          entitlementValidUntil: new Date(input.entitlementValidUntilMs),
-          encryptedGatewaySubscriptionId: input.encryptedGatewaySubscriptionId,
-          gatewaySubscriptionLookupHash: input.gatewaySubscriptionLookupHash,
-          // Derived, never caller-supplied: the database-level guarantee of one
-          // effective subscription per user.
-          uniqueActiveKey: resolveUniqueActiveKey(SubscriptionStatus.ACTIVE, input.userId),
-        },
-      });
-
-      await tx.checkoutSession.update({
-        where: { id: input.checkoutSessionId },
-        data: {
-          status: CheckoutSessionStatus.COMPLETED,
-          subscriptionId: subscription.id,
-          verifiedAt: new Date(),
-          completedAt: new Date(),
-        },
-      });
-
-      // The money, recorded in the same transaction as the subscription it paid
-      // for. Recorded here rather than by the caller so there is no path that
-      // opens a paid subscription without also writing the charge and the invoice
-      // that document it — that gap is why /billing/invoices returned nothing.
-      const charge = await this.records.recordCharge(tx, {
-        userId: input.userId,
-        invoiceRecipientEmail: input.invoiceRecipientEmail,
-        subscriptionId: subscription.id,
-        checkoutSessionId: input.checkoutSessionId,
-        gateway: input.gateway,
-        type: PaymentTransactionType.CHARGE,
-        amountMinor: input.baseAmountMinor,
-        currency: input.baseCurrency,
-        providerAmountMinor: input.providerAmountMinor,
-        providerCurrency: input.providerCurrency,
-        providerTransactionId: input.providerTransactionId,
-        providerOrderId: input.providerOrderId,
-        // Scoped to the checkout session: a replayed activation for the same
-        // session collides on (userId, idempotencyKey) instead of double-billing.
-        idempotencyKey: `charge:${input.checkoutSessionId}`,
-        priceSnapshot: {
-          planId: input.planId,
-          planSlug: input.planSlug,
-          planPriceVersionId: input.planPriceVersionId,
-          billingInterval: input.billingInterval,
-          amountMinor: input.baseAmountMinor,
-          currency: input.baseCurrency,
-        },
-        fxSnapshot: null,
-        periodStart: new Date(input.periodStartMs),
-        periodEnd: new Date(input.periodEndMs),
-        lineDescription: `${input.planSlug} — ${input.billingInterval.toLowerCase()}`,
-      });
-
-      // Same transaction as the state change above. This is what makes the
-      // entitlement event exactly as durable as the payment itself.
-      await this.outbox.enqueue(tx, {
-        pattern: EventPattern.BILLING_SUBSCRIPTION_ACTIVATED,
-        eventId: randomUUID(),
-        aggregateType: 'Subscription',
-        aggregateId: subscription.id,
-        payloadJson: {
-          schemaVersion: BILLING_EVENT_SCHEMA_VERSION,
-          producer: PAYMENT_PRODUCER,
-          userId: input.userId,
-          subscriptionId: subscription.id,
-          planId: input.planId,
-          planPriceVersionId: input.planPriceVersionId,
-          effectiveAt: new Date().toISOString(),
-          entitlementValidUntil: new Date(input.entitlementValidUntilMs).toISOString(),
-          correlationId: input.correlationId,
-          causationId: input.checkoutSessionId,
-        },
-      });
+      const subscriptionId = await this.createActiveSubscription(tx, input);
+      await this.completeCheckoutSession(tx, input, subscriptionId);
+      const charge = await this.recordActivationCharge(tx, input, subscriptionId);
+      await this.enqueueActivation(tx, input, subscriptionId);
 
       this.logger.log(
-        `activateFromVerifiedPayment: subscription=${subscription.id} ` +
+        `activateFromVerifiedPayment: subscription=${subscriptionId} ` +
           `invoice=${charge.invoiceNumber}`,
       );
       return {
-        subscriptionId: subscription.id,
+        subscriptionId,
         transactionId: charge.transactionId,
         invoiceNumber: charge.invoiceNumber,
       };
+    });
+  }
+
+  private async createActiveSubscription(
+    tx: Prisma.TransactionClient,
+    input: ActivateSubscriptionInput,
+  ): Promise<string> {
+    const subscription = await tx.subscription.create({
+      data: {
+        userId: input.userId,
+        billingCustomerId: input.billingCustomerId,
+        planId: input.planId,
+        planSlug: input.planSlug,
+        planPriceVersionId: input.planPriceVersionId,
+        gateway: input.gateway,
+        status: SubscriptionStatus.ACTIVE,
+        billingInterval: input.billingInterval,
+        currency: input.baseCurrency,
+        amountMinor: input.baseAmountMinor,
+        currentPeriodStart: new Date(input.periodStartMs),
+        currentPeriodEnd: new Date(input.periodEndMs),
+        entitlementValidUntil: new Date(input.entitlementValidUntilMs),
+        encryptedGatewaySubscriptionId: input.encryptedGatewaySubscriptionId,
+        gatewaySubscriptionLookupHash: input.gatewaySubscriptionLookupHash,
+        // Derived, never caller-supplied: the database-level guarantee of one
+        // effective subscription per user.
+        uniqueActiveKey: resolveUniqueActiveKey(SubscriptionStatus.ACTIVE, input.userId),
+      },
+    });
+    return subscription.id;
+  }
+
+  private async completeCheckoutSession(
+    tx: Prisma.TransactionClient,
+    input: ActivateSubscriptionInput,
+    subscriptionId: string,
+  ): Promise<void> {
+    await tx.checkoutSession.update({
+      where: { id: input.checkoutSessionId },
+      data: {
+        status: CheckoutSessionStatus.COMPLETED,
+        subscriptionId,
+        verifiedAt: new Date(),
+        completedAt: new Date(),
+      },
+    });
+  }
+
+  // The money, recorded in the same transaction as the subscription it paid
+  // for. Recorded here rather than by the caller so there is no path that
+  // opens a paid subscription without also writing the charge and the invoice
+  // that document it — that gap is why /billing/invoices returned nothing.
+  private async recordActivationCharge(
+    tx: Prisma.TransactionClient,
+    input: ActivateSubscriptionInput,
+    subscriptionId: string,
+  ): Promise<RecordedCharge> {
+    return this.records.recordCharge(tx, {
+      userId: input.userId,
+      invoiceRecipientEmail: input.invoiceRecipientEmail,
+      subscriptionId,
+      checkoutSessionId: input.checkoutSessionId,
+      gateway: input.gateway,
+      type: PaymentTransactionType.CHARGE,
+      amountMinor: input.baseAmountMinor,
+      currency: input.baseCurrency,
+      providerAmountMinor: input.providerAmountMinor,
+      providerCurrency: input.providerCurrency,
+      providerTransactionId: input.providerTransactionId,
+      providerOrderId: input.providerOrderId,
+      // Scoped to the checkout session: a replayed activation for the same
+      // session collides on (userId, idempotencyKey) instead of double-billing.
+      idempotencyKey: `charge:${input.checkoutSessionId}`,
+      priceSnapshot: {
+        planId: input.planId,
+        planSlug: input.planSlug,
+        planPriceVersionId: input.planPriceVersionId,
+        billingInterval: input.billingInterval,
+        amountMinor: input.baseAmountMinor,
+        currency: input.baseCurrency,
+      },
+      fxSnapshot: null,
+      periodStart: new Date(input.periodStartMs),
+      periodEnd: new Date(input.periodEndMs),
+      lineDescription: `${input.planSlug} — ${input.billingInterval.toLowerCase()}`,
+    });
+  }
+
+  // Same transaction as the state change in the caller. This is what makes the
+  // entitlement event exactly as durable as the payment itself.
+  private async enqueueActivation(
+    tx: Prisma.TransactionClient,
+    input: ActivateSubscriptionInput,
+    subscriptionId: string,
+  ): Promise<void> {
+    await this.outbox.enqueue(tx, {
+      pattern: EventPattern.BILLING_SUBSCRIPTION_ACTIVATED,
+      eventId: randomUUID(),
+      aggregateType: 'Subscription',
+      aggregateId: subscriptionId,
+      payloadJson: {
+        schemaVersion: BILLING_EVENT_SCHEMA_VERSION,
+        producer: PAYMENT_PRODUCER,
+        userId: input.userId,
+        subscriptionId,
+        planId: input.planId,
+        planPriceVersionId: input.planPriceVersionId,
+        effectiveAt: new Date().toISOString(),
+        entitlementValidUntil: new Date(input.entitlementValidUntilMs).toISOString(),
+        correlationId: input.correlationId,
+        causationId: input.checkoutSessionId,
+      },
     });
   }
 
@@ -432,7 +463,10 @@ export class SubscriptionLifecycleService {
    * is fixed at the moment of failure and cannot drift with config changes.
    */
   async markPastDue(subscriptionId: string, userId: string, correlationId: string): Promise<void> {
-    const gracePeriodEndsAt = new Date(Date.now() + AppConfig.get().BILLING_GRACE_PERIOD_MS);
+    // Read now, at the moment the grace is granted: a later retune never moves a stored deadline.
+    const gracePeriodEndsAt = new Date(
+      Date.now() + this.settings.get(paymentSettingsRegistry.settings.billingGracePeriodMs),
+    );
     this.logger.warn(
       `markPastDue: subscription=${subscriptionId} graceEndsAt=${gracePeriodEndsAt.toISOString()}`,
     );

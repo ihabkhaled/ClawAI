@@ -22,12 +22,14 @@ describe('payment settings registry', () => {
     ['invoiceDeliveryBatchSize', 20],
     // ADMIN_USER_RECENT_INVOICE_LIMIT = 24
     ['adminUserRecentInvoiceLimit', 24],
+    // BILLING_GRACE_PERIOD_MS env default = 3 days
+    ['billingGracePeriodMs', 3 * 24 * 60 * 60 * 1000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
 
   it('keeps every key under the payment scope with a unit, description, group and appliesAt', () => {
-    expect(paymentSettingsRegistry.definitions).toHaveLength(5);
+    expect(paymentSettingsRegistry.definitions).toHaveLength(6);
     for (const definition of paymentSettingsRegistry.definitions) {
       expect(definition.key.startsWith('payment.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -47,9 +49,29 @@ describe('payment settings registry', () => {
       'outboxDrainBatchSize',
       'invoiceDeliveryBatchSize',
       'adminUserRecentInvoiceLimit',
+      'billingGracePeriodMs',
     ] as const) {
       expect(settings[name].failMode).toBe(SettingFailMode.Default);
     }
+  });
+
+  // Dangerous yet fail-to-default on purpose: activation runs after a verified capture (refusing would take the
+  // money and withhold the entitlement) and a markPastDue that threw would leave a failed renewal unflagged.
+  it('pins the grace period: 0 - 7 days in 1 hour steps, dangerous, next run, default on failure', () => {
+    const grace = settings.billingGracePeriodMs;
+    expect([grace.min, grace.max, grace.step]).toEqual([0, 604_800_000, 3_600_000]);
+    expect(grace.unit).toBe('ms');
+    expect(grace.group).toBe('Lifecycle');
+    expect(grace.danger).toBe(SettingDanger.Dangerous);
+    expect(grace.failMode).toBe(SettingFailMode.Default);
+    expect(grace.appliesAt).toBe(SettingAppliesAt.NextRun);
+  });
+
+  it('accepts the grace period bounds and refuses 604_800_001 instead of clamping it', () => {
+    expect(validateValue(settings.billingGracePeriodMs, 0).ok).toBe(true);
+    expect(validateValue(settings.billingGracePeriodMs, 604_800_000).ok).toBe(true);
+    expect(validateValue(settings.billingGracePeriodMs, 604_800_001).ok).toBe(false);
+    expect(validateValue(settings.billingGracePeriodMs, -1).ok).toBe(false);
   });
 
   it('marks the catalog timeout as caution and the batch and list sizes as harmless', () => {
@@ -86,6 +108,8 @@ describe('payment settings registry', () => {
     ['invoiceDeliveryBatchSize', 101],
     ['adminUserRecentInvoiceLimit', 0],
     ['adminUserRecentInvoiceLimit', 101],
+    ['billingGracePeriodMs', 604_800_001],
+    ['billingGracePeriodMs', -1],
   ] as const)('refuses %s = %i and never clamps it', (name, value) => {
     const result = validateValue(settings[name], value);
     expect(result.ok).toBe(false);
@@ -94,6 +118,7 @@ describe('payment settings registry', () => {
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...paymentSettingsRegistry.keys()].sort()).toEqual([
       'payment.adminUserRecentInvoiceLimit',
+      'payment.billingGracePeriodMs',
       'payment.checkoutSessionTtlMs',
       'payment.invoiceDeliveryBatchSize',
       'payment.outboxDrainBatchSize',

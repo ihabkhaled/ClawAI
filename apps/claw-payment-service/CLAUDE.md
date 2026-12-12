@@ -316,5 +316,5 @@ service on `@claw/shared-settings`: `modules/tunable-settings/` owns the `paymen
   service: `modules/metrics`, internal only, no nginx route), scraped as `claw-payment-settings`;
   `infra/prometheus/rules/payment-settings.rules.yml` alerts on it. A new section on the scrape goes through
   `PaymentMetricsService.registerSection`. Never put a setting value in a label or log.
-- **Stays a constant or an env var, on purpose:** gateway retry and token numbers, lock TTLs, the erasure numbers, the paid-invoice scan bound
-  and `BILLING_GRACE_PERIOD_MS` (still an env var, its own slice); see ADR-297. Rollback: `DELETE` the key; an older image ignores the tables.
+- **`payment.billingGracePeriodMs`** (was the env var `BILLING_GRACE_PERIOD_MS`): 3 days, 0 to 7 days, dangerous, fails to its default (refusing would withhold an entitlement after a captured payment). Read when the grace is granted; a stored `gracePeriodEndsAt` is never recomputed.
+- **Stays a constant or an env var, on purpose:** gateway retry and token numbers, lock TTLs, the erasure numbers, the paid-invoice scan bound; see ADR-297. Rollback: `DELETE` the key; an older image ignores the tables.

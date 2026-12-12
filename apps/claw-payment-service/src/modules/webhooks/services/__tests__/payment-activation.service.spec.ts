@@ -1,4 +1,5 @@
 import { type Mock, vi } from 'vitest';
+import { type CachedSettingsReader } from '@claw/shared-settings';
 import {
   BillingErrorCode,
   BillingInterval,
@@ -6,7 +7,11 @@ import {
   CheckoutSessionStatus,
 } from '@claw/shared-types';
 
-import { AppConfig } from '../../../../app/config/app.config';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { PaymentActivationService } from '../payment-activation.service';
 import type { BillingCustomerRepository } from '../../repositories/billing-customer.repository';
 import type { CheckoutSessionRepository } from '../../../billing/repositories/checkout-session.repository';
@@ -56,7 +61,29 @@ describe('PaymentActivationService', () => {
   let creditTopups: { activateFromVerifiedPayment: Mock };
   let service: PaymentActivationService;
 
-  beforeEach(() => {
+  const buildService = (settings: CachedSettingsReader): PaymentActivationService =>
+    new PaymentActivationService(
+      sessions as unknown as CheckoutSessionRepository,
+      customers as unknown as BillingCustomerRepository,
+      lifecycle as unknown as SubscriptionLifecycleService,
+      creditTopups as unknown as CreditTopupLifecycleService,
+      settings,
+    );
+
+  const grantedWindowMs = async (): Promise<{ periodEndMs: number; graceMs: number }> => {
+    sessions.findById.mockResolvedValue(makeSession());
+    await service.activate(PAYMENT);
+    const input = lifecycle.activateFromVerifiedPayment.mock.calls.at(-1)?.[0] as {
+      periodEndMs: number;
+      entitlementValidUntilMs: number;
+    };
+    return {
+      periodEndMs: input.periodEndMs,
+      graceMs: input.entitlementValidUntilMs - input.periodEndMs,
+    };
+  };
+
+  beforeEach(async () => {
     sessions = { findById: vi.fn(), markFailed: vi.fn() };
     customers = { ensureForUser: vi.fn().mockResolvedValue({ id: 'bc-1' }) };
     // Returns an ActivationResult, not a bare id: activation now also records the
@@ -74,9 +101,6 @@ describe('PaymentActivationService', () => {
         invoiceNumber: 'CLAW-00000002',
       }),
     };
-    vi.spyOn(AppConfig, 'get').mockReturnValue({
-      BILLING_GRACE_PERIOD_MS: 259_200_000,
-    } as ReturnType<typeof AppConfig.get>);
     creditTopups = {
       activateFromVerifiedPayment: vi.fn().mockResolvedValue({
         paymentTransactionId: 'tx-topup',
@@ -84,12 +108,7 @@ describe('PaymentActivationService', () => {
         outboxEventId: 'evt-1',
       }),
     };
-    service = new PaymentActivationService(
-      sessions as unknown as CheckoutSessionRepository,
-      customers as unknown as BillingCustomerRepository,
-      lifecycle as unknown as SubscriptionLifecycleService,
-      creditTopups as unknown as CreditTopupLifecycleService,
-    );
+    service = buildService(await createLoadedSettingsReader());
   });
 
   afterEach(() => {
@@ -201,6 +220,58 @@ describe('PaymentActivationService', () => {
     expect(input.entitlementValidUntilMs - input.periodEndMs).toBe(259_200_000);
   });
 
+  it('sets entitlementValidUntil to the period end plus the stored grace setting', async () => {
+    service = buildService(
+      await createLoadedSettingsReader(async () => [
+        storedRow('payment.billingGracePeriodMs', '7200000'),
+      ]),
+    );
+
+    await expect(grantedWindowMs()).resolves.toMatchObject({ graceMs: 7_200_000 });
+  });
+
+  it('with grace 0 the entitlement ends exactly at the period end', async () => {
+    service = buildService(
+      await createLoadedSettingsReader(async () => [
+        storedRow('payment.billingGracePeriodMs', '0'),
+      ]),
+    );
+
+    await expect(grantedWindowMs()).resolves.toMatchObject({ graceMs: 0 });
+  });
+
+  it('reads the setting at the time of each grant, so a retune applies to the next activation only', async () => {
+    let rows = [storedRow('payment.billingGracePeriodMs', '3600000')];
+    const reader = await createLoadedSettingsReader(async () => rows);
+    service = buildService(reader);
+    const first = await grantedWindowMs();
+
+    rows = [storedRow('payment.billingGracePeriodMs', '86400000', 2)];
+    await reader.refresh();
+    const second = await grantedWindowMs();
+
+    expect([first.graceMs, second.graceMs]).toEqual([3_600_000, 86_400_000]);
+    // The first grant was already handed to the lifecycle with its own window.
+    const firstInput = lifecycle.activateFromVerifiedPayment.mock.calls[0]?.[0] as {
+      periodEndMs: number;
+      entitlementValidUntilMs: number;
+    };
+    expect(firstInput.entitlementValidUntilMs - firstInput.periodEndMs).toBe(3_600_000);
+  });
+
+  it('falls to the 3 day default and never throws when the registry is unreadable', async () => {
+    const failing = createSettingsReader(async () => {
+      throw new Error('settings table unreachable');
+    });
+    // Never loaded at all: the key must still resolve, not refuse.
+    service = buildService(failing);
+    await expect(grantedWindowMs()).resolves.toMatchObject({ graceMs: 259_200_000 });
+
+    // A load attempt that failed leaves the same answer.
+    await expect(failing.refresh()).resolves.toBe(false);
+    await expect(grantedWindowMs()).resolves.toMatchObject({ graceMs: 259_200_000 });
+  });
+
   it('activates on the canonical base amount, not the settled charge amount', async () => {
     // Paymob settles in EGP. The subscription's own price stays USD, or the
     // plan becomes unreadable after settlement.
@@ -253,7 +324,7 @@ describe('PaymentActivationService — credit top-up', () => {
 
   const topupPayment = { ...PAYMENT, amountMinor: 2500 };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     sessions = { findById: vi.fn(), markFailed: vi.fn() };
     customers = { ensureForUser: vi.fn().mockResolvedValue({ id: 'bc-1' }) };
     lifecycle = {
@@ -267,14 +338,12 @@ describe('PaymentActivationService — credit top-up', () => {
         outboxEventId: 'evt-1',
       }),
     };
-    vi.spyOn(AppConfig, 'get').mockReturnValue({
-      BILLING_GRACE_PERIOD_MS: 259_200_000,
-    } as ReturnType<typeof AppConfig.get>);
     service = new PaymentActivationService(
       sessions as unknown as CheckoutSessionRepository,
       customers as unknown as BillingCustomerRepository,
       lifecycle as unknown as SubscriptionLifecycleService,
       creditTopups as unknown as CreditTopupLifecycleService,
+      await createLoadedSettingsReader(),
     );
   });
 

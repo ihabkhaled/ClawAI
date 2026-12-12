@@ -1,8 +1,14 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
+import { type CachedSettingsReader } from '@claw/shared-settings';
 import { EventPattern, PaymentTransactionType, SubscriptionStatus } from '@claw/shared-types';
 
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { OutboxRepository } from '../../../outbox/repositories/outbox.repository';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import type { BillingRecordService } from '../billing-record.service';
 import { SubscriptionLifecycleService } from '../subscription-lifecycle.service';
 
@@ -11,7 +17,7 @@ describe('SubscriptionLifecycleService grace expiry', () => {
   let outbox: { enqueue: Mock };
   let service: SubscriptionLifecycleService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const prisma = {
       $transaction: vi.fn(
@@ -24,6 +30,7 @@ describe('SubscriptionLifecycleService grace expiry', () => {
       prisma as unknown as PrismaService,
       outbox as unknown as OutboxRepository,
       {} as BillingRecordService,
+      await createLoadedSettingsReader(),
     );
   });
 
@@ -106,6 +113,144 @@ describe('SubscriptionLifecycleService grace expiry', () => {
   });
 });
 
+describe('SubscriptionLifecycleService markPastDue grace window', () => {
+  const NOW = Date.parse('2026-12-12T10:00:00.000Z');
+  const DEFAULT_GRACE_MS = 259_200_000;
+  let update: Mock;
+  let outbox: { enqueue: Mock };
+
+  const build = (settings: CachedSettingsReader): SubscriptionLifecycleService => {
+    const prisma = {
+      $transaction: vi.fn(async (callback: (tx: { subscription: { update: Mock } }) => unknown) =>
+        callback({ subscription: { update } }),
+      ),
+    };
+    return new SubscriptionLifecycleService(
+      prisma as unknown as PrismaService,
+      outbox as unknown as OutboxRepository,
+      {} as BillingRecordService,
+      settings,
+    );
+  };
+
+  const storedDeadline = (call = 0): Date => {
+    const args = update.mock.calls[call]?.[0] as { data: { gracePeriodEndsAt: Date } };
+    return args.data.gracePeriodEndsAt;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    update = vi.fn().mockResolvedValue({});
+    outbox = { enqueue: vi.fn() };
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('stores gracePeriodEndsAt as now plus the 3 day default', async () => {
+    const service = build(await createLoadedSettingsReader());
+
+    await service.markPastDue('subscription-1', 'user-1', 'run-1');
+
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'subscription-1' },
+        data: expect.objectContaining({
+          status: SubscriptionStatus.PAST_DUE,
+          gracePeriodEndsAt: new Date(NOW + DEFAULT_GRACE_MS),
+        }),
+      }),
+    );
+  });
+
+  it('stores gracePeriodEndsAt as now plus the setting', async () => {
+    const service = build(
+      await createLoadedSettingsReader(async () => [
+        storedRow('payment.billingGracePeriodMs', '86400000'),
+      ]),
+    );
+
+    await service.markPastDue('subscription-1', 'user-1', 'run-1');
+
+    expect(storedDeadline()).toEqual(new Date(NOW + 86_400_000));
+  });
+
+  it('with grace 0 the deadline is now, so the sweep may expire it at once', async () => {
+    const service = build(
+      await createLoadedSettingsReader(async () => [
+        storedRow('payment.billingGracePeriodMs', '0'),
+      ]),
+    );
+
+    await service.markPastDue('subscription-1', 'user-1', 'run-1');
+
+    expect(storedDeadline()).toEqual(new Date(NOW));
+  });
+
+  it('a later change applies to the next failed renewal and never touches a row already written', async () => {
+    let rows = [storedRow('payment.billingGracePeriodMs', '3600000')];
+    const reader = await createLoadedSettingsReader(async () => rows);
+    const service = build(reader);
+
+    await service.markPastDue('subscription-1', 'user-1', 'run-1');
+    const firstDeadline = storedDeadline(0);
+    const firstDeadlineMs = firstDeadline.getTime();
+
+    rows = [storedRow('payment.billingGracePeriodMs', '172800000', 2)];
+    await reader.refresh();
+    await service.markPastDue('subscription-2', 'user-2', 'run-2');
+
+    expect(firstDeadline.getTime()).toBe(firstDeadlineMs);
+    expect(firstDeadlineMs).toBe(NOW + 3_600_000);
+    expect(storedDeadline(1)).toEqual(new Date(NOW + 172_800_000));
+    // The retune wrote nothing by itself: one update per failed renewal, each on its own subscription.
+    expect(
+      update.mock.calls.map((call) => (call[0] as { where: { id: string } }).where.id),
+    ).toEqual(['subscription-1', 'subscription-2']);
+  });
+
+  it('falls to the 3 day default and never throws when the registry is unreadable', async () => {
+    const reader = createSettingsReader(async () => {
+      throw new Error('settings table unreachable');
+    });
+    const service = build(reader);
+
+    await expect(service.markPastDue('subscription-1', 'user-1', 'run-1')).resolves.toBeUndefined();
+    await reader.refresh();
+    await expect(service.markPastDue('subscription-2', 'user-2', 'run-2')).resolves.toBeUndefined();
+
+    expect(storedDeadline(0)).toEqual(new Date(NOW + DEFAULT_GRACE_MS));
+    expect(storedDeadline(1)).toEqual(new Date(NOW + DEFAULT_GRACE_MS));
+  });
+
+  // KNOWN MISMATCH, pinned as it is today and NOT changed here: the PAST_DUE event tells auth that
+  // entitlementValidUntil is the end of grace (now + grace), while the subscription row keeps its own
+  // entitlementValidUntil (old period end + the grace it was granted at activation) because this update does not
+  // write that column. The two agree only by coincidence of timing. Whoever fixes it must change this test on purpose.
+  it('publishes entitlementValidUntil = gracePeriodEndsAt while the row keeps its own entitlementValidUntil', async () => {
+    const service = build(
+      await createLoadedSettingsReader(async () => [
+        storedRow('payment.billingGracePeriodMs', '7200000'),
+      ]),
+    );
+
+    await service.markPastDue('subscription-1', 'user-1', 'run-1');
+
+    const deadline = new Date(NOW + 7_200_000);
+    expect(outbox.enqueue).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        pattern: EventPattern.BILLING_SUBSCRIPTION_PAST_DUE,
+        payloadJson: expect.objectContaining({ entitlementValidUntil: deadline.toISOString() }),
+      }),
+    );
+    const { data } = update.mock.calls[0]?.[0] as { data: Record<string, unknown> };
+    expect(data['gracePeriodEndsAt']).toEqual(deadline);
+    expect(Object.keys(data)).not.toContain('entitlementValidUntil');
+  });
+});
+
 describe('SubscriptionLifecycleService paid plan change activation', () => {
   it('updates the active subscription and clears its retirement schedule atomically', async () => {
     const source = {
@@ -162,6 +307,7 @@ describe('SubscriptionLifecycleService paid plan change activation', () => {
       prisma as unknown as PrismaService,
       outbox as unknown as OutboxRepository,
       records as unknown as BillingRecordService,
+      await createLoadedSettingsReader(),
     );
     const input = {
       paymentVerified: true,

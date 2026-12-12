@@ -53,7 +53,7 @@ deletion request, and destroying data mid-dispute removes your own evidence.
 
 ## Failed renewal
 
-1. Subscription → `PAST_DUE`, grace period starts (`BILLING_GRACE_PERIOD_MS`).
+1. Subscription → `PAST_DUE`, grace period starts. Its length is the admin setting `payment.billingGracePeriodMs` (Admin, Settings, Payment; default 3 days, 0 to 7 days, a reason is required). A change applies to the next failed renewal or activation only; subscriptions already past due keep the deadline stored on them. Rollback: delete the key to return to 3 days; an older image reads the retired env var and ignores the setting.
 2. The user keeps access during grace — this is deliberate. Cutting access on
    the first failed retry punishes an expired card, which is the most common
    and least culpable cause.

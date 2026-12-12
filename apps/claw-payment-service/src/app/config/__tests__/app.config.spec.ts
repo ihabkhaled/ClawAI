@@ -153,7 +153,6 @@ describe('AppConfig', () => {
       expect(config.FX_SAFETY_MARGIN_BPS).toBe(150);
       expect(config.FX_QUOTE_TTL_MS).toBe(900_000);
       expect(config.WEBHOOK_REPLAY_TOLERANCE_MS).toBe(600_000);
-      expect(config.BILLING_GRACE_PERIOD_MS).toBe(259_200_000);
       expect(config.PAYMENT_GATEWAY_TIMEOUT_MS).toBe(20_000);
       expect(config.PAYMENT_OUTBOX_MAX_ATTEMPTS).toBe(10);
     });

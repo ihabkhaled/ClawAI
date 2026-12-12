@@ -14,8 +14,11 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
  * code used before the key became a setting, so the first deploy changes nothing. Bounds come from the real
  * limit of each number, not from the default plus a margin. The checkout session lifetime decides how long a
  * priced order stays payable, so it is dangerous and fails closed when the registry has never been readable
- * (a session is never opened on a guessed lifetime); every other key fails to its default because none of
- * them moves an amount, an entitlement or a refund.
+ * (a session is never opened on a guessed lifetime); every other key fails to its default. The grace period
+ * is dangerous too (it decides how long access outlives a payment) but fails to its default on purpose:
+ * activation runs after a verified capture, so refusing would take the money and withhold the entitlement,
+ * and a markPastDue that threw would leave a failed renewal unflagged so dunning never starts; the default
+ * is what production ran before the key existed.
  */
 export const paymentSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   checkoutSessionTtlMs: defineSetting({
@@ -76,6 +79,21 @@ export const paymentSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     group: 'Invoices',
     appliesAt: SettingAppliesAt.NextRun,
     danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  billingGracePeriodMs: defineSetting({
+    key: 'payment.billingGracePeriodMs',
+    type: SettingType.Int,
+    default: 259_200_000,
+    min: 0,
+    max: 604_800_000,
+    step: 3_600_000,
+    unit: 'ms',
+    description:
+      'How long a customer keeps paid access after a renewal fails (past due) and after a payment is verified, counted from the period end. 0 means no grace: a renewal webhook that arrives seconds late then locks out a paying customer. A change applies only to the next failed renewal or activation; grace deadlines already stored on subscriptions never change. The ceiling is 7 days because monthly is the shortest billing interval. 259,200,000 is 3 days.',
+    group: 'Lifecycle',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Dangerous,
     failMode: SettingFailMode.Default,
   }),
   adminUserRecentInvoiceLimit: defineSetting({

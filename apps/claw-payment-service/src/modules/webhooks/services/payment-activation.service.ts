@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { BillingErrorCode, CheckoutSessionStatus } from '@claw/shared-types';
 
-import { AppConfig } from '../../../app/config/app.config';
 import { BillingException } from '../../../common/errors';
 import { CheckoutSessionRepository } from '../../billing/repositories/checkout-session.repository';
 import { SubscriptionLifecycleService } from '../../billing/services/subscription-lifecycle.service';
@@ -17,6 +17,7 @@ import {
   type SubscriptionCheckoutSession,
 } from '../../billing/utilities/checkout-session-purpose.utility';
 import { CreditTopupLifecycleService } from '../../billing/services/credit-topup-lifecycle.service';
+import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
 import { BillingCustomerRepository } from '../repositories/billing-customer.repository';
 import { resolvePeriodEndMs } from '../utilities/billing-period.utility';
 import { type VerifiedPayment } from '../types/verified-payment.types';
@@ -41,6 +42,7 @@ export class PaymentActivationService {
     private readonly customers: BillingCustomerRepository,
     private readonly lifecycle: SubscriptionLifecycleService,
     private readonly creditTopups: CreditTopupLifecycleService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   async activate(payment: VerifiedPayment): Promise<string | null> {
@@ -176,7 +178,9 @@ export class PaymentActivationService {
       periodEndMs,
       // Entitlement outlives the period by the grace window, so a renewal that
       // is a few hours late does not lock a paying customer out mid-sentence.
-      entitlementValidUntilMs: periodEndMs + AppConfig.get().BILLING_GRACE_PERIOD_MS,
+      // Read now, when the grant is made: a later retune never moves an entitlement already stored.
+      entitlementValidUntilMs:
+        periodEndMs + this.settings.get(paymentSettingsRegistry.settings.billingGracePeriodMs),
       encryptedGatewaySubscriptionId: null,
       gatewaySubscriptionLookupHash: null,
       correlationId: payment.correlationId,

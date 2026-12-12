@@ -63,12 +63,11 @@
   `INVOICE_DELIVERY_LOCK_TTL_SECONDS`) and the retry backoff groups: derived from the job length and the poll interval; they move together.
 - `PAID_INVOICE_SCAN_LIMIT` and `INVOICE_LIST_LIMIT`: the scan bound decides the totals the admin sees, so it must move with the list size
   and the money display, not alone.
-- `BILLING_GRACE_PERIOD_MS` (env, `AppConfig`) decides how long a past-due customer keeps their entitlement. It is a tunable that is
-  still an env var; converting it removes it from the env files, both installers and the env manifest, so it is its own slice.
+- `BILLING_GRACE_PERIOD_MS` was an env var and is now the key `payment.billingGracePeriodMs` (2026-12-12, own slice): default 3 days (what production ran), 0 to 7 days, dangerous, fails to its default. A panel of two lenses chose the fail mode: refusing would take a captured payment and withhold the entitlement, or leave a failed renewal unflagged so dunning never starts. Max 7 days is a revenue guard (monthly is the shortest interval); raising it needs a deploy, which is the accepted cost. Stored grace deadlines are never recomputed.
 - `DEFAULT_GRACE_PERIOD_MS`, `DEFAULT_COOLING_OFF_HOURS` and `CREDIT_TOPUP_RATIO_BPS` live in `@claw/shared-constants`, have no
   production reader (a spec reads the first two, the third is only quoted in ADR-078) and are not payment-service's to delete.
 
 ## Status
 
-Accepted and built. Not done: the remaining baselined payment constants (above), the grace-period env var, and a sidebar link to
+Accepted and built. Not done: the remaining baselined payment constants (above), a sidebar link to
 `/admin/settings/payment` (the page works by URL; the navigation opens the auth scope).

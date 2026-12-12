@@ -779,12 +779,6 @@
     "apps/claw-payment-service/src/modules/billing/services/__tests__/credit-topup-lifecycle.service.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-payment-service/src/modules/billing/services/__tests__/subscription-lifecycle.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/billing/services/subscription-lifecycle.service.ts": {
-      "max-lines-per-function": 2
-    },
     "apps/claw-payment-service/src/modules/billing/utilities/credit-topup-snapshot.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
@@ -944,9 +938,6 @@
       "sort-imports": 1
     },
     "apps/claw-payment-service/src/modules/webhooks/repositories/__tests__/webhook-event.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/webhooks/services/__tests__/payment-activation.service.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-payment-service/src/modules/webhooks/services/__tests__/paymob-card-token.service.spec.ts": {

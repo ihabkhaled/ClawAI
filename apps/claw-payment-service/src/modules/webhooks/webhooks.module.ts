@@ -6,6 +6,7 @@ import { RefundsModule } from '../refunds/refunds.module';
 import { PaymentMethodRepository } from '../subscriptions/repositories/payment-method.repository';
 import { SubscriptionRepository } from '../subscriptions/repositories/subscription.repository';
 import { PaymentMethodVaultService } from '../subscriptions/services/payment-method-vault.service';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { PaymobWebhookController } from './controllers/paymob-webhook.controller';
 import { PaypalWebhookController } from './controllers/paypal-webhook.controller';
 import { BillingCustomerRepository } from './repositories/billing-customer.repository';
@@ -23,7 +24,7 @@ import { PaypalWebhookService } from './services/paypal-webhook.service';
 // The repository is stateless data access, so a second provider instance is
 // harmless — a service with in-memory state would not be.
 @Module({
-  imports: [BillingModule, GatewaysModule, RefundsModule],
+  imports: [BillingModule, GatewaysModule, RefundsModule, TunableSettingsModule],
   controllers: [PaypalWebhookController, PaymobWebhookController],
   providers: [
     PaypalWebhookService,

@@ -110,7 +110,6 @@ const appConfigSchema = z
 
     // Lifecycle
     WEBHOOK_REPLAY_TOLERANCE_MS: z.coerce.number().int().positive().default(600_000),
-    BILLING_GRACE_PERIOD_MS: z.coerce.number().int().nonnegative().default(259_200_000),
     BILLING_RECONCILIATION_CRON: z.string().min(1).default('0 */15 * * * *'),
     PAYMENT_OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
     PAYMENT_OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().positive().default(10),
