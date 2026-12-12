@@ -78,9 +78,13 @@ cancels queued jobs and aborts a running job's in-flight provider call within ab
 
 ## References
 
-- Account deletion consumes Auth's `user.deleted` event, removes private jobs,
-  and stores a hashed tombstone. Enqueue rejects deleted accounts. See rule 61
-  and ADR-160.
+- Account deletion consumes Auth's `user.deleted` event, removes every job of the
+  account (batches of 20, 500 at most, then the event fails) and stores a hashed
+  tombstone. Enqueue rejects deleted accounts. The same event arrives again at +1 h
+  and +24 h (`round`) and erases what a request still in flight created; a repeat
+  with nothing left is one empty query. A job's source snapshot, evidence, model
+  answers, drafts and steps go with it (cascade). A worker slot may still name a
+  deleted job id until its lease lapses; it holds no user data. See rule 61.
 
 - [Threads product spec](../02-business-product/clawai-threads-product-spec.md)
 - [Threads architecture](../03-architecture/clawai-threads-architecture.md)

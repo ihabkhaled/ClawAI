@@ -281,3 +281,18 @@ Migration `20261203120000_add_unbilled_thinking_records` (additive and idempoten
 | `context`                  | TEXT              | ledger context or internal-generate surface |
 | `answered`                 | BOOLEAN           | false when the call failed                  |
 | `created_at`               | TIMESTAMP(3)      | indexed                                     |
+
+## user_deletion_outbox_events (ADR-266, ADR-293)
+
+One row per deleted account: `event_id` (unique), `user_id` and `user_id_digest` (both nulled after the last delivery), `deleted_at`,
+`status` (`PENDING`, `PUBLISHING`, `PUBLISHED`), `round` (0, 1, 2: which delivery of the same event is next, migration
+`20261212110000`), `attempts`, `last_error_code`, `available_at` (round 1 = `deleted_at` + 1 h, round 2 = + 24 h), `published_at`.
+Written in the same transaction as the user delete.
+
+### What survives a deleted account (ADR-293)
+
+No foreign key reaches these tables, so `UserErasureRepository` handles them: `token_usage_ledger`, `feature_usage_records`,
+`entitlement_inbox_events`, `credit_free_allowance_usage`, `plan_retirement_migrations` are deleted; `weighted_usage_records`,
+`unbilled_thinking_records`, `user_credit_wallets`, `credit_ledger_entries` (user and actor), `session_admin_audit`,
+`banned_device_marks` are kept with `user_id` replaced by `deleted:<random uuid>`. Everything with a cascading foreign key to
+`users` is deleted with the user.

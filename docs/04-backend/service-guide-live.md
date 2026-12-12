@@ -498,6 +498,26 @@ A deleted job keeps that fact in `highlight_tombstones.failure_code`. The list i
   `HighlightUserPurgePort` (the retention module provides it). With no port nothing changes. If the port throws, Live's
   deletion is already committed, the event fails and the broker retries (3 retries, then the dead-letter queue); both
   halves are safe to run again. The log carries the event id, never the account id.
+- **What the deletion leaves, and why (2026-12-12).** The same event arrives again at +1 h and +24 h (`round` 1, 2);
+  everything below is idempotent and cheap when nothing is left.
+  - Live sessions, coverage and enhancements are deleted; a run is tombstoned when no one else's coverage points at it.
+  - The user's own streams (`access_scope` `PRIVATE:<id>` and `SUMMARY:<id>`: they hold the pasted link, which may carry a
+    token, and the title) are deleted with their runs, in batches of 100 (50 batches at most), only when no viewer is
+    attached and no worker uses a run; a stream still in use is taken by the next round.
+  - **Metering is anonymised, never kept under the user id.** `live_usage_months` and `live_billing_states` are deleted.
+    `live_usage_charges` and `live_owed_charges` keep amounts, kinds and dates; `user_id` becomes `deleted:<random uuid>`
+    (one per deletion, nothing maps it back) and `session_id` becomes null. An owed charge still open is first closed as
+    `WAIVED` (no wallet is left to collect from; owner decision 2026-12-11 forgives debt anyway), so none vanishes
+    unrecorded. `live_policy_versions.created_by` of a deleted administrator becomes null.
+  - Highlight: every job, upload and YouTube grant (refresh token revoked at Google best effort, then the rows deleted)
+    as before. Then, in one transaction: `highlight_job_refunds` and `highlight_token_holds` are deleted (claims on a
+    wallet and a token window that died with the account); `highlight_usage_charges`, `highlight_tombstones` and
+    `highlight_provider_costs.absorbed_user_id` keep their amounts and dates under the placeholder; `highlight_rights_attestations`
+    keeps version, stage and time and loses user, address hash, locale and source hash; `created_by` / `updated_by` of
+    policy and YouTube app config become null. A video already published on YouTube stays on YouTube.
+  - Redis: the pick lease, the Highlight probe counter and the media-link counters of the last 3 UTC days, and the hourly
+    session counters of the last 2 hours are deleted by exact key (no scan). The per-run accrual key (1 h), capture queue
+    (2 min) and replay buffers of tombstoned runs expire or are deleted as before.
 - Events `highlight.job_finished` and `highlight.publication_finished` (ids, status and counts only; audit consumes
   them) and the notification kinds `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED` and `YOUTUBE_REAUTH_REQUIRED` are in
   [event-flow-map](../../context/event-flow-map.md). Notifications carry a count and no text: no video title, channel

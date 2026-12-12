@@ -427,6 +427,14 @@ The service subscribes to `user.deleted` (queue prefix `claw.plugins`) and delet
 installs, invocation audit rows and own MCP servers (their tools and credential go with them) in one transaction, lowering each plugin's `installCount`. It is idempotent and logs
 only the event id and counts. If processing throws, the broker retries the durable event.
 
+The same event is delivered again at +1 h and +24 h (`round`); a repeat finds nothing. The invocation audit (can be
+large) is deleted first in batches of 1,000 (500 batches at most; more fails the event). An administrator who is deleted
+is removed from rows that belong to the platform: `plugin_admin_audit.actor_id` and `plugin_host_rules.created_by` become
+`deleted:<random uuid>`, `mcp_servers.decided_by` and `plugin_settings.updated_by` become null. **Not done:** revoking
+OAuth tokens at the provider. The service has no revoke adapter (the OAuth modules only exchange and refresh), so the
+sealed access and refresh tokens are deleted and not revoked; adding a provider revoke needs the revocation URL in the
+catalog or server `oauthConfig`.
+
 ## Data and seeding
 
 Tables (migrations `20261013180000_plugins_init` and `20261014090000_plugin_installs`, both additive):

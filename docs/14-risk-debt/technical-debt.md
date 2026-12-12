@@ -67,7 +67,9 @@ Last updated: 2026-09-10
 
 ### TD-047: Some outbound paths check an address they do not connect to (2026-11-30)
 
-- **Severity**: Low (was Medium) · **Effort**: Medium · **Priority**: Planned
+- **Status: closed 2026-12-12 ([ADR-292](../13-adr/adr-292-the-browser-and-each-sidecar-have-no-route-out-and-provider-bases-are-pinned.md))**:
+  the three parts that were still open are done, see the three "Closed 2026-12-12" entries below.
+- **Severity**: Low (was Medium) · **Effort**: Medium · **Priority**: Planned (done)
 - **Closed 2026-12-01 ([ADR-245](../13-adr/adr-245-pinned-outbound-requests.md))**: one pinned module
   (`packages/shared-utilities/src/pinned-egress/`) now covers research's `impit` tier and headless Chromium (redirect
   hops and WebSockets included, through a loopback proxy), workspace's download hop and administrator-configured bases,
@@ -77,9 +79,8 @@ Last updated: 2026-09-10
   platform did not choose must use the pinned module (rule 21).
 - **Closed 2026-12-03 ([ADR-245 amendment](../13-adr/adr-245-pinned-outbound-requests.md))**: the sidecars' own address
   is now a constant (a configuration row could send every page URL, and Crawl4AI's token, to any host), and a
-  structural spec fails on a raw client in connector-service. chat-service's provider calls were reviewed and are
-  **not** pinned, by decision: an administrator types the base, and pinning would remove keep-alive and proxy support
-  from all chat traffic (this entry used to say they were pinned; that attempt was reverted before it shipped).
+  structural spec fails on a raw client in connector-service. chat-service's provider calls were reviewed and left
+  unpinned by decision (keep-alive and proxy support); **that decision was reversed on 2026-12-12, see below.**
 - **Closed 2026-12-10, sidecar network** ([ADR-121 amendment](../13-adr/adr-121-pluggable-fetch-strategy-layer.md)):
   the Crawl4AI, FlareSolverr and Firecrawl containers have no route out (internal network, no host address). Their only
   exit is `scraper-egress`, which resolves every name itself and refuses private, loopback, link-local (cloud
@@ -89,15 +90,28 @@ Last updated: 2026-09-10
 - **Closed 2026-12-11, Firecrawl's stores** ([ADR-121 amendment](../13-adr/adr-121-pluggable-fetch-strategy-layer.md)):
   its Redis, RabbitMQ and Postgres are only on the internal `claw-firecrawl-data` network, which only `firecrawl-api`
   also joins.
-- **Still open, sidecars**: they can reach each other and research-service (its routes need a token). Docker networks
-  are two-way and research-service has to call them, so this part is accepted.
+- **Closed 2026-12-12, sidecars** (ADR-292): Crawl4AI, FlareSolverr and Firecrawl are each on their own internal
+  network (`scraper-crawl4ai`, `scraper-flaresolverr`, `scraper-firecrawl`); only research-service joins all of them,
+  `scraper-egress` is the only other member of each. They no longer reach each other by name or address (proven live).
+  The reverse direction (a sidecar reaching research-service, whose routes need a token) is inherent to a Docker
+  network and accepted. The old shared network `claw-scrapers-internal` is left empty on a host that ran it:
+  `docker network rm claw-scrapers-internal` after the deploy.
 - **Closed 2026-12-11, connector bases in image-service and file-service**
   ([ADR-245 amendment](../13-adr/adr-245-pinned-outbound-requests.md)): image generate and edit, video start and poll,
   speech, music and both transcription adapters are pinned (`pinnedAxiosConfig`: private allowed, cloud metadata never,
   no redirect, no environment proxy). The "thread" calls once listed here need nothing: thread-generation-service reads
   no connector base, it only calls internal services.
-- **Still open, research headless tier**: its pinning proxy steers only a client that uses it. Code execution inside
-  research-service's own Chromium could open its own socket.
+- **Closed 2026-12-12, research headless tier** (ADR-292): Chromium no longer runs inside research-service. The
+  `research-browser` container sits on an internal network (`research-browser-link`) whose only other members are
+  research-service and `scraper-egress`, holds no secret, and has launch flags that disable name resolution and
+  non-proxied WebRTC. A page's `fetch`, `WebSocket`, WebRTC, a DNS-rebinding name and a raw socket opened from the
+  container all fail (`scripts/qa/headless-browser-isolation-proof.mjs`, 13 checks, real containers). Cost: the headless
+  tier reads public hosts on ports 80 and 443 only.
+- **Closed 2026-12-12, chat-service provider calls** (ADR-292, reverses the 2026-12-03 decision): every HTTP helper
+  pins an administrator-set base (`fetchDeclaredDestination`); a host a `*_SERVICE_URL`/`*_BASE_URL` variable names
+  (Ollama, llama.cpp, the local speech container, sibling services) keeps the ordinary client, so local runtimes stay
+  reachable. A private or metadata address, a redirect and a DNS answer that changes are refused. Cost: a new
+  connection per call and no environment proxy for those hosts.
 
 ### TD-042: Grafana is served from the app's own origin (2026-09-23)
 

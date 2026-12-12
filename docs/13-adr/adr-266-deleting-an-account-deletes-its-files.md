@@ -45,3 +45,10 @@ former user) and no such published page.
   that account's new files until auth answers.
 - Delivery depends on auth publishing the event: its publisher does not use a confirmed publish, so a message lost between auth
   and the broker is not detected there.
+
+## Addendum 2026-12-12 (ADR-293)
+
+The event is now delivered three times (`round` 0, +1 h, +24 h, same `eventId`). A repeat finds an open deletion unchanged and
+reopens a completed one for one more pass (`user_id` returns until it completes). Stored names carry no owner, so there is no
+per-user disk sweep; bytes with no row are left to the retention sweeper. Every other service now consumes the same event
+([ADR-293](adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).

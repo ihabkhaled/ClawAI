@@ -168,3 +168,12 @@ Client and server logs are separated because:
 - Different access patterns (debugging frontend issues vs. backend issues)
 - Different retention policies may be needed
 - Separate MongoDB collections allow independent indexing
+
+## Account deletion (2026-12-12)
+
+Client logs of a deleted account are deleted, not anonymised (messages, stack traces, routes and user agents identify the
+person). On `user.deleted` (and the +1 h / +24 h re-deliveries) the module reads batches of 1000 documents by `userId`,
+deletes the signed-out documents of the same browser sessions (`userId: null`, same `sessionId`) first so a retry still
+finds the session ids, then the user's documents. Logs of the same session that carry another user id are never touched.
+Failure throws (broker retries, then dead letter); the second run is a no-op. The 30-day TTL still applies to everything
+else.

@@ -801,7 +801,7 @@ fills NULLs only, from the table in `docs/03-architecture/model-price-ledger-202
 
 ## Credit fallback mode is a PREFERENCE (ADR-161 amendment, 2026-11-02)
 
-- `User.creditFallbackMode` (enum `CreditFallbackMode`, `@claw/shared-types`): `FALLBACK` (default) or `STOP`. Column added by the idempotent migration `20261102100000_add_user_credit_fallback_mode`.
+- `User.creditFallbackMode` (enum `CreditFallbackMode`, `@claw/shared-types`): `ASK` (default for new accounts since 2026-12-12), `FALLBACK` (shown as Auto-free; every earlier account keeps it) or `STOP`. Column added by the idempotent migration `20261102100000_add_user_credit_fallback_mode`; `ASK` and the new default by `20261212100000_credit_fallback_mode_add_ask` and `20261212100100_credit_fallback_mode_new_accounts_ask`. The entitlements payload also carries `paygWallet` (allowance still free net of holds, purchased credit) for the AUTO credit guard.
 - Written through `PATCH /users/me/preferences` (`creditFallbackMode`, validated in `update-preferences.dto.ts`), returned on `/auth/me` and in `GET /internal/users/:id/entitlements` as the optional `UserEntitlements.creditFallbackMode`. Absent means `FALLBACK`, so an old caller keeps today's behaviour.
 - Entitlements are read fresh per call; nothing caches the mode. chat-service reads it only after the first 402 of a turn.
 - `STOP` ends the turn with the original credit refusal; `FALLBACK` answers from an included model with a notice. See [ADR-161](../13-adr/adr-161-used-up-credit-falls-back-to-an-included-model.md).
@@ -1209,3 +1209,40 @@ FROM unbilled_thinking_records
 WHERE created_at >= now() - interval '30 days'
 GROUP BY model;
 ```
+
+## Account deletion (ADR-293)
+
+[ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md) is the whole policy
+(who deletes what, what is kept). This is auth's part.
+
+**Flow.** `DELETE /users/me` (current password) -> `UsersService.deleteOwnAccount` -> `UserDeletionOutboxRepository.deleteAccount`,
+one transaction: open sessions read and closed, `users` row deleted (cascade: sessions, devices, client presence, abuse signals
+and suspensions, plan assignments, trial redemption, thread job budgets, notifications and preferences, push subscriptions,
+reset, verification and e-mail-change tokens), `UserErasureRepository.erase`, outbox row (`round` 0). The closed session ids
+are then published to the revocation cache. The super administrator cannot delete themselves.
+
+**Erased in the same transaction** (`UserErasureRepository`):
+
+| Table                                                                                                                                                                                                                                                                                                                 | What happens                                 | Why                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `token_usage_ledger`, `feature_usage_records`, `entitlement_inbox_events`, `credit_free_allowance_usage`, `plan_retirement_migrations`                                                                                                                                                                                | deleted                                      | counters and bookkeeping; nothing needs them without the person (payment-service keeps the money) |
+| `weighted_usage_records`, `unbilled_thinking_records`                                                                                                                                                                                                                                                                 | `user_id` -> `deleted:<uuid>`                | settled spend and the platform's own provider cost: accounting                                    |
+| `user_credit_wallets`, `credit_ledger_entries` (`user_id` and `actor_user_id`)                                                                                                                                                                                                                                        | `deleted:<uuid>`                             | append-only money ledger: a balance and its history are an accounting record                      |
+| `session_admin_audit` (actor and target), `banned_device_marks`                                                                                                                                                                                                                                                       | `deleted:<uuid>`                             | security trail; a ban of an abusive account must outlive the account                              |
+| `users.banned_by_user_id`, `sessions.terminated_by_user_id`, `abuse_suspensions.lifted_by_user_id`, `user_plan_assignments.assigned_by_user_id`, `device_authorization_grants.approved_by_user_id`, `deployment_credentials.updated_by_user_id`, `plan_price_versions` / `credit_package_versions.created_by_user_id` | set to null on other people's rows           | an administrator's own deletion must not leave their id on shared rows                            |
+| `ops_access_tokens` the account minted                                                                                                                                                                                                                                                                                | revoked, `created_by_user_id` -> placeholder | a deleted administrator's token must stop working                                                 |
+
+The placeholder is random per account (no mapping is stored), so kept rows cannot be linked back to the person.
+
+**Redis.** Before every delivery `UserRedisPurgeService` deletes the account's quota keys (`user-redis-keys.utility.ts`: windows, cost,
+concurrency, chats, messages, feature counters, credit holds, legacy ledger) by exact prefix with SCAN, 9 prefixes, bounded
+(200 scans of 200), 3 s timeout, never throws. Revocation keys are not touched (they must keep working).
+
+**Delivery.** `UserDeletionOutboxPublisher` (10 s poll, claim, publish confirmed) sends the event, then
+`scheduleNextRound` re-arms the row for +1 h and +24 h counted from `deleted_at`; only the last delivery nulls `user_id` and
+`user_id_digest`. A failed publish retries with the existing backoff on the same round. `round` is in the payload
+(`UserDeletedPayload.round`); consumers must be idempotent. Migration `20261212110000_user_deletion_outbox_rounds` adds the
+column (default 0; rows already published stay published).
+
+**Operating.** To see where a deletion is: `select event_id, status, round, available_at, user_id is not null from user_deletion_outbox_events order by created_at desc`.
+To replay a round now (dev or a stuck production row): `update user_deletion_outbox_events set available_at = now() where event_id = '<id>' and status = 'PENDING'`.

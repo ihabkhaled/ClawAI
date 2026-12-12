@@ -136,9 +136,29 @@ Privacy: items carry no author field. Nothing from DRAFT, UNPUBLISHED, REVOKED o
 ## References
 
 - Account deletion is consumed from Auth's `user.deleted` outbox event. The
-  service writes a hashed tombstone, retains only eligible approved public
-  revisions anonymously, and removes private snapshots and account-linked
-  interactions. See rule 61 and ADR-160.
+  service writes a hashed tombstone and removes everything the account owns
+  (changed 2026-12-12, owner decision: public Threads are no longer kept
+  anonymously; ADR-160 described the old behaviour). See rule 61.
+
+## Account deletion (2026-12-12)
+
+`AccountDeletionRepository.applyDeletion` runs bounded, idempotent steps (200 rows a batch, 500 batches at most; a step
+still not empty fails the event). The same event (same `eventId`) arrives again at +1 h and +24 h (`round`); every run
+executes every step, so a repeat erases what a late request left and costs a few empty queries.
+
+| What                                                        | What happens                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Own Threads, any status, public ones too                    | deleted in batches of 25; revisions, translations, comments, reactions, readers, views, change requests, reports, format passes and the Board row go by cascade; the Board did-you-mean words only they contributed are removed first                                                |
+| Likes and dislikes on other people's Threads                | deleted; the Board row's `like_count` and `dislike_count` are recomputed from the rows                                                                                                                                                                                               |
+| Comments on other people's Threads                          | answered by no one: deleted. Answered by others: kept as an empty placeholder (`DELETED`, no text, author, mentions or votes) because the parent link cascades and would delete their replies; readers see "removed" and the replies keep their place. `comment_count` is recomputed |
+| Votes on comments, mentions of the account, `replyToUserId` | deleted, deleted, null                                                                                                                                                                                                                                                               |
+| Suggestions (change requests) the account made              | deleted, decided or not                                                                                                                                                                                                                                                              |
+| Reports filed by the account                                | kept for moderation with `reporter_id` and `details` null (a report about a deleted comment or Thread goes with it); `moderated_by` null where it moderated                                                                                                                          |
+| Reader hash and counted views of the account                | deleted; `reader_count` of each Thread it read goes down by one; `view_count` stays                                                                                                                                                                                                  |
+
+Kept: `thread_deleted_accounts` (SHA-256 of the user id, event id, time), which blocks new work for the account. Not
+reachable from here: a Thread already made anonymous by the earlier behaviour (its `owner_id` is null), and the
+frontend's cached copy of a public page (it stops being served at its next revalidation).
 
 - [Threads product spec](../02-business-product/clawai-threads-product-spec.md)
 - [Threads architecture](../03-architecture/clawai-threads-architecture.md)
@@ -208,7 +228,7 @@ Notifications. `CommunityNotificationService` plans payloads with pure functions
 
 The notification `title` is the Thread's real title: a revision stored as "Untitled draft" gets its title derived from the article (`readablePublicationTitle`), and is empty rather than the placeholder when nothing is readable. Never the actor. One notice per person per comment: reply wins over comment, comment wins over mention. Reaction keys have no timestamp, so toggling like/dislike cannot repeat a notice. `params` are `{ actorName, actorUsername, title, excerpt }` (`ThreadCommunityNotificationParams` in `@claw/shared-types`): `actorName` max 100, `title` max 120 (via `notificationTitle`), `excerpt` the first 120 characters on one line, empty for reactions. `actorName` is `''` when auth-service could not be reached. Email text uses only `title`; all 13 locales exist in auth-service.
 
-Account deletion removes the person's comment votes and mentions, nulls `replyToUserId` of replies that answered them, and anonymises their comments (`authorId` null) as before.
+Account deletion removes the person's comment votes and mentions, nulls `replyToUserId` of replies that answered them, and deletes their comments (a comment others answered stays as an empty `DELETED` placeholder, see "Account deletion (2026-12-12)").
 
 ## Healing pool and same-provider fallbacks (ADR-181, 2026-10-14)
 

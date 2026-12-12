@@ -578,3 +578,21 @@ that saved none are refused until they save one**; `POST .../sso/metadata` still
 Live (dev stack through nginx, 2026-11-29): a forged response to an SSO-enabled organization with no saved fingerprint
 answered 401 in 61 ms with `reason=no_trusted_certificate_configured`. Cost: 0.15 ms for a genuine response, about 40 ms
 for 1 MB of hostile XML (service function, not through HTTP; the HTTP body limit is about 100 kB).
+
+## Account deletion (2026-12-12)
+
+Auth publishes `user.deleted` when it hard-deletes a user, and again at +1h and +24h with the same `eventId` (`round` 1, 2).
+agent-service has one durable queue and one subscriber (`AccountDeletionConsumer` -> `AccountDeletionService.handle`).
+
+1. Redis, before the rows that name its keys: the channel inbox, the remote-trigger idempotency keys (glob-escaped `SCAN`),
+   each command batch's output and cancel keys, a revocation mark per removed device.
+2. Database, children first, batches of 500: terminal commands; devices with refresh tokens, routines and routine secrets;
+   remaining routines and secrets; local repos, file-watch events, runner credentials, sessions; pairing and device-code
+   requests the user approved; capability invocations (and the `reviewedBy` stamp on others' rows is nulled); recipe steps,
+   runs, recipes; activity memory; agent suggestions; marketplace installs (listing counters go down) and the user's listings;
+   organizations the user is the only member of (with policy, members, access policies); the user's remaining memberships.
+
+Kept: organizations with other members (only the user's membership goes; a shared organization may end up with no OWNER), and
+other users' installs of a deleted listing. There is no websocket gateway or in-memory per-user state to close. Any failure,
+and the 2,000-turn cap, throws, so RabbitMQ retries (5, 10, 15 s, then dead letter) and the +1h and +24h rounds repeat it; a
+second run deletes nothing and succeeds.

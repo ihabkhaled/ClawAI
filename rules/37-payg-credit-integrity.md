@@ -193,6 +193,9 @@ paid model, rule 1 applies to it like anything else.
     image-service `ImageExecutionManager`, file-service `VideoCancellationManager` +
     `TranscriptionMeterManager`
     ([ADR-120 addendum 3](../docs/13-adr/adr-120-clawai-owns-multimodal-orchestration.md#addendum-3--user-cancellation-pack-72-2026-09-25)).
+    Chat's model calls are the exception for a Stop: a request the provider already had is finalized (prompt
+    estimate plus the text produced), one that never left is released as `CANCELLED`, and a lane deadline with no text
+    shown is released as `TIMEOUT` ([ADR-291](../docs/13-adr/adr-291-a-stopped-or-timed-out-call-bills-only-what-the-provider-had.md)).
 
 21. **Credit unlocks image and video generation; nothing else.** `hasPaygCredit`
     (auth-service entitlements: metering on and `availableMicroUsd > 0`) makes

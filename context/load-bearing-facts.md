@@ -58,7 +58,10 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **Code that reads hostile web content has no route of its own (2026-12-10, both compose stacks):** the scraping
   sidecars reach the internet only through `scraper-egress`, and live-service's yt-dlp runs in `video-downloader`,
   which holds no secret. Run yt-dlp through `runYtdlp`; never add `env_file`, a volume or a network to either box
-  (`tools/__tests__/egress-isolation-network.test.mjs`).
+  (`tools/__tests__/egress-isolation-network.test.mjs`). Since 2026-12-12 (ADR-292) each sidecar has its own internal
+  network, research-service's Chromium runs in the `research-browser` container behind the same proxy (never launch a
+  browser in research-service), and chat-service pins every administrator-set provider base
+  (`fetchDeclaredDestination`; a private runtime must be named in a `*_BASE_URL` variable).
 - **Highlight Studio money and limits:** every priced call reserves against the job's approved maximum (a database
   row) before it runs; only the viewed share of an analysis block is settled; the monthly plan limit skips jobs that
   failed because of our error (unknown codes count as ours), the daily limit counts all; automatic YouTube uploads use the

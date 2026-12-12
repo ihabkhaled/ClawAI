@@ -1398,28 +1398,36 @@ Until this fix the web Stop aborted streamed cloud and llama.cpp answers and nat
 Ollama Cloud call: neither registered with `StreamCancellationService`. Stop answered `cancelled:false`, the model kept
 generating and the whole answer was stored and billed.
 
-| Path                                                      | How Stop reaches it                                                                               |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Single chat and Compare lanes (buffered answer, replayed) | `replayOllamaAnswer` registers the lane or thread key; a lane also follows the run's thread key   |
-| Plugins and other buffered answers                        | `underOllamaTurnStop` holds the thread key for the whole answer, so a Stop between rounds is kept |
-| Crawled-page tool loop (Ollama Cloud)                     | `userStopSignal`: the turn in flight is aborted; no further turn, tool or wrap-up runs            |
-| Media tools, labs, Compare run, long reading              | the chokepoint (`openBufferedOllamaStop`) follows whoever already holds the thread key            |
-| Judge, critic, escalation, file writer, vision helper     | the chokepoint registers the thread key for that one call                                         |
-| Consensus synthesis (its own post, TD-044)                | the lab turn's signal (`MediaFinalStepManager.turnSignal`)                                        |
+| Path                                                      | How Stop reaches it                                                                                               |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Single chat and Compare lanes (buffered answer, replayed) | `replayBufferedAnswer` (also native Gemini) registers the lane or thread key; a lane follows the run's thread key |
+| Plugins and other buffered answers                        | `underOllamaTurnStop` holds the thread key for the whole answer, so a Stop between rounds is kept                 |
+| Crawled-page tool loop (Ollama Cloud)                     | `userStopSignal`: the turn in flight is aborted; no further turn, tool or wrap-up runs                            |
+| Media tools, labs, Compare run, long reading              | the chokepoint (`openBufferedOllamaStop`) follows whoever already holds the thread key                            |
+| Judge, critic, escalation, file writer, vision helper     | the chokepoint registers the thread key for that one call                                                         |
+| Consensus synthesis (its own post, TD-044)                | the lab turn's signal (`MediaFinalStepManager.turnSignal`)                                                        |
 
 Billing follows the web Stop rule, and each hold ends exactly once:
 
-| When the Stop lands                     | Answer stored         | Billed and counted                               |
-| --------------------------------------- | --------------------- | ------------------------------------------------ |
-| Before the request leaves               | no text, `cancelled`  | nothing (a hold already taken is finalized at 0) |
-| An earlier round already saw the Stop   | no text, `cancelled`  | no hold, no request                              |
-| Request sent, answer not back           | no text, `cancelled`  | hold finalized once: prompt estimate, 0 output   |
-| During the replay of a finished answer  | the text shown so far | the model's measured usage (as native Gemini)    |
-| A Compare lane's own deadline (no Stop) | lane error, unchanged | hold released as `TIMEOUT`, unchanged            |
+| When the Stop lands                     | Answer stored         | Billed and counted                                                           |
+| --------------------------------------- | --------------------- | ---------------------------------------------------------------------------- |
+| Before the request leaves               | no text, `cancelled`  | nothing: the hold is released as `CANCELLED` (ADR-291)                       |
+| An earlier round already saw the Stop   | no text, `cancelled`  | no hold, no request                                                          |
+| Request sent, answer not back           | no text, `cancelled`  | hold finalized once: prompt estimate, 0 output                               |
+| During the replay of a finished answer  | the text shown so far | the model's measured usage (as native Gemini)                                |
+| A Compare lane's own deadline (no Stop) | lane error, unchanged | hold released as `TIMEOUT`; a streamed lane that showed text is billed on it |
 
 A stopped turn never falls back to another model, is not quality re-routed or judged, drops any tool or search the
 unfinished reply asked for, writes no file, and keeps the first answer when a revision or escalation was stopped. An
 answer stopped before any text shows the existing "no visible final answer" notice, like any stream stopped that early.
+
+**Streamed lanes, plugin lanes and web tools (2026-12-12, ADR-291).** A streamed call stopped before its first byte bills
+the prompt estimate (the provider had the request). A deadline with no text shown releases as `TIMEOUT`. A request that
+never left is marked `requestNeverSent` and the chokepoint releases it as `CANCELLED`, recording no usage. A Compare lane
+with plugins runs its buffered branch under the run's thread key, so Stop and the deadline end the plugin loop. Hosted
+and platform `web_search` / `web_fetch` stop before dispatch and after the reply (`throwIfToolStopped`) and pass the signal
+to research-service. Not covered: a Stop during a streaming lane's hold reservation (`admitLabCall` refuses it once the
+run is stopped), plugin invokes and promised-search calls. Live check on the dev stack with a slow provider: not run.
 
 **Limits.** A buffered answer arrives whole, so output generated before the abort is not billed. Since 2026-11-30
 Stop also ends streamed Compare lanes of every provider, buffered calls to every provider, the hosted web search
@@ -1435,6 +1443,17 @@ from every `*_URL` variable. A shell with none turns the check off, so a spec th
 mocked `AppConfig` passes locally and fails on CI, where other `*_URL` variables are set (run 46354893990: the local
 Ollama and llama.cpp cases of `runtime-v2-stop` timed out because the request never left). Use
 `vi.stubEnv('OLLAMA_SERVICE_URL', origin)` and `resetInternalHostAllowlist()`.
+
+## Provider base URLs are pinned (2026-12-12, ADR-292)
+
+Canonical home: "Provider base URLs are pinned" in [`apps/claw-chat-service/CLAUDE.md`](../../apps/claw-chat-service/CLAUDE.md).
+Summary: the HTTP helpers send an administrator-typed connector base (and a provider's own host) through
+`pinnedFetch` (`allowPrivate: false`, no redirect, no environment proxy, a new connection per call); a host a
+`*_SERVICE_URL` / `*_BASE_URL` variable names (Ollama, llama.cpp, the local speech container, sibling services) keeps the
+ordinary client. This reverses the 2026-12-03 "not pinned" decision (ADR-245 amendment, TD-047). A private
+OpenAI-compatible server must be named in a chat-service `*_BASE_URL` variable. Specs:
+`common/utilities/__tests__/declared-destination-fetch.utility.spec.ts` (denied: private literal, rebinding, mixed
+answers, metadata, redirect, every helper; allowed: platform-chosen local runtime, pinned host).
 
 ## Runtime V2 settled cost in the journal (F108, rule 37 item 23)
 
@@ -1757,7 +1776,7 @@ Every chat surface reaches research-service through one client, `utilities/resea
 
 ## Credit fallback mode: FALLBACK or STOP (ADR-161 amendment, 2026-11-02)
 
-- A used-up credit model either falls to an included model with a notice (`FALLBACK`, the default) or ends the turn with the original 402 (`STOP`). The user picks it in Settings; auth-service owns `User.creditFallbackMode`.
+- A used-up credit model either falls to an included model with a notice (`FALLBACK`, shown as Auto-free; `ASK` is the same swap with a banner that links the setting, the start value of a new account) or ends the turn with the original 402 (`STOP`). Since 2026-12-12 the same setting also drives the AUTO credit guard (a paid pick that would spend purchased credit is set aside while an included model can answer; see the chat CLAUDE.md section and the ADR-161 amendment). The user picks it in Settings; auth-service owns `User.creditFallbackMode`.
 - `AccessControlService.creditFallbackModeFor(userId)` reads it from `GET /internal/users/:id/entitlements` (absent means `FALLBACK`). `CandidateChainManager` asks lazily, only after the first 402, so a turn with no credit refusal makes no extra call.
 - Under `STOP`, `skipChainCandidate` skips every remaining candidate (`creditFallbackStops`, `skipsAfterCreditStop` in `credit-fallback.utility.ts`; `creditStopped` in `candidate-chain.utility.ts`) and the chain ends in the credit refusal. A provider outage still falls to a substitute under `STOP`. Routing's `withIncludedSafetyNet` is unchanged. Spec: `__tests__/credit-fallback-mode.spec.ts`.
 - Every `message.created` publisher carries the plan's `modelAccessMode` AND `allowedCostClasses` (guard: `services/__tests__/message-created-publishers.spec.ts`). Until 2026-11-23 the main send left the classes out, so routing offered a Free or Starter user no substitute and the FALLBACK above never fired for a picked model (ADR-161 amendment).
@@ -2073,3 +2092,44 @@ A turn that writes text and asks for a tool used to lose the text. Each tool loo
 - **Billing:** unchanged. One hold per model call.
 - **Dropped** under zero data retention. Never in `message.completed`.
 - Specs: `__tests__/answer-segments.spec.ts`, `__tests__/payg-credit-surfaces.spec.ts`.
+
+## Account deletion (2026-12-12)
+
+When auth-service hard-deletes a user it publishes `user.deleted` (`{ eventId, userId, deletedAt, timestamp, round? }`)
+and publishes the same event again at +1h (`round` 1) and +24h (`round` 2). chat-service has one subscriber for it
+(`AccountDeletionConsumer`, queue `<prefix>.chat-service.user.deleted`); `AccountDeletionService` validates the event
+(zod, an invalid one throws) and removes the user's data in bounded batches. A repeat finds nothing and succeeds.
+
+**What is deleted (hard delete, in this order)**
+
+| Step | Rows or keys                                                                                                                           | Scope                                                  |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 1    | Share-owned image copies in file-service (`DELETE published-copy/:id`, best effort, never blocks)                                      | `ChatShare.ownerUserId`                                |
+| 2    | `chat_share_message_assets`, `chat_share_messages`, `chat_shares` (the public page and its link stop resolving)                        | `ownerUserId` (500 shares per round)                   |
+| 3    | Per 200 threads: `message_attachments`, `file_delivery_records`, `chat_message_context_receipts`, `chat_turn_charges`, `chat_messages` | messages of the user's threads (500 per page)          |
+| 4    | Redis, per thread: `claw:chat:seq:`, `replay:`, `narration:`, `run:`, `stop-carry:` + thread id                                        | thread ids found in step 3, deleted before the threads |
+| 5    | `chat_background_runs`, leftover receipts and delivery records of those threads, then `chat_threads`                                   | `userId`                                               |
+| 6    | Leftover `chat_message_context_receipts`, `file_delivery_records` (no thread any more), `prompt_templates`                             | `userId`, 500 per round                                |
+| 7    | `chat_daily_usage` (the daily chat and message counters)                                                                               | `userId`                                               |
+| 8    | Redis, per user: `claw:chat:gen-concurrency:<userId>`, `claw:chat:abuse:<code>:<userId>`                                               | the event's user id                                    |
+
+- **Nothing is kept.** No row is anonymised or retained. `chat_turn_charges` rows are matched by `<message id>:`
+  prefix of the deleted messages (their key is `<user message id>:<timestamp>`; they hold no user id).
+- **Coding-agent chats, quotes, branches, edits and versions** are `chat_threads` / `chat_messages` rows (origin,
+  lineage ids, `original_content`, `metadata.quotes`), so step 3 and 5 remove them. Branch lineage ids are plain
+  strings, so deleting a thread never blocks on a branch.
+- **Retry behaviour:** a failure in any step throws. The broker retries 3 times (5, 10, 15 s) then dead-letters; auth's
+  +1h and +24h re-publish is the second net. Each batch removes children before parents, so a half-finished run leaves
+  threads that are still listed and the next delivery finishes them. A loop that does not drain in 10,000 rounds throws.
+- **Not done here, by design.** Speech audio, attachment bytes and generated files live in file-service, which deletes
+  them by user id on the same event (share copies carry the owner's id, so they go too). chat holds no file on disk
+  (only the TLS certificate it reads at boot) and no other object store. Runtime V2 run state in Redis is keyed by run id
+  with a 1-hour lifetime, and the 24-hour id-only markers (`chat:turn-client:`, `chat:zero-retention:`, speech job
+  keys) are keyed by message id; none is listable by user, so they expire on their own (the +24h round of the event
+  lands after them).
+- **Other services:** `chat_threads.contextPackIds` points at memory-service context packs, message `metadata` carries
+  file-service file ids, image-service generation ids and research-service run ids as plain strings. chat does not call
+  those services; each owns its rows and consumes the same event.
+- Code: `src/modules/account-deletion/` (consumer, service, repository, cache store, zod schema, module).
+  Specs: `__tests__` folders beside each, including a module spec that boots the Nest providers and checks the single
+  `user.deleted` subscription.

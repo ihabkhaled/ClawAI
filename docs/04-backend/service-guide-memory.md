@@ -162,3 +162,25 @@ about 20 s; it is now the scanner `findJwtSpans` with the same matches (compared
 the same matches. The extraction reply's JSON array and the classifier reply's JSON object are cut out by index
 lookups (`outerJsonArrayText`, `firstJsonObjectText`); a 200,000-character reply with no closing bracket used to
 take 7 to 13 s.
+
+## Account deletion (2026-12-12)
+
+When auth hard-deletes a user it publishes `user.deleted` (and again at +1h and +24h with the same `eventId`, `round` 1 and 2,
+to catch stragglers and failed consumers). The memory service has one durable queue and one subscriber for it
+(`AccountDeletionConsumer`); the work is `AccountDeletionService.handle`, which validates the event with zod, then
+`AccountDeletionRepository.deleteAllForUser(userId)`.
+
+| Deleted (hard)                                                                   | Notes                                         |
+| -------------------------------------------------------------------------------- | --------------------------------------------- |
+| `memory_records`                                                                 | with their embedding vectors                  |
+| `memory_suggestions`, `memory_usages`, `memory_audit_logs`, `memory_preferences` | the audit trail goes with the account         |
+| `context_packs` (author or owner)                                                | items, versions, usages and attachments first |
+| `context_pack_usages`, `context_pack_attachments`                                | rows the user caused on any pack              |
+| `workspace_object_embeddings`                                                    | vector rows and snippets                      |
+
+Kept: `context_pack_templates` (seeded system templates only, no user column). Portable exports and imports are streamed, never stored. No Redis key is keyed by user and no file is held here.
+
+Retry behaviour: batches of 500 ids (packs 100) with an `id IN (...) AND userId` delete, so a delete never reaches another
+user. Any error, and reaching the 2,000-turn cap, throws; RabbitMQ retries 3 times (5, 10, 15 s) then dead-letters, and the
++1h and +24h rounds repeat the work. A run with nothing left reads and deletes nothing and succeeds. The log line carries the
+event id, round and counts, never the account id.

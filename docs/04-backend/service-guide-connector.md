@@ -495,3 +495,11 @@ keeps its own copy (services do not share code outside the `@claw/shared-*` pack
     A pinned call opens a new connection and ignores `HTTP_PROXY`.
 - The other definition links (`registerUrl`, `apiKeyUrl`, `pricingUrl`, `docsUrl`) are never fetched by a service: the
   text check is their whole check.
+
+## Account deletion (2026-12-12)
+
+No end-user data lives here: every connector (and its provider key) is created by an administrator, and models, health
+events and sync runs belong to the connector. When an administrator account is deleted, `user.deleted` makes
+`modules/account-deletion` null the `createdBy` and `updatedBy` of the provider definitions that person authored; the
+definitions themselves are shared configuration and stay. The event is re-published at +1 h and +24 h; the update is
+idempotent, and a failure throws so the broker retries and then dead-letters.

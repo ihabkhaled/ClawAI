@@ -544,3 +544,9 @@ checked address. Private is allowed (an administrator's own proxy), cloud metada
 proxy. axios error shapes are unchanged. Never use these two for a link taken from a provider's answer. Tests replace
 `connectorResolution` (`common/constants/outbound.constants.ts`);
 `common/utilities/__tests__/http-client-pinned.utility.spec.ts` runs real sockets.
+
+## Account deletion (2026-12-12)
+
+The one `user.deleted` subscriber hard-deletes the user's image, video and audio generation rows (assets and events cascade).
+The bytes live in file-service and go with its own purge. Nothing is kept here. Rules, caps and retry behaviour:
+[`apps/claw-image-service/CLAUDE.md`](../../apps/claw-image-service/CLAUDE.md), section "Account deletion" ([ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).

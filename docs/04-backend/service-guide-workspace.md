@@ -490,3 +490,22 @@ times 200,000 hostile characters (budget 500 ms).
 characters of `<img` in an attribute). The tag-like old patterns are not kept in tests (CodeQL `js/bad-tag-filter`); their
 specs assert recorded outputs. Live (dev stack, 2026-11-29): policy `(a+)+` and a run of `(` are still refused
 (`POLICY_REGEX_UNSAFE`, 400), a safe one is stored.
+
+## Account deletion (2026-12-12)
+
+`user.deleted` (auth-service, re-published at +1 h and +24 h) wipes the account's workspace data. The consumer, service,
+repository and token revoker live in `apps/claw-workspace-service/src/modules/account-deletion`.
+
+| Step | What                                                 | Notes                                                                                                                                                                                                                                                               |
+| ---- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1    | Revoke each owned connector's tokens at the provider | `WorkspaceAdapter.revokeToken` (optional): Google Drive, Gmail, Google Calendar, Slack. Best effort. Microsoft (SharePoint, OneDrive, Outlook) and the other providers expose no token revocation endpoint, so only the local copy is deleted.                      |
+| 2    | Delete rows hanging off the connectors               | webhook deliveries, workspace events, grants, grant audit log, then objects, actions, sync runs, health events in batches of 500                                                                                                                                    |
+| 3    | Delete the connectors                                | last, so a retry after a failure still finds them                                                                                                                                                                                                                   |
+| 4    | Delete rows keyed by the user                        | chains and runs and steps, approval queue, actions, objects (and links), suggestion dedup, impl prompt handoffs, digest snapshots and preferences, automation preferences, email signatures and templates, grants held by the user, grant audit rows about the user |
+| 5    | Detach shared config                                 | nullable `createdBy` / `reviewedBy` set to null; required `createdBy`, `grantedBy`, `revokedBy` set to one random placeholder                                                                                                                                       |
+
+Retry behaviour: a failure anywhere throws; the broker retries after 5, 10 and 15 s, then dead-letters. Each step removes
+rows from its own filter, so a second run (and the +1 h / +24 h rounds) finds nothing and succeeds. A drain that hits its
+iteration cap throws instead of reporting done. Kept on purpose: other users' queue entries and chain steps that point
+at a deleted connector id (their own data; the connector row they used is gone), and Redis `oauth:state:*` keys (random
+state, minutes of TTL).

@@ -373,6 +373,19 @@ removal, so retries do not depend on the broker.
   the shared advisory lock of the user id; recording a deletion takes the exclusive one. A write for a
   deleted account answers 410 `ACCOUNT_DELETED` and its bytes are removed.
 - The deletion stays open at least 1 hour (staged chunks have no row), then `user_id` is cleared.
+- **The event comes again (2026-12-12).** auth re-publishes the same event (same `eventId`) at +1 h and +24 h
+  (`round` 1 and 2). The record takes a repeat without error (`skipDuplicates`). A repeat that finds the deletion
+  still open changes nothing; one that finds it completed opens it again (`user_id` is written back, `purged_at`
+  cleared, attempts 0) for one more cheap pass: auth is asked again, nothing is found, and the pass completes at once
+  (the 1 h settle time is long past). The pending record on disk is named by the hash, so a repeat overwrites it.
+- **Audit result (2026-12-12):** every table with an owner is covered: `files` (and `file_chunks` by cascade; image
+  masks, generated audio, video and images, share copies and archive entries are all `files` rows), `published_artifacts`,
+  and the chunk sessions under `.chunk-sessions/` (owner read from each manifest). `transcription_platform_costs` holds
+  no user. Redis holds only `file:video-frame:<fileId>:<ms>` (10 min), the video lock and cancel flag (15 min) and the
+  requeue counter (1 day), all keyed by file id, none by user. The extraction staging directory is removed in a
+  `finally`. **Bytes with no row** (a crash between the write and the insert) cannot be swept per user: stored names are
+  `<clock>-<uuid>-<name>` in one flat directory and nothing on disk names the owner, so only the retention sweeper's own
+  checks apply. Nothing keeps the user id after the purge except `deleted_accounts.account_hash` (SHA-256).
 - **Not covered:** deletions published before this release; files already orphaned then.
 - Stuck deletion: `SELECT attempts, next_attempt_at FROM deleted_accounts WHERE purged_at IS NULL;`
   and the `AccountPurgeManager` and `AccountExistenceClient` warnings; look in `.pending-deletions/`
@@ -1013,6 +1026,14 @@ Files: `utilities/pdf-extraction-failure.utility.ts`, `common/errors/pdf-extract
 `file-processing-pdf-failure.spec.ts`, `pdf-extraction-failure.utility.spec.ts`. Zero-byte upload was never a
 database error: it ended `FAILED` with pdf.js' own sentence ("The PDF file is empty, i.e. its size is zero bytes.").
 
+**A password-protected PDF (2026-12-12).** Through ingestion (chunked upload, then `processFile`) a locked PDF used to end
+`FAILED` with pdf.js' own "No password given", while `POST /files/extract-text` already answered 422
+`PDF_PASSWORD_PROTECTED`. `describePdfExtractionFailure` now uses the same detector as that route (`isPdfPasswordError`,
+`PasswordException`) and stores `PDF_PASSWORD_PROTECTED: The PDF is password protected, so its text cannot be read.`
+(`PdfExtractionFailureCode.PASSWORD_PROTECTED`; fixed sentence, no library text, no file name). Same for RC4 and AES-256.
+The frontend maps the `PDF_PASSWORD_PROTECTED:` prefix like the two codes above. Test: `file-processing-pdf-password.spec.ts`
+(real parser, real locked PDFs built in the test), `pdf-extraction-failure.utility.spec.ts`.
+
 **Why it is not `upload`.** The coding agent reads a PDF that is already in the
 user's workspace. Uploading it would put a copy of a repository file in their
 file list, their storage and their retention window — which is not what "read
@@ -1321,3 +1342,32 @@ while sending; after the last byte only the deadline bounds clamd's silent scan.
 `main.ts` mounts `applyBodyParsing`: this path skips the JSON parser and the request-body budget. Tests:
 `modules/files/__tests__/scan-stream.spec.ts` (real HTTP stack, fake clamd on a real socket),
 `common/utilities/__tests__/clamav-stream.utility.spec.ts`. Full contract: ADR-262, addendum Track F3.
+
+## Stale PENDING rows, orphaned owners and the scanner reload grace (2026-12-12)
+
+- **A row that never began extraction is settled** (`FileRetentionSweeperManager.reapStalePending`, in the daily sweep, bounded
+  by `FILE_RETENTION_SWEEP_BATCH_LIMIT`): PENDING for 6 hours (`STALE_PENDING_TIMEOUT_MS`) ends **FAILED**
+  (`EXTRACTION_NEVER_STARTED_MESSAGE`) for an archive, and **COMPLETED** with no text for any other row, which
+  `healLegacyRowIfNeeded` extracts on first use. The write is conditional on the row still being PENDING
+  (`FilesRepository.settleStalePending`) and reads ids and types only. No stored byte is read, so rule 73 is untouched: the bytes were
+  scanned before the row existed. `ArchiveRecoveryManager` still re-expands waiting archives at boot; this is the net for the ones
+  it could not take. A job that throws outside `processFile` now ends its row FAILED at once (`failIfUnfinished`, called by
+  `FilesService.startExtraction`).
+  Production 2026-12-12, read only: 14 PENDING rows, all images (7 `share-` published copies, 7 generated images, 2026-10-15 to
+  2026-11-29), created by routes that start no job and left the column default; those routes already store COMPLETED. The
+  image-service database has no unfinished generation (its own stale recovery ends them).
+- **Files of an account that is gone** (`OrphanOwnerSweeperManager`, `account-deletion`): hourly, 20 owners per pass in id order
+  (a cursor, so every owner is reached), each asked of auth-service through `AccountExistenceClient`; only a clear 404 hands the
+  owner to the ordinary purge as a `user.deleted` record (`round: 1`, event id `orphan-sweep:<hash>`), which asks auth again
+  before removing anything. Production had one PDF whose owner is not in auth (2026-11-12, before ADR-266). EXISTS or an unclear
+  answer hands over nothing.
+- **A password retry never duplicates an entry.** Proved with a real encrypted ZIP (ZipCrypto and AES-256, Latin and Arabic names)
+  opened by the real engine: `managers/__tests__/zip-expansion-password-retry-real.spec.ts`. Wrong password then right one, two
+  retries back to back: each entry once, ids of the first pass kept. No duplicate could be reproduced; the guard is
+  `findAlreadyExtracted`.
+- **Scanner reload grace** (`CLAMAV_HEALTH_GRACE_MS` 20 s, `CLAMAV_STREAM_RECONNECT_GRACE_MS` 10 s): a failed PING within 20 s of
+  the last PONG reads as up (a reading only; no scan consults it), and a stream scan retries a connection that was never made
+  (`ECONNREFUSED`, `ENOTFOUND`, `EAI_AGAIN`, `EHOSTUNREACH`) every second for 10 s before any byte is read. Past the grace, or
+  for any other failure, the scan is `UNAVAILABLE` and the upload is refused as before. A buffered scan already retried for 90 s.
+- **Metric** `claw_file_antivirus_scans_total{outcome}` (`clean`, `infected`, `unavailable`, `unexpected`, `disabled`), recorded by
+  `FileSecurityManager` for both scan paths; read by the alert `ClawVirusScansFailing` (see the runbook).

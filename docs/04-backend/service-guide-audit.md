@@ -176,3 +176,27 @@ HTML does, so the ticket is stored. Live (dev stack, 2026-11-29): public tickets
   came from the agent. Rows from before, and publishers that name no app, have no `client`.
 - `LOGIN` and `LOGOUT` audit rows keep `details.client`; a CLI sign-in records its password login, its VS Code
   exchange and the logout of the short password session, all `CLI`.
+
+## Account deletion (2026-12-12)
+
+Rule: the trail stays, the person goes. On `user.deleted` (and its +1 h and +24 h re-deliveries, same `eventId`):
+
+| Collection                                                                                                                                                                           | Action                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `feedback_tickets` where `userId` = user                                                                                                                                             | deleted                                                                                                                                                                       |
+| `feedback_tickets` of others, `history[].actorId` / `lastActorId` = user (staff)                                                                                                     | id replaced by the placeholder, `actorEmail` emptied                                                                                                                          |
+| `audit_logs` where `userId` = user (actor)                                                                                                                                           | `userId` replaced, `ipAddress` removed, identifying and free-text detail keys removed (deny-list in `account-deletion.constants.ts`), any other occurrence of the id replaced |
+| `audit_logs` naming the user as target (`entityId`, `details.targetUserId`, `approverUserId`, `reviewerUserId`, `cancelledByUserId`, `revokedByUserId`, `deletedBy`, `downloadedBy`) | the id replaced, nothing else changed                                                                                                                                         |
+| `usage_ledger` where `userId` = user                                                                                                                                                 | `userId` replaced, `metadata.messageId` and `threadId` removed; quantity, resource, action, context, time kept for cost totals                                                |
+
+Kept and why: audit rows are the security and admin trail (who did what, when, how severe); usage rows feed cost and usage
+totals. Neither identifies a person after this. The placeholder is `deleted-user-` plus 32 hex characters of
+`sha256(eventId)`: the event id is random and stored nowhere here, so the account id cannot be recovered from it, and the
+three deliveries of one event give every row the same stand-in.
+
+Not covered: signed-out feedback tickets are matched by e-mail only and the deletion event carries no e-mail (they stay
+until an admin removes them); feedback attachments are bytes in file-service. Note: `audit_logs` has no index on `userId`,
+so each batch is a collection scan; add `{ userId: 1 }` if deletions become frequent.
+
+Retry behaviour: batches of 500, a failure throws, the broker retries (5/10/15 s) then dead-letters; every change removes
+the document from its own filter, so a second run finds nothing and succeeds; hitting the 2000-batch cap throws.

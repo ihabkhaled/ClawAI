@@ -15,3 +15,10 @@ The services own separate databases, so synchronous cross-database deletion is n
 ## Consequences
 
 Deletion propagation is eventual. Consumers retry through RabbitMQ delivery and remain safe on duplicates. User identifiers are cleared from retained public records; tombstones use a one-way SHA-256 digest. Monitoring and QA must cover delayed delivery and anonymous public reads.
+
+## Superseded in part (2026-12-12, ADR-293)
+
+Owner decision: public Threads are no longer kept anonymously. All Threads, comments, reactions, suggestions and reader traces of
+a deleted account are removed; a comment others answered stays as an empty placeholder so their replies keep their place; reports
+the person filed stay for moderation without a reporter. See [ADR-293](adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)
+and the threads service guide ("Account deletion (2026-12-12)").

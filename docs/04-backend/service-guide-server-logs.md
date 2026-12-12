@@ -136,3 +136,11 @@ Shipped rows carry `action=container_log`. Runbook: [skills/read-production-logs
 | GET    | `/api/v1/ops/logs`            | `Ops <token>` LOGS_READ |
 | GET    | `/api/v1/ops/logs/stats`      | same                    |
 | GET    | `/api/v1/ops/logs/timeseries` | same                    |
+
+## Account deletion (2026-12-12)
+
+Operational lines are kept (what happened, where, when); the link to the person is cut. On `user.deleted` (and the +1 h /
++24 h re-deliveries) the module removes the `userId` field from the lines that carry it, 1000 per batch (find ids, then
+`updateMany` with `$unset`). Every change removes the line from its own filter, so a second run is a no-op; a failure
+throws and the broker retries, then dead-letters. Not covered: personal text inside `message`, `errorMessage`, `metadata`
+or container stdout; the 30-day TTL removes those lines.

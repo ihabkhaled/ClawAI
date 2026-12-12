@@ -751,3 +751,20 @@ The availability check reads the runtime's installed list on every privacy-first
 routing hears `OLLAMA` is healthy only when a model is pulled, so after a restart it is unknown.
 **Open:** AUTO's enforced-local domains still read that health flag and so usually treat the runtime as down
 (rules/57 item 14 then routes them to the cloud). This change does not alter AUTO.
+
+## Account deletion (2026-12-12)
+
+Prompts leave the router in two places: the chat message (chat-service) and `routing_decisions.message_content`. Until now
+the decision row carried no owner, so it could not be found when an account is deleted. `routing_decisions.user_id` (new,
+nullable, indexed) is written from the `message.created` event. On `user.deleted` the account-deletion module removes, per
+batch of 200 decisions and in one transaction: replay cases (`decisionId`), feedback and outcome records (by decision id
+or by the decision's thread, because feedback survives its decision with a null link), provider attempts and candidate
+scores (`decisionId`), then the decisions. Admin-authored configuration keeps its rows and loses the name (nulls, and one
+random placeholder for the required `RouterAdminOverride.setBy`).
+
+Gap, stated plainly: decisions created before this change have a null `user_id` and are not attributed to anyone, so the
+purge cannot reach them. They still hold prompt text. Closing it needs an owner decision (a retention sweep on
+`message_content`, or chat-service sending the deleted thread ids to routing-service).
+
+Retry behaviour: failure throws, the broker retries (5/10/15 s) then dead-letters; each batch removes the rows from its
+own filter, so the +1 h and +24 h re-deliveries find nothing and succeed.
