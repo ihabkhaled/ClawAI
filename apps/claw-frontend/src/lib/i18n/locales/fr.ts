@@ -1,7 +1,6 @@
 import type { TranslationDictionary } from '@/types/i18n.types';
 
 import { ABUSE_DEFENSE_TRANSLATIONS } from './abuse-defense-translations';
-import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { ADMIN_CREDIT_TRANSLATIONS } from './admin-credit-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
@@ -41,6 +40,7 @@ import { PLUGINS_INSTALL_TRANSLATIONS } from './plugins-install-translations';
 import { PLUGINS_SERVERS_TRANSLATIONS } from './plugins-servers-translations';
 import { PLUGINS_STATUS_TRANSLATIONS } from './plugins-status-translations';
 import { PLUGINS_TRANSLATIONS } from './plugins-translations';
+import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations';
 import { researchGovernanceFr } from './research-governance/fr';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
