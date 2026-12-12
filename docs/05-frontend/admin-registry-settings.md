@@ -2,7 +2,7 @@
 
 Frontend half of [ADR-295](../13-adr/adr-295-business-and-operational-numbers-are-registry-settings.md) and
 [rule 76](../../rules/76-business-and-operational-numbers-are-registry-settings.md). One generic page,
-`/admin/settings/[scope]` (`scope` is a service name; `auth` and `payment` have a registry so far), lists the setting
+`/admin/settings/[scope]` (`scope` is a service name; `auth`, `payment`, `routing` and `chat` have a registry so far), lists the setting
 definitions a service serves and edits them one key at a time. A new setting appears on the page with no
 frontend change: the server sends the definition.
 
@@ -25,7 +25,7 @@ Routes the repository calls (`repositories/admin/registry-settings.repository.ts
 `:key` is the full key (`auth.someName`), URL-encoded. The prefix stays under `/admin/settings` so the existing
 gateway rule reaches auth-service. If the backend serves other paths, change the base constant and the two
 path helpers in the repository only. The base is per scope (`REGISTRY_SETTINGS_API_BASES`): `auth` is
-`/admin/tunable-settings`, `payment` is `/admin/billing/tunable-settings` (nginx sends that prefix to payment-service, ADR-297).
+`/admin/tunable-settings`, `payment` is `/admin/billing/tunable-settings` (nginx sends that prefix to payment-service, ADR-297), `routing` is `/routing/tunable-settings` (the `/routing` prefix already reaches routing-service) and `chat` is `/admin/chat/tunable-settings` (a nginx location for chat-service, ADR-298).
 
 ## What the page does
 

@@ -11,15 +11,18 @@ import type { QualityCheckManager } from '../managers/quality-check.manager';
 import type { SearchFirstManager } from '../managers/search-first.manager';
 import type { AccessControlService } from '../services/access-control.service';
 import type { ChatStreamService } from '../services/chat-stream.service';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 import type { LocalModelSelectionService } from '../services/local-model-selection.service';
 import type { AssembledContext } from '../types/context.types';
 import type { CrawlRetrievalContext } from '../types/crawl-retrieval.types';
 import type * as ResearchGatewayUtility from '../utilities/research-gateway.utility';
 import { localOnlyTurnOf, runInLocalOnlyScope } from '../utilities/local-only-turn.utility';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import {
-  MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER,
-  MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER,
-} from '../constants/model-research.constants';
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../tunable-settings/__tests__/support/settings-reader.helper';
 import { createFakePaygAccessControl } from './helpers/fake-payg-access-control.helper';
 
 const { toolSearch, toolFetch } = vi.hoisted(() => ({ toolSearch: vi.fn(), toolFetch: vi.fn() }));
@@ -42,6 +45,11 @@ vi.mock('../../../common/utilities', () => ({
 const { httpRequest } = (await vi.importMock('../../../common/utilities')) as { httpRequest: Mock };
 const { appConfigGet } = vi.hoisted(() => ({ appConfigGet: vi.fn() }));
 vi.mock('../../../app/config/app.config', () => ({ AppConfig: { get: appConfigGet } }));
+
+// What the old constants held, which the registry defaults must equal.
+const MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER = 4;
+const MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER = 8;
+const { webSearchesPerAnswer, webFetchesPerAnswer } = chatSettingsRegistry.settings;
 
 const SECRET = 'sk9Q2vXr7Lm4Tz8Wb1Nc6Hd3Fj5Kp0Ya';
 const POISON = 'the private launch codename of the owner is bluefin harbor';
@@ -228,6 +236,47 @@ describe('model-called web tools in the crawl loop are vetted and bounded (ADR-2
     expect(toolFetch).toHaveBeenCalledTimes(MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER);
   });
 
+  it('the registry defaults are the old constants (4 searches, 8 pages)', () => {
+    expect(webSearchesPerAnswer.default).toBe(MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER);
+    expect(webFetchesPerAnswer.default).toBe(MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER);
+  });
+
+  it('holds one answer to the stored chat.webSearchesPerAnswer and chat.webFetchesPerAnswer', async () => {
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow(webSearchesPerAnswer.key, '2'),
+      storedRow(webFetchesPerAnswer.key, '3'),
+    ]);
+    manager = build(access, settings);
+    const searches = Array.from({ length: 6 }, (_, index) =>
+      search(`stored question ${String(index)}`),
+    );
+    await run([turn(searches), final('Done.')]);
+    expect(toolSearch).toHaveBeenCalledTimes(2);
+
+    toolFetch.mockClear();
+    const pages = Array.from({ length: 6 }, () => fetchCall('https://example.com/about'));
+    await run([turn(pages), final('Done.')]);
+    expect(toolFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('runs the old 4 searches and 8 pages when the registry cannot be read, and does not throw', async () => {
+    const unreadable = createSettingsReader(async () => {
+      throw new Error('database unavailable');
+    });
+    await unreadable.refresh();
+    manager = build(access, unreadable);
+    const searches = Array.from({ length: 9 }, (_, index) =>
+      search(`fallback question ${String(index)}`),
+    );
+    await run([turn(searches), final('Done.')]);
+    expect(toolSearch).toHaveBeenCalledTimes(MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER);
+
+    toolFetch.mockClear();
+    const pages = Array.from({ length: 12 }, () => fetchCall('https://example.com/about'));
+    await run([turn(pages), final('Done.')]);
+    expect(toolFetch).toHaveBeenCalledTimes(MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER);
+  });
+
   it('searches nothing on a local-only turn', async () => {
     await Promise.allSettled([
       runInLocalOnlyScope(localOnlyTurnOf('LOCAL_ONLY', 'AUTO', []), async () => {
@@ -267,7 +316,10 @@ describe('model-called web tools in the crawl loop are vetted and bounded (ADR-2
   });
 });
 
-function build(access: ReturnType<typeof createFakePaygAccessControl>): ChatExecutionManager {
+function build(
+  access: ReturnType<typeof createFakePaygAccessControl>,
+  settings?: CachedSettingsReader,
+): ChatExecutionManager {
   return new ChatExecutionManager(
     {
       buildPromptString: vi.fn().mockReturnValue('a prompt'),
@@ -303,5 +355,21 @@ function build(access: ReturnType<typeof createFakePaygAccessControl>): ChatExec
       resolveDefaultModel: vi.fn().mockResolvedValue('qwen3:1.7b'),
       resolveModelList: vi.fn().mockResolvedValue(['qwen3:7b']),
     } as unknown as LocalModelSelectionService,
+    // providerStreamExecutor .. generationConcurrency: 14 optional collaborators this spec does not need.
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    settings,
   );
 }

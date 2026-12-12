@@ -2133,3 +2133,56 @@ and publishes the same event again at +1h (`round` 1) and +24h (`round` 2). chat
 - Code: `src/modules/account-deletion/` (consumer, service, repository, cache store, zod schema, module).
   Specs: `__tests__` folders beside each, including a module spec that boots the Nest providers and checks the single
   `user.deleted` subscription.
+
+## Admin-tunable settings (rule 76, ADR-295, ADR-298)
+
+chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-settings/`, scope `chat`); the design is auth's
+([auth guide](service-guide-auth.md#admin-tunable-settings-rule-76-adr-295)) and payment's ([payment guide](service-guide-payment.md#admin-tunable-settings-rule-76-adr-295-adr-297)).
+
+**Keys** (each default is the old constant, pinned by `chat.settings.spec.ts`; every key fails to its default):
+
+| Key                                      | Default | Bounds (step)                | Danger    | Applies  | Replaces                                               |
+| ---------------------------------------- | ------- | ---------------------------- | --------- | -------- | ------------------------------------------------------ |
+| `chat.generationConcurrencyMaxPerUser`   | 10      | 1 to 50 (1)                  | dangerous | live     | env `MAX_CONCURRENT_GENERATIONS_PER_USER` (default 10) |
+| `chat.generationConcurrencySlotTtlMs`    | 600,000 | 60,000 to 1,800,000 (60,000) | caution   | live     | `GENERATION_CONCURRENCY_SLOT_TTL_MS`                   |
+| `chat.webSearchesPerAnswer`              | 4       | 1 to 20 (1)                  | caution   | next run | `MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER`               |
+| `chat.webFetchesPerAnswer`               | 8       | 1 to 30 (1)                  | caution   | next run | `MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER`                |
+| `chat.mediaToolTurnBudget`               | 3       | 1 to 10 (1)                  | caution   | next run | `MEDIA_TOOL_TURN_BUDGET`                               |
+| `chat.maxPromptTemplatesPerUser`         | 200     | 10 to 2,000 (10)             | none      | live     | `MAX_TEMPLATES_PER_USER`                               |
+| `chat.runtimeV2TransientProviderRetries` | 3       | 0 to 6 (1)                   | caution   | next run | `RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES`                |
+| `chat.runtimeV2EmptyResponseRetries`     | 2       | 0 to 4 (1)                   | caution   | next run | `RUNTIME_V2_EMPTY_RESPONSE_RETRIES`                    |
+
+Where each is read: `GenerationConcurrencyService` (the first two, on every acquire, at the one chokepoint of rule 59), `OllamaToolLoopManager`
+(searches and fetches), `MediaToolLoopManager` (media budget, shared by every Compare lane of a message), `PromptLibraryService` (the limit;
+lowering it never deletes a saved prompt, it only refuses new saves), `RuntimeV2LoopManager` (the two retry counts).
+
+**Env var removed.** `MAX_CONCURRENT_GENERATIONS_PER_USER` was read straight from `process.env`, never listed in an env file, compose file
+or installer, so no file changed. The cap is the key `chat.generationConcurrencyMaxPerUser`; the variable is now ignored.
+
+**Why every key fails to its default.** None moves money, and a chat that refused a turn because a settings table blinked would be a worse
+outage than the number it guards. Every read goes through `readChatSetting(reader, definition)` (`utilities/chat-setting-reader.utility.ts`),
+which returns the default if no reader is wired (a hand-built spec) or the read throws, and never throws itself. Call it where the number is
+used, never in a constructor or at module load.
+
+**Tables** (migration `20261212140000_tunable_settings`, additive, idempotent, no seeded rows): `tunable_settings` and the append-only
+`tunable_setting_history`. The actor columns are opaque auth user ids with no foreign key.
+
+**Routes** (`/api/v1/admin/chat/tunable-settings`; nginx has a `/api/v1/admin/chat` location for this service, the bare `/api/v1/admin`
+prefix is auth's):
+
+| Route                                                 | Permission              | Notes                                                                                                                        |
+| ----------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/chat/tunable-settings`                    | `ADMIN_SYSTEM_VIEW`     | `{ scope: 'chat', items }` with bounds, default, value, version, source, danger, canEdit                                     |
+| `GET /admin/chat/tunable-settings/:key/history?limit` | `ADMIN_SYSTEM_VIEW`     | newest first                                                                                                                 |
+| `PUT /admin/chat/tunable-settings/:key`               | `ADMIN_SETTINGS_MANAGE` | body `{ value, reason, expectedVersion }`; 400 out of bounds or wrong type (with `min`, `max`), 409 stale (`currentVersion`) |
+| `DELETE /admin/chat/tunable-settings/:key`            | `ADMIN_SETTINGS_MANAGE` | body `{ reason, expectedVersion? }`; resets to the default                                                                   |
+
+The admin page is the generic one at `/admin/settings/chat` (frontend maps scope `chat` to this base).
+
+**Observability.** The series `claw_chat_settings_*` (same nine as the other services) are one more section of `ChatMediaMetricsService`
+(`registerSection`), so they ride the existing `claw-chat-media` scrape on `GET /api/v1/metrics`. They are per replica (DNS discovery):
+compare replicas by the loaded fingerprint (`claw_chat_settings_loaded_info`). A setting's value is never a label, sample or log field. No
+alert rules exist for them yet.
+
+**Runbook.** A bad edit: `DELETE` the key (the default returns, audited). Release rollback: an older image ignores the two tables and
+reads its constants.

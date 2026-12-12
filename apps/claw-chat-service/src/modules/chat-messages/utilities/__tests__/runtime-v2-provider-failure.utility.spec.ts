@@ -1,7 +1,5 @@
-import {
-  RUNTIME_V2_TRANSIENT_PROVIDER_CODE,
-  RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES,
-} from '../../constants/runtime-v2-failure.constants';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
+import { RUNTIME_V2_TRANSIENT_PROVIDER_CODE } from '../../constants/runtime-v2-failure.constants';
 import {
   delay,
   providerFailureCode,
@@ -35,7 +33,9 @@ describe('transientProviderBackoffMs', () => {
   it('never returns zero, however many retries are configured', () => {
     // Raising the retry count must not index off the table and produce a busy
     // loop against a provider that is already struggling.
-    for (let attempt = 0; attempt <= RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES + 5; attempt += 1) {
+    // The highest count an admin can store (chat.runtimeV2TransientProviderRetries max), and five past it.
+    const { max } = chatSettingsRegistry.settings.runtimeV2TransientProviderRetries;
+    for (let attempt = 0; attempt <= max + 5; attempt += 1) {
       expect(transientProviderBackoffMs(attempt)).toBeGreaterThan(0);
     }
   });

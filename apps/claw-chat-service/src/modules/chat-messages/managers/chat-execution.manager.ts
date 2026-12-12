@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import {
   BillingErrorCode,
   type PaygFinalizeOutcome,
@@ -271,6 +272,8 @@ export class ChatExecutionManager implements OnModuleInit {
     // Optional for the same reason. Without it no per-user concurrency cap is enforced at all
     // (the pre-fix behaviour); Nest always supplies it.
     @Optional() private readonly generationConcurrency?: GenerationConcurrencyService,
+    // Optional for the same reason. Without it the registry defaults apply (rule 76); Nest always supplies it.
+    @Optional() settings?: CachedSettingsReader,
   ) {
     const lanes = this.buildLanes({
       geminiFilesApiManager,
@@ -278,6 +281,7 @@ export class ChatExecutionManager implements OnModuleInit {
       modelOutputLimits,
       sharedProviderBreaker,
       modelUnavailable,
+      settings,
     });
     this.requestBodies = lanes.requestBodies;
     this.connectorConfig = lanes.connectorConfig;

@@ -172,6 +172,23 @@ export class AccountDeletionRepository {
     return result.count;
   }
 
+  /**
+   * An admin who edited a setting: the registry keeps the change and forgets the account (the same end state as
+   * auth's ON DELETE SET NULL). The history stays append-only otherwise: only the actor column is written.
+   * Returns the rows touched; a second run finds none.
+   */
+  async forgetSettingsActor(userId: string): Promise<number> {
+    const history = await this.prisma.tunableSettingHistory.updateMany({
+      where: { actorUserId: userId },
+      data: { actorUserId: null },
+    });
+    const settings = await this.prisma.tunableSetting.updateMany({
+      where: { updatedByUserId: userId },
+      data: { updatedByUserId: null },
+    });
+    return history.count + settings.count;
+  }
+
   /** The daily counters: at most two rows per day the user ever chatted, so one statement is bounded. */
   async deleteDailyUsage(userId: string): Promise<number> {
     const result = await this.prisma.chatDailyUsage.deleteMany({ where: { userId } });

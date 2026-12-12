@@ -10,6 +10,7 @@ export type AccountDeletionCounts = {
   turnCharges: number;
   promptTemplates: number;
   dailyUsage: number;
+  settingsActors: number;
   cacheKeys: number;
 };
 

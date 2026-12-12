@@ -6,18 +6,10 @@
 // A Redis sorted-set slot per call, acquired at the same chokepoint every surface's provider call
 // already passes through (`ChatExecutionManager.callProvider` / `streamCandidate`, rule 59), released
 // on completion, error or cancel, with a TTL as the safety net for a replica that dies mid-call.
-// Env-overridable so an operator can tune it without a deploy.
-export const GENERATION_CONCURRENCY_MAX_PER_USER_ENV = 'MAX_CONCURRENT_GENERATIONS_PER_USER';
-
-// Generous enough that a legitimate Compare/Consensus/Escalation run (several models fanned out in
-// parallel for ONE user action) is never refused, tight enough to meaningfully bound a single
-// compromised or careless account firing many distinct generations at once.
-export const GENERATION_CONCURRENCY_MAX_PER_USER_DEFAULT = 10;
-
-// Safety-net TTL: a slot older than this is reclaimed even if its holder never released it (a crashed
-// replica, an unhandled rejection). Matches the other 600s provider ceilings already in this service
-// (internal generate's hard ceiling, the workspace ai-actions nginx timeout).
-export const GENERATION_CONCURRENCY_SLOT_TTL_MS = 600_000;
+//
+// The per-user cap (`chat.generationConcurrencyMaxPerUser`, default 10) and the slot TTL
+// (`chat.generationConcurrencySlotTtlMs`, default 10 minutes) are admin-editable registry settings
+// (rule 76, `modules/tunable-settings/settings/chat.settings.ts`), read on every acquire.
 
 export const GENERATION_CONCURRENCY_KEY_PREFIX = 'claw:chat:gen-concurrency:';
 

@@ -73,11 +73,10 @@ export const MODEL_RESEARCH_ABILITY_NOTE = [
 ].join(' ');
 
 /**
- * Web tools a model calls inside a tool loop, for one answer. Chat offers its crawl loop only `get_crawled_page`, but
- * a model may call these anyway, and a page can tell it to (ADR-244 amendment, 2026-12-01).
+ * The web tools a model calls inside a tool loop are capped per answer by the registry settings
+ * `chat.webSearchesPerAnswer` (4) and `chat.webFetchesPerAnswer` (8). Chat offers its crawl loop only
+ * `get_crawled_page`, but a model may call these anyway, and a page can tell it to (ADR-244 amendment, 2026-12-01).
  */
-export const MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER = MODEL_RESEARCH_MAX_SEARCHES_PER_RUN;
-export const MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER = 8;
 
 /** The tool result a refused web call gets, so the model answers from what it has. */
 export const MODEL_TOOL_WEB_OFF_MESSAGE =

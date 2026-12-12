@@ -1,5 +1,6 @@
 import { latestUserTurnText } from '../utilities/quoted-turn.utility';
 import { type Logger } from '@nestjs/common';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 import { declaredHost, extractOllamaUsage } from '@claw/shared-utilities';
 import { AppConfig } from '../../../app/config/app.config';
 import type {
@@ -14,7 +15,9 @@ import { type ChatStreamService } from '../services/chat-stream.service';
 import { stoppedToolLoopResult } from '../utilities/stopped-tool-loop-turn.utility';
 import { type AccessControlService } from '../services/access-control.service';
 import { TOOL_WEB_SEARCH } from '../constants/ollama-cloud-tools.constants';
-import type { ToolLoopWebBudget, ToolLoopWebGate } from '../types/model-research.types';
+import type { ToolLoopWebAllowance, ToolLoopWebGate } from '../types/model-research.types';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
   buildResearchAddressIndex,
   toolLoopProvenance,
@@ -58,6 +61,8 @@ export class OllamaToolLoopManager {
     private readonly providerReplies: ProviderReplyManager,
     private readonly withSearchedVideos: SearchedVideosAdder,
     private readonly withAttachmentDelivery: AttachmentDeliverer,
+    // Optional so hand-built specs keep their shape; without it the registry defaults apply.
+    private readonly settings?: CachedSettingsReader,
   ) {
     this.toolTurns = new OllamaToolTurnManager(logger, accessControlService, chatStreamService);
     this.toolCalls = new OllamaToolCallManager(logger, accessControlService, chatStreamService);
@@ -206,7 +211,7 @@ export class OllamaToolLoopManager {
     let capReached = false;
     let lastData: OllamaChatResponse | undefined;
     // One allowance of web calls for the whole answer, whatever its turns ask (ADR-244 amendment).
-    const webBudget: ToolLoopWebBudget = { searches: 0, fetches: 0 };
+    const webAllowance = this.newWebAllowance();
     while (iteration < args.maxIterations && !isAbortedSignal(args.stopSignal)) {
       iteration += 1;
       if (this.toolLoopTimedOut(args.startTime, iteration, args.totalTimeoutMs)) {
@@ -249,7 +254,7 @@ export class OllamaToolLoopManager {
         usageRunId: args.usageRunId,
         crawlRetrieval: args.crawlRetrieval,
         context: args.context,
-        webBudget,
+        webAllowance,
         stopSignal: args.stopSignal,
       });
     }
@@ -257,6 +262,18 @@ export class OllamaToolLoopManager {
       capReached = true;
     }
     return { iteration, capReached, turns, messages, lastData, segments };
+  }
+
+  /** A fresh allowance for one answer; its limits are the registry's, read once when the answer starts (rule 76). */
+  private newWebAllowance(): ToolLoopWebAllowance {
+    const { webSearchesPerAnswer, webFetchesPerAnswer } = chatSettingsRegistry.settings;
+    return {
+      budget: { searches: 0, fetches: 0 },
+      limits: {
+        searches: readChatSetting(this.settings, webSearchesPerAnswer),
+        fetches: readChatSetting(this.settings, webFetchesPerAnswer),
+      },
+    };
   }
 
   private keepToolTurnText(
@@ -306,7 +323,7 @@ export class OllamaToolLoopManager {
     usageRunId: string;
     crawlRetrieval?: CrawlRetrievalContext;
     context: AssembledContext;
-    webBudget: ToolLoopWebBudget;
+    webAllowance: ToolLoopWebAllowance;
     stopSignal?: AbortSignal | undefined;
   }): Promise<void> {
     const { messages, turns, turnContent, toolCalls } = args;
@@ -320,7 +337,7 @@ export class OllamaToolLoopManager {
       }),
     );
     const webGate: ToolLoopWebGate = {
-      budget: args.webBudget,
+      ...args.webAllowance,
       context: args.context,
       toolSources: messages
         .filter((message) => message.role === 'tool')

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ChatMessagesController } from './controllers/chat-messages.controller';
 import { ModelAccessController } from './controllers/model-access.controller';
 import { ChatStreamController } from './controllers/chat-stream.controller';
@@ -126,7 +127,7 @@ import { RuntimeV2ThreadActivityController } from './controllers/runtime-v2-thre
 import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-activity.service';
 
 @Module({
-  imports: [ContextReceiptsModule],
+  imports: [ContextReceiptsModule, TunableSettingsModule],
   controllers: [
     ContextSaveController,
     ChatMessagesController,

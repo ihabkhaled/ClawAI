@@ -46,6 +46,7 @@ export class AccountDeletionService {
       this.repository.deletePromptTemplateBatch(userId, ACCOUNT_DELETION_ROW_BATCH),
     );
     counts.dailyUsage += await this.repository.deleteDailyUsage(userId);
+    counts.settingsActors += await this.repository.forgetSettingsActor(userId);
     counts.cacheKeys += await this.cache.deleteUserKeys(userId);
 
     this.logger.log(
@@ -142,6 +143,7 @@ export class AccountDeletionService {
       turnCharges: 0,
       promptTemplates: 0,
       dailyUsage: 0,
+      settingsActors: 0,
       cacheKeys: 0,
     };
   }

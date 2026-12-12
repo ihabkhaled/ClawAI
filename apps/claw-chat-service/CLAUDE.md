@@ -2740,3 +2740,23 @@ Contract and table list: [service guide](../../docs/04-backend/service-guide-cha
 - **A new table or Redis key that holds a user's data** is added to `AccountDeletionRepository` /
   `AccountDeletionCacheStore` and its spec in the same change. Never log the user id; the log has the event id and counts.
 - Specs: `modules/account-deletion/**/__tests__`.
+
+## Admin-tunable settings live here (rule 76, ADR-295, ADR-298, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-chat.md#admin-tunable-settings-rule-76-adr-295-adr-298). chat-service is on
+`@claw/shared-settings`: `modules/tunable-settings/` owns the `chat.*` keys, mirroring auth's module.
+
+- **A number an admin may retune is a key in `settings/chat.settings.ts`, not a constant.** Read it where it is used with
+  `readChatSetting(this.settings, chatSettingsRegistry.settings.<name>)` (`utilities/chat-setting-reader.utility.ts`; the injected reader may
+  be undefined in a hand-built spec, and a failed read returns the default), never in a constructor. Today: `generationConcurrencyMaxPerUser`
+  (dangerous; replaced env `MAX_CONCURRENT_GENERATIONS_PER_USER`, now ignored), `generationConcurrencySlotTtlMs`, `webSearchesPerAnswer`,
+  `webFetchesPerAnswer`, `mediaToolTurnBudget`, `maxPromptTemplatesPerUser`, `runtimeV2TransientProviderRetries`,
+  `runtimeV2EmptyResponseRetries`. Their old constants are gone; each `default` is the old value, pinned by `chat.settings.spec.ts`.
+  **Every key fails to its default**: none moves money, and a turn must never stop because a settings table blinked.
+- **Routes are `/api/v1/admin/chat/tunable-settings`** (not `admin/tunable-settings`, which is auth's; nginx has a `/api/v1/admin/chat`
+  location): `GET` list and `GET :key/history` need `ADMIN_SYSTEM_VIEW`; `PUT` and `DELETE :key` need `ADMIN_SETTINGS_MANAGE`, a written
+  reason and `expectedVersion`. Out of bounds is a 400, never clamped.
+- **The boot seeder is `INSERT ... ON CONFLICT DO NOTHING`.** Never turn it into an upsert: a deploy would overwrite what an admin set.
+- **A new generation entry point still goes through the one chokepoint** (rule 59); the per-user cap is applied there, not per surface.
+- **Metrics:** `claw_chat_settings_*` are a section of `ChatMediaMetricsService` (`registerSection`) on the existing `claw-chat-media`
+  scrape, per replica. A value is never a label or a log field.

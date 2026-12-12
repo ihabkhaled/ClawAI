@@ -82,6 +82,8 @@
       "FileDeliveryRecord",
       "MessageAttachment",
       "PromptTemplate",
+      "TunableSetting",
+      "TunableSettingHistory",
       "TurnCharge"
     ],
     "claw-connector-service": [

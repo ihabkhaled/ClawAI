@@ -1,10 +1,12 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
   PROMPT_TEMPLATE_ENTITY as ENTITY,
   MAX_TAG_SUMMARIES,
-  MAX_TEMPLATES_PER_USER,
 } from '../constants/prompt-library.constants';
 import {
   type CreatePromptTemplateDto,
@@ -23,11 +25,15 @@ import { assertValidTemplate } from '../utilities/template-variables.utility';
 
 /**
  * A user's own saved prompts. Titles and bodies are user content and are never
- * logged.
+ * logged. How many one user may keep is the registry setting
+ * `chat.maxPromptTemplatesPerUser` (rule 76), read on every save.
  */
 @Injectable()
 export class PromptLibraryService {
-  constructor(private readonly repository: PromptLibraryRepository) {}
+  constructor(
+    private readonly repository: PromptLibraryRepository,
+    private readonly settings: CachedSettingsReader,
+  ) {}
 
   async list(
     userId: string,
@@ -54,13 +60,14 @@ export class PromptLibraryService {
 
   async create(userId: string, dto: CreatePromptTemplateDto): Promise<PromptTemplateView> {
     assertValidTemplate(dto.body);
-    const created = await this.repository.createWithinLimit(
-      { userId, ...dto },
-      MAX_TEMPLATES_PER_USER,
+    const limit = readChatSetting(
+      this.settings,
+      chatSettingsRegistry.settings.maxPromptTemplatesPerUser,
     );
+    const created = await this.repository.createWithinLimit({ userId, ...dto }, limit);
     if (!created) {
       throw new BusinessException(
-        `You can save at most ${MAX_TEMPLATES_PER_USER} prompts`,
+        `You can save at most ${String(limit)} prompts`,
         PromptLibraryErrorCode.PROMPT_LIBRARY_FULL,
         HttpStatus.CONFLICT,
       );

@@ -38,7 +38,8 @@ export const RUNTIME_V2_BUDGET_EXHAUSTED_MESSAGE =
 // run instead of discarding it.
 export const RUNTIME_V2_EMPTY_RESPONSE_CODE = 'CLOUD_PROVIDER_EMPTY_RESPONSE';
 
-export const RUNTIME_V2_EMPTY_RESPONSE_RETRIES = 2;
+// How many times that turn is asked again is the registry setting `chat.runtimeV2EmptyResponseRetries`
+// (rule 76, default 2).
 
 /**
  * An upstream failure that says nothing about the request.
@@ -68,9 +69,10 @@ export const RUNTIME_V2_TRANSIENT_PROVIDER_STATUSES: readonly number[] = [
   408, 429, 500, 502, 503, 504,
 ];
 
-export const RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES = 3;
+// How many times a transient failure is retried is the registry setting
+// `chat.runtimeV2TransientProviderRetries` (rule 76, default 3, at most 6).
 
-/** Backoff before each transient-provider retry, in milliseconds. */
+/** Backoff before each transient-provider retry, in milliseconds; the last entry repeats past the table. */
 export const RUNTIME_V2_TRANSIENT_PROVIDER_BACKOFF_MS: readonly number[] = [500, 2_000, 5_000];
 
 // The model was asked once more for a valid Runtime Protocol tool object and

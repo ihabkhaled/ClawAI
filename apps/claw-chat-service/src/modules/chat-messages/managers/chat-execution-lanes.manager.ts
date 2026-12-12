@@ -60,6 +60,7 @@ export class ChatExecutionLanesManager {
       providerReplies,
       deps.withSearchedVideos,
       deps.withAttachmentDelivery,
+      deps.settings,
     );
     this.imageDispatch = new ImageGenerationDispatchManager(
       logger,

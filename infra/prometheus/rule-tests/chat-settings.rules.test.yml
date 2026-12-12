@@ -1,0 +1,138 @@
+# promtool unit tests for rules/chat-settings.rules.yml. Run:
+#   promtool test rules infra/prometheus/rule-tests/chat-settings.rules.test.yml
+# chat-service runs several replicas on one scrape job, so each test feeds more than one instance.
+rule_files:
+  - ../rules/chat-settings.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # An invalid value that is fixed inside 5 minutes does not fire; one that stays fires ONCE, however many replicas report it.
+  - interval: 1m
+    input_series:
+      - series: 'claw_chat_settings_invalid_keys{instance="a"}'
+        values: '0 1 1 1 0 0 0 0 0 0 1x12'
+      - series: 'claw_chat_settings_invalid_keys{instance="b"}'
+        values: '0 1 1 1 0 0 0 0 0 0 1x12'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ClawChatSettingsInvalidValue
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ClawChatSettingsInvalidValue
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'A stored chat setting is invalid and is not being used'
+              description: 'The reader serves the last good value or the default. Find the key in the chat-service log line "holds an invalid value" or in the admin settings page (source "invalid"), then fix or reset it. Runbook: docs/04-backend/service-guide-chat.md.'
+
+  # Staleness over 300 s on one replica fires once after a minute; a healthy replica beside it does not add an alert.
+  - interval: 1m
+    input_series:
+      - series: 'claw_chat_settings_stale_seconds{instance="a"}'
+        values: '0 0 100 200 310 360 420 480'
+      - series: 'claw_chat_settings_stale_seconds{instance="b"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ClawChatSettingsStale
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ClawChatSettingsStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'A chat-service replica has not loaded the settings table for over 5 minutes'
+              description: 'A change made now would not reach that replica. Check the chat database connection. The last good values are still served.'
+
+  # One failed load does not fire; a stretch of failures (even split over two replicas) does, once.
+  - interval: 1m
+    input_series:
+      - series: 'claw_chat_settings_load_failures_total{instance="a"}'
+        values: '0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'claw_chat_settings_load_failures_total{instance="b"}'
+        values: '0 0 0 0 0 0 0 0 0 5 10 15 20 25 30 35 40 45 50 55'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ClawChatSettingsLoadFailing
+        exp_alerts: []
+      - eval_time: 19m
+        alertname: ClawChatSettingsLoadFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'The chat settings table keeps failing to load'
+              description: 'More than one failed load in 10 minutes across the replicas. Check the chat database. The last good values are still served.'
+
+  # A dangerous key edited fires at once, once per key (the replica that took the PUT is the only one counting); a plain edit does not.
+  - interval: 1m
+    input_series:
+      - series: 'claw_chat_settings_changes_total{instance="a",key="chat.exampleDangerousKey",danger="dangerous"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'claw_chat_settings_changes_total{instance="b",key="chat.exampleDangerousKey",danger="dangerous"}'
+        values: '0x19'
+      - series: 'claw_chat_settings_changes_total{instance="a",key="chat.exampleOtherKey",danger="none"}'
+        values: '0 0 0 1 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ClawChatSettingsDangerousKeyChanged
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ClawChatSettingsDangerousKeyChanged
+        exp_alerts:
+          - exp_labels:
+              key: chat.exampleDangerousKey
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'A dangerous chat setting was changed or reset (chat.exampleDangerousKey)'
+              description: 'Look up the actor, reason and values in the settings.changed audit line and the key history on the admin settings page. If nobody on the team made this change, treat it as an incident.'
+      - eval_time: 19m
+        alertname: ClawChatSettingsDangerousKeyChanged
+        exp_alerts: []
+
+  # Replicas on different tables: pending 15 minutes, then firing once. Agreeing replicas never fire.
+  - interval: 1m
+    input_series:
+      - series: 'claw_chat_settings_loaded_info{instance="a",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_chat_settings_loaded_info{instance="b",fingerprint="bbbb"}'
+        values: '1x30'
+      - series: 'claw_chat_settings_loaded_info{instance="c",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_chat_settings_loaded_info{instance="d",fingerprint="aaaa"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ClawChatSettingsReplicasDiverge
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ClawChatSettingsReplicasDiverge
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'chat-service replicas serve different settings tables'
+              description: 'More than one loaded-table fingerprint for 15 minutes. A replica is not loading (see ClawChatSettingsStale) or is on a different database.'
+
+  - interval: 1m
+    input_series:
+      - series: 'claw_chat_settings_loaded_info{instance="a",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_chat_settings_loaded_info{instance="b",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_chat_settings_loaded_info{instance="c",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_chat_settings_loaded_info{instance="d",fingerprint="aaaa"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ClawChatSettingsReplicasDiverge
+        exp_alerts: []

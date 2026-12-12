@@ -1628,6 +1628,26 @@
     ],
     "claw-chat-service": [
       {
+        "method": "GET",
+        "route": "/admin/chat/tunable-settings",
+        "source": "apps/claw-chat-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/admin/chat/tunable-settings/:key",
+        "source": "apps/claw-chat-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/admin/chat/tunable-settings/:key",
+        "source": "apps/claw-chat-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/admin/chat/tunable-settings/:key/history",
+        "source": "apps/claw-chat-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/chat-messages",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-messages.controller.ts"
@@ -5701,5 +5721,5 @@
     ]
   },
   "generated": true,
-  "total": 1131
+  "total": 1135
 }

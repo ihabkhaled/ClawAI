@@ -22,9 +22,17 @@ export type ModelResearchBudget = {
 /** How many web tool calls one answer's tool loop has taken. */
 export type ToolLoopWebBudget = { searches: number; fetches: number };
 
+/** How many of each one answer's tool loop may take: the registry settings `chat.webSearchesPerAnswer` and `chat.webFetchesPerAnswer`. */
+export type ToolLoopWebLimits = { searches: number; fetches: number };
+
+/** One answer's web allowance: what it has taken so far and the most it may take. */
+export type ToolLoopWebAllowance = { budget: ToolLoopWebBudget; limits: ToolLoopWebLimits };
+
 /** What decides whether a web call a model made inside a tool loop may run (ADR-244 amendment). */
 export type ToolLoopWebGate = {
   budget: ToolLoopWebBudget;
+  /** Read once when the answer starts, so one answer is held to one number. */
+  limits: ToolLoopWebLimits;
   context: AssembledContext;
   /** The tool results the model has read in this loop: untrusted text a query must not be copied from. */
   toolSources: readonly string[];

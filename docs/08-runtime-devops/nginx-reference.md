@@ -38,13 +38,14 @@ All routes are prefixed with `/api/v1/`. Nginx uses dynamic variables for upstre
 
 ### Chat Service (port 4002)
 
-| Frontend Path                  | Backend Destination        | Notes                                  |
-| ------------------------------ | -------------------------- | -------------------------------------- |
-| `/api/v1/threads/*`            | `http://chat-service:4002` | Rewritten to `/api/v1/chat-threads/*`  |
-| `/api/v1/messages/*`           | `http://chat-service:4002` | Rewritten to `/api/v1/chat-messages/*` |
-| `/api/v1/chat-threads/*`       | `http://chat-service:4002` | Direct path                            |
-| `/api/v1/chat-messages/stream` | `http://chat-service:4002` | SSE endpoint (special config)          |
-| `/api/v1/chat-messages/*`      | `http://chat-service:4002` | Message CRUD, feedback, regenerate     |
+| Frontend Path                  | Backend Destination        | Notes                                                                                                                                                |
+| ------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/api/v1/threads/*`            | `http://chat-service:4002` | Rewritten to `/api/v1/chat-threads/*`                                                                                                                |
+| `/api/v1/messages/*`           | `http://chat-service:4002` | Rewritten to `/api/v1/chat-messages/*`                                                                                                               |
+| `/api/v1/chat-threads/*`       | `http://chat-service:4002` | Direct path                                                                                                                                          |
+| `/api/v1/chat-messages/stream` | `http://chat-service:4002` | SSE endpoint (special config)                                                                                                                        |
+| `/api/v1/chat-messages/*`      | `http://chat-service:4002` | Message CRUD, feedback, regenerate                                                                                                                   |
+| `/api/v1/admin/chat/*`         | `http://chat-service:4002` | Admin settings registry (`/api/v1/admin/chat/tunable-settings`, ADR-298); a longer prefix than the generic `/api/v1/admin` that goes to auth-service |
 
 **Important**: The `/api/v1/chat-messages/stream` location must be defined BEFORE the general `/api/v1/chat-messages` location to ensure Nginx matches the more specific SSE route first.
 
@@ -546,7 +547,7 @@ routes are exactly the ones a same-network or Docker-proxied attacker could floo
 Nginx's per-zone limits above cap request _rate_; they do not cap concurrent in-flight AI generation
 calls per user, since a slow upstream response doesn't repeat a request. That cap lives in the app layer
 instead: `apps/claw-chat-service`'s `GenerationConcurrencyService` (Redis-backed, default 10 concurrent
-generations per user, `MAX_CONCURRENT_GENERATIONS_PER_USER` to override) wraps the one chokepoint every
+generations per user, the admin setting `chat.generationConcurrencyMaxPerUser`, 1 to 50; it replaced the `MAX_CONCURRENT_GENERATIONS_PER_USER` variable) wraps the one chokepoint every
 chat surface shares (`ChatExecutionManager.callProvider`/`streamCandidate`), so Compare, Consensus,
 Escalation, every lab, and judge/critic are all covered without per-surface wiring (rules/59). Exceeding
 it returns `429 CONCURRENCY_LIMIT_EXCEEDED`, never silently queues.

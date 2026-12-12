@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { ToolChoiceMode } from '../../../common/enums/tool-choice-mode.enum';
 import { withCallerAbort } from '../../../common/utilities/abort-signal.utility';
@@ -27,7 +28,6 @@ import {
   MEDIA_TOOL_FENCE_SOURCE,
   MEDIA_TOOL_MAX_CALLS_PER_ANSWER,
   MEDIA_TOOL_MAX_ROUNDS,
-  MEDIA_TOOL_TURN_BUDGET,
   MEDIA_TOOL_TURN_BUDGET_MAX_KEYS,
   MEDIA_TOOL_TURN_BUDGET_TTL_MS,
   MEDIA_TOOLS_INSTRUCTION,
@@ -35,6 +35,8 @@ import {
 import { PLUGIN_UNTRUSTED_RESULTS_INSTRUCTION } from '../constants/plugin-tools.constants';
 import { IMAGE_GENERATION_PLAN_FEATURE } from '../constants/plan-feature-refusal.constants';
 import type { ToolDefinitionDto } from '../dto/runtime-v2.dto';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { MediaGenerationState } from '../enums/media-generation-state.enum';
 import { MediaKind } from '../enums/media-kind.enum';
 import { ModelTurnKind } from '../enums/model-turn-kind.enum';
@@ -107,6 +109,8 @@ export class MediaToolLoopManager {
     @Optional() private readonly cancellation?: StreamCancellationService,
     @Optional() private readonly catalog?: MediaCatalogManager,
     @Optional() private readonly stream?: ChatStreamService,
+    // Optional so hand-built specs keep their shape; without it the registry default applies (rule 76).
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   async run(args: MediaToolLoopArgs): Promise<LlmResponse> {
@@ -682,7 +686,12 @@ export class MediaToolLoopManager {
     }
     const entry = this.turnUsage.get(key);
     const used = entry === undefined || entry.expiresAt <= now ? 0 : entry.used;
-    if (used >= MEDIA_TOOL_TURN_BUDGET) return false;
+    // The per-message budget is the registry setting chat.mediaToolTurnBudget, read at the moment of use.
+    const budget = readChatSetting(
+      this.settings,
+      chatSettingsRegistry.settings.mediaToolTurnBudget,
+    );
+    if (used >= budget) return false;
     this.turnUsage.set(key, { used: used + 1, expiresAt: now + MEDIA_TOOL_TURN_BUDGET_TTL_MS });
     return true;
   }

@@ -7,6 +7,7 @@ import type { ModelOutputLimitClient } from '../clients/model-output-limit.clien
 import type { ModelUnavailableClient } from '../clients/model-unavailable.client';
 import type { ProviderCircuitBreakerManager } from '../managers/provider-circuit-breaker.manager';
 import type { Logger } from '@nestjs/common';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 import type { FileWriterCandidatesClient } from '../clients/file-writer-candidates.client';
 import type { ContextAssemblyManager } from '../managers/context-assembly.manager';
 import type { GeminiFilesApiManager } from '../managers/gemini-files-api.manager';
@@ -107,6 +108,8 @@ export type ChatExecutionLaneDependencies = {
   modelOutputLimits: ModelOutputLimitClient | undefined;
   modelUnavailable: ModelUnavailableClient | undefined;
   paygRequestedMaxOutputTokens: RequestedOutputCapResolver;
+  /** The admin-tunable settings (rule 76); absent in a hand-built spec, where the registry defaults apply. */
+  settings: CachedSettingsReader | undefined;
 };
 
 /** The output cap a call would ask for before any clamp. */
@@ -124,6 +127,7 @@ export type ChatExecutionLaneInjections = Pick<
   | 'modelOutputLimits'
   | 'sharedProviderBreaker'
   | 'modelUnavailable'
+  | 'settings'
 >;
 
 /** One candidate's answer, streamed when it can be, with its progress events. */

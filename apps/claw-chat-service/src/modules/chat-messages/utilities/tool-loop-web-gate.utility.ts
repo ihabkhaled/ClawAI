@@ -2,13 +2,12 @@
  * The code between a model's web tool call in a tool loop and the web (ADR-244 amendment, 2026-12-01). The loop ran
  * any `web_search` a model made, with the query as written: a crawled page could make it send a memory to a search
  * provider, and could make it search without end (up to 50 turns, any number of calls each). Now the same vetting as
- * every other model-written query applies, and each answer has a fixed number of calls.
+ * every other model-written query applies, and each answer has a fixed number of calls: the limits the gate is built
+ * with (registry settings `chat.webSearchesPerAnswer` and `chat.webFetchesPerAnswer`, rule 76).
  */
 import { BusinessException } from '../../../common/errors';
 import {
   MODEL_TOOL_LIMIT_MESSAGE,
-  MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER,
-  MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER,
   MODEL_TOOL_SEARCH_REFUSED_MESSAGE,
 } from '../constants/model-research.constants';
 import { TOOL_WEB_SEARCH } from '../constants/ollama-cloud-tools.constants';
@@ -24,9 +23,7 @@ function refuse(message: string): never {
 function takeAllowance(toolName: string, gate: ToolLoopWebGate): void {
   const isSearch = toolName === TOOL_WEB_SEARCH;
   const used = isSearch ? gate.budget.searches : gate.budget.fetches;
-  const limit = isSearch
-    ? MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER
-    : MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER;
+  const limit = isSearch ? gate.limits.searches : gate.limits.fetches;
   if (used >= limit) {
     refuse(MODEL_TOOL_LIMIT_MESSAGE);
   }

@@ -1,9 +1,14 @@
 import { vi } from 'vitest';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 import { BusinessException, EntityNotFoundException } from '../../../../common/errors';
+import { MAX_TAG_SUMMARIES } from '../../constants/prompt-library.constants';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
 import {
-  MAX_TAG_SUMMARIES,
-  MAX_TEMPLATES_PER_USER,
-} from '../../constants/prompt-library.constants';
+  createDefaultSettingsReader,
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { PromptLibraryErrorCode } from '../../enums/prompt-library-error-code.enum';
 import type { PromptLibraryRepository } from '../../repositories/prompt-library.repository';
 import type { PromptTemplateRecord } from '../../types/prompt-library.types';
@@ -25,7 +30,11 @@ function record(overrides: Partial<PromptTemplateRecord> = {}): PromptTemplateRe
   };
 }
 
-function build() {
+// chat.maxPromptTemplatesPerUser defaults to the 200 the old MAX_TEMPLATES_PER_USER constant held.
+const DEFAULT_TEMPLATE_LIMIT = 200;
+const LIMIT_KEY = chatSettingsRegistry.settings.maxPromptTemplatesPerUser.key;
+
+function build(settings = createDefaultSettingsReader()) {
   const repo = {
     createWithinLimit: vi.fn().mockResolvedValue(record()),
     listTags: vi.fn().mockResolvedValue([]),
@@ -35,7 +44,10 @@ function build() {
     delete: vi.fn().mockResolvedValue(true),
     recordUse: vi.fn().mockResolvedValue(record({ usageCount: 1 })),
   };
-  return { repo, service: new PromptLibraryService(repo as unknown as PromptLibraryRepository) };
+  return {
+    repo,
+    service: new PromptLibraryService(repo as unknown as PromptLibraryRepository, settings),
+  };
 }
 
 describe('PromptLibraryService', () => {
@@ -49,7 +61,7 @@ describe('PromptLibraryService', () => {
     });
     expect(repo.createWithinLimit).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'u1' }),
-      MAX_TEMPLATES_PER_USER,
+      DEFAULT_TEMPLATE_LIMIT,
     );
     expect(view.variables).toEqual(['name']);
     expect(view.lastUsedAt).toBeNull();
@@ -65,6 +77,41 @@ describe('PromptLibraryService', () => {
     expect((error as BusinessException).code).toBe(PromptLibraryErrorCode.PROMPT_LIBRARY_FULL);
     expect((error as BusinessException).getStatus()).toBe(409);
     expect(repo.createWithinLimit).toHaveBeenCalled();
+  });
+
+  const NEW_TEMPLATE = { title: 't', body: 'b', tags: [], isFavorite: false };
+
+  it('create hands the repository the stored chat.maxPromptTemplatesPerUser, and names it in the refusal', async () => {
+    const settings = await createLoadedSettingsReader(async () => [storedRow(LIMIT_KEY, '25')]);
+    const { repo, service } = build(settings);
+    await service.create('u1', NEW_TEMPLATE);
+    expect(repo.createWithinLimit).toHaveBeenCalledWith(expect.anything(), 25);
+
+    repo.createWithinLimit.mockResolvedValue(null);
+    await expect(service.create('u1', NEW_TEMPLATE)).rejects.toThrow(
+      'You can save at most 25 prompts',
+    );
+  });
+
+  it('create falls back to 200 when the registry cannot be read, and does not throw', async () => {
+    const settings = createSettingsReader(async () => {
+      throw new Error('database unavailable');
+    });
+    await settings.refresh();
+    const { repo, service } = build(settings);
+    await service.create('u1', NEW_TEMPLATE);
+    expect(repo.createWithinLimit).toHaveBeenCalledWith(expect.anything(), DEFAULT_TEMPLATE_LIMIT);
+  });
+
+  it('create falls back to 200 when the reader itself throws', async () => {
+    const broken = {
+      get: () => {
+        throw new Error('reader broken');
+      },
+    } as unknown as CachedSettingsReader;
+    const { repo, service } = build(broken);
+    await service.create('u1', NEW_TEMPLATE);
+    expect(repo.createWithinLimit).toHaveBeenCalledWith(expect.anything(), DEFAULT_TEMPLATE_LIMIT);
   });
 
   it('create rejects a malformed template before touching the database', async () => {

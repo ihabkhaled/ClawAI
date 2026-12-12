@@ -1,5 +1,3 @@
-/** Most templates one user may keep. */
-export const MAX_TEMPLATES_PER_USER = 200;
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_BODY_LENGTH = 20000;
 export const MAX_TAGS_PER_TEMPLATE = 10;

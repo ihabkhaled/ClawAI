@@ -8,7 +8,7 @@ import {
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { LoggerModule } from 'nestjs-pino';
 import { RabbitMQModule } from '@claw/shared-rabbitmq';
-import { EntitlementsModule } from '@claw/shared-entitlements';
+import { EntitlementsModule, PermissionGuard } from '@claw/shared-entitlements';
 import type { IncomingMessage } from 'node:http';
 
 import { PrismaModule } from '../infrastructure/database/prisma/prisma.module';
@@ -34,6 +34,7 @@ import { ChatMessagesModule } from '../modules/chat-messages/chat-messages.modul
 import { ContextReceiptsModule } from '../modules/context-receipts/context-receipts.module';
 import { ContextPreviewModule } from '../modules/context-preview/context-preview.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
   imports: [
@@ -102,6 +103,7 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
     ContextReceiptsModule,
     ContextPreviewModule,
     AccountDeletionModule,
+    TunableSettingsModule,
     // Redis-backed so the budget is shared across every chat-service replica (4 in production)
     // instead of each replica keeping its own in-memory counter
     // (docs/11-runbooks/dos-resilience-controls.md §1, ADR-077).
@@ -133,6 +135,11 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
     {
       provide: APP_GUARD,
       useClass: RolesGuard,
+    },
+    {
+      // Enforces @RequirePermissions (the admin settings routes); a route without it passes untouched.
+      provide: APP_GUARD,
+      useExisting: PermissionGuard,
     },
     {
       provide: APP_INTERCEPTOR,

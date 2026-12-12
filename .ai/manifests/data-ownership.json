@@ -106,6 +106,8 @@
         "FileDeliveryRecord",
         "MessageAttachment",
         "PromptTemplate",
+        "TunableSetting",
+        "TunableSettingHistory",
         "TurnCharge"
       ],
       "service": "claw-chat-service"

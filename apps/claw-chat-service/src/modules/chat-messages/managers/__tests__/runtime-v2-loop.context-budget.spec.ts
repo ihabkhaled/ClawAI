@@ -1,6 +1,13 @@
 import { type Mock, vi } from 'vitest';
+import type { CachedSettingsReader } from '@claw/shared-settings';
+
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { BusinessException } from '../../../../common/errors';
-import { RUNTIME_V2_EMPTY_RESPONSE_RETRIES } from '../../constants/runtime-v2-failure.constants';
 import {
   RUNTIME_V2_MAX_OUTPUT_TOKENS,
   RUNTIME_V2_OUTPUT_RESERVE_TOKENS,
@@ -405,7 +412,19 @@ describe('RuntimeV2LoopManager empty-response retry', () => {
     toolDefinitions: [],
   };
 
-  function callRuntime(callProvider: Mock): Promise<{ content: string }> {
+  // The old RUNTIME_V2_EMPTY_RESPONSE_RETRIES constant: the registry default of chat.runtimeV2EmptyResponseRetries.
+  const OLD_EMPTY_RETRIES = 2;
+  const EMPTY_KEY = chatSettingsRegistry.settings.runtimeV2EmptyResponseRetries.key;
+  const EMPTY = (): BusinessException =>
+    new BusinessException(
+      'Cloud provider OLLAMA returned no message content',
+      'CLOUD_PROVIDER_EMPTY_RESPONSE',
+    );
+
+  function callRuntime(
+    callProvider: Mock,
+    settings?: CachedSettingsReader,
+  ): Promise<{ content: string }> {
     const loop = new RuntimeV2LoopManager(
       {} as never,
       {} as never,
@@ -413,6 +432,9 @@ describe('RuntimeV2LoopManager empty-response retry', () => {
       {} as never,
       { callProvider } as never,
       {} as never,
+      undefined,
+      undefined,
+      settings,
     );
     return (
       loop as unknown as {
@@ -457,7 +479,46 @@ describe('RuntimeV2LoopManager empty-response retry', () => {
     await expect(callRuntime(callProvider)).rejects.toMatchObject({
       code: 'CLOUD_PROVIDER_EMPTY_RESPONSE',
     });
-    expect(callProvider).toHaveBeenCalledTimes(RUNTIME_V2_EMPTY_RESPONSE_RETRIES + 1);
+    expect(callProvider).toHaveBeenCalledTimes(OLD_EMPTY_RETRIES + 1);
+  });
+
+  it('the registry default of chat.runtimeV2EmptyResponseRetries is the old 2', () => {
+    expect(chatSettingsRegistry.settings.runtimeV2EmptyResponseRetries.default).toBe(
+      OLD_EMPTY_RETRIES,
+    );
+  });
+
+  it('asks again as many times as the stored chat.runtimeV2EmptyResponseRetries says', async () => {
+    const settings = await createLoadedSettingsReader(async () => [storedRow(EMPTY_KEY, '4')]);
+    const callProvider = vi.fn().mockRejectedValue(EMPTY());
+
+    await expect(callRuntime(callProvider, settings)).rejects.toMatchObject({
+      code: 'CLOUD_PROVIDER_EMPTY_RESPONSE',
+    });
+    expect(callProvider).toHaveBeenCalledTimes(5);
+  });
+
+  it('ends the run on the first empty reply when the stored retries are 0', async () => {
+    const settings = await createLoadedSettingsReader(async () => [storedRow(EMPTY_KEY, '0')]);
+    const callProvider = vi.fn().mockRejectedValue(EMPTY());
+
+    await expect(callRuntime(callProvider, settings)).rejects.toMatchObject({
+      code: 'CLOUD_PROVIDER_EMPTY_RESPONSE',
+    });
+    expect(callProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the old 2 retries when the registry cannot be read, and does not throw', async () => {
+    const settings = createSettingsReader(async () => {
+      throw new Error('database unavailable');
+    });
+    await settings.refresh();
+    const callProvider = vi.fn().mockRejectedValue(EMPTY());
+
+    await expect(callRuntime(callProvider, settings)).rejects.toMatchObject({
+      code: 'CLOUD_PROVIDER_EMPTY_RESPONSE',
+    });
+    expect(callProvider).toHaveBeenCalledTimes(OLD_EMPTY_RETRIES + 1);
   });
 
   it('bounds what one turn may emit, instead of reserving the whole window', async () => {

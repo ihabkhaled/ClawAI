@@ -1,15 +1,18 @@
 import { BusinessException, EntityNotFoundException } from '../../../../common/errors';
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
-import { MAX_TEMPLATES_PER_USER } from '../../constants/prompt-library.constants';
 import { PromptLibraryErrorCode } from '../../enums/prompt-library-error-code.enum';
 import { PromptLibraryRepository } from '../../repositories/prompt-library.repository';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { PromptLibraryService } from '../prompt-library.service';
 import { createFakePromptTemplateDelegate } from './fake-prompt-template.delegate';
+
+// chat.maxPromptTemplatesPerUser defaults to the 200 the old MAX_TEMPLATES_PER_USER constant held.
+const MAX_TEMPLATES_PER_USER = 200;
 
 function build() {
   const fake = createFakePromptTemplateDelegate();
   const repository = new PromptLibraryRepository(fake.prisma as unknown as PrismaService);
-  return { fake, service: new PromptLibraryService(repository) };
+  return { fake, service: new PromptLibraryService(repository, createDefaultSettingsReader()) };
 }
 
 const input = (title: string) => ({ title, body: 'Hello', tags: [], isFavorite: false });

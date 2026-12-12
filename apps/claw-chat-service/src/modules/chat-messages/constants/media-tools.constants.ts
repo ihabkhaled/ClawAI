@@ -56,10 +56,12 @@ export const MEDIA_FINAL_STEP_NOTE =
   'If the user asked you to create media, create it with the media tools, then reply with the final answer ' +
   'that keeps the useful content of the prepared answer. If you do not need a tool, reply with the prepared answer unchanged.';
 
-/** Tool rounds, calls per answer and generations per user message (all lanes together). */
+/**
+ * Tool rounds and calls per answer. The generations per user message (all lanes together) are the registry
+ * setting `chat.mediaToolTurnBudget` (rule 76, default 3).
+ */
 export const MEDIA_TOOL_MAX_ROUNDS = 3;
 export const MEDIA_TOOL_MAX_CALLS_PER_ANSWER = 2;
-export const MEDIA_TOOL_TURN_BUDGET = 3;
 export const MEDIA_TOOL_TURN_BUDGET_TTL_MS = 30 * 60 * 1000;
 export const MEDIA_TOOL_TURN_BUDGET_MAX_KEYS = 2_000;
 

@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { EventPattern, PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 import {
@@ -15,9 +16,7 @@ import {
   RUNTIME_V2_BUDGET_EXHAUSTED_CODE,
   RUNTIME_V2_BUDGET_EXHAUSTED_MESSAGE,
   RUNTIME_V2_EMPTY_RESPONSE_CODE,
-  RUNTIME_V2_EMPTY_RESPONSE_RETRIES,
   RUNTIME_V2_TRANSIENT_PROVIDER_CODE,
-  RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES,
   RUNTIME_V2_UNREPAIRABLE_REQUEST_CODE,
   RUNTIME_V2_UNREPAIRABLE_REQUEST_MESSAGE,
 } from '../constants/runtime-v2-failure.constants';
@@ -26,6 +25,8 @@ import {
   RUNTIME_V2_CONTINUATION_HISTORY_MESSAGES,
 } from '../constants/runtime-v2-run.constants';
 import { THREAD_CONTEXT_LIMIT } from '../../../common/constants';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
   PAYG_WORKFLOW_CODING_AGENT,
   PAYG_WORKFLOW_CODING_AGENT_REPAIR,
@@ -108,6 +109,8 @@ export class RuntimeV2LoopManager {
     @Optional() private readonly rabbit?: RabbitMQService,
     // Optional for the same reason; the module spec pins it as a provider.
     @Optional() private readonly runStop?: RuntimeV2RunStopService,
+    // Optional so hand-built specs keep their shape; without it the registry defaults apply (rule 76).
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   async tryHandleRouted(payload: MessageRoutedData): Promise<boolean> {
@@ -536,6 +539,11 @@ export class RuntimeV2LoopManager {
     runtimeContext: Parameters<ChatExecutionManager['callProvider']>[2],
     routingMode: string,
   ): Promise<Awaited<ReturnType<ChatExecutionManager['callProvider']>>> {
+    // Both retry counts are registry settings, read when the turn starts (rule 76).
+    const { runtimeV2EmptyResponseRetries, runtimeV2TransientProviderRetries } =
+      chatSettingsRegistry.settings;
+    const emptyRetries = readChatSetting(this.settings, runtimeV2EmptyResponseRetries);
+    const transientRetries = readChatSetting(this.settings, runtimeV2TransientProviderRetries);
     for (let attempt = 0; ; attempt += 1) {
       try {
         // One reservation PER PAID CALL, not one per run. A supervised run is a
@@ -553,7 +561,7 @@ export class RuntimeV2LoopManager {
         const empty =
           error instanceof BusinessException && error.code === RUNTIME_V2_EMPTY_RESPONSE_CODE;
         if (empty) {
-          if (attempt >= RUNTIME_V2_EMPTY_RESPONSE_RETRIES) throw error;
+          if (attempt >= emptyRetries) throw error;
           continue;
         }
         // A provider answering 500, 502, 503, 504, 429 or 408 has said nothing
@@ -564,10 +572,10 @@ export class RuntimeV2LoopManager {
         // because repeating a request the provider rejected is not a recovery.
         const transient =
           error instanceof BusinessException && error.code === RUNTIME_V2_TRANSIENT_PROVIDER_CODE;
-        if (!transient || attempt >= RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES) throw error;
+        if (!transient || attempt >= transientRetries) throw error;
         this.logger.warn(
           `Runtime V2 provider unavailable, retry ${String(attempt + 1)}/${String(
-            RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES,
+            transientRetries,
           )}: ${error.message}`,
         );
         await delay(transientProviderBackoffMs(attempt + 1));

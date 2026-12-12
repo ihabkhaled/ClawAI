@@ -62,6 +62,7 @@ function buildFakes(store: Store) {
       store.templates = store.templates.filter((r) => !page.includes(r));
       return page.length;
     }),
+    forgetSettingsActor: vi.fn(async (_userId: string) => 0),
     deleteDailyUsage: vi.fn(async (userId: string) => {
       const before = store.usage.length;
       store.usage = store.usage.filter((u) => u.owner !== userId);
@@ -140,6 +141,15 @@ describe('Chat AccountDeletionService', () => {
       templates: [{ id: 'p2', owner: 'user-2' }],
       usage: [{ owner: 'user-2' }],
     });
+  });
+
+  it('forgets the deleted account in the settings registry for that user only', async () => {
+    const { service, repository } = buildFakes(seed());
+
+    await service.handle(event);
+
+    expect(repository.forgetSettingsActor).toHaveBeenCalledTimes(1);
+    expect(repository.forgetSettingsActor).toHaveBeenCalledWith('user-1');
   });
 
   it('removes messages before their threads and the public share before the threads', async () => {

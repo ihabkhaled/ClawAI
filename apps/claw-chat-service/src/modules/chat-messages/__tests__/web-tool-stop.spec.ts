@@ -221,6 +221,7 @@ describe('the tool calls of one model turn after a Stop', () => {
       provenAddresses: buildResearchAddressIndex({ typedTexts: [pages.join(' ')], readUrls: [] }),
       webGate: {
         budget: { searches: 0, fetches: 0 },
+        limits: { searches: 4, fetches: 8 },
         context: { threadMessages: [] } as unknown as AssembledContext,
         toolSources: [],
       },

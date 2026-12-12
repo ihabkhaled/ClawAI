@@ -46,3 +46,33 @@ describe('chat-service /metrics', () => {
     expect(text).toContain('claw_chat_tts_job_duration_seconds_sum{status="partial"} 42');
   });
 });
+
+describe('chat-service /metrics sections', () => {
+  it('joins the media registry and every registered section, in order', () => {
+    const metrics = new ChatMediaMetricsService();
+    metrics.recordTtsJob(SpeechJobStatus.PARTIAL, 1_000);
+    metrics.registerSection(
+      () => '# TYPE claw_chat_settings_loaded_rows gauge\nclaw_chat_settings_loaded_rows 8\n',
+    );
+
+    const text = metrics.render();
+
+    expect(text).toContain('claw_chat_tts_jobs_total{status="partial"} 1');
+    expect(text.indexOf('claw_chat_tts_jobs_total')).toBeLessThan(
+      text.indexOf('claw_chat_settings_loaded_rows 8'),
+    );
+  });
+
+  it('skips a section that throws and still serves the rest, never failing the scrape', () => {
+    const metrics = new ChatMediaMetricsService();
+    metrics.registerSection(() => {
+      throw new Error('section broke');
+    });
+    metrics.registerSection(() => {
+      throw 'not an error object';
+    });
+    metrics.registerSection(() => 'claw_chat_settings_loaded_rows 8\n');
+
+    expect(metrics.render()).toContain('claw_chat_settings_loaded_rows 8');
+  });
+});

@@ -1,0 +1,149 @@
+import {
+  SettingAppliesAt,
+  SettingDanger,
+  SettingFailMode,
+  validateValue,
+} from '@claw/shared-settings';
+
+import { chatSettingsRegistry } from '../chat.settings';
+
+describe('chat settings registry', () => {
+  const { settings } = chatSettingsRegistry;
+
+  // The behaviour must not change on deploy: every default is the number the code used before.
+  it.each([
+    // MAX_CONCURRENT_GENERATIONS_PER_USER env default (GENERATION_CONCURRENCY_MAX_PER_USER_DEFAULT) = 10
+    ['generationConcurrencyMaxPerUser', 10],
+    // GENERATION_CONCURRENCY_SLOT_TTL_MS = 600_000
+    ['generationConcurrencySlotTtlMs', 600_000],
+    // MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER = MODEL_RESEARCH_MAX_SEARCHES_PER_RUN = 4
+    ['webSearchesPerAnswer', 4],
+    // MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER = 8
+    ['webFetchesPerAnswer', 8],
+    // MEDIA_TOOL_TURN_BUDGET = 3
+    ['mediaToolTurnBudget', 3],
+    // MAX_TEMPLATES_PER_USER = 200
+    ['maxPromptTemplatesPerUser', 200],
+    // RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES = 3
+    ['runtimeV2TransientProviderRetries', 3],
+    // RUNTIME_V2_EMPTY_RESPONSE_RETRIES = 2
+    ['runtimeV2EmptyResponseRetries', 2],
+  ] as const)('%s defaults to the value the old constant had', (name, expected) => {
+    expect(settings[name].default).toBe(expected);
+  });
+
+  it.each([
+    ['generationConcurrencyMaxPerUser', 1, 50, 1, 'calls'],
+    ['generationConcurrencySlotTtlMs', 60_000, 1_800_000, 60_000, 'ms'],
+    ['webSearchesPerAnswer', 1, 20, 1, 'searches'],
+    ['webFetchesPerAnswer', 1, 30, 1, 'pages'],
+    ['mediaToolTurnBudget', 1, 10, 1, 'generations'],
+    ['maxPromptTemplatesPerUser', 10, 2000, 10, 'prompts'],
+    ['runtimeV2TransientProviderRetries', 0, 6, 1, 'retries'],
+    ['runtimeV2EmptyResponseRetries', 0, 4, 1, 'retries'],
+  ] as const)('%s is bounded %i to %i in steps of %i (%s)', (name, min, max, step, unit) => {
+    expect([settings[name].min, settings[name].max, settings[name].step]).toEqual([min, max, step]);
+    expect(settings[name].unit).toBe(unit);
+  });
+
+  it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
+    expect(chatSettingsRegistry.scope).toBe('chat');
+    expect(chatSettingsRegistry.definitions).toHaveLength(8);
+    for (const definition of chatSettingsRegistry.definitions) {
+      expect(definition.key.startsWith('chat.')).toBe(true);
+      expect(definition.description.length).toBeGreaterThan(20);
+      expect(definition.unit.length).toBeGreaterThan(0);
+      expect(definition.group.length).toBeGreaterThan(0);
+      expect(Object.values(SettingAppliesAt)).toContain(definition.appliesAt);
+    }
+  });
+
+  // None of these may refuse a turn when the registry cannot be read: a chat that stops because the settings
+  // table blinked is a worse outage than any of the numbers it guards.
+  it('fails every key to its default', () => {
+    for (const definition of chatSettingsRegistry.definitions) {
+      expect(definition.failMode).toBe(SettingFailMode.Default);
+    }
+  });
+
+  it('marks the per-user generation cap dangerous, the six abuse and cost bounds caution, the prompt cap harmless', () => {
+    expect(settings.generationConcurrencyMaxPerUser.danger).toBe(SettingDanger.Dangerous);
+    for (const name of [
+      'generationConcurrencySlotTtlMs',
+      'webSearchesPerAnswer',
+      'webFetchesPerAnswer',
+      'mediaToolTurnBudget',
+      'runtimeV2TransientProviderRetries',
+      'runtimeV2EmptyResponseRetries',
+    ] as const) {
+      expect(settings[name].danger).toBe(SettingDanger.Caution);
+    }
+    expect(settings.maxPromptTemplatesPerUser.danger).toBe(SettingDanger.None);
+  });
+
+  it('applies the per-call keys live and the per-answer and per-run keys on the next run', () => {
+    for (const name of [
+      'generationConcurrencyMaxPerUser',
+      'generationConcurrencySlotTtlMs',
+      'maxPromptTemplatesPerUser',
+    ] as const) {
+      expect(settings[name].appliesAt).toBe(SettingAppliesAt.Live);
+    }
+    for (const name of [
+      'webSearchesPerAnswer',
+      'webFetchesPerAnswer',
+      'mediaToolTurnBudget',
+      'runtimeV2TransientProviderRetries',
+      'runtimeV2EmptyResponseRetries',
+    ] as const) {
+      expect(settings[name].appliesAt).toBe(SettingAppliesAt.NextRun);
+    }
+  });
+
+  it('keeps every default inside its own bounds', () => {
+    for (const definition of chatSettingsRegistry.definitions) {
+      expect(validateValue(definition, definition.default).ok).toBe(true);
+    }
+  });
+
+  it('accepts both bounds of every key and refuses one step outside them, never clamping', () => {
+    for (const definition of Object.values(settings)) {
+      const { min, max } = definition;
+      const step = definition.step ?? 1;
+      expect(validateValue(definition, min).ok).toBe(true);
+      expect(validateValue(definition, max).ok).toBe(true);
+      expect(validateValue(definition, min - step).ok).toBe(false);
+      expect(validateValue(definition, max + step).ok).toBe(false);
+    }
+  });
+
+  it.each([
+    ['generationConcurrencyMaxPerUser', 0],
+    ['generationConcurrencyMaxPerUser', 51],
+    ['generationConcurrencySlotTtlMs', 59_999],
+    ['generationConcurrencySlotTtlMs', 1_800_001],
+    ['webSearchesPerAnswer', 21],
+    ['webFetchesPerAnswer', 31],
+    ['mediaToolTurnBudget', 11],
+    ['maxPromptTemplatesPerUser', 9],
+    ['maxPromptTemplatesPerUser', 2001],
+    ['runtimeV2TransientProviderRetries', 7],
+    ['runtimeV2TransientProviderRetries', -1],
+    ['runtimeV2EmptyResponseRetries', 5],
+  ] as const)('refuses %s = %i', (name, value) => {
+    expect(validateValue(settings[name], value).ok).toBe(false);
+  });
+
+  it('holds no key outside the keys a production reader exists for', () => {
+    expect([...chatSettingsRegistry.keys()].sort()).toEqual([
+      'chat.generationConcurrencyMaxPerUser',
+      'chat.generationConcurrencySlotTtlMs',
+      'chat.maxPromptTemplatesPerUser',
+      'chat.mediaToolTurnBudget',
+      'chat.runtimeV2EmptyResponseRetries',
+      'chat.runtimeV2TransientProviderRetries',
+      'chat.webFetchesPerAnswer',
+      'chat.webSearchesPerAnswer',
+    ]);
+  });
+});

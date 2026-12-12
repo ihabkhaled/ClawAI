@@ -9,6 +9,7 @@ export class BusinessException extends HttpException {
     code: string,
     status: HttpStatus = HttpStatus.BAD_REQUEST,
     messageKey?: string,
+    details?: Record<string, unknown>,
   ) {
     super(
       {
@@ -16,6 +17,7 @@ export class BusinessException extends HttpException {
         code,
         statusCode: status,
         ...(messageKey === undefined ? {} : { messageKey }),
+        ...(details === undefined ? {} : { details }),
       },
       status,
     );

@@ -15,6 +15,8 @@ All variables are defined in `.env.example` at the project root. Copy it to `.en
 | `THROTTLE_TTL`   | No       | `60000`                 | Rate-limit window in milliseconds        |
 | `THROTTLE_LIMIT` | No       | `2500`                  | Max requests per window per user/IP      |
 
+A tunable number (a limit, cap, threshold, timeout or retry count) is an admin setting, never a variable ([rule 76](../../rules/76-business-and-operational-numbers-are-registry-settings.md)). `MAX_CONCURRENT_GENERATIONS_PER_USER` (chat-service, default 10) no longer exists: it is the setting `chat.generationConcurrencyMaxPerUser` (1 to 50, edited at `/admin/settings/chat`, [ADR-298](../13-adr/adr-298-chat-and-routing-settings-registries.md)). It was never listed in an env file, so nothing in `.env` needs removing.
+
 ---
 
 ## Shared outbound email

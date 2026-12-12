@@ -37,6 +37,8 @@ function buildRepository() {
       deleteMany: count(1),
     },
     chatDailyUsage: { deleteMany: count(4) },
+    tunableSettingHistory: { updateMany: count(2) },
+    tunableSetting: { updateMany: count(1) },
   };
   return { prisma, repository: new AccountDeletionRepository(prisma as never) };
 }
@@ -219,6 +221,20 @@ describe('Chat AccountDeletionRepository', () => {
 
     expect(await repository.deleteDailyUsage('user-1')).toBe(4);
     expect(prisma.chatDailyUsage.deleteMany).toHaveBeenCalledWith({ where: { userId: 'user-1' } });
+  });
+
+  it('forgets an admin account in the settings registry and keeps the change itself', async () => {
+    const { prisma, repository } = buildRepository();
+
+    expect(await repository.forgetSettingsActor('user-1')).toBe(3);
+    expect(prisma.tunableSettingHistory.updateMany).toHaveBeenCalledWith({
+      where: { actorUserId: 'user-1' },
+      data: { actorUserId: null },
+    });
+    expect(prisma.tunableSetting.updateMany).toHaveBeenCalledWith({
+      where: { updatedByUserId: 'user-1' },
+      data: { updatedByUserId: null },
+    });
   });
 
   it('lets a database failure through so the broker retries', async () => {

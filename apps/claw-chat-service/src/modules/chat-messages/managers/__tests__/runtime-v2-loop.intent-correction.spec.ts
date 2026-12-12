@@ -1,9 +1,16 @@
 import { type Mock, vi } from 'vitest';
+import type { CachedSettingsReader } from '@claw/shared-settings';
+
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { BusinessException } from '../../../../common/errors';
 import {
   RUNTIME_V2_ANNOUNCED_WITHOUT_ACTING_CODE,
   RUNTIME_V2_TRANSIENT_PROVIDER_CODE,
-  RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES,
 } from '../../constants/runtime-v2-failure.constants';
 import { RUNTIME_V2_INTENT_CORRECTION_ATTEMPTS } from '../../utilities/runtime-v2-model-output.utility';
 import { RuntimeV2LoopManager } from '../runtime-v2-loop.manager';
@@ -178,7 +185,11 @@ describe('RuntimeV2LoopManager transient provider retry', () => {
     toolDefinitions: [],
   };
 
-  function call(callProvider: Mock): Promise<{ content: string }> {
+  // The old RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES constant: the registry default of chat.runtimeV2TransientProviderRetries.
+  const OLD_TRANSIENT_RETRIES = 3;
+  const RETRIES_KEY = chatSettingsRegistry.settings.runtimeV2TransientProviderRetries.key;
+
+  function call(callProvider: Mock, settings?: CachedSettingsReader): Promise<{ content: string }> {
     const loop = new RuntimeV2LoopManager(
       {} as never,
       {} as never,
@@ -186,6 +197,9 @@ describe('RuntimeV2LoopManager transient provider retry', () => {
       {} as never,
       { callProvider } as never,
       {} as never,
+      undefined,
+      undefined,
+      settings,
     );
     return (
       loop as unknown as {
@@ -220,7 +234,59 @@ describe('RuntimeV2LoopManager transient provider retry', () => {
     await expect(call(callProvider)).rejects.toMatchObject({
       code: RUNTIME_V2_TRANSIENT_PROVIDER_CODE,
     });
-    expect(callProvider).toHaveBeenCalledTimes(RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES + 1);
+    expect(callProvider).toHaveBeenCalledTimes(OLD_TRANSIENT_RETRIES + 1);
+  });
+
+  it('the registry default of chat.runtimeV2TransientProviderRetries is the old 3', () => {
+    expect(chatSettingsRegistry.settings.runtimeV2TransientProviderRetries.default).toBe(
+      OLD_TRANSIENT_RETRIES,
+    );
+  });
+
+  it('retries as many times as the stored chat.runtimeV2TransientProviderRetries says', async () => {
+    const settings = await createLoadedSettingsReader(async () => [storedRow(RETRIES_KEY, '1')]);
+    const callProvider = vi
+      .fn()
+      .mockRejectedValue(
+        new BusinessException('Internal Server Error', RUNTIME_V2_TRANSIENT_PROVIDER_CODE),
+      );
+
+    await expect(call(callProvider, settings)).rejects.toMatchObject({
+      code: RUNTIME_V2_TRANSIENT_PROVIDER_CODE,
+    });
+    expect(callProvider).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends the run on the first transient failure when the stored retries are 0', async () => {
+    const settings = await createLoadedSettingsReader(async () => [storedRow(RETRIES_KEY, '0')]);
+    const callProvider = vi
+      .fn()
+      .mockRejectedValue(
+        new BusinessException('Internal Server Error', RUNTIME_V2_TRANSIENT_PROVIDER_CODE),
+      );
+
+    await expect(call(callProvider, settings)).rejects.toMatchObject({
+      code: RUNTIME_V2_TRANSIENT_PROVIDER_CODE,
+    });
+    expect(callProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the old 3 retries when the registry cannot be read, and does not throw', async () => {
+    const settings = createSettingsReader(async () => {
+      throw new Error('database unavailable');
+    });
+    await settings.refresh();
+    const callProvider = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new BusinessException('Internal Server Error', RUNTIME_V2_TRANSIENT_PROVIDER_CODE),
+      )
+      .mockResolvedValueOnce({ content: '{"kind":"final","content":"done"}' });
+
+    await expect(call(callProvider, settings)).resolves.toMatchObject({
+      content: expect.any(String),
+    });
+    expect(callProvider).toHaveBeenCalledTimes(2);
   });
 
   it('never retries a request the provider rejected', async () => {

@@ -6,7 +6,6 @@ import type { QualityCheckManager } from '../managers/quality-check.manager';
 import type { JudgeRefereeManager } from '../managers/judge-referee.manager';
 import type { ChatStreamService } from '../services/chat-stream.service';
 import type { LocalModelSelectionService } from '../services/local-model-selection.service';
-import { MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER } from '../constants/model-research.constants';
 import type { AccessControlService } from '../services/access-control.service';
 import type { AssembledContext } from '../types/context.types';
 import type { AttemptRecord } from '../types/fallback-executor.types';
@@ -24,6 +23,9 @@ import {
   asAccessControlService,
   createFakePaygAccessControl,
 } from './helpers/fake-payg-access-control.helper';
+
+// The old MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER: the registry default of chat.webSearchesPerAnswer.
+const MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER = 4;
 
 vi.mock('../clients/model-exposure.client', () => ({
   ModelExposureClient: vi.fn(function () {

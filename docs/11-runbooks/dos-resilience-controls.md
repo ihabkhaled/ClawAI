@@ -48,8 +48,8 @@ per-request wall-clock cap.
 - **`apps/claw-chat-service/src/modules/chat-messages/services/generation-concurrency.service.ts`**
   (`GenerationConcurrencyService`) — a Redis sorted-set slot per in-flight generation call, keyed
   per user (`acquire`/`release`, Lua scripts in
-  `constants/generation-concurrency.constants.ts`), capped at `MAX_CONCURRENT_GENERATIONS_PER_USER`
-  (env-overridable, default 10). Fails OPEN on a Redis error, like the throttler storage above.
+  `constants/generation-concurrency.constants.ts`), capped at the admin setting `chat.generationConcurrencyMaxPerUser`
+  (default 10, bounds 1 to 50, read on every acquire; it replaced the `MAX_CONCURRENT_GENERATIONS_PER_USER` environment variable, which is now ignored, ADR-298; slot lifetime: `chat.generationConcurrencySlotTtlMs`). Fails OPEN on a Redis error, like the throttler storage above.
 - **`apps/claw-chat-service/src/modules/chat-messages/managers/chat-execution.manager.ts`**
   (`ChatExecutionManager`) — `callProvider()` and `streamCandidate()`, the one chokepoint every
   chat/Compare/Consensus/Escalation/lab/Runtime-V2 call already passes through (rule 59), now wrap

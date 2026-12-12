@@ -2,7 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { ToolChoiceMode } from '../../../common/enums/tool-choice-mode.enum';
-import { MEDIA_TOOL_NAME, MEDIA_TOOL_TURN_BUDGET } from '../constants/media-tools.constants';
+import type { CachedSettingsReader } from '@claw/shared-settings';
+
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../tunable-settings/__tests__/support/settings-reader.helper';
+import { MEDIA_TOOL_NAME } from '../constants/media-tools.constants';
 import { MediaKind } from '../enums/media-kind.enum';
 import { MediaToolLoopManager } from '../managers/media-tool-loop.manager';
 import type { AccessControlService } from '../services/access-control.service';
@@ -72,11 +80,27 @@ const DONE: MediaAwaitOutcome = {
   snapshot: { id: 'gen-1', status: 'COMPLETED', mimeType: 'image/png' },
 };
 
-function setup(options: { plan?: boolean; cancellation?: StreamCancellationService } = {}) {
+// The old MEDIA_TOOL_TURN_BUDGET constant: the registry default of chat.mediaToolTurnBudget.
+const MEDIA_TOOL_TURN_BUDGET = 3;
+const BUDGET_KEY = chatSettingsRegistry.settings.mediaToolTurnBudget.key;
+
+function setup(
+  options: {
+    plan?: boolean;
+    cancellation?: StreamCancellationService;
+    settings?: CachedSettingsReader;
+  } = {},
+) {
   const accessControl = {
     hasPlanFeatureFor: vi.fn().mockResolvedValue(options.plan ?? true),
   } as unknown as AccessControlService;
-  const manager = new MediaToolLoopManager(accessControl, options.cancellation);
+  const manager = new MediaToolLoopManager(
+    accessControl,
+    options.cancellation,
+    undefined,
+    undefined,
+    options.settings,
+  );
   const refusal = { content: 'upgrade', provider: 'GROK', model: 'grok-4' } as LlmResponse;
   const planRefusal = vi.fn().mockReturnValue(refusal);
   return { manager, accessControl, planRefusal, refusal };
@@ -322,6 +346,44 @@ describe('MediaToolLoopManager', () => {
       planRefusal,
     });
     expect(gateway.startMedia).toHaveBeenCalledTimes(MEDIA_TOOL_TURN_BUDGET - 2);
+  });
+
+  it('the registry default of chat.mediaToolTurnBudget is the old constant', () => {
+    expect(chatSettingsRegistry.settings.mediaToolTurnBudget.default).toBe(MEDIA_TOOL_TURN_BUDGET);
+  });
+
+  it('lets one user message start only the stored chat.mediaToolTurnBudget generations', async () => {
+    const settings = await createLoadedSettingsReader(async () => [storedRow(BUDGET_KEY, '1')]);
+    const { manager, planRefusal } = setup({ settings });
+    const calls = [1, 2].map((n) =>
+      call(MediaKind.IMAGE, `b${String(n)}`, { prompt: `owl ${String(n)}` }),
+    );
+    const { callModel, rounds } = modelReplying(response('', calls), response('done'));
+    await manager.run({ context: context(), executionOptions: undefined, callModel, planRefusal });
+    expect(gateway.startMedia).toHaveBeenCalledTimes(1);
+    expect(rounds[1]?.context.toolTurns?.[0]?.results[1]?.content).toContain('"code":"LIMIT"');
+  });
+
+  it('keeps the old budget of 3 when the registry cannot be read, and does not throw', async () => {
+    const settings = createSettingsReader(async () => {
+      throw new Error('database unavailable');
+    });
+    await settings.refresh();
+    const { manager, planRefusal } = setup({ settings });
+    // Four runs for the same user message, one generation each: the old budget of 3 admits three.
+    for (const lane of ['l1', 'l2', 'l3', 'l4']) {
+      const { callModel } = modelReplying(
+        response('', [call(MediaKind.IMAGE, lane, { prompt: `owl ${lane}` })]),
+        response('done'),
+      );
+      await manager.run({
+        context: context(),
+        executionOptions: undefined,
+        callModel,
+        planRefusal,
+      });
+    }
+    expect(gateway.startMedia).toHaveBeenCalledTimes(MEDIA_TOOL_TURN_BUDGET);
   });
 
   it('stops offering tools after the round cap and asks for the answer', async () => {
