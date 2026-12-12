@@ -12,8 +12,10 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
 /**
  * Every admin-tunable number auth-service owns (rule 76, ADR-295). A default here is the value the code
  * used before the key became a setting, so the first deploy changes nothing. Bounds come from the real
- * limit of each number, not from the default plus a margin. All four fail to their default when the
- * registry has never been readable: none of them moves money, quota or an entitlement.
+ * limit of each number, not from the default plus a margin. The first four fail to their default when
+ * the registry has never been readable: none of them moves money, quota or an entitlement. The free-turn
+ * ceiling moves money, so it fails closed (ADR-296); the refund cap falls to its default, the
+ * conservative cap.
  */
 export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   refreshReuseGraceMs: defineSetting({
@@ -74,6 +76,36 @@ export const authSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     group: 'Deployment',
     appliesAt: SettingAppliesAt.Live,
     danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  freeTurnCeilingMicroUsd: defineSetting({
+    key: 'auth.freeTurnCeilingMicroUsd',
+    type: SettingType.Int,
+    default: 150_000,
+    min: 10_000,
+    max: 1_000_000,
+    step: 5_000,
+    unit: 'micro-USD',
+    description:
+      'The most one free credit-connector request may cost the platform when the plan states no ceiling of its own (a plan with a ceiling uses the smaller of this and its ceiling divided by its allowance). The same number is the threshold chat-service compares the plan allowance bucket with before it lets AUTO route to a credit model, so one edit moves both. 150,000 is $0.15. A request already admitted keeps the amount stored on its hold.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Dangerous,
+    failMode: SettingFailMode.Refuse,
+  }),
+  threadFreeRefundsPerDay: defineSetting({
+    key: 'auth.threadFreeRefundsPerDay',
+    type: SettingType.Int,
+    default: 5,
+    min: 0,
+    max: 20,
+    step: 1,
+    unit: 'count',
+    description:
+      'How many platform-failed Thread jobs a user may have refunded (Free meter money and the lifetime Thread) in a rolling 24 hours. Past it a failed job counts as a finished one, so failing jobs on purpose cannot buy unlimited free model calls. 0 refunds none.',
+    group: 'Credit',
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
 });

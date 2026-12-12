@@ -31,3 +31,16 @@ export function createSettingsReader(
 export function createDefaultSettingsReader(): CachedSettingsReader {
   return createSettingsReader();
 }
+
+/**
+ * Like {@link createSettingsReader}, but already loaded once. A fail-closed key (`FailMode.Refuse`, such as
+ * `auth.freeTurnCeilingMicroUsd`) throws until the first load, so a spec that is not about the load itself
+ * starts from a loaded table, as the seeder's `ensureLoaded` leaves a booted service.
+ */
+export async function createLoadedSettingsReader(
+  load: () => Promise<StoredSettingRow[]> = async () => [],
+): Promise<CachedSettingsReader> {
+  const reader = createSettingsReader(load);
+  await reader.refresh();
+  return reader;
+}

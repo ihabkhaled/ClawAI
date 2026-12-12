@@ -1,10 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PAYG_MIN_VIABLE_OUTPUT_TOKENS } from '@claw/shared-constants';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { type PaygFreeAllowanceView } from '@claw/shared-types';
 import { clampOutputTokensToBalance } from '@claw/shared-utilities';
 
 import { utcMonthKey } from '../../../common/utilities/period-key.utility';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { FREE_ALLOWANCE_TOTAL_COUNTER_KEY } from '../constants/credit-free-allowance.constants';
 import { CreditFreeAllowanceRepository } from '../repositories/credit-free-allowance.repository';
 import {
@@ -46,6 +48,7 @@ export class CreditFreeAllowanceService {
   constructor(
     private readonly plans: PlansRepository,
     private readonly counters: CreditFreeAllowanceRepository,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /**
@@ -253,6 +256,16 @@ export class CreditFreeAllowanceService {
     );
   }
 
+  /**
+   * The admin setting `auth.freeTurnCeilingMicroUsd` (ADR-296) as BigInt micro-USD, read from the cached
+   * reader once per policy resolution. It fails closed: before the registry's first load the reader throws
+   * and the admission is refused rather than guessed. A hold already taken is not affected by a later
+   * change: it settles and releases on the amount stored on its own row.
+   */
+  private readFallbackCeilingMicroUsd(): bigint {
+    return BigInt(this.settings.get(authSettingsRegistry.settings.freeTurnCeilingMicroUsd));
+  }
+
   /** The plan's allowance for a user, or `null` when it is disabled or there is no plan. */
   async resolvePolicy(userId: string): Promise<CreditFreeAllowancePolicy | null> {
     const plan =
@@ -266,6 +279,7 @@ export class CreditFreeAllowanceService {
       requestCeilingMicroUsd: computeFreeRequestCeilingMicroUsd(
         plan.monthlyProviderCostCeilingMicroUsd,
         plan.creditConnectorFreeRequestsPerMonth,
+        this.readFallbackCeilingMicroUsd(),
       ),
       budgetMicroUsd: plan.creditConnectorFreeBudgetMicroUsd,
       maxModelOutputMicroUsd: plan.creditConnectorFreeMaxModelOutputMicroUsd,

@@ -42,17 +42,6 @@ export const FREE_ALLOWANCE_COUNT_WAIVED_SURFACES: readonly PaygSurface[] = Obje
 ]);
 
 /**
- * Hard ceiling on what ONE free request may cost the platform when the plan has
- * no `monthlyProviderCostCeilingMicroUsd` to derive it from: $0.15.
- *
- * This is a liability cap, not a price: it never reaches a user and no invoice or
- * wallet figure is computed from it. When the plan HAS a ceiling the per-request
- * budget is the smaller of this and `ceiling / allowance`, so a provider's free
- * requests in a month can never add up to more than the plan's own ceiling.
- */
-export const FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD = 150_000n;
-
-/**
  * Stand-in limit passed to the atomic counter when the plan's allowance is
  * unlimited (`null`). Postgres INT4 maximum: a user cannot reach it in a month.
  */

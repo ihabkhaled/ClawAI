@@ -1270,6 +1270,30 @@ the definitions (`settings/auth.settings.ts`), a Prisma-backed `SettingsStore` (
 All four fail to their default, never closed: none moves money, quota or an entitlement. `refreshReuseGraceMs` is dangerous because a longer
 grace is a longer replay window for a stolen refresh token, so a write needs a reason of at least ten characters.
 
+**Two money keys (ADR-296, first conversion under rule 76).** The old constants `FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD` and
+`THREAD_FREE_REFUNDS_PER_DAY` are gone; their numbers are keys in the same registry:
+
+| Key                            | Default                   | Bounds              | Danger    | Applies at | Fail mode                |
+| ------------------------------ | ------------------------- | ------------------- | --------- | ---------- | ------------------------ |
+| `auth.freeTurnCeilingMicroUsd` | 150,000 micro-USD ($0.15) | 10,000 to 1,000,000 | dangerous | next run   | **refuse** (fail closed) |
+| `auth.threadFreeRefundsPerDay` | 5                         | 0 to 20             | caution   | live       | default                  |
+
+- **`auth.freeTurnCeilingMicroUsd` is one number with two readers.** Here it is the fallback per-request ceiling of a free credit-connector
+  request: `computeFreeRequestCeilingMicroUsd(planCeiling, limit, fallback)` still returns `min(setting, planCeiling / limit)`, so a global
+  setting never lifts liability above a plan's own ceiling. `CreditFreeAllowanceService.resolvePolicy` reads it through the cached reader once per
+  policy resolution (one per admit) and converts it with `BigInt(value)`. chat-service's AUTO credit guard receives the same number as
+  `paygWallet.turnCeilingMicroUsd` in the entitlements payload (a plain positive safe integer; `null` wallet stays `null` and carries no
+  ceiling) and compares the allowance bucket with it, so one edit moves both and they cannot disagree. The key refuses before the registry's
+  first load: the admit throws, and the entitlements wallet resolves to `NO_PAYG_WALLET` (no figures, no `hasPaygCredit`), never a guessed number.
+  After the first load the reader keeps the last good value. A hold already taken settles and releases on the amount stored on its own row,
+  whatever the setting says later (`credit-free-allowance.service.spec.ts`).
+- **`auth.threadFreeRefundsPerDay` is read at close time** by `ThreadJobBudgetService.effectiveCloseStatus`: a user with that many refunds in the
+  rolling 24 h (`THREAD_FREE_REFUND_WINDOW_MS`, an invariant of the window) has a `PLATFORM_FAILED` close stored as `FINALIZED`. `0` refunds none.
+  Before the first load it serves the default 5, the conservative cap.
+- **Mixed-version rule.** Deploy auth first (the payload field is additive and optional). Do not edit the ceiling until chat-service is on the
+  build that reads `turnCeilingMicroUsd`, or the guard and the admit disagree for a short time (a routing preference, never a charge).
+- **Rollback.** `DELETE /admin/tunable-settings/auth.freeTurnCeilingMicroUsd` returns the seeded default, audited, no deploy.
+
 **Admin API** (under the proxied `/api/v1/admin` prefix, no new nginx route; ADMIN role on every route):
 
 | Route                                            | Permission              | Notes                                                                                                            |

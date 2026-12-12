@@ -3,7 +3,6 @@ import { type PaygFreeAllowanceView } from '@claw/shared-types';
 import {
   FREE_ALLOWANCE_COUNT_WAIVED_SURFACES,
   FREE_ALLOWANCE_ELIGIBLE_SURFACES,
-  FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD,
   FREE_ALLOWANCE_UNLIMITED_COUNTER_LIMIT,
 } from '../constants/credit-free-allowance.constants';
 import {
@@ -108,25 +107,26 @@ export function nextUtcMonthStart(now: Date): Date {
 /**
  * The most ONE free request may cost the platform, in integer micro-USD.
  *
- * `min(fallback, planCeiling / limit)`: with a plan ceiling, the allowance's
+ * `min(fallbackCeiling, planCeiling / limit)`: with a plan ceiling, the allowance's
  * requests on one provider can never sum past that ceiling. Integer (BigInt)
  * division, floored; an unlimited allowance divides by nothing and is bounded by
  * the fallback alone. A ceiling of zero yields zero, which refuses every request.
+ * `fallbackCeilingMicroUsd` is the admin setting `auth.freeTurnCeilingMicroUsd`
+ * (ADR-296), read by the caller once per admission and converted to BigInt there.
  */
 export function computeFreeRequestCeilingMicroUsd(
   planCeilingMicroUsd: bigint | null,
   limit: number | null,
+  fallbackCeilingMicroUsd: bigint,
 ): bigint {
   if (planCeilingMicroUsd === null || limit === null) {
-    return FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD;
+    return fallbackCeilingMicroUsd;
   }
   if (limit <= 0) {
     return 0n;
   }
   const share = planCeilingMicroUsd / BigInt(limit);
-  return share < FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD
-    ? share
-    : FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD;
+  return share < fallbackCeilingMicroUsd ? share : fallbackCeilingMicroUsd;
 }
 
 /**

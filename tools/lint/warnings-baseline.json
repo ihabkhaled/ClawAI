@@ -179,9 +179,6 @@
     "apps/claw-auth-service/src/modules/credit/services/credit-topup-inbox.service.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-auth-service/src/modules/credit/utilities/credit-free-allowance.utility.ts": {
-      "@typescript-eslint/no-shadow": 1
-    },
     "apps/claw-auth-service/src/modules/credit/utilities/payg-classification.utility.ts": {
       "unicorn/prefer-ternary": 1
     },

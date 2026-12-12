@@ -1,6 +1,12 @@
 import { type Mock, vi } from 'vitest';
 import { ModelCostClass, PaygSurface } from '@claw/shared-types';
 
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+
 import { type PlansRepository } from '../../../plans/repositories/plans.repository';
 import { type CreditFreeAllowanceRepository } from '../../repositories/credit-free-allowance.repository';
 import {
@@ -77,7 +83,7 @@ describe('CreditFreeAllowanceService', () => {
     return policy;
   };
 
-  beforeEach(() => {
+  beforeEach(async () => {
     plans = {
       findEffectiveForUser: vi.fn().mockResolvedValue(makePlan()),
       findDefault: vi.fn().mockResolvedValue(null),
@@ -91,6 +97,7 @@ describe('CreditFreeAllowanceService', () => {
     service = new CreditFreeAllowanceService(
       plans as unknown as PlansRepository,
       counters as unknown as CreditFreeAllowanceRepository,
+      await createLoadedSettingsReader(),
     );
   });
 
@@ -346,6 +353,124 @@ describe('CreditFreeAllowanceService', () => {
           status: 'ADMITTED',
         });
       });
+    });
+  });
+
+  describe('the free-turn ceiling is the setting auth.freeTurnCeilingMicroUsd (ADR-296)', () => {
+    const CEILING_KEY = 'auth.freeTurnCeilingMicroUsd';
+
+    const serviceWith = (
+      settings: ReturnType<typeof createSettingsReader>,
+    ): CreditFreeAllowanceService =>
+      new CreditFreeAllowanceService(
+        plans as unknown as PlansRepository,
+        counters as unknown as CreditFreeAllowanceRepository,
+        settings,
+      );
+
+    it('with no stored row the ceiling is the old constant, $0.15, when the plan states none', async () => {
+      plans.findEffectiveForUser.mockResolvedValue(
+        makePlan({ monthlyProviderCostCeilingMicroUsd: null }),
+      );
+      await expect(policyOf()).resolves.toMatchObject({ requestCeilingMicroUsd: 150_000n });
+    });
+
+    it('a stored value replaces it, converted to BigInt, and still loses to planCeiling / limit', async () => {
+      const settings = createSettingsReader(async () => [storedRow(CEILING_KEY, '40000')]);
+      await settings.refresh();
+      const ceilingService = serviceWith(settings);
+
+      plans.findEffectiveForUser.mockResolvedValue(
+        makePlan({ monthlyProviderCostCeilingMicroUsd: null }),
+      );
+      await expect(ceilingService.resolvePolicy('user-1')).resolves.toMatchObject({
+        requestCeilingMicroUsd: 40_000n,
+      });
+      // plan ceiling 300,000 / 2 = 150,000 is above 40,000, so the setting wins; a smaller share would win over it.
+      plans.findEffectiveForUser.mockResolvedValue(makePlan());
+      await expect(ceilingService.resolvePolicy('user-1')).resolves.toMatchObject({
+        requestCeilingMicroUsd: 40_000n,
+      });
+      plans.findEffectiveForUser.mockResolvedValue(
+        makePlan({ monthlyProviderCostCeilingMicroUsd: 60_000n }),
+      );
+      await expect(ceilingService.resolvePolicy('user-1')).resolves.toMatchObject({
+        requestCeilingMicroUsd: 30_000n,
+      });
+    });
+
+    it('reads the cached reader on every resolution, so a change applies to the next admit', async () => {
+      let stored = '150000';
+      const settings = createSettingsReader(async () => [storedRow(CEILING_KEY, stored)]);
+      await settings.refresh();
+      const ceilingService = serviceWith(settings);
+      plans.findEffectiveForUser.mockResolvedValue(
+        makePlan({ monthlyProviderCostCeilingMicroUsd: null }),
+      );
+      expect((await ceilingService.resolvePolicy('user-1'))?.requestCeilingMicroUsd).toBe(150_000n);
+
+      stored = '90000';
+      await settings.invalidate([CEILING_KEY]);
+
+      expect((await ceilingService.resolvePolicy('user-1'))?.requestCeilingMicroUsd).toBe(90_000n);
+    });
+
+    it('fails closed before the registry has ever loaded: the admit throws, nothing is guessed', async () => {
+      const settings = createSettingsReader(async () => {
+        throw new Error('database down');
+      });
+      const ceilingService = serviceWith(settings);
+
+      await expect(ceilingService.resolvePolicy('user-1')).rejects.toMatchObject({
+        name: 'SettingsError',
+      });
+      expect(counters.tryConsume).not.toHaveBeenCalled();
+    });
+
+    it('a hold already taken settles and releases on the amount stored on its row, whatever the setting says now', async () => {
+      let stored = '150000';
+      const settings = createSettingsReader(async () => [storedRow(CEILING_KEY, stored)]);
+      await settings.refresh();
+      const ceilingService = serviceWith(settings);
+      plans.findEffectiveForUser.mockResolvedValue(
+        makePlan({ monthlyProviderCostCeilingMicroUsd: null }),
+      );
+      const admitted = await ceilingService.tryAdmit(
+        makeInput(),
+        RATE,
+        (await ceilingService.resolvePolicy('user-1'))!,
+        NOW,
+      );
+      if (admitted.status !== 'ADMITTED') {
+        throw new Error('expected the request to be admitted');
+      }
+      const held = admitted.admission.worstCaseCostMicroUsd;
+      expect(held).toBeGreaterThan(0n);
+
+      // An administrator drops the ceiling to the minimum after the hold was taken.
+      stored = '10000';
+      await settings.invalidate([CEILING_KEY]);
+      expect(settings.get(CEILING_KEY)).toBe(10_000);
+      const readsBefore = vi.spyOn(settings, 'get');
+
+      await ceilingService.settleSpend(admitted.admission.counter, held, held - 1_000n);
+      await ceilingService.giveBack(
+        admitted.admission.counter,
+        held,
+        admitted.admission.countsSlot,
+      );
+
+      expect(counters.adjustSpend).toHaveBeenCalledWith(
+        { userId: 'user-1', provider: '*', periodKey: '2026-10' },
+        -1_000n,
+      );
+      expect(counters.giveBack).toHaveBeenCalledWith(
+        { userId: 'user-1', provider: '*', periodKey: '2026-10' },
+        held,
+        true,
+      );
+      // Settle and release never consult the setting at all: the row's own amounts are the truth.
+      expect(readsBefore).not.toHaveBeenCalled();
     });
   });
 

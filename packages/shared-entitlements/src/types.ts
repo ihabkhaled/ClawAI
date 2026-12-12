@@ -112,8 +112,14 @@ export type UserEntitlements = {
   // What the wallet holds, as two integers (micro-USD), for the AUTO credit guard only: the plan
   // allowance bucket still available (net of open holds) and the purchased credit. null = no PAYG
   // wallet (administrator, metering off) or unreadable. Optional and absent = no guard, so a
-  // rolling deploy never changes behaviour.
-  paygWallet?: { grantAvailableMicroUsd: number; purchasedMicroUsd: number } | null;
+  // rolling deploy never changes behaviour. turnCeilingMicroUsd is the per-turn ceiling the guard
+  // compares the allowance bucket with (auth setting auth.freeTurnCeilingMicroUsd, ADR-296); absent or
+  // not a positive safe integer = no guard.
+  paygWallet?: {
+    grantAvailableMicroUsd: number;
+    purchasedMicroUsd: number;
+    turnCeilingMicroUsd?: number;
+  } | null;
   modelAccessMode?: PlanModelAccessMode;
   allowedCostClasses?: ModelCostClass[];
   // Optional during rolling deploys. ALLOW_COST_CLASSES fails closed when absent.

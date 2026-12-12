@@ -5,6 +5,7 @@ import { PlansModule } from '../plans/plans.module';
 import { CreditModule } from '../credit/credit.module';
 import { SystemSettingsModule } from '../system-settings/system-settings.module';
 import { QuotaModule } from '../quota/quota.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { EntitlementsInternalController } from './controllers/entitlements-internal.controller';
 import { MeEntitlementsController } from './controllers/me-entitlements.controller';
 import { QuotaInternalController } from '../quota/controllers/quota-internal.controller';
@@ -27,7 +28,14 @@ import { ThreadJobBudgetService } from '../credit/services/thread-job-budget.ser
 import { ThreadJobBudgetSweeperService } from '../credit/services/thread-job-budget-sweeper.service';
 
 @Module({
-  imports: [RolesModule, PlansModule, QuotaModule, CreditModule, SystemSettingsModule],
+  imports: [
+    RolesModule,
+    PlansModule,
+    QuotaModule,
+    CreditModule,
+    SystemSettingsModule,
+    TunableSettingsModule,
+  ],
   controllers: [
     EntitlementsInternalController,
     MeEntitlementsController,

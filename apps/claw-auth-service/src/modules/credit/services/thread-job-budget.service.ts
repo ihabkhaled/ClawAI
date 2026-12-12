@@ -5,6 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { ProductFeature, resolveFeatureAccess } from '@claw/shared-types';
 import { PlanFeatureKey, type ThreadJobBudget } from '../../../generated/prisma';
 import { EntitlementsService } from '../../entitlements/services/entitlements.service';
@@ -28,8 +29,8 @@ import { FeatureSettlement } from '../../quota/enums/feature-settlement.enum';
 import {
   THREAD_BUDGET_BUSY_CODE,
   THREAD_FREE_REFUND_WINDOW_MS,
-  THREAD_FREE_REFUNDS_PER_DAY,
 } from '../constants/thread-job-budget.constants';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { ThreadJobBudgetCloseStatus } from '../enums/thread-job-budget-close-status.enum';
 import { CreditReservationManager } from '../managers/credit-reservation.manager';
 import { ThreadJobBudgetFreeMeterRepository } from '../repositories/thread-job-budget-free-meter.repository';
@@ -49,6 +50,7 @@ export class ThreadJobBudgetService {
     private readonly credit: CreditReservationManager,
     private readonly freeMeter: ThreadJobBudgetFreeMeterRepository,
     private readonly allowance: ThreadAllowanceService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   async reserve(input: {
@@ -215,7 +217,8 @@ export class ThreadJobBudgetService {
     if (requested !== ThreadJobBudgetCloseStatus.PLATFORM_FAILED) return requested;
     const since = new Date(Date.now() - THREAD_FREE_REFUND_WINDOW_MS);
     const refunds = await this.freeMeter.countRefundsSince(budget.userId, since);
-    if (refunds < THREAD_FREE_REFUNDS_PER_DAY) return requested;
+    const cap = this.settings.get(authSettingsRegistry.settings.threadFreeRefundsPerDay);
+    if (refunds < cap) return requested;
     this.logger.warn(
       `close: refund cap reached for user of budget ${budget.id}; closing as FINALIZED`,
     );

@@ -9,6 +9,11 @@ import { type CreditWalletService } from '../../../credit/services/credit-wallet
 import { type SystemSettingService } from '../../../system-settings/services/system-setting.service';
 import { type QuotaService } from '../../../quota/services/quota.service';
 import { type PlanWithAccess } from '../../../plans/types/plans.types';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 // Verifies the documented PlanModelAccess contract: an EMPTY rows array means
 // "no model restriction configured" — the frontend ModelSelector must therefore
@@ -28,6 +33,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
   let quotaServiceMock: Mocked<Pick<QuotaService, 'getSnapshot'>>;
   let walletMock: Mocked<Pick<CreditWalletService, 'getBalances'>>;
   let settingsMock: Mocked<Pick<SystemSettingService, 'isEnabled'>>;
+  let tunables: ReturnType<typeof createSettingsReader>;
 
   const baseUser = {
     id: 'u1',
@@ -78,7 +84,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
     modelAccess: [],
   } as unknown as PlanWithAccess;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     authRepoMock = { findUserById: vi.fn() };
     rolesServiceMock = { resolvePermissionsForUser: vi.fn() };
     plansRepoMock = {
@@ -91,6 +97,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
     walletMock = { getBalances: vi.fn() };
     settingsMock = { isEnabled: vi.fn().mockResolvedValue(true) };
 
+    tunables = await createLoadedSettingsReader();
     service = new EntitlementsService(
       authRepoMock as unknown as AuthRepository,
       rolesServiceMock as unknown as RolesService,
@@ -98,6 +105,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       quotaServiceMock as unknown as QuotaService,
       walletMock as unknown as CreditWalletService,
       settingsMock as unknown as SystemSettingService,
+      tunables,
     );
 
     authRepoMock.findUserById.mockResolvedValue(baseUser);
@@ -383,7 +391,53 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
         expect((await service.getForUser('u1')).paygWallet).toEqual({
           grantAvailableMicroUsd: 300_000,
           purchasedMicroUsd: 1_000_000,
+          turnCeilingMicroUsd: 150_000,
         });
+      });
+
+      it('carries the free-turn ceiling setting as a plain integer, and follows an admin change', async () => {
+        walletMock.getBalances.mockResolvedValue(wallet(400_000n, 0n, 0n));
+        let stored = '90000';
+        const reader = createSettingsReader(async () => [
+          storedRow('auth.freeTurnCeilingMicroUsd', stored),
+        ]);
+        await reader.refresh();
+        tunables = reader;
+        service = new EntitlementsService(
+          authRepoMock as unknown as AuthRepository,
+          rolesServiceMock as unknown as RolesService,
+          plansRepoMock as unknown as PlansRepository,
+          quotaServiceMock as unknown as QuotaService,
+          walletMock as unknown as CreditWalletService,
+          settingsMock as unknown as SystemSettingService,
+          reader,
+        );
+        const first = (await service.getForUser('u1')).paygWallet;
+        expect(first?.turnCeilingMicroUsd).toBe(90_000);
+        expect(Number.isSafeInteger(first?.turnCeilingMicroUsd)).toBe(true);
+
+        stored = '200000';
+        await reader.invalidate(['auth.freeTurnCeilingMicroUsd']);
+        expect((await service.getForUser('u1')).paygWallet?.turnCeilingMicroUsd).toBe(200_000);
+      });
+
+      it('reads the whole wallet as unavailable (hasPaygCredit false, no figures) when the ceiling cannot be read before the first load', async () => {
+        walletMock.getBalances.mockResolvedValue(wallet(400_000n, 0n, 0n));
+        const neverLoaded = createSettingsReader(async () => {
+          throw new Error('database down');
+        });
+        service = new EntitlementsService(
+          authRepoMock as unknown as AuthRepository,
+          rolesServiceMock as unknown as RolesService,
+          plansRepoMock as unknown as PlansRepository,
+          quotaServiceMock as unknown as QuotaService,
+          walletMock as unknown as CreditWalletService,
+          settingsMock as unknown as SystemSettingService,
+          neverLoaded,
+        );
+        const entitlements = await service.getForUser('u1');
+        expect(entitlements.paygWallet).toBeNull();
+        expect(entitlements.hasPaygCredit).toBe(false);
       });
 
       it('never reports a negative allowance when holds exceed it', async () => {
@@ -391,6 +445,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
         expect((await service.getForUser('u1')).paygWallet).toEqual({
           grantAvailableMicroUsd: 0,
           purchasedMicroUsd: 1_000_000,
+          turnCeilingMicroUsd: 150_000,
         });
       });
 

@@ -25,3 +25,8 @@ first: an older auth refuses a reserve for a plan that has no rule for the featu
 limits carry the monthly and lifetime Thread allowance. `resolveEntitlementFeatureAccess(ent, feature,
 platformOpen)` is the one way to ask whether a user may start new work; an unreachable auth-service is a 503,
 never a refusal and never a default plan (ADR-242).
+
+## The wallet carries the per-turn ceiling (2026-12-12, ADR-296)
+
+`paygWallet.turnCeilingMicroUsd` is optional: the ceiling chat's AUTO credit guard compares the allowance bucket with, set in
+auth-service as `auth.freeTurnCeilingMicroUsd`. Absent, zero or not a safe integer means no guard; nobody keeps a copy of the number.

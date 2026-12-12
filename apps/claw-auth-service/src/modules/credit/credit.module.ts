@@ -7,6 +7,7 @@ import { ThreadJobBudgetRepository } from '../entitlements/repositories/thread-j
 import { PlansModule } from '../plans/plans.module';
 import { QuotaModule } from '../quota/quota.module';
 import { SystemSettingsModule } from '../system-settings/system-settings.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ConnectorPolicyClient } from './clients/connector-policy.client';
 import { ModelRateClient } from './clients/model-rate.client';
 import { CreditTopupConsumer } from './consumers/credit-topup.consumer';
@@ -54,7 +55,7 @@ import { ThreadJobBudgetCreditLinkService } from './services/thread-job-budget-c
  * two half-sweeps that each believe the other is watching.
  */
 @Module({
-  imports: [QuotaModule, PlansModule, SystemSettingsModule],
+  imports: [QuotaModule, PlansModule, SystemSettingsModule, TunableSettingsModule],
   controllers: [CreditInternalController, CreditController, AdminCreditController],
   providers: [
     CreditWalletRepository,

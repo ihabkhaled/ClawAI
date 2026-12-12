@@ -11093,7 +11093,7 @@
           "file": "skills/communicate-briefly.md"
         },
         {
-          "bytes": 9878,
+          "bytes": 10156,
           "file": "skills/convert-a-constant-to-a-setting.md"
         },
         {
@@ -14351,7 +14351,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 317
+        "testFiles": 318
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -15366,7 +15366,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 7,
     "staleClaimCount": 0,
-    "totalTestFiles": 4380,
+    "totalTestFiles": 4381,
     "workspaceCount": 31
   }
 }

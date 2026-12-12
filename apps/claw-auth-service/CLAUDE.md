@@ -777,14 +777,14 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
 - **Allowance refusal body.** When the plan's Thread allowance is none, used up or held by a running generation, `reserve` answers 403 `{code: THREAD_ALLOWANCE_UNAVAILABLE, message, feature: THREAD_GENERATION, reason, used, limit, window}` (`threadAllowanceRefusal`); `window` is `MONTH` or `LIFETIME`, and only a month is said to renew.
 - Specs: `entitlements/repositories/__tests__/thread-job-budget.repository.spec.ts` runs real `Promise.all` interleavings against `helpers/fake-thread-budget-prisma.helper.ts` (a snapshot-and-conflict stand-in for SERIALIZABLE Postgres).
 
-- Platform-failure refunds are capped at `THREAD_FREE_REFUNDS_PER_DAY` (5) per user per rolling 24 h (`THREAD_FREE_REFUND_WINDOW_MS`). Past the cap a `PLATFORM_FAILED` close is stored as `FINALIZED` (the attempt is used, no money refund), so deliberately failing jobs cannot be turned into unlimited free model calls (security review, 2026-10-14). A retried close of such a budget is answered as done.
+- Platform-failure refunds are capped at the setting `auth.threadFreeRefundsPerDay` (default 5, 0 to 20, ADR-296) per user per rolling 24 h (`THREAD_FREE_REFUND_WINDOW_MS`). Past the cap a `PLATFORM_FAILED` close is stored as `FINALIZED` (the attempt is used, no money refund), so deliberately failing jobs cannot be turned into unlimited free model calls (security review, 2026-10-14). A retried close of such a budget is answered as done.
 
 ## Public profiles for Threads and community notifications (ADR-180, 2026-10-14)
 
 - **`POST /api/v1/internal/users/public-profiles`** (service token, body `{ ids: string[] }`, 0-100 ids, strict) -> `[{ id, username, displayName }]` and **`GET /api/v1/internal/users/by-username/:username`** (case-insensitive, 404 when unknown or malformed) are in `UsersInternalController`, declared before the `:id/...` routes. They return ACTIVE accounts only; unknown, pending and suspended ids are simply absent. `displayName` = first + last name when set, else the username (`toPublicProfile`). Never add an email, phone, role or status to `PublicProfile`.
 - **Six new notification kinds** (`THREAD_COMMENTED`, `THREAD_COMMENT_REPLIED`, `THREAD_MENTIONED`, `THREAD_REACTED`, `THREAD_COMMENT_REACTED`, `THREAD_CHANGE_REQUESTED`) follow exactly how `THREAD_PUBLISHED` works: `UserNotificationKind` (shared-types), `AuthEmailKind`, `NOTIFICATION_EMAIL_KIND`, copy in all 13 `auth/email/copy/*.copy.ts` (the email uses only `{value}` = the Thread title), push text from the same copy. The request DTO accepts any `UserNotificationKind` and `params` of up to 8 values of 200 characters; the community params are `actorName`, `actorUsername`, `title`, `excerpt`. A new kind needs the enum, the email kind, the map and 13 translations or the completeness spec fails. `MCP_SERVER_APPROVED` and `MCP_SERVER_REJECTED` (sent by plugin-service, ADR-187) follow the same path; the email uses `{value}` = the server name and the rejection reason travels only in the in-app and push text (`excerpt`).
 - **Three more kinds for reader change requests (ADR-188):** `THREAD_CHANGE_ACCEPTED`, `THREAD_CHANGE_APPLIED`, `THREAD_CHANGE_DECLINED`, sent to the person who suggested the change. Same path as above (enum, `AuthEmailKind`, `NOTIFICATION_EMAIL_KIND`, 13 copy files; `{value}` = the Thread title; the accepted and declined emails open "My suggestions"). No schema change: the `kind` column is a string.
-- **Free refund cap can overshoot (known, by design).** `THREAD_FREE_REFUNDS_PER_DAY` (5) is checked by counting recent refunds and then writing the refund; the count and the write are not atomic across concurrent closes. Several `PLATFORM_FAILED` closes of the same user that run at the same moment can all read a count below the cap, so the cap can be exceeded by at most `MAX_ACTIVE_GENERATIONS_PER_OWNER - 1` (active-generations cap 3 minus 1 = 2) refunds. Each refund is still exactly-once per job (`free_refunded_at` claim) and bounded by the Free meter, so the overshoot is capped and harmless; do not "fix" it with a global lock without a decision.
+- **Free refund cap can overshoot (known, by design).** `auth.threadFreeRefundsPerDay` (default 5) is checked by counting recent refunds and then writing the refund; the count and the write are not atomic across concurrent closes. Several `PLATFORM_FAILED` closes of the same user that run at the same moment can all read a count below the cap, so the cap can be exceeded by at most `MAX_ACTIVE_GENERATIONS_PER_OWNER - 1` (active-generations cap 3 minus 1 = 2) refunds. Each refund is still exactly-once per job (`free_refunded_at` claim) and bounded by the Free meter, so the overshoot is capped and harmless; do not "fix" it with a global lock without a decision.
 
 - **Per-call plan limits are admin-editable (ADR-197).** `maxInputTokensPerCall`, `maxOutputTokensPerCall` (int 0..10,000,000) and `maxCostPerCallMicroUsd` (int 0..1,000,000,000, BigInt column, returned as a number) are accepted by the create/update plan DTOs and returned in `PlanView`. `null` = no cap, `0` = refuse every call; an update that omits a field leaves it untouched, `null` clears it.
 
@@ -1041,7 +1041,7 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 
 - **A number an admin may retune is a key in `settings/auth.settings.ts`, not a constant.** Read it with
   `reader.get(authSettingsRegistry.settings.<name>)` from the injected `CachedSettingsReader` (import `TunableSettingsModule`).
-  Today: `refreshReuseGraceMs`, `sessionOnlyRefreshTtlSeconds`, `pushMaxSubscriptionsPerUser`, `githubReadTimeoutMs`. Their old constants are gone;
+  Today: `refreshReuseGraceMs`, `sessionOnlyRefreshTtlSeconds`, `pushMaxSubscriptionsPerUser`, `githubReadTimeoutMs`, `freeTurnCeilingMicroUsd`, `threadFreeRefundsPerDay`. Their old constants are gone;
   the definition's `default` is the old value, pinned by `auth.settings.spec.ts`.
 - **Routes are `/api/v1/admin/tunable-settings`** (not `admin/settings`, which is the older `SystemSetting` store): `GET` list and
   `GET :key/history` need `ADMIN_SYSTEM_VIEW`; `PUT :key` and `DELETE :key` need the new `ADMIN_SETTINGS_MANAGE` (ADMIN only), a written
@@ -1052,3 +1052,21 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
   never the value of a secret-like key. A secret is never a setting.
 - A change is live on the replica that took it at once and on the others within the cache TTL (60 s, plus or minus 20 %).
 - Rollback: `DELETE` the key (back to its default); an older image ignores the two tables.
+
+## The free-turn ceiling is one auth-owned setting (ADR-296, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-auth.md#admin-tunable-settings-rule-76-adr-295).
+
+- **`auth.freeTurnCeilingMicroUsd`** (150,000, 10,000 to 1,000,000, dangerous, **fail closed**) replaces
+  `FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD`. `computeFreeRequestCeilingMicroUsd` takes it as a parameter; keep
+  `min(setting, planCeiling / limit)`. `CreditFreeAllowanceService.resolvePolicy` reads it once per resolution and converts with
+  `BigInt(value)`; never put it back in a constants file.
+- **The same number goes to chat-service** as `paygWallet.turnCeilingMicroUsd` (`toPaygWalletFigures(wallet, ceiling)`, a positive safe
+  integer, absent with a null wallet). The type is declared here and in `@claw/shared-entitlements` (auth does not depend on it);
+  `payg-wallet-figures.utility.spec.ts` reads that file and fails if the fields drift. An unreadable ceiling makes the wallet
+  `NO_PAYG_WALLET`: no guess.
+- **A hold already taken is never repriced.** Settle and release use the amounts on the row; no code on those paths reads the setting.
+- **`auth.threadFreeRefundsPerDay`** (5, 0 to 20, caution) replaces `THREAD_FREE_REFUNDS_PER_DAY`, read at close time; the window
+  (`THREAD_FREE_REFUND_WINDOW_MS`) stays a constant.
+- Specs that build these services need a LOADED reader (`createLoadedSettingsReader`): a fail-closed key throws before the first load.
+- Deploy auth before chat-service, and do not edit the ceiling until chat is on the new build.

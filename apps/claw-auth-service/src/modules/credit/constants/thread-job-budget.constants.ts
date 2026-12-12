@@ -30,11 +30,8 @@ export const FEATURE_ACCESS_REFUSAL_MESSAGES: ReadonlyMap<FeatureAccessErrorCode
 );
 
 /**
- * A user can have this many platform-failure refunds (meter money and the lifetime Thread) in a rolling
- * day. Beyond it the failure counts like a finished job, so deliberately failing jobs cannot be turned
- * into unlimited free model calls (security review, 2026-10-14).
+ * The rolling window platform-failure refunds are counted in. The cap itself is the admin setting
+ * `auth.threadFreeRefundsPerDay` (ADR-296).
  */
-export const THREAD_FREE_REFUNDS_PER_DAY = 5;
-
-/** The rolling window those refunds are counted in. */
+// invariant(window): the definition of "a day" the refund cap is counted over; the cap is the tunable.
 export const THREAD_FREE_REFUND_WINDOW_MS = 24 * 60 * 60 * 1000;

@@ -1,12 +1,20 @@
 import { ForbiddenException, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { FeatureAccessState, Permission } from '@claw/shared-types';
+import { type CachedSettingsReader } from '@claw/shared-settings';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SerializationRetryExhaustedError } from '../../../entitlements/utilities/serializable-retry.utility';
-import { THREAD_FREE_REFUNDS_PER_DAY } from '../../constants/thread-job-budget.constants';
+import { authSettingsRegistry } from '../../../tunable-settings/settings/auth.settings';
+import {
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { ThreadCallReserveOutcome } from '../../enums/thread-call-reserve-outcome.enum';
 import { ThreadJobBudgetCloseStatus } from '../../enums/thread-job-budget-close-status.enum';
 import { ThreadJobBudgetService } from '../thread-job-budget.service';
+
+// The cap is the setting auth.threadFreeRefundsPerDay (ADR-296): its default is the old constant, 5.
+const THREAD_FREE_REFUNDS_PER_DAY = authSettingsRegistry.settings.threadFreeRefundsPerDay.default;
 
 describe('ThreadJobBudgetService', () => {
   const entitlements = {
@@ -33,7 +41,8 @@ describe('ThreadJobBudgetService', () => {
     countRefundsSince: vi.fn(),
   };
 
-  function build(): ThreadJobBudgetService {
+  // An empty settings table by default: every key serves its registry default.
+  function build(settings: CachedSettingsReader = createSettingsReader()): ThreadJobBudgetService {
     return new ThreadJobBudgetService(
       entitlements as never,
       featureUsage as never,
@@ -41,6 +50,7 @@ describe('ThreadJobBudgetService', () => {
       credit as never,
       freeMeter as never,
       allowance as never,
+      settings,
     );
   }
 
@@ -569,6 +579,86 @@ describe('ThreadJobBudgetService', () => {
         expect(repository.close).toHaveBeenCalledWith('budget-1', 'FINALIZED');
         expect(freeMeter.refundFinishedCalls).not.toHaveBeenCalled();
         expect(featureUsage.settle).toHaveBeenCalledWith('feature-a', 'CONSUME');
+      });
+
+      it('reads the cap from the setting at close time: a lowered cap stops refunds sooner', async () => {
+        reset();
+        repository.get.mockResolvedValue({
+          id: 'budget-1',
+          userId: 'user-1',
+          status: 'ACTIVE',
+          featureReservationIds: [],
+        });
+        repository.close.mockResolvedValue({ closed: true, releasedCreditReservationIds: [] });
+        freeMeter.countRefundsSince.mockResolvedValue(2);
+        const settings = createSettingsReader(async () => [
+          storedRow('auth.threadFreeRefundsPerDay', '2'),
+        ]);
+        await settings.refresh();
+
+        await build(settings).close('budget-1', failed);
+
+        expect(repository.close).toHaveBeenCalledWith('budget-1', 'FINALIZED');
+        expect(freeMeter.refundFinishedCalls).not.toHaveBeenCalled();
+      });
+
+      it('a raised cap keeps refunding past the old constant of 5', async () => {
+        reset();
+        repository.get.mockResolvedValue({
+          id: 'budget-1',
+          userId: 'user-1',
+          status: 'ACTIVE',
+          featureReservationIds: [],
+        });
+        repository.close.mockResolvedValue({ closed: true, releasedCreditReservationIds: [] });
+        freeMeter.countRefundsSince.mockResolvedValue(5);
+        const settings = createSettingsReader(async () => [
+          storedRow('auth.threadFreeRefundsPerDay', '8'),
+        ]);
+        await settings.refresh();
+
+        await build(settings).close('budget-1', failed);
+
+        expect(repository.close).toHaveBeenCalledWith('budget-1', 'PLATFORM_FAILED');
+      });
+
+      it('a cap of 0 refunds nothing', async () => {
+        reset();
+        repository.get.mockResolvedValue({
+          id: 'budget-1',
+          userId: 'user-1',
+          status: 'ACTIVE',
+          featureReservationIds: [],
+        });
+        repository.close.mockResolvedValue({ closed: true, releasedCreditReservationIds: [] });
+        freeMeter.countRefundsSince.mockResolvedValue(0);
+        const settings = createSettingsReader(async () => [
+          storedRow('auth.threadFreeRefundsPerDay', '0'),
+        ]);
+        await settings.refresh();
+
+        await build(settings).close('budget-1', failed);
+
+        expect(repository.close).toHaveBeenCalledWith('budget-1', 'FINALIZED');
+      });
+
+      it('before the registry ever loads the cap is the default 5, the conservative number', async () => {
+        reset();
+        repository.get.mockResolvedValue({
+          id: 'budget-1',
+          userId: 'user-1',
+          status: 'ACTIVE',
+          featureReservationIds: [],
+        });
+        repository.close.mockResolvedValue({ closed: true, releasedCreditReservationIds: [] });
+        freeMeter.countRefundsSince.mockResolvedValue(5);
+        const settings = createSettingsReader(async () => {
+          throw new Error('database down');
+        });
+
+        await build(settings).close('budget-1', failed);
+
+        expect(repository.close).toHaveBeenCalledWith('budget-1', 'FINALIZED');
       });
 
       it('still refunds below the cap', async () => {

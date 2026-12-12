@@ -7,11 +7,20 @@ function asSafeNumber(value: bigint): number | null {
 /**
  * The plan allowance still free (the grant bucket less every open hold, floored at 0, so a
  * hold is counted against the allowance first, the way the reservation spends it) and the
- * purchased credit. Integer micro-USD. null when a figure is not a safe integer: the guard
- * then has no figures and changes nothing.
+ * purchased credit, plus the per-turn ceiling the guard compares the allowance with
+ * (`auth.freeTurnCeilingMicroUsd`, ADR-296; the caller reads the setting). Integer micro-USD. null when
+ * there is no wallet or a figure is not a positive safe integer (the ceiling) or a safe integer (the
+ * buckets): the guard then has no figures and changes nothing.
  */
-export function toPaygWalletFigures(wallet: WalletBuckets | undefined): PaygWalletFigures | null {
-  if (wallet === undefined) {
+export function toPaygWalletFigures(
+  wallet: WalletBuckets | undefined,
+  turnCeilingMicroUsd: number,
+): PaygWalletFigures | null {
+  if (
+    wallet === undefined ||
+    !Number.isSafeInteger(turnCeilingMicroUsd) ||
+    turnCeilingMicroUsd <= 0
+  ) {
     return null;
   }
   const grantLeft = wallet.grantMicroUsd - wallet.reservedMicroUsd;
@@ -19,5 +28,9 @@ export function toPaygWalletFigures(wallet: WalletBuckets | undefined): PaygWall
   const purchased = asSafeNumber(wallet.purchasedMicroUsd);
   return grantAvailable === null || purchased === null
     ? null
-    : { grantAvailableMicroUsd: grantAvailable, purchasedMicroUsd: purchased };
+    : {
+        grantAvailableMicroUsd: grantAvailable,
+        purchasedMicroUsd: purchased,
+        turnCeilingMicroUsd,
+      };
 }

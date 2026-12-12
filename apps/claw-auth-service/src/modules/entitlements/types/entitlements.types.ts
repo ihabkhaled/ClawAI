@@ -72,10 +72,14 @@ export type UserEntitlements = {
   };
 };
 
-// The two wallet figures chat-service's AUTO credit guard reads, in integer micro-USD.
+// What chat-service's AUTO credit guard reads, in integer micro-USD: the two wallet figures and the
+// per-turn ceiling it compares the allowance bucket with (the auth setting
+// `auth.freeTurnCeilingMicroUsd`, ADR-296). Mirrors `paygWallet` in `@claw/shared-entitlements`;
+// `payg-wallet-contract.spec.ts` fails if the two drift.
 export type PaygWalletFigures = {
   grantAvailableMicroUsd: number;
   purchasedMicroUsd: number;
+  turnCeilingMicroUsd: number;
 };
 
 // What one wallet read yields for the entitlements payload.

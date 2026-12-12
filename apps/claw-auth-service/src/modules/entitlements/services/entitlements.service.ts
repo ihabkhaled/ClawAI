@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { PAYG_ENABLED_SETTING_KEY } from '@claw/shared-constants';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { UserRole } from '@claw/shared-types';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { CreditFallbackMode, PlanModelAccessMode } from '../../../generated/prisma';
@@ -10,6 +11,7 @@ import { type ActiveTrialState, type PlanWithAccess } from '../../plans/types/pl
 import { CreditWalletService } from '../../credit/services/credit-wallet.service';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 import { QuotaService } from '../../quota/services/quota.service';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { type PaygWalletFacts, type UserEntitlements } from '../types/entitlements.types';
 import { NO_PAYG_WALLET } from '../constants/payg-wallet.constants';
 import { toPaygWalletFigures } from '../utilities/payg-wallet-figures.utility';
@@ -36,6 +38,7 @@ export class EntitlementsService {
     private readonly quotaService: QuotaService,
     private readonly creditWallets: CreditWalletService,
     private readonly settings: SystemSettingService,
+    private readonly tunables: CachedSettingsReader,
   ) {}
 
   // Aggregates role permissions + plan + model access + quota for a user.
@@ -111,7 +114,9 @@ export class EntitlementsService {
 
   // Spendable PAYG credit with metering on, and the two wallet figures the AUTO credit guard reads
   // (ADR-161 amendment 2026-12-12). Fails closed: an unreadable wallet or setting means no unlock
-  // and no figures, never a guess (ADR-139).
+  // and no figures, never a guess (ADR-139). The turn ceiling is the fail-closed setting
+  // `auth.freeTurnCeilingMicroUsd` (ADR-296): before the registry has ever loaded it throws and the
+  // whole wallet reads as NO_PAYG_WALLET.
   private async resolvePaygWallet(userId: string): Promise<PaygWalletFacts> {
     try {
       if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) {
@@ -120,7 +125,10 @@ export class EntitlementsService {
       const balances = await this.creditWallets.getBalances(userId);
       return {
         hasPaygCredit: balances.availableMicroUsd > 0n,
-        paygWallet: toPaygWalletFigures(balances.wallet),
+        paygWallet: toPaygWalletFigures(
+          balances.wallet,
+          this.tunables.get(authSettingsRegistry.settings.freeTurnCeilingMicroUsd),
+        ),
       };
     } catch (error) {
       this.logger.warn(

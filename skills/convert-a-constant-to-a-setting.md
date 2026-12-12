@@ -67,10 +67,12 @@ exist today are frozen in `tools/tunables/baseline/<workspace>.json`; converting
 
 Money and limits first: a wrong number there costs money or lets abuse through, and an admin most needs to retune it.
 
-1. **The two duplicated values the audit found, together.** The $0.15 free-turn ceiling exists in both places:
-   `FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD` in `apps/claw-auth-service/src/modules/credit/constants/credit-free-allowance.constants.ts`
+1. **The two duplicated values the audit found, together (done, ADR-296: auth key `auth.freeTurnCeilingMicroUsd`, delivered to chat in
+   the entitlements payload).** The $0.15 free-turn ceiling existed in both places: the auth constant
+   `FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD` in `apps/claw-auth-service/src/modules/credit/constants/credit-free-allowance.constants.ts` (now deleted)
    and `CREDIT_GUARD_ALLOWANCE_COVERS_TURN_MICRO_USD` in `apps/claw-chat-service/src/modules/chat-messages/constants/credit-guard.constants.ts`.
-   One key, one owning service (auth), the other reads it through auth's API or event. **Convert both in the same change**,
+   One key, one owning service (auth), the other reads it through auth's API or event. **Done 2026-12-12 (ADR-296):** chat's
+   constant is deleted and it reads `paygWallet.turnCeilingMicroUsd` from the entitlements payload. **Convert both in the same change**,
    or one service keeps a stale copy and the two disagree about what a free turn costs. This is a money change: it carries a
    trade-off note and a panel (rule 76, "The decision rule").
 2. Other money and quota numbers: ceilings, caps, daily and monthly allowances, token windows

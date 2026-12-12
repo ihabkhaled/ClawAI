@@ -4,7 +4,6 @@ import { PaygSurface } from '@claw/shared-types';
 import {
   FREE_ALLOWANCE_COUNT_WAIVED_SURFACES,
   FREE_ALLOWANCE_ELIGIBLE_SURFACES,
-  FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD,
   FREE_ALLOWANCE_UNLIMITED_COUNTER_LIMIT,
 } from '../../constants/credit-free-allowance.constants';
 import {
@@ -148,42 +147,50 @@ describe('isCappedAllowance', () => {
 });
 
 describe('computeFreeRequestCeilingMicroUsd', () => {
+  // The ceiling is a parameter (the setting auth.freeTurnCeilingMicroUsd, ADR-296), never a module constant.
+  const FALLBACK = 150_000n;
+
   it('uses the fallback ceiling when the plan has none', () => {
-    expect(computeFreeRequestCeilingMicroUsd(null, 2)).toBe(
-      FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD,
-    );
+    expect(computeFreeRequestCeilingMicroUsd(null, 2, FALLBACK)).toBe(FALLBACK);
   });
 
   it('uses the fallback ceiling for an unlimited allowance', () => {
-    expect(computeFreeRequestCeilingMicroUsd(300_000n, null)).toBe(
-      FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD,
-    );
+    expect(computeFreeRequestCeilingMicroUsd(300_000n, null, FALLBACK)).toBe(FALLBACK);
+  });
+
+  it('takes the fallback from its parameter, so a changed setting changes the answer', () => {
+    expect(computeFreeRequestCeilingMicroUsd(null, 2, 40_000n)).toBe(40_000n);
+    expect(computeFreeRequestCeilingMicroUsd(null, 2, 900_000n)).toBe(900_000n);
+    expect(computeFreeRequestCeilingMicroUsd(50_000_000n, 2, 40_000n)).toBe(40_000n);
   });
 
   it('divides the plan ceiling across the allowance: 2 requests of $0.30 is $0.15 each', () => {
-    expect(computeFreeRequestCeilingMicroUsd(300_000n, 2)).toBe(150_000n);
+    expect(computeFreeRequestCeilingMicroUsd(300_000n, 2, FALLBACK)).toBe(150_000n);
   });
 
   it('raising the allowance shrinks each request so the sum stays inside the ceiling', () => {
-    expect(computeFreeRequestCeilingMicroUsd(300_000n, 3)).toBe(100_000n);
+    expect(computeFreeRequestCeilingMicroUsd(300_000n, 3, FALLBACK)).toBe(100_000n);
   });
 
   it('never exceeds the fallback even when the plan ceiling is huge', () => {
-    expect(computeFreeRequestCeilingMicroUsd(50_000_000n, 2)).toBe(
-      FREE_ALLOWANCE_FALLBACK_REQUEST_CEILING_MICRO_USD,
-    );
+    expect(computeFreeRequestCeilingMicroUsd(50_000_000n, 2, FALLBACK)).toBe(FALLBACK);
+  });
+
+  it('keeps min(setting, planCeiling / limit): the smaller of the two wins both ways', () => {
+    expect(computeFreeRequestCeilingMicroUsd(300_000n, 2, 100_000n)).toBe(100_000n);
+    expect(computeFreeRequestCeilingMicroUsd(300_000n, 2, 200_000n)).toBe(150_000n);
   });
 
   it('floors with integer division', () => {
-    expect(computeFreeRequestCeilingMicroUsd(10n, 3)).toBe(3n);
+    expect(computeFreeRequestCeilingMicroUsd(10n, 3, FALLBACK)).toBe(3n);
   });
 
   it('a zero ceiling yields zero, which refuses every request', () => {
-    expect(computeFreeRequestCeilingMicroUsd(0n, 2)).toBe(0n);
+    expect(computeFreeRequestCeilingMicroUsd(0n, 2, FALLBACK)).toBe(0n);
   });
 
   it('a zero allowance yields zero instead of dividing by zero', () => {
-    expect(computeFreeRequestCeilingMicroUsd(300_000n, 0)).toBe(0n);
+    expect(computeFreeRequestCeilingMicroUsd(300_000n, 0, FALLBACK)).toBe(0n);
   });
 });
 
