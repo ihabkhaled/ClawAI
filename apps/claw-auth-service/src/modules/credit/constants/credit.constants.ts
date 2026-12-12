@@ -15,14 +15,14 @@ export const MODEL_COST_PATH_PREFIX = '/api/v1/internal/router-models/costs';
 // slow price lookup must not become the reason a chat feels slow. On timeout
 // the PAYG path fails CLOSED rather than waiting: refusing one request is
 // cheaper than serving an unpriced one.
-// invariant(deadline-chain): the caller (PaygMeter) gives auth 5 s in total, and a price lookup plus a policy lookup of 3 s each already
+// invariant(math): the caller (PaygMeter) gives auth 5 s in total, and a price lookup plus a policy lookup of 3 s each already
 // fill it; raising either would turn a slow lookup into a failed reserve (money panel, ADR-299). Lowering it only refuses turns.
 export const MODEL_COST_TIMEOUT_MS = 3_000;
 
 // ── Internal HTTP: connector-service PAYG policy ────────────────────────────
 
 export const CONNECTOR_PAYG_POLICY_PATH = '/api/v1/internal/connectors/payg-policy';
-// invariant(deadline-chain): same 5 s budget as the price lookup above; a shorter value serves the default policy and can debit a user on a
+// invariant(math): same 5 s budget as the price lookup above; a shorter value serves the default policy and can debit a user on a
 // connector an admin marked Included, a longer one can fail the reserve (money panel, ADR-299).
 export const CONNECTOR_PAYG_POLICY_TIMEOUT_MS = 3_000;
 
@@ -36,7 +36,7 @@ export const CREDIT_SWEEP_INTERVAL_MS = PAYG_RESERVATION_SWEEP_INTERVAL_MS;
 // have the slower one skipped as "contended" every single time. 7 minutes and
 // 5 minutes share no small common multiple, so they drift apart instead of
 // locking step.
-// invariant(schedule): bound by @Interval at boot (a setting could not be live), staggered against the 5-minute sweep and kept above the
+// invariant(math): bound by @Interval at boot (a setting could not be live), staggered against the 5-minute sweep and kept above the
 // 120 s job lock; renewal is idempotent per period, so it moves no money (money panel, ADR-299).
 export const CREDIT_GRANT_RENEWAL_INTERVAL_MS = 7 * 60 * 1000;
 
