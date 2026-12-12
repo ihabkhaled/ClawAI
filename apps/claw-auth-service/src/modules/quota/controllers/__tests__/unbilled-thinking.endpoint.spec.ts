@@ -129,6 +129,10 @@ describe('POST internal/quota/unbilled-thinking (ADR-267)', () => {
         ),
       );
 
-    expect(users).toEqual(['modules/quota/repositories/unbilled-thinking.repository.ts']);
+    // The second file only re-keys the rows to the erased-account placeholder (ADR-293); it never reads them.
+    expect([...users].sort()).toEqual([
+      'modules/quota/repositories/unbilled-thinking.repository.ts',
+      'modules/users/repositories/user-erasure.repository.ts',
+    ]);
   });
 });

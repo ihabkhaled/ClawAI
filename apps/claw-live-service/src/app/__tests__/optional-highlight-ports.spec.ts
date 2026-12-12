@@ -18,6 +18,8 @@ describe('Live providers that read an optional Highlight port (real Nest injecti
     deleteForScope: vi
       .fn()
       .mockResolvedValue({ sessionsDeleted: 0, skippedActive: 0, tombstonedRunIds: [] }),
+    anonymiseAccountRecords: vi.fn().mockResolvedValue(undefined),
+    deleteOwnStreams: vi.fn().mockResolvedValue(0),
   };
   const baseProviders = [
     { provide: PrismaService, useValue: prisma },
