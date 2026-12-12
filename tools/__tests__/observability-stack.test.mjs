@@ -231,6 +231,8 @@ const MEDIA_SCRAPES = {
   'claw-auth-clients': { host: 'auth-service', port: 4001 },
   // Search provider health, page fetches, research runs and estimated spend.
   'claw-research': { host: 'research-service', port: 4016 },
+  // The payment settings registry's health (ADR-297).
+  'claw-payment-settings': { host: 'payment-service', port: 4018 },
 };
 
 // A panel that queries a metric nobody declares is an empty panel that reads as

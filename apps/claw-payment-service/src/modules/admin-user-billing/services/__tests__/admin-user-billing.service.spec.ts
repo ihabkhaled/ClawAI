@@ -1,10 +1,14 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BillingInterval, InvoiceStatus, SubscriptionStatus } from '@claw/shared-types';
 
 import { type InvoiceRepository } from '../../../subscriptions/repositories/invoice.repository';
 import { type SubscriptionRepository } from '../../../subscriptions/repositories/subscription.repository';
+import {
+  createDefaultSettingsReader,
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { buildInvoice, buildSubscription } from '../../__tests__/admin-user-billing.fixtures';
-import { ADMIN_USER_RECENT_INVOICE_LIMIT } from '../../constants/admin-user-billing.constants';
 import { AdminUserBillingService } from '../admin-user-billing.service';
 
 type SubscriptionMocks = {
@@ -17,7 +21,7 @@ type InvoiceMocks = {
   listForUser: Mock;
 };
 
-function buildService(): {
+function buildService(settings = createDefaultSettingsReader()): {
   service: AdminUserBillingService;
   subscriptions: SubscriptionMocks;
   invoices: InvoiceMocks;
@@ -36,6 +40,7 @@ function buildService(): {
     service: new AdminUserBillingService(
       subscriptionRepository as SubscriptionRepository,
       invoiceRepository as InvoiceRepository,
+      settings,
     ),
     subscriptions,
     invoices,
@@ -53,11 +58,36 @@ describe('AdminUserBillingService', () => {
     expect(subscriptions.findActiveByUserId).toHaveBeenCalledWith('user_1');
     expect(subscriptions.findAllByUserId).toHaveBeenCalledWith('user_1');
     expect(invoices.listPaidForUser).toHaveBeenCalledWith('user_1');
-    expect(invoices.listForUser).toHaveBeenCalledWith('user_1', ADMIN_USER_RECENT_INVOICE_LIMIT);
+    expect(invoices.listForUser).toHaveBeenCalledWith('user_1', 24);
   });
 
-  it('bounds the recent-invoice table with the named cap', async () => {
+  it('bounds the recent-invoice table with the registry default, the old constant of 24', async () => {
     const { service, invoices } = buildService();
+
+    await service.getSubscriptionStatistics('user_1', NOW);
+
+    expect(invoices.listForUser).toHaveBeenCalledWith('user_1', 24);
+  });
+
+  it('takes the cap an admin stored, and goes back to 24 when the row is gone', async () => {
+    let rows = [storedRow('payment.adminUserRecentInvoiceLimit', '60')];
+    const reader = await createLoadedSettingsReader(async () => rows);
+    const { service, invoices } = buildService(reader);
+
+    await service.getSubscriptionStatistics('user_1', NOW);
+    expect(invoices.listForUser).toHaveBeenLastCalledWith('user_1', 60);
+
+    rows = [];
+    await reader.refresh();
+    await service.getSubscriptionStatistics('user_1', NOW);
+    expect(invoices.listForUser).toHaveBeenLastCalledWith('user_1', 24);
+  });
+
+  it('ignores a stored cap outside its bounds and keeps serving 24, never a clamped number', async () => {
+    const reader = await createLoadedSettingsReader(async () => [
+      storedRow('payment.adminUserRecentInvoiceLimit', '5000'),
+    ]);
+    const { service, invoices } = buildService(reader);
 
     await service.getSubscriptionStatistics('user_1', NOW);
 

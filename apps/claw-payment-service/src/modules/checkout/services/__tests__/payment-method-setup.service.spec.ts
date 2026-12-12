@@ -2,6 +2,10 @@ import { vi } from 'vitest';
 import { BillingGateway, CheckoutPurpose, CheckoutSessionStatus } from '@claw/shared-types';
 
 import { AppConfig } from '../../../../app/config/app.config';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { PaymentMethodSetupService } from '../payment-method-setup.service';
 import type { CheckoutSessionRepository } from '../../../billing/repositories/checkout-session.repository';
 import type { PaymobAdapter } from '../../../gateways/paymob/paymob.adapter';
@@ -40,7 +44,7 @@ describe('PaymentMethodSetupService', () => {
   };
   let service: PaymentMethodSetupService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     vi.spyOn(AppConfig, 'get').mockReturnValue({
       PAYMOB_PUBLIC_KEY: 'pk_test',
@@ -61,6 +65,7 @@ describe('PaymentMethodSetupService', () => {
       sessions as unknown as CheckoutSessionRepository,
       paymob as unknown as PaymobAdapter,
       runtimeConfig as never,
+      await createLoadedSettingsReader(),
     );
   });
 
@@ -84,6 +89,28 @@ describe('PaymentMethodSetupService', () => {
         chargeCurrency: 'EGP',
         paymentMethodConsentedAt: expect.any(Date),
       }),
+    );
+  });
+
+  it('opens the session for 30 minutes by default and for the stored lifetime after a change', async () => {
+    const nowMs = Date.UTC(2026, 11, 12, 10, 0, 0);
+    vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+    await service.start(INPUT);
+    expect(sessions.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expiresAt: new Date(nowMs + 1_800_000) }),
+    );
+
+    const tuned = new PaymentMethodSetupService(
+      sessions as unknown as CheckoutSessionRepository,
+      paymob as unknown as PaymobAdapter,
+      runtimeConfig as never,
+      await createLoadedSettingsReader(async () => [
+        storedRow('payment.checkoutSessionTtlMs', '3600000'),
+      ]),
+    );
+    await tuned.start(INPUT);
+    expect(sessions.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expiresAt: new Date(nowMs + 3_600_000) }),
     );
   });
 

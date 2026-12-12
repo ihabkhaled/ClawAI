@@ -769,3 +769,45 @@ model ReconciliationDivergence {
   @@index([resolution])
   @@map("reconciliation_divergences")
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Admin-tunable settings registry (rule 76, ADR-295, ADR-297)
+// ─────────────────────────────────────────────────────────────────────────────
+//
+// One row per key whose value an admin changed or that the boot seeder inserted (INSERT ... ON CONFLICT DO NOTHING,
+// never an upsert). `value` is the canonical text of the number and is validated against the definition in code on
+// every read; an out-of-range stored value is refused and reported, never clamped. `version` starts at 1 and is the
+// compare-and-set token of every write. `defaultHash` is the hash of the default the row was seeded with, so a later
+// change of the default shows up as drift. Reset deletes the row.
+//
+// The actor is an opaque auth-service user id with NO foreign key (this database never joins to auth's). Account
+// erasure nulls it (account-deletion `anonymiseLedger`), the same end state as auth's ON DELETE SET NULL (ADR-293).
+model TunableSetting {
+  id              String   @id @default(cuid())
+  key             String   @unique @db.VarChar(128)
+  value           String   @db.Text
+  version         Int      @default(1)
+  defaultHash     String?  @map("default_hash") @db.VarChar(64)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  @@map("tunable_settings")
+}
+
+// Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated or
+// deleted by code, except that account erasure nulls `actor_user_id`.
+model TunableSettingHistory {
+  id          String   @id @default(cuid())
+  key         String   @db.VarChar(128)
+  action      String   @db.VarChar(16)
+  oldValue    String?  @map("old_value") @db.Text
+  newValue    String?  @map("new_value") @db.Text
+  version     Int
+  reason      String   @db.VarChar(500)
+  actorUserId String?  @map("actor_user_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([key, createdAt])
+  @@index([actorUserId])
+  @@map("tunable_setting_history")
+}

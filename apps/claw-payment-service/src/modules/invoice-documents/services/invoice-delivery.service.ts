@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { createSmtpEmailTransport, type EmailTransport } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { ScheduledJobRunnerService } from '../../scheduled-jobs/services/scheduled-job-runner.service';
+import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
 import {
-  INVOICE_DELIVERY_BATCH_SIZE,
   INVOICE_DELIVERY_ERROR_CODE,
   INVOICE_DELIVERY_JOB_NAME,
   INVOICE_DELIVERY_LOCK_KEY,
@@ -26,6 +27,7 @@ export class InvoiceDeliveryService {
     private readonly repository: InvoiceDocumentRepository,
     private readonly documents: InvoiceDocumentService,
     private readonly jobs: ScheduledJobRunnerService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   @Interval(INVOICE_DELIVERY_POLL_INTERVAL_MS)
@@ -55,7 +57,8 @@ export class InvoiceDeliveryService {
   }
 
   private async drainBatch(transport: EmailTransport, nowMs: number): Promise<number> {
-    const batch = await this.repository.listDue(INVOICE_DELIVERY_BATCH_SIZE, new Date(nowMs));
+    const batchSize = this.settings.get(paymentSettingsRegistry.settings.invoiceDeliveryBatchSize);
+    const batch = await this.repository.listDue(batchSize, new Date(nowMs));
     let delivered = 0;
     for (const job of batch) {
       delivered += (await this.deliverOne(transport, job, nowMs)) ? 1 : 0;

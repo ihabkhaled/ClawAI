@@ -3631,6 +3631,26 @@
       },
       {
         "method": "GET",
+        "route": "/admin/billing/tunable-settings",
+        "source": "apps/claw-payment-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/admin/billing/tunable-settings/:key",
+        "source": "apps/claw-payment-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/admin/billing/tunable-settings/:key",
+        "source": "apps/claw-payment-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/admin/billing/tunable-settings/:key/history",
+        "source": "apps/claw-payment-service/src/modules/tunable-settings/controllers/admin-tunable-settings.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/admin/billing/users/:userId/subscription",
         "source": "apps/claw-payment-service/src/modules/admin-user-billing/controllers/admin-user-billing.controller.ts"
       },
@@ -3778,6 +3798,11 @@
         "method": "GET",
         "route": "/internal/payments/users/:userId/entitlement",
         "source": "apps/claw-payment-service/src/modules/internal-payments/controllers/internal-payments.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-payment-service/src/modules/metrics/controllers/metrics.controller.ts"
       },
       {
         "method": "POST",
@@ -5651,5 +5676,5 @@
     ]
   },
   "generated": true,
-  "total": 1121
+  "total": 1126
 }

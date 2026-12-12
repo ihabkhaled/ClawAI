@@ -1,0 +1,65 @@
+# The payment-service settings registry alert rules (ADR-295 addendum, ADR-297, 2026-12-12). payment-service writes these series on its scrape
+# (job claw-payment-settings, GET /api/v1/metrics, internal only); the code is
+# apps/claw-payment-service/src/modules/tunable-settings/services/tunable-settings-metrics.exporter.ts.
+#
+# Prometheus here has no Alertmanager: these rules are evaluated and shown on /alerts and in the ALERTS series
+# Grafana reads; the structured audit line `settings.changed` in the log pipeline stays the change record.
+# Labels are a registry key, the key's danger level, or the table fingerprint (a hash). Never a value.
+groups:
+  - name: claw-payment-settings-registry
+    rules:
+      # A stored value failed validation and is being refused: the reader serves the last good value or the
+      # registry default instead. A gauge of the current state, so it clears when the value is fixed.
+      - alert: ClawPaymentSettingsInvalidValue
+        expr: claw_payment_settings_invalid_keys > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: settings-registry
+        annotations:
+          summary: 'A stored setting is invalid and is not being used ({{ $labels.instance }})'
+          description: 'The reader serves the last good value or the default. Find the key in the payment-service log line "holds an invalid value" or in the admin settings page (source "invalid"), then fix or reset it. Runbook: docs/04-backend/service-guide-payment.md.'
+
+      # The table has not loaded for more than 5 minutes: the replica keeps serving its last good values.
+      - alert: ClawPaymentSettingsStale
+        expr: claw_payment_settings_stale_seconds > 300
+        for: 1m
+        labels:
+          severity: warning
+          component: settings-registry
+        annotations:
+          summary: 'The settings table has not loaded for over 5 minutes ({{ $labels.instance }})'
+          description: 'A change made now would not reach this replica. Check the payment database connection. The last good values are still served.'
+
+      # Loads are failing right now (a single failed load that recovers inside the window does not page).
+      - alert: ClawPaymentSettingsLoadFailing
+        expr: increase(claw_payment_settings_load_failures_total[10m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+          component: settings-registry
+        annotations:
+          summary: 'The settings table keeps failing to load ({{ $labels.instance }})'
+          description: 'More than one failed load in 10 minutes. Check the payment database. The last good values are still served.'
+
+      # Any edit or reset of a `dangerous` key (money, security, fail-closed). Fires for 10 minutes after the
+      # change, then clears; the reason and the old and new value are in the `settings.changed` audit line.
+      - alert: ClawPaymentSettingsDangerousKeyChanged
+        expr: sum by (key) (increase(claw_payment_settings_changes_total{danger="dangerous"}[10m])) > 0
+        labels:
+          severity: warning
+          component: settings-registry
+        annotations:
+          summary: 'A dangerous setting was changed or reset ({{ $labels.key }})'
+          description: 'Look up the actor, reason and values in the settings.changed audit line and the key history on the admin settings page. If nobody on the team made this change, treat it as an incident.'
+
+      # Two replicas serve different tables for longer than the cache lifetime (60 s, plus or minus 20 %).
+      - alert: ClawPaymentSettingsReplicasDiverge
+        expr: count(count by (fingerprint) (claw_payment_settings_loaded_info)) > 1
+        for: 15m
+        labels:
+          severity: warning
+          component: settings-registry
+        annotations:
+          summary: 'payment-service replicas serve different settings tables'
+          description: 'More than one loaded-table fingerprint for 15 minutes. A replica is not loading (see ClawPaymentSettingsStale) or is on a different database.'

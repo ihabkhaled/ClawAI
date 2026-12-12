@@ -1,0 +1,130 @@
+# promtool unit tests for rules/payment-settings.rules.yml. Run:
+#   promtool test rules infra/prometheus/rule-tests/payment-settings.rules.test.yml
+rule_files:
+  - ../rules/payment-settings.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # An invalid value that is fixed inside 5 minutes does not fire; one that stays does.
+  - interval: 1m
+    input_series:
+      - series: 'claw_payment_settings_invalid_keys{instance="a"}'
+        values: '0 1 1 1 0 0 0 0 0 0 1x12'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ClawPaymentSettingsInvalidValue
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ClawPaymentSettingsInvalidValue
+        exp_alerts:
+          - exp_labels:
+              instance: a
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'A stored setting is invalid and is not being used (a)'
+              description: 'The reader serves the last good value or the default. Find the key in the payment-service log line "holds an invalid value" or in the admin settings page (source "invalid"), then fix or reset it. Runbook: docs/04-backend/service-guide-payment.md.'
+
+  # Staleness over 300 s fires after a minute.
+  - interval: 1m
+    input_series:
+      - series: 'claw_payment_settings_stale_seconds{instance="a"}'
+        values: '0 0 100 200 310 360 420 480'
+      - series: 'claw_payment_settings_stale_seconds{instance="b"}'
+        values: '0x7'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ClawPaymentSettingsStale
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: ClawPaymentSettingsStale
+        exp_alerts:
+          - exp_labels:
+              instance: a
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'The settings table has not loaded for over 5 minutes (a)'
+              description: 'A change made now would not reach this replica. Check the payment database connection. The last good values are still served.'
+
+  # One failed load does not fire; a stretch of failures does.
+  - interval: 1m
+    input_series:
+      - series: 'claw_payment_settings_load_failures_total{instance="a"}'
+        values: '0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'claw_payment_settings_load_failures_total{instance="b"}'
+        values: '0 0 0 0 0 0 0 0 0 5 10 15 20 25 30 35 40 45 50 55'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ClawPaymentSettingsLoadFailing
+        exp_alerts: []
+      - eval_time: 19m
+        alertname: ClawPaymentSettingsLoadFailing
+        exp_alerts:
+          - exp_labels:
+              instance: b
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'The settings table keeps failing to load (b)'
+              description: 'More than one failed load in 10 minutes. Check the payment database. The last good values are still served.'
+
+  # A dangerous key edited fires at once; a plain edit does not; it clears after the window.
+  - interval: 1m
+    input_series:
+      - series: 'claw_payment_settings_changes_total{instance="a",key="payment.checkoutSessionTtlMs",danger="dangerous"}'
+        values: '0 0 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1'
+      - series: 'claw_payment_settings_changes_total{instance="a",key="payment.adminUserRecentInvoiceLimit",danger="none"}'
+        values: '0 0 0 1 2 3 3 3 3 3 3 3 3 3 3 3 3 3 3 3'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ClawPaymentSettingsDangerousKeyChanged
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: ClawPaymentSettingsDangerousKeyChanged
+        exp_alerts:
+          - exp_labels:
+              key: payment.checkoutSessionTtlMs
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'A dangerous setting was changed or reset (payment.checkoutSessionTtlMs)'
+              description: 'Look up the actor, reason and values in the settings.changed audit line and the key history on the admin settings page. If nobody on the team made this change, treat it as an incident.'
+      - eval_time: 19m
+        alertname: ClawPaymentSettingsDangerousKeyChanged
+        exp_alerts: []
+
+  # Replicas on different tables: pending 15 minutes, then firing. Agreeing replicas never fire.
+  - interval: 1m
+    input_series:
+      - series: 'claw_payment_settings_loaded_info{instance="a",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_payment_settings_loaded_info{instance="b",fingerprint="bbbb"}'
+        values: '1x30'
+      - series: 'claw_payment_settings_loaded_info{instance="c",fingerprint="aaaa"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: ClawPaymentSettingsReplicasDiverge
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ClawPaymentSettingsReplicasDiverge
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              component: settings-registry
+            exp_annotations:
+              summary: 'payment-service replicas serve different settings tables'
+              description: 'More than one loaded-table fingerprint for 15 minutes. A replica is not loading (see ClawPaymentSettingsStale) or is on a different database.'
+
+  - interval: 1m
+    input_series:
+      - series: 'claw_payment_settings_loaded_info{instance="a",fingerprint="aaaa"}'
+        values: '1x30'
+      - series: 'claw_payment_settings_loaded_info{instance="b",fingerprint="aaaa"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: ClawPaymentSettingsReplicasDiverge
+        exp_alerts: []

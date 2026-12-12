@@ -92,6 +92,18 @@ scrape_configs:
         port: 4001
         refresh_interval: 30s
 
+  # The payment settings registry's health (ADR-295 addendum, ADR-297): invalid stored values, failed loads,
+  # staleness, admin changes by key and danger level, the loaded-table fingerprint. Internal only, no nginx route,
+  # labels are a registry key or a hash and never a value or a customer. One instance, so a static target.
+  - job_name: claw-payment-settings
+    metrics_path: /api/v1/metrics
+    scheme: https
+    tls_config:
+      ca_file: /certs/rootCA.pem
+      server_name: payment-service
+    static_configs:
+      - targets: ['payment-service:4018']
+
   # Research: search provider and platform calls, page fetches, run counts and
   # latency, depth limits and the estimated spend. Bounded enum labels only.
   - job_name: claw-research

@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import {
   BillingErrorCode,
   BillingGateway,
@@ -10,7 +11,6 @@ import {
 import { AppConfig } from '../../../app/config/app.config';
 import { BillingException } from '../../../common/errors';
 import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
-import { CHECKOUT_SESSION_TTL_MS } from '../../billing/constants/billing.constants';
 import { CheckoutSessionRepository } from '../../billing/repositories/checkout-session.repository';
 import {
   isSubscriptionCheckoutSession,
@@ -31,6 +31,7 @@ import {
   type StartCheckoutInput,
   type StartPlanChangeCheckoutInput,
 } from '../types/checkout.types';
+import { checkoutSessionExpiry } from '../utilities/checkout-session-expiry.utility';
 import { toCheckoutSessionView } from '../utilities/checkout-view.utility';
 import { ChargeResolverService } from './charge-resolver.service';
 
@@ -53,6 +54,7 @@ export class CheckoutService {
     private readonly paypal: PaypalAdapter,
     private readonly paymob: PaymobAdapter,
     private readonly runtimeConfig: GatewayRuntimeConfigService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   async start(input: StartCheckoutInput): Promise<CheckoutSessionView> {
@@ -166,7 +168,7 @@ export class CheckoutService {
       fxFinalRateScaled: charge.fxFinalRateScaled,
       idempotencyKey: input.idempotencyKey,
       stateNonce: randomBytes(CHECKOUT_STATE_NONCE_BYTES).toString('hex'),
-      expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MS),
+      expiresAt: checkoutSessionExpiry(this.settings),
     });
     if (!isSubscriptionCheckoutSession(session)) {
       throw new BillingException(BillingErrorCode.PAYMENT_REFERENCE_MISMATCH);
@@ -198,7 +200,7 @@ export class CheckoutService {
       subscription: { connect: { id: input.subscriptionId } },
       idempotencyKey: input.idempotencyKey,
       stateNonce: randomBytes(CHECKOUT_STATE_NONCE_BYTES).toString('hex'),
-      expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MS),
+      expiresAt: checkoutSessionExpiry(this.settings),
     });
     if (!isSubscriptionCheckoutSession(session)) {
       throw new BillingException(BillingErrorCode.PAYMENT_REFERENCE_MISMATCH);

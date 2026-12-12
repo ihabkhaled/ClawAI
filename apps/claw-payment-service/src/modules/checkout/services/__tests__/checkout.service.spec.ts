@@ -9,6 +9,11 @@ import { Logger } from '@nestjs/common';
 
 import { AppConfig } from '../../../../app/config/app.config';
 import { BillingException } from '../../../../common/errors';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { CheckoutService } from '../checkout.service';
 import type { CheckoutSessionRepository } from '../../../billing/repositories/checkout-session.repository';
 import type { ChargeResolverService } from '../charge-resolver.service';
@@ -74,7 +79,7 @@ describe('CheckoutService', () => {
   let paymob: { createIntention: Mock };
   let service: CheckoutService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     sessions = {
       create: vi.fn(),
       findById: vi.fn(),
@@ -111,6 +116,7 @@ describe('CheckoutService', () => {
       paypal as unknown as PaypalAdapter,
       paymob as unknown as PaymobAdapter,
       runtimeConfig as never,
+      await createLoadedSettingsReader(),
     );
   });
 
@@ -128,6 +134,59 @@ describe('CheckoutService', () => {
     const view = await service.start(INPUT);
 
     expect(view.id).toBe('cs-original');
+    expect(sessions.create).not.toHaveBeenCalled();
+    expect(paypal.createOrder).not.toHaveBeenCalled();
+  });
+
+  it('opens the session for 30 minutes by default, the old constant', async () => {
+    const nowMs = Date.UTC(2026, 11, 12, 10, 0, 0);
+    vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+    sessions.findByIdempotencyKey.mockResolvedValue(null);
+    sessions.create.mockResolvedValue(makeSession());
+
+    await service.start(INPUT);
+
+    expect(sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ expiresAt: new Date(nowMs + 30 * 60 * 1000) }),
+    );
+  });
+
+  it('opens the session for the lifetime an admin stored', async () => {
+    const nowMs = Date.UTC(2026, 11, 12, 10, 0, 0);
+    vi.spyOn(Date, 'now').mockReturnValue(nowMs);
+    sessions.findByIdempotencyKey.mockResolvedValue(null);
+    sessions.create.mockResolvedValue(makeSession());
+    const tuned = new CheckoutService(
+      sessions as unknown as CheckoutSessionRepository,
+      charges as unknown as ChargeResolverService,
+      paypal as unknown as PaypalAdapter,
+      paymob as unknown as PaymobAdapter,
+      { getPaymobCheckout: vi.fn() } as never,
+      await createLoadedSettingsReader(async () => [
+        storedRow('payment.checkoutSessionTtlMs', '900000'),
+      ]),
+    );
+
+    await tuned.start(INPUT);
+
+    expect(sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ expiresAt: new Date(nowMs + 900_000) }),
+    );
+  });
+
+  it('opens no session at all while the registry has never been readable (the key fails closed)', async () => {
+    sessions.findByIdempotencyKey.mockResolvedValue(null);
+    const cold = new CheckoutService(
+      sessions as unknown as CheckoutSessionRepository,
+      charges as unknown as ChargeResolverService,
+      paypal as unknown as PaypalAdapter,
+      paymob as unknown as PaymobAdapter,
+      { getPaymobCheckout: vi.fn() } as never,
+      createSettingsReader(),
+    );
+
+    await expect(cold.start(INPUT)).rejects.toThrow();
+
     expect(sessions.create).not.toHaveBeenCalled();
     expect(paypal.createOrder).not.toHaveBeenCalled();
   });

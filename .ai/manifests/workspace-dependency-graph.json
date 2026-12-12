@@ -378,6 +378,10 @@
     },
     {
       "from": "claw-payment-service",
+      "to": "@claw/shared-settings"
+    },
+    {
+      "from": "claw-payment-service",
       "to": "@claw/shared-types"
     },
     {

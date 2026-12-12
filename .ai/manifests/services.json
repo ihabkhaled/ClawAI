@@ -471,12 +471,13 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-payment-service",
-      "endpointCount": 39,
+      "endpointCount": 44,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
         "@claw/shared-entitlements",
         "@claw/shared-rabbitmq",
+        "@claw/shared-settings",
         "@claw/shared-types",
         "@claw/shared-utilities"
       ],
@@ -504,9 +505,11 @@
         "Refund",
         "SeedExecution",
         "Subscription",
+        "TunableSetting",
+        "TunableSettingHistory",
         "WebhookEvent"
       ],
-      "testFiles": 120,
+      "testFiles": 137,
       "testRunner": "vitest"
     },
     {

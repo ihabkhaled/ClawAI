@@ -1,4 +1,3 @@
-export const INVOICE_DELIVERY_BATCH_SIZE = 20;
 export const INVOICE_DELIVERY_JOB_NAME = 'invoice-delivery';
 export const INVOICE_DELIVERY_LOCK_KEY = 'payment:jobs:invoice-delivery';
 export const INVOICE_DELIVERY_LOCK_TTL_SECONDS = 30;

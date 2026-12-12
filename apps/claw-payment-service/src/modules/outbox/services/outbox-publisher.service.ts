@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { ScheduledJobRunnerService } from '../../scheduled-jobs/services/scheduled-job-runner.service';
+import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
 import {
-  OUTBOX_DRAIN_BATCH_SIZE,
   OUTBOX_DRAIN_JOB_NAME,
   OUTBOX_DRAIN_LOCK_KEY,
   OUTBOX_DRAIN_LOCK_TTL_SECONDS,
@@ -24,6 +25,7 @@ export class OutboxPublisherService {
     private readonly repository: OutboxRepository,
     private readonly rabbit: RabbitMQService,
     private readonly jobs: ScheduledJobRunnerService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   @Interval(AppConfig.get().PAYMENT_OUTBOX_POLL_INTERVAL_MS)
@@ -51,7 +53,8 @@ export class OutboxPublisherService {
   }
 
   private async drainBatch(nowMs: number): Promise<number> {
-    const batch = await this.repository.claimBatch(OUTBOX_DRAIN_BATCH_SIZE, new Date(nowMs));
+    const batchSize = this.settings.get(paymentSettingsRegistry.settings.outboxDrainBatchSize);
+    const batch = await this.repository.claimBatch(batchSize, new Date(nowMs));
     let published = 0;
     for (const event of batch) {
       published += (await this.publishOne(event)) ? 1 : 0;

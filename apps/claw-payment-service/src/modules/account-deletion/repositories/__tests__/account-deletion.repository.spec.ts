@@ -30,6 +30,8 @@ function buildTx(count = 1) {
     refund: updater(count),
     subscription: updater(count),
     billingCustomer: updater(count),
+    tunableSettingHistory: updater(count),
+    tunableSetting: updater(count),
   };
 }
 
@@ -208,6 +210,27 @@ describe('Payment AccountDeletionRepository', () => {
           status: 'ERASED',
         },
       });
+    });
+
+    it('forgets an admin account in the settings registry in the same transaction, and keeps the change', async () => {
+      const { tx, repository } = build();
+
+      await repository.anonymiseLedger('user-1', 'erased:abc');
+
+      expect(tx.tunableSettingHistory.updateMany).toHaveBeenCalledWith({
+        where: { actorUserId: 'user-1' },
+        data: { actorUserId: null },
+      });
+      expect(tx.tunableSetting.updateMany).toHaveBeenCalledWith({
+        where: { updatedByUserId: 'user-1' },
+        data: { updatedByUserId: null },
+      });
+      // only the actor column is written: no key, value, version, reason or time
+      for (const model of [tx.tunableSettingHistory, tx.tunableSetting]) {
+        for (const call of model.updateMany.mock.calls) {
+          expect(Object.keys(call[0].data)).toHaveLength(1);
+        }
+      }
     });
 
     it('ends live subscriptions so nothing renews, and stamps the cancel date once', async () => {

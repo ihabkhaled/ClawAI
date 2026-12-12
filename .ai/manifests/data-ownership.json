@@ -294,6 +294,8 @@
         "Refund",
         "SeedExecution",
         "Subscription",
+        "TunableSetting",
+        "TunableSettingHistory",
         "WebhookEvent"
       ],
       "service": "claw-payment-service"

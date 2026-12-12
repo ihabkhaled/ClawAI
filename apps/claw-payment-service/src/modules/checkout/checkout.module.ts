@@ -5,6 +5,7 @@ import { FxModule } from '../fx/fx.module';
 import { GatewaysModule } from '../gateways/gateways.module';
 import { PlanCatalogModule } from '../plan-catalog/plan-catalog.module';
 import { RefundsModule } from '../refunds/refunds.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { WebhooksModule } from '../webhooks/webhooks.module';
 import { GatewayConfigModule } from '../gateway-config/gateway-config.module';
 import { CheckoutController } from './controllers/checkout.controller';
@@ -26,6 +27,7 @@ import { PaypalCheckoutCompletionService } from './services/paypal-checkout-comp
     RefundsModule,
     WebhooksModule,
     GatewayConfigModule,
+    TunableSettingsModule,
   ],
   controllers: [CheckoutController, CreditTopupController],
   providers: [

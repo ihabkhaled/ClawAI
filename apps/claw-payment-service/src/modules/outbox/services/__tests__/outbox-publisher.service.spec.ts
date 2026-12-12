@@ -6,6 +6,10 @@ import type {
   ScheduledJobCallback,
   ScheduledJobOptions,
 } from '../../../scheduled-jobs/types/scheduled-job.types';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import type { OutboxRepository } from '../../repositories/outbox.repository';
 import type { OutboxPublishCandidate } from '../../types/outbox-publisher.types';
 import { OutboxPublisherService } from '../outbox-publisher.service';
@@ -56,7 +60,7 @@ describe('OutboxPublisherService', () => {
   let jobs: ScheduledJobsMock;
   let service: OutboxPublisherService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     repository = {
       claimBatch: vi.fn<(limit: number, now: Date) => Promise<OutboxPublishCandidate[]>>(
         async () => [event],
@@ -87,6 +91,7 @@ describe('OutboxPublisherService', () => {
       repository as unknown as OutboxRepository,
       rabbit as unknown as RabbitMQService,
       jobs as unknown as ScheduledJobRunnerService,
+      await createLoadedSettingsReader(),
     );
   });
 
@@ -107,6 +112,23 @@ describe('OutboxPublisherService', () => {
       eventId: event.eventId,
     });
     expect(repository.markPublished).toHaveBeenCalledWith(event.id);
+  });
+
+  it('claims the batch size an admin stored, and the old 50 when none is stored', async () => {
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('payment.outboxDrainBatchSize', '80'),
+    ]);
+    const tuned = new OutboxPublisherService(
+      repository as unknown as OutboxRepository,
+      rabbit as unknown as RabbitMQService,
+      jobs as unknown as ScheduledJobRunnerService,
+      settings,
+    );
+    const nowMs = Date.UTC(2026, 6, 26);
+
+    await tuned.drain(nowMs);
+
+    expect(repository.claimBatch).toHaveBeenLastCalledWith(80, new Date(nowMs));
   });
 
   it('skips without claiming rows when another replica holds the lock', async () => {

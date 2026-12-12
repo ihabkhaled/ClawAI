@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import {
   BillingErrorCode,
   BillingGateway,
@@ -10,7 +11,6 @@ import {
 import { AppConfig } from '../../../app/config/app.config';
 import { BillingException } from '../../../common/errors';
 import { trimTrailingSlashes } from '../../../common/utilities/trailing-slash.utility';
-import { CHECKOUT_SESSION_TTL_MS } from '../../billing/constants/billing.constants';
 import { CheckoutSessionRepository } from '../../billing/repositories/checkout-session.repository';
 import {
   type CreditTopupCheckoutSession,
@@ -32,6 +32,7 @@ import {
   type ResolvedCreditCharge,
   type StartCreditTopupInput,
 } from '../types/credit-topup.types';
+import { checkoutSessionExpiry } from '../utilities/checkout-session-expiry.utility';
 import { toCreditTopupSessionView } from '../utilities/checkout-view.utility';
 import { CreditChargeResolverService } from './credit-charge-resolver.service';
 
@@ -61,6 +62,7 @@ export class CreditTopupCheckoutService {
     private readonly paypal: PaypalAdapter,
     private readonly paymob: PaymobAdapter,
     private readonly runtimeConfig: GatewayRuntimeConfigService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /** The purchasable catalog, proxied so checkout has one origin. */
@@ -129,7 +131,7 @@ export class CreditTopupCheckoutService {
       creditMicroUsd: charge.creditMicroUsd,
       idempotencyKey: input.idempotencyKey,
       stateNonce: randomBytes(CHECKOUT_STATE_NONCE_BYTES).toString('hex'),
-      expiresAt: new Date(Date.now() + CHECKOUT_SESSION_TTL_MS),
+      expiresAt: checkoutSessionExpiry(this.settings),
     });
     // The database CHECK already refuses a half-written top-up row. Re-asserting
     // it here is what turns that guarantee into a narrowed type for everything

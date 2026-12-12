@@ -1,9 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { type AdminUserSubscriptionStatistics } from '@claw/shared-types';
 
 import { InvoiceRepository } from '../../subscriptions/repositories/invoice.repository';
 import { SubscriptionRepository } from '../../subscriptions/repositories/subscription.repository';
-import { ADMIN_USER_RECENT_INVOICE_LIMIT } from '../constants/admin-user-billing.constants';
+import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
 import { adminUserSubscriptionStatisticsSchema } from '../schemas/admin-user-billing-response.schema';
 import { toAdminUserSubscriptionStatisticsDraft } from '../utilities/admin-user-billing-view.utility';
 
@@ -22,6 +23,7 @@ export class AdminUserBillingService {
   constructor(
     private readonly subscriptions: SubscriptionRepository,
     private readonly invoices: InvoiceRepository,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /**
@@ -40,7 +42,10 @@ export class AdminUserBillingService {
       this.subscriptions.findActiveByUserId(userId),
       this.subscriptions.findAllByUserId(userId),
       this.invoices.listPaidForUser(userId),
-      this.invoices.listForUser(userId, ADMIN_USER_RECENT_INVOICE_LIMIT),
+      this.invoices.listForUser(
+        userId,
+        this.settings.get(paymentSettingsRegistry.settings.adminUserRecentInvoiceLimit),
+      ),
     ]);
     const draft = toAdminUserSubscriptionStatisticsDraft({
       userId,

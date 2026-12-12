@@ -190,6 +190,16 @@ export class AccountDeletionRepository {
             status: ERASED_BILLING_CUSTOMER_STATUS,
           },
         });
+        // An admin who edited a setting: the registry keeps the change, not the account (the same end state as
+        // auth's ON DELETE SET NULL). The history stays append-only otherwise.
+        await tx.tunableSettingHistory.updateMany({
+          where: { actorUserId: userId },
+          data: { actorUserId: null },
+        });
+        await tx.tunableSetting.updateMany({
+          where: { updatedByUserId: userId },
+          data: { updatedByUserId: null },
+        });
         return {
           invoices: invoices.count,
           invoiceDeliveriesDeleted: deliveries.count,

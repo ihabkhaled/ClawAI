@@ -3,6 +3,10 @@ import { createSmtpEmailTransport } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../../app/config/app.config';
 import { InvoiceDeliveryStatus } from '../../../../generated/prisma';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { InvoiceDeliveryService } from '../invoice-delivery.service';
 
 vi.mock('@claw/shared-utilities', async () => ({
@@ -40,7 +44,7 @@ describe('InvoiceDeliveryService', () => {
   const send = vi.fn();
   let service: InvoiceDeliveryService;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     vi.spyOn(AppConfig, 'get').mockReturnValue({
       CONTACT_EMAIL_ENABLED: 'true',
@@ -59,7 +63,12 @@ describe('InvoiceDeliveryService', () => {
       bytes: new Uint8Array([37, 80, 68, 70]),
       filename: 'CLAW-00000001.pdf',
     });
-    service = new InvoiceDeliveryService(repository as never, documents as never, jobs as never);
+    service = new InvoiceDeliveryService(
+      repository as never,
+      documents as never,
+      jobs as never,
+      await createLoadedSettingsReader(),
+    );
   });
 
   afterEach(() => {
@@ -82,6 +91,23 @@ describe('InvoiceDeliveryService', () => {
       }),
     );
     expect(repository.markDelivered).toHaveBeenCalledWith('delivery-1', expect.any(Date));
+  });
+
+  it('lists the batch size of the registry: the old 20 by default, the stored one after a change', async () => {
+    const now = Date.parse('2026-07-27T04:00:00.000Z');
+    await service.drain(now);
+    expect(repository.listDue).toHaveBeenLastCalledWith(20, new Date(now));
+
+    const tuned = new InvoiceDeliveryService(
+      repository as never,
+      documents as never,
+      jobs as never,
+      await createLoadedSettingsReader(async () => [
+        storedRow('payment.invoiceDeliveryBatchSize', '25'),
+      ]),
+    );
+    await tuned.drain(now);
+    expect(repository.listDue).toHaveBeenLastCalledWith(25, new Date(now));
   });
 
   it('records a stable retry state without logging provider payloads', async () => {

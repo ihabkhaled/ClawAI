@@ -1,10 +1,11 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import {
   type ArgumentsHost,
   BadRequestException,
   HttpStatus,
   NotFoundException,
 } from '@nestjs/common';
+import { SettingErrorCode, SettingsError } from '@claw/shared-settings';
 import { BillingErrorCode } from '@claw/shared-types';
 
 import { BillingException } from '../../../common/errors/billing.exception';
@@ -67,6 +68,51 @@ describe('GlobalExceptionFilter', () => {
     expect(response.json).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'k', code: 'CODE_X' }),
     );
+  });
+
+  it('carries the bounds and the current version of a refused setting write, and nothing else from details', () => {
+    const response = buildResponse();
+    filter.catch(
+      new BusinessException('too high', 'SETTING_OUT_OF_BOUNDS', HttpStatus.BAD_REQUEST, {
+        min: 600_000,
+        max: 7_200_000,
+        currentVersion: 3,
+        internalRatio: 12,
+      }),
+      buildHost(response),
+    );
+    const body = response.json.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(body).toMatchObject({
+      code: 'SETTING_OUT_OF_BOUNDS',
+      min: 600_000,
+      max: 7_200_000,
+      currentVersion: 3,
+    });
+    expect(body).not.toHaveProperty('internalRatio');
+  });
+
+  it('answers 503 SETTING_UNAVAILABLE for a fail-closed setting that has not loaded, with no stack', () => {
+    const response = buildResponse();
+    filter.catch(
+      new SettingsError(SettingErrorCode.Unavailable, 'not loaded', 'payment.checkoutSessionTtlMs'),
+      buildHost(response),
+    );
+    expect(response.status).toHaveBeenCalledWith(HttpStatus.SERVICE_UNAVAILABLE);
+    expect(response.json).toHaveBeenCalledWith(
+      expect.objectContaining({ statusCode: 503, code: 'SETTING_UNAVAILABLE' }),
+    );
+    expect(JSON.stringify(response.json.mock.calls[0])).not.toContain(
+      'payment.checkoutSessionTtlMs',
+    );
+  });
+
+  it('adds no setting field to an ordinary business error', () => {
+    const response = buildResponse();
+    filter.catch(new BusinessException('k', 'CODE_X'), buildHost(response));
+    const body = response.json.mock.calls[0]?.[0] as Record<string, unknown>;
+    expect(body).not.toHaveProperty('min');
+    expect(body).not.toHaveProperty('max');
+    expect(body).not.toHaveProperty('currentVersion');
   });
 
   it('passes through a framework HttpException with its validation errors', () => {

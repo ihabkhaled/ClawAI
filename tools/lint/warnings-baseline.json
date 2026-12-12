@@ -761,9 +761,6 @@
     "apps/claw-ollama-service/src/modules/runtime-progress/services/ollama-probe.service.ts": {
       "unicorn/prefer-ternary": 4
     },
-    "apps/claw-payment-service/src/app/filters/__tests__/global-exception.filter.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-payment-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
     },
@@ -774,9 +771,6 @@
       "security/detect-object-injection": 2
     },
     "apps/claw-payment-service/src/infrastructure/redis/__tests__/redis.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/admin-user-billing/services/__tests__/admin-user-billing.service.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-payment-service/src/modules/admin-user-billing/utilities/admin-user-billing-view.utility.ts": {
@@ -811,9 +805,6 @@
     },
     "apps/claw-payment-service/src/modules/checkout/services/charge-resolver.service.ts": {
       "unicorn/prefer-ternary": 2
-    },
-    "apps/claw-payment-service/src/modules/checkout/services/checkout.service.ts": {
-      "max-lines-per-function": 1
     },
     "apps/claw-payment-service/src/modules/checkout/services/credit-charge-resolver.service.ts": {
       "unicorn/prefer-ternary": 1

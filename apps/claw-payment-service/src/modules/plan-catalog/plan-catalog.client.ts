@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { BillingErrorCode, HttpMethod } from '@claw/shared-types';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { httpRequest } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../app/config/app.config';
@@ -9,7 +10,6 @@ import {
   CREDIT_PACKAGE_PATHS,
   PLAN_CATALOG_CACHE_TTL_MS,
   PLAN_CATALOG_PATHS,
-  PLAN_CATALOG_TIMEOUT_MS,
   PLAN_PRICE_VERSION_CACHE_TTL_MS,
 } from './constants/plan-catalog.constants';
 import {
@@ -24,6 +24,7 @@ import {
   type PlanPriceVersionView,
 } from './types/plan-catalog.types';
 import { RedisService } from '../../infrastructure/redis/redis.service';
+import { paymentSettingsRegistry } from '../tunable-settings/settings/payment.settings';
 
 // The ONLY place this service learns what a plan costs.
 //
@@ -39,7 +40,10 @@ import { RedisService } from '../../infrastructure/redis/redis.service';
 export class PlanCatalogClient {
   private readonly logger = new Logger(PlanCatalogClient.name);
 
-  constructor(private readonly redis: RedisService) {}
+  constructor(
+    private readonly redis: RedisService,
+    private readonly settings: CachedSettingsReader,
+  ) {}
 
   async listCatalog(): Promise<PlanCatalogEntry[]> {
     this.logger.debug('listCatalog');
@@ -179,7 +183,7 @@ export class PlanCatalogClient {
         url: `${config.AUTH_SERVICE_URL}${path}`,
         method: HttpMethod.GET,
         headers: { Authorization: `Service ${config.INTER_SERVICE_AUTH_TOKEN}` },
-        timeoutMs: PLAN_CATALOG_TIMEOUT_MS,
+        timeoutMs: this.settings.get(paymentSettingsRegistry.settings.planCatalogTimeoutMs),
       });
       if (!response.ok) {
         this.logger.error(`fetch: auth-service returned status=${String(response.status)}`);

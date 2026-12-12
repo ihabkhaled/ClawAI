@@ -416,3 +416,43 @@ idempotency, payment-method and outbox rows, then anonymises the invoice, transa
 customer rows in one transaction (they stay for law and accounting). Order, the migration that lets the immutable-invoice
 trigger accept an `erased:` user id, and the known edge:
 [`apps/claw-payment-service/CLAUDE.md`](../../apps/claw-payment-service/CLAUDE.md), section "Account deletion" ([ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).
+
+## Admin-tunable settings (rule 76, ADR-295, ADR-297)
+
+payment-service is the second service wired to `@claw/shared-settings`. `modules/tunable-settings/` hosts the registry for the `payment.*`
+keys; the design is auth's ([auth guide](service-guide-auth.md#admin-tunable-settings-rule-76-adr-295)) with three differences: the path, the
+actor and the scrape.
+
+**Keys** (each default is the old constant, pinned by `payment.settings.spec.ts`):
+
+| Key                                   | Default            | Bounds               | Danger / fail mode                         | Replaces                          |
+| ------------------------------------- | ------------------ | -------------------- | ------------------------------------------ | --------------------------------- |
+| `payment.checkoutSessionTtlMs`        | 1,800,000 (30 min) | 600,000 to 7,200,000 | dangerous, **refuse** until the first load | `CHECKOUT_SESSION_TTL_MS`         |
+| `payment.planCatalogTimeoutMs`        | 5,000              | 1,000 to 30,000      | caution, default                           | `PLAN_CATALOG_TIMEOUT_MS`         |
+| `payment.outboxDrainBatchSize`        | 50                 | 1 to 500             | none, default                              | `OUTBOX_DRAIN_BATCH_SIZE`         |
+| `payment.invoiceDeliveryBatchSize`    | 20                 | 1 to 100             | none, default                              | `INVOICE_DELIVERY_BATCH_SIZE`     |
+| `payment.adminUserRecentInvoiceLimit` | 24                 | 1 to 100             | none, default                              | `ADMIN_USER_RECENT_INVOICE_LIMIT` |
+
+`IDEMPOTENCY_RETENTION_MS` had no reader and is deleted. A session already open keeps the expiry stored on its row.
+
+**Tables** (migration `20261212130000_tunable_settings`, additive, idempotent, no seeded rows): `tunable_settings` and the append-only
+`tunable_setting_history`. The actor columns are opaque auth user ids with no foreign key; account erasure nulls them in the same
+transaction as the ledger anonymisation ([ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).
+
+**Routes** (under `/api/v1/admin/billing`, which nginx already sends to this service; `/api/v1/admin/tunable-settings` is auth's):
+
+| Route                                                    | Permission              | Notes                                                                                                                        |
+| -------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /admin/billing/tunable-settings`                    | `ADMIN_SYSTEM_VIEW`     | `{ scope: 'payment', items }` with bounds, default, value, version, source, danger, canEdit                                  |
+| `GET /admin/billing/tunable-settings/:key/history?limit` | `ADMIN_SYSTEM_VIEW`     | newest first; default 50, at most 200                                                                                        |
+| `PUT /admin/billing/tunable-settings/:key`               | `ADMIN_SETTINGS_MANAGE` | body `{ value, reason, expectedVersion }`; 400 out of bounds or wrong type (with `min`, `max`), 409 stale (`currentVersion`) |
+| `DELETE /admin/billing/tunable-settings/:key`            | `ADMIN_SETTINGS_MANAGE` | body `{ reason, expectedVersion? }`; resets to the default                                                                   |
+
+The admin page is the generic one at `/admin/settings/payment` (frontend constant `REGISTRY_SETTINGS_API_BASES.payment`).
+
+**Observability.** `GET /api/v1/metrics` is new on this service (internal only, no nginx route); series `claw_payment_settings_*` as in
+[metrics and dashboards](../08-runtime-devops/metrics-and-dashboards.md#settings-registry-payment-service-adr-297-2026-12-12); alerts in
+`infra/prometheus/rules/payment-settings.rules.yml`.
+
+**Runbook.** A bad edit: `DELETE` the key (default returns, audited). A stale or invalid stored value is refused by the reader and reported
+(`ClawPaymentSettingsInvalidValue`); the last good value or the default is served. Rollback of the release: the older image ignores the two tables.

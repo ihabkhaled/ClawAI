@@ -231,3 +231,13 @@ which is why it scrapes itself once a minute rather than every 15 seconds.
 **There is no backup of the TSDB**, on purpose: metrics are derived data with
 a 30-day life, so losing them costs history, not correctness. Recorded in
 [technical-debt](../14-risk-debt/technical-debt.md).
+
+### Settings registry: payment-service (ADR-297, 2026-12-12)
+
+payment-service serves `GET /api/v1/metrics` since this change (internal only, no nginx route), scraped as `claw-payment-settings`
+(`payment-service:4018`, one instance, static target). Same series as auth's registry with the `claw_payment_settings_` prefix and the same
+label rules (a registry key, its danger level or the table fingerprint, never a value): `invalid_total{key}`, `invalid_keys`,
+`load_failures_total`, `stale_seconds`, `changes_total{key,danger}`, `loaded_info{fingerprint}`, `loaded_rows`, `loaded_max_version`,
+`loaded_timestamp_seconds`. Written by `TunableSettingsMetricsExporter`. Rules: `infra/prometheus/rules/payment-settings.rules.yml`
+(`ClawPaymentSettingsInvalidValue`, `Stale`, `LoadFailing`, `DangerousKeyChanged`, `ReplicasDiverge`; tests in
+`rule-tests/payment-settings.rules.test.yml`, `promtool test rules`). A change to `payment.checkoutSessionTtlMs` fires the dangerous-key alert.

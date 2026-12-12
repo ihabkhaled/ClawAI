@@ -287,3 +287,34 @@ round and counts, never the user id or a provider reference. Order matters:
 
 Known edge: a payment that a gateway captures after the checkout session was deleted has no local session to match
 (reconciliation reports it); a user who deletes the account mid-payment is the only way to reach it.
+
+## Admin-tunable settings live here (rule 76, ADR-295, ADR-297, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-payment.md#admin-tunable-settings-rule-76-adr-295-adr-297). payment-service is the second
+service on `@claw/shared-settings`: `modules/tunable-settings/` owns the `payment.*` keys, mirroring auth's module.
+
+- **A number an admin may retune is a key in `settings/payment.settings.ts`, not a constant.** Read it with
+  `settings.get(paymentSettingsRegistry.settings.<name>)` from the injected `CachedSettingsReader` (import `TunableSettingsModule`).
+  Today: `checkoutSessionTtlMs` (dangerous, **fail closed**), `planCatalogTimeoutMs`, `outboxDrainBatchSize`,
+  `invoiceDeliveryBatchSize`, `adminUserRecentInvoiceLimit`. Their old constants are gone; each definition's `default` is the old value,
+  pinned by `payment.settings.spec.ts`. **The batch ceilings follow the locks:** `outboxDrainBatchSize` max 100 (lock 300 s) and
+  `invoiceDeliveryBatchSize` max 30 (lock 30 s, no row claim): a larger batch outlives its lock and a second replica repeats the work.
+- **A checkout session's expiry is `checkoutSessionExpiry(settings)`** (`modules/checkout/utilities`), the only place a session lifetime is
+  computed. It is read when the session is opened and stored on the row: retuning never moves an open session, and the key refuses
+  (HTTP 503 `SETTING_UNAVAILABLE`, nothing charged) while the registry has never loaded. A spec that builds these services needs a LOADED reader
+  (`createLoadedSettingsReader`).
+- **Routes are `/api/v1/admin/billing/tunable-settings`**, not `admin/tunable-settings`: nginx sends `/api/v1/admin/billing` here and the
+  bare `/api/v1/admin` prefix to auth-service, whose registry owns the other path. `GET` list and `GET :key/history` need
+  `ADMIN_SYSTEM_VIEW`; `PUT :key` and `DELETE :key` need `ADMIN_SETTINGS_MANAGE`, a reason and `expectedVersion`; the class is
+  `@Roles(ADMIN)`. Out of bounds is a 400, never clamped; a stale version is a 409 with `currentVersion`. The global exception filter copies
+  only `min`, `max` and `currentVersion` from a `BusinessException`'s details (`pickSettingsErrorDetails`).
+- **The boot seeder is `INSERT ... ON CONFLICT DO NOTHING`** (`TunableSettingsSeederService`). Never an upsert: a deploy would overwrite what
+  an admin set. Migration `20261212130000_tunable_settings` is additive and idempotent; the actor columns are opaque ids with **no foreign
+  key**, and account erasure nulls them in `anonymiseLedger` (same transaction as the ledger).
+- **Every change writes a history row and the audit line `settings.changed`**, ids and keys only. A secret is never a setting.
+- **The registry is observable**: `TunableSettingsMetricsExporter` adds `claw_payment_settings_*` to `GET /api/v1/metrics` (new in this
+  service: `modules/metrics`, internal only, no nginx route), scraped as `claw-payment-settings`;
+  `infra/prometheus/rules/payment-settings.rules.yml` alerts on it. A new section on the scrape goes through
+  `PaymentMetricsService.registerSection`. Never put a setting value in a label or log.
+- **Stays a constant or an env var, on purpose:** gateway retry and token numbers, lock TTLs, the erasure numbers, the paid-invoice scan bound
+  and `BILLING_GRACE_PERIOD_MS` (still an env var, its own slice); see ADR-297. Rollback: `DELETE` the key; an older image ignores the tables.

@@ -37,6 +37,7 @@ import { BillingDashboardModule } from '../modules/billing-dashboard/billing-das
 import { AdminUserBillingModule } from '../modules/admin-user-billing/admin-user-billing.module';
 import { GatewayConfigModule } from '../modules/gateway-config/gateway-config.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
   imports: [
@@ -107,6 +108,7 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
     AdminUserBillingModule,
     GatewayConfigModule,
     AccountDeletionModule,
+    TunableSettingsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: GlobalExceptionFilter },

@@ -2,11 +2,6 @@
 // characters; 64 leaves room without letting an unbounded string through.
 export const ADMIN_USER_ID_MAX_LENGTH = 64;
 
-// The admin modal shows a recent-invoice table, not the account's archive.
-// Two years of monthly invoices is already more than anyone scrolls, and an
-// unbounded list is a free way to make one admin request expensive.
-export const ADMIN_USER_RECENT_INVOICE_LIMIT = 24;
-
 // The bound on the PAID-invoice scan behind monthsPaid / totalPaidMinor lives
 // with the repository that applies it: PAID_INVOICE_SCAN_LIMIT in
 // modules/subscriptions/constants/subscriptions.constants.ts.
