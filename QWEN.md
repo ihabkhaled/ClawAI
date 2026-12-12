@@ -8,8 +8,7 @@ This is [`AGENTS.md`](AGENTS.md), the canonical router, with a short Qwen emphas
 - Run `npm run affected:list` before editing to confirm scope. Never rewrite across many workspaces at once.
 - Delegated runs follow [rule 64](rules/64-subagent-model-selection.md): the smallest fast model only for read-only audit and context, the strong model for code and QA, never a flagship or max effort, and ask the owner when unsure which model to use.
 
-Every AI coding agent and every person starts here. This file routes; it does not
-restate policy. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
+Every AI agent and person starts here. This file routes; it does not restate policy. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
 `MISTRAL.md` and `QWEN.md` are generated from it; `CLAUDE.md`, `cursor.md` and
 `.cursorrules` add tool-specific notes and point back here
 ([ADR-170](docs/13-adr/adr-170-agents-md-is-the-canonical-router.md)).
@@ -57,7 +56,7 @@ the pack; state every deviation.
 
 ## Akinator and marketing pages
 
-Every change runs the full Akinator pass with no command ([`rules/65`](rules/65-akinator-runs-on-every-change.md), [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md)). A new flagship or big feature ships its public marketing page in the same change ([`rules/66`](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
+Every change runs Akinator ([`rules/65`](rules/65-akinator-runs-on-every-change.md), [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md)). A new flagship ships its marketing page ([`rules/66`](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
 
 ## Landing a change
 
@@ -81,13 +80,13 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** declare a type/enum/const inline in a logic file ([rules/12](rules/12-types-enums-constants-and-declaration-ownership.md)).
 - **NEVER** ship code without its docs: every doc the change makes stale is updated in the same commit ([rules/63](rules/63-docs-move-with-code.md)).
 - **NEVER** change normal chat alone — Compare, Consensus, Escalation, the labs and the judge share it ([rules/59](rules/59-chat-surfaces-are-one-pipeline.md)).
-- **NEVER** call a change done on unit tests alone ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)) or with a red or skipped security check ([rules/69](rules/69-security-pass-on-every-change.md)).
+- **NEVER** call a change done on unit tests only ([rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md)) or red security ([rules/69](rules/69-security-pass-on-every-change.md)).
 - **NEVER** downgrade a dependency or action ([rules/70](rules/70-dependency-upgrades-only-move-up.md)).
-- **NEVER** use a user's bytes before ClamAV and the multi-check pipeline cleared them, on any route ([rules/73](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
+- **NEVER** use a user's bytes before ClamAV and the multi-check pipeline cleared them ([rules/73](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
 - **NEVER** type or hand-list a model ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
-- **NEVER** add a new tunable-looking numeric constant or env var (limit, cap, threshold, timeout, retry count, retention, rate): use a registry setting ([rules/76](rules/76-business-and-operational-numbers-are-registry-settings.md)); and **NEVER** land a multi-concern batch: use a slice ([rules/77](rules/77-work-lands-in-small-slices.md)).
+- **NEVER** add a tunable-looking constant or env var ([rules/76](rules/76-business-and-operational-numbers-are-registry-settings.md)) or land a mixed batch ([rules/77](rules/77-work-lands-in-small-slices.md)).
 - **NEVER** invent a repository fact — derive it from `.ai/manifests/` or the code.
-- Delegated agents, any tool: smallest fast model only to read, strong model to code and QA, never a flagship; unsure, ask the owner ([rules/64](rules/64-subagent-model-selection.md)).
+- Delegated agents: small model to read, strong model to code and QA, never a flagship ([rules/64](rules/64-subagent-model-selection.md)).
 
 ## Where things live
 
@@ -95,7 +94,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - Rules and skills per task: [`context/task-router.md`](context/task-router.md)
 - Toolchain: [`context/stack-and-toolchain.md`](context/stack-and-toolchain.md)
 - Surprising facts: [`context/load-bearing-facts.md`](context/load-bearing-facts.md)
-- Delivery checklist (env, compose, nginx, CI, i18n…): [`rules/05-infra-rules.md`](rules/05-infra-rules.md) · a new service: [`skills/add-a-new-service.md`](skills/add-a-new-service.md)
+- Delivery checklist: [`rules/05-infra-rules.md`](rules/05-infra-rules.md) · a new service: [`skills/add-a-new-service.md`](skills/add-a-new-service.md)
 - ADRs: [ADR index](docs/13-adr/adr-index.md) · runbooks: [runbooks](docs/11-runbooks/README.md)
 - Per service: each workspace's `CLAUDE.md` and `AGENTS.md`
 
