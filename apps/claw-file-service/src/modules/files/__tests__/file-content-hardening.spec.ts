@@ -19,6 +19,8 @@ import { ClamScanOutcome } from '../../../common/enums/clam-scan-outcome.enum';
 import { FilesController } from '../controllers/files.controller';
 import { FilesInternalController } from '../controllers/files-internal.controller';
 import { ChunkedUploadManager } from '../managers/chunked-upload.manager';
+import { createDefaultSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
+import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { FileSecurityManager } from '../managers/file-security.manager';
 import { FileChunksRepository } from '../repositories/file-chunks.repository';
 import { FilesRepository } from '../repositories/files.repository';
@@ -101,7 +103,7 @@ beforeAll(async () => {
     {} as never,
     { publish: vi.fn() } as never,
     security,
-    new ChunkedUploadManager(),
+    new ChunkedUploadManager(createDefaultSettingsReader(), new FileMediaMetricsService()),
     { processFile: vi.fn().mockResolvedValue(undefined) } as never,
     {} as never,
   );

@@ -104,7 +104,9 @@
       "File",
       "FileChunk",
       "PublishedArtifact",
-      "TranscriptionPlatformCost"
+      "TranscriptionPlatformCost",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-image-service": [
       "AudioGeneration",

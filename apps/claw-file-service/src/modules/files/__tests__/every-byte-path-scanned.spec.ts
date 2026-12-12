@@ -30,6 +30,8 @@ import { FilesMediaInternalController } from '../controllers/files-media-interna
 import { FileChunksRepository } from '../repositories/file-chunks.repository';
 import { FilesRepository } from '../repositories/files.repository';
 import { ChunkedUploadManager } from '../managers/chunked-upload.manager';
+import { createDefaultSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
+import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { FileSecurityManager } from '../managers/file-security.manager';
 import { TranscriptionChunkManager } from '../managers/transcription-chunk.manager';
 import { TranscriptionMediaManager } from '../managers/transcription-media.manager';
@@ -144,7 +146,7 @@ beforeAll(async () => {
     {} as never,
     { publish: spies.rabbitPublish } as never,
     security,
-    new ChunkedUploadManager(),
+    new ChunkedUploadManager(createDefaultSettingsReader(), new FileMediaMetricsService()),
     { processFile: vi.fn().mockResolvedValue(undefined) } as never,
     {} as never,
   );

@@ -121,8 +121,9 @@ export class AccountPurgeManager {
     await this.settle(account, pass, now);
   }
 
-  /** Public pages first, then half-finished uploads, then files. */
+  /** The admin settings history first, then public pages, then half-finished uploads, then files. */
   private async removeOwned(userId: string): Promise<AccountPurgePass> {
+    await this.deletedAccounts.anonymiseSettingsActor(userId);
     const pages = await this.artifacts.deleteByUser(userId, ACCOUNT_PURGE_ARTIFACT_BATCH_SIZE);
     const uploads = this.chunkedUploadManager.removeAllForOwner(userId);
     const files = await this.removeFiles(userId);

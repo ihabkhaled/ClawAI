@@ -8,6 +8,8 @@ import * as path from 'node:path';
 import { EventPattern } from '@claw/shared-types';
 import { type Mock, vi } from 'vitest';
 import { ChunkedUploadManager } from '../../files/managers/chunked-upload.manager';
+import { createDefaultSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
+import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { FileRemovalManager } from '../../files/managers/file-removal.manager';
 import {
   ACCOUNT_PURGE_FILE_BATCH_SIZE,
@@ -59,7 +61,10 @@ describe('account deletion removes the user files', () => {
   let rows: Row[];
   let artifacts: { id: string; userId: string }[];
   let accounts: Account[];
-  let accountRepo: Record<'record' | 'findDue' | 'reschedule' | 'complete' | 'discard', Mock>;
+  let accountRepo: Record<
+    'record' | 'anonymiseSettingsActor' | 'findDue' | 'reschedule' | 'complete' | 'discard',
+    Mock
+  >;
   let existence: { standing: Mock };
   let rabbit: { publish: Mock; subscribe: Mock };
   let chunked: ChunkedUploadManager;
@@ -155,13 +160,17 @@ describe('account deletion removes the user files', () => {
         const found = accounts.find((item) => item.accountHash === hash);
         if (found) found.purgedAt = now;
       }),
+      anonymiseSettingsActor: vi.fn(async () => {}),
       discard: vi.fn(async (hash: string) => {
         accounts = accounts.filter((item) => item.accountHash !== hash);
       }),
     };
     existence = { standing: vi.fn(async () => AccountStanding.GONE) };
     rabbit = { publish: vi.fn(), subscribe: vi.fn() };
-    chunked = new ChunkedUploadManager();
+    chunked = new ChunkedUploadManager(
+      createDefaultSettingsReader(),
+      new FileMediaMetricsService(),
+    );
     const removal = new FileRemovalManager(
       files as never,
       {
@@ -242,6 +251,23 @@ describe('account deletion removes the user files', () => {
       'b-entry',
       'c-generated',
     ]);
+  });
+
+  it('clears the erased admin from the settings registry, and tries again when that fails', async () => {
+    addFile('a', 'user-gone');
+    accountRepo.anonymiseSettingsActor.mockRejectedValueOnce(new Error('database down'));
+
+    await service.handle(EVENT);
+    await purge.runDue(T0);
+
+    expect(accountRepo.anonymiseSettingsActor).toHaveBeenCalledWith('user-gone');
+    expect(rows.map((row) => row.id)).toEqual(['a']);
+    expect(accounts[0]?.purgedAt).toBeNull();
+
+    await purge.runDue(new Date(T0.getTime() + 24 * 60 * 60 * 1000));
+
+    expect(accountRepo.anonymiseSettingsActor).toHaveBeenCalledTimes(2);
+    expect(rows.map((row) => row.id)).toEqual([]);
   });
 
   it('is idempotent: the same event twice removes each file once', async () => {

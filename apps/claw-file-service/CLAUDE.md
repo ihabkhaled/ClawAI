@@ -203,8 +203,8 @@ reason codes, or **503 `ANTIVIRUS_UNAVAILABLE`** when the scanner is the sole fa
   `transcribe-media` has no such body (it answers `200 REFUSED` with `reason`).
 - **A scan failure is never logged with the file's name, bytes or link** (rule 73). Log type and size.
 - **Chunked staging is bounded before the scan**: a chunk that takes the staged bytes over the declared size is 413
-  `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`; a user with `CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER` (10) open sessions gets 429
-  `CHUNKED_UPLOAD_TOO_MANY_SESSIONS`.
+  `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`; a user with `file.chunkedUploadMaxOpenSessionsPerUser` open sessions (default and ceiling
+  10, lower-only) gets 429 `CHUNKED_UPLOAD_TOO_MANY_SESSIONS`.
 - **Production refuses `CLAMAV_ENABLED=false`** (`assertAntivirusEnabledInProduction` in `AppConfig.validate`). Never set it
   in a compose file, installer, workflow or `.env.example`.
 - **A new route that takes bytes** is a row here, a row in `context/upload-entry-points.md`, an entry in the guard
@@ -847,3 +847,21 @@ finalize input and the chunk cost. Not confirmed against a live Gemini bill.
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Admin-tunable settings live here (rule 76, ADR-295, ADR-300, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-file.md#admin-tunable-settings-rule-76-adr-295-adr-300). file-service is the first service on the
+shared `@claw/shared-settings-nest` package: `modules/tunable-settings/` owns the `file.*` keys and the one wrapper module
+(`FileTunableSettingsModule`); everything else is in the package.
+
+- **`file.chunkedUploadMaxOpenSessionsPerUser` is tighten-only**: 2 to 10, default 10 = the ceiling `CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING`
+  (`invariant(security)`, rule 73: cap x 50 MB x 24 h bounds the unscanned staged bytes). Never raise the maximum above the default, never make it
+  fail closed. `ChunkedUploadManager.init` reads it per call from the injected `CachedSettingsReader`; a spec that builds the manager passes
+  `createDefaultSettingsReader()` or `createLoadedSettingsReader()` (`modules/tunable-settings/__tests__/support`).
+- **`ARTIFACT_PUBLISH_THROTTLE` stays a constant**: a `@Throttle` argument is read once at class load, so it cannot be Live.
+- **Routes are `/api/v1/files/admin/tunable-settings`** (inside the already-proxied `/api/v1/files`), `@Roles(ADMIN)`; reads need
+  `ADMIN_SYSTEM_VIEW`, writes `ADMIN_SETTINGS_MANAGE` + a reason + `expectedVersion`. Out of bounds is 400, never clamped; stale is 409.
+- **The boot seeder is `INSERT ... ON CONFLICT DO NOTHING`**; migration `20261212150000_tunable_settings` is additive and idempotent, the actor
+  columns have no foreign key, and `AccountPurgeManager` nulls them first when an admin account is erased (`anonymiseSettingsActor`).
+- **Metrics**: `claw_file_settings_*` joins `GET /api/v1/metrics` through `FileMediaMetricsService.registerSection` (scrape job
+  `claw-file-media`). Never put a setting value in a label or log.

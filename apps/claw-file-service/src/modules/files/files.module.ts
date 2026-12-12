@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { FileTunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { FilesController } from './controllers/files.controller';
 import { FilesInternalController } from './controllers/files-internal.controller';
 import { FilesScanStreamController } from './controllers/files-scan-stream.controller';
@@ -39,6 +40,7 @@ import { TranscriptionCostsAdminController } from './controllers/transcription-c
 import { TranscriptionCostReportService } from './services/transcription-cost-report.service';
 
 @Module({
+  imports: [FileTunableSettingsModule],
   controllers: [
     // Before FilesController, so none of its `:id` routes can shadow the admin path.
     TranscriptionCostsAdminController,

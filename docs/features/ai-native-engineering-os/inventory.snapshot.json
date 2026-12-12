@@ -13181,6 +13181,16 @@
             "confidence": "verified",
             "source": "apps/claw-file-service/prisma/schema.prisma",
             "value": "TranscriptionPlatformCost"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "value": "TunableSetting"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "value": "TunableSettingHistory"
           }
         ],
         "provider": {
@@ -14506,7 +14516,7 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 145
+        "testFiles": 152
       },
       "claw-frontend": {
         "runner": "vitest",
@@ -15534,7 +15544,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4471,
+    "totalTestFiles": 4478,
     "workspaceCount": 32
   }
 }

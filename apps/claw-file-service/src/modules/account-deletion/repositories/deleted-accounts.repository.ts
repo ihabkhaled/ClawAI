@@ -80,4 +80,24 @@ export class DeletedAccountsRepository {
       data: { purgedAt: now, userId: null },
     });
   }
+
+  /**
+   * An erased admin keeps no account id in the settings registry: the registry keeps the change, not the person
+   * (the same end state as auth's ON DELETE SET NULL, ADR-293). Idempotent, and the history stays append-only
+   * otherwise.
+   */
+  async anonymiseSettingsActor(userId: string): Promise<void> {
+    // An empty id must never reach a `where`, so it can never match a row whose actor is already null.
+    if (userId === '') {
+      return;
+    }
+    await this.prisma.tunableSettingHistory.updateMany({
+      where: { actorUserId: userId },
+      data: { actorUserId: null },
+    });
+    await this.prisma.tunableSetting.updateMany({
+      where: { updatedByUserId: userId },
+      data: { updatedByUserId: null },
+    });
+  }
 }

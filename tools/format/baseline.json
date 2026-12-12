@@ -153,7 +153,6 @@
     "apps/claw-file-service/src/app/decorators/roles.decorator.ts": "20f45dd952f109d08f65993ccc1c7b14fdf109678e6f0e9e3ce2628569254ffe",
     "apps/claw-file-service/src/app/guards/roles.guard.ts": "67bb1d796688b119abd3b9717bab109485e0b539fc552c1b9a7c4bb65a623f11",
     "apps/claw-file-service/src/common/enums/user-role.enum.ts": "e8fec5f8d69e61778b031572b0a8eba93a09d02772a83846c93dd0ff2344f72f",
-    "apps/claw-file-service/src/common/errors/business.exception.ts": "1d39e53724d1068824215f79a9e37a78f1706e0f4d01c3c15f48a5c42c1c01f2",
     "apps/claw-file-service/src/common/types/authenticated-request.type.ts": "96c5be2afe12a699684a3e2b9cbb881f2ca80f9c77a813ba1cf647126fac5e5d",
     "apps/claw-file-service/src/common/types/jwt-payload.type.ts": "cfbe238869b72050c73e1c16b017811dc19135df5ba95534491f1f270991dd84",
     "apps/claw-file-service/src/infrastructure/database/prisma/prisma.module.ts": "02b450aceff810c4e49bf6d038ca599d2044bf608d757e17d0394e620abdfa1a",

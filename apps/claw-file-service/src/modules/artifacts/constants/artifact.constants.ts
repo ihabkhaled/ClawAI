@@ -28,7 +28,11 @@ export const PUBLIC_ARTIFACT_PATH = '/api/v1/public/artifacts';
 /** Header the coding agent sends while zero data retention is on. Lower-case: Node's form. */
 export const ZERO_RETENTION_HEADER = 'x-claw-zero-retention';
 
-/** Per-user publish rate, on top of the global throttler. */
+/**
+ * Per-user publish rate, on top of the global throttler. A decorator argument read once when the controller
+ * class loads, so it cannot honestly be a Live setting (a change would need a restart).
+ */
+// invariant(security): anti-abuse rate fixed at class load as a decorator argument, cannot apply live
 export const ARTIFACT_PUBLISH_THROTTLE = { limit: 20, ttl: 60_000 } as const;
 
 /**

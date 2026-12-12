@@ -3,7 +3,16 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { vi } from 'vitest';
 import { ChunkedUploadManager } from '../chunked-upload.manager';
-import { CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER } from '../../constants/chunked-upload.constants';
+import { FileMediaMetricsService } from '../../../metrics/services/file-media-metrics.service';
+import { fileSettingsRegistry } from '../../../tunable-settings/settings/file.settings';
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
+import { CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING } from '../../constants/chunked-upload.constants';
+
+const CAP_KEY = fileSettingsRegistry.settings.chunkedUploadMaxOpenSessionsPerUser.key;
 
 // Real disk (a fresh temp dir per test), real fs — only AppConfig is stubbed
 // so FILE_STORAGE_PATH points at that temp dir. This proves reassembly
@@ -17,10 +26,12 @@ vi.mock('../../../../app/config/app.config', () => ({
 
 describe('ChunkedUploadManager', () => {
   let manager: ChunkedUploadManager;
+  let metrics: FileMediaMetricsService;
 
   beforeEach(() => {
     storageRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'chunked-upload-'));
-    manager = new ChunkedUploadManager();
+    metrics = new FileMediaMetricsService();
+    manager = new ChunkedUploadManager(createSettingsReader(), metrics);
   });
 
   afterEach(() => {
@@ -344,20 +355,63 @@ describe('ChunkedUploadManager', () => {
         expect(stagedFiles(id)).toEqual(['chunk-0.bin', 'manifest.json']);
       });
 
-      it('refuses the next open session from a user at the cap, and only that user', () => {
-        for (let opened = 0; opened < CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER; opened += 1) {
+      it('refuses the next open session from a user at the default cap of 10, and only that user', () => {
+        for (let opened = 0; opened < CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING; opened += 1) {
           open('user-1', 10);
         }
         expect(() => open('user-1', 10)).toThrow(/Too many uploads are open/);
         expect(() => open('user-2', 10)).not.toThrow();
       });
 
+      it('counts each refusal as too_many_sessions on the metrics scrape', () => {
+        for (let opened = 0; opened < CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING; opened += 1) {
+          open('user-1', 10);
+        }
+        expect(() => open('user-1', 10)).toThrow();
+        expect(() => open('user-1', 10)).toThrow();
+        expect(metrics.render()).toContain(
+          'claw_file_chunked_upload_refusals_total{reason="too_many_sessions"} 2',
+        );
+      });
+
       it('gives a place back when a session is aborted or completed away', () => {
-        const ids = Array.from({ length: CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER }, () =>
+        const ids = Array.from({ length: CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING }, () =>
           open('user-1', 10),
         );
         manager.abort('user-1', ids[0] as string);
         expect(() => open('user-1', 10)).not.toThrow();
+      });
+
+      it('refuses at the cap an admin lowered, read at the next init', async () => {
+        const reader = await createLoadedSettingsReader(async () => [storedRow(CAP_KEY, '3')]);
+        manager = new ChunkedUploadManager(reader, metrics);
+        open('user-1', 10);
+        open('user-1', 10);
+        open('user-1', 10);
+        expect(() => open('user-1', 10)).toThrow(/Too many uploads are open/);
+        expect(() => open('user-2', 10)).not.toThrow();
+      });
+
+      it('applies a cap lowered while sessions are open to the next init and keeps the open ones', async () => {
+        let rows = [storedRow(CAP_KEY, '5')];
+        const reader = await createLoadedSettingsReader(async () => rows);
+        manager = new ChunkedUploadManager(reader, metrics);
+        const ids = Array.from({ length: 4 }, () => open('user-1', 10));
+        rows = [storedRow(CAP_KEY, '2', 2)];
+        await reader.refresh();
+        expect(() => open('user-1', 10)).toThrow(/Too many uploads are open/);
+        for (const id of ids) {
+          expect(manager.getStatus('user-1', id).uploadId).toBe(id);
+        }
+      });
+
+      it('serves the default of 10 when the stored value is outside the bounds, never above it', async () => {
+        const reader = await createLoadedSettingsReader(async () => [storedRow(CAP_KEY, '50')]);
+        manager = new ChunkedUploadManager(reader, metrics);
+        for (let opened = 0; opened < CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING; opened += 1) {
+          open('user-1', 10);
+        }
+        expect(() => open('user-1', 10)).toThrow(/Too many uploads are open/);
       });
     });
 

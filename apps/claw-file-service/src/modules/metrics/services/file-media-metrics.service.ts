@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { type MetricCounter, type MetricHistogram, MetricsRegistry } from '@claw/shared-utilities';
 
 import type {
+  ChunkedUploadRefusal,
   ClamScanOutcome,
   MediaJobKind,
   TranscriptionAttemptStatus,
@@ -11,6 +12,7 @@ import type {
 } from '../../../common/enums';
 import {
   ANTIVIRUS_SCAN_METRIC,
+  CHUNKED_UPLOAD_REFUSAL_METRIC,
   MEDIA_QUEUE_WAIT_METRIC,
   MS_PER_SECOND,
   TRANSCRIPTION_ATTEMPT_METRIC,
@@ -20,12 +22,16 @@ import {
 } from '../constants/file-media-metrics.constants';
 
 /**
- * file-service's media metrics, scraped at `GET /api/v1/metrics` (internal
- * only). Recording never throws and takes enum values only.
+ * file-service's metrics, scraped at `GET /api/v1/metrics` (internal only).
+ * Recording never throws and takes enum values only. A module that keeps its
+ * own series (the settings registry does) adds a section; a section that
+ * throws is skipped, so a scrape never fails over one module's figures.
  */
 @Injectable()
 export class FileMediaMetricsService {
+  private readonly logger = new Logger(FileMediaMetricsService.name);
   private readonly registry = new MetricsRegistry();
+  private readonly sections: Array<() => string> = [];
   private readonly transcriptionAttempts: MetricCounter = this.registry.counter(
     TRANSCRIPTION_ATTEMPT_METRIC,
   );
@@ -38,6 +44,9 @@ export class FileMediaMetricsService {
   );
   private readonly antivirusScans: MetricCounter = this.registry.counter(ANTIVIRUS_SCAN_METRIC);
   private readonly queueWait: MetricHistogram = this.registry.histogram(MEDIA_QUEUE_WAIT_METRIC);
+  private readonly chunkedUploadRefusals: MetricCounter = this.registry.counter(
+    CHUNKED_UPLOAD_REFUSAL_METRIC,
+  );
 
   recordTranscriptionAttempt(provider: string, outcome: TranscriptionMetricOutcome): void {
     this.transcriptionAttempts.inc({ provider, outcome });
@@ -49,6 +58,10 @@ export class FileMediaMetricsService {
     elapsedMs: number,
   ): void {
     this.transcriptionJobs.observe({ source, status }, elapsedMs / MS_PER_SECOND);
+  }
+
+  recordChunkedUploadRefusal(reason: ChunkedUploadRefusal): void {
+    this.chunkedUploadRefusals.inc({ reason });
   }
 
   recordAntivirusScan(outcome: ClamScanOutcome): void {
@@ -71,7 +84,21 @@ export class FileMediaMetricsService {
     }
   }
 
+  registerSection(render: () => string): void {
+    this.sections.push(render);
+  }
+
   render(): string {
-    return this.registry.render();
+    const sections = this.sections.map((section) => {
+      try {
+        return section();
+      } catch (error: unknown) {
+        this.logger.warn(
+          `render: a section is unavailable - ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
+        return '';
+      }
+    });
+    return [this.registry.render(), ...sections].join('');
   }
 }

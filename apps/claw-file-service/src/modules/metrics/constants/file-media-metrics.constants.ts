@@ -4,6 +4,7 @@ import {
   METRIC_DEFAULT_DURATION_BUCKETS_SECONDS,
 } from '@claw/shared-utilities';
 
+import { ChunkedUploadRefusal } from '../../../common/enums/chunked-upload-refusal.enum';
 import { ClamScanOutcome } from '../../../common/enums/clam-scan-outcome.enum';
 import {
   MediaJobKind,
@@ -66,6 +67,17 @@ export const ANTIVIRUS_SCAN_METRIC: CounterDefinition = {
   name: 'claw_file_antivirus_scans_total',
   help: 'ClamAV scans, by outcome (clean, infected, unavailable, unexpected, disabled).',
   labels: { outcome: Object.values(ClamScanOutcome) },
+};
+
+/**
+ * Chunked uploads this service refused before staging a byte. `too_many_sessions` is the per-user open-session cap
+ * (`file.chunkedUploadMaxOpenSessionsPerUser`, rule 73): a steady rate means a client leaking sessions or a user
+ * probing the limit, and an admin who lowered the cap sees its effect here.
+ */
+export const CHUNKED_UPLOAD_REFUSAL_METRIC: CounterDefinition = {
+  name: 'claw_file_chunked_upload_refusals_total',
+  help: 'Chunked uploads refused at init, by reason (too_many_sessions).',
+  labels: { reason: Object.values(ChunkedUploadRefusal) },
 };
 
 export const MS_PER_SECOND = 1_000;

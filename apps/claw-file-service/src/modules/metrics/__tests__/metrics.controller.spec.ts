@@ -3,6 +3,7 @@ import { PROMETHEUS_TEXT_CONTENT_TYPE } from '@claw/shared-utilities';
 
 import { IS_PUBLIC_KEY } from '../../../app/decorators/public.decorator';
 import {
+  ChunkedUploadRefusal,
   ClamScanOutcome,
   MediaJobKind,
   TranscriptionAttemptStatus,
@@ -51,5 +52,35 @@ describe('file-service /metrics', () => {
     expect(text).toContain('claw_file_video_processing_total{outcome="no_speech"} 1');
     expect(text).toContain('claw_file_media_queue_wait_seconds_count{job="video"} 1');
     expect(text).toContain('claw_file_media_queue_wait_seconds_sum{job="video"} 1');
+  });
+
+  it('counts a refused chunked upload by reason', async () => {
+    const module = await Test.createTestingModule({ imports: [MetricsModule] }).compile();
+    const metrics = module.get(FileMediaMetricsService);
+    metrics.recordChunkedUploadRefusal(ChunkedUploadRefusal.TOO_MANY_SESSIONS);
+    metrics.recordChunkedUploadRefusal(ChunkedUploadRefusal.TOO_MANY_SESSIONS);
+
+    expect(module.get(MetricsController).scrape()).toContain(
+      'claw_file_chunked_upload_refusals_total{reason="too_many_sessions"} 2',
+    );
+  });
+
+  it('serves every registered section on the same scrape and skips one that throws', async () => {
+    const module = await Test.createTestingModule({ imports: [MetricsModule] }).compile();
+    const metrics = module.get(FileMediaMetricsService);
+    metrics.registerSection(
+      () => '# TYPE claw_file_settings_demo gauge\nclaw_file_settings_demo 1\n',
+    );
+    metrics.registerSection(() => {
+      throw new Error('registry unavailable');
+    });
+    metrics.registerSection(() => {
+      throw 'not an error object';
+    });
+    metrics.recordAntivirusScan(ClamScanOutcome.UNAVAILABLE);
+
+    const text = module.get(MetricsController).scrape();
+    expect(text).toContain('claw_file_settings_demo 1\n');
+    expect(text).toContain('claw_file_antivirus_scans_total{outcome="unavailable"} 1');
   });
 });

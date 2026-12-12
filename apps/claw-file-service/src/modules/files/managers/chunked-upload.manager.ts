@@ -2,13 +2,16 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as crypto from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { AppConfig } from '../../../app/config/app.config';
+import { ChunkedUploadRefusal } from '../../../common/enums';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
+import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
+import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
 import {
   CHUNKED_UPLOAD_ID_PATTERN,
   CHUNKED_UPLOAD_MANIFEST_FILE,
   CHUNKED_UPLOAD_MAX_CHUNK_BYTES,
-  CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER,
   CHUNKED_UPLOAD_SESSION_DIR,
   CHUNKED_UPLOAD_SESSION_TTL_MS,
 } from '../constants/chunked-upload.constants';
@@ -39,6 +42,11 @@ import {
 @Injectable()
 export class ChunkedUploadManager {
   private readonly logger = new Logger(ChunkedUploadManager.name);
+
+  constructor(
+    private readonly settings: CachedSettingsReader,
+    private readonly metrics: FileMediaMetricsService,
+  ) {}
 
   private sessionsRoot(): string {
     return path.resolve(AppConfig.get().FILE_STORAGE_PATH, CHUNKED_UPLOAD_SESSION_DIR);
@@ -170,7 +178,12 @@ export class ChunkedUploadManager {
     args: { filename: string; mimeType: string; sizeBytes: number; totalChunks: number },
   ): ChunkedUploadStatus {
     this.sweepExpired();
-    if (this.countOpenSessions(userId) >= CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER) {
+    // Read per init, so a lowered cap applies to the next upload at once; sessions already open are kept.
+    const cap = this.settings.get(
+      fileSettingsRegistry.settings.chunkedUploadMaxOpenSessionsPerUser,
+    );
+    if (this.countOpenSessions(userId) >= cap) {
+      this.metrics.recordChunkedUploadRefusal(ChunkedUploadRefusal.TOO_MANY_SESSIONS);
       throw new BusinessException(
         'Too many uploads are open at once. Finish or cancel one, then try again.',
         'CHUNKED_UPLOAD_TOO_MANY_SESSIONS',

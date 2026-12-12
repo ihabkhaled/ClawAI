@@ -15,6 +15,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { GlobalExceptionFilter } from '../../../app/filters/global-exception.filter';
 import { FilesController } from '../controllers/files.controller';
 import { ChunkedUploadManager } from '../managers/chunked-upload.manager';
+import { createDefaultSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
+import { FileMediaMetricsService } from '../../metrics/services/file-media-metrics.service';
 import { FilesService } from '../services/files.service';
 import { TranscriptionReadService } from '../services/transcription-read.service';
 import { VideoCancellationService } from '../services/video-cancellation.service';
@@ -37,7 +39,7 @@ beforeAll(async () => {
     {} as never,
     { publish: spies.publish } as never,
     { runAllChecks: spies.scan } as never,
-    new ChunkedUploadManager(),
+    new ChunkedUploadManager(createDefaultSettingsReader(), new FileMediaMetricsService()),
     { processFile: spies.process } as never,
     {} as never,
   );

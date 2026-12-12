@@ -266,7 +266,8 @@ contentBase64 }`, strict; **at most 15,000,000 bytes decoded** (20,000,000 base6
   on a 503. Never a signature name, file name or content. Clients read the codes, not the sentence. The frontend (`fileUploadErrorKey`) does: codes first, the message text only for an older backend with no `reasonCodes`.
 - No scan failure is logged with the file's name (`runAllChecks` and `runSecurityChecks` log type and size).
 - **Chunked staging** (`ChunkedUploadManager`): a chunk that takes the staged bytes over the declared size is 413
-  `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`; a user with `CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER` (10) open sessions gets
+  `CHUNKED_UPLOAD_EXCEEDS_DECLARED_SIZE`; a user with `file.chunkedUploadMaxOpenSessionsPerUser` open sessions (default and
+  ceiling 10, an admin can only lower it, see [Admin-tunable settings](#admin-tunable-settings-rule-76-adr-295-adr-300)) gets
   429 `CHUNKED_UPLOAD_TOO_MANY_SESSIONS` at `init`. So at most 10 x 50 MB unscanned staging per user for at most 24 h.
 - Proof: `src/modules/files/__tests__/every-byte-path-scanned.spec.ts` drives these routes over HTTP against a fake clamd
   (FOUND, scanner down, clean) and asserts no parser, ffmpeg, provider or storage is reached on a refusal.
@@ -1090,7 +1091,9 @@ Canonical home: the "Generated audio is stored, never transcribed (multimodal ba
 ## Media metrics (2026-09-26)
 
 `GET /api/v1/metrics` (internal): transcription calls by provider and outcome,
-transcription job duration, video job outcome and duration, media queue wait.
+transcription job duration, video job outcome and duration, media queue wait,
+chunked uploads refused at init (`claw_file_chunked_upload_refusals_total{reason}`), and the settings registry
+(`claw_file_settings_*`, added through `FileMediaMetricsService.registerSection`).
 List: `docs/08-runtime-devops/metrics-and-dashboards.md`.
 
 ## Local speech (ADR-128)
@@ -1371,3 +1374,44 @@ while sending; after the last byte only the deadline bounds clamd's silent scan.
   for any other failure, the scan is `UNAVAILABLE` and the upload is refused as before. A buffered scan already retried for 90 s.
 - **Metric** `claw_file_antivirus_scans_total{outcome}` (`clean`, `infected`, `unavailable`, `unexpected`, `disabled`), recorded by
   `FileSecurityManager` for both scan paths; read by the alert `ClawVirusScansFailing` (see the runbook).
+
+## Admin-tunable settings (rule 76, ADR-295, ADR-300)
+
+file-service is the first service on the shared `@claw/shared-settings-nest` package ([ADR-300](../13-adr/adr-300-shared-tunable-settings-nest-module.md)):
+`modules/tunable-settings/` holds only what is its own (the registry, the actor resolver, the exception factory and one wrapper module that calls
+`TunableSettingsModule.register`); the seeder, repository, audit, metrics exporter and the admin controller come from the package.
+
+**Keys** (the default is the old constant, pinned by `file.settings.spec.ts`):
+
+| Key                                        | Default | Bounds  | Danger / fail mode | Applies | Replaces                                    |
+| ------------------------------------------ | ------- | ------- | ------------------ | ------- | ------------------------------------------- |
+| `file.chunkedUploadMaxOpenSessionsPerUser` | 10      | 2 to 10 | caution, default   | live    | `CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER` |
+
+The maximum equals the default, so the cap can only be **lowered** (the same shape as `routing.syncedPriceMaxChangeFactor`): staged chunks are not
+scanned until `complete` (rule 73, [ADR-262](../13-adr/adr-262-every-byte-path-of-file-service-is-scanned-and-the-scan-is-callable.md)), so cap x 50 MB x 24 h is
+the bound on unscanned bytes one account can park on disk, and raising it would loosen a security bound. The ceiling is the constant
+`CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING` (`// invariant(security)`). `ChunkedUploadManager.init` reads the setting on every call, so a lowered cap
+applies to the next upload at once; sessions already open are kept. The key fails to its default, never refuses: a settings read failure must not
+lock every large upload out. A refusal is counted in `claw_file_chunked_upload_refusals_total{reason="too_many_sessions"}`.
+`ARTIFACT_PUBLISH_THROTTLE` (20 per 60 s) stays a constant, `invariant(security)`: it is a `@Throttle` decorator argument read once when the
+controller class loads, so it cannot honestly apply live.
+
+**Tables** (migration `20261212150000_tunable_settings`, additive, idempotent, no seeded rows): `tunable_settings` and the append-only
+`tunable_setting_history`. The actor columns are opaque auth user ids with no foreign key; account erasure nulls them
+(`DeletedAccountsRepository.anonymiseSettingsActor`, called first by `AccountPurgeManager.removeOwned`; a failure retries with the rest of the purge).
+
+**Routes** (under `/api/v1/files/admin/tunable-settings`, which nginx already sends to this service through `location /api/v1/files`; no new
+location):
+
+| Route                                                  | Permission              | Notes                                                                                                                        |
+| ------------------------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET /files/admin/tunable-settings`                    | `ADMIN_SYSTEM_VIEW`     | `{ scope: 'file', items }` with bounds, default, value, version, source, danger, canEdit                                     |
+| `GET /files/admin/tunable-settings/:key/history?limit` | `ADMIN_SYSTEM_VIEW`     | newest first; default 50, at most 200                                                                                        |
+| `PUT /files/admin/tunable-settings/:key`               | `ADMIN_SETTINGS_MANAGE` | body `{ value, reason, expectedVersion }`; 400 out of bounds or wrong type (with `min`, `max`), 409 stale (`currentVersion`) |
+| `DELETE /files/admin/tunable-settings/:key`            | `ADMIN_SETTINGS_MANAGE` | body `{ reason, expectedVersion? }`; resets to the default                                                                   |
+
+The class is `@Roles(ADMIN)`; an admin holds both permissions (`FileSettingsActorResolver`, the rule payment, routing and chat use). The global
+exception filter copies only `min`, `max` and `currentVersion` from a `BusinessException`'s `details` (`pickSettingsErrorDetails`).
+
+**Observability.** `claw_file_settings_*` is served on the same `GET /api/v1/metrics` as the media series (scrape job `claw-file-media`, internal
+only). **Runbook.** A bad edit: `DELETE` the key (the default returns, audited). Rollback of the release: the older image ignores the two tables.

@@ -151,7 +151,9 @@
         "File",
         "FileChunk",
         "PublishedArtifact",
-        "TranscriptionPlatformCost"
+        "TranscriptionPlatformCost",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-file-service"
     },

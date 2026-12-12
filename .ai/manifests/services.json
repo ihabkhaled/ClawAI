@@ -263,9 +263,11 @@
         "File",
         "FileChunk",
         "PublishedArtifact",
-        "TranscriptionPlatformCost"
+        "TranscriptionPlatformCost",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
-      "testFiles": 145,
+      "testFiles": 152,
       "testRunner": "vitest"
     },
     {

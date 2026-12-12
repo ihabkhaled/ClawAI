@@ -23,6 +23,7 @@ import { HealthModule } from '../modules/health/health.module';
 import { MetricsModule } from '../modules/metrics/metrics.module';
 import { ArtifactsModule } from '../modules/artifacts/artifacts.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { FileTunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
   imports: [
@@ -74,6 +75,7 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
     FilesModule,
     HealthModule,
     MetricsModule,
+    FileTunableSettingsModule,
     ArtifactsModule,
     AccountDeletionModule,
     EntitlementsModule.forRoot({
