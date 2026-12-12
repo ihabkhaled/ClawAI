@@ -433,7 +433,9 @@
         "ThreadPublicationRevision",
         "ThreadPublicationSearchDoc",
         "ThreadPublicationTranslation",
-        "ThreadPublicationView"
+        "ThreadPublicationView",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-threads-service"
     },

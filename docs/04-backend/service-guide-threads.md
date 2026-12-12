@@ -95,7 +95,7 @@ and with nothing allowed). Live, local only: `scripts/qa/live-thread-generation-
 | 400    | `THREAD_TOPIC_INVALID`, `THREAD_TEXT_INVALID` | The topic is empty after trimming or under 10 characters, or a text field holds a NUL byte or a lone surrogate.                                                                                                                                                                                                                                                                                                |
 | 403    | `THREAD_GENERATION_ALLOWANCE_UNAVAILABLE`     | The plan's Thread allowance is none, used up, or held by a running generation.                                                                                                                                                                                                                                                                                                                                 |
 | 409    | `THREAD_IDEMPOTENCY_KEY_REUSED`               | The owner reused a key for a different request.                                                                                                                                                                                                                                                                                                                                                                |
-| 429    | `THREAD_GENERATION_TOO_MANY_ACTIVE`           | The owner already has 3 generations queued or running (`limit`, `active` in the body), or too many of their requests are waiting.                                                                                                                                                                                                                                                                              |
+| 429    | `THREAD_GENERATION_TOO_MANY_ACTIVE`           | The owner already has the maximum generations queued or running (3 by default, the `threads.maxActiveGenerationsPerOwner` setting; `limit`, `active` in the body), or too many of their requests are waiting.                                                                                                                                                                                                  |
 | 404    | none                                          | The source chat thread is missing or belongs to another user; the body is `Source thread not found` in both cases.                                                                                                                                                                                                                                                                                             |
 | 503    | none                                          | The plan or the catalog could not be read (fail closed).                                                                                                                                                                                                                                                                                                                                                       |
 
@@ -202,7 +202,7 @@ Comment routes (all under `thread-publications/public/:slug`):
 | `GET comments?page=1&pageSize=20`                                        | public (optional Bearer for `viewerReaction`) | `{ items, page, pageSize, total, totalPages }`; `pageSize` max 50; top-level comments newest first; each item carries its first 3 replies (oldest first), `hasMoreReplies`, `nextReplyCursor`                    |
 | `GET comments/:rootId/replies?cursor=&limit=20`                          | public                                        | `{ items, nextCursor, hasMore }`; replies of one conversation oldest first; `limit` max 50; bad cursor 400; foreign or unknown root 404                                                                          |
 | `GET comments/by-id/:commentId`                                          | public                                        | `{ id, rootId }` of a visible comment so a notification link can load the right reply page; unknown, hidden or foreign id 404. The comments page also carries `commentTotal` (all visible comments and replies). |
-| `POST comments` body `{ content, parentId? }`                            | signed in                                     | the new comment (same view). `content` 1-5000, storable text. Shares the 5 per minute comment limit                                                                                                              |
+| `POST comments` body `{ content, parentId? }`                            | signed in                                     | the new comment (same view). `content` 1-5000, storable text. Shares the comment limit (5 a minute by default, the `threads.commentsPerMinute` setting)                                                          |
 | `PUT comments/:commentId/reaction` body `{ value: 'LIKE' \| 'DISLIKE' }` | signed in                                     | `{ likes, dislikes, viewerReaction }`                                                                                                                                                                            |
 | `DELETE comments/:commentId/reaction`                                    | signed in                                     | `{ likes, dislikes, viewerReaction: null }`                                                                                                                                                                      |
 
@@ -314,3 +314,52 @@ span is the whole written number, so the owner's Hide replaces it whole (`EGâ€¢â
 dashes and case are ignored). A grouped IBAN's digit groups are blanked before the card and national-id scans. Phone
 numbers, invoice numbers, dates and card-like runs do not pass the length and checksum. The scan of 200,000 characters of
 `DE89 ` repeated takes 65 ms, a whole safety scan of a 200,000 character hostile article 79 ms.
+
+## Admin-tunable settings (rule 76, ADR-295, ADR-300)
+
+threads-service is the first service on the shared Nest module `@claw/shared-settings-nest` ([ADR-300](../13-adr/adr-300-shared-tunable-settings-nest-module.md)).
+`modules/tunable-settings/` is a wrapper that calls `TunableSettingsModule.register({...})` once and re-exports it; the service owns only its
+registry (`settings/threads.settings.ts`), the actor resolver (an ADMIN holds both settings permissions, same rule as payment), the exception factory
+(`toSettingsHttpException`: the service's coded body plus `min`, `max` or `currentVersion`), two Prisma models and one migration. Other modules
+import the wrapper and inject `CachedSettingsReader` by class (`PublicationsModule`, `PublicationFormatModule`, `PublicationCommunityModule`).
+
+**Keys** (each default is the old constant, pinned by `threads.settings.spec.ts`; all three are Live, caution, fail to their default):
+
+| Key                                    | Default | Bounds  | Unit        | Group      | Replaces                           |
+| -------------------------------------- | ------- | ------- | ----------- | ---------- | ---------------------------------- |
+| `threads.maxActiveGenerationsPerOwner` | 3       | 1 to 6  | generations | Generation | `MAX_ACTIVE_GENERATIONS_PER_OWNER` |
+| `threads.formatAttemptsPerDay`         | 10      | 3 to 10 | attempts    | Formatting | `FORMAT_ATTEMPTS_PER_DAY`          |
+| `threads.commentsPerMinute`            | 5       | 1 to 30 | count       | Community  | `COMMENT_RATE_LIMIT_MAX`           |
+
+- **`maxActiveGenerationsPerOwner`** is read on every start by `GenerationActiveCapService` (new value on the next start; running jobs are never
+  stopped). **It must stay at or above thread-generation-service's per-owner running cap**, or a start that passes here is refused one hop later.
+  `ACTIVE_GENERATION_SCAN_LIMIT` (25) stays a constant, `invariant(math)`: the draft window must stay above the setting's ceiling of 6.
+- **`formatAttemptsPerDay` is tighten-only** (ADR-298/299 shape: the default is the maximum, 10). It is the cost bound on free skipped format passes and
+  is counted **per Thread (per publication), never per owner**: `FormatPassRepository.reserve` reads it before the per-Thread advisory-lock
+  transaction and compares it with the day's attempts for that publication. Its minimum is `FORMAT_PASSES_PER_DAY` (3), the daily limit of formatted
+  passes (pinned by a spec). The ceiling lives in `FORMAT_ATTEMPTS_CEILING_PER_DAY`, `invariant(security)`, so an admin edit can never raise a spend guard.
+- **`commentsPerMinute`** is read on every comment by `CommentRateLimitService`; the 60 s window (`COMMENT_RATE_LIMIT_WINDOW_MS`) stays a constant.
+- **Not converted, on purpose.** `BOARD_LIST_RATE_LIMIT_PER_MINUTE` (120) is the argument of a `@Throttle` decorator, evaluated once at module load, so
+  it cannot honestly be Live; it carries `invariant(security)`. Every other number in this service is unchanged and still frozen in
+  `tools/tunables/baseline/claw-threads-service.json`.
+
+**Tables** (migration `20261212140000_tunable_settings`, additive, idempotent, no seeded rows): `tunable_settings` and the append-only
+`tunable_setting_history`. The actor columns are opaque auth user ids with no foreign key; account erasure nulls them
+(`AccountDeletionRepository.anonymiseSettingsActor`, [ADR-293](../13-adr/adr-293-deleting-an-account-wipes-every-service-and-keeps-only-the-money-trail.md)).
+
+**Routes** (under `/api/v1/admin/threads`, a new nginx location to this service; `/api/v1/admin/tunable-settings` is auth's):
+
+| Route                                                    | Permission              | Notes                                                                                                     |
+| -------------------------------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET /admin/threads/tunable-settings`                    | `ADMIN_SYSTEM_VIEW`     | `{ scope: 'threads', items }` with bounds, default, value, version, source, danger, canEdit               |
+| `GET /admin/threads/tunable-settings/:key/history?limit` | `ADMIN_SYSTEM_VIEW`     | newest first; default 50, at most 200                                                                     |
+| `PUT /admin/threads/tunable-settings/:key`               | `ADMIN_SETTINGS_MANAGE` | body `{ value, reason, expectedVersion }`; 400 out of bounds (`min`, `max`), 409 stale (`currentVersion`) |
+| `DELETE /admin/threads/tunable-settings/:key`            | `ADMIN_SETTINGS_MANAGE` | body `{ reason, expectedVersion? }`; resets to the default                                                |
+
+The class is `@Roles(ADMIN)`. The admin page is the generic one at `/admin/settings/threads` (frontend `REGISTRY_SETTINGS_API_BASES.threads`).
+
+**Observability.** `GET /api/v1/metrics` is new on this service (`modules/metrics`, `ThreadsMetricsService.registerSection`, internal only, public to the
+Docker network, no nginx route). The registry adds `claw_threads_settings_*`; a new section goes through `registerSection`. Never put a setting value in a label or log.
+
+**Runbook.** A bad edit: `DELETE` the key (the default returns, audited). A stale or invalid stored value is refused by the reader and reported; the last good
+value or the default is served. Rollback of the release: the older image ignores the two tables.

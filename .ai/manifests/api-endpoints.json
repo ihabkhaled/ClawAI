@@ -4952,6 +4952,11 @@
         "source": "apps/claw-threads-service/src/modules/health/controllers/health.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/metrics",
+        "source": "apps/claw-threads-service/src/modules/metrics/controllers/metrics.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/thread-publications-moderation/orphan-generations/repair",
         "source": "apps/claw-threads-service/src/modules/publications/controllers/publication-generation-repair.controller.ts"
@@ -5721,5 +5726,5 @@
     ]
   },
   "generated": true,
-  "total": 1135
+  "total": 1136
 }

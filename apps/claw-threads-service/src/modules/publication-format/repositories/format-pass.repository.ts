@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import type { Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { threadsSettingsRegistry } from '../../tunable-settings/settings/threads.settings';
 import { resolvePublicationTitle } from '../../publications/utilities/publication-readable-title.utility';
 import { latestRevisionContentSchema } from '../../publications/schemas/latest-revision-content.schema';
 import {
   FORMAT_ALREADY_PRETTY_CODE,
-  FORMAT_ATTEMPTS_PER_DAY,
   FORMAT_PASSES_PER_DAY,
   FORMAT_WINDOW_MS,
 } from '../constants/publication-format.constants';
@@ -16,7 +17,10 @@ import type { FormatPassReservation, FormatTarget } from '../types/publication-f
 
 @Injectable()
 export class FormatPassRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: CachedSettingsReader,
+  ) {}
 
   /** The newest revision of a Thread this owner owns; null for a missing or someone else's Thread. */
   async findOwnedTarget(publicationId: string, ownerId: string): Promise<FormatTarget | null> {
@@ -48,6 +52,7 @@ export class FormatPassRepository {
   /**
    * Takes the next pass under a per-Thread advisory lock, so two clicks cannot both read "2 used"
    * and both run. A key this owner already used returns its row unchanged (an idempotent replay).
+   * The attempts cap is the `threads.formatAttemptsPerDay` setting (per Thread, tighten-only, rule 76).
    */
   reserve(input: {
     publicationId: string;
@@ -55,6 +60,8 @@ export class FormatPassRepository {
     revisionId: string;
     idempotencyKey: string;
   }): Promise<FormatPassReservation> {
+    // Read once, before the transaction opens: a synchronous cached read, never a query inside the Thread's lock.
+    const attemptsCap = this.settings.get(threadsSettingsRegistry.settings.formatAttemptsPerDay);
     return this.prisma.$transaction(async (transaction) => {
       await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.publicationId}))`;
       const replay = await transaction.threadFormatPass.findUnique({
@@ -72,7 +79,7 @@ export class FormatPassRepository {
       if (used >= FORMAT_PASSES_PER_DAY) return { outcome: 'LIMIT', used } as const;
       // Skipped passes are free for the owner but still cost a model call, so they are bounded too.
       const attempts = await this.countAttemptsOn(transaction, input.publicationId);
-      if (attempts >= FORMAT_ATTEMPTS_PER_DAY) return { outcome: 'LIMIT', used: attempts } as const;
+      if (attempts >= attemptsCap) return { outcome: 'LIMIT', used: attempts } as const;
       const pass = await transaction.threadFormatPass.create({
         data: {
           publicationId: input.publicationId,

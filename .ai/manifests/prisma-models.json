@@ -323,7 +323,9 @@
       "ThreadPublicationRevision",
       "ThreadPublicationSearchDoc",
       "ThreadPublicationTranslation",
-      "ThreadPublicationView"
+      "ThreadPublicationView",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-workspace-service": [
       "AiActionApprovalQueue",

@@ -47,6 +47,7 @@ export const BOARD_MAINTENANCE_LOCK_KEY = 7_731_001;
 export const BOARD_TRENDING_REWRITE_SHARE = 0.02;
 export const BOARD_TRENDING_REWRITE_FLOOR = 0.001;
 
+// invariant(security): the abuse brake on the board list, the argument of a @Throttle decorator, evaluated once when the module loads, so a registry setting could never change it while the service runs and would only pretend to be live
 export const BOARD_LIST_RATE_LIMIT_PER_MINUTE = 120;
 export const BOARD_SUGGEST_RATE_LIMIT_PER_MINUTE = 60;
 export const BOARD_RATE_LIMIT_WINDOW_MS = 60_000;

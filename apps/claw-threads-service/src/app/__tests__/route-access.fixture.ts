@@ -108,6 +108,14 @@ export const ROUTE_CASES: readonly RouteCase[] = [
     answers: { 'HealthService.check': { status: 'ok' } },
   },
   {
+    // Prometheus scrape, reachable inside the Docker network only (nginx has no /api/v1/metrics route to this service).
+    handler: 'MetricsController.scrape',
+    access: RouteAccess.PLATFORM,
+    method: 'GET',
+    path: '/metrics',
+    answers: { 'ThreadsMetricsService.render': 'claw_threads_settings_loaded_rows 3\n' },
+  },
+  {
     handler: 'BoardPublicController.list',
     access: RouteAccess.PUBLIC_READ,
     method: 'GET',

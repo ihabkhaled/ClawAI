@@ -7,6 +7,7 @@ import { PublicationModerationModule } from '../publication-moderation/publicati
 import { PublicationCommunityModule } from '../publication-community/publication-community.module';
 import { PublicationTranslationsModule } from '../publication-translations/publication-translations.module';
 import { PrismaModule } from '../../infrastructure/database/prisma/prisma.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { PublicationGenerationStreamController } from './controllers/publication-generation-stream.controller';
 import { GenerationProgressStreamService } from './services/generation-progress-stream.service';
 import { PublicationOwnerController } from './controllers/publication-owner.controller';
@@ -54,6 +55,7 @@ import { PublicationGenerationRepairController } from './controllers/publication
 @Module({
   imports: [
     PrismaModule,
+    TunableSettingsModule,
     GenerationAccessModule,
     AuthorIdentityModule,
     BoardIndexModule,

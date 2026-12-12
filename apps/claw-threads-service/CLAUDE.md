@@ -104,7 +104,7 @@ Start and retry bodies go through `ZodValidationPipe(schema, ThreadGenerationErr
 - **Enqueue is compensating.** If the publication write fails after the job exists,
   `enqueueGeneration` cancels the job (budget released upstream) unless a publication owns it. The
   write retries P2034/P2002 four times (`withSerializationRetry`), then 503, never 500.
-- **Cap:** `MAX_ACTIVE_GENERATIONS_PER_OWNER = 3` queued or running, `429 THREAD_GENERATION_TOO_MANY_ACTIVE`.
+- **Cap:** `threads.maxActiveGenerationsPerOwner` (default 3, 1 to 6) queued or running, `429 THREAD_GENERATION_TOO_MANY_ACTIVE`. Keep it at or above thread-generation's owner running cap.
 - **Orphans:** `POST thread-publications-moderation/orphan-generations/repair` (moderators) cancels
   unowned QUEUED or RUNNING jobs; idempotent; never touches a job a publication or edit review owns.
 - **Cancel** is a 409 with `state` unless the job is QUEUED or RUNNING. **Publish** is idempotent and an
@@ -210,7 +210,7 @@ Start and retry bodies go through `ZodValidationPipe(schema, ThreadGenerationErr
 
 ## QA fixes 2026-10-15 (ADR-188 and ADR-189 addenda)
 
-- Format limit counts only `FORMATTED` passes; skipped and failed ones are free but bounded by `FORMAT_ATTEMPTS_PER_DAY` (10). Never count a skip against the owner.
+- Format limit counts only `FORMATTED` passes; skipped and failed ones are free but bounded by the `threads.formatAttemptsPerDay` setting (default and maximum 10, minimum 3, per Thread). Never count a skip against the owner.
 - ONE title resolver: always call `resolvePublicationTitle` (never read `revision.title` for display). Backfill migration `20261016120000_threads_backfill_untitled_titles` is idempotent and only touches rows equal to the placeholder.
 - `resolveCitationMarkers` also resolves the legacy `[address, id]` bracket.
 - A repeated change-request decision answers 200 `{ ..., unchanged: true }` with the stored decision; the first reply is kept.
@@ -320,3 +320,24 @@ A plan with `ALLOW_COST_CLASSES` refuses every model when `isModelAllowedForUsag
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+## Admin-tunable settings live here (rule 76, ADR-295, ADR-300, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-threads.md#admin-tunable-settings-rule-76-adr-295-adr-300). threads-service is the first service on the
+shared Nest module `@claw/shared-settings-nest`: `modules/tunable-settings/` is a wrapper that registers it once (`TunableSettingsModule`, re-exported) and owns
+the `threads.*` registry, the actor resolver and the exception factory.
+
+- **A number an admin may retune is a key in `settings/threads.settings.ts`, not a constant.** Read it with
+  `settings.get(threadsSettingsRegistry.settings.<name>)` from the injected `CachedSettingsReader` (import `TunableSettingsModule`). Today:
+  `maxActiveGenerationsPerOwner` (1 to 6, default 3; keep at or above thread-generation's owner running cap), `formatAttemptsPerDay`
+  (3 to 10, default and maximum 10: **tighten-only**, counted **per Thread**, minimum is `FORMAT_PASSES_PER_DAY`; ceiling constant
+  `FORMAT_ATTEMPTS_CEILING_PER_DAY` is `invariant(security)`) and `commentsPerMinute` (1 to 30, default 5). All Live, caution, fail to their
+  default. Old constants are gone; defaults are pinned by `threads.settings.spec.ts`. `ACTIVE_GENERATION_SCAN_LIMIT` and
+  `BOARD_LIST_RATE_LIMIT_PER_MINUTE` (a `@Throttle` argument, load-time) stay constants with `invariant(...)`.
+- **Routes are `/api/v1/admin/threads/tunable-settings`** (ADMIN only; `ADMIN_SYSTEM_VIEW` reads, `ADMIN_SETTINGS_MANAGE` writes). Out of bounds is a 400 with `min` and
+  `max`, never clamped; a stale version is a 409 with `currentVersion` (`toSettingsHttpException`).
+- **Metrics:** `modules/metrics` serves `GET /api/v1/metrics` (internal only); the registry adds `claw_threads_settings_*` through
+  `ThreadsMetricsService.registerSection`. A spec that builds a service reading a key needs a loaded reader
+  (`createLoadedSettingsReader` in `modules/tunable-settings/__tests__/support`). A new route needs an entry in `route-access.fixture.ts`.
+- **Tables** `tunable_settings` and `tunable_setting_history` (migration `20261212140000_tunable_settings`, no foreign key); account erasure nulls the
+  actor ids (`anonymiseSettingsActor`). The boot seed is `ON CONFLICT DO NOTHING`, never an upsert. Rollback: `DELETE` the key.

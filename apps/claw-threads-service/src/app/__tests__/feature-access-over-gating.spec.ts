@@ -9,6 +9,7 @@ import {
   USER_TOKEN_KIND,
 } from '@claw/shared-constants';
 import { ENTITLEMENTS_ADAPTER, PermissionGuard } from '@claw/shared-entitlements';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { UserRole } from '@claw/shared-types';
 import type { INestApplication, Type } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
@@ -28,6 +29,9 @@ import { BoardController } from '../../modules/board/controllers/board.controlle
 import { BoardPublicController } from '../../modules/board/controllers/board-public.controller';
 import { BoardRepository } from '../../modules/board/repositories/board.repository';
 import { BoardService } from '../../modules/board/services/board.service';
+import { MetricsController } from '../../modules/metrics/controllers/metrics.controller';
+import { ThreadsMetricsService } from '../../modules/metrics/services/threads-metrics.service';
+import { createSettingsReader } from '../../modules/tunable-settings/__tests__/support/settings-reader.helper';
 import { HealthController } from '../../modules/health/controllers/health.controller';
 import { HealthService } from '../../modules/health/services/health.service';
 import { CommentRateRepository } from '../../modules/publication-community/repositories/comment-rate.repository';
@@ -86,6 +90,7 @@ import { ROUTE_CASES, RouteAccess, type RouteCase } from './route-access.fixture
 /** The real controllers, services and guards; only stores and upstream clients are faked. */
 const controllers = [
   HealthController,
+  MetricsController,
   BoardPublicController,
   BoardController,
   PublicationFormatController,
@@ -128,6 +133,7 @@ const realServices: Array<Type<unknown>> = [
 ];
 const fakedProviders: Array<Type<unknown>> = [
   HealthService,
+  ThreadsMetricsService,
   AuthorIdentityService,
   BoardIndexService,
   BoardRepository,
@@ -213,6 +219,7 @@ describe.each(worlds)('threads routes with $name', (world) => {
       providers: [
         ...realServices,
         ...fakedProviders.map((provide) => ({ provide, useValue: recorder.fake(provide.name) })),
+        { provide: CachedSettingsReader, useValue: createSettingsReader() },
         { provide: ENTITLEMENTS_ADAPTER, useValue: adapter },
         PermissionGuard,
         { provide: APP_GUARD, useClass: AuthGuard },

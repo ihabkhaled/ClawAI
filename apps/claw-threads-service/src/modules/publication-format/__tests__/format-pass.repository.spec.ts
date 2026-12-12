@@ -1,8 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import type { CachedSettingsReader } from '@claw/shared-settings';
+
+import {
+  createLoadedSettingsReader,
+  createSettingsReader,
+  storedRow,
+} from '../../tunable-settings/__tests__/support/settings-reader.helper';
 import { FormatPassRepository } from '../repositories/format-pass.repository';
 
-function make(options: { count?: number; replay?: unknown; revision?: unknown } = {}) {
+function make(
+  options: {
+    count?: number;
+    replay?: unknown;
+    revision?: unknown;
+    settings?: CachedSettingsReader;
+  } = {},
+) {
   const tx = {
     $executeRaw: vi.fn().mockResolvedValue(1),
     threadFormatPass: {
@@ -16,7 +30,14 @@ function make(options: { count?: number; replay?: unknown; revision?: unknown } 
     threadPublicationRevision: { findFirst: vi.fn().mockResolvedValue(options.revision ?? null) },
     threadFormatPass: { count: vi.fn().mockResolvedValue(options.count ?? 0), updateMany: vi.fn() },
   };
-  return { repository: new FormatPassRepository(prisma as never), prisma, tx };
+  return {
+    repository: new FormatPassRepository(
+      prisma as never,
+      options.settings ?? createSettingsReader(),
+    ),
+    prisma,
+    tx,
+  };
 }
 
 const input = {
@@ -84,6 +105,67 @@ describe('FormatPassRepository', () => {
     tx.threadFormatPass.count.mockResolvedValueOnce(0).mockResolvedValueOnce(10);
     expect(await repository.reserve(input)).toEqual({ outcome: 'LIMIT', used: 10 });
     expect(tx.threadFormatPass.create).not.toHaveBeenCalled();
+  });
+
+  // 3 formatted passes is the first limit and the attempts cap may never sit below it (the setting's minimum is 3).
+  it('lowers the attempts cap to what an admin set: 4 skipped-or-formatted passes stop a Thread at 4', async () => {
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('threads.formatAttemptsPerDay', '4', 2),
+    ]);
+    const { repository, tx } = make({ settings });
+    tx.threadFormatPass.count.mockResolvedValueOnce(0).mockResolvedValueOnce(4);
+
+    expect(await repository.reserve(input)).toEqual({ outcome: 'LIMIT', used: 4 });
+    expect(tx.threadFormatPass.create).not.toHaveBeenCalled();
+  });
+
+  it('allows the pass just under the lowered cap', async () => {
+    const settings = await createLoadedSettingsReader(async () => [
+      storedRow('threads.formatAttemptsPerDay', '4', 2),
+    ]);
+    const { repository, tx } = make({ settings });
+    tx.threadFormatPass.count.mockResolvedValueOnce(0).mockResolvedValueOnce(3);
+
+    expect(await repository.reserve(input)).toMatchObject({ outcome: 'RESERVED' });
+  });
+
+  it('counts attempts per Thread, never per owner: the count query filters on the publication only', async () => {
+    const { repository, tx } = make();
+    await repository.reserve(input);
+
+    const attemptsQuery = tx.threadFormatPass.count.mock.calls[1]?.[0] as {
+      where: Record<string, unknown>;
+    };
+    expect(attemptsQuery.where).toMatchObject({ publicationId: 'pub-1' });
+    expect(attemptsQuery.where).not.toHaveProperty('ownerId');
+  });
+
+  it('serves the old cap of 10 when the registry holds no row', async () => {
+    const { repository, tx } = make();
+    tx.threadFormatPass.count.mockResolvedValueOnce(0).mockResolvedValueOnce(9);
+    expect(await repository.reserve(input)).toMatchObject({ outcome: 'RESERVED' });
+
+    tx.threadFormatPass.count.mockResolvedValueOnce(0).mockResolvedValueOnce(10);
+    expect(await repository.reserve(input)).toEqual({ outcome: 'LIMIT', used: 10 });
+  });
+
+  it('reads the cap before the Thread lock opens, never inside the transaction', async () => {
+    const settings = createSettingsReader();
+    const order: string[] = [];
+    vi.spyOn(settings, 'get').mockImplementation((() => {
+      order.push('read setting');
+      return 10;
+    }) as never);
+    const { prisma, tx } = make({ settings });
+    prisma.$transaction = ((run: (client: typeof tx) => unknown) => {
+      order.push('open transaction');
+      return run(tx);
+    }) as never;
+    const repository = new FormatPassRepository(prisma as never, settings);
+
+    await repository.reserve(input);
+
+    expect(order).toEqual(['read setting', 'open transaction']);
   });
 
   it('refuses the fourth pass of the day and creates nothing', async () => {

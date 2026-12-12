@@ -4979,6 +4979,11 @@
           "source": "apps/claw-threads-service/src/modules/health/controllers/health.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/metrics",
+          "source": "apps/claw-threads-service/src/modules/metrics/controllers/metrics.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/thread-publications-moderation/orphan-generations/repair",
           "source": "apps/claw-threads-service/src/modules/publications/controllers/publication-generation-repair.controller.ts"
@@ -14255,6 +14260,16 @@
             "confidence": "verified",
             "source": "apps/claw-threads-service/prisma/schema.prisma",
             "value": "ThreadPublicationView"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "value": "TunableSetting"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "value": "TunableSettingHistory"
           }
         ],
         "provider": {
@@ -14536,7 +14551,7 @@
       },
       "claw-threads-service": {
         "runner": "vitest",
-        "testFiles": 154
+        "testFiles": 160
       },
       "claw-workspace-service": {
         "runner": "vitest",
@@ -15492,7 +15507,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 69,
-    "endpointCount": 1135,
+    "endpointCount": 1136,
     "envVarCount": 432,
     "eventCount": 198,
     "frontendRouteCount": 220,
@@ -15504,7 +15519,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4458,
+    "totalTestFiles": 4464,
     "workspaceCount": 32
   }
 }

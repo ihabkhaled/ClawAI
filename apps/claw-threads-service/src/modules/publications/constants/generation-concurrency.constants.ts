@@ -1,16 +1,13 @@
 /**
- * The most Thread generations one owner may have queued or running at once (ADR-176).
- * A generation spends real money and holds a worker slot for minutes; without a cap one
- * account could queue dozens and starve everyone else. A finished, failed or cancelled
- * generation does not count. Raise it only together with the worker slot count.
- */
-export const MAX_ACTIVE_GENERATIONS_PER_OWNER = 3;
-
-/**
  * How many of the owner's newest draft publications are checked against the generation
  * service when counting active generations. Only drafts can be active, and an owner cannot
- * have more than the cap active, so a window this size always reaches them in practice.
+ * have more than the cap (`threads.maxActiveGenerationsPerOwner`, at most 6) active, so a
+ * window this size always reaches them in practice.
+ *
+ * The cap itself is a registry setting (rule 76). It must stay at or above the owner running cap of
+ * thread-generation-service, or a Thread that passes this check is refused one hop later.
  */
+// invariant(math): the scan window must stay above the highest cap the setting allows (6), or an owner with many failed drafts could hide an active one from the count
 export const ACTIVE_GENERATION_SCAN_LIMIT = 25;
 
 /** Attempts for a Serializable transaction that lost a write conflict (Prisma P2034). */

@@ -35,6 +35,8 @@ function build() {
     threadPublicationCommentMention: model(),
     threadPublicationChangeRequest: model(),
     threadPublicationReport: model(),
+    tunableSetting: model(),
+    tunableSettingHistory: model(),
     $executeRaw: vi.fn().mockResolvedValue(1),
     $transaction: vi.fn(),
   };
@@ -226,6 +228,19 @@ describe('Threads AccountDeletionRepository', () => {
     expect(prisma.threadPublicationReport.deleteMany).not.toHaveBeenCalled();
   });
 
+  it('keeps the settings history but forgets which admin account made each change (no foreign key to cascade)', async () => {
+    await repository.applyDeletion(USER, 'event-1', new Date());
+    expect(prisma.tunableSettingHistory.updateMany).toHaveBeenCalledWith({
+      where: { actorUserId: USER },
+      data: { actorUserId: null },
+    });
+    expect(prisma.tunableSetting.updateMany).toHaveBeenCalledWith({
+      where: { updatedByUserId: USER },
+      data: { updatedByUserId: null },
+    });
+    expect(prisma.tunableSettingHistory.deleteMany).not.toHaveBeenCalled();
+  });
+
   it('only ever scopes by the deleted account (id or its reader hash)', async () => {
     prisma.threadPublication.findMany.mockResolvedValueOnce([{ id: 'p1' }]);
     prisma.threadPublicationReaction.findMany.mockResolvedValueOnce([
@@ -244,6 +259,8 @@ describe('Threads AccountDeletionRepository', () => {
         where['requesterId'],
         where['reporterId'],
         where['moderatedBy'],
+        where['actorUserId'],
+        where['updatedByUserId'],
         where['replyToUserId'],
         where['readerHash'],
         where['viewerHash'],

@@ -708,7 +708,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-threads-service",
-      "endpointCount": 46,
+      "endpointCount": 47,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -738,9 +738,11 @@
         "ThreadPublicationRevision",
         "ThreadPublicationSearchDoc",
         "ThreadPublicationTranslation",
-        "ThreadPublicationView"
+        "ThreadPublicationView",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
-      "testFiles": 154,
+      "testFiles": 160,
       "testRunner": "vitest"
     },
     {

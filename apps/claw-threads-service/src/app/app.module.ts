@@ -19,6 +19,8 @@ import { PublicationsModule } from '../modules/publications/publications.module'
 import { PublicationFormatModule } from '../modules/publication-format/publication-format.module';
 import { BoardModule } from '../modules/board/board.module';
 import { AccountDeletionModule } from '../modules/account-deletion/account-deletion.module';
+import { ThreadsMetricsModule } from '../modules/metrics/threads-metrics.module';
+import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
 
 @Module({
   imports: [
@@ -57,6 +59,9 @@ import { AccountDeletionModule } from '../modules/account-deletion/account-delet
     }),
     HealthModule,
     PrismaModule,
+    ThreadsMetricsModule,
+    // The admin-tunable settings registry (rule 76, ADR-300): the `threads.*` keys and `admin/threads/tunable-settings`.
+    TunableSettingsModule,
     // BoardModule first: its `public/board` route must register before `public/:slug`.
     BoardModule,
     PublicationsModule,

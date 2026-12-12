@@ -41,6 +41,7 @@ export class AccountDeletionRepository {
       () => this.removeCommentVotesAndMentions(userId),
       () => this.removeChangeRequests(userId),
       () => this.anonymiseReports(userId),
+      () => this.anonymiseSettingsActor(userId),
     ];
     let complete = true;
     for (const step of steps) {
@@ -287,6 +288,22 @@ export class AccountDeletionRepository {
     await this.prisma.threadPublicationReport.updateMany({
       where: { moderatedBy: userId },
       data: { moderatedBy: null },
+    });
+    return true;
+  }
+
+  /**
+   * An admin who changed a setting: the registry keeps the change, not the account (the same end state as auth's
+   * ON DELETE SET NULL, ADR-293). The actor columns are opaque ids with no foreign key, so they are nulled here.
+   */
+  private async anonymiseSettingsActor(userId: string): Promise<boolean> {
+    await this.prisma.tunableSettingHistory.updateMany({
+      where: { actorUserId: userId },
+      data: { actorUserId: null },
+    });
+    await this.prisma.tunableSetting.updateMany({
+      where: { updatedByUserId: userId },
+      data: { updatedByUserId: null },
     });
     return true;
   }
