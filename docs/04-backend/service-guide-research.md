@@ -297,7 +297,7 @@ page doesn't have it."
 `modules/research/managers/site-crawl.manager.ts`) fetches `robots.txt`,
 resolves `sitemap.xml` (following a bounded nested-index chain via
 `common/utilities/sitemap.utility.ts`'s `parseSitemapXml`), and fetches up to
-`CRAWL_DEFAULT_MAX_PAGES` (20) same-origin pages, honoring
+`research.crawlDefaultMaxPages` (default 20, registry setting, see "Admin-tunable settings") same-origin pages, honoring
 `common/utilities/robots-txt.utility.ts`'s `isPathAllowed` before every one.
 When the sitemap yields fewer than `CRAWL_MIN_SITEMAP_URLS_BEFORE_LINK_FALLBACK`
 (3) URLs, it supplements from the homepage's own links instead of crawling
@@ -610,7 +610,7 @@ Decision: [ADR-211](../13-adr/adr-211-research-fetches-and-crawls-in-parallel-ba
   Hits merge by reciprocal-rank fusion; identical page text is dropped by content hash.
 - Redis search cache (10 min, engine requests only, complete answers only; a hit records no `WEB_SEARCH` unit) and the
   open-breaker mirror in Redis (`research:breaker:<id>`).
-- Evidence store `research_sources` (one row per bundle item, written after the run, 30-day retention swept hourly);
+- Evidence store `research_sources` (one row per bundle item, written after the run, 30-day retention by default, raise-only up to 90 as `research.sourceRetentionDays`, swept hourly);
   `research_runs.threadId`. Thread memory: pages read in the thread within 24 h are not fetched again; up to 3
   matching earlier sources are offered again.
 - `bundle.stats` = round, queriesRun, queries, languages, providersUsed, resultsFound, pagesRead, duplicatesRemoved,
@@ -761,7 +761,7 @@ Test: `common/services/__tests__/research-allowance.enforcement.spec.ts`.
 
 **Operations:** migration `20261130130000_research_claims` (additive: three nullable columns, two tables). Logs:
 `research.validate: sources= independent= claims= disagreements= ms=` and `research.validate_failed`; trace phases
-`validate`, `frontier`, `media.captions`. Claims are swept with sources after 30 days. Nothing to configure; no env
+`validate`, `frontier`, `media.captions`. Claims are swept with sources (`research.sourceRetentionDays`, 30 by default). Nothing else to configure; no env
 var. Captions and the frontier follow the run's depth (captions from 2, frontier from 3), so lowering a plan's depth
 (governance) turns them off too.
 
@@ -1044,3 +1044,45 @@ one hour. Batches of 500, `id IN (...) AND userId`, children first; any failure 
 as before); a run with no error has neither new field and keeps its identity. Test:
 `controllers/__tests__/research-runs-stored-text.spec.ts`. Not done here: the web app still shows `errorMessage`; the
 `research.runError.*` keys are not in its 13 locale files yet, so nothing reads the key until it is wired there.
+
+## Admin-tunable settings (rule 76, ADR-295, ADR-300)
+
+research-service is registered on the shared `@claw/shared-settings-nest` package ([ADR-300](../13-adr/adr-300-shared-tunable-settings-nest-module.md)):
+`modules/tunable-settings/` holds only what is its own (the registry, the actor resolver, the exception factory and the wrapper module); the seeder,
+repository, audit, metrics exporter and controller come from the package. Same design as
+[payment](service-guide-payment.md#admin-tunable-settings-rule-76-adr-295-adr-297), same two tables, same wire contract.
+
+**Keys** (each default is the old constant, pinned by `research.settings.spec.ts`):
+
+| Key                             | Default | Bounds   | Unit  | Danger / fail mode / applies         | Replaces                                   |
+| ------------------------------- | ------- | -------- | ----- | ------------------------------------ | ------------------------------------------ |
+| `research.crawlDefaultMaxPages` | 20      | 1 to 100 | pages | caution, default, live               | `CRAWL_DEFAULT_MAX_PAGES`                  |
+| `research.sourceRetentionDays`  | 30      | 30 to 90 | days  | **dangerous**, default, next cleanup | `RESEARCH_SOURCE_RETENTION_DAYS` and `_MS` |
+
+- **`crawlDefaultMaxPages`** is the size of a site crawl when the request named none (`SiteCrawlManager.crawl`, read at the start of each crawl, so a
+  change is live). It does not touch a request that names its own size, nor the runtime crawl (which always passes its plan limit). The hard
+  ceiling `CRAWL_MAX_PAGES_CEILING` (200) is not a setting: it stays a constant, `invariant(security)`, because it bounds outbound requests to other
+  people's servers per crawl and per chat turn, and the DTOs and `SiteCrawlManager` both clamp to it. The key's own maximum (100) is half of it.
+- **`sourceRetentionDays` is raise-only.** `ResearchSourceRetentionService.sweep` deletes `research_sources` and `research_claims` older than this many
+  days at boot and hourly (a deletion cannot be undone), so the minimum IS the default: the registry refuses any value under 30, a stored value
+  outside 30 to 90 is refused by the reader and the default is served, a `DELETE` of the key returns 30, and `sweep` also takes `Math.max(min, value)`
+  so no reader answer can make it delete sooner than 30 days. Raising it keeps users' research data (sources carry the user id and the query) longer;
+  90 days is the ceiling because anything longer is a privacy decision, not an admin edit. Account deletion still hard-deletes the user's sources
+  at once, whatever this says. The 30-day clean-up of background-job sources (`research_job_sources`) and the 400-day cost ledger are separate numbers and
+  unchanged. Specs: `research-evidence-store.service.spec.ts` ("retention is raise-only").
+
+**Tables** (migration `20261212160000_tunable_settings`, additive, idempotent, no seeded rows): `tunable_settings` and the append-only
+`tunable_setting_history`. The actor columns are opaque auth user ids with no foreign key; account erasure nulls them
+(`AccountDeletionRepository.clearSettingStamps`) and keeps the history rows.
+
+**Routes** (prefix `/api/v1/admin/research/tunable-settings`; nginx needs a `/api/v1/admin/research` location to this service, otherwise the generic
+`/api/v1/admin` prefix sends it to auth-service): `GET` list and `GET :key/history` need `ADMIN_SYSTEM_VIEW`; `PUT :key` and `DELETE :key` need
+`ADMIN_SETTINGS_MANAGE`, a reason and `expectedVersion`; the class is `@Roles(ADMIN)`. Out of bounds is a 400 with `min` and `max`, never clamped; a stale
+version is a 409 with `currentVersion`. `GlobalExceptionFilter` copies only `min`, `max` and `currentVersion` from a `BusinessException`'s `details`
+(`pickSettingsErrorDetails`). The admin page is the generic one at `/admin/settings/research`.
+
+**Observability.** `ResearchMetricsService` gained `registerSection`; the package adds `claw_research_settings_*` to the existing
+`GET /api/v1/metrics` (internal only). A section that throws is skipped and logged.
+
+**Runbook.** A bad edit: `DELETE` the key (default returns, audited). Rollback of the release: an older image ignores the two tables, and because
+retention can only be raised, no rollback or reset deletes more than the 30 days the service always deleted.

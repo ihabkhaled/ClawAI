@@ -146,7 +146,11 @@ export class AccountDeletionRepository {
     );
   }
 
-  /** An admin's "last edited by" on the settings rows: the stamp is cleared, the settings stay. */
+  /**
+   * An admin's "last edited by" on the settings rows: the stamp is cleared, the settings stay. This covers the
+   * registry tables too (`tunable_settings.updated_by_user_id`, `tunable_setting_history.actor_user_id`, rule 76):
+   * both hold an opaque user id with no foreign key, so erasure clears it here and the history row stays.
+   */
   private async clearSettingStamps(userId: string): Promise<number> {
     const where = { updatedBy: userId };
     const data = { updatedBy: null };
@@ -156,6 +160,14 @@ export class AccountDeletionRepository {
       this.prisma.researchJobPlanLimit.updateMany({ where, data }),
       this.prisma.researchGovernanceConfig.updateMany({ where, data }),
       this.prisma.researchPlanLimit.updateMany({ where, data }),
+      this.prisma.tunableSetting.updateMany({
+        where: { updatedByUserId: userId },
+        data: { updatedByUserId: null },
+      }),
+      this.prisma.tunableSettingHistory.updateMany({
+        where: { actorUserId: userId },
+        data: { actorUserId: null },
+      }),
     ]);
     return results.reduce((sum, result) => sum + result.count, 0);
   }

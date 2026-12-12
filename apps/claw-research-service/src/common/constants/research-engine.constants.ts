@@ -213,8 +213,6 @@ export const SIGNIFICANT_TOKEN_STOPWORDS: ReadonlySet<string> = new Set([
 
 /** Stored excerpt cap per source. */
 export const RESEARCH_SOURCE_EXCERPT_MAX_CHARS = 12_000;
-/** research_sources rows older than this are deleted. */
-export const RESEARCH_SOURCE_RETENTION_DAYS = 30;
-export const RESEARCH_SOURCE_RETENTION_MS = RESEARCH_SOURCE_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+// How long research_sources rows are kept is the registry key `research.sourceRetentionDays` (rule 76).
 /** How often the retention sweeper runs. */
 export const RESEARCH_SOURCE_SWEEP_INTERVAL_MS = 60 * 60 * 1000;

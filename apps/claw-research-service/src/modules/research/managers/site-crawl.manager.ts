@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { describeFetchFailure } from '../../../common/utilities/describe-fetch-failure.utility';
 import { rankCandidatesByIntent, stripWww } from '../utilities/crawl-ranking.utility';
 
 import {
   CRAWL_CONCURRENCY,
-  CRAWL_DEFAULT_MAX_PAGES,
   CRAWL_DEFAULT_SITEMAP_PATH,
   CRAWL_GLOBAL_WORKER_CAP,
   CRAWL_MAX_LINK_DEPTH,
@@ -21,6 +21,7 @@ import { Semaphore } from '../../../common/utilities/semaphore.utility';
 import { isPathAllowed, parseRobotsTxt } from '../../../common/utilities/robots-txt.utility';
 import { parseSitemapXml } from '../../../common/utilities/sitemap.utility';
 import { CrawlDiscoveryMethod } from '../../../common/enums/crawl-discovery-method.enum';
+import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
 import { FetchPurpose } from '../../fetch/enums/fetch-purpose.enum';
 import { FetchService } from '../../fetch/services/fetch.service';
 import {
@@ -66,6 +67,7 @@ export class SiteCrawlManager {
   constructor(
     private readonly fetchService: FetchService,
     private readonly progressPublisher: ResearchProgressPublisher,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   async crawl(
@@ -75,7 +77,8 @@ export class SiteCrawlManager {
     toolsUsed: string[],
     warnings: string[],
     correlationId: string | undefined,
-    maxPages: number = CRAWL_DEFAULT_MAX_PAGES,
+    /** Omitted: `research.crawlDefaultMaxPages`, read now so an admin change applies to the next crawl. */
+    maxPages?: number,
     intent = '',
     maxLinkDepth: number = CRAWL_MAX_LINK_DEPTH,
     render?: FetchRenderHint,
@@ -125,7 +128,9 @@ export class SiteCrawlManager {
       pathPrefix,
     );
 
-    const pageBudget = Math.min(Math.max(1, maxPages), CRAWL_MAX_PAGES_CEILING);
+    const requestedPages =
+      maxPages ?? this.settings.get(researchSettingsRegistry.settings.crawlDefaultMaxPages);
+    const pageBudget = Math.min(Math.max(1, requestedPages), CRAWL_MAX_PAGES_CEILING);
     const remainingBudget = Math.max(0, pageBudget - 1);
     // Ranked before slicing. Sitemaps list pages in document order, so on a
     // large site "the pricing page" was simply never among the first nineteen

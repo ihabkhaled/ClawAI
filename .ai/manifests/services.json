@@ -600,9 +600,11 @@
         "RuntimeCrawlPage",
         "RuntimeCrawlRun",
         "SearchProvider",
-        "SearchRun"
+        "SearchRun",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
-      "testFiles": 190,
+      "testFiles": 197,
       "testRunner": "vitest"
     },
     {

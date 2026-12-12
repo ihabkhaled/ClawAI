@@ -269,7 +269,9 @@
       "RuntimeCrawlPage",
       "RuntimeCrawlRun",
       "SearchProvider",
-      "SearchRun"
+      "SearchRun",
+      "TunableSetting",
+      "TunableSettingHistory"
     ],
     "claw-routing-service": [
       "AssistantModel",

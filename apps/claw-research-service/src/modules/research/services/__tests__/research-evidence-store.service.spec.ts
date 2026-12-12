@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  RESEARCH_SOURCE_RETENTION_MS,
   THREAD_MEMORY_MAX_SOURCES,
   THREAD_MEMORY_WINDOW_MS,
 } from '../../../../common/constants/research-engine.constants';
+import { MS_PER_DAY } from '../../../governance/constants/research-governance.constants';
+import {
+  createDefaultSettingsReader,
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { ResearchWorkflowKind } from '../../../../common/enums/research-workflow-kind.enum';
 import { ResearchSourceRepository } from '../../repositories/research-source.repository';
 import { ResearchEvidenceStoreService } from '../research-evidence-store.service';
@@ -130,14 +135,15 @@ describe('ResearchSourceRepository', () => {
 describe('ResearchSourceRetentionService', () => {
   it('sweep deletes rows older than 30 days and logs the count', async () => {
     const deleteOlderThan = vi.fn().mockResolvedValue(5);
-    const service = new ResearchSourceRetentionService({ deleteOlderThan } as never);
+    const service = new ResearchSourceRetentionService(
+      { deleteOlderThan } as never,
+      createDefaultSettingsReader(),
+    );
     const log = vi.spyOn((service as unknown as { logger: { log: () => void } }).logger, 'log');
 
     await expect(service.sweep(NOW)).resolves.toBe(5);
-    expect(deleteOlderThan).toHaveBeenCalledWith(
-      new Date(NOW.getTime() - RESEARCH_SOURCE_RETENTION_MS),
-    );
-    expect(RESEARCH_SOURCE_RETENTION_MS).toBe(30 * 24 * 60 * 60 * 1000);
+    expect(deleteOlderThan).toHaveBeenCalledWith(new Date(NOW.getTime() - 30 * MS_PER_DAY));
+    expect(MS_PER_DAY).toBe(24 * 60 * 60 * 1000);
     expect(log).toHaveBeenCalledWith('research.sources.swept deleted=5 retentionDays=30');
   });
 
@@ -145,7 +151,10 @@ describe('ResearchSourceRetentionService', () => {
     vi.useFakeTimers();
     try {
       const deleteOlderThan = vi.fn().mockResolvedValue(0);
-      const service = new ResearchSourceRetentionService({ deleteOlderThan } as never);
+      const service = new ResearchSourceRetentionService(
+        { deleteOlderThan } as never,
+        createDefaultSettingsReader(),
+      );
 
       service.onModuleInit();
       await vi.advanceTimersByTimeAsync(0);
@@ -165,9 +174,10 @@ describe('ResearchSourceRetentionService', () => {
   it('a failed sweep is logged, never thrown out of the timer', async () => {
     vi.useFakeTimers();
     try {
-      const service = new ResearchSourceRetentionService({
-        deleteOlderThan: vi.fn().mockRejectedValue(new Error('db down')),
-      } as never);
+      const service = new ResearchSourceRetentionService(
+        { deleteOlderThan: vi.fn().mockRejectedValue(new Error('db down')) } as never,
+        createDefaultSettingsReader(),
+      );
       const warn = vi.spyOn(
         (service as unknown as { logger: { warn: () => void } }).logger,
         'warn',
@@ -180,5 +190,66 @@ describe('ResearchSourceRetentionService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('ResearchSourceRetentionService retention is raise-only (research.sourceRetentionDays)', () => {
+  async function cutoffFor(stored: string | null): Promise<Date> {
+    const deleteOlderThan = vi.fn().mockResolvedValue(0);
+    const deleteClaims = vi.fn().mockResolvedValue(0);
+    const reader = await createLoadedSettingsReader(async () =>
+      stored === null ? [] : [storedRow('research.sourceRetentionDays', stored)],
+    );
+    const service = new ResearchSourceRetentionService({ deleteOlderThan } as never, reader, {
+      deleteOlderThan: deleteClaims,
+    } as never);
+    await service.sweep(NOW);
+    expect(deleteClaims).toHaveBeenCalledWith(deleteOlderThan.mock.calls[0]?.[0]);
+    return deleteOlderThan.mock.calls[0]?.[0] as Date;
+  }
+
+  const daysAgo = (days: number): Date => new Date(NOW.getTime() - days * MS_PER_DAY);
+
+  it('keeps 30 days with no stored row (a deleted key or a reset)', async () => {
+    await expect(cutoffFor(null)).resolves.toEqual(daysAgo(30));
+  });
+
+  it('keeps evidence longer when an admin raised it, up to 90 days', async () => {
+    await expect(cutoffFor('60')).resolves.toEqual(daysAgo(60));
+    await expect(cutoffFor('90')).resolves.toEqual(daysAgo(90));
+  });
+
+  it('never deletes more than the default: a stored value below 30 or above 90 serves 30', async () => {
+    for (const stored of ['29', '7', '0', '-5', '91', '3650']) {
+      await expect(cutoffFor(stored)).resolves.toEqual(daysAgo(30));
+    }
+  });
+
+  it('never uses less than the key minimum even if the reader answered with less', async () => {
+    const deleteOlderThan = vi.fn().mockResolvedValue(0);
+    const service = new ResearchSourceRetentionService(
+      { deleteOlderThan } as never,
+      {
+        get: () => 7,
+      } as never,
+    );
+
+    await service.sweep(NOW);
+
+    expect(deleteOlderThan).toHaveBeenCalledWith(daysAgo(30));
+  });
+
+  it('logs the days it used', async () => {
+    const service = new ResearchSourceRetentionService(
+      { deleteOlderThan: vi.fn().mockResolvedValue(2) } as never,
+      await createLoadedSettingsReader(async () => [
+        storedRow('research.sourceRetentionDays', '45'),
+      ]),
+    );
+    const log = vi.spyOn((service as unknown as { logger: { log: () => void } }).logger, 'log');
+
+    await service.sweep(NOW);
+
+    expect(log).toHaveBeenCalledWith('research.sources.swept deleted=2 retentionDays=45');
   });
 });

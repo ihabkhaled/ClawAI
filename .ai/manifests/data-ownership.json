@@ -356,7 +356,9 @@
         "RuntimeCrawlPage",
         "RuntimeCrawlRun",
         "SearchProvider",
-        "SearchRun"
+        "SearchRun",
+        "TunableSetting",
+        "TunableSettingHistory"
       ],
       "service": "claw-research-service"
     },

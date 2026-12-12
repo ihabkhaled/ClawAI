@@ -1,5 +1,4 @@
-/** Pages fetched per crawl, homepage included. Bounded — spec section 21. */
-export const CRAWL_DEFAULT_MAX_PAGES = 20;
+// The size of a crawl nobody sized is the registry key `research.crawlDefaultMaxPages` (rule 76).
 
 /** Total sitemap.xml fetches allowed per crawl (root + nested combined). */
 export const CRAWL_MAX_SITEMAP_FETCHES = 20;
@@ -39,6 +38,7 @@ export const CRAWL_USER_AGENT = 'ClawAI-ResearchBot';
  * chat turn. Two hundred keeps a large docs site useful without turning one
  * message into an unbounded scrape.
  */
+// invariant(security): caps outbound requests to other people's servers per crawl and per chat turn; no admin edit may lift it
 export const CRAWL_MAX_PAGES_CEILING = 200;
 
 /**

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { type MetricCounter, type MetricHistogram, MetricsRegistry } from '@claw/shared-utilities';
 
 import {
@@ -29,6 +29,8 @@ import type { ResearchSpendKind } from '../../governance/enums/research-spend-ki
  */
 @Injectable()
 export class ResearchMetricsService {
+  private readonly logger = new Logger(ResearchMetricsService.name);
+  private readonly sections: Array<() => string> = [];
   private readonly registry = new MetricsRegistry();
   private readonly providerCalls: MetricCounter = this.registry.counter(
     RESEARCH_PROVIDER_CALLS_METRIC,
@@ -100,7 +102,30 @@ export class ResearchMetricsService {
     this.spend.inc({ kind }, costMicroUsd);
   }
 
+  /**
+   * Another module adds its series to this endpoint (the settings registry's `claw_research_settings_*`). A
+   * section that throws is skipped and logged, so one broken section never blanks the scrape.
+   */
+  registerSection(render: () => string): void {
+    this.sections.push(render);
+  }
+
   render(): string {
-    return this.registry.render();
+    return `${this.registry.render()}${this.renderSections()}`;
+  }
+
+  private renderSections(): string {
+    return this.sections
+      .map((render) => {
+        try {
+          return render();
+        } catch (error: unknown) {
+          this.logger.warn(
+            `render: a section is unavailable - ${error instanceof Error ? error.message : 'unknown error'}`,
+          );
+          return '';
+        }
+      })
+      .join('');
   }
 }

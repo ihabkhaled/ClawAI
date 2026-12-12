@@ -1,6 +1,7 @@
 import { type Mock, vi } from 'vitest';
 import { CRAWL_GLOBAL_WORKER_CAP } from '../../../../common/constants/crawl.constants';
 import { SiteCrawlManager } from '../site-crawl.manager';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { FetchPurpose } from '../../../fetch/enums/fetch-purpose.enum';
 import type { ResearchProgressPublisher } from '../research-progress-publisher.service';
 import type { FetchService } from '../../../fetch/services/fetch.service';
@@ -40,7 +41,11 @@ describe('SiteCrawlManager', () => {
   beforeEach(() => {
     fetchPage = vi.fn();
     const progressPublisher = { publish: vi.fn() } as unknown as ResearchProgressPublisher;
-    manager = new SiteCrawlManager({ fetchPage } as unknown as FetchService, progressPublisher);
+    manager = new SiteCrawlManager(
+      { fetchPage } as unknown as FetchService,
+      progressPublisher,
+      createDefaultSettingsReader(),
+    );
     trace = [];
     toolsUsed = [];
     warnings = [];
@@ -584,7 +589,7 @@ describe('SiteCrawlManager', () => {
       undefined,
     );
 
-    // 20 total (CRAWL_DEFAULT_MAX_PAGES), homepage included.
+    // 20 total (the default of research.crawlDefaultMaxPages), homepage included.
     expect(items).toHaveLength(20);
   });
 

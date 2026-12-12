@@ -1,0 +1,85 @@
+import {
+  SettingAppliesAt,
+  SettingDanger,
+  SettingFailMode,
+  validateValue,
+} from '@claw/shared-settings';
+
+import { researchSettingsRegistry } from '../research.settings';
+
+describe('research settings registry', () => {
+  const { settings } = researchSettingsRegistry;
+
+  // The behaviour must not change on deploy: each default is the number the code used before.
+  it('defaults crawlDefaultMaxPages to the value CRAWL_DEFAULT_MAX_PAGES had (20)', () => {
+    expect(settings.crawlDefaultMaxPages.default).toBe(20);
+  });
+
+  it('defaults sourceRetentionDays to the value RESEARCH_SOURCE_RETENTION_DAYS had (30)', () => {
+    expect(settings.sourceRetentionDays.default).toBe(30);
+  });
+
+  it('pins crawlDefaultMaxPages: 1 - 100 in steps of 1, pages, Crawl group, caution, live, default on failure', () => {
+    const pages = settings.crawlDefaultMaxPages;
+    expect([pages.min, pages.max, pages.step]).toEqual([1, 100, 1]);
+    expect(pages.key).toBe('research.crawlDefaultMaxPages');
+    expect(pages.unit).toBe('pages');
+    expect(pages.group).toBe('Crawl');
+    expect(pages.danger).toBe(SettingDanger.Caution);
+    expect(pages.appliesAt).toBe(SettingAppliesAt.Live);
+    expect(pages.failMode).toBe(SettingFailMode.Default);
+  });
+
+  it('pins sourceRetentionDays: 30 - 90 in steps of 1, days, Retention group, dangerous, next run, default on failure', () => {
+    const days = settings.sourceRetentionDays;
+    expect([days.min, days.max, days.step]).toEqual([30, 90, 1]);
+    expect(days.key).toBe('research.sourceRetentionDays');
+    expect(days.unit).toBe('days');
+    expect(days.group).toBe('Retention');
+    expect(days.danger).toBe(SettingDanger.Dangerous);
+    expect(days.appliesAt).toBe(SettingAppliesAt.NextRun);
+    expect(days.failMode).toBe(SettingFailMode.Default);
+  });
+
+  it('keeps crawlDefaultMaxPages under the fixed 200-page ceiling and refuses 0 and 101 instead of clamping', () => {
+    const pages = settings.crawlDefaultMaxPages;
+    expect(pages.max).toBeLessThan(200);
+    for (const ok of [pages.default, 1, 100]) {
+      expect(validateValue(pages, ok).ok).toBe(true);
+    }
+    for (const bad of [0, 101, 200, 1.5, -1]) {
+      expect(validateValue(pages, bad).ok).toBe(false);
+    }
+  });
+
+  // Raise-only: nothing below the default may ever be accepted, so no admin write, and no stored value, can make
+  // the cleanup delete more than it always did.
+  it('makes sourceRetentionDays raise-only: its minimum IS its default, and every shorter value is refused', () => {
+    const days = settings.sourceRetentionDays;
+    expect(days.min).toBe(days.default);
+    for (const ok of [30, 31, 60, 90]) {
+      expect(validateValue(days, ok).ok).toBe(true);
+    }
+    for (const bad of [-1, 0, 1, 7, 29, 91, 365, 30.5]) {
+      expect(validateValue(days, bad).ok).toBe(false);
+    }
+  });
+
+  it('describes what, unit, effect and who is affected in plain words', () => {
+    const pages = settings.crawlDefaultMaxPages.description;
+    expect(pages).toContain('did not name a size');
+    expect(pages).toContain('200');
+    const days = settings.sourceRetentionDays.description;
+    expect(days).toContain('can only be raised');
+    expect(days).toContain('cannot be undone');
+    expect(days).toContain('account');
+  });
+
+  it('holds exactly these two keys, under the research scope', () => {
+    expect([...researchSettingsRegistry.keys()].sort()).toEqual([
+      'research.crawlDefaultMaxPages',
+      'research.sourceRetentionDays',
+    ]);
+    expect(researchSettingsRegistry.definitions).toHaveLength(2);
+  });
+});

@@ -13998,6 +13998,16 @@
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "SearchRun"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "TunableSetting"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "TunableSettingHistory"
           }
         ],
         "provider": {
@@ -14556,7 +14566,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 190
+        "testFiles": 197
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15544,7 +15554,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4478,
+    "totalTestFiles": 4485,
     "workspaceCount": 32
   }
 }

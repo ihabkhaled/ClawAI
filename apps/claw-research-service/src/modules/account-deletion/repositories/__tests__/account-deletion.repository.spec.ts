@@ -51,6 +51,8 @@ function build(seed: Record<string, Row[]> = {}) {
     researchJobPlanLimit: table(),
     researchGovernanceConfig: table(),
     researchPlanLimit: table(),
+    tunableSetting: table(),
+    tunableSettingHistory: table(),
   };
   const prisma = {
     ...tables,
@@ -174,6 +176,22 @@ describe('Research AccountDeletionRepository', () => {
         data: { updatedBy: null },
       });
     }
+  });
+
+  it('clears the settings registry actor ids (rule 76) and keeps the history rows', async () => {
+    const { tables, repository } = build();
+
+    await repository.deleteAllForUser('user-1');
+
+    expect(tables.tunableSetting.updateMany).toHaveBeenCalledWith({
+      where: { updatedByUserId: 'user-1' },
+      data: { updatedByUserId: null },
+    });
+    expect(tables.tunableSettingHistory.updateMany).toHaveBeenCalledWith({
+      where: { actorUserId: 'user-1' },
+      data: { actorUserId: null },
+    });
+    expect(tables.tunableSettingHistory.deleteMany).not.toHaveBeenCalled();
   });
 
   it('works through a large account in bounded batches', async () => {

@@ -5,6 +5,7 @@ import { MediaModule } from '../media/media.module';
 import { PlatformsModule } from '../platforms/platforms.module';
 import { ScrapeModule } from '../scrape/scrape.module';
 import { SearchModule } from '../search/search.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ResearchInternalController } from './controllers/research-internal.controller';
 import { ResearchController } from './controllers/research.controller';
 import { MultiQuerySearchManager } from './managers/multi-query-search.manager';
@@ -25,7 +26,14 @@ import { ResearchSourceRetentionService } from './services/research-source-reten
 import { ResearchService } from './services/research.service';
 
 @Module({
-  imports: [SearchModule, FetchModule, ScrapeModule, PlatformsModule, MediaModule],
+  imports: [
+    SearchModule,
+    FetchModule,
+    ScrapeModule,
+    PlatformsModule,
+    MediaModule,
+    TunableSettingsModule,
+  ],
   controllers: [ResearchController, ResearchInternalController, CitationsInternalController],
   providers: [
     ResearchRunRepository,

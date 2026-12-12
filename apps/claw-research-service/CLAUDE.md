@@ -188,7 +188,7 @@ Plan: `docs/implementation/autonomous-research-engine-plan.md` §4 B1/B2.
   (`ResearchEvidenceStoreService.persistInBackground`); a failed write is logged, never fails the
   run. Excerpt ≤ 12,000 chars, `fetchStatus` `OK` only for a page actually read (hit = null,
   thin shell = `THIN`), `discoveredVia` = `ResearchSourceDiscovery`. Retention: rows older than
-  30 days deleted at boot and hourly by `ResearchSourceRetentionService` (unref'd timer, cleared on
+  `research.sourceRetentionDays` (30 by default, raise-only to 90) deleted at boot and hourly by `ResearchSourceRetentionService` (unref'd timer, cleared on
   destroy, logs `research.sources.swept deleted=<n>`).
 - **Thread memory** (`threadId` set): this user's AND thread's rows from the last 24 h (cap 50).
   (a) A SEARCH fetch target whose page was read OK in the window is served from the stored excerpt:
@@ -681,3 +681,23 @@ through `ResearchService.runForUser`) goes through `toSafeRunView`. A run with a
 (`ResearchRunErrorCode`) and `errorMessageKey` (`research.runError.<code>`), both read from the already-safe sentence, never from stored
 text; `errorMessage` stays as the fixed sentence. A new route returning a run must use the same view. Guide:
 `docs/04-backend/service-guide-research.md` -> "Update 2026-12-12".
+
+## Admin-tunable settings live here (rule 76, ADR-295, ADR-300, 2026-12-12)
+
+[Guide](../../docs/04-backend/service-guide-research.md#admin-tunable-settings-rule-76-adr-295-adr-300). research-service is on the shared
+`@claw/shared-settings-nest` package: `modules/tunable-settings/` owns the `research.*` keys (registry, actor resolver, exception factory, wrapper module).
+
+- **A number an admin may retune is a key in `settings/research.settings.ts`, not a constant.** Read it with
+  `settings.get(researchSettingsRegistry.settings.<name>)` from the injected `CachedSettingsReader` (import `TunableSettingsModule`). Today:
+  `crawlDefaultMaxPages` (20, 1 to 100, caution, live; only when the request named no size) and `sourceRetentionDays` (30, **30 to 90, raise-only**, dangerous).
+  Their old constants are gone; each `default` is the old value, pinned by `research.settings.spec.ts`. A spec that builds a service needs a reader
+  (`createLoadedSettingsReader` in `modules/tunable-settings/__tests__/support`).
+- **Retention can only go up.** Lowering it deletes stored sources and claims sooner and that cannot be undone, so the minimum is the default (30).
+  `ResearchSourceRetentionService` also floors the value at the key's `min`. Never lower the minimum or add a second path that deletes sooner.
+  `CRAWL_MAX_PAGES_CEILING` (200) stays a constant, `invariant(security)`: the setting's max (100) is below it and `SiteCrawlManager` clamps to it.
+- **Routes are `/api/v1/admin/research/tunable-settings`** (nginx needs `/api/v1/admin/research` to this service; the bare `/api/v1/admin` goes to auth).
+  `GET` needs `ADMIN_SYSTEM_VIEW`, `PUT`/`DELETE` need `ADMIN_SETTINGS_MANAGE`, a reason and `expectedVersion`; the class is `@Roles(ADMIN)`.
+  `GlobalExceptionFilter` copies only `min`, `max` and `currentVersion` from a `BusinessException`'s details (`pickSettingsErrorDetails`).
+- **Migration `20261212160000_tunable_settings`** is additive and idempotent; the boot seeder is `ON CONFLICT DO NOTHING`. The actor ids have no foreign
+  key and account deletion clears them (`clearSettingStamps`). Metrics: `claw_research_settings_*` through `ResearchMetricsService.registerSection`
+  on the existing `GET /api/v1/metrics`. Rollback: `DELETE` the key; an older image ignores the tables.
