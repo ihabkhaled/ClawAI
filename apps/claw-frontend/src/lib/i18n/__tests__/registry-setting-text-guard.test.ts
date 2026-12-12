@@ -60,6 +60,9 @@ const SAME_AS_ENGLISH = new Set([
   'unit:prompts:pt',
   'group:Sessions:fr',
   'group:Notifications:fr',
+  'group:Plugins:de',
+  'group:Plugins:fr',
+  'group:Plugins:pt',
 ]);
 
 type SourceSetting = { key: string; group: string; unit: string; description: string };

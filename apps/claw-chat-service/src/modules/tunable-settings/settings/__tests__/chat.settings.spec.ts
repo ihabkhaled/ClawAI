@@ -16,7 +16,7 @@ describe('chat settings registry', () => {
     ['generationConcurrencyMaxPerUser', 10],
     // GENERATION_CONCURRENCY_SLOT_TTL_MS = 600_000
     ['generationConcurrencySlotTtlMs', 600_000],
-    // MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER = MODEL_RESEARCH_MAX_SEARCHES_PER_RUN = 4
+    // MODEL_TOOL_MAX_WEB_SEARCHES_PER_ANSWER = 4
     ['webSearchesPerAnswer', 4],
     // MODEL_TOOL_MAX_WEB_FETCHES_PER_ANSWER = 8
     ['webFetchesPerAnswer', 8],
@@ -28,6 +28,16 @@ describe('chat settings registry', () => {
     ['runtimeV2TransientProviderRetries', 3],
     // RUNTIME_V2_EMPTY_RESPONSE_RETRIES = 2
     ['runtimeV2EmptyResponseRetries', 2],
+    // MODEL_RESEARCH_MAX_SEARCHES_PER_RUN = 4
+    ['modelResearchSearchesPerRun', 4],
+    // PLUGIN_DEFAULT_MAX_CALLS_PER_TURN = 6
+    ['pluginCallsPerTurn', 6],
+    // MEDIA_TOOL_MAX_CALLS_PER_ANSWER = 2
+    ['mediaToolCallsPerAnswer', 2],
+    // RESEARCH_PLANNER_DEFAULT_MAX_PAGES = 12
+    ['researchPlannerMaxPages', 12],
+    // PROVIDER_BREAKER_OPEN_MS = 600_000
+    ['providerBreakerOpenMs', 600_000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -41,6 +51,11 @@ describe('chat settings registry', () => {
     ['maxPromptTemplatesPerUser', 10, 2000, 10, 'prompts'],
     ['runtimeV2TransientProviderRetries', 0, 6, 1, 'retries'],
     ['runtimeV2EmptyResponseRetries', 0, 4, 1, 'retries'],
+    ['modelResearchSearchesPerRun', 0, 20, 1, 'searches'],
+    ['pluginCallsPerTurn', 1, 20, 1, 'calls'],
+    ['mediaToolCallsPerAnswer', 0, 10, 1, 'calls'],
+    ['researchPlannerMaxPages', 1, 200, 1, 'pages'],
+    ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
   ] as const)('%s is bounded %i to %i in steps of %i (%s)', (name, min, max, step, unit) => {
     expect([settings[name].min, settings[name].max, settings[name].step]).toEqual([min, max, step]);
     expect(settings[name].unit).toBe(unit);
@@ -48,7 +63,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(8);
+    expect(chatSettingsRegistry.definitions).toHaveLength(13);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -66,7 +81,7 @@ describe('chat settings registry', () => {
     }
   });
 
-  it('marks the per-user generation cap dangerous, the six abuse and cost bounds caution, the prompt cap harmless', () => {
+  it('marks the per-user generation cap dangerous, the eleven abuse and cost bounds caution, the prompt cap harmless', () => {
     expect(settings.generationConcurrencyMaxPerUser.danger).toBe(SettingDanger.Dangerous);
     for (const name of [
       'generationConcurrencySlotTtlMs',
@@ -75,6 +90,11 @@ describe('chat settings registry', () => {
       'mediaToolTurnBudget',
       'runtimeV2TransientProviderRetries',
       'runtimeV2EmptyResponseRetries',
+      'modelResearchSearchesPerRun',
+      'pluginCallsPerTurn',
+      'mediaToolCallsPerAnswer',
+      'researchPlannerMaxPages',
+      'providerBreakerOpenMs',
     ] as const) {
       expect(settings[name].danger).toBe(SettingDanger.Caution);
     }
@@ -86,6 +106,11 @@ describe('chat settings registry', () => {
       'generationConcurrencyMaxPerUser',
       'generationConcurrencySlotTtlMs',
       'maxPromptTemplatesPerUser',
+      'modelResearchSearchesPerRun',
+      'pluginCallsPerTurn',
+      'mediaToolCallsPerAnswer',
+      'researchPlannerMaxPages',
+      'providerBreakerOpenMs',
     ] as const) {
       expect(settings[name].appliesAt).toBe(SettingAppliesAt.Live);
     }
@@ -130,6 +155,15 @@ describe('chat settings registry', () => {
     ['runtimeV2TransientProviderRetries', 7],
     ['runtimeV2TransientProviderRetries', -1],
     ['runtimeV2EmptyResponseRetries', 5],
+    ['modelResearchSearchesPerRun', -1],
+    ['modelResearchSearchesPerRun', 21],
+    ['pluginCallsPerTurn', 0],
+    ['pluginCallsPerTurn', 21],
+    ['mediaToolCallsPerAnswer', 11],
+    ['researchPlannerMaxPages', 0],
+    ['researchPlannerMaxPages', 201],
+    ['providerBreakerOpenMs', 59_999],
+    ['providerBreakerOpenMs', 3_600_001],
   ] as const)('refuses %s = %i', (name, value) => {
     expect(validateValue(settings[name], value).ok).toBe(false);
   });
@@ -139,7 +173,12 @@ describe('chat settings registry', () => {
       'chat.generationConcurrencyMaxPerUser',
       'chat.generationConcurrencySlotTtlMs',
       'chat.maxPromptTemplatesPerUser',
+      'chat.mediaToolCallsPerAnswer',
       'chat.mediaToolTurnBudget',
+      'chat.modelResearchSearchesPerRun',
+      'chat.pluginCallsPerTurn',
+      'chat.providerBreakerOpenMs',
+      'chat.researchPlannerMaxPages',
       'chat.runtimeV2EmptyResponseRetries',
       'chat.runtimeV2TransientProviderRetries',
       'chat.webFetchesPerAnswer',

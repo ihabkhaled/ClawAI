@@ -58,10 +58,10 @@ export const MEDIA_FINAL_STEP_NOTE =
 
 /**
  * Tool rounds and calls per answer. The generations per user message (all lanes together) are the registry
- * setting `chat.mediaToolTurnBudget` (rule 76, default 3).
+ * setting `chat.mediaToolTurnBudget` (rule 76, default 3); the calls per answer (one lane) are
+ * `chat.mediaToolCallsPerAnswer` (default 2).
  */
 export const MEDIA_TOOL_MAX_ROUNDS = 3;
-export const MEDIA_TOOL_MAX_CALLS_PER_ANSWER = 2;
 export const MEDIA_TOOL_TURN_BUDGET_TTL_MS = 30 * 60 * 1000;
 export const MEDIA_TOOL_TURN_BUDGET_MAX_KEYS = 2_000;
 

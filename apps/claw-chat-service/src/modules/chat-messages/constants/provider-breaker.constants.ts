@@ -1,5 +1,3 @@
-import { PROVIDER_BREAKER_OPEN_MS } from './provider-credit.constants';
-
 // ── Shared (Redis) account-exhaustion breaker (ADR-125 addendum) ──────────
 //
 // Prod runs 4 chat-service replicas. The breaker used to be one Map per
@@ -16,15 +14,26 @@ export const PROVIDER_BREAKER_INDEX_KEY = 'claw:chat:provider-breaker:index';
 
 /**
  * A probe that never reports back is abandoned after one more window (same as
- * the in-memory breaker), so the probe key lives for one window.
+ * the in-memory breaker), so the probe key lives for one window. `openMs` is the
+ * registry setting `chat.providerBreakerOpenMs`, read by the caller at the
+ * moment of use.
  */
-export const PROVIDER_BREAKER_PROBE_TTL_MS = PROVIDER_BREAKER_OPEN_MS;
+export function providerBreakerProbeTtlMs(openMs: number): number {
+  return openMs;
+}
+
+// invariant(math): the state key lives for the open window plus two probe windows, so a probe that is granted and
+// never reports back still leaves the key to expire; this is a ratio of the setting, not a number of its own.
+export const PROVIDER_BREAKER_STATE_TTL_WINDOWS = 3;
+
 /**
  * The state key outlives the open window by two probe windows; every granted
  * probe re-extends it. A breaker nobody touches for that long expires (fails
  * open): the next call is an ordinary call, never a permanent skip.
  */
-export const PROVIDER_BREAKER_STATE_TTL_MS = PROVIDER_BREAKER_OPEN_MS * 3;
+export function providerBreakerStateTtlMs(openMs: number): number {
+  return openMs * PROVIDER_BREAKER_STATE_TTL_WINDOWS;
+}
 /**
  * Redis gets this long per breaker command. The breaker sits in front of every
  * model call, so a slow Redis must cost milliseconds, not a hung turn; past it

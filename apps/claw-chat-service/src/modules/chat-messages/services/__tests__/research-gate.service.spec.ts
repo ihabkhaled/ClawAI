@@ -1,7 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 
 import { AppConfig } from '../../../../app/config/app.config';
 import { httpRequest } from '../../../../common/utilities';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { ResearchGateService } from '../research-gate.service';
 import type * as CommonUtilities from '../../../../common/utilities';
 
@@ -558,5 +564,61 @@ describe('ResearchGateService on Ollama Cloud', () => {
     mockedHttpRequest.mockResolvedValue(connector('') as never);
 
     await expect(service.needsWeb('latest news')).resolves.toMatchObject({ needsWeb: false });
+  });
+});
+
+// rule 76: the pages a crawl reads when nobody sized it are the registry setting chat.researchPlannerMaxPages.
+describe('ResearchGateService page count (chat.researchPlannerMaxPages)', () => {
+  const KEY = chatSettingsRegistry.settings.researchPlannerMaxPages.key;
+  const message = 'read https://example.com/docs for me';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(AppConfig, 'get').mockReturnValue({
+      OLLAMA_SERVICE_URL: 'http://ollama.test',
+      ROUTING_SERVICE_URL: 'http://routing.test',
+    } as unknown as ReturnType<typeof AppConfig.get>);
+    mockedHttpRequest.mockResolvedValueOnce(candidatesReply() as never);
+    mockedHttpRequest.mockRejectedValue(new Error('every planner is down'));
+  });
+
+  it('keeps the old 12 pages for a crawl no planner sized', async () => {
+    const plan = await new ResearchGateService().plan(message);
+    expect(plan).toMatchObject({ action: 'crawl', maxPages: 12 });
+  });
+
+  it('uses the stored number for a crawl no planner sized', async () => {
+    const settings = await createLoadedSettingsReader(async () => [storedRow(KEY, '40')]);
+    const plan = await new ResearchGateService(undefined, settings).plan(message);
+    expect(plan).toMatchObject({ action: 'crawl', maxPages: 40 });
+  });
+
+  it('uses the stored number when a planner answers without a page count', async () => {
+    mockedHttpRequest.mockReset();
+    mockedHttpRequest.mockResolvedValueOnce(candidatesReply() as never);
+    mockedHttpRequest.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        response: JSON.stringify({
+          action: 'crawl',
+          urls: ['https://example.com/docs'],
+          narration: 'Reading the docs.',
+        }),
+      },
+    } as never);
+    const settings = await createLoadedSettingsReader(async () => [storedRow(KEY, '25')]);
+    const plan = await new ResearchGateService(undefined, settings).plan(message);
+    expect(plan).toMatchObject({ action: 'crawl', maxPages: 25 });
+  });
+
+  it('an unreadable registry gives the default and never throws', async () => {
+    const unreadable = {
+      get: () => {
+        throw new Error('registry down');
+      },
+    } as unknown as CachedSettingsReader;
+    const plan = await new ResearchGateService(undefined, unreadable).plan(message);
+    expect(plan.maxPages).toBe(12);
   });
 });

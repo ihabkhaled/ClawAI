@@ -182,10 +182,11 @@ Return ONLY the JSON object.`;
  */
 export const RESEARCH_PLANNER_MIN_OUTPUT_TOKENS = 600;
 
-/** Used when the planner omits maxPages or returns nonsense. */
-export const RESEARCH_PLANNER_DEFAULT_MAX_PAGES = 12;
+// Pages read when the planner omits maxPages or returns nonsense: the registry setting `chat.researchPlannerMaxPages`
+// (rule 76, default 12).
 
-/** Upper bound chat-service will request; research-service enforces its own ceiling too. */
+// invariant(security): the crawl ceiling chat-service will request; research-service enforces its own ceiling too, and no
+// setting or planner reply may make one turn crawl more pages than this.
 export const RESEARCH_PLANNER_MAX_PAGES = 200;
 
 /** A crawl summary handed back to the planner is capped, or the re-plan prompt grows without bound. */

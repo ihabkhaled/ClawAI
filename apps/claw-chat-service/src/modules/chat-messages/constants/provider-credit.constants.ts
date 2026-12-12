@@ -180,7 +180,6 @@ export const PROVIDER_RATE_LIMIT_BACKOFF_MS = 1_500;
 
 // ── Account-exhaustion circuit breaker (ADR-125) ──────────────────────────
 
-// How long a provider whose ACCOUNT is out of credit is skipped. After it, ONE
-// call probes (half-open); success closes the breaker, another exhaustion
-// re-opens it for the same period.
-export const PROVIDER_BREAKER_OPEN_MS = 600_000;
+// How long a provider whose ACCOUNT is out of credit is skipped is the registry setting
+// `chat.providerBreakerOpenMs` (rule 76, default 600,000). After it, ONE call probes (half-open);
+// success closes the breaker, another exhaustion re-opens it for the same period.

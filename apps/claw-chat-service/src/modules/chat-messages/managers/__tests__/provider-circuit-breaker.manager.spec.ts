@@ -1,6 +1,11 @@
 import { vi } from 'vitest';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 
-import { PROVIDER_BREAKER_OPEN_MS } from '../../constants/provider-credit.constants';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { ProviderBreakerAdmission } from '../../enums/provider-breaker-admission.enum';
 import { ProviderBreakerReason } from '../../enums/provider-breaker-reason.enum';
 import { ProviderBreakerSource } from '../../enums/provider-breaker-source.enum';
@@ -12,6 +17,9 @@ import {
   type StoredProviderBreakerState,
 } from '../../types/provider-circuit-breaker.types';
 import { ProviderCircuitBreakerManager } from '../provider-circuit-breaker.manager';
+
+// The old PROVIDER_BREAKER_OPEN_MS constant: the registry default of chat.providerBreakerOpenMs.
+const PROVIDER_BREAKER_OPEN_MS = chatSettingsRegistry.settings.providerBreakerOpenMs.default;
 
 const redisClient = (): RedisClientPort => ({
   ping: vi.fn(),
@@ -36,26 +44,38 @@ class SharedRedisFake extends ProviderBreakerStore {
   readonly probes = new Map<string, number>();
   readonly closed: string[] = [];
   readonly tripped: string[] = [];
+  /** The open window the manager passed on its last admit or trip. */
+  lastOpenMs: number | undefined;
 
   constructor() {
     super(new RedisService(redisClient()));
   }
 
-  override async admit(provider: string, now: number): Promise<ProviderBreakerAdmission> {
+  override async admit(
+    provider: string,
+    now: number,
+    openMs: number,
+  ): Promise<ProviderBreakerAdmission> {
     this.failWhenDown();
+    this.lastOpenMs = openMs;
     const state = this.states.get(provider);
     if (state === undefined) return ProviderBreakerAdmission.CLOSED;
     if (now < state.openUntil) return ProviderBreakerAdmission.OPEN;
     const probeAt = this.probes.get(provider);
-    if (probeAt !== undefined && now < probeAt + PROVIDER_BREAKER_OPEN_MS) {
+    if (probeAt !== undefined && now < probeAt + openMs) {
       return ProviderBreakerAdmission.OPEN;
     }
     this.probes.set(provider, now);
     return ProviderBreakerAdmission.PROBE;
   }
 
-  override async trip(provider: string, state: StoredProviderBreakerState): Promise<void> {
+  override async trip(
+    provider: string,
+    state: StoredProviderBreakerState,
+    openMs: number,
+  ): Promise<void> {
     this.failWhenDown();
+    this.lastOpenMs = openMs;
     this.tripped.push(provider);
     this.states.set(provider, state);
     this.probes.delete(provider);
@@ -256,6 +276,52 @@ describe('ProviderCircuitBreakerManager (ADR-125)', () => {
       await expect(new ProviderCircuitBreakerManager(redis).allowsCall('OPENAI')).resolves.toBe(
         true,
       );
+    });
+  });
+
+  // rule 76: the open window is the registry setting chat.providerBreakerOpenMs, read when a breaker trips.
+  describe('chat.providerBreakerOpenMs', () => {
+    const key = chatSettingsRegistry.settings.providerBreakerOpenMs.key;
+
+    it('defaults to the old constant, 10 minutes', () => {
+      expect(chatSettingsRegistry.settings.providerBreakerOpenMs.default).toBe(600_000);
+    });
+
+    it('a stored value changes how long a provider is skipped, here and in the shared state', async () => {
+      const settings = await createLoadedSettingsReader(async () => [storedRow(key, '120000')]);
+      const redis = sharedRedis();
+      const breaker = new ProviderCircuitBreakerManager(redis, settings);
+      await breaker.recordOutcome('OPENAI', true);
+      expect(redis.lastOpenMs).toBe(120_000);
+      expect(redis.states.get('OPENAI')?.openUntil).toBe(Date.now() + 120_000);
+      vi.advanceTimersByTime(119_000);
+      await expect(breaker.allowsCall('OPENAI')).resolves.toBe(false);
+      vi.advanceTimersByTime(2_000);
+      await expect(breaker.allowsCall('OPENAI')).resolves.toBe(true);
+    });
+
+    it('a stored value is used by the in-memory breaker too', async () => {
+      const settings = await createLoadedSettingsReader(async () => [storedRow(key, '3600000')]);
+      const breaker = new ProviderCircuitBreakerManager(undefined, settings);
+      await breaker.recordOutcome('OPENAI', true);
+      vi.advanceTimersByTime(PROVIDER_BREAKER_OPEN_MS + 1);
+      await expect(breaker.allowsCall('OPENAI')).resolves.toBe(false);
+      vi.advanceTimersByTime(3_000_000);
+      await expect(breaker.allowsCall('OPENAI')).resolves.toBe(true);
+    });
+
+    it('an unreadable registry gives the default and never throws', async () => {
+      const unreadable = {
+        get: () => {
+          throw new Error('registry down');
+        },
+      } as unknown as CachedSettingsReader;
+      const redis = sharedRedis();
+      const breaker = new ProviderCircuitBreakerManager(redis, unreadable);
+      await expect(breaker.recordOutcome('OPENAI', true)).resolves.toBeUndefined();
+      expect(redis.lastOpenMs).toBe(PROVIDER_BREAKER_OPEN_MS);
+      vi.advanceTimersByTime(PROVIDER_BREAKER_OPEN_MS + 1);
+      await expect(breaker.allowsCall('OPENAI')).resolves.toBe(true);
     });
   });
 });

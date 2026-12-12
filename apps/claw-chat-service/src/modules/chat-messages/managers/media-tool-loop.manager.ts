@@ -26,7 +26,6 @@ import {
   MEDIA_RESULT_TEXT_MAX_CHARS,
   MEDIA_STOPPED_TEXT,
   MEDIA_TOOL_FENCE_SOURCE,
-  MEDIA_TOOL_MAX_CALLS_PER_ANSWER,
   MEDIA_TOOL_MAX_ROUNDS,
   MEDIA_TOOL_TURN_BUDGET_MAX_KEYS,
   MEDIA_TOOL_TURN_BUDGET_TTL_MS,
@@ -93,7 +92,7 @@ import { latestUserTurnText } from '../utilities/quoted-turn.utility';
  * in the media service; the plan is also checked here so a plan without media never sees the
  * tools and a clear media request still gets the existing upgrade notice.
  *
- * A turn cannot spend without limit: `MEDIA_TOOL_MAX_CALLS_PER_ANSWER` calls per answer,
+ * A turn cannot spend without limit: `chat.mediaToolCallsPerAnswer` calls per answer,
  * `MEDIA_TOOL_TURN_BUDGET` per user message across all Compare lanes, bounded polling, and Stop
  * ends the wait.
  */
@@ -398,7 +397,12 @@ export class MediaToolLoopManager {
       return this.failure('CANCELLED', MEDIA_RESULT_HINT_CANCELLED);
     }
     if (state.planDenied) return this.failure('PLAN', MEDIA_RESULT_HINT_PLAN);
-    if (state.callsMade >= MEDIA_TOOL_MAX_CALLS_PER_ANSWER || !this.takeBudget(state.turnKey)) {
+    // The per-answer call cap is the registry setting chat.mediaToolCallsPerAnswer, read at the moment of use.
+    const callsPerAnswer = readChatSetting(
+      this.settings,
+      chatSettingsRegistry.settings.mediaToolCallsPerAnswer,
+    );
+    if (state.callsMade >= callsPerAnswer || !this.takeBudget(state.turnKey)) {
       return this.failure('LIMIT', MEDIA_RESULT_HINT_BUDGET);
     }
     const parsed = parseMediaToolArgs(kind, call.arguments);

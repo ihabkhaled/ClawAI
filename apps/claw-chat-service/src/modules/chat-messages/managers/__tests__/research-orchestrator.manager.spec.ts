@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 
 import { AppConfig } from '../../../../app/config/app.config';
 import { NarrationKind } from '../../../../common/enums/narration-kind.enum';
@@ -6,6 +7,11 @@ import { PlannedResearchAction } from '../../../../common/enums/planned-research
 import { ResearchWorkflow } from '../../../../common/enums/research-workflow.enum';
 import { runResearch } from '../../../../common/utilities';
 import type * as CommonUtilities from '../../../../common/utilities';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { ResearchOrchestratorManager } from '../research-orchestrator.manager';
 
 vi.mock('../../../../common/utilities', async (importOriginal) => ({
@@ -277,6 +283,52 @@ describe('ResearchOrchestratorManager', () => {
       NarrationKind.CRAWL_STARTED,
       NarrationKind.CRAWL_DONE,
     ]);
+  });
+
+  describe('the page count of a self-crawl (chat.researchPlannerMaxPages)', () => {
+    const selfCrawlInput = {
+      ...input,
+      intent: 'what is this webapp',
+      selfSiteUrl: 'https://claw.test',
+    };
+
+    it('keeps the old 12 pages by default', async () => {
+      mockedRunResearch.mockResolvedValue(runWith('SITE_CRAWL', ['https://claw.test/']) as never);
+      await manager.run(selfCrawlInput);
+      expect(mockedRunResearch.mock.calls[0]?.[1].maxPages).toBe(12);
+    });
+
+    it('reads the stored number at the moment of the crawl', async () => {
+      mockedRunResearch.mockResolvedValue(runWith('SITE_CRAWL', ['https://claw.test/']) as never);
+      const settings = await createLoadedSettingsReader(async () => [
+        storedRow(chatSettingsRegistry.settings.researchPlannerMaxPages.key, '30'),
+      ]);
+      const stored = new ResearchOrchestratorManager(
+        { plan, followUpAfterCrawl } as never,
+        { append } as never,
+        undefined,
+        settings,
+      );
+      await stored.run(selfCrawlInput);
+      expect(mockedRunResearch.mock.calls[0]?.[1].maxPages).toBe(30);
+    });
+
+    it('an unreadable registry gives the default and never throws', async () => {
+      mockedRunResearch.mockResolvedValue(runWith('SITE_CRAWL', ['https://claw.test/']) as never);
+      const unreadable = {
+        get: () => {
+          throw new Error('registry down');
+        },
+      } as unknown as CachedSettingsReader;
+      const guarded = new ResearchOrchestratorManager(
+        { plan, followUpAfterCrawl } as never,
+        { append } as never,
+        undefined,
+        unreadable,
+      );
+      await expect(guarded.run(selfCrawlInput)).resolves.not.toBeNull();
+      expect(mockedRunResearch.mock.calls[0]?.[1].maxPages).toBe(12);
+    });
   });
 
   it('passes the planner render hint to research-service, and omits it when unset', async () => {

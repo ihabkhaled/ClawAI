@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 
 import { ChatSurface } from '../../../../common/enums/chat-surface.enum';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { PluginInvokeStatus } from '../../enums/plugin-invoke-status.enum';
 import { PluginNoticeCode } from '../../enums/plugin-notice-code.enum';
 import { PluginInvokeClient } from '../plugin-invoke.client';
@@ -70,6 +76,52 @@ describe('PluginInvokeClient', () => {
         maxRounds: 10,
         maxCallsPerTurn: 20,
       });
+    });
+
+    it('the registry default of chat.pluginCallsPerTurn is the old constant', () => {
+      expect(chatSettingsRegistry.settings.pluginCallsPerTurn.default).toBe(6);
+    });
+
+    it('uses the stored chat.pluginCallsPerTurn when plugin-service names no limit', async () => {
+      const settings = await createLoadedSettingsReader(async () => [
+        storedRow(chatSettingsRegistry.settings.pluginCallsPerTurn.key, '3'),
+      ]);
+      httpRequest.mockResolvedValue({ ok: true, status: 200, data: { tools: [goodTool] } });
+      const result = await new PluginInvokeClient(settings).resolve(request);
+      expect(result.limits.maxCallsPerTurn).toBe(3);
+    });
+
+    it('keeps the limit plugin-service names over the stored setting, under the hard cap of 20', async () => {
+      const settings = await createLoadedSettingsReader(async () => [
+        storedRow(chatSettingsRegistry.settings.pluginCallsPerTurn.key, '3'),
+      ]);
+      httpRequest.mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: { tools: [goodTool], limits: { maxCallsPerTurn: 8 } },
+      });
+      expect((await new PluginInvokeClient(settings).resolve(request)).limits.maxCallsPerTurn).toBe(
+        8,
+      );
+      httpRequest.mockResolvedValue({
+        ok: true,
+        status: 200,
+        data: { tools: [goodTool], limits: { maxCallsPerTurn: 999 } },
+      });
+      expect((await new PluginInvokeClient(settings).resolve(request)).limits.maxCallsPerTurn).toBe(
+        20,
+      );
+    });
+
+    it('an unreadable registry gives the default and never throws', async () => {
+      const unreadable = {
+        get: () => {
+          throw new Error('registry down');
+        },
+      } as unknown as CachedSettingsReader;
+      httpRequest.mockResolvedValue({ ok: true, status: 200, data: { tools: [goodTool] } });
+      const result = await new PluginInvokeClient(unreadable).resolve(request);
+      expect(result.limits.maxCallsPerTurn).toBe(6);
     });
 
     it('keeps known notices and drops unknown codes', async () => {

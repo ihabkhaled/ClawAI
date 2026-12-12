@@ -81,3 +81,6 @@ Routing scope text: `registry-setting-text/routing.ts` carries the title, descri
 languages (eight keys since `routing.cloudRouterMaxCandidates`, group "Route planner", unit "entries"); the guard test fails when a key has none.
 Payment scope text: `registry-setting-text/payment.ts` also covers `payment.automaticRefundRetryBaseMs` and `payment.planCatalogCacheTtlMs`
 (seven keys in all, ADR-299); the refund key sits in the existing "Lifecycle" group.
+Chat scope text: `registry-setting-text/chat.ts` covers thirteen keys now; five more (`modelResearchSearchesPerRun`, `pluginCallsPerTurn`,
+`mediaToolCallsPerAnswer`, `researchPlannerMaxPages`, `providerBreakerOpenMs`) brought two new groups into
+`registry-setting-group-translations.ts`, and the guard test's scope table lists them.

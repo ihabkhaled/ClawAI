@@ -8,15 +8,18 @@ import {
   PROVIDER_BREAKER_INDEX_KEY,
   PROVIDER_BREAKER_LIST_SCRIPT,
   PROVIDER_BREAKER_PROBE_KEY_PREFIX,
-  PROVIDER_BREAKER_PROBE_TTL_MS,
   PROVIDER_BREAKER_REDIS_DEADLINE_MS,
   PROVIDER_BREAKER_STATE_KEY_PREFIX,
-  PROVIDER_BREAKER_STATE_TTL_MS,
   PROVIDER_BREAKER_TRIP_SCRIPT,
+  providerBreakerProbeTtlMs,
+  providerBreakerStateTtlMs,
 } from '../../constants/provider-breaker.constants';
 import { ProviderBreakerAdmission } from '../../enums/provider-breaker-admission.enum';
 import { ProviderBreakerReason } from '../../enums/provider-breaker-reason.enum';
 import { ProviderBreakerStore } from '../provider-breaker.store';
+
+// The open window the manager passes (chat.providerBreakerOpenMs, default 10 minutes).
+const OPEN_MS = 600_000;
 
 const STATE = {
   openUntil: 1_000_600_000,
@@ -52,7 +55,7 @@ describe('ProviderBreakerStore (ADR-125 addendum)', () => {
   ])('admit maps script answer %s to %s', async (answer, admission) => {
     const { store, evalMock } = build();
     evalMock.mockResolvedValue(answer);
-    await expect(store.admit('OPENAI', 1_234)).resolves.toBe(admission);
+    await expect(store.admit('OPENAI', 1_234, OPEN_MS)).resolves.toBe(admission);
     const [script, keyCount, stateKey, probeKey, now, probeTtl, stateTtl, token] = evalMock.mock
       .calls[0] as unknown[];
     expect(script).toBe(PROVIDER_BREAKER_ADMIT_SCRIPT);
@@ -60,9 +63,14 @@ describe('ProviderBreakerStore (ADR-125 addendum)', () => {
     expect(stateKey).toBe(`${PROVIDER_BREAKER_STATE_KEY_PREFIX}OPENAI`);
     expect(probeKey).toBe(`${PROVIDER_BREAKER_PROBE_KEY_PREFIX}OPENAI`);
     expect(now).toBe('1234');
-    expect(probeTtl).toBe(String(PROVIDER_BREAKER_PROBE_TTL_MS));
-    expect(stateTtl).toBe(String(PROVIDER_BREAKER_STATE_TTL_MS));
+    expect(probeTtl).toBe(String(OPEN_MS));
+    expect(stateTtl).toBe(String(OPEN_MS * 3));
     expect(typeof token).toBe('string');
+  });
+
+  it('derives the probe and state lifetimes from the open window it is given', () => {
+    expect(providerBreakerProbeTtlMs(120_000)).toBe(120_000);
+    expect(providerBreakerStateTtlMs(120_000)).toBe(360_000);
   });
 
   it('the admit script takes the probe with SET NX PX (one probe fleet-wide)', () => {
@@ -72,7 +80,7 @@ describe('ProviderBreakerStore (ADR-125 addendum)', () => {
   it('trip writes the JSON state with a TTL and indexes the provider', async () => {
     const { store, evalMock } = build();
     evalMock.mockResolvedValue(1);
-    await store.trip('ANTHROPIC', STATE);
+    await store.trip('ANTHROPIC', STATE, OPEN_MS);
     expect(evalMock).toHaveBeenCalledWith(
       PROVIDER_BREAKER_TRIP_SCRIPT,
       3,
@@ -80,7 +88,7 @@ describe('ProviderBreakerStore (ADR-125 addendum)', () => {
       `${PROVIDER_BREAKER_PROBE_KEY_PREFIX}ANTHROPIC`,
       PROVIDER_BREAKER_INDEX_KEY,
       JSON.stringify(STATE),
-      String(PROVIDER_BREAKER_STATE_TTL_MS),
+      String(OPEN_MS * 3),
       'ANTHROPIC',
     );
   });
@@ -126,7 +134,7 @@ describe('ProviderBreakerStore (ADR-125 addendum)', () => {
     vi.useFakeTimers();
     const { store, evalMock } = build();
     evalMock.mockReturnValue(new Promise(() => {}));
-    const pending = store.admit('OPENAI', 1);
+    const pending = store.admit('OPENAI', 1, OPEN_MS);
     const assertion = expect(pending).rejects.toThrow(/exceeded/u);
     await vi.advanceTimersByTimeAsync(PROVIDER_BREAKER_REDIS_DEADLINE_MS + 1);
     await assertion;

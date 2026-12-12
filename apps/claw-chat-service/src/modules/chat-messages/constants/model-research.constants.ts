@@ -35,8 +35,8 @@ export const MODEL_RESEARCH_OPEN_TAG = '<request_research>';
 export const MODEL_RESEARCH_CLOSE_TAG = '</request_research>';
 export const MODEL_RESEARCH_CODE_FENCE = '```';
 
-/** Distinct searches one run (a turn, a Compare, a lab run) may make for its models, shared by every lane. */
-export const MODEL_RESEARCH_MAX_SEARCHES_PER_RUN = 4;
+// Distinct searches one run (a turn, a Compare, a lab run) may make for its models, shared by every lane: the
+// registry setting `chat.modelResearchSearchesPerRun` (rule 76, default 4).
 /** Extra paid model calls one run may make to answer again after a request. */
 export const MODEL_RESEARCH_MAX_FOLLOW_UPS_PER_RUN = 12;
 /** No new search starts this long after the run's first one. */

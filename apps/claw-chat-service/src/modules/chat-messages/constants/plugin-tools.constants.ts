@@ -27,10 +27,14 @@ export const PLUGIN_CONSENT_DENIED_CODE = 'PLUGIN_CONSENT_DENIED';
 export const PLUGIN_CONSENT_EXPIRED_CODE = 'PLUGIN_CONSENT_EXPIRED';
 export const PLUGIN_CONSENT_UNAVAILABLE_CODE = 'PLUGIN_CONSENT_UNAVAILABLE';
 
-/** Used when plugin-service does not return `limits` (`loop.maxRounds`, `loop.maxCallsPerTurn`). */
+/**
+ * Used when plugin-service does not return `limits` (`loop.maxRounds`, `loop.maxCallsPerTurn`). The calls per turn
+ * default is the registry setting `chat.pluginCallsPerTurn` (rule 76, default 6).
+ */
 export const PLUGIN_DEFAULT_MAX_ROUNDS = 5;
-export const PLUGIN_DEFAULT_MAX_CALLS_PER_TURN = 6;
 export const PLUGIN_HARD_MAX_ROUNDS = 10;
+// invariant(security): the most plugin calls any one turn may make, whatever plugin-service or the registry says; a
+// prompt-injected model must never be able to drive an unbounded run of actions on a user's outside accounts.
 export const PLUGIN_HARD_MAX_CALLS_PER_TURN = 20;
 
 /** A plugin tool is one Runtime-shaped tool with one operation and one target (its install). */

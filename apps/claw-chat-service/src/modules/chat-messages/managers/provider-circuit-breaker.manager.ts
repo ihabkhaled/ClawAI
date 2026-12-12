@@ -1,7 +1,9 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
-import { PROVIDER_BREAKER_OPEN_MS } from '../constants/provider-credit.constants';
-import { PROVIDER_BREAKER_PROBE_TTL_MS } from '../constants/provider-breaker.constants';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
+import { providerBreakerProbeTtlMs } from '../constants/provider-breaker.constants';
 import { ProviderBreakerAdmission } from '../enums/provider-breaker-admission.enum';
 import { ProviderBreakerReason } from '../enums/provider-breaker-reason.enum';
 import { ProviderBreakerSource } from '../enums/provider-breaker-source.enum';
@@ -22,7 +24,7 @@ import {
  * Production had OpenAI "no credits remaining" and Anthropic "credit balance
  * is too low" on every turn routed to them: each user paid the latency of a
  * doomed call before AUTO moved on. After one account-level exhaustion the
- * chokepoint refuses that provider for PROVIDER_BREAKER_OPEN_MS without a
+ * chokepoint refuses that provider for `chat.providerBreakerOpenMs` without a
  * hold or a call; the candidate walk moves to the next provider at once.
  *
  * Half-open: after the window ONE call probes. Success (or any non-exhaustion
@@ -47,7 +49,16 @@ export class ProviderCircuitBreakerManager {
   private static readonly probes = new Set<string>();
   private readonly logger = new Logger(ProviderCircuitBreakerManager.name);
 
-  constructor(@Optional() private readonly store?: ProviderBreakerStore) {}
+  constructor(
+    @Optional() private readonly store?: ProviderBreakerStore,
+    /** The registry reader for `chat.providerBreakerOpenMs`; optional so a hand-built breaker reads the default. */
+    @Optional() private readonly settings?: CachedSettingsReader,
+  ) {}
+
+  /** The open window now: an admin change reaches the next trip, admission and probe without a restart. */
+  private openMs(): number {
+    return readChatSetting(this.settings, chatSettingsRegistry.settings.providerBreakerOpenMs);
+  }
 
   /** Test-only reset of the process-wide state. */
   static resetAll(): void {
@@ -59,7 +70,7 @@ export class ProviderCircuitBreakerManager {
   async allowsCall(provider: string): Promise<boolean> {
     if (this.store !== undefined) {
       try {
-        const admission = await this.store.admit(provider, Date.now());
+        const admission = await this.store.admit(provider, Date.now(), this.openMs());
         return this.applyAdmission(provider, admission);
       } catch (error: unknown) {
         this.warnFallback('allowsCall', provider, error);
@@ -106,7 +117,7 @@ export class ProviderCircuitBreakerManager {
         toSkippedProviderView(
           provider,
           state,
-          isProbeInFlight(state, now, PROVIDER_BREAKER_PROBE_TTL_MS),
+          isProbeInFlight(state, now, providerBreakerProbeTtlMs(this.openMs())),
         ),
       ),
     };
@@ -140,7 +151,10 @@ export class ProviderCircuitBreakerManager {
     if (state === undefined) {
       return true;
     }
-    if (now < state.openUntil || isProbeInFlight(state, now, PROVIDER_BREAKER_PROBE_TTL_MS)) {
+    if (
+      now < state.openUntil ||
+      isProbeInFlight(state, now, providerBreakerProbeTtlMs(this.openMs()))
+    ) {
       return false;
     }
     ProviderCircuitBreakerManager.states.set(provider, { ...state, probeAt: now });
@@ -150,21 +164,22 @@ export class ProviderCircuitBreakerManager {
 
   private async trip(provider: string): Promise<void> {
     const now = Date.now();
+    const openMs = this.openMs();
     const state = {
-      openUntil: now + PROVIDER_BREAKER_OPEN_MS,
+      openUntil: now + openMs,
       reason: ProviderBreakerReason.ACCOUNT_CREDIT_EXHAUSTED,
       trippedAt: now,
     };
     ProviderCircuitBreakerManager.probes.delete(provider);
     ProviderCircuitBreakerManager.states.set(provider, { ...state, probeAt: null });
     this.logger.warn(
-      `recordOutcome: ${provider} account out of credit — skipping it for ${String(PROVIDER_BREAKER_OPEN_MS / 60_000)} min`,
+      `recordOutcome: ${provider} account out of credit — skipping it for ${String(openMs / 60_000)} min`,
     );
     if (this.store === undefined) {
       return;
     }
     try {
-      await this.store.trip(provider, state);
+      await this.store.trip(provider, state, openMs);
     } catch (error: unknown) {
       this.warnFallback('trip', provider, error);
     }

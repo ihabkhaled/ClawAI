@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
 
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { HttpMethod } from '@claw/shared-types';
 import { z } from 'zod';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { buildInterServiceAuthHeader, httpRequest } from '../../../common/utilities';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
   PLUGIN_CALL_ID_PREFIX,
-  PLUGIN_DEFAULT_MAX_CALLS_PER_TURN,
   PLUGIN_DEFAULT_MAX_ROUNDS,
   PLUGIN_HARD_MAX_CALLS_PER_TURN,
   PLUGIN_HARD_MAX_ROUNDS,
@@ -126,6 +128,11 @@ function toInvokeBody(request: PluginInvokeRequest): Record<string, unknown> {
 export class PluginInvokeClient extends PluginInvokePort {
   private readonly logger = new Logger(PluginInvokeClient.name);
 
+  /** The registry reader for `chat.pluginCallsPerTurn`; optional so a hand-built client reads the default. */
+  constructor(@Optional() private readonly settings?: CachedSettingsReader) {
+    super();
+  }
+
   async resolve(request: PluginResolveRequest): Promise<PluginResolveResult> {
     const response = await httpRequest<unknown>({
       url: `${AppConfig.get().PLUGIN_SERVICE_URL}${PLUGIN_RESOLVE_PATH}`,
@@ -149,7 +156,8 @@ export class PluginInvokeClient extends PluginInvokePort {
       limits: {
         maxRounds: Math.min(limits.maxRounds ?? PLUGIN_DEFAULT_MAX_ROUNDS, PLUGIN_HARD_MAX_ROUNDS),
         maxCallsPerTurn: Math.min(
-          limits.maxCallsPerTurn ?? PLUGIN_DEFAULT_MAX_CALLS_PER_TURN,
+          limits.maxCallsPerTurn ??
+            readChatSetting(this.settings, chatSettingsRegistry.settings.pluginCallsPerTurn),
           PLUGIN_HARD_MAX_CALLS_PER_TURN,
         ),
         timeoutMs: limits.timeoutMs ?? PLUGIN_INVOKE_TIMEOUT_MS,

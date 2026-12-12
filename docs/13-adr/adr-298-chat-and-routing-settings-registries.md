@@ -85,3 +85,20 @@
 
 Accepted and built. Not done: the two routing money constants above, a sidebar link to the new scopes (the generic page works by URL),
 alert rules for the `claw_chat_settings_*` series.
+
+## Addendum (2026-12-12): five more chat keys
+
+chat-service gains `chat.modelResearchSearchesPerRun` (4, 0 to 20), `chat.pluginCallsPerTurn` (6, 1 to 20), `chat.mediaToolCallsPerAnswer`
+(2, 0 to 10), `chat.researchPlannerMaxPages` (12, 1 to 200) and `chat.providerBreakerOpenMs` (600,000, 60,000 to 3,600,000). All are `caution`, `live`
+and `failMode: Default`: each one only bounds how much a prompt may act, search, crawl or spend, none moves a balance, and a chat that
+refused a turn because a settings table blinked would be a worse outage than the number it guards. Each default is the old constant, read where it is used
+through `readChatSetting`; the five old constants are deleted.
+
+- **Invariants kept as constants, now marked.** `PLUGIN_HARD_MAX_CALLS_PER_TURN` (20) and `RESEARCH_PLANNER_MAX_PAGES` (200) are `invariant(security)`: they are
+  the ceilings the two keys' maximums equal, so no setting or planner reply can lift them. A new `PROVIDER_BREAKER_STATE_TTL_WINDOWS` (3) is
+  `invariant(math)`: the breaker's state key lives for three windows and its probe key for one, both derived from the setting
+  (`providerBreakerProbeTtlMs`, `providerBreakerStateTtlMs`), so the three numbers cannot drift apart.
+- **Skipped: `RESEARCH_REQUEST_TIMEOUT_MS` (60,000).** It is not one number: it is the sum of the search and fetch budgets (24 s + 36 s), each
+  of which must stay strictly larger than research-service's own phase bound (20 s and 30 s). A single editable total could be set below that bound and make chat
+  give up on results research-service was about to return. It stays a baselined constant.
+- Baseline: the five converted constants and the two newly marked invariants left `tools/tunables/baseline/claw-chat-service.json`.

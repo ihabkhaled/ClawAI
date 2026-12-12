@@ -1,5 +1,6 @@
 import { PlannedResearchAction } from '../../../../common/enums/planned-research-action.enum';
 import { ResearchRenderHint } from '../../../../common/enums/research-render-hint.enum';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
 import { parseCrawlFollowUp, parseResearchPlan } from '../research-plan.utility';
 
 describe('parseResearchPlan', () => {
@@ -117,6 +118,30 @@ describe('parseResearchPlan', () => {
     expect(
       plan({ action: 'crawl', urls: ['https://a.com/'], maxPages: -3, narration: 'x' })?.maxPages,
     ).toBe(12);
+  });
+
+  it('the registry default of chat.researchPlannerMaxPages is the old constant, 12 pages', () => {
+    expect(chatSettingsRegistry.settings.researchPlannerMaxPages.default).toBe(12);
+  });
+
+  it('falls back to the page count the caller read from the registry, never above the 200 ceiling', () => {
+    const raw = JSON.stringify({ action: 'crawl', urls: ['https://a.com/'], narration: 'x' });
+    expect(parseResearchPlan(raw, [], { defaultMaxPages: 40 })?.maxPages).toBe(40);
+    // A number the planner gives is still its own.
+    const given = JSON.stringify({
+      action: 'crawl',
+      urls: ['https://a.com/'],
+      maxPages: 5,
+      narration: 'x',
+    });
+    expect(parseResearchPlan(given, [], { defaultMaxPages: 40 })?.maxPages).toBe(5);
+    const huge = JSON.stringify({
+      action: 'crawl',
+      urls: ['https://a.com/'],
+      maxPages: 9999,
+      narration: 'x',
+    });
+    expect(parseResearchPlan(huge, [], { defaultMaxPages: 40 })?.maxPages).toBe(200);
   });
 
   // Shown to the user as the AI thinking, so it is kept, trimmed and bounded.

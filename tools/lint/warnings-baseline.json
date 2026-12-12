@@ -346,9 +346,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/repositories/__tests__/file-delivery-record.repository.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-chat-service/src/modules/chat-messages/repositories/provider-breaker.store.ts": {
-      "security/detect-object-injection": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/services/context-save-choice.service.ts": {
       "@typescript-eslint/prefer-optional-chain": 1,
       "complexity": 1,

@@ -2151,10 +2151,30 @@ chat-service hosts a settings registry for the `chat.*` keys (`modules/tunable-s
 | `chat.maxPromptTemplatesPerUser`         | 200     | 10 to 2,000 (10)             | none      | live     | `MAX_TEMPLATES_PER_USER`                               |
 | `chat.runtimeV2TransientProviderRetries` | 3       | 0 to 6 (1)                   | caution   | next run | `RUNTIME_V2_TRANSIENT_PROVIDER_RETRIES`                |
 | `chat.runtimeV2EmptyResponseRetries`     | 2       | 0 to 4 (1)                   | caution   | next run | `RUNTIME_V2_EMPTY_RESPONSE_RETRIES`                    |
+| `chat.modelResearchSearchesPerRun`       | 4       | 0 to 20 (1)                  | caution   | live     | `MODEL_RESEARCH_MAX_SEARCHES_PER_RUN`                  |
+| `chat.pluginCallsPerTurn`                | 6       | 1 to 20 (1)                  | caution   | live     | `PLUGIN_DEFAULT_MAX_CALLS_PER_TURN`                    |
+| `chat.mediaToolCallsPerAnswer`           | 2       | 0 to 10 (1)                  | caution   | live     | `MEDIA_TOOL_MAX_CALLS_PER_ANSWER`                      |
+| `chat.researchPlannerMaxPages`           | 12      | 1 to 200 (1)                 | caution   | live     | `RESEARCH_PLANNER_DEFAULT_MAX_PAGES`                   |
+| `chat.providerBreakerOpenMs`             | 600,000 | 60,000 to 3,600,000 (60,000) | caution   | live     | `PROVIDER_BREAKER_OPEN_MS`                             |
 
 Where each is read: `GenerationConcurrencyService` (the first two, on every acquire, at the one chokepoint of rule 59), `OllamaToolLoopManager`
 (searches and fetches), `MediaToolLoopManager` (media budget, shared by every Compare lane of a message), `PromptLibraryService` (the limit;
 lowering it never deletes a saved prompt, it only refuses new saves), `RuntimeV2LoopManager` (the two retry counts).
+The five later keys: `SurfacePromisedSearchManager` (`modelResearchSearchesPerRun`, the searches models of one Compare, Consensus, Escalation or lab run may
+ask for, checked when a search would start), `PluginInvokeClient.resolve` (`pluginCallsPerTurn`, used only when plugin-service names no
+limit; the hard cap of 20, `PLUGIN_HARD_MAX_CALLS_PER_TURN`, stays a constant marked `invariant(security)` and always wins),
+`MediaToolLoopManager` (`mediaToolCallsPerAnswer`, one lane's generations; `mediaToolTurnBudget` still caps every lane of a message),
+`ResearchGateService.plan` and `ResearchOrchestratorManager` self-crawl (`researchPlannerMaxPages`, the pages read when the planner names none; the 200-page
+crawl ceiling `RESEARCH_PLANNER_MAX_PAGES` stays an `invariant(security)` constant), and `ProviderCircuitBreakerManager` with `ProviderBreakerStore`
+(`providerBreakerOpenMs`: the skip window, the half-open probe key and the shared state key are all derived from it, probe = 1 x window, state = 3 x window, so the
+three can never disagree; read at each trip, admission and listing).
+
+**Trade-off (2026-12-12, the five later keys).** A higher plugin, media or search number lets one prompt act or spend more, so all five are
+`caution`, bounded by the real limit (the hard caps above) and not by the default plus a margin. A lower number only refuses sooner. A breaker window changed
+while a breaker is open leaves that breaker's own `openUntil` as it was stored; the new window applies to the next trip, and the probe and state
+lifetimes follow the current value. `RESEARCH_REQUEST_TIMEOUT_MS` was **not** converted: it is the sum of the search and fetch budgets
+(24 s + 36 s), each of which must stay larger than research-service's own phase bound (20 s and 30 s), so one editable number could be set below the
+other service's bound and make chat give up before research-service answers. It stays a baselined constant.
 
 **Env var removed.** `MAX_CONCURRENT_GENERATIONS_PER_USER` was read straight from `process.env`, never listed in an env file, compose file
 or installer, so no file changed. The cap is the key `chat.generationConcurrencyMaxPerUser`; the variable is now ignored.

@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import type { CachedSettingsReader } from '@claw/shared-settings';
 import { PaygSurface } from '@claw/shared-types';
 
 import { ResearchMode } from '../../../../common/enums/research-mode.enum';
@@ -12,10 +13,14 @@ import {
   MODEL_RESEARCH_ABILITY_NOTE,
   MODEL_RESEARCH_EMPTY_ANSWER,
   MODEL_RESEARCH_MAX_FOLLOW_UPS_PER_RUN,
-  MODEL_RESEARCH_MAX_SEARCHES_PER_RUN,
   MODEL_RESEARCH_NOTE_LIMIT,
   MODEL_RESEARCH_RUN_WINDOW_MS,
 } from '../../constants/model-research.constants';
+import { chatSettingsRegistry } from '../../../tunable-settings/settings/chat.settings';
+import {
+  createLoadedSettingsReader,
+  storedRow,
+} from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { localOnlyTurnOf, runInLocalOnlyScope } from '../../utilities/local-only-turn.utility';
 import type { AccessControlService } from '../../services/access-control.service';
 import type { AssembledContext } from '../../types/context.types';
@@ -51,6 +56,11 @@ const context = {
   systemPrompt: null,
   threadMessages: [{ role: 'USER', content: 'latest figures?' }],
 } as unknown as AssembledContext;
+
+// The old MODEL_RESEARCH_MAX_SEARCHES_PER_RUN constant: the registry default of chat.modelResearchSearchesPerRun.
+const MODEL_RESEARCH_MAX_SEARCHES_PER_RUN =
+  chatSettingsRegistry.settings.modelResearchSearchesPerRun.default;
+const SEARCHES_KEY = chatSettingsRegistry.settings.modelResearchSearchesPerRun.key;
 
 describe('SurfacePromisedSearchManager', () => {
   const inspect = vi.fn();
@@ -370,6 +380,94 @@ ${text}
 
       expect(enrich).toHaveBeenCalledTimes(MODEL_RESEARCH_MAX_SEARCHES_PER_RUN);
       expect(notes.at(-1)).toContain(MODEL_RESEARCH_NOTE_LIMIT);
+    });
+
+    it('the registry default of chat.modelResearchSearchesPerRun is the old constant', () => {
+      expect(MODEL_RESEARCH_MAX_SEARCHES_PER_RUN).toBe(4);
+    });
+
+    it('lets one run make only the stored chat.modelResearchSearchesPerRun searches', async () => {
+      const settings = await createLoadedSettingsReader(async () => [storedRow(SEARCHES_KEY, '1')]);
+      const limited = new SurfacePromisedSearchManager(
+        { inspect } as unknown as SearchContinuationManager,
+        { enrich } as unknown as ResearchEnricherManager,
+        { hasResearchAccess } as unknown as AccessControlService,
+        undefined,
+        settings,
+      );
+      inspect.mockReset();
+      let asked = 0;
+      inspect.mockImplementation(async () => {
+        asked += 1;
+        return { signal: 'markup', query: `question number ${String(asked)}` };
+      });
+      const shared = run();
+      const notes: string[] = [];
+
+      for (let lane = 0; lane < 3; lane += 1) {
+        await limited.finish({
+          response: PROMISE,
+          context,
+          run: shared,
+          again: async (followUp) => {
+            notes.push(followUp.systemPrompt ?? '');
+            return ANSWER;
+          },
+        });
+      }
+
+      expect(enrich).toHaveBeenCalledTimes(1);
+      expect(notes.at(-1)).toContain(MODEL_RESEARCH_NOTE_LIMIT);
+    });
+
+    it('a stored 0 refuses every model-requested search', async () => {
+      const settings = await createLoadedSettingsReader(async () => [storedRow(SEARCHES_KEY, '0')]);
+      const off = new SurfacePromisedSearchManager(
+        { inspect } as unknown as SearchContinuationManager,
+        { enrich } as unknown as ResearchEnricherManager,
+        { hasResearchAccess } as unknown as AccessControlService,
+        undefined,
+        settings,
+      );
+      inspect.mockReset();
+      inspect.mockResolvedValue({ signal: 'markup', query: 'any question' });
+
+      await off.finish({ response: PROMISE, context, run: run(), again: async () => ANSWER });
+
+      expect(enrich).not.toHaveBeenCalled();
+    });
+
+    it('an unreadable registry gives the default and never throws', async () => {
+      const unreadable = {
+        get: () => {
+          throw new Error('registry down');
+        },
+      } as unknown as CachedSettingsReader;
+      const guarded = new SurfacePromisedSearchManager(
+        { inspect } as unknown as SearchContinuationManager,
+        { enrich } as unknown as ResearchEnricherManager,
+        { hasResearchAccess } as unknown as AccessControlService,
+        undefined,
+        unreadable,
+      );
+      inspect.mockReset();
+      let asked = 0;
+      inspect.mockImplementation(async () => {
+        asked += 1;
+        return { signal: 'markup', query: `question number ${String(asked)}` };
+      });
+      const shared = run();
+
+      for (let lane = 0; lane < MODEL_RESEARCH_MAX_SEARCHES_PER_RUN + 2; lane += 1) {
+        await guarded.finish({
+          response: PROMISE,
+          context,
+          run: shared,
+          again: async () => ANSWER,
+        });
+      }
+
+      expect(enrich).toHaveBeenCalledTimes(MODEL_RESEARCH_MAX_SEARCHES_PER_RUN);
     });
 
     it('one run makes a bounded number of extra model calls', async () => {

@@ -2751,7 +2751,10 @@ Contract and table list: [service guide](../../docs/04-backend/service-guide-cha
   be undefined in a hand-built spec, and a failed read returns the default), never in a constructor. Today: `generationConcurrencyMaxPerUser`
   (dangerous; replaced env `MAX_CONCURRENT_GENERATIONS_PER_USER`, now ignored), `generationConcurrencySlotTtlMs`, `webSearchesPerAnswer`,
   `webFetchesPerAnswer`, `mediaToolTurnBudget`, `maxPromptTemplatesPerUser`, `runtimeV2TransientProviderRetries`,
-  `runtimeV2EmptyResponseRetries`. Their old constants are gone; each `default` is the old value, pinned by `chat.settings.spec.ts`.
+  `runtimeV2EmptyResponseRetries`, `modelResearchSearchesPerRun`, `pluginCallsPerTurn` (the hard cap of 20 stays a constant),
+  `mediaToolCallsPerAnswer`, `researchPlannerMaxPages` (the 200-page crawl ceiling stays a constant), `providerBreakerOpenMs` (the breaker's
+  probe and state lifetimes are derived from it: `providerBreakerProbeTtlMs(openMs)` and `providerBreakerStateTtlMs(openMs)`, pass the window
+  you read, never a constant). Their old constants are gone; each `default` is the old value, pinned by `chat.settings.spec.ts`.
   **Every key fails to its default**: none moves money, and a turn must never stop because a settings table blinked.
 - **Routes are `/api/v1/admin/chat/tunable-settings`** (not `admin/tunable-settings`, which is auth's; nginx has a `/api/v1/admin/chat`
   location): `GET` list and `GET :key/history` need `ADMIN_SYSTEM_VIEW`; `PUT` and `DELETE :key` need `ADMIN_SETTINGS_MANAGE`, a written

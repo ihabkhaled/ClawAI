@@ -1,4 +1,5 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { userTypedLinkUrls } from '../../../common/utilities/user-link-url.utility';
 import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
@@ -7,10 +8,11 @@ import { PlannedResearchAction } from '../../../common/enums/planned-research-ac
 import type { ResearchRenderHint } from '../../../common/enums/research-render-hint.enum';
 import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
 import {
-  RESEARCH_PLANNER_DEFAULT_MAX_PAGES,
   RESEARCH_ROUND_MIN_REMAINING_MS,
   RESEARCH_ROUNDS_BUDGET_MS,
 } from '../../../common/constants/research-gate.constants';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { SELF_CRAWL_NARRATION } from '../constants/platform-identity.constants';
 import { SEARCH_CONTINUATION_DEPTH } from '../constants/search-continuation.constants';
 import { NarrationService } from '../services/narration.service';
@@ -82,6 +84,8 @@ export class ResearchOrchestratorManager {
     private readonly narration: NarrationService,
     /** The thread's Stop button; optional so a hand-built orchestrator (specs) runs without it. */
     @Optional() private readonly cancellation?: StreamCancellationService,
+    /** The registry reader for `chat.researchPlannerMaxPages`; optional so a hand-built orchestrator reads the default. */
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   /** The self-contained search a follow-up means, from the planner and council; undefined when they name none. */
@@ -217,7 +221,12 @@ export class ResearchOrchestratorManager {
       text: SELF_CRAWL_NARRATION,
       params: { action: PlannedResearchAction.CRAWL, model: '' },
     });
-    return this.crawl(input, turn, [siteUrl], RESEARCH_PLANNER_DEFAULT_MAX_PAGES);
+    return this.crawl(
+      input,
+      turn,
+      [siteUrl],
+      readChatSetting(this.settings, chatSettingsRegistry.settings.researchPlannerMaxPages),
+    );
   }
 
   private async crawl(

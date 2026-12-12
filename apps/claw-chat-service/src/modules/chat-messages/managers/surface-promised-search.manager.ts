@@ -1,9 +1,11 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
   MODEL_RESEARCH_MAX_FOLLOW_UPS_PER_RUN,
-  MODEL_RESEARCH_MAX_SEARCHES_PER_RUN,
   MODEL_RESEARCH_NOTE_LIMIT,
   MODEL_RESEARCH_RUN_WINDOW_MS,
 } from '../constants/model-research.constants';
@@ -58,6 +60,8 @@ export class SurfacePromisedSearchManager {
     private readonly accessControl: AccessControlService,
     /** Videos among the found pages (ADR-271). Optional so a hand-built manager (specs) reads none. */
     @Optional() private readonly contextGateway?: ChatContextGatewayManager,
+    /** The registry reader for `chat.modelResearchSearchesPerRun`; optional so a hand-built manager reads the default. */
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   /** The context of an answering call: a model may ask for more research only when this run may use the web. */
@@ -176,7 +180,8 @@ export class SurfacePromisedSearchManager {
     const { budget } = run;
     const now = Date.now();
     if (
-      budget.searches >= MODEL_RESEARCH_MAX_SEARCHES_PER_RUN ||
+      budget.searches >=
+        readChatSetting(this.settings, chatSettingsRegistry.settings.modelResearchSearchesPerRun) ||
       now - (budget.firstSearchAtMs ?? now) > MODEL_RESEARCH_RUN_WINDOW_MS
     ) {
       return null;

@@ -102,4 +102,9 @@ export type ResearchPlanOptions = {
    * file, not a site the user asked for. Absent: only this message's own links are crawled.
    */
   provenance?: ResearchUrlProvenance;
+  /**
+   * Pages to read when the planner names no usable number: the registry setting `chat.researchPlannerMaxPages`, read by
+   * the caller at the moment of use. Absent: that setting's default.
+   */
+  defaultMaxPages?: number;
 };

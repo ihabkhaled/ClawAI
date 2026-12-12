@@ -386,6 +386,51 @@ describe('MediaToolLoopManager', () => {
     expect(gateway.startMedia).toHaveBeenCalledTimes(MEDIA_TOOL_TURN_BUDGET);
   });
 
+  describe('chat.mediaToolCallsPerAnswer', () => {
+    const CALLS_KEY = chatSettingsRegistry.settings.mediaToolCallsPerAnswer.key;
+    const threeCalls = () =>
+      [1, 2, 3].map((n) => call(MediaKind.IMAGE, `p${String(n)}`, { prompt: `owl ${String(n)}` }));
+
+    async function startedWith(settings?: CachedSettingsReader): Promise<number> {
+      const { manager, planRefusal } = setup(settings === undefined ? {} : { settings });
+      const { callModel } = modelReplying(response('', threeCalls()), response('done'));
+      await manager.run({
+        context: context(),
+        executionOptions: undefined,
+        callModel,
+        planRefusal,
+      });
+      return gateway.startMedia.mock.calls.length;
+    }
+
+    it('the registry default is the old constant, 2 calls per answer', async () => {
+      expect(chatSettingsRegistry.settings.mediaToolCallsPerAnswer.default).toBe(2);
+      expect(await startedWith()).toBe(2);
+    });
+
+    it('a stored value changes how many generations one answer may start', async () => {
+      const one = await createLoadedSettingsReader(async () => [storedRow(CALLS_KEY, '1')]);
+      expect(await startedWith(one)).toBe(1);
+      gateway.startMedia.mockClear();
+      const three = await createLoadedSettingsReader(async () => [storedRow(CALLS_KEY, '3')]);
+      expect(await startedWith(three)).toBe(3);
+    });
+
+    it('a stored 0 starts no generation', async () => {
+      const off = await createLoadedSettingsReader(async () => [storedRow(CALLS_KEY, '0')]);
+      expect(await startedWith(off)).toBe(0);
+    });
+
+    it('an unreadable registry gives the default of 2 and never throws', async () => {
+      const unreadable = {
+        get: () => {
+          throw new Error('registry down');
+        },
+      } as unknown as CachedSettingsReader;
+      expect(await startedWith(unreadable)).toBe(2);
+    });
+  });
+
   it('stops offering tools after the round cap and asks for the answer', async () => {
     const { manager, planRefusal } = setup();
     const again = (n: number): LlmResponse =>

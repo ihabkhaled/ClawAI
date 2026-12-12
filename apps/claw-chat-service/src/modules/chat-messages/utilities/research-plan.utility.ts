@@ -2,7 +2,6 @@ import { detectUrlsInText } from '@claw/shared-utilities';
 
 import {
   RESEARCH_DEFAULT_SEARCH_DEPTH,
-  RESEARCH_PLANNER_DEFAULT_MAX_PAGES,
   RESEARCH_PLANNER_MAX_PAGES,
 } from '../../../common/constants/research-gate.constants';
 import { PlannedResearchAction } from '../../../common/enums/planned-research-action.enum';
@@ -19,6 +18,7 @@ import type {
   ResearchPlanOptions,
 } from '../types/research-gate.types';
 import type { ResearchUrlProvenance } from '../types/research-url-provenance.types';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { claimsCannotViewAttachment } from './attachment-awareness.utility';
 import {
   buildResearchAddressIndex,
@@ -79,7 +79,10 @@ export function parseResearchPlan(
         ? []
         : urls,
     query: readQuery(parsed['query']),
-    maxPages: readMaxPages(parsed['maxPages']),
+    maxPages: readMaxPages(
+      parsed['maxPages'],
+      options.defaultMaxPages ?? chatSettingsRegistry.settings.researchPlannerMaxPages.default,
+    ),
     ...readRenderHint(parsed['render'], action),
     narration: narrates ? readNarration(parsed['narration']) : '',
     thinking: narrates
@@ -192,9 +195,9 @@ function readQuery(value: unknown): string | null {
   return trimmed.length < 2 ? null : trimmed.slice(0, PLANNER_QUERY_MAX_CHARS);
 }
 
-function readMaxPages(value: unknown): number {
+function readMaxPages(value: unknown, fallback: number): number {
   return typeof value !== 'number' || !Number.isFinite(value) || value < 1
-    ? RESEARCH_PLANNER_DEFAULT_MAX_PAGES
+    ? fallback
     : Math.min(Math.floor(value), RESEARCH_PLANNER_MAX_PAGES);
 }
 

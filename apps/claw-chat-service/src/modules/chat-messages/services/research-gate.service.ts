@@ -1,7 +1,10 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { declaredHost } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
   CONNECTOR_CONFIG_PATH,
   CONNECTOR_CONFIG_TIMEOUT_MS,
@@ -14,7 +17,6 @@ import {
   RESEARCH_GATE_CANDIDATES_TTL_MS,
   RESEARCH_PLANNER_ATTACHMENT_DIGEST_LABEL,
   RESEARCH_PLANNER_CONVERSATION_LABEL,
-  RESEARCH_PLANNER_DEFAULT_MAX_PAGES,
   RESEARCH_PLANNER_MIN_OUTPUT_TOKENS,
   RESEARCH_PLANNER_SYSTEM_PROMPT,
   RESEARCH_REPLAN_SUMMARY_MAX_CHARS,
@@ -111,7 +113,11 @@ export class ResearchGateService {
    * The harness council decides first when an admin configured one (research engine, 2026-11-27); this gate's own
    * single-model chain is the fallback. Optional so a hand-built gate (specs) keeps the single-model behaviour.
    */
-  constructor(@Optional() private readonly council?: HarnessCouncilService) {}
+  constructor(
+    @Optional() private readonly council?: HarnessCouncilService,
+    /** The registry reader for `chat.researchPlannerMaxPages`; optional so a hand-built gate reads the default. */
+    @Optional() private readonly settings?: CachedSettingsReader,
+  ) {}
 
   /**
    * `conversation` is the chat so far (`buildResearchConversation`): the council reads it, so a turn whose answer is
@@ -312,8 +318,12 @@ export class ResearchGateService {
     known?: ResearchKnownAddresses,
   ): Promise<ResearchPlan> {
     const userUrls = detectPromptUrls(message);
-    const planOptions = {
+    const planOptions: ResearchPlanOptions = {
       hasAttachments: attachmentDigest.length > 0,
+      defaultMaxPages: readChatSetting(
+        this.settings,
+        chatSettingsRegistry.settings.researchPlannerMaxPages,
+      ),
       provenance: {
         typedTexts: [message, ...(known?.typedTexts ?? [])],
         readUrls: known?.readUrls ?? [],
@@ -378,11 +388,15 @@ ${message}${digestBlock}`,
     this.logger.warn(
       `plan: no planner answered (tried ${String(candidates.length)}) - falling back to the user's own URLs`,
     );
-    return this.unansweredPlan(message, userUrls);
+    return this.unansweredPlan(message, userUrls, planOptions.defaultMaxPages);
   }
 
   /** Nobody planned: crawl the user's own links, search a plain order to search, else answer. */
-  private unansweredPlan(message: string, userUrls: readonly string[]): ResearchPlan {
+  private unansweredPlan(
+    message: string,
+    userUrls: readonly string[],
+    maxPages = chatSettingsRegistry.settings.researchPlannerMaxPages.default,
+  ): ResearchPlan {
     const hasLinks = userUrls.length > 0;
     const searches = !hasLinks && isExplicitWebRequest(message);
     let action = PlannedResearchAction.ANSWER;
@@ -395,7 +409,7 @@ ${message}${digestBlock}`,
       action,
       urls: [...userUrls],
       query: searches ? message : null,
-      maxPages: RESEARCH_PLANNER_DEFAULT_MAX_PAGES,
+      maxPages,
       narration: '',
       thinking: '',
       decidedBy: null,
