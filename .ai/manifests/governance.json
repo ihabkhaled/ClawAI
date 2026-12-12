@@ -1,7 +1,7 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 14188,
+      "bytes": 14316,
       "file": "CLAUDE.md"
     },
     {
@@ -406,7 +406,7 @@
       "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
     },
     {
-      "bytes": 11051,
+      "bytes": 11816,
       "file": "rules/77-work-lands-in-small-slices.md"
     },
     {

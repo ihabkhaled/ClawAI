@@ -68,6 +68,12 @@ costs it one command.
     `npm run slice:hold -- on --wave <name> --reason "<why>"` so **one** deploy goes out at the end, in **dependency order**
     (auth-service before the services that read it); `slice:hold -- off` releases it. The hold variable is read by CI only
     after the owner approves that workflow change; until then the lead holds the deploy by not merging the last slice.
+14. **Never check the whole codebase, anywhere, for any reason (owner decision, 2026-12-12, strict).** Local lint, typecheck, test,
+    build, knowledge and receipt runs cover **only the files the slice changed and the workspaces they belong to**. A
+    receipt, pre-push or pre-commit run that walks every workspace of a clean tree is a defect, not a safety margin: it takes
+    about 25 minutes, saturates the machine and proves nothing about code the slice did not touch. GitHub CI is the one place
+    that runs everything, on GitHub's machines. If a tool has no scoped mode, fix the tool in the same slice (give it a
+    `--scope` or a changed-files list) before running it; never "run it once to be safe".
 
 ## Prohibited patterns
 
@@ -75,7 +81,7 @@ costs it one command.
 - Working in the main checkout, or two concerns in one worktree.
 - Stacked branches (B branched from A's branch), or two slices both editing the same generated file.
 - Starting a heavy job outside `slice:queue`, or a second dev stack for a slice.
-- Running the whole repository's lint, test or build for a scoped slice.
+- Running the whole repository's lint, test, build, knowledge or receipt gate, locally, for any slice, in any tool (rule 14).
 - `--no-verify`, a force-push to `main`, or merging with a red `ci-success`.
 - Hand-editing a generated file or hand-resolving the lockfile.
 - Turning on branch protection, auto-merge or the deploy-hold read in CI without the owner's explicit approval.
