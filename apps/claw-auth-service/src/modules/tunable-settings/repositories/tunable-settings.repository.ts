@@ -68,7 +68,11 @@ export class TunableSettingsRepository implements SettingsStore {
     for (const row of rows) {
       inserted += await this.prisma.$executeRaw(Prisma.sql`
         INSERT INTO "tunable_settings" ("id", "key", "value", "version", "default_hash", "updated_at")
-        VALUES (${randomUUID()}, ${row.key}, ${row.value}, 1, ${row.defaultHash}, CURRENT_TIMESTAMP)
+        VALUES (
+          ${randomUUID()}, ${row.key}, ${row.value},
+          COALESCE((SELECT MAX("version") FROM "tunable_setting_history" WHERE "key" = ${row.key}), 0) + 1,
+          ${row.defaultHash}, CURRENT_TIMESTAMP
+        )
         ON CONFLICT ("key") DO NOTHING
       `);
     }
@@ -117,13 +121,19 @@ export class TunableSettingsRepository implements SettingsStore {
     input: SettingUpsertInput,
   ): Promise<StoredSettingRow | null> {
     if (input.expectedVersion === 0) {
+      // A key that was reset (row deleted) comes back ABOVE every version its history ever held, so a page
+      // that read an older version can never match a re-created row.
+      const past = await client.tunableSettingHistory.aggregate({
+        where: { key: input.key },
+        _max: { version: true },
+      });
       // skipDuplicates: a concurrent first write that already holds the key is a lost race (null), not an error.
       const created = await client.tunableSetting.createMany({
         data: [
           {
             key: input.key,
             value: input.value,
-            version: 1,
+            version: (past._max.version ?? 0) + 1,
             defaultHash: input.defaultHash,
             updatedByUserId: input.actor,
           },

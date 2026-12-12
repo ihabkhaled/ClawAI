@@ -29,6 +29,7 @@ function build() {
   const tunableSettingHistory = {
     findMany: vi.fn().mockResolvedValue([]),
     create: vi.fn().mockResolvedValue({}),
+    aggregate: vi.fn().mockResolvedValue({ _max: { version: null } }),
   };
   const client = { tunableSetting, tunableSettingHistory };
   const prisma = {
@@ -118,6 +119,30 @@ describe('TunableSettingsRepository', () => {
         data: [expect.objectContaining({ version: 1, value: '3000', updatedByUserId: 'admin-1' })],
         skipDuplicates: true,
       });
+    });
+
+    it('re-creates a reset key above every version its history held, so an old page cannot match it', async () => {
+      const { repository, tunableSetting, tunableSettingHistory } = build();
+      tunableSettingHistory.aggregate.mockResolvedValue({ _max: { version: 2 } });
+      tunableSetting.findUnique.mockResolvedValue(row({ version: 3 }));
+      const saved = await repository.transaction((tx) =>
+        tx.upsertWithVersion({
+          key: 'auth.githubReadTimeoutMs',
+          value: '3000',
+          expectedVersion: 0,
+          actor: 'admin-1',
+          defaultHash: 'h',
+        }),
+      );
+      expect(tunableSettingHistory.aggregate).toHaveBeenCalledWith({
+        where: { key: 'auth.githubReadTimeoutMs' },
+        _max: { version: true },
+      });
+      expect(tunableSetting.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ version: 3 })],
+        skipDuplicates: true,
+      });
+      expect(saved?.version).toBe(3);
     });
 
     it('answers null when a concurrent first write already holds the key (nothing inserted)', async () => {
@@ -238,7 +263,8 @@ describe('TunableSettingsRepository', () => {
       expect(sql).toContain('ON CONFLICT ("key") DO NOTHING');
       expect(sql).not.toMatch(/DO UPDATE/iu);
       const values = prisma.$executeRaw.mock.calls[0]?.[0] as { values: unknown[] };
-      expect(values.values).toEqual([expect.any(String), 'auth.a', '1', 'h1']);
+      expect(sql).toContain('MAX("version") FROM "tunable_setting_history"');
+      expect(values.values).toEqual([expect.any(String), 'auth.a', '1', 'auth.a', 'h1']);
     });
 
     it('counts only what this call really inserted (a row that already existed adds 0)', async () => {

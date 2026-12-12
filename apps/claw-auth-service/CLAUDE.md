@@ -1054,6 +1054,8 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 - **The registry is observable** (ADR-295 addendum): `TunableSettingsMetricsExporter` adds `claw_auth_settings_*` series to the auth scrape
   (invalid, load failures, staleness, changes by `key` and `danger`, loaded version fingerprint) and `infra/prometheus/rules/settings.rules.yml`
   alerts on them. Never put a setting value in a label or log. A new section on the scrape goes through `AuthMetricsService.registerSection`.
+- **A version never goes backwards.** A reset deletes the row; the next write or boot seed re-creates it at
+  `MAX(version in tunable_setting_history) + 1`, so a page that read an older version cannot match the new row.
 - Rollback: `DELETE` the key (back to its default); an older image ignores the two tables.
 
 ## The free-turn ceiling is one auth-owned setting (ADR-296, 2026-12-12)
