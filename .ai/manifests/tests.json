@@ -38,7 +38,7 @@
     },
     "claw-auth-service": {
       "runner": "vitest",
-      "testFiles": 318
+      "testFiles": 321
     },
     "claw-chat-service": {
       "runner": "vitest",
@@ -126,5 +126,5 @@
     }
   },
   "generated": true,
-  "total": 4383
+  "total": 4386
 }

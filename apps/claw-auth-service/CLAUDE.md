@@ -1051,6 +1051,9 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 - **Every change writes a history row (`tunable_setting_history`, append-only) and the audit line `settings.changed`**, ids and keys,
   never the value of a secret-like key. A secret is never a setting.
 - A change is live on the replica that took it at once and on the others within the cache TTL (60 s, plus or minus 20 %).
+- **The registry is observable** (ADR-295 addendum): `TunableSettingsMetricsExporter` adds `claw_auth_settings_*` series to the auth scrape
+  (invalid, load failures, staleness, changes by `key` and `danger`, loaded version fingerprint) and `infra/prometheus/rules/settings.rules.yml`
+  alerts on them. Never put a setting value in a label or log. A new section on the scrape goes through `AuthMetricsService.registerSection`.
 - Rollback: `DELETE` the key (back to its default); an older image ignores the two tables.
 
 ## The free-turn ceiling is one auth-owned setting (ADR-296, 2026-12-12)

@@ -20,6 +20,7 @@ import type { TunableSettingResetDto, TunableSettingUpdateDto } from '../dto/tun
 import { TunableSettingsRepository } from '../repositories/tunable-settings.repository';
 import { authSettingsRegistry } from '../settings/auth.settings';
 import { TunableSettingsAuditService } from './tunable-settings-audit.service';
+import { TunableSettingsMetricsSink } from './tunable-settings-metrics.sink';
 
 /**
  * Admin access to the settings this service owns. Rules (bounds, permission, reason, relations, version)
@@ -36,6 +37,7 @@ export class TunableSettingsService {
     private readonly roles: RolesService,
     private readonly reader: CachedSettingsReader,
     private readonly audit: TunableSettingsAuditService,
+    private readonly metrics: TunableSettingsMetricsSink,
   ) {}
 
   /** Every definition with its bounds, default, current value, version and source, plus any orphan row. */
@@ -62,6 +64,7 @@ export class TunableSettingsService {
     );
     const view = await this.finish(result, key);
     if (view.version !== (before?.version ?? 0)) {
+      this.metrics.recordChange(key);
       await this.recordAudit(userId, key, SettingChangeAction.Update);
     }
     return view;
@@ -82,6 +85,7 @@ export class TunableSettingsService {
     );
     const view = await this.finish(result, key);
     if (before !== null) {
+      this.metrics.recordChange(key);
       await this.recordAudit(userId, key, SettingChangeAction.Reset);
     }
     return view;

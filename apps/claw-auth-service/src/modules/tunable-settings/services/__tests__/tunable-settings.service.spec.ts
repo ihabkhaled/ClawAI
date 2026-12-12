@@ -11,6 +11,7 @@ import { BusinessException } from '../../../../common/errors';
 import { InMemorySettingsRepository } from '../../__tests__/support/in-memory-settings-repository.helper';
 import { createSettingsReader } from '../../__tests__/support/settings-reader.helper';
 import { authSettingsRegistry } from '../../settings/auth.settings';
+import { TunableSettingsMetricsSink } from '../tunable-settings-metrics.sink';
 import { TunableSettingsService } from '../tunable-settings.service';
 
 const PUSH_KEY = 'auth.pushMaxSubscriptionsPerUser';
@@ -46,13 +47,15 @@ function build() {
     resolvePermissionsForRequest: vi.fn(async (userId: string) => permissions.get(userId) ?? []),
   };
   const audit = { recordChange: vi.fn() };
+  const metrics = new TunableSettingsMetricsSink();
   const service = new TunableSettingsService(
     repository as never,
     roles as never,
     reader,
     audit as never,
+    metrics,
   );
-  return { service, repository, reader, audit };
+  return { service, repository, reader, audit, metrics };
 }
 
 describe('TunableSettingsService', () => {
@@ -247,6 +250,44 @@ describe('TunableSettingsService', () => {
       await expect(
         service.update(MANAGER, PUSH_KEY, { value: 15, reason: 'set', expectedVersion: 0 }),
       ).resolves.toMatchObject({ value: 15 });
+    });
+  });
+
+  describe('change counter', () => {
+    const countOf = (metrics: TunableSettingsMetricsSink, key: string) =>
+      metrics.changeCounts().find((entry) => entry.key === key);
+
+    it('counts an update with the danger level of the key, from the registry', async () => {
+      const { service, metrics } = build();
+      await service.update(MANAGER, GRACE_KEY, {
+        value: 60_000,
+        reason: 'a long enough reason',
+        expectedVersion: 0,
+      });
+      await service.update(MANAGER, PUSH_KEY, { value: 15, reason: 'set', expectedVersion: 0 });
+
+      expect(countOf(metrics, GRACE_KEY)).toEqual({
+        key: GRACE_KEY,
+        danger: 'dangerous',
+        count: 1,
+      });
+      expect(countOf(metrics, PUSH_KEY)).toMatchObject({ danger: 'none', count: 1 });
+    });
+
+    it('counts a reset of a stored key, and nothing for a refused, unchanged or empty change', async () => {
+      const { service, metrics } = build();
+      await service.update(MANAGER, PUSH_KEY, { value: 15, reason: 'set', expectedVersion: 0 });
+      await service.update(MANAGER, PUSH_KEY, { value: 15, reason: 'same', expectedVersion: 1 });
+      await refusalOf(
+        service.update(VIEWER, PUSH_KEY, { value: 20, reason: 'try it', expectedVersion: 1 }),
+      );
+      expect(countOf(metrics, PUSH_KEY)?.count).toBe(1);
+
+      await service.reset(MANAGER, PUSH_KEY, { reason: 'back to normal', expectedVersion: 1 });
+      expect(countOf(metrics, PUSH_KEY)?.count).toBe(2);
+
+      await service.reset(MANAGER, PUSH_KEY, { reason: 'nothing to undo' });
+      expect(countOf(metrics, PUSH_KEY)?.count).toBe(2);
     });
   });
 

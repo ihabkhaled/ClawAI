@@ -22,14 +22,39 @@ export class AuthMetricsService {
     MODEL_REQUESTS_BY_CLIENT_METRIC,
   );
 
+  private readonly sections: Array<() => string> = [];
+
   constructor(private readonly users: UsersRepository) {}
+
+  /**
+   * Another module adds its own series to this scrape (the settings registry does). A section that throws
+   * is skipped, so a scrape never fails over one module's figures.
+   */
+  registerSection(render: () => string): void {
+    this.sections.push(render);
+  }
 
   recordModelRequest(client: ClientSurface | undefined): void {
     this.modelRequests.inc({ client: client ?? ClientSurface.UNKNOWN });
   }
 
   async render(): Promise<string> {
-    return `${this.registry.render()}${await this.renderOnlineUsers()}`;
+    return `${this.registry.render()}${await this.renderOnlineUsers()}${this.renderSections()}`;
+  }
+
+  private renderSections(): string {
+    return this.sections
+      .map((render) => {
+        try {
+          return render();
+        } catch (error: unknown) {
+          this.logger.warn(
+            `renderSections: a section is unavailable - ${error instanceof Error ? error.message : 'unknown error'}`,
+          );
+          return '';
+        }
+      })
+      .join('');
   }
 
   /** The gauge, or nothing when it cannot be read: a scrape never fails over it. */

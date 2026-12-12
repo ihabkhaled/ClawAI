@@ -168,6 +168,21 @@ discovery.
 
 No user, session or model label. No Grafana panel was added.
 
+### Settings registry (ADR-295 addendum, 2026-12-12)
+
+Same scrape. Written by `TunableSettingsMetricsExporter`; labels are a registry key, its danger level or the table fingerprint, never a value.
+Counters are per replica: `sum` them. Rules: `infra/prometheus/rules/settings.rules.yml` (tests in `rule-tests/settings.rules.test.yml`).
+
+| Metric (`claw_auth_settings_` prefix)                           | Type    | Labels          | Read it as                                                                          |
+| --------------------------------------------------------------- | ------- | --------------- | ----------------------------------------------------------------------------------- |
+| `invalid_total`                                                 | counter | `key`           | times a stored value was refused (every key present, zero filled)                   |
+| `invalid_keys`                                                  | gauge   |                 | settings invalid right now; `ClawSettingsInvalidValue` fires above 0 for 5 m        |
+| `load_failures_total`                                           | counter |                 | failed table loads; `ClawSettingsLoadFailing`                                       |
+| `stale_seconds`                                                 | gauge   |                 | seconds since the last good load while loads fail; alert above 300                  |
+| `changes_total`                                                 | counter | `key`, `danger` | admin updates and resets; `ClawSettingsDangerousKeyChanged` on `danger="dangerous"` |
+| `loaded_info`                                                   | gauge   | `fingerprint`   | always 1; two fingerprints for 15 m means replicas disagree                         |
+| `loaded_rows`, `loaded_max_version`, `loaded_timestamp_seconds` | gauge   |                 | size, highest row version and time of the last good load                            |
+
 ## Research: providers, page reading, depth and spend (ADR-248, 2026-12-01)
 
 research-service serves `GET /api/v1/metrics` (internal only, no nginx route), scraped as `claw-research`. Dashboard:

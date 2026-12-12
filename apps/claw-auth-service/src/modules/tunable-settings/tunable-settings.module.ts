@@ -6,6 +6,7 @@ import { AdminTunableSettingsController } from './controllers/admin-tunable-sett
 import { tunableSettingsReaderProvider } from './providers/tunable-settings-reader.provider';
 import { TunableSettingsRepository } from './repositories/tunable-settings.repository';
 import { TunableSettingsAuditService } from './services/tunable-settings-audit.service';
+import { TunableSettingsMetricsExporter } from './services/tunable-settings-metrics.exporter';
 import { TunableSettingsMetricsSink } from './services/tunable-settings-metrics.sink';
 import { TunableSettingsSeederService } from './services/tunable-settings-seeder.service';
 import { TunableSettingsService } from './services/tunable-settings.service';
@@ -20,6 +21,7 @@ import { TunableSettingsService } from './services/tunable-settings.service';
   providers: [
     TunableSettingsRepository,
     TunableSettingsMetricsSink,
+    TunableSettingsMetricsExporter,
     tunableSettingsReaderProvider,
     TunableSettingsSeederService,
     TunableSettingsAuditService,

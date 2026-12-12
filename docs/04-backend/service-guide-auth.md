@@ -1316,7 +1316,21 @@ the registry defaults, and the reader retries every 5 s.
 **Reading.** `CachedSettingsReader` loads the whole table in one query, caches 60 s (plus or minus 20 %), keeps the last good value when the
 database fails, and never clamps: a stored value that fails its bounds falls back to the last valid value, else the default, and is counted
 (`settings_invalid{key}`) and logged. A write refreshes the replica that took it at once; the others converge within the TTL. The
-counters live in `TunableSettingsMetricsSink`; they are not on `GET /metrics` yet (the shared meter has no gauge).
+counters live in `TunableSettingsMetricsSink` and reach `GET /api/v1/metrics` through `TunableSettingsMetricsExporter` (see **Metrics and alerts**).
+
+**Metrics and alerts (ADR-295 addendum, 2026-12-12).** The exporter registers itself on `AuthMetricsService.registerSection` and writes, per
+replica: `claw_auth_settings_invalid_total{key}` (counter, every registry key zero filled), `claw_auth_settings_load_failures_total`,
+`claw_auth_settings_changes_total{key,danger}` (counter, +1 on every update or reset that really changed or removed a row; the danger level
+is the registry's, never the caller's), and the gauges `claw_auth_settings_stale_seconds` (read at scrape time, 0 when healthy),
+`claw_auth_settings_invalid_keys` (settings invalid right now), `claw_auth_settings_loaded_rows`, `claw_auth_settings_loaded_max_version`,
+`claw_auth_settings_loaded_timestamp_seconds` and `claw_auth_settings_loaded_info{fingerprint}` (always 1; the fingerprint is the hash of the
+loaded `key:version` pairs, so it is the same on every replica serving the same table). Labels are a registry key, a danger level or the
+fingerprint; a value is never a label, a sample or a log field. Alerts are in `infra/prometheus/rules/settings.rules.yml`:
+`ClawSettingsInvalidValue` (invalid keys above 0 for 5 minutes), `ClawSettingsStale` (above 300 s), `ClawSettingsLoadFailing` (more than one
+failed load in 10 minutes), `ClawSettingsDangerousKeyChanged` (any change of a `dangerous` key, for 10 minutes; who, why and the values are in
+the `settings.changed` audit line and the key history) and `ClawSettingsReplicasDiverge` (two fingerprints for 15 minutes). All are
+`warning`, evaluated and shown on `/alerts`; there is no Alertmanager. Rule tests: `infra/prometheus/rule-tests/settings.rules.test.yml`.
+No auth Grafana dashboard exists, so no panel was added.
 
 **Audit.** Every change and reset writes the history row in the same transaction, then the structured audit line `settings.changed` (actor id,
 key, change, version, reason, old and new value of a number; never the value of a secret-like key). The line is best effort; the history row is the

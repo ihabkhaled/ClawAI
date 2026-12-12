@@ -47,6 +47,30 @@ describe('auth-service metrics by client', () => {
     expect(text).not.toContain('claw_auth_online_users{');
   });
 
+  it('adds the series of a registered section to the scrape', async () => {
+    metrics.registerSection(() => '# TYPE extra gauge\nextra 1\n');
+
+    const text = await metrics.render();
+
+    expect(text).toContain('claw_auth_online_users{client="web"} 3');
+    expect(text).toContain('extra 1');
+  });
+
+  it('skips a section that throws, so a scrape never fails over it', async () => {
+    metrics.registerSection(() => {
+      throw new Error('boom');
+    });
+    metrics.registerSection(() => 'second 2\n');
+    metrics.registerSection(() => {
+      throw 'not an error object';
+    });
+
+    const text = await metrics.render();
+
+    expect(text).toContain('second 2');
+    expect(text).toContain('claw_auth_online_users{client="web"} 3');
+  });
+
   // Reachable inside the Docker network only: nginx has no /api/v1/metrics route.
   it('serves the scrape without a user token', () => {
     expect(Reflect.getMetadata(IS_PUBLIC_KEY, MetricsController)).toBe(true);
