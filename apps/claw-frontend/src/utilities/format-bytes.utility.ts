@@ -1,6 +1,6 @@
 export function formatBytes(bytes: number | null): string {
   if (bytes === null) {
-    return 'N/A';
+    return '—';
   }
   const gb = bytes / (1024 * 1024 * 1024);
   if (gb >= 1) {

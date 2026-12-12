@@ -6,12 +6,14 @@ import { Check } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { LIFECYCLE_LABELS, providerDisplayName } from '@/constants';
+import { providerDisplayName } from '@/constants';
+import { MODEL_LIFECYCLE_LABEL_KEYS } from '@/constants/ui-text-label.constants';
 import { useModelScaleFormatter } from '@/hooks/chat/use-model-scale-formatter';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { ModelCardProps } from '@/types';
 import { formatContextTokens, getLifecycleBadgeVariant } from '@/utilities';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 export function ModelCard({ model, selected, onToggleSelect }: ModelCardProps): React.ReactElement {
   const { t } = useTranslation();
@@ -70,7 +72,7 @@ export function ModelCard({ model, selected, onToggleSelect }: ModelCardProps): 
           variant={getLifecycleBadgeVariant(model.lifecycle)}
           className="touch:text-xs text-[10px]"
         >
-          {LIFECYCLE_LABELS[model.lifecycle] ?? model.lifecycle}
+          {codeLabel(MODEL_LIFECYCLE_LABEL_KEYS, model.lifecycle, t)}
         </Badge>
       </div>
 

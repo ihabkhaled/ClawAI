@@ -69,6 +69,11 @@ async function rewritePlanAnswer(route: Route): Promise<void> {
 }
 
 async function useLanguage(page: Page, locale: 'en' | 'ar'): Promise<void> {
+  // The language is saved on the account, so a run that was cut short may have left the other one.
+  const wantedDir = locale === 'ar' ? 'rtl' : 'ltr';
+  if ((await page.locator('html').getAttribute('dir')) === wantedDir) {
+    return;
+  }
   await page
     // The accessible name starts with the short code ("EN English, Select language").
     .getByRole('button', { name: /(English|العربية),/ })

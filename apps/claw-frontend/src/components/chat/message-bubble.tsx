@@ -87,6 +87,7 @@ import {
   readPluginNotices,
   readPluginRefs,
 } from '@/utilities/plugin-call.utility';
+import { describeResearchBadge } from '@/utilities/research-run.utility';
 import { describeRoute } from '@/utilities/route-label.utility';
 
 function MessageBubbleBase({
@@ -117,15 +118,10 @@ function MessageBubbleBase({
     typeof routeRoadmap?.routerModel === 'string' ? routeRoadmap.routerModel : null;
   const routeSummary =
     message.routingMode === RoutingMode.AUTO && routerModel
-      ? describeRoute(routerModel, displayedModel ?? 'unknown', t)
+      ? describeRoute(routerModel, displayedModel ?? t('codeLabels.messageDetails.unknown'), t)
       : null;
   const researchSummary = routeRoadmap?.research;
-  const researchBadgeLabel =
-    researchSummary !== null &&
-    researchSummary !== undefined &&
-    typeof researchSummary.workflow === 'string'
-      ? `Research: ${researchSummary.workflow}${typeof researchSummary.itemCount === 'number' ? ` (${String(researchSummary.itemCount)} items)` : ''}`
-      : null;
+  const researchBadgeLabel = describeResearchBadge(researchSummary, t);
   const memoryCount = typeof metadata?.['memoryCount'] === 'number' ? metadata['memoryCount'] : 0;
   const quotes = isUser ? quotesOfMessage(metadata) : [];
   // Plugins this turn mentioned (user) / used (assistant), straight from what was stored.

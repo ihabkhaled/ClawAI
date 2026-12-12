@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const en: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const en: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.en,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.en,
   codeLabels: CODE_LABELS_TRANSLATIONS.en,
+  uiText: UI_TEXT_TRANSLATIONS.en,
   threadReview: THREAD_REVIEW_TRANSLATIONS.en,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.en,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.en,
@@ -2688,12 +2690,13 @@ export const en: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'Issued',
   },
   settings: {
-    creditFallbackMode: 'When a credit model runs out',
+    creditFallbackMode: 'When a model would use your credit',
     creditFallbackModeDescription:
-      'Choose what happens when the model you picked has used up its credit.',
-    creditFallbackModeLabel: 'If my picked model is used up',
-    creditFallbackModeFallback: 'Answer from an included model, with a notice',
-    creditFallbackModeStop: 'Stop and show the credit message',
+      'In Auto, your plan allowance is used first and your purchased credit last. Choose what happens when the best model would use your purchased credit and a free model could answer.',
+    creditFallbackModeLabel: 'If a paid model would use my credit',
+    creditFallbackModeAsk: 'Ask: answer with a free model and tell me',
+    creditFallbackModeFallback: 'Auto-free: answer with a free model, with a small notice',
+    creditFallbackModeStop: 'Stop: do not answer, show the credit message',
     title: 'Settings',
     description: 'Manage your account settings',
     profile: 'Profile',
@@ -3690,6 +3693,19 @@ export const en: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: "Your plan's research allowance for this period is used up.",
+      PROVIDER_FAILED: 'The search service could not complete this research.',
+      HTTP_ERROR: 'A website answered with an error, so its page could not be read.',
+      HUMAN_CHECK: 'A website asked for a human check, so its page could not be read.',
+      ADDRESS_NOT_ALLOWED: 'This address is not allowed to be opened for research.',
+      BLOCKED_BY_ROBOTS: 'The website does not allow automated reading of this page.',
+      TOO_LARGE: 'The page or file was too large to read.',
+      TIMEOUT: 'The research took too long and was stopped.',
+      UNREACHABLE: 'The website could not be reached.',
+      SEARCH_FAILED: 'The web search failed.',
+      UNKNOWN: 'The research stopped because of an unexpected problem.',
+    },
     searchTimedOut: 'The web search took too long, so this answer may be missing sources.',
     searchFailed: 'The web search failed, so this answer may be missing sources.',
     toggle: {

@@ -80,7 +80,7 @@ export function ResearchRunDetails({
               <div className="text-muted-foreground text-xs font-medium">
                 {t('research.results.query')}
               </div>
-              <p dir={resolveTextDirection(researchRun.intent) ?? 'auto'} className="mt-1 text-sm">
+              <p dir={resolveTextDirection(researchRun.intent)} className="mt-1 text-sm">
                 {researchRun.intent}
               </p>
             </div>
@@ -120,7 +120,7 @@ export function ResearchRunDetails({
                     <Badge variant="outline">{researchTraceStatusLabel(entry.status, t)}</Badge>
                     {entry.latencyMs !== null ? (
                       <span className="text-muted-foreground text-xs">
-                        {formatLatency(entry.latencyMs)}
+                        {formatLatency(entry.latencyMs, locale)}
                       </span>
                     ) : null}
                   </div>

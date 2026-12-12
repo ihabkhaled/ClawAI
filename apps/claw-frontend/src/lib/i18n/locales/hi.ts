@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const hi: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const hi: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.hi,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.hi,
   codeLabels: CODE_LABELS_TRANSLATIONS.hi,
+  uiText: UI_TEXT_TRANSLATIONS.hi,
   threadReview: THREAD_REVIEW_TRANSLATIONS.hi,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.hi,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.hi,
@@ -2630,11 +2632,13 @@ export const hi: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'जारी तिथि',
   },
   settings: {
-    creditFallbackMode: 'जब क्रेडिट वाला मॉडल खत्म हो जाए',
-    creditFallbackModeDescription: 'चुनें कि आपके चुने मॉडल का क्रेडिट खत्म होने पर क्या हो।',
-    creditFallbackModeLabel: 'अगर मेरा चुना मॉडल खत्म हो जाए',
-    creditFallbackModeFallback: 'सूचना के साथ शामिल मॉडल से जवाब दें',
-    creditFallbackModeStop: 'रुकें और क्रेडिट संदेश दिखाएं',
+    creditFallbackMode: 'जब कोई मॉडल आपका क्रेडिट इस्तेमाल करे',
+    creditFallbackModeDescription:
+      'ऑटो में पहले आपके प्लान का भत्ता और आखिर में खरीदा हुआ क्रेडिट इस्तेमाल होता है। चुनें कि जब सबसे अच्छा मॉडल आपका खरीदा हुआ क्रेडिट इस्तेमाल करे और कोई मुफ़्त मॉडल जवाब दे सकता हो, तब क्या हो।',
+    creditFallbackModeLabel: 'अगर कोई पेड मॉडल मेरा क्रेडिट इस्तेमाल करे',
+    creditFallbackModeAsk: 'पूछें: मुफ़्त मॉडल से जवाब दें और मुझे बताएं',
+    creditFallbackModeFallback: 'ऑटो-मुफ़्त: मुफ़्त मॉडल से जवाब दें, छोटी सूचना के साथ',
+    creditFallbackModeStop: 'रुकें: जवाब न दें और क्रेडिट संदेश दिखाएं',
     title: 'सेटिंग्स',
     description: 'अपने खाते की सेटिंग्स प्रबंधित करें',
     profile: 'प्रोफ़ाइल',
@@ -3625,6 +3629,19 @@ export const hi: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'इस अवधि के लिए आपके प्लान की रिसर्च सीमा समाप्त हो गई है।',
+      PROVIDER_FAILED: 'सर्च सेवा यह रिसर्च पूरी नहीं कर सकी।',
+      HTTP_ERROR: 'एक वेबसाइट ने त्रुटि के साथ जवाब दिया, इसलिए उसका पेज पढ़ा नहीं जा सका।',
+      HUMAN_CHECK: 'एक वेबसाइट ने इंसान होने की जाँच माँगी, इसलिए उसका पेज पढ़ा नहीं जा सका।',
+      ADDRESS_NOT_ALLOWED: 'रिसर्च के लिए इस पते को खोलने की अनुमति नहीं है।',
+      BLOCKED_BY_ROBOTS: 'वेबसाइट इस पेज को अपने आप पढ़ने की अनुमति नहीं देती।',
+      TOO_LARGE: 'पेज या फ़ाइल पढ़ने के लिए बहुत बड़ी थी।',
+      TIMEOUT: 'रिसर्च में बहुत समय लगा, इसलिए उसे रोक दिया गया।',
+      UNREACHABLE: 'वेबसाइट तक पहुँचा नहीं जा सका।',
+      SEARCH_FAILED: 'वेब सर्च विफल रही।',
+      UNKNOWN: 'एक अप्रत्याशित समस्या के कारण रिसर्च रुक गई।',
+    },
     searchTimedOut: 'वेब खोज में बहुत समय लग गया, इसलिए हो सकता है इस उत्तर में कुछ स्रोत छूट गए हों।',
     searchFailed: 'वेब खोज विफल रही, इसलिए हो सकता है इस उत्तर में कुछ स्रोत छूट गए हों।',
     toggle: {

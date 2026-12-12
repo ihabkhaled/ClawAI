@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button';
 import { useOllamaToolTranscriptPanel } from '@/hooks/chat/use-ollama-tool-transcript-panel';
 import { useTranslation } from '@/lib/i18n';
 import type { OllamaToolTranscriptPanelProps } from '@/types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 
 export function OllamaToolTranscriptPanel({
   transcript,
 }: OllamaToolTranscriptPanelProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { open, toggle } = useOllamaToolTranscriptPanel();
 
   if (transcript.turns.length === 0) {
@@ -53,7 +54,7 @@ export function OllamaToolTranscriptPanel({
                   {turn.tool}
                 </span>
                 <span className="touch:text-xs text-muted-foreground text-[10px]">
-                  {String(turn.durationMs)}ms
+                  {formatStageDuration(turn.durationMs, locale)}
                 </span>
                 {turn.ok ? null : (
                   <Badge

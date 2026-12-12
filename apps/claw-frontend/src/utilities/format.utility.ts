@@ -1,22 +1,28 @@
+import { formatStageDuration } from './format-duration.utility';
+
 /**
  * Format a date string as a relative time label (e.g. "Yesterday", "Mon", "Jan 5").
  */
-export function formatRelativeDate(dateString: string): string {
+export function formatRelativeDate(
+  dateString: string,
+  locale: string,
+  yesterdayLabel: string,
+): string {
   const date = new Date(dateString);
   const now = new Date();
   const diffMs = now.getTime() - date.getTime();
   const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
 
   if (diffDays === 0) {
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   }
   if (diffDays === 1) {
-    return 'Yesterday';
+    return yesterdayLabel;
   }
   if (diffDays < 7) {
-    return date.toLocaleDateString([], { weekday: 'short' });
+    return date.toLocaleDateString(locale, { weekday: 'short' });
   }
-  return date.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return date.toLocaleDateString(locale, { month: 'short', day: 'numeric' });
 }
 
 /**
@@ -45,15 +51,9 @@ export function formatFileSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/**
- * Format a latency value in milliseconds to a human-readable string.
- * Values under 1000ms display as "Xms", values 1000ms+ display as "X.Xs".
- */
-export function formatLatency(ms: number): string {
-  if (ms < 1000) {
-    return `${Math.round(ms)}ms`;
-  }
-  return `${(ms / 1000).toFixed(1)}s`;
+/** A latency in the reader's units: whole milliseconds under a second, then seconds. */
+export function formatLatency(ms: number, locale: string): string {
+  return formatStageDuration(ms, locale);
 }
 
 /**

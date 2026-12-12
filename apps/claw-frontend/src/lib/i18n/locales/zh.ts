@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const zh: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const zh: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.zh,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.zh,
   codeLabels: CODE_LABELS_TRANSLATIONS.zh,
+  uiText: UI_TEXT_TRANSLATIONS.zh,
   threadReview: THREAD_REVIEW_TRANSLATIONS.zh,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.zh,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.zh,
@@ -2570,11 +2572,13 @@ export const zh: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: '开具时间',
   },
   settings: {
-    creditFallbackMode: '当积分模型用完时',
-    creditFallbackModeDescription: '选择你选用的模型积分用完后的处理方式。',
-    creditFallbackModeLabel: '如果我选的模型已用完',
-    creditFallbackModeFallback: '由套餐内模型回答，并附提示',
-    creditFallbackModeStop: '停止并显示积分提示',
+    creditFallbackMode: '当模型会使用你的积分时',
+    creditFallbackModeDescription:
+      '自动模式下，先使用套餐额度，最后才使用已购买的积分。选择当最佳模型会使用已购买的积分、而免费模型也能回答时的处理方式。',
+    creditFallbackModeLabel: '如果付费模型会使用我的积分',
+    creditFallbackModeAsk: '询问：用免费模型回答并告知我',
+    creditFallbackModeFallback: '自动免费：用免费模型回答，附简短提示',
+    creditFallbackModeStop: '停止：不回答，显示积分提示',
     title: '设置',
     description: '管理您的帐户设置',
     profile: '轮廓',
@@ -3533,6 +3537,19 @@ export const zh: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: '您的套餐在本周期的研究额度已用完。',
+      PROVIDER_FAILED: '搜索服务无法完成此次研究。',
+      HTTP_ERROR: '某个网站返回了错误，因此无法读取其页面。',
+      HUMAN_CHECK: '某个网站要求进行真人验证，因此无法读取其页面。',
+      ADDRESS_NOT_ALLOWED: '不允许为研究打开此地址。',
+      BLOCKED_BY_ROBOTS: '该网站不允许自动读取此页面。',
+      TOO_LARGE: '页面或文件太大，无法读取。',
+      TIMEOUT: '研究耗时过长，已被停止。',
+      UNREACHABLE: '无法访问该网站。',
+      SEARCH_FAILED: '网页搜索失败。',
+      UNKNOWN: '研究因意外问题而停止。',
+    },
     searchTimedOut: '网络搜索耗时过长，因此此回答可能缺少部分来源。',
     searchFailed: '网络搜索失败，因此此回答可能缺少部分来源。',
     toggle: {

@@ -53,7 +53,7 @@ export function RuntimeProgressPanel({
   executionProfile,
   showBottleneck = true,
 }: RuntimeProgressPanelProps): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const hasFallbacks = fallbackAttempts !== undefined && fallbackAttempts.length > 0;
   const recentStages = progressStages?.slice(-6) ?? [];
   const hasLiveStream =
@@ -318,7 +318,7 @@ export function RuntimeProgressPanel({
                 ) : null}
                 {streamLive?.metrics?.elapsedMs !== undefined ? (
                   <span className="text-muted-foreground/80 touch:text-xs ms-auto font-mono text-[11px] tabular-nums">
-                    {formatElapsed(streamLive.metrics.elapsedMs)}
+                    {formatElapsed(streamLive.metrics.elapsedMs, locale)}
                   </span>
                 ) : null}
               </div>

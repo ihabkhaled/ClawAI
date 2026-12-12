@@ -140,8 +140,8 @@ describe('labels', () => {
 
 describe('formatting', () => {
   it('uses a dash for missing latency and rate', () => {
-    expect(formatLatency(null)).toBe('-');
-    expect(formatLatency(1234.6)).toContain('1,235');
+    expect(formatLatency(null, 'en')).toBe('-');
+    expect(formatLatency(1234.6, 'en')).toBe('1.2s');
     expect(formatRate(null)).toBe('-');
     expect(formatRate(0.1234)).toBe('12.3%');
   });

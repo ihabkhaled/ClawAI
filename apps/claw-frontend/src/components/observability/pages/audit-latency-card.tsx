@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useEntityAuditLatency } from '@/hooks/observability/use-entity-audit-latency';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { AuditLatencyCardProps } from '@/types/observability-pages.types';
 import { formatCount, formatLatency, formatRate } from '@/utilities/observability-explorer.utility';
 
@@ -12,6 +13,7 @@ import { formatCount, formatLatency, formatRate } from '@/utilities/observabilit
  * not provider latency. A period over 30 days is clamped, and says so.
  */
 export function AuditLatencyCard({ provider, model, t }: AuditLatencyCardProps): ReactElement {
+  const locale = useDisplayLocale();
   const latency = useEntityAuditLatency(provider, model);
   const { match } = latency;
   const rows: Array<[string, string]> =
@@ -19,9 +21,9 @@ export function AuditLatencyCard({ provider, model, t }: AuditLatencyCardProps):
       ? []
       : [
           [t('observabilityPages.auditMeasured'), formatCount(match.measuredRequests)],
-          [t('observabilityPages.auditAvg'), formatLatency(match.avgLatencyMs)],
-          [t('observabilityPages.auditP50'), formatLatency(match.p50LatencyMs)],
-          [t('observabilityPages.auditP95'), formatLatency(match.p95LatencyMs)],
+          [t('observabilityPages.auditAvg'), formatLatency(match.avgLatencyMs, locale)],
+          [t('observabilityPages.auditP50'), formatLatency(match.p50LatencyMs, locale)],
+          [t('observabilityPages.auditP95'), formatLatency(match.p95LatencyMs, locale)],
           [
             t('observabilityPages.auditFailures'),
             match.failureEvents === null ? '-' : formatCount(match.failureEvents),

@@ -25,3 +25,9 @@ export type ResearchRoadmapSummary = {
   itemCount?: number;
   warningCount?: number;
 };
+
+/** What the runs page knows about a failed run: its stored text and the key the service named. */
+export type ResearchRunErrorLineProps = {
+  errorMessage: string | null;
+  errorMessageKey?: string | null;
+};

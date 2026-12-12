@@ -115,6 +115,10 @@ export type ResearchRun = {
   bundle: ResearchEvidenceBundle | Record<string, never>;
   trace: ResearchTraceEntry[];
   errorMessage: string | null;
+  /** Why the run failed, as a stable code; absent from an older research-service. */
+  errorCode?: string | null;
+  /** The translation key of the failure (`research.runError.<CODE>`); absent from an older service. */
+  errorMessageKey?: string | null;
   startedAt: string;
   completedAt: string | null;
 };

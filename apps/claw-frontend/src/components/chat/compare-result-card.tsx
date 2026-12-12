@@ -14,6 +14,7 @@ import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CompareJudgeState, CompareResultViewMode, ParallelModelStatus } from '@/enums';
 import { useCompareResultCard } from '@/hooks/chat/use-compare-result-card';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import { MarkdownRenderer } from '@/lib/markdown';
 import { cn } from '@/lib/utils';
 import type { CompareResultCardProps } from '@/types';
@@ -27,6 +28,7 @@ export function CompareResultCard({
   isBest,
   t,
 }: CompareResultCardProps): React.ReactElement {
+  const locale = useDisplayLocale();
   const { viewMode, expanded, copied, toggleViewMode, setExpanded, copyContent, exportMarkdown } =
     useCompareResultCard(response, t);
 
@@ -82,7 +84,7 @@ export function CompareResultCard({
         <div className="text-muted-foreground mt-1 flex flex-wrap gap-2 text-xs">
           {isCompleted ? (
             <span>
-              {t('compare.latency')}: {formatLatency(response.latencyMs)}
+              {t('compare.latency')}: {formatLatency(response.latencyMs, locale)}
             </span>
           ) : null}
           {isFailed ? <span className="text-destructive">{t('compare.failed')}</span> : null}

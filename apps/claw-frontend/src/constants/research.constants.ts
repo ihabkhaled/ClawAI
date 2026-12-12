@@ -23,12 +23,36 @@ export const RESEARCH_RUN_POLL_MAX_AGE_MS = 10 * 60_000;
 export const RESEARCH_RUN_ACTIVE_STATUS: string = ResearchRunStatus.RUNNING;
 
 /** The runs list's words for what the service stores. */
-export const RESEARCH_RUN_WORKFLOW_KEYS: ReadonlyMap<string, string> = new Map(
-  Object.values(ResearchWorkflowKind).map((kind) => [kind, `research.runs.workflows.${kind}`]),
-);
-export const RESEARCH_RUN_STATUS_KEYS: ReadonlyMap<string, string> = new Map(
-  Object.values(ResearchRunStatus).map((status) => [status, `research.runs.statuses.${status}`]),
-);
+export const RESEARCH_RUN_WORKFLOW_KEYS: ReadonlyMap<string, string> = new Map([
+  [ResearchWorkflowKind.SEARCH_ONLY, 'research.runs.workflows.SEARCH_ONLY'],
+  [ResearchWorkflowKind.SEARCH_THEN_FETCH, 'research.runs.workflows.SEARCH_THEN_FETCH'],
+  [ResearchWorkflowKind.SEARCH_FETCH_EXTRACT, 'research.runs.workflows.SEARCH_FETCH_EXTRACT'],
+  [ResearchWorkflowKind.REPO_CLONE_ANALYZE, 'research.runs.workflows.REPO_CLONE_ANALYZE'],
+  [ResearchWorkflowKind.SITE_CRAWL, 'research.runs.workflows.SITE_CRAWL'],
+]);
+export const RESEARCH_RUN_STATUS_KEYS: ReadonlyMap<string, string> = new Map([
+  [ResearchRunStatus.RUNNING, 'research.runs.statuses.RUNNING'],
+  [ResearchRunStatus.COMPLETED, 'research.runs.statuses.COMPLETED'],
+  [ResearchRunStatus.FAILED, 'research.runs.statuses.FAILED'],
+]);
+
+/**
+ * The failure keys research-service may name in `errorMessageKey`, written out in full so the key
+ * check can read them. A key this build does not know is ignored and the stored text is shown.
+ */
+export const RESEARCH_RUN_ERROR_KEYS: ReadonlySet<string> = new Set([
+  'research.runError.PLAN_ALLOWANCE',
+  'research.runError.PROVIDER_FAILED',
+  'research.runError.HTTP_ERROR',
+  'research.runError.HUMAN_CHECK',
+  'research.runError.ADDRESS_NOT_ALLOWED',
+  'research.runError.BLOCKED_BY_ROBOTS',
+  'research.runError.TOO_LARGE',
+  'research.runError.TIMEOUT',
+  'research.runError.UNREACHABLE',
+  'research.runError.SEARCH_FAILED',
+  'research.runError.UNKNOWN',
+]);
 
 export const DEFAULT_RESEARCH_OPTIONS: ResearchOptions = { mode: ResearchMode.AUTO };
 

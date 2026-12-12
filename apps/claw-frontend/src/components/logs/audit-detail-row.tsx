@@ -1,8 +1,10 @@
 import { Button } from '@/components/ui/button';
 import { useToggle } from '@/hooks/common/use-toggle';
+import { useTranslation } from '@/lib/i18n';
 import type { AuditDetailRowProps } from '@/types';
 
 export function AuditDetailRow({ row }: AuditDetailRowProps): React.ReactElement {
+  const { t } = useTranslation();
   const { isOpen: isExpanded, toggle } = useToggle();
 
   if (!row.details) {
@@ -38,7 +40,7 @@ export function AuditDetailRow({ row }: AuditDetailRowProps): React.ReactElement
         className="text-primary mt-1 text-xs underline"
         onClick={toggle}
       >
-        {isExpanded ? 'Collapse' : 'Expand'}
+        {isExpanded ? t('actions.collapse') : t('actions.expand')}
       </Button>
     </div>
   );

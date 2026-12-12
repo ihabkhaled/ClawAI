@@ -1,5 +1,8 @@
 import type { ReactElement } from 'react';
 
+import { useDisplayLocale } from '@/hooks/use-display-locale';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
+
 import type { SyncHealthRowProps } from '../../types/sync-health-component.types';
 import { formatRelativeAge } from '../../utilities/freshness-band.utility';
 import { getFreshnessBandLabel } from '../../utilities/sync-band-label.utility';
@@ -7,6 +10,7 @@ import { getFreshnessBandLabel } from '../../utilities/sync-band-label.utility';
 import { StaleChip } from './stale-chip';
 
 export function SyncHealthRow({ row, t }: SyncHealthRowProps): ReactElement {
+  const locale = useDisplayLocale();
   const bandLabel = getFreshnessBandLabel(row.freshnessBand, t);
   const successRatePct = Math.round(row.successRate24h * 100);
   return (
@@ -48,7 +52,7 @@ export function SyncHealthRow({ row, t }: SyncHealthRowProps): ReactElement {
         data-label={t('workspaceSync.dashboard.col.avg_duration')}
         className="touch:before:text-muted-foreground touch:flex touch:flex-wrap touch:justify-between touch:gap-3 touch:before:text-xs touch:before:content-[attr(data-label)] px-3 py-2 text-sm"
       >
-        {row.averageDurationMs === null ? '—' : `${row.averageDurationMs}ms`}
+        {row.averageDurationMs === null ? '—' : formatStageDuration(row.averageDurationMs, locale)}
       </td>
       <td
         data-label={t('workspaceSync.dashboard.col.status')}

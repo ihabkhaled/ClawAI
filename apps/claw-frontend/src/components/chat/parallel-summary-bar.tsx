@@ -5,10 +5,12 @@ import { BarChart3, CheckCircle, Clock, Trophy, XCircle, Zap } from 'lucide-reac
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { useParallelSummaryBar } from '@/hooks/chat/use-parallel-summary-bar';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { ParallelSummaryBarProps } from '@/types';
 import { formatLatency } from '@/utilities';
 
 export function ParallelSummaryBar({ messages, t }: ParallelSummaryBarProps): React.ReactElement {
+  const locale = useDisplayLocale();
   const {
     completedCount,
     failedCount,
@@ -74,7 +76,7 @@ export function ParallelSummaryBar({ messages, t }: ParallelSummaryBarProps): Re
         {avgLatencyMs > 0 ? (
           <div className="text-muted-foreground flex items-center gap-1 text-sm">
             <Clock className="h-3.5 w-3.5" />
-            {t('compare.avgLatencyLabel')}: {formatLatency(avgLatencyMs)}
+            {t('compare.avgLatencyLabel')}: {formatLatency(avgLatencyMs, locale)}
           </div>
         ) : null}
 

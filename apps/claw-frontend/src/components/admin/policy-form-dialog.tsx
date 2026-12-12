@@ -22,11 +22,13 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { POLICY_KIND_OPTIONS, RISK_LABEL_OPTIONS } from '@/constants/admin-automation.constants';
+import { RISK_LABEL_KEYS } from '@/constants/ui-text-label.constants';
 import { AdminFormMode } from '@/enums/admin-form-mode.enum';
 import type { AiActionPolicyKind } from '@/enums/ai-action-policy-kind.enum';
 import type { RiskLabel } from '@/enums/risk-label.enum';
 import { usePolicyForm } from '@/hooks/admin/use-policy-form';
 import type { PolicyFormDialogProps } from '@/types/ai-action-policy.types';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 export function PolicyFormDialog({
   open,
@@ -177,7 +179,7 @@ export function PolicyFormDialog({
                 <SelectContent>
                   {RISK_LABEL_OPTIONS.map((label) => (
                     <SelectItem key={label} value={label}>
-                      {t(`adminAutomation.policies.riskLabel.${label}`)}
+                      {codeLabel(RISK_LABEL_KEYS, label, t)}
                     </SelectItem>
                   ))}
                 </SelectContent>

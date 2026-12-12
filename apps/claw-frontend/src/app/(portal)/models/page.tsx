@@ -22,16 +22,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  ALL_FILTER,
-  LIFECYCLE_LABELS,
-  PROVIDER_DISPLAY_NAMES,
-  providerDisplayName,
-} from '@/constants';
+import { ALL_FILTER, PROVIDER_DISPLAY_NAMES, providerDisplayName } from '@/constants';
+import { MODEL_LIFECYCLE_LABEL_KEYS } from '@/constants/ui-text-label.constants';
 import { ConnectorProvider, ModelCatalogViewMode } from '@/enums';
+import { ConnectorModelLifecycle } from '@/enums/connector-model-lifecycle.enum';
 import { useAllModels } from '@/hooks/connectors/use-all-models';
 import { useTranslation } from '@/lib/i18n';
 import type { ActiveFilterPill } from '@/types';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 export default function ModelsPage() {
   const {
@@ -71,7 +69,7 @@ export default function ModelsPage() {
       pills.push({
         id: 'lifecycle',
         label: t('models.filters.lifecyclePill', {
-          value: LIFECYCLE_LABELS[lifecycleFilter] ?? lifecycleFilter,
+          value: codeLabel(MODEL_LIFECYCLE_LABEL_KEYS, lifecycleFilter, t),
         }),
         onClear: () => setLifecycleFilter(''),
       });
@@ -146,9 +144,9 @@ export default function ModelsPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL_FILTER}>{t('models.allLifecycle')}</SelectItem>
-                {Object.keys(LIFECYCLE_LABELS).map((lifecycle) => (
+                {Object.values(ConnectorModelLifecycle).map((lifecycle) => (
                   <SelectItem key={lifecycle} value={lifecycle}>
-                    {LIFECYCLE_LABELS[lifecycle]}
+                    {codeLabel(MODEL_LIFECYCLE_LABEL_KEYS, lifecycle, t)}
                   </SelectItem>
                 ))}
               </SelectContent>

@@ -1,3 +1,4 @@
+import type { CreditFallbackMode } from '@/enums/credit-fallback-mode.enum';
 import type { CreditFallbackReason } from '@/enums/credit-fallback-reason.enum';
 import type { RegenerateMessageRequest } from '@/types/chat.types';
 import type { ModelPickerProps } from '@/types/component.types';
@@ -70,6 +71,8 @@ export type CreditFallbackInfo = {
   originalProvider: string;
   originalModel: string;
   reason: CreditFallbackReason;
+  /** Only on the AUTO credit guard's notices: ASK shows the link to the setting. */
+  mode?: CreditFallbackMode.Ask | CreditFallbackMode.Fallback;
 };
 
 export type CreditFallbackNoticeProps = {

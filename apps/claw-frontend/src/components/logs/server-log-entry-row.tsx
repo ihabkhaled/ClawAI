@@ -3,9 +3,12 @@ import { Button } from '@/components/ui/button';
 import { LOG_LEVEL_COLORS } from '@/constants';
 import type { LogLevel } from '@/enums';
 import { useToggle } from '@/hooks/common/use-toggle';
+import { useTranslation } from '@/lib/i18n';
 import type { ServerLogEntryRowProps } from '@/types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 
 export function ServerLogEntryRow({ entry }: ServerLogEntryRowProps): React.ReactElement {
+  const { t, locale } = useTranslation();
   const { isOpen: isExpanded, toggle } = useToggle();
   const levelColor = LOG_LEVEL_COLORS[entry.level as LogLevel] ?? '';
 
@@ -34,7 +37,7 @@ export function ServerLogEntryRow({ entry }: ServerLogEntryRowProps): React.Reac
                 {entry.method} {entry.route}
               </span>
             ) : null}
-            {entry.latencyMs ? <span>{entry.latencyMs}ms</span> : null}
+            {entry.latencyMs ? <span>{formatStageDuration(entry.latencyMs, locale)}</span> : null}
           </div>
           <div className="text-muted-foreground mt-1 flex flex-wrap gap-3 text-xs">
             {entry.requestId ? (
@@ -74,7 +77,7 @@ export function ServerLogEntryRow({ entry }: ServerLogEntryRowProps): React.Reac
               className="text-primary mt-1 text-xs underline"
               onClick={toggle}
             >
-              {isExpanded ? 'Hide details' : 'Show details'}
+              {isExpanded ? t('uiText.hideDetails') : t('uiText.showDetails')}
             </Button>
           </div>
         </div>

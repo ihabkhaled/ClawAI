@@ -2,7 +2,7 @@ import { StreamBottleneckStage } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { RuntimeBottleneckBreakdownProps } from '@/types';
-import { buildBottleneckSegments, formatBottleneckDuration } from '@/utilities';
+import { buildBottleneckSegments, formatStageDuration } from '@/utilities';
 
 // Horizontal stacked-segment bar showing the relative weight of the
 // modelLoad / promptEval / generation stages once a local-runtime stream
@@ -16,7 +16,7 @@ export function RuntimeBottleneckBreakdown({
   stageTimings,
   metrics,
 }: RuntimeBottleneckBreakdownProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const segments = buildBottleneckSegments(stageTimings ?? null, metrics ?? null);
   if (segments.length === 0) {
     return null;
@@ -38,7 +38,7 @@ export function RuntimeBottleneckBreakdown({
     >
       <div className="touch:text-xs text-muted-foreground flex items-center justify-between text-[11px] font-medium">
         <span>{t('runtimeProgress.bottleneck.title')}</span>
-        <span>{formatBottleneckDuration(total)}</span>
+        <span>{formatStageDuration(total, locale)}</span>
       </div>
       <div className="bg-muted flex h-2 w-full overflow-hidden rounded-full">
         {segments.map((seg) => {
@@ -55,7 +55,7 @@ export function RuntimeBottleneckBreakdown({
                 isBottleneck && 'ring-foreground/40 ring-2 ring-offset-0',
               )}
               style={{ width: `${String(widthPct)}%` }}
-              title={`${stageLabels[seg.stage] ?? seg.stage}: ${formatBottleneckDuration(seg.durationMs)}`}
+              title={`${stageLabels[seg.stage] ?? seg.stage}: ${formatStageDuration(seg.durationMs, locale)}`}
             />
           );
         })}
@@ -75,7 +75,7 @@ export function RuntimeBottleneckBreakdown({
             <span className="text-foreground font-medium">
               {stageLabels[seg.stage] ?? seg.stage}
             </span>
-            <span>{formatBottleneckDuration(seg.durationMs)}</span>
+            <span>{formatStageDuration(seg.durationMs, locale)}</span>
           </span>
         ))}
       </div>

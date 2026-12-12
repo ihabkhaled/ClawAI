@@ -5,6 +5,7 @@ import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useTranslation } from '@/lib/i18n';
 import type { UsageOverviewProps } from '@/types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 
 import { StatCard } from './stat-card';
 import { UsageChart } from './usage-chart';
@@ -22,7 +23,7 @@ export function UsageOverview({
   isLoading,
   isError,
 }: UsageOverviewProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   if (isLoading) {
     return <LoadingSpinner label={t('observability.loadingData')} />;
@@ -69,8 +70,8 @@ export function UsageOverview({
         />
         <StatCard
           title={t('observability.avgLatency')}
-          value={`${latency.avgLatency.toFixed(0)}ms`}
-          description={`p50: ${latency.p50Latency.toFixed(0)}ms / p95: ${latency.p95Latency.toFixed(0)}ms`}
+          value={formatStageDuration(latency.avgLatency, locale)}
+          description={`${t('observability.p50Median')}: ${formatStageDuration(latency.p50Latency, locale)} / ${t('observability.p95')}: ${formatStageDuration(latency.p95Latency, locale)}`}
         />
         <StatCard
           title={t('observability.recentFailures')}
@@ -124,17 +125,23 @@ export function UsageOverview({
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm">{t('observability.avg')}</span>
-                <span className="font-medium">{latency.avgLatency.toFixed(0)}ms</span>
+                <span className="font-medium">
+                  {formatStageDuration(latency.avgLatency, locale)}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm">
                   {t('observability.p50Median')}
                 </span>
-                <span className="font-medium">{latency.p50Latency.toFixed(0)}ms</span>
+                <span className="font-medium">
+                  {formatStageDuration(latency.p50Latency, locale)}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm">{t('observability.p95')}</span>
-                <span className="font-medium">{latency.p95Latency.toFixed(0)}ms</span>
+                <span className="font-medium">
+                  {formatStageDuration(latency.p95Latency, locale)}
+                </span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground text-sm">

@@ -68,3 +68,39 @@ export function formatSpeed(bytesPerSec: number, locale: string): string {
     ? formatUnit(0, locale, { unit: 'megabyte-per-second', unitDisplay: 'short' })
     : formatUnit(usable / 1024, locale, { unit: 'kilobyte-per-second', unitDisplay: 'short' });
 }
+
+/**
+ * A live-metric time in the reader's units: tenths of a second under a minute ("0.9s"), then
+ * minutes and seconds ("1m 4s"). Non-finite or negative input reads as 0.
+ */
+export function formatElapsed(ms: number, locale: string): string {
+  const seconds = Number.isFinite(ms) && ms > 0 ? ms / 1000 : 0;
+  if (seconds < 60) {
+    return formatUnit(seconds, locale, {
+      unit: 'second',
+      unitDisplay: 'narrow',
+      minimumFractionDigits: 1,
+    });
+  }
+  const minutes = Math.floor(seconds / 60);
+  const remainder = Math.round(seconds % 60);
+  const list = new Intl.ListFormat(usableLocale(locale), { style: 'narrow', type: 'unit' });
+  return list.format([
+    formatUnit(minutes, locale, { unit: 'minute', unitDisplay: 'narrow' }),
+    formatUnit(remainder, locale, { unit: 'second', unitDisplay: 'narrow' }),
+  ]);
+}
+
+/**
+ * A stage length for the bottleneck legend: whole milliseconds under a second, then the live-metric
+ * form. A negative or non-finite value is a dash, so the screen never shows NaN or a false 0.
+ */
+export function formatStageDuration(ms: number, locale: string): string {
+  if (!Number.isFinite(ms) || ms < 0) {
+    return '—';
+  }
+  if (ms < 1000) {
+    return formatUnit(Math.round(ms), locale, { unit: 'millisecond', unitDisplay: 'narrow' });
+  }
+  return formatElapsed(ms, locale);
+}

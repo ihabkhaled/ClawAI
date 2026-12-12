@@ -26,7 +26,7 @@ export function ThreadListItem({
   isArchivePending,
   searchQuery,
 }: ThreadListItemProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const messageCount = thread._count?.messages ?? 0;
   const hasActions = onPin !== undefined || onArchive !== undefined;
   const title = thread.title ?? t('chat.untitled');
@@ -60,7 +60,7 @@ export function ThreadListItem({
             </span>
           </div>
           <span className="text-muted-foreground shrink-0 text-xs">
-            {formatRelativeDate(thread.updatedAt)}
+            {formatRelativeDate(thread.updatedAt, locale, t('chat.groups.yesterday'))}
           </span>
         </div>
         {previewSnippet !== null ? (

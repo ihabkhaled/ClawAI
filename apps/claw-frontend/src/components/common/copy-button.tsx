@@ -11,6 +11,7 @@ import {
 import { ComponentSize } from '@/enums';
 import { CopyButtonVariant } from '@/enums/copy-button-variant.enum';
 import { useCopyButton } from '@/hooks/ui/use-copy-button';
+import { useOptionalTranslation } from '@/hooks/use-optional-translation';
 import { cn } from '@/lib/utils';
 import type { CopyButtonProps } from '@/types/component.types';
 
@@ -24,6 +25,7 @@ export function CopyButton({
   variant = CopyButtonVariant.Ghost,
   className,
 }: CopyButtonProps): React.ReactElement {
+  const t = useOptionalTranslation();
   const { copied, onClick } = useCopyButton(text);
 
   return (
@@ -32,7 +34,7 @@ export function CopyButton({
       variant={variant}
       size={COPY_BUTTON_SIZE_TO_BUTTON_SIZE[size]}
       onClick={onClick}
-      aria-label={label ?? 'Copy to clipboard'}
+      aria-label={label ?? t('actions.copyToClipboard')}
       className={cn('relative', className)}
     >
       {copied ? (

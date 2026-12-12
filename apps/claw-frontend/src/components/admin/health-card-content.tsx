@@ -1,7 +1,9 @@
 import { HealthStatus, ServiceStatus } from '@/enums';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import { cn } from '@/lib/utils';
 import type { HealthCardContentProps } from '@/types';
 import { getHealthStatusColor } from '@/utilities';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 
 export function HealthCardContent({
   isLoading,
@@ -9,16 +11,13 @@ export function HealthCardContent({
   health,
   t,
 }: HealthCardContentProps): React.ReactElement {
+  const locale = useDisplayLocale();
   if (isLoading) {
-    return <p className="text-sm text-muted-foreground">{t('admin.checkingServices')}</p>;
+    return <p className="text-muted-foreground text-sm">{t('admin.checkingServices')}</p>;
   }
 
   if (isError || !health) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t('admin.healthUnreachable')}
-      </p>
-    );
+    return <p className="text-muted-foreground text-sm">{t('admin.healthUnreachable')}</p>;
   }
 
   return (
@@ -29,13 +28,17 @@ export function HealthCardContent({
             <span
               className={cn(
                 'inline-block h-2 w-2 rounded-full',
-                getHealthStatusColor(svc.status === ServiceStatus.UP ? HealthStatus.HEALTHY : HealthStatus.UNHEALTHY),
+                getHealthStatusColor(
+                  svc.status === ServiceStatus.UP ? HealthStatus.HEALTHY : HealthStatus.UNHEALTHY,
+                ),
               )}
             />
             <span>{svc.name}</span>
           </div>
           <span className="text-muted-foreground">
-            {svc.responseTimeMs !== null ? `${String(svc.responseTimeMs)}ms` : 'down'}
+            {svc.responseTimeMs !== null
+              ? formatStageDuration(svc.responseTimeMs, locale)
+              : t('common.down')}
           </span>
         </div>
       ))}

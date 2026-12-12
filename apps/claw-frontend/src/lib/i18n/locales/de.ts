@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const de: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const de: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.de,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.de,
   codeLabels: CODE_LABELS_TRANSLATIONS.de,
+  uiText: UI_TEXT_TRANSLATIONS.de,
   threadReview: THREAD_REVIEW_TRANSLATIONS.de,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.de,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.de,
@@ -2783,12 +2785,14 @@ export const de: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'Ausgestellt',
   },
   settings: {
-    creditFallbackMode: 'Wenn ein Guthaben-Modell aufgebraucht ist',
+    creditFallbackMode: 'Wenn ein Modell dein Guthaben nutzen würde',
     creditFallbackModeDescription:
-      'Lege fest, was passiert, wenn das gewählte Modell sein Guthaben aufgebraucht hat.',
-    creditFallbackModeLabel: 'Wenn mein gewähltes Modell aufgebraucht ist',
-    creditFallbackModeFallback: 'Mit einem enthaltenen Modell antworten, mit Hinweis',
-    creditFallbackModeStop: 'Stoppen und die Guthaben-Meldung zeigen',
+      'Im Auto-Modus wird zuerst das Kontingent deines Tarifs und zuletzt dein gekauftes Guthaben verwendet. Lege fest, was passiert, wenn das beste Modell dein gekauftes Guthaben nutzen würde und ein kostenloses Modell antworten könnte.',
+    creditFallbackModeLabel: 'Wenn ein kostenpflichtiges Modell mein Guthaben nutzen würde',
+    creditFallbackModeAsk: 'Fragen: mit einem kostenlosen Modell antworten und mich informieren',
+    creditFallbackModeFallback:
+      'Auto-kostenlos: mit einem kostenlosen Modell antworten, mit kleinem Hinweis',
+    creditFallbackModeStop: 'Stoppen: nicht antworten, die Guthaben-Meldung zeigen',
     title: 'Einstellungen',
     description: 'Kontoeinstellungen verwalten',
     profile: 'Profil',
@@ -3820,6 +3824,21 @@ export const de: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'Das Recherche-Kontingent Ihres Tarifs für diesen Zeitraum ist aufgebraucht.',
+      PROVIDER_FAILED: 'Der Suchdienst konnte diese Recherche nicht abschließen.',
+      HTTP_ERROR:
+        'Eine Website hat mit einem Fehler geantwortet, daher konnte ihre Seite nicht gelesen werden.',
+      HUMAN_CHECK:
+        'Eine Website verlangte eine Prüfung auf menschliche Nutzer, daher konnte ihre Seite nicht gelesen werden.',
+      ADDRESS_NOT_ALLOWED: 'Diese Adresse darf für die Recherche nicht geöffnet werden.',
+      BLOCKED_BY_ROBOTS: 'Die Website erlaubt das automatische Lesen dieser Seite nicht.',
+      TOO_LARGE: 'Die Seite oder Datei war zu groß, um gelesen zu werden.',
+      TIMEOUT: 'Die Recherche hat zu lange gedauert und wurde beendet.',
+      UNREACHABLE: 'Die Website war nicht erreichbar.',
+      SEARCH_FAILED: 'Die Websuche ist fehlgeschlagen.',
+      UNKNOWN: 'Die Recherche wurde wegen eines unerwarteten Problems beendet.',
+    },
     searchTimedOut:
       'Die Websuche hat zu lange gedauert, daher fehlen dieser Antwort möglicherweise Quellen.',
     searchFailed:

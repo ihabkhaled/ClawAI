@@ -17,12 +17,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { RUNTIME_TYPE_LABELS, MODEL_ROLE_LABELS, MODEL_ROLES } from '@/constants';
+import { RUNTIME_TYPE_LABELS, MODEL_ROLES } from '@/constants';
+import {
+  HEALTH_STATUS_LABEL_KEYS,
+  MODEL_ROLE_LABEL_KEYS,
+} from '@/constants/ui-text-label.constants';
 import { useLocalModelsPage } from '@/hooks/ollama/use-local-models-page';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { DataTableColumn, LocalModel } from '@/types';
 import { formatBytes, getHealthStatusColor } from '@/utilities';
+import { codeLabel } from '@/utilities/code-label.utility';
+import { formatMilliseconds } from '@/utilities/format-duration.utility';
 
 export default function LocalModelsPage(): React.ReactElement {
   const {
@@ -47,7 +53,7 @@ export default function LocalModelsPage(): React.ReactElement {
     isAssignPending,
   } = useLocalModelsPage();
 
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const columns: DataTableColumn<LocalModel>[] = [
     {
@@ -97,7 +103,7 @@ export default function LocalModelsPage(): React.ReactElement {
             .filter((r) => r.isActive)
             .map((r) => (
               <Badge key={r.role} variant="secondary" className="text-xs">
-                {MODEL_ROLE_LABELS[r.role] ?? r.role}
+                {codeLabel(MODEL_ROLE_LABEL_KEYS, r.role, t)}
               </Badge>
             ))}
           {row.roles.filter((r) => r.isActive).length === 0 ? (
@@ -118,7 +124,7 @@ export default function LocalModelsPage(): React.ReactElement {
           <SelectContent>
             {MODEL_ROLES.map((role) => (
               <SelectItem key={role} value={role}>
-                {MODEL_ROLE_LABELS[role]}
+                {codeLabel(MODEL_ROLE_LABEL_KEYS, role, t)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -157,13 +163,17 @@ export default function LocalModelsPage(): React.ReactElement {
             <div className="flex items-center gap-3">
               <div className={cn('h-3 w-3 rounded-full', getHealthStatusColor(healthStatus))} />
               <div className="flex flex-col">
-                <span className="text-sm font-medium capitalize">
-                  {healthStatus ?? t('common.unknown')}
+                <span className="text-sm font-medium">
+                  {healthStatus === null
+                    ? t('common.unknown')
+                    : codeLabel(HEALTH_STATUS_LABEL_KEYS, healthStatus, t)}
                 </span>
                 {healthRuntime ? (
                   <span className="text-muted-foreground text-xs">
                     {RUNTIME_TYPE_LABELS[healthRuntime] ?? healthRuntime}
-                    {healthLatency !== null ? ` - ${healthLatency}ms` : ''}
+                    {healthLatency !== null
+                      ? ` - ${formatMilliseconds(healthLatency, locale)}`
+                      : ''}
                   </span>
                 ) : null}
               </div>

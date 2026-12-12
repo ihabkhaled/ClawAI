@@ -1,11 +1,13 @@
 import { DataTable } from '@/components/common/data-table';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
-import { LIFECYCLE_LABELS, providerDisplayName } from '@/constants';
+import { providerDisplayName } from '@/constants';
+import { MODEL_LIFECYCLE_LABEL_KEYS } from '@/constants/ui-text-label.constants';
 import { useModelScaleFormatter } from '@/hooks/chat/use-model-scale-formatter';
 import { useTranslation } from '@/lib/i18n';
 import type { ConnectorModel, DataTableColumn, ModelTableProps } from '@/types';
 import { formatContextTokens, getLifecycleBadgeVariant } from '@/utilities';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 export function ModelTable({
   models,
@@ -63,7 +65,7 @@ export function ModelTable({
       header: t('models.lifecycle'),
       render: (model) => (
         <Badge variant={getLifecycleBadgeVariant(model.lifecycle)}>
-          {LIFECYCLE_LABELS[model.lifecycle] ?? model.lifecycle}
+          {codeLabel(MODEL_LIFECYCLE_LABEL_KEYS, model.lifecycle, t)}
         </Badge>
       ),
     },

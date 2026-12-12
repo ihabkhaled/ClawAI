@@ -1,9 +1,8 @@
 'use client';
 
-import { AlertTriangle } from 'lucide-react';
 import { Component } from 'react';
 
-import { Button } from '@/components/ui/button';
+import { ErrorBoundaryFallback } from '@/components/common/error-boundary-fallback';
 import type { ErrorBoundaryProps, ErrorBoundaryState } from '@/types';
 
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -26,21 +25,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         return this.props.fallback;
       }
 
-      return (
-        <div className="flex min-h-[400px] flex-col items-center justify-center rounded-lg border border-destructive/20 bg-destructive/5 p-8 text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/10">
-            <AlertTriangle className="h-8 w-8 text-destructive" />
-          </div>
-          <h3 className="mt-4 text-lg font-semibold">Something went wrong</h3>
-          <p className="mt-2 max-w-sm text-sm text-muted-foreground">
-            An unexpected error occurred. Please try again or contact support if the problem
-            persists.
-          </p>
-          <Button variant="outline" className="mt-6" onClick={this.handleReset}>
-            Try again
-          </Button>
-        </div>
-      );
+      return <ErrorBoundaryFallback onReset={this.handleReset} />;
     }
 
     return this.props.children;

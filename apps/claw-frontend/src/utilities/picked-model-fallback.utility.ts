@@ -4,7 +4,7 @@ import {
   PICKED_MODEL_MAX_SUGGESTIONS,
   PICKED_MODEL_RECOVERABLE_ERROR_CODES,
 } from '@/constants/picked-model-fallback.constants';
-import { CreditFallbackReason, RoutingMode } from '@/enums';
+import { CreditFallbackMode, CreditFallbackReason, RoutingMode } from '@/enums';
 import type { ModelPickerGroup } from '@/types/component.types';
 import type {
   CreditFallbackInfo,
@@ -142,7 +142,13 @@ export function readCreditFallback(
   if (known === undefined) {
     return null;
   }
-  return { originalProvider, originalModel, reason: known };
+  const mode = record['mode'];
+  return {
+    originalProvider,
+    originalModel,
+    reason: known,
+    ...(mode === CreditFallbackMode.Ask || mode === CreditFallbackMode.Fallback ? { mode } : {}),
+  };
 }
 
 /**

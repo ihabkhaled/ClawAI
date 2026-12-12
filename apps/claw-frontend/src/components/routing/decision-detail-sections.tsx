@@ -7,11 +7,12 @@ import { useTranslation } from '@/lib/i18n';
 import { MarkdownRenderer } from '@/lib/markdown';
 import type { DecisionDetailSectionsProps } from '@/types';
 import { toMarkdownJsonBlock } from '@/utilities';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 
 export function DecisionDetailSections({
   decision,
 }: DecisionDetailSectionsProps): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const semantic = decision.semanticAnalysis;
   const roadmap = decision.routeRoadmap;
@@ -57,7 +58,7 @@ export function DecisionDetailSections({
             <span>
               {decision.routingDurationMs === null
                 ? '—'
-                : `${String(decision.routingDurationMs)}ms`}
+                : formatStageDuration(decision.routingDurationMs, locale)}
             </span>
           </div>
           <div>

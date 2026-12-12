@@ -16,6 +16,11 @@ describe('useCreditFallbackMode', () => {
     ).toBe(CreditFallbackMode.Fallback);
   });
 
+  it('exposes a saved ASK (the default for new accounts)', () => {
+    const { result } = renderHook(() => useCreditFallbackMode('ASK', vi.fn()));
+    expect(result.current.currentCreditFallbackMode).toBe(CreditFallbackMode.Ask);
+  });
+
   it('exposes a saved STOP', () => {
     const { result } = renderHook(() => useCreditFallbackMode('STOP', vi.fn()));
     expect(result.current.currentCreditFallbackMode).toBe(CreditFallbackMode.Stop);
@@ -26,8 +31,10 @@ describe('useCreditFallbackMode', () => {
     const { result } = renderHook(() => useCreditFallbackMode(null, updatePreferences));
     result.current.handleCreditFallbackModeChange('STOP');
     result.current.handleCreditFallbackModeChange('FALLBACK');
+    result.current.handleCreditFallbackModeChange('ASK');
     expect(updatePreferences).toHaveBeenNthCalledWith(1, { creditFallbackMode: 'STOP' });
     expect(updatePreferences).toHaveBeenNthCalledWith(2, { creditFallbackMode: 'FALLBACK' });
+    expect(updatePreferences).toHaveBeenNthCalledWith(3, { creditFallbackMode: 'ASK' });
   });
 
   it('never sends an unrecognised value', () => {

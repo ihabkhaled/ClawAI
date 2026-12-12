@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { HealthCardProps } from '@/types/observability-pages.types';
 import { formatCount } from '@/utilities/observability-explorer.utility';
 import { formatRatioPercent, formatSettle } from '@/utilities/observability-pages.utility';
@@ -11,6 +12,7 @@ import { formatRatioPercent, formatSettle } from '@/utilities/observability-page
  * latency and error codes are on the Tracing and Failures pages.
  */
 export function HealthCard({ health, t }: HealthCardProps): ReactElement {
+  const locale = useDisplayLocale();
   const rows: Array<[string, string]> = [
     [t('observabilityPages.healthSettled'), formatCount(health.finalized)],
     [t('observabilityPages.healthReleased'), formatCount(health.released)],
@@ -18,9 +20,9 @@ export function HealthCard({ health, t }: HealthCardProps): ReactElement {
     [t('observabilityPages.healthStale'), formatCount(health.staleReserved)],
     [t('observabilityPages.colSettleRate'), formatRatioPercent(health.settleRate)],
     [t('observabilityPages.colRefundRate'), formatRatioPercent(health.refundRate)],
-    [t('observabilityPages.healthSettleAvg'), formatSettle(health.avgSettleMs)],
-    [t('observabilityPages.healthSettleP50'), formatSettle(health.p50SettleMs)],
-    [t('observabilityPages.colSettleP95'), formatSettle(health.p95SettleMs)],
+    [t('observabilityPages.healthSettleAvg'), formatSettle(health.avgSettleMs, locale)],
+    [t('observabilityPages.healthSettleP50'), formatSettle(health.p50SettleMs, locale)],
+    [t('observabilityPages.colSettleP95'), formatSettle(health.p95SettleMs, locale)],
   ];
   return (
     <Card data-testid="health-card">

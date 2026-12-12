@@ -2,17 +2,19 @@
 
 import { ChevronDown, ChevronUp, ExternalLink, Globe } from 'lucide-react';
 
+import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useResearchTranscriptPanel } from '@/hooks/chat/use-research-transcript-panel';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchTranscriptPanelProps } from '@/types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 export function ResearchTranscriptPanel({
   transcript,
 }: ResearchTranscriptPanelProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const {
     open,
     toggle,
@@ -79,9 +81,7 @@ export function ResearchTranscriptPanel({
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  dir={
-                    source.title.length > 0 ? (resolveTextDirection(source.title) ?? 'auto') : 'ltr'
-                  }
+                  dir={source.title.length > 0 ? resolveTextDirection(source.title) : 'ltr'}
                   className="text-foreground font-medium break-words"
                 >
                   {source.title.length > 0 ? source.title : source.url}
@@ -93,7 +93,7 @@ export function ResearchTranscriptPanel({
                 ) : null}
                 {typeof source.latencyMs === 'number' ? (
                   <span className="text-muted-foreground touch:text-xs text-[10px]">
-                    {String(source.latencyMs)}ms
+                    {formatStageDuration(source.latencyMs, locale)}
                   </span>
                 ) : null}
                 <a
@@ -108,22 +108,18 @@ export function ResearchTranscriptPanel({
                 </a>
               </div>
               {source.snippet.length > 0 ? (
-                <p
-                  dir={resolveTextDirection(source.snippet) ?? 'auto'}
-                  className="text-muted-foreground touch:text-xs text-[11px] break-words"
-                >
-                  {source.snippet}
-                </p>
+                <BidiPlainText
+                  content={source.snippet}
+                  className="text-muted-foreground touch:text-xs text-[11px]"
+                />
               ) : null}
               {source.extracted !== undefined && source.extracted.length > 0 ? (
                 <details className="text-muted-foreground touch:text-xs text-[11px]">
                   <summary className="cursor-pointer">{t('research.transcript.expand')}</summary>
-                  <pre
-                    dir={resolveTextDirection(source.extracted) ?? 'auto'}
-                    className="touch:text-xs mt-1 font-mono text-[10px] break-words whitespace-pre-wrap"
-                  >
-                    {source.extracted}
-                  </pre>
+                  <BidiPlainText
+                    content={source.extracted}
+                    className="touch:text-xs mt-1 font-mono text-[10px]"
+                  />
                 </details>
               ) : null}
             </div>

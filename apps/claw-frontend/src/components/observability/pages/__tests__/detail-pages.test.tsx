@@ -219,8 +219,8 @@ describe('AuditLatencyCard', () => {
   it('shows the measured latency and failure signals', () => {
     renderInScope(<ProviderDetailPage provider="GEMINI" />, scopeContext('period=7d'));
     const card = screen.getByTestId('audit-latency-card');
-    expect(within(card).getByText('2,400 ms')).toBeInTheDocument();
-    expect(within(card).getByText('900 ms')).toBeInTheDocument();
+    expect(within(card).getByText('2.4s')).toBeInTheDocument();
+    expect(within(card).getByText('900ms')).toBeInTheDocument();
     expect(within(card).getByText('5.0%')).toBeInTheDocument();
     expect(within(card).getByText('observabilityPages.auditNote')).toBeInTheDocument();
   });

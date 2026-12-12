@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const ar: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const ar: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ar,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ar,
   codeLabels: CODE_LABELS_TRANSLATIONS.ar,
+  uiText: UI_TEXT_TRANSLATIONS.ar,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ar,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.ar,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.ar,
@@ -2632,11 +2634,13 @@ export const ar: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'تاريخ الإصدار',
   },
   settings: {
-    creditFallbackMode: 'عند نفاد رصيد نموذج مدفوع',
-    creditFallbackModeDescription: 'اختر ما يحدث عندما ينفد رصيد النموذج الذي اخترته.',
-    creditFallbackModeLabel: 'إذا نفد رصيد النموذج الذي اخترته',
-    creditFallbackModeFallback: 'الإجابة من نموذج مشمول في خطتك مع إشعار',
-    creditFallbackModeStop: 'التوقف وعرض رسالة الرصيد',
+    creditFallbackMode: 'عندما يستخدم نموذج رصيدك',
+    creditFallbackModeDescription:
+      'في الوضع التلقائي تُستخدم حصة خطتك أولًا ورصيدك المشترى أخيرًا. اختر ما يحدث عندما يستخدم أفضل نموذج رصيدك المشترى ويمكن لنموذج مجاني أن يجيب.',
+    creditFallbackModeLabel: 'إذا كان نموذج مدفوع سيستخدم رصيدي',
+    creditFallbackModeAsk: 'اسأل: أجب بنموذج مجاني وأخبرني',
+    creditFallbackModeFallback: 'تلقائي مجاني: أجب بنموذج مجاني مع إشعار صغير',
+    creditFallbackModeStop: 'إيقاف: لا تجب واعرض رسالة الرصيد',
     title: 'الإعدادات',
     description: 'إدارة إعدادات حسابك',
     profile: 'الملف الشخصي',
@@ -3620,6 +3624,19 @@ export const ar: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'استُنفد حد البحث المتاح في خطتك لهذه الفترة.',
+      PROVIDER_FAILED: 'تعذّر على خدمة البحث إكمال هذا البحث.',
+      HTTP_ERROR: 'ردّ أحد المواقع بخطأ، لذا تعذّرت قراءة صفحته.',
+      HUMAN_CHECK: 'طلب أحد المواقع التحقق من أنك إنسان، لذا تعذّرت قراءة صفحته.',
+      ADDRESS_NOT_ALLOWED: 'لا يُسمح بفتح هذا العنوان لأغراض البحث.',
+      BLOCKED_BY_ROBOTS: 'لا يسمح الموقع بالقراءة الآلية لهذه الصفحة.',
+      TOO_LARGE: 'كانت الصفحة أو الملف أكبر من أن يُقرأ.',
+      TIMEOUT: 'استغرق البحث وقتًا طويلًا فتم إيقافه.',
+      UNREACHABLE: 'تعذّر الوصول إلى الموقع.',
+      SEARCH_FAILED: 'فشل البحث على الويب.',
+      UNKNOWN: 'توقف البحث بسبب مشكلة غير متوقعة.',
+    },
     searchTimedOut: 'استغرق البحث على الويب وقتًا طويلًا، لذا قد تنقص هذه الإجابة بعض المصادر.',
     searchFailed: 'فشل البحث على الويب، لذا قد تنقص هذه الإجابة بعض المصادر.',
     toggle: {

@@ -6,6 +6,7 @@ import {
   ROUTER_LIFECYCLE_LABEL_KEYS,
 } from '@/constants/code-label.constants';
 import { MODEL_COST_CLASS_LABEL_KEYS } from '@/constants/model-cost-class.constants';
+import { QUALITY_TIER_LABEL_KEYS } from '@/constants/ui-text-label.constants';
 import { useTranslation } from '@/lib/i18n';
 import type { RouterModelRowProps } from '@/types/router-model-components.types';
 import { codeLabel, routerProviderName } from '@/utilities/code-label.utility';
@@ -59,7 +60,7 @@ export function RouterModelRow({
         data-label={t('routing.models.columnQuality')}
         className="touch:before:text-muted-foreground touch:flex touch:justify-between touch:gap-3 touch:before:text-xs touch:before:content-[attr(data-label)] px-3 py-2 text-sm"
       >
-        {row.qualityTier}
+        {codeLabel(QUALITY_TIER_LABEL_KEYS, row.qualityTier, t)}
       </td>
       <td
         data-label={t('routing.models.columnCost')}

@@ -1,10 +1,13 @@
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { SubTaskResultCardProps } from '@/types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 export function SubTaskResultCard({ subTask, index, t }: SubTaskResultCardProps) {
+  const locale = useDisplayLocale();
   return (
     <Card className="border-muted">
       <CardHeader className="pt-3 pb-2">
@@ -25,7 +28,7 @@ export function SubTaskResultCard({ subTask, index, t }: SubTaskResultCardProps)
             {t('decompose.model')}: {subTask.model}
           </span>
           <span>
-            {t('decompose.latencyMs')}: {String(subTask.latencyMs)}ms
+            {t('decompose.latencyMs')}: {formatStageDuration(subTask.latencyMs, locale)}
           </span>
         </div>
       </CardContent>

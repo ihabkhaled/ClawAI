@@ -1,5 +1,7 @@
 import { RoutingMode } from '@/enums';
 
+import { MODEL_ROLE_LABEL_KEYS } from './ui-text-label.constants';
+
 export const ROUTING_MODE_OPTIONS = Object.values(RoutingMode);
 
 /** A conversation in one of these never uses a cloud model. */
@@ -18,20 +20,8 @@ export const RUNTIME_TYPE_LABELS: Record<string, string> = {
   lmstudio: 'LM Studio',
 };
 
-export const MODEL_ROLE_LABELS: Record<string, string> = {
-  ROUTER: 'Routing',
-  FALLBACK: 'Chatting',
-  REASONING: 'Reasoning',
-  CODING: 'Coding',
-  LOCAL_FALLBACK_CHAT: 'Chatting',
-  LOCAL_REASONING: 'Reasoning',
-  LOCAL_CODING: 'Coding',
-  LOCAL_FILE_GENERATION: 'File generation',
-  LOCAL_THINKING: 'Thinking',
-  LOCAL_IMAGE_GENERATION: 'Image generation',
-};
-
-export const MODEL_ROLES = Object.keys(MODEL_ROLE_LABELS);
+/** The role codes a local model can be given; the words are `MODEL_ROLE_LABEL_KEYS`. */
+export const MODEL_ROLES = Object.keys(MODEL_ROLE_LABEL_KEYS);
 
 export const POLICY_FORM_DEFAULTS = {
   name: '',

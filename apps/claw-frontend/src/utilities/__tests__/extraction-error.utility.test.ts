@@ -48,6 +48,10 @@ describe('extractionErrorDetailKey', () => {
       'PDF_TEXT_NOT_STORED: The text of this PDF could not be saved.',
       'mediaUi.attachmentState.failureDetail.pdfTextNotStored',
     ],
+    [
+      'PDF_PASSWORD_PROTECTED: This PDF is password-protected.',
+      'mediaUi.attachmentState.failureDetail.pdfPassword',
+    ],
   ])('maps the PDF code in %s to its own key, never the English sentence', (error, key) => {
     expect(extractionErrorDetailKey(failed({ extractionError: error }))).toBe(key);
   });

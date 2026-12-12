@@ -18,6 +18,7 @@ import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { HighlightPlansLocaleTranslation } from '@/types/highlight-plans-i18n.types';
 import type { CodeLabelsLocaleTranslation } from '@/types/i18n-code-labels.types';
 import type { FeedbackTranslation } from '@/types/i18n-feedback.types';
+import type { UiTextLocaleTranslation } from '@/types/i18n-ui-text.types';
 import type { LiveLocaleTranslation } from '@/types/live-i18n.types';
 import type { ModelScaleLocaleTranslation } from '@/types/model-scale.types';
 import type { PlatformModelsTranslation } from '@/types/platform-models-i18n.types';
@@ -59,6 +60,7 @@ export type TranslationDictionary = {
   markdownTable: MarkdownTableLocaleTranslation;
   /** Names for codes the API sends: routing modes, download states, router registry (code-labels-translations.ts). */
   codeLabels: CodeLabelsLocaleTranslation;
+  uiText: UiTextLocaleTranslation;
   threadReview: ThreadReviewLocaleTranslation;
   pluginsInstall: PluginsInstallLocaleTranslation;
   pluginsServers: PluginsServersLocaleTranslation;
@@ -2544,6 +2546,7 @@ export type TranslationDictionary = {
     creditFallbackMode: string;
     creditFallbackModeDescription: string;
     creditFallbackModeLabel: string;
+    creditFallbackModeAsk: string;
     creditFallbackModeFallback: string;
     creditFallbackModeStop: string;
     title: string;
@@ -3755,6 +3758,20 @@ export type TranslationDictionary = {
     };
   };
   research: {
+    /** Why a research run failed, by `errorCode` (the runs API names the key `research.runError.<CODE>`). */
+    runError: {
+      PLAN_ALLOWANCE: string;
+      PROVIDER_FAILED: string;
+      HTTP_ERROR: string;
+      HUMAN_CHECK: string;
+      ADDRESS_NOT_ALLOWED: string;
+      BLOCKED_BY_ROBOTS: string;
+      TOO_LARGE: string;
+      TIMEOUT: string;
+      UNREACHABLE: string;
+      SEARCH_FAILED: string;
+      UNKNOWN: string;
+    };
     searchTimedOut: string;
     searchFailed: string;
     toggle: {
@@ -7068,6 +7085,14 @@ export type CreditFallbackLocaleTranslation = {
   promptTooExpensive: string;
   modelNotInFreeAllowance: string;
   topUp: string;
+  /** AUTO skipped a paid model that would use purchased credit (Ask mode: a link follows). */
+  wouldSpendCreditAsk: string;
+  /** The same skip in Auto-free mode: the small notice. */
+  wouldSpendCredit: string;
+  /** A paid answer used purchased credit because no free model could answer. */
+  creditUsedNoIncludedModel: string;
+  /** The link text to the setting. */
+  changeSetting: string;
 };
 
 /** When the user's picked model fails (see picked-model-translations.ts). */
@@ -7896,6 +7921,7 @@ export type MediaUiLocaleTranslation = {
       processingError: string;
       pdfEmpty: string;
       pdfTextNotStored: string;
+      pdfPassword: string;
       generic: string;
     };
   };

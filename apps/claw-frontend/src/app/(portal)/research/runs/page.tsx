@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { EvidenceViewer } from '@/components/research/evidence-viewer';
-import { ResearchNoticeLine } from '@/components/research/research-notice-line';
+import { ResearchRunErrorLine } from '@/components/research/research-run-error-line';
 import { Badge } from '@/components/ui/badge';
 import { RESEARCH_RUN_SNIPPET_PREVIEW_CHARS } from '@/constants/research.constants';
 import { ResearchRunStatus } from '@/enums/research-run.enum';
@@ -18,7 +18,6 @@ import {
   researchRunStatusLabel,
   researchRunWorkflowLabel,
 } from '@/utilities/research-run.utility';
-import { describeResearchWarning } from '@/utilities/research-warning.utility';
 import { resolveTextDirection } from '@/utilities/text-direction.utility';
 
 export default function ResearchRunsPage(): React.ReactElement {
@@ -64,17 +63,13 @@ export default function ResearchRunsPage(): React.ReactElement {
                   {run.id}
                 </code>
               </div>
-              <p
-                dir={resolveTextDirection(run.intent) ?? 'auto'}
-                className="text-sm font-medium break-words"
-              >
+              <p dir={resolveTextDirection(run.intent)} className="text-sm font-medium break-words">
                 {run.intent}
               </p>
-              {run.errorMessage !== null ? (
-                <p className="text-destructive text-xs [overflow-wrap:anywhere]">
-                  <ResearchNoticeLine {...describeResearchWarning(run.errorMessage, t)} />
-                </p>
-              ) : null}
+              <ResearchRunErrorLine
+                errorMessage={run.errorMessage}
+                errorMessageKey={run.errorMessageKey}
+              />
               {'items' in run.bundle ? (
                 <EvidenceViewer
                   bundle={run.bundle as ResearchEvidenceBundle}

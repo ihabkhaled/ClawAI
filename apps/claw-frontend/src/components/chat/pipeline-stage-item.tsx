@@ -3,9 +3,12 @@
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { PipelineStageItemProps } from '@/types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 
 export function PipelineStageItem({ stage, stageNumber, t }: PipelineStageItemProps) {
+  const locale = useDisplayLocale();
   const outputPreview =
     stage.output.length > 200 ? `${stage.output.slice(0, 200)}...` : stage.output;
 
@@ -21,7 +24,7 @@ export function PipelineStageItem({ stage, stageNumber, t }: PipelineStageItemPr
             {t('pipeline.model')}: {stage.model}
           </Badge>
           <span className="text-muted-foreground ms-auto text-xs">
-            {t('pipeline.latency')}: {String(stage.latencyMs)}ms
+            {t('pipeline.latency')}: {formatStageDuration(stage.latencyMs, locale)}
           </span>
         </div>
         <BidiPlainText content={outputPreview} className="text-muted-foreground text-xs" />

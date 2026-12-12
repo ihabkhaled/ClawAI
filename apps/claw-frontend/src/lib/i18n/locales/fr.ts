@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const fr: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const fr: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.fr,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.fr,
   codeLabels: CODE_LABELS_TRANSLATIONS.fr,
+  uiText: UI_TEXT_TRANSLATIONS.fr,
   threadReview: THREAD_REVIEW_TRANSLATIONS.fr,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.fr,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.fr,
@@ -2771,12 +2773,14 @@ export const fr: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'Émise le',
   },
   settings: {
-    creditFallbackMode: 'Quand un modèle à crédit est épuisé',
+    creditFallbackMode: 'Quand un modèle utiliserait votre crédit',
     creditFallbackModeDescription:
-      'Choisissez ce qui se passe quand le modèle choisi a épuisé son crédit.',
-    creditFallbackModeLabel: 'Si mon modèle choisi est épuisé',
-    creditFallbackModeFallback: 'Répondre avec un modèle inclus, avec un avis',
-    creditFallbackModeStop: 'Arrêter et afficher le message de crédit',
+      'En Auto, le quota de votre forfait est utilisé d’abord et le crédit acheté en dernier. Choisissez ce qui se passe quand le meilleur modèle utiliserait votre crédit acheté et qu’un modèle gratuit pourrait répondre.',
+    creditFallbackModeLabel: 'Si un modèle payant utilisait mon crédit',
+    creditFallbackModeAsk: 'Demander : répondre avec un modèle gratuit et me prévenir',
+    creditFallbackModeFallback:
+      'Auto gratuit : répondre avec un modèle gratuit, avec un petit avis',
+    creditFallbackModeStop: 'Arrêter : ne pas répondre et afficher le message de crédit',
     title: 'Paramètres',
     description: 'Gérez les paramètres de votre compte',
     profile: 'Profil',
@@ -3808,6 +3812,20 @@ export const fr: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'Le quota de recherche de votre offre pour cette période est épuisé.',
+      PROVIDER_FAILED: "Le service de recherche n'a pas pu terminer cette recherche.",
+      HTTP_ERROR: "Un site web a répondu par une erreur, sa page n'a donc pas pu être lue.",
+      HUMAN_CHECK:
+        "Un site web a demandé une vérification humaine, sa page n'a donc pas pu être lue.",
+      ADDRESS_NOT_ALLOWED: 'Cette adresse ne peut pas être ouverte pour une recherche.',
+      BLOCKED_BY_ROBOTS: "Le site web n'autorise pas la lecture automatique de cette page.",
+      TOO_LARGE: 'La page ou le fichier était trop volumineux pour être lu.',
+      TIMEOUT: 'La recherche a pris trop de temps et a été arrêtée.',
+      UNREACHABLE: 'Le site web est injoignable.',
+      SEARCH_FAILED: 'La recherche sur le web a échoué.',
+      UNKNOWN: "La recherche s'est arrêtée à cause d'un problème inattendu.",
+    },
     searchTimedOut:
       'La recherche sur le web a pris trop de temps ; il se peut donc que cette réponse manque de sources.',
     searchFailed:

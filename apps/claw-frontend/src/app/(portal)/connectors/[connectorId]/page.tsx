@@ -13,15 +13,11 @@ import { ModelTable } from '@/components/connectors/model-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  AUTH_TYPE_LABELS,
-  PROVIDER_DISPLAY_NAMES,
-  PROVIDER_ICON_COLORS,
-  ROUTES,
-} from '@/constants';
+import { PROVIDER_DISPLAY_NAMES, PROVIDER_ICON_COLORS, ROUTES } from '@/constants';
 import { useConnectorDetailPage } from '@/hooks/connectors/use-connector-detail-page';
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { connectorAuthTypeLabel } from '@/utilities/ui-text-label.utility';
 
 export default function ConnectorDetailPage() {
   const params = useParams<{ connectorId: string }>();
@@ -185,9 +181,7 @@ export default function ConnectorDetailPage() {
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">{t('connectors.authType')}</span>
-              <span className="font-medium">
-                {AUTH_TYPE_LABELS[connector.authType] ?? connector.authType}
-              </span>
+              <span className="font-medium">{connectorAuthTypeLabel(connector.authType, t)}</span>
             </div>
             {connector.maskedApiKey ? (
               <div className="flex justify-between">

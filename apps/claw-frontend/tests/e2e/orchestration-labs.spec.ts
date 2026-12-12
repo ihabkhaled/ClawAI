@@ -86,9 +86,13 @@ async function selectFirstAvailableModel(page: Page): Promise<string> {
   const options = page.getByRole('option');
   const count = await options.count();
   if (count === 0) {
-    throw new Error(
-      'Single-model select is empty — no local Ollama models are exposed to the orchestration shell. ' +
-        'Ensure at least one local-ollama model is installed before running this spec.',
+    // This sweep drives a small LOCAL model so the fan-out stays bounded. A stack that exposes no
+    // local model to the picker cannot run it: skip with the reason instead of failing the suite.
+    await page.keyboard.press('Escape');
+    test.skip(
+      true,
+      'No local Ollama model is exposed to the orchestration model picker on this stack; ' +
+        'install one (for example qwen2.5-coder:0.5b) and expose it to run this sweep.',
     );
   }
 

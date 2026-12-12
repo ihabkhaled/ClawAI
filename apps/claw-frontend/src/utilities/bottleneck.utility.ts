@@ -46,13 +46,22 @@ export function buildBottleneckSegments(
   const fromMetrics: BottleneckSegment[] = [];
   if (metrics !== null) {
     if (typeof metrics.modelLoadMs === 'number' && metrics.modelLoadMs > 0) {
-      fromMetrics.push({ stage: StreamBottleneckStage.MODEL_LOAD, durationMs: metrics.modelLoadMs });
+      fromMetrics.push({
+        stage: StreamBottleneckStage.MODEL_LOAD,
+        durationMs: metrics.modelLoadMs,
+      });
     }
     if (typeof metrics.promptEvalMs === 'number' && metrics.promptEvalMs > 0) {
-      fromMetrics.push({ stage: StreamBottleneckStage.PROMPT_EVAL, durationMs: metrics.promptEvalMs });
+      fromMetrics.push({
+        stage: StreamBottleneckStage.PROMPT_EVAL,
+        durationMs: metrics.promptEvalMs,
+      });
     }
     if (typeof metrics.generationMs === 'number' && metrics.generationMs > 0) {
-      fromMetrics.push({ stage: StreamBottleneckStage.GENERATION, durationMs: metrics.generationMs });
+      fromMetrics.push({
+        stage: StreamBottleneckStage.GENERATION,
+        durationMs: metrics.generationMs,
+      });
     }
   }
   if (fromMetrics.length > 0) {
@@ -64,23 +73,4 @@ export function buildBottleneckSegments(
     return [];
   }
   return [];
-}
-
-// Pretty-prints a millisecond duration in a compact form for the legend +
-// title: 480ms, 1.2s, 12.5s, 1m 4s. Negative or non-finite inputs render
-// as "—" so the UI never shows NaN or a misleading 0.
-export function formatBottleneckDuration(ms: number): string {
-  if (!Number.isFinite(ms) || ms < 0) {
-    return '—';
-  }
-  if (ms < 1000) {
-    return `${String(Math.round(ms))}ms`;
-  }
-  const seconds = ms / 1000;
-  if (seconds < 60) {
-    return `${seconds.toFixed(1)}s`;
-  }
-  const minutes = Math.floor(seconds / 60);
-  const remainder = Math.round(seconds % 60);
-  return `${String(minutes)}m ${String(remainder)}s`;
 }

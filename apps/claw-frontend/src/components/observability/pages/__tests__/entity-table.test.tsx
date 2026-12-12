@@ -130,7 +130,7 @@ describe('EntityTable providers and models', () => {
     renderTable({ kind: 'providers', rows: [obsRow({ health: obsHealth() })] });
     expect(screen.getByText('90.0%')).toBeInTheDocument();
     expect(screen.getByText('10.0%')).toBeInTheDocument();
-    expect(screen.getByText('4.2 s')).toBeInTheDocument();
+    expect(screen.getByText('4.2s')).toBeInTheDocument();
   });
 
   it('prints a dash, not zero, for a rate the server could not compute', () => {

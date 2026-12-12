@@ -73,7 +73,7 @@ function ReviewSection({
 export function JudgeRefereeDetails({
   message,
 }: JudgeRefereeDetailsProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const { isOpen, judgeReview, hasJudgeReview, openJudgeReview, closeJudgeReview } =
     useJudgeReview(message);
 
@@ -163,7 +163,7 @@ export function JudgeRefereeDetails({
                   {t('chat.judgeJudgeLatency')}
                 </p>
                 <p className="text-foreground text-sm">
-                  {formatLatency(judgeReview.judgeLatencyMs)}
+                  {formatLatency(judgeReview.judgeLatencyMs, locale)}
                 </p>
               </div>
               <div className="space-y-1">
@@ -171,7 +171,7 @@ export function JudgeRefereeDetails({
                   {t('chat.judgeTotalLatency')}
                 </p>
                 <p className="text-foreground text-sm">
-                  {formatLatency(judgeReview.judgeTotalLatencyMs)}
+                  {formatLatency(judgeReview.judgeTotalLatencyMs, locale)}
                 </p>
               </div>
             </section>

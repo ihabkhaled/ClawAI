@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const it: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const it: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.it,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.it,
   codeLabels: CODE_LABELS_TRANSLATIONS.it,
+  uiText: UI_TEXT_TRANSLATIONS.it,
   threadReview: THREAD_REVIEW_TRANSLATIONS.it,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.it,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.it,
@@ -2764,12 +2766,14 @@ export const it: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'Emessa il',
   },
   settings: {
-    creditFallbackMode: 'Quando un modello a credito si esaurisce',
+    creditFallbackMode: 'Quando un modello userebbe il tuo credito',
     creditFallbackModeDescription:
-      'Scegli cosa succede quando il modello scelto ha esaurito il suo credito.',
-    creditFallbackModeLabel: 'Se il modello scelto è esaurito',
-    creditFallbackModeFallback: 'Rispondi con un modello incluso, con un avviso',
-    creditFallbackModeStop: 'Interrompi e mostra il messaggio sul credito',
+      'In Auto si usa prima l’allocazione del tuo piano e per ultimo il credito acquistato. Scegli cosa succede quando il modello migliore userebbe il tuo credito acquistato e un modello gratuito potrebbe rispondere.',
+    creditFallbackModeLabel: 'Se un modello a pagamento userebbe il mio credito',
+    creditFallbackModeAsk: 'Chiedi: rispondi con un modello gratuito e avvisami',
+    creditFallbackModeFallback:
+      'Auto gratuito: rispondi con un modello gratuito, con un piccolo avviso',
+    creditFallbackModeStop: 'Interrompi: non rispondere e mostra il messaggio sul credito',
     title: 'Impostazioni',
     description: 'Gestisci le impostazioni del tuo account',
     profile: 'Profilo',
@@ -3796,6 +3800,21 @@ export const it: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'Il limite di ricerca del tuo piano per questo periodo è esaurito.',
+      PROVIDER_FAILED: 'Il servizio di ricerca non è riuscito a completare questa ricerca.',
+      HTTP_ERROR:
+        'Un sito web ha risposto con un errore, quindi la sua pagina non ha potuto essere letta.',
+      HUMAN_CHECK:
+        'Un sito web ha richiesto una verifica umana, quindi la sua pagina non ha potuto essere letta.',
+      ADDRESS_NOT_ALLOWED: 'Questo indirizzo non può essere aperto per la ricerca.',
+      BLOCKED_BY_ROBOTS: 'Il sito web non consente la lettura automatica di questa pagina.',
+      TOO_LARGE: 'La pagina o il file era troppo grande per essere letto.',
+      TIMEOUT: 'La ricerca ha richiesto troppo tempo ed è stata interrotta.',
+      UNREACHABLE: 'Il sito web non è raggiungibile.',
+      SEARCH_FAILED: 'La ricerca sul web non è riuscita.',
+      UNKNOWN: 'La ricerca si è interrotta a causa di un problema imprevisto.',
+    },
     searchTimedOut:
       'La ricerca sul web ha richiesto troppo tempo, quindi a questa risposta potrebbero mancare delle fonti.',
     searchFailed:

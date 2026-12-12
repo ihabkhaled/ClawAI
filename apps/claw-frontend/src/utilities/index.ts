@@ -22,7 +22,9 @@ export { getLevelBadgeClass, formatLogLatency } from './log-stats.utility';
 export {
   formatDuration,
   formatMediaClock,
+  formatElapsed,
   formatMilliseconds,
+  formatStageDuration,
   formatSpeed,
 } from './format-duration.utility';
 export { formatDate, formatOptionalIsoDate, formatDateTimeSafe } from './date.utility';
@@ -216,12 +218,7 @@ export {
   buildCompareRunMarkdown,
   downloadMarkdownFile,
 } from './markdown-export.utility';
-export {
-  formatElapsed,
-  formatTokensPerSecond,
-  formatStreamTokens,
-  formatCostUsd,
-} from './stream-format.utility';
+export { formatTokensPerSecond, formatStreamTokens, formatCostUsd } from './stream-format.utility';
 export { serializeRuntimeEvent } from './runtime-event-serializer.utility';
 export {
   resolveRouterTraceLabel,
@@ -230,7 +227,6 @@ export {
 } from './router-trace-label.utility';
 export {
   buildBottleneckSegments,
-  formatBottleneckDuration,
   getStreamMetricsBottleneck,
   type BottleneckSegment,
 } from './bottleneck.utility';

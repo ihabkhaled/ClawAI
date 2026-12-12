@@ -29,7 +29,7 @@ export function FileGenerationBubble({
     <div className="my-2">
       {!generation || isInProgressFileStatus(generation.status) ? (
         <FileLoadingState
-          status={getFileStatusLabel(generation?.status)}
+          status={getFileStatusLabel(generation?.status, t)}
           prompt={prompt}
           format={generation?.format}
         />
@@ -37,7 +37,7 @@ export function FileGenerationBubble({
       {generation?.status === FileGenerationStatus.FAILED ||
       generation?.status === FileGenerationStatus.TIMED_OUT ? (
         <FileErrorState
-          status={getFileStatusLabel(generation.status)}
+          status={getFileStatusLabel(generation.status, t)}
           error={generation.errorMessage}
           onRetry={() => void fileGenerationRepository.retry(generationId)}
         />

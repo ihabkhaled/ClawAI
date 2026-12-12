@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { CostKindBadge } from '@/components/observability/explorer/cost-kind-badge';
 import { StatCard } from '@/components/observability/stat-card';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { DetailSectionProps } from '@/types/observability-pages.types';
 import { formatCount, formatUsd, totalTokens } from '@/utilities/observability-explorer.utility';
 import {
@@ -15,6 +16,7 @@ import {
 
 /** The headline numbers of one provider or model for the period. */
 export function DetailKpis({ detail, t }: DetailSectionProps): ReactElement {
+  const locale = useDisplayLocale();
   const { metrics, derived, health } = detail.entity;
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="detail-kpis">
@@ -85,8 +87,8 @@ export function DetailKpis({ detail, t }: DetailSectionProps): ReactElement {
         title={t('observabilityPages.colSettleRate')}
         value={formatRatioPercent(health?.settleRate ?? null)}
         description={t('observabilityPages.settleHint', {
-          p50: formatSettle(health?.p50SettleMs ?? null),
-          p95: formatSettle(health?.p95SettleMs ?? null),
+          p50: formatSettle(health?.p50SettleMs ?? null, locale),
+          p95: formatSettle(health?.p95SettleMs ?? null, locale),
         })}
       />
       <StatCard

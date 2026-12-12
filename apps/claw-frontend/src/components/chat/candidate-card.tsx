@@ -1,9 +1,12 @@
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { CandidateCardProps } from '@/types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 
 export function CandidateCard({ candidate, t }: CandidateCardProps) {
+  const locale = useDisplayLocale();
   const scorePercent = Math.round(candidate.qualityScore * 100);
 
   return (
@@ -18,7 +21,7 @@ export function CandidateCard({ candidate, t }: CandidateCardProps) {
               {t('bestOfN.score')}: {String(scorePercent)}%
             </Badge>
             <Badge variant="secondary">
-              {t('bestOfN.latency')}: {String(candidate.latencyMs)}ms
+              {t('bestOfN.latency')}: {formatStageDuration(candidate.latencyMs, locale)}
             </Badge>
           </div>
         </div>

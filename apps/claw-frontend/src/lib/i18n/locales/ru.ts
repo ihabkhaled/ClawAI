@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const ru: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const ru: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ru,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ru,
   codeLabels: CODE_LABELS_TRANSLATIONS.ru,
+  uiText: UI_TEXT_TRANSLATIONS.ru,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ru,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.ru,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.ru,
@@ -2737,12 +2739,14 @@ export const ru: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'Выставлен',
   },
   settings: {
-    creditFallbackMode: 'Когда кредитная модель исчерпана',
+    creditFallbackMode: 'Когда модель использует ваш кредит',
     creditFallbackModeDescription:
-      'Выберите, что делать, если у выбранной модели закончился кредит.',
-    creditFallbackModeLabel: 'Если выбранная модель исчерпана',
-    creditFallbackModeFallback: 'Ответить включённой моделью, с уведомлением',
-    creditFallbackModeStop: 'Остановиться и показать сообщение о кредите',
+      'В режиме «Авто» сначала расходуется лимит вашего тарифа, а купленный кредит — в последнюю очередь. Выберите, что делать, если лучшая модель использует купленный кредит, а ответить может бесплатная модель.',
+    creditFallbackModeLabel: 'Если платная модель использует мой кредит',
+    creditFallbackModeAsk: 'Спросить: ответить бесплатной моделью и сообщить мне',
+    creditFallbackModeFallback:
+      'Авто-бесплатно: ответить бесплатной моделью, с небольшим уведомлением',
+    creditFallbackModeStop: 'Остановиться: не отвечать и показать сообщение о кредите',
     title: 'Настройки',
     description: 'Управление настройками аккаунта',
     profile: 'Профиль',
@@ -3763,6 +3767,20 @@ export const ru: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'Лимит исследований вашего тарифа на этот период исчерпан.',
+      PROVIDER_FAILED: 'Поисковый сервис не смог завершить это исследование.',
+      HTTP_ERROR: 'Сайт ответил ошибкой, поэтому его страницу не удалось прочитать.',
+      HUMAN_CHECK:
+        'Сайт потребовал проверку на человека, поэтому его страницу не удалось прочитать.',
+      ADDRESS_NOT_ALLOWED: 'Этот адрес нельзя открывать для исследования.',
+      BLOCKED_BY_ROBOTS: 'Сайт не разрешает автоматическое чтение этой страницы.',
+      TOO_LARGE: 'Страница или файл слишком велики для чтения.',
+      TIMEOUT: 'Исследование заняло слишком много времени и было остановлено.',
+      UNREACHABLE: 'Не удалось подключиться к сайту.',
+      SEARCH_FAILED: 'Веб-поиск не удался.',
+      UNKNOWN: 'Исследование остановлено из-за непредвиденной проблемы.',
+    },
     searchTimedOut:
       'Поиск в интернете занял слишком много времени, поэтому в этом ответе могут отсутствовать источники.',
     searchFailed:

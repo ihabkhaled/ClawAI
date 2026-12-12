@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { CostCell } from '@/components/observability/explorer/cost-cell';
 import { Button } from '@/components/ui/button';
 import { ENTITY_LINK_CLASS, NO_PLAN_FILTER } from '@/constants/observability-pages.constants';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { EntityCellProps } from '@/types/observability-pages.types';
 import {
   formatCount,
@@ -33,6 +34,7 @@ export function EntityCell({
   sharedQuery,
   t,
 }: EntityCellProps): ReactElement {
+  const locale = useDisplayLocale();
   const { metrics, derived, health } = row;
   const name = entityName(row, t);
   switch (column.id) {
@@ -166,7 +168,7 @@ export function EntityCell({
     case 'refundRate':
       return <>{formatRatioPercent(health?.refundRate ?? null)}</>;
     case 'settleP95':
-      return <>{formatSettle(health?.p95SettleMs ?? null)}</>;
+      return <>{formatSettle(health?.p95SettleMs ?? null, locale)}</>;
     case 'activeDays':
       return <>{formatCount(metrics.activeDays)}</>;
     case 'firstSeen':

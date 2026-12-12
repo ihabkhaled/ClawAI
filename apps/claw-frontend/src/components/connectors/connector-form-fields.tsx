@@ -14,10 +14,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { AUTH_TYPE_LABELS, CONNECTOR_AUTH_TYPE_OPTIONS } from '@/constants';
+import { CONNECTOR_AUTH_TYPE_OPTIONS } from '@/constants';
 import { ConnectorAuthType, ConnectorProvider } from '@/enums';
 import { useTranslation } from '@/lib/i18n';
 import type { ConnectorFormFieldsProps } from '@/types';
+import { connectorAuthTypeLabel } from '@/utilities/ui-text-label.utility';
 
 export function ConnectorFormFields({
   fieldErrors,
@@ -96,7 +97,7 @@ export function ConnectorFormFields({
           <SelectContent>
             {CONNECTOR_AUTH_TYPE_OPTIONS.map((a) => (
               <SelectItem key={a} value={a}>
-                {AUTH_TYPE_LABELS[a]}
+                {connectorAuthTypeLabel(a, t)}
               </SelectItem>
             ))}
           </SelectContent>

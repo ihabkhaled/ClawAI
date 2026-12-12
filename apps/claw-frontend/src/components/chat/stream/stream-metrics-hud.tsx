@@ -15,7 +15,7 @@ export function StreamMetricsHud({
   usage,
   className,
 }: StreamMetricsHudProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   if (metrics === undefined && usage === undefined) {
     return null;
   }
@@ -23,8 +23,11 @@ export function StreamMetricsHud({
   const tps = formatTokensPerSecond(metrics?.tokensPerSecond);
   const tokens = formatStreamTokens(usage?.totalTokens ?? metrics?.generatedTokens);
   const ttft =
-    metrics?.timeToFirstTokenMs !== undefined ? formatElapsed(metrics.timeToFirstTokenMs) : null;
-  const elapsed = metrics?.elapsedMs !== undefined ? formatElapsed(metrics.elapsedMs) : null;
+    metrics?.timeToFirstTokenMs !== undefined
+      ? formatElapsed(metrics.timeToFirstTokenMs, locale)
+      : null;
+  const elapsed =
+    metrics?.elapsedMs !== undefined ? formatElapsed(metrics.elapsedMs, locale) : null;
   const cost = formatCostUsd(
     usage?.finalCostUsd ?? metrics?.estimatedCostUsd,
     usage?.costAvailable ?? metrics?.estimatedCostUsd !== undefined,

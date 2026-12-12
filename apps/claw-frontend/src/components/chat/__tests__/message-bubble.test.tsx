@@ -142,7 +142,7 @@ describe('MessageBubble', () => {
     expect(screen.getByText('local-ollama / glm-5.1:cloud')).toBeInTheDocument();
     // The route line is translated and names the router (F0).
     expect(screen.getByText('chat.routedBy')).toBeInTheDocument();
-    expect(screen.getByText('Research: SEARCH_FETCH_EXTRACT (3 items)')).toBeInTheDocument();
+    expect(screen.getByText('uiText.researchWorkflowItems')).toBeInTheDocument();
     expect(screen.getByText('provenance')).toBeInTheDocument();
   });
 

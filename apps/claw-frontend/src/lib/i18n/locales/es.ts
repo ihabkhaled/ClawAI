@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const es: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const es: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.es,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.es,
   codeLabels: CODE_LABELS_TRANSLATIONS.es,
+  uiText: UI_TEXT_TRANSLATIONS.es,
   threadReview: THREAD_REVIEW_TRANSLATIONS.es,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.es,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.es,
@@ -2756,11 +2758,14 @@ export const es: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'Emitida',
   },
   settings: {
-    creditFallbackMode: 'Cuando un modelo de crédito se agota',
-    creditFallbackModeDescription: 'Elige qué pasa cuando el modelo que elegiste agota su crédito.',
-    creditFallbackModeLabel: 'Si mi modelo elegido se agota',
-    creditFallbackModeFallback: 'Responder con un modelo incluido, con un aviso',
-    creditFallbackModeStop: 'Detener y mostrar el mensaje de crédito',
+    creditFallbackMode: 'Cuando un modelo usaría tu crédito',
+    creditFallbackModeDescription:
+      'En Auto se usa primero la asignación de tu plan y al final el crédito comprado. Elige qué pasa cuando el mejor modelo usaría tu crédito comprado y un modelo gratuito podría responder.',
+    creditFallbackModeLabel: 'Si un modelo de pago usaría mi crédito',
+    creditFallbackModeAsk: 'Preguntar: responder con un modelo gratuito y avisarme',
+    creditFallbackModeFallback:
+      'Auto gratuito: responder con un modelo gratuito, con un aviso breve',
+    creditFallbackModeStop: 'Detener: no responder y mostrar el mensaje de crédito',
     title: 'Ajustes',
     description: 'Gestiona los ajustes de tu cuenta',
     profile: 'Perfil',
@@ -3787,6 +3792,19 @@ export const es: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'Se agotó el cupo de investigación de tu plan para este periodo.',
+      PROVIDER_FAILED: 'El servicio de búsqueda no pudo completar esta investigación.',
+      HTTP_ERROR: 'Un sitio web respondió con un error, así que no se pudo leer su página.',
+      HUMAN_CHECK: 'Un sitio web pidió una verificación humana, así que no se pudo leer su página.',
+      ADDRESS_NOT_ALLOWED: 'No se permite abrir esta dirección para investigar.',
+      BLOCKED_BY_ROBOTS: 'El sitio web no permite la lectura automática de esta página.',
+      TOO_LARGE: 'La página o el archivo era demasiado grande para leerlo.',
+      TIMEOUT: 'La investigación tardó demasiado y se detuvo.',
+      UNREACHABLE: 'No se pudo acceder al sitio web.',
+      SEARCH_FAILED: 'La búsqueda en la web falló.',
+      UNKNOWN: 'La investigación se detuvo por un problema inesperado.',
+    },
     searchTimedOut:
       'La búsqueda web tardó demasiado, por lo que a esta respuesta pueden faltarle fuentes.',
     searchFailed: 'La búsqueda web falló, por lo que a esta respuesta pueden faltarle fuentes.',

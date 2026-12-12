@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const pt: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const pt: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.pt,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.pt,
   codeLabels: CODE_LABELS_TRANSLATIONS.pt,
+  uiText: UI_TEXT_TRANSLATIONS.pt,
   threadReview: THREAD_REVIEW_TRANSLATIONS.pt,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.pt,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.pt,
@@ -2746,12 +2748,14 @@ export const pt: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'Emitida em',
   },
   settings: {
-    creditFallbackMode: 'Quando um modelo de crédito se esgota',
+    creditFallbackMode: 'Quando um modelo usaria o seu crédito',
     creditFallbackModeDescription:
-      'Escolha o que acontece quando o modelo escolhido esgota o seu crédito.',
-    creditFallbackModeLabel: 'Se o meu modelo escolhido se esgotar',
-    creditFallbackModeFallback: 'Responder com um modelo incluído, com um aviso',
-    creditFallbackModeStop: 'Parar e mostrar a mensagem de crédito',
+      'No Auto, a franquia do seu plano é usada primeiro e o crédito comprado por último. Escolha o que acontece quando o melhor modelo usaria o seu crédito comprado e um modelo gratuito poderia responder.',
+    creditFallbackModeLabel: 'Se um modelo pago usaria o meu crédito',
+    creditFallbackModeAsk: 'Perguntar: responder com um modelo gratuito e me avisar',
+    creditFallbackModeFallback:
+      'Auto gratuito: responder com um modelo gratuito, com um aviso pequeno',
+    creditFallbackModeStop: 'Parar: não responder e mostrar a mensagem de crédito',
     title: 'Configurações',
     description: 'Gerenciar configurações da sua conta',
     profile: 'Perfil',
@@ -3767,6 +3771,20 @@ export const pt: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'A cota de pesquisa do seu plano para este período acabou.',
+      PROVIDER_FAILED: 'O serviço de busca não conseguiu concluir esta pesquisa.',
+      HTTP_ERROR: 'Um site respondeu com erro, então não foi possível ler a página dele.',
+      HUMAN_CHECK:
+        'Um site pediu uma verificação humana, então não foi possível ler a página dele.',
+      ADDRESS_NOT_ALLOWED: 'Este endereço não pode ser aberto para pesquisa.',
+      BLOCKED_BY_ROBOTS: 'O site não permite a leitura automática desta página.',
+      TOO_LARGE: 'A página ou o arquivo era grande demais para ser lido.',
+      TIMEOUT: 'A pesquisa demorou demais e foi interrompida.',
+      UNREACHABLE: 'Não foi possível acessar o site.',
+      SEARCH_FAILED: 'A busca na web falhou.',
+      UNKNOWN: 'A pesquisa parou por causa de um problema inesperado.',
+    },
     searchTimedOut:
       'A pesquisa na web demorou demais, então esta resposta pode estar sem algumas fontes.',
     searchFailed: 'A pesquisa na web falhou, então esta resposta pode estar sem algumas fontes.',

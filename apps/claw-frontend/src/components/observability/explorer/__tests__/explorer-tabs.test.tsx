@@ -285,7 +285,7 @@ describe('TracingTab', () => {
     mockTracing.mockReturnValue(tracingState());
     render(<TracingTab scope={scope()} t={t} />);
     expect(screen.getByText('Gemini')).toBeInTheDocument();
-    expect(screen.getAllByText('2,400 ms').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('2.4s').length).toBeGreaterThan(0);
     expect(screen.getAllByText('-').length).toBeGreaterThan(0);
     expect(screen.getByText('observabilityExplorer.tracingErrorRateNote')).toBeInTheDocument();
     expect(screen.getByText('PROVIDER_FALLBACK')).toBeInTheDocument();

@@ -15,6 +15,7 @@ import {
   ROUTER_LIFECYCLE_LABEL_KEYS,
 } from '@/constants/code-label.constants';
 import { MODEL_COST_CLASS_LABEL_KEYS } from '@/constants/model-cost-class.constants';
+import { QUALITY_TIER_LABEL_KEYS } from '@/constants/ui-text-label.constants';
 import { DomainTag, RouterModelLifecycle } from '@/enums/router-models.enum';
 import { useRouterModelDetail } from '@/hooks/routing/use-router-model-detail';
 import { useRouterModelOverrides } from '@/hooks/routing/use-router-model-overrides';
@@ -134,7 +135,10 @@ export function RouterModelDetailDrawer({
                       : '—'
                   }
                 />
-                <Row label={t('routing.models.columnQuality')} value={model.qualityTier} />
+                <Row
+                  label={t('routing.models.columnQuality')}
+                  value={codeLabel(QUALITY_TIER_LABEL_KEYS, model.qualityTier, t)}
+                />
               </CardContent>
             </Card>
 

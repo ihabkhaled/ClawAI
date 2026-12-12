@@ -24,6 +24,7 @@ import { ObservabilityDetailKind } from '@/enums/observability-detail-kind.enum'
 import type { UsageCostKind } from '@/enums/usage-cost-kind.enum';
 import type { TranslateFunction } from '@/types/i18n.types';
 import type { ChartPoint, ChartSeries, TracingRow } from '@/types/observability-explorer.types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 import {
   formatCount,
   formatUsd,
@@ -103,11 +104,8 @@ export function formatDecimal(value: number | null): string {
 }
 
 /** Whole seconds or milliseconds for a settle time. */
-export function formatSettle(ms: number | null): string {
-  if (ms === null) {
-    return '-';
-  }
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${Math.round(ms)} ms`;
+export function formatSettle(ms: number | null, locale: string): string {
+  return ms === null ? '-' : formatStageDuration(ms, locale);
 }
 
 /** The text that names a row in its own list. */

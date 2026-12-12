@@ -1,7 +1,7 @@
 import { useTranslation } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import type { RuntimeStageTimelineProps } from '@/types';
-import { formatBottleneckDuration } from '@/utilities';
+import { formatStageDuration } from '@/utilities';
 
 // Renders the lifecycle stages as a vertical timeline. Each row shows the
 // stage id, a status badge (active / completed / queued), and the elapsed
@@ -16,7 +16,7 @@ export function RuntimeStageTimeline({
   stageTimings,
   activeStage,
 }: RuntimeStageTimelineProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   if (stageTimings === undefined || stageTimings === null) {
     return null;
   }
@@ -63,7 +63,7 @@ export function RuntimeStageTimeline({
               <span className="bg-muted touch:text-xs rounded-full px-1.5 py-0.5 text-[10px] tracking-wide uppercase">
                 {statusLabel}
               </span>
-              <span className="tabular-nums">{formatBottleneckDuration(duration)}</span>
+              <span className="tabular-nums">{formatStageDuration(duration, locale)}</span>
             </span>
           </li>
         );

@@ -73,4 +73,8 @@ export const EXTRACTION_ERROR_KEY_BY_PDF_CODE: ReadonlyMap<string, string> = new
     PdfExtractionFailureCode.TEXT_NOT_STORED,
     'mediaUi.attachmentState.failureDetail.pdfTextNotStored',
   ],
+  [
+    PdfExtractionFailureCode.PASSWORD_PROTECTED,
+    'mediaUi.attachmentState.failureDetail.pdfPassword',
+  ],
 ]);

@@ -75,13 +75,13 @@ export function EvidenceViewer({
                   </a>
                 </div>
                 <div
-                  dir={resolveTextDirection(item.title ?? '') ?? 'auto'}
+                  dir={resolveTextDirection(item.title ?? '')}
                   className="text-sm font-medium break-words"
                 >
                   {item.title ?? t('research.evidence.noTitle')}
                 </div>
                 <div
-                  dir={resolveTextDirection(item.snippet) ?? 'auto'}
+                  dir={resolveTextDirection(item.snippet)}
                   className="text-muted-foreground text-xs break-words"
                 >
                   {previewSnippet(item.snippet, maxSnippetChars)}

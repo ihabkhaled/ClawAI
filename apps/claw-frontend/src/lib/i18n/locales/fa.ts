@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const fa: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const fa: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.fa,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.fa,
   codeLabels: CODE_LABELS_TRANSLATIONS.fa,
+  uiText: UI_TEXT_TRANSLATIONS.fa,
   threadReview: THREAD_REVIEW_TRANSLATIONS.fa,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.fa,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.fa,
@@ -2694,12 +2696,13 @@ export const fa: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'تاریخ صدور',
   },
   settings: {
-    creditFallbackMode: 'وقتی اعتبار یک مدل اعتباری تمام می‌شود',
+    creditFallbackMode: 'وقتی یک مدل از اعتبار شما استفاده می‌کند',
     creditFallbackModeDescription:
-      'انتخاب کنید وقتی اعتبار مدل انتخابی شما تمام شد چه اتفاقی بیفتد.',
-    creditFallbackModeLabel: 'اگر اعتبار مدل انتخابی من تمام شد',
-    creditFallbackModeFallback: 'با یک مدل شامل بسته و همراه با اعلان پاسخ بده',
-    creditFallbackModeStop: 'متوقف شو و پیام اعتبار را نشان بده',
+      'در حالت خودکار ابتدا سهمیه طرح شما و در پایان اعتبار خریداری‌شده مصرف می‌شود. انتخاب کنید وقتی بهترین مدل از اعتبار خریداری‌شده شما استفاده می‌کند و یک مدل رایگان می‌تواند پاسخ دهد چه اتفاقی بیفتد.',
+    creditFallbackModeLabel: 'اگر یک مدل پولی از اعتبار من استفاده کند',
+    creditFallbackModeAsk: 'بپرس: با مدل رایگان پاسخ بده و به من اطلاع بده',
+    creditFallbackModeFallback: 'خودکار رایگان: با مدل رایگان پاسخ بده، با یک اعلان کوچک',
+    creditFallbackModeStop: 'توقف: پاسخ نده و پیام اعتبار را نشان بده',
     title: 'تنظیمات',
     description: 'تنظیمات حساب خود را مدیریت کنید',
     profile: 'نمایه',
@@ -3708,6 +3711,19 @@ export const fa: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'سهمیه پژوهش طرح شما برای این دوره تمام شده است.',
+      PROVIDER_FAILED: 'سرویس جستجو نتوانست این پژوهش را کامل کند.',
+      HTTP_ERROR: 'یک وب‌سایت با خطا پاسخ داد، بنابراین صفحه آن خوانده نشد.',
+      HUMAN_CHECK: 'یک وب‌سایت بررسی انسان بودن را خواست، بنابراین صفحه آن خوانده نشد.',
+      ADDRESS_NOT_ALLOWED: 'باز کردن این نشانی برای پژوهش مجاز نیست.',
+      BLOCKED_BY_ROBOTS: 'این وب‌سایت خواندن خودکار این صفحه را اجازه نمی‌دهد.',
+      TOO_LARGE: 'صفحه یا فایل برای خواندن بیش از حد بزرگ بود.',
+      TIMEOUT: 'پژوهش بیش از حد طول کشید و متوقف شد.',
+      UNREACHABLE: 'دسترسی به وب‌سایت ممکن نبود.',
+      SEARCH_FAILED: 'جستجوی وب ناموفق بود.',
+      UNKNOWN: 'پژوهش به دلیل یک مشکل غیرمنتظره متوقف شد.',
+    },
     searchTimedOut:
       'جست‌وجوی وب بیش از حد طول کشید، بنابراین ممکن است این پاسخ منابعی را کم داشته باشد.',
     searchFailed: 'جست‌وجوی وب ناموفق بود، بنابراین ممکن است این پاسخ منابعی را کم داشته باشد.',

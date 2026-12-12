@@ -63,29 +63,9 @@ export const PROVIDER_ICON_COLORS: Record<ConnectorProvider, string> = Object.fr
   ]),
 ) as Record<ConnectorProvider, string>;
 
-export const AUTH_TYPE_LABELS: Record<string, string> = {
-  [ConnectorAuthType.API_KEY]: 'API Key',
-  [ConnectorAuthType.OAUTH2]: 'OAuth 2.0',
-  [ConnectorAuthType.NONE]: 'None',
-};
-
 export const CONNECTOR_PROVIDER_OPTIONS = Object.values(ConnectorProvider);
 
 export const CONNECTOR_AUTH_TYPE_OPTIONS = Object.values(ConnectorAuthType);
-
-export const CONNECTOR_STATUS_LABELS: Record<string, string> = {
-  HEALTHY: 'Healthy',
-  DEGRADED: 'Degraded',
-  DOWN: 'Down',
-  UNKNOWN: 'Unknown',
-};
-
-export const LIFECYCLE_LABELS: Record<string, string> = {
-  ga: 'GA',
-  preview: 'Preview',
-  deprecated: 'Deprecated',
-  beta: 'Beta',
-};
 
 const BESPOKE_PROVIDER_DEFAULT_BASE_URLS: Record<string, string> = {
   [ConnectorProvider.OPENAI]: 'https://api.openai.com/v1',

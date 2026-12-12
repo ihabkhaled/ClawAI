@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const ja: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const ja: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.ja,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.ja,
   codeLabels: CODE_LABELS_TRANSLATIONS.ja,
+  uiText: UI_TEXT_TRANSLATIONS.ja,
   threadReview: THREAD_REVIEW_TRANSLATIONS.ja,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.ja,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.ja,
@@ -2699,11 +2701,13 @@ export const ja: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: '発行日',
   },
   settings: {
-    creditFallbackMode: 'クレジットモデルが使い切られたとき',
-    creditFallbackModeDescription: '選んだモデルのクレジットがなくなったときの動作を選びます。',
-    creditFallbackModeLabel: '選んだモデルが使い切られた場合',
-    creditFallbackModeFallback: '通知付きで、含まれるモデルが回答する',
-    creditFallbackModeStop: '停止してクレジットのメッセージを表示する',
+    creditFallbackMode: 'モデルがクレジットを使うとき',
+    creditFallbackModeDescription:
+      'オートでは、まずプランの利用枠を使い、購入したクレジットは最後に使います。最良のモデルが購入したクレジットを使い、無料のモデルが回答できる場合の動作を選びます。',
+    creditFallbackModeLabel: '有料モデルがクレジットを使う場合',
+    creditFallbackModeAsk: '確認：無料モデルで回答し、知らせる',
+    creditFallbackModeFallback: '自動で無料：無料モデルで回答し、小さな通知を付ける',
+    creditFallbackModeStop: '停止：回答せずクレジットのメッセージを表示する',
     title: '設定',
     description: 'アカウント設定を管理する',
     profile: 'プロフィール',
@@ -3711,6 +3715,19 @@ export const ja: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'このプランの今期のリサーチ枠を使い切りました。',
+      PROVIDER_FAILED: '検索サービスがこのリサーチを完了できませんでした。',
+      HTTP_ERROR: 'ウェブサイトがエラーを返したため、そのページを読み取れませんでした。',
+      HUMAN_CHECK: 'ウェブサイトが人間による確認を求めたため、そのページを読み取れませんでした。',
+      ADDRESS_NOT_ALLOWED: 'このアドレスはリサーチのために開くことが許可されていません。',
+      BLOCKED_BY_ROBOTS: 'このウェブサイトはこのページの自動読み取りを許可していません。',
+      TOO_LARGE: 'ページまたはファイルが大きすぎて読み取れませんでした。',
+      TIMEOUT: 'リサーチに時間がかかりすぎたため、停止しました。',
+      UNREACHABLE: 'ウェブサイトに接続できませんでした。',
+      SEARCH_FAILED: 'ウェブ検索に失敗しました。',
+      UNKNOWN: '予期しない問題のため、リサーチが停止しました。',
+    },
     searchTimedOut:
       'ウェブ検索に時間がかかりすぎたため、この回答には情報源が不足している可能性があります。',
     searchFailed: 'ウェブ検索に失敗したため、この回答には情報源が不足している可能性があります。',

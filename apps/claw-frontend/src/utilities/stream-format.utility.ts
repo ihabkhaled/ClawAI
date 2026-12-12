@@ -1,15 +1,5 @@
-// Presentational formatters for live-stream metrics. Pure, no i18n (units are
-// universal); the surrounding labels come from translation keys.
-
-export function formatElapsed(ms: number): string {
-  const seconds = ms / 1000;
-  if (seconds < 60) {
-    return `${seconds.toFixed(1)}s`;
-  }
-  const minutes = Math.floor(seconds / 60);
-  const remainder = Math.round(seconds % 60);
-  return `${String(minutes)}m ${String(remainder)}s`;
-}
+// Presentational formatters for live-stream metrics. Pure; the surrounding labels come from
+// translation keys, and times go through `format-duration.utility.ts` (Intl).
 
 export function formatTokensPerSecond(tps: number | undefined): string | null {
   if (tps === undefined || !Number.isFinite(tps)) {

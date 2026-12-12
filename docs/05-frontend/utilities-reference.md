@@ -71,12 +71,20 @@ formatMilliseconds(250, 'en'); // "250 ms"
 formatSpeed(1572864, 'en'); // "1.5 MB/s"
 ```
 
+`formatElapsed(ms, locale)` is a live-metric time ("0.9s" under a minute, then "1m 4s") and `formatStageDuration(ms, locale)` a stage or
+latency length (whole milliseconds under a second, a dash for a negative or non-finite value). Every latency on a screen
+(`formatLatency`, `formatSettle`, the per-stage and per-source times) goes through them: never write `${ms}ms` or `${s}s`.
+
 `formatMediaClock` (`01:23`) is a position inside a media file and takes no locale.
 
 ### `code-label.utility.ts`
 
 `codeLabel(keys, code, t)` turns a code the API sent into words through a key map
-(`constants/code-label.constants.ts`); a code without a key is shown as it came. `routerProviderName(code)` is the
+(`constants/code-label.constants.ts`, and `constants/ui-text-label.constants.ts` for file-generation status, connector
+release stage, local-model role, sign-in method, runtime health, risk grade and router quality tier); a code without a key is
+shown as it came. Every key in those maps is written out in full, never built from the code: a template key is invisible
+to the key-reference test and prints itself when a prefix is dropped. `constants/__tests__/status-label-keys.test.ts`
+resolves every key of both files, and the research run status and workflow maps, in all 13 locales. `routerProviderName(code)` is the
 brand name of a router registry provider.
 
 ### `format.utility.ts`

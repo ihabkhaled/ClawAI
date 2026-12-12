@@ -1,5 +1,6 @@
 import {
   RESEARCH_RUN_ACTIVE_STATUS,
+  RESEARCH_RUN_ERROR_KEYS,
   RESEARCH_RUN_POLL_MAX_AGE_MS,
   RESEARCH_RUN_STATUS_KEYS,
   RESEARCH_RUN_WORKFLOW_KEYS,
@@ -16,6 +17,38 @@ export function researchRunWorkflowLabel(workflow: string, t: TranslateFunction)
 export function researchRunStatusLabel(status: string, t: TranslateFunction): string {
   const key = RESEARCH_RUN_STATUS_KEYS.get(status);
   return key === undefined ? status : t(key);
+}
+
+/**
+ * The provenance badge under an answer that was researched: "Research: <workflow>" with the number of
+ * items when the roadmap carries one. Null when the answer has no research summary.
+ */
+export function describeResearchBadge(
+  summary: { workflow?: string | null; itemCount?: number } | null | undefined,
+  t: TranslateFunction,
+): string | null {
+  if (summary === null || summary === undefined || typeof summary.workflow !== 'string') {
+    return null;
+  }
+  const workflow = researchRunWorkflowLabel(summary.workflow, t);
+  return typeof summary.itemCount === 'number'
+    ? t('uiText.researchWorkflowItems', { workflow, count: summary.itemCount })
+    : t('uiText.researchWorkflow', { workflow });
+}
+
+/**
+ * The sentence for a failed run's `errorMessageKey`, or null when the key is absent, unknown to
+ * this build or does not resolve: the caller then falls back to the stored `errorMessage`.
+ */
+export function researchRunErrorText(
+  key: string | null | undefined,
+  t: TranslateFunction,
+): string | null {
+  if (key === null || key === undefined || !RESEARCH_RUN_ERROR_KEYS.has(key)) {
+    return null;
+  }
+  const text = t(key);
+  return text === key || text === '' ? null : text;
 }
 
 /** A run's start time written for the app's language; empty for an unreadable value. */

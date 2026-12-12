@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { CreditFallbackNotice } from '@/components/chat/credit-fallback-notice';
-import { CreditFallbackReason } from '@/enums';
+import { CreditFallbackMode, CreditFallbackReason } from '@/enums';
 import { en } from '@/lib/i18n/locales/en';
 import { resolveTranslation } from '@/lib/i18n/translation-resolver';
 import type { CreditFallbackInfo } from '@/types';
@@ -41,7 +41,73 @@ describe('CreditFallbackNotice', () => {
   });
 });
 
+describe('CreditFallbackNotice: the AUTO credit guard (2026-12-12)', () => {
+  const guard = (
+    reason: CreditFallbackReason,
+    mode?: CreditFallbackInfo['mode'],
+  ): CreditFallbackInfo => ({ ...info(reason), ...(mode === undefined ? {} : { mode }) });
+
+  it('Ask: says the paid model was skipped, that no credit was used, and links the setting', () => {
+    render(
+      <CreditFallbackNotice
+        info={guard(CreditFallbackReason.WouldSpendCredit, CreditFallbackMode.Ask)}
+        answeredModel="GLM 5.2"
+        t={t}
+      />,
+    );
+    const notice = screen.getByTestId('credit-fallback-notice');
+    expect(notice).toHaveTextContent('GPT 4.1 nano was skipped because it would use your credit');
+    expect(notice).toHaveTextContent('GLM 5.2 answered instead. No credit was used.');
+    expect(screen.getByTestId('credit-fallback-settings-link')).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(notice).not.toHaveTextContent('Add credit or upgrade');
+  });
+
+  it('Auto-free: the small notice, no link', () => {
+    render(
+      <CreditFallbackNotice
+        info={guard(CreditFallbackReason.WouldSpendCredit, CreditFallbackMode.Fallback)}
+        answeredModel="GLM 5.2"
+        t={t}
+      />,
+    );
+    expect(screen.getByTestId('credit-fallback-notice')).toHaveTextContent(
+      'GPT 4.1 nano would have used your credit, so GLM 5.2 answered instead. No credit was used.',
+    );
+    expect(screen.queryByTestId('credit-fallback-settings-link')).toBeNull();
+  });
+
+  it('says so when a paid answer used credit because no free model could answer', () => {
+    render(
+      <CreditFallbackNotice
+        info={guard(CreditFallbackReason.CreditUsedNoIncludedModel, CreditFallbackMode.Ask)}
+        answeredModel="GPT 4.1"
+        t={t}
+      />,
+    );
+    const notice = screen.getByTestId('credit-fallback-notice');
+    expect(notice).toHaveTextContent('GPT 4.1 used some of your credit');
+    expect(screen.getByTestId('credit-fallback-settings-link')).toBeInTheDocument();
+  });
+});
+
 describe('readCreditFallback', () => {
+  it('reads the guard notice with its mode and drops an unknown mode', () => {
+    const stored = (mode: string) => ({
+      creditFallback: {
+        originalProvider: 'OPENAI',
+        originalModel: 'gpt-4.1',
+        reason: 'WOULD_SPEND_CREDIT',
+        mode,
+      },
+    });
+    expect(readCreditFallback(stored('ASK'))?.mode).toBe('ASK');
+    expect(readCreditFallback(stored('FALLBACK'))?.mode).toBe('FALLBACK');
+    expect(readCreditFallback(stored('STOP'))?.mode).toBeUndefined();
+  });
+
   it('reads a stored notice', () => {
     expect(
       readCreditFallback({

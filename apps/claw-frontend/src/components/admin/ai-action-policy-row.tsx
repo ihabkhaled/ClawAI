@@ -5,9 +5,11 @@ import type { ReactElement } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { POLICY_KIND_STYLES } from '@/constants/admin-automation.constants';
+import { RISK_LABEL_KEYS } from '@/constants/ui-text-label.constants';
 import { WORKSPACE_RISK_LABEL_STYLES } from '@/constants/workspace-risk-badge.constants';
 import type { AiActionPolicyRowProps } from '@/types/ai-action-policy.types';
 import type { AiActionRiskLabel } from '@/types/workspace.types';
+import { codeLabel } from '@/utilities/code-label.utility';
 
 export function AiActionPolicyRow({
   policy,
@@ -21,7 +23,7 @@ export function AiActionPolicyRow({
   const kindLabel = t(`adminAutomation.policies.kindLabel.${policy.kind}`);
   const riskLabelKey = policy.riskMaxLabel as AiActionRiskLabel;
   const riskBadgeStyle = WORKSPACE_RISK_LABEL_STYLES[riskLabelKey];
-  const riskLabelText = t(`adminAutomation.policies.riskLabel.${policy.riskMaxLabel}`);
+  const riskLabelText = codeLabel(RISK_LABEL_KEYS, policy.riskMaxLabel, t);
   return (
     <div className="border-border bg-card flex flex-col gap-2 rounded-lg border p-3">
       <div className="flex flex-wrap items-center gap-2">

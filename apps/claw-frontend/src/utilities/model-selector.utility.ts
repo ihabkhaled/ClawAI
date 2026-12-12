@@ -1,20 +1,14 @@
-import { MODEL_ROLE_LABELS } from '@/constants/routing.constants';
+import {
+  LOCAL_MODEL_CATEGORY_LABEL_KEYS,
+  MODEL_ROLE_LABEL_KEYS,
+} from '@/constants/ui-text-label.constants';
 import { isPaygBadgedProvider } from '@/utilities/credit.utility';
 
 import type { JudgeModelOption } from '../types/chat.types';
 import type { GroupedModels, ModelPickerGroup } from '../types/component.types';
+import type { TranslateFunction } from '../types/i18n.types';
 import type { ModelScaleText } from '../types/model-scale.types';
 import type { LocalModel } from '../types/routing.types';
-
-const LOCAL_MODEL_CATEGORY_SPEC_LABELS: Record<string, string> = {
-  GENERAL: 'Chatting',
-  ROUTING: 'Routing',
-  REASONING: 'Reasoning',
-  CODING: 'Coding',
-  THINKING: 'Thinking',
-  FILE_GENERATION: 'File generation',
-  IMAGE_GENERATION: 'Image generation',
-};
 
 export function encodeModelValue(provider: string, model: string): string {
   return `${provider}::${model}`;
@@ -107,7 +101,10 @@ export function judgeModelOptionsToPickerGroups(
   ];
 }
 
-export function getLocalModelSpecificationLabels(model: LocalModel): string[] {
+export function getLocalModelSpecificationLabels(
+  model: LocalModel,
+  t: TranslateFunction,
+): string[] {
   const labels = new Set<string>();
 
   for (const assignment of model.roles) {
@@ -115,21 +112,24 @@ export function getLocalModelSpecificationLabels(model: LocalModel): string[] {
       continue;
     }
 
-    const label = MODEL_ROLE_LABELS[assignment.role];
-    if (label !== undefined) {
-      labels.add(label);
+    const roleKey = Object.hasOwn(MODEL_ROLE_LABEL_KEYS, assignment.role)
+      ? MODEL_ROLE_LABEL_KEYS[assignment.role]
+      : undefined;
+    if (roleKey !== undefined) {
+      labels.add(t(roleKey));
     }
   }
 
-  if (model.category !== null) {
-    const categoryLabel = LOCAL_MODEL_CATEGORY_SPEC_LABELS[model.category];
-    if (categoryLabel !== undefined) {
-      labels.add(categoryLabel);
-    }
+  const categoryKey =
+    model.category !== null && Object.hasOwn(LOCAL_MODEL_CATEGORY_LABEL_KEYS, model.category)
+      ? LOCAL_MODEL_CATEGORY_LABEL_KEYS[model.category]
+      : undefined;
+  if (categoryKey !== undefined) {
+    labels.add(t(categoryKey));
   }
 
   if (labels.size === 0) {
-    labels.add('Chatting');
+    labels.add(t('uiText.modelRole.chatting'));
   }
 
   return [...labels];

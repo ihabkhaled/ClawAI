@@ -4,11 +4,13 @@ import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ParallelModelStatus } from '@/enums';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import { MarkdownRenderer } from '@/lib/markdown';
 import type { ParallelResponseCardProps } from '@/types';
 import { formatLatency } from '@/utilities';
 
 export function ParallelResponseCard({ response, isFastest, t }: ParallelResponseCardProps) {
+  const locale = useDisplayLocale();
   const isCompleted = response.status === ParallelModelStatus.COMPLETED;
   const isFailed = response.status === ParallelModelStatus.FAILED;
 
@@ -29,14 +31,14 @@ export function ParallelResponseCard({ response, isFastest, t }: ParallelRespons
                 {t('compare.fastest')}
               </Badge>
             ) : null}
-            {isCompleted ? <CheckCircle className="h-4 w-4 text-success" /> : null}
-            {isFailed ? <XCircle className="h-4 w-4 text-destructive" /> : null}
+            {isCompleted ? <CheckCircle className="text-success h-4 w-4" /> : null}
+            {isFailed ? <XCircle className="text-destructive h-4 w-4" /> : null}
           </div>
         </div>
 
-        <div className="mt-1 flex flex-wrap gap-2 text-xs text-muted-foreground">
+        <div className="text-muted-foreground mt-1 flex flex-wrap gap-2 text-xs">
           <span>
-            {t('compare.latency')}: {formatLatency(response.latencyMs)}
+            {t('compare.latency')}: {formatLatency(response.latencyMs, locale)}
           </span>
           {response.inputTokens !== null ? (
             <span>
@@ -52,7 +54,7 @@ export function ParallelResponseCard({ response, isFastest, t }: ParallelRespons
 
       <CardContent className="flex-1">
         {isFailed && response.errorMessage ? (
-          <p className="text-sm text-destructive">{response.errorMessage}</p>
+          <p className="text-destructive text-sm">{response.errorMessage}</p>
         ) : (
           <div className="prose prose-sm dark:prose-invert max-w-none">
             <MarkdownRenderer content={response.content} />

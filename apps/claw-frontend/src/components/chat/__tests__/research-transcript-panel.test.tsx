@@ -6,6 +6,7 @@ import type { ResearchTranscript } from '@/types';
 
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
+    locale: 'en',
     t: (key: string, params?: Record<string, string | number>): string => {
       if (params === undefined) {
         return key;
@@ -106,6 +107,35 @@ describe('ResearchTranscriptPanel', () => {
       .getAllByText('https://example.com/ar/2')
       .filter((node) => node.tagName === 'SPAN');
     expect(stand).toHaveAttribute('dir', 'ltr');
+  });
+
+  it('gives every line of a snippet and of the extracted text its own direction', () => {
+    const mixed: ResearchTranscript = {
+      sources: [
+        {
+          title: 'Claude الإصدار الجديد',
+          url: 'https://example.com/mixed/1',
+          snippet: 'The model was released today.\nأعلنت الشركة عن النموذج الجديد اليوم.',
+          extracted: 'First paragraph in English.\nالفقرة الثانية بالعربية.',
+        },
+      ],
+    };
+    render(<ResearchTranscriptPanel transcript={mixed} />);
+    fireEvent.click(screen.getByRole('button'));
+
+    expect(screen.getByText('The model was released today.')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('أعلنت الشركة عن النموذج الجديد اليوم.')).toHaveAttribute('dir', 'rtl');
+    expect(screen.getByText('First paragraph in English.')).toHaveAttribute('dir', 'ltr');
+    expect(screen.getByText('الفقرة الثانية بالعربية.')).toHaveAttribute('dir', 'rtl');
+    // The title mixes a Latin name into Arabic words: the Arabic letters decide.
+    expect(screen.getByText('Claude الإصدار الجديد')).toHaveAttribute('dir', 'rtl');
+  });
+
+  it('never leaves a rendered block on a bare dir="auto"', () => {
+    const { container } = render(<ResearchTranscriptPanel transcript={populatedTranscript} />);
+    fireEvent.click(screen.getByRole('button', { name: /research\.transcript\.pagesRead/ }));
+
+    expect(container.querySelector('[dir="auto"]')).toBeNull();
   });
 
   it('renders score and latency when provided', () => {

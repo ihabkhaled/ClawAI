@@ -17,6 +17,7 @@ import type {
   ExplorerParams,
   SortOrder,
 } from '@/types/observability-explorer.types';
+import { formatStageDuration } from '@/utilities/format-duration.utility';
 import { buildRangeQuery, formatBucketLabel } from '@/utilities/usage-analytics.utility';
 
 const MICRO_PER_USD = 1_000_000n;
@@ -56,8 +57,8 @@ export function formatCount(value: number): string {
   return value.toLocaleString();
 }
 
-export function formatLatency(value: number | null): string {
-  return value === null ? '-' : `${Math.round(value).toLocaleString()} ms`;
+export function formatLatency(value: number | null, locale: string): string {
+  return value === null ? '-' : formatStageDuration(value, locale);
 }
 
 export function formatRate(value: number | null): string {

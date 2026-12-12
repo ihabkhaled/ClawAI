@@ -24,7 +24,7 @@ export function RuntimeMetricsHud({
   executionProfile,
   className,
 }: RuntimeMetricsHudProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   if (metrics === null && usage === null) {
     return null;
   }
@@ -32,8 +32,11 @@ export function RuntimeMetricsHud({
   const tps = formatTokensPerSecond(metrics?.tokensPerSecond);
   const tokens = formatStreamTokens(usage?.totalTokens ?? metrics?.generatedTokens);
   const ttft =
-    metrics?.timeToFirstTokenMs !== undefined ? formatElapsed(metrics.timeToFirstTokenMs) : null;
-  const elapsed = metrics?.elapsedMs !== undefined ? formatElapsed(metrics.elapsedMs) : null;
+    metrics?.timeToFirstTokenMs !== undefined
+      ? formatElapsed(metrics.timeToFirstTokenMs, locale)
+      : null;
+  const elapsed =
+    metrics?.elapsedMs !== undefined ? formatElapsed(metrics.elapsedMs, locale) : null;
   const cost = formatCostUsd(
     usage?.finalCostUsd ?? metrics?.estimatedCostUsd,
     usage?.costAvailable ?? metrics?.estimatedCostUsd !== undefined,

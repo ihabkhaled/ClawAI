@@ -10,7 +10,7 @@ export function SearchResults({
   threads,
   onSelect,
 }: SearchResultsProps): React.ReactElement {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   if (isLoading) {
     return (
       <div className="text-muted-foreground px-3 py-4 text-center text-sm">
@@ -42,9 +42,9 @@ export function SearchResults({
           <div className="min-w-0 flex-1">
             <div className="truncate font-medium">{thread.title ?? t('chat.untitled')}</div>
             <div className="text-muted-foreground text-xs">
-              {formatRelativeDate(thread.updatedAt)}
+              {formatRelativeDate(thread.updatedAt, locale, t('chat.groups.yesterday'))}
               {thread._count?.messages !== undefined
-                ? ` \u00B7 ${thread._count.messages} messages`
+                ? ` \u00B7 ${t('chatShare.status.messages', { count: thread._count.messages })}`
                 : ''}
             </div>
           </div>

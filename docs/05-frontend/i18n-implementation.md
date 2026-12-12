@@ -7,21 +7,21 @@
 
 ## 1. Supported Languages
 
-| Code | Language   | Direction | Locale File                  |
-| ---- | ---------- | --------- | ---------------------------- |
-| `en` | English    | LTR       | `src/lib/i18n/locales/en.ts` |
-| `ar` | Arabic     | RTL       | `src/lib/i18n/locales/ar.ts` |
-| `de` | German     | LTR       | `src/lib/i18n/locales/de.ts` |
-| `es` | Spanish    | LTR       | `src/lib/i18n/locales/es.ts` |
-| `fr` | French     | LTR       | `src/lib/i18n/locales/fr.ts` |
-| `it` | Italian    | LTR       | `src/lib/i18n/locales/it.ts` |
-| `pt` | Portuguese | LTR       | `src/lib/i18n/locales/pt.ts` |
-| `ru` | Russian    | LTR       | `src/lib/i18n/locales/ru.ts` |
-| `hi` | Hindi      | LTR       | `src/lib/i18n/locales/hi.ts` |
-| `ja` | Japanese   | LTR       | `src/lib/i18n/locales/ja.ts` |
-| `th` | Thai       | LTR       | `src/lib/i18n/locales/th.ts` |
-| `fa` | Persian    | RTL       | `src/lib/i18n/locales/fa.ts` |
-| `zh` | Simplified Chinese | LTR | `src/lib/i18n/locales/zh.ts` |
+| Code | Language           | Direction | Locale File                  |
+| ---- | ------------------ | --------- | ---------------------------- |
+| `en` | English            | LTR       | `src/lib/i18n/locales/en.ts` |
+| `ar` | Arabic             | RTL       | `src/lib/i18n/locales/ar.ts` |
+| `de` | German             | LTR       | `src/lib/i18n/locales/de.ts` |
+| `es` | Spanish            | LTR       | `src/lib/i18n/locales/es.ts` |
+| `fr` | French             | LTR       | `src/lib/i18n/locales/fr.ts` |
+| `it` | Italian            | LTR       | `src/lib/i18n/locales/it.ts` |
+| `pt` | Portuguese         | LTR       | `src/lib/i18n/locales/pt.ts` |
+| `ru` | Russian            | LTR       | `src/lib/i18n/locales/ru.ts` |
+| `hi` | Hindi              | LTR       | `src/lib/i18n/locales/hi.ts` |
+| `ja` | Japanese           | LTR       | `src/lib/i18n/locales/ja.ts` |
+| `th` | Thai               | LTR       | `src/lib/i18n/locales/th.ts` |
+| `fa` | Persian            | RTL       | `src/lib/i18n/locales/fa.ts` |
+| `zh` | Simplified Chinese | LTR       | `src/lib/i18n/locales/zh.ts` |
 
 ---
 
@@ -271,6 +271,18 @@ Keys are organized by domain to keep them manageable:
 | `health`     | Health/observability     | healthy, degraded, unhealthy         |
 | `validation` | Form validation messages | required, tooLong, invalidEmail      |
 | `errors`     | Error messages           | serverError, networkError            |
+
+---
+
+### Words for codes, durations and provenance lines
+
+A status, role, stage or grade the API sends is shown through a literal key map and `codeLabel`, never as the code and never
+through a key built with a template literal. The `uiText` namespace (`locales/ui-text-translations.ts`) holds the file
+status lines, model release stage and role words, sign-in method, quality tier, the "Show details" / "Hide details" pair,
+and the provenance lines (`researchWorkflow`, `riskSummary`, `qualityTierLabel`). A failed research run shows
+`research.runError.<CODE>` (one sentence per `ResearchRunErrorCode`) when the key resolves, else the stored message.
+Durations are written with `Intl` (`formatStageDuration`); a leaf that only formats a figure reads the language with
+`useDisplayLocale`.
 
 ---
 

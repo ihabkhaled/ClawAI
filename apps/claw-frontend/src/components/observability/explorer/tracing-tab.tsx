@@ -20,6 +20,7 @@ import {
   TRACING_DIMENSION_OPTIONS,
 } from '@/constants/observability-explorer.constants';
 import { useObservabilityTracing } from '@/hooks/observability/use-observability-tracing';
+import { useDisplayLocale } from '@/hooks/use-display-locale';
 import type { ExplorerTabProps } from '@/types/observability-explorer.types';
 import { formatCount, formatLatency, formatRate } from '@/utilities/observability-explorer.utility';
 
@@ -29,6 +30,7 @@ import { formatCount, formatLatency, formatRate } from '@/utilities/observabilit
  * different stores), and the page says so rather than presenting it as exact.
  */
 export function TracingTab({ scope, t }: ExplorerTabProps): ReactElement {
+  const locale = useDisplayLocale();
   const state = useObservabilityTracing(scope);
   const { data, controls } = state;
   const rows = data?.rows.items ?? [];
@@ -88,8 +90,8 @@ export function TracingTab({ scope, t }: ExplorerTabProps): ReactElement {
                 <p className="text-sm">
                   {t('observabilityExplorer.tracingOverall', {
                     requests: formatCount(data.overall.requests),
-                    p50: formatLatency(data.overall.p50LatencyMs),
-                    p95: formatLatency(data.overall.p95LatencyMs),
+                    p50: formatLatency(data.overall.p50LatencyMs, locale),
+                    p95: formatLatency(data.overall.p95LatencyMs, locale),
                   })}
                 </p>
                 <div className="overflow-x-auto" data-testid="tracing-table">
@@ -145,13 +147,13 @@ export function TracingTab({ scope, t }: ExplorerTabProps): ReactElement {
                             {formatCount(row.requests)}
                           </TableCell>
                           <TableCell className="text-end tabular-nums">
-                            {formatLatency(row.avgLatencyMs)}
+                            {formatLatency(row.avgLatencyMs, locale)}
                           </TableCell>
                           <TableCell className="text-end tabular-nums">
-                            {formatLatency(row.p50LatencyMs)}
+                            {formatLatency(row.p50LatencyMs, locale)}
                           </TableCell>
                           <TableCell className="text-end tabular-nums">
-                            {formatLatency(row.p95LatencyMs)}
+                            {formatLatency(row.p95LatencyMs, locale)}
                           </TableCell>
                           <TableCell className="text-end tabular-nums">
                             {formatCount(row.totalTokens)}

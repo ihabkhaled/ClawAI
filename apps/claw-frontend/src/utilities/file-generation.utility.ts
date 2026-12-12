@@ -1,29 +1,19 @@
+import {
+  FILE_GENERATION_PREPARING_LABEL_KEY,
+  FILE_GENERATION_STATUS_LABEL_KEYS,
+} from '@/constants/ui-text-label.constants';
 import { FileGenerationStatus } from '@/enums';
 import type { FileGeneration } from '@/types/file-generation.types';
+import type { TranslateFunction } from '@/types/i18n.types';
 
-export function getFileStatusLabel(status?: FileGeneration['status']): string {
-  switch (status) {
-    case FileGenerationStatus.QUEUED:
-      return 'Queued';
-    case FileGenerationStatus.STARTING:
-      return 'Starting';
-    case FileGenerationStatus.GENERATING_CONTENT:
-      return 'Generating content';
-    case FileGenerationStatus.CONVERTING:
-      return 'Converting file';
-    case FileGenerationStatus.FINALIZING:
-      return 'Finalizing';
-    case FileGenerationStatus.FAILED:
-      return 'File generation failed';
-    case FileGenerationStatus.TIMED_OUT:
-      return 'Generation timed out';
-    case FileGenerationStatus.CANCELLED:
-      return 'Generation cancelled';
-    case FileGenerationStatus.COMPLETED:
-      return 'Completed';
-    default:
-      return 'Preparing file';
+export function getFileStatusLabel(
+  status: FileGeneration['status'] | undefined,
+  t: TranslateFunction,
+): string {
+  if (status === undefined || !Object.hasOwn(FILE_GENERATION_STATUS_LABEL_KEYS, status)) {
+    return t(FILE_GENERATION_PREPARING_LABEL_KEY);
   }
+  return t(FILE_GENERATION_STATUS_LABEL_KEYS[status]);
 }
 
 export function isTerminalFileStatus(status: FileGenerationStatus): boolean {

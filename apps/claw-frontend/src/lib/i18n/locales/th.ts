@@ -59,6 +59,7 @@ import { THREAD_PUBLIC_BOARD_TRANSLATIONS } from './thread-public-board-translat
 import { THREAD_REVIEW_TRANSLATIONS } from './thread-review-translations';
 import { THREAD_TIME_TRANSLATIONS } from './thread-time-translations';
 import { THREAD_TRANSLATION_TRANSLATIONS } from './thread-translation-translations';
+import { UI_TEXT_TRANSLATIONS } from './ui-text-translations';
 import { USAGE_ANALYTICS_TRANSLATIONS } from './usage-analytics-translations';
 
 export const th: TranslationDictionary = {
@@ -70,6 +71,7 @@ export const th: TranslationDictionary = {
   threadArticle: THREAD_ARTICLE_TRANSLATIONS.th,
   markdownTable: MARKDOWN_TABLE_TRANSLATIONS.th,
   codeLabels: CODE_LABELS_TRANSLATIONS.th,
+  uiText: UI_TEXT_TRANSLATIONS.th,
   threadReview: THREAD_REVIEW_TRANSLATIONS.th,
   pluginsInstall: PLUGINS_INSTALL_TRANSLATIONS.th,
   pluginsServers: PLUGINS_SERVERS_TRANSLATIONS.th,
@@ -2582,11 +2584,13 @@ export const th: TranslationDictionary = {
     userSubscriptionInvoiceIssuedAt: 'ออกเมื่อ',
   },
   settings: {
-    creditFallbackMode: 'เมื่อโมเดลแบบใช้เครดิตหมด',
-    creditFallbackModeDescription: 'เลือกสิ่งที่จะเกิดขึ้นเมื่อโมเดลที่คุณเลือกใช้เครดิตหมดแล้ว',
-    creditFallbackModeLabel: 'ถ้าโมเดลที่ฉันเลือกใช้เครดิตหมด',
-    creditFallbackModeFallback: 'ตอบด้วยโมเดลที่รวมอยู่ในแพ็กเกจ พร้อมแจ้งให้ทราบ',
-    creditFallbackModeStop: 'หยุดและแสดงข้อความเรื่องเครดิต',
+    creditFallbackMode: 'เมื่อโมเดลจะใช้เครดิตของคุณ',
+    creditFallbackModeDescription:
+      'ในโหมดอัตโนมัติ จะใช้โควต้าของแพ็กเกจก่อน และใช้เครดิตที่ซื้อเป็นลำดับสุดท้าย เลือกสิ่งที่จะเกิดขึ้นเมื่อโมเดลที่ดีที่สุดจะใช้เครดิตที่ซื้อ และมีโมเดลฟรีที่ตอบได้',
+    creditFallbackModeLabel: 'ถ้าโมเดลแบบเสียเงินจะใช้เครดิตของฉัน',
+    creditFallbackModeAsk: 'ถาม: ตอบด้วยโมเดลฟรีและแจ้งให้ฉันทราบ',
+    creditFallbackModeFallback: 'อัตโนมัติฟรี: ตอบด้วยโมเดลฟรี พร้อมการแจ้งเตือนเล็กน้อย',
+    creditFallbackModeStop: 'หยุด: ไม่ตอบและแสดงข้อความเรื่องเครดิต',
     title: 'การตั้งค่า',
     description: 'จัดการการตั้งค่าบัญชีของคุณ',
     profile: 'ประวัติโดยย่อ',
@@ -3559,6 +3563,19 @@ export const th: TranslationDictionary = {
     },
   },
   research: {
+    runError: {
+      PLAN_ALLOWANCE: 'โควตาการค้นคว้าของแพ็กเกจคุณสำหรับรอบนี้ถูกใช้หมดแล้ว',
+      PROVIDER_FAILED: 'บริการค้นหาไม่สามารถทำการค้นคว้านี้ให้เสร็จได้',
+      HTTP_ERROR: 'เว็บไซต์ตอบกลับด้วยข้อผิดพลาด จึงอ่านหน้าเว็บนั้นไม่ได้',
+      HUMAN_CHECK: 'เว็บไซต์ขอให้ยืนยันว่าเป็นมนุษย์ จึงอ่านหน้าเว็บนั้นไม่ได้',
+      ADDRESS_NOT_ALLOWED: 'ไม่อนุญาตให้เปิดที่อยู่นี้เพื่อการค้นคว้า',
+      BLOCKED_BY_ROBOTS: 'เว็บไซต์ไม่อนุญาตให้อ่านหน้านี้โดยอัตโนมัติ',
+      TOO_LARGE: 'หน้าหรือไฟล์ใหญ่เกินกว่าจะอ่านได้',
+      TIMEOUT: 'การค้นคว้าใช้เวลานานเกินไปและถูกหยุด',
+      UNREACHABLE: 'ไม่สามารถเข้าถึงเว็บไซต์ได้',
+      SEARCH_FAILED: 'การค้นหาบนเว็บล้มเหลว',
+      UNKNOWN: 'การค้นคว้าหยุดลงเพราะเกิดปัญหาที่ไม่คาดคิด',
+    },
     searchTimedOut: 'การค้นหาบนเว็บใช้เวลานานเกินไป คำตอบนี้จึงอาจขาดแหล่งข้อมูลบางส่วน',
     searchFailed: 'การค้นหาบนเว็บล้มเหลว คำตอบนี้จึงอาจขาดแหล่งข้อมูลบางส่วน',
     toggle: {

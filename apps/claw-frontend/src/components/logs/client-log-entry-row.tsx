@@ -3,9 +3,11 @@ import { Button } from '@/components/ui/button';
 import { LOG_LEVEL_COLORS } from '@/constants';
 import type { LogLevel } from '@/enums';
 import { useToggle } from '@/hooks/common/use-toggle';
+import { useTranslation } from '@/lib/i18n';
 import type { ClientLogEntryRowProps } from '@/types';
 
 export function ClientLogEntryRow({ entry }: ClientLogEntryRowProps): React.ReactElement {
+  const { t } = useTranslation();
   const { isOpen: isExpanded, toggle } = useToggle();
   const levelColor = LOG_LEVEL_COLORS[entry.level as LogLevel] ?? '';
 
@@ -40,7 +42,7 @@ export function ClientLogEntryRow({ entry }: ClientLogEntryRowProps): React.Reac
                 className="text-primary mt-1 text-xs underline"
                 onClick={toggle}
               >
-                {isExpanded ? 'Hide details' : 'Show details'}
+                {isExpanded ? t('uiText.hideDetails') : t('uiText.showDetails')}
               </Button>
             </div>
           ) : null}

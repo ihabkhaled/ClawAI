@@ -41,14 +41,14 @@ describe('formatters', () => {
     expect(formatPercent(null)).toBe('-');
     expect(formatRatioPercent(null)).toBe('-');
     expect(formatDecimal(null)).toBe('-');
-    expect(formatSettle(null)).toBe('-');
+    expect(formatSettle(null, 'en')).toBe('-');
   });
 
   it('prints percentages, ratios and settle times', () => {
     expect(formatPercent(12.345)).toBe('12.3%');
     expect(formatRatioPercent(0.5)).toBe('50.0%');
-    expect(formatSettle(840)).toBe('840 ms');
-    expect(formatSettle(4200)).toBe('4.2 s');
+    expect(formatSettle(840, 'en')).toBe('840ms');
+    expect(formatSettle(4200, 'en')).toBe('4.2s');
     expect(formatKpiCount('1234567')).toBe((1234567).toLocaleString());
     expect(formatKpiCount('n/a')).toBe('n/a');
   });

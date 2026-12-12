@@ -3,7 +3,8 @@ import path from 'node:path';
 
 import { expect, test } from '@playwright/test';
 
-const BASE = process.env['PROVIDER_E2E_BASE_URL'] ?? 'http://localhost:3001';
+// The dev stack is served through nginx at https://claw.local (nothing listens on localhost:3001).
+const BASE = process.env['PROVIDER_E2E_BASE_URL'] ?? 'https://claw.local';
 const EMAIL = process.env['ADMIN_EMAIL'] ?? 'admin@claw.local';
 function requirePassword(value: string | undefined): string {
   if (value === undefined || value === '') {
@@ -17,7 +18,7 @@ const SCREENSHOTS = path.resolve(
   '../../docs/qa-evidence/screenshots/runtime-managed-connector-providers',
 );
 
-test.use({ baseURL: BASE });
+test.use({ baseURL: BASE, ignoreHTTPSErrors: true });
 
 test('admin manages a runtime provider and the page fits common viewports', async ({ page }) => {
   test.setTimeout(90_000);

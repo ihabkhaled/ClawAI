@@ -99,7 +99,7 @@ export function useAvailableModels(options?: UseAvailableModelsOptions): {
         model: fullModelName,
         isLocked: isLocked(provider, fullModelName),
         displayName: `${fullModelName} (${model.family ?? 'local'})`,
-        specifications: getLocalModelSpecificationLabels(model),
+        specifications: getLocalModelSpecificationLabels(model, t),
         // Ollama reports the size of the installed file; the registry fills the window.
         scale: buildModelScaleText(
           resolveModelScale({

@@ -8,6 +8,7 @@ export const CREDIT_FALLBACK_MODE_DEFAULT = CreditFallbackMode.Fallback;
 export const CREDIT_FALLBACK_MODE_SELECT_ID = 'settings-credit-fallback-mode';
 
 export const CREDIT_FALLBACK_MODE_OPTIONS: readonly CreditFallbackModeOption[] = [
+  { value: CreditFallbackMode.Ask, labelKey: 'settings.creditFallbackModeAsk' },
   { value: CreditFallbackMode.Fallback, labelKey: 'settings.creditFallbackModeFallback' },
   { value: CreditFallbackMode.Stop, labelKey: 'settings.creditFallbackModeStop' },
 ];

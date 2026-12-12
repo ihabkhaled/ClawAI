@@ -66,6 +66,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'something went wrong while processing it',
         pdfEmpty: 'the PDF file is empty',
         pdfTextNotStored: 'the text of this PDF could not be saved',
+
+        pdfPassword:
+          'this PDF is password-protected, so it cannot be read; remove the password and attach it again',
         generic: 'please try uploading it again',
       },
     },
@@ -200,6 +203,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'حدث خطأ أثناء المعالجة',
         pdfEmpty: 'ملف PDF فارغ',
         pdfTextNotStored: 'تعذّر حفظ نص ملف PDF هذا',
+
+        pdfPassword: 'ملف PDF هذا محمي بكلمة مرور فلا يمكن قراءته؛ أزل كلمة المرور وأرفقه من جديد',
         generic: 'يُرجى رفعه مرة أخرى',
       },
     },
@@ -330,6 +335,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'une erreur est survenue pendant le traitement',
         pdfEmpty: 'le fichier PDF est vide',
         pdfTextNotStored: 'le texte de ce PDF n’a pas pu être enregistré',
+
+        pdfPassword:
+          'ce PDF est protégé par un mot de passe et ne peut pas être lu ; retirez le mot de passe et joignez-le à nouveau',
         generic: 'veuillez le téléverser à nouveau',
       },
     },
@@ -470,6 +478,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'si è verificato un errore durante l’elaborazione',
         pdfEmpty: 'il file PDF è vuoto',
         pdfTextNotStored: 'non è stato possibile salvare il testo di questo PDF',
+
+        pdfPassword:
+          'questo PDF è protetto da password e non può essere letto; rimuovi la password e allegalo di nuovo',
         generic: 'prova a caricarlo di nuovo',
       },
     },
@@ -611,6 +622,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'bei der Verarbeitung ist ein Fehler aufgetreten',
         pdfEmpty: 'die PDF-Datei ist leer',
         pdfTextNotStored: 'der Text dieser PDF-Datei konnte nicht gespeichert werden',
+
+        pdfPassword:
+          'diese PDF-Datei ist passwortgeschützt und kann nicht gelesen werden; entfernen Sie das Passwort und hängen Sie die Datei erneut an',
         generic: 'bitte lade sie erneut hoch',
       },
     },
@@ -751,6 +765,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'algo salió mal al procesarlo',
         pdfEmpty: 'el archivo PDF está vacío',
         pdfTextNotStored: 'no se pudo guardar el texto de este PDF',
+
+        pdfPassword:
+          'este PDF está protegido con contraseña y no se puede leer; quita la contraseña y adjúntalo de nuevo',
         generic: 'vuelve a subirlo',
       },
     },
@@ -888,6 +905,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'при обработке произошла ошибка',
         pdfEmpty: 'PDF-файл пуст',
         pdfTextNotStored: 'не удалось сохранить текст этого PDF',
+
+        pdfPassword:
+          'этот PDF защищён паролем, поэтому его нельзя прочитать; снимите пароль и прикрепите файл заново',
         generic: 'попробуйте загрузить его снова',
       },
     },
@@ -1022,6 +1042,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'algo deu errado ao processá-lo',
         pdfEmpty: 'o arquivo PDF está vazio',
         pdfTextNotStored: 'não foi possível salvar o texto deste PDF',
+
+        pdfPassword:
+          'este PDF está protegido por senha e não pode ser lido; remova a senha e anexe-o novamente',
         generic: 'tente enviá-lo novamente',
       },
     },
@@ -1159,6 +1182,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'प्रोसेस करते समय कुछ गलत हो गया',
         pdfEmpty: 'PDF फ़ाइल खाली है',
         pdfTextNotStored: 'इस PDF का टेक्स्ट सहेजा नहीं जा सका',
+
+        pdfPassword:
+          'यह PDF पासवर्ड से सुरक्षित है, इसलिए पढ़ा नहीं जा सकता; पासवर्ड हटाएँ और इसे फिर से संलग्न करें',
         generic: 'कृपया इसे फिर से अपलोड करें',
       },
     },
@@ -1290,6 +1316,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: '処理中に問題が発生しました',
         pdfEmpty: 'PDF ファイルが空です',
         pdfTextNotStored: 'この PDF のテキストを保存できませんでした',
+
+        pdfPassword:
+          'この PDF はパスワードで保護されているため読み取れません。パスワードを解除して、もう一度添付してください',
         generic: 'もう一度アップロードしてください',
       },
     },
@@ -1422,6 +1451,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'เกิดข้อผิดพลาดระหว่างการประมวลผล',
         pdfEmpty: 'ไฟล์ PDF ว่างเปล่า',
         pdfTextNotStored: 'ไม่สามารถบันทึกข้อความของ PDF นี้ได้',
+
+        pdfPassword: 'PDF นี้ถูกป้องกันด้วยรหัสผ่านจึงอ่านไม่ได้ โปรดลบรหัสผ่านแล้วแนบไฟล์อีกครั้ง',
         generic: 'โปรดอัปโหลดอีกครั้ง',
       },
     },
@@ -1547,6 +1578,9 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: 'هنگام پردازش مشکلی پیش آمد',
         pdfEmpty: 'فایل PDF خالی است',
         pdfTextNotStored: 'متن این PDF ذخیره نشد',
+
+        pdfPassword:
+          'این PDF با رمز عبور محافظت شده و خوانده نمی‌شود؛ رمز عبور را بردارید و دوباره پیوست کنید',
         generic: 'لطفاً دوباره آن را بارگذاری کنید',
       },
     },
@@ -1675,6 +1709,8 @@ export const MEDIA_UI_TRANSLATIONS: Record<Locale, MediaUiLocaleTranslation> = {
         processingError: '处理时出现问题',
         pdfEmpty: 'PDF 文件为空',
         pdfTextNotStored: '无法保存此 PDF 的文本',
+
+        pdfPassword: '此 PDF 受密码保护，无法读取；请移除密码后重新添加附件',
         generic: '请重新上传',
       },
     },

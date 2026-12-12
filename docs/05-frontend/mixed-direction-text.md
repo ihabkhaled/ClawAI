@@ -105,4 +105,9 @@ A header that names no alignment at all keeps the browser's `center`: a class on
 `app/globals.css` therefore sets `th { text-align: inherit }` in the base layer, which every utility and component
 rule still overrides. Test: `app/__tests__/table-header-alignment.test.ts`.
 
+The research transcript panel (`components/chat/research-transcript-panel.tsx`) follows the same rules: a source title
+gets `resolveTextDirection` (no result means inherit, never a bare `dir="auto"`), and the snippet and the extracted page text
+are `BidiPlainText`, one direction per line. The same holds for the run details, the evidence viewer and the runs list.
+Test: `components/chat/__tests__/research-transcript-panel.test.tsx`.
+
 Lists inside a sentence use the language's own separators (`formatLocalList`, `Intl.ListFormat`), not a Latin comma.

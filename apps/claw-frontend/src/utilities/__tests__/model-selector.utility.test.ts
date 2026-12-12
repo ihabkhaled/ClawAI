@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { Locale } from '../../enums/locale.enum';
+import { resolveTranslation } from '../../lib/i18n/translation-resolver';
+import { getDictionary } from '../../lib/i18n/translations';
 import type { JudgeModelOption } from '../../types/chat.types';
 import type { GroupedModels } from '../../types/component.types';
 import type { LocalModel } from '../../types/routing.types';
@@ -8,6 +11,8 @@ import {
   groupedModelsToPickerGroups,
   judgeModelOptionsToPickerGroups,
 } from '../model-selector.utility';
+
+const t = (key: string): string => resolveTranslation(getDictionary(Locale.EN), key);
 
 function createLocalModel(overrides: Partial<LocalModel> = {}): LocalModel {
   return {
@@ -35,19 +40,20 @@ describe('model-selector.utility', () => {
           { role: 'LOCAL_CODING', isActive: false },
         ],
       }),
+      t,
     );
 
     expect(labels).toEqual(['Routing', 'Thinking']);
   });
 
   it('falls back to the catalog category when there are no active roles', () => {
-    const labels = getLocalModelSpecificationLabels(createLocalModel({ category: 'REASONING' }));
+    const labels = getLocalModelSpecificationLabels(createLocalModel({ category: 'REASONING' }), t);
 
     expect(labels).toEqual(['Reasoning']);
   });
 
   it('defaults unclassified local models to chatting', () => {
-    const labels = getLocalModelSpecificationLabels(createLocalModel());
+    const labels = getLocalModelSpecificationLabels(createLocalModel(), t);
 
     expect(labels).toEqual(['Chatting']);
   });
