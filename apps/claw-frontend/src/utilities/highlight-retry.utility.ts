@@ -24,6 +24,12 @@ export function highlightRetryHref(jobId: string): string {
   return `${ROUTES.HIGHLIGHT_NEW}?${HIGHLIGHT_RETRY_PARAM}=${encodeURIComponent(jobId)}`;
 }
 
+/** The server refuses a continue with 409 (the job cannot go on) or 422: the wizard takes over. */
+export function isHighlightContinueRefused(error: unknown): boolean {
+  const status = (error as { status?: number } | null)?.status;
+  return status === 409 || status === 422;
+}
+
 function toAnswer(value: boolean | null | undefined): HighlightDeclarationAnswer | null {
   if (typeof value !== 'boolean') {
     return null;

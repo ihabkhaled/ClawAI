@@ -60,3 +60,30 @@ and tags (for example native Egyptian Arabic, or English slang).
 - Upload files of unsuccessful jobs now stay on disk for up to a day, and files of running jobs until they end.
 - An older live-service refuses a policy version that names `failedUploadRetentionHours`.
 - Deploy: the migration runs before the API and the worker (both from the same image). The frontend ships after live.
+
+## Amendment 2026-12-13: continue in place
+
+Owner: "Jobs should never fail and always continue, not start from scratch by re-downloading or redoing the whole
+process." Retry through the wizard makes a new job, a new price and a new download. A failed job can now go on as
+itself.
+
+1. **`POST /highlights/jobs/:id/continue`** puts the same `FAILED` job back to `QUEUED` and the engine resumes it. It keeps
+   every DONE unit, the downloaded SOURCE asset, the charges, the approved maximum and `generation`.
+2. **Who may.** The owner (a foreign id is a 404), through the new-work gate like resume. The job must be `FAILED`, hold
+   no lease, not be wiped or being deleted, and still have a stage to run; else 409 `HIGHLIGHT_INVALID_STATE`. The
+   running-jobs limit is checked under the per-user admission lock (429). The monthly quota is unchanged: a continued
+   job has no failure code and counts like any running job.
+3. **Refunds.** The database books a refund row when a job fails. A row nobody has claimed (`attempts = 0`, not
+   completed) is deleted in the same transaction, by one conditional delete, so the refund service and the route can
+   never both win. It is deleted and not closed because the trigger enrols a job only when no row exists: a second
+   failure of the continued job must be refunded too. Any other row (claimed or done) refuses the continue. This is the
+   one exception to "never delete a refund row".
+4. **Reopen.** Failed stage runs and their FAILED or PENDING units go back to PENDING with attempts 0. A settled
+   optional stage (RESEARCH, COPY) is not run again. `started_at` is cleared so the job gets a fresh run budget (a timed
+   out job would time out at once). The one-time rewind mark `HIGHLIGHT_ASSET_MISSING` is cleared, so if the retention
+   sweeper removed the source the job rewinds to ACQUIRE and downloads it again.
+5. **Frontend.** The Retry button of a failed job calls the route first. On 409 or 422 it falls back to the wizard path
+   above; the button label does not change.
+
+Not chosen: a continue for cancelled jobs (the user stopped them on purpose); counting a continue as a new job against
+the monthly quota (the first run already counted or was our fault).

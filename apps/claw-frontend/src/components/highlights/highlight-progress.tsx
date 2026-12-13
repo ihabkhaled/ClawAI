@@ -117,6 +117,7 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
           <HighlightRetryButton
             jobId={job.id}
             title={job.title ?? t('highlights.list.untitled')}
+            status={job.status}
             t={t}
           />
         ) : null}

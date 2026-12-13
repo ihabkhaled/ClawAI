@@ -252,6 +252,9 @@ export const highlightsDe: HighlightsLocaleTranslation = {
   },
   retry: {
     button: 'Erneut versuchen',
+    continued:
+      'Dein Auftrag läuft dort weiter, wo er gestoppt hat. Fertige Schritte werden nicht wiederholt.',
+    continueError: 'Der Auftrag konnte nicht fortgesetzt werden. Versuche es gleich noch einmal.',
     loading: 'Die Auswahl deines früheren Auftrags wird übernommen…',
     loadError: 'Der frühere Auftrag konnte nicht geladen werden.',
     prefilled:

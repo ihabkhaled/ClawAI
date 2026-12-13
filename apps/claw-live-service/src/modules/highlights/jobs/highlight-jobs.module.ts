@@ -10,6 +10,7 @@ import { HighlightJobsController } from './controllers/highlight-jobs.controller
 import { HighlightClipEditRepository } from './repositories/highlight-clip-edit.repository';
 import { HighlightClipRepository } from './repositories/highlight-clip.repository';
 import { HighlightFinalizeRepository } from './repositories/highlight-finalize.repository';
+import { HighlightJobContinueRepository } from './repositories/highlight-job-continue.repository';
 import { HighlightJobRepository } from './repositories/highlight-job.repository';
 import { HighlightOutboxRepository } from './repositories/highlight-outbox.repository';
 import { HighlightRightsRepository } from './repositories/highlight-rights.repository';
@@ -20,6 +21,7 @@ import { HighlightConfigService } from './services/highlight-config.service';
 import { HighlightFinalizeStageService } from './services/highlight-finalize-stage.service';
 import { HighlightFinishedDeliveryService } from './services/highlight-finished-delivery.service';
 import { HighlightFinishedPublisherService } from './services/highlight-finished-publisher.service';
+import { HighlightJobContinueService } from './services/highlight-job-continue.service';
 import { HighlightJobCreateService } from './services/highlight-job-create.service';
 import { HighlightJobLifecycleService } from './services/highlight-job-lifecycle.service';
 import { HighlightJobViewService } from './services/highlight-job-view.service';
@@ -31,7 +33,7 @@ import { HighlightRightsService } from './services/highlight-rights.service';
 import { HighlightYoutubeStatusService } from './services/highlight-youtube-status.service';
 
 /**
- * The control routes: config, estimates, create, list, cancel, resume, rights, delete and clips.
+ * The control routes: config, estimates, create, list, cancel, resume, continue (a failed job goes on in place), rights, delete and clips.
  * Provides and exports HIGHLIGHT_JOB_VIEW_PORT and HIGHLIGHT_RIGHTS_PORT; @Global, so no other
  * module imports it. Every port of another package is an optional injection, so a package that has
  * not landed never stops the service from starting: new work is then refused.
@@ -52,6 +54,7 @@ import { HighlightYoutubeStatusService } from './services/highlight-youtube-stat
   providers: [
     HighlightClipRepository,
     HighlightFinalizeRepository,
+    HighlightJobContinueRepository,
     HighlightJobRepository,
     HighlightOutboxRepository,
     HighlightRightsRepository,
@@ -63,6 +66,7 @@ import { HighlightYoutubeStatusService } from './services/highlight-youtube-stat
     HighlightFinalizeStageService,
     HighlightFinishedDeliveryService,
     HighlightFinishedPublisherService,
+    HighlightJobContinueService,
     HighlightJobCreateService,
     HighlightJobLifecycleService,
     HighlightJobViewService,

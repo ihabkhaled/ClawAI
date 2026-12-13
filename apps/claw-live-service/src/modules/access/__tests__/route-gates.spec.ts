@@ -110,6 +110,9 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'POST highlights/models/eligibility': newWork(QUOTE),
   'POST highlights/jobs': newWork('highlights/jobs/services/highlight-job-create.service.ts'),
   'POST highlights/jobs/:id/resume': newWork(LIFECYCLE),
+  'POST highlights/jobs/:id/continue': newWork(
+    'highlights/jobs/services/highlight-job-continue.service.ts',
+  ),
   'POST highlights/jobs/:id/rights': newWork(LIFECYCLE),
   'POST highlights/clips/:id/publications': newWork(PUBLISH),
   'POST highlights/jobs/:id/publications': newWork(PUBLISH),

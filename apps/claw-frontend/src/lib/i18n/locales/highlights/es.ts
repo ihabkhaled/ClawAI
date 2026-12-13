@@ -250,6 +250,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
   },
   retry: {
     button: 'Reintentar',
+    continued: 'Tu trabajo continúa desde donde se detuvo. Nada de lo ya terminado se repite.',
+    continueError: 'No se pudo continuar el trabajo. Inténtalo de nuevo en un momento.',
     loading: 'Rellenando las opciones de tu trabajo anterior…',
     loadError: 'No se pudo cargar el trabajo anterior.',
     prefilled:

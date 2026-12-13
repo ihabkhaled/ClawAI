@@ -88,7 +88,7 @@ export function HighlightJobRow({
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">
         {canRetry && job.retryable ? (
-          <HighlightRetryButton jobId={job.id} title={title} t={t} />
+          <HighlightRetryButton jobId={job.id} title={title} status={job.status} t={t} />
         ) : null}
         <Button asChild size="sm" className="touch:min-h-11">
           <Link href={ROUTES.HIGHLIGHT_JOB(job.id)}>{t('highlights.list.open')}</Link>

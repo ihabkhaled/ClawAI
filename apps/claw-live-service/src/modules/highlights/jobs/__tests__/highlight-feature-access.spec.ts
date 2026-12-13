@@ -71,6 +71,7 @@ function newWork(jobId: string): Array<[string, unknown, Record<string, string>?
     ['/highlights/models/eligibility', { models: [MODELS[0]] }],
     ['/highlights/jobs', createBody(ALICE), { 'idempotency-key': 'after' }],
     [`/highlights/jobs/${jobId}/resume`, { approvedMaxMicroUsd: 2_000_000, policyVersion: 1 }],
+    [`/highlights/jobs/${jobId}/continue`, {}],
     [`/highlights/jobs/${jobId}/rights`, { accepted: true, rightsVersion: 'highlight-rights-v1' }],
   ];
 }

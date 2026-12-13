@@ -1186,6 +1186,27 @@ and the next section.
   `settings.styleInstructions` (500 characters, `highlight_jobs.style_instructions`) goes above the untrusted block of
   the copy prompt, and as a `STYLE` line into a caption translation that already happens; it may only choose wording.
   With one, the copy reply's language check is skipped.
+- **Continue in place (ADR-270 amendment).** `POST /highlights/jobs/:id/continue` puts the SAME failed job back to
+  `QUEUED`; the engine resumes it. Nothing is redone or paid again: DONE units, the SOURCE asset, charges, the approved
+  maximum, progress and `generation` stay.
+  - Gate: owner only (a foreign or unknown id is 404 `HIGHLIGHT_NOT_FOUND`); new work, like resume
+    (`requireNewWork`, then the plan's `highlightPlanAllowsCreate`). It is listed in `route-gates.spec.ts`.
+  - Who may: status `FAILED`, no lease, results not wiped, not being deleted, and at least one stage still open (a job
+    whose every stage passed, such as `NO_CLIPS`, is refused). An upload job whose kept file a wizard retry already took
+    is refused. Every refusal is 409 `HIGHLIGHT_INVALID_STATE`. The running-jobs limit is checked under the per-user
+    admission lock (429 `HIGHLIGHT_CONCURRENCY_LIMIT`). The monthly quota needs no change: the continued job has no
+    failure code, so it counts like any running job.
+  - Refund row: the database books `highlight_job_refunds` when the job fails. A row nobody has touched
+    (`attempts = 0`, not completed) is DELETED in the same transaction by one conditional delete (not closed: the
+    trigger enrols a job only when no row exists, so a second failure must be able to enrol again). Any other row means a
+    refund started or finished: 409, nothing changes. A job that is later cancelled is not refunded, as before.
+  - One transaction: job to `QUEUED` (failure code, `finished_at`, `started_at`, expiry times, `finished_event_pending_at`,
+    pause fields cleared; `stale_claims` 0; `started_at` reset so the run budget starts again). FAILED stage runs go to
+    `PENDING`; their FAILED and PENDING units go to `PENDING` with attempts 0. A FAILED optional stage (RESEARCH, COPY)
+    that already settled is left alone. The one-time rewind mark `HIGHLIGHT_ASSET_MISSING` is cleared, so a swept source
+    rewinds to ACQUIRE and downloads again, once per continue.
+  - The job status is published on the job stream. The log line is `job continued jobId=<id>` (no title, no link).
+  - Specs: `jobs/__tests__/highlight-continue.spec.ts` (HTTP, two users), `engine/__tests__/highlight-engine-continue.spec.ts`.
 - **Free upload policy.** `freeMaxOpenUploadBytesPerUser` (1 byte to the disk ceiling, never below the largest
   upload; absent = the largest upload) and `freeUploadSharePercent` (1 to 100; absent = 50, 100 = no share kept back).
   No seeder writes them and the admin editor has no field for them yet: an administrator sets them with

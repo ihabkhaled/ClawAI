@@ -249,6 +249,9 @@ export const highlightsIt: HighlightsLocaleTranslation = {
   },
   retry: {
     button: 'Riprova',
+    continued:
+      'Il tuo lavoro riparte da dove si era fermato. Ciò che è già finito non viene rifatto.',
+    continueError: 'Impossibile proseguire il lavoro. Riprova tra un momento.',
     loading: 'Inserimento delle scelte del lavoro precedente…',
     loadError: 'Impossibile caricare il lavoro precedente.',
     prefilled:

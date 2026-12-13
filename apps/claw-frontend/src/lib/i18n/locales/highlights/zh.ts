@@ -222,6 +222,8 @@ export const highlightsZh: HighlightsLocaleTranslation = {
   },
   retry: {
     button: '重试',
+    continued: '任务已从中断处继续运行，已完成的部分不会重做。',
+    continueError: '无法继续任务，请稍后再试。',
     loading: '正在填入上一个任务的选项…',
     loadError: '无法加载上一个任务。',
     prefilled: '已按上一个任务填好。请确认价格后点击开始，在此之前不会运行任何内容。',

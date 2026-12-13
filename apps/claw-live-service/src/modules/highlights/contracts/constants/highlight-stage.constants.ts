@@ -43,3 +43,13 @@ export const HIGHLIGHT_STAGE_RULES: Readonly<Record<HighlightStage, HighlightSta
 
 /** The unit key of a stage with exactly one unit. */
 export const HIGHLIGHT_SINGLE_UNIT_KEY = 'main';
+
+/**
+ * The stages whose failure the job survives (`HighlightStageHandler.optional` is true). Continuing a
+ * failed job (ADR-270 amendment) does not run such a stage again. A spec pins this list to the
+ * handlers, so a stage that becomes optional or required is changed in both places.
+ */
+export const HIGHLIGHT_OPTIONAL_STAGES: readonly HighlightStage[] = [
+  HighlightStage.RESEARCH,
+  HighlightStage.COPY,
+];

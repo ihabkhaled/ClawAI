@@ -241,6 +241,9 @@ export type HighlightsLocaleTranslation = {
   /** Running an unsuccessful job again with the same choices. */
   retry: {
     button: string;
+    /** Shown when a failed job was put back in the queue to carry on. */
+    continued: string;
+    continueError: string;
     loading: string;
     loadError: string;
     prefilled: string;

@@ -278,7 +278,13 @@ visibility.
 Decision: [ADR-270](../13-adr/adr-270-highlight-retry-style-request-visibility-and-kept-upload.md).
 
 - A list row and the job page offer **Retry** when the server says `retryable` and the user may start new work
-  (`HighlightRetryButton`). It opens `/highlights/new?retry=<jobId>`.
+  (`HighlightRetryButton`). For a **FAILED** job it is a button (`HighlightContinueButton`, `useHighlightContinue`)
+  that calls `POST /highlights/jobs/:id/continue`: the same job goes back to the queue and carries on, keeping its
+  finished work and what it already paid. On success the job query is set from the answer (the page shows it running,
+  the stream takes over), the lists are refreshed and a toast says so (`highlights.retry.continued`). When the server
+  answers 409 or 422 (a refund already started, results gone, nothing left to run) the user is sent to the wizard as
+  below. Any other error is a toast (`highlights.retry.continueError`). Other retryable states (for example cancelled)
+  keep the link to `/highlights/new?retry=<jobId>`.
 - `useHighlightRetry` reads `GET /highlights/jobs/:id/retry-draft` once per visit and fills the wizard: source, models,
   settings, instructions and publishing choices. A link is checked again; an uploaded file still kept is adopted
   (`useHighlightUpload.adopt`: the page never cancels it, also on leaving or choosing another file); a file that is
@@ -290,6 +296,7 @@ Decision: [ADR-270](../13-adr/adr-270-highlight-retry-style-request-visibility-a
   blocks Next until the user removes it; nothing is replaced silently. The same holds for a saved draft.
 - A saved YouTube channel that is no longer connected counts as no channel (`withConnectedHighlightAccount`).
 - Specs: `components/highlights/__tests__/highlight-retry.test.tsx`, `highlight-retry-button.test.tsx`,
+  `hooks/highlights/__tests__/use-highlight-continue.test.tsx` (success, 409 and 422 fallback, other error),
   `utilities/__tests__/highlight-retry.utility.test.ts`.
 
 ## Instructions for the AI (ADR-270)

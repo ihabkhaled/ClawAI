@@ -238,6 +238,9 @@ export const highlightsFa: HighlightsLocaleTranslation = {
   },
   retry: {
     button: 'تلاش دوباره',
+    continued:
+      'کار شما از همان جایی که متوقف شده بود دوباره ادامه می‌یابد. هیچ بخش تمام‌شده‌ای تکرار نمی‌شود.',
+    continueError: 'ادامهٔ کار انجام نشد. کمی بعد دوباره تلاش کنید.',
     loading: 'در حال پر کردن انتخاب‌های کار قبلی شما…',
     loadError: 'کار قبلی بارگیری نشد.',
     prefilled:

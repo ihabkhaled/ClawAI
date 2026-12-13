@@ -105,6 +105,11 @@ export type UseHighlightHistoryResult = {
   retry: () => void;
 };
 
+export type UseHighlightContinueResult = {
+  isContinuing: boolean;
+  continueJob: () => void;
+};
+
 export type UseHighlightJobDeleteResult = {
   pendingId: string | null;
   isDeleting: boolean;

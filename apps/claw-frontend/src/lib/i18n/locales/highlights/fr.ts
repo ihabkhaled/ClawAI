@@ -253,6 +253,9 @@ export const highlightsFr: HighlightsLocaleTranslation = {
   },
   retry: {
     button: 'Réessayer',
+    continued:
+      'Votre tâche reprend là où elle s’était arrêtée. Rien de ce qui est terminé n’est refait.',
+    continueError: 'Impossible de poursuivre la tâche. Réessayez dans un instant.',
     loading: 'Reprise des choix de votre tâche précédente…',
     loadError: 'La tâche précédente n’a pas pu être chargée.',
     prefilled:

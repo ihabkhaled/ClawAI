@@ -47,6 +47,8 @@ export const HIGHLIGHT_API = {
   JOB_STREAM: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/stream`,
   JOB_CANCEL: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/cancel`,
   JOB_RESUME: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/resume`,
+  /** The same failed job goes on from where it stopped (ADR-270 amendment). */
+  JOB_CONTINUE: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/continue`,
   JOB_RIGHTS: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/rights`,
   JOB_RETRY_DRAFT: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/retry-draft`,
   JOB_CLIPS: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/clips`,

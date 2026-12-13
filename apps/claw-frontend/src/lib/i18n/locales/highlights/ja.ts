@@ -243,6 +243,8 @@ export const highlightsJa: HighlightsLocaleTranslation = {
   },
   retry: {
     button: '再試行',
+    continued: 'ジョブは止まった所から再開しました。完了した作業はやり直しません。',
+    continueError: 'ジョブを続行できませんでした。しばらくしてからもう一度お試しください。',
     loading: '前回のジョブの設定を入力しています…',
     loadError: '前回のジョブを読み込めませんでした。',
     prefilled:

@@ -2828,6 +2828,11 @@
       },
       {
         "method": "POST",
+        "route": "/highlights/jobs/:id/continue",
+        "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/highlights/jobs/:id/publications",
         "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
       },
@@ -5756,5 +5761,5 @@
     ]
   },
   "generated": true,
-  "total": 1142
+  "total": 1143
 }

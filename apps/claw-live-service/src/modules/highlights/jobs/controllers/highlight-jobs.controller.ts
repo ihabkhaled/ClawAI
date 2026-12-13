@@ -39,6 +39,7 @@ import {
   highlightResumeBodySchema,
 } from '../dto/highlight-job.dto';
 import { HighlightErrorFilter } from '../../shared/filters/highlight-error.filter';
+import { HighlightJobContinueService } from '../services/highlight-job-continue.service';
 import { HighlightJobCreateService } from '../services/highlight-job-create.service';
 import { HighlightJobLifecycleService } from '../services/highlight-job-lifecycle.service';
 import { HighlightJobViewService } from '../services/highlight-job-view.service';
@@ -66,6 +67,7 @@ export class HighlightJobsController {
     private readonly views: HighlightJobViewService,
     private readonly lifecycle: HighlightJobLifecycleService,
     private readonly retries: HighlightRetryDraftService,
+    private readonly continuing: HighlightJobContinueService,
   ) {}
 
   @Post('estimates')
@@ -142,6 +144,16 @@ export class HighlightJobsController {
     @Body(new ZodValidationPipe(highlightResumeBodySchema)) body: HighlightResumeBody,
   ): Promise<HighlightJobDetail> {
     return this.lifecycle.resume(user.id, jobId, body);
+  }
+
+  /** The same failed job goes on from where it stopped (ADR-270 amendment); a 409 sends the UI to the wizard. */
+  @Post('jobs/:id/continue')
+  @HttpCode(HttpStatus.OK)
+  continueJob(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(highlightIdParamSchema)) jobId: string,
+  ): Promise<HighlightJobDetail> {
+    return this.continuing.continueJob(user.id, jobId);
   }
 
   @Post('jobs/:id/rights')

@@ -240,6 +240,8 @@ export const highlightsEn: HighlightsLocaleTranslation = {
   },
   retry: {
     button: 'Retry',
+    continued: 'Your job is running again from where it stopped. Nothing that finished is redone.',
+    continueError: 'The job could not be continued. Try again in a moment.',
     loading: 'Filling in the choices of your earlier job…',
     loadError: 'The earlier job could not be loaded.',
     prefilled:

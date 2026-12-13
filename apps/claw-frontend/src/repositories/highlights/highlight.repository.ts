@@ -178,6 +178,15 @@ export const highlightRepository = {
     await apiClient.post<unknown>(HIGHLIGHT_API.JOB_CANCEL(jobId), {});
   },
 
+  /** Queues the same failed job again; the engine keeps what was finished. A 409 or 422 means: use the wizard. */
+  async continueJob(jobId: string): Promise<HighlightJobDetail> {
+    const response = await apiClient.post<HighlightJobDetail>(
+      HIGHLIGHT_API.JOB_CONTINUE(jobId),
+      {},
+    );
+    return response.data;
+  },
+
   async resumeJob(jobId: string, input: HighlightResumeJobRequest): Promise<void> {
     await apiClient.post<unknown>(HIGHLIGHT_API.JOB_RESUME(jobId), input);
   },

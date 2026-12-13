@@ -17,6 +17,19 @@ export class FakeHighlightPrisma {
   readonly highlightUsageCharge = new FakeTable('charge');
   readonly highlightJobRefund = new FakeTable('refund');
   readonly highlightTokenHold = new FakeTable('hold');
+  /** Continuing a failed job (ADR-270 amendment) rewrites these two. */
+  readonly highlightStageRun = new FakeTable('stagerun', () => ({
+    status: 'PENDING',
+    errorCode: null,
+    finishedAt: null,
+    unitsDone: 0,
+  }));
+  readonly highlightWorkUnit = new FakeTable('unit', () => ({
+    status: 'PENDING',
+    attempts: 0,
+    nextAttemptAt: null,
+    errorCode: null,
+  }));
   readonly highlightYoutubeAppConfig = new FakeTable('appconfig');
   readonly highlightJob = new FakeTable('job', () => ({
     // The column's own default (schema.prisma).
@@ -34,6 +47,10 @@ export class FakeHighlightPrisma {
     finishedEventPendingAt: null,
     deleteRequestedAt: null,
     leaseExpiresAt: null,
+    leaseOwner: null,
+    resultsWipedAt: null,
+    staleClaims: 0,
+    resumeAt: null,
     generation: 0,
     _count: { clips: 0 },
     stageRuns: [],

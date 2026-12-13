@@ -413,6 +413,17 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
 - `retryable` = `HIGHLIGHT_RETRYABLE_JOB_STATUSES`. `GET jobs/:id/retry-draft` only reads: never let it create, price
   or charge. `settings.styleInstructions` sits OUTSIDE `STREAM_DATA`, so it must pass `cleanHighlightStyle` (no angle
   bracket, one line) wherever it enters a prompt, and the system prompt must limit it to wording.
+- **Continue in place (ADR-270 amendment, 2026-12-13).** `POST jobs/:id/continue` (`HighlightJobContinueService`,
+  `HighlightJobContinueRepository`) puts the SAME `FAILED` job back to `QUEUED`; the engine resumes it, keeping DONE
+  units, the SOURCE asset, charges and `generation`. Owner-scoped (404), new-work gate like resume (in
+  `route-gates.spec.ts`); 409 `HIGHLIGHT_INVALID_STATE` unless FAILED, no lease, results not wiped, not deleting and a
+  stage still open; 429 at the running-jobs limit, checked under the admission lock. One transaction: FAILED stage runs and
+  their FAILED/PENDING units back to PENDING (attempts 0), settled optional failures (RESEARCH, COPY,
+  `HIGHLIGHT_OPTIONAL_STAGES`, pinned by a spec) untouched, `started_at` reset for a fresh run budget, the one-time
+  `HIGHLIGHT_ASSET_MISSING` rewind mark cleared (a swept source then re-downloads). **Refund row exception:** an
+  untouched row (`attempts = 0`, not completed) is deleted in the same transaction with one conditional delete, because the
+  enrol trigger skips a job that has a row; any started or finished row refuses the continue with 409. Keep a new
+  failure-time write in the reopen list, and keep that delete the only one.
 
 ## Highlight Studio understanding (2026-11-29, work package 6: built, tested on fakes, no real model, ffmpeg or Postgres run)
 
@@ -524,7 +535,7 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
 - **Refunds.** The trigger `highlight_job_refund_enroll` books `highlight_job_refunds` when a job turns `FAILED` with
   no rendition that ever had a video. `HighlightRefundService` (api/all roles) cancels the job's owed charges first,
   then calls auth `internal/credit/job-refund`, and closes the row only after 20 minutes. Never refund from code at
-  the failure site, and never delete a refund row. Cancelled jobs and jobs with one clip are not refunded.
+  the failure site, and never delete a refund row (the one exception: `continue` removes a row that was never claimed, see ADR-270 amendment). Cancelled jobs and jobs with one clip are not refunded.
 - **Owed picks.** `HighlightModelCallRepository.record(input, owed)` writes the call and its `live_owed_charges` row
   together; confirming the charge ends the row. The collector first asks 20 minutes later.
 

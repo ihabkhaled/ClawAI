@@ -2855,6 +2855,11 @@
         },
         {
           "method": "POST",
+          "route": "/highlights/jobs/:id/continue",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/highlights/jobs/:id/publications",
           "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
         },
@@ -14583,7 +14588,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1372
+        "testFiles": 1373
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14595,7 +14600,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 322
+        "testFiles": 325
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -15595,7 +15600,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 69,
-    "endpointCount": 1142,
+    "endpointCount": 1143,
     "envVarCount": 432,
     "eventCount": 198,
     "frontendRouteCount": 220,
@@ -15607,7 +15612,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4505,
+    "totalTestFiles": 4509,
     "workspaceCount": 32
   }
 }

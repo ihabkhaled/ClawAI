@@ -3,6 +3,7 @@ import type {
   HighlightConfigResponse,
   HighlightEstimateResponse,
   HighlightJobDetail,
+  HighlightJobStatus,
   HighlightJobSummary,
   HighlightPublicationView,
   HighlightResearchNoteView,
@@ -51,7 +52,13 @@ export type HighlightRetryNoticeProps = {
   t: TranslateFunction;
 };
 
-export type HighlightRetryButtonProps = { jobId: string; title: string; t: TranslateFunction };
+export type HighlightRetryButtonProps = {
+  jobId: string;
+  title: string;
+  /** A FAILED job is continued in place; any other unsuccessful job opens the wizard. */
+  status?: HighlightJobStatus;
+  t: TranslateFunction;
+};
 
 export type HighlightWizardStepProps = { wizard: UseHighlightNewPageResult };
 
