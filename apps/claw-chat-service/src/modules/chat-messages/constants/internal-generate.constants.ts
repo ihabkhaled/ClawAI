@@ -142,10 +142,16 @@ export const INTERNAL_GENERATE_IMAGE_SURFACES: readonly PaygSurface[] = Object.f
   PaygSurface.HIGHLIGHT_MODELS,
 ]);
 
-/** JPEG only: at most 12, 300 KB each, 3 MB together (decoded bytes). */
-export const INTERNAL_GENERATE_MAX_IMAGES = 12;
+/**
+ * JPEG only: at most 16, 300 KB each, 4 MiB together (decoded bytes). A seeing Highlight judge call carries
+ * a sweep sheet and a close look for each of 8 candidates (ADR-237 amendment 2026-12-13). live-service
+ * mirrors both figures (`HIGHLIGHT_MODEL_MAX_IMAGES`, `HIGHLIGHT_MODEL_MAX_TOTAL_IMAGE_BYTES`); change them together.
+ */
+// invariant(provider-limit): the ceiling of one Highlight judge call's pictures, equal to live-service's HIGHLIGHT_MODEL_MAX_IMAGES; providers cap images on a request.
+export const INTERNAL_GENERATE_MAX_IMAGES = 16;
 export const INTERNAL_GENERATE_MAX_IMAGE_BYTES = 300 * 1024;
-export const INTERNAL_GENERATE_MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024;
+// invariant(provider-limit): 8 sweep sheets of 300 KB and 8 close looks of 200 KB, equal to live-service's HIGHLIGHT_MODEL_MAX_TOTAL_IMAGE_BYTES; the 6 MiB body ceiling holds it as base64.
+export const INTERNAL_GENERATE_MAX_TOTAL_IMAGE_BYTES = 4 * 1024 * 1024;
 export const INTERNAL_GENERATE_MAX_IMAGE_BASE64_CHARS =
   Math.ceil(INTERNAL_GENERATE_MAX_IMAGE_BYTES / 3) * 4;
 /** Base64 of an FF D8 FF (JPEG) start. */

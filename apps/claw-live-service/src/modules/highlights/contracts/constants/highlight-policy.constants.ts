@@ -1,3 +1,5 @@
+import { HIGHLIGHT_CLIP_COUNT_CEILING } from './highlight-limits.constants';
+
 /** The literal held by the one active HighlightPolicyVersion row (emulated partial unique). */
 export const HIGHLIGHT_POLICY_ACTIVE_KEY = 'active';
 /** The only plan whose price may be zero: the platform pays, and its limits cap it. */
@@ -14,8 +16,22 @@ export const HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR = 5;
 export const HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS = 5;
 /** Used while a policy version carries no `youtubeOpenPublicationsPerUser`. */
 export const HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER = 100;
-/** Used while a policy version carries no `maxSearchesPerJob`. */
-export const HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB = 40;
+/** The searches RESEARCH itself may make: up to 8 queries (`HIGHLIGHT_RESEARCH_MAX_QUERIES`, a spec keeps them equal). */
+// invariant(math): the most queries RESEARCH plans (4, 6 or 8 by video length); the identify call makes no search.
+export const HIGHLIGHT_RESEARCH_SEARCHES_PER_JOB = 8;
+/**
+ * Used while a policy version carries no `maxSearchesPerJob`: RESEARCH's 8 queries plus one search for each
+ * clip a job can hold (50), so per-clip research is never starved of searches (2026-12-13; it was 40, which
+ * 30 clips plus 8 queries already filled to within 2). An administrator may still set it lower, 1 to 100.
+ */
+// invariant(unit): the seeded default of the optional maxSearchesPerJob policy setting (registry-editable); absent means this. 8 + 50 clips.
+export const HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB =
+  HIGHLIGHT_RESEARCH_SEARCHES_PER_JOB + HIGHLIGHT_CLIP_COUNT_CEILING;
+/** Used while a policy version carries no `candidatesPerClip` (ADR-237 amendment 2026-12-13: it was 3). */
+export const HIGHLIGHT_DEFAULT_CANDIDATES_PER_CLIP = 5;
+/** Used while a policy version carries no `maxCandidates` (ADR-237 amendment 2026-12-13: it was 60). */
+// invariant(unit): the seeded default of the optional maxCandidates policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_MAX_CANDIDATES = 150;
 
 export const HIGHLIGHT_FREE_PLAN_SLUG = 'free';
 /** Staff plan slug; the policy must have a row for it. */

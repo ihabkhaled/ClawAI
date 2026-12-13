@@ -29,6 +29,7 @@ import { assertHighlightModelRequest } from '../../models/utilities/highlight-mo
 import { contextOf } from '../../selection/__tests__/support/highlight-selection-fixtures';
 import { isHighlightYoutubeText } from '../../youtube/utilities/highlight-youtube-content.utility';
 import { HIGHLIGHT_COPY_SYSTEM_PROMPT } from '../constants/highlight-copy-prompt.constants';
+import { HighlightClipResearchManager } from '../managers/highlight-clip-research.manager';
 import { HighlightCopyManager } from '../managers/highlight-copy.manager';
 import { HighlightCopyRepository } from '../repositories/highlight-copy.repository';
 import { HighlightCopyStageService } from '../services/highlight-copy-stage.service';
@@ -282,9 +283,19 @@ function world(options: { clip?: object | null; answer?: () => unknown; speech?:
       );
     },
   };
-  const ports = { models, hasModels: () => true };
+  const ports = { models, hasModels: () => true, canResearch: () => false };
   const manager = new HighlightCopyManager(repository as never, material as never, ports as never);
-  const stage = new HighlightCopyStageService(manager, repository as never, ports as never);
+  const research = new HighlightClipResearchManager(
+    repository as never,
+    material as never,
+    ports as never,
+  );
+  const stage = new HighlightCopyStageService(
+    manager,
+    research,
+    repository as never,
+    ports as never,
+  );
   return { requests, saved, manager, stage };
 }
 

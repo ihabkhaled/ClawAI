@@ -10,6 +10,8 @@ import {
 } from '@claw/shared-types';
 import { type Mock, vi } from 'vitest';
 
+import type { HighlightRenderClip } from '../../types/highlight-render-records.types';
+import type { HighlightClipSpeechPort } from '../../types/highlight-clip-speech.types';
 import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
 import { HighlightChargeOutcomeKind } from '../../../contracts/enums/highlight-charge-outcome-kind.enum';
 import { HighlightModelResultKind } from '../../../contracts/enums/highlight-model-result-kind.enum';
@@ -31,6 +33,7 @@ import { HighlightClipVolumeAdapter } from '../../../delivery/adapters/highlight
 import { FakeTable } from '../../../jobs/__tests__/fixtures/highlight-fake-table.fixture';
 import { HighlightRenderDirectoryAdapter } from '../../adapters/highlight-render-directory.adapter';
 import { HighlightCaptionManager } from '../../managers/highlight-caption.manager';
+import { HighlightCaptionCorrectionManager } from '../../managers/highlight-caption-correction.manager';
 import { HighlightClipEditManager } from '../../managers/highlight-clip-edit.manager';
 import { HighlightFfmpegManager } from '../../managers/highlight-ffmpeg.manager';
 import { HighlightRenderOutputManager } from '../../managers/highlight-render-output.manager';
@@ -60,7 +63,27 @@ export class HighlightRenderWorld {
   readonly transcript = new FakeTable('segment');
   readonly charges: ChargeLog[] = [];
   readonly frames: unknown[] = [];
-  readonly invokePlatform: Mock = vi.fn();
+  /** Answers the translation calls; null = no usable answer (the call returns nothing). */
+  private translator: ((text: string) => string) | null = null;
+  /** Answers the correction calls: the items of the reply, from the lines asked. */
+  private corrector: (lines: { id: number; text: string }[]) => unknown[] = () => [];
+  /** The clip speech port the caption manager gets; undefined = not provided. */
+  clipSpeech: HighlightClipSpeechPort | undefined;
+  readonly invokePlatform: Mock = vi.fn(
+    async (request: { requestId: string; prompt: { user: string } }) => {
+      const lines = this.askedLines(request.prompt.user);
+      if (request.requestId.startsWith('hlk')) {
+        return { kind: HighlightModelResultKind.OK, value: { items: this.corrector(lines) } };
+      }
+      if (this.translator === null) return null;
+      return {
+        kind: HighlightModelResultKind.OK,
+        value: {
+          items: lines.map((line) => ({ id: line.id, text: this.translator?.(line.text) })),
+        },
+      };
+    },
+  );
   pauseCharge = false;
   sourceMissing = false;
   /** What ffprobe says about a finished file; null = what was asked for. */
@@ -113,6 +136,11 @@ export class HighlightRenderWorld {
     this.transcript.add({ jobId: JOB_ID, startMs: 12_000, endMs: 18_000, text, language });
   }
 
+  /** One transcript row anywhere in the source, in source milliseconds. */
+  addSpeechAt(text: string, language: string | null, startMs: number, endMs: number): void {
+    this.transcript.add({ jobId: JOB_ID, startMs, endMs, text, language });
+  }
+
   deleteClip(id: string): void {
     for (const clip of this.clips.rows) if (clip['id'] === id) clip['status'] = 'DELETED';
     for (const rendition of this.renditions.rows) {
@@ -145,6 +173,8 @@ export class HighlightRenderWorld {
         durationMs: 600_000,
         outputLanguage: Locale.EN,
         aspect: HighlightAspect.BOTH,
+        title: 'A title',
+        contextBrief: null,
         ...overrides,
       } as StageContext['job'],
       policy: { ffmpegThreads: 2 } as StageContext['policy'],
@@ -164,14 +194,45 @@ export class HighlightRenderWorld {
   }
 
   translateWith(translate: (text: string) => string): void {
-    this.invokePlatform.mockImplementation(async (request: { prompt: { user: string } }) => {
-      const json = request.prompt.user.split('<captions>\n')[1]?.split('\n</captions>')[0] ?? '[]';
-      const lines = JSON.parse(json) as { id: number; text: string }[];
-      return {
-        kind: HighlightModelResultKind.OK,
-        value: { items: lines.map((line) => ({ id: line.id, text: translate(line.text) })) },
-      };
-    });
+    this.translator = translate;
+  }
+
+  /** What the correction model answers, from the lines it was asked to check. */
+  correctWith(correct: (lines: { id: number; text: string }[]) => unknown[]): void {
+    this.corrector = correct;
+  }
+
+  /** The calls of one kind: `hlc` translation, `hlk` correction. */
+  callsOf(
+    prefix: 'hlc' | 'hlk',
+  ): { requestId: string; prompt: { system: string; user: string } }[] {
+    return this.invokePlatform.mock.calls
+      .map(
+        ([request]) => request as { requestId: string; prompt: { system: string; user: string } },
+      )
+      .filter((request) => request.requestId.startsWith(prefix));
+  }
+
+  private askedLines(user: string): { id: number; text: string }[] {
+    const json = user.split('<captions>\n')[1]?.split('\n</captions>')[0] ?? '[]';
+    return JSON.parse(json) as { id: number; text: string }[];
+  }
+
+  /** The caption manager alone, on the same fakes: no ffmpeg, no files. */
+  captionManager(): HighlightCaptionManager {
+    const repository = new HighlightRenderRepository(this.prisma as unknown as PrismaService);
+    const gateway = { invokePlatform: this.invokePlatform } as unknown as ModelGatewayPort;
+    return new HighlightCaptionManager(
+      repository,
+      new HighlightCaptionCorrectionManager(gateway),
+      gateway,
+      this.clipSpeech,
+    );
+  }
+
+  /** The first clip as the caption manager reads it. */
+  firstClip(): HighlightRenderClip {
+    return this.clips.rows[0] as unknown as HighlightRenderClip;
   }
 
   stage(): HighlightRenderStageService {
@@ -190,9 +251,13 @@ export class HighlightRenderWorld {
       tools,
       store,
     );
-    const captions = new HighlightCaptionManager(repository, {
-      invokePlatform: this.invokePlatform,
-    } as unknown as ModelGatewayPort);
+    const gateway = { invokePlatform: this.invokePlatform } as unknown as ModelGatewayPort;
+    const captions = new HighlightCaptionManager(
+      repository,
+      new HighlightCaptionCorrectionManager(gateway),
+      gateway,
+      this.clipSpeech,
+    );
     const events = {
       publish: async (_jobId: string, frame: unknown) => {
         this.frames.push(frame);

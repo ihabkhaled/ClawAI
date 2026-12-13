@@ -20,6 +20,7 @@ export function highlightBillingHarness(): {
   meter: PaygMeter;
   repository: HighlightSpendRepository;
   recovery: HighlightSpendRecoveryManager;
+  fixed: HighlightFixedChargeManager;
   billing: HighlightChargeService;
 } {
   const db = new FakeHighlightMoneyDb();
@@ -39,6 +40,7 @@ export function highlightBillingHarness(): {
     meter,
     repository,
     recovery,
+    fixed,
     billing: new HighlightChargeService(fixed, spend),
   };
 }

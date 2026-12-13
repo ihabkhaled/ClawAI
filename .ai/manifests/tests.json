@@ -62,11 +62,11 @@
     },
     "claw-file-service": {
       "runner": "vitest",
-      "testFiles": 152
+      "testFiles": 153
     },
     "claw-frontend": {
       "runner": "vitest",
-      "testFiles": 1373
+      "testFiles": 1375
     },
     "claw-health-service": {
       "runner": "vitest",
@@ -78,7 +78,7 @@
     },
     "claw-live-service": {
       "runner": "vitest",
-      "testFiles": 325
+      "testFiles": 342
     },
     "claw-llamacpp-service": {
       "runner": "vitest",
@@ -130,5 +130,5 @@
     }
   },
   "generated": true,
-  "total": 4509
+  "total": 4529
 }

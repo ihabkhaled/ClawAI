@@ -15,16 +15,30 @@ import type {
   WorkUnit,
 } from '../../contracts/types/highlight-stage.types';
 import {
+  HIGHLIGHT_LOOK_CONCURRENCY,
+  HIGHLIGHT_LOOK_PHASE,
+  HIGHLIGHT_LOOK_UNIT_PREFIX,
+} from '../constants/highlight-close-look.constants';
+import {
   HIGHLIGHT_CANDIDATE_CONCURRENCY,
   HIGHLIGHT_CANDIDATE_MERGE_KEY,
   HIGHLIGHT_CANDIDATE_MERGE_PHASE,
   HIGHLIGHT_CANDIDATE_UNIT_PREFIX,
 } from '../constants/highlight-candidate.constants';
+import { HighlightCandidateLookManager } from '../managers/highlight-candidate-look.manager';
 import { HighlightCandidateManager } from '../managers/highlight-candidate.manager';
 import { highlightMergeResultSchema } from '../schemas/highlight-selection-unit.schema';
+import { highlightCandidateKey } from '../utilities/highlight-candidate-merge.utility';
 import { highlightWindowCount } from '../utilities/highlight-candidate-window.utility';
+import { planHighlightLookUnits } from '../utilities/highlight-look-plan.utility';
+import { HighlightSelectionPortsService } from './highlight-selection-ports.service';
 
-/** CANDIDATES: `window:N` (phase 0), then `merge` (phase 1). */
+/**
+ * CANDIDATES: `window:N` (phase 0), then `merge` (phase 1), then `look:N` (phase 2), planned only when a
+ * pick of the job sees images and the media tool is there: each shortlisted candidate's own close-look
+ * sheet (8 frames from its start to its end) that the seeing judges receive. A job whose picks all read
+ * text has no phase 2 and runs exactly as before.
+ */
 @Injectable()
 export class HighlightCandidatesStageService implements HighlightStageHandler, OnModuleInit {
   readonly stage = HighlightStage.CANDIDATES;
@@ -32,6 +46,8 @@ export class HighlightCandidatesStageService implements HighlightStageHandler, O
 
   constructor(
     private readonly candidates: HighlightCandidateManager,
+    private readonly looks: HighlightCandidateLookManager,
+    private readonly ports: HighlightSelectionPortsService,
     @Optional()
     @Inject(HIGHLIGHT_STAGE_REGISTRY)
     private readonly registry?: HighlightStageRegistryPort,
@@ -41,8 +57,8 @@ export class HighlightCandidatesStageService implements HighlightStageHandler, O
     this.registry?.register(this);
   }
 
-  concurrency(): number {
-    return HIGHLIGHT_CANDIDATE_CONCURRENCY;
+  concurrency(ctx: StageContext): number {
+    return this.isLooking(ctx) ? HIGHLIGHT_LOOK_CONCURRENCY : HIGHLIGHT_CANDIDATE_CONCURRENCY;
   }
 
   isApplicable(): boolean {
@@ -59,17 +75,32 @@ export class HighlightCandidatesStageService implements HighlightStageHandler, O
     );
   }
 
-  planPhase(_ctx: StageContext, phase: number): Promise<UnitSpec[]> {
+  planPhase(
+    ctx: StageContext,
+    phase: number,
+    finished: readonly HighlightUnitTally[],
+  ): Promise<UnitSpec[]> {
+    if (phase === HIGHLIGHT_CANDIDATE_MERGE_PHASE) {
+      return Promise.resolve([{ unitKey: HIGHLIGHT_CANDIDATE_MERGE_KEY, phase }]);
+    }
+    if (phase !== HIGHLIGHT_LOOK_PHASE || !this.isLooking(ctx)) return Promise.resolve([]);
+    // The keys are the merge's own, in its order (`highlightCandidateKey(index)`): the stored rows.
+    const merged = highlightMergeResultSchema.safeParse(
+      finished.find((unit) => unit.unitKey === HIGHLIGHT_CANDIDATE_MERGE_KEY)?.result,
+    );
     return Promise.resolve(
-      phase === HIGHLIGHT_CANDIDATE_MERGE_PHASE
-        ? [{ unitKey: HIGHLIGHT_CANDIDATE_MERGE_KEY, phase }]
+      merged.success
+        ? planHighlightLookUnits(
+            merged.data.candidates.map((_item, index) => highlightCandidateKey(index)),
+          )
         : [],
     );
   }
 
-  runUnit(ctx: StageContext, unit: WorkUnit): Promise<UnitOutcome> {
-    return unit.unitKey === HIGHLIGHT_CANDIDATE_MERGE_KEY
-      ? this.candidates.merge(ctx)
+  runUnit(ctx: StageContext, unit: WorkUnit, signal: AbortSignal): Promise<UnitOutcome> {
+    if (unit.unitKey === HIGHLIGHT_CANDIDATE_MERGE_KEY) return this.candidates.merge(ctx);
+    return unit.unitKey.startsWith(HIGHLIGHT_LOOK_UNIT_PREFIX)
+      ? this.looks.run(ctx, unit, signal)
       : this.candidates.window(ctx, unit);
   }
 
@@ -80,8 +111,16 @@ export class HighlightCandidatesStageService implements HighlightStageHandler, O
     outcome: UnitOutcome,
   ): Promise<void> {
     if (outcome.kind !== HighlightUnitOutcomeKind.DONE) return;
-    if (unit.unitKey !== HIGHLIGHT_CANDIDATE_MERGE_KEY) return;
-    await this.candidates.persistMerge(tx, ctx, outcome.result);
+    if (unit.unitKey === HIGHLIGHT_CANDIDATE_MERGE_KEY) {
+      await this.candidates.persistMerge(tx, ctx, outcome.result);
+    } else if (unit.unitKey.startsWith(HIGHLIGHT_LOOK_UNIT_PREFIX)) {
+      await this.looks.persist(tx, ctx, outcome.result);
+    }
+  }
+
+  /** True when some pick sees images and the media tool can cut the sheets they would be sent. */
+  private isLooking(ctx: StageContext): boolean {
+    return this.ports.hasLook() && ctx.job.picks.some((pick) => pick.supportsVision);
   }
 
   /** A video with no observed moment gets no clip: nothing weak is made up to fill the list. */

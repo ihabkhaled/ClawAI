@@ -34,6 +34,14 @@ export type HighlightPlatformModelChains = {
   vision: HighlightPlatformModelRef[];
   /** Text work the platform pays for (research brief, category classification). */
   text: HighlightPlatformModelRef[];
+  /**
+   * Models that hear the whole video's audio (TRANSCRIBE), tried first by file-service. Optional,
+   * never seeded: absent means the speech walk is file-service's own ranking, as before. Like the
+   * added numbers, an older live-service refuses a version that carries it.
+   */
+  speech?: HighlightPlatformModelRef[];
+  /** Models that re-hear a chosen clip for its captions. Optional and never seeded, like `speech`. */
+  speechClip?: HighlightPlatformModelRef[];
 };
 
 /**
@@ -149,6 +157,14 @@ export type HighlightPolicyAddedSettings = {
   youtubeOpenPublicationsPerUser?: number;
   /** Web searches the research stage of one job may make. Default 40. */
   maxSearchesPerJob?: number;
+  /**
+   * Candidates CANDIDATES shortlists for each clip the user asked for (ADR-237, 2026-12-13). Default 5
+   * (it was 3). The shortlist is `max(clips, min(clips x this, maxCandidates))`; JUDGE reads it 8 at a
+   * time, so it sets the number of judge calls the estimate prices.
+   */
+  candidatesPerClip?: number;
+  /** The most candidates one job shortlists, whatever the clip count. Default 150 (it was 60). */
+  maxCandidates?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;

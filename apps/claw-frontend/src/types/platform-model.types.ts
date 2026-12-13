@@ -16,6 +16,8 @@ export type PlatformModelCatalog = {
   text: ModelPickerGroup[];
   /** For a chain that sends frames: image-capable models only. */
   vision: ModelPickerGroup[];
+  /** For a speech chain: models that hear audio, on a connector file-service can send audio to. */
+  speech: ModelPickerGroup[];
   isLoading: boolean;
   /** False while loading or when no callable connector is listed: nothing is "unavailable" then. */
   isKnown: boolean;

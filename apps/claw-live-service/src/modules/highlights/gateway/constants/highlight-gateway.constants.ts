@@ -27,7 +27,7 @@ export const HIGHLIGHT_GATEWAY_PATHS = {
 
 /** Body ceilings by route prefix, in bytes. Anything not listed takes the smallest. */
 export const HIGHLIGHT_GATEWAY_BODY_LIMITS: ReadonlyArray<readonly [string, number]> = [
-  // 12 images of 3 MB together as base64, plus 200,000 prompt characters of up to 4 bytes.
+  // 16 images of 4 MiB together as base64 (about 5.3 MiB), plus a judge prompt of at most 36,000 characters.
   ['/models/', 6 * 1024 * 1024],
   // A 2 MB WAV chunk as base64.
   ['/speech/', 3 * 1024 * 1024],
@@ -44,6 +44,8 @@ export const HIGHLIGHT_GATEWAY_ANALYSIS_KEY_PATTERN =
 export const HIGHLIGHT_GATEWAY_RENDER_KEY_PATTERN =
   /^hl:(?<renditionId>[\w-]{1,128}):(?<version>\d{1,3})$/u;
 export const HIGHLIGHT_GATEWAY_UNIT_KEY_PATTERN = /^[\w:-]{1,64}$/u;
+/** The COPY unit of one clip's research (`research:<rank>`): the only COPY unit a platform call may name. */
+export const HIGHLIGHT_GATEWAY_CLIP_RESEARCH_UNIT_PATTERN = /^research:\d{1,4}$/u;
 export const HIGHLIGHT_GATEWAY_BATCH_SUFFIX_PATTERN = /^\d{1,4}$/u;
 export const HIGHLIGHT_GATEWAY_CAPTION_SUFFIX_PATTERN = /^\d{1,2}:\d{1,5}$/u;
 export const HIGHLIGHT_GATEWAY_QUERY_MAX_CHARS = 400;

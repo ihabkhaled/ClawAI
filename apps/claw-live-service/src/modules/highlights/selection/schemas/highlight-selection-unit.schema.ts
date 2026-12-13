@@ -12,6 +12,7 @@ import {
   highlightCandidateEvidenceSchema,
   highlightVoteAnsweredBySchema,
 } from '../../contracts/schemas/highlight-candidate.schema';
+import { HIGHLIGHT_MAX_CANDIDATES_CEILING } from '../../contracts/constants/highlight-limits.constants';
 import { HIGHLIGHT_CANDIDATE_REASON_MAX_CHARS } from '../constants/highlight-candidate.constants';
 
 // The Json CANDIDATES and JUDGE keep in unit inputs and results, read back with the same care as
@@ -39,10 +40,30 @@ export const highlightWindowResultSchema = z.object({
 });
 
 export const highlightMergeResultSchema = z.object({
-  candidates: z.array(highlightProposalSchema).max(100),
+  candidates: z.array(highlightProposalSchema).max(HIGHLIGHT_MAX_CANDIDATES_CEILING),
 });
 
 export const highlightWindowInputSchema = z.object({ window: offset });
+
+/** One `look:N` unit: the candidates whose close-look sheet it cuts. */
+export const highlightLookInputSchema = z.object({
+  candidateKeys: z.array(candidateKey).min(1).max(20),
+});
+
+/** A close-look sheet as its unit stores it (the same shape SCAN stores a sweep sheet in). */
+export const highlightLookSheetSchema = z.object({
+  candidateKey,
+  startMs: offset,
+  endMs: offset,
+  frames: z.number().int().min(1).max(64),
+  relativePath: z.string().min(1).max(500),
+  bytes: z.string().regex(/^\d{1,15}$/u),
+  sha256: z.string().min(1).max(128),
+});
+
+export const highlightLookResultSchema = z.object({
+  looks: z.array(highlightLookSheetSchema).max(20),
+});
 
 export const highlightJudgeInputSchema = z.object({
   position: offset,
@@ -114,5 +135,5 @@ export const highlightSelectResultSchema = z.object({
         details: highlightCandidateDetailsSchema,
       }),
     )
-    .max(100),
+    .max(HIGHLIGHT_MAX_CANDIDATES_CEILING),
 });

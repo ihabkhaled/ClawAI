@@ -9,8 +9,10 @@ import { PlatformModelChoiceProblem } from '../../../model-choice/enums/platform
 import { PlatformModelChoiceService } from '../../../model-choice/services/platform-model-choice.service';
 import type { PlatformModelChoiceRefusal } from '../../../model-choice/types/platform-model-choice.types';
 import {
+  HIGHLIGHT_DEFAULT_CANDIDATES_PER_CLIP,
   HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD,
   HIGHLIGHT_DEFAULT_FREE_UPLOAD_SHARE_PERCENT,
+  HIGHLIGHT_DEFAULT_MAX_CANDIDATES,
   HIGHLIGHT_DEFAULT_MAX_OPEN_UPLOAD_BYTES_PER_USER,
   HIGHLIGHT_DEFAULT_MAX_UPLOAD_BYTES,
   HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER,
@@ -155,6 +157,8 @@ export class HighlightPolicyAdminService {
         youtubeMaxAccountsPerUser: HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS,
         youtubeOpenPublicationsPerUser: HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER,
         maxSearchesPerJob: HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB,
+        candidatesPerClip: HIGHLIGHT_DEFAULT_CANDIDATES_PER_CLIP,
+        maxCandidates: HIGHLIGHT_DEFAULT_MAX_CANDIDATES,
       },
       note: row.note,
       createdBy: row.createdBy,

@@ -55,6 +55,7 @@ import {
 import { TRANSCRIBE_CHUNK_MAX_SECONDS } from '../constants/transcribe-chunk.constants';
 import { TRANSCRIBE_MIN_PROVIDER_CALL_MS } from '../constants/transcription-deadline.constants';
 import {
+  type OpenAiSpeechHints,
   type TranscriptionAttemptOutcome,
   type TranscriptionCalledModel,
   type TranscriptionCallTrace,
@@ -958,6 +959,18 @@ export class TranscriptionManager implements OnModuleInit {
       : seconds;
   }
 
+  /** The language and background text a chunk caller sent, as the OpenAI-compatible form takes them. */
+  private speechHints(context: TranscriptionRequestContext): OpenAiSpeechHints | undefined {
+    const { speechLanguage, speechPrompt } = context;
+    if (speechLanguage === undefined && speechPrompt === undefined) {
+      return undefined;
+    }
+    return {
+      ...(speechLanguage === undefined ? {} : { language: speechLanguage }),
+      ...(speechPrompt === undefined ? {} : { prompt: speechPrompt }),
+    };
+  }
+
   /** What is left of the caller's patience, never more than the provider timeout. */
   private providerTimeoutMs(deadlineAt: number): number {
     return Math.max(1, Math.min(TRANSCRIPTION_PROVIDER_TIMEOUT_MS, deadlineAt - Date.now()));
@@ -988,7 +1001,20 @@ export class TranscriptionManager implements OnModuleInit {
         );
       }
       if (provider === 'OPENAI' || provider === LOCAL_TRANSCRIPTION_PROVIDER) {
-        return transcribeWithOpenAi(baseUrl, apiKey, base64, mimeType, model, signal, timeoutMs);
+        const hints = this.speechHints(context);
+        // No hints = the same call as before this field existed (a chunk caller that sends none).
+        return hints === undefined
+          ? transcribeWithOpenAi(baseUrl, apiKey, base64, mimeType, model, signal, timeoutMs)
+          : transcribeWithOpenAi(
+              baseUrl,
+              apiKey,
+              base64,
+              mimeType,
+              model,
+              signal,
+              timeoutMs,
+              hints,
+            );
       }
     }
     if (provider === 'GEMINI' && signal !== undefined) {

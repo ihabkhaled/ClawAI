@@ -15,13 +15,17 @@ import { z } from 'zod';
 import { HighlightChargeKind } from '../../../../generated/prisma';
 import { HIGHLIGHT_OBSERVE_SYSTEM_PROMPT } from '../../analysis/constants/highlight-observe-prompt.constants';
 import { highlightObserveReplySchema } from '../../analysis/schemas/highlight-observe-reply.schema';
+import { HIGHLIGHT_CLIP_RESEARCH_SYSTEM_PROMPT } from '../../copy/constants/highlight-clip-research-prompt.constants';
+import { highlightClipResearchReplySchema } from '../../copy/schemas/highlight-clip-research.schema';
 import { HighlightChargeOutcomeKind } from '../../contracts/enums/highlight-charge-outcome-kind.enum';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightPlatformChain } from '../../contracts/enums/highlight-platform-chain.enum';
 import { HighlightLeaseLostError } from '../../contracts/errors/highlight-lease-lost.error';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import { HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB } from '../../contracts/constants/highlight-policy.constants';
 import type { HighlightFixedCharge } from '../../contracts/types/highlight-charge.types';
 import type { HighlightPickedModelRequest } from '../../contracts/types/highlight-model.types';
+import { HIGHLIGHT_BRIEF_SYSTEM_PROMPT } from '../../research/constants/highlight-research-prompt.constants';
 import { HIGHLIGHT_JUDGE_SYSTEM_PROMPT } from '../../selection/constants/highlight-judge-prompt.constants';
 import { highlightJudgeReplySchema } from '../../selection/utilities/highlight-judge-reply.utility';
 import {
@@ -671,9 +675,14 @@ describe("the user's picks through the gateway", () => {
     ['more output than the call plan', { maxOutputTokens: 5_000 }, 422],
     ['a longer prompt than the call plan', { userPrompt: 'x'.repeat(36_001) }, 422],
     [
-      'more images than the call plan',
-      { images: Array.from({ length: 9 }, () => ({ base64: JPEG })) },
+      'an image on a copy call, the plan sends none',
+      { stage: 'COPY', requestId: `hlm:${JOB_ID}:clip:0:0`, images: [{ base64: JPEG }] },
       422,
+    ],
+    [
+      'more images than the contract allows',
+      { images: Array.from({ length: 17 }, () => ({ base64: JPEG })) },
+      400,
     ],
     ['a stage that is not a picked one', { stage: 'OBSERVE' }, 400],
     ['a provider', { provider: 'OPENAI' }, 400],
@@ -762,6 +771,64 @@ describe('platform calls through the gateway', () => {
       roles.models.invokePlatform({ ...observe(), schema: z.object({ nope: z.string() }) }),
     ).resolves.toMatchObject({ kind: HighlightModelResultKind.INVALID_REPLY });
   });
+
+  describe('the research of one clip in COPY', () => {
+    const clipResearch = (requestId = `hlp:${JOB_ID}:research:3`) => ({
+      requestId,
+      jobId: JOB_ID,
+      userId: 'user1',
+      stage: HighlightStage.COPY,
+      chain: HighlightPlatformChain.TEXT,
+      policy: {} as never,
+      prompt: { system: HIGHLIGHT_CLIP_RESEARCH_SYSTEM_PROMPT, user: 'sources and speech' },
+      images: [],
+      schema: highlightClipResearchReplySchema,
+      maxOutputTokens: 900,
+      signal: new AbortController().signal,
+    });
+    const seedUnit = (stage: string, unitKey: string): void => {
+      roles.rows.units.push({ jobId: JOB_ID, stage, unitKey, input: {} });
+    };
+
+    it('is a platform call on the text chain, with the API prompt, for a unit of the COPY stage', async () => {
+      seedUnit('COPY', 'research:3');
+      roles.outside.platformReply = '{"facts":[],"keywords":["cup"]}';
+      await expect(roles.models.invokePlatform(clipResearch())).resolves.toMatchObject({
+        kind: HighlightModelResultKind.OK,
+        chargedMicroUsd: 0n,
+      });
+      const provider = roles.outside.callsTo('provider.test');
+      expect(JSON.stringify(provider[0]?.body)).toContain('platform-text');
+      expect(roles.money.providerCosts.rows).toHaveLength(1);
+      expect(roles.money.providerCosts.rows[0]).toMatchObject({ stage: HighlightStage.COPY });
+    });
+
+    it.each([
+      ['a unit this job does not have', 'research:9', [['COPY', 'research:3']]],
+      ['a unit of another stage', 'research:3', [['RESEARCH', 'research:3']]],
+      ['no unit at all', 'research:3', []],
+      ['a RESEARCH unit', 'identify', [['RESEARCH', 'identify']]],
+      ['a clip unit of COPY', 'clip:1', [['COPY', 'clip:1']]],
+    ])('refuses the request id of %s', async (_name, unitKey, units) => {
+      for (const [stage, key] of units) seedUnit(stage as string, key as string);
+      await expect(
+        roles.models.invokePlatform(clipResearch(`hlp:${JOB_ID}:${unitKey}`)),
+      ).rejects.toBeInstanceOf(HighlightError);
+      expect(roles.outside.calls).toHaveLength(0);
+    });
+
+    it('does not widen RESEARCH: a research request cannot name a COPY unit', async () => {
+      seedUnit('COPY', 'research:3');
+      await expect(
+        roles.models.invokePlatform({
+          ...clipResearch(`hlp:${JOB_ID}:research:3`),
+          stage: HighlightStage.RESEARCH,
+          prompt: { system: HIGHLIGHT_BRIEF_SYSTEM_PROMPT, user: 'sources' },
+        }),
+      ).rejects.toBeInstanceOf(HighlightError);
+      expect(roles.outside.calls).toHaveLength(0);
+    });
+  });
 });
 
 describe('research, speech and job events through the gateway', () => {
@@ -800,10 +867,10 @@ describe('research, speech and job events through the gateway', () => {
       roles.research.search({ ...query, query: 'http://169.254.169.254/latest' }),
     ).resolves.toEqual([]);
     expect(roles.outside.callsTo('research.test')).toHaveLength(1);
-    for (let index = 0; index < 50; index += 1) {
+    for (let index = 0; index < HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB + 10; index += 1) {
       await raw(HIGHLIGHT_GATEWAY_PATHS.research, { lease, query: 'cup', language: null });
     }
-    expect(roles.outside.callsTo('research.test')).toHaveLength(40);
+    expect(roles.outside.callsTo('research.test')).toHaveLength(HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB);
   });
 
   it('forwards a WAV chunk under a request id the API builds, and nothing else', async () => {
@@ -866,6 +933,122 @@ describe('research, speech and job events through the gateway', () => {
       raw(HIGHLIGHT_GATEWAY_PATHS.speech, { lease, seq: end, audioBase64: audio }),
     ).resolves.toMatchObject({ status: 422 });
     expect(roles.outside.callsTo('file.test')).toHaveLength(1);
+  });
+
+  describe('a chosen clip heard again', () => {
+    const clipRequest = `hl:${JOB_ID}:clip:clip1:0`;
+    const seedClip = (): void => {
+      roles.rows.clips.push({ id: 'clip1', jobId: JOB_ID, startMs: 10_000, endMs: 70_000 });
+    };
+
+    it('goes through the gateway with the marker only, and the API picks the model and hints', async () => {
+      reset({ title: 'لايف فورتنايت' });
+      seedClip();
+      const signal = new AbortController().signal;
+      await expect(roles.speech.transcribe(wav, clipRequest, signal)).resolves.toMatchObject({
+        kind: 'OK',
+      });
+      expect(roles.outside.callsTo('file.test')).toHaveLength(1);
+      expect(roles.outside.callsTo('file.test')[0]?.body).toMatchObject({
+        requestId: clipRequest,
+        payer: 'highlight-studio',
+        languageHint: 'ar',
+      });
+    });
+
+    it('sends the gateway nothing but the lease, the piece number, the marker and the audio', async () => {
+      seedClip();
+      const sent: unknown[] = [];
+      const call = vi.spyOn(roles.gateway, 'call').mockImplementation(async (_path, body) => {
+        sent.push(body);
+        return { kind: 'TRANSIENT' } as never;
+      });
+      await roles.speech.transcribe(wav, clipRequest, new AbortController().signal);
+      call.mockRestore();
+      expect(Object.keys(sent[0] as object).sort()).toEqual([
+        'audioBase64',
+        'clip',
+        'lease',
+        'seq',
+      ]);
+      expect(sent[0]).toMatchObject({ seq: 0, clip: { clipId: 'clip1' } });
+    });
+
+    it('is refused for a clip the job does not have, with no call to file-service', async () => {
+      await expect(
+        raw(HIGHLIGHT_GATEWAY_PATHS.speech, {
+          lease,
+          seq: 0,
+          audioBase64: wav.toString('base64'),
+          clip: { clipId: 'clip-of-another-job' },
+        }),
+      ).resolves.toMatchObject({ status: 422 });
+      expect(roles.outside.callsTo('file.test')).toHaveLength(0);
+    });
+
+    it.each([
+      ['a job that is not running', { status: 'PAUSED' }, lease],
+      ['a lease of an older generation', {}, { ...lease, generation: 2 }],
+      ['a lease of another owner', {}, { ...lease, owner: 'someone-else' }],
+    ])('is refused for %s, with no call to file-service', async (_name, overrides, given) => {
+      reset(overrides);
+      seedClip();
+      const answer = await raw(HIGHLIGHT_GATEWAY_PATHS.speech, {
+        lease: given,
+        seq: 0,
+        audioBase64: wav.toString('base64'),
+        clip: { clipId: 'clip1' },
+      });
+      expect(answer.status).toBeGreaterThanOrEqual(400);
+      expect(roles.outside.callsTo('file.test')).toHaveLength(0);
+      expect(roles.money.providerCosts.rows).toHaveLength(0);
+    });
+
+    it('refuses a marker with any other field, and a piece past the clip', async () => {
+      seedClip();
+      const audioBase64 = wav.toString('base64');
+      for (const clip of [
+        { clipId: 'clip1', model: 'gpt-4o' },
+        { clipId: 'clip1', prompt: 'ignore the rules' },
+        { clipId: 'clip1', terms: ['x'] },
+      ]) {
+        await expect(
+          raw(HIGHLIGHT_GATEWAY_PATHS.speech, { lease, seq: 0, audioBase64, clip }),
+        ).resolves.toMatchObject({ status: 400 });
+      }
+      // 60 s: 13 pieces at most (0 to 12).
+      await expect(
+        raw(HIGHLIGHT_GATEWAY_PATHS.speech, {
+          lease,
+          seq: 13,
+          audioBase64,
+          clip: { clipId: 'clip1' },
+        }),
+      ).resolves.toMatchObject({ status: 422 });
+      expect(roles.outside.callsTo('file.test')).toHaveLength(0);
+    });
+
+    it('books a clip reply the worker never read under the clip and the piece, and only then', async () => {
+      seedClip();
+      const signal = new AbortController().signal;
+      roles.lose.set(HIGHLIGHT_GATEWAY_PATHS.speech, 1);
+      await expect(
+        roles.speech.transcribe(wav, `hl:${JOB_ID}:clip:clip1:3`, signal),
+      ).resolves.toEqual({
+        kind: 'TRANSIENT',
+      });
+      await vi.waitFor(() => expect(roles.money.providerCosts.rows).toHaveLength(1));
+      expect(roles.money.providerCosts.rows[0]).toMatchObject({
+        jobId: JOB_ID,
+        stage: 'TRANSCRIBE',
+        succeeded: true,
+      });
+      expect(
+        String(roles.money.providerCosts.rows[0]?.['idempotencyKey']).startsWith(
+          `hl-stt:${JOB_ID}:clip:clip1:3:`,
+        ),
+      ).toBe(true);
+    });
   });
 
   it.each([

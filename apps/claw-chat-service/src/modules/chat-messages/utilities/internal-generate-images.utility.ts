@@ -50,7 +50,7 @@ export function internalGenerateImagesViolation(
     total += bytes;
   }
   return total > INTERNAL_GENERATE_MAX_TOTAL_IMAGE_BYTES
-    ? 'The images are larger than 3 MB together'
+    ? 'The images are larger than 4 MB together'
     : null;
 }
 

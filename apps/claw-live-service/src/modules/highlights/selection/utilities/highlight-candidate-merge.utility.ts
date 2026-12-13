@@ -6,21 +6,12 @@ import {
 } from '../constants/highlight-candidate.constants';
 import type { HighlightProposal } from '../types/highlight-selection.types';
 import { isHighlightRepeatedText, isSameHighlightMoment } from './highlight-moment.utility';
-import {
-  HIGHLIGHT_CANDIDATES_PER_CLIP,
-  HIGHLIGHT_MAX_CANDIDATES,
-} from '../../contracts/constants/highlight-model-call.constants';
+import type { HighlightShortlistSettings } from '../../contracts/types/highlight-policy.types';
+import { highlightShortlistSize } from '../../contracts/utilities/highlight-shortlist.utility';
 
-/**
- * How many candidates the picks judge. The same rule as the estimate the user approved
- * (`highlightEstimate`): a longer list would cost more judge calls than were quoted.
- */
-export function highlightShortlistSize(clipCount: number): number {
-  return Math.max(
-    clipCount,
-    Math.min(clipCount * HIGHLIGHT_CANDIDATES_PER_CLIP, HIGHLIGHT_MAX_CANDIDATES),
-  );
-}
+// How many candidates the picks judge is the contract's one rule (`highlightShortlistSize`), the same
+// function the estimate the user approved calls: a longer list would cost more judge calls than were quoted.
+export { highlightShortlistSize };
 
 function byScore(first: HighlightProposal, second: HighlightProposal): number {
   return second.score - first.score || first.startMs - second.startMs;
@@ -43,13 +34,15 @@ function distinct(proposals: readonly HighlightProposal[]): HighlightProposal[] 
 /**
  * The shortlist from every window's proposals: first the best of each window, so a quiet part of
  * the video is still seen, then the strongest of the rest. Returned in source order. It is never
- * filled with anything that was not observed.
+ * filled with anything that was not observed. `settings` are the job's pinned policy: five candidates a clip up
+ * to 150 unless that version says otherwise.
  */
 export function mergeHighlightProposals(
   windows: readonly (readonly HighlightProposal[])[],
   clipCount: number,
+  settings?: HighlightShortlistSettings | null,
 ): HighlightProposal[] {
-  const size = highlightShortlistSize(clipCount);
+  const size = highlightShortlistSize(clipCount, settings);
   const clean = windows.some((proposals) => proposals.some((item) => !item.midSpeech));
   // A cut in speech is kept only when the whole video has no cut between sentences to offer.
   const usable = clean

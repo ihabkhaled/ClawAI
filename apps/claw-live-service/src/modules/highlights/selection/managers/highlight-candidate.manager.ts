@@ -68,7 +68,7 @@ export class HighlightCandidateManager {
 
   async merge(ctx: StageContext): Promise<UnitOutcome> {
     const windows = await this.windowResults(ctx.job.id);
-    const candidates = mergeHighlightProposals(windows, ctx.job.clipCount);
+    const candidates = mergeHighlightProposals(windows, ctx.job.clipCount, ctx.policy);
     this.logger.log(
       `shortlist jobId=${ctx.job.id} candidates=${String(candidates.length)} windows=${String(windows.length)}`,
     );

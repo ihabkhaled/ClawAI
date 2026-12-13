@@ -8,6 +8,9 @@ export class FakeHighlightPrisma {
   readonly highlightYoutubeAccount = new FakeTable('account');
   readonly highlightAsset = new FakeTable('asset', () => ({ deletedAt: null, expiresAt: null }));
   readonly highlightClip = new FakeTable('clip');
+  /** Maybe clips (owner decision 8) read the judged candidates and their votes. */
+  readonly highlightCandidate = new FakeTable('candidate');
+  readonly highlightVote = new FakeTable('vote');
   readonly highlightRendition = new FakeTable('rendition');
   readonly highlightPublication = new FakeTable('publication');
   readonly highlightOauthState = new FakeTable('state');
@@ -68,6 +71,22 @@ export class FakeHighlightPrisma {
       const data = { ...args.data };
       const nested = data['models'] as { create: FakeRow[] } | undefined;
       return create({ data: { ...data, models: nested?.create ?? [] } });
+    };
+    // A created clip reads back with the relations its `include` returns (job, candidate, files).
+    const createClip = this.highlightClip.create;
+    this.highlightClip.create = async (args): Promise<FakeRow> => {
+      const data = { ...args.data };
+      const job = this.highlightJob.rows.find((row) => row['id'] === data['jobId']);
+      const found = this.highlightCandidate.rows.find((row) => row['id'] === data['candidateId']);
+      return createClip({
+        data: {
+          ...data,
+          job,
+          renditions: [],
+          edits: [],
+          candidate: { finalScore: found?.['finalScore'] ?? null, votes: [] },
+        },
+      });
     };
   }
 

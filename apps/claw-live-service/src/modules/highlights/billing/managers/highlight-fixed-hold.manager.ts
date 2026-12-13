@@ -35,7 +35,7 @@ export class HighlightFixedHoldManager {
         provider: HIGHLIGHT_PAYG_PROVIDER,
         model: HIGHLIGHT_PAYG_MODEL,
         surface: PaygSurface.HIGHLIGHT_STUDIO,
-        workflow: highlightWorkflow(charge.kind),
+        workflow: highlightWorkflow(charge.kind, charge.idempotencyKey),
         promptTokens: 0,
         cachedPromptTokens: 0,
         requestedMaxOutputTokens: HIGHLIGHT_PAYG_OUTPUT_TOKENS,

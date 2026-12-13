@@ -12,7 +12,6 @@ import {
   TRANSCRIBE_CHUNK_BLOCKED_MESSAGE,
   TRANSCRIBE_CHUNK_EMPTY_MESSAGE,
   TRANSCRIBE_CHUNK_FAILED_MESSAGE,
-  TRANSCRIBE_CHUNK_INSTRUCTION,
   TRANSCRIBE_CHUNK_MAX_BYTES,
   TRANSCRIBE_CHUNK_MAX_SECONDS,
   TRANSCRIBE_CHUNK_PAYERS,
@@ -36,6 +35,12 @@ import {
   type TranscriptionRunOutcome,
 } from '../types/transcription.types';
 import { probeAudioSeconds } from '../utilities/audio-duration.utility';
+import {
+  buildChunkInstruction,
+  cleanChunkContext,
+  isoLanguageOf,
+} from '../utilities/transcribe-chunk-hints.utility';
+import { preferCandidates } from '../utilities/transcription-candidates.utility';
 import {
   isNonSpeechChunk,
   splitChunkLanguageTag,
@@ -107,7 +112,10 @@ export class TranscriptionChunkManager {
     }
 
     const startedAt = Date.now();
-    const candidates = await this.candidates();
+    // Background text is untrusted and never logged; a hint is not a promise (the speech decides).
+    const context = cleanChunkContext(dto.context);
+    const speechLanguage = isoLanguageOf(dto.languageHint);
+    const candidates = await this.candidates(dto);
     const payer = TRANSCRIBE_CHUNK_PAYERS[dto.payer ?? TranscribeChunkPayer.LIVE_INTELLIGENCE];
     const outcome = await this.transcription.runCandidates(
       {
@@ -117,11 +125,13 @@ export class TranscriptionChunkManager {
         mimeType: dto.mimeType,
         sizeBytes: bytes.length,
         platformPaid: true,
-        instruction: TRANSCRIBE_CHUNK_INSTRUCTION,
+        instruction: buildChunkInstruction({ languageHint: dto.languageHint, context }),
         deadlineAt:
           receivedAt + (caller.timeoutMs ?? payer.callerTimeoutMs) - TRANSCRIBE_REPLY_MARGIN_MS,
         hasCallerLeft: caller.hasLeft,
         ...(seconds === undefined ? {} : { audioSeconds: seconds }),
+        ...(speechLanguage === undefined ? {} : { speechLanguage }),
+        ...(context === undefined ? {} : { speechPrompt: context }),
       },
       candidates,
     );
@@ -248,13 +258,13 @@ export class TranscriptionChunkManager {
     );
   }
 
-  private async candidates(): Promise<TranscriptionCapability[]> {
+  private async candidates(dto: TranscribeChunkDto): Promise<TranscriptionCapability[]> {
     try {
       const candidates = await this.capabilityClient.findCapableModels();
       if (candidates.length === 0) {
         throw this.unavailable();
       }
-      return candidates;
+      return preferCandidates(await this.preferredModels(dto), candidates);
     } catch (error: unknown) {
       if (error instanceof TranscribeChunkException) {
         throw error;
@@ -263,6 +273,21 @@ export class TranscriptionChunkManager {
         `candidates: capability lookup failed — ${error instanceof Error ? error.message : String(error)}`,
       );
       throw this.unavailable();
+    }
+  }
+
+  /** The caller's own picks the catalog can serve; a lookup that fails only drops the preference. */
+  private async preferredModels(dto: TranscribeChunkDto): Promise<TranscriptionCapability[]> {
+    if (dto.models === undefined || dto.models.length === 0) {
+      return [];
+    }
+    try {
+      return await this.capabilityClient.findPreferredModels(dto.models);
+    } catch (error: unknown) {
+      this.logger.warn(
+        `preferredModels: lookup failed, using the normal walk — ${error instanceof Error ? error.message : String(error)}`,
+      );
+      return [];
     }
   }
 

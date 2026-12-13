@@ -29,6 +29,7 @@ const NEVER_IN_THE_WORKER = [
   'HighlightPickReplacementRepository',
   'HighlightPlatformCallManager',
   'HighlightChargeService',
+  'HighlightPlatformChargeService',
   'HighlightFixedChargeManager',
   'HighlightSplitChargeManager',
   'HighlightSpendRepository',
@@ -149,6 +150,28 @@ describe('the highlight worker module', () => {
     expect(moduleRef.get(HighlightTranscriptionClient, { strict: false }).constructor.name).toBe(
       'HighlightRemoteTranscriptionClient',
     );
+  });
+
+  it('hears a chosen clip again through the gateway: the port is the worker cutter and the caption stage holds it', async () => {
+    const { HIGHLIGHT_CLIP_SPEECH_PORT } =
+      await import('../../modules/highlights/render/constants/highlight-render-tokens.constants');
+    const { HighlightCaptionManager } =
+      await import('../../modules/highlights/render/managers/highlight-caption.manager');
+    const { HighlightTranscriptionClient } =
+      await import('../../modules/highlights/analysis/clients/highlight-transcription.client');
+    const port = moduleRef.get<object>(HIGHLIGHT_CLIP_SPEECH_PORT, { strict: false });
+    expect(port.constructor.name).toBe('HighlightClipSpeechManager');
+    // It speaks through the worker's gateway client, which holds no key, prompt or model.
+    expect((port as { client: object }).client).toBe(
+      moduleRef.get(HighlightTranscriptionClient, { strict: false }),
+    );
+    expect((port as { client: object }).client.constructor.name).toBe(
+      'HighlightRemoteTranscriptionClient',
+    );
+    const captions = moduleRef.get(HighlightCaptionManager, { strict: false }) as unknown as {
+      clipSpeech?: object;
+    };
+    expect(captions.clipSpeech).toBe(port);
   });
 
   it('sends every download and direct request through the egress proxy', async () => {

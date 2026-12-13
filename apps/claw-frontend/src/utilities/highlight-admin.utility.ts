@@ -179,6 +179,13 @@ export function buildHighlightPolicyConfig(draft: HighlightPolicyDraft): Highlig
     platformModelChains: {
       vision: platformModelRefsWithStyles(chains.vision),
       text: platformModelRefsWithStyles(chains.text),
+      // Optional: written only when present, an older live-service refuses a key it does not know.
+      ...(chains.speech === undefined || chains.speech.length === 0
+        ? {}
+        : { speech: platformModelRefsWithStyles(chains.speech) }),
+      ...(chains.speechClip === undefined || chains.speechClip.length === 0
+        ? {}
+        : { speechClip: platformModelRefsWithStyles(chains.speechClip) }),
     },
     plans,
     defaultPlan: applyPlanTexts(draft.config.defaultPlan, null, draft.texts, invalidPaths),

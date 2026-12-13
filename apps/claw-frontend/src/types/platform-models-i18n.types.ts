@@ -8,6 +8,8 @@ export type PlatformModelsTranslation = {
   catalogUnknown: string;
   visionHint: string;
   textHint: string;
+  speechHint: string;
+  speechClipHint: string;
   errors: {
     styleMismatch: string;
     unknownModel: string;

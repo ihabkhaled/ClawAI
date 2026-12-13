@@ -8,11 +8,17 @@ import { HighlightPlatformChain } from '../../contracts/enums/highlight-platform
 import type { ModelGatewayPort } from '../../contracts/ports/highlight-model-gateway.port';
 import type { StageContext } from '../../contracts/types/highlight-stage.types';
 import {
+  HIGHLIGHT_CAPTION_CORRECTION_CONTEXT_LINES,
+  HIGHLIGHT_CAPTION_CORRECTION_CONTEXT_MS,
+} from '../constants/highlight-caption-correction.constants';
+import {
   HIGHLIGHT_CAPTION_TRANSLATION_ATTEMPTS,
   HIGHLIGHT_CAPTION_TRANSLATION_BATCH,
   HIGHLIGHT_CAPTION_TRANSLATION_MAX_OUTPUT_TOKENS,
   HIGHLIGHT_CAPTION_TRANSLATION_REQUEST_PREFIX,
 } from '../constants/highlight-caption-translation.constants';
+import { HIGHLIGHT_CLIP_SPEECH_PORT } from '../constants/highlight-render-tokens.constants';
+import { HighlightCaptionCorrectionManager } from './highlight-caption-correction.manager';
 import { HighlightRenderRepository } from '../repositories/highlight-render.repository';
 import {
   highlightCaptionDocumentSchema,
@@ -23,22 +29,43 @@ import type {
   HighlightCaptionOutcome,
   HighlightTranslationOutcome,
 } from '../types/highlight-caption.types';
-import type { HighlightRenderClip } from '../types/highlight-render-records.types';
+import type { HighlightClipSpeechPort } from '../types/highlight-clip-speech.types';
+import type {
+  HighlightRenderClip,
+  HighlightTranscriptLine,
+} from '../types/highlight-render-records.types';
 import type { HighlightCutRange } from '../types/highlight-render.types';
-import { highlightClipPhrases } from '../utilities/highlight-caption-timing.utility';
+import {
+  highlightCaptionContext,
+  highlightClipPhrases,
+} from '../utilities/highlight-caption-timing.utility';
+import { highlightScreenPhrases } from '../utilities/highlight-caption-script.utility';
+import {
+  highlightCorrectionTerms,
+  highlightCorrectionTitle,
+} from '../utilities/highlight-caption-correction.utility';
+import {
+  highlightHeardLines,
+  highlightTranscriptRange,
+} from '../utilities/highlight-clip-speech.utility';
 import {
   highlightAcceptedTranslations,
   highlightNativeCaptions,
   highlightTranslatedCaptions,
   highlightTranslationPrompt,
+  isCaptionInTargetLanguage,
 } from '../utilities/highlight-caption-translation.utility';
 
 /**
- * A clip's caption track in the job's output language: the stored one, else built from the
- * transcript and translated when the speech is in another language. Translation is platform-paid
- * (the policy's TEXT chain): the render price covers it, so it never moves the job towards the
- * user's approved maximum. When no usable translation comes back, the original speech is captioned
- * and the track says so.
+ * A clip's caption track in the job's output language: the stored one, else built from what the clip
+ * says. The words come from the clip heard again by the clip speech port when one is provided
+ * (otherwise the stored transcript), are screened (a line in another script than the clip is spoken
+ * in, and an unintelligible one, is dropped and never translated), corrected from context by one
+ * platform text call, translated when the speech is in another language, and cut into cues of two
+ * to three seconds. Both model steps are platform-paid (the policy's TEXT chain): the render price
+ * covers them, so they never move the job towards the user's approved maximum. When no usable
+ * correction comes back the heard words are captioned and the track says `correctionFailed`; when no
+ * usable translation comes back the original speech is captioned and it says `translationFailed`.
  */
 @Injectable()
 export class HighlightCaptionManager {
@@ -46,9 +73,13 @@ export class HighlightCaptionManager {
 
   constructor(
     private readonly repository: HighlightRenderRepository,
+    private readonly correction: HighlightCaptionCorrectionManager,
     @Optional()
     @Inject(HIGHLIGHT_MODEL_GATEWAY_PORT)
     private readonly models?: ModelGatewayPort,
+    @Optional()
+    @Inject(HIGHLIGHT_CLIP_SPEECH_PORT)
+    private readonly clipSpeech?: HighlightClipSpeechPort,
   ) {}
 
   async captions(
@@ -63,21 +94,82 @@ export class HighlightCaptionManager {
     if (stored.success && stored.data.targetLanguage === target) {
       return { paused: null, captions: stored.data };
     }
-    const lines = await this.repository.listTranscript(ctx.job.id, cut);
-    const phrases = highlightClipPhrases(lines, cut);
-    const needed = phrases.flatMap((phrase, id) =>
-      phrase.language === target ? [] : [{ id, text: phrase.text }],
+    const transcript = await this.repository.listTranscript(
+      ctx.job.id,
+      highlightTranscriptRange(cut),
     );
+    const heard = await this.hear(ctx, clip, cut, signal);
+    const screened = highlightScreenPhrases(highlightClipPhrases(heard ?? transcript, cut));
+    const corrected = await this.correction.correct(
+      ctx,
+      clip.id,
+      screened.kept,
+      screened.family,
+      highlightCaptionContext(
+        transcript,
+        cut,
+        HIGHLIGHT_CAPTION_CORRECTION_CONTEXT_MS,
+        HIGHLIGHT_CAPTION_CORRECTION_CONTEXT_LINES,
+      ),
+      signal,
+    );
+    const { phrases } = corrected;
+    // A line already in the job's language is never sent to translation.
+    const needed = phrases.flatMap((phrase, id) =>
+      isCaptionInTargetLanguage(phrase, target) ? [] : [{ id, text: phrase.text }],
+    );
+    const flagged = { correctionFailed: corrected.failed };
     if (needed.length === 0) {
-      return { paused: null, captions: highlightNativeCaptions(phrases, target) };
+      return {
+        paused: null,
+        captions: { ...highlightNativeCaptions(phrases, target), ...flagged },
+      };
     }
     const translated = await this.translate(ctx, clip.id, needed, target, signal);
     return translated.paused === null
       ? {
           paused: null,
-          captions: highlightTranslatedCaptions(phrases, needed, translated.lines, target),
+          captions: {
+            ...highlightTranslatedCaptions(phrases, needed, translated.lines, target),
+            ...flagged,
+          },
         }
       : { paused: translated.paused, captions: null };
+  }
+
+  /**
+   * The clip heard again by the clip speech port, as transcript lines; null when the port is not
+   * provided, answers nothing usable or fails (the stored transcript is captioned then). A cancel
+   * still stops the unit.
+   */
+  private async hear(
+    ctx: StageContext,
+    clip: HighlightRenderClip,
+    cut: HighlightCutRange,
+    signal: AbortSignal,
+  ): Promise<HighlightTranscriptLine[] | null> {
+    if (this.clipSpeech === undefined) return null;
+    const brief = ctx.job.contextBrief;
+    try {
+      const pieces = await this.clipSpeech.hearClip({
+        jobId: ctx.job.id,
+        userId: ctx.job.userId,
+        clipId: clip.id,
+        startMs: cut.startMs,
+        endMs: cut.startMs + cut.durationMs,
+        languageHint: brief?.eventLanguage ?? brief?.sourceLanguage ?? null,
+        title: highlightCorrectionTitle(ctx.job.title) || null,
+        terms: highlightCorrectionTerms(brief),
+        policy: ctx.policy,
+        generation: ctx.lease.generation,
+        signal,
+      });
+      return highlightHeardLines(pieces);
+    } catch {
+      signal.throwIfAborted();
+      this.logger.warn(`clip speech unavailable jobId=${ctx.job.id} clipId=${clip.id}`);
+      return null;
+    }
   }
 
   private async translate(

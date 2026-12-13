@@ -129,8 +129,8 @@ export const DE_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Private Videos können nicht gelesen werden, und eine Plattform kann einen Server selbst bei einem öffentlichen Video abweisen. ClawAI prüft den Link und sagt es dir, bevor irgendetwas startet.',
     },
     {
-      title: 'Download innerhalb von 2 Stunden',
-      body: 'Clips, Vorschaubilder, Untertitel, Titel, Beschreibungen und Tags lassen sich 2 Stunden nach Ende des Auftrags herunterladen. Danach werden sie endgültig gelöscht; sie erneut zu bekommen, bedeutet einen neuen Auftrag, den du erneut bezahlst. Auch die Kopie des Quellvideos ist bis dahin von unseren Servern gelöscht.',
+      title: 'Download innerhalb von 4 Stunden',
+      body: 'Clips, Vorschaubilder, Untertitel, Titel, Beschreibungen und Tags lassen sich 4 Stunden nach Ende des Auftrags herunterladen. Danach werden sie endgültig gelöscht; sie erneut zu bekommen, bedeutet einen neuen Auftrag, den du erneut bezahlst. Auch die Kopie des Quellvideos ist bis dahin von unseren Servern gelöscht.',
     },
     {
       title: 'Lange Videos brauchen Zeit',
@@ -189,7 +189,7 @@ export const DE_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Wie lange kann ich meine Clips herunterladen?',
       answer:
-        '2 Stunden lang nach Ende des Auftrags. Danach werden die Clips und ihre Texte endgültig gelöscht, und um sie erneut zu bekommen, startest du einen neuen Auftrag und bezahlst erneut. Im Free-Tarif verbraucht ein neuer Auftrag außerdem einen deiner monatlichen Aufträge. Die Kopie des Quellvideos wird in derselben Zeit von unseren Servern gelöscht.',
+        '4 Stunden lang nach Ende des Auftrags. Danach werden die Clips und ihre Texte endgültig gelöscht, und um sie erneut zu bekommen, startest du einen neuen Auftrag und bezahlst erneut. Im Free-Tarif verbraucht ein neuer Auftrag außerdem einen deiner monatlichen Aufträge. Die Kopie des Quellvideos wird in derselben Zeit von unseren Servern gelöscht.',
     },
     {
       question: 'Was kostet es?',

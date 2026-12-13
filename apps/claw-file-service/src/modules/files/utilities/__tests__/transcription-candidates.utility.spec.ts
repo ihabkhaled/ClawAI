@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  audioCapableEntries,
   isStableTranscriptionModel,
+  preferCandidates,
+  selectPreferredCapabilities,
   selectTranscriptionCandidates,
 } from '../transcription-candidates.utility';
 import { type TranscriptionSnapshotEntry } from '../../types/transcription.types';
@@ -169,5 +172,89 @@ describe('selectTranscriptionCandidates', () => {
     ]);
 
     expect(candidates).toEqual([{ provider: 'GEMINI', model: 'gemini-2.5-flash' }]);
+  });
+});
+
+describe('preferred models (a chunk caller picks, 2026-12-13)', () => {
+  const entries: TranscriptionSnapshotEntry[] = [
+    gemini('models/gemini-2.5-flash-lite'),
+    gemini('models/gemini-2.5-flash'),
+    gemini('models/gemini-3.5-flash'),
+    { provider: 'GEMINI', modelKey: 'models/gemini-text-only', modalitiesIn: ['TEXT'] },
+    { provider: 'ANTHROPIC', modelKey: 'claude-x', modalitiesIn: ['TEXT', 'AUDIO'] },
+    openai('gpt-4o'),
+  ];
+
+  it('keeps only audio rows of the walk providers', () => {
+    expect(audioCapableEntries(entries).map((entry) => entry.modelKey)).toEqual([
+      'models/gemini-2.5-flash-lite',
+      'models/gemini-2.5-flash',
+      'models/gemini-3.5-flash',
+      'gpt-4o',
+    ]);
+  });
+
+  it('matches a pick with or without the models/ prefix, in the caller order, even past the walk cap', () => {
+    const picks = selectPreferredCapabilities(
+      [
+        { provider: 'GEMINI', model: 'gemini-3.5-flash' },
+        { provider: 'GEMINI', model: 'models/gemini-2.5-flash-lite' },
+      ],
+      audioCapableEntries(entries),
+    );
+    expect(picks).toEqual([
+      { provider: 'GEMINI', model: 'models/gemini-3.5-flash' },
+      { provider: 'GEMINI', model: 'models/gemini-2.5-flash-lite' },
+    ]);
+  });
+
+  it('skips a model the catalog does not list as audio-capable, another provider and a repeat', () => {
+    const picks = selectPreferredCapabilities(
+      [
+        { provider: 'GEMINI', model: 'gemini-text-only' },
+        { provider: 'GEMINI', model: 'gemini-unknown' },
+        { provider: 'OPENAI', model: 'gemini-2.5-flash' },
+        { provider: 'GEMINI', model: 'gemini-2.5-flash' },
+        { provider: 'GEMINI', model: 'models/gemini-2.5-flash' },
+      ],
+      audioCapableEntries(entries),
+    );
+    expect(picks).toEqual([
+      { provider: 'OPENAI', model: 'gpt-4o' },
+      { provider: 'GEMINI', model: 'models/gemini-2.5-flash' },
+    ]);
+  });
+
+  it('names OpenAI once, whatever model was typed: its call goes to a fixed model', () => {
+    const picks = selectPreferredCapabilities(
+      [
+        { provider: 'OPENAI', model: 'a' },
+        { provider: 'OPENAI', model: 'b' },
+      ],
+      audioCapableEntries(entries),
+    );
+    expect(picks).toEqual([{ provider: 'OPENAI', model: 'gpt-4o' }]);
+  });
+
+  it('puts the picks first and removes them from the walk; no picks leaves the walk as is', () => {
+    const walk = [
+      { provider: 'GEMINI', model: 'models/gemini-2.5-flash-lite' },
+      { provider: 'GEMINI', model: 'models/gemini-2.5-flash' },
+      { provider: 'OPENAI', model: 'gpt-4o' },
+    ];
+    expect(preferCandidates([], walk)).toBe(walk);
+    expect(
+      preferCandidates(
+        [
+          { provider: 'OPENAI', model: 'gpt-4o' },
+          { provider: 'GEMINI', model: 'models/gemini-2.5-flash' },
+        ],
+        walk,
+      ),
+    ).toEqual([
+      { provider: 'OPENAI', model: 'gpt-4o' },
+      { provider: 'GEMINI', model: 'models/gemini-2.5-flash' },
+      { provider: 'GEMINI', model: 'models/gemini-2.5-flash-lite' },
+    ]);
   });
 });

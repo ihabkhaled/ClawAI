@@ -214,7 +214,23 @@ export type HighlightJudgeImage = {
   base64: string;
   startMs: number;
   endMs: number;
+  /** A sweep sheet (the payoff's, 1 frame every half second) or the candidate's own close look. */
+  kind: HighlightJudgeImageKind;
+  /** Frames the sheet holds. */
+  frames: number;
 };
+
+export type HighlightJudgeImageKind = 'sweep' | 'look';
+
+/** Where a candidate's close-look sheet is stored, read from the CANDIDATES unit that cut it. */
+export type HighlightStoredLook = HighlightSpan & {
+  candidateKey: string;
+  frames: number;
+  relativePath: string;
+};
+
+/** A close-look sheet as one CANDIDATES look unit stores it: the stored look plus its file size (a decimal string) and hash. */
+export type HighlightCutLook = HighlightStoredLook & { bytes: string; sha256: string };
 
 export type HighlightStoredSweepSheet = HighlightSpan & {
   relativePath: string;

@@ -7,4 +7,8 @@ export enum HighlightPlatformOperation {
   RESEARCH_IDENTIFY = 'RESEARCH_IDENTIFY',
   RESEARCH_BRIEF = 'RESEARCH_BRIEF',
   CAPTION_TRANSLATION = 'CAPTION_TRANSLATION',
+  /** One clip's caption correction (`hlk:<clip>:<attempt>:<offset>`), charged at its real cost (ADR-303). */
+  CAPTION_CORRECTION = 'CAPTION_CORRECTION',
+  /** One clip's fact sheet in COPY (`hlp:<job>:research:<rank>`), after its own web search. */
+  COPY_CLIP_RESEARCH = 'COPY_CLIP_RESEARCH',
 }

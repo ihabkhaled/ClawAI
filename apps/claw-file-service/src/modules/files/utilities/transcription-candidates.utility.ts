@@ -101,3 +101,66 @@ export function selectTranscriptionCandidates(
   const pool = stable.length > 0 ? stable : usable;
   return TRANSCRIPTION_PROVIDER_PRIORITY.flatMap((provider) => takeForProvider(provider, pool));
 }
+
+/** The snapshot rows of the walk's providers that claim audio: what a caller's own pick is checked against. */
+export function audioCapableEntries(
+  entries: readonly TranscriptionSnapshotEntry[],
+): TranscriptionSnapshotEntry[] {
+  return entries.filter(
+    (entry) => TRANSCRIPTION_PROVIDER_PRIORITY.includes(entry.provider) && claimsAudio(entry),
+  );
+}
+
+/**
+ * The caller's picks that the catalog can serve, in the caller's order and once each. A pick matches
+ * a row of its provider whose key is the same with or without the `models/` prefix; the capability
+ * carries the row's own key. A fixed-model provider (OpenAI) is named once: its call goes to this
+ * service's own model whatever the row says, so a second pick would be the same call twice.
+ */
+export function selectPreferredCapabilities(
+  wanted: readonly TranscriptionCapability[],
+  audioEntries: readonly TranscriptionSnapshotEntry[],
+): TranscriptionCapability[] {
+  const chosen: TranscriptionCapability[] = [];
+  for (const pick of wanted) {
+    const row = audioEntries.find(
+      (entry) =>
+        entry.provider === pick.provider &&
+        (isFixedModelProvider(entry.provider) ||
+          normalisedKey(entry.modelKey) === normalisedKey(pick.model)),
+    );
+    const capability = row === undefined ? null : { provider: row.provider, model: row.modelKey };
+    const duplicate =
+      capability !== null &&
+      chosen.some(
+        (known) =>
+          known.provider === capability.provider &&
+          (isFixedModelProvider(known.provider) || known.model === capability.model),
+      );
+    if (capability !== null && !duplicate) {
+      chosen.push(capability);
+    }
+  }
+  return chosen;
+}
+
+/**
+ * The preferred models first, then the normal walk without what was already named (same provider
+ * and model; a fixed-model provider is the same call whatever its row says). Nothing preferred =
+ * the walk unchanged, the same array.
+ */
+export function preferCandidates(
+  preferred: readonly TranscriptionCapability[],
+  walk: TranscriptionCapability[],
+): TranscriptionCapability[] {
+  if (preferred.length === 0) {
+    return walk;
+  }
+  const named = (candidate: TranscriptionCapability): boolean =>
+    preferred.some(
+      (pick) =>
+        pick.provider === candidate.provider &&
+        (isFixedModelProvider(pick.provider) || pick.model === candidate.model),
+    );
+  return [...preferred, ...walk.filter((candidate) => !named(candidate))];
+}

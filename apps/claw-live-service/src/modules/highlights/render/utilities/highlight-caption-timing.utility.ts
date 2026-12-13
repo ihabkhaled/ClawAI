@@ -1,6 +1,7 @@
 import type { HighlightRenditionAspect } from '@claw/shared-types';
 
 import { baseLanguage, resolveSpokenLanguage } from '../../../../common/utilities/language.utility';
+import { highlightPausesSchema } from '../../contracts/schemas/highlight-pause.schema';
 import { highlightSentenceLines } from '../../contracts/utilities/highlight-sentence.utility';
 import { highlightSpeechWithin } from '../../contracts/utilities/highlight-speech-window.utility';
 import {
@@ -11,14 +12,24 @@ import {
   HIGHLIGHT_CAPTION_MIN_PHRASE_MS,
 } from '../constants/highlight-caption-text.constants';
 import type {
+  HighlightCaptionContext,
   HighlightCaptionCue,
   HighlightCaptionPhrase,
+  HighlightPhrasePause,
   HighlightSpokenPhrase,
 } from '../types/highlight-caption.types';
 import type { HighlightTranscriptLine } from '../types/highlight-render-records.types';
 import type { HighlightCutRange } from '../types/highlight-render.types';
 import { highlightCaptionText } from './highlight-caption-sanitize.utility';
 import { highlightCaptionLineLimit, wrapHighlightCaption } from './highlight-caption-wrap.utility';
+
+/** The measured silences of every line, in source milliseconds. A line without them adds none. */
+function measuredPauses(lines: readonly HighlightTranscriptLine[]): HighlightPhrasePause[] {
+  return lines.flatMap((line) => {
+    const parsed = highlightPausesSchema.safeParse(line.pauses);
+    return parsed.success ? parsed.data : [];
+  });
+}
 
 /**
  * The clip's phrases from the transcript lines that overlap it: cleaned, cut to the words spoken
@@ -30,7 +41,9 @@ export function highlightClipPhrases(
   cut: HighlightCutRange,
 ): HighlightSpokenPhrase[] {
   // By sentence, timed by the measured pauses: closer than a share of a whole chunk.
-  const sorted = highlightSentenceLines(lines.slice(0, HIGHLIGHT_CAPTION_MAX_LINES));
+  const used = lines.slice(0, HIGHLIGHT_CAPTION_MAX_LINES);
+  const sorted = highlightSentenceLines(used);
+  const silences = measuredPauses(used);
   const phrases: HighlightSpokenPhrase[] = [];
   let previousLanguage: string | null = null;
   let characterCount = 0;
@@ -52,7 +65,15 @@ export function highlightClipPhrases(
     previousLanguage = language ?? previousLanguage;
     const previous = phrases.at(-1);
     if (previous !== undefined && previous.endMs > startMs) previous.endMs = startMs;
-    phrases.push({ startMs, endMs, text, language });
+    // Only the silences strictly inside the words: one at an edge is already taken off the times.
+    const inside = silences
+      .filter((pause) => pause.startMs > spoken.startMs && pause.endMs < spoken.endMs)
+      .map((pause) => ({ startMs: pause.startMs - cut.startMs, endMs: pause.endMs - cut.startMs }));
+    phrases.push(
+      inside.length === 0
+        ? { startMs, endMs, text, language }
+        : { startMs, endMs, text, language, pauses: inside },
+    );
   }
   return phrases.filter((phrase) => phrase.endMs > phrase.startMs);
 }
@@ -102,4 +123,32 @@ export function highlightCaptionCues(
     }
   }
   return cues.slice(0, HIGHLIGHT_CAPTION_MAX_CUES);
+}
+
+/**
+ * The speech just before and just after the clip, as plain lines for the correction prompt: the
+ * nearest `count` phrases that end before the clip starts or start after it ends.
+ */
+export function highlightCaptionContext(
+  lines: readonly HighlightTranscriptLine[],
+  cut: HighlightCutRange,
+  contextMs: number,
+  count: number,
+): HighlightCaptionContext {
+  const startMs = Math.max(0, cut.startMs - contextMs);
+  const lead = cut.startMs - startMs;
+  const wide = highlightClipPhrases(lines, {
+    startMs,
+    durationMs: lead + cut.durationMs + contextMs,
+  });
+  return {
+    before: wide
+      .filter((phrase) => phrase.endMs <= lead)
+      .slice(-count)
+      .map((phrase) => phrase.text),
+    after: wide
+      .filter((phrase) => phrase.startMs >= lead + cut.durationMs)
+      .slice(0, count)
+      .map((phrase) => phrase.text),
+  };
 }

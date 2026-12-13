@@ -7,6 +7,7 @@ import {
   HIGHLIGHT_CHARGE_PORT,
   HIGHLIGHT_ESTIMATE_PORT,
   HIGHLIGHT_MODEL_SPEND_PORT,
+  HIGHLIGHT_PLATFORM_CHARGE_PORT,
   HIGHLIGHT_SPLIT_CHARGE_PORT,
   HIGHLIGHT_WALLET_CHARGE_PORT,
 } from '../contracts/constants/highlight-tokens.constants';
@@ -25,6 +26,7 @@ import { HighlightSpendRepository } from './repositories/highlight-spend.reposit
 import { HighlightCallPricingService } from './services/highlight-call-pricing.service';
 import { HighlightChargeService } from './services/highlight-charge.service';
 import { HighlightEstimateService } from './services/highlight-estimate.service';
+import { HighlightPlatformChargeService } from './services/highlight-platform-charge.service';
 import { HighlightRefundService } from './services/highlight-refund.service';
 import { HighlightSpendRecoveryService } from './services/highlight-spend-recovery.service';
 import { HighlightWalletChargeService } from './services/highlight-wallet-charge.service';
@@ -60,6 +62,7 @@ import { HighlightWalletChargeService } from './services/highlight-wallet-charge
     HighlightFixedHoldManager,
     HighlightFixedChargeManager,
     HighlightChargeService,
+    HighlightPlatformChargeService,
     HighlightCallPricingService,
     HighlightEstimateService,
     HighlightSpendRecoveryService,
@@ -70,6 +73,7 @@ import { HighlightWalletChargeService } from './services/highlight-wallet-charge
     HighlightSplitChargeManager,
     { provide: HIGHLIGHT_SPLIT_CHARGE_PORT, useExisting: HighlightSplitChargeManager },
     { provide: HIGHLIGHT_CHARGE_PORT, useExisting: HighlightChargeService },
+    { provide: HIGHLIGHT_PLATFORM_CHARGE_PORT, useExisting: HighlightPlatformChargeService },
     { provide: HIGHLIGHT_MODEL_SPEND_PORT, useExisting: HighlightChargeService },
     { provide: HIGHLIGHT_CALL_PRICING_PORT, useExisting: HighlightCallPricingService },
     { provide: HIGHLIGHT_ESTIMATE_PORT, useExisting: HighlightEstimateService },
@@ -78,6 +82,7 @@ import { HighlightWalletChargeService } from './services/highlight-wallet-charge
     HIGHLIGHT_CHARGE_PORT,
     HIGHLIGHT_ESTIMATE_PORT,
     HIGHLIGHT_MODEL_SPEND_PORT,
+    HIGHLIGHT_PLATFORM_CHARGE_PORT,
     HIGHLIGHT_CALL_PRICING_PORT,
     HIGHLIGHT_SPLIT_CHARGE_PORT,
     HIGHLIGHT_WALLET_CHARGE_PORT,

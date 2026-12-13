@@ -2859,6 +2859,16 @@
           "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-jobs.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/highlights/jobs/:id/maybes",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-maybes.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/jobs/:id/maybes/:candidateId/pick",
+          "source": "apps/claw-live-service/src/modules/highlights/jobs/controllers/highlight-maybes.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/highlights/jobs/:id/publications",
           "source": "apps/claw-live-service/src/modules/highlights/youtube/controllers/highlight-publications.controller.ts"
@@ -14589,11 +14599,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 152
+        "testFiles": 153
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1373
+        "testFiles": 1375
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14605,7 +14615,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 325
+        "testFiles": 342
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -15605,7 +15615,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 69,
-    "endpointCount": 1143,
+    "endpointCount": 1145,
     "envVarCount": 432,
     "eventCount": 198,
     "frontendRouteCount": 220,
@@ -15617,7 +15627,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4509,
+    "totalTestFiles": 4529,
     "workspaceCount": 32
   }
 }

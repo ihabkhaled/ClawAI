@@ -39,15 +39,19 @@ export const HIGHLIGHT_FRAME_MAX_WIDTH = 1920;
 export const HIGHLIGHT_FRAME_TIMEOUT_MS = 60_000;
 export const HIGHLIGHT_JPEG_QUALITY = 4;
 
-/** The sweep sheets: one frame a second, 4x4 cells of 320x180 (03-vision.md). */
+/**
+ * The sweep sheets: two frames a second (it was one until 2026-12-13, ADR-237 amendment), 4x4 cells of
+ * 320x180, so one sheet covers 8 s of source and OBSERVE shows the model twice as many frames (03-vision.md).
+ */
 export const HIGHLIGHT_SWEEP_SHEET_LAYOUT: HighlightSheetLayout = {
-  fps: 1,
+  fps: 2,
   columns: 4,
   rows: 4,
   cellWidth: 320,
   cellHeight: 180,
 };
-export const HIGHLIGHT_SHEET_MIN_FPS = 0.05;
+// invariant(provider-limit): the slowest rate the sheet tool accepts; the close look needs 8 frames over a 180 s clip (0.044).
+export const HIGHLIGHT_SHEET_MIN_FPS = 0.04;
 export const HIGHLIGHT_SHEET_MAX_FPS = 10;
 export const HIGHLIGHT_SHEET_MAX_GRID = 8;
 export const HIGHLIGHT_SHEET_MIN_CELL = 64;

@@ -142,7 +142,7 @@ describe('Highlight Studio marketing copy and plan numbers', () => {
     ]) {
       expect(hasNumberBeforeUnit(sentence, english), sentence).toBe(true);
     }
-    for (const sentence of ['Pick 3 to 5 AI models.', 'Download within 2 hours.', 'A 9:16 clip.']) {
+    for (const sentence of ['Pick 3 to 5 AI models.', 'Download within 4 hours.', 'A 9:16 clip.']) {
       expect(hasNumberBeforeUnit(sentence, english), sentence).toBe(false);
     }
     // An aspect ratio is not a count: the 16 and the 9 are not clips.

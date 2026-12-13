@@ -267,7 +267,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 152,
+      "testFiles": 153,
       "testRunner": "vitest"
     },
     {
@@ -318,7 +318,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-live-service",
-      "endpointCount": 90,
+      "endpointCount": 92,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -385,7 +385,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 325,
+      "testFiles": 342,
       "testRunner": "vitest"
     },
     {

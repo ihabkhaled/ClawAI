@@ -10,7 +10,7 @@ import type { HighlightStudioMarketingDictionary } from '@/types/highlight-studi
  * of which has to see images (2026-12-01); the servers scan every frame and the sound, and the picked
  * models judge the strongest moments with web research about the topic; as many clips as the plan allows (no
  * number is written here), kinds of moments, portrait, landscape or both; a title, a description and one line of comma-separated tags per clip in the
- * chosen language, with copy buttons and downloads; results downloadable for 2 hours, then deleted (ADR-249); priced per source minute, per
+ * chosen language, with copy buttons and downloads; results downloadable for 4 hours, then deleted (ADR-249); priced per source minute, per
  * rendered clip version and for model use, with an estimate (or "ClawAI covers it") before the
  * start, a pause at the approved cap and the real wallet charge on the job page; ClawAI pays the
  * model calls of a Free video from its own daily budget. A clip whose shape differs from the source
@@ -144,8 +144,8 @@ export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Private videos cannot be read, and a platform can refuse a server even for a public video. ClawAI checks the link and tells you before anything starts.',
     },
     {
-      title: 'Download within 2 hours',
-      body: 'Your clips, thumbnails, captions, titles, descriptions and tags can be downloaded for 2 hours after the job finishes. Then they are permanently deleted, and getting them again means a new job that you pay for again. The copy of the source video is deleted from our servers by then too.',
+      title: 'Download within 4 hours',
+      body: 'Your clips, thumbnails, captions, titles, descriptions and tags can be downloaded for 4 hours after the job finishes. Then they are permanently deleted, and getting them again means a new job that you pay for again. The copy of the source video is deleted from our servers by then too.',
     },
     {
       title: 'Long videos take time',
@@ -204,7 +204,7 @@ export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'How long can I download my clips?',
       answer:
-        'For 2 hours after the job finishes. Then the clips and their text are permanently deleted, and to get them again you start a new job and pay again. On the Free plan, a new job also uses one of your monthly jobs. The copy of the source video is deleted from our servers within the same time.',
+        'For 4 hours after the job finishes. Then the clips and their text are permanently deleted, and to get them again you start a new job and pay again. On the Free plan, a new job also uses one of your monthly jobs. The copy of the source video is deleted from our servers within the same time.',
     },
     {
       question: 'How much does it cost?',

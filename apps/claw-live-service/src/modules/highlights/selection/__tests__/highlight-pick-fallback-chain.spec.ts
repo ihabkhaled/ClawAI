@@ -530,11 +530,16 @@ describe('a job whose judges fail is finished by replacement models', () => {
       'CLOUD_PROVIDER_UNAVAILABLE',
       'HIGHLIGHT_MODEL_REPLY_INVALID',
     ]);
-    // The failed models were each asked once (a2 twice: its reply and the repair), then never again.
+    // The failed models were each asked once per judge batch (a2 twice: its reply and the repair), then
+    // never again. The shortlist of 2 clips is 10 candidates, so two batches of eight.
     const asked = (model: string): number =>
       dials.filter((dial) => dial.jobId === 'job-a' && dial.model === model).length;
-    expect(asked('a1')).toBe(1);
-    expect(asked('a2')).toBe(2);
+    const batches = Math.ceil(
+      database.rows('highlightCandidate').filter((row) => row['jobId'] === 'job-a').length / 8,
+    );
+    expect(batches).toBe(2);
+    expect(asked('a1')).toBe(batches);
+    expect(asked('a2')).toBe(2 * batches);
     // The judges that answered are on the votes: pick 0 judged itself, 1 and 2 were replaced.
     const votes = votesOf('job-a');
     const answeredBy = (position: number): unknown[] =>
@@ -642,13 +647,14 @@ describe('a job whose daily tokens run out pauses and continues', () => {
 
   it('pauses on TOKENS without losing or repeating any call, then finishes on resume', async () => {
     holdRows.generations.set('job-t', 1);
-    // The user spends the rest of the day in chat after the three judge calls: the copy stage finds
-    // the window full.
+    // The user spends the rest of the day in chat after the judge calls (three picks, two batches of
+    // the 10 candidates of 2 clips): the copy stage finds the window full.
+    const judgeCalls = 3 * 2;
     const reserve = realMeter.reserve.bind(realMeter);
     let taken = 0;
     realMeter.reserve = async (input) => {
       taken += 1;
-      if (taken === 4) authWindows.used = authWindows.limit;
+      if (taken === judgeCalls + 1) authWindows.used = authWindows.limit;
       return reserve(input);
     };
     await seedJob('job-t', ['t0', 't1', 't2']);
@@ -657,10 +663,10 @@ describe('a job whose daily tokens run out pauses and continues', () => {
 
     expect(paused.status).toBe('PAUSED_CREDITS');
     expect(jobRow('job-t')?.['pauseReason']).toBe('TOKENS');
-    expect(dialsOf('job-t')).toHaveLength(3);
+    expect(dialsOf('job-t')).toHaveLength(judgeCalls);
     // The wallet was never touched, and nothing is left held for the user's window.
     expect(jobRow('job-t')?.['chargedMicroUsd']).toBe(0n);
-    expect(authWindows.ledger).toHaveLength(3);
+    expect(authWindows.ledger).toHaveLength(judgeCalls);
     expect([...holdRows.rows.values()].filter((row) => row.state === 'OPEN')).toHaveLength(0);
     const recordedBefore = [...recordedCalls.keys()].filter((id) => id.includes('job-t'));
 
@@ -684,7 +690,7 @@ describe('a job whose daily tokens run out pauses and continues', () => {
     expect(authWindows.ledger.every((entry) => entry.input === 10 && entry.output === 5)).toBe(
       true,
     );
-    expect(authWindows.used).toBe((authWindows.ledger.length - 3) * 15);
+    expect(authWindows.used).toBe((authWindows.ledger.length - judgeCalls) * 15);
     expect([...holdRows.rows.values()].filter((row) => row.state === 'OPEN')).toHaveLength(0);
   }, 90_000);
 });

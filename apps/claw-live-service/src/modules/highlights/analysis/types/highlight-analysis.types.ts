@@ -6,6 +6,7 @@ import type { HighlightResearchBrief } from '../../contracts/schemas/highlight-r
 import type { StageContext } from '../../contracts/types/highlight-stage.types';
 import type { HighlightModelImage } from '../../contracts/types/highlight-model.types';
 import type { highlightObserveReplySchema } from '../schemas/highlight-observe-reply.schema';
+import type { HighlightSpeechProvider } from '../enums/highlight-speech-provider.enum';
 import type { HighlightTranscriptionOutcomeKind } from '../enums/highlight-transcription-outcome-kind.enum';
 import type {
   TranscribeFailedAttempt,
@@ -77,6 +78,13 @@ export type HighlightSpeechPiece = HighlightAudioChunk & {
   pauses: HighlightPause[] | null;
 };
 
+/** One piece of a clip heard again: its number in the clip, its audio and the pauses inside it. */
+export type HighlightClipPiece = HighlightTimeRange & {
+  index: number;
+  wav: Buffer;
+  pauses: HighlightPause[] | null;
+};
+
 /** What speech-to-text answered for one piece; `result` is null unless it was heard. */
 export type HighlightHeardPiece = {
   outcome: HighlightTranscriptionOutcome;
@@ -97,6 +105,17 @@ export type HighlightPcmAudio = {
   data: Buffer;
   sampleRate: number;
   channels: number;
+};
+
+/**
+ * What the API role tells file-service about the speech (2026-12-13): the language the title's script
+ * names, bounded plain-text background, and the admin's preferred speech models. Built only by the
+ * gateway; the worker holds none of it. Every part is optional: none = the request as it was before.
+ */
+export type HighlightSpeechHints = {
+  languageHint?: string;
+  context?: string;
+  models?: Array<{ provider: HighlightSpeechProvider; model: string }>;
 };
 
 export type HighlightTranscriptionOutcome =

@@ -2,6 +2,7 @@
 // thinking as output and reports it only in `total_tokens`. Every platform-paid call must count it,
 // once, in its cost row and daily budget, and must give a thinking model room to answer.
 
+import { passthroughPlatformCharge } from '../../billing/__tests__/helpers/passthrough-platform-charge.helper';
 import { type HighlightPolicyConfig, HighlightStage, ModelCostClass } from '@claw/shared-types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -99,6 +100,7 @@ describe('a platform call to a thinking model', () => {
         active: async () => ({ version: 1, config }),
       } as never),
       { rateFor: async () => RATE, maxCallMicroUsd: highlightCallMaxMicroUsd },
+      passthroughPlatformCharge(),
     );
   });
 

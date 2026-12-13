@@ -505,6 +505,27 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     framesUnchecked: 'Tus modelos no comprobaron las imágenes',
     proposedBy: 'Propuesto por {count} de {total} jueces',
   },
+  maybe: {
+    title: 'Clips posibles',
+    description:
+      'Estos momentos quedaron por debajo de nuestro nivel de calidad, así que no se creó ningún vídeo. Elige los que quieras; cada uno se crea y se cobra como cualquier otro clip.',
+    score: 'Puntuación de la IA {score}',
+    sourceRange: 'De {start} a {end} en el vídeo',
+    cost: 'Cuesta {amount}',
+    free: 'Sin coste',
+    pick: 'Crear este clip',
+    pickLabel: 'Crear el clip de {start} a {end}',
+    confirmTitle: '¿Crear este clip?',
+    confirmDescription:
+      'El clip se crea a partir del vídeo guardado y se añade a este trabajo. Cuesta {amount}.',
+    confirmRaise: 'Para pagarlo, el máximo que puede gastar este trabajo sube a {amount}.',
+    confirm: 'Crear el clip',
+    started: 'Se está creando el clip. Aparecerá en la lista de arriba cuando esté listo.',
+    error: 'No se pudo iniciar el clip. Inténtalo de nuevo en un momento.',
+    loadError: 'No se pudieron cargar los clips posibles.',
+    busy: 'Espera a que el clip en curso esté listo antes de elegir otro.',
+    locked: 'Ya no se pueden crear más clips a partir de este vídeo.',
+  },
   recut: {
     open: 'Recortar o cambiar formato',
     title: 'Hacer un nuevo corte de este clip',
@@ -653,6 +674,8 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     youtubeOpenPublicationsPerUser:
       'Subidas a YouTube que un usuario puede tener en espera a la vez',
     maxSearchesPerJob: 'Máximo de búsquedas web por trabajo',
+    candidatesPerClip: 'Candidatos preseleccionados por cada clip pedido',
+    maxCandidates: 'Máximo de candidatos preseleccionados por trabajo',
     deniedPlatforms: 'Plataformas bloqueadas',
     deniedPlatformsHint: 'Nombres de plataformas separados por comas.',
     plansTitle: 'Planes',
@@ -698,6 +721,9 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'Subidas a YouTube por usuario al día',
     visionChain: 'Modelos de la plataforma que revisan imágenes, en orden',
     textChain: 'Modelos de texto de la plataforma, en orden',
+    speechChain: 'Modelos de voz de la plataforma para todo el vídeo, en orden (opcional)',
+    speechClipChain:
+      'Modelos de voz de la plataforma para los subtítulos de los clips, en orden (opcional)',
     chainAdd: 'Añadir modelo',
     chainRemove: 'Quitar modelo',
     noteLabel: 'Nota sobre este cambio (opcional)',

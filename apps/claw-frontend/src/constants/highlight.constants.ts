@@ -52,6 +52,10 @@ export const HIGHLIGHT_API = {
   JOB_RIGHTS: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/rights`,
   JOB_RETRY_DRAFT: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/retry-draft`,
   JOB_CLIPS: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/clips`,
+  // Moments below the quality bar, made into a clip only when picked (owner decision 8).
+  JOB_MAYBES: (id: string): string => `/highlights/jobs/${encodeURIComponent(id)}/maybes`,
+  JOB_MAYBE_PICK: (id: string, candidateId: string): string =>
+    `/highlights/jobs/${encodeURIComponent(id)}/maybes/${encodeURIComponent(candidateId)}/pick`,
   JOB_PUBLICATIONS: (id: string): string =>
     `/highlights/jobs/${encodeURIComponent(id)}/publications`,
   CLIP: (id: string): string => `/highlights/clips/${encodeURIComponent(id)}`,
@@ -123,6 +127,12 @@ export const HIGHLIGHT_MEDIA_RETRY_LIMIT = 1;
 export const HIGHLIGHT_POSTER_ROOT_MARGIN = '200px';
 
 export const HIGHLIGHT_ACTIVITY_LIMIT = 30;
+
+/** A maybe can be picked only while the job is finished: the server renders it as a new run. */
+export const HIGHLIGHT_MAYBE_FINISHED_STATUSES: ReadonlySet<HighlightJobStatus> = new Set([
+  HighlightJobStatus.COMPLETED,
+  HighlightJobStatus.COMPLETED_PARTIAL,
+]);
 
 export const HIGHLIGHT_TERMINAL_JOB_STATUSES: ReadonlySet<HighlightJobStatus> = new Set([
   HighlightJobStatus.COMPLETED,

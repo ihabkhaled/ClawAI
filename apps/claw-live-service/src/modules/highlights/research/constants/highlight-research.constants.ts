@@ -49,3 +49,14 @@ export const HIGHLIGHT_BRIEF_MAX_SOURCE_REFS = 6;
 export const HIGHLIGHT_BRIEF_DRAFT_MAX_ITEMS = 200;
 /** Below this the topic is uncertain and the brief says so. */
 export const HIGHLIGHT_BRIEF_LOW_CONFIDENCE = 0.5;
+
+/**
+ * `highlightBriefTerms`: the names and terms of the stored brief, handed to the speech context and
+ * to the caption correction. A term is at most this long; a shorter one proves nothing.
+ */
+export const HIGHLIGHT_BRIEF_TERM_CHARS = 60;
+export const HIGHLIGHT_BRIEF_TERM_SHORTEST_CHARS = 2;
+/** The terms together (separators included) never pass this, whatever the caller asks for. */
+export const HIGHLIGHT_BRIEF_TERMS_TOTAL_CHARS = 1_200;
+/** A caller's term count is cut to this. */
+export const HIGHLIGHT_BRIEF_TERMS_COUNT = 80;

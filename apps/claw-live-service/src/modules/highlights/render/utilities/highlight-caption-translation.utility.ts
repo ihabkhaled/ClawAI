@@ -1,7 +1,8 @@
+import { isInLanguage, scriptLanguage } from '../../../../common/utilities/language.utility';
 import { introducesLinksOrMarkup } from '../../../../common/utilities/plain-text.utility';
-import { isInLanguage } from '../../../../common/utilities/language.utility';
 import type { HighlightModelPrompt } from '../../contracts/types/highlight-model.types';
 import { cleanHighlightStyle } from '../../research/utilities/highlight-untrusted-text.utility';
+import { HIGHLIGHT_CAPTION_MAX_LINES } from '../constants/highlight-caption-text.constants';
 import {
   HIGHLIGHT_CAPTION_DOCUMENT_VERSION,
   HIGHLIGHT_CAPTION_TRANSLATION_SYSTEM_PROMPT,
@@ -14,6 +15,7 @@ import type {
   HighlightSpokenPhrase,
 } from '../types/highlight-caption.types';
 import { highlightCaptionText } from './highlight-caption-sanitize.utility';
+import { splitHighlightPhrase } from './highlight-caption-split.utility';
 import { highlightDominantLanguage } from './highlight-caption-timing.utility';
 
 /** The speech goes into the user message only, as JSON inside delimiters. */
@@ -55,8 +57,23 @@ export function highlightAcceptedTranslations(
   return isInLanguage(together, targetLanguage) ? accepted : new Map();
 }
 
-function plainCues(phrases: readonly HighlightSpokenPhrase[]): HighlightCaptionDocument['cues'] {
-  return phrases.map(({ startMs, endMs, text }) => ({ startMs, endMs, text }));
+/** The phrases as cues of two to three seconds, in the language they are written in. */
+function plainCues(
+  phrases: readonly HighlightSpokenPhrase[],
+  language: string,
+): HighlightCaptionDocument['cues'] {
+  return phrases
+    .flatMap((phrase) => splitHighlightPhrase(phrase, language))
+    .slice(0, HIGHLIGHT_CAPTION_MAX_LINES);
+}
+
+/**
+ * True when the phrase is already in the job's language and needs no translation: the speech model
+ * said so, or its letters are that language's own script (Arabic letters are Arabic, whatever the
+ * model reported for a dialect).
+ */
+export function isCaptionInTargetLanguage(phrase: HighlightSpokenPhrase, target: string): boolean {
+  return phrase.language === target || scriptLanguage(phrase.text) === target;
 }
 
 /** Captions that need no translation, in the language asked for. */
@@ -70,7 +87,7 @@ export function highlightNativeCaptions(
     language: targetLanguage,
     translated: false,
     translationFailed: false,
-    cues: plainCues(phrases),
+    cues: plainCues(phrases, targetLanguage),
   };
 }
 
@@ -90,6 +107,7 @@ export function highlightTranslatedCaptions(
       ...highlightNativeCaptions(phrases, targetLanguage),
       language: spoken,
       translationFailed: true,
+      cues: plainCues(phrases, spoken),
     };
   }
   return {
@@ -97,6 +115,7 @@ export function highlightTranslatedCaptions(
     translated: true,
     cues: plainCues(
       phrases.map((phrase, index) => ({ ...phrase, text: translations.get(index) ?? phrase.text })),
+      targetLanguage,
     ),
   };
 }

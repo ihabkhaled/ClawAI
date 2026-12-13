@@ -90,6 +90,8 @@ const KEYS = [
   'highlights.admin.youtubeMaxAccountsPerUser',
   'highlights.admin.youtubeOpenPublicationsPerUser',
   'highlights.admin.maxSearchesPerJob',
+  'highlights.admin.candidatesPerClip',
+  'highlights.admin.maxCandidates',
   'highlights.admin.youtubeDownloadEnabled',
   'highlights.admin.youtubeDownloadEnabledHint',
   'highlights.errors.youtubeDownloadDisabled',

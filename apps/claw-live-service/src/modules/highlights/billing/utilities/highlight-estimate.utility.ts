@@ -6,19 +6,26 @@ import type {
 } from '../../contracts/types/highlight-charge.types';
 import { HIGHLIGHT_ESTIMATE_RETRY_ONE_IN } from '../constants/highlight-estimate.constants';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
+import { highlightShortlistSize } from '../../contracts/utilities/highlight-shortlist.utility';
 import { highlightCallTokenBound } from '../../contracts/utilities/highlight-token-estimate.utility';
 import { highlightCallMaxMicroUsd } from './highlight-call-cost.utility';
 import {
   HIGHLIGHT_CANDIDATES_PER_BATCH,
-  HIGHLIGHT_CANDIDATES_PER_CLIP,
   HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS,
   HIGHLIGHT_COPY_CALL_MAX_PROMPT_CHARS,
   HIGHLIGHT_JUDGE_CALL_MAX_IMAGES,
   HIGHLIGHT_JUDGE_CALL_MAX_OUTPUT_TOKENS,
   HIGHLIGHT_JUDGE_CALL_MAX_PROMPT_CHARS,
-  HIGHLIGHT_MAX_CANDIDATES,
 } from '../../contracts/constants/highlight-model-call.constants';
-import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
+import type {
+  HighlightModelRate,
+  HighlightPlatformRates,
+} from '../../contracts/types/highlight-pricing.types';
+import { HIGHLIGHT_NO_PLATFORM_RATES } from '../constants/highlight-platform-estimate.constants';
+import {
+  highlightPlatformLines,
+  sumHighlightPlatformLines,
+} from './highlight-platform-estimate.utility';
 
 /** The plan's own row, else the (disabled) default row. */
 export function highlightPlanRow(input: HighlightEstimateInput): HighlightPlanPolicy {
@@ -32,7 +39,8 @@ function judgeBatches(candidates: number): number {
   return Math.ceil(candidates / HIGHLIGHT_CANDIDATES_PER_BATCH);
 }
 
-function withRetries(calls: number): number {
+/** The picks' repair rule: one more call in every `HIGHLIGHT_ESTIMATE_RETRY_ONE_IN`. */
+export function highlightWithRetries(calls: number): number {
   return calls + Math.ceil(calls / HIGHLIGHT_ESTIMATE_RETRY_ONE_IN);
 }
 
@@ -68,7 +76,7 @@ function copyCost(rate: HighlightModelRate, calls: number): bigint {
  * clip's text, each call at its largest size, with the same repairs the high price assumes.
  */
 function dailyTokens(input: HighlightEstimateInput, shortlist: number): number {
-  const batches = withRetries(judgeBatches(shortlist));
+  const batches = highlightWithRetries(judgeBatches(shortlist));
   const judge = input.picks.reduce(
     (total, pick) =>
       total +
@@ -87,7 +95,7 @@ function dailyTokens(input: HighlightEstimateInput, shortlist: number): number {
           promptChars: HIGHLIGHT_COPY_CALL_MAX_PROMPT_CHARS,
           imageCount: 0,
           maxOutputTokens: HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS,
-        }) * withRetries(input.clipCount);
+        }) * highlightWithRetries(input.clipCount);
   return judge + copy;
 }
 
@@ -95,10 +103,15 @@ function dailyTokens(input: HighlightEstimateInput, shortlist: number): number {
  * What the user may pay for a job: the plan's fixed fees plus the picks' calls (none for a Free
  * job), each at its reserved maximum, which is what an undisclosed cost counts as. Low assumes the fewest calls; high assumes
  * a full shortlist and repairs. `rates` are in the order of `input.picks` (pick #1 first).
+ *
+ * It also holds the platform-paid calls of the 2026-12-13 quality wave (owner decision: their cost is in
+ * the user's estimate): per-clip research, caption correction, a clip heard again and the doubled
+ * sweep, from `highlightPlatformLines`, priced at `platform`'s rates (the lead pick's where none).
  */
 export function highlightEstimate(
   input: HighlightEstimateInput,
   rates: readonly HighlightModelRate[],
+  platform: HighlightPlatformRates = HIGHLIGHT_NO_PLATFORM_RATES,
 ): HighlightEstimate {
   const plan = highlightPlanRow(input);
   const sourceMinutes = Math.ceil(input.sourceDurationMs / 60_000);
@@ -106,18 +119,27 @@ export function highlightEstimate(
   const fixed =
     BigInt(sourceMinutes) * BigInt(plan.priceMicroUsdPerSourceMinute) +
     BigInt(renditionCount) * BigInt(plan.priceMicroUsdPerRendition);
-  const shortlist = Math.max(
-    input.clipCount,
-    Math.min(input.clipCount * HIGHLIGHT_CANDIDATES_PER_CLIP, HIGHLIGHT_MAX_CANDIDATES),
-  );
+  // The same rule CANDIDATES keeps its shortlist by: one function, so the two cannot drift.
+  const shortlist = highlightShortlistSize(input.clipCount, input.policy);
   // A Free job's picks are ClawAI's to pay (owner 2026-11-30): the user is asked for none of it.
   const billed = isHighlightPlatformPaidPlan(input.planSlug) ? [] : rates;
   const lead = billed[0];
   const lowCopy = lead === undefined ? 0n : copyCost(lead, input.clipCount);
-  const highCopy = lead === undefined ? 0n : copyCost(lead, withRetries(input.clipCount));
+  const highCopy = lead === undefined ? 0n : copyCost(lead, highlightWithRetries(input.clipCount));
+  const extra =
+    lead === undefined
+      ? { lowMicroUsd: 0n, highMicroUsd: 0n }
+      : sumHighlightPlatformLines(
+          highlightPlatformLines(input, lead, platform, highlightWithRetries),
+        );
   return {
-    lowMicroUsd: fixed + judgeCost(input, billed, judgeBatches(input.clipCount)) + lowCopy,
-    highMicroUsd: fixed + judgeCost(input, billed, withRetries(judgeBatches(shortlist))) + highCopy,
+    lowMicroUsd:
+      fixed + judgeCost(input, billed, judgeBatches(input.clipCount)) + lowCopy + extra.lowMicroUsd,
+    highMicroUsd:
+      fixed +
+      judgeCost(input, billed, highlightWithRetries(judgeBatches(shortlist))) +
+      highCopy +
+      extra.highMicroUsd,
     sourceMinutes,
     renditionCount,
     dailyTokens: dailyTokens(input, shortlist),

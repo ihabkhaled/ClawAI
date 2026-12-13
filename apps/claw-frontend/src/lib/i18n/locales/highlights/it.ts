@@ -506,6 +506,27 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     framesUnchecked: 'Immagini non controllate dai tuoi modelli',
     proposedBy: 'Proposta da {count} giudici su {total}',
   },
+  maybe: {
+    title: 'Clip possibili',
+    description:
+      'Questi momenti sono sotto la nostra soglia di qualità, quindi non è stato creato alcun video. Scegli quelli che vuoi; ognuno viene creato e addebitato come qualsiasi altra clip.',
+    score: 'Punteggio IA {score}',
+    sourceRange: 'Da {start} a {end} nel video',
+    cost: 'Costa {amount}',
+    free: 'Nessun costo',
+    pick: 'Crea questa clip',
+    pickLabel: 'Crea la clip da {start} a {end}',
+    confirmTitle: 'Creare questa clip?',
+    confirmDescription:
+      'La clip viene creata dal video conservato e aggiunta a questo lavoro. Costa {amount}.',
+    confirmRaise: 'Per pagarla, il massimo che questo lavoro può spendere sale a {amount}.',
+    confirm: 'Crea la clip',
+    started: 'La clip è in corso di creazione. Comparirà nell’elenco qui sopra quando sarà pronta.',
+    error: 'Non è stato possibile avviare la clip. Riprova tra poco.',
+    loadError: 'Non è stato possibile caricare le clip possibili.',
+    busy: 'Aspetta che la clip in corso sia pronta prima di sceglierne un’altra.',
+    locked: 'Da questo video non si possono più creare altre clip.',
+  },
   recut: {
     open: 'Taglia o cambia formato',
     title: 'Rifai il taglio di questa clip',
@@ -654,6 +675,8 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     youtubeOpenPublicationsPerUser:
       'Caricamenti su YouTube che un utente può avere in attesa contemporaneamente',
     maxSearchesPerJob: 'Numero massimo di ricerche web per lavoro',
+    candidatesPerClip: 'Candidati in lista breve per ogni clip richiesta',
+    maxCandidates: 'Numero massimo di candidati in lista breve per lavoro',
     deniedPlatforms: 'Piattaforme bloccate',
     deniedPlatformsHint: 'Nomi delle piattaforme separati da virgole.',
     plansTitle: 'Piani',
@@ -698,6 +721,9 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     userDailyUploadCap: 'Caricamenti YouTube per utente al giorno',
     visionChain: 'Modelli della piattaforma che guardano i fotogrammi, in ordine',
     textChain: 'Modelli testuali della piattaforma, in ordine',
+    speechChain: 'Modelli vocali della piattaforma per tutto il video, in ordine (facoltativo)',
+    speechClipChain:
+      'Modelli vocali della piattaforma per i sottotitoli delle clip, in ordine (facoltativo)',
     chainAdd: 'Aggiungi modello',
     chainRemove: 'Rimuovi modello',
     noteLabel: 'Nota su questa modifica (facoltativa)',

@@ -80,6 +80,16 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
   (409 `HIGHLIGHT_DAILY_TOKENS_EXHAUSTED`); hidden thinking is never billed; the billed picks of one user run one at a
   time under a Redis turn (`highlight:pick-lease:<userId>`, 12 min TTL), so two jobs cannot pass the same last room
   ([ADR-257](../docs/13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md)).
+- **Highlight speech, caption and moment quality ([ADR-303](../docs/13-adr/adr-303-highlight-quality-speech-moments-research.md)):**
+  deploy **file-service first** (its `transcribe-chunk` DTO is strict: an older one answers 400 to `context` and `models`
+  and every speech piece fails), and chat before live. The speech hints (`languageHint`, `context`, `models`) are built only
+  in live-service's API role; the worker's body carries audio and a clip marker, never a prompt or a model. `speech` and
+  `speechClip` are optional policy chains that no seeder or migration writes, so a live-service rollback needs the policy
+  rolled back first (same for `candidatesPerClip` and `maxCandidates`). A judge call carries up to **16 images and 4 MiB**:
+  live's `HIGHLIGHT_MODEL_MAX_IMAGES` / `HIGHLIGHT_MODEL_MAX_TOTAL_IMAGE_BYTES` and chat's `INTERNAL_GENERATE_MAX_IMAGES` /
+  `INTERNAL_GENERATE_MAX_TOTAL_IMAGE_BYTES` are one contract, changed together. A re-heard clip's pieces are booked under
+  stage `TRANSCRIBE` (so the platform model-call ceiling never counts them), key `hl-stt:<job>:clip:<clip>:<piece>:<id>`.
+  A caption correction may fix or drop a line, never add one, and a dropped line is never translated.
 - **Live & Videos reads every platform but Discord through yt-dlp on the server** (live → shared `SERVER_PULL`,
   recorded → private `RECORDED`, one-click summary → `SUMMARY:<userId>` billed by processed video seconds, never wall
   time); never run yt-dlp on the raw pasted URL or with the `generic` extractor

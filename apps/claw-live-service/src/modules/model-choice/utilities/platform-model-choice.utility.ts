@@ -26,7 +26,14 @@ export function platformModelChanges(chains: readonly PlatformModelChain[]): Pla
         (saved) => saved.connector === entry.connector && saved.model === entry.model,
       )
         ? []
-        : [{ field: `${chain.path}.${String(index)}`, needsVision: chain.needsVision, entry }],
+        : [
+            {
+              field: `${chain.path}.${String(index)}`,
+              needsVision: chain.needsVision,
+              ...(chain.needsAudio === true ? { needsAudio: true } : {}),
+              entry,
+            },
+          ],
     ),
   );
 }

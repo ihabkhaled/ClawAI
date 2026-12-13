@@ -10,6 +10,7 @@ import { HighlightAlignerProcessAdapter } from '../analysis/adapters/highlight-a
 import { HighlightAnalysisFilesAdapter } from '../analysis/adapters/highlight-analysis-files.adapter';
 import { HighlightTranscriptionClient } from '../analysis/clients/highlight-transcription.client';
 import { HighlightAssetManager } from '../analysis/managers/highlight-asset.manager';
+import { HighlightClipSpeechManager } from '../analysis/managers/highlight-clip-speech.manager';
 import { HighlightObserveManager } from '../analysis/managers/highlight-observe.manager';
 import { HighlightSheetViewerManager } from '../analysis/managers/highlight-sheet-viewer.manager';
 import { HighlightTranscribeManager } from '../analysis/managers/highlight-transcribe.manager';
@@ -56,6 +57,7 @@ import { HighlightUploadSourceService } from '../media/services/highlight-upload
 import { HighlightResearchManager } from '../research/managers/highlight-research.manager';
 import { HighlightResearchRepository } from '../research/repositories/highlight-research.repository';
 import { HighlightResearchStageService } from '../research/services/highlight-research-stage.service';
+import { HIGHLIGHT_CLIP_SPEECH_PORT } from '../render/constants/highlight-render-tokens.constants';
 import { HighlightVolumeAdapter } from '../retention/adapters/highlight-volume.adapter';
 import {
   HIGHLIGHT_SWEEP_LOCK,
@@ -145,6 +147,9 @@ import { HighlightWorkerLeaseService } from './services/highlight-worker-lease.s
     HighlightWordAlignerService,
     HighlightWordTimingManager,
     HighlightTranscribeManager,
+    // The clip heard again for its captions: it cuts here, and the API role picks the model.
+    HighlightClipSpeechManager,
+    { provide: HIGHLIGHT_CLIP_SPEECH_PORT, useExisting: HighlightClipSpeechManager },
     HighlightSheetViewerManager,
     HighlightObserveManager,
     HighlightTranscribeStageService,
@@ -181,6 +186,7 @@ import { HighlightWorkerLeaseService } from './services/highlight-worker-lease.s
     HIGHLIGHT_MEDIA_TOOL_PORT,
     HIGHLIGHT_CLIP_STORE_PORT,
     HIGHLIGHT_DELETION_PORT,
+    HIGHLIGHT_CLIP_SPEECH_PORT,
     HighlightGatewayClient,
   ],
 })

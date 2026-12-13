@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { platformModelApiStyleFor } from '@claw/shared-types';
 import { classifyMediaOutputModel, modelMatchKey } from '@claw/shared-utilities';
 
+import { PlatformAudioCatalogClient } from '../clients/platform-audio-catalog.client';
+import { PLATFORM_SPEECH_CONNECTORS } from '../constants/platform-speech.constants';
 import { HighlightModelCatalogClient } from '../../highlights/models/clients/highlight-model-catalog.client';
 import { highlightPickKey } from '../../highlights/models/utilities/highlight-pick.utility';
 import { PlatformModelChoiceProblem } from '../enums/platform-model-choice-problem.enum';
@@ -26,7 +28,14 @@ import {
  */
 @Injectable()
 export class PlatformModelChoiceService {
-  constructor(private readonly catalog: HighlightModelCatalogClient) {}
+  /**
+   * `audio` is optional only so a service built for a policy with no speech chain needs no second
+   * client; a speech entry with no audio catalog is refused as unavailable, never accepted.
+   */
+  constructor(
+    private readonly catalog: HighlightModelCatalogClient,
+    @Optional() private readonly audio?: PlatformAudioCatalogClient,
+  ) {}
 
   /** The check that needs no catalog; all a rollback to an already saved version is held to. */
   styleRefusalOf(chains: readonly PlatformModelChain[]): PlatformModelChoiceRefusal | null {
@@ -47,6 +56,16 @@ export class PlatformModelChoiceService {
         platformModelApiStyleFor(entry.connector) === null ||
         classifyMediaOutputModel(entry.model, entry.connector) !== undefined,
     );
+    // A speech entry must be on a connector file-service sends audio to (no refusal code of its own:
+    // Live's policy maps every problem, so this one reads as "not a model this chain can use").
+    undialable.push(
+      ...changes.filter(
+        (change) =>
+          change.needsAudio === true &&
+          !PLATFORM_SPEECH_CONNECTORS.includes(change.entry.connector) &&
+          !undialable.includes(change),
+      ),
+    );
     if (undialable.length > 0) {
       return this.refusal(PlatformModelChoiceProblem.UNKNOWN_MODEL, undialable);
     }
@@ -58,16 +77,21 @@ export class PlatformModelChoiceService {
   ): Promise<PlatformModelChoiceRefusal | null> {
     const picks = changes.map(({ entry }) => ({ provider: entry.connector, model: entry.model }));
     const needsVision = changes.some((change) => change.needsVision);
-    const [offered, seeing] = await Promise.all([
+    const needsAudio = changes.some((change) => change.needsAudio === true);
+    const [offered, seeing, hearing] = await Promise.all([
       this.catalog.exposedKeys(picks),
       needsVision ? this.catalog.visionKeys() : Promise.resolve(new Set<string>()),
+      needsAudio
+        ? (this.audio?.audioKeys() ?? Promise.resolve(null))
+        : Promise.resolve(new Set<string>()),
     ]);
-    if (offered === null || seeing === null) {
+    if (offered === null || seeing === null || hearing === null) {
       return this.refusal(PlatformModelChoiceProblem.CATALOG_UNAVAILABLE, changes);
     }
     const unknown = changes.filter(
-      ({ entry }) =>
-        !offered.has(highlightPickKey({ provider: entry.connector, model: entry.model })),
+      ({ entry, needsAudio: hears }) =>
+        !offered.has(highlightPickKey({ provider: entry.connector, model: entry.model })) ||
+        (hears === true && !hearing.has(modelMatchKey(entry.connector, entry.model))),
     );
     if (unknown.length > 0) {
       return this.refusal(PlatformModelChoiceProblem.UNKNOWN_MODEL, unknown);

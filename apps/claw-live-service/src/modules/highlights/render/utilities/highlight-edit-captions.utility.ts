@@ -3,6 +3,7 @@ import { HIGHLIGHT_CAPTION_MIN_PHRASE_MS } from '../constants/highlight-caption-
 import { highlightCaptionDocumentSchema } from '../schemas/highlight-caption.schema';
 import type { HighlightCaptionDocument } from '../types/highlight-caption.types';
 import type { HighlightEditCaptionInput } from '../types/highlight-clip-edit.types';
+import { highlightScreenPhrases } from './highlight-caption-script.utility';
 import { highlightClipPhrases } from './highlight-caption-timing.utility';
 import { highlightNativeCaptions } from './highlight-caption-translation.utility';
 
@@ -28,5 +29,9 @@ export function highlightEditCaptions(input: HighlightEditCaptionInput): Highlig
   const language = stored.success
     ? stored.data.language
     : (baseLanguage(outputLanguage) ?? outputLanguage);
-  return highlightNativeCaptions(highlightClipPhrases(lines, cut), language);
+  // No model runs for a re-cut, but the script screen and the short cues are pure.
+  return highlightNativeCaptions(
+    highlightScreenPhrases(highlightClipPhrases(lines, cut)).kept,
+    language,
+  );
 }

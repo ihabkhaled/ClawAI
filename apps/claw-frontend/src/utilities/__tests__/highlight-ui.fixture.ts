@@ -16,6 +16,8 @@ import type {
   HighlightConfigResponse,
   HighlightEstimateResponse,
   HighlightJobDetail,
+  HighlightMaybeListResponse,
+  HighlightMaybeView,
 } from '@claw/shared-types';
 
 import { Locale as UiLocale } from '@/enums/locale.enum';
@@ -176,6 +178,34 @@ export function highlightJob(overrides: Partial<HighlightJobDetail> = {}): Highl
       },
     ],
     researchNotes: [],
+    ...overrides,
+  };
+}
+
+export function highlightMaybe(overrides: Partial<HighlightMaybeView> = {}): HighlightMaybeView {
+  return {
+    id: 'candidate-1',
+    startMs: 120_000,
+    endMs: 150_000,
+    category: HighlightCategory.FUNNY,
+    score: 48,
+    reason: 'A short joke that lands only with the context before it.',
+    jurorCount: 3,
+    ...overrides,
+  };
+}
+
+export function highlightMaybeList(
+  overrides: Partial<HighlightMaybeListResponse> = {},
+): HighlightMaybeListResponse {
+  return {
+    items: [highlightMaybe()],
+    openPlaces: 1,
+    canPick: true,
+    pickCostMicroUsd: 30_000,
+    approvedMaxMicroUsd: 1_000_000,
+    chargedMicroUsd: 200_000,
+    requiredApprovedMaxMicroUsd: null,
     ...overrides,
   };
 }

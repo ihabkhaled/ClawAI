@@ -1,4 +1,7 @@
+import type { HighlightPlatformModelChains } from '@claw/shared-types';
+
 import { HIGHLIGHT_DENIED_PLATFORMS_PATH } from '@/constants/highlight-admin.constants';
+import { HighlightPolicyChain } from '@/enums/highlight.enum';
 import type {
   HighlightPolicyDraftChange,
   HighlightPolicyEditors,
@@ -53,12 +56,24 @@ export function highlightPolicyEditors(
           : draft,
       ),
     setChain: (chain, refs) =>
-      change((draft) => ({
-        ...draft,
-        config: {
-          ...draft.config,
-          platformModelChains: { ...draft.config.platformModelChains, [chain]: refs },
-        },
-      })),
+      change((draft) => {
+        const others = Object.fromEntries(
+          Object.entries(draft.config.platformModelChains).filter(([key]) => key !== chain),
+        );
+        // The speech chains are optional: with no entry one is absent, not empty (the server refuses
+        // an empty chain, and an older server refuses the key at all). The others keep their list.
+        const isOptional =
+          chain === HighlightPolicyChain.SPEECH || chain === HighlightPolicyChain.SPEECH_CLIP;
+        return {
+          ...draft,
+          config: {
+            ...draft.config,
+            platformModelChains:
+              isOptional && refs.length === 0
+                ? (others as HighlightPlatformModelChains)
+                : ({ ...others, [chain]: refs } as HighlightPlatformModelChains),
+          },
+        };
+      }),
   };
 }

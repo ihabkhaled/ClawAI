@@ -315,7 +315,7 @@ describe('invokePicked: billing through chat as HIGHLIGHT_MODELS', () => {
   });
 
   it.each([
-    ['13 images', { images: Array.from({ length: 13 }, () => ({ base64: '/9j/AAAA' })) }],
+    ['17 images', { images: Array.from({ length: 17 }, () => ({ base64: '/9j/AAAA' })) }],
     ['an image over 300 KB', { images: [{ base64: `/9j/${'A'.repeat(409_600)}` }] }],
     ['a PNG', { images: [{ base64: 'iVBORw0KGgo=' }] }],
     ['an oversized prompt', { prompt: { system: 's', user: 'x'.repeat(200_001) } }],

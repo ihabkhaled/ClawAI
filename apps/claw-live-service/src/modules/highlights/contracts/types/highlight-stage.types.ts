@@ -2,7 +2,7 @@ import type {
   HighlightErrorCode,
   HighlightPauseReason,
   HighlightPlanPolicy,
-  HighlightPolicyConfig,
+  HighlightPolicySettings,
   HighlightStage,
 } from '@claw/shared-types';
 
@@ -26,8 +26,11 @@ export type HighlightStageRule = {
 export type StageContext = {
   readonly lease: HighlightJobLease;
   readonly job: HighlightJobRuntime;
-  /** The policy version the job pinned. The kill switch and retention use the active one. */
-  readonly policy: HighlightPolicyConfig;
+  /**
+   * The policy version the job pinned, with the optional settings it carries (absent = the server default).
+   * The kill switch and retention use the active one.
+   */
+  readonly policy: HighlightPolicySettings;
   /** The job's plan row in the pinned policy. */
   readonly plan: HighlightPlanPolicy;
 };

@@ -14,6 +14,7 @@ import {
   HIGHLIGHT_STAGE_REGISTRY,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightResearchModule } from '../../research/highlight-research.module';
+import { HIGHLIGHT_CLIP_SPEECH_PORT } from '../../render/constants/highlight-render-tokens.constants';
 import { HighlightAnalysisModule } from '../highlight-analysis.module';
 
 vi.mock('../../../../app/config/app.config', () => ({
@@ -53,8 +54,9 @@ async function boot(tokens: readonly symbol[]) {
     ([handler]) => (handler as { stage: HighlightStage }).stage,
   );
   const research: unknown = moduleRef.get(HIGHLIGHT_RESEARCH_PORT, { strict: false });
+  const clipSpeech: unknown = moduleRef.get(HIGHLIGHT_CLIP_SPEECH_PORT, { strict: false });
   await moduleRef.close();
-  return { stages: [...stages].sort(), research };
+  return { stages: [...stages].sort(), research, clipSpeech };
 }
 
 describe('analysis and research modules', () => {
@@ -69,6 +71,13 @@ describe('analysis and research modules', () => {
       [HighlightStage.OBSERVE, HighlightStage.RESEARCH, HighlightStage.TRANSCRIBE].sort(),
     );
     expect(research).toHaveProperty('search');
+  });
+
+  it('provide the clip speech port (LIVE_ROLE=all hears a clip again in this process), whatever neighbour is there', async () => {
+    for (const tokens of [[], [HIGHLIGHT_MEDIA_TOOL_PORT, HIGHLIGHT_MEDIA_WORKSPACE_PORT]]) {
+      const { clipSpeech } = await boot(tokens);
+      expect(clipSpeech).toHaveProperty('hearClip');
+    }
   });
 
   it('boot with no neighbour at all and register nothing', async () => {

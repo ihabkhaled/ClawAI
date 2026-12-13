@@ -22,6 +22,7 @@ import { PrismaService } from '../../../../infrastructure/database/prisma/prisma
 import { LivePolicyService } from '../../../policy/services/live-policy.service';
 import { LIVE_REDIS_CLIENT } from '../../../../infrastructure/redis/constants/redis.constants';
 import { HighlightTranscriptionClient } from '../../analysis/clients/highlight-transcription.client';
+import { highlightShortlistSize } from '../../contracts/utilities/highlight-shortlist.utility';
 import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage.constants';
 import {
   HIGHLIGHT_CHARGE_PORT,
@@ -311,10 +312,28 @@ describe('the Highlight stage chain', () => {
     // The picked calls stay inside what the estimate priced: one per pick and batch, one per clip.
     const batches = Math.ceil(database.rows('highlightCandidate').length / 8);
     const judged = world.picked.filter((call) => call.stage === HighlightStage.JUDGE);
-    expect(database.rows('highlightCandidate').length).toBeLessThanOrEqual(6);
+    expect(database.rows('highlightCandidate').length).toBeLessThanOrEqual(
+      highlightShortlistSize(2),
+    );
     expect(judged).toHaveLength(3 * batches);
     expect(world.picked.filter((call) => call.stage === HighlightStage.COPY)).toHaveLength(2);
     expect(new Set(world.picked.map((call) => call.requestId)).size).toBe(world.picked.length);
+
+    // The close look: every shortlisted candidate got its own sheet from the source, and each seeing judge
+    // was sent it beside the sweep sheet, for every candidate of its batch. The text judge saw nothing.
+    const candidates = database.rows('highlightCandidate').length;
+    expect(world.looks).toHaveLength(candidates);
+    for (const look of world.looks) {
+      expect(look.outputDirectory).toMatch(/[/\\]look-c\d+$/u);
+      expect(look.columns * look.rows).toBe(8);
+      expect(Number.isInteger(look.generation)).toBe(true);
+    }
+    for (const call of judged) {
+      const position = Reflect.get(call, 'position') as number;
+      const keys = [...call.prompt.user.matchAll(/CANDIDATE (c\d+):/gu)].length;
+      expect(call.images.length).toBe(position < 2 ? 2 * keys : 0);
+      expect(call.prompt.user.includes('a close look')).toBe(position < 2);
+    }
   }, 60_000);
 
   // Owner decision 2026-12-01: any picks may start a job, so the engine must finish with fewer

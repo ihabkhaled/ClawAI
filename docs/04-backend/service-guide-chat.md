@@ -1007,7 +1007,7 @@ returned an empty answer after spending its whole output budget thinking.
 send gate plus `assertCanUseHighlightPick` before any hold: compare access, a published price of the model's own
 (`HIGHLIGHT_MODEL_NOT_PRICED`; the provider's stand-in rate is refused), not a media generator
 (`HIGHLIGHT_MODEL_NOT_ALLOWED`) and, with images, a model not known to be blind (422 `HIGHLIGHT_MODEL_NOT_VISION`).
-Only this surface may send `images: [{ base64 }]`: JPEG, at most 12, 300 KB each, 3 MB together. Each image is held as
+Only this surface may send `images: [{ base64 }]`: JPEG, at most 16, 300 KB each, 4 MiB together (12 and 3 MB until 2026-12-13: a seeing judge call sends a sweep sheet and a close look for each of 8 candidates). Each image is held as
 2,000 prompt tokens (also added when the provider reports no usage). OpenAI-compatible providers get `image_url` data
 parts, Ollama the native `images` field. `POST /internal/chat/generate` alone takes a body up to 6 MiB, and only from a
 caller whose service token the body parser itself verified; every other path and caller keeps 1 MiB.

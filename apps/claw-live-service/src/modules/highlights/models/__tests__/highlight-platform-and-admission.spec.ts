@@ -1,3 +1,4 @@
+import { passthroughPlatformCharge } from '../../billing/__tests__/helpers/passthrough-platform-charge.helper';
 import { type EntitlementsAdapter, EntitlementsRequestError } from '@claw/shared-entitlements';
 import {
   type HighlightPolicyConfig,
@@ -103,6 +104,7 @@ describe('invokePlatform', () => {
         active: async () => ({ version: 1, config: POLICY }),
       } as never),
       { rateFor: async () => priced(), maxCallMicroUsd: highlightCallMaxMicroUsd },
+      passthroughPlatformCharge(),
     );
   });
 
@@ -116,7 +118,7 @@ describe('invokePlatform', () => {
       usage: { prompt_tokens: 100, completion_tokens: 20 },
     });
 
-  it('sends every image, records the platform cost and charges the user nothing', async () => {
+  it('sends every image and records the platform cost, a pick-time call that is no charged step', async () => {
     providerAnswers = [openAi('{"ok": true}')];
     const result = await manager.invoke(platformRequest());
     expect(result).toMatchObject({

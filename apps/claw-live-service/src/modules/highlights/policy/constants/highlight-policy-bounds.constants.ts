@@ -1,10 +1,12 @@
 import type { HighlightPolicyBounds } from '@claw/shared-types';
 
 import {
+  HIGHLIGHT_CANDIDATES_PER_CLIP_CEILING,
   HIGHLIGHT_CLIP_COUNT_CEILING,
   HIGHLIGHT_CLIP_MAX_MS_CEILING,
   HIGHLIGHT_CLIP_MIN_MS_FLOOR,
   HIGHLIGHT_JUDGES_MIN,
+  HIGHLIGHT_MAX_CANDIDATES_CEILING,
   HIGHLIGHT_PICKS_MAX,
   HIGHLIGHT_PICKS_MIN,
   HIGHLIGHT_SOURCE_SECONDS_CEILING,
@@ -69,6 +71,9 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     youtubeMaxAccountsPerUser: between(1, HIGHLIGHT_YOUTUBE_ACCOUNTS_CEILING),
     youtubeOpenPublicationsPerUser: between(1, HIGHLIGHT_OPEN_PUBLICATIONS_CEILING),
     maxSearchesPerJob: between(1, HIGHLIGHT_SEARCHES_PER_JOB_CEILING),
+    // The shortlist (ADR-237 amendment 2026-12-13): at least one candidate a clip, never more than a stored result holds.
+    candidatesPerClip: between(1, HIGHLIGHT_CANDIDATES_PER_CLIP_CEILING),
+    maxCandidates: between(1, HIGHLIGHT_MAX_CANDIDATES_CEILING),
   },
   global: {
     minClipMs: clipMs,

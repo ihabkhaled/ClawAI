@@ -8,6 +8,7 @@
 - QA: [highlight-cuts-long-video](../qa-evidence/2026-11-30-highlight-cuts-long-video.md),
   [highlight-word-timing](../qa-evidence/2026-12-01-highlight-word-timing.md).
 - Narrows: ADR-237 item 9 and its "next step" consequence.
+- See [ADR-303](adr-303-highlight-quality-speech-moments-research.md) for the second speech chain (`speechClip`) and the clip re-hear.
 
 ## Context
 
@@ -336,3 +337,11 @@ Deploy `live-service` (it runs the migration) and recreate `highlight-worker` (s
 about 0.2 GB (model 95 MB, Linux onnxruntime libraries; the Windows and macOS ones are deleted in the build).
 Turning the switch off needs no deploy. A rollback to an older image keeps working (it never reads the column), but
 it refuses a policy version that holds `wordTimingEnabled`: roll the policy back first.
+
+## Amendment 2026-12-13: speech hints and a speech model chain
+
+**Why.** A production job (98 minutes of Egyptian Arabic, a Fortnite live) sent 12-second pieces to file-service. Gemini had no credit, so OpenAI's gpt-4o-mini-transcribe heard them with no language and no context: Azerbaijani lines and garbled game words. No caller sent `languageHint` and the service never used it.
+
+**Decision.** `transcribe-chunk` accepts and uses `languageHint` (ISO-639-1), a new bounded `context` (600 characters, cleaned, never logged, given to the model as data) and a new `models` list (at most 3, audio-capable GEMINI or OPENAI entries tried first). live-service builds them in the API role only: the language from the title's own script (never the output language), the context from the title and the brief's terms (`highlightBriefTerms`), the models from the optional policy chains `platformModelChains.speech` and `speechClip` (strict schema, never seeded, no migration, audio-checked on save). `speechClip` has no caller yet.
+
+**Consequences.** Deploy file-service before live-service (strict DTO: an older file-service answers 400). Roll the policy back before an older live-service (it refuses the new keys). A non-audio speech entry is refused as `UNKNOWN_MODEL`; there is no `NOT_AUDIO` code. OpenAI's `prompt` can be echoed on silent audio; not mitigated. A first pass has no brief terms (RESEARCH runs later). Not measured on real audio: this change is tested on fakes only.

@@ -41,17 +41,17 @@ const OTHER_PRODUCTS =
 
 /**
  * The numbers the page states, and the field of every locale that must carry each one: the
- * 3 to 5 models and the 2 hours results can be downloaded (ADR-249). A translation that drops or
+ * 3 to 5 models and the 4 hours results can be downloaded (ADR-249). A translation that drops or
  * changes one is a wrong claim, not a style choice. The clip ceiling is NOT here any more: it is a
  * plan limit, read live (`highlight-studio-marketing-no-plan-numbers.test.ts`).
  */
 const NUMBER_FACTS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ['steps.1.title', ['3', '5']],
   ['analysis.2.body', ['3', '5']],
-  ['limits.2.title', ['2']],
-  ['limits.2.body', ['2']],
+  ['limits.2.title', ['4']],
+  ['limits.2.body', ['4']],
   ['faq.2.answer', ['3', '5']],
-  ['faq.7.answer', ['2']],
+  ['faq.7.answer', ['4']],
 ];
 
 /**
@@ -197,7 +197,7 @@ describe('Highlight Studio marketing content', () => {
     expect(content.faq.map((entry) => entry.question + entry.answer).join(' '), locale).toContain(
       'YouTube',
     );
-    for (const fact of ['9:16', '16:9', '3', '2', 'NASA']) {
+    for (const fact of ['9:16', '16:9', '3', '4', 'NASA']) {
       expect(all, `${locale} ${fact}`).toContain(fact);
     }
     expect(all, locale).not.toMatch(/[$€£]\s?\d/u);

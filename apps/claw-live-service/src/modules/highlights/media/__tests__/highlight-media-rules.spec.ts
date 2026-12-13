@@ -24,12 +24,14 @@ import {
   highlightFrameArgs,
   highlightScanArgs,
   highlightSheetArgs,
+  highlightSheetFilters,
   highlightUploadFfprobeArgs,
 } from '../utilities/highlight-ffmpeg-args.utility';
 import { parseHighlightFfprobe } from '../utilities/highlight-ffprobe-parse.utility';
 import {
   assertHighlightFrameRequest,
   assertHighlightLayout,
+  highlightSheetCount,
   highlightSheetFile,
   highlightSourceFileError,
 } from '../utilities/highlight-media-check.utility';
@@ -606,9 +608,27 @@ describe('media checks', () => {
     expect(highlightSheetFile(1, 'p', HIGHLIGHT_SWEEP_SHEET_LAYOUT, range)).toEqual({
       index: 1,
       path: 'p',
-      startMs: 316_000,
+      startMs: 308_000,
+      endMs: 316_000,
+    });
+    expect(highlightSheetFile(3, 'p', HIGHLIGHT_SWEEP_SHEET_LAYOUT, range)).toMatchObject({
+      startMs: 324_000,
       endMs: 330_000,
     });
+  });
+
+  // ADR-237 amendment 2026-12-13: the sweep sees twice the frames, 2 a second, so a sheet is 8 s of source.
+  it('samples the sweep twice as densely as before, inside the 300 KB sheet cell budget', () => {
+    const layout = HIGHLIGHT_SWEEP_SHEET_LAYOUT;
+    expect(layout).toMatchObject({ fps: 2, columns: 4, rows: 4, cellWidth: 320, cellHeight: 180 });
+    expect(highlightSheetFilters(layout)).toContain('fps=2');
+    expect(highlightSheetFilters(layout)).toContain('tile=4x4');
+    // 16 frames a sheet, 2 a second: 8 s a sheet, twice the sheets a 300 s SCAN bucket made at 1 fps.
+    expect(highlightSheetCount(layout, 300_000)).toBe(38);
+    expect(highlightSheetCount({ ...layout, fps: 1 }, 300_000)).toBe(19);
+    // A whole 6 h source in one call would be too many sheets: SCAN stays in 300 s buckets.
+    expect(() => assertHighlightLayout(layout, 21_600_000)).toThrow();
+    expect(() => assertHighlightLayout(layout, 300_000)).not.toThrow();
   });
 
   it('bounds layouts and frame requests', () => {

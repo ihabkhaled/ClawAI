@@ -2,7 +2,7 @@ import type {
   HighlightErrorCode,
   HighlightPauseReason,
   HighlightPlanPolicy,
-  HighlightPolicyConfig,
+  HighlightPolicySettings,
   HighlightStage,
 } from '@claw/shared-types';
 
@@ -56,7 +56,7 @@ export type HighlightLeaseRelease = {
 export type HighlightJobSession = {
   lease: HighlightJobLease;
   keeper: HighlightLeaseKeeper;
-  policy: HighlightPolicyConfig;
+  policy: HighlightPolicySettings;
   plan: HighlightPlanPolicy;
   /** Read when the job is claimed; each stage reloads it (see HighlightStageRunner). */
   job: HighlightJobRuntime;

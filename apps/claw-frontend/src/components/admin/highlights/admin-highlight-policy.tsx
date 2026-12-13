@@ -139,6 +139,22 @@ export function AdminHighlightPolicy({
             onChange={policy.setChain}
             t={t}
           />
+          <AdminHighlightModelChain
+            chain={HighlightPolicyChain.SPEECH}
+            titleKey="highlights.admin.speechChain"
+            refs={config.platformModelChains.speech ?? []}
+            catalog={policy.modelCatalog}
+            onChange={policy.setChain}
+            t={t}
+          />
+          <AdminHighlightModelChain
+            chain={HighlightPolicyChain.SPEECH_CLIP}
+            titleKey="highlights.admin.speechClipChain"
+            refs={config.platformModelChains.speechClip ?? []}
+            catalog={policy.modelCatalog}
+            onChange={policy.setChain}
+            t={t}
+          />
           <div className="space-y-1">
             <label htmlFor="policy-note" className="text-sm font-medium">
               {t('highlights.admin.noteLabel')}

@@ -10,6 +10,10 @@ import type { SearchFirstManager } from '../managers/search-first.manager';
 import type { AccessControlService } from '../services/access-control.service';
 import type { ChatStreamService } from '../services/chat-stream.service';
 import type { LocalModelSelectionService } from '../services/local-model-selection.service';
+import {
+  INTERNAL_GENERATE_MAX_IMAGES,
+  INTERNAL_GENERATE_MAX_TOTAL_IMAGE_BYTES,
+} from '../constants/internal-generate.constants';
 import { internalGenerateSchema } from '../dto/internal-generate.dto';
 import type { InternalGenerateArgs } from '../types/internal-generate.types';
 import type { LlmResponse } from '../types/execution.types';
@@ -88,17 +92,30 @@ describe('internalGenerateSchema for Highlight Studio picks', () => {
     expect(accepts({ ...BODY, surface })).toBe(false);
   });
 
-  it('takes 12 images and 300 KB each, and refuses one more of either', () => {
-    expect(accepts({ ...BODY, images: Array(12).fill({ base64: JPEG }) })).toBe(true);
-    expect(accepts({ ...BODY, images: Array(13).fill({ base64: JPEG }) })).toBe(false);
+  it('takes 16 images and 300 KB each, and refuses one more of either', () => {
+    expect(INTERNAL_GENERATE_MAX_IMAGES).toBe(16);
+    expect(accepts({ ...BODY, images: Array(16).fill({ base64: JPEG }) })).toBe(true);
+    expect(accepts({ ...BODY, images: Array(17).fill({ base64: JPEG }) })).toBe(false);
     expect(accepts({ ...BODY, images: [{ base64: jpegOf(307_200) }] })).toBe(true);
     expect(accepts({ ...BODY, images: [{ base64: jpegOf(307_201) }] })).toBe(false);
   });
 
-  it('refuses more than 3 MB together', () => {
+  it('refuses more than 4 MiB together', () => {
+    expect(INTERNAL_GENERATE_MAX_TOTAL_IMAGE_BYTES).toBe(4 * 1024 * 1024);
+    // 13 x 300,000 = 3.9 MB is inside 4,194,304 bytes; the 14th passes it.
     const images = (count: number) => Array(count).fill({ base64: jpegOf(300_000) });
-    expect(accepts({ ...BODY, images: images(10) })).toBe(true);
-    expect(accepts({ ...BODY, images: images(11) })).toBe(false);
+    expect(accepts({ ...BODY, images: images(13) })).toBe(true);
+    expect(accepts({ ...BODY, images: images(14) })).toBe(false);
+    expect(internalGenerateImagesViolation(images(14))).toBe(
+      'The images are larger than 4 MB together',
+    );
+  });
+
+  it('holds the live-service figures: a judge call of 8 sweep sheets and 8 close looks fits', () => {
+    // 8 x 300 KB sweep sheets and 8 x 200 KB close looks, the largest a seeing judge call sends.
+    const sweep = Array(8).fill({ base64: jpegOf(300 * 1024) });
+    const close = Array(8).fill({ base64: jpegOf(200 * 1024) });
+    expect(accepts({ ...BODY, images: [...sweep, ...close] })).toBe(true);
   });
 
   it.each([
@@ -118,7 +135,7 @@ describe('internalGenerateSchema for Highlight Studio picks', () => {
     ['a long string inside the cap that fails last', `/9j/${'A'.repeat(409_592)}==!A`],
   ])('checks %s within the time budget', (_label, base64) => {
     const started = performance.now();
-    expect(accepts({ ...BODY, images: Array(12).fill({ base64 }) })).toBe(false);
+    expect(accepts({ ...BODY, images: Array(16).fill({ base64 }) })).toBe(false);
     expect(internalGenerateImagesViolation([{ base64 }])).not.toBeNull();
     expect(performance.now() - started).toBeLessThan(500);
   });

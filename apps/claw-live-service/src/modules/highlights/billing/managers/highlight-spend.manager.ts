@@ -24,6 +24,17 @@ export class HighlightSpendManager {
   ) {}
 
   async reserve(request: HighlightSpendRequest): Promise<HighlightSpendReservation> {
+    const placed = await this.reserveWithin(request);
+    // Only a request that names an allowance can answer null.
+    if (placed === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);
+    return placed;
+  }
+
+  /**
+   * `reserve` for a request with an allowance (a platform charge, ADR-303): the reservation is cut to
+   * the room the allowance has left, and `null` means there is none.
+   */
+  async reserveWithin(request: HighlightSpendRequest): Promise<HighlightSpendReservation | null> {
     if (request.maxMicroUsd < 0n) throw new RangeError('a spend maximum cannot be negative');
     await this.recovery.recoverSupersededForJob(request.jobId);
     const record = await this.repository.reserve(request);
@@ -35,6 +46,8 @@ export class HighlightSpendManager {
           kind: HighlightSpendOutcomeKind.PAUSED,
           reason: HighlightPauseReason.APPROVED_CAP,
         };
+      case HighlightReserveRecordKind.ALLOWANCE_SPENT:
+        return null;
       case HighlightReserveRecordKind.KEY_BUSY:
         this.logger.warn(`a reservation is already open jobId=${request.jobId}`);
         throw new HighlightError(HighlightErrorCode.HIGHLIGHT_INVALID_STATE);

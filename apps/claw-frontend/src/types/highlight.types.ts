@@ -10,6 +10,7 @@ import type {
   HighlightJobDetail,
   HighlightJobSummary,
   HighlightLimitsView,
+  HighlightMaybeView,
   HighlightModelRef,
   HighlightProbeResponse,
   HighlightRenditionAspect,
@@ -445,6 +446,29 @@ export type UseHighlightClipCardResult = {
   askDelete: () => void;
   dismissDelete: () => void;
   confirmDelete: () => void;
+};
+
+/** The maybe clips of one job: the list, the price of a pick and the one being confirmed. */
+export type UseHighlightMaybesResult = {
+  t: TranslateFunction;
+  locale: string;
+  items: HighlightMaybeView[];
+  isLoading: boolean;
+  isError: boolean;
+  refresh: () => void;
+  /** The job may start a pick now (finished, source kept, a place left). */
+  canPick: boolean;
+  /** A pick is being made: the server allows one at a time, so the others wait. */
+  isBusy: boolean;
+  /** What a pick costs, as money, or the "no charge" text. */
+  priceText: string;
+  /** The confirm dialog's text: the price, and the raised maximum when the job's own is too low. */
+  confirmDescription: string;
+  confirming: HighlightMaybeView | null;
+  isPicking: boolean;
+  askPick: (item: HighlightMaybeView) => void;
+  dismiss: () => void;
+  confirm: () => void;
 };
 
 export type UseHighlightClipPlayerResult = {

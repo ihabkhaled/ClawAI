@@ -177,8 +177,9 @@ describe('the price estimate with 0, 1 and 2 seeing judges', () => {
   };
 
   it('prices images only for the judges that will be sent them', () => {
-    // One batch of 8 candidates at the low end: 8 images of 2 000 tokens at 1 micro-USD each.
-    const perSeeingJudge = 16_000n;
+    // One batch of 8 candidates at the low end: 16 images (each candidate's sweep sheet and its close look)
+    // of 2 000 tokens at 1 micro-USD each.
+    const perSeeingJudge = 32_000n;
     expect(estimate(1).lowMicroUsd - estimate(0).lowMicroUsd).toBe(perSeeingJudge);
     expect(estimate(2).lowMicroUsd - estimate(1).lowMicroUsd).toBe(perSeeingJudge);
   });

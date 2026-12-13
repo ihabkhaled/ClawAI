@@ -153,6 +153,16 @@ export interface TranscriptionRequestContext {
   hasCallerLeft?: () => boolean;
   /** A platform-paid walk longer than a chunk (ADR-251): the measured length an unanswered call is bounded by. */
   maxAudioSeconds?: number;
+  /** OpenAI-compatible `language` (ISO 639-1) for a chunk. Absent = the adapter sends none. */
+  speechLanguage?: string;
+  /** OpenAI-compatible `prompt` (already cleaned background text) for a chunk. */
+  speechPrompt?: string;
+}
+
+/** What the OpenAI-compatible adapter may add to its form: both optional, never both empty strings. */
+export interface OpenAiSpeechHints {
+  language?: string;
+  prompt?: string;
 }
 
 /** The provider and model one call went to. */

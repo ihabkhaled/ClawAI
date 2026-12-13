@@ -10,6 +10,12 @@ export const PLATFORM_MODEL_NON_TEXT_BADGES: readonly ModelCapabilityBadge[] = [
   ModelCapabilityBadge.AudioOutput,
 ];
 
+/**
+ * Connectors a speech chain may name: file-service has an audio adapter for these two only (OpenAI
+ * hears with its own fixed model, so an OpenAI entry picks the provider).
+ */
+export const PLATFORM_SPEECH_PROVIDERS: readonly string[] = ['GEMINI', 'OPENAI'];
+
 /** Picker group for saved models the catalogue does not offer. */
 export const PLATFORM_MODEL_SAVED_GROUP_KEY = 'platform-saved';
 

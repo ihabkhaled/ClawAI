@@ -156,7 +156,10 @@ export class HighlightWorkerGatewayController {
     @Body(new ZodValidationPipe(highlightGatewaySpeechSchema)) body: HighlightGatewaySpeech,
     @Res({ passthrough: true }) response: Response,
   ): Promise<HighlightTranscriptionOutcome> {
-    return this.sources.transcribe(body, highlightReplyDelivery(response));
+    const delivery = highlightReplyDelivery(response);
+    return body.clip === undefined
+      ? this.sources.transcribe(body, delivery)
+      : this.sources.transcribeClip(body, delivery);
   }
 
   @Post(HIGHLIGHT_GATEWAY_PATHS.sourceFetchReady)

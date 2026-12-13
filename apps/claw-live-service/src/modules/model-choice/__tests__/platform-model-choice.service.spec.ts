@@ -142,3 +142,85 @@ describe('PlatformModelChoiceService', () => {
     });
   });
 });
+
+describe('a speech chain (needsAudio)', () => {
+  const heard = { connector: 'GEMINI', model: 'gemini-3.5-flash', style: 'OPENAI_COMPAT' };
+  const mute = { connector: 'GEMINI', model: 'gemini-3.1-flash-lite', style: 'OPENAI_COMPAT' };
+
+  function speechChain(
+    next: PlatformModelChain['next'],
+    saved: PlatformModelChain['next'] = [],
+  ): PlatformModelChain[] {
+    return [{ path: 'chains.speech', needsVision: false, needsAudio: true, next, saved }];
+  }
+
+  function buildSpeech(audio: string[] | null) {
+    const exposedKeys = vi.fn(
+      async (picks: { provider: string; model: string }[]) =>
+        new Set(picks.map((pick) => JSON.stringify([pick.provider, pick.model]))),
+    );
+    const visionKeys = vi.fn(async () => new Set<string>());
+    const audioKeys = vi.fn(async () => (audio === null ? null : new Set(audio)));
+    const service = new PlatformModelChoiceService(
+      { exposedKeys, visionKeys } as never,
+      {
+        audioKeys,
+      } as never,
+    );
+    return { service, audioKeys };
+  }
+
+  it('accepts a new model that hears audio', async () => {
+    const { service } = buildSpeech(['GEMINI/gemini-3.5-flash']);
+    await expect(service.refusalOf(speechChain([heard]))).resolves.toBeNull();
+  });
+
+  it('refuses a new model that does not hear audio as an unknown model', async () => {
+    const { service } = buildSpeech(['GEMINI/gemini-3.5-flash']);
+    await expect(service.refusalOf(speechChain([heard, mute]))).resolves.toEqual({
+      problem: PlatformModelChoiceProblem.UNKNOWN_MODEL,
+      fields: ['chains.speech.1'],
+    });
+  });
+
+  it('refuses a connector file-service sends no audio to, before any catalog call', async () => {
+    const other = { connector: 'ANTHROPIC', model: 'claude-x', style: 'ANTHROPIC' };
+    const { service, audioKeys } = buildSpeech(['ANTHROPIC/claude-x']);
+    await expect(service.refusalOf(speechChain([other]))).resolves.toEqual({
+      problem: PlatformModelChoiceProblem.UNKNOWN_MODEL,
+      fields: ['chains.speech.0'],
+    });
+    expect(audioKeys).not.toHaveBeenCalled();
+  });
+
+  it('never accepts a new entry while the audio catalog cannot be read', async () => {
+    const { service } = buildSpeech(null);
+    await expect(service.refusalOf(speechChain([heard]))).resolves.toEqual({
+      problem: PlatformModelChoiceProblem.CATALOG_UNAVAILABLE,
+      fields: ['chains.speech.0'],
+    });
+  });
+
+  it('refuses a speech entry when no audio catalog exists at all', async () => {
+    const service = new PlatformModelChoiceService({
+      exposedKeys: async (picks: { provider: string; model: string }[]) =>
+        new Set(picks.map((pick) => JSON.stringify([pick.provider, pick.model]))),
+      visionKeys: async () => new Set<string>(),
+    } as never);
+    await expect(service.refusalOf(speechChain([heard]))).resolves.toMatchObject({
+      problem: PlatformModelChoiceProblem.CATALOG_UNAVAILABLE,
+    });
+  });
+
+  it('does not ask about an entry the active version already holds, even with the catalog down', async () => {
+    const { service, audioKeys } = buildSpeech(null);
+    await expect(service.refusalOf(speechChain([heard], [heard]))).resolves.toBeNull();
+    expect(audioKeys).not.toHaveBeenCalled();
+  });
+
+  it('does not ask for audio on a chain that needs none', async () => {
+    const { service, audioKeys } = buildSpeech(null);
+    await expect(service.refusalOf(chains([gemini], [gemma]))).resolves.toBeNull();
+    expect(audioKeys).not.toHaveBeenCalled();
+  });
+});

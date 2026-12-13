@@ -2,7 +2,7 @@ import type {
   HighlightAspect,
   HighlightModelAdmissionView,
   HighlightPauseReason,
-  HighlightPolicyConfig,
+  HighlightPolicySettings,
 } from '@claw/shared-types';
 
 import type { HighlightChargeKind } from '../../../../generated/prisma';
@@ -64,11 +64,18 @@ export type HighlightSpendReservation = HighlightSpendReserved | HighlightSpendP
 export type HighlightEstimateInput = {
   userId: string;
   planSlug: string;
-  policy: HighlightPolicyConfig;
+  /** The version the quote is made under; its optional shortlist settings size the judge calls. */
+  policy: HighlightPolicySettings;
   sourceDurationMs: number;
   clipCount: number;
   aspect: HighlightAspect;
   picks: readonly HighlightModelAdmissionView[];
+  /**
+   * The user's clip length range, which sizes the clip re-hear and caption correction calls. Absent
+   * means the widest the settings allow (15 s to 180 s), so a caller that forgets them over-quotes.
+   */
+  clipMinMs?: number;
+  clipMaxMs?: number;
 };
 
 export type HighlightEstimate = {

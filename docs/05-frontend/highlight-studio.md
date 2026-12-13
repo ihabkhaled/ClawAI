@@ -134,6 +134,19 @@ The judges list is searched like the chat picker (2026-12-02): every typed word 
 "Best first" sorts by the server's rank, which follows the score (2026-11-30). Model names (the pick chips, "Judged
 by", each judge's vote and a refused pick) are shown without the catalog's `models/` prefix (`highlightModelName`).
 
+## Maybe clips (2026-12-13)
+
+Under the clips grid, `HighlightMaybeSection` lists the moments the judges rated below the quality bar (`GET
+/highlights/jobs/:id/maybes`), best first, each with category, score, range, the judges' reason (plain text) and the price of
+making it. Only a finished job (COMPLETED or COMPLETED_PARTIAL) for a user who may start new work reads the list; a section with
+no maybes is not drawn. **Make this clip** opens a confirm dialog with the price and, when the job's approved maximum is too
+low, the raised maximum the pick will set (`highlightMaybeConfirmText`, `highlightMaybePickBody`); confirming calls `POST
+/highlights/jobs/:id/maybes/:candidateId/pick` (`useHighlightMaybes`). The job then runs again: the picked clip appears in the
+grid with its normal pending badge, the other picks stay off ("wait until the clip being made is ready"), and the list is read
+again when the job finishes. A refusal shows the repo's translated error (`highlightRequestErrorMessage`, fallback
+`highlights.maybe.error`). Copy is `highlights.maybe.*` in 13 locales. The admin policy form has the `candidatesPerClip` and
+`maxCandidates` fields.
+
 ## Cut a clip again (ADR-280, 2026-12-11)
 
 While `editableUntil` is set and new work is allowed, a clip card offers **Trim or reshape**: start and end (`83`,
@@ -267,6 +280,12 @@ request style control.
 - **Refusals** from the save guard are translated by `PLATFORM_MODEL_ERROR_MESSAGE_KEYS` (`platformModels.errors.*`,
   13 locales).
 - A save also sends the connector's style for every stored entry, which repairs an old wrong value.
+- **Two optional speech chains (ADR-303, 2026-12-13).** The same editor shows "Platform speech models for the whole video, in
+  order (optional)" and "Platform speech models for clip captions, in order (optional)" (`HighlightPolicyChain.SPEECH` and
+  `SPEECH_CLIP`, hints `platformModels.speechHint` and `speechClipHint`). They use the same `PlatformModelPickerField` and the
+  catalog's audio-capable rows (`catalog.speech`), may be empty (unlike the text and frame chains) and are never seeded: an empty
+  chain is not written and means file-service picks its own models. Runbook:
+  [runbook-highlight-speech-chains](../11-runbooks/runbook-highlight-speech-chains.md).
 
 ## Uploads whose link was deleted
 

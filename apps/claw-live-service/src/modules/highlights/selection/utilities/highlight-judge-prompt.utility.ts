@@ -193,6 +193,15 @@ function definitionOf(category: HighlightCategory): string {
   return new Map(Object.entries(HIGHLIGHT_CATEGORY_DEFINITIONS)).get(category) ?? '';
 }
 
+/** What one image is, in numbers this service wrote: its candidate, its frames and the seconds they span. */
+function imageLine(image: HighlightJudgeImage, index: number): string {
+  const lead = `Image ${String(index + 1)} shows candidate ${image.candidateKey}:`;
+  const seconds = `seconds ${second(image.startMs)} to ${second(image.endMs)}`;
+  return image.kind === 'look'
+    ? `${lead} a close look, a grid of ${String(image.frames)} frames read left to right, then top to bottom, spread evenly from the start to the end of the clip, ${seconds}.`
+    : `${lead} a sweep sheet, a grid of ${String(image.frames)} frames read left to right, then top to bottom, evenly spaced in time, ${seconds}.`;
+}
+
 function header(
   allowed: readonly HighlightCategory[],
   language: Locale,
@@ -202,10 +211,7 @@ function header(
     `${HIGHLIGHT_JUDGE_LANGUAGE_LINE} ${highlightLanguageName(language)}.`,
     HIGHLIGHT_JUDGE_CATEGORY_LINE,
     ...allowed.map((category) => `${category} = ${definitionOf(category)}`),
-    ...images.map(
-      (image, index) =>
-        `Image ${String(index + 1)} shows candidate ${image.candidateKey}: a 4x4 grid read left to right, one frame a second, seconds ${second(image.startMs)} to ${second(image.endMs)}.`,
-    ),
+    ...images.map((image, index) => imageLine(image, index)),
   ].join('\n');
 }
 

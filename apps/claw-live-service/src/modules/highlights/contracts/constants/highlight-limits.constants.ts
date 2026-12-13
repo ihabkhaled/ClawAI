@@ -35,9 +35,24 @@ export const HIGHLIGHT_MEDIA_DOWNLOAD_TOKEN_TTL_MS = 60 * 60_000;
 
 /** Images on one model call: JPEG only. */
 export const HIGHLIGHT_MODEL_IMAGE_MIME_TYPE = 'image/jpeg';
-export const HIGHLIGHT_MODEL_MAX_IMAGES = 12;
+// invariant(provider-limit): 8 candidates a judge call, each with its sweep sheet and its close look (ADR-237 amendment 2026-12-13); the gateway and the chat provider cap images on one call.
+export const HIGHLIGHT_MODEL_MAX_IMAGES = 16;
 export const HIGHLIGHT_MODEL_MAX_IMAGE_BYTES = 300 * 1024;
-export const HIGHLIGHT_MODEL_MAX_TOTAL_IMAGE_BYTES = 3 * 1024 * 1024;
+/**
+ * One judge call may carry 8 sweep sheets (300 KB at most) and 8 close-look sheets (200 KB at most): 4,000 KB.
+ * As base64 with the prompt it stays inside the gateway's 6 MiB body ceiling.
+ */
+// invariant(provider-limit): the gateway body ceiling is 6 MiB and base64 adds a third.
+export const HIGHLIGHT_MODEL_MAX_TOTAL_IMAGE_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The ceilings of the two shortlist settings (`candidatesPerClip`, `maxCandidates`). The stored
+ * results of CANDIDATES and JUDGE hold at most `HIGHLIGHT_MAX_CANDIDATES_CEILING` candidates, so a
+ * policy version can never ask for more than a result can carry.
+ */
+export const HIGHLIGHT_CANDIDATES_PER_CLIP_CEILING = 10;
+// invariant(db-column): the stored CANDIDATES merge result and JUDGE verdicts are bounded by this many entries; the policy bound for maxCandidates cannot exceed it.
+export const HIGHLIGHT_MAX_CANDIDATES_CEILING = 300;
 /** The internal chat generate limits the picked-model calls must fit. */
 export const HIGHLIGHT_MODEL_MAX_SYSTEM_CHARS = 10_000;
 export const HIGHLIGHT_MODEL_MAX_USER_CHARS = 200_000;

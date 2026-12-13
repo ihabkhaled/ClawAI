@@ -12,7 +12,10 @@ import {
   HIGHLIGHT_STT_TIMEOUT_MS,
 } from '../constants/highlight-analysis.constants';
 import { HighlightTranscriptionOutcomeKind } from '../enums/highlight-transcription-outcome-kind.enum';
-import type { HighlightTranscriptionOutcome } from '../types/highlight-analysis.types';
+import type {
+  HighlightSpeechHints,
+  HighlightTranscriptionOutcome,
+} from '../types/highlight-analysis.types';
 
 /**
  * file-service `transcribe-chunk` (platform-paid, Service auth) under this producer's payer label.
@@ -30,9 +33,10 @@ export class HighlightTranscriptionClient {
     requestId: string,
     signal: AbortSignal,
     onLate?: (outcome: HighlightTranscriptionOutcome) => void,
+    hints?: HighlightSpeechHints,
   ): Promise<HighlightTranscriptionOutcome> {
     if (signal.aborted) return { kind: HighlightTranscriptionOutcomeKind.TRANSIENT };
-    const answer = this.send(wav, requestId);
+    const answer = this.send(wav, requestId, hints);
     const first = await this.unlessAborted(answer, signal);
     if (first !== null) return first;
     // `send` never rejects.
@@ -57,7 +61,11 @@ export class HighlightTranscriptionClient {
     }
   }
 
-  private async send(wav: Buffer, requestId: string): Promise<HighlightTranscriptionOutcome> {
+  private async send(
+    wav: Buffer,
+    requestId: string,
+    hints?: HighlightSpeechHints,
+  ): Promise<HighlightTranscriptionOutcome> {
     const app = AppConfig.get();
     const url = `${app.FILE_SERVICE_URL}${HIGHLIGHT_STT_PATH}`;
     assertSafeRequestUrl(url, declaredHost(app.FILE_SERVICE_URL));
@@ -76,6 +84,12 @@ export class HighlightTranscriptionClient {
           mimeType: HIGHLIGHT_STT_MIME,
           requestId,
           payer: HIGHLIGHT_STT_PAYER,
+          // Only what the API role built; with none the body is what older callers sent.
+          ...(hints?.languageHint === undefined ? {} : { languageHint: hints.languageHint }),
+          ...(hints?.context === undefined ? {} : { context: hints.context }),
+          ...(hints?.models === undefined || hints.models.length === 0
+            ? {}
+            : { models: hints.models }),
         }),
         signal: AbortSignal.timeout(HIGHLIGHT_STT_TIMEOUT_MS),
       });

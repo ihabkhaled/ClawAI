@@ -211,6 +211,10 @@ export enum HighlightPolicySwitch {
 export enum HighlightPolicyChain {
   VISION = 'vision',
   TEXT = 'text',
+  /** Optional: models that hear the whole video. Absent = file-service's own ranking. */
+  SPEECH = 'speech',
+  /** Optional: models that re-hear a clip for its captions. */
+  SPEECH_CLIP = 'speechClip',
 }
 
 /** Where a job's wallet charge is written: a history row or the job page. */

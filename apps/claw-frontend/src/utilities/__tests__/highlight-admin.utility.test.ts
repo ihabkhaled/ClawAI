@@ -88,6 +88,35 @@ describe('highlight policy editor values', () => {
     ]);
   });
 
+  it('writes a speech chain only when it has a model, and an emptied one disappears', () => {
+    let current = draft;
+    const editors = highlightPolicyEditors((apply) => {
+      current = apply(current);
+    });
+    const ears = { connector: 'GEMINI', model: 'gemini-ears', style: 'OPENAI_COMPAT' } as never;
+
+    const untouched = buildHighlightPolicyConfig(current).config.platformModelChains;
+    expect('speech' in untouched).toBe(false);
+    expect('speechClip' in untouched).toBe(false);
+
+    editors.setChain(HighlightPolicyChain.SPEECH, [ears]);
+    expect(buildHighlightPolicyConfig(current).config.platformModelChains).toMatchObject({
+      speech: [{ connector: 'GEMINI', model: 'gemini-ears' }],
+    });
+
+    editors.setChain(HighlightPolicyChain.SPEECH, []);
+    expect('speech' in buildHighlightPolicyConfig(current).config.platformModelChains).toBe(false);
+    expect('speech' in current.config.platformModelChains).toBe(false);
+  });
+
+  it('keeps an emptied vision chain as an empty list, as before', () => {
+    let current = draft;
+    highlightPolicyEditors((apply) => {
+      current = apply(current);
+    }).setChain(HighlightPolicyChain.VISION, []);
+    expect(current.config.platformModelChains.vision).toEqual([]);
+  });
+
   it('writes the word timing switch only when the admin sets it', () => {
     let current = draft;
     const editors = highlightPolicyEditors((apply) => {

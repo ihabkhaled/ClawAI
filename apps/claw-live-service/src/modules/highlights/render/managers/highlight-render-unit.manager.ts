@@ -172,7 +172,10 @@ export class HighlightRenderUnitManager {
     return {
       kind: HighlightUnitOutcomeKind.DONE,
       result: value,
-      degraded: value.captions.translationFailed || value.thumbnailFile === null,
+      degraded:
+        value.captions.translationFailed ||
+        value.captions.correctionFailed === true ||
+        value.thumbnailFile === null,
     };
   }
 

@@ -38,4 +38,11 @@ export const highlightCopyResultSchema = z.object({
     .nullable(),
 });
 
-export const highlightCopyInputSchema = z.object({ clipId: z.string().min(1).max(128) });
+/**
+ * `sheet` is what the clip's research unit found. It is read again through its own schema and
+ * dropped when it does not pass: a clip never loses its copy because of a bad sheet.
+ */
+export const highlightCopyInputSchema = z.object({
+  clipId: z.string().min(1).max(128),
+  sheet: z.unknown().optional(),
+});

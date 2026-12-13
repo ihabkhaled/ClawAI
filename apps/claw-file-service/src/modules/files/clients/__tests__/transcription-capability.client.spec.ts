@@ -320,4 +320,46 @@ describe('TranscriptionCapabilityClient', () => {
       );
     });
   });
+
+  describe('findPreferredModels (a chunk caller picks)', () => {
+    const rows = snapshot([
+      { provider: 'GEMINI', modelKey: 'models/gemini-2.5-flash-lite', modalitiesIn: ['AUDIO'] },
+      { provider: 'GEMINI', modelKey: 'models/gemini-2.5-flash', modalitiesIn: ['AUDIO'] },
+      { provider: 'GEMINI', modelKey: 'models/gemini-3.5-flash', modalitiesIn: ['AUDIO'] },
+      { provider: 'GEMINI', modelKey: 'models/gemini-text', modalitiesIn: ['TEXT'] },
+    ]);
+
+    it('answers from the snapshot the walk uses, in the caller order, skipping what it does not list', async () => {
+      mockedHttpGet.mockResolvedValue(rows);
+
+      const picks = await client.findPreferredModels([
+        { provider: 'GEMINI', model: 'gemini-3.5-flash' },
+        { provider: 'GEMINI', model: 'gemini-text' },
+        { provider: 'GEMINI', model: 'gemini-nope' },
+        { provider: 'GEMINI', model: 'models/gemini-2.5-flash-lite' },
+      ]);
+
+      expect(picks).toEqual([
+        { provider: 'GEMINI', model: 'models/gemini-3.5-flash' },
+        { provider: 'GEMINI', model: 'models/gemini-2.5-flash-lite' },
+      ]);
+    });
+
+    it('reads the snapshot once for the walk and the picks together', async () => {
+      mockedHttpGet.mockResolvedValue(rows);
+
+      await client.findCapableModels();
+      await client.findPreferredModels([{ provider: 'GEMINI', model: 'gemini-2.5-flash' }]);
+
+      expect(mockedHttpGet).toHaveBeenCalledTimes(1);
+    });
+
+    it('is empty when the snapshot cannot be read, so the walk simply runs', async () => {
+      mockedHttpGet.mockRejectedValue(new Error('connector down'));
+
+      await expect(
+        client.findPreferredModels([{ provider: 'GEMINI', model: 'gemini-2.5-flash' }]),
+      ).resolves.toEqual([]);
+    });
+  });
 });

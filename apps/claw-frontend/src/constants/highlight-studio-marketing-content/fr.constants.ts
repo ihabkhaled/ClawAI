@@ -130,8 +130,8 @@ export const FR_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Les vidéos privées ne peuvent pas être lues, et une plateforme peut refuser un serveur même pour une vidéo publique. ClawAI vérifie le lien et vous prévient avant que quoi que ce soit ne démarre.',
     },
     {
-      title: 'Téléchargement pendant 2 heures',
-      body: 'Les clips, miniatures, sous-titres, titres, descriptions et tags sont téléchargeables pendant 2 heures après la fin de la tâche. Ensuite ils sont supprimés définitivement, et les obtenir à nouveau demande une nouvelle tâche que vous payez à nouveau. La copie de la vidéo source est elle aussi supprimée de nos serveurs d’ici là.',
+      title: 'Téléchargement pendant 4 heures',
+      body: 'Les clips, miniatures, sous-titres, titres, descriptions et tags sont téléchargeables pendant 4 heures après la fin de la tâche. Ensuite ils sont supprimés définitivement, et les obtenir à nouveau demande une nouvelle tâche que vous payez à nouveau. La copie de la vidéo source est elle aussi supprimée de nos serveurs d’ici là.',
     },
     {
       title: 'Les longues vidéos prennent du temps',
@@ -190,7 +190,7 @@ export const FR_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Combien de temps puis-je télécharger mes clips ?',
       answer:
-        'Pendant 2 heures après la fin de la tâche. Ensuite les clips et leurs textes sont supprimés définitivement, et pour les obtenir à nouveau vous lancez une nouvelle tâche et payez à nouveau. Avec l’offre Free, une nouvelle tâche utilise aussi l’une de vos tâches mensuelles. La copie de la vidéo source est supprimée de nos serveurs dans le même délai.',
+        'Pendant 4 heures après la fin de la tâche. Ensuite les clips et leurs textes sont supprimés définitivement, et pour les obtenir à nouveau vous lancez une nouvelle tâche et payez à nouveau. Avec l’offre Free, une nouvelle tâche utilise aussi l’une de vos tâches mensuelles. La copie de la vidéo source est supprimée de nos serveurs dans le même délai.',
     },
     {
       question: 'Combien ça coûte ?',

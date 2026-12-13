@@ -135,6 +135,11 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'POST highlights/jobs/:id/cancel': 'OWNER',
   'DELETE highlights/jobs/:id': 'OWNER',
   'GET highlights/jobs/:id/clips': 'OWNER',
+  // Maybe clips (owner decision 8): reading the list is the owner's; a pick renders, so it is new work.
+  'GET highlights/jobs/:id/maybes': 'OWNER',
+  'POST highlights/jobs/:id/maybes/:candidateId/pick': newWork(
+    'highlights/jobs/services/highlight-maybe.service.ts',
+  ),
   'GET highlights/jobs/:id/stream': 'OWNER',
   'PATCH highlights/clips/:id': 'OWNER',
   'POST highlights/clips/:id/edits': newWork(RECUT),

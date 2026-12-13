@@ -13,6 +13,10 @@ export const platformModelsPt: PlatformModelsTranslation = {
     'Somente modelos que leem imagens, de provedores que a plataforma consegue chamar. O formato da requisição segue o provedor.',
   textHint:
     'Somente modelos de texto de provedores que a plataforma consegue chamar. O formato da requisição segue o provedor.',
+  speechHint:
+    'Opcional. Somente modelos que ouvem áudio, do Gemini ou da OpenAI. Se ficar vazio, o serviço de fala escolhe os próprios modelos.',
+  speechClipHint:
+    'Opcional. Usado quando um clipe é ouvido de novo para as suas legendas. Se ficar vazio, o serviço de fala escolhe os próprios modelos.',
   errors: {
     styleMismatch:
       'Um modelo salvo não corresponde ao provedor dele. Escolha-o novamente na lista.',

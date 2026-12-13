@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 
 import { HighlightAnalysisFilesAdapter } from '../analysis/adapters/highlight-analysis-files.adapter';
+import { HighlightCandidateLookManager } from './managers/highlight-candidate-look.manager';
 import { HighlightCandidateManager } from './managers/highlight-candidate.manager';
 import { HighlightJudgeImageManager } from './managers/highlight-judge-image.manager';
 import { HighlightJudgeManager } from './managers/highlight-judge.manager';
@@ -24,6 +25,7 @@ import { HighlightSelectionPortsService } from './services/highlight-selection-p
     HighlightSelectionRepository,
     HighlightSelectionPortsService,
     HighlightCandidateManager,
+    HighlightCandidateLookManager,
     HighlightJudgeImageManager,
     HighlightJudgeManager,
     HighlightSelectManager,

@@ -8,8 +8,12 @@ import type {
   HighlightEstimateInput,
 } from '../../contracts/types/highlight-charge.types';
 import { highlightEstimate } from '../utilities/highlight-estimate.utility';
+import { highlightPlatformRatesOf } from '../utilities/highlight-platform-rates.utility';
 import { HighlightCallPricingService } from './highlight-call-pricing.service';
-import type { HighlightModelRate } from '../../contracts/types/highlight-pricing.types';
+import type {
+  HighlightModelRate,
+  HighlightPlatformRates,
+} from '../../contracts/types/highlight-pricing.types';
 
 /** EstimatePort (HIGHLIGHT_ESTIMATE_PORT). Returns amounts only, never a rate. */
 @Injectable()
@@ -18,7 +22,14 @@ export class HighlightEstimateService implements EstimatePort {
 
   async estimate(input: HighlightEstimateInput): Promise<HighlightEstimate> {
     const rates = await Promise.all(input.picks.map((pick) => this.rateOf(pick)));
-    return highlightEstimate(input, rates);
+    return highlightEstimate(input, rates, await this.platformRates(input.policy));
+  }
+
+  /** The first model of each platform chain the estimate's platform lines use (see `highlightPlatformRatesOf`). */
+  private platformRates(policy: HighlightEstimateInput['policy']): Promise<HighlightPlatformRates> {
+    return highlightPlatformRatesOf(policy.platformModelChains, (connector, model) =>
+      this.pricing.rateFor(connector, model),
+    );
   }
 
   /** A refused or unpriced pick has no honest price: refused, never estimated as free. */

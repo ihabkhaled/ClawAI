@@ -36,7 +36,7 @@ import { HighlightMediaWorkspaceService } from './highlight-media-workspace.serv
 
 /**
  * SCAN: one unit per 300 seconds of source (`bucket:N`). Each unit decodes its range once, storing
- * the per-second signals and the sweep sheets (1 frame a second, 4x4, in `sheets-<N>/`). The unit
+ * the per-second signals and the sweep sheets (2 frames a second, 4x4, so 8 s of source a sheet, in `sheets-<N>/`). The unit
  * result lists each sheet's source range; that is how a later stage places a sheet in time.
  */
 @Injectable()

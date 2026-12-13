@@ -60,6 +60,7 @@ export class HighlightRenderRecordManager {
         captionLanguage: result.captions.cues.length === 0 ? null : result.captions.language,
         captionsTranslated: result.captions.translated,
         captionTranslationFailed: result.captions.translationFailed,
+        captionCorrectionFailed: result.captions.correctionFailed === true,
       },
     });
     await this.repository.saveCaptions(tx, result.clipId, result.captions);

@@ -12,6 +12,8 @@ export const HIGHLIGHT_PAYG_PROVIDER = 'CLAW_HIGHLIGHTS';
 export const HIGHLIGHT_PAYG_MODEL = 'highlight-studio';
 export const HIGHLIGHT_PAYG_ANALYSIS_WORKFLOW = 'highlight_analysis';
 export const HIGHLIGHT_PAYG_RENDER_WORKFLOW = 'highlight_render';
+/** A platform step of the quality wave charged at its real cost (key prefix `hlx:`, ADR-303). */
+export const HIGHLIGHT_PAYG_PLATFORM_WORKFLOW = 'highlight_platform';
 /** Smallest output ceiling auth accepts; a fixed-price unit has no tokens. */
 export const HIGHLIGHT_PAYG_OUTPUT_TOKENS = 1;
 /** auth's ceiling for one `fixedCostMicroUsd` ($100). */

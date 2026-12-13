@@ -9,6 +9,8 @@ export type PlatformModelChain = {
   path: string;
   /** True when every model of the chain is sent images. */
   needsVision: boolean;
+  /** True when every model of the chain is sent audio: it must hear, on a connector file-service calls. */
+  needsAudio?: boolean;
   next: readonly PlatformModelEntry[];
   saved: readonly PlatformModelEntry[];
 };
@@ -17,6 +19,7 @@ export type PlatformModelChain = {
 export type PlatformModelChange = {
   field: string;
   needsVision: boolean;
+  needsAudio?: boolean;
   entry: PlatformModelEntry;
 };
 

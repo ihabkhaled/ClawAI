@@ -32,6 +32,8 @@ const DEFAULTS = {
   youtubeMaxAccountsPerUser: 5,
   youtubeOpenPublicationsPerUser: 100,
   maxSearchesPerJob: 40,
+  candidatesPerClip: 5,
+  maxCandidates: 150,
 };
 
 describe('optional Highlight settings', () => {
@@ -51,6 +53,8 @@ describe('optional Highlight settings', () => {
       ['', '5'],
       ['', '100'],
       ['', '40'],
+      ['', '5'],
+      ['', '150'],
     ]);
     const built = withHighlightAddedSettings({ config: {} as never, invalidPaths: [] }, {});
     expect(built.config).toEqual({});
@@ -86,6 +90,35 @@ describe('optional Highlight settings', () => {
       { probesPerUserPerDay: 'many' },
     );
     expect(bad.invalidPaths).toEqual(['probesPerUserPerDay']);
+  });
+
+  it('edits the shortlist size: candidates per clip and the most candidates a job keeps', () => {
+    const rows = highlightPolicyAddedRows(
+      { config: { candidatesPerClip: 7, maxCandidates: 120 } as never, texts: {} },
+      DEFAULTS,
+      new Map(),
+    );
+    expect(rows.find((row) => row.path === 'candidatesPerClip')).toMatchObject({
+      labelKey: 'highlights.admin.candidatesPerClip',
+      value: '7',
+      placeholder: '5',
+    });
+    expect(rows.find((row) => row.path === 'maxCandidates')).toMatchObject({
+      labelKey: 'highlights.admin.maxCandidates',
+      value: '120',
+      placeholder: '150',
+    });
+    const typed = withHighlightAddedSettings(
+      { config: { maxCandidates: 120 } as never, invalidPaths: [] },
+      { candidatesPerClip: '8', maxCandidates: '' },
+    );
+    // A blank field removes the key, so an older server is never sent one it does not know.
+    expect(typed.config).toEqual({ candidatesPerClip: 8 });
+    const bad = withHighlightAddedSettings(
+      { config: {} as never, invalidPaths: [] },
+      { candidatesPerClip: '2.5' },
+    );
+    expect(bad.invalidPaths).toEqual(['candidatesPerClip']);
   });
 });
 

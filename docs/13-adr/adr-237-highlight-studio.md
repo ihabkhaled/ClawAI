@@ -9,6 +9,10 @@
 > **Amended 2026-12-04 by [ADR-270](adr-270-highlight-retry-style-request-visibility-and-kept-upload.md):** point 7,
 > "automatic uploads are always private", no longer holds: they use the visibility the user chose (default private).
 
+> **Amended 2026-12-13 by [ADR-303](adr-303-highlight-quality-speech-moments-research.md):** shortlist 5 a clip up to 150, sweep 2
+> frames a second, an 8-frame close look, up to 16 images and 4 MiB a judge call, one research call per clip, the estimate's
+> platform lines, and the maybe list.
+
 > **Amended 2026-12-01 by [ADR-249](adr-249-highlight-results-last-two-hours.md):** results are no longer kept for
 > 7 days. They can be downloaded for 2 hours after the job finishes, then they are wiped.
 
@@ -258,3 +262,103 @@ method accepts it.
   saving the switch writes a key an older image refuses (roll the policy back first). Off, the request is unchanged.
 - **Rejected:** requesting it always (an unused permission on every consent screen), asking for it in a second consent
   round, and any experiment with a download call.
+
+## Amendment 2026-12-13: clip captions are screened, corrected and cut short
+
+Context: the first real Fortnite clip burned the raw speech-to-text, a piece heard as Azerbaijani was "translated" into an
+invented Arabic sentence, and cues lasted 4 to 10 s (owner answers 1 to 4 and 11, plan 2026-12-13).
+
+- **Decision:** RENDER's caption step now runs words, screen, correct, translate, cut. A line in the wrong script or with no
+  words is dropped and never translated; a line already in the job's language makes no translation call; one platform
+  TEXT-chain call per clip fixes misheard words from context (title, research terms, the speech around the clip) under a
+  strict reply schema (it can never add or translate a line; one retry, then the heard lines, track flag
+  `correctionFailed`, clip still renders); cues are cut to at most 3 s at measured silences. An optional
+  `HighlightClipSpeechPort` lets the clip be heard again by the admin's clip speech chain before the pass; absent, the
+  stored transcript is used as before.
+- **Cost:** one more platform-paid text call per 60 caption lines (usually one per clip), plus the re-hear call when the
+  port is provided. Both are covered by the render price and still need a line in the estimate.
+- **Rejected:** translating a wrong-script line (it invents sentences), letting the correction model return the whole
+  clip as new text (it could add lines), waiting for a paused wallet before rendering (the pass is an improvement, not a
+  gate), and one policy setting per caption number now (they are `// invariant` constants until the owner wants them
+  editable).
+
+Details: [service-guide-live](../04-backend/service-guide-live.md), "Clip captions".
+
+## Amendment 2026-12-13: each clip is researched before its copy, and the brief's names are one list
+
+Context: the owner asked for research before the first stage and, when needed, after it for details about the clip itself,
+for reach, credibility, accuracy and search keywords (plan 2026-12-13). RESEARCH stays after TRANSCRIBE because `identify`
+reads a speech sample; stage order is unchanged.
+
+- **Decision:** COPY plans `research:R` per clip (phase 0) before `clip:R` (phase 1). The unit runs one search through the
+  RESEARCH client path and one platform TEXT call, and stores a cited fact sheet plus keywords (the unit's own result);
+  `planPhase` hands it to the copy unit. Grounding is the brief's: a fact quotes a cited source word for word and its
+  numbers are in the quote, plus shared words with the quote and no `BREAKING` fact; a keyword must occur in the sources, the
+  clip's words or the brief's names. `highlightBriefTerms` is the one list of the brief's names and terms for the speech
+  context and the caption correction.
+- **Cost:** per researched clip one search and one platform TEXT call (about 3,000 input and at most 900 output tokens),
+  platform-paid and in no estimate line today; the copy call is unchanged in size. The job's search ceiling is shared with
+  RESEARCH. The platform call needs its own operation in the gateway table (stage COPY).
+- **Rejected:** moving RESEARCH before TRANSCRIBE (identify needs speech), a second user-paid call per clip (the estimate
+  would grow), retrying a failed research unit (it would search again), and letting the model write keywords from memory.
+
+## Amendment 2026-12-13: a longer shortlist, a denser sweep and a close look at every candidate
+
+Context: a production job on a 98-minute video kept 60 candidates, the judges scored them about 38 of 100 on average, 48 fell
+under the quality floor and 12 of the 30 asked-for clips were delivered. The moments were too few, and the judges saw one
+low-density sweep sheet for each of them.
+
+- **Decision:** (1) The shortlist is `max(clips, min(clips x candidatesPerClip, maxCandidates))` with the new optional policy
+  settings `candidatesPerClip` (default 5, was a constant 3) and `maxCandidates` (default 150, was a constant 60); absent
+  means the default, bounds 1 to 10 and 1 to 300. One function (`highlightShortlistSize`) is called by CANDIDATES and by the
+  estimate, so judge calls stay picks x `ceil(shortlist / 8)`. (2) SCAN writes the sweep at 2 frames a second, not 1: 8 s
+  of source a 16-frame sheet, 38 sheets a 300 s bucket, not 19. The 300 KB sheet cap, the 80%-viewed rule and viewed-share
+  charging are unchanged. (3) After `merge`, CANDIDATES plans `look:N` units (phase 2): the worker cuts one 4x2 contact sheet
+  of 8 frames, start to end, for each shortlisted candidate out of the source asset with the guarded ffmpeg wrapper. A seeing
+  pick is sent that sheet beside the sweep sheet for every candidate it judges (16 images a call, was 8; 4 MiB of images a
+  call, was 3), and a frame claim counts only when the judge was sent a sheet of that candidate. A pick that cannot see is
+  unchanged, and with no seeing pick no look unit is planned.
+- **Cost, 30 clips on a 98.6-minute video** (portrait, plan Pro, 2 seeing picks and 1 text pick at the spec rates):
+  estimate low 4,367,104 before, 4,751,104 micro-USD after; high 6,489,280 before, 13,090,944 after (judge batches 19 plus 5
+  retries, from 8 plus retries). The high bound is what the user is asked to approve and the reserve before every call; the
+  spend stays what the calls report. The close look itself costs nothing (no model). OBSERVE roughly doubles its platform
+  requests and sheets (platform-paid, covered by the per-minute plan price, in no estimate line).
+- **Rejected:** a model that proposes more moments (a pass the user never approved), one contact sheet for the whole
+  shortlist (the frames of a candidate must show that candidate alone), making the sweep density or frame count settings now
+  (they are `// invariant` constants; only the two shortlist numbers move with the owner's tuning), and failing the stage
+  when a look cannot be cut (it is an extra, so the candidate is judged on its sweep sheet).
+- **Consequence:** the media tool port is now used by CANDIDATES too, so CANDIDATES units run 2 at once on a job with a
+  seeing pick (ffmpeg decodes), not 4.
+
+Details: [service-guide-live](../04-backend/service-guide-live.md), "CANDIDATES".
+
+### Amendment 2026-12-13 (later): the platform calls are in the estimate (slice S6)
+
+- **Before:** clip research, caption correction, clip re-hear and the doubled OBSERVE sweep (all platform-paid) were in no estimate
+  line; research covered only the best 20 clips (`HIGHLIGHT_CLIP_RESEARCH_CLIPS`); `maxSearchesPerJob` defaulted to 40; chat's image
+  limits for a judge call were 12 images and 3 MiB.
+- **Now:** (1) the approved high bound and the quote include four platform lines (service guide, "The platform lines of the
+  estimate"); counts come from the runtime's own pure functions, sizes from contract constants guarded by a drift spec. (2) Research
+  covers every selected clip; the 20 cap is deleted, no new policy key. (3) The search ceiling default is 58 (RESEARCH's 8 queries
+  plus one search for each of up to 50 clips), still bounded 1 to 100, optional, never seeded: an admin-published explicit value
+  stays and must be raised by hand. (4) chat-service accepts 16 images and 4 MiB of images a call (was 12 and 3), which the 16-image
+  judge call needs; the 6 MiB body limit is unchanged (4 MiB is about 5.3 MiB as base64, the judge prompt at most 36,000 characters).
+- **Numbers, 30 clips on 98.6 minutes (Pro-like fees, 2 seeing picks and 1 text pick):** estimate low 4,751,104 and high 13,090,944
+  micro-USD before; with the lines priced at the lead pick's rate low 13,523,041 and high 35,934,744, with the platform's own cheap
+  chain models low 5,704,821 and high 15,740,562.
+- **Why:** the owner approves a cap; calls the cap did not hold were spend nobody approved. **Billing:** since ADR-303 (2026-12-13) the four
+  platform steps are billed to paid plans at actual use, inside the approved maximum; Free stays platform-paid. Searches are counted, not priced. Sizes are typical-heavy, not model ceilings.
+
+## Amendment 2026-12-13: maybe clips, a low-scoring moment is rendered only when the user picks it
+
+- **Context:** a candidate scored under `HIGHLIGHT_MIN_RAW_QUALITY` (or not selected) was dropped, so a job could deliver fewer
+  clips than asked for, and the user could not get a moment they would have liked.
+- **Decision (owner decision 8):** when fewer clips pass the bar than were asked for, the extras are offered as "maybe" clips
+  (rejected candidates tagged `LOW_QUALITY`, at most as many as there are places left, never overlapping a live clip). A maybe
+  is rendered only when the user picks it, through `GET /highlights/jobs/:id/maybes` and `POST
+/highlights/jobs/:id/maybes/:candidateId/pick`. The pick reopens the same finished job (RENDER and FINALIZE again) and pays
+  through the existing RENDER fixed charge, against the job's approved maximum, which the pick may raise up to the plan's ceiling.
+- **Consequences:** no new money path, no new setting (places come from the requested clip count) and no new error code. A pick
+  keeps the template copy (COPY is not reopened), extends `clipsExpireAt` and fires the finished event again, and is refused when
+  the source video has expired. It counts toward the plan's concurrent jobs and stored bytes, not its daily or monthly job limits.
+- **Rejected:** rendering every maybe up front (cost nobody approved), a second paid COPY call per pick, and a new job per pick.

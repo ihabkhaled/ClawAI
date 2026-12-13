@@ -3,6 +3,7 @@ import { Upload } from 'lucide-react';
 
 import { HighlightAutoUploadNote } from '@/components/highlights/highlight-auto-upload-note';
 import { HighlightClipCard } from '@/components/highlights/highlight-clip-card';
+import { HighlightMaybeSection } from '@/components/highlights/highlight-maybe-section';
 import { HighlightOwnYoutubeNote } from '@/components/highlights/highlight-own-youtube-note';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,111 +32,119 @@ export function HighlightClipGrid({ page, job }: HighlightClipGridProps): React.
     page.config.config?.featureAvailable === true;
   const hasReady = data.clips.some((clip) => clip.status === HighlightClipStatus.READY);
   return (
-    <section aria-labelledby="highlight-clips-title" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="highlight-clips-title" className="text-base font-semibold">
-          {t('highlights.clips.title')}
-        </h2>
-        {canUpload && hasReady ? (
-          <Button
-            variant="outline"
-            className="gap-1"
-            onClick={() => page.openPublish({ clipId: null })}
-          >
-            <Upload className="h-4 w-4" aria-hidden="true" />
-            {t('highlights.publication.uploadAll')}
-          </Button>
-        ) : null}
-      </div>
-      {page.access.canCreate && hasReady && needsOwnYoutubeChannel(job) ? (
-        <HighlightOwnYoutubeNote t={t} />
-      ) : null}
-      {job.autoUploadNote === null || job.autoUploadNote === undefined ? null : (
-        <HighlightAutoUploadNote code={job.autoUploadNote} t={t} />
-      )}
-      {data.clips.length > 1 ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Select
-            name="highlight-clip-sort"
-            value={page.sort}
-            onValueChange={(value) =>
-              page.setSort(
-                value === HighlightClipSort.TIME ? HighlightClipSort.TIME : HighlightClipSort.RANK,
-              )
-            }
-          >
-            <SelectTrigger className="w-full sm:w-48" aria-label={t('highlights.clips.sortLabel')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={HighlightClipSort.RANK}>
-                {t('highlights.clips.sortRank')}
-              </SelectItem>
-              <SelectItem value={HighlightClipSort.TIME}>
-                {t('highlights.clips.sortTime')}
-              </SelectItem>
-            </SelectContent>
-          </Select>
-          <div
-            role="group"
-            aria-label={t('highlights.clips.filterLabel')}
-            className="flex flex-wrap gap-2"
-          >
+    <div className="flex flex-col gap-6">
+      <section aria-labelledby="highlight-clips-title" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="highlight-clips-title" className="text-base font-semibold">
+            {t('highlights.clips.title')}
+          </h2>
+          {canUpload && hasReady ? (
             <Button
-              size="sm"
-              variant={page.category === null ? 'default' : 'outline'}
-              aria-pressed={page.category === null}
-              onClick={() => page.setCategory(null)}
+              variant="outline"
+              className="gap-1"
+              onClick={() => page.openPublish({ clipId: null })}
             >
-              {t('highlights.clips.filterAll')}
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              {t('highlights.publication.uploadAll')}
             </Button>
-            {categories.map((category) => (
-              <Button
-                key={category}
-                size="sm"
-                variant={page.category === category ? 'default' : 'outline'}
-                aria-pressed={page.category === category}
-                onClick={() => page.setCategory(category)}
+          ) : null}
+        </div>
+        {page.access.canCreate && hasReady && needsOwnYoutubeChannel(job) ? (
+          <HighlightOwnYoutubeNote t={t} />
+        ) : null}
+        {job.autoUploadNote === null || job.autoUploadNote === undefined ? null : (
+          <HighlightAutoUploadNote code={job.autoUploadNote} t={t} />
+        )}
+        {data.clips.length > 1 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              name="highlight-clip-sort"
+              value={page.sort}
+              onValueChange={(value) =>
+                page.setSort(
+                  value === HighlightClipSort.TIME
+                    ? HighlightClipSort.TIME
+                    : HighlightClipSort.RANK,
+                )
+              }
+            >
+              <SelectTrigger
+                className="w-full sm:w-48"
+                aria-label={t('highlights.clips.sortLabel')}
               >
-                {t(highlightEnumKey(HighlightEnumSection.CATEGORIES, category))}
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={HighlightClipSort.RANK}>
+                  {t('highlights.clips.sortRank')}
+                </SelectItem>
+                <SelectItem value={HighlightClipSort.TIME}>
+                  {t('highlights.clips.sortTime')}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+            <div
+              role="group"
+              aria-label={t('highlights.clips.filterLabel')}
+              className="flex flex-wrap gap-2"
+            >
+              <Button
+                size="sm"
+                variant={page.category === null ? 'default' : 'outline'}
+                aria-pressed={page.category === null}
+                onClick={() => page.setCategory(null)}
+              >
+                {t('highlights.clips.filterAll')}
               </Button>
-            ))}
+              {categories.map((category) => (
+                <Button
+                  key={category}
+                  size="sm"
+                  variant={page.category === category ? 'default' : 'outline'}
+                  aria-pressed={page.category === category}
+                  onClick={() => page.setCategory(category)}
+                >
+                  {t(highlightEnumKey(HighlightEnumSection.CATEGORIES, category))}
+                </Button>
+              ))}
+            </div>
           </div>
-        </div>
-      ) : null}
-      {data.isClipsLoading ? (
-        <p className="text-muted-foreground text-sm">{t('highlights.clips.loading')}</p>
-      ) : null}
-      {data.isClipsError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-2">
-          <p className="text-destructive text-sm">{t('highlights.clips.error')}</p>
-          <Button variant="outline" size="sm" onClick={data.refresh}>
-            {t('common.retry')}
-          </Button>
-        </div>
-      ) : null}
-      {!data.isClipsLoading && !data.isClipsError && data.clips.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          {t(
-            isHighlightJobTerminal(job)
-              ? 'highlights.clips.empty'
-              : 'highlights.clips.emptyRunning',
-          )}
-        </p>
-      ) : null}
-      <ul className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {visibleClips.map((clip) => (
-          <HighlightClipCard
-            key={clip.id}
-            clip={clip}
-            canUpload={canUpload}
-            allowNewWork={page.access.canCreate}
-            isPlaying={page.playingClipId === clip.id}
-            onPlay={page.setPlayingClipId}
-            onUpload={(clipId) => page.openPublish({ clipId })}
-          />
-        ))}
-      </ul>
-    </section>
+        ) : null}
+        {data.isClipsLoading ? (
+          <p className="text-muted-foreground text-sm">{t('highlights.clips.loading')}</p>
+        ) : null}
+        {data.isClipsError ? (
+          <div role="alert" className="flex flex-wrap items-center gap-2">
+            <p className="text-destructive text-sm">{t('highlights.clips.error')}</p>
+            <Button variant="outline" size="sm" onClick={data.refresh}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : null}
+        {!data.isClipsLoading && !data.isClipsError && data.clips.length === 0 ? (
+          <p className="text-muted-foreground text-sm">
+            {t(
+              isHighlightJobTerminal(job)
+                ? 'highlights.clips.empty'
+                : 'highlights.clips.emptyRunning',
+            )}
+          </p>
+        ) : null}
+        <ul className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {visibleClips.map((clip) => (
+            <HighlightClipCard
+              key={clip.id}
+              clip={clip}
+              canUpload={canUpload}
+              allowNewWork={page.access.canCreate}
+              isPlaying={page.playingClipId === clip.id}
+              onPlay={page.setPlayingClipId}
+              onUpload={(clipId) => page.openPublish({ clipId })}
+            />
+          ))}
+        </ul>
+      </section>
+      <HighlightMaybeSection job={job} allowNewWork={page.access.canCreate} />
+    </div>
   );
 }

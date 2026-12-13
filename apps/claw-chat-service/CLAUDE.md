@@ -887,7 +887,7 @@ tokens count against the token quota (see "Chat billing gaps").
 
 **Highlight Studio picks.** `HIGHLIGHT_MODELS` also requires `requestId` and passes
 `AccessControlService.assertCanUseHighlightPick` (compare access, published non-stand-in price, vision when images
-are sent). Only it may send `images[]` (JPEG, 12, 300 KB each, 3 MB together). Each image is
+are sent). Only it may send `images[]` (JPEG, 16, 300 KB each, 4 MiB together; a seeing judge call sends 8 sweep sheets and 8 close looks). Each image is
 `INTERNAL_GENERATE_IMAGE_PROMPT_TOKENS` (2,000) in the hold; live-service reserves with the same figure, so change
 both together or a charge can pass its reserved maximum. `chat-body-parser.utility.ts` gives 6 MiB to
 `POST /internal/chat/generate` only, after checking the service token itself (it runs before every guard); never

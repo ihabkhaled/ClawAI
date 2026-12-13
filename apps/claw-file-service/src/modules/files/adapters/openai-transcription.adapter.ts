@@ -3,6 +3,7 @@ import { declaredHost, httpPost, pinnedAxiosConfig } from '@claw/shared-utilitie
 import { TRANSCRIPTION_PROVIDER_TIMEOUT_MS } from '../constants/transcription.constants';
 import { transcriptionResolution } from '../constants/transcription-outbound.constants';
 import {
+  type OpenAiSpeechHints,
   type OpenAiTranscriptionResponse,
   type TranscriptionProviderResult,
 } from '../types/transcription.types';
@@ -37,6 +38,7 @@ export const transcribeWithOpenAi = async (
   model: string,
   signal?: AbortSignal,
   timeoutMs: number = TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
+  hints?: OpenAiSpeechHints,
 ): Promise<TranscriptionProviderResult> => {
   const base = normalizeBaseUrl(baseUrl);
   const url = `${base}/audio/transcriptions`;
@@ -47,6 +49,13 @@ export const transcribeWithOpenAi = async (
   form.append('file', audio, audioFilenameForMimeType(mimeType));
   form.append('model', model);
   form.append('response_format', openAiResponseFormat(model));
+  // A chunk caller's language (ISO 639-1) and background text; absent for every other path.
+  if (hints?.language !== undefined && hints.language.length > 0) {
+    form.append('language', hints.language);
+  }
+  if (hints?.prompt !== undefined && hints.prompt.length > 0) {
+    form.append('prompt', hints.prompt);
+  }
 
   // ADR-245: an administrator typed this base. Resolve once, check, connect only there.
   const pin = await pinnedAxiosConfig(url, transcriptionResolution);

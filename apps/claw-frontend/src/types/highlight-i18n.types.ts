@@ -377,6 +377,25 @@ export type HighlightsLocaleTranslation = {
     proposedBy: string;
   };
   /** A new cut of one clip: new start and end, shape, framing, captions (ADR-280). */
+  maybe: {
+    title: string;
+    description: string;
+    score: string;
+    sourceRange: string;
+    cost: string;
+    free: string;
+    pick: string;
+    pickLabel: string;
+    confirmTitle: string;
+    confirmDescription: string;
+    confirmRaise: string;
+    confirm: string;
+    started: string;
+    error: string;
+    loadError: string;
+    busy: string;
+    locked: string;
+  };
   recut: {
     open: string;
     title: string;
@@ -516,6 +535,8 @@ export type HighlightsLocaleTranslation = {
     youtubeMaxAccountsPerUser: string;
     youtubeOpenPublicationsPerUser: string;
     maxSearchesPerJob: string;
+    candidatesPerClip: string;
+    maxCandidates: string;
     deniedPlatforms: string;
     deniedPlatformsHint: string;
     plansTitle: string;
@@ -559,6 +580,8 @@ export type HighlightsLocaleTranslation = {
     userDailyUploadCap: string;
     visionChain: string;
     textChain: string;
+    speechChain: string;
+    speechClipChain: string;
     chainAdd: string;
     chainRemove: string;
     noteLabel: string;

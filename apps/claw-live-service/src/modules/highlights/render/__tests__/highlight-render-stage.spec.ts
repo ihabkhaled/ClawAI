@@ -65,6 +65,13 @@ afterEach(async () => {
 
 const noProgress = (): void => undefined;
 
+/** The words of a SubRip file in order: a six second sentence is two cues of three seconds. */
+const srtWords = (srt: string): string =>
+  srt
+    .split('\n')
+    .filter((line) => line.trim() !== '' && !/^\d+$/u.test(line) && !line.includes('-->'))
+    .join(' ');
+
 function run(
   aspect = 'PORTRAIT',
   signal = new AbortController().signal,
@@ -134,7 +141,9 @@ describe('one rendition', () => {
       `${result.renditionId}-g3.mp4`,
       `${result.renditionId}-g3.srt`,
     ]);
-    expect(await world.stored(`${result.renditionId}-g3.srt`)).toContain('what a clutch round');
+    expect(srtWords(await world.stored(`${result.renditionId}-g3.srt`))).toBe(
+      'what a clutch round',
+    );
     expect(await world.workLeftovers()).toEqual([]);
     expect(progress).toEqual([0.45, 0.95]);
     expect(world.clips.rows[0]!['status']).toBe('RENDERING');
@@ -144,7 +153,7 @@ describe('one rendition', () => {
     expect(encode.at(-1)).toMatch(/video\.mp4\.part-3$/u);
     expect(encode.join(' ')).toContain('captions.ass:shaping=complex');
     expect(encode.join(' ')).toContain('measured_I=-23.00');
-    expect(world.invokePlatform).not.toHaveBeenCalled();
+    expect(world.callsOf('hlc')).toHaveLength(0);
   });
 
   it('records the files and marks the rendition ready, and may do so twice', async () => {
@@ -191,14 +200,17 @@ describe('captions in the job language', () => {
     world.outputSize = { width: 1920, height: 1080 };
     const second = rendered(await run('LANDSCAPE'));
 
-    expect(world.invokePlatform).toHaveBeenCalledTimes(1);
-    expect(world.invokePlatform.mock.calls[0]![0]).toMatchObject({
+    expect(world.callsOf('hlc')).toHaveLength(1);
+    expect(world.callsOf('hlk')).toHaveLength(1);
+    expect(world.callsOf('hlc')[0]).toMatchObject({
       chain: 'TEXT',
       stage: 'RENDER',
       images: [],
     });
     expect(second.captions).toMatchObject({ language: 'en', translated: true });
-    expect(await world.stored(`${second.renditionId}-g3.srt`)).toContain('He won the last round');
+    expect(srtWords(await world.stored(`${second.renditionId}-g3.srt`))).toBe(
+      'He won the last round',
+    );
   });
 
   it('burns the original speech and says so after three useless replies', async () => {
@@ -210,7 +222,7 @@ describe('captions in the job language', () => {
       noProgress,
       world.context({ outputLanguage: Locale.AR }),
     );
-    expect(world.invokePlatform).toHaveBeenCalledTimes(3);
+    expect(world.callsOf('hlc')).toHaveLength(3);
     expect(outcome).toMatchObject({ degraded: true });
     expect(rendered(outcome).captions).toMatchObject({
       targetLanguage: 'ar',
@@ -218,6 +230,24 @@ describe('captions in the job language', () => {
       translated: false,
       translationFailed: true,
     });
+  });
+
+  it('still renders and charges, marked degraded, when the correction pass cannot be had', async () => {
+    world.addSpeech('what a clutch round', 'en');
+    world.invokePlatform.mockImplementation(async () => ({
+      kind: HighlightModelResultKind.TRANSIENT,
+      errorCode: HighlightErrorCode.HIGHLIGHT_RENDER_FAILED,
+    }));
+    const outcome = await run();
+
+    expect(world.callsOf('hlk')).toHaveLength(2);
+    expect(outcome).toMatchObject({ degraded: true });
+    expect(rendered(outcome).captions).toMatchObject({
+      correctionFailed: true,
+      translationFailed: false,
+    });
+    expect(world.charges.map((entry) => entry.result)).toEqual(['finalized']);
+    expect(ffmpeg.runs.find((args) => args.includes('libx264'))).toBeDefined();
   });
 
   it('pauses before anything is held when translation cannot be paid', async () => {

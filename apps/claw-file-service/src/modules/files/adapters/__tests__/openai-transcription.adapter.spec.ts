@@ -84,4 +84,52 @@ describe('transcribeWithOpenAi', () => {
 
     expect(result.segments).toEqual([{ startMs: 0, endMs: 1500, text: 'a' }]);
   });
+
+  it('adds nothing to the form when no hints are given', async () => {
+    httpPost.mockResolvedValue({ text: 'hi' });
+
+    await transcribeWithOpenAi('https://api.openai.com/v1', 'k', 'YmFzZTY0', 'audio/wav', 'm');
+
+    const [, form] = httpPost.mock.calls[0] as [string, FormData, unknown, unknown];
+    expect(form.has('language')).toBe(false);
+    expect(form.has('prompt')).toBe(false);
+  });
+
+  it('sends the language and the prompt it was given', async () => {
+    httpPost.mockResolvedValue({ text: 'hi' });
+
+    await transcribeWithOpenAi(
+      'https://api.openai.com/v1',
+      'k',
+      'YmFzZTY0',
+      'audio/wav',
+      'gpt-4o-mini-transcribe',
+      undefined,
+      5_000,
+      { language: 'ar', prompt: 'A Fortnite live' },
+    );
+
+    const [, form] = httpPost.mock.calls[0] as [string, FormData, unknown, unknown];
+    expect(form.get('language')).toBe('ar');
+    expect(form.get('prompt')).toBe('A Fortnite live');
+  });
+
+  it('sends only the hint that is present, never an empty one', async () => {
+    httpPost.mockResolvedValue({ text: 'hi' });
+
+    await transcribeWithOpenAi(
+      'https://api.openai.com/v1',
+      'k',
+      'YmFzZTY0',
+      'audio/wav',
+      'm',
+      undefined,
+      5_000,
+      { language: '', prompt: 'only a prompt' },
+    );
+
+    const [, form] = httpPost.mock.calls[0] as [string, FormData, unknown, unknown];
+    expect(form.has('language')).toBe(false);
+    expect(form.get('prompt')).toBe('only a prompt');
+  });
 });

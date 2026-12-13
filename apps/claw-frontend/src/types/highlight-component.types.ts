@@ -5,6 +5,7 @@ import type {
   HighlightJobDetail,
   HighlightJobStatus,
   HighlightJobSummary,
+  HighlightMaybeView,
   HighlightPublicationView,
   HighlightResearchNoteView,
   HighlightStageView,
@@ -124,6 +125,21 @@ export type HighlightClipCardProps = {
   isPlaying: boolean;
   onPlay: (clipId: string | null) => void;
   onUpload: (clipId: string) => void;
+};
+
+export type HighlightMaybeSectionProps = {
+  job: HighlightJobDetail;
+  /** False hides the pick buttons: picking is new work (the same gate as a re-cut). */
+  allowNewWork: boolean;
+};
+
+export type HighlightMaybeRowProps = {
+  item: HighlightMaybeView;
+  canPick: boolean;
+  isBusy: boolean;
+  priceText: string;
+  t: TranslateFunction;
+  onPick: (item: HighlightMaybeView) => void;
 };
 
 export type HighlightClipSectionProps = { clip: HighlightClipView; t: TranslateFunction };

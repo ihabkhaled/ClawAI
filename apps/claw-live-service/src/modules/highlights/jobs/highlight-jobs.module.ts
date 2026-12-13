@@ -7,11 +7,13 @@ import {
 import { HighlightClipsController } from './controllers/highlight-clips.controller';
 import { HighlightConfigController } from './controllers/highlight-config.controller';
 import { HighlightJobsController } from './controllers/highlight-jobs.controller';
+import { HighlightMaybesController } from './controllers/highlight-maybes.controller';
 import { HighlightClipEditRepository } from './repositories/highlight-clip-edit.repository';
 import { HighlightClipRepository } from './repositories/highlight-clip.repository';
 import { HighlightFinalizeRepository } from './repositories/highlight-finalize.repository';
 import { HighlightJobContinueRepository } from './repositories/highlight-job-continue.repository';
 import { HighlightJobRepository } from './repositories/highlight-job.repository';
+import { HighlightMaybeRepository } from './repositories/highlight-maybe.repository';
 import { HighlightOutboxRepository } from './repositories/highlight-outbox.repository';
 import { HighlightRightsRepository } from './repositories/highlight-rights.repository';
 import { HighlightAccessService } from '../shared/services/highlight-access.service';
@@ -26,6 +28,7 @@ import { HighlightJobCreateService } from './services/highlight-job-create.servi
 import { HighlightJobLifecycleService } from './services/highlight-job-lifecycle.service';
 import { HighlightJobViewService } from './services/highlight-job-view.service';
 import { HighlightLiveUpdatesService } from './services/highlight-live-updates.service';
+import { HighlightMaybeService } from './services/highlight-maybe.service';
 import { HighlightPublishCheckService } from './services/highlight-publish-check.service';
 import { HighlightQuoteService } from './services/highlight-quote.service';
 import { HighlightRetryDraftService } from './services/highlight-retry-draft.service';
@@ -33,7 +36,7 @@ import { HighlightRightsService } from './services/highlight-rights.service';
 import { HighlightYoutubeStatusService } from './services/highlight-youtube-status.service';
 
 /**
- * The control routes: config, estimates, create, list, cancel, resume, continue (a failed job goes on in place), rights, delete and clips.
+ * The control routes: config, estimates, create, list, cancel, resume, continue (a failed job goes on in place), rights, delete, clips and maybe clips (list, and a pick that renders one).
  * Provides and exports HIGHLIGHT_JOB_VIEW_PORT and HIGHLIGHT_RIGHTS_PORT; @Global, so no other
  * module imports it. Every port of another package is an optional injection, so a package that has
  * not landed never stops the service from starting: new work is then refused.
@@ -50,12 +53,18 @@ import { HighlightYoutubeStatusService } from './services/highlight-youtube-stat
  */
 @Global()
 @Module({
-  controllers: [HighlightConfigController, HighlightJobsController, HighlightClipsController],
+  controllers: [
+    HighlightConfigController,
+    HighlightJobsController,
+    HighlightClipsController,
+    HighlightMaybesController,
+  ],
   providers: [
     HighlightClipRepository,
     HighlightFinalizeRepository,
     HighlightJobContinueRepository,
     HighlightJobRepository,
+    HighlightMaybeRepository,
     HighlightOutboxRepository,
     HighlightRightsRepository,
     HighlightAccessService,
@@ -71,6 +80,7 @@ import { HighlightYoutubeStatusService } from './services/highlight-youtube-stat
     HighlightJobLifecycleService,
     HighlightJobViewService,
     HighlightLiveUpdatesService,
+    HighlightMaybeService,
     HighlightPublishCheckService,
     HighlightQuoteService,
     HighlightRetryDraftService,

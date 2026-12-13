@@ -129,8 +129,8 @@ export const PT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Vídeos privados não podem ser lidos, e uma plataforma pode recusar um servidor mesmo em um vídeo público. A ClawAI confere o link e avisa você antes de qualquer coisa começar.',
     },
     {
-      title: 'Baixe em até 2 horas',
-      body: 'Os clipes, as miniaturas, as legendas, os títulos, as descrições e as etiquetas podem ser baixados por 2 horas depois que o trabalho termina. Depois são apagados para sempre, e tê-los de novo exige um novo trabalho que você paga de novo. Até lá a cópia do vídeo de origem também é apagada dos nossos servidores.',
+      title: 'Baixe em até 4 horas',
+      body: 'Os clipes, as miniaturas, as legendas, os títulos, as descrições e as etiquetas podem ser baixados por 4 horas depois que o trabalho termina. Depois são apagados para sempre, e tê-los de novo exige um novo trabalho que você paga de novo. Até lá a cópia do vídeo de origem também é apagada dos nossos servidores.',
     },
     {
       title: 'Vídeos longos levam tempo',
@@ -189,7 +189,7 @@ export const PT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Por quanto tempo posso baixar os meus clipes?',
       answer:
-        'Por 2 horas depois que o trabalho termina. Depois os clipes e os seus textos são apagados para sempre, e para tê-los de novo você inicia um novo trabalho e paga de novo. No plano Free, um novo trabalho também usa um dos seus trabalhos mensais. A cópia do vídeo de origem é apagada dos nossos servidores dentro do mesmo prazo.',
+        'Por 4 horas depois que o trabalho termina. Depois os clipes e os seus textos são apagados para sempre, e para tê-los de novo você inicia um novo trabalho e paga de novo. No plano Free, um novo trabalho também usa um dos seus trabalhos mensais. A cópia do vídeo de origem é apagada dos nossos servidores dentro do mesmo prazo.',
     },
     {
       question: 'Quanto custa?',

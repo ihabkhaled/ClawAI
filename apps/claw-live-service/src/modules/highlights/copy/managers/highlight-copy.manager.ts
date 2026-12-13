@@ -29,6 +29,7 @@ import {
 import { HIGHLIGHT_COPY_SYSTEM_PROMPT } from '../constants/highlight-copy-prompt.constants';
 import { HIGHLIGHT_COPY_GONE_CLIP_STATUSES } from '../constants/highlight-copy-query.constants';
 import { HighlightCopyRepository } from '../repositories/highlight-copy.repository';
+import { highlightClipSheetSchema } from '../schemas/highlight-clip-research.schema';
 import {
   highlightCopyInputSchema,
   highlightCopyResultSchema,
@@ -36,6 +37,7 @@ import {
 import { HighlightCopyPortsService } from '../services/highlight-copy-ports.service';
 import type {
   HighlightClipCopy,
+  HighlightClipSheet,
   HighlightCopyClip,
   HighlightCopyEnvelope,
 } from '../types/highlight-copy.types';
@@ -62,7 +64,7 @@ export class HighlightCopyManager {
   ) {}
 
   async run(ctx: StageContext, unit: WorkUnit, signal: AbortSignal): Promise<UnitOutcome> {
-    const { clipId } = highlightCopyInputSchema.parse(unit.input);
+    const { clipId, sheet } = highlightCopyInputSchema.parse(unit.input);
     const clip = await this.repository.findClip(ctx.job.id, clipId);
     // Nothing to write: the clip is gone, or its text is the user's now. Nothing is spent.
     if (clip === null || clip.editedByUser || this.isGone(clip)) {
@@ -72,7 +74,7 @@ export class HighlightCopyManager {
     if (pick === undefined) return this.keep(clipId, true);
     const lastAttempt = unit.attempts >= HIGHLIGHT_COPY_CALL_ATTEMPTS;
     try {
-      const result = await this.ask(ctx, unit, pick, clip, signal);
+      const result = await this.ask(ctx, unit, pick, clip, signal, this.readSheet(sheet));
       // A replacement of the pick wrote it (ADR-255): the stage says a fallback was used.
       const replaced =
         result.kind === HighlightModelResultKind.OK &&
@@ -107,7 +109,7 @@ export class HighlightCopyManager {
   }
 
   private isGone(clip: HighlightCopyClip): boolean {
-    return HIGHLIGHT_COPY_GONE_CLIP_STATUSES.some((status) => status === clip.status);
+    return (HIGHLIGHT_COPY_GONE_CLIP_STATUSES as readonly string[]).includes(clip.status);
   }
 
   private async ask(
@@ -116,6 +118,7 @@ export class HighlightCopyManager {
     pick: HighlightJobPick,
     clip: HighlightCopyClip,
     signal: AbortSignal,
+    sheet: HighlightClipSheet | null,
   ): Promise<HighlightModelResult<HighlightCopyEnvelope>> {
     const { job } = ctx;
     const range = { startMs: clip.startMs, endMs: clip.endMs };
@@ -134,6 +137,7 @@ export class HighlightCopyManager {
         rows: await this.material.listObservations(job.id, range, HIGHLIGHT_COPY_MAX_OBSERVATIONS),
       },
       brief: job.contextBrief,
+      sheet,
     });
     return this.ports.models.invokePicked({
       requestId: highlightModelRequestId(job.id, unit.unitKey, pick.position),
@@ -149,6 +153,12 @@ export class HighlightCopyManager {
       maxOutputTokens: HIGHLIGHT_COPY_MAX_OUTPUT_TOKENS,
       signal,
     });
+  }
+
+  /** The sheet of the clip's research, read through its schema; one that does not pass is no sheet. */
+  private readSheet(stored: unknown): HighlightClipSheet | null {
+    const sheet = highlightClipSheetSchema.nullable().safeParse(stored ?? null);
+    return sheet.success ? sheet.data : null;
   }
 
   /** The clip explanation's reason, else what was observed. */

@@ -1,9 +1,7 @@
 // One copy call's user message: the clip's own speech and notes, the judges' reason, the source
-// title and the research brief, all cleaned and inside the data block. A fact newer than the video
+// title, the research brief and the clip's own fact sheet, all cleaned and inside the data block. A fact newer than the video
 // (afterUpload or BREAKING) never reaches a title. No address is part of the material.
 
-import { HIGHLIGHT_SPEECH_LINE_MAX_CHARS } from '../../contracts/constants/highlight-speech.constants';
-import { highlightSpeechWithin } from '../../contracts/utilities/highlight-speech-window.utility';
 import { streamDataBlock } from '../../../processing/utilities/stream-prompt.utility';
 import type { HighlightResearchBrief } from '../../contracts/schemas/highlight-research-brief.schema';
 import {
@@ -15,6 +13,8 @@ import {
   highlightLanguageName,
   highlightSeenLines,
 } from '../../selection/utilities/highlight-judge-prompt.utility';
+import { highlightClipSpokenLines } from './highlight-clip-speech.utility';
+import { renderHighlightClipSheet } from './highlight-clip-sheet.utility';
 import {
   HIGHLIGHT_COPY_BRIEF_ENTITIES,
   HIGHLIGHT_COPY_BRIEF_FACTS,
@@ -84,26 +84,15 @@ export function buildHighlightCopyPrompt(input: HighlightCopyPromptInput): strin
     `WHY_THIS_CLIP: ${clean(input.reason, HIGHLIGHT_COPY_REASON_PROMPT_MAX_CHARS)}`,
     'TOPIC_BRIEF:',
     renderBrief(input.brief),
+    'CLIP_RESEARCH:',
+    renderHighlightClipSheet(input.sheet),
   ].join('\n');
   // The block's delimiters and labels are covered by the safety margin.
   const room = Math.max(0, highlightCopyUserBudget() - head.length - facts.length - 100);
   const range = { startMs: input.startMs, endMs: input.endMs };
   const speech = fitHighlightLines(
     // Only what the clip itself says: the title and description must not describe anything else.
-    input.material.speech.flatMap((line) => {
-      // Overlap first: cleaning every line of a six-hour video is too slow.
-      if (line.startMs >= range.endMs || line.endMs <= range.startMs) return [];
-      const spoken = highlightSpeechWithin(
-        {
-          startMs: line.startMs,
-          endMs: line.endMs,
-          text: cleanHighlightText(line.text, HIGHLIGHT_SPEECH_LINE_MAX_CHARS),
-        },
-        range.startMs,
-        range.endMs,
-      );
-      return spoken === null ? [] : [spoken.text];
-    }),
+    highlightClipSpokenLines(input.material.speech, range),
     Math.floor(room * HIGHLIGHT_COPY_SPEECH_SHARE),
   );
   const notes = fitHighlightLines(

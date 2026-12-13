@@ -23,6 +23,11 @@ The shared half of Highlight Studio (live-service `highlights` module, routes `/
 - **Paid fetch admin card (ADR-302):** `HighlightSourceFetchTestStatus` (the result of the admin "Test" button),
   `HighlightSourceFetchQuality` (360/480/720/1080) and the `HighlightAdminSourceFetch*` view and update types. The
   key is write-only: no type here carries it back, only whether one is saved.
+- **Quality wave (ADR-303, 2026-12-13):** `HighlightPlatformModelChains` gains the optional `speech` (whole video) and
+  `speechClip` (chosen clips re-heard) chains, and the policy the optional `candidatesPerClip` and `maxCandidates`
+  (shortlist size). Maybe clips: `HighlightMaybeView`, `HighlightMaybeListResponse` (`GET jobs/:id/maybes`, with the
+  pick price and the approved maximum a pick needs) and `HighlightPickMaybeRequest` (an optional raised
+  `approvedMaxMicroUsd`). All are optional additions: an older reader ignores them.
 - **Billing:** `PaygSurface.HIGHLIGHT_STUDIO` is a fixed price (source minutes and renditions);
   `PaygSurface.HIGHLIGHT_MODELS` is token-priced (the user's picks). Neither is free-allowance eligible.
 - **RBAC:** `Permission.HIGHLIGHTS_USE` (every user) and `Permission.ADMIN_HIGHLIGHTS_MANAGE` (admin).

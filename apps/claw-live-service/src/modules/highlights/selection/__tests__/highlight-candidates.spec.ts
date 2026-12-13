@@ -221,13 +221,48 @@ describe('the shortlist and the approved call bounds', () => {
     };
   }
 
-  it('is max(clips, min(3 x clips, 60)) long, with the best of each window first', () => {
+  it('is max(clips, min(5 x clips, 150)) long, with the best of each window first', () => {
     const loud = Array.from({ length: 30 }, (_u, index) => proposal(index, 90));
     const quiet = [proposal(100, 5)];
     const merged = mergeHighlightProposals([loud, quiet], 3);
-    expect(merged).toHaveLength(9);
+    expect(merged).toHaveLength(15);
     expect(merged.some((item) => item.score === 5)).toBe(true);
     expect([...merged].sort((a, b) => a.startMs - b.startMs)).toEqual(merged);
+  });
+
+  // ADR-237 amendment 2026-12-13: it was 3 x clips up to 60 and judges averaged 38/100 over 60.
+  it.each([
+    [1, 5],
+    [3, 15],
+    [10, 50],
+    [30, 150],
+    [31, 150],
+    [50, 150],
+  ])('shortlists %i clips as %i candidates by default', (clips, size) => {
+    expect(highlightShortlistSize(clips)).toBe(size);
+    expect(highlightShortlistSize(clips, {})).toBe(size);
+    expect(highlightShortlistSize(clips, null)).toBe(size);
+  });
+
+  it('follows the two policy settings when a version names them', () => {
+    expect(highlightShortlistSize(10, { candidatesPerClip: 3, maxCandidates: 60 })).toBe(30);
+    expect(highlightShortlistSize(30, { candidatesPerClip: 3, maxCandidates: 60 })).toBe(60);
+    expect(highlightShortlistSize(30, { candidatesPerClip: 8 })).toBe(150);
+    expect(highlightShortlistSize(10, { maxCandidates: 20 })).toBe(20);
+  });
+
+  it('never keeps fewer candidates than clips, even when the cap is lower than the clip count', () => {
+    expect(highlightShortlistSize(30, { maxCandidates: 12 })).toBe(30);
+    expect(highlightShortlistSize(30, { candidatesPerClip: 1 })).toBe(30);
+  });
+
+  it('merges to the shortlist the pinned policy sets, 150 of 200 for 30 clips', () => {
+    const many = Array.from({ length: 200 }, (_u, index) => proposal(index, 90 - (index % 40)));
+    expect(mergeHighlightProposals([many], 30)).toHaveLength(150);
+    expect(
+      mergeHighlightProposals([many], 30, { candidatesPerClip: 2, maxCandidates: 40 }),
+    ).toHaveLength(40);
+    expect(mergeHighlightProposals([many.slice(0, 40)], 30)).toHaveLength(40);
   });
 
   it('keeps one of two copies of a moment', () => {

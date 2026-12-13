@@ -239,8 +239,11 @@ export type {
   HighlightClipView,
   HighlightClipVoteView,
   HighlightEvidenceView,
+  HighlightMaybeListResponse,
+  HighlightMaybeView,
   HighlightMediaTokenRequest,
   HighlightMediaTokenResponse,
+  HighlightPickMaybeRequest,
   HighlightRenditionView,
   HighlightUpdateClipRequest,
 } from './highlight-clip.type';

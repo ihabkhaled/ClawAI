@@ -14,12 +14,24 @@ import type { HighlightFixedHoldKind } from '../enums/highlight-fixed-hold-kind.
 import type { HighlightFixedOpenKind } from '../enums/highlight-fixed-open-kind.enum';
 import type { HighlightReserveRecordKind } from '../enums/highlight-reserve-record-kind.enum';
 
+/**
+ * What one category of platform charge may add up to for a job (ADR-303): the ledger rows and the open
+ * reservations whose key starts with `keyPrefix`, summed under the job's lock, never more than
+ * `capMicroUsd`.
+ */
+export type HighlightSpendAllowance = {
+  keyPrefix: string;
+  capMicroUsd: bigint;
+};
+
 export type HighlightSpendRequest = {
   jobId: string;
   kind: HighlightSpendKind;
   /** The fixed charge key or the picked call's request id. */
   reservationKey: string;
   maxMicroUsd: bigint;
+  /** When set, the reservation is cut to the room left in the allowance, and refused when there is none. */
+  allowance?: HighlightSpendAllowance;
 };
 
 export type HighlightReserveRecord =
@@ -77,4 +89,23 @@ export type HighlightFixedOpen =
 /** A held unit whose work is done, before the hold is renewed and the ledger written. */
 export type HighlightFixedHeldWork<TResult> = HighlightFixedWorkDone<TResult> & {
   heldAtMs: number;
+};
+
+/** The hold of a platform call: its charge, cut to what was reserved, and the step's open facts. */
+export type HighlightPlatformOpen = {
+  /** The charge as reserved: its amount is what is held, which may be less than the call's maximum. */
+  charge: HighlightFixedCharge;
+  open: HighlightFixedOpen;
+};
+
+/** The job facts a platform charge is quoted from (the same inputs the estimate had at creation). */
+export type HighlightPlatformQuoteFacts = {
+  userId: string;
+  planSlug: string;
+  policyVersion: number;
+  durationMs: number;
+  clipCount: number;
+  clipMinMs: number;
+  clipMaxMs: number;
+  models: Array<{ position: number; provider: string; model: string }>;
 };

@@ -340,7 +340,7 @@ user; if it held `ENCRYPTION_KEY`, it could read the YouTube tokens. So:
   `speech/transcribe`, `events/{publish,discard}`, `source/fetch-ready` and `source/link` (the paid fetch of a refused
   YouTube link, ADR-302: the API role holds the key, the worker only receives a link). A paid call needs a `RUNNING` job under the named lease, not
   stopping, feature on, no kill switch. Bodies are strict; user, surface, price, model, prompt and policy come from
-  the API. Per-job ceilings bound platform calls, searches (40) and speech attempts.
+  the API. Per-job ceilings bound platform calls, searches (58 by default) and speech attempts.
 - **Database role.** `HighlightWorkerRoleService` writes it at every `api` boot from
   `gateway/constants/highlight-worker-grants.constants.ts`. **A worker query on a new table or column fails with
   `permission denied` until it is added there**; run `highlight-worker-db-role.pg.spec.ts` on a throwaway Postgres
@@ -590,8 +590,56 @@ input, else 422.
 | Spend cap          | `charged + open rows + next <= approved`, under a lock on the job row. Table `highlight_spend_reservations`, migration `20261129220000_highlight_spend_reservations`                        |
 | Crash recovery     | A new claim closes older-generation rows before reserving; a 60 s sweep (roles `api`, `all`: where the money is) closes rows of jobs with no lease. FIXED counts 0, MODEL its record or max |
 | Hold lifetime      | Older than 12 minutes after the work: released and retaken before finalize                                                                                                                  |
-| Estimate           | Plan fees plus judge and copy calls at their reserved maximum; the assumed call plan is `contracts/constants/highlight-model-call.constants.ts`                                             |
+| Estimate           | Plan fees plus judge and copy calls at their reserved maximum, plus the platform lines (next heading); the assumed call plan is `contracts/constants/highlight-model-call.constants.ts`     |
 | Platform calls     | Policy chains, multi-image, one `HighlightProviderCost` row per dialled call, daily budget stop                                                                                             |
+
+#### The platform lines of the estimate (2026-12-13, ADR-237 amendment)
+
+The approved high bound also covers the calls the platform makes for the quality wave. `highlightPlatformLines` (billing utilities) adds
+four lines to low and high, with every count from `contracts/utilities/highlight-platform-calls.utility.ts` (the functions the runtime
+uses) and every size from `highlight-model-call.constants.ts` (a drift spec, `highlight-platform-call-drift.spec.ts`, ties each size
+to the runtime constant): (1) clip research, `highlightClipResearchCount(clips)` TEXT calls, every selected clip; (2) caption
+correction, per clip `ceil(lines / 60)` calls (a line is 2 s of the clip; low = the shortest clip the user allows, one try; high = the
+longest, 2 tries); (3) clip re-hear, `ceil(clip s / 8)` speech calls a clip (low shortest, high longest, plus the repair rule); (4)
+the doubled OBSERVE sweep, `ceil(s/8) - ceil(s/16)` sheets more, 8 sheets a request, so `highlightExtraSweepRequests` extra vision
+calls. High adds the picks' repair rule (+1 call per 4) to research, re-hear and sweep. A line is priced at the FIRST model of its
+platform chain (`text`, `vision`, `speechClip` before `speech`) when that has an honest published price (priced, not a stand-in),
+else at the lead pick's rate. Free plans are quoted nothing. A job with no seeing pick has the same lines (the sweep is the
+platform's own). Searches have no known price: counted against `maxSearchesPerJob`, not priced. Sizes are typical-heavy, not the
+models' ceilings (correction output 2,400 tokens against the runtime's 8,192). **These lines are in the quote, the approved
+cap and, since ADR-303, the wallet charge** (heading below). 30 clips, 98.6 min, Pro-like fees, 2 seeing picks and 1 text pick: low 4,751,104 to 13,523,041 and
+high 13,090,944 to 35,934,744 micro-USD with every line at the lead pick's rate; 5,704,821 and 15,740,562 with the platform's own
+cheap chain models.
+
+#### The platform steps are charged at actual use (2026-12-13, ADR-303, owner decision)
+
+Four of the platform's calls are charged to the user's wallet at the cost the provider reported, through the SAME fixed-charge path
+the plan fees use (`HighlightPlatformChargeService`, port `HIGHLIGHT_PLATFORM_CHARGE_PORT`; API role only, never in the worker graph):
+clip re-hear speech (gateway `transcribeClip`, category `CLIP_REHEAR`), caption correction (`hlk:`, `CAPTION_CORRECTION`), the per-clip
+research text call (`hlp:<job>:research:<n>`, `CLIP_RESEARCH`) and the doubled OBSERVE sweep (`SWEEP`, only the share the second pass
+added: `highlightSweepShare`, 370 of 740 sheets for 98.6 min). Everything else stays the platform's cost as before: SCAN, the first
+OBSERVE pass, JUDGE and RESEARCH fallbacks, whole-video speech and caption translation.
+
+- **One chokepoint, one key.** Key `hlx:<code>:<request id>` (`rs`, `cc`, `sp`, `sw`; at most 128 characters), kind `MODEL`, workflow
+  `highlight_platform`, surface HIGHLIGHT_STUDIO. The reservation is made under the job-row lock against `approvedMaxMicroUsd` BEFORE
+  the call is sent; the ledger row (`highlight_usage_charges`) is written before auth's finalize, as for every fixed charge. A repeat of a charged request id runs
+  the work again and charges 0. A replay after a lost finalize completes the same hold.
+- **What is charged.** The winning call's reported cost, capped at one call's quoted maximum (the SAME `highlightPlatformQuote` the
+  estimate multiplies), times the step's share, rounded down. A reply that is unusable, a call that failed or threw, an unknown or zero cost: nothing
+  is charged, the hold is released and the key stays free for a later usable answer. A step's charges together never pass its estimate
+  line (an allowance of the quote's high call count, summed under the same lock), so the wallet can never be charged more than the
+  quote showed; a 30-clip, 98.6-minute test proves it.
+- **Refusal.** The three optional steps pause when the approved maximum or the wallet cannot hold the call: research is degraded, a correction
+  keeps the lines as heard, a re-hear falls back to the stored transcript. Nothing is sent. The sweep is mandatory analysis: a refusal or a spent allowance
+  runs it anyway and the platform pays that share. A meter that cannot read the lead price is transient (`HIGHLIGHT_BILLING_UNAVAILABLE`, nothing sent).
+- **Free plan** (`isHighlightPlatformPaidPlan`) and a job with no picks: uncharged and quoted nothing; unmetered admin: free.
+- **Zero-clip refund (ADR-280).** The charges are fixed reservations keyed by their charge key, so the refund snapshot and
+  `walletChargeMicroUsd` include them: a job that ends with no clip is refunded these too. A charge made after the job failed is
+  not in the snapshot (as before).
+- **Rate.** The estimate and the charge read the first model of the platform chain through `highlightPlatformRatesOf`; with no
+  honest published price they fall back to the lead pick's rate, so the quote never under-states. A call whose own cost is unknown is
+  not charged.
+- A worker could not ask for a caption correction before (no gateway operation, `HIGHLIGHT_INVALID_STATE`); `CAPTION_CORRECTION` now exists.
 
 #### Unusable replies and unpaid calls ([ADR-250](../13-adr/adr-250-unusable-model-replies-are-the-platforms-cost.md), 2026-12-01)
 
@@ -800,10 +848,22 @@ account. `upload outcome unknown, not retried` (WARN): never re-queue it by hand
 | ---------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | TRANSCRIBE | `chunk:N`                            | Speech in chunks of at most 29 s, each sent in pieces of at most 12 s cut at its pauses (ADR-247), through file-service with the Highlight payer; pauses in each, and for English the times of inner full stops. Platform-paid |
 | RESEARCH   | `identify`, `query:N`, `brief`       | Names the topic (platform text chain), searches (`SEARCH_ONLY`, `platform:highlight-studio`), writes a brief whose entries are quoted                                                                                          |
-| OBSERVE    | `window:N` = one 10 min charge block | The platform vision chain views the 1 fps sweep sheets SCAN wrote; local detectors add loudness, motion and cut events. Only the viewed share is charged                                                                       |
+| OBSERVE    | `window:N` = one 10 min charge block | The platform vision chain views the 2 fps sweep sheets SCAN wrote (8 s a sheet); local detectors add loudness, motion and cut events. Only the viewed share is charged                                                         |
+
+**Clip research inside COPY (2026-12-13, ADR-237 amendment).** When a web search and a platform model exist, every
+selected clip (`highlightClipResearchCount`, up to the job's clip count; it was the best 20) first runs a COPY unit `research:R` (phase 0): one `SEARCH_ONLY` search
+built from the clip's own words, the brief's names it says and the topic (never a link, the note or the style request;
+`sanitizeHighlightQuery`), then one platform TEXT call that writes at most 5 cited facts and 12 keywords from the numbered
+sources only. A fact survives when it quotes a source word for word, its numbers are in the quote, it shares words with
+the quote and it is not news that may be newer than the video; a keyword survives when the sources, the clip's words or
+the brief's names contain it. The sheet is the unit's stored result; `clip:R` is planned in phase 1 with it and the copy
+prompt reads it under `CLIP_RESEARCH:`. No sheet (search empty, model failed, no port) is the copy of before. Cost: one
+search and one platform text call a clip, platform-paid and since 2026-12-13 in the estimate ("The platform lines of the
+estimate", below); the copy call itself stays inside the estimate's 12,000 characters. The brief's name list for the speech context and the caption correction is
+`highlightBriefTerms` (research utilities).
 
 SCAN itself is part of the media package. What is claimed and what is not: every frame and the whole audio track are
-measured on our server (SCAN); AI sees one frame a second on 4x4 sheets, not every frame; the local detectors say a
+measured on our server (SCAN); AI sees two frames a second on 4x4 sheets (and 8 more frames of each shortlisted candidate, the close look), not every frame; the local detectors say a
 second stands out, never what happened. Block prices add up to exactly the source minutes rounded up; what is charged
 is the viewed share of each, so the total never passes the estimate.
 
@@ -857,6 +917,22 @@ error body), apart from `costMicroUsd`.
 | Permanent refusal  | 400, 413, 422: no retry, the chunk is a GAP                | `BLOCKED` skips the piece; other 400, 413, 422 fail the chunk     |
 
 No user charge changes: Live bills viewers by the minute and Highlight by the viewed analysis block.
+
+**Language, context and models (2026-12-13).** The API role sends file-service `languageHint` (the title's own script, never the user's output language), `context` ("Title: x. Terms: a, b", at most 600 characters, cleaned, never logged) and `models` (the policy's optional `platformModelChains.speech`, GEMINI/OPENAI only, at most 3, tried first). The worker's transcription client sends none of them. `speechClip` is a second optional chain for `HighlightGatewaySourceManager.transcribeClip`, used when a chosen clip is heard again for its captions (next paragraph). Both chains are optional policy keys, never seeded, saved through `PlatformModelChoiceService` with an audio check. **Rollback:** an older live-service refuses a policy version that holds them, so roll the policy back first. **Deploy:** file-service before live-service (an older file-service answers 400 to the new fields). **Limits:** a non-audio model is refused as `UNKNOWN_MODEL` (no `NOT_AUDIO` code); OpenAI's `prompt` can be echoed on silent audio; the hints help, they do not guarantee the language. Decision: ADR-303. Admin steps: runbook-highlight-speech-chains. Deploy file-service, then chat, then live; roll the policy back before an older live image.
+
+**A clip heard again (2026-12-13, slice S5).** Before RENDER corrects a clip's captions, `HighlightClipSpeechManager` (provider of
+`HIGHLIGHT_CLIP_SPEECH_PORT`; `analysis/` for `api` and `all`, the worker pipeline module for the isolated worker) cuts the clip's range
+of the source with the media tool into WAV pieces of at most 12 s at measured pauses, sends them two at once, and answers pieces in source
+milliseconds. In the worker each piece goes through the gateway speech route with a marker: `{lease, seq: piece, clip: {clipId}, audioBase64}`;
+the worker sends no prompt, model, language or term. The API role checks the running job and lease, that the clip is the job's, that the
+piece number is below `ceil(clip length / 5 s) + 1` (37 for a 180 s clip) and counts the clip's calls apart (4 attempts a piece); it builds
+the hints (language from the brief's `eventLanguage ?? sourceLanguage`, else the title's script; terms from `highlightBriefTerms`) and uses
+the `speechClip` chain. **Cost for the estimate:** one speech call per piece, about `clip length / 8 s` calls (6 to 9 for a 60 s clip, at most
+37 for 180 s), 30 clips about 200 calls a job, each at most 12 s of audio (about 390 KB of WAV, 520 KB as base64 on the gateway); each is
+booked as a TRANSCRIBE-stage platform cost the moment it arrives (key `hl-stt:<job>:clip:<clip>:<piece>:<id>`, failures `hl-stt-failed:`),
+counts to the daily caps, and a sent request is never cut by an abort. Each heard piece is also charged to the user at its reported cost (category `CLIP_REHEAR`, key `hlx:sp:hl:<job>:clip:<clip>:<piece>`; see "The platform steps are charged at actual use"); a refusal answers like a piece not heard. A piece that is not heard answers `null` for the whole clip, so the
+captions use the stored transcript. The gateway operation `COPY_CLIP_RESEARCH` (stage COPY, TEXT chain, request id
+`hlp:<job>:research:<rank>` for the COPY unit of that name only) carries the per-clip research call.
 
 **Out of credit or key refused (2026-12-11).** On 503 `TRANSCRIBE_CHUNK_PROVIDER_REFUSED` Highlight stops asking,
 fails TRANSCRIBE with `HIGHLIGHT_MODEL_UNAVAILABLE` without starting the remaining chunks, and the user is charged
@@ -1214,6 +1290,39 @@ and the next section.
     rewinds to ACQUIRE and downloads again, once per continue.
   - The job status is published on the job stream. The log line is `job continued jobId=<id>` (no title, no link).
   - Specs: `jobs/__tests__/highlight-continue.spec.ts` (HTTP, two users), `engine/__tests__/highlight-engine-continue.spec.ts`.
+- **Maybe clips (owner decision 8, 2026-12-13).** A candidate the judges rated under `HIGHLIGHT_MIN_RAW_QUALITY` is stored
+  `REJECTED` with `details.dropReason = LOW_QUALITY`; it used to be dropped for good, now it is a "maybe" that is rendered
+  only when the user picks it. Two owner-scoped routes in `HighlightMaybesController` (jobs module, API role):
+  - `GET highlights/jobs/:id/maybes` (`HighlightMaybeService.list`): the maybes that fit the places left
+    (`clipCount` minus the job's non-deleted clips), best score first, none that overlaps a live clip, each with range,
+    score (0 to 100), category, reason and juror count; plus `canPick`, `pickCostMicroUsd`, `approvedMaxMicroUsd`,
+    `chargedMicroUsd` and `requiredApprovedMaxMicroUsd` (null when the job's cap already covers one more pick). Empty
+    for FAILED/CANCELLED jobs, expired results and foreign jobs (404). `canPick` is true only for a COMPLETED or
+    COMPLETED_PARTIAL job whose source is kept.
+  - `POST highlights/jobs/:id/maybes/:candidateId/pick` (202, throttled, body `{ approvedMaxMicroUsd? }`): new-work gate
+    (`route-gates.spec.ts`), plan must allow, then `HighlightMaybeRepository.pick` in ONE transaction under the user's
+    admission lock. Idempotent: a candidate that already has a clip returns that clip. Refused as 404 (not yours, not a
+    maybe, or overlapping a live clip), 409 `HIGHLIGHT_INVALID_STATE` (job not finished, or no place left),
+    `HIGHLIGHT_SOURCE_EXPIRED` / `HIGHLIGHT_RESULTS_EXPIRED`, 429 `HIGHLIGHT_CONCURRENCY_LIMIT` / `HIGHLIGHT_STORAGE_LIMIT`
+    (the plan's concurrent jobs and stored bytes; the day and month limits are not counted), and
+    `HIGHLIGHT_APPROVAL_TOO_LOW` / `HIGHLIGHT_APPROVAL_TOO_HIGH` (below).
+  - **What the pick writes.** The clip (PENDING, next rank, template copy from `highlightTemplateCopy`), the candidate to
+    SELECTED, and the job back to `QUEUED` (`startedAt`, `finishedAt`, expiry times and pause fields cleared, so the run
+    budget starts again and the finished event fires again) with the RENDER and FINALIZE stage runs and the FINALIZE unit
+    back to `PENDING`. The engine does the rest: RENDER plans one unit for the new clip (`render:<clipId>:<aspect>`; done
+    units are skipped), FINALIZE re-ranks and completes. COPY is NOT reopened, so a picked maybe keeps template text and the
+    only extra cost is its render. Finishing sets `clipsExpireAt` again, which extends the download window.
+  - **How it is paid.** There is no new money path: the RENDER unit books `priceMicroUsdPerRendition` (the job's pinned policy
+    version, per aspect, so BOTH costs twice) through `withFixedCharge`, against `job.approvedMaxMicroUsd`. The pick checks
+    `chargedMicroUsd + cost <= approvedMaxMicroUsd` up front. When the cap is too low the caller sends a higher
+    `approvedMaxMicroUsd` (at least `requiredApprovedMaxMicroUsd`, never lower than the current cap, never above the plan's
+    `maxApprovedMaxMicroUsd`); it is written in the same transaction. The original estimate is unchanged: the extra cost is
+    shown at the pick, not in the first quote.
+  - Files: `jobs/{controllers/highlight-maybes.controller.ts, services/highlight-maybe.service.ts,
+repositories/highlight-maybe.repository.ts, utilities/highlight-maybe.utility.ts, constants/highlight-maybe.constants.ts,
+types/highlight-maybe.types.ts, dto/highlight-maybe.dto.ts}`; spec `jobs/__tests__/highlight-maybe.spec.ts`.
+  - Admin policy: `candidatesPerClip` (default 5) and `maxCandidates` (default 150) have fields in the admin editor
+    (`HIGHLIGHT_POLICY_ADDED_FIELDS`, labels in 13 locales).
 - **Free upload policy.** `freeMaxOpenUploadBytesPerUser` (1 byte to the disk ceiling, never below the largest
   upload; absent = the largest upload) and `freeUploadSharePercent` (1 to 100; absent = 50, 100 = no share kept back).
   No seeder writes them and the admin editor has no field for them yet: an administrator sets them with
@@ -1260,7 +1369,7 @@ bytes and scanned before a media parser or a disk sees it. Decision: the amendme
   range in `HIGHLIGHT_POLICY_BOUNDS.added` and its default in the admin view's `defaults`:
   `freeMaxOpenUploadBytesPerUser`, `freeUploadSharePercent` (50), `failedUploadRetentionHours` (24),
   `uploadsPerDayFloor` (5), `youtubeMaxAccountsPerUser` (5), `youtubeOpenPublicationsPerUser` (100),
-  `maxSearchesPerJob` (40). The switch `youtubeDownloadEnabled` (absent = on) stops YouTube video downloads in Highlight
+  `maxSearchesPerJob` (58 when absent: RESEARCH's 8 queries plus one search for each of up to 50 clips; it was 40). The switch `youtubeDownloadEnabled` (absent = on) stops YouTube video downloads in Highlight
   and in chat's link fetch, before any charge. The admin page types the largest upload in GiB (up to 20). The billing, retention and quota rules are unchanged (the new failure codes are not in
   `HIGHLIGHT_USER_CAUSED_FAILURE_CODES`, so a scanner outage never counts against the user's month; an infected file does not
   count either, the daily limit still counts every job).
@@ -1343,8 +1452,14 @@ boots the real module and runs one job from QUEUED to COMPLETED over fake edges)
 
 **CANDIDATES** (`window:N`, then `merge`) is plain code and calls no model. It groups what SCAN, TRANSCRIBE and OBSERVE
 stored into moments (a cluster compares with its anchor only), cuts each to the user's clip length between sentences
-(see "Where a clip is cut") and keeps at most `max(clips, min(3 x clips, 60))`, the best of every 10-minute window
-first. Nothing observed means `HIGHLIGHT_NO_CLIPS`.
+(see "Where a clip is cut") and keeps at most `max(clips, min(clips x candidatesPerClip, maxCandidates))` (5 a clip, up to 150, by default; both are
+optional Highlight policy settings, it was 3 and 60), the best of every 10-minute window first. Nothing observed means
+`HIGHLIGHT_NO_CLIPS`.
+
+After `merge`, CANDIDATES plans `look:N` units (phase 2, 8 candidates each, 2 at once) when a pick sees images: the worker
+cuts each candidate's own 4x2 contact sheet (8 frames from its start to its end, 200 KB at most) out of the source asset
+with the guarded ffmpeg wrapper, into `work/<job>/look-<key>/`. No model is called and nothing is charged; a look that
+cannot be cut is skipped and the candidate is judged on its sweep sheet alone.
 
 #### Where a clip is cut (2026-11-30, pieces and forced cuts 2026-12-01, ADR-247)
 
@@ -1419,8 +1534,7 @@ clip tag that mixes two non-Latin scripts is dropped.
 A pick qualifies with 90% of its own batches or all but one of them, so one provider error does not fail a paid job.
 `select` is code: per-judge
 percentiles, an absolute quality floor (median 5.5 of 10), no moment twice, variety caps that give way before a place is
-left empty. Variety decides which clips are taken; their ranks follow the score, so "Best first" is true. The floor never gives way, so a job can end with fewer clips than asked. Vision picks get one sweep sheet a
-candidate and their answers double as the frame check (`PASS`, `DISPUTED`, `UNAVAILABLE`; two rejections drop it).
+left empty. Variety decides which clips are taken; their ranks follow the score, so "Best first" is true. The floor never gives way, so a job can end with fewer clips than asked. Vision picks get two images for each candidate of a batch (its sweep sheet and its close look, up to 16 a call) and their answers double as the frame check (`PASS`, `DISPUTED`, `UNAVAILABLE`; two rejections drop it).
 
 **COPY** (`clip:R`): the first pick writes the title, description and one tags string in the job's output language.
 Every link, address and @mention is removed. Each clip already has template text, so a failed or refused reply keeps it.
@@ -1443,6 +1557,40 @@ reservation.
 Not built: a juror proposal pass, a separate verify or rerank pass (neither is in the approved estimate), the upload
 ranking (`uploadRank`) and a platform category classifier. Flags, the frame check and `HARD` cuts decide which clips
 may upload by themselves.
+
+### Clip captions: screened, corrected, short (2026-12-13, owner answers 1 to 4 and 11; built and unit-tested, not deployed)
+
+Evidence: the first Fortnite clip (Egyptian Arabic, output Arabic) burned the raw speech-to-text. One piece was heard as
+Azerbaijani and the translation step turned it into an Arabic sentence nobody said; four words lasted ten seconds.
+
+Order inside RENDER's caption step (`render/managers/highlight-caption.manager.ts`): words, screen, correct, translate,
+cut.
+
+1. **Words.** The clip heard again by a better speech model when `HIGHLIGHT_CLIP_SPEECH_PORT` is provided
+   (`HighlightClipSpeechPort.hearClip`, pieces of at most 12 s in source milliseconds, with optional `pauses` and
+   `wordStops`); otherwise the stored transcript, exactly as before. `null`, an empty list, an exception or a reply
+   that fails `highlightHeardPiecesSchema` all mean "use the stored transcript".
+2. **Screen** (`highlightScreenPhrases`). A line is dropped, never translated, when it is unintelligible (fewer than two
+   letters, or the undecodable character) or when its script is not the clip's spoken script (the script holding at least
+   60% of the letters; Arabic, Persian and Urdu are one family). When no script holds 60% the clip really mixes scripts
+   and only unintelligible lines go. A line already in the job's language, by the reported language or by its own script,
+   makes no translation call.
+3. **Correct** (one platform TEXT-chain call per clip through the model gateway, so the worker holds no key). Input: the
+   heard lines, up to 3 lines of speech before and after the clip, the job title, the research glossary terms and
+   entity names (40 terms, 48 characters each). The model may fix misheard words and spelling, or set `drop`. It may not
+   translate, add or rewrite. Each item is checked: a line that was asked, once, no link or markup the heard line did not
+   carry, a length of 0.5x to 1.5x of the heard line (plus 6 characters), and the spoken script. A broken item keeps the
+   heard line (a line reported in another language than the clip's is dropped instead). More items than lines, or more
+   than half dropped, is an invalid reply: one retry, then the heard lines are kept and the stored track says
+   `correctionFailed` (unit DEGRADED, spec `captionCorrectionFailed`). A pause is not waited for. The clip always renders.
+4. **Translate** only the lines not already in the job's language (unchanged: 3 tries, `translationFailed`).
+5. **Cut** (`splitHighlightPhrase`). A sentence is cut into cues of at most 3 s: at the silences the transcript measured
+   (`pauses`), and otherwise by the length of the words, an estimate that is right to about a word. A cue never starts
+   before the words after a silence and never lasts more than 3 s. A track stored before this change is reused as it is, with its long cues.
+
+Priced calls added per clip (platform-paid, covered by the render price, no effect on the user's approved maximum):
+correction, 1 call per 60 lines (a three-minute clip is 1 or 2), at most 2 attempts each; the clip re-hear, 1 call per
+clip on the admin's clip speech chain (priced by the other side of the port). Unchanged: translation, 40 lines a call.
 
 ### First real jobs (2026-11-30, local stack, real providers)
 
@@ -1487,15 +1635,15 @@ for these calls). The estimate asks a Free user for nothing.
 
 What bounds the platform's spend on Free:
 
-| Bound                      | Value (seed)                                                                                                        |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Per account                | 1 job a month (a job that failed because of our error does not count), 3 a day (all count), 1 at a time             |
-| Per job                    | 15 minutes, 3 clips, 720p, 3 picks; each request id dialled at most 3 times, and again at most 3 times for a repair |
-| All Free accounts together | their own daily cap (`platformFreeDailyBudgetMicroUsd`, 5 USD a UTC day); paid jobs never count against it          |
-| All other jobs together    | `platformDailyBudgetMicroUsd` (20 USD a UTC day); Free use never counts against it                                  |
-| Probes                     | `probesPerUserPerDay` (60) a user a UTC day, 6 a minute                                                             |
-| Counted, not reserved      | speech to text: checked against the cap before each call, its cost recorded after (calls in flight can pass it)     |
-| Not counted by any cap     | web search (research-service names no cost; at most 40 searches a job). Failed speech calls are not recorded        |
+| Bound                      | Value (seed)                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Per account                | 1 job a month (a job that failed because of our error does not count), 3 a day (all count), 1 at a time                                      |
+| Per job                    | 15 minutes, 3 clips, 720p, 3 picks; each request id dialled at most 3 times, and again at most 3 times for a repair                          |
+| All Free accounts together | their own daily cap (`platformFreeDailyBudgetMicroUsd`, 5 USD a UTC day); paid jobs never count against it                                   |
+| All other jobs together    | `platformDailyBudgetMicroUsd` (20 USD a UTC day); Free use never counts against it                                                           |
+| Probes                     | `probesPerUserPerDay` (60) a user a UTC day, 6 a minute                                                                                      |
+| Counted, not reserved      | speech to text: checked against the cap before each call, its cost recorded after (calls in flight can pass it)                              |
+| Not counted by any cap     | web search (research-service names no cost; at most 58 searches a job by default, `maxSearchesPerJob`). Failed speech calls are not recorded |
 
 The table above and the paragraph before it were rewritten on 2026-11-30: a Free job's picks now go through chat
 (see "Feature access" below).

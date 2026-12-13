@@ -1,15 +1,44 @@
 import type { HighlightPolicyAddedNumberKey } from '@claw/shared-types';
 
-import { HighlightPolicyFieldKind, HighlightPolicySwitch } from '@/enums/highlight.enum';
+import {
+  HighlightPolicyChain,
+  HighlightPolicyFieldKind,
+  HighlightPolicySwitch,
+} from '@/enums/highlight.enum';
+import type { ModelPickerGroup } from '@/types/component.types';
 import type {
   HighlightPolicyField,
   HighlightPolicyGlobalNumberKey,
   HighlightPolicyOrderRule,
   HighlightPolicyPlanNumberKey,
 } from '@/types/highlight-admin.types';
+import type { PlatformModelCatalog } from '@/types/platform-model.types';
 
 export const HIGHLIGHT_BYTES_PER_MIB = 1_048_576;
 export const HIGHLIGHT_BYTES_PER_GIB = 1_073_741_824;
+
+/** The models each platform chain may offer: the chat picker's list, narrowed by what the chain sends. */
+export const HIGHLIGHT_CHAIN_OFFERED: Readonly<
+  Record<HighlightPolicyChain, (catalog: PlatformModelCatalog) => ModelPickerGroup[]>
+> = {
+  [HighlightPolicyChain.VISION]: (catalog) => catalog.vision,
+  [HighlightPolicyChain.TEXT]: (catalog) => catalog.text,
+  [HighlightPolicyChain.SPEECH]: (catalog) => catalog.speech,
+  [HighlightPolicyChain.SPEECH_CLIP]: (catalog) => catalog.speech,
+};
+
+export const HIGHLIGHT_CHAIN_HINT_KEYS: Readonly<Record<HighlightPolicyChain, string>> = {
+  [HighlightPolicyChain.VISION]: 'platformModels.visionHint',
+  [HighlightPolicyChain.TEXT]: 'platformModels.textHint',
+  [HighlightPolicyChain.SPEECH]: 'platformModels.speechHint',
+  [HighlightPolicyChain.SPEECH_CLIP]: 'platformModels.speechClipHint',
+};
+
+/** An optional chain may be emptied: it is then absent and the walk is the service's own. */
+export const HIGHLIGHT_OPTIONAL_CHAINS: ReadonlySet<HighlightPolicyChain> = new Set([
+  HighlightPolicyChain.SPEECH,
+  HighlightPolicyChain.SPEECH_CLIP,
+]);
 
 export const HIGHLIGHT_DEFAULT_PLAN_PATH = 'defaultPlan';
 export const HIGHLIGHT_PLANS_PATH = 'plans';
@@ -103,6 +132,9 @@ export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
     kind: INTEGER,
   },
   { key: 'maxSearchesPerJob', labelKey: 'highlights.admin.maxSearchesPerJob', kind: INTEGER },
+  // The shortlist the judges read (ADR-237, 2026-12-13): candidates per clip asked for, and the most a job keeps.
+  { key: 'candidatesPerClip', labelKey: 'highlights.admin.candidatesPerClip', kind: INTEGER },
+  { key: 'maxCandidates', labelKey: 'highlights.admin.maxCandidates', kind: INTEGER },
 ];
 
 /**

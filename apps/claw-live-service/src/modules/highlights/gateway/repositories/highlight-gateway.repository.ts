@@ -51,6 +51,17 @@ export class HighlightGatewayRepository {
     return (await this.prisma.highlightClip.count({ where: { id: clipId, jobId } })) > 0;
   }
 
+  /** The source range of one clip of this job, or null when the job has no such clip. */
+  async findClipRange(
+    jobId: string,
+    clipId: string,
+  ): Promise<{ startMs: number; endMs: number } | null> {
+    return this.prisma.highlightClip.findFirst({
+      where: { id: clipId, jobId },
+      select: { startMs: true, endMs: true },
+    });
+  }
+
   /** Renditions of the job already charged or being charged, the named key not counted. */
   async countOtherRenderCharges(jobId: string, exceptKey: string): Promise<number> {
     const [charged, open] = await Promise.all([

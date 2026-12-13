@@ -129,8 +129,8 @@ export const ES_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
       body: 'Los videos privados no se pueden leer, y una plataforma puede rechazar a un servidor incluso con un video público. ClawAI comprueba el enlace y te avisa antes de empezar nada.',
     },
     {
-      title: 'Descarga en un plazo de 2 horas',
-      body: 'Los clips, las miniaturas, los subtítulos, los títulos, las descripciones y las etiquetas se pueden descargar durante 2 horas desde que termina el trabajo. Después se borran para siempre, y volver a tenerlos supone un trabajo nuevo que pagas de nuevo. Para entonces la copia del video original también se ha borrado de nuestros servidores.',
+      title: 'Descarga en un plazo de 4 horas',
+      body: 'Los clips, las miniaturas, los subtítulos, los títulos, las descripciones y las etiquetas se pueden descargar durante 4 horas desde que termina el trabajo. Después se borran para siempre, y volver a tenerlos supone un trabajo nuevo que pagas de nuevo. Para entonces la copia del video original también se ha borrado de nuestros servidores.',
     },
     {
       title: 'Los videos largos llevan tiempo',
@@ -189,7 +189,7 @@ export const ES_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: '¿Cuánto tiempo puedo descargar mis clips?',
       answer:
-        'Durante 2 horas desde que termina el trabajo. Después los clips y sus textos se borran para siempre, y para volver a tenerlos inicias un trabajo nuevo y pagas de nuevo. En el plan Free, un trabajo nuevo además consume uno de tus trabajos mensuales. La copia del video original se borra de nuestros servidores en ese mismo plazo.',
+        'Durante 4 horas desde que termina el trabajo. Después los clips y sus textos se borran para siempre, y para volver a tenerlos inicias un trabajo nuevo y pagas de nuevo. En el plan Free, un trabajo nuevo además consume uno de tus trabajos mensuales. La copia del video original se borra de nuestros servidores en ese mismo plazo.',
     },
     {
       question: '¿Cuánto cuesta?',

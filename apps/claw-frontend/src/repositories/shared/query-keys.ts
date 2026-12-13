@@ -762,6 +762,10 @@ export const queryKeys = {
       [...queryKeys.highlights.all, 'previous-jobs', pageSize, cursor, search] as const,
     job: (jobId: string) => [...queryKeys.highlights.all, 'job', jobId] as const,
     clips: (jobId: string) => [...queryKeys.highlights.all, 'clips', jobId] as const,
+    // The job's status is part of the key, so a finished job asks again; a pick drops every one.
+    maybesRoot: (jobId: string) => [...queryKeys.highlights.all, 'maybes', jobId] as const,
+    maybes: (jobId: string, status: string) =>
+      [...queryKeys.highlights.all, 'maybes', jobId, status] as const,
     estimate: (request: string) => [...queryKeys.highlights.all, 'estimate', request] as const,
     retryDraft: (jobId: string) => [...queryKeys.highlights.all, 'retry-draft', jobId] as const,
     modelEligibility: (catalogue: string) =>

@@ -141,3 +141,41 @@ export type HighlightMediaTokenResponse = {
   url: string;
   expiresAt: string;
 };
+
+/** One moment the judges rated below the quality bar, offered as a "maybe" (rendered only on a pick). */
+export type HighlightMaybeView = {
+  /** The candidate's id: `POST /highlights/jobs/:id/maybes/:candidateId/pick` takes it. */
+  id: string;
+  startMs: number;
+  endMs: number;
+  category: HighlightCategory;
+  /** 0 to 100, the judges' score. Below the bar by definition. */
+  score: number;
+  /** Model text in the job's output language: render as plain text. */
+  reason: string;
+  jurorCount: number;
+};
+
+/** `GET /highlights/jobs/:id/maybes` */
+export type HighlightMaybeListResponse = {
+  items: HighlightMaybeView[];
+  /** Clip places left: the clips asked for minus the clips the job has. */
+  openPlaces: number;
+  /** True only while the job is finished, its source video is kept and its results are live. */
+  canPick: boolean;
+  /** What rendering one picked maybe costs, in micro-USD (the plan's price per file, per shape). */
+  pickCostMicroUsd: number;
+  approvedMaxMicroUsd: number;
+  chargedMicroUsd: number;
+  /**
+   * The approved maximum the job needs for one more pick, or null when the current one covers it.
+   * When set, the pick must carry an `approvedMaxMicroUsd` of at least this much.
+   */
+  requiredApprovedMaxMicroUsd: number | null;
+};
+
+/** `POST /highlights/jobs/:id/maybes/:candidateId/pick` */
+export type HighlightPickMaybeRequest = {
+  /** A higher approved maximum, when the job's own does not cover the pick. Never lower. */
+  approvedMaxMicroUsd?: number;
+};

@@ -21,7 +21,9 @@ import { HighlightJudgeStageService } from '../services/highlight-judge-stage.se
 import type { HighlightJudgeEnvelope } from '../types/highlight-selection.types';
 import { highlightJudgeReplySchema } from '../utilities/highlight-judge-reply.utility';
 import { candidateOf, contextOf, replyItem } from './support/highlight-selection-fixtures';
+import { HIGHLIGHT_MODEL_MAX_IMAGES } from '../../contracts/constants/highlight-limits.constants';
 import {
+  HIGHLIGHT_JUDGE_CALL_MAX_IMAGES,
   HIGHLIGHT_JUDGE_CALL_MAX_PROMPT_CHARS,
   HIGHLIGHT_MODEL_REPAIR_INSTRUCTION,
 } from '../../contracts/constants/highlight-model-call.constants';
@@ -50,26 +52,64 @@ function rowsOf(): object[] {
   });
 }
 
+const lookPath = (candidateKey: string): string =>
+  `work/job-1/look-${candidateKey}/sheet-00000.jpg`;
+
+/** The stored look of candidate `candidateKey`: by default for the very span the candidate has. */
+function lookOf(look: { candidateKey: string; startMs?: number; endMs?: number }): object {
+  const index = KEYS.indexOf(look.candidateKey);
+  return {
+    candidateKey: look.candidateKey,
+    startMs: look.startMs ?? index * 100_000,
+    endMs: look.endMs ?? index * 100_000 + 30_000,
+    frames: 8,
+    relativePath: lookPath(look.candidateKey),
+    bytes: '7',
+    sha256: 'b',
+  };
+}
+
 function world(
   options: {
     speech?: object[];
     observations?: object[];
     units?: object[];
     reply?: (request: Request) => unknown;
+    /** The sweep sheet covers the source from 0 to here. */
+    sheetEndMs?: number;
+    /** Close-look sheets the CANDIDATES units cut (ADR-237 amendment 2026-12-13). */
+    looks?: {
+      candidateKey: string;
+      startMs?: number;
+      endMs?: number;
+      registered?: boolean;
+      notJpeg?: boolean;
+    }[];
   } = {},
 ) {
   const requests: Request[] = [];
   const repository = {
     listCandidates: async () => rowsOf(),
     // The engine stores every planned unit before it runs one.
-    listStageUnits: async () =>
-      options.units ??
-      [0, 1, 2].map((position) => ({
-        unitKey: `model:${String(position)}:batch:0`,
-        status: 'RUNNING',
-        phase: 0,
-        result: null,
-      })),
+    listStageUnits: async () => [
+      ...(options.units ??
+        [0, 1, 2].map((position) => ({
+          unitKey: `model:${String(position)}:batch:0`,
+          status: 'RUNNING',
+          phase: 0,
+          result: null,
+        }))),
+      ...(options.looks === undefined
+        ? []
+        : [
+            {
+              unitKey: 'look:0',
+              status: 'DONE',
+              phase: 2,
+              result: { looks: options.looks.map((look) => lookOf(look)) },
+            },
+          ]),
+    ],
     listSpeech: async () => options.speech ?? [],
     listObservations: async () => options.observations ?? [],
     listScanResults: async () => [
@@ -80,7 +120,7 @@ function world(
             bytes: '7',
             sha256: 'a',
             startMs: 0,
-            endMs: 900_000,
+            endMs: options.sheetEndMs ?? 900_000,
           },
         ],
       },
@@ -109,11 +149,24 @@ function world(
     },
   };
   const workspace = {
-    listAssets: async () => [{ relativePath: 'work/job-1/sheets-0/sheet-0.jpg' }],
-    openAsset: async () => '/data/sheet-0.jpg',
+    listAssets: async () => [
+      { relativePath: 'work/job-1/sheets-0/sheet-0.jpg' },
+      ...(options.looks ?? [])
+        .filter((look) => look.registered !== false)
+        .map((look) => ({ relativePath: lookPath(look.candidateKey) })),
+    ],
+    openAsset: async (asset: { relativePath: string }) => `/data/${asset.relativePath}`,
   };
   const ports = { models, workspace, hasJudge: () => true };
-  const files = { readBounded: async () => JPEG };
+  const notJpeg = new Set(
+    (options.looks ?? [])
+      .filter((look) => look.notJpeg === true)
+      .map((look) => lookPath(look.candidateKey)),
+  );
+  const files = {
+    readBounded: async (path: string) =>
+      [...notJpeg].some((bad) => path.endsWith(bad)) ? Buffer.from('not a jpeg') : JPEG,
+  };
   const images = new HighlightJudgeImageManager(
     repository as never,
     ports as never,
@@ -194,6 +247,101 @@ describe('a judge call', () => {
     const result = (outcome as unknown as { result: { votes: { framesSupport: unknown }[] } })
       .result;
     expect(result.votes.every((vote) => vote.framesSupport === null)).toBe(true);
+  });
+
+  // ADR-237 amendment 2026-12-13: a seeing judge is sent each candidate's own close look beside the sweep sheet.
+  describe('the close look', () => {
+    const everyLook = KEYS.map((candidateKey) => ({ candidateKey }));
+    const claimedFor = (outcome: unknown): Record<string, unknown> =>
+      Object.fromEntries(
+        (
+          outcome as { result: { votes: { candidateKey: string; framesSupport: unknown }[] } }
+        ).result.votes.map((vote) => [vote.candidateKey, vote.framesSupport]),
+      );
+
+    it('sends both sheets of every candidate of the batch: 16 images, each pair together', async () => {
+      const { requests, judge } = world({ looks: everyLook });
+      const outcome = await judge.run(contextOf(), unitOf(0), signal);
+      const [request] = requests;
+      expect(request?.images).toHaveLength(HIGHLIGHT_JUDGE_CALL_MAX_IMAGES);
+      expect(request?.images).toHaveLength(16);
+      const lines =
+        request?.prompt.user.split('\n').filter((line) => line.startsWith('Image ')) ?? [];
+      expect(lines).toHaveLength(16);
+      // The sweep sheet, then that candidate's close look, candidate by candidate.
+      expect(lines[0]).toContain('shows candidate c01: a sweep sheet');
+      expect(lines[1]).toContain('shows candidate c01: a close look, a grid of 8 frames');
+      expect(lines[1]).toContain('seconds 0 to 30');
+      expect(lines[14]).toContain('shows candidate c08: a sweep sheet');
+      expect(lines[15]).toContain('shows candidate c08: a close look');
+      expect(lines[15]).toContain('seconds 700 to 730');
+      // The call stays inside what the estimate priced and the limits the gateway enforces.
+      expect(request?.images.length).toBeLessThanOrEqual(HIGHLIGHT_MODEL_MAX_IMAGES);
+      const sent =
+        (request?.prompt.system.length ?? 0) +
+        (request?.prompt.user.length ?? 0) +
+        HIGHLIGHT_MODEL_REPAIR_INSTRUCTION.length +
+        3;
+      expect(sent).toBeLessThanOrEqual(HIGHLIGHT_JUDGE_CALL_MAX_PROMPT_CHARS);
+      expect(request).toBeDefined();
+      assertHighlightModelRequest(request as Request);
+      expect(outcome.kind).toBe(HighlightUnitOutcomeKind.DONE);
+    });
+
+    it('sends nothing to a pick that cannot see, look or no look', async () => {
+      const { requests, judge } = world({ looks: everyLook });
+      await judge.run(contextOf(), unitOf(2), signal);
+      expect(requests[0]?.images).toEqual([]);
+      expect(requests[0]?.prompt.user).not.toContain('a close look');
+    });
+
+    it('leaves a look out that was cut for another span, was never recorded, or is not a JPEG', async () => {
+      const { requests, judge } = world({
+        looks: [
+          { candidateKey: 'c01', startMs: 5_000 },
+          { candidateKey: 'c02', registered: false },
+          { candidateKey: 'c03', notJpeg: true },
+          { candidateKey: 'c04' },
+        ],
+        reply: () => ({
+          scores: KEYS.map((key) => replyItem(key, { framesSupport: true })),
+        }),
+      });
+      const outcome = await judge.run(contextOf(), unitOf(0), signal);
+      // Every candidate still has its sweep sheet; only c04 has its look too.
+      expect(requests[0]?.images).toHaveLength(9);
+      expect(requests[0]?.prompt.user.match(/a close look/gu)).toHaveLength(1);
+      expect(Object.values(claimedFor(outcome)).every((claim) => claim === true)).toBe(true);
+    });
+
+    it('counts a frame claim only for a candidate it was sent a sheet of', async () => {
+      // The sweep sheet ends at 400 s: c05 to c08 have no sweep sheet. Only c05 and c06 have a look.
+      const { judge } = world({
+        sheetEndMs: 400_000,
+        looks: [{ candidateKey: 'c05' }, { candidateKey: 'c06' }],
+        reply: () => ({
+          scores: KEYS.map((key) => replyItem(key, { framesSupport: true })),
+        }),
+      });
+      const claims = claimedFor(await judge.run(contextOf(), unitOf(1), signal));
+      expect(claims).toEqual({
+        c01: true,
+        c02: true,
+        c03: true,
+        c04: true,
+        c05: true,
+        c06: true,
+        c07: null,
+        c08: null,
+      });
+    });
+
+    it('still judges as before when no look was cut: the sweep sheets only', async () => {
+      const { requests, judge } = world();
+      await judge.run(contextOf(), unitOf(0), signal);
+      expect(requests[0]?.images).toHaveLength(8);
+      expect(requests[0]?.prompt.user).not.toContain('a close look');
+    });
   });
 
   // ADR-255: a replacement of the pick answered. The unit is done (so the pick counts as finished

@@ -17,6 +17,7 @@ vi.mock('../../../../common/utilities/process.utility', async (original) => ({
 
 import { BoundedProcessError } from '../../../../common/utilities/process.utility';
 import { EgressRefusal } from '../../../sources/enums/egress-refusal.enum';
+import { highlightLookLayout } from '../../selection/utilities/highlight-look-plan.utility';
 import { HIGHLIGHT_SWEEP_SHEET_LAYOUT } from '../constants/highlight-ffmpeg.constants';
 import { HighlightDownloadWatchdogManager } from '../managers/highlight-download-watchdog.manager';
 import { HighlightDownloadManager } from '../managers/highlight-download.manager';
@@ -334,20 +335,27 @@ describe('file tools', () => {
     const directory = join(job, 'sheets-1');
     await mkdir(directory);
     await writeFile(join(directory, 'sheet-00009.jpg'), 'stale');
-    fakeScan(3, 39.9);
+    // Two frames a second, 16 a sheet: 8 s of source each, so 40 s are five sheets (they were three at 1 fps).
+    fakeScan(5, 39.9);
     const result = await tool.scan(scanRequest(directory), signal());
     expect(result.signals).toHaveLength(40);
     expect(result.signals[0]?.second).toBe(300);
     expect(result.sheets.map((sheet) => [sheet.index, sheet.startMs, sheet.endMs])).toEqual([
-      [0, 300_000, 316_000],
-      [1, 316_000, 332_000],
-      [2, 332_000, 340_000],
+      [0, 300_000, 308_000],
+      [1, 308_000, 316_000],
+      [2, 316_000, 324_000],
+      [3, 324_000, 332_000],
+      [4, 332_000, 340_000],
     ]);
     expect(await readdir(directory)).toEqual([
       'sheet-00000.jpg',
       'sheet-00001.jpg',
       'sheet-00002.jpg',
+      'sheet-00003.jpg',
+      'sheet-00004.jpg',
     ]);
+    const graph = run.mock.calls.find(([binary]) => binary === 'ffmpeg')![1] as string[];
+    expect(graph[graph.indexOf('-filter_complex') + 1]).toContain('fps=2,');
     expect(run.mock.calls.filter(([binary]) => binary === 'ffmpeg')).toHaveLength(1);
     expect(run.mock.calls[1]![2].stallTimeoutMs).toBe(180_000);
   });
@@ -398,6 +406,51 @@ describe('file tools', () => {
     );
     expect(sheets).toHaveLength(1);
     expect(existsSync(sheets[0]!.path)).toBe(true);
+  });
+
+  // The close look (ADR-237 amendment 2026-12-13): one candidate's own sheet, 8 frames from its start to its
+  // end, made by this same guarded wrapper from the source, under a folder of the job.
+  it('cuts a candidate close look: 8 frames over exactly its seconds, in one sheet', async () => {
+    const directory = join(job, 'look-c07');
+    let args: string[] = [];
+    run.mockImplementation(async (_binary, ffmpegArgs: string[]) => {
+      args = ffmpegArgs;
+      await writeFile(ffmpegArgs.at(-1)!.replace('%05d', '00000'), 'jpg');
+      return done();
+    });
+    const sheets = await tool.extractSheets(
+      {
+        ...highlightLookLayout({ startMs: 125_000, endMs: 155_000 }, { width: 320, height: 180 }),
+        sourcePath: source,
+        outputDirectory: directory,
+        generation: 6,
+        startMs: 125_000,
+        endMs: 155_000,
+      },
+      signal(),
+    );
+    expect(sheets).toEqual([
+      { index: 0, startMs: 125_000, endMs: 155_000, path: join(directory, 'sheet-00000.jpg') },
+    ]);
+    expect(args.slice(args.indexOf('-ss'), args.indexOf('-ss') + 4)).toEqual([
+      '-ss',
+      '125.000',
+      '-t',
+      '30.000',
+    ]);
+    expect(args.slice(args.indexOf('-i') - 4, args.indexOf('-i') + 1)).toEqual([
+      '-protocol_whitelist',
+      'file',
+      '-format_whitelist',
+      'mov,matroska,webm,mpegts,flv,wav',
+      '-i',
+    ]);
+    const graph = args[args.indexOf('-filter_complex') + 1]!;
+    expect(graph).toContain('tile=4x2');
+    expect(graph).toMatch(/fps=0\.2666/u);
+    // The partial name carries the lease generation, then the sheet is renamed.
+    expect(args.at(-1)).toContain('.part-6');
+    expect(await readdir(directory)).toEqual(['sheet-00000.jpg']);
   });
 });
 

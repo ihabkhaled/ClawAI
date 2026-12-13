@@ -31,7 +31,7 @@ export function highlightGraphemes(text: string): string[] {
  * The pieces a line may be broken between. Spaced languages break at spaces. Unspaced ones also
  * break before each word, so punctuation stays on the line of the word it follows.
  */
-function tokens(text: string, language: string): HighlightCaptionToken[] {
+export function highlightCaptionTokens(text: string, language: string): HighlightCaptionToken[] {
   const spaced = text.split(' ').filter((word) => word !== '');
   if (!HIGHLIGHT_CAPTION_UNSPACED_LANGUAGES.has(language)) {
     return spaced.map((word) => ({ text: word, spaceBefore: true }));
@@ -58,7 +58,7 @@ export function wrapHighlightCaption(text: string, language: string, limit: numb
     line = '';
     length = 0;
   };
-  for (const token of tokens(text, language)) {
+  for (const token of highlightCaptionTokens(text, language)) {
     const graphemes = highlightGraphemes(token.text);
     const space = line !== '' && token.spaceBefore ? ' ' : '';
     if (length + space.length + graphemes.length <= limit) {

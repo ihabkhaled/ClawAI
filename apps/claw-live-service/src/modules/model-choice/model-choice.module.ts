@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { HighlightModelCatalogClient } from '../highlights/models/clients/highlight-model-catalog.client';
+import { PlatformAudioCatalogClient } from './clients/platform-audio-catalog.client';
 import { PlatformModelChoiceService } from './services/platform-model-choice.service';
 
 /**
@@ -8,7 +9,7 @@ import { PlatformModelChoiceService } from './services/platform-model-choice.ser
  * providing it here beside the models module is safe.
  */
 @Module({
-  providers: [HighlightModelCatalogClient, PlatformModelChoiceService],
+  providers: [HighlightModelCatalogClient, PlatformAudioCatalogClient, PlatformModelChoiceService],
   exports: [PlatformModelChoiceService],
 })
 export class ModelChoiceModule {}

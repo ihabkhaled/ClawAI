@@ -14,13 +14,15 @@ import type { HighlightModelRequest } from '../../../contracts/types/highlight-m
 import type {
   HighlightDownloadRequest,
   HighlightScanRequest,
+  HighlightSheetRequest,
 } from '../../../contracts/types/highlight-media.types';
 import { HighlightTranscriptionOutcomeKind } from '../../../analysis/enums/highlight-transcription-outcome-kind.enum';
 import { assertHighlightModelRequest } from '../../../models/utilities/highlight-model-request.utility';
 
 export const CHAIN_DURATION_MS = 600_000;
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
-const SHEET_MS = 16_000;
+// SCAN's sweep sheet covers 8 s of source now: 4x4 cells, two frames a second.
+const SHEET_MS = 8_000;
 
 async function put(path: string, bytes: Buffer): Promise<void> {
   // eslint-disable-next-line security/detect-non-literal-fs-filename -- a file in this spec's own temp directory
@@ -35,6 +37,7 @@ export class HighlightChainWorld {
   readonly published: { jobId: string; event: HighlightEventDraft }[] = [];
   readonly picked: HighlightModelRequest<unknown>[] = [];
   readonly charges: HighlightFixedCharge[] = [];
+  readonly looks: HighlightSheetRequest[] = [];
   private readonly rendered = new Map<string, Rendered>();
 
   readonly probe = {
@@ -74,7 +77,13 @@ export class HighlightChainWorld {
     extractAudio: async (request: { outputPath: string }) =>
       put(request.outputPath, Buffer.from('RIFF....WAVE')),
     extractFrames: async () => [],
-    extractSheets: async () => [],
+    // The close look: one small sheet for the candidate's span, in the output folder the caller named.
+    extractSheets: async (request: HighlightSheetRequest) => {
+      const path = join(request.outputDirectory, 'sheet-00000.jpg');
+      await put(path, JPEG);
+      this.looks.push(request);
+      return [{ index: 0, startMs: request.startMs, endMs: request.endMs, path }];
+    },
     scan: async (request: HighlightScanRequest) => {
       const signals = [];
       for (let at = request.startMs / 1_000; at < request.endMs / 1_000; at += 1) {
@@ -143,6 +152,8 @@ export class HighlightChainWorld {
           queries: [],
         });
       }
+      // The caption check at RENDER finds nothing to correct.
+      if (request.stage === HighlightStage.RENDER) return this.answer(request, { items: [] });
       if (request.stage !== HighlightStage.OBSERVE)
         throw new Error(`unexpected platform call ${request.stage}`);
       // One moment in the first sheet of each request, described in its own words.

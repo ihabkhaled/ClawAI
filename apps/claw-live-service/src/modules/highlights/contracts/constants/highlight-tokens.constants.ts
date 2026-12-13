@@ -65,3 +65,5 @@ export const HIGHLIGHT_TOKEN_METER_PORT = Symbol('HIGHLIGHT_TOKEN_METER_PORT');
 export const HIGHLIGHT_PICK_LEASE_PORT = Symbol('HIGHLIGHT_PICK_LEASE_PORT');
 /** upload-check: HighlightSourceScanPort, the sniff and ClamAV scan of a link download (G3, ADR-259). */
 export const HIGHLIGHT_SOURCE_SCAN_PORT = Symbol('HIGHLIGHT_SOURCE_SCAN_PORT');
+/** billing: HighlightPlatformChargePort, the platform steps of the quality wave charged at their real cost (ADR-303). */
+export const HIGHLIGHT_PLATFORM_CHARGE_PORT = Symbol('HIGHLIGHT_PLATFORM_CHARGE_PORT');

@@ -13,6 +13,10 @@ export const platformModelsDe: PlatformModelsTranslation = {
     'Nur Modelle, die Bilder lesen, bei Anbietern, die die Plattform aufrufen kann. Das Anfrageformat folgt dem Anbieter.',
   textHint:
     'Nur Textmodelle bei Anbietern, die die Plattform aufrufen kann. Das Anfrageformat folgt dem Anbieter.',
+  speechHint:
+    'Optional. Nur Modelle, die Audio verstehen, bei Gemini oder OpenAI. Bleibt die Liste leer, wählt der Sprachdienst selbst.',
+  speechClipHint:
+    'Optional. Wird verwendet, wenn ein Clip für seine Untertitel erneut abgehört wird. Bleibt die Liste leer, wählt der Sprachdienst selbst.',
   errors: {
     styleMismatch:
       'Ein gespeichertes Modell passt nicht zu seinem Anbieter. Wählen Sie es erneut aus der Liste.',

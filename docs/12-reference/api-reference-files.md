@@ -194,12 +194,28 @@ last), with **no user wallet hold**. Nothing is stored and no event is published
   "contentBase64": "UklGR...",
   "mimeType": "audio/wav",
   "languageHint": "en",
+  "context": "Title: a match review. Terms: a team name, a player name",
+  "models": [{ "provider": "GEMINI", "model": "<catalogue model key>" }],
+  "payer": "live-intelligence",
   "requestId": "live:<runId>:<chunkIndex>"
 }
 ```
 
-Limits: decoded audio up to 2 MiB, measured length up to 30 s; `languageHint` is optional.
-Response 200:
+Limits: decoded audio up to 2 MiB, measured length up to 30 s. `languageHint`, `context`, `models` and `payer` are optional
+(the body is strict: any other field is a 400).
+
+- `languageHint`: a language code such as `en` or `pt-BR`. Gemini gets it as a tagged line of the instruction; OpenAI gets it
+  as `language` only when its primary subtag is a two-letter ISO 639-1 code (`pt-BR` becomes `pt`).
+- `context`: background text, at most 2,400 characters on the wire, cleaned to 600 (control, format and angle-bracket
+  characters removed, whitespace folded). It is shown to Gemini as delimited data and to OpenAI as `prompt`; it is never
+  logged and the instruction says it is background, not an order.
+- `models`: at most 3 entries, `provider` `GEMINI` or `OPENAI`. They are tried first, and only when the catalogue lists them
+  as audio-capable; then the normal walk continues (still at most 4 provider calls).
+- `payer`: `live-intelligence` (default) or `highlight-studio`; it picks the platform label and the metric source, never a
+  user, and neither takes a wallet hold.
+- Without `context`, `models` and `languageHint` the request, the instruction and the provider calls are exactly the old ones.
+  An older file-service answers 400 to the new fields, so deploy file-service before the caller that sends them.
+  Response 200:
 
 ```json
 {

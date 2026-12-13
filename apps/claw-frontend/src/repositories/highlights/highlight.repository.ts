@@ -13,11 +13,13 @@ import type {
   HighlightEstimateResponse,
   HighlightJobDetail,
   HighlightJobListResponse,
+  HighlightMaybeListResponse,
   HighlightMediaTokenRequest,
   HighlightMediaTokenResponse,
   HighlightModelAdmissionView,
   HighlightModelEligibilityResponse,
   HighlightModelRef,
+  HighlightPickMaybeRequest,
   HighlightProbeRequest,
   HighlightProbeResponse,
   HighlightResumeJobRequest,
@@ -202,6 +204,27 @@ export const highlightRepository = {
 
   async listClips(jobId: string): Promise<HighlightClipListResponse> {
     const response = await apiClient.get<HighlightClipListResponse>(HIGHLIGHT_API.JOB_CLIPS(jobId));
+    return response.data;
+  },
+
+  /** The moments below the quality bar that could fill the places the job has left. */
+  async listMaybes(jobId: string): Promise<HighlightMaybeListResponse> {
+    const response = await apiClient.get<HighlightMaybeListResponse>(
+      HIGHLIGHT_API.JOB_MAYBES(jobId),
+    );
+    return response.data;
+  },
+
+  /** Makes one maybe into a clip (202, idempotent); it is rendered and paid like any clip. */
+  async pickMaybe(
+    jobId: string,
+    candidateId: string,
+    input: HighlightPickMaybeRequest,
+  ): Promise<HighlightClipView> {
+    const response = await apiClient.post<HighlightClipView>(
+      HIGHLIGHT_API.JOB_MAYBE_PICK(jobId, candidateId),
+      input,
+    );
     return response.data;
   },
 

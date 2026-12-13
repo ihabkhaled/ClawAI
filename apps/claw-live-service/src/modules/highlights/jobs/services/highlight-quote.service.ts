@@ -136,6 +136,8 @@ export class HighlightQuoteService {
       clipCount: settings.clipCount,
       aspect: settings.aspect,
       picks: admissions,
+      clipMinMs: settings.clipMinMs,
+      clipMaxMs: settings.clipMaxMs,
     });
     return { claims, settings, admissions, estimate };
   }

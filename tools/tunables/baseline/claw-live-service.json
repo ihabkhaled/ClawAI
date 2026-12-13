@@ -136,7 +136,6 @@
     "apps/claw-live-service/src/modules/highlights/contracts/constants/highlight-model-call.constants.ts::HIGHLIGHT_COPY_CALL_MAX_OUTPUT_TOKENS": "1536",
     "apps/claw-live-service/src/modules/highlights/contracts/constants/highlight-model-call.constants.ts::HIGHLIGHT_JUDGE_CALL_MAX_IMAGES": "8",
     "apps/claw-live-service/src/modules/highlights/contracts/constants/highlight-model-call.constants.ts::HIGHLIGHT_JUDGE_CALL_MAX_OUTPUT_TOKENS": "4096",
-    "apps/claw-live-service/src/modules/highlights/contracts/constants/highlight-model-call.constants.ts::HIGHLIGHT_MAX_CANDIDATES": "60",
     "apps/claw-live-service/src/modules/highlights/contracts/constants/highlight-policy.constants.ts::HIGHLIGHT_CLAMD_MAX_STREAM_BYTES": "2147483645",
     "apps/claw-live-service/src/modules/highlights/contracts/constants/highlight-policy.constants.ts::HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD": "5000000",
     "apps/claw-live-service/src/modules/highlights/contracts/constants/highlight-policy.constants.ts::HIGHLIGHT_DEFAULT_MAX_OPEN_UPLOAD_BYTES_PER_USER": "4294967296",

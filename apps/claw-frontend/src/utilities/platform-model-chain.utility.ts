@@ -3,6 +3,7 @@ import { modelMatchKey } from '@claw/shared-utilities/model-match-key';
 
 import {
   PLATFORM_MODEL_NON_TEXT_BADGES,
+  PLATFORM_SPEECH_PROVIDERS,
   PLATFORM_MODEL_SAVED_GROUP_KEY,
 } from '@/constants/platform-model.constants';
 import { ModelCapabilityBadge } from '@/enums/model-capability-badge.enum';
@@ -28,7 +29,7 @@ type StoredModel = { connector: string; model: string };
 function callableGroups(
   groupedModels: GroupedModels[],
   canCall: (provider: string) => boolean,
-  needsVision: boolean,
+  needs: ModelCapabilityBadge | null,
 ): ModelPickerGroup[] {
   const callable = groupedModels
     .filter((group) => canCall(group.provider))
@@ -38,7 +39,7 @@ function callableGroups(
         .filter(
           (model) =>
             !PLATFORM_MODEL_NON_TEXT_BADGES.some((badge) => model.capabilities?.includes(badge)) &&
-            (!needsVision || model.capabilities?.includes(ModelCapabilityBadge.Vision) === true),
+            (needs === null || model.capabilities?.includes(needs) === true),
         )
         .map((model) => ({ ...model, isLocked: false, outsideAllowance: false })),
     }))
@@ -51,10 +52,16 @@ export function platformModelCatalog(
   isLoading: boolean,
 ): PlatformModelCatalog {
   const canCall = (provider: string): boolean => platformModelApiStyleFor(provider) !== null;
-  const text = callableGroups(groupedModels, canCall, false);
+  const text = callableGroups(groupedModels, canCall, null);
   return {
     text,
-    vision: callableGroups(groupedModels, canCall, true),
+    vision: callableGroups(groupedModels, canCall, ModelCapabilityBadge.Vision),
+    // Only the providers file-service can send audio to; the server checks the choice again.
+    speech: callableGroups(
+      groupedModels,
+      (provider) => canCall(provider) && PLATFORM_SPEECH_PROVIDERS.includes(provider),
+      ModelCapabilityBadge.AudioInput,
+    ),
     isLoading,
     isKnown: !isLoading && text.length > 0,
   };
@@ -65,7 +72,7 @@ export function textModelGroupsForProviders(
   groupedModels: GroupedModels[],
   providers: readonly string[],
 ): ModelPickerGroup[] {
-  return callableGroups(groupedModels, (provider) => providers.includes(provider), false);
+  return callableGroups(groupedModels, (provider) => providers.includes(provider), null);
 }
 
 /** The picker value of a stored entry: the chat picker's `provider::model`. */

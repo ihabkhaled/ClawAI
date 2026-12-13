@@ -18,7 +18,11 @@ import {
   type TranscriptionSnapshotResponse,
 } from '../types/transcription.types';
 import { localSpeechApiBase, localSpeechHealthUrl } from '../utilities/local-speech.utility';
-import { selectTranscriptionCandidates } from '../utilities/transcription-candidates.utility';
+import {
+  audioCapableEntries,
+  selectPreferredCapabilities,
+  selectTranscriptionCandidates,
+} from '../utilities/transcription-candidates.utility';
 
 /**
  * Which provider, if any, can turn this audio into text.
@@ -38,8 +42,11 @@ export class TranscriptionCapabilityClient {
   // Static so every holder shares one answer, matching chat-service's
   // ModelContextWindowClient. The capability set is a property of the
   // deployment, not of the caller.
-  private static cached: { capabilities: TranscriptionCapability[]; expiresAt: number } | null =
-    null;
+  private static cached: {
+    capabilities: TranscriptionCapability[];
+    audioEntries: TranscriptionSnapshotEntry[];
+    expiresAt: number;
+  } | null = null;
 
   /** Drops the memoised answer. Called by tests and after a connector sync. */
   static invalidate(): void {
@@ -66,18 +73,37 @@ export class TranscriptionCapabilityClient {
    * caller walks this list instead of betting the job on one model.
    */
   async findCapableModels(): Promise<TranscriptionCapability[]> {
+    return (await this.snapshotAnswer()).capabilities;
+  }
+
+  /**
+   * The models a caller asked for first (a chunk's `models`), kept only when each is an audio-capable
+   * row of the SAME catalog snapshot the walk uses, in the caller's order, once each. An unknown or
+   * text-only one is skipped. Empty when the snapshot was unavailable: the normal walk still runs.
+   */
+  async findPreferredModels(
+    wanted: readonly TranscriptionCapability[],
+  ): Promise<TranscriptionCapability[]> {
+    const { audioEntries } = await this.snapshotAnswer();
+    return selectPreferredCapabilities(wanted, audioEntries);
+  }
+
+  private async snapshotAnswer(): Promise<{
+    capabilities: TranscriptionCapability[];
+    audioEntries: TranscriptionSnapshotEntry[];
+  }> {
     const now = Date.now();
     const hit = TranscriptionCapabilityClient.cached;
     if (hit !== null && hit.expiresAt > now) {
-      return hit.capabilities;
+      return hit;
     }
 
-    const capabilities = await this.resolveAll();
+    const answer = await this.resolveAll();
     TranscriptionCapabilityClient.cached = {
-      capabilities,
+      ...answer,
       expiresAt: now + TRANSCRIPTION_CAPABILITY_CACHE_TTL_MS,
     };
-    return capabilities;
+    return answer;
   }
 
   async fetchConnectorConfig(provider: string): Promise<TranscriptionConnectorConfig> {
@@ -107,7 +133,10 @@ export class TranscriptionCapabilityClient {
     return config;
   }
 
-  private async resolveAll(): Promise<TranscriptionCapability[]> {
+  private async resolveAll(): Promise<{
+    capabilities: TranscriptionCapability[];
+    audioEntries: TranscriptionSnapshotEntry[];
+  }> {
     let models: TranscriptionSnapshotEntry[];
     try {
       const base = AppConfig.get().CONNECTOR_SERVICE_URL;
@@ -125,7 +154,7 @@ export class TranscriptionCapabilityClient {
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'unknown error';
       this.logger.warn(`resolveAll: models-snapshot unavailable — ${message}`);
-      return this.localCandidate();
+      return { capabilities: await this.localCandidate(), audioEntries: [] };
     }
 
     // Ranking, not snapshot order, decides who goes first: the snapshot is
@@ -147,7 +176,7 @@ export class TranscriptionCapabilityClient {
         `resolveAll: none of [${TRANSCRIPTION_PROVIDER_PRIORITY.join(', ')}] has an audio-capable model in the snapshot (${String(models.length)} models seen)`,
       );
     }
-    return capabilities;
+    return { capabilities, audioEntries: audioCapableEntries(models) };
   }
 
   /**

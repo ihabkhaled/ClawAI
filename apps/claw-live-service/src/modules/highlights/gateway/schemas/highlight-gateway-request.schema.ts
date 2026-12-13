@@ -118,6 +118,11 @@ export const highlightGatewaySpeechSchema = z.strictObject({
   lease: highlightGatewayLeaseSchema,
   seq: z.number().int().min(0).max(100_000),
   audioBase64: base64(HIGHLIGHT_STT_MAX_WAV_BYTES),
+  /**
+   * Present = a chosen clip heard again for its captions (the policy's `speechClip` chain), and `seq`
+   * is the piece's number within that clip. Nothing else: no prompt, model, language or term.
+   */
+  clip: z.strictObject({ clipId: id }).optional(),
 });
 
 export const highlightGatewaySourceReadySchema = z.strictObject({

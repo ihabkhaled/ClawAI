@@ -18,7 +18,9 @@ import { HighlightReserveRecordKind } from '../enums/highlight-reserve-record-ki
 import type {
   HighlightFixedLedgerEntry,
   HighlightOpenReservation,
+  HighlightPlatformQuoteFacts,
   HighlightReserveRecord,
+  HighlightSpendAllowance,
   HighlightSpendRequest,
 } from '../types/highlight-billing.types';
 import type { HighlightHoldKey } from '../types/highlight-wallet.types';
@@ -35,6 +37,23 @@ export class HighlightSpendRepository {
 
   findCharge(idempotencyKey: string): Promise<HighlightUsageCharge | null> {
     return this.prisma.highlightUsageCharge.findUnique({ where: { idempotencyKey } });
+  }
+
+  /** What a platform charge is quoted from: the job's plan, its pinned policy, its size and its picks. */
+  findQuoteFacts(jobId: string): Promise<HighlightPlatformQuoteFacts | null> {
+    return this.prisma.highlightJob.findUnique({
+      where: { id: jobId },
+      select: {
+        userId: true,
+        planSlug: true,
+        policyVersion: true,
+        durationMs: true,
+        clipCount: true,
+        clipMinMs: true,
+        clipMaxMs: true,
+        models: { select: { position: true, provider: true, model: true } },
+      },
+    });
   }
 
   /** The open reservation of a key, if one is open (`active_key` is unique while open). */
@@ -185,8 +204,14 @@ export class HighlightSpendRepository {
       where: { jobId: request.jobId, settledAt: null },
       _sum: { reservedMicroUsd: true },
     });
+    let maxMicroUsd = request.maxMicroUsd;
+    if (request.allowance !== undefined) {
+      const room = await this.allowanceRoom(tx, request.jobId, request.allowance);
+      if (room <= 0n) return { kind: HighlightReserveRecordKind.ALLOWANCE_SPENT };
+      if (room < maxMicroUsd) maxMicroUsd = room;
+    }
     const committed = job.chargedMicroUsd + (open._sum.reservedMicroUsd ?? 0n);
-    if (committed + request.maxMicroUsd > job.approvedMaxMicroUsd) {
+    if (committed + maxMicroUsd > job.approvedMaxMicroUsd) {
       return { kind: HighlightReserveRecordKind.CAP_EXCEEDED };
     }
     const row = await tx.highlightSpendReservation.create({
@@ -197,13 +222,33 @@ export class HighlightSpendRepository {
         reservationKey: request.reservationKey,
         activeKey: request.reservationKey,
         generation: job.generation,
-        reservedMicroUsd: request.maxMicroUsd,
+        reservedMicroUsd: maxMicroUsd,
       },
     });
     return {
       kind: HighlightReserveRecordKind.RESERVED,
       ticket: { ticketId: row.id, jobId: row.jobId, reservedMicroUsd: row.reservedMicroUsd },
     };
+  }
+
+  /** What the allowance has left: its cap, less the ledger rows and the open reservations of its keys. */
+  private async allowanceRoom(
+    tx: Prisma.TransactionClient,
+    jobId: string,
+    allowance: HighlightSpendAllowance,
+  ): Promise<bigint> {
+    const startsWith = allowance.keyPrefix;
+    const charged = await tx.highlightUsageCharge.aggregate({
+      where: { jobId, idempotencyKey: { startsWith } },
+      _sum: { microUsd: true },
+    });
+    const open = await tx.highlightSpendReservation.aggregate({
+      where: { jobId, settledAt: null, reservationKey: { startsWith } },
+      _sum: { reservedMicroUsd: true },
+    });
+    return (
+      allowance.capMicroUsd - (charged._sum.microUsd ?? 0n) - (open._sum.reservedMicroUsd ?? 0n)
+    );
   }
 
   private async lockJob(tx: Prisma.TransactionClient, jobId: string): Promise<HighlightJob | null> {

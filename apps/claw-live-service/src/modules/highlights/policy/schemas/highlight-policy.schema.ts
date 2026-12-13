@@ -79,7 +79,14 @@ const policyShapeSchema = z.strictObject({
   jobMaxRunHours: within(global.jobMaxRunHours),
   youtubeDailyInsertCap: within(global.youtubeDailyInsertCap),
   userDailyUploadCap: within(global.userDailyUploadCap),
-  platformModelChains: z.strictObject({ vision: modelChainSchema, text: modelChainSchema }),
+  platformModelChains: z.strictObject({
+    vision: modelChainSchema,
+    text: modelChainSchema,
+    // Added after version 1, never seeded: absent = file-service's own speech ranking. An older
+    // server refuses a version that names them, like the added numbers below.
+    speech: modelChainSchema.optional(),
+    speechClip: modelChainSchema.optional(),
+  }),
   // Added after version 1 and never written on their own: an older server refuses unknown keys.
   platformFreeDailyBudgetMicroUsd: within(added.platformFreeDailyBudgetMicroUsd).optional(),
   probesPerUserPerDay: within(added.probesPerUserPerDay).optional(),
@@ -94,6 +101,8 @@ const policyShapeSchema = z.strictObject({
   youtubeMaxAccountsPerUser: within(added.youtubeMaxAccountsPerUser).optional(),
   youtubeOpenPublicationsPerUser: within(added.youtubeOpenPublicationsPerUser).optional(),
   maxSearchesPerJob: within(added.maxSearchesPerJob).optional(),
+  candidatesPerClip: within(added.candidatesPerClip).optional(),
+  maxCandidates: within(added.maxCandidates).optional(),
   wordTimingEnabled: z.boolean().optional(),
   fileSourceEnabled: z.boolean().optional(),
   youtubeDownloadScopeEnabled: z.boolean().optional(),

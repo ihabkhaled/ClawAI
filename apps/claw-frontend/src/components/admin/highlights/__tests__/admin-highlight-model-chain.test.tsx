@@ -27,6 +27,12 @@ const GROUPED: GroupedModels[] = [
         capabilities: [ModelCapabilityBadge.Vision],
       },
       { provider: 'GEMINI', model: 'gemini-words', displayName: 'Gemini Words' },
+      {
+        provider: 'GEMINI',
+        model: 'gemini-ears',
+        displayName: 'Gemini Ears',
+        capabilities: [ModelCapabilityBadge.AudioInput],
+      },
     ],
   },
   {
@@ -37,7 +43,7 @@ const GROUPED: GroupedModels[] = [
         provider: 'OLLAMA',
         model: 'gemma4:31b',
         displayName: 'Gemma 4 31B',
-        capabilities: [ModelCapabilityBadge.Vision],
+        capabilities: [ModelCapabilityBadge.Vision, ModelCapabilityBadge.AudioInput],
       },
     ],
   },
@@ -124,6 +130,34 @@ describe('AdminHighlightModelChain', () => {
     );
     expect(screen.getByText('platformModels.unavailableNote')).toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('offers only audio-capable models on Gemini or OpenAI to the speech chains', () => {
+    renderChain([], HighlightPolicyChain.SPEECH);
+    fireEvent.click(screen.getByRole('combobox', { name: 'highlights.admin.chainAdd' }));
+    expect(screen.getByText('Gemini Ears')).toBeInTheDocument();
+    expect(screen.queryByText('Gemini Words')).not.toBeInTheDocument();
+    // Ollama hears audio too, but file-service sends audio to Gemini and OpenAI only.
+    expect(screen.queryByText('Gemma 4 31B')).not.toBeInTheDocument();
+  });
+
+  it('adds a speech model from the picker and says the chain is optional', () => {
+    const { onChange } = renderChain([], HighlightPolicyChain.SPEECH_CLIP);
+    expect(screen.getByText('platformModels.speechClipHint')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('combobox', { name: 'highlights.admin.chainAdd' }));
+    fireEvent.click(screen.getByText('Gemini Ears'));
+    expect(onChange).toHaveBeenCalledWith(HighlightPolicyChain.SPEECH_CLIP, [
+      expect.objectContaining({ connector: 'GEMINI', model: 'gemini-ears' }),
+    ]);
+  });
+
+  it('lets a speech chain be emptied, which the vision chain cannot', () => {
+    const ears: HighlightPlatformModelRef = { ...flash, model: 'gemini-ears' };
+    const { onChange } = renderChain([ears], HighlightPolicyChain.SPEECH);
+    const remove = screen.getByRole('button', { name: 'highlights.admin.chainRemove' });
+    expect(remove).toBeEnabled();
+    fireEvent.click(remove);
+    expect(onChange).toHaveBeenCalledWith(HighlightPolicyChain.SPEECH, []);
   });
 
   it('keeps at least one model and stops adding at five', () => {

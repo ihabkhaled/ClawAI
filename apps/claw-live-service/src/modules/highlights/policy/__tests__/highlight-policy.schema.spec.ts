@@ -158,3 +158,33 @@ describe('HIGHLIGHT_POLICY_BOUNDS', () => {
     );
   });
 });
+
+describe('the optional speech chains (2026-12-13)', () => {
+  const entry = { connector: 'GEMINI', model: 'gemini-3.5-flash', style: 'OPENAI_COMPAT' };
+  const withChains = (extra: Record<string, unknown>): unknown => {
+    const config = seed();
+    return { ...config, platformModelChains: { ...config.platformModelChains, ...extra } };
+  };
+
+  it('is absent from the seed, and a version without them parses unchanged', () => {
+    const parsed = highlightPolicySchema.parse(seed());
+    expect(parsed.platformModelChains).not.toHaveProperty('speech');
+    expect(parsed.platformModelChains).not.toHaveProperty('speechClip');
+  });
+
+  it('accepts a speech and a clip chain of one to the chain limit', () => {
+    const parsed = highlightPolicySchema.parse(
+      withChains({ speech: [entry], speechClip: [entry] }),
+    );
+    expect(parsed.platformModelChains.speech).toEqual([entry]);
+    expect(parsed.platformModelChains.speechClip).toEqual([entry]);
+  });
+
+  it('refuses an empty chain, an unknown key and a chain entry with an extra field', () => {
+    expect(highlightPolicySchema.safeParse(withChains({ speech: [] })).success).toBe(false);
+    expect(highlightPolicySchema.safeParse(withChains({ speeches: [entry] })).success).toBe(false);
+    expect(
+      highlightPolicySchema.safeParse(withChains({ speech: [{ ...entry, key: 'x' }] })).success,
+    ).toBe(false);
+  });
+});

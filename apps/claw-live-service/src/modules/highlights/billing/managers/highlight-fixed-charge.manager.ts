@@ -23,6 +23,8 @@ import type {
   HighlightFixedLedgerEntry,
   HighlightFixedOpen,
   HighlightFixedWorkDone,
+  HighlightPlatformOpen,
+  HighlightSpendAllowance,
 } from '../types/highlight-billing.types';
 import {
   assertHighlightFixedCharge,
@@ -113,6 +115,40 @@ export class HighlightFixedChargeManager {
     return reservation.kind === HighlightSpendOutcomeKind.PAUSED
       ? { kind: HighlightFixedOpenKind.PAUSED, reason: reservation.reason }
       : this.holdFor(charge, reservation.ticket);
+  }
+
+  /**
+   * `open` for a platform call (ADR-303): the reservation is cut to the room left in the call's
+   * allowance, and the hold is taken for what was reserved. `null` means the allowance is spent: the
+   * caller may run the work without a charge. The caller ends the unit with `settleWork`, `abandon`
+   * or (for an unmetered or zero hold) nothing, exactly as after `open`.
+   */
+  async openWithin(
+    charge: HighlightFixedCharge,
+    allowance: HighlightSpendAllowance,
+  ): Promise<HighlightPlatformOpen | null> {
+    assertHighlightFixedCharge(charge);
+    charge.signal.throwIfAborted();
+    const recorded = await this.repository.findCharge(charge.idempotencyKey);
+    if (recorded !== null) {
+      await this.settleRecorded(charge, recorded);
+      return { charge, open: { kind: HighlightFixedOpenKind.CHARGED } };
+    }
+    if (charge.amountMicroUsd === 0n)
+      return { charge, open: { kind: HighlightFixedOpenKind.FREE } };
+    const reservation = await this.spend.reserveWithin({
+      jobId: charge.jobId,
+      kind: HighlightSpendKind.FIXED,
+      reservationKey: charge.idempotencyKey,
+      maxMicroUsd: charge.amountMicroUsd,
+      allowance,
+    });
+    if (reservation === null) return null;
+    if (reservation.kind === HighlightSpendOutcomeKind.PAUSED) {
+      return { charge, open: { kind: HighlightFixedOpenKind.PAUSED, reason: reservation.reason } };
+    }
+    const held = { ...charge, amountMicroUsd: reservation.ticket.reservedMicroUsd };
+    return { charge: held, open: await this.holdFor(held, reservation.ticket) };
   }
 
   /** Takes (or takes again: auth reuses an open hold) the hold of an open reservation. */

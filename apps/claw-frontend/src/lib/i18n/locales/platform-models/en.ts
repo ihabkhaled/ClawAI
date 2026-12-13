@@ -12,6 +12,10 @@ export const platformModelsEn: PlatformModelsTranslation = {
     'Only models that read images, on providers the platform can call. The request style follows the provider.',
   textHint:
     'Only text models on providers the platform can call. The request style follows the provider.',
+  speechHint:
+    'Optional. Only models that hear audio, on Gemini or OpenAI. Left empty, the speech service picks its own models.',
+  speechClipHint:
+    'Optional. Used when a clip is heard again for its captions. Left empty, the speech service picks its own models.',
   errors: {
     styleMismatch: 'A saved model does not match its provider. Choose it again from the list.',
     unknownModel:

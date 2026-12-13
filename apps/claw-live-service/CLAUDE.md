@@ -428,6 +428,15 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   untouched row (`attempts = 0`, not completed) is deleted in the same transaction with one conditional delete, because the
   enrol trigger skips a job that has a row; any started or finished row refuses the continue with 409. Keep a new
   failure-time write in the reopen list, and keep that delete the only one.
+- **Maybe clips (owner decision 8, 2026-12-13).** `GET jobs/:id/maybes` and `POST jobs/:id/maybes/:candidateId/pick`
+  (`HighlightMaybesController`, `HighlightMaybeService`, `HighlightMaybeRepository`). A maybe is a `REJECTED` candidate with
+  `details.dropReason = LOW_QUALITY`; picking one creates its clip and reopens the SAME finished job (QUEUED, RENDER and
+  FINALIZE runs and the FINALIZE unit PENDING, `started_at` reset, COPY not reopened), so the engine renders it and the RENDER
+  unit books `priceMicroUsdPerRendition` per aspect through `withFixedCharge`: never add a second money path. The pick
+  is idempotent, owner-scoped, in `route-gates.spec.ts` as new work, refused unless the job is COMPLETED/PARTIAL with a kept
+  source, and checks `charged + cost <= approvedMaxMicroUsd` (a raise rides in the body, bounded by the plan's
+  `maxApprovedMaxMicroUsd`). The repository rejects with `Promise.reject(new HighlightMaybeRaced())` inside the transaction,
+  never `throw` (lint). Keep a new job column that finishing writes in the reopen list.
 
 ## Highlight Studio understanding (2026-11-29, work package 6: built, tested on fakes, no real model, ffmpeg or Postgres run)
 
@@ -445,6 +454,10 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   most 4/6/8 queries (30 min/60 min/longer). A brief entry survives only when it quotes a cited source word for word,
   its term or name occurs there and its numbers are in the quote. A `BREAKING` fact is `afterUpload` (search results
   carry no trusted date). The corroboration is MULTI (two hosts) or SINGLE, never OFFICIAL.
+  **Term list (2026-12-13):** `highlightBriefTerms(brief, maxTerms, maxChars)` (`research/utilities`) is the one reader of
+  the stored brief's names and terms for the speech context and the caption correction: entity names, glossary terms,
+  their aliases, then the topic, each through `cleanHighlightText`, no duplicate, bounded in count and total length,
+  `[]` for a null or invalid brief. Never build a second one.
 - **TRANSCRIBE:** `chunk:N`, at most 29 s, cut in SCAN's measured pauses, 1.5 s overlap without one. The unit sends
   its audio in **pieces of at most 12 s** cut at the pauses of that audio (ADR-247, `highlight-speech-piece`), two at
   once, one transcript row each (`seq` = `10000 + chunk * 10 + index`; older rows count from 0, so neighbours are
@@ -454,7 +467,9 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   (`HIGHLIGHT_STT_PIECES_PER_CHUNK`). One call per piece attempt to file-service with
   `TranscribeChunkPayer.HIGHLIGHT_STUDIO` (`@claw/shared-types`, `highlight-studio`); 400, 413 and
   422 (except a block, next bullet) fail the chunk, anything else retries. No audio track: no unit. Deploy file-service BEFORE live (an older one
-  answers 400 to `payer`, which would mark every chunk failed).
+  answers 400 to `payer`, and since 2026-12-13 to `context` and `models`, which would mark every chunk failed).
+- **Speech hints (2026-12-13, ADR-247 amendment).** The API role (`HighlightGatewaySourceManager`, `gateway/utilities/highlight-speech-hints.utility.ts`) adds three optional fields to each `transcribe-chunk` call; the worker's client sends none of them and holds no prompt or model choice. `languageHint` is the language of the job TITLE's own script (Arabic letters give `ar`; a Latin title gives nothing, and the user's output language is NEVER used: it is the language clips are written in, not spoken in). `context` is "Title: x. Terms: a, b" (title and terms through `cleanHighlightText` plus angle-bracket removal, at most 600 characters, whole terms only), the terms from `highlightSpeechTermsOfJob` which reads the stored brief through `highlightBriefTerms` (none on a first pass, because RESEARCH runs after TRANSCRIBE; a continued job has them). `models` is the pinned policy version's optional `platformModelChains.speech` (GEMINI and OPENAI entries only, at most 3). `transcribeClip` is the second path (chain `speechClip`, for re-hearing a clip's words): the speech route takes it when the body carries the clip marker (next bullet). A policy that cannot be read, or has no speech chain, sends the hints without `models`. Both chains are optional policy keys: never seeded and written by no migration (an older image refuses a version that names them), so **rolling back to an older live-service needs the policy rolled back to a version without them first**. They are checked on save like every platform chain (`needsAudio`): the model must be in connector-service's catalogue as audio-capable and on GEMINI or OPENAI. **Limit:** a non-audio or other-connector entry is refused as `UNKNOWN_MODEL`, there is no `NOT_AUDIO` problem code (Live policy maps every problem code exhaustively). Admin: the Highlight policy editor shows both chains with `ModelPicker` (rule 71). Build the hints only in the API role.
+  Decision: ADR-303. Admin steps: runbook-highlight-speech-chains (docs/11-runbooks/runbook-highlight-speech-chains.md). Deploy file-service, then chat, then live; roll the policy back before an older live image.
 - **A refused key or no credit ends the stage (2026-12-11).** file-service's 503 `TRANSCRIBE_CHUNK_PROVIDER_REFUSED`
   (every speech provider answered 401, 402 or 403) is the outcome `PROVIDER_REFUSED`: no second ask, and the unit
   fails with `HIGHLIGHT_MODEL_UNAVAILABLE` and `endsStage: true`, so no other chunk starts and the job fails before
@@ -476,7 +491,9 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   transcript's key again as a backstop (once for each key). A failed write is logged and never fails the unit.
   These rows count toward the daily platform caps. The speech-cost contract (`x-caller-timeout-ms`, `estimated`) works with an older peer in either direction, so it sets no order: **file-service always deploys first** (the `payer` field and the scan route need it), and the deployer enforces that.
 - **OBSERVE:** `window:N` is one charge block of at most 10 minutes. Minutes are `ceil(end/60) - ceil(start/60)`, so all
-  blocks add up to exactly `ceil(source minutes)`. Key `hl:<job>:analysis:<start>-<end>`. Up to 8 sweep sheets a
+  blocks add up to exactly `ceil(source minutes)`. Key `hl:<job>:analysis:<start>-<end>`. SCAN writes the sweep at 2 frames a second
+  (4x4 sheets of 16 frames: 8 s a sheet, 38 sheets a 300 s bucket; it was 1 frame a second and 16 s, ADR-237 amendment
+  2026-12-13). Up to 8 sweep sheets a
   request on the VISION chain, 2 requests at once, one retry each, everything aborted at 9.5 minutes. Under 80% of the
   sheets viewed: throw inside the hold (no charge) and retry. A missing sheet file rewinds to SCAN before any charge. A
   block with no sheet is done without charge; the stage fails only when no block had any. Sheets over 300 KB cannot be
@@ -514,6 +531,49 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   Translation is platform-paid (policy TEXT chain, 3 tries); if it fails the original speech is burned, the track says
   `translationFailed` and the unit is DEGRADED. The track is stored on `highlight_clips.captions` and reused by the
   second shape.
+- **A clip is heard again by `HighlightClipSpeechManager` (2026-12-13, slice S5).** It is the one provider of
+  `HIGHLIGHT_CLIP_SPEECH_PORT`: `analysis/` provides it for `LIVE_ROLE=api|all` (`all` calls the speech client in process,
+  with no hints, like TRANSCRIBE does there) and `highlights/worker/highlight-worker-pipeline.module.ts` provides it in the
+  isolated worker. It cuts the clip's range of the SOURCE with the media tool (`extractAudio`, so `highlightFfmpegInput`;
+  never a new ffmpeg path, at most 180 s, one 16 kHz WAV of at most 6 MiB, removed again), cuts it in pieces of at most
+  12 s at its measured pauses (`planHighlightPieces`, the TRANSCRIBE cutter), sends them two at once through the speech
+  client with the request id `hl:<job>:clip:<clip>:<piece>` and answers pieces in SOURCE milliseconds. The worker's client turns that id
+  into the gateway body `{lease, seq: piece, clip: {clipId}, audioBase64}` and **nothing else**: no prompt, model, language
+  or term. The gateway (`transcribeClip`, strict DTO, only when `clip` is present; a marker without the clip chain or the
+  reverse is refused) checks the running job and lease like every call, that the clip is one of the job's
+  (`findClipRange`), that the piece number is below `maxHighlightClipPieces` (clip length / 5 s + 1: at most 37 for 180 s;
+  typically 6 to 9 for a 60 s clip) and counts the clip's calls apart (`speech-clip:<clip>`, 4 attempts a piece). Hints are
+  built in the API role: `languageHint` is the brief's `eventLanguage ?? sourceLanguage` (base code), else the title's
+  script; `context` terms come from `highlightBriefTerms`; `models` is the pinned policy's `speechClip` chain.
+  **Cost:** each piece is booked when its reply arrives (stage TRANSCRIBE, so the platform model-call ceiling never counts
+  it, free-job and the daily caps as for TRANSCRIBE), key `hl-stt:<job>:clip:<clip>:<piece>:<id>`, failures
+  `hl-stt-failed:` (never `hl-stt-blocked:`, whose parser reads a TRANSCRIBE piece number); a sent request is never cut by an
+  abort (the client hands the late reply to the booking, the gateway books one the worker never reads, under the same
+  keys). **Any piece not heard answers `null`** and no later piece is sent: RENDER captions the stored transcript. A clip
+  re-hear is not retried by the unit (the caption track is stored); no word timing (forced alignment) is run on clip pieces.
+- **Caption quality (2026-12-13, owner answers 1 to 4 and 11; built and unit-tested, not deployed).** Order in
+  `HighlightCaptionManager`: the words (the clip re-heard by an optional `HighlightClipSpeechPort`, else the stored
+  transcript; a port that is absent, answers `null` or `[]`, throws or answers an invalid shape is the old behaviour)
+  -> **screen** (`highlightScreenPhrases`) -> **correct** (`HighlightCaptionCorrectionManager`) -> translate only what is
+  not already in the job's language -> **cut into cues** (`splitHighlightPhrase`). Never add a second way round this order.
+  (1) A line whose script is not the clip's spoken script (Latin inside Arabic speech, or the reverse; scripts are
+  families: Arabic/Persian/Urdu, Cyrillic, CJK) and an unintelligible line (fewer than 2 letters, or U+FFFD) is dropped
+  and **never reaches translation**; the spoken script is the one holding at least 60% of the letters, and when none does
+  nothing is dropped for its script. A line already in the job's language (the reported language, or its own script such
+  as Arabic letters for `ar`, whatever dialect was reported) makes no translation call. (2) **Correction**: one platform
+  TEXT-chain call per clip (60 lines a call, request id `hlk:<clipId>:<attempt>:<offset>`) with the heard lines, 3 lines of
+  speech before and after, the job title and the research glossary and entity names. It may only fix misheard words or
+  set `drop`. The reply is bounded by `highlightCaptionCorrectionReplySchema` and every item is checked
+  (`highlightAcceptedCorrections`): only a line that was asked, once, no link or markup the heard line lacked, a length
+  between 0.5x and 1.5x (plus 6 characters), the spoken script; any other item keeps the heard line (or drops it when the
+  line was untrusted: reported in another language than the clip's). More items than lines, or more than half dropped, is an invalid reply: one
+  retry, then the heard lines stay and the track says `correctionFailed` (DEGRADED, spec `captionCorrectionFailed`). A
+  pause counts as a failed pass: the clip still renders. A model reply can never add a line. (3) **Cues** are cut to at
+  most 3 s (about 2 to 3 s) at the measured silences of the transcript (`pauses` on the phrase) and otherwise by the
+  length of the words; a cue never starts before the words after a silence and never outlasts 3 s. The cuts happen when
+  the document is built, so the stored track and a re-cut already carry them; file-time wrapping (2 lines a cue, RTL
+  rules, `highlightCaptionText` as the only door) is unchanged. These numbers are `// invariant` constants, not policy
+  settings yet (`highlight-caption-cue/correction/script.constants.ts`).
 - **Delivery** (`highlights/delivery`): `ClipStorePort` (`clips/<jobId>/<name>`, copy then rename, links never
   followed), `POST /highlights/clips/:id/media-tokens` and the public `GET /highlights/media/:token`. The token is an
   HMAC with a key derived from `JWT_SECRET` (`highlight-media.v1`): one user, clip, file and disposition. A playback
@@ -793,8 +853,10 @@ handler. `selection/__tests__/highlight-stage-chain.spec.ts` boots the real modu
 fake edges; keep it green when a stage's inputs or ports change.
 
 - **The estimate is the call plan.** Judge and copy sizes are the contract
-  `contracts/constants/highlight-model-call.constants.ts` (shortlist `max(clips, min(3 x clips, 60))`, 8 a batch, one call per pick and batch,
-  one per clip). **CANDIDATES calls no model** and there is no proposal, verify or rerank pass: each would be spend the
+  `contracts/constants/highlight-model-call.constants.ts` (shortlist `max(clips, min(clips x candidatesPerClip, maxCandidates))` = 5 a clip up to 150 by default, one rule
+  `highlightShortlistSize` that the estimate and CANDIDATES both call; 8 a batch, one call per pick and batch, so judge calls
+  are picks x `ceil(shortlist / 8)`; one per clip). `candidatesPerClip` and `maxCandidates` are optional Highlight policy
+  settings (absent = 5 and 150; bounds 1 to 10 and 1 to 300; it was 3 and 60 before 2026-12-13, ADR-237 amendment). **CANDIDATES calls no model** and there is no proposal, verify or rerank pass: each would be spend the
   user never approved. Add a call only together with the estimate.
 - **No double or useless spend.** An INVALID_REPLY or REFUSED unit fails at once (the gateway already repaired it
   and, for the pick's own failures, already tried up to two replacement models, ADR-255); a
@@ -807,6 +869,12 @@ fake edges; keep it green when a stage's inputs or ports change.
   when the whole video has none). Never lengthen a clip by adding seconds to an edge: that gave every clip exactly the
   minimum, mid-sentence. A judge's suggested edge moves only to a clean place. Clusters compare with their anchor only.
   A detector's English `why` is never shown. No observed moment is `HIGHLIGHT_NO_CLIPS`.
+- **Close look** (`look:N`, CANDIDATES phase 2, after `merge`): planned only when a pick sees images and the media tool is
+  there, 8 candidates a unit, 2 units at once (CANDIDATES runs 4 otherwise). The worker cuts a 4x2 contact sheet of 8 frames
+  from the candidate's start to its end out of the SOURCE asset with the guarded ffmpeg wrapper (`extractSheets`, local files
+  only, `.part-<generation>` then rename) into `work/<job>/look-<key>/`, 200 KB at most (320x180 cells, then 224x126). No
+  model is called and nothing is charged. It is best effort: a look that cannot be cut or is too large degrades the unit,
+  never fails the stage, and that candidate goes to the judges with its sweep sheet alone.
 - **No outro, sponsor or call to action** (`highlight-promo.constants`, 13 languages): such a sentence is a part no clip
   may touch, in the last 15% (60 s to 5 min) everything after it too, and a moment peaking there is dropped. The OBSERVE and judge prompts
   say the same, and `AD_OR_SPONSOR` from two judges that are at least half of them drops the candidate (`PROMOTIONAL`).
@@ -816,13 +884,44 @@ fake edges; keep it green when a stage's inputs or ports change.
 - **JUDGE** (`model:P:batch:N`, `select` in phase 1): `select` creates the clips WITH template text, so no clip ever
   lacks copy. The quality floor and the overlap rule are never relaxed; the variety caps are. `explanation.proposedBy`
   is the number of judges who would publish it (judges do not propose). A judge's frame claim counts only when it was
-  sent an image of that candidate. `persist` of `select` never writes when the job already has a clip.
+  sent an image of that candidate (the sweep sheet or its close look). A seeing pick gets both for every candidate of its
+  batch: up to 16 images (`HIGHLIGHT_JUDGE_CALL_MAX_IMAGES`; `HIGHLIGHT_MODEL_MAX_IMAGES` 16, 4 MiB in all), 2,000 tokens
+  an image in the estimate. The prompt says which image is which ("a close look" or "a sweep sheet"). `persist` of `select` never writes when the job already has a clip.
 - **COPY** (`clip:R`, pick 0): the update is conditional on `editedByUser: false` and a live clip. Only a wallet or cap
   answer pauses. No link, address, @mention or angle bracket survives; tags are one string of at most 500 characters
   counted both as stored and as YouTube counts them.
 - **What a judge writes is read by the user.** The prompt keeps the clip's own speech (`SPEECH:`) apart from
   `BEFORE THE CLIP, NOT IN IT:` and `AFTER THE CLIP, NOT IN IT:` (one list let a judge claim words said after the
   clip), and `highlightWhyWithoutIds` cuts any clause naming a candidate id (`c04`) from `why`.
+- **COPY researches each clip first (2026-12-13, ADR-237 amendment).** With a web search AND a platform model, EVERY
+  selected clip (`highlightClipResearchCount`, no cap of its own) gets `research:R` (phase 0) and their `clip:R` moves to phase 1, planned by
+  `planPhase` from the finished research units (the sheet rides in the copy unit's input, read back through
+  `highlightClipSheetSchema`; no sheet and no research unit are both today's copy). The unit makes ONE search (query
+  from the clip's own words, the brief's names it says and the topic, through `sanitizeHighlightQuery`; never the note,
+  the style request or an address) and ONE platform TEXT call (stage COPY, `hlp:<job>:research:R`; the gateway operation `COPY_CLIP_RESEARCH`,
+  its request id accepted only for a COPY unit `research:<rank>` of the job, never another COPY unit or stage). A fact survives only when it quotes a cited source word for word, its numbers are in
+  the quote, it shares words with the quote and it is not `BREAKING`; a keyword only when the sources, the clip's words or
+  the brief names contain it. Every failure ends the unit DONE with no sheet and is never retried (a retry would search
+  again); an aborted unit is asked again. The copy call stays inside the estimate's 12,000 characters.
+  The research is platform-paid but IS in the estimate (below); the job's search ceiling (`maxSearchesPerJob`, 58 when absent =
+  RESEARCH's 8 plus one search for each of up to 50 clips) is shared with RESEARCH.
+- **The estimate also holds the platform lines (2026-12-13, ADR-237 amendment).** `highlightPlatformLines` adds clip research,
+  caption correction, clip re-hear and the doubled OBSERVE sweep to low and high; counts come from
+  `contracts/utilities/highlight-platform-calls.utility.ts`, sizes from the contract constants, each line priced at the first model
+  of its platform chain (`HighlightEstimateService.platformRates`) else the lead pick's rate; Free is quoted nothing. A new
+  platform call that runs per clip or per source minute gets a line there and a drift-spec row, or the approved cap undercounts.
+  They are in the quote, the approved cap AND the wallet charge (ADR-303, owner decision 2026-12-13): see the next bullet.
+- **The platform steps are charged at actual use (2026-12-13, ADR-303).** `HighlightPlatformChargeService` (port
+  `HIGHLIGHT_PLATFORM_CHARGE_PORT`, API role only, listed in the worker graph's `NEVER_IN_THE_WORKER`) charges the clip re-hear
+  (gateway `hear`, `CLIP_REHEAR`), caption correction (`hlk:`), clip research (`hlp:<job>:research:<n>`) and the SWEEP share
+  (`highlightSweepShare`) at the provider's reported cost through `HighlightFixedChargeManager.openWithin` (reserve under the job
+  lock BEFORE the call, ledger row before finalize, key `hlx:<code>:<request id>`, kind MODEL, workflow `highlight_platform`).
+  One call is capped at its quoted maximum, a step at its estimate line (`allowance`, summed under the lock); both read the SAME
+  `highlightPlatformQuote` the estimate multiplies, so a new platform call needs a quote line AND a category or it is uncharged.
+  A failed, unusable or unknown-cost call is abandoned (hold released, no ledger row, key stays free). A refusal pauses the three
+  optional steps and is absorbed (platform pays) for the SWEEP; a meter that cannot answer is `HIGHLIGHT_BILLING_UNAVAILABLE`,
+  transient, nothing sent. Free and no-pick jobs are uncharged. Never route a `hlx:` charge outside the reservation path: the
+  zero-clip refund finds it by its reservation key.
 - **Replay:** the judge and copy reply schemas accept their own output (no transform): the gateway validates a stored
   reply again.
 - **Flags, `verification` and `boundary` decide auto-upload** (see "Highlight Studio YouTube upload"). Changing what

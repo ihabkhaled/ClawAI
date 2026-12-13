@@ -8,7 +8,7 @@ export type FakeGatewayRows = {
   tombstones: Row[];
   units: Array<{ jobId: string; stage: string; unitKey: string; input: unknown }>;
   renditions: Array<{ id: string; aspect: string; renderVersion: number; clip: { jobId: string } }>;
-  clips: Array<{ id: string; jobId: string }>;
+  clips: Array<{ id: string; jobId: string; startMs?: number; endMs?: number }>;
 };
 
 function matchesFilter(row: Row, where: Row): boolean {
@@ -80,6 +80,12 @@ export function fakeGatewayPrisma(
     highlightClip: {
       count: async ({ where }: { where: { id: string; jobId: string } }) =>
         rows.clips.filter((row) => row.id === where.id && row.jobId === where.jobId).length,
+      findFirst: async ({ where }: { where: { id: string; jobId: string } }) => {
+        const clip = rows.clips.find((row) => row.id === where.id && row.jobId === where.jobId);
+        return clip === undefined
+          ? null
+          : { startMs: clip.startMs ?? 0, endMs: clip.endMs ?? 60_000 };
+      },
     },
   } as unknown as PrismaService;
 }

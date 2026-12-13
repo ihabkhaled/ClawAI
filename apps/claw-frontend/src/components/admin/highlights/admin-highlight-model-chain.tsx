@@ -4,7 +4,11 @@ import { Trash2 } from 'lucide-react';
 import { PlatformModelPickerField } from '@/components/admin/platform-models/platform-model-picker-field';
 import { ModelPicker } from '@/components/chat/model-picker';
 import { Button } from '@/components/ui/button';
-import { HighlightPolicyChain } from '@/enums/highlight.enum';
+import {
+  HIGHLIGHT_CHAIN_HINT_KEYS,
+  HIGHLIGHT_CHAIN_OFFERED,
+  HIGHLIGHT_OPTIONAL_CHAINS,
+} from '@/constants/highlight-admin.constants';
 import type { AdminHighlightChainProps } from '@/types/highlight-admin.types';
 import {
   platformModelChainView,
@@ -23,7 +27,8 @@ export function AdminHighlightModelChain({
   onChange,
   t,
 }: AdminHighlightChainProps): React.ReactElement {
-  const offered = chain === HighlightPolicyChain.VISION ? catalog.vision : catalog.text;
+  const offered = HIGHLIGHT_CHAIN_OFFERED[chain](catalog);
+  const isOptional = HIGHLIGHT_OPTIONAL_CHAINS.has(chain);
   const view = platformModelChainView(offered, refs, catalog.isKnown, {
     group: t('platformModels.unavailableGroup'),
     tag: t('platformModels.unavailableTag'),
@@ -34,13 +39,7 @@ export function AdminHighlightModelChain({
       data-testid={`admin-highlight-chain-${chain}`}
     >
       <legend className="text-sm font-semibold">{t(titleKey)}</legend>
-      <p className="text-muted-foreground text-xs">
-        {t(
-          chain === HighlightPolicyChain.VISION
-            ? 'platformModels.visionHint'
-            : 'platformModels.textHint',
-        )}
-      </p>
+      <p className="text-muted-foreground text-xs">{t(HIGHLIGHT_CHAIN_HINT_KEYS[chain])}</p>
       {!catalog.isLoading && !catalog.isKnown ? (
         <p role="alert" className="text-destructive text-xs">
           {t('platformModels.catalogUnknown')}
@@ -75,7 +74,7 @@ export function AdminHighlightModelChain({
               size="icon-sm"
               className="touch:min-h-11 touch:min-w-11 shrink-0"
               aria-label={t('highlights.admin.chainRemove')}
-              disabled={refs.length <= 1}
+              disabled={refs.length <= (isOptional ? 0 : 1)}
               onClick={() =>
                 onChange(
                   chain,
