@@ -779,6 +779,7 @@ export const queryKeys = {
       [...queryKeys.highlights.all, 'admin-jobs', pageSize, cursor] as const,
     adminPolicy: () => [...queryKeys.highlights.all, 'admin-policy'] as const,
     adminYoutubeApp: () => [...queryKeys.highlights.all, 'admin-youtube-app'] as const,
+    adminSourceFetch: () => [...queryKeys.highlights.all, 'admin-source-fetch'] as const,
     adminUserUsage: (userId: string) =>
       [...queryKeys.highlights.all, 'admin-user-usage', userId] as const,
   },

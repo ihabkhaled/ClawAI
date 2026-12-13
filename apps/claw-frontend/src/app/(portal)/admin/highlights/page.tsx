@@ -8,6 +8,7 @@ import { AdminRoleFeatureAccess } from '@/components/admin/feature-access/admin-
 import { AdminHighlightJobs } from '@/components/admin/highlights/admin-highlight-jobs';
 import { AdminHighlightOverview } from '@/components/admin/highlights/admin-highlight-overview';
 import { AdminHighlightPolicy } from '@/components/admin/highlights/admin-highlight-policy';
+import { AdminHighlightSourceFetch } from '@/components/admin/highlights/admin-highlight-source-fetch';
 import { AdminHighlightUsageLookup } from '@/components/admin/highlights/admin-highlight-usage-lookup';
 import { AdminHighlightYoutube } from '@/components/admin/highlights/admin-highlight-youtube';
 import { PageHeader } from '@/components/common/page-header';
@@ -57,6 +58,7 @@ export default function AdminHighlightsPage(): ReactElement {
           <AdminHighlightOverview controller={controller} />
           <AdminHighlightPolicy policy={controller.policy} t={t} />
           <AdminHighlightYoutube youtube={controller.youtube} t={t} />
+          <AdminHighlightSourceFetch sourceFetch={controller.sourceFetch} t={t} />
         </TabsContent>
         <TabsContent value={AdminHighlightsTab.Jobs} className="mt-4">
           <AdminHighlightJobs controller={controller} />

@@ -1,5 +1,8 @@
 import type {
   HighlightAdminJobListResponse,
+  HighlightAdminSourceFetchTestResult,
+  HighlightAdminSourceFetchUpdateRequest,
+  HighlightAdminSourceFetchView,
   HighlightAdminOverview,
   HighlightAdminPolicyUpdateRequest,
   HighlightAdminPolicyView,
@@ -64,5 +67,30 @@ export const highlightAdminRepository = {
       ...rest,
       ...(clientSecret === undefined || clientSecret === '' ? {} : { clientSecret }),
     });
+  },
+
+  async getSourceFetch(): Promise<HighlightAdminSourceFetchView> {
+    const response = await apiClient.get<HighlightAdminSourceFetchView>(
+      HIGHLIGHT_API.ADMIN_SOURCE_FETCH,
+    );
+    return response.data;
+  },
+
+  /** The token is write-only: an empty one is never sent, and removal is its own flag. */
+  async saveSourceFetch(input: HighlightAdminSourceFetchUpdateRequest): Promise<void> {
+    const { apiToken, clearToken, ...rest } = input;
+    await apiClient.put<unknown>(HIGHLIGHT_API.ADMIN_SOURCE_FETCH, {
+      ...rest,
+      ...(apiToken === undefined || apiToken === '' ? {} : { apiToken }),
+      ...(clearToken === true ? { clearToken } : {}),
+    });
+  },
+
+  async testSourceFetch(): Promise<HighlightAdminSourceFetchTestResult> {
+    const response = await apiClient.post<HighlightAdminSourceFetchTestResult>(
+      HIGHLIGHT_API.ADMIN_SOURCE_FETCH_TEST,
+      {},
+    );
+    return response.data;
   },
 };

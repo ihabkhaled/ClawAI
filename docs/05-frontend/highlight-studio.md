@@ -314,6 +314,25 @@ is a `useQuery` on purpose, so Strict Mode sends it once.
 
 Caption styling settings, source previews, and removing a saved Google secret from the admin form.
 
+## Admin card: paid YouTube fetch (`/admin/highlights`, ADR-302, 2026-12-13)
+
+Built and unit-tested; not deployed, live proof pending. The Overview and settings tab has a card, next to the YouTube
+app card, for the paid fetch of YouTube links our server is refused on
+([ADR-302](../13-adr/adr-302-highlight-paid-fetch-for-refused-youtube-links.md),
+[runbook](../11-runbooks/runbook-highlight-source-fetch.md)).
+
+- **What it shows and sets:** the switch (off by default), the API token field (write-only: it never shows the stored key,
+  only that one is stored; an empty save keeps it, a remove option clears it), the quality select (360p, 480p, 720p,
+  1080p; 144p and 240p are never offered), three numbers (download links a job may ask for, paid calls a day, wait in
+  seconds; the server's bounds are the authority), a **Test** button (plan name and credit left, or why not) and "used
+  today" (paid calls in the UTC day).
+- **Code:** `components/admin/highlights/admin-highlight-source-fetch.tsx` (with `-token` and `-test` parts),
+  `hooks/admin/highlights/use-admin-highlight-source-fetch.ts`, `getSourceFetch`, `saveSourceFetch` and `testSourceFetch`
+  in `repositories/highlights/highlight-admin.repository.ts`, constants in `constants/highlight-source-fetch.constants.ts`,
+  text under `highlights.admin.sourceFetch*` in all 13 locales. Types are `HighlightAdminSourceFetch*` from
+  `@claw/shared-types`.
+- **No model is chosen here**, so [rule 71](../../rules/71-admins-choose-models-from-the-shared-picker.md) does not apply.
+
 ## Previous-jobs search (`/highlights`, 2026-12-11)
 
 The box matches the title, the platform (links only), the status in any of the 13 languages and the words for an

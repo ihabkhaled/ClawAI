@@ -17,6 +17,7 @@ import type {
   HighlightPolicySwitch,
 } from '@/enums/highlight.enum';
 import type { TranslateFunction } from '@/types';
+import type { UseAdminHighlightSourceFetchResult } from '@/types/highlight-source-fetch.types';
 import type { PlatformModelCatalog } from '@/types/platform-model.types';
 
 export type HighlightPolicyGlobalNumberKey = {
@@ -162,6 +163,7 @@ export type UseAdminHighlightsResult = {
   jobs: UseAdminHighlightJobsResult;
   policy: UseAdminHighlightPolicyResult;
   youtube: UseAdminHighlightYoutubeResult;
+  sourceFetch: UseAdminHighlightSourceFetchResult;
 };
 
 export type AdminHighlightSectionProps = { controller: UseAdminHighlightsResult };

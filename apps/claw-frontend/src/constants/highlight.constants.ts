@@ -78,6 +78,8 @@ export const HIGHLIGHT_API = {
   ADMIN_POLICY: '/highlights/admin/policy',
   ADMIN_POLICY_ROLLBACK: '/highlights/admin/policy/rollback',
   ADMIN_YOUTUBE_APP: '/highlights/admin/youtube-app',
+  ADMIN_SOURCE_FETCH: '/highlights/admin/source-fetch',
+  ADMIN_SOURCE_FETCH_TEST: '/highlights/admin/source-fetch/test',
   ADMIN_USER_USAGE: (userId: string): string =>
     `/highlights/admin/users/${encodeURIComponent(userId)}/usage`,
 } as const;
