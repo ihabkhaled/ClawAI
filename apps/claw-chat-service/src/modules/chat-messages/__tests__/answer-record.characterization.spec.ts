@@ -634,6 +634,31 @@ describe('the events an answer publishes', () => {
     });
   });
 
+  it('message.completed reports a stopped answer as cancelled, not completed', () => {
+    h.internals.publishMessageCompleted(
+      routed({ detectedCategory: 'coding' } as Partial<MessageRoutedData>),
+      assistant,
+      answer({ finishReason: 'cancelled' } as Partial<LlmResponse>),
+      null,
+      messages,
+    );
+
+    expect(published()).toMatchObject({ executionSuccess: true, finalStatus: 'cancelled' });
+  });
+
+  it('an explicit outcome override still wins over a stopped answer', () => {
+    h.internals.publishMessageCompleted(
+      routed({ detectedCategory: 'coding' } as Partial<MessageRoutedData>),
+      assistant,
+      answer({ finishReason: 'cancelled' } as Partial<LlmResponse>),
+      null,
+      messages,
+      { executionSuccess: false, finalStatus: 'failed', errorMessage: 'boom' },
+    );
+
+    expect(published()).toMatchObject({ finalStatus: 'failed', errorMessage: 'boom' });
+  });
+
   it('message.completed carries re-route, judge, fast path and failure outcome', () => {
     h.internals.publishMessageCompleted(
       routed({ routerModel: 'router-1' }),

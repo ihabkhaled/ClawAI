@@ -1967,6 +1967,11 @@ cancel; the turn is stored as cancelled, not failed. Any new streaming path must
 check the abort signal in its catch before the error is read as a provider failure.
 Test: `chat-execution-stop-abort.manager.spec.ts`.
 
+**A stopped turn is published as `cancelled` (2026-12-13).** `message.completed` used to hard-code
+`finalStatus: 'completed'`, so routing-service's router education (`router-education.manager.ts`) stored every stopped
+answer as a good one. `buildPublishOutcomePart` now reads `finishReason === 'cancelled'`; an explicit outcome override
+(a failure) still wins and `executionSuccess` is untouched. Rows written before this date are not backfilled.
+
 **What a stopped call bills (2026-12-12, ADR-291).** A request that left is finalized: the prompt estimate (also when
 the stream ended before its first byte) plus the streamed text. A request that never left (`LlmResponse.requestNeverSent`,
 set by `runExecutor` and `cancelledCall`) is released as `CANCELLED` by `releaseNeverSent`: no usage, no free-allowance

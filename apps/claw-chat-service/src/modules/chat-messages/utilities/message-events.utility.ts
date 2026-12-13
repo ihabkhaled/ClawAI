@@ -38,7 +38,7 @@ export function buildMessageCompletedEvent(
     detectedCategory: payload.detectedCategory,
     ...buildPublishContentPart(payload, assistantMessage, lastUserMsg),
     timestamp: new Date().toISOString(),
-    ...buildPublishOutcomePart(outcomeOverrides),
+    ...buildPublishOutcomePart(outcomeOverrides, llmResponse),
     ...buildPublishTokenPart(llmResponse),
     ...(outcomeOverrides?.errorMessage ? { errorMessage: outcomeOverrides.errorMessage } : {}),
     ...(payload.routerModel ? { routerModel: payload.routerModel } : {}),
@@ -70,12 +70,16 @@ export function buildFeedbackEvent(
   };
 }
 
+// A reply the user stopped is not a completed one. Reporting it as completed
+// taught routing-service's router education that the model had answered well.
 function buildPublishOutcomePart(
   outcomeOverrides: MessageCompletedOutcomeOverrides | undefined,
+  llmResponse: LlmResponse,
 ): Record<string, unknown> {
+  const stopped = llmResponse.finishReason === 'cancelled';
   return {
     executionSuccess: outcomeOverrides?.executionSuccess ?? true,
-    finalStatus: outcomeOverrides?.finalStatus ?? 'completed',
+    finalStatus: outcomeOverrides?.finalStatus ?? (stopped ? 'cancelled' : 'completed'),
   };
 }
 
