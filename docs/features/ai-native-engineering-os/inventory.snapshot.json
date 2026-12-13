@@ -10554,7 +10554,7 @@
           "file": "CLAUDE.md"
         },
         {
-          "bytes": 7097,
+          "bytes": 7061,
           "file": "CODEX.md"
         },
         {
@@ -10562,7 +10562,7 @@
           "file": "cursor.md"
         },
         {
-          "bytes": 6145,
+          "bytes": 6109,
           "file": "AGENTS.md"
         },
         {
@@ -10898,7 +10898,7 @@
           "file": "rules/62-portal-shell-must-never-scroll-as-a-document.md"
         },
         {
-          "bytes": 5904,
+          "bytes": 6200,
           "file": "rules/63-docs-move-with-code.md"
         },
         {

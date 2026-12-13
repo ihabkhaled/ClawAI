@@ -71,6 +71,11 @@ and the CI pipeline doc; Prisma schemas to the data docs and rules/52; env vars 
 `.env.example` and the env docs; root scripts to the toolchain docs. The failure
 message names the docs to review.
 
+**A path is matched case-exactly.** Windows and macOS answer yes for the wrong
+case, Linux CI does not, so `docs:refs` compares each path segment letter for
+letter. A directory written `Affected` where the repository spells it in lower
+case is a broken path, even on the machine where it opens.
+
 An intentional example in a fenced block (a path or command that is meant not to
 exist) is preceded by the line `<!-- docs:example -->`.
 

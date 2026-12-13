@@ -7,7 +7,7 @@
 // knowledge:verify runs all three over every living doc (pre-commit, pre-push,
 // CI). `--files` narrows to the given docs (a quick local run).
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 
 import { gitLines } from '../lib/git.mjs';
@@ -105,13 +105,42 @@ const SUBMODULE_CONTEXT = /claw-coding-agent|coding[- ]agent|ClawAI-Coding-Agent
 // `git checkout -b docs/x` names a branch, not a path.
 const BRANCH_ARGUMENT = /\b(?:checkout|switch)\s+-[bcB]\s+\S+/gu;
 
+const dirEntries = new Map();
+function entriesOf(dir) {
+  let names = dirEntries.get(dir);
+  if (!names) {
+    try {
+      names = new Set(readdirSync(repoPath(dir)));
+    } catch {
+      names = new Set();
+    }
+    dirEntries.set(dir, names);
+  }
+  return names;
+}
+
+/**
+ * existsSync answers yes for a wrong-case path on Windows and macOS, so a doc
+ * pointing at `tools/Affected/index.mjs` passed the hooks here and failed on
+ * Linux CI. Walk the segments and demand the exact spelling of each one.
+ */
+function existsExact(rel) {
+  if (!existsSync(repoPath(rel))) return false;
+  let dir = '';
+  for (const part of rel.split('/').filter((name) => name !== '' && name !== '.')) {
+    if (!entriesOf(dir).has(part)) return false;
+    dir = dir === '' ? part : `${dir}/${part}`;
+  }
+  return true;
+}
+
 function repoRefExists(rel) {
   const clean = rel.replace(/[.,;:)]+$/u, '').replace(/:\d+(?::\d+)?$/u, '').replace(/#.*$/u, '');
   if (clean === '' || UNCHECKABLE_PATH.test(clean)) return true;
-  if (existsSync(repoPath(clean))) return true;
+  if (existsExact(clean)) return true;
   // Shorthand the docs use on purpose: `rules/60` for rules/60-*.md, a skill
   // or doc named without its `.md`.
-  if (existsSync(repoPath(`${clean}.md`))) return true;
+  if (existsExact(`${clean}.md`)) return true;
   const slash = clean.lastIndexOf('/');
   const dir = clean.slice(0, slash);
   const stem = clean.slice(slash + 1);

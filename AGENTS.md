@@ -92,6 +92,6 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 
 ## Communication
 
-Headache mode is always on, top priority: short numbered points, each saying what it
-is and its status; clear, never chopped; `Blocked: <thing>` when blocked
+Headache mode, always on: numbered points naming each task and its status;
+never chopped; `Blocked: <thing>` when blocked
 ([rules/29](rules/29-communication-style.md) · [skills/communicate-briefly](skills/communicate-briefly.md)).
