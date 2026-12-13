@@ -1,4 +1,5 @@
 import type { HighlightSourceFetchQuality } from '@claw/shared-types';
+import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import {
@@ -184,9 +185,11 @@ export class HighlightSourceFetchClient {
   ): Promise<unknown> {
     const timeout = AbortSignal.timeout(timeoutMs);
     const guard = init.signal === undefined ? timeout : AbortSignal.any([init.signal, timeout]);
+    // The origin is a constant (a spec may override it); the guard pins every call to its host.
+    const url = assertSafeRequestUrl(`${this.origin}${pathAndQuery}`, declaredHost(this.origin));
     let response: Response;
     try {
-      response = await fetch(`${this.origin}${pathAndQuery}`, {
+      response = await fetch(url.href, {
         method: init.method,
         headers: {
           authorization: `Bearer ${apiToken}`,
