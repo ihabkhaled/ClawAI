@@ -144,12 +144,14 @@ describe('HighlightUserPurgeService', () => {
       world.prisma.highlightYoutubeAccount.add({ userId });
       world.prisma.highlightOauthState.add({ userId });
       world.prisma.highlightYoutubeUserQuotaDay.add({ userId, day: '2026-11-29' });
+      world.prisma.highlightJobContinue.add({ userId, jobId: `${userId}-job` });
     }
     const owners = (): unknown[] =>
       [
         ...world.prisma.highlightYoutubeAccount.rows,
         ...world.prisma.highlightOauthState.rows,
         ...world.prisma.highlightYoutubeUserQuotaDay.rows,
+        ...world.prisma.highlightJobContinue.rows,
       ].map((row) => row['userId']);
     return { ...world, owners };
   }
@@ -158,7 +160,8 @@ describe('HighlightUserPurgeService', () => {
     const world = accountWorld();
     await world.users.purgeUser('alice');
     expect(world.ids()).toEqual(['b1']);
-    expect(world.owners()).toEqual(['bob', 'bob', 'bob']);
+    // The continue counters go too (ADR-270 amendment).
+    expect(world.owners()).toEqual(['bob', 'bob', 'bob', 'bob']);
     expect(world.publications.purgeUser).toHaveBeenCalledWith('alice');
     expect(world.prisma.highlightTombstone.rows).toHaveLength(2);
     // A redelivered event finds nothing left.
@@ -171,7 +174,9 @@ describe('HighlightUserPurgeService', () => {
     world.publications.purgeUser.mockRejectedValue(new Error('google'));
     await expect(world.users.purgeUser('alice')).rejects.toThrow('HIGHLIGHT_USER_PURGE_INCOMPLETE');
     expect(world.ids()).toEqual(['b1']);
-    expect(world.owners()).toHaveLength(6);
+    // Both accounts' YouTube rows stay; only Alice's continue counter is gone.
+    expect(world.owners()).toHaveLength(7);
+    expect(world.prisma.highlightJobContinue.rows.map((row) => row['userId'])).toEqual(['bob']);
   });
 
   it('erases the other jobs and fails the event when one job cannot be erased', async () => {

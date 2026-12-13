@@ -1193,9 +1193,16 @@ and the next section.
     (`requireNewWork`, then the plan's `highlightPlanAllowsCreate`). It is listed in `route-gates.spec.ts`.
   - Who may: status `FAILED`, no lease, results not wiped, not being deleted, and at least one stage still open (a job
     whose every stage passed, such as `NO_CLIPS`, is refused). An upload job whose kept file a wizard retry already took
-    is refused. Every refusal is 409 `HIGHLIGHT_INVALID_STATE`. The running-jobs limit is checked under the per-user
-    admission lock (429 `HIGHLIGHT_CONCURRENCY_LIMIT`). The monthly quota needs no change: the continued job has no
-    failure code, so it counts like any running job.
+    is refused, and so is a job whose failure it would meet again (`HIGHLIGHT_NOT_CONTINUABLE_FAILURE_CODES`: the
+    user-caused codes, `HIGHLIGHT_POISON`, `HIGHLIGHT_UPLOAD_INFECTED`, `HIGHLIGHT_SOURCE_UNSUPPORTED`). Every refusal
+    is 409 `HIGHLIGHT_INVALID_STATE`.
+  - Limits: the same as a new job (`highlightContinueLimitError`), read under the per-user admission lock: running jobs,
+    the day, the month and stored clips (429), plus the empty-token-window gate (ADR-257). Each continue writes a
+    `highlight_job_continues` row (user id, job id, time; no foreign key, so deleting the job keeps the count), and the
+    daily limit counts those rows for new jobs and continues alike: a job that fails every time cannot be continued
+    without end. The month counts the job only when finishing would add it (it failed with our error, so it stopped
+    counting, and it was created this month). The rows are swept after 7 days and removed with the account; the worker
+    role has no grant on the table.
   - Refund row: the database books `highlight_job_refunds` when the job fails. A row nobody has touched
     (`attempts = 0`, not completed) is DELETED in the same transaction by one conditional delete (not closed: the
     trigger enrols a job only when no row exists, so a second failure must be able to enrol again). Any other row means a

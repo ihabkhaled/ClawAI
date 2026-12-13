@@ -68,6 +68,7 @@ export class HighlightRowSweeperService implements OnModuleInit, OnModuleDestroy
         { name: 'unfinished deletions', run: () => this.finishDeletions(now) },
         { name: 'sign-in states', run: () => this.removeOauthStates(now) },
         { name: 'upload counters', run: () => this.removeQuotaDays(now) },
+        { name: 'continue counters', run: () => this.removeJobContinues(now) },
         {
           name: 'deleted clip folders',
           run: () =>
@@ -132,5 +133,12 @@ export class HighlightRowSweeperService implements OnModuleInit, OnModuleDestroy
   private removeQuotaDays(now: Date): Promise<number> {
     const keepFrom = new Date(now.getTime() - HIGHLIGHT_QUOTA_DAY_KEEP_MS);
     return this.repository.deleteUserQuotaDays(highlightQuotaDay(keepFrom));
+  }
+
+  /** Kept as long as the upload counters: the daily limit reads only today's rows. */
+  private removeJobContinues(now: Date): Promise<number> {
+    return this.repository.deleteJobContinues(
+      new Date(now.getTime() - HIGHLIGHT_QUOTA_DAY_KEEP_MS),
+    );
   }
 }

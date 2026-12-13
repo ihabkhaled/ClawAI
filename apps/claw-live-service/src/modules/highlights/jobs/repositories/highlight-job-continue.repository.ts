@@ -8,10 +8,8 @@ import {
   type Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
-import {
-  HIGHLIGHT_ACTIVE_JOB_STATUSES,
-  HIGHLIGHT_ADMISSION_LOCK_PREFIX,
-} from '../constants/highlight-job.constants';
+import { HIGHLIGHT_NOT_CONTINUABLE_FAILURE_CODES } from '../constants/highlight-continue.constants';
+import { HIGHLIGHT_ADMISSION_LOCK_PREFIX } from '../constants/highlight-job.constants';
 import type {
   HighlightContinueRequest,
   HighlightContinueStageRun,
@@ -20,6 +18,7 @@ import {
   highlightHasOpenStage,
   highlightStageRunsToReopen,
 } from '../utilities/highlight-continue.utility';
+import { HighlightJobRepository } from './highlight-job.repository';
 
 /** Thrown inside the transaction only, so that everything it already did is rolled back. */
 class HighlightContinueRaced extends Error {}
@@ -31,7 +30,10 @@ class HighlightContinueRaced extends Error {}
  */
 @Injectable()
 export class HighlightJobContinueRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jobs: HighlightJobRepository,
+  ) {}
 
   /** Null when the job was reopened, else the reason it was not (nothing was changed). */
   async reopen(request: HighlightContinueRequest): Promise<HighlightErrorCode | null> {
@@ -87,25 +89,32 @@ export class HighlightJobContinueRepository {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_ADMISSION_LOCK_PREFIX}${userId}`}, 0))`;
     const job = await tx.highlightJob.findFirst({
       where: this.continuable(userId, jobId),
-      select: { sourceKind: true, sourceUploadId: true },
+      select: { sourceKind: true, sourceUploadId: true, failureCode: true, createdAt: true },
     });
     if (job === null) return HighlightErrorCode.HIGHLIGHT_INVALID_STATE;
     // A retry through the wizard may have taken the kept file already.
     const lostUpload =
       String(job.sourceKind) === String(HighlightSourceKind.UPLOAD) && job.sourceUploadId === null;
     const runs = await tx.highlightStageRun.findMany({ where: { jobId } });
-    if (lostUpload || !highlightHasOpenStage(runs))
+    if (lostUpload || this.wouldFailAgain(job.failureCode) || !highlightHasOpenStage(runs))
       return HighlightErrorCode.HIGHLIGHT_INVALID_STATE;
-    const running = await tx.highlightJob.count({
-      where: { userId, status: { in: [...HIGHLIGHT_ACTIVE_JOB_STATUSES] } },
-    });
-    if (running >= request.concurrentJobs) return HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT;
+    // The same plan limits as a new job: running jobs, the day (a continue counts as a job), the
+    // month (only when finishing would add the job to it) and stored clips.
+    const usage = await this.jobs.usage(tx, userId, request.window);
+    const limit = request.refuse(usage, job.createdAt < request.window.monthStart);
+    if (limit !== null) return limit;
     const refund = await this.closeUnsentRefund(tx, jobId);
     if (refund !== null) return refund;
     // Somebody changed the job after the check: reject so the refund delete above is rolled back too.
-    return (await this.reopenRows(tx, userId, jobId))
-      ? null
-      : Promise.reject(new HighlightContinueRaced());
+    if (!(await this.reopenRows(tx, userId, jobId))) {
+      return Promise.reject(new HighlightContinueRaced());
+    }
+    await tx.highlightJobContinue.create({ data: { userId, jobId } });
+    return null;
+  }
+
+  private wouldFailAgain(failureCode: string | null): boolean {
+    return failureCode !== null && HIGHLIGHT_NOT_CONTINUABLE_FAILURE_CODES.includes(failureCode);
   }
 
   /**

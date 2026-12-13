@@ -5,7 +5,12 @@ import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightJobContinueRepository } from '../repositories/highlight-job-continue.repository';
 import { HighlightJobRepository } from '../repositories/highlight-job.repository';
-import { highlightPlanAllowsCreate } from '../utilities/highlight-admission.utility';
+import { highlightTokenGateError } from '../../contracts/utilities/highlight-token-room.utility';
+import {
+  highlightContinueLimitError,
+  highlightPlanAllowsCreate,
+  highlightUsageWindow,
+} from '../utilities/highlight-admission.utility';
 import { HighlightJobViewService } from './highlight-job-view.service';
 import { HighlightLiveUpdatesService } from './highlight-live-updates.service';
 
@@ -35,10 +40,15 @@ export class HighlightJobContinueService {
     if (!highlightPlanAllowsCreate(caller)) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_PLAN_NOT_ALLOWED);
     }
+    // A job cannot start on an empty daily token window (ADR-257), continued or new.
+    const tokens = highlightTokenGateError(caller);
+    if (tokens !== null) throw new HighlightError(tokens);
     const refusal = await this.reopening.reopen({
       userId,
       jobId,
-      concurrentJobs: caller.plan.concurrentJobs,
+      window: highlightUsageWindow(new Date()),
+      refuse: (usage, alreadyCounted) =>
+        highlightContinueLimitError(caller.plan, usage, alreadyCounted),
     });
     if (refusal !== null) throw new HighlightError(refusal);
     // No title and no link: the id only.

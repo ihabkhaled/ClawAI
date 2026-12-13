@@ -1281,6 +1281,21 @@ model HighlightJobRefund {
   @@map("highlight_job_refunds")
 }
 
+/// One continue of a failed job (ADR-270 amendment). It counts against the user's daily job
+/// limit like a new job, so a job that fails every time cannot be run again without end. A plain
+/// user id and no relation: deleting the job never gives the day's count back. Retention sweeps
+/// old rows; account deletion removes them.
+model HighlightJobContinue {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  jobId     String   @map("job_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@map("highlight_job_continues")
+}
+
 /// One output file of a clip. A re-render is a new renderVersion; the old one stays playable.
 model HighlightRendition {
   id               String                   @id @default(cuid())

@@ -42,7 +42,7 @@ afterAll(async () => {
 
 /** What the API's continue route does to the rows, without its admission checks. */
 async function continueJob(jobId: string): Promise<boolean> {
-  return new HighlightJobContinueRepository(prisma as never).reopenRows(
+  return new HighlightJobContinueRepository(prisma as never, null as never).reopenRows(
     prisma as never,
     USER,
     jobId,

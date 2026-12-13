@@ -148,6 +148,7 @@ describe('the sweepers', () => {
       stuckDeletes: vi.fn().mockReturnValue({ fence: 'stuck' }),
       deleteOauthStates: vi.fn().mockRejectedValue(new Error('one step fails')),
       deleteUserQuotaDays: vi.fn().mockResolvedValue(0),
+      deleteJobContinues: vi.fn().mockResolvedValue(0),
     };
   }
 
@@ -178,6 +179,7 @@ describe('the sweepers', () => {
       ['stuck', { fence: 'stuck' }],
     ]);
     expect(repository.deleteUserQuotaDays).toHaveBeenCalledWith('2026-11-22');
+    expect(repository.deleteJobContinues).toHaveBeenCalledWith(expect.any(Date));
     expect(directories.removeTombstoned).toHaveBeenCalledWith('clips', expect.anything(), at(-1));
     expect(redis.eval).toHaveBeenCalledTimes(1);
   });

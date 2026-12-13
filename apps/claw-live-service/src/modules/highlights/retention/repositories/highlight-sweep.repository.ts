@@ -111,6 +111,14 @@ export class HighlightSweepRepository {
     return result.count;
   }
 
+  /** Continues only count on their own UTC day (the daily job limit). */
+  async deleteJobContinues(createdBefore: Date): Promise<number> {
+    const result = await this.prisma.highlightJobContinue.deleteMany({
+      where: { createdAt: { lt: createdBefore } },
+    });
+    return result.count;
+  }
+
   async directoryFacts(
     ids: readonly string[],
     cutoffs: HighlightRetentionCutoffs,

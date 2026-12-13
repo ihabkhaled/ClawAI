@@ -70,9 +70,12 @@ itself.
 1. **`POST /highlights/jobs/:id/continue`** puts the same `FAILED` job back to `QUEUED` and the engine resumes it. It keeps
    every DONE unit, the downloaded SOURCE asset, the charges, the approved maximum and `generation`.
 2. **Who may.** The owner (a foreign id is a 404), through the new-work gate like resume. The job must be `FAILED`, hold
-   no lease, not be wiped or being deleted, and still have a stage to run; else 409 `HIGHLIGHT_INVALID_STATE`. The
-   running-jobs limit is checked under the per-user admission lock (429). The monthly quota is unchanged: a continued
-   job has no failure code and counts like any running job.
+   no lease, not be wiped or being deleted, still have a stage to run, and not have failed in a way it would fail again
+   (the user-caused codes, poison, an infected or unsupported file); else 409 `HIGHLIGHT_INVALID_STATE`. The plan limits
+   are a new job's, under the per-user admission lock (429): running jobs; the day, where every continue counts like a
+   new job (`highlight_job_continues`), so a job that always fails cannot be run again without end (security review
+   2026-12-13); the month, only when finishing would add the job to it (our failure stopped it counting); stored clips;
+   and the empty token window.
 3. **Refunds.** The database books a refund row when a job fails. A row nobody has claimed (`attempts = 0`, not
    completed) is deleted in the same transaction, by one conditional delete, so the refund service and the route can
    never both win. It is deleted and not closed because the trigger enrols a job only when no row exists: a second
@@ -85,5 +88,5 @@ itself.
 5. **Frontend.** The Retry button of a failed job calls the route first. On 409 or 422 it falls back to the wizard path
    above; the button label does not change.
 
-Not chosen: a continue for cancelled jobs (the user stopped them on purpose); counting a continue as a new job against
-the monthly quota (the first run already counted or was our fault).
+Not chosen: a continue for cancelled jobs (the user stopped them on purpose); a separate per-job continue cap (the
+daily job limit already bounds it with an existing admin setting).

@@ -337,6 +337,7 @@
         "HighlightClip",
         "HighlightClipEdit",
         "HighlightJob",
+        "HighlightJobContinue",
         "HighlightJobModel",
         "HighlightJobRefund",
         "HighlightModelCall",

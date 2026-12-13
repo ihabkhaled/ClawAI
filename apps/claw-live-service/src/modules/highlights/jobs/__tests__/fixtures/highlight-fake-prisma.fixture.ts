@@ -17,6 +17,7 @@ export class FakeHighlightPrisma {
   readonly highlightUsageCharge = new FakeTable('charge');
   readonly highlightJobRefund = new FakeTable('refund');
   readonly highlightTokenHold = new FakeTable('hold');
+  readonly highlightJobContinue = new FakeTable('continue');
   /** Continuing a failed job (ADR-270 amendment) rewrites these two. */
   readonly highlightStageRun = new FakeTable('stagerun', () => ({
     status: 'PENDING',

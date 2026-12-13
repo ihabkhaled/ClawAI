@@ -87,6 +87,8 @@ export class HighlightPurgeRepository {
     await this.prisma.$transaction([
       this.prisma.highlightJobRefund.deleteMany({ where: { userId } }),
       this.prisma.highlightTokenHold.deleteMany({ where: { userId } }),
+      // Continue counters only feed the daily limit of an account that no longer exists.
+      this.prisma.highlightJobContinue.deleteMany({ where: { userId } }),
       this.prisma.highlightUsageCharge.updateMany({
         where: { userId },
         data: { userId: placeholder },

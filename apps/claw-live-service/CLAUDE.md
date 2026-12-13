@@ -417,7 +417,11 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   `HighlightJobContinueRepository`) puts the SAME `FAILED` job back to `QUEUED`; the engine resumes it, keeping DONE
   units, the SOURCE asset, charges and `generation`. Owner-scoped (404), new-work gate like resume (in
   `route-gates.spec.ts`); 409 `HIGHLIGHT_INVALID_STATE` unless FAILED, no lease, results not wiped, not deleting and a
-  stage still open; 429 at the running-jobs limit, checked under the admission lock. One transaction: FAILED stage runs and
+  stage still open, and also 409 for a failure the same job would meet again (`HIGHLIGHT_NOT_CONTINUABLE_FAILURE_CODES`:
+  the user-caused codes, `POISON`, `UPLOAD_INFECTED`, `SOURCE_UNSUPPORTED`). The plan limits are a new job's, under the
+  admission lock (429): running jobs, the day (each continue writes a `highlight_job_continues` row that the daily limit
+  counts, also for new jobs, so a job that always fails cannot loop), the month only when finishing would add the job to
+  it, stored clips; and the empty-token-window gate. One transaction: FAILED stage runs and
   their FAILED/PENDING units back to PENDING (attempts 0), settled optional failures (RESEARCH, COPY,
   `HIGHLIGHT_OPTIONAL_STAGES`, pinned by a spec) untouched, `started_at` reset for a fresh run budget, the one-time
   `HIGHLIGHT_ASSET_MISSING` rewind mark cleared (a swept source then re-downloads). **Refund row exception:** an

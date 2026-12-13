@@ -2,7 +2,7 @@
 // job back to QUEUED and keeps every finished unit, the source and every charge. Who may continue it,
 // the refund race, the running-jobs limit and the gate are the money-safe edges proven here.
 
-import { ALICE, BOB, HighlightWorld } from './fixtures/highlight-world.fixture';
+import { ALICE, BOB, HighlightWorld, seededPolicy } from './fixtures/highlight-world.fixture';
 
 vi.mock('../../../../common/utilities/live-role.utility', () => ({
   currentRoleRunsHighlightEngine: () => false,
@@ -357,6 +357,85 @@ describe('the gate and the plan limits', () => {
     world.usePolicy({ killSwitch: true, featureEnabled: true });
     expect((await doContinue(jobId)).status).toBe(403);
     expect(jobRow(jobId)['status']).toBe('FAILED');
+  });
+
+  it('records the continue, which counts against the day like a new job', async () => {
+    const jobId = await failedJob();
+
+    expect((await doContinue(jobId)).status).toBe(200);
+
+    expect(world.prisma.highlightJobContinue.rows).toEqual([
+      expect.objectContaining({ userId: ALICE, jobId }),
+    ]);
+  });
+
+  it('refuses with 429 once the day is used up, counting earlier continues', async () => {
+    const jobId = await failedJob();
+    // The job itself and two continues of it today: Pro's three a day are used.
+    for (let index = 0; index < 2; index += 1) {
+      world.prisma.highlightJobContinue.add({ userId: ALICE, jobId });
+    }
+
+    const answer = await doContinue(jobId);
+
+    expect([answer.status, answer.body['errorCode']]).toEqual([429, 'HIGHLIGHT_DAILY_JOB_LIMIT']);
+    expect(jobRow(jobId)['status']).toBe('FAILED');
+    expect(world.prisma.highlightJobContinue.rows).toHaveLength(2);
+    // A new job is refused the same way: continues and new jobs share the day.
+    expect((await create(ALICE, 'k-2')).body['errorCode']).toBe('HIGHLIGHT_DAILY_JOB_LIMIT');
+  });
+
+  it('refuses with 429 when finishing would pass the month: our failure stopped counting', async () => {
+    const config = seededPolicy();
+    world.usePolicy({
+      plans: { ...config.plans, pro: { ...config.plans['pro']!, jobsPerDay: 5, jobsPerMonth: 1 } },
+    });
+    const jobId = await failedJob();
+    world.prisma.highlightTombstone.add({
+      jobId: 'done-this-month',
+      userId: ALICE,
+      jobCreatedAt: new Date(),
+      failureCode: null,
+    });
+
+    const answer = await doContinue(jobId);
+
+    expect([answer.status, answer.body['errorCode']]).toEqual([429, 'HIGHLIGHT_MONTHLY_JOB_LIMIT']);
+    expect(jobRow(jobId)['status']).toBe('FAILED');
+  });
+
+  it('lets a job from an earlier month go on: finishing adds nothing to this month', async () => {
+    const config = seededPolicy();
+    world.usePolicy({
+      plans: { ...config.plans, pro: { ...config.plans['pro']!, jobsPerDay: 5, jobsPerMonth: 1 } },
+    });
+    const jobId = await failedJob();
+    jobRow(jobId)['createdAt'] = new Date(Date.UTC(2000, 0, 15));
+    world.prisma.highlightTombstone.add({
+      jobId: 'done-this-month',
+      userId: ALICE,
+      jobCreatedAt: new Date(),
+      failureCode: null,
+    });
+
+    expect((await doContinue(jobId)).status).toBe(200);
+  });
+
+  it.each([
+    'HIGHLIGHT_POISON',
+    'HIGHLIGHT_UPLOAD_INFECTED',
+    'HIGHLIGHT_SOURCE_UNSUPPORTED',
+    'HIGHLIGHT_SOURCE_TOO_LONG',
+    'HIGHLIGHT_SOURCE_EXPIRED',
+  ])('refuses with 409 a job that failed with %s: it would only fail again', async (code) => {
+    const jobId = await failedJob();
+    jobRow(jobId)['failureCode'] = code;
+
+    const answer = await doContinue(jobId);
+
+    expect([answer.status, answer.body['errorCode']]).toEqual([409, 'HIGHLIGHT_INVALID_STATE']);
+    expect(jobRow(jobId)).toMatchObject({ status: 'FAILED', failureCode: code, staleClaims: 4 });
+    expect(world.prisma.highlightJobContinue.rows).toHaveLength(0);
   });
 
   it('refuses a plan that is disabled, as creating does', async () => {

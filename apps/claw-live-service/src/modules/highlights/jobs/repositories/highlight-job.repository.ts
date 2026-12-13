@@ -253,18 +253,19 @@ export class HighlightJobRepository {
     });
   }
 
-  /** Every job, whatever became of it: the daily limit. */
+  /** Every job, whatever became of it, and every continue of a failed job: the daily limit. */
   private async countJobsSince(
     client: Prisma.TransactionClient,
     userId: string,
     since: Date,
   ): Promise<number> {
     // A deleted job still counts: its tombstone keeps the day and month limits honest.
-    const [live, deleted] = [
+    const [live, deleted, continued] = [
       await client.highlightJob.count({ where: { userId, createdAt: { gte: since } } }),
       await client.highlightTombstone.count({ where: { userId, jobCreatedAt: { gte: since } } }),
+      await client.highlightJobContinue.count({ where: { userId, createdAt: { gte: since } } }),
     ];
-    return live + deleted;
+    return live + deleted + continued;
   }
 
   /**
@@ -292,7 +293,8 @@ export class HighlightJobRepository {
     return live + deleted;
   }
 
-  private async usage(
+  /** What the plan limits read. Call it under the user's admission lock. */
+  async usage(
     tx: Prisma.TransactionClient,
     userId: string,
     window: HighlightUsageWindow,

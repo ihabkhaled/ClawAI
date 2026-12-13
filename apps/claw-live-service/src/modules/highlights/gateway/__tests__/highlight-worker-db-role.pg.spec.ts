@@ -439,6 +439,9 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     'UPDATE highlight_source_fetch_config SET enabled = true',
     'SELECT * FROM highlight_source_fetch_days',
     "INSERT INTO highlight_source_fetch_days (day, updated_at) VALUES ('2026-01-01', now())",
+    // ADR-270 amendment: the continue counters feed the API's daily limit only.
+    'SELECT * FROM highlight_job_continues',
+    'DELETE FROM highlight_job_continues',
     'SELECT * FROM highlight_publications',
     'SELECT * FROM highlight_rights_attestations',
     'SELECT * FROM live_viewer_sessions',
