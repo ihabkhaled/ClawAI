@@ -171,5 +171,8 @@ one 15 minute video at 360p and 720p, then one real blocked link on production w
 $0.05). No test of the block itself against YouTube beyond normal use.
 
 **Not verified:** a long video's length against the file (only 19 s and 15 min were fetched); age-restricted,
-members-only and region-locked videos; whether the vendor's file host ever redirects (none seen in two downloads); the
-size of 720p and 1080p files (only 144p was downloaded); the actor's price history beyond the one known change.
+members-only and region-locked videos; 1080p files; the actor's price history beyond the one known change.
+
+**Production run (2026-12-13):** 720p came straight from `*.fastsaver.io` (720x1280, 75 s, one link call). 360p
+redirected (307) from `api.fastsaver.io` to `yt1s-worker-N.dlsrv.online`, which the host list refused, so the job ended
+with the original refusal. `dlsrv.online` was added to the list and a refused hop now logs its host.

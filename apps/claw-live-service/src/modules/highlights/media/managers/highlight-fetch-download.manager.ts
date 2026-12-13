@@ -28,7 +28,10 @@ import {
 import type { HighlightFetchRequest, HighlightFetchResponse } from '../types/highlight-fetch.types';
 import { highlightWireCap } from '../utilities/highlight-download.utility';
 import { openHighlightFetch } from '../utilities/highlight-fetch-request.utility';
-import { highlightFetchTarget } from '../utilities/highlight-fetch-url.utility';
+import {
+  highlightFetchTarget,
+  highlightRedirectHost,
+} from '../utilities/highlight-fetch-url.utility';
 import { highlightPartialPath } from '../utilities/highlight-media-path.utility';
 import { HighlightDownloadWatchdogManager } from './highlight-download-watchdog.manager';
 
@@ -153,7 +156,10 @@ export class HighlightFetchDownloadManager {
     for (let hop = 0; hop <= HIGHLIGHT_FETCH_MAX_REDIRECTS; hop += 1) {
       if (url === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
       const response = await openHighlightFetch(proxyUrl, url, signal);
-      if (response === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_FAILED);
+      if (response === null) {
+        this.logger.warn(`vendor link could not be opened host=${url.hostname}`);
+        throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_FAILED);
+      }
       if (response.status === 200) {
         if (response.contentLength !== null && response.contentLength > maxBytes) {
           response.release();
@@ -167,8 +173,15 @@ export class HighlightFetchDownloadManager {
         throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_FAILED);
       }
       // Judged again exactly like the first address: another host, http or another port ends the download.
-      url = response.location === null ? null : highlightFetchTarget(response.location, url);
+      const next: URL | null =
+        response.location === null ? null : highlightFetchTarget(response.location, url);
+      if (next === null)
+        this.logger.warn(
+          `vendor link redirect refused to=${highlightRedirectHost(response.location, url)}`,
+        );
+      url = next;
     }
+    this.logger.warn('vendor link redirected too many times');
     throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
   }
 

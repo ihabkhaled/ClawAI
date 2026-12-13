@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 
 import { HighlightErrorCode } from '@claw/shared-types';
+import { Logger } from '@nestjs/common';
 
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightFetchFileAdapter } from '../adapters/highlight-fetch-file.adapter';
@@ -273,8 +274,28 @@ describe('redirects', () => {
     expect(release).toHaveBeenCalledTimes(2);
   });
 
+  it('follows the vendor 307 to its download worker host (the 360p answer seen on production)', async () => {
+    open
+      .mockResolvedValueOnce(redirect('https://yt1s-worker-2.dlsrv.online/f/abc.mp4?sig=x', 307))
+      .mockResolvedValueOnce(reply([Buffer.from('ok')]));
+    await manager().download(request(), signal, none);
+    expect(open.mock.calls[1]?.[1].hostname).toBe('yt1s-worker-2.dlsrv.online');
+  });
+
+  it('logs the refused host only, never the signed path', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    open.mockResolvedValueOnce(redirect('https://evil.example.com/a.mp4?sig=top-secret-signature'));
+    await errorCode(manager().download(request(), signal, none));
+    const lines = warn.mock.calls.map(([line]) => String(line));
+    expect(lines).toContain('vendor link redirect refused to=https://evil.example.com');
+    expect(lines.join('\n')).not.toContain('top-secret-signature');
+    warn.mockRestore();
+  });
+
   it.each([
     'https://evil.example.com/a.mp4',
+    'https://dlsrv.online.evil.test/a.mp4',
+    'https://evildlsrv.online/a.mp4',
     'https://rr1.googlevideo.com/videoplayback',
     'http://syrax.fastsaver.io/a.mp4',
     'https://syrax.fastsaver.io:8443/a.mp4',

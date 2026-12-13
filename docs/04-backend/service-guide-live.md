@@ -1033,7 +1033,9 @@ highlights/admin/source-fetch` (audited without the token; `apiToken` absent kee
   the API role checks the job, lease, per-job count and daily cap, calls the download actor, checks the video id and
   returns a temporary link and its file extension). A counter that cannot be read means no paid call.
 - **Worker fetch**: `HighlightFetchDownloadManager` (`media/managers/highlight-fetch-download.manager.ts`) downloads the link
-  at once through the injected `EGRESS_UPSTREAM`: https on 443, at most two redirects each asked of the guard again, a stated
+  at once through the injected `EGRESS_UPSTREAM`: https on 443, at most two redirects each asked of the guard again and
+  held to the vendor host list (`fastsaver.io`, and `dlsrv.online`, where some formats such as 360p are sent with a 307;
+  a refused hop logs its host only, never the signed path), a stated
   size above the link cap refused before a byte is read (one quality down, counted as the next attempt), the byte cap and
   the 180 s stall watchdog. The file then goes through the same `HighlightSourceScanService.scanDownloaded` (sniff and
   ClamAV), ffprobe and SCAN as any link download. At ACQUIRE a file longer than the job's length plus the completeness

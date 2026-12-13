@@ -88,8 +88,14 @@ Do not add a log line that does.
 | `HIGHLIGHT_SOURCE_UNSUPPORTED` after a fetched file  | The file was longer than the length plus the tolerance, or the sniff or ClamAV refused it. This is correct.      |
 | `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE`                  | The scanner gave no verdict; the job waits and retries, never goes on unscanned. See `runbook-highlight-worker`. |
 | A live stream, private video or other platform       | The vendor refuses these. Expected; nothing to fix.                                                              |
+| `vendor link redirect refused to=https://<host>`     | The vendor moved its files to a new host. Check that it is the vendor's, then add it to the host list in code.   |
+
+## The vendor's file hosts (production, 2026-12-13)
+
+720p files came straight from `*.fastsaver.io`. 360p answered `api.fastsaver.io` with a 307 to
+`yt1s-worker-N.dlsrv.online`, which was refused until `dlsrv.online` was added to
+`HIGHLIGHT_SOURCE_FETCH_LINK_HOST_SUFFIXES`. A refused hop now logs its host (never its path).
 
 ## Not verified
 
-A long video's length against the file, age-restricted, members-only and region-locked videos, the size of 720p and 1080p
-files, and whether the vendor's file host redirects. Update this runbook after the live run.
+A long video's length against the file, age-restricted, members-only and region-locked videos, and 1080p files.

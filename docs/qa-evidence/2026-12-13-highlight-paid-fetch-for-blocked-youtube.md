@@ -36,9 +36,13 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
   there before this change and is reported, not changed here.
 - The local dev stack lacked the new shared settings package in three containers (known dev trap); fixed by copying
   the built packages in, nothing in the repository changed for it.
+- Production, QA Pro account, owner's key: 720p passed (our download refused `SERVER_BLOCKED`, one paid link, file
+  720x1280, 75 s, `source.vendor` marker, then SCAN, TRANSCRIBE and RESEARCH; the job paused at JUDGE for the test
+  wallet's credit and was cancelled). 360p failed: the vendor sent a 307 to `yt1s-worker-N.dlsrv.online`, not on the
+  host list, refused with no log line. Fixed: `dlsrv.online` added, a refused hop logs its host only (new spec cases:
+  the 307 is followed, look-alike hosts are refused, the signed path never reaches a log).
 
 ## Open gaps
 
-- The full job to clips runs only on production: the local Gemini key has no credit. The production run with the
-  owner's key is the next step after deploy.
+- 360p on production is re-run after this fix deploys.
 - fa, hi and th wording wants a native reader.

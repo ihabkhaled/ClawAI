@@ -6,9 +6,11 @@ export const HIGHLIGHT_SOURCE_FETCH_ORIGIN = Symbol('HIGHLIGHT_SOURCE_FETCH_ORIG
 
 /** The vendor's own file hosts: a download link is used only on one of these (or a subdomain). */
 // invariant(provider-limit): the actor serves files from its own signed-link host; a link anywhere else is refused.
+// `dlsrv.online` is where `api.fastsaver.io` sends some formats with a 307 (360p, measured on production 2026-12-13).
 export const HIGHLIGHT_SOURCE_FETCH_LINK_HOST_SUFFIXES: readonly string[] = [
   'syrax.fastsaver.io',
   'fastsaver.io',
+  'dlsrv.online',
 ];
 
 /** The file extensions a link may name; anything else is not a video container we scan. */

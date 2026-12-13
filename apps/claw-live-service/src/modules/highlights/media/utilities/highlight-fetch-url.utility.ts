@@ -32,6 +32,16 @@ export function highlightFetchTarget(value: string, base?: URL): URL | null {
   return isPlain && isNamed && isHighlightFetchHost(url.hostname) ? url : null;
 }
 
+/** The host a refused redirect named, for a log line: never its path or query (they carry the signed link). */
+export function highlightRedirectHost(location: string | null, base: URL): string {
+  if (location === null) return 'none';
+  if (location.length > HIGHLIGHT_SOURCE_FETCH_LINK_MAX_CHARS || !URL.canParse(location, base)) {
+    return 'invalid';
+  }
+  const url = new URL(location, base);
+  return `${url.protocol}//${url.host}`;
+}
+
 /** A stated size, or null when absent or not plain digits. */
 export function highlightFetchStatedBytes(header: string | undefined): bigint | null {
   return header !== undefined && HIGHLIGHT_FETCH_SIZE_PATTERN.test(header) ? BigInt(header) : null;
