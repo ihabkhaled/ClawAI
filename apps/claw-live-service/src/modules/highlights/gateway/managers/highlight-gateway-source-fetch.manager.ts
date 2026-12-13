@@ -7,6 +7,10 @@ import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy
 import { HIGHLIGHT_SOURCE_FETCH_LINK_COUNTER } from '../../source-fetch/constants/highlight-source-fetch.constants';
 import { HighlightSourceFetchConfigService } from '../../source-fetch/services/highlight-source-fetch-config.service';
 import { HighlightSourceFetchService } from '../../source-fetch/services/highlight-source-fetch.service';
+import {
+  highlightSourceFetchQualityInForce,
+  highlightSourceFetchStepDown,
+} from '../../source-fetch/utilities/highlight-source-fetch-quality.utility';
 import { HighlightGatewayCounterService } from '../services/highlight-gateway-counter.service';
 import type { HighlightGatewayJob } from '../types/highlight-gateway-record.types';
 import type {
@@ -53,13 +57,15 @@ export class HighlightGatewaySourceFetchManager {
     if (settings === null) return { link: null };
     // The policy the job pinned: a download is never asked for a picture its media check would refuse.
     const { config } = await this.policy.byVersion(job.policyVersion);
-    const maxHeight = Math.min(body.maxHeight, config.maxSourceHeight);
-    // The vendor misses now and then and answers the same request a moment later (seen 2026-12-13), so a miss
-    // is asked again while the job has attempts left: every ask is one counted attempt, never more.
+    let maxHeight = Math.min(body.maxHeight, config.maxSourceHeight);
+    // A miss is asked again while the run has attempts left, one quality lower: the vendor refused 720p of a
+    // 98-minute video every time and gave 480p and 360p at once (2026-12-13). Every ask is one counted attempt.
+    // The count is per run (`startedAt`, reset by a continue), so a continued job may ask the vendor again.
+    const runKey = `${job.id}:${String(job.startedAt?.getTime() ?? 0)}`;
     while (!signal.aborted) {
       const isAllowed = await this.counter.admit(
         HIGHLIGHT_SOURCE_FETCH_LINK_COUNTER,
-        job.id,
+        runKey,
         settings.maxAttemptsPerJob,
       );
       if (!isAllowed) {
@@ -72,6 +78,9 @@ export class HighlightGatewaySourceFetchManager {
         return { link: { url: link.url, extension: link.extension, height: link.height } };
       }
       if (!(await this.fetchService.isReady())) return { link: null };
+      const tried = highlightSourceFetchQualityInForce(settings.quality, maxHeight);
+      const lower = tried === null ? null : highlightSourceFetchStepDown(tried);
+      if (lower !== null) maxHeight = lower;
     }
     return { link: null };
   }

@@ -589,6 +589,8 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   `TIMEOUT`), and only when an admin switched it on (`highlights/source-fetch`, ships OFF), the API role asks the paid fetch
   service of ADR-302 for the length and a temporary link; the worker fetches that link through the egress guard
   (`HighlightFetchDownloadManager`, https on 443, two redirects, byte cap, stall watchdog) and scans it like any download.
+  A vendor miss is asked again one quality lower while the run has attempts (`maxAttemptsPerJob`, counted per job id
+  plus `startedAt`, so a continued job asks afresh): the vendor refused 720p of a 98-minute video and gave 480p at once.
   The key is sealed, write-only and never leaves the API role; the worker gets no grant on `highlight_source_fetch_*`.
   The runner (`HighlightProbeRunnerManager`) asks again at most twice (about 4 s, then 12 s, jittered, never parallel, 55 s
   in all) after a timeout or YouTube's server block; the API role's `HighlightProbeCacheRepository` keeps facts 10 minutes

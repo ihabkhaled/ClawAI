@@ -1025,7 +1025,7 @@ Runbook: [runbook-highlight-source-fetch](../11-runbooks/runbook-highlight-sourc
   | `enabled`               | false   |                     | off until an admin turns it on                  |
   | API token               | none    |                     | sealed, write-only; the view returns `hasToken` |
   | `quality`               | 720     | 360, 480, 720, 1080 | never above the policy's `maxSourceHeight`      |
-  | `maxAttemptsPerJob`     | 2       | 1 to 5              | paid download links one job may ask for         |
+  | `maxAttemptsPerJob`     | 2       | 1 to 5              | paid links one run may ask for, each miss lower |
   | `maxCallsPerDay`        | 300     | 0 to 100000         | all paid calls in a UTC day                     |
   | `requestTimeoutSeconds` | 120     | 30 to 300           | wait for the vendor's answer                    |
 

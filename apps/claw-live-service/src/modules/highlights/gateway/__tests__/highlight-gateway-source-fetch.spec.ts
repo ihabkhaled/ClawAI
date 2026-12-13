@@ -73,7 +73,7 @@ function reset(jobOverrides: Record<string, unknown> = {}): void {
   Object.assign(policySwitches, { featureEnabled: true, killSwitch: false, unreadable: false });
   Object.assign(sourceFetchFake, {
     isReady: true,
-    settings: { maxAttemptsPerJob: 2 },
+    settings: { maxAttemptsPerJob: 2, quality: 720 },
     link: {
       url: `https://files.fastsaver.io/v/abc.mp4?sig=${SIGNATURE}`,
       extension: 'mp4',
@@ -193,6 +193,25 @@ describe('source/link', () => {
     expect(sourceFetchFake.linkCalls).toHaveLength(2);
     expect(await roles.sourceLink.link(lease, 720, signal())).toBeNull();
     expect(sourceFetchFake.linkCalls).toHaveLength(2);
+  });
+
+  it('asks one quality lower after each miss, down to the lowest one', async () => {
+    sourceFetchFake.settings = { maxAttemptsPerJob: 4, quality: 720 };
+    sourceFetchFake.missesFirst = 3;
+    expect(await roles.sourceLink.link(lease, 1080, signal())).not.toBeNull();
+    expect(sourceFetchFake.linkCalls.map((call) => call.maxHeight)).toEqual([1080, 480, 360, 360]);
+  });
+
+  it('counts the attempts per run, so a continued job may ask again', async () => {
+    reset({ startedAt: new Date('2026-12-13T10:00:00Z') });
+    sourceFetchFake.link = null;
+    expect(await roles.sourceLink.link(lease, 720, signal())).toBeNull();
+    expect(await roles.sourceLink.link(lease, 720, signal())).toBeNull();
+    expect(sourceFetchFake.linkCalls).toHaveLength(2);
+    roles.money.jobs.rows = [];
+    roles.money.addJob(seedJobRow({ startedAt: new Date('2026-12-13T12:00:00Z') }));
+    expect(await roles.sourceLink.link(lease, 720, signal())).toBeNull();
+    expect(sourceFetchFake.linkCalls).toHaveLength(4);
   });
 
   it('does not ask again after a miss once the feature was switched off', async () => {

@@ -165,7 +165,10 @@ export class FakeOutside {
  */
 export const sourceFetchFake = {
   isReady: true,
-  settings: { maxAttemptsPerJob: 2 } as { maxAttemptsPerJob: number } | null,
+  settings: { maxAttemptsPerJob: 2, quality: 720 } as {
+    maxAttemptsPerJob: number;
+    quality: 360 | 480 | 720 | 1080;
+  } | null,
   link: {
     url: 'https://files.fastsaver.io/v/abc.mp4?sig=secret-signature',
     extension: 'mp4',

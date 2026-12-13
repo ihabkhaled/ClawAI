@@ -73,7 +73,7 @@
    | `enabled`               | false   |                     | off until an admin turns it on                             |
    | `apiTokenCipher`        | none    |                     | sealed with `ENCRYPTION_KEY`, bound to the row, write-only |
    | `quality`               | 720     | 360, 480, 720, 1080 | never above the policy's `maxSourceHeight` at run time     |
-   | `maxAttemptsPerJob`     | 2       | 1 to 5              | paid download links one job may ask for                    |
+   | `maxAttemptsPerJob`     | 2       | 1 to 5              | paid download links one run of a job may ask for           |
    | `maxCallsPerDay`        | 300     | 0 to 100000         | all paid calls of the platform in a UTC day                |
    | `requestTimeoutSeconds` | 120     | 30 to 300           | wait for the vendor's answer                               |
 
@@ -84,8 +84,10 @@
    offered: 144p is below one 320x180 frame cell, so every cell is enlarged and blurred. The vendor charges the same at
    every quality, so a lower quality saves no money; it only saves our download time and disk and costs clip sharpness.
    A stated size above the link cap steps one quality down and counts as the next attempt. A vendor answer with no
-   usable link is asked once more while the job has attempts left (the first local 720p run on 2026-12-13 got "no
-   result" once, and the same request answered a moment later); each ask is one counted attempt, never more.
+   usable link is asked again while the run has attempts left, **one quality lower each time** (360p is asked again at
+   360p): on 2026-12-13 the vendor refused 720p of a 98-minute live recording on every ask and gave 480p and 360p at
+   once. Each ask is one counted attempt, never more. The count is per run (the job id plus `startedAt`), so a
+   continued job (ADR-270 amendment) may ask again; a continue is bounded by the plan's daily limit.
 8. **The key never leaves the API role.** It is write-only: the admin `GET` returns `hasToken` only. It is never in a
    log, an error, the worker, the browser, an env file or git. The sealer moved from the YouTube folder to
    `highlights/shared/services/highlight-secret-sealer.service.ts` (`HighlightSecretSealerService`), because two features
