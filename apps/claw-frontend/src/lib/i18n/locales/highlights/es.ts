@@ -746,7 +746,7 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     sourceFetchTestRejected: 'El servicio rechazó este token.',
     sourceFetchTestUnreachable: 'El servicio no respondió. Inténtalo de nuevo.',
     sourceFetchTestError: 'No se pudo ejecutar la prueba.',
-    sourceFetchTestPlan: 'Plan: {plan}',
+    sourceFetchTestPlan: 'Plan contratado: {plan}',
     sourceFetchTestCredit: 'Crédito restante este mes: {amount} USD',
     outOfRange: 'Introduce un número de {min} a {max}.',
     oneOf: 'Usa uno de estos valores: {values}.',
