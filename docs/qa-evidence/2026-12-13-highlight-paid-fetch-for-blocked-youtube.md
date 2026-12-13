@@ -41,8 +41,11 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
   wallet's credit and was cancelled). 360p failed: the vendor sent a 307 to `yt1s-worker-N.dlsrv.online`, not on the
   host list, refused with no log line. Fixed: `dlsrv.online` added, a refused hop logs its host only (new spec cases:
   the 307 is followed, look-alike hosts are refused, the signed path never reaches a log).
+- Production 360p after the fix (v1.296.1): passed. Our download refused, one paid link, the 307 to `dlsrv.online`
+  followed, file 640x360, 241 s, with sound, scanned, then SCAN to CANDIDATES. The job then ended
+  `HIGHLIGHT_NO_CLIPS`: HS02 is a band performance with no speech (no transcript rows), which is the engine's
+  answer for that video, not the fetch. Quality set back to 720p, key kept.
 
 ## Open gaps
 
-- 360p on production is re-run after this fix deploys.
 - fa, hi and th wording wants a native reader.

@@ -175,4 +175,6 @@ members-only and region-locked videos; 1080p files; the actor's price history be
 
 **Production run (2026-12-13):** 720p came straight from `*.fastsaver.io` (720x1280, 75 s, one link call). 360p
 redirected (307) from `api.fastsaver.io` to `yt1s-worker-N.dlsrv.online`, which the host list refused, so the job ended
-with the original refusal. `dlsrv.online` was added to the list and a refused hop now logs its host.
+with the original refusal. `dlsrv.online` was added to the list and a refused hop now logs its host. After that
+release (v1.296.1) 360p passed: one link call, the 307 followed, file 640x360, 241 s, with sound, scanned, then SCAN,
+TRANSCRIBE, RESEARCH, OBSERVE and CANDIDATES. The quality was set back to 720p.
