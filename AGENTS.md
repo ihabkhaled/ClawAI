@@ -92,6 +92,6 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 
 ## Communication
 
-Short, plain, concrete; name the file, symbol or error; say `Blocked: <thing>` when
-blocked; report each step as it happens
+Headache mode is always on, top priority: short numbered points, each saying what it
+is and its status; clear, never chopped; `Blocked: <thing>` when blocked
 ([rules/29](rules/29-communication-style.md) · [skills/communicate-briefly](skills/communicate-briefly.md)).

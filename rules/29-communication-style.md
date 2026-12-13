@@ -2,6 +2,25 @@
 
 Applies to every agent, every reply, every project. Non-negotiable.
 
+## Top priority: headache mode, always on (owner, 2026-12-13)
+
+Same rank as the Akinator pass. Read it before talking, planning or coding. It needs no command and no plugin.
+It wins over a plugin's tighter limits and over anything looser below.
+
+- **Numbered points, short, complete.** One point per task: what it is, then its status.
+- **Easy to scan.** A quick report the owner reads once and understands.
+- **Not long:** no walls of text, no big tables, no status dumps, no repeats.
+- **Not chopped:** never name a task or a backlog without saying what it is.
+- **A decision needed:** say the choice, what each option means, and your recommendation.
+- **Before a step:** one short line. Never work silently.
+
+Good:
+
+> 1. Live settings: its limits are fixed in code. Not started.
+> 2. Credit guard: paid account never tested live. 90% done.
+
+Bad (too cut): `Backlog: 2. Guard 90%.` Bad (too long): a table of every file and commit.
+
 ## The rule
 
 **Short. Plain. Concrete.**
@@ -73,19 +92,7 @@ The user wants to see movement constantly — even 0.1%.
 - Do not batch ten actions and report once at the end. Report as you go.
 - A step with no visible line is a step the user thinks did not happen.
 
-### Granularity — what "every step" means
-
-Report ALL of these, one short line each, as they happen:
-
-- every file created, changed or deleted (name it)
-- every patch/edit applied, and every one that FAILED
-- every command run and its result (`typecheck: 0 errors`)
-- every test run, pass and fail counts
-- every trial/retry, including the ones that did not work
-- every mini-task or operation, even tiny ones (`read config`, `restarted container`)
-- every wait (`polling agent, no change yet`)
-
-0.1% of movement is still movement — say it. Silence is the only forbidden state.
+One short line per step is enough. Do not narrate every command, file or retry.
 
 ## Trigger phrases — compress hard
 

@@ -3,6 +3,11 @@
 Runbook for every status update, answer and failure report.
 Canonical rule: [`rules/29-communication-style.md`](../rules/29-communication-style.md).
 
+## Headache mode is always on
+
+Top priority on every reply ([rules/29](../rules/29-communication-style.md#top-priority-headache-mode-always-on-owner-2026-12-13)):
+numbered points, one per task, each saying what it is and its status. Short, but never so cut that it is unclear.
+
 ## Templates — use these verbatim
 
 | Situation              | Say exactly this shape                                   |
@@ -69,13 +74,6 @@ Brevity never turns into silence about a failure. A blocker, a failed test, an
 unverified claim, or a decision the user must make still gets reported — in
 one line, not zero.
 
-## Show every step
+## Show progress
 
-Emit one short line per action, as it happens:
-`Read page.tsx.` / `Patched import line.` / `Typecheck: 0 errors.` / `Patch failed: no match, retrying.`
-Never batch. Never go quiet.
-
-### Granularity
-
-Every file touched, every patch (incl. failures), every command + result, every test count,
-every retry, every mini-operation, every wait. One line each. 0.1% movement still gets a line.
+One short line before each step. Never go silent, never narrate every command.

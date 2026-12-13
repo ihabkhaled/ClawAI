@@ -1,7 +1,7 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 14576,
+      "bytes": 14690,
       "file": "CLAUDE.md"
     },
     {
@@ -13,7 +13,7 @@
       "file": "cursor.md"
     },
     {
-      "bytes": 6111,
+      "bytes": 6145,
       "file": "AGENTS.md"
     },
     {
@@ -62,7 +62,7 @@
       "file": "rules/00-master-rules.md"
     },
     {
-      "bytes": 11805,
+      "bytes": 11949,
       "file": "rules/00-non-negotiable-rules.md"
     },
     {
@@ -214,7 +214,7 @@
       "file": "rules/28-billing-integrity-and-api-contracts.md"
     },
     {
-      "bytes": 4960,
+      "bytes": 5397,
       "file": "rules/29-communication-style.md"
     },
     {
@@ -616,7 +616,7 @@
       "file": "skills/commit-and-push-each-change.md"
     },
     {
-      "bytes": 3355,
+      "bytes": 3324,
       "file": "skills/communicate-briefly.md"
     },
     {

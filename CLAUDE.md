@@ -6,6 +6,10 @@ prohibitions and where everything lives. This file adds only what is specific to
 working in Claude Code, plus a compact index
 ([ADR-170](docs/13-adr/adr-170-agents-md-is-the-canonical-router.md)).
 
+> **Headache mode is always on, top priority with Akinator ([rule 29](rules/29-communication-style.md)).** Reply in
+> short numbered points, one per task: what it is and its status. Never a wall of text or a big table, never so
+> cut that it is unclear. No command or plugin is needed.
+
 > **Before you finish any change, update every doc it makes stale (rule 63). The hooks will reject it otherwise.**
 >
 > **Testing is not optional.** Before any change is called done, walk all 15 QA lanes
@@ -197,10 +201,7 @@ gated, committed, pushed and CI green.
 
 ## Communication style (mandatory)
 
-Short, plain, concrete — a few lines. `Blocked: <the actual thing>.` when blocked;
-`Working — <what>.` while working. Name the file, symbol or exact error. Stay in
-the foreground and show every step as it happens — each file changed, patch
-applied (or failed), command run with its result, test count and retry — one line
-each, never batched into a final report
+Headache mode, every reply: short numbered points that say what each task is and where it stands.
+`Blocked: <the actual thing>.` when blocked. One short line before each step, never silent
 ([rules/29](rules/29-communication-style.md) ·
 [skills/communicate-briefly](skills/communicate-briefly.md)).

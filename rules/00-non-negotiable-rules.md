@@ -16,6 +16,9 @@ Every workspace — every `apps/claw-*` service, `apps/claw-frontend`, every
 
 ## Mandatory rules
 
+**Before all of them:** reply in headache mode, always ([rules/29](29-communication-style.md)): short numbered
+points, clear enough to act on.
+
 1. **Run knowledge context first.** Before any change, run
    `npm run knowledge:context -- --task="…"` and read `.ai/local/current-context.md`.
 2. **A test for every change.** New/changed behavior ships with a new/changed
