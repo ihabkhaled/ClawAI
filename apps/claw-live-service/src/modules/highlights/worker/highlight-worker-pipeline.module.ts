@@ -29,16 +29,19 @@ import {
   HIGHLIGHT_MEDIA_WORKSPACE_PORT,
   HIGHLIGHT_MODEL_GATEWAY_PORT,
   HIGHLIGHT_RESEARCH_PORT,
+  HIGHLIGHT_SOURCE_LINK_PORT,
   HIGHLIGHT_SOURCE_PROBE_PORT,
 } from '../contracts/constants/highlight-tokens.constants';
 import { HighlightClipVolumeAdapter } from '../delivery/adapters/highlight-clip-volume.adapter';
 import { HIGHLIGHT_CLIP_STORE_ROOT } from '../delivery/constants/highlight-delivery.constants';
 import { HighlightFinalizeRepository } from '../jobs/repositories/highlight-finalize.repository';
 import { HighlightFinalizeStageService } from '../jobs/services/highlight-finalize-stage.service';
+import { HighlightFetchFileAdapter } from '../media/adapters/highlight-fetch-file.adapter';
 import { HighlightMediaFilesAdapter } from '../media/adapters/highlight-media-files.adapter';
 import { HIGHLIGHT_MEDIA_ROOT } from '../media/constants/highlight-media.constants';
 import { HighlightDownloadWatchdogManager } from '../media/managers/highlight-download-watchdog.manager';
 import { HighlightDownloadManager } from '../media/managers/highlight-download.manager';
+import { HighlightFetchDownloadManager } from '../media/managers/highlight-fetch-download.manager';
 import { HighlightProbeRunnerManager } from '../media/managers/highlight-probe-runner.manager';
 import { HighlightSheetManager } from '../media/managers/highlight-sheet.manager';
 import { HighlightMediaRepository } from '../media/repositories/highlight-media.repository';
@@ -72,6 +75,7 @@ import { HighlightRemoteChargeService } from './services/highlight-remote-charge
 import { HighlightRemoteEventService } from './services/highlight-remote-event.service';
 import { HighlightRemoteModelGatewayService } from './services/highlight-remote-model-gateway.service';
 import { HighlightRemoteResearchService } from './services/highlight-remote-research.service';
+import { HighlightRemoteSourceLinkService } from './services/highlight-remote-source-link.service';
 import { HighlightWorkerLeaseService } from './services/highlight-worker-lease.service';
 
 /**
@@ -97,6 +101,9 @@ import { HighlightWorkerLeaseService } from './services/highlight-worker-lease.s
     { provide: HIGHLIGHT_MODEL_GATEWAY_PORT, useExisting: HighlightRemoteModelGatewayService },
     HighlightRemoteResearchService,
     { provide: HIGHLIGHT_RESEARCH_PORT, useExisting: HighlightRemoteResearchService },
+    // The paid fetch for a refused YouTube link (ADR-302): the key stays in the API role, the worker only asks.
+    HighlightRemoteSourceLinkService,
+    { provide: HIGHLIGHT_SOURCE_LINK_PORT, useExisting: HighlightRemoteSourceLinkService },
     HighlightRemoteEventService,
     { provide: HIGHLIGHT_EVENT_PORT, useExisting: HighlightRemoteEventService },
     // Media: the tools that touch hostile input, behind the egress guard. No route of its own: the
@@ -113,6 +120,8 @@ import { HighlightWorkerLeaseService } from './services/highlight-worker-lease.s
     HighlightMediaRepository,
     HighlightDownloadWatchdogManager,
     HighlightDownloadManager,
+    HighlightFetchFileAdapter,
+    HighlightFetchDownloadManager,
     HighlightProbeRunnerManager,
     HighlightSheetManager,
     HighlightFfmpegRunnerService,

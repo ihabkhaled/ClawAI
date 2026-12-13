@@ -18,7 +18,7 @@ import type {
 } from '../types/highlight-youtube-account.types';
 import { highlightClientSecretAad } from '../utilities/highlight-youtube-aad.utility';
 import { highlightRedirectUri } from '../utilities/highlight-youtube-oauth.utility';
-import { HighlightYoutubeSealerService } from './highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../../shared/services/highlight-secret-sealer.service';
 
 /**
  * The Google OAuth app an administrator enters. The secret is write-only and never returned. Until
@@ -31,7 +31,7 @@ export class HighlightYoutubeAppService {
 
   constructor(
     private readonly repository: HighlightYoutubeAppRepository,
-    private readonly sealer: HighlightYoutubeSealerService,
+    private readonly sealer: HighlightSecretSealerService,
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
   ) {}
 

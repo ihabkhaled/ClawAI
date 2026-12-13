@@ -27,7 +27,7 @@ import { highlightFailed, highlightOk } from '../utilities/highlight-google-resu
 import { highlightRefreshTokenAad } from '../utilities/highlight-youtube-aad.utility';
 import { HighlightYoutubeAppService } from './highlight-youtube-app.service';
 import { HighlightYoutubeReauthService } from './highlight-youtube-reauth.service';
-import { HighlightYoutubeSealerService } from './highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../../shared/services/highlight-secret-sealer.service';
 
 /**
  * Access tokens live in memory only. One refresh runs at a time: per process through one shared
@@ -42,7 +42,7 @@ export class HighlightYoutubeTokenService {
   constructor(
     private readonly accounts: HighlightYoutubeAccountRepository,
     private readonly app: HighlightYoutubeAppService,
-    private readonly sealer: HighlightYoutubeSealerService,
+    private readonly sealer: HighlightSecretSealerService,
     private readonly oauth: HighlightGoogleOauthClient,
     private readonly reauth: HighlightYoutubeReauthService,
     @Inject(HIGHLIGHT_YOUTUBE_TIMINGS) private readonly timings: HighlightYoutubeTimings,

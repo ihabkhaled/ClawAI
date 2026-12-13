@@ -40,7 +40,7 @@ import {
 } from '../../constants/highlight-youtube.constants';
 import { HighlightYoutubeModule } from '../../highlight-youtube.module';
 import { HighlightUploaderService } from '../../services/highlight-uploader.service';
-import { HighlightYoutubeSealerService } from '../../services/highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../../../shared/services/highlight-secret-sealer.service';
 import { highlightRefreshTokenAad } from '../../utilities/highlight-youtube-aad.utility';
 import { FakeGoogle } from './fake-google';
 import { FakeYoutubeDb } from './fake-youtube-db';
@@ -231,7 +231,7 @@ export class YoutubeHarness {
   linkChannel(userId: string, channelId = `UC-${userId}`, id = `acc-${userId}`): FakeRow {
     const refreshToken = `refresh-of-${id}`;
     this.google.grant(refreshToken, channelId);
-    const sealer = this.testing.get(HighlightYoutubeSealerService);
+    const sealer = this.testing.get(HighlightSecretSealerService);
     return this.db.highlightYoutubeAccount.add({
       id,
       userId,

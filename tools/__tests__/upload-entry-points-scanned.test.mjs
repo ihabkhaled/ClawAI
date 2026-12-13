@@ -529,6 +529,16 @@ const UNDISCOVERED = new Map([
     },
   ],
   [
+    'apps/claw-live-service/src/modules/highlights/media/managers/highlight-fetch-download.manager.ts',
+    {
+      scanSite:
+        'apps/claw-live-service/src/modules/highlights/media/services/highlight-acquire-stage.service.ts',
+      needle: 'scanner.scanDownloaded(',
+      reason:
+        'Highlight vendor link (ADR-302): the file the paid fetch service named is downloaded by the worker through the egress guard and scanned by the same acquire stage (sniff, ClamAV) before ffprobe or ffmpeg read a byte; no verdict retries, never goes on unscanned',
+    },
+  ],
+  [
     'apps/claw-live-service/src/modules/media-links/managers/media-link-assemble.manager.ts',
     {
       scans: [

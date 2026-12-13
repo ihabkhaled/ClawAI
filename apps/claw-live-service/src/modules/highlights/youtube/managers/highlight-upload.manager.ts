@@ -32,7 +32,7 @@ import { highlightUploadMetadata } from '../utilities/highlight-youtube-upload.u
 import { HighlightUploadCheckService } from '../services/highlight-upload-check.service';
 import { HighlightUploadOutcomeService } from '../services/highlight-upload-outcome.service';
 import { HighlightYoutubeGateService } from '../services/highlight-youtube-gate.service';
-import { HighlightYoutubeSealerService } from '../services/highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../../shared/services/highlight-secret-sealer.service';
 import { HighlightYoutubeTokenService } from '../services/highlight-youtube-token.service';
 import { HighlightUploadSessionManager } from './highlight-upload-session.manager';
 
@@ -53,7 +53,7 @@ export class HighlightUploadManager {
     private readonly outcomes: HighlightUploadOutcomeService,
     private readonly gate: HighlightYoutubeGateService,
     private readonly tokens: HighlightYoutubeTokenService,
-    private readonly sealer: HighlightYoutubeSealerService,
+    private readonly sealer: HighlightSecretSealerService,
     @Optional()
     @Inject(HIGHLIGHT_CLIP_STORE_PORT)
     private readonly store?: ClipStorePort,

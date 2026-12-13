@@ -1,17 +1,20 @@
 import { HighlightErrorCode, HighlightSourceKind, HighlightStage } from '@claw/shared-types';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
 import { HighlightAssetKind } from '../../../../generated/prisma';
+import { isYoutubeWatchUrl } from '../../../sources/utilities/server-pull-url.utility';
 import { HIGHLIGHT_SINGLE_UNIT_KEY } from '../../contracts/constants/highlight-stage.constants';
 import {
+  HIGHLIGHT_SOURCE_LINK_PORT,
   HIGHLIGHT_SOURCE_SCAN_PORT,
   HIGHLIGHT_STAGE_REGISTRY,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightProbeScope } from '../../contracts/enums/highlight-probe-scope.enum';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import type { HighlightSourceLinkPort } from '../../contracts/ports/highlight-source-link.port';
 import type { HighlightSourceScanPort } from '../../contracts/ports/highlight-source-scan.port';
 import type { HighlightStageRegistryPort } from '../../contracts/ports/highlight-stage-registry.port';
 import type {
@@ -26,6 +29,10 @@ import type {
   UnitSpec,
   WorkUnit,
 } from '../../contracts/types/highlight-stage.types';
+import {
+  HIGHLIGHT_SOURCE_FETCH_FALLBACK_CODES,
+  HIGHLIGHT_SOURCE_FETCH_QUALITIES,
+} from '../../source-fetch/constants/highlight-source-fetch.constants';
 import { HighlightMediaFilesAdapter } from '../adapters/highlight-media-files.adapter';
 import { HIGHLIGHT_MEDIA_ROOT } from '../constants/highlight-media.constants';
 import {
@@ -34,6 +41,7 @@ import {
   HIGHLIGHT_SOURCE_FILE_STEM,
   HIGHLIGHT_UPLOAD_STAGING_NAME,
 } from '../constants/highlight-ytdlp.constants';
+import type { HighlightAcquiredSource, HighlightVendorTools } from '../types/highlight-fetch.types';
 import { highlightAcquireResultSchema } from '../schemas/highlight-stage-result.schema';
 import {
   highlightLinkSourceMaxBytes,
@@ -47,6 +55,7 @@ import {
   highlightMediaFailure,
   highlightMediaOutcome,
 } from '../utilities/highlight-stage-outcome.utility';
+import { HighlightFetchDownloadManager } from '../managers/highlight-fetch-download.manager';
 import { HighlightMediaToolService } from './highlight-media-tool.service';
 import { HighlightMediaWorkspaceService } from './highlight-media-workspace.service';
 import { HighlightUploadSourceService } from './highlight-upload-source.service';
@@ -76,6 +85,10 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     @Optional()
     @Inject(HIGHLIGHT_SOURCE_SCAN_PORT)
     private readonly scanner?: HighlightSourceScanPort,
+    @Optional() private readonly fetcher?: HighlightFetchDownloadManager,
+    @Optional()
+    @Inject(HIGHLIGHT_SOURCE_LINK_PORT)
+    private readonly links?: HighlightSourceLinkPort,
   ) {}
 
   onModuleInit(): void {
@@ -142,9 +155,11 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
       expectedMs: ctx.job.durationMs,
       maxSeconds: ctx.plan.maxSourceSeconds,
       maxHeight: ctx.policy.maxSourceHeight,
+      // A length measured by us, or a file the paid service fetched (ADR-302), is held to the length the job was priced
+      // from: a vendor that returned a longer video cannot underprice it.
       measuredDuration:
         ctx.job.sourceKind !== HighlightSourceKind.UPLOAD &&
-        isHighlightMeasuredDurationUrl(ctx.job.watchUrl),
+        (isHighlightMeasuredDurationUrl(ctx.job.watchUrl) || source.isFetched === true),
     });
     if (invalid !== null) {
       await this.files.removeFile(path);
@@ -178,7 +193,7 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     ctx: StageContext,
     signal: AbortSignal,
     progress: (fraction: number) => void,
-  ): Promise<{ path: string; scannedSha256?: string } | null> {
+  ): Promise<HighlightAcquiredSource | null> {
     const kept = await this.existingSource(ctx.job.id);
     if (kept !== null) return { path: kept.path };
     if (!(await this.ensureReservation(ctx))) return null;
@@ -205,12 +220,13 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     ctx: StageContext,
     signal: AbortSignal,
     progress: (fraction: number) => void,
-  ): Promise<{ path: string; scannedSha256?: string }> {
+  ): Promise<HighlightAcquiredSource> {
     if (ctx.job.sourceKind === HighlightSourceKind.UPLOAD) {
       return { path: await this.copyUpload(ctx, signal, progress) };
     }
     const path = await this.download(ctx, signal, progress);
-    return { path, scannedSha256: await this.scanDownload(path, ctx, signal) };
+    const isFetched = (await this.fetcher?.isFetched(dirname(path))) ?? false;
+    return { path, scannedSha256: await this.scanDownload(path, ctx, signal), isFetched };
   }
 
   /**
@@ -308,6 +324,8 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     const hasRow = (await this.workspace.findAsset(ctx.job.id, HighlightAssetKind.SOURCE)) !== null;
     const finished = hasRow ? null : await this.finishedDownload(directory);
     if (finished !== null) return finished;
+    // The file about to be written is not a vendor's until it is.
+    await this.fetcher?.clearMark(directory);
     // A job already past PREFLIGHT stops here too, with no download (ADR-272).
     await this.workspace.requireDownloadAllowed(ctx.job.watchUrl);
     const file = await this.downloadWithinScanLimit(ctx, directory, signal, progress);
@@ -346,21 +364,90 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     signal: AbortSignal,
     progress: (fraction: number) => void,
   ): Promise<{ path: string }> {
-    const file = await this.tool.download(
-      {
-        watchUrl: ctx.job.watchUrl,
-        targetDirectory: directory,
-        // Never more than the scanner can take: a bigger file would only be refused after it was downloaded.
-        maxBytes: highlightLinkSourceMaxBytes(ctx.policy.maxSourceBytes),
-        maxHeight: ctx.policy.maxSourceHeight,
-        durationMs: ctx.job.durationMs,
-        timeoutMs: HIGHLIGHT_DOWNLOAD_MAX_TIMEOUT_MS,
-        generation: ctx.lease.generation,
-      },
-      signal,
-      progress,
-    );
-    return { path: file.path };
+    try {
+      const file = await this.tool.download(
+        {
+          watchUrl: ctx.job.watchUrl,
+          targetDirectory: directory,
+          // Never more than the scanner can take: a bigger file would only be refused after it was downloaded.
+          maxBytes: highlightLinkSourceMaxBytes(ctx.policy.maxSourceBytes),
+          maxHeight: ctx.policy.maxSourceHeight,
+          durationMs: ctx.job.durationMs,
+          timeoutMs: HIGHLIGHT_DOWNLOAD_MAX_TIMEOUT_MS,
+          generation: ctx.lease.generation,
+        },
+        signal,
+        progress,
+      );
+      return { path: file.path };
+    } catch (error: unknown) {
+      // ADR-302: only after our own attempt was refused in a way the paid service may answer.
+      const tools = this.vendorTools(error, ctx);
+      if (tools === null) throw error;
+      return { path: await this.downloadFromVendor(tools, ctx, directory, signal, progress) };
+    }
+  }
+
+  /** The paid-fetch tools and the original refusal, when that refusal of a YouTube link may be answered by them. */
+  private vendorTools(error: unknown, ctx: StageContext): HighlightVendorTools | null {
+    const { fetcher, links } = this;
+    const isFetchable =
+      fetcher !== undefined &&
+      links !== undefined &&
+      error instanceof HighlightError &&
+      HIGHLIGHT_SOURCE_FETCH_FALLBACK_CODES.has(error.code) &&
+      isYoutubeWatchUrl(ctx.job.watchUrl);
+    return isFetchable ? { fetcher, links, original: error } : null;
+  }
+
+  /**
+   * Asks the API role for a temporary link and downloads it at once (it lives about five minutes), at the tallest
+   * picture the policy allows (never above 1080). A file past the scan cap steps one quality down and asks again; any
+   * other failure is asked once more. The API counts the attempts and answers "nothing" when they are used up (or the
+   * feature is off): the stage then fails with the ORIGINAL refusal, exactly as it did before the fallback existed.
+   * The file goes through the same scan, sniff and media check as any link download.
+   */
+  private async downloadFromVendor(
+    tools: HighlightVendorTools,
+    ctx: StageContext,
+    directory: string,
+    signal: AbortSignal,
+    progress: (fraction: number) => void,
+  ): Promise<string> {
+    const { fetcher, links, original } = tools;
+    let maxHeight = Math.min(ctx.policy.maxSourceHeight, HIGHLIGHT_SOURCE_FETCH_QUALITIES[0] ?? 0);
+    let isRepeated = false;
+    for (let step = 0; step <= HIGHLIGHT_SOURCE_FETCH_QUALITIES.length; step += 1) {
+      const link = await links.link(ctx.lease, maxHeight, signal);
+      if (link === null) throw original;
+      try {
+        return await fetcher.download(
+          {
+            url: link.url,
+            extension: link.extension,
+            targetDirectory: directory,
+            maxBytes: highlightLinkSourceMaxBytes(ctx.policy.maxSourceBytes),
+            timeoutMs: HIGHLIGHT_DOWNLOAD_MAX_TIMEOUT_MS,
+            generation: ctx.lease.generation,
+          },
+          signal,
+          progress,
+        );
+      } catch (error: unknown) {
+        if (!(error instanceof HighlightError) || signal.aborted) throw error;
+        if (error.code === HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LARGE) {
+          // Below the picture the vendor just gave, not below the one asked for.
+          const lower = HIGHLIGHT_SOURCE_FETCH_QUALITIES.find((quality) => quality < link.height);
+          if (lower === undefined) throw error;
+          maxHeight = lower;
+        } else if (isRepeated) {
+          throw original;
+        } else {
+          isRepeated = true;
+        }
+      }
+    }
+    throw original;
   }
 
   /**

@@ -22,6 +22,8 @@ import {
 } from '../../../contracts/constants/highlight-tokens.constants';
 import { HighlightLeaseBoardService } from '../../../engine/services/highlight-lease-board.service';
 import { HighlightModelsModule } from '../../../models/highlight-models.module';
+import { HighlightSourceFetchConfigService } from '../../../source-fetch/services/highlight-source-fetch-config.service';
+import { HighlightSourceFetchService } from '../../../source-fetch/services/highlight-source-fetch.service';
 import { HighlightTokensModule } from '../../../tokens/highlight-tokens.module';
 import { HighlightResearchClient } from '../../../research/clients/highlight-research.client';
 import { HighlightGatewayTransportClient } from '../../../worker/clients/highlight-gateway-transport.client';
@@ -31,6 +33,7 @@ import { HighlightRemoteChargeService } from '../../../worker/services/highlight
 import { HighlightRemoteEventService } from '../../../worker/services/highlight-remote-event.service';
 import { HighlightRemoteModelGatewayService } from '../../../worker/services/highlight-remote-model-gateway.service';
 import { HighlightRemoteResearchService } from '../../../worker/services/highlight-remote-research.service';
+import { HighlightRemoteSourceLinkService } from '../../../worker/services/highlight-remote-source-link.service';
 import { HighlightWorkerLeaseService } from '../../../worker/services/highlight-worker-lease.service';
 import { HIGHLIGHT_GATEWAY_URL_PREFIX } from '../../constants/highlight-gateway.constants';
 import { HighlightGatewayModule } from '../../highlight-gateway.module';
@@ -156,6 +159,29 @@ export class FakeOutside {
   };
 }
 
+/**
+ * The paid fetch service, faked at its two classes (the vendor is outside this repo's reach): what the
+ * gateway manager reads from them, and every call it made.
+ */
+export const sourceFetchFake = {
+  isReady: true,
+  settings: { maxAttemptsPerJob: 2 } as { maxAttemptsPerJob: number } | null,
+  link: {
+    url: 'https://files.fastsaver.io/v/abc.mp4?sig=secret-signature',
+    extension: 'mp4',
+    height: 720,
+  } as {
+    url: string;
+    extension: string;
+    height: number;
+  } | null,
+  /** The vendor answers nothing to this many asks before it answers `link`. */
+  missesFirst: 0,
+  /** An admin switches the feature off while a missed ask is answered. */
+  switchOffOnMiss: false,
+  linkCalls: [] as Array<{ watchUrl: string; maxHeight: number }>,
+};
+
 /** The fake Redis counters; a test that counts from zero clears them. */
 export const redisCounters = new Map<string, number>();
 
@@ -196,6 +222,8 @@ export function seedJobRow(overrides: Record<string, unknown> = {}): Record<stri
     chargedMicroUsd: 0n,
     policyVersion: 1,
     durationMs: 20 * 60_000,
+    watchUrl: 'https://www.youtube.com/watch?v=abc',
+    sourceKind: 'LINK',
     clipCount: 2,
     aspect: 'PORTRAIT',
     outputLanguage: 'en',
@@ -225,6 +253,7 @@ export type TwoRoles = {
   charge: HighlightRemoteChargeService;
   models: HighlightRemoteModelGatewayService;
   research: HighlightRemoteResearchService;
+  sourceLink: HighlightRemoteSourceLinkService;
   speech: HighlightRemoteTranscriptionClient;
   events: HighlightRemoteEventService;
   gateway: HighlightGatewayClient;
@@ -238,6 +267,9 @@ const POLICY_PLAN = {
   priceMicroUsdPerRendition: PRICE_PER_RENDITION,
 };
 
+/** The pinned policy's picture limit. */
+export const policyHeight = { value: 1080 };
+
 /** What an operator can flip while a job runs. */
 export const policySwitches = { featureEnabled: true, killSwitch: false, unreadable: false };
 
@@ -247,6 +279,10 @@ function policyPort(): Record<string, unknown> {
     plans: { pro: POLICY_PLAN, free },
     defaultPlan: POLICY_PLAN,
     platformDailyBudgetMicroUsd: 50_000_000,
+    // The picture limit of the policy a job pinned; a spec lowers it to see the cap.
+    get maxSourceHeight(): number {
+      return policyHeight.value;
+    },
     platformModelChains: {
       vision: [{ connector: 'GEMINI', model: 'platform-vision', style: 'OPENAI_COMPAT' }],
       text: [{ connector: 'GEMINI', model: 'platform-text', style: 'OPENAI_COMPAT' }],
@@ -291,8 +327,29 @@ export async function startTwoRoles(): Promise<TwoRoles> {
       },
       HighlightResearchClient,
       { provide: HIGHLIGHT_RESEARCH_PORT, useExisting: HighlightResearchClient },
+      {
+        provide: HighlightSourceFetchService,
+        useValue: {
+          isReady: async () => sourceFetchFake.isReady,
+          linkFor: async (watchUrl: string, maxHeight: number) => {
+            sourceFetchFake.linkCalls.push({ watchUrl, maxHeight });
+            if (sourceFetchFake.missesFirst > 0) {
+              sourceFetchFake.missesFirst -= 1;
+              if (sourceFetchFake.switchOffOnMiss) sourceFetchFake.isReady = false;
+              return null;
+            }
+            return sourceFetchFake.link;
+          },
+        },
+      },
+      {
+        provide: HighlightSourceFetchConfigService,
+        useValue: { settings: async () => sourceFetchFake.settings },
+      },
     ],
     exports: [
+      HighlightSourceFetchService,
+      HighlightSourceFetchConfigService,
       PrismaService,
       LIVE_REDIS_CLIENT,
       HIGHLIGHT_POLICY_PORT,
@@ -348,6 +405,7 @@ export async function startTwoRoles(): Promise<TwoRoles> {
       HighlightRemoteChargeService,
       HighlightRemoteModelGatewayService,
       HighlightRemoteResearchService,
+      HighlightRemoteSourceLinkService,
       HighlightRemoteTranscriptionClient,
       HighlightRemoteEventService,
       { provide: HIGHLIGHT_LEASE_BOARD, useValue: board },
@@ -368,6 +426,7 @@ export async function startTwoRoles(): Promise<TwoRoles> {
     charge: worker.get(HighlightRemoteChargeService),
     models: worker.get(HighlightRemoteModelGatewayService),
     research: worker.get(HighlightRemoteResearchService),
+    sourceLink: worker.get(HighlightRemoteSourceLinkService),
     speech: worker.get(HighlightRemoteTranscriptionClient),
     events: worker.get(HighlightRemoteEventService),
     gateway: worker.get(HighlightGatewayClient),

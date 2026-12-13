@@ -73,6 +73,8 @@ The owner asked (2026-12-04) for four things in the Highlight settings page:
    YouTube downloads that are blocked from a datacenter address was recorded here as a future item. The owner dropped
    the idea: no proxy, cookie, login or token fallback is planned, and none is in the tree. A blocked link is answered
    as blocked and the user can upload the file.
+   **Changed 2026-12-13:** the owner approved a paid fetch service that is asked only after our own attempt is refused,
+   never a proxy, cookie, login or PO token of our own: [ADR-302](adr-302-highlight-paid-fetch-for-refused-youtube-links.md).
 
 ### Settings that were hard-coded
 

@@ -2687,6 +2687,16 @@
         "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/health",
         "source": "apps/claw-live-service/src/modules/health/controllers/health.controller.ts"
@@ -2720,6 +2730,21 @@
         "method": "POST",
         "route": "/highlights/admin/policy/rollback",
         "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-policy-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/highlights/admin/source-fetch",
+        "source": "apps/claw-live-service/src/modules/highlights/source-fetch/controllers/highlight-source-fetch-admin.controller.ts"
+      },
+      {
+        "method": "PUT",
+        "route": "/highlights/admin/source-fetch",
+        "source": "apps/claw-live-service/src/modules/highlights/source-fetch/controllers/highlight-source-fetch-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/highlights/admin/source-fetch/test",
+        "source": "apps/claw-live-service/src/modules/highlights/source-fetch/controllers/highlight-source-fetch-admin.controller.ts"
       },
       {
         "method": "GET",
@@ -5731,5 +5756,5 @@
     ]
   },
   "generated": true,
-  "total": 1137
+  "total": 1142
 }

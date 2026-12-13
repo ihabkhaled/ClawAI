@@ -31,7 +31,7 @@ import { HighlightUploadExpiryService } from './highlight-upload-expiry.service'
 import { HighlightUploadOutcomeService } from './highlight-upload-outcome.service';
 import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 import { HighlightYoutubeRevocationService } from './highlight-youtube-revocation.service';
-import { HighlightYoutubeSealerService } from './highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../../shared/services/highlight-secret-sealer.service';
 import { HighlightYoutubeVerificationService } from './highlight-youtube-verification.service';
 import { HighlightYoutubeVideoDataService } from './highlight-youtube-video-data.service';
 
@@ -52,7 +52,7 @@ export class HighlightUploaderService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly queue: HighlightUploadQueueRepository,
     private readonly quota: HighlightYoutubeQuotaRepository,
-    private readonly sealer: HighlightYoutubeSealerService,
+    private readonly sealer: HighlightSecretSealerService,
     private readonly gate: HighlightYoutubeGateService,
     private readonly uploads: HighlightUploadManager,
     private readonly outcomes: HighlightUploadOutcomeService,

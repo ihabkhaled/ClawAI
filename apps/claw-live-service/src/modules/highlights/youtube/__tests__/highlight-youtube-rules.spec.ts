@@ -18,7 +18,7 @@ import { HighlightYoutubeResultKind } from '../enums/highlight-youtube-result-ki
 import { HighlightYoutubeFailure } from '../enums/highlight-youtube-failure.enum';
 import { HighlightYoutubeModule } from '../highlight-youtube.module';
 import { HighlightPublicationPortService } from '../services/highlight-publication-port.service';
-import { HighlightYoutubeSealerService } from '../services/highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../../shared/services/highlight-secret-sealer.service';
 import { HighlightYoutubeTokenService } from '../services/highlight-youtube-token.service';
 import {
   highlightGoogleFailure,
@@ -244,7 +244,7 @@ describe('sealing and token refresh', () => {
   });
 
   it('opens a sealed value only for the row and user it was sealed for', () => {
-    const sealer = world.testing.get(HighlightYoutubeSealerService);
+    const sealer = world.testing.get(HighlightSecretSealerService);
     const sealed = sealer.seal('value', highlightRefreshTokenAad('user-a', 'UC1'));
 
     expect(sealer.open(sealed, highlightRefreshTokenAad('user-a', 'UC1'))).toBe('value');

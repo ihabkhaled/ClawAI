@@ -2714,6 +2714,16 @@
           "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-live-service/src/modules/highlights/gateway/controllers/highlight-worker-gateway-internal.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/health",
           "source": "apps/claw-live-service/src/modules/health/controllers/health.controller.ts"
@@ -2747,6 +2757,21 @@
           "method": "POST",
           "route": "/highlights/admin/policy/rollback",
           "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-policy-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/admin/source-fetch",
+          "source": "apps/claw-live-service/src/modules/highlights/source-fetch/controllers/highlight-source-fetch-admin.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/highlights/admin/source-fetch",
+          "source": "apps/claw-live-service/src/modules/highlights/source-fetch/controllers/highlight-source-fetch-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/admin/source-fetch/test",
+          "source": "apps/claw-live-service/src/modules/highlights/source-fetch/controllers/highlight-source-fetch-admin.controller.ts"
         },
         {
           "method": "GET",
@@ -13361,6 +13386,16 @@
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightSourceFetchConfig"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightSourceFetchDay"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightSpendReservation"
           },
           {
@@ -14560,7 +14595,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 305
+        "testFiles": 322
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -15560,7 +15595,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 69,
-    "endpointCount": 1137,
+    "endpointCount": 1142,
     "envVarCount": 432,
     "eventCount": 198,
     "frontendRouteCount": 220,
@@ -15572,7 +15607,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4485,
+    "totalTestFiles": 4502,
     "workspaceCount": 32
   }
 }

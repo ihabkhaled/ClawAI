@@ -2,13 +2,17 @@ import { HighlightErrorCode, HighlightSourceKind, HighlightStage } from '@claw/s
 import { Inject, Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
 import { HighlightAssetKind } from '../../../../generated/prisma';
+import { isYoutubeWatchUrl } from '../../../sources/utilities/server-pull-url.utility';
 import { HIGHLIGHT_SINGLE_UNIT_KEY } from '../../contracts/constants/highlight-stage.constants';
 import {
   HIGHLIGHT_POLICY_PORT,
+  HIGHLIGHT_SOURCE_LINK_PORT,
   HIGHLIGHT_STAGE_REGISTRY,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
+import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
+import type { HighlightSourceLinkPort } from '../../contracts/ports/highlight-source-link.port';
 import type { HighlightStageRegistryPort } from '../../contracts/ports/highlight-stage-registry.port';
 import type {
   HighlightStageHandler,
@@ -18,6 +22,8 @@ import type {
   WorkUnit,
 } from '../../contracts/types/highlight-stage.types';
 import { requireHighlightYoutubeDownload } from '../../contracts/utilities/highlight-youtube-download.utility';
+import { HIGHLIGHT_SOURCE_FETCH_FALLBACK_CODES } from '../../source-fetch/constants/highlight-source-fetch.constants';
+import type { HighlightInspectedSource } from '../types/highlight-media-module.types';
 import {
   highlightReservationBytes,
   highlightSourceBytesEstimate,
@@ -45,6 +51,9 @@ export class HighlightPreflightStageService implements HighlightStageHandler, On
     @Inject(HIGHLIGHT_POLICY_PORT) private readonly policy: HighlightPolicyPort,
     @Inject(HIGHLIGHT_STAGE_REGISTRY) private readonly registry: HighlightStageRegistryPort,
     @Optional() private readonly uploads?: HighlightUploadSourceService,
+    @Optional()
+    @Inject(HIGHLIGHT_SOURCE_LINK_PORT)
+    private readonly links?: HighlightSourceLinkPort,
   ) {}
 
   onModuleInit(): void {
@@ -112,20 +121,83 @@ export class HighlightPreflightStageService implements HighlightStageHandler, On
     return uploaded ?? copied?.bytes ?? null;
   }
 
-  private async check(ctx: StageContext, signal: AbortSignal): Promise<UnitOutcome> {
+  /**
+   * Our own re-probe of the link. Null only when it was refused in a way the paid service may answer (ADR-302): the
+   * service is asked after our own attempt, never instead of it. Any other outcome is the original error.
+   */
+  private async inspect(
+    ctx: StageContext,
+    deniedPlatforms: readonly string[],
+    signal: AbortSignal,
+  ): Promise<HighlightInspectedSource | null> {
+    try {
+      // No token here: the worker has no secret to sign one with.
+      return await this.probes.inspect({
+        url: ctx.job.sourceUrl,
+        userId: ctx.job.userId,
+        maxSeconds: ctx.plan.maxSourceSeconds,
+        deniedPlatforms,
+        signal,
+      });
+    } catch (error: unknown) {
+      if (await this.isFetchable(error, ctx, signal)) return null;
+      throw error;
+    }
+  }
+
+  /**
+   * True when our own read ended in a refusal the paid service may answer (a block, a rate limit, a timeout), the
+   * link is a YouTube one and the API role says the service is ready. Anything else is the original error.
+   */
+  private async isFetchable(
+    error: unknown,
+    ctx: StageContext,
+    signal: AbortSignal,
+  ): Promise<boolean> {
+    return (
+      this.links !== undefined &&
+      error instanceof HighlightError &&
+      HIGHLIGHT_SOURCE_FETCH_FALLBACK_CODES.has(error.code) &&
+      isYoutubeWatchUrl(ctx.job.watchUrl) &&
+      (await this.links.isReady(ctx.lease, signal))
+    );
+  }
+
+  /**
+   * The disk reservation of a link whose own re-probe was refused: its length is the one the job was priced from
+   * (the signed probe's), and the size is that length at the fallback rate. ACQUIRE holds the file to the length.
+   */
+  private async checkFetched(ctx: StageContext): Promise<UnitOutcome> {
     const { job, plan } = ctx;
+    if (job.durationMs > plan.maxSourceSeconds * 1000) {
+      return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LONG);
+    }
+    const estimated = highlightSourceBytesEstimate(job.durationMs, null);
+    const largest = BigInt(ctx.policy.maxSourceBytes);
+    const planned = estimated < largest ? estimated : largest;
+    const reserved = highlightReservationBytes(planned, job.durationMs);
+    if (!(await this.workspace.reserveDisk(job.id, reserved))) {
+      return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE);
+    }
+    return {
+      kind: HighlightUnitOutcomeKind.DONE,
+      result: {
+        durationMs: job.durationMs,
+        estimatedBytes: estimated.toString(),
+        reservedBytes: reserved.toString(),
+      },
+    };
+  }
+
+  private async check(ctx: StageContext, signal: AbortSignal): Promise<UnitOutcome> {
+    const { job } = ctx;
     if (job.sourceKind === HighlightSourceKind.UPLOAD) return this.checkUpload(ctx);
     const active = await this.policy.active();
     // Before the site is asked and before anything is charged (ADR-272).
     requireHighlightYoutubeDownload(active.config, job.watchUrl);
-    // No token here: the worker has no secret to sign one with.
-    const { source, facts, estimatedBytes } = await this.probes.inspect({
-      url: job.sourceUrl,
-      userId: job.userId,
-      maxSeconds: plan.maxSourceSeconds,
-      deniedPlatforms: active.config.deniedPlatforms,
-      signal,
-    });
+    const inspected = await this.inspect(ctx, active.config.deniedPlatforms, signal);
+    if (inspected === null) return this.checkFetched(ctx);
+    const { source, facts, estimatedBytes } = inspected;
     if (source.sourceIdentity !== job.sourceIdentity) {
       return highlightMediaFailure(HighlightErrorCode.HIGHLIGHT_SOURCE_UNSUPPORTED);
     }

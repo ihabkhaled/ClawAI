@@ -1,10 +1,13 @@
 import { HighlightErrorCode } from '@claw/shared-types';
-import { Injectable, Logger, Optional } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { AppConfig } from '../../../../app/config/app.config';
 import { ShareLinkService } from '../../../sources/services/share-link.service';
+import { isYoutubeWatchUrl } from '../../../sources/utilities/server-pull-url.utility';
 import { HIGHLIGHT_PROBE_TOKEN_TTL_MS } from '../../contracts/constants/highlight-limits.constants';
+import { HIGHLIGHT_SOURCE_FACTS_FALLBACK_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
+import type { HighlightSourceFactsFallbackPort } from '../../contracts/ports/highlight-source-facts-fallback.port';
 import type { SourceProbePort } from '../../contracts/ports/highlight-source-probe.port';
 import type {
   HighlightProbeClaims,
@@ -13,6 +16,7 @@ import type {
 } from '../../contracts/types/highlight-media.types';
 import { HIGHLIGHT_PROBE_CACHEABLE_FAILURES } from '../constants/highlight-probe-resilience.constants';
 import { HIGHLIGHT_PROBE_MAX_CONCURRENT } from '../constants/highlight-source.constants';
+import { HIGHLIGHT_SOURCE_FETCH_FALLBACK_CODES } from '../../source-fetch/constants/highlight-source-fetch.constants';
 import { HighlightProbeRunnerManager } from '../managers/highlight-probe-runner.manager';
 import { HighlightProbeCacheRepository } from '../repositories/highlight-probe-cache.repository';
 import type {
@@ -49,6 +53,9 @@ export class HighlightSourceProbeService implements SourceProbePort {
     private readonly shareLinks: ShareLinkService,
     private readonly runner: HighlightProbeRunnerManager,
     @Optional() private readonly cache?: HighlightProbeCacheRepository,
+    @Optional()
+    @Inject(HIGHLIGHT_SOURCE_FACTS_FALLBACK_PORT)
+    private readonly fallback?: HighlightSourceFactsFallbackPort,
   ) {}
 
   async probe(input: HighlightProbeInput): Promise<HighlightSourceProbe> {
@@ -121,25 +128,29 @@ export class HighlightSourceProbeService implements SourceProbePort {
    */
   private async factsThroughCache(
     source: HighlightIdentifiedSource,
-    { maxSeconds, signal, youtubeBlocked }: HighlightProbeRequestInput,
+    input: HighlightProbeRequestInput,
   ): Promise<HighlightProbeFacts> {
     // Facts of a page that embeds YouTube must not outlive the switch (ADR-272).
-    const cache = youtubeBlocked === true ? undefined : this.cache;
-    if (cache === undefined) {
-      return this.inSlot(() => this.runner.read(source.watchUrl, maxSeconds, signal));
-    }
+    const cache = input.youtubeBlocked === true ? undefined : this.cache;
+    if (cache === undefined) return this.readOrFallback(source, input);
     const remembered = await cache.read(source.sourceIdentity);
     if (remembered?.ok === true) {
-      if (remembered.facts.durationMs > maxSeconds * 1000) {
+      if (remembered.facts.durationMs > input.maxSeconds * 1000) {
         throw new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LONG);
       }
       return remembered.facts;
     }
-    if (remembered?.ok === false) throw new HighlightError(remembered.code);
-    const key = `${source.sourceIdentity}:${String(maxSeconds)}`;
+    if (remembered?.ok === false) {
+      // A remembered refusal of our own server must still reach the paid fallback (ADR-302).
+      const rescued = await this.fallbackFacts(source, input, remembered.code);
+      if (rescued === null) throw new HighlightError(remembered.code);
+      await cache.storeFacts(source.sourceIdentity, rescued);
+      return rescued;
+    }
+    const key = `${source.sourceIdentity}:${String(input.maxSeconds)}`;
     const running = this.reading.get(key);
     if (running !== undefined) return running;
-    const read = this.readAndRemember(cache, source, maxSeconds, signal);
+    const read = this.readAndRemember(cache, source, input);
     this.reading.set(key, read);
     try {
       return await read;
@@ -151,11 +162,10 @@ export class HighlightSourceProbeService implements SourceProbePort {
   private async readAndRemember(
     cache: HighlightProbeCacheRepository,
     source: HighlightIdentifiedSource,
-    maxSeconds: number,
-    signal: AbortSignal | undefined,
+    input: HighlightProbeRequestInput,
   ): Promise<HighlightProbeFacts> {
     try {
-      const facts = await this.inSlot(() => this.runner.read(source.watchUrl, maxSeconds, signal));
+      const facts = await this.readOrFallback(source, input);
       await cache.storeFacts(source.sourceIdentity, facts);
       return facts;
     } catch (error: unknown) {
@@ -165,6 +175,41 @@ export class HighlightSourceProbeService implements SourceProbePort {
       }
       throw error;
     }
+  }
+
+  /** Our own read; when our server was refused on a YouTube link, the paid service's facts instead. */
+  private async readOrFallback(
+    source: HighlightIdentifiedSource,
+    input: HighlightProbeRequestInput,
+  ): Promise<HighlightProbeFacts> {
+    try {
+      return await this.inSlot(() =>
+        this.runner.read(source.watchUrl, input.maxSeconds, input.signal),
+      );
+    } catch (error: unknown) {
+      const code = error instanceof HighlightError ? error.code : undefined;
+      const rescued = await this.fallbackFacts(source, input, code);
+      if (rescued === null) throw error;
+      return rescued;
+    }
+  }
+
+  /**
+   * The paid service's facts, only after our own attempt ended with a refusal of our server, only for
+   * a YouTube link, and never while the YouTube switch is off. Null: the caller keeps its own error.
+   */
+  private async fallbackFacts(
+    source: HighlightIdentifiedSource,
+    input: HighlightProbeRequestInput,
+    code: HighlightErrorCode | undefined,
+  ): Promise<HighlightProbeFacts | null> {
+    return this.fallback === undefined ||
+      input.youtubeBlocked === true ||
+      code === undefined ||
+      !HIGHLIGHT_SOURCE_FETCH_FALLBACK_CODES.has(code) ||
+      !isYoutubeWatchUrl(source.watchUrl)
+      ? null
+      : this.fallback.factsFor(source.watchUrl, input.maxSeconds, input.signal);
   }
 
   readProbeToken(token: string, userId: string): HighlightProbeClaims | null {

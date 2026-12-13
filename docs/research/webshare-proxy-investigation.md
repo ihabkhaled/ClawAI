@@ -188,3 +188,5 @@ Tests and reports: [Proxyway review](https://proxyway.com/reviews/webshare-proxi
 Ours: [ADR-237](../13-adr/adr-237-highlight-studio.md) ·
 [live service guide](../04-backend/service-guide-live.md) ·
 [scraping tools survey](scraping-tools-survey.md)
+
+Update 2026-12-13: proxies stay NO-GO. The path taken is a paid fetch service that downloads the video for us after our own server was refused, not a proxy: [ADR-302](../13-adr/adr-302-highlight-paid-fetch-for-refused-youtube-links.md).

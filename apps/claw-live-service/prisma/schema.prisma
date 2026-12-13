@@ -1324,6 +1324,34 @@ model HighlightYoutubeAppConfig {
   @@map("highlight_youtube_app_config")
 }
 
+/// The paid fetch service for YouTube links our own server is refused on (ADR-302). One row; a missing row
+/// means the defaults (off). The worker has no grant on this table.
+model HighlightSourceFetchConfig {
+  id                    String   @id @default("singleton")
+  enabled               Boolean  @default(false)
+  /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to this row. Never returned or logged.
+  apiTokenCipher        String?  @map("api_token_cipher")
+  quality               Int      @default(720)
+  maxAttemptsPerJob     Int      @default(2) @map("max_attempts_per_job")
+  maxCallsPerDay        Int      @default(300) @map("max_calls_per_day")
+  requestTimeoutSeconds Int      @default(120) @map("request_timeout_seconds")
+  updatedBy             String?  @map("updated_by")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  @@map("highlight_source_fetch_config")
+}
+
+/// Paid calls of the platform per UTC day (`YYYY-MM-DD`): the daily cap and the "used today" figure.
+model HighlightSourceFetchDay {
+  day        String   @id
+  factsCalls Int      @default(0) @map("facts_calls")
+  linkCalls  Int      @default(0) @map("link_calls")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@map("highlight_source_fetch_days")
+}
+
 model HighlightYoutubeAccount {
   id                    String                        @id @default(cuid())
   userId                String                        @map("user_id")

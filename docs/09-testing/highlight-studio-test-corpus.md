@@ -289,6 +289,23 @@ Rejected:
 - **Re-uploads with a Creative Commons label** (sports broadcasts, stand-up sets): the uploader
   cannot grant that licence.
 
+## Blocked YouTube link (ADR-302)
+
+A YouTube link that our own server is refused on can still become a job when an admin switched on the paid fetch
+([ADR-302](../13-adr/adr-302-highlight-paid-fetch-for-refused-youtube-links.md),
+[runbook](../11-runbooks/runbook-highlight-source-fetch.md)). It is not a corpus entry: the case needs a real YouTube
+link and a paid vendor key, so it is run by hand and never by the sweep. Built and unit-tested; live proof pending.
+
+1. **Dev stack, own download forced to fail.** Store a key in the admin card, press Test, pick 360p, switch on. Make the
+   worker's own yt-dlp download fail for one short video (a few minutes) and one 15 minute video. Expect: the job passes
+   PREFLIGHT, ACQUIRE fetches the vendor link, ClamAV and ffprobe clear the file, and the job reaches READY. Repeat at 720p.
+   Check "used today" goes up by the facts and link calls, and the downloaded file's length is within the tolerance of the
+   quoted length.
+2. **Refusals.** A live stream and a private video are refused with the existing codes. With the card off, or the daily
+   cap at 0, the refused link ends `HIGHLIGHT_SOURCE_SERVER_BLOCKED` as before and no paid call is counted.
+3. **Production, QA Pro account** (`.clawai-lab/qa-accounts/accounts.txt`): one real blocked link at 360p and one at 720p,
+   spend under $0.05. Do not test the block against YouTube beyond normal use, and never run a pentest on production.
+
 ## Keeping it current
 
 Links die and platforms change. Re-check the corpus through the resolve route before relying on

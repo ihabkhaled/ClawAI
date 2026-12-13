@@ -307,8 +307,9 @@ user; if it held `ENCRYPTION_KEY`, it could read the YouTube tokens. So:
   `AppConfig.jwtSecret()`, which throws in that role. `api` and `all` still require it (32 characters or more); it keys
   the session close token.
 - `ENCRYPTION_KEY` is the shared at-rest key (the same one other services use; no new variable). It is reserved for
-  sealing YouTube tokens and the Google OAuth secret, bound to what they belong to (`encryptWithAad`, each secret
-  bound to its row). It is optional at boot (without it uploads stay off);
+  sealing YouTube tokens, the Google OAuth secret and the paid fetch service's API key (ADR-302), bound to what they
+  belong to (`encryptWithAad`, each secret bound to its row; one sealer, `HighlightSecretSealerService` in
+  `highlights/shared/services/`). It is optional at boot (without it uploads stay off);
   when set it must be 64 hex characters and not all zeros, and a blank value counts as unset.
   **A set `ENCRYPTION_KEY` is refused for `highlight-worker`**: the boot error names the variable and never prints the
   value. The production manifest requires a valid key for `live-service`.
@@ -336,7 +337,8 @@ user; if it held `ENCRYPTION_KEY`, it could read the YouTube tokens. So:
   No other role provides the token, and `HIGHLIGHT_EGRESS_URL` is not part of their configuration. Proof:
   `tools/__tests__/highlight-worker-network.test.mjs` and `scripts/qa/highlight-worker-network-proof.mjs`.
 - **Gateway.** `ping`, `charges/{open,commit,abort}`, `models/{platform,picked}`, `research/search`,
-  `speech/transcribe`, `events/{publish,discard}`. A paid call needs a `RUNNING` job under the named lease, not
+  `speech/transcribe`, `events/{publish,discard}`, `source/fetch-ready` and `source/link` (the paid fetch of a refused
+  YouTube link, ADR-302: the API role holds the key, the worker only receives a link). A paid call needs a `RUNNING` job under the named lease, not
   stopping, feature on, no kill switch. Bodies are strict; user, surface, price, model, prompt and policy come from
   the API. Per-job ceilings bound platform calls, searches (40) and speech attempts.
 - **Database role.** `HighlightWorkerRoleService` writes it at every `api` boot from
@@ -377,6 +379,7 @@ The last two have not been applied to any shared database.
 | Picking and clips   | `highlight_candidates`, `_votes`, `_clips`, `_renditions`                                                                                |
 | YouTube             | `highlight_youtube_app_config`, `_youtube_accounts`, `_oauth_states`, `_publications`, `_youtube_quota_days`, `_youtube_user_quota_days` |
 | Money and rights    | `highlight_rights_attestations`, `_usage_charges`, `_provider_costs`, `_model_calls`                                                     |
+| Paid YouTube fetch  | `highlight_source_fetch_config` (singleton), `_source_fetch_days` (ADR-302, migration `20261213120000_highlight_source_fetch`)           |
 | Policy and deletion | `highlight_policy_versions`, `_tombstones`                                                                                               |
 
 - Money is a `BigInt` in micro-USD; offsets are an `Int` in milliseconds.
@@ -935,6 +938,10 @@ Vimeo asked for a login with and without the guard. Not run: long videos, produc
 
 ### YouTube link path (2026-12-02, owner decision: best effort, never around the bot check)
 
+> **Changed 2026-12-13 (ADR-302):** after our own attempt is refused, and only when an admin switched it on, a paid fetch
+> service supplies the length and a download link; see "Paid fetch for a refused YouTube link" below. What this section bans
+> for our own attempts (cookies, accounts, proxies, IP pools, PO tokens, check-solving) stays banned.
+
 YouTube blocks our data-centre address at times ("Sign in to confirm you're not a bot"). Production on 2026-12-02 showed
 4 bot-checks in 6 hours and, over 12 hours, link checks answered `HIGHLIGHT_SOURCE_SERVER_BLOCKED` (4) and
 `HIGHLIGHT_SOURCE_TIMEOUT` (5), while the same video read fine hours earlier: the block comes and goes per address and
@@ -986,6 +993,59 @@ decision stands ([investigation](../research/webshare-proxy-investigation.md)). 
   read after 2 s, the `android_vr` client fallbacks) and get the new retry and cache only if someone ports them.
 - **Not done on purpose:** the Highlight download (ACQUIRE) has no new retry: the engine already retries a transient
   unit (10 s, 60 s, three tries) and a block there is not in its transient set.
+
+### Paid fetch for a refused YouTube link (ADR-302, 2026-12-13: built and unit-tested, not deployed, live proof pending)
+
+[ADR-302](../13-adr/adr-302-highlight-paid-fetch-for-refused-youtube-links.md) changes the decision above in one place.
+Our own attempt still runs first and still never uses cookies, an account, a proxy or IP pool, a PO token or
+check-solving. After it ended with `HIGHLIGHT_SOURCE_SERVER_BLOCKED`, `HIGHLIGHT_SOURCE_RATE_LIMITED` or
+`HIGHLIGHT_SOURCE_TIMEOUT` on a YouTube link, and only when an admin switched it on, the API role asks a paid fetch service
+(Apify) and the worker downloads the file it names. **Ships OFF.** YouTube only; Live and chat's link analysis do not use it.
+Runbook: [runbook-highlight-source-fetch](../11-runbooks/runbook-highlight-source-fetch.md).
+
+- **Module** `highlights/source-fetch` (API role): `HighlightSourceFetchConfigService` (read, write, seal, audit),
+  `HighlightSourceFetchClient` (the vendor's HTTP calls: facts, link, account), `HighlightSourceFetchService` (the rules:
+  feature on, key present, `youtubeDownloadEnabled` on, video id equal, daily cap, per-job count). It provides the port
+  `HighlightSourceFactsFallbackPort` that the link check (`HighlightSourceProbeService`) calls after a refusal; the port
+  answers `null` (feature off, out of calls, no answer) so the caller throws its own original error.
+- **Settings** (one admin card on `/admin/highlights`, next to the YouTube app card):
+
+  | Field                   | Default | Bounds              | Note                                            |
+  | ----------------------- | ------- | ------------------- | ----------------------------------------------- |
+  | `enabled`               | false   |                     | off until an admin turns it on                  |
+  | API token               | none    |                     | sealed, write-only; the view returns `hasToken` |
+  | `quality`               | 720     | 360, 480, 720, 1080 | never above the policy's `maxSourceHeight`      |
+  | `maxAttemptsPerJob`     | 2       | 1 to 5              | paid download links one job may ask for         |
+  | `maxCallsPerDay`        | 300     | 0 to 100000         | all paid calls in a UTC day                     |
+  | `requestTimeoutSeconds` | 120     | 30 to 300           | wait for the vendor's answer                    |
+
+- **Admin routes** (`ADMIN_HIGHLIGHTS_MANAGE`, zod-validated, bounds enforced on the server): `GET highlights/admin/source-fetch`
+  (the settings, `hasToken`, `encryptionReady`, `callsToday`, `maxSourceHeight`; never the token), `PUT
+highlights/admin/source-fetch` (audited without the token; `apiToken` absent keeps the stored one, `clearToken` removes
+  it), `POST highlights/admin/source-fetch/test` (status `OK`, `NO_TOKEN`, `REJECTED` or `UNREACHABLE`, plus the plan
+  name and the credit left; the vendor's raw answer is never returned or logged). Types: `HighlightAdminSourceFetch*` and
+  `HighlightSourceFetchTestStatus` in `@claw/shared-types`.
+- **Tables** (migration `20261213120000_highlight_source_fetch`, additive): `highlight_source_fetch_config` (singleton row
+  `singleton`) and `highlight_source_fetch_days` (one row per UTC day: `facts_calls`, `link_calls`). The worker role has no
+  grant on either (`highlight-worker-db-role.pg.spec.ts`).
+- **Worker gateway routes**: `source/fetch-ready` (PREFLIGHT: the API role checks the running job and its lease and returns
+  the video's facts, so the length limit, the price and the disk reservation have a length) and `source/link` (ACQUIRE:
+  the API role checks the job, lease, per-job count and daily cap, calls the download actor, checks the video id and
+  returns a temporary link and its file extension). A counter that cannot be read means no paid call.
+- **Worker fetch**: `HighlightFetchDownloadManager` (`media/managers/highlight-fetch-download.manager.ts`) downloads the link
+  at once through the injected `EGRESS_UPSTREAM`: https on 443, at most two redirects each asked of the guard again, a stated
+  size above the link cap refused before a byte is read (one quality down, counted as the next attempt), the byte cap and
+  the 180 s stall watchdog. The file then goes through the same `HighlightSourceScanService.scanDownloaded` (sniff and
+  ClamAV), ffprobe and SCAN as any link download. At ACQUIRE a file longer than the job's length plus the completeness
+  tolerance is refused (`HIGHLIGHT_SOURCE_UNSUPPORTED`). The worker gets no new network and no new secret. A vendor
+  answer with no usable link is asked once more by the gateway while the job has attempts left (each ask counts one).
+- **Vendor facts** (measured 2026-12-13): download actor `coder2077/youtube-video-downloader`, about $0.0017 a download at
+  every quality, no length in its answer; facts actor `apidojo/youtube-scraper`, about $0.0005. A refused video costs
+  about $0.003. The actor names and the vendor's hosts are constants (`// invariant(provider-limit)`).
+- **Logs** carry only the failure kind (`REJECTED`, `UNREACHABLE`, `NO_RESULT`) and statuses, never the token, the vendor's
+  answer or a full link (its host only).
+- **The sealer** moved to `highlights/shared/services/highlight-secret-sealer.service.ts` (`HighlightSecretSealerService`):
+  the YouTube OAuth app and tokens and this key all use it, each bound to its own row (`encryptWithAad`).
 
 ### Which links the probe accepts (platform matrix, 2026-12-05)
 

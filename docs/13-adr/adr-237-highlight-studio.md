@@ -235,6 +235,10 @@ earlier).
 - **Rejected:** a retry of the download (the engine already retries transient units), retries in parallel, a longer
   budget than the gateway's read timeout, and a cache of the caller's own refusals (length, capacity).
 
+**Changed 2026-12-13:** after our own attempt is refused, and only when an admin switched it on, the API role asks a paid
+fetch service for the length and a download link, and the worker downloads and scans it; cookies, accounts, proxies, IP
+pools and PO tokens of our own stay banned. See [ADR-302](adr-302-highlight-paid-fetch-for-refused-youtube-links.md).
+
 Details: [service-guide-live](../04-backend/service-guide-live.md), "YouTube link path".
 
 ## Addendum 2026-12-02: the experimental `youtube.download` scope can be requested, and is used for nothing

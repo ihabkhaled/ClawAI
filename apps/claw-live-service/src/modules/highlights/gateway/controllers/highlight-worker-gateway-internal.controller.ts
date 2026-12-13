@@ -25,6 +25,7 @@ import { HighlightGatewayChargeManager } from '../managers/highlight-gateway-cha
 import { HighlightGatewayEventManager } from '../managers/highlight-gateway-event.manager';
 import { HighlightGatewayLeaseManager } from '../managers/highlight-gateway-lease.manager';
 import { HighlightGatewayModelManager } from '../managers/highlight-gateway-model.manager';
+import { HighlightGatewaySourceFetchManager } from '../managers/highlight-gateway-source-fetch.manager';
 import { HighlightGatewaySourceManager } from '../managers/highlight-gateway-source.manager';
 import {
   highlightGatewayChargeAbortSchema,
@@ -36,6 +37,8 @@ import {
   highlightGatewayPingSchema,
   highlightGatewayPlatformSchema,
   highlightGatewayResearchSchema,
+  highlightGatewaySourceLinkSchema,
+  highlightGatewaySourceReadySchema,
   highlightGatewaySpeechSchema,
 } from '../schemas/highlight-gateway-request.schema';
 import type { HighlightGatewayCommitReply } from '../types/highlight-gateway-record.types';
@@ -49,6 +52,10 @@ import type {
   HighlightGatewayPickedCall,
   HighlightGatewayPlatformCall,
   HighlightGatewayResearch,
+  HighlightGatewaySourceLink,
+  HighlightGatewaySourceLinkReply,
+  HighlightGatewaySourceReady,
+  HighlightGatewaySourceReadyReply,
   HighlightGatewaySpeech,
 } from '../types/highlight-gateway.types';
 import {
@@ -71,6 +78,7 @@ export class HighlightWorkerGatewayController {
     private readonly charges: HighlightGatewayChargeManager,
     private readonly models: HighlightGatewayModelManager,
     private readonly sources: HighlightGatewaySourceManager,
+    private readonly sourceFetch: HighlightGatewaySourceFetchManager,
     private readonly events: HighlightGatewayEventManager,
   ) {}
 
@@ -149,6 +157,27 @@ export class HighlightWorkerGatewayController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<HighlightTranscriptionOutcome> {
     return this.sources.transcribe(body, highlightReplyDelivery(response));
+  }
+
+  @Post(HIGHLIGHT_GATEWAY_PATHS.sourceFetchReady)
+  @HttpCode(HttpStatus.OK)
+  sourceFetchReady(
+    @Body(new ZodValidationPipe(highlightGatewaySourceReadySchema))
+    body: HighlightGatewaySourceReady,
+  ): Promise<HighlightGatewaySourceReadyReply> {
+    return this.sourceFetch.ready(body);
+  }
+
+  @Post(HIGHLIGHT_GATEWAY_PATHS.sourceLink)
+  @HttpCode(HttpStatus.OK)
+  sourceLink(
+    @Body(new ZodValidationPipe(highlightGatewaySourceLinkSchema)) body: HighlightGatewaySourceLink,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<HighlightGatewaySourceLinkReply> {
+    return this.sourceFetch.link(
+      body,
+      highlightWorkerCallSignal(response, () => this.leases.isStopping(body.lease.jobId)),
+    );
   }
 
   @Post(HIGHLIGHT_GATEWAY_PATHS.eventPublish)

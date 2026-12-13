@@ -13,9 +13,15 @@ import type {
   highlightGatewayPickedSchema,
   highlightGatewayPlatformSchema,
   highlightGatewayResearchSchema,
+  highlightGatewaySourceLinkSchema,
+  highlightGatewaySourceReadySchema,
   highlightGatewaySpeechSchema,
 } from '../schemas/highlight-gateway-request.schema';
-import type { highlightGatewayModelReplySchema } from '../schemas/highlight-gateway-reply.schema';
+import type {
+  highlightGatewayModelReplySchema,
+  highlightGatewaySourceLinkReplySchema,
+  highlightGatewaySourceReadyReplySchema,
+} from '../schemas/highlight-gateway-reply.schema';
 
 export type HighlightPlatformOperationSpec = {
   stage: HighlightStage;
@@ -43,6 +49,12 @@ export type HighlightGatewayPlatformCall = z.infer<typeof highlightGatewayPlatfo
 export type HighlightGatewayPickedCall = z.infer<typeof highlightGatewayPickedSchema>;
 export type HighlightGatewayResearch = z.infer<typeof highlightGatewayResearchSchema>;
 export type HighlightGatewaySpeech = z.infer<typeof highlightGatewaySpeechSchema>;
+export type HighlightGatewaySourceReady = z.infer<typeof highlightGatewaySourceReadySchema>;
+export type HighlightGatewaySourceLink = z.infer<typeof highlightGatewaySourceLinkSchema>;
+export type HighlightGatewaySourceReadyReply = z.infer<
+  typeof highlightGatewaySourceReadyReplySchema
+>;
+export type HighlightGatewaySourceLinkReply = z.infer<typeof highlightGatewaySourceLinkReplySchema>;
 export type HighlightGatewayEventPublish = z.infer<typeof highlightGatewayEventPublishSchema>;
 export type HighlightGatewayEventDiscard = z.infer<typeof highlightGatewayEventDiscardSchema>;
 

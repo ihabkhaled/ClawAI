@@ -4,6 +4,7 @@ import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
 import type { HighlightStage } from '../enums/highlight-stage.enum';
 import type { HighlightYoutubeAppRequirement } from '../enums/highlight-youtube-app-requirement.enum';
 import type { HighlightYoutubeAppState } from '../enums/highlight-youtube-app-state.enum';
+import type { HighlightSourceFetchTestStatus } from '../enums/highlight-source-fetch-test-status.enum';
 import type { HighlightLimitsView } from './highlight-config.type';
 import type {
   HighlightPolicyAddedSettings,
@@ -94,6 +95,47 @@ export type HighlightAdminYoutubeAppView = {
   missing?: HighlightYoutubeAppRequirement[];
   /** The policy's `uploadsEnabled`; null when the policy cannot be read. */
   uploadsEnabledByPolicy?: boolean | null;
+};
+
+/** The source qualities an administrator may choose for the paid YouTube fetch (ADR-302). */
+export type HighlightSourceFetchQuality = 360 | 480 | 720 | 1080;
+
+/** `GET /highlights/admin/source-fetch`. The API token is never returned. */
+export type HighlightAdminSourceFetchView = {
+  enabled: boolean;
+  hasToken: boolean;
+  /** False when ENCRYPTION_KEY is missing: no token can be stored or opened. */
+  encryptionReady: boolean;
+  quality: HighlightSourceFetchQuality;
+  maxAttemptsPerJob: number;
+  maxCallsPerDay: number;
+  requestTimeoutSeconds: number;
+  /** Paid calls made today (UTC): video facts and download links together. */
+  callsToday: number;
+  /** The policy's `maxSourceHeight`: the quality in force is never above it. */
+  maxSourceHeight: number | null;
+  updatedAt: string | null;
+};
+
+/** `PUT /highlights/admin/source-fetch`. Audited without the token. */
+export type HighlightAdminSourceFetchUpdateRequest = {
+  enabled: boolean;
+  /** Write-only. Absent keeps the stored token; an empty string is refused. */
+  apiToken?: string;
+  /** True removes the stored token (and `apiToken` must be absent). */
+  clearToken?: boolean;
+  quality: HighlightSourceFetchQuality;
+  maxAttemptsPerJob: number;
+  maxCallsPerDay: number;
+  requestTimeoutSeconds: number;
+};
+
+/** `POST /highlights/admin/source-fetch/test`. Fixed fields only, never the service's raw answer. */
+export type HighlightAdminSourceFetchTestResult = {
+  status: HighlightSourceFetchTestStatus;
+  plan: string | null;
+  /** Credit left this month on the service account, in US dollars; null when it is not stated. */
+  creditLeftUsd: number | null;
 };
 
 /**

@@ -150,6 +150,9 @@ const ROUTES: Readonly<Record<string, Gate | readonly [Gate, Enforcement]>> = {
   'POST highlights/admin/policy/rollback': 'ADMIN',
   'GET highlights/admin/youtube-app': 'ADMIN',
   'PUT highlights/admin/youtube-app': 'ADMIN',
+  'GET highlights/admin/source-fetch': 'ADMIN',
+  'PUT highlights/admin/source-fetch': 'ADMIN',
+  'POST highlights/admin/source-fetch/test': 'ADMIN',
 };
 
 type Found = { route: string; isPublic: boolean; permissions: string[]; guards: string[] };
@@ -224,7 +227,7 @@ describe('every Live and Highlight route states its gate', () => {
 
   it('serves the worker gateway only behind the worker token', () => {
     const gateway = found.filter(isWorkerRoute);
-    expect(gateway).toHaveLength(10);
+    expect(gateway).toHaveLength(12);
     for (const one of gateway) {
       expect([one.route, one.isPublic, one.permissions]).toEqual([one.route, true, []]);
     }

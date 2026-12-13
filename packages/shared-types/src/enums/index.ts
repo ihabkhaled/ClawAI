@@ -110,6 +110,7 @@ export { HighlightVisibility } from './highlight-visibility.enum';
 export { HighlightYoutubeAccountStatus } from './highlight-youtube-account-status.enum';
 export { HighlightYoutubeAppRequirement } from './highlight-youtube-app-requirement.enum';
 export { HighlightYoutubeAppState } from './highlight-youtube-app-state.enum';
+export { HighlightSourceFetchTestStatus } from './highlight-source-fetch-test-status.enum';
 export { HighlightYoutubeAvailability } from './highlight-youtube-availability.enum';
 export { HIGHLIGHT_YOUTUBE_CONSENT_VERSION } from './highlight-youtube-consent.constants';
 export { TranscribeChunkPayer } from './transcribe-chunk-payer.enum';

@@ -194,6 +194,8 @@
         "HighlightRightsAttestation",
         "HighlightScannerHealth",
         "HighlightSignalBucket",
+        "HighlightSourceFetchConfig",
+        "HighlightSourceFetchDay",
         "HighlightSpendReservation",
         "HighlightStageRun",
         "HighlightTokenHold",

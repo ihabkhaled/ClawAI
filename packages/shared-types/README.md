@@ -20,6 +20,9 @@ The shared half of Highlight Studio (live-service `highlights` module, routes `/
   clips, media tokens, publications, YouTube accounts, config, admin), the versioned policy shape
   (`HighlightPolicyConfig`, `HighlightPlanPolicy`) and the SSE frames (`HighlightStreamEvent`). Money is an
   integer number of micro-USD; offsets are integer milliseconds.
+- **Paid fetch admin card (ADR-302):** `HighlightSourceFetchTestStatus` (the result of the admin "Test" button),
+  `HighlightSourceFetchQuality` (360/480/720/1080) and the `HighlightAdminSourceFetch*` view and update types. The
+  key is write-only: no type here carries it back, only whether one is saved.
 - **Billing:** `PaygSurface.HIGHLIGHT_STUDIO` is a fixed price (source minutes and renditions);
   `PaygSurface.HIGHLIGHT_MODELS` is token-priced (the user's picks). Neither is free-allowance eligible.
 - **RBAC:** `Permission.HIGHLIGHTS_USE` (every user) and `Permission.ADMIN_HIGHLIGHTS_MANAGE` (admin).

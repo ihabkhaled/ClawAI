@@ -38,7 +38,7 @@ const NEVER_IN_THE_WORKER = [
   'HighlightWorkerRoleService',
   'HighlightWorkerGatewayController',
   'HighlightUploaderService',
-  'HighlightYoutubeSealerService',
+  'HighlightSecretSealerService',
   'HighlightFinishedPublisherService',
   'HighlightMediaTokenService',
   'AbuseSignalClient',

@@ -30,6 +30,8 @@ import {
   HIGHLIGHT_GATEWAY_MAX_RENDITIONS_PER_EVENT,
   HIGHLIGHT_GATEWAY_OWNER_MAX_CHARS,
   HIGHLIGHT_GATEWAY_QUERY_MAX_CHARS,
+  HIGHLIGHT_GATEWAY_SOURCE_MAX_HEIGHT,
+  HIGHLIGHT_GATEWAY_SOURCE_MIN_HEIGHT,
 } from '../constants/highlight-gateway.constants';
 import { HighlightPlatformOperation } from '../enums/highlight-platform-operation.enum';
 
@@ -116,6 +118,20 @@ export const highlightGatewaySpeechSchema = z.strictObject({
   lease: highlightGatewayLeaseSchema,
   seq: z.number().int().min(0).max(100_000),
   audioBase64: base64(HIGHLIGHT_STT_MAX_WAV_BYTES),
+});
+
+export const highlightGatewaySourceReadySchema = z.strictObject({
+  lease: highlightGatewayLeaseSchema,
+});
+
+/** The worker names the tallest picture it can take; the API lowers it to the job's pinned policy. */
+export const highlightGatewaySourceLinkSchema = z.strictObject({
+  lease: highlightGatewayLeaseSchema,
+  maxHeight: z
+    .number()
+    .int()
+    .min(HIGHLIGHT_GATEWAY_SOURCE_MIN_HEIGHT)
+    .max(HIGHLIGHT_GATEWAY_SOURCE_MAX_HEIGHT),
 });
 
 /** Only the frames the engine and its stages publish. Billing and publication frames are the API's. */

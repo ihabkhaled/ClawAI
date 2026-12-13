@@ -47,7 +47,7 @@ import {
 import { toHighlightAccountView } from '../utilities/highlight-youtube-view.utility';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
-import { HighlightYoutubeSealerService } from './highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../../shared/services/highlight-secret-sealer.service';
 
 /**
  * Connecting a channel: OAuth with PKCE and a state that is random, stored only as a hash, bound
@@ -62,7 +62,7 @@ export class HighlightYoutubeConnectService {
     private readonly access: HighlightAccessService,
     private readonly states: HighlightOauthStateRepository,
     private readonly accounts: HighlightYoutubeAccountRepository,
-    private readonly sealer: HighlightYoutubeSealerService,
+    private readonly sealer: HighlightSecretSealerService,
     private readonly oauth: HighlightGoogleOauthClient,
     private readonly api: HighlightYoutubeApiClient,
     @Inject(HIGHLIGHT_YOUTUBE_ENDPOINTS) private readonly endpoints: HighlightGoogleEndpoints,

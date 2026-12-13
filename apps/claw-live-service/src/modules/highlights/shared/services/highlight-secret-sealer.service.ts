@@ -6,11 +6,13 @@ import { AppConfig } from '../../../../app/config/app.config';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 
 /**
- * Seals tokens, the PKCE verifier, the upload session address and the OAuth secret with
- * ENCRYPTION_KEY, each bound to its row. Without a key nothing is stored and uploads stay off.
+ * Seals the YouTube tokens, the PKCE verifier, the upload session address and the OAuth secret, and
+ * the paid fetch service's API token (ADR-302), with ENCRYPTION_KEY, each bound to its row. Without a
+ * key nothing is stored and uploads stay off. `seal` throws the YouTube NOT_CONFIGURED code; the paid
+ * fetch settings check `isReady()` first and refuse with their own code.
  */
 @Injectable()
-export class HighlightYoutubeSealerService {
+export class HighlightSecretSealerService {
   isReady(): boolean {
     return this.key() !== null;
   }

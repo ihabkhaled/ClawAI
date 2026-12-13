@@ -9,7 +9,7 @@ import {
 import { HighlightYoutubeAccountRepository } from '../repositories/highlight-youtube-account.repository';
 import type { HighlightStoredAccount } from '../types/highlight-youtube-account.types';
 import { highlightRefreshTokenAad } from '../utilities/highlight-youtube-aad.utility';
-import { HighlightYoutubeSealerService } from './highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../../shared/services/highlight-secret-sealer.service';
 
 /** Ends a Google grant. YouTube videos already uploaded stay on YouTube. */
 @Injectable()
@@ -18,7 +18,7 @@ export class HighlightYoutubeRevocationService {
 
   constructor(
     private readonly accounts: HighlightYoutubeAccountRepository,
-    private readonly sealer: HighlightYoutubeSealerService,
+    private readonly sealer: HighlightSecretSealerService,
     private readonly oauth: HighlightGoogleOauthClient,
   ) {}
 

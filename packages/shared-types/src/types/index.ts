@@ -286,6 +286,10 @@ export type {
   HighlightAdminUserUsage,
   HighlightAdminYoutubeAppUpdateRequest,
   HighlightAdminYoutubeAppView,
+  HighlightAdminSourceFetchTestResult,
+  HighlightAdminSourceFetchUpdateRequest,
+  HighlightAdminSourceFetchView,
+  HighlightSourceFetchQuality,
 } from './highlight-admin.type';
 export type {
   HighlightActivityData,

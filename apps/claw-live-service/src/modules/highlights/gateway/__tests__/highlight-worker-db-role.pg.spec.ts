@@ -434,6 +434,11 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     'SELECT * FROM highlight_youtube_accounts',
     'SELECT * FROM highlight_oauth_states',
     'SELECT * FROM highlight_youtube_app_config',
+    // ADR-302: the paid fetch service's sealed token and its daily counter are the API's alone.
+    'SELECT * FROM highlight_source_fetch_config',
+    'UPDATE highlight_source_fetch_config SET enabled = true',
+    'SELECT * FROM highlight_source_fetch_days',
+    "INSERT INTO highlight_source_fetch_days (day, updated_at) VALUES ('2026-01-01', now())",
     'SELECT * FROM highlight_publications',
     'SELECT * FROM highlight_rights_attestations',
     'SELECT * FROM live_viewer_sessions',

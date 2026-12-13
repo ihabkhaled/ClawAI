@@ -19,6 +19,8 @@ export const HIGHLIGHT_GATEWAY_PATHS = {
   pickedModel: 'models/picked',
   research: 'research/search',
   speech: 'speech/transcribe',
+  sourceFetchReady: 'source/fetch-ready',
+  sourceLink: 'source/link',
   eventPublish: 'events/publish',
   eventDiscard: 'events/discard',
 } as const;
@@ -48,6 +50,11 @@ export const HIGHLIGHT_GATEWAY_QUERY_MAX_CHARS = 400;
 export const HIGHLIGHT_GATEWAY_EVENT_TEXT_MAX_CHARS = 2_048;
 export const HIGHLIGHT_GATEWAY_MAX_RENDITIONS_PER_EVENT = 4;
 export const HIGHLIGHT_GATEWAY_MAX_NOTES = 30;
+/** The tallest and shortest source a vendor link may be asked for (the paid service offers 360p to 1080p). */
+// invariant(provider-limit): the qualities the paid service sells; a value outside them is refused at the edge.
+export const HIGHLIGHT_GATEWAY_SOURCE_MIN_HEIGHT = 360;
+// invariant(provider-limit): the tallest quality the paid service sells.
+export const HIGHLIGHT_GATEWAY_SOURCE_MAX_HEIGHT = 1080;
 
 /** A frame about a job whose lease just ended is still accepted for this long. */
 export const HIGHLIGHT_GATEWAY_EVENT_AFTER_RELEASE_MS = 5 * 60_000;
@@ -71,6 +78,10 @@ export const HIGHLIGHT_GATEWAY_PLATFORM_TIMEOUT_MS = 16 * 60_000;
 export const HIGHLIGHT_GATEWAY_PICKED_TIMEOUT_MS = 21 * 60_000;
 export const HIGHLIGHT_GATEWAY_RESEARCH_TIMEOUT_MS = 60_000;
 export const HIGHLIGHT_GATEWAY_SPEECH_TIMEOUT_MS = 75_000;
+// invariant(wire): one cheap read of two settings in the API role; longer is an API that is down.
+export const HIGHLIGHT_GATEWAY_SOURCE_READY_TIMEOUT_MS = 10_000;
+// invariant(wire): above the paid service's own wait bound (300 s, a setting), so the worker never gives up first and pays for a link it never reads.
+export const HIGHLIGHT_GATEWAY_SOURCE_LINK_TIMEOUT_MS = 330_000;
 export const HIGHLIGHT_GATEWAY_EVENT_TIMEOUT_MS = 5_000;
 export const HIGHLIGHT_GATEWAY_PING_TIMEOUT_MS = 5_000;
 /** Waits before a charge step whose answer was lost is asked again. Each step is idempotent. */

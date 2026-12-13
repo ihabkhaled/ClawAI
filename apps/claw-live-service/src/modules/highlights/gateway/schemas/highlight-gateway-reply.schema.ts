@@ -9,6 +9,7 @@ import { HighlightTranscriptionOutcomeKind } from '../../analysis/enums/highligh
 import { HighlightChargeOutcomeKind } from '../../contracts/enums/highlight-charge-outcome-kind.enum';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightSplitOpenKind } from '../../contracts/enums/highlight-split-open-kind.enum';
+import { HIGHLIGHT_SOURCE_FETCH_LINK_MAX_CHARS } from '../../source-fetch/constants/highlight-source-fetch-vendor.constants';
 import {
   HIGHLIGHT_GATEWAY_AMOUNT_PATTERN,
   HIGHLIGHT_GATEWAY_MAX_NOTES,
@@ -78,6 +79,20 @@ export const highlightGatewayResearchReplySchema = z.object({
       }),
     )
     .max(HIGHLIGHT_GATEWAY_MAX_NOTES),
+});
+
+export const highlightGatewaySourceReadyReplySchema = z.object({ ready: z.boolean() });
+
+/** A temporary vendor link: bounded text only. The worker still judges its host before it asks for a byte. */
+export const highlightGatewaySourceLinkReplySchema = z.object({
+  link: z
+    .object({
+      url: z.string().min(1).max(HIGHLIGHT_SOURCE_FETCH_LINK_MAX_CHARS),
+      extension: z.string().min(1).max(8),
+      // The qualities the paid service sells (HighlightSourceFetchQuality).
+      height: z.literal([360, 480, 720, 1080]),
+    })
+    .nullable(),
 });
 
 export const highlightGatewaySpeechReplySchema = z.discriminatedUnion('kind', [

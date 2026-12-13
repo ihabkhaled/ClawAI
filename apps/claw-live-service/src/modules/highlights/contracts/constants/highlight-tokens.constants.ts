@@ -40,6 +40,13 @@ export const HIGHLIGHT_CALL_PRICING_PORT = Symbol('HIGHLIGHT_CALL_PRICING_PORT')
 export const HIGHLIGHT_MODEL_GATEWAY_PORT = Symbol('HIGHLIGHT_MODEL_GATEWAY_PORT');
 /** media: SourceProbePort. */
 export const HIGHLIGHT_SOURCE_PROBE_PORT = Symbol('HIGHLIGHT_SOURCE_PROBE_PORT');
+/** API role only (ADR-302): the paid service's facts for a YouTube link our own read was refused on. */
+export const HIGHLIGHT_SOURCE_FACTS_FALLBACK_PORT = Symbol('HIGHLIGHT_SOURCE_FACTS_FALLBACK_PORT');
+/**
+ * ACQUIRE and PREFLIGHT (ADR-302): the paid fetch for a YouTube link our own read was refused on. The worker role
+ * provides a gateway client, `all` an in-process adapter over the same gateway manager. Optional: no provider, no fallback.
+ */
+export const HIGHLIGHT_SOURCE_LINK_PORT = Symbol('HIGHLIGHT_SOURCE_LINK_PORT');
 /** media: MediaWorkspacePort. */
 export const HIGHLIGHT_MEDIA_WORKSPACE_PORT = Symbol('HIGHLIGHT_MEDIA_WORKSPACE_PORT');
 /** media: MediaToolPort. */

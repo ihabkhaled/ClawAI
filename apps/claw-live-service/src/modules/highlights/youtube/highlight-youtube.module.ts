@@ -45,7 +45,7 @@ import { HighlightYoutubeConnectService } from './services/highlight-youtube-con
 import { HighlightYoutubeGateService } from './services/highlight-youtube-gate.service';
 import { HighlightYoutubeReauthService } from './services/highlight-youtube-reauth.service';
 import { HighlightYoutubeRevocationService } from './services/highlight-youtube-revocation.service';
-import { HighlightYoutubeSealerService } from './services/highlight-youtube-sealer.service';
+import { HighlightSecretSealerService } from '../shared/services/highlight-secret-sealer.service';
 import { HighlightYoutubeTokenService } from './services/highlight-youtube-token.service';
 import { HighlightYoutubeVerificationService } from './services/highlight-youtube-verification.service';
 import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-video-data.service';
@@ -88,7 +88,7 @@ import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-v
     HighlightYoutubeAppRepository,
     HighlightYoutubeQuotaRepository,
     HighlightAccessService,
-    HighlightYoutubeSealerService,
+    HighlightSecretSealerService,
     HighlightYoutubeAppService,
     HighlightYoutubeGateService,
     HighlightYoutubeReauthService,

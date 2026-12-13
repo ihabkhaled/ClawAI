@@ -8,11 +8,13 @@ import {
   HIGHLIGHT_MEDIA_WORKSPACE_PORT,
   HIGHLIGHT_SOURCE_PROBE_PORT,
 } from '../contracts/constants/highlight-tokens.constants';
+import { HighlightFetchFileAdapter } from './adapters/highlight-fetch-file.adapter';
 import { HighlightMediaFilesAdapter } from './adapters/highlight-media-files.adapter';
 import { HIGHLIGHT_MEDIA_ROOT } from './constants/highlight-media.constants';
 import { HighlightSourceProbeController } from './controllers/highlight-source-probe.controller';
 import { HighlightDownloadWatchdogManager } from './managers/highlight-download-watchdog.manager';
 import { HighlightDownloadManager } from './managers/highlight-download.manager';
+import { HighlightFetchDownloadManager } from './managers/highlight-fetch-download.manager';
 import { HighlightProbeRunnerManager } from './managers/highlight-probe-runner.manager';
 import { HighlightSheetManager } from './managers/highlight-sheet.manager';
 import { HighlightMediaRepository } from './repositories/highlight-media.repository';
@@ -47,6 +49,8 @@ import { HighlightUploadSourceService } from './services/highlight-upload-source
     HighlightProbeCacheRepository,
     HighlightDownloadWatchdogManager,
     HighlightDownloadManager,
+    HighlightFetchFileAdapter,
+    HighlightFetchDownloadManager,
     HighlightProbeRunnerManager,
     HighlightSheetManager,
     HighlightFfmpegRunnerService,
