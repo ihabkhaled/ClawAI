@@ -941,7 +941,11 @@ YouTube blocks our data-centre address at times ("Sign in to confirm you're not 
 moment. The owner's decision: **we do not get around it** (no cookies, no logged-in account, no proxy or residential
 pool, no PO-token provider, no spoofed client beyond yt-dlp's own default and the existing `android_vr` fallback, no
 solving or skipping the check, no higher request rate). Users who need a sure result upload their own file (ADR-254);
-the link path is best effort. What the link check does, all of it in `highlights/media`:
+the link path is best effort. Re-checked on 2026-12-13 against a concrete offer (Webshare, from $2.99 a month): the
+cheap plans sell the very address class YouTube refuses, the kind reported to work is billed per gigabyte and costs
+more per video than the job earns, and it would move our own egress address check to a third party — NO-GO, the
+decision stands ([investigation](../research/webshare-proxy-investigation.md)). What the link check does, all of it in
+`highlights/media`:
 
 - **Patient retry** (`HighlightProbeRunnerManager`, `utilities/highlight-probe-retry.utility.ts`, constants in
   `constants/highlight-probe-resilience.constants.ts`). A timeout on any site, or YouTube's server block (bot check or

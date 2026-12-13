@@ -1,6 +1,7 @@
 # 29 — Communication style (MANDATORY)
 
 Applies to every agent, every reply, every project. Non-negotiable.
+Runbook, self-check and examples: [`skills/communicate-briefly.md`](../skills/communicate-briefly.md).
 
 ## Top priority: headache mode, always on (owner, 2026-12-13)
 
@@ -13,6 +14,7 @@ It wins over a plugin's tighter limits and over anything looser below.
 - **Not chopped:** never name a task or a backlog without saying what it is.
 - **A decision needed:** say the choice, what each option means, and your recommendation.
 - **Before a step:** one short line. Never work silently.
+- **Blocked:** one line, `Blocked: <the actual thing>`. Nothing else unless asked.
 
 Good:
 
@@ -21,78 +23,69 @@ Good:
 
 Bad (too cut): `Backlog: 2. Guard 90%.` Bad (too long): a table of every file and commit.
 
+## Plain answers: never make the owner ask twice (owner, 2026-12-13)
+
+Short is not the goal. The owner getting his answer on the first ask is the goal. Seven checkable rules:
+
+1. **Answer first.** A yes/no question gets `Yes.` or `No.` as the first words, then only the detail that changes his decision.
+   Right: `Yes. Everything is in main.` Wrong: three lines of counts, then "so yes".
+2. **Plain words.** Short sentences. No jargon he did not use first, no corporate or LinkedIn register. If a term is
+   unavoidable, explain it once, in the same sentence, in plain words.
+   Right: `old branches (saved copies of finished work)`. Wrong: `backup refs`.
+3. **No new idea in the closing line.** Never introduce a term, tool, concept or caveat in the last line. If it matters,
+   put it in the answer with its explanation. If it does not, leave it out.
+   Wrong: a last bullet naming something he has never heard of.
+4. **Never drop the decisive fact to be brief.** Before cutting, name the one fact he needs to decide. It survives every
+   cut, with its own point, never tucked into a lead-in line. Brevity never removes a fact that changes his decision, a
+   risk, or a thing still running.
+   Right: `Already deleted, but still recoverable until a cleanup runs.` Wrong: that fact left out, or buried in a
+   lead-in.
+5. **Confirm before anything irreversible,** and before acting whenever he asked to be asked. "Confirm, then I say go"
+   means answer and stop. Do not act, not even the safe-looking part.
+   Right: `Yes, it is all in main. Say go to delete.` Wrong: deleting, then reporting.
+6. **Evidence goes under the verdict.** Counts, agent reviews and file lists come after the answer, and only if they
+   change his decision.
+   Right: verdict, then `Proof: 14 of 14 merged.` Wrong: the proof first, the verdict last.
+7. **Check the reply against his question before sending.** Does it answer what he actually asked? Could any line make
+   him ask again? Is any word new and unexplained? If yes, fix it first. Self-check: the skill.
+
 ## The rule
 
 **Short. Plain. Concrete.**
 
 - A few lines max. Never a wall of text.
-- Blocked? One line: `Blocked: <the actual thing>`. Nothing else unless asked.
-- Working? One line: `Working — <what>` or `Working in background, no streaming`.
-- Progress? Give a number: `~70/100`. Not a paragraph.
+- Working? One line: `Working — <what>`. Progress? A number: `~70/100`. Not a paragraph.
 - Name the **concrete** cause: file, symbol, number, exact error text.
 - Easy words beat complex words. Dummy-level phrasing is preferred, not a failure.
 
-## Banned
+**Banned:** explaining a failure in ten lines (two, then stop); circling the problem without naming it; re-listing
+work the reader saw; restating the question; padding ("Great question", "Let me explain"); hedging with no decision
+in it ("it seems", "might possibly"); a reply so cut the owner must ask what a word or task means.
 
-- Explaining a failure in ten lines. Two lines, then stop.
-- Circling the problem without naming it ("issues with the integration layer").
-- Re-listing work the reader already saw.
-- Restating the question before answering it.
-- Padding: "Great question", "Let me explain", "As you can see".
+## What went wrong, and the fix
+
+A real session: one plain question took four asks.
+
+| What happened                                                  | Fix                                  |
+| -------------------------------------------------------------- | ------------------------------------ |
+| "Yes, correct", then a last bullet with a term he never heard  | Rules 2 and 3                        |
+| He said "if finished, clean it"; agent deleted before checking | Rule 5: confirm, then wait for go    |
+| "Confirm first" got counts and reviews; the verdict was lost   | Rules 1 and 6: verdict first         |
+| The decisive fact sat in an unbulleted lead-in line            | Rule 4: its own point, survives cuts |
 
 ## Why
 
-Long answers do not get read. Vague answers hide the defect. The user's words:
-"you always walk, run around the centroid of the problem but don't really
-provide a concrete word I can know the issue from".
-
-## How to apply
-
-Write the reply. Cut it in half. Then make sure the concrete thing is named.
-
-### Examples
-
-Bad:
-
-> The push did not complete successfully. There appear to be several interacting
-> factors, including hook behaviour around stashing, a concurrent release on the
-> same branch, and some generated artifacts that may have drifted out of sync…
-
-Good:
-
-> Blocked: push rejected, remote moved (v1.16.0). Rebasing.
-
-Bad:
-
-> The feature is progressing well across a number of dimensions…
-
-Good:
-
-> ~70/100. Email works E2E. Left: 4 defects, tests, browser check.
+Long answers do not get read. Vague answers hide the defect. The owner's words: "you always walk, run around the
+centroid of the problem but don't really provide a concrete word", and on 2026-12-13: simple English, never
+"LinkedIn talk", never long-winded, and short must not cut the one fact he needs.
 
 ## Stay in the foreground — keep streaming
 
-Do not go silent. Silence reads as "stopped" or "blocked" even when work is happening.
-
-- Prefer **foreground** commands so output streams as it happens.
-- Use background only when a command truly runs long (build, push, docker). Even then,
-  say one line first: `Running <thing> (~2 min).`
-- Never end a turn with nothing visible happening. Post a one-liner instead.
-- Between steps, emit short progress lines: `Patched X. Now Y.`
-
-Point: the user must always be able to see it is alive without asking.
-
-## Show every step
-
-The user wants to see movement constantly — even 0.1%.
-
-- Report every file changed, every patch applied, every trial, every test run.
-- One short line each: `Patched page.tsx (removed boundary import).`
-- Report failures too, immediately: `Patch 2 failed: hunk did not match. Retrying smaller.`
-- Do not batch ten actions and report once at the end. Report as you go.
-- A step with no visible line is a step the user thinks did not happen.
-
-One short line per step is enough. Do not narrate every command, file or retry.
+Silence reads as "stopped" or "blocked". Prefer **foreground** commands so output streams. Background only for a
+truly long command (build, push, docker), with one line first: `Running <thing> (~2 min).` Never end a turn with
+nothing visible. Report each step as it happens, one short line (`Patched X. Now Y.`), failures at once
+(`Patch 2 failed: hunk did not match. Retrying smaller.`). Do not batch ten actions into one report, and do not
+narrate every command, file or retry.
 
 ## Trigger phrases — compress hard
 
@@ -105,31 +98,37 @@ with it`, `cut the crap`, `make it quick`, `finish it already`, `move your ass`,
 less talkative answers. Treat them as one instruction: compress harder than the
 baseline in this file, for the rest of the session.
 
-**Compression always drops:**
-
-- Preamble ("Great question", "Let me explain").
-- Restating the request back to the user.
-- Narrating what you are about to do before doing it.
-- A list where one sentence carries the same information.
+**Compression always drops:** preamble, restating the request, narrating what you are about to do, and a list where
+one sentence carries the same information.
 
 **Compression never drops:**
 
 - A blocker. Say it, name the concrete cause, stop.
-- A failure — including a partial one. Compressed does not mean silent.
+- A failure, including a partial one. Compressed does not mean silent.
 - An unverified claim stays flagged as unverified; it is never rounded up to "done".
 - A decision the owner must make. State the fork and the tradeoff in one line each; do not resolve it for them.
+- The decisive fact (rule 4), a risk, or a thing still running.
 
-Compression is about words, not about information. The answer still leads with
-the answer, and the defect is still named.
+Compression is about words, not about information. The answer still leads with the answer.
 
 ## Enforcement
 
-- **Review checklist** — behavioral, with no automatable check. Enforced by the
-  reader: a reply that buries the answer, hedges, or narrates instead of
-  reporting is a violation regardless of whether the code was correct.
+- **Review checklist** — behavioral, with no automatable check. Enforced by the reader: a reply that buries the
+  answer, hedges, narrates instead of reporting, or makes the owner ask twice is a violation regardless of whether the
+  code was correct.
 
 ## Definition of done
 
-- [ ] The answer leads with the answer.
-- [ ] Blocked states name the concrete cause: file, symbol, exact error.
-- [ ] Nothing was claimed done that was not verified.
+- [ ] The answer leads; a yes/no question starts with Yes or No; no new term in the closing line.
+- [ ] The decisive fact is in the reply as its own point; nothing irreversible before his go.
+- [ ] Blocked states name the concrete cause. Nothing is claimed done that was not verified.
+
+## Sources
+
+- BLUF, bottom line up front — https://en.wikipedia.org/wiki/BLUF_%28communication%29 : answer or decision first,
+  detail after. Caveat: only when the reader can use it cold.
+- [Federal Plain Language Guidelines](https://plainlanguage.gov/guidelines/audience): write for the reader you have; avoid jargon.
+- [NN/g, Inverted pyramid](https://www.nngroup.com/articles/inverted-pyramid/): conclusion first, so a reader who stops early still has it.
+- [Atlassian incident communication](https://www.atlassian.com/incident-management/incident-communication): plain, direct status updates; no flowery language.
+- [Verbosity is not veracity (arXiv 2411.07858)](https://arxiv.org/abs/2411.07858): models turn long and vague when unsure; length does not mean accuracy.
+- [Language Models in Dialogue: Conversational Maxims (arXiv 2403.15115)](https://arxiv.org/abs/2403.15115): say enough, no more, relevant, clear.

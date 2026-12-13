@@ -225,6 +225,8 @@ earlier).
 
 - **Decision (owner):** no cookies, account, proxy or residential pool, PO-token provider, solving or skipping the check,
   or higher request rate. Sure results come from the user's own file (ADR-254); the link path stays best effort.
+  Re-checked 2026-12-13 against Webshare's offer and found NO-GO on cost, policy and our own egress address check:
+  [investigation](../research/webshare-proxy-investigation.md).
 - **What changed:** the probe asks again at most twice after jittered waits of about 4 s and 12 s (a timeout, or
   YouTube's server block on a YouTube link), inside a 55 s budget and the existing per-user limits; the API role keeps
   facts 10 minutes and a failure 2 minutes in Redis, keyed by the hashed canonical video id; error codes are unchanged;
