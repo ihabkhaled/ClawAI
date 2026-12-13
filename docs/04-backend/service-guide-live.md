@@ -932,6 +932,16 @@ DASH, SDP and concat files were refused with no connection made. SCAN decodes ea
 per-second signals and 1280x720 sweep sheets (74 to 158 KB on the files tried, 204 KB on pure noise; the model cap is
 300 KB). Disk is admitted against `diskBudgetBytes` and `minFreeDiskBytes` under an advisory lock.
 
+**A source is whole only when every stream is (2026-12-13).** ffprobe's file length is the longest stream, so a
+picture that stops early hid behind a whole sound track: a vendor's 98-minute file carried 16 minutes of picture, its
+later video did not decode, and the job failed in SCAN with `HIGHLIGHT_TOO_MANY_GAPS`. ACQUIRE now also reads each
+stream's stated length (an MP4 track duration, or the Matroska `DURATION` tag; MPEG-TS and FLV state none) and refuses
+a stream shorter than the job's length minus the completeness tolerance as `HIGHLIGHT_SOURCE_INCOMPLETE`: the file is
+removed and the unit retried. A fetched file also leaves `vendor-incomplete-<height>` in the job folder, and the next
+ask is one quality below that picture (the same ask returned the same broken file), within the job's paid attempts. A SCAN range that still does not decode removes
+the source and rewinds once to ACQUIRE (`highlightMissingSource`) instead of failing; buckets already scanned keep
+their results, and a second broken copy fails the unit as before.
+
 **Measured downloads (residential network, not production):** a 19 s YouTube video with the Highlight profile and with
 Live's recorded profile, both through the guard. Probes through the guard also read Dailymotion and archive.org;
 Vimeo asked for a login with and without the guard. Not run: long videos, production's network, other platforms.

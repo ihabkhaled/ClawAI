@@ -82,6 +82,13 @@ export type HighlightMediaFileInfo = {
   hasVideo: boolean;
   hasAudio: boolean;
   bytes: bigint;
+  /**
+   * How long the picture and the sound each run, when the container states it (MP4 track, Matroska
+   * `DURATION` tag). The file's own length is the longest stream: a picture that stops early hides
+   * behind a whole sound track. Null or absent when not stated (MPEG-TS, FLV).
+   */
+  videoDurationMs?: number | null;
+  audioDurationMs?: number | null;
 };
 
 /**

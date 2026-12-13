@@ -10,6 +10,8 @@ const streamSchema = z.object({
   width: z.number().int().min(0).optional().catch(undefined),
   height: z.number().int().min(0).optional().catch(undefined),
   avg_frame_rate: shortText,
+  duration: shortText,
+  tags: z.object({ DURATION: shortText }).optional().catch(undefined),
   disposition: z.object({ attached_pic: z.number().optional() }).optional().catch(undefined),
   side_data_list: z
     .array(z.object({ rotation: z.number().optional().catch(undefined) }))

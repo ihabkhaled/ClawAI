@@ -89,6 +89,9 @@ Do not add a log line that does.
 | `HIGHLIGHT_UPLOAD_SCAN_UNAVAILABLE`                  | The scanner gave no verdict; the job waits and retries, never goes on unscanned. See `runbook-highlight-worker`. |
 | A live stream, private video or other platform       | The vendor refuses these. Expected; nothing to fix.                                                              |
 | `vendor link redirect refused to=https://<host>`     | The vendor moved its files to a new host. Check that it is the vendor's, then add it to the host list in code.   |
+| A fetched file retried with `SOURCE_INCOMPLETE`      | Its picture or sound stopped early (a 98-minute live replay). Asked again one quality lower; nothing to fix.     |
+| `source does not decode, fetching it again`          | SCAN found a range that does not decode and fetched the source once more. Two in a row fail the job.             |
+| The vendor answers `download.failed` for every video | Its own service is down (seen 2026-12-13). Jobs end with YouTube's refusal; try again later.                     |
 
 ## The vendor's file hosts (production, 2026-12-13)
 

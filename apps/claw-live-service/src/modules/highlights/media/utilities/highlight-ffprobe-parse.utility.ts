@@ -26,6 +26,31 @@ export function highlightFrameRate(ratio: string | undefined): number | null {
   return Number.isFinite(rate) && rate > 0 ? rate : null;
 }
 
+/** `HH:MM:SS.fraction` (a Matroska `DURATION` tag) in milliseconds; null when it is not one. */
+function tagMs(tag: string | undefined): number | null {
+  const parts = (tag ?? '').split(':');
+  const isNumber = (part: string): boolean =>
+    /^[\d.]{1,20}$/u.test(part) && Number.isFinite(Number(part));
+  if (parts.length !== 3 || !parts.every(isNumber)) return null;
+  const [hours, minutes, seconds] = parts.map(Number);
+  if (hours === undefined || minutes === undefined || seconds === undefined) return null;
+  if (minutes >= 60 || seconds >= 60) return null;
+  return Math.round((hours * 3600 + minutes * 60 + seconds) * 1000);
+}
+
+/** A stream's stated length: its own duration, else its `DURATION` tag; null when neither is a positive number. */
+function streamMs(
+  stream: { duration?: string; tags?: { DURATION?: string } } | undefined,
+): number | null {
+  if (stream === undefined) return null;
+  const seconds = Number(stream.duration);
+  const ms =
+    stream.duration !== undefined && Number.isFinite(seconds)
+      ? Math.round(seconds * 1000)
+      : tagMs(stream.tags?.DURATION);
+  return ms !== null && ms > 0 ? ms : null;
+}
+
 /**
  * The facts of the first real video stream and the first audio stream. A cover picture is not a
  * video. Width and height are as displayed (a quarter-turn rotation swaps them).
@@ -57,5 +82,7 @@ export function parseHighlightFfprobe(output: string, bytes: bigint): HighlightM
     hasVideo: video !== undefined,
     hasAudio: audio !== undefined,
     bytes,
+    videoDurationMs: streamMs(video),
+    audioDurationMs: streamMs(audio),
   };
 }

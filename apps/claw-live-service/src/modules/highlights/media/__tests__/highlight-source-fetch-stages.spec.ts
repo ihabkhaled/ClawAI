@@ -26,7 +26,13 @@ const registry = { register: vi.fn(), missingStages: vi.fn() };
 const probes = { inspect: vi.fn() };
 const tool = { download: vi.fn(), probeFile: vi.fn() };
 const links = { isReady: vi.fn(), link: vi.fn() };
-const fetcher = { download: vi.fn(), isFetched: vi.fn(), clearMark: vi.fn() };
+const fetcher = {
+  download: vi.fn(),
+  isFetched: vi.fn(),
+  clearMark: vi.fn(),
+  markIncomplete: vi.fn(),
+  lowestIncompleteHeight: vi.fn(),
+};
 const scanner = hashingScanner();
 const info = {
   durationMs: 600_000,
@@ -72,6 +78,13 @@ beforeEach(async () => {
   links.isReady.mockResolvedValue(true);
   links.link.mockResolvedValue(LINK);
   fetcher.isFetched.mockResolvedValue(true);
+  const incomplete: number[] = [];
+  fetcher.markIncomplete.mockImplementation(async (_directory: string, height: number) => {
+    incomplete.push(height);
+  });
+  fetcher.lowestIncompleteHeight.mockImplementation(async () =>
+    incomplete.length === 0 ? null : Math.min(...incomplete),
+  );
   fetcher.download.mockImplementation(async () => {
     const path = join(await world.workspace.jobDirectory('job1'), 'source.mkv');
     await writeFile(path, '12345');
@@ -308,6 +321,36 @@ describe('ACQUIRE, when our own download is refused', () => {
       expect(
         await readFile(join(world.root, 'work', 'job1', 'source.mkv')).catch(() => null),
       ).toBeNull();
+    });
+
+    it('removes a fetched file whose picture stops early and asks for a new one on the retry (2026-12-13)', async () => {
+      // 16 of 98 minutes of picture under a whole sound track: the file's own length looked complete.
+      tool.probeFile.mockResolvedValueOnce({ ...info, videoDurationMs: 98_000 });
+      expect(await run()).toEqual({
+        kind: HighlightUnitOutcomeKind.RETRY,
+        errorCode: HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE,
+      });
+      expect(
+        await readFile(join(world.root, 'work', 'job1', 'source.mkv')).catch(() => null),
+      ).toBeNull();
+      expect((await run()).kind).toBe(HighlightUnitOutcomeKind.DONE);
+      // The broken file was 720p (whatever the ask was); the second ask is one quality below it.
+      expect(fetcher.markIncomplete).toHaveBeenCalledWith(expect.any(String), 720);
+      expect(heights()).toEqual([1080, 480]);
+    });
+
+    it('marks nothing when the short file came from our own download', async () => {
+      fetcher.isFetched.mockResolvedValue(false);
+      tool.download.mockImplementation(async () => {
+        const path = join(await world.workspace.jobDirectory('job1'), 'source.mkv');
+        await writeFile(path, '12345');
+        return { path, info };
+      });
+      tool.probeFile.mockResolvedValueOnce({ ...info, videoDurationMs: 98_000 });
+      expect(await run()).toMatchObject({
+        errorCode: HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE,
+      });
+      expect(fetcher.markIncomplete).not.toHaveBeenCalled();
     });
 
     it('allows the completeness tolerance', async () => {

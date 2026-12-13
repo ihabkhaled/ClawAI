@@ -1,5 +1,5 @@
 import { HighlightErrorCode, HighlightStage } from '@claw/shared-types';
-import { Inject, Injectable, type OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
 import { HighlightAssetKind } from '../../../../generated/prisma';
 import { HIGHLIGHT_STAGE_REGISTRY } from '../../contracts/constants/highlight-tokens.constants';
@@ -43,6 +43,7 @@ import { HighlightMediaWorkspaceService } from './highlight-media-workspace.serv
 export class HighlightScanStageService implements HighlightStageHandler, OnModuleInit {
   readonly stage = HighlightStage.SCAN;
   readonly optional = false;
+  private readonly logger = new Logger(HighlightScanStageService.name);
 
   constructor(
     @Inject(HIGHLIGHT_MEDIA_ROOT) private readonly root: string,
@@ -80,11 +81,25 @@ export class HighlightScanStageService implements HighlightStageHandler, OnModul
     try {
       return await this.scanBucket(ctx, input.data.bucket, signal);
     } catch (error: unknown) {
-      const gone =
-        error instanceof HighlightError &&
-        error.code === HighlightErrorCode.HIGHLIGHT_ASSET_MISSING;
-      return gone ? highlightMissingSource() : highlightMediaOutcome(error);
+      if (!(error instanceof HighlightError) || signal.aborted) return highlightMediaOutcome(error);
+      if (error.code === HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE) {
+        return this.discardBrokenSource(ctx);
+      }
+      return error.code === HighlightErrorCode.HIGHLIGHT_ASSET_MISSING
+        ? highlightMissingSource()
+        : highlightMediaOutcome(error);
     }
+  }
+
+  /**
+   * A range of the source that does not decode means the file is broken there (a vendor's file stopped carrying
+   * the picture, 2026-12-13), not that the video is. The file is removed so ACQUIRE fetches it again: the engine
+   * rewinds once; a second broken copy fails the unit as before. Units already scanned keep their results.
+   */
+  private async discardBrokenSource(ctx: StageContext): Promise<UnitOutcome> {
+    this.logger.warn(`source does not decode, fetching it again jobId=${ctx.job.id}`);
+    await this.workspace.removeJobFiles(ctx.job.id, [HighlightAssetKind.SOURCE]);
+    return highlightMissingSource();
   }
 
   async persist(

@@ -163,6 +163,10 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     });
     if (invalid !== null) {
       await this.files.removeFile(path);
+      if (invalid === HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE && source.isFetched === true) {
+        // The retry asks the vendor one quality lower: the same ask answered the same broken file.
+        await this.fetcher?.markIncomplete(dirname(path), this.pictureHeight(info));
+      }
       return highlightMediaFailure(invalid);
     }
     const digest = await this.workspace.describeFile(path);
@@ -205,6 +209,11 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     return ctx.job.sourceKind === HighlightSourceKind.UPLOAD
       ? HighlightProbeScope.UPLOAD
       : HighlightProbeScope.DOWNLOAD;
+  }
+
+  /** The smaller side, the way a quality is named (a portrait 720x1280 file is 720p). */
+  private pictureHeight(info: HighlightMediaFileInfo): number {
+    return Math.min(info.width ?? 0, info.height ?? 0);
   }
 
   /** True when no scan hash applies (an upload, a recorded source) or the file still has the hash that was scanned. */
@@ -415,7 +424,7 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
     progress: (fraction: number) => void,
   ): Promise<string> {
     const { fetcher, links, original } = tools;
-    let maxHeight = Math.min(ctx.policy.maxSourceHeight, HIGHLIGHT_SOURCE_FETCH_QUALITIES[0] ?? 0);
+    let maxHeight = await this.firstVendorHeight(tools, ctx, directory);
     let isRepeated = false;
     for (let step = 0; step <= HIGHLIGHT_SOURCE_FETCH_QUALITIES.length; step += 1) {
       const link = await links.link(ctx.lease, maxHeight, signal);
@@ -448,6 +457,24 @@ export class HighlightAcquireStageService implements HighlightStageHandler, OnMo
       }
     }
     throw original;
+  }
+
+  /**
+   * The tallest picture the policy allows (never above 1080), or one quality below a vendor file of this job that
+   * stopped early; at the bottom, the same quality once more.
+   */
+  private async firstVendorHeight(
+    tools: HighlightVendorTools,
+    ctx: StageContext,
+    directory: string,
+  ): Promise<number> {
+    const tallest = Math.min(ctx.policy.maxSourceHeight, HIGHLIGHT_SOURCE_FETCH_QUALITIES[0] ?? 0);
+    const broken = await tools.fetcher.lowestIncompleteHeight(directory);
+    const lower =
+      broken === null
+        ? undefined
+        : HIGHLIGHT_SOURCE_FETCH_QUALITIES.find((quality) => quality < broken);
+    return Math.min(tallest, lower ?? tallest);
   }
 
   /**

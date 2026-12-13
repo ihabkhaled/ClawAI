@@ -661,6 +661,54 @@ describe('media checks', () => {
       );
     }
   });
+
+  it('reads each stream length: an MP4 track duration, a Matroska tag, nothing when neither is stated', () => {
+    const probe = (video: object, audio: object): ReturnType<typeof parseHighlightFfprobe> =>
+      parseHighlightFfprobe(
+        JSON.stringify({
+          streams: [
+            { codec_type: 'video', codec_name: 'h264', width: 1280, height: 720, ...video },
+            { codec_type: 'audio', codec_name: 'aac', ...audio },
+          ],
+          format: { duration: '5914.069456', format_name: 'mov,mp4' },
+        }),
+        1n,
+      );
+    // The vendor's file of 2026-12-13: 983 s of picture under 5914 s of sound.
+    expect(probe({ duration: '983.266667' }, { duration: '5914.069456' })).toMatchObject({
+      durationMs: 5_914_069,
+      videoDurationMs: 983_267,
+      audioDurationMs: 5_914_069,
+    });
+    expect(
+      probe({ tags: { DURATION: '01:38:34.069000000' } }, { tags: { DURATION: '00:00:07.5' } }),
+    ).toMatchObject({ videoDurationMs: 5_914_069, audioDurationMs: 7500 });
+    for (const unstated of [
+      {},
+      { duration: 'N/A' },
+      { tags: { DURATION: 'soon' } },
+      { duration: '0' },
+    ]) {
+      expect(probe(unstated, unstated)).toMatchObject({
+        videoDurationMs: null,
+        audioDurationMs: null,
+      });
+    }
+  });
+
+  it('refuses a file whose picture or sound stops before the length it was priced from', () => {
+    const whole = { ...info, videoDurationMs: 600_000, audioDurationMs: 599_000 };
+    expect(highlightSourceFileError(whole, limits)).toBeNull();
+    expect(highlightSourceFileError({ ...whole, videoDurationMs: null }, limits)).toBeNull();
+    expect(highlightSourceFileError({ ...whole, videoDurationMs: 98_327 }, limits)).toBe(
+      HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE,
+    );
+    expect(highlightSourceFileError({ ...whole, audioDurationMs: 300_000 }, limits)).toBe(
+      HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE,
+    );
+    // Inside the tolerance (5 s or 0.5%): a few missing frames at the end are not a broken file.
+    expect(highlightSourceFileError({ ...whole, videoDurationMs: 596_000 }, limits)).toBeNull();
+  });
 });
 
 describe('scan buckets and parser', () => {

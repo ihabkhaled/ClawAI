@@ -13,6 +13,7 @@ import { HIGHLIGHT_PARTIAL_FILE_MARKER } from '../../contracts/constants/highlig
 import { HighlightFetchFileAdapter } from '../adapters/highlight-fetch-file.adapter';
 import { HighlightMediaFilesAdapter } from '../adapters/highlight-media-files.adapter';
 import {
+  HIGHLIGHT_FETCH_INCOMPLETE_MARKER_PREFIX,
   HIGHLIGHT_FETCH_MARKER_NAME,
   HIGHLIGHT_FETCH_MAX_REDIRECTS,
   HIGHLIGHT_FETCH_PROGRESS_STEP,
@@ -97,6 +98,26 @@ export class HighlightFetchDownloadManager {
   /** Forgets the marker: the next `source.<ext>` came from somewhere else. */
   async clearMark(targetDirectory: string): Promise<void> {
     await this.files.removeFile(join(targetDirectory, HIGHLIGHT_FETCH_MARKER_NAME));
+  }
+
+  /** Remembers that the vendor's file at this picture height stopped early. */
+  async markIncomplete(targetDirectory: string, height: number): Promise<void> {
+    if (!Number.isSafeInteger(height) || height <= 0) return;
+    const path = join(
+      targetDirectory,
+      `${HIGHLIGHT_FETCH_INCOMPLETE_MARKER_PREFIX}${String(height)}`,
+    );
+    // The sink never opens a file that exists.
+    if ((await this.files.fileBytes(path)) === null) await this.sink.createEmpty(path);
+  }
+
+  /** The lowest picture height whose vendor file stopped early in this job, or null. */
+  async lowestIncompleteHeight(targetDirectory: string): Promise<number | null> {
+    const heights = (await this.files.listNames(targetDirectory))
+      .filter((name) => name.startsWith(HIGHLIGHT_FETCH_INCOMPLETE_MARKER_PREFIX))
+      .map((name) => Number(name.slice(HIGHLIGHT_FETCH_INCOMPLETE_MARKER_PREFIX.length)))
+      .filter((height) => Number.isSafeInteger(height) && height > 0);
+    return heights.length === 0 ? null : Math.min(...heights);
   }
 
   /** One request behind its own guard, then the body into the work folder. */

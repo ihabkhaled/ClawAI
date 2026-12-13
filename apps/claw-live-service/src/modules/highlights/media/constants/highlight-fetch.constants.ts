@@ -19,6 +19,11 @@ export const HIGHLIGHT_FETCH_SIZE_PATTERN = /^\d{1,19}$/u;
 export const HIGHLIGHT_FETCH_WORK_FILE_STEM = 'media';
 /** Marks `source.<ext>` as fetched through the vendor, so the length hold applies to it even after a resume. */
 export const HIGHLIGHT_FETCH_MARKER_NAME = 'source.vendor';
+/**
+ * `vendor-incomplete-<height>`: the vendor's file at that picture height stopped early. It outlives the file, so the
+ * next ask of this job is one quality lower (the vendor answered the same broken file again, 2026-12-13).
+ */
+export const HIGHLIGHT_FETCH_INCOMPLETE_MARKER_PREFIX = 'vendor-incomplete-';
 /** Progress is reported when it moved this much. */
 // invariant(unit): one percent steps are as fine as the job's progress bar shows.
 export const HIGHLIGHT_FETCH_PROGRESS_STEP = 0.01;

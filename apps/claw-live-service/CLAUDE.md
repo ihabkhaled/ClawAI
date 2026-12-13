@@ -583,6 +583,12 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
 - **Stages** PREFLIGHT (re-probe, reserve disk), ACQUIRE (download, verify, SOURCE asset; reused on replay), SCAN
   (`bucket:N`, 300 s each, signals plus sweep sheets `work/<jobId>/sheets-<N>/sheet-<i>.jpg`; the unit result holds
   each sheet's `startMs`/`endMs`). `speech` is always null; loudness is floored at -70 LUFS.
+- **A source is whole only when every stream is (2026-12-13).** The file's length is its longest stream, so ACQUIRE
+  also reads each stream's stated length (`videoDurationMs`/`audioDurationMs`: an MP4 track duration or a Matroska
+  `DURATION` tag) and a picture or sound that stops early is `HIGHLIGHT_SOURCE_INCOMPLETE` (retried; a fetched file
+  leaves a `vendor-incomplete-<height>` marker in the job folder, so the next ask is one quality below it). A vendor's 98-minute file carried 16 minutes of picture and failed SCAN as
+  `HIGHLIGHT_TOO_MANY_GAPS`. A SCAN range that does not decode (`HIGHLIGHT_SOURCE_UNREADABLE`) removes the source and
+  rewinds once to ACQUIRE instead of failing the unit; scanned buckets keep their results.
 - **A video file as the source (ADR-254, 2026-12-02).** `highlights/upload/` (API role only) takes `POST /highlights/uploads`
   (create, then raw 4 MiB chunks, complete, status, cancel), owner-scoped (a foreign or malformed id is a 404), new work
   gated at create and complete (both in `route-gates.spec.ts`). Chunks go into a sparse `upload.part` on the

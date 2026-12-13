@@ -287,6 +287,28 @@ describe('SCAN', () => {
     });
   });
 
+  it('throws a source away that does not decode, so ACQUIRE fetches it again (2026-12-13)', async () => {
+    await recorded();
+    const path = join(world.root, 'work/job1/source.mkv');
+    tool.scan.mockRejectedValue(new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE));
+    expect(await scan().runUnit(ctx, unit({ bucket: 1 }), signal)).toEqual({
+      kind: HighlightUnitOutcomeKind.FAIL,
+      errorCode: HighlightErrorCode.HIGHLIGHT_ASSET_MISSING,
+      rewindTo: HighlightStage.ACQUIRE,
+    });
+    expect(await world.files.fileBytes(path)).toBeNull();
+    expect(await world.workspace.findAsset('job1', HighlightAssetKind.SOURCE)).toBeNull();
+  });
+
+  it('keeps the source when a decode is only aborted', async () => {
+    await recorded();
+    const aborted = new AbortController();
+    aborted.abort();
+    tool.scan.mockRejectedValue(new HighlightError(HighlightErrorCode.HIGHLIGHT_SOURCE_UNREADABLE));
+    await scan().runUnit(ctx, unit({ bucket: 1 }), aborted.signal);
+    expect(await world.workspace.findAsset('job1', HighlightAssetKind.SOURCE)).not.toBeNull();
+  });
+
   it('refuses a unit input it did not write', async () => {
     expect(await scan().runUnit(ctx, unit({ bucket: '../x' }), signal)).toMatchObject({
       errorCode: HighlightErrorCode.HIGHLIGHT_INVALID_STATE,

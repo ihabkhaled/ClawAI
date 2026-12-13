@@ -125,7 +125,14 @@ export function highlightSourceFileError(
     return HighlightErrorCode.HIGHLIGHT_SOURCE_NO_VIDEO;
   }
   const tolerance = highlightCompletenessToleranceMs(limits.expectedMs);
-  if (info.durationMs < limits.expectedMs - tolerance) {
+  // The file's length is its longest stream, so a picture that stops early (a vendor's file, 2026-12-13: 16 of 98
+  // minutes of video under a whole sound track) is caught only by each stream's own stated length.
+  const shortest = Math.min(
+    info.durationMs,
+    info.videoDurationMs ?? Number.POSITIVE_INFINITY,
+    info.audioDurationMs ?? Number.POSITIVE_INFINITY,
+  );
+  if (shortest < limits.expectedMs - tolerance) {
     return HighlightErrorCode.HIGHLIGHT_SOURCE_INCOMPLETE;
   }
   if (info.durationMs > limits.maxSeconds * 1000 + tolerance) {

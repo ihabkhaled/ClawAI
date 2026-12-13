@@ -122,6 +122,19 @@ describe('a vendor link download', () => {
     expect(await manager().isFetched(directory)).toBe(false);
   });
 
+  it('remembers the picture heights whose file stopped early, across downloads, once each', async () => {
+    expect(await manager().lowestIncompleteHeight(directory)).toBeNull();
+    await manager().markIncomplete(directory, 720);
+    await manager().markIncomplete(directory, 720);
+    await manager().markIncomplete(directory, 480);
+    await manager().markIncomplete(directory, 0);
+    open.mockResolvedValue(reply([Buffer.from('abc')]));
+    await manager().download(request(), signal, none);
+    await manager().clearMark(directory);
+    expect(await manager().lowestIncompleteHeight(directory)).toBe(480);
+    expect(await names()).toEqual(['source.mp4', 'vendor-incomplete-480', 'vendor-incomplete-720']);
+  });
+
   it('asks the guard for the wire cap of its own run, and the vendor host only', async () => {
     open.mockResolvedValue(reply([Buffer.from('abc')]));
     await manager().download(request(), signal, none);

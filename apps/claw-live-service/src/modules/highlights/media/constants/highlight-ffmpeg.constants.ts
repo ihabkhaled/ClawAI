@@ -21,7 +21,7 @@ export const HIGHLIGHT_FFMPEG_DEFAULT_THREADS = 2;
 export const HIGHLIGHT_FFPROBE_TIMEOUT_MS = 60_000;
 export const HIGHLIGHT_FFPROBE_MAX_OUTPUT_BYTES = 256 * 1024;
 export const HIGHLIGHT_FFPROBE_ENTRIES =
-  'format=duration,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate:stream_disposition=attached_pic:stream_side_data=rotation';
+  'format=duration,format_name:stream=codec_type,codec_name,width,height,avg_frame_rate,duration:stream_tags=DURATION:stream_disposition=attached_pic:stream_side_data=rotation';
 
 /** A source with more streams or more pixels than this is refused (a decoder bomb). */
 export const HIGHLIGHT_MAX_STREAMS = 32;
