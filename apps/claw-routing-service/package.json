@@ -42,7 +42,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "amqplib": "^2.4.3",
-    "helmet": "^8.3.0",
+    "helmet": "^9.0.0",
     "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.3",
     "nestjs-pino": "^5.3.2",
