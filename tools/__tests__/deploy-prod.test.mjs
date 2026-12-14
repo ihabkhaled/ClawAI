@@ -78,6 +78,10 @@ test('deploy-prod.sh never runs a destructive Docker or git operation', () => {
   assert.ok(script.includes('service_container_ids "$service"'));
   assert.doesNotMatch(codeLines, /\bdocker volume rm\b/u);
   assert.doesNotMatch(codeLines, /\bdocker system prune\b/u);
+  // The disk clean-up (2026-12-14) removes dangling images and bounds the cache, nothing else.
+  assert.doesNotMatch(codeLines, /\bdocker (?:volume|network|container) prune\b/u);
+  assert.doesNotMatch(codeLines, /\bdocker (?:rmi|image rm)\b/u);
+  assert.doesNotMatch(codeLines, /\bdocker image prune\b[^\n]*(?:\s-a\b|--all\b|--filter)/u);
   assert.doesNotMatch(codeLines, /--remove-orphans/u);
   assert.doesNotMatch(codeLines, /\bgit clean\b/u);
   assert.doesNotMatch(codeLines, /\bgit reset --hard\b/u);
@@ -146,6 +150,8 @@ test('deploy-prod.sh never lets a child process inherit the deploy lock', () => 
   );
   assert.match(script, /docker inspect[\s\S]{0,240}?2>\/dev\/null 200>&-/u);
   assert.match(script, /docker builder prune[^\n]*200>&-/u);
+  assert.match(script, /docker image prune -f 200>&-/u);
+  assert.match(script, /docker info --format[^\n]*200>&-/u);
   // `docker logs` on a crash-looping container streams from a live container
   // and can outlive the deployment exactly like the others.
   assert.match(script, /docker logs[^\n]*200>&-/u);
@@ -157,9 +163,10 @@ test('deploy-prod.sh never lets a child process inherit the deploy lock', () => 
     .filter((line) => /\bdocker (?:compose|inspect|builder|logs)\b/u.test(line))
     .filter((line) => !/\bversion\b/u.test(line))
     .filter((line) => !/^\s*(?:err|log|die) /u.test(line));
-  // Two of the eleven are the rollback's: the image a container runs, and the
-  // new containers' logs it reads for applied migrations.
-  assert.equal(dockerLines.length, 11, dockerLines.join('\n'));
+  // Two of the twelve are the rollback's: the image a container runs, and the
+  // new containers' logs it reads for applied migrations. Two are the cache
+  // bound's: the `--help` probe for the flag and the prune itself.
+  assert.equal(dockerLines.length, 12, dockerLines.join('\n'));
   assert.match(script, /docker inspect --format '\{\{\.Image\}\}' "\$cid" 2>\/dev\/null 200>&-/u);
   assert.match(script, /docker logs "\$cid" 2>&1 200>&-/u);
   assert.match(script, /docker image inspect[^\n]*200>&-/u);
@@ -231,41 +238,216 @@ test('deploy-prod.sh only calls record_deployment after health has been verified
   );
 });
 
-test('deploy-prod.sh bounds unused Docker build cache before building and after a healthy rollout', () => {
+test('deploy-prod.sh bounds the build cache before building and cleans Docker after the result is recorded', () => {
   const body = script.split('main() {')[1] ?? '';
   const healthIndex = body.lastIndexOf('wait_for_service_health');
-  const cleanupIndex = body.lastIndexOf('cleanup_build_cache');
   const recordIndex = body.lastIndexOf('record_deployment');
+  const cleanupIndex = body.lastIndexOf('cleanup_docker_disk');
 
-  assert.match(
-    script,
-    /docker builder prune --all --force --keep-storage 20GB/u,
-    'expected a bounded build-cache cleanup',
-  );
   assert.ok(healthIndex > -1 && cleanupIndex > -1 && recordIndex > -1);
-  assert.ok(healthIndex < cleanupIndex, 'build cache cleanup appears before health verification');
-  assert.ok(cleanupIndex < recordIndex, 'deployment is recorded before build cache cleanup runs');
+  assert.ok(healthIndex < recordIndex && recordIndex < cleanupIndex);
+  // After the rollout result is known and recorded: nothing can need the old images any more.
+  assert.ok(
+    body.indexOf('ROLLBACK_ARMED=0\n') < cleanupIndex,
+    'the clean-up must run after the rollback is disarmed',
+  );
 
-  // Before the build as well: a string of failed deploys filled the disk with
+  // Before the build as well, the cache only: a string of failed deploys filled the disk with
   // 236 GB of cache on 2026-09-25, because the only prune was post-health.
   const preBuild = body.indexOf('cleanup_build_cache');
   const build = body.indexOf('if ! build_services; then');
   assert.ok(preBuild > -1 && preBuild < build, 'the cache must be bounded before the build');
   assert.ok(body.indexOf('BUILD_ATTEMPTED=1') < build);
+  assert.ok(
+    body.indexOf('cleanup_dangling_images') === -1,
+    'images are never removed before the build: the snapshot and the build still need them',
+  );
+  // Snapshot (the :claw-rollback tags) before anything is removed.
+  assert.ok(body.indexOf('snapshot_rollback_images') < preBuild);
 });
 
-test('deploy-prod.sh bounds the build cache from the EXIT trap after a failed or aborted build', () => {
+test('deploy-prod.sh cleans Docker from the EXIT trap after a failed or aborted build, after the rollback', () => {
   const trap = bashFunction('cleanup');
   assert.match(
     trap,
-    /if \[ "\$BUILD_ATTEMPTED" = "1" \] && \[ "\$BUILD_CACHE_BOUNDED" != "1" \]; then\n\s+cleanup_build_cache \|\| true/u,
+    /if \[ "\$BUILD_ATTEMPTED" = "1" \] && \[ "\$DOCKER_CLEANUP_DONE" != "1" \]; then\n\s+cleanup_docker_disk \|\| true/u,
   );
-  // Before the lock is released, so the next deployment cannot race the prune.
-  assert.ok(trap.indexOf('cleanup_build_cache') < trap.indexOf('LOCK_DIR_HELD'));
+  // After the rollback has put the previous images back, before the lock is released so the
+  // next deployment cannot race the prune.
+  assert.ok(trap.indexOf('perform_rollback') < trap.indexOf('cleanup_docker_disk'));
+  assert.ok(trap.indexOf('cleanup_docker_disk') < trap.indexOf('LOCK_DIR_HELD'));
   // Best-effort and bounded: never fails the deploy, never holds the lock forever.
   const prune = bashFunction('cleanup_build_cache');
   assert.match(prune, /timeout --kill-after=30 "\$BUILD_CACHE_PRUNE_TIMEOUT_SECONDS"/u);
   assert.match(prune, /return 0\n\}/u);
+  const images = bashFunction('cleanup_dangling_images');
+  assert.match(images, /timeout --kill-after=30 "\$IMAGE_PRUNE_TIMEOUT_SECONDS"/u);
+  assert.match(images, /return 0\n\}/u);
+  assert.match(bashFunction('cleanup_docker_disk'), /return 0\n\}/u);
+});
+
+test('deploy-prod.sh removes dangling images only, then bounds the cache at 10 GB with the flag the CLI has', () => {
+  assert.match(script, /^BUILD_CACHE_BOUND="10GB"$/mu);
+  assert.doesNotMatch(script, /20GB|--keep-storage 20/u);
+  const prune = bashFunction('cleanup_build_cache');
+  assert.match(prune, /docker builder prune --help/u);
+  assert.match(prune, /\*--max-used-space\*\) bound_flag="--max-used-space"/u);
+  assert.match(prune, /bound_flag="--keep-storage"/u);
+  assert.match(prune, /docker builder prune --all --force "\$bound_flag" "\$BUILD_CACHE_BOUND"/u);
+  // Images first (they pin cache records), then the cache, then the report.
+  const all = bashFunction('cleanup_docker_disk');
+  assert.ok(all.indexOf('cleanup_dangling_images') < all.indexOf('cleanup_build_cache'));
+  assert.ok(all.indexOf('cleanup_build_cache') < all.indexOf('report_docker_disk_use'));
+  // The image prune is the plain dangling one: no -a, no filter, no volumes, no networks.
+  const images = bashFunction('cleanup_dangling_images');
+  assert.match(images, /docker image prune -f 200>&-/u);
+  const imageCommands = images
+    .split('\n')
+    .filter((line) => /\bdocker\b|\btimeout\b/u.test(line) && !/^\s*(?:#|log|err)\b/u.test(line))
+    .join('\n');
+  assert.doesNotMatch(imageCommands, /\s-a\b|--all|volume|network|container|--filter|rmi/u);
+});
+
+test('the rollback tag keeps the previous image out of the dangling set', () => {
+  // The image a failed release goes back to is tagged <name>:claw-rollback before the build; a
+  // tagged image is never dangling, and the clean-up runs only after the rollback has finished.
+  assert.match(script, /docker tag "\$ROLLBACK_CHOICE" "\$keep"/u);
+  assert.match(script, /ROLLBACK_TAG="claw-rollback"/u);
+  const snapshot = bashFunction('snapshot_rollback_images');
+  assert.match(snapshot, /choose_rollback_image/u);
+  // Nothing in the clean-up names a tag, so no tag (:claw-rollback, :latest) can be removed by it.
+  const cleanupCode = [
+    'cleanup_docker_disk',
+    'cleanup_dangling_images',
+    'cleanup_build_cache',
+    'report_docker_disk_use',
+    'run_cleanup_step',
+  ]
+    .map(bashFunction)
+    .join('\n')
+    .split('\n')
+    .filter((line) => !/^\s*#/u.test(line))
+    .join('\n');
+  assert.doesNotMatch(
+    cleanupCode,
+    /claw-rollback|ROLLBACK_TAG|:latest|docker (?:rmi|image rm|tag)/u,
+  );
+});
+
+/** Runs the real clean-up functions against a fake docker, timeout and df; returns what they did. */
+function runCleanup({ script: extra = 'cleanup_docker_disk', docker = '', df = '', env = '' }) {
+  const dir = mkdtempSync(join(tmpdir(), 'claw-docker-cleanup-'));
+  const calls = join(dir, 'calls.log').replaceAll('\\', '/');
+  try {
+    const source = [
+      ...[
+        'run_cleanup_step',
+        'cleanup_build_cache',
+        'cleanup_dangling_images',
+        'report_docker_disk_use',
+        'cleanup_docker_disk',
+      ].map(bashFunction),
+      'log() { printf "%s\\n" "$*"; }',
+      'err() { printf "%s\\n" "$*" >&2; }',
+      'section() { printf "\\n%s\\n" "$*"; }',
+      'DOCKER_CLEANUP_DONE=0 BUILD_CACHE_BOUND=10GB BUILD_CACHE_PRUNE_TIMEOUT_SECONDS=900',
+      'IMAGE_PRUNE_TIMEOUT_SECONDS=900 DOCKER_DISK_WARN_PERCENT=20 CLEANUP_HEARTBEAT_SECONDS=30',
+      `PROJECT_ROOT="${dir.replaceAll('\\', '/')}"`,
+      `CALLS="${calls}"`,
+      'timeout() { shift 2; "$@"; }',
+      'df() { printf "df %s\\n" "$*" >>"$CALLS"; ' + (df || 'return 1') + '; }',
+      `docker() { printf 'docker %s\\n' "$*" >>"$CALLS"; ${docker || 'return 0'}; }`,
+      env,
+      extra,
+      'printf "RC=%s\\n" "$?"',
+      'cat "$CALLS" >&2',
+    ].join('\n');
+    const result = spawnSync(bashBinary, ['-c', source], { encoding: 'utf8' });
+    return {
+      status: result.status,
+      stdout: result.stdout.replaceAll('\r', ''),
+      stderr: result.stderr.replaceAll('\r', ''),
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const DF_GB_FREE = (percent, freeGb) =>
+  `printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/sda1 405000000 1 ${freeGb * 1048576} ${percent}%% /\\n'`;
+const DOCKER_WITH_NEW_FLAGS =
+  'case "$1 $2 $3" in "builder prune --help") printf "      --max-used-space bytes\\n" ;; "info --format "*) printf "/var/lib/docker\\n" ;; esac';
+
+test('cleanup_docker_disk removes dangling images, bounds the cache with --max-used-space, and reports the disk', () => {
+  const run = runCleanup({ docker: DOCKER_WITH_NEW_FLAGS, df: DF_GB_FREE(14, 330) });
+  assert.equal(run.status, 0, run.stderr);
+  const calls = run.stderr.split('\n').filter((line) => /^(?:docker|df) /u.test(line));
+  assert.deepEqual(calls, [
+    'docker image prune -f',
+    'docker builder prune --help',
+    'docker builder prune --all --force --max-used-space 10GB',
+    'docker info --format {{.DockerRootDir}}',
+    'df -Pk /var/lib/docker',
+  ]);
+  assert.match(run.stdout, /Docker build cache is bounded to 10 GB \(--max-used-space\)/u);
+  assert.match(
+    run.stdout,
+    /Docker disk after clean-up: 14% used, 330 GB free \(target 10-20% used\)\./u,
+  );
+  assert.doesNotMatch(run.stderr, /WARNING/u);
+  assert.match(run.stdout, /RC=0/u);
+});
+
+test('cleanup_docker_disk keeps the old cache flag on a Docker CLI that has no --max-used-space', () => {
+  const run = runCleanup({ docker: 'return 0', df: DF_GB_FREE(10, 350) });
+  assert.match(run.stderr, /docker builder prune --all --force --keep-storage 10GB/u);
+  assert.doesNotMatch(run.stderr, /--max-used-space 10GB/u);
+  assert.match(run.stdout, /bounded to 10 GB \(--keep-storage\)/u);
+});
+
+test('cleanup_docker_disk warns, and never fails, when the disk is above 20% used', () => {
+  const run = runCleanup({ docker: DOCKER_WITH_NEW_FLAGS, df: DF_GB_FREE(87, 50) });
+  assert.match(run.stdout, /Docker disk after clean-up: 87% used, 50 GB free/u);
+  assert.match(run.stderr, /WARNING: disk use is 87%, above the 20% target/u);
+  assert.match(run.stdout, /RC=0/u);
+  // Exactly at the target is not a warning.
+  const at = runCleanup({ docker: DOCKER_WITH_NEW_FLAGS, df: DF_GB_FREE(20, 300) });
+  assert.doesNotMatch(at.stderr, /WARNING/u);
+});
+
+test('cleanup_docker_disk measures the checkout filesystem when Docker root dir is unreadable', () => {
+  const run = runCleanup({
+    docker: DOCKER_WITH_NEW_FLAGS,
+    df: 'case "$2" in /var/lib/docker) return 1 ;; *) ' + DF_GB_FREE(18, 280) + ' ;; esac',
+  });
+  assert.match(run.stdout, /Docker disk after clean-up: 18% used, 280 GB free/u);
+  const none = runCleanup({ docker: DOCKER_WITH_NEW_FLAGS, df: 'return 1' });
+  assert.match(none.stderr, /WARNING: could not read the disk use/u);
+  assert.match(none.stdout, /RC=0/u);
+});
+
+test('every clean-up step is best effort: a failing prune still lets the next step and the report run', () => {
+  const run = runCleanup({
+    docker:
+      'case "$1 $2" in "image prune") echo "daemon busy"; return 1 ;; "builder prune") [ "$3" = "--help" ] || return 1 ;; esac',
+    df: DF_GB_FREE(30, 200),
+  });
+  assert.match(run.stderr, /WARNING: dangling Docker image cleanup failed/u);
+  assert.match(run.stderr, /WARNING: Docker build cache cleanup failed/u);
+  assert.match(run.stderr, /daemon busy/u);
+  assert.match(run.stdout, /Docker disk after clean-up: 30% used/u);
+  assert.match(run.stdout, /RC=0/u);
+  assert.equal(run.status, 0);
+});
+
+test('a slow clean-up step keeps talking, so the SSH channel is not dropped', () => {
+  const run = runCleanup({
+    docker: 'case "$1 $2" in "image prune") sleep 2.3; echo "Total reclaimed space: 157GB" ;; esac',
+    df: DF_GB_FREE(14, 330),
+    env: 'CLEANUP_HEARTBEAT_SECONDS=1',
+  });
+  assert.match(run.stdout, /Dangling image removal is still running\.\.\./u);
+  assert.match(run.stdout, /Total reclaimed space: 157GB/u);
 });
 
 const pythonBin = ['python3', 'python'].find(
@@ -1223,4 +1405,67 @@ test('a stuck scanner is named with its marker and override, and the override re
   for (const name of ['ensure_file_service_first', 'wait_for_service_health']) {
     assert.doesNotMatch(bashFunction(name), /SKIP_SCANNER|scanner_skipped/u, name);
   }
+});
+
+// ─── release backups (owner order 2026-12-14) ───
+
+test('a pre-release backup is wanted for a migration or a first deployment, nothing else', () => {
+  const carries = (files, firstDeployment = '0') =>
+    runBash(
+      [
+        bashFunction('release_carries_migrations'),
+        'CHANGED_FILES_FILE=$(mktemp)',
+        `printf '%s\\n' ${files.map((file) => `'${file}'`).join(' ')} >"$CHANGED_FILES_FILE"`,
+        `FIRST_DEPLOYMENT=${firstDeployment}`,
+        'release_carries_migrations && echo yes || echo no',
+        'rm -f "$CHANGED_FILES_FILE"',
+      ].join('\n'),
+    ).trim();
+  assert.equal(carries(['apps/claw-chat-service/prisma/migrations/2026_x/migration.sql']), 'yes');
+  assert.equal(carries(['apps/claw-chat-service/prisma/schema.prisma']), 'no');
+  assert.equal(carries(['apps/claw-chat-service/src/main.ts']), 'no');
+  assert.equal(carries([''], '1'), 'yes');
+});
+
+test('the deployer calls the backup tool only with arguments the tool accepts', () => {
+  const tool = readFileSync(repoPath('scripts/backup/claw-backup.sh'), 'utf8');
+  const call = bashFunction('run_release_backup');
+  const flags = [...call.matchAll(/(?<=\s|\()--(kind|timeout|release|lock-wait)\b/gu)].map(
+    (match) => match[1],
+  );
+  assert.deepEqual([...new Set(flags)].sort(), ['kind', 'lock-wait', 'release', 'timeout']);
+  for (const flag of flags) {
+    assert.match(tool, new RegExp(`^\\s*--${flag}\\)`, 'mu'), `claw-backup.sh takes --${flag}`);
+  }
+  assert.match(tool, /^case "\$KIND" in daily \| pre-release \| post-release\)/mu);
+});
+
+test('a wedged dockerd cannot hang the disk line', () => {
+  assert.match(
+    bashFunction('report_docker_disk_use'),
+    /timeout --kill-after=\d+ "\$DOCKER_INFO_TIMEOUT_SECONDS" docker info /u,
+  );
+});
+
+test('an abort kills a prune running under timeout and removes its output file', () => {
+  const out = runBash(
+    [
+      bashFunction('kill_process_tree'),
+      bashFunction('kill_running_children'),
+      'CLEANUP_OUT=$(mktemp)',
+      'file=$CLEANUP_OUT',
+      'BACKUP_PID=""',
+      'timeout 60 sleep 57 >/dev/null 2>&1 &',
+      'CLEANUP_PID=$!',
+      'pid=$CLEANUP_PID',
+      'sleep 1',
+      'kill_running_children',
+      'wait "$pid" 2>/dev/null',
+      'kill -0 "$pid" 2>/dev/null && echo alive || echo gone',
+      '[ -e "$file" ] && echo file-left || echo file-removed',
+    ].join('\n'),
+  );
+  assert.deepEqual(out.trim().split('\n'), ['gone', 'file-removed']);
+  assert.match(bashFunction('on_terminating_signal'), /kill_running_children/u);
+  assert.match(bashFunction('cleanup'), /kill_running_children/u);
 });

@@ -578,18 +578,21 @@ docker volume rm docker-compose-dev_pg-auth-data
 
 **Symptom**: Containers fail to start or build, Docker daemon errors.
 
-**Solution**:
+**Solution (development machine)**:
 
 ```bash
 # Check Docker disk usage
 docker system df
 
-# Remove unused images, containers, and build cache
-docker system prune -a
-
-# Remove dangling volumes
-docker volume prune
+# Remove dangling images and bound the build cache
+docker image prune -f
+docker builder prune --all --force --max-used-space 10GB
 ```
+
+**Production**: never run `docker system prune` (with or without `-a`) or `docker volume prune`; they can
+remove database volumes and the `:claw-rollback` images. The deployer already removes dangling images and bounds
+the build cache after every deployment and logs the disk use; see
+[runbook-production-disk-cleanup.md](../11-runbooks/runbook-production-disk-cleanup.md).
 
 ### Shared Package Changes Not Reflected
 

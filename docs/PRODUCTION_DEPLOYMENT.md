@@ -131,17 +131,43 @@ session. An operator may set the standard Compose variable
 `COMPOSE_PARALLEL_LIMIT` to an integer from `1` through `4` for a single deploy;
 values outside that safety range are rejected before the build starts.
 
-BuildKit cache is bounded to 20 GB (`docker builder prune --all --force
---keep-storage 20GB`, capped at 900 s) **before every build, after a healthy
-rollout, and from the exit trap after a failed or aborted one**. It is
-best-effort: a prune failure is logged and never changes the outcome. Until
-2026-09-25 it ran only after a healthy rollout, so a string of failed deploys
-grew the cache to 236 GB. The operator should also enable the daemon's own
-garbage collection as a second bound (host change, not made by the script):
+Docker disk clean-up (owner order 2026-12-14: production stays at about 10-20%
+of its disk, cleaned automatically after every deployment, never by hand, never
+at the cost of an outage). BuildKit cache is bounded to 10 GB (`docker builder
+prune --all --force --max-used-space 10GB`, or `--keep-storage 10GB` on a CLI
+without it; capped at 900 s) **before every build**. After a deployment that
+built, healthy, rolled back, failed or aborted, `cleanup_docker_disk` runs once
+the result is known and any rollback is done: `docker image prune -f` (dangling
+images only; Docker keeps one a container uses, `:claw-rollback` and `:latest`
+are tagged so never dangling), then the cache bound (images first, they pin
+cache records), then one line `Docker disk after clean-up: NN% used, NN GB free`
+and a WARNING above 20% used. Every step is best-effort (a failure is logged and
+never changes the outcome), time-bounded, and keeps the SSH channel talking.
+It never removes tagged images, containers, networks or volumes. Until
+2026-09-25 the cache prune ran only after a healthy rollout (236 GB of cache);
+until 2026-12-14 images were never removed (265 dangling images held 157 GB and
+the 20 GB cache bound left 101 GB). Runbook:
+[runbook-production-disk-cleanup.md](11-runbooks/runbook-production-disk-cleanup.md). An unused digest-pinned image (`name:tag@sha256:`) counts as untagged and may be
+removed and pulled again by digest.
+
+Release backups (owner order 2026-12-14), only for a release that rebuilds a service, with
+`scripts/backup/claw-backup.sh` ([runbook-backups.md](11-runbooks/runbook-backups.md)):
+
+| Backup       | When                                                                                                                                     | Named after | If it fails                                        |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------------- |
+| pre-release  | the release changes a `prisma/migrations/*/migration.sql` (or is a first deployment); after the build, before any container is recreated | old release | the deployment is aborted, image tags are put back |
+| post-release | every such release; after the healthy rollout is recorded, before the disk clean-up                                                      | new release | a WARNING only                                     |
+
+Each run is bounded by `CLAW_DEPLOY_BACKUP_TIMEOUT` (default 7200 s, the wait for a running nightly backup
+included) and prints a "still running" line every 30 s. A host without `/etc/claw-backup` warns and deploys. The
+tool's keys are root-only: a deploy user that is not root needs passwordless `sudo`. Emergency only, when the
+backup tool itself is broken: `CLAW_DEPLOY_SKIP_BACKUP=1` on the server takes no backup.
+The operator may also enable the daemon's own garbage collection as a second
+bound (host change, not made by the script):
 
 ```json
 // /etc/docker/daemon.json — then `sudo systemctl restart docker`
-{ "builder": { "gc": { "enabled": true, "defaultKeepStorage": "20GB" } } }
+{ "builder": { "gc": { "enabled": true, "defaultKeepStorage": "10GB" } } }
 ```
 
 `nice`/`ionice` on the deploy script would not help: the build runs inside

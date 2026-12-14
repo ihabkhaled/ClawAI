@@ -18,8 +18,9 @@
 #   * the copy of the deployer it runs has its compose project renamed to
 #     claw-rbproof-<pid>, and the rehearsal refuses to start if that rename did
 #     not apply;
-#   * a `docker` wrapper on PATH swallows `builder prune` (the deployer bounds the
-#     build cache, which is the developer's) and the bare `docker ps` the deployer
+#   * a `docker` wrapper on PATH swallows `builder prune` and `image prune` (the
+#     deployer bounds the build cache and removes dangling images, which are the
+#     developer's) and the bare `docker ps` the deployer
 #     uses to find a running auth-service to notify. The rehearsal refuses to
 #     start if the wrapper is not first on PATH.
 # Everything it creates (containers, network, images, files) is removed on exit.
@@ -31,6 +32,8 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR \
   GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_NAMESPACE \
   GIT_CEILING_DIRECTORIES GIT_CONFIG GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM
 unset COMPOSE_PROFILES COMPOSE_PROJECT_NAME COMPOSE_FILE
+# Release backups are rehearsed in deploy-prod-e2e.sh; this one never runs the host's backup tool.
+export CLAW_DEPLOY_BACKUP_CONF_DIR=/nonexistent/claw-backup
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -259,7 +262,7 @@ fi
 cat >"$WORK/bin/docker" <<WRAPPER
 #!/usr/bin/env bash
 case "\${1:-} \${2:-}" in
-  'builder prune') exit 0 ;;
+  'builder prune' | 'image prune') exit 0 ;;
 esac
 [ "\${1:-}" = ps ] && exit 0
 exec "$REAL_DOCKER" "\$@"

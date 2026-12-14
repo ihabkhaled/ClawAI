@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# A real round trip on throwaway containers, safe to run on any machine with docker:
-#   test data -> claw-backup.sh -> age encryption -> rclone upload to a LOCAL remote -> download -> decrypt
-#   -> restore into fresh containers -> compare row counts, document counts and file checksums.
-# Everything it creates is named cbproof* / cbrestore* and removed at the end. It touches nothing else: the backup
-# is limited to containers matching ^cbproof- and to the compose project "cbproof".
-# Usage: bash scripts/backup/restore-proof.sh   (needs network once, to build the runner image)
+# A real round trip on MADE-UP data in throwaway containers, inside its own nested Docker daemon:
+#   test data -> claw-backup.sh -> zstd -> age -> rclone rcat to a LOCAL remote -> download -> decrypt -> zstd -d
+#   -> restore into fresh containers -> compare row counts, document counts, Redis keys, RabbitMQ definitions and
+#   file checksums. Also proves that nothing is left on the "server" disk.
+#
+# ISOLATION. The host daemon only ever gets one container, cbproof-dind-<pid> (docker-in-docker, privileged). Every
+# other container, volume and image lives inside it, so the backup and the restore CANNOT see, dump or overwrite a
+# real container or volume: the runner mounts the NESTED daemon's socket, never the host's. The proof checks that the
+# nested daemon is another, empty one before it creates anything, and refuses on a host that has /etc/claw-backup.
+# Usage: bash scripts/backup/restore-proof.sh   (docker with privileged containers, and network)
 set -euo pipefail
+exec </dev/null
 
 export MSYS_NO_PATHCONV=1
 export MSYS2_ARG_CONV_EXCL='*'
@@ -13,23 +18,56 @@ export MSYS2_ARG_CONV_EXCL='*'
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -W 2>/dev/null || (cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd))"
 PG_IMAGE=pgvector/pgvector:pg16
 MONGO_IMAGE=mongo:7
+REDIS_IMAGE=redis:7-alpine
+RABBIT_IMAGE=rabbitmq:3-management-alpine
+REDIS_PASSWORD_PROOF="proof-only-redis"
 RUNNER_IMAGE=cbproof-runner
-RUNNER=cbproof_runner
+RUNNER=cbproof-runner
+DIND_IMAGE=docker:27-dind
+DIND="cbproof-dind-$$"
 # A quote and a space, so the password handling is proven too.
 MONGO_PASSWORD="proof only ' quote"
 
-SOURCES=(cbproof-pg-a cbproof-pg-b cbproof-mongo cbproof-mongo-watchdog)
-VOLUMES=(cbproof_file-storage-data cbproof_watchdog-archive-data cbrestore-file-storage-data cbrestore-watchdog-archive-data)
+SOURCES=(cbproof-pg-a cbproof-pg-b cbproof-mongo cbproof-mongo-watchdog cbproof-redis cbproof-rabbitmq)
 
 say() { printf '\n=== %s\n' "$*"; }
-cleanup() {
-  local name
-  for name in "${SOURCES[@]}"; do docker rm -f -v "$name" "cbrestore-$name" >/dev/null 2>&1 || true; done
-  docker rm -f -v "$RUNNER" >/dev/null 2>&1 || true
-  docker volume rm "${VOLUMES[@]}" >/dev/null 2>&1 || true
-}
+refuse() { echo "RESTORE PROOF REFUSED: $*" >&2; exit 1; }
+
+# A server with real backups is no place for a proof, however isolated.
+for marker in /etc/claw-backup ${CLAW_PROOF_EXTRA_MARKER:-}; do
+  [ ! -e "$marker" ] || refuse "$marker exists: this host has real backups. Run the proof on another machine."
+done
+
+# The only thing ever removed on the host is this proof's own nested daemon, with everything inside it.
+cleanup() { command docker rm -f -v "$DIND" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
-cleanup
+
+say "a nested Docker daemon of its own ($DIND)"
+host_id="$(command docker info -f '{{.ID}}')" || refuse "cannot reach docker"
+command docker run -d --privileged --name "$DIND" -e DOCKER_TLS_CERTDIR= \
+  -v "$REPO/scripts/backup:/repo/scripts/backup:ro" -v "$REPO/infra/backup:/repo/infra/backup:ro" \
+  -v "$REPO/package.json:/repo/package.json:ro" \
+  "$DIND_IMAGE" dockerd --host=unix:///var/run/docker.sock >/dev/null || refuse "cannot start the nested daemon"
+
+# From here on, EVERY docker command goes to the nested daemon.
+docker() { command docker exec -i "$DIND" docker "$@"; }
+
+for _ in $(seq 1 90); do
+  docker info >/dev/null 2>&1 && break
+  sleep 1
+done
+inner_id="$(docker info -f '{{.ID}}')" || refuse "the nested daemon did not start"
+[ -n "$host_id" ] && [ -n "$inner_id" ] && [ "$host_id" != "$inner_id" ] ||
+  refuse "isolation not proven: the nested daemon is not a different daemon"
+existing="$(docker ps -aq)$(docker volume ls -q)" || refuse "cannot list the nested daemon"
+[ -z "$existing" ] || refuse "isolation not proven: the nested daemon is not empty"
+
+# Images the host already has are copied in; anything missing is pulled by the nested daemon on first use.
+for image in "$PG_IMAGE" "$MONGO_IMAGE" "$REDIS_IMAGE" "$RABBIT_IMAGE" ubuntu:24.04; do
+  if command docker image inspect "$image" >/dev/null 2>&1; then
+    command docker save "$image" | command docker exec -i "$DIND" docker load -q >/dev/null 2>&1 || true
+  fi
+done
 
 start_pg() { # $1 = name, $2 = database
   docker run -d --name "$1" -e POSTGRES_USER=claw -e POSTGRES_PASSWORD=proof-only -e "POSTGRES_DB=$2" "$PG_IMAGE" >/dev/null
@@ -37,6 +75,12 @@ start_pg() { # $1 = name, $2 = database
 start_mongo() {
   docker run -d --name "$1" -e MONGO_INITDB_ROOT_USERNAME=claw -e "MONGO_INITDB_ROOT_PASSWORD=$MONGO_PASSWORD" "$MONGO_IMAGE" >/dev/null
 }
+start_redis() {
+  docker run -d --name "$1" -e "REDIS_PASSWORD=$REDIS_PASSWORD_PROOF" "$REDIS_IMAGE" \
+    redis-server --requirepass "$REDIS_PASSWORD_PROOF" >/dev/null
+}
+start_rabbit() { docker run -d --name "$1" --hostname "$1" "$RABBIT_IMAGE" >/dev/null; }
+redis_in() { local c="$1"; shift; docker exec "$c" redis-cli -a "$REDIS_PASSWORD_PROOF" --no-auth-warning "$@"; }
 psql_in() { docker exec -i "$1" psql -q -v ON_ERROR_STOP=1 -U claw -d "$2" -At; }
 mongo_in() { # $1 = container, $2 = script
   docker exec -e "P=$MONGO_PASSWORD" "$1" mongosh --quiet --norc --eval "db.getSiblingDB('admin').auth('claw', process.env.P); $2"
@@ -48,6 +92,8 @@ wait_ready() {
       case "$name" in
         # The image restarts Postgres once after init: only the TCP listener means it is final.
         *pg*) docker exec "$name" pg_isready -q -h 127.0.0.1 -U claw 2>/dev/null && continue 2 ;;
+        *redis*) redis_in "$name" ping 2>/dev/null | grep -q PONG && continue 2 ;;
+        *rabbitmq*) docker exec "$name" rabbitmq-diagnostics -q check_running >/dev/null 2>&1 && continue 2 ;;
         *) mongo_in "$name" "db.runCommand({ping:1})" 2>/dev/null | grep -q 'ok: 1' && continue 2 ;;
       esac
       sleep 1
@@ -62,7 +108,7 @@ version="$(sed -n 's/^RCLONE_VERSION=//p' "$REPO/infra/backup/install-backup.sh"
 sha="$(sed -n 's/^RCLONE_SHA256_AMD64=//p' "$REPO/infra/backup/install-backup.sh")"
 docker build -q -t "$RUNNER_IMAGE" - <<EOF >/dev/null
 FROM ubuntu:24.04
-RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io age curl unzip ca-certificates >/dev/null
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq docker.io age zstd curl unzip ca-certificates >/dev/null
 RUN curl -fsSL -o /tmp/r.zip https://downloads.rclone.org/v$version/rclone-v$version-linux-amd64.zip \
  && echo "$sha  /tmp/r.zip" | sha256sum -c - \
  && unzip -q /tmp/r.zip -d /tmp && install -D -m 0755 /tmp/rclone-v$version-linux-amd64/rclone /opt/claw-backup/bin/rclone
@@ -73,7 +119,11 @@ start_pg cbproof-pg-a claw_auth
 start_pg cbproof-pg-b claw_chat
 start_mongo cbproof-mongo
 start_mongo cbproof-mongo-watchdog
+start_redis cbproof-redis
+start_rabbit cbproof-rabbitmq
 wait_ready "${SOURCES[@]}"
+redis_in cbproof-redis set proof:key "redis proof value" >/dev/null
+docker exec cbproof-rabbitmq rabbitmqctl -q add_vhost proof-vhost >/dev/null
 psql_in cbproof-pg-a claw_auth <<'SQL'
 CREATE EXTENSION vector;
 CREATE TABLE users (id serial PRIMARY KEY, email text, embedding vector(3));
@@ -110,9 +160,10 @@ docker run --rm -v cbproof_watchdog-archive-data:/data --entrypoint sh "$PG_IMAG
   chown -R 1001:1001 /data'
 
 say "runner: keys, local rclone remote, config"
-# The volumes folder is mounted so volumes are read directly, as root does on the server.
+# The volumes folder is mounted so volumes are read directly, as root does on the server. Socket, volumes and /repo are
+# the NESTED daemon's: this runner has no way to the host.
 docker run -d --name "$RUNNER" -v /var/run/docker.sock:/var/run/docker.sock -v /var/lib/docker/volumes:/var/lib/docker/volumes:ro \
-  -v "$REPO:/repo:ro" "$RUNNER_IMAGE" sleep 3600 >/dev/null
+  -v /repo:/repo:ro "$RUNNER_IMAGE" sleep 3600 >/dev/null
 in_runner() { docker exec -e CLAW_BACKUP_CONF=/proof/backup.env "$RUNNER" bash -c "$1"; }
 in_runner '
   set -e
@@ -122,24 +173,27 @@ in_runner '
   printf "[local]\ntype = local\n" >/proof/rclone.conf
   printf "DOMAIN=proof.invalid\nENCRYPTION_KEY=proof-only-value\n" >/proof/server.env
   cat >/proof/backup.env <<CONF
-CLAW_BACKUP_DIR=/proof/server-disk
 CLAW_BACKUP_STATE_DIR=/proof/state
+CLAW_BACKUP_HOST_ID_FILE=/proof/host-id
 CLAW_BACKUP_RECIPIENTS=/proof/recipient.txt
 CLAW_BACKUP_RCLONE_CONF=/proof/rclone.conf
 CLAW_BACKUP_REMOTE=local:/proof/remote
 CLAW_BACKUP_ENV_FILE=/proof/server.env
 CLAW_BACKUP_COMPOSE_PROJECT=cbproof
 CLAW_BACKUP_CONTAINER_FILTER=^cbproof-
-CLAW_BACKUP_MIN_FREE_GB=1
+CLAW_BACKUP_REPO=/repo
+CLAW_BACKUP_MIN_FREE_MB=100
 CONF'
 
 say "1. backup"
 in_runner 'bash /repo/scripts/backup/claw-backup.sh'
 in_runner 'cat /proof/state/status.json; bash /repo/scripts/backup/claw-backup-check.sh'
 say "what reached the remote (ciphertext only)"
-in_runner 'cd /proof/remote && ls -l */ && head -c 21 */env.age && echo'
-in_runner '! grep -rl "proof-only-value\|archived-batch\|@example.invalid" /proof/remote /proof/server-disk' &&
+in_runner 'cd /proof/remote && ls -l */ && head -c 21 */env.zst.age && echo'
+in_runner '! grep -rl "proof-only-value\|archived-batch\|@example.invalid\|redis proof value" /proof/remote /proof/state' &&
   echo "no plaintext marker found in the remote or on the server disk"
+in_runner '[ -z "$(find /proof/state /var/backups /tmp -name "*.age" 2>/dev/null)" ]' &&
+  echo "no backup file is left on the server disk"
 
 say "2. download and verify"
 in_runner 'bash /repo/scripts/backup/claw-restore.sh fetch latest /proof/download'
@@ -150,8 +204,21 @@ start_pg cbrestore-cbproof-pg-a postgres
 start_pg cbrestore-cbproof-pg-b postgres
 start_mongo cbrestore-cbproof-mongo
 start_mongo cbrestore-cbproof-mongo-watchdog
-wait_ready cbrestore-cbproof-pg-a cbrestore-cbproof-pg-b cbrestore-cbproof-mongo cbrestore-cbproof-mongo-watchdog
-in_runner 'bash /repo/scripts/backup/claw-restore.sh restore /proof/download --identity /proof/owner-pc/key.txt --prefix cbrestore- --env-out /proof/restored.env'
+start_redis cbrestore-cbproof-redis
+start_rabbit cbrestore-cbproof-rabbitmq
+wait_ready cbrestore-cbproof-pg-a cbrestore-cbproof-pg-b cbrestore-cbproof-mongo cbrestore-cbproof-mongo-watchdog \
+  cbrestore-cbproof-redis cbrestore-cbproof-rabbitmq
+restore='bash /repo/scripts/backup/claw-restore.sh restore /proof/download --identity /proof/owner-pc/key.txt'
+# Without a confirmation nothing is written: the fresh containers must stay empty (exit 3).
+refused=0
+in_runner "$restore --prefix cbrestore-" >/dev/null 2>&1 || refused=$?
+untouched="$(echo "SELECT count(*) FROM pg_database WHERE datname LIKE 'claw%'" | psql_in cbrestore-cbproof-pg-a postgres)"
+[ "$refused" = 3 ] && [ "$untouched" = 0 ] || { echo "MISMATCH  an unconfirmed restore wrote something (exit $refused)"; exit 1; }
+echo "MATCH     an unconfirmed restore writes nothing (exit 3)"
+confirm=""
+for target in "${SOURCES[@]}"; do confirm+=" --confirm-overwrite cbrestore-$target"; done
+confirm+=" --confirm-overwrite cbrestore-file-storage-data --confirm-overwrite cbrestore-watchdog-archive-data"
+in_runner "$restore --prefix cbrestore- --env-out /proof/restored.env $confirm"
 
 say "4. compare source and restored"
 failures=0
@@ -181,8 +248,12 @@ mongo_compare "mongo watchdog_events" cbproof-mongo-watchdog \
   "print(db.getSiblingDB('claw_security_watchdog').watchdog_events.countDocuments() + ' docs')"
 mongo_compare "mongo monitor user" cbproof-mongo \
   "print(db.getSiblingDB('admin').getUser('watchdog_monitor') ? 'present' : 'missing')"
-compare "mongo server_logs excluded" "0" \
-  "$(mongo_in cbrestore-cbproof-mongo "print(db.getSiblingDB('claw_server_logs').server_logs.countDocuments())")"
+mongo_compare "mongo server_logs included" cbproof-mongo \
+  "print(db.getSiblingDB('claw_server_logs').server_logs.countDocuments() + ' docs')"
+wait_ready cbrestore-cbproof-redis
+compare "redis key" "$(redis_in cbproof-redis get proof:key)" "$(redis_in cbrestore-cbproof-redis get proof:key)"
+rabbit_vhosts() { docker exec "$1" rabbitmqctl -q list_vhosts --no-table-headers | sort | tr '\n' ' '; }
+compare "rabbitmq vhosts" "$(rabbit_vhosts cbproof-rabbitmq)" "$(rabbit_vhosts cbrestore-cbproof-rabbitmq)"
 checksums() {
   docker run --rm -v "$1:/data:ro" --entrypoint sh "$PG_IMAGE" -c \
     'cd /data && find . -type f -print0 | sort -z | xargs -0 sha256sum && find . -print0 | sort -z | xargs -0 stat -c "%u:%g %n"' |
@@ -196,17 +267,17 @@ archived_record() {
 compare "watchdog archived record" "$(archived_record cbproof_watchdog-archive-data)" \
   "$(archived_record cbrestore-watchdog-archive-data)"
 # Both halves of the watchdog's history must be OFF the server, not only in its local run folder.
-for file in volume__watchdog-archive-data.tar.gz.age \
-  mongo__cbproof-mongo-watchdog__db__claw_security_watchdog.archive.gz.age; do
+for file in volume__watchdog-archive-data.tar.zst.age \
+  mongo__cbproof-mongo-watchdog__db__claw_security_watchdog.archive.zst.age; do
   compare "on the remote: ${file%%__*} watchdog" "$file" "$(in_runner "cd /proof/remote/* && ls $file")"
 done
 compare "server .env" "$(in_runner 'sha256sum </proof/server.env')" "$(in_runner 'sha256sum </proof/restored.env')"
 
-say "4b. disaster path: lose data on the ORIGINAL container, restore over it"
+say "4b. disaster path: lose data on the ORIGINAL (throwaway) container, restore over it"
 echo "DELETE FROM users;" | psql_in cbproof-pg-a claw_auth
-in_runner 'bash /repo/scripts/backup/claw-restore.sh restore /proof/download --identity /proof/owner-pc/key.txt --overwrite-live --only "pg__cbproof-pg-a__*"'
+in_runner "$restore --overwrite-live --only 'pg__cbproof-pg-a__*' --confirm-overwrite cbproof-pg-a"
 compare "rows back after --overwrite-live" "1234" "$(pg_value cbproof-pg-a claw_auth 'SELECT count(*) FROM users')"
-if in_runner 'bash /repo/scripts/backup/claw-restore.sh restore /proof/download --identity /proof/owner-pc/key.txt --prefix nothing- --only "pg__*"' >/dev/null 2>&1; then
+if in_runner "$restore --prefix nothing- --only 'pg__*' --confirm-overwrite nothing-cbproof-pg-a --confirm-overwrite nothing-cbproof-pg-b" >/dev/null 2>&1; then
   echo "MISMATCH  a restore with no target containers reported success"
   failures=$((failures + 1))
 else
@@ -220,9 +291,10 @@ else
   echo "MATCH     another key cannot decrypt"
 fi
 
+# Runs are named by minute, release and kind: these get their own release so the failure tested is the intended one.
 say "5. a stopped database must fail the run loudly"
 docker stop cbproof-pg-b >/dev/null
-if in_runner 'sleep 1; bash /repo/scripts/backup/claw-backup.sh'; then
+if in_runner 'bash /repo/scripts/backup/claw-backup.sh --release v0.0.5'; then
   echo "MISMATCH  the run succeeded with a stopped database"
   failures=$((failures + 1))
 else
@@ -230,7 +302,7 @@ else
 fi
 say "6. a removed database must fail the run loudly"
 docker rm -f -v cbproof-pg-b >/dev/null
-if in_runner 'sleep 1; bash /repo/scripts/backup/claw-backup.sh'; then
+if in_runner 'bash /repo/scripts/backup/claw-backup.sh --release v0.0.6'; then
   echo "MISMATCH  the run succeeded although a database disappeared"
   failures=$((failures + 1))
 else

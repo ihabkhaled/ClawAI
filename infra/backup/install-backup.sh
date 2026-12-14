@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Installs (or updates) the nightly backup on the production host. Idempotent: run it again at any time.
+# Installs (or updates) the backup on the production host. Idempotent: run it again at any time. Backups are streamed
+# to Google Drive; none is kept on this server.
 #
 #   sudo bash infra/backup/install-backup.sh --age-recipient age1... --rclone-config /root/claw-drive.conf
 #   sudo bash infra/backup/install-backup.sh                 # update tools and units, keep the configuration
@@ -17,7 +18,6 @@ set -euo pipefail
 REPO="${CLAW_REPO:-/srv/clawai}"
 CONF_DIR=/etc/claw-backup
 STATE_DIR=/var/lib/claw-backup
-BACKUP_DIR=/var/backups/claw-backup
 RCLONE_DIR=/opt/claw-backup/bin
 UNITS=(claw-backup.service claw-backup.timer claw-backup-check.service claw-backup-check.timer)
 
@@ -72,7 +72,7 @@ elif [ ! -s "$CONF_DIR/rclone.conf" ]; then
 fi
 
 missing=()
-for tool in age unzip curl flock gzip; do
+for tool in age zstd unzip curl flock; do
   command -v "$tool" >/dev/null || missing+=("$([ "$tool" = flock ] && echo util-linux || echo "$tool")")
 done
 if [ "${#missing[@]}" -gt 0 ]; then
@@ -105,8 +105,9 @@ install_rclone() {
 }
 install_rclone
 
-install -d -m 0700 -o root -g root "$CONF_DIR" "$BACKUP_DIR"
-# 0755: status.json and last-success hold no secrets and may be read by an operator.
+install -d -m 0700 -o root -g root "$CONF_DIR"
+# 0755: status.json and last-success hold no secrets and may be read by an operator. Nothing else is stored: every
+# backup goes straight to Google Drive.
 install -d -m 0755 -o root -g root "$STATE_DIR"
 
 if [ -n "$RECIPIENT" ]; then
@@ -146,6 +147,8 @@ systemctl daemon-reload
 # shellcheck source=../../scripts/backup/backup-lib.sh
 . "$REPO/scripts/backup/backup-lib.sh"
 load_config
+# Retention only prunes runs that carry this server's id, so a second or rebuilt server cannot push these out.
+host_id >/dev/null || fail "cannot create the host id $CLAW_BACKUP_HOST_ID_FILE"
 if grep -Eq '^type *= *drive' "$CLAW_BACKUP_RCLONE_CONF"; then
   grep -Eq '^scope *= *drive\.file' "$CLAW_BACKUP_RCLONE_CONF" ||
     say "WARNING: the Drive scope is not drive.file, so this server can read the whole Google Drive"

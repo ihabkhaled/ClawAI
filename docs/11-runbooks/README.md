@@ -17,6 +17,7 @@
 | Proving that every upload entry point refuses infected bytes and fails closed (after an upload or scanner change)     | [runbook-upload-scan-proof.md](runbook-upload-scan-proof.md) → `node --env-file=.env scripts/qa/upload-scan-proof.mjs --test-signature --internal`; local dev stack only, restores ClamAV        |
 | Status page: "Web scraper: Crawl4AI/FlareSolverr/Firecrawl" Down; research degraded                                   | [runbook-scraper-sidecar-down.md](runbook-scraper-sidecar-down.md) → enabled row but container/profile not started, missing Crawl4AI token, or OOM                                               |
 | Server unreachable / CPU 100% / disk full after deploys                                                               | [runbook-server-overloaded-by-builds.md](runbook-server-overloaded-by-builds.md) → `docker system df`, `.deploy/history.log`; releases no longer rebuild every image (ADR-123)                   |
+| Production disk above 20% used (the deployer logs a WARNING), or full of images and build cache                       | [runbook-production-disk-cleanup.md](runbook-production-disk-cleanup.md) → what the deployer removes after every deploy, the safe manual commands, what must never be run                        |
 | A new API route 404s as HTML in production                                                                            | [runbook-nginx-stale-config.md](runbook-nginx-stale-config.md) → nginx is pinned to a stale config inode; recreate the container                                                                 |
 | A deploy refuses to start: "the production .env ... is missing or has unusable values"                                | [add-a-service-to-production.md](add-a-service-to-production.md) → `scripts/ensure-prod-env.sh --check`, then append what is missing                                                             |
 | Junk or a flood on the public (no-login) feedback form                                                                | [runbook-public-feedback-spam.md](runbook-public-feedback-spam.md) → honeypot, Redis + nginx limits, triage `source=PUBLIC`                                                                      |
@@ -76,6 +77,7 @@
 - [runbook-auth-rate-limits.md](runbook-auth-rate-limits.md)
 - [runbook-registry-settings.md](runbook-registry-settings.md)
 - [runbook-server-overloaded-by-builds.md](runbook-server-overloaded-by-builds.md)
+- [runbook-production-disk-cleanup.md](runbook-production-disk-cleanup.md) — the disk target (10-20% used), what the deployer cleans after every deploy, safe manual commands, what never to run
 - [runbook-high-latency.md](runbook-high-latency.md)
 - [runbook-backups.md](runbook-backups.md) — nightly encrypted backups to Google Drive, install, restore, and the outside uptime check
 - [runbook-database-recovery.md](runbook-database-recovery.md)

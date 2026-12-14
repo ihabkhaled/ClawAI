@@ -92,6 +92,19 @@ whole-build cap) and `CLAW_DEPLOY_BUILD_STALL_SECONDS` (600 s without build outp
 aborts that service and retries it once on a fresh BuildKit session; a second
 stall fails as `BUILD_STALLED`).
 
+Deploy disk clean-up (`scripts/deploy-prod.sh`, owner order 2026-12-14, production stays at about 10-20% of its disk):
+after every deployment that built, healthy or failed, once the rollout result is known and any rollback is done, the
+deployer runs `docker image prune -f` (dangling images only), bounds the BuildKit cache at 10 GB, logs one
+`Docker disk after clean-up: NN% used, NN GB free` line and WARNs above 20%. Never `-a`, never `system prune`, never
+volumes, networks or containers; best effort, never the deployment's outcome. The rehearsal asserts each of these
+(`tools/__tests__/deploy-prod-e2e.sh`, `deploy-prod.test.mjs`); runbook
+[runbook-production-disk-cleanup.md](../11-runbooks/runbook-production-disk-cleanup.md).
+
+Deploy release backups (`scripts/deploy-prod.sh`, owner order 2026-12-14): a release that carries a database migration
+is backed up after the build and before any container is recreated, and is aborted when that backup fails; every
+release that rebuilds a service is backed up after the healthy rollout (a failure only warns). Rehearsed with a faked
+`claw-backup.sh`; details in [PRODUCTION_DEPLOYMENT.md](../PRODUCTION_DEPLOYMENT.md) section 2.2.
+
 Deploy order guard (`scripts/deploy-prod.sh`, ADR-259): the Highlight upload scanner `highlight-clamav` is made healthy
 (bounded by `CLAW_DEPLOY_HEALTH_TIMEOUT`) BEFORE any application container is recreated; a scanner that does not come up
 fails the deployment with no application container touched and the recorded SHA unchanged. The rehearsal covers a

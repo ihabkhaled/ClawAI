@@ -1,5 +1,5 @@
 [Unit]
-Description=ClawAI nightly encrypted backup to Google Drive
+Description=ClawAI nightly encrypted backup, streamed to Google Drive
 Documentation=file:///srv/clawai/docs/11-runbooks/runbook-backups.md
 After=docker.service network-online.target
 Wants=network-online.target
@@ -29,7 +29,7 @@ PrivateTmp=yes
 ProtectSystem=strict
 ProtectHome=yes
 # /etc/claw-backup is writable because rclone saves the refreshed Google token there.
-ReadWritePaths=/var/backups/claw-backup /var/lib/claw-backup /etc/claw-backup
+ReadWritePaths=/var/lib/claw-backup /etc/claw-backup
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectControlGroups=yes

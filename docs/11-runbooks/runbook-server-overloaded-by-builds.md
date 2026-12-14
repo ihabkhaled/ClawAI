@@ -23,8 +23,9 @@ both seen on 2026-09-25:
    feature commits touched.
 2. **The build cache was pruned only after a healthy rollout.** Failed deploys
    never pruned; the cache reached 236 GB (220 GB reclaimable). The prune now
-   runs before every build, after a healthy rollout, and from the exit trap
-   after a failed one.
+   runs before every build, and the deployer cleans dangling images and the
+   cache after every deployment, healthy or not
+   ([runbook-production-disk-cleanup.md](runbook-production-disk-cleanup.md)).
 
 ## Diagnose
 
@@ -54,7 +55,8 @@ treats every manifest as a real change.
    images, containers or volumes):
 
    ```bash
-   docker builder prune --all --force --keep-storage 20GB
+   docker image prune -f                                      # dangling images first: they pin cache
+   docker builder prune --all --force --max-used-space 10GB   # --keep-storage 10GB on an old CLI
    ```
 
 3. Restart clamd if it was OOM-killed: see
@@ -77,7 +79,7 @@ even when no deploy runs:
 
 ```json
 // /etc/docker/daemon.json
-{ "builder": { "gc": { "enabled": true, "defaultKeepStorage": "20GB" } } }
+{ "builder": { "gc": { "enabled": true, "defaultKeepStorage": "10GB" } } }
 ```
 
 Then `sudo systemctl restart docker` (in a maintenance window: it restarts

@@ -97,6 +97,11 @@ cat >"$STUB_BIN/docker" <<'STUB'
 printf '%s\n' "$*" >>"$CLAW_STUB_LOG"
 case "${1:-}" in
   version) exit 0 ;;
+  image)
+    # A prune that never returns, so an abort in the middle of it can be rehearsed.
+    if [ "${2:-}" = "prune" ] && [ "${CLAW_STUB_PRUNE_HANG:-0}" = "1" ]; then exec sleep 120; fi
+    exit 0
+    ;;
   inspect)
     # CLAW_STUB_UNHEALTHY_CID=<id>: only the container whose id contains it is unhealthy (a service's id is
     # `cid-<service>`), so one sidecar can fail while the rest are healthy.
@@ -186,7 +191,18 @@ git -C "$SRC" config commit.gpgsign false
 mkdir -p "$SRC/docker" "$SRC/scripts" "$SRC/.ai/manifests" "$SRC/apps/claw-payment-service/src" \
   "$SRC/apps/claw-frontend/src" "$SRC/packages/shared-auth/src" "$SRC/docs" "$SRC/infra/nginx" \
   "$SRC/infra/vector" "$SRC/infra/clamav" "$SRC/apps/claw-live-service/src" "$SRC/apps/claw-file-service/src" \
-  "$SRC/infra/clamav-fileservice"
+  "$SRC/infra/clamav-fileservice" "$SRC/scripts/backup"
+
+# The backup tool, faked: it records how the deployer called it in the docker log, so its place in the order of
+# docker calls can be asserted. The real tool has its own tests.
+cat >"$SRC/scripts/backup/claw-backup.sh" <<'BACKUP'
+#!/usr/bin/env bash
+printf 'backup %s\n' "$*" >>"$CLAW_STUB_LOG"
+printf 'stub backup running\n'
+[ -z "${CLAW_STUB_BACKUP_SLEEP:-}" ] || sleep "$CLAW_STUB_BACKUP_SLEEP"
+[ "${CLAW_STUB_BACKUP_FAIL:-}" != "$2" ] || exit "${CLAW_STUB_BACKUP_EXIT:-1}"
+exit 0
+BACKUP
 
 cp "$REPO_ROOT/docker/docker-compose.prod.services.yml" "$SRC/docker/"
 # The REAL databases file: the deployer compares its clamav block between two commits.
@@ -239,6 +255,8 @@ export CLAW_DEPLOY_ROOT="$PROD"
 export CLAW_DEPLOY_HEALTH_TIMEOUT=20
 export CLAW_DEPLOY_LOCK_WAIT=5
 export CLAW_LOCAL_AI=false
+# Not installed until the release-backup section creates it, whatever this host has in /etc.
+export CLAW_DEPLOY_BACKUP_CONF_DIR="$WORK/backup-conf"
 
 deploy() {
   ( cd "$PROD" && bash "$PROD/scripts/deploy-prod.sh" "$@" 2>&1 )
@@ -760,21 +778,63 @@ printf '%s\n' "$SHA_BASE" >"$PROD/.deploy/deployed-sha"
 reset_docker_log
 out="$(CLAW_STUB_BUILD_FAIL=1 deploy "$SHA_PAYMENT")"
 assert_contains "a failed build still fails" "$out" "docker compose build failed"
-assert_equals "a failed build prunes before AND after the build" \
-  "$(grep -c 'builder prune --all --force --keep-storage 20GB' "$CLAW_STUB_LOG")" "2"
+assert_equals "a failed build bounds the cache before AND after the build, to 10 GB" \
+  "$(grep -c 'builder prune --all --force --keep-storage 10GB' "$CLAW_STUB_LOG")" "2"
+assert_equals "a failed build removes dangling images once, on the way out" \
+  "$(grep -c '^image prune -f$' "$CLAW_STUB_LOG")" "1"
+assert_contains "a failed build still reports the disk" "$out" "Docker disk after clean-up:"
 reset_docker_log
 out="$(CLAW_STUB_HEALTH=unhealthy deploy "$SHA_PAYMENT")"
 assert_contains "an unhealthy rollout still fails" "$out" "health verification failed"
-assert_equals "an unhealthy rollout prunes before the build and on exit" \
-  "$(grep -c 'builder prune' "$CLAW_STUB_LOG")" "2"
+assert_equals "an unhealthy rollout bounds the cache before the build and on exit" \
+  "$(grep -c 'builder prune --all' "$CLAW_STUB_LOG")" "2"
+assert_equals "an unhealthy rollout removes dangling images once, on the way out" \
+  "$(grep -c '^image prune -f$' "$CLAW_STUB_LOG")" "1"
 reset_docker_log
 out="$(deploy "$SHA_PAYMENT")"
-assert_equals "a healthy rollout prunes before the build and once after health" \
-  "$(grep -c 'builder prune' "$CLAW_STUB_LOG")" "2"
+assert_equals "a healthy rollout bounds the cache before the build and once after health" \
+  "$(grep -c 'builder prune --all' "$CLAW_STUB_LOG")" "2"
+assert_equals "a healthy rollout removes dangling images once, after health" \
+  "$(grep -c '^image prune -f$' "$CLAW_STUB_LOG")" "1"
+assert_contains "a healthy rollout reports the disk" "$out" "Docker disk after clean-up:"
+# Images go before the post-deployment cache bound (they pin cache records), and the
+# first image prune comes after the last container was recreated.
+image_prune_line="$(grep -n '^image prune -f$' "$CLAW_STUB_LOG" | head -1 | cut -d: -f1)"
+last_up_line="$(grep -n ' up -d ' "$CLAW_STUB_LOG" | tail -1 | cut -d: -f1)"
+last_cache_line="$(grep -n 'builder prune --all' "$CLAW_STUB_LOG" | tail -1 | cut -d: -f1)"
+assert_equals "dangling images are removed after every container is recreated" \
+  "$([ "${image_prune_line:-0}" -gt "${last_up_line:-99999}" ] && echo yes || echo no)" "yes"
+assert_equals "dangling images are removed before the post-deployment cache bound" \
+  "$([ "${image_prune_line:-99999}" -lt "${last_cache_line:-0}" ] && echo yes || echo no)" "yes"
+# Only dangling images: never -a, system prune, volumes, networks, containers, or an image removal.
+assert_equals "the clean-up never removes anything but dangling images and cache" \
+  "$(grep -cE 'image prune -a|image prune --all|system prune|volume prune|network prune|container prune|^rmi |image rm' "$CLAW_STUB_LOG" || true)" "0"
 
 # Restore the invariant the deploy-lock and orphan-guard blocks below assume:
 # SHA_BASE recorded as deployed, so deploying SHA_PAYMENT is real work rather
 # than an instant no-op that finishes before either guard can act.
+printf '%s\n' "$SHA_BASE" >"$PROD/.deploy/deployed-sha"
+
+# ─── An abort during the clean-up leaves nothing behind ───
+# The prune runs under `timeout`, in a process group of its own: ending only the deployer would leave it running.
+mkdir -p "$WORK/cleanup-tmp"
+reset_docker_log
+(
+  cd "$PROD" && TMPDIR="$WORK/cleanup-tmp" CLAW_STUB_PRUNE_HANG=1 exec bash scripts/deploy-prod.sh "$SHA_PAYMENT"
+) >"$WORK/aborted-cleanup.out" 2>&1 &
+aborted_pid=$!
+waited=0
+while [ "$waited" -lt 60 ] && ! grep -q '^image prune -f$' "$CLAW_STUB_LOG"; do
+  sleep 1
+  waited=$((waited + 1))
+done
+sleep 1
+kill -TERM "$aborted_pid" 2>/dev/null || true
+wait "$aborted_pid" 2>/dev/null || true
+assert_contains "a deployment can be aborted during its clean-up" "$(cat "$WORK/aborted-cleanup.out")" "aborted by SIGTERM"
+assert_no_stray_sleep "an aborted clean-up"
+assert_equals "an aborted clean-up removes its temporary file" \
+  "$(find "$WORK/cleanup-tmp" -name 'claw-docker-cleanup.*' | grep -c . || true)" "0"
 printf '%s\n' "$SHA_BASE" >"$PROD/.deploy/deployed-sha"
 
 # ─── Deploy lock ─────────────────────────────────────────────────────────────
@@ -1112,6 +1172,99 @@ reset_docker_log
 out="$(deploy "$SHA_HL_WORKER")"
 assert_equals "redeploying without the override recreates it" "$(up_line_count highlight-clamav)" "1"
 assert_equals "and clears its marker" "$(marker_state "$HL_MARKER")" "absent"
+
+# ─── Release backups (owner order 2026-12-14) ───
+# Every release that rebuilds a service is backed up afterwards; one that carries a database migration is also backed
+# up BEFORE any container is recreated, and does not go ahead without that backup.
+release_commit() {
+  # release_commit <version> <file to change> <message>
+  printf '{ "name": "claw-e2e", "version": "%s" }\n' "$1" >"$SRC/package.json"
+  mkdir -p "$(dirname "$SRC/$2")"
+  printf '%s\n' "$3" >>"$SRC/$2"
+  commit_all_changes "$3"
+}
+backup_count() { grep -c "^backup --kind $1" "$CLAW_STUB_LOG" || true; }
+line_of() { grep -n "$1" "$CLAW_STUB_LOG" | "${2:-head}" -n 1 | cut -d: -f1; }
+MIGRATIONS="apps/claw-payment-service/prisma/migrations"
+
+start_from_head
+release_commit 10.0.0 apps/claw-payment-service/src/main.ts 'the old release' >/dev/null
+start_from_head
+SHA_NOT_INSTALLED="$(release_commit 10.1.0 "$MIGRATIONS/001_first/migration.sql" '-- first')"
+reset_docker_log
+out="$(deploy "$SHA_NOT_INSTALLED")"
+assert_contains "without the backup tool a migration release still deploys" "$out" "Deployment successful"
+assert_contains "and warns that no pre-release backup was taken" "$out" "NO pre-release backup is taken"
+assert_contains "and that no post-release backup was taken" "$out" "NO post-release backup is taken"
+assert_equals "without the backup tool nothing is run" "$(backup_count '')" "0"
+
+mkdir -p "$CLAW_DEPLOY_BACKUP_CONF_DIR"
+
+start_from_head
+SHA_MIGRATION="$(release_commit 10.2.0 "$MIGRATIONS/002_second/migration.sql" '-- second')"
+reset_docker_log
+out="$(deploy "$SHA_MIGRATION")"
+assert_contains "a migration release with backups succeeds" "$out" "Deployment successful"
+assert_equals "it takes one pre-release backup, named after the OLD release" \
+  "$(grep -c '^backup --kind pre-release --timeout 7200 --lock-wait 60 --release 10.1.0$' "$CLAW_STUB_LOG")" "1"
+assert_equals "it takes one post-release backup, named after the NEW release" \
+  "$(grep -c '^backup --kind post-release --timeout 7200 --lock-wait 60 --release 10.2.0$' "$CLAW_STUB_LOG")" "1"
+pre_line="$(line_of '^backup --kind pre-release')"
+post_line="$(line_of '^backup --kind post-release')"
+first_up="$(line_of ' up -d ')"
+last_up="$(line_of ' up -d ' tail)"
+build_at="$(line_of ' build ' tail)"
+prune_at="$(line_of '^image prune -f$')"
+assert_equals "the pre-release backup runs after the build and before any container is recreated" \
+  "$([ "${build_at:-99999}" -lt "${pre_line:-0}" ] && [ "${pre_line:-99999}" -lt "${first_up:-0}" ] && echo yes || echo no)" "yes"
+assert_equals "the post-release backup runs after the rollout and before the disk clean-up" \
+  "$([ "${last_up:-99999}" -lt "${post_line:-0}" ] && [ "${post_line:-99999}" -lt "${prune_at:-0}" ] && echo yes || echo no)" "yes"
+
+start_from_head
+SHA_PLAIN="$(release_commit 10.3.0 apps/claw-payment-service/src/main.ts 'no migration')"
+reset_docker_log
+out="$(deploy "$SHA_PLAIN")"
+assert_contains "a release without a migration succeeds" "$out" "Deployment successful"
+assert_equals "it takes no pre-release backup" "$(backup_count pre-release)" "0"
+assert_equals "it still takes the post-release backup" "$(backup_count post-release)" "1"
+
+start_from_head
+SHA_BLOCKED="$(release_commit 10.4.0 "$MIGRATIONS/003_third/migration.sql" '-- third')"
+reset_docker_log
+out="$(CLAW_STUB_BACKUP_FAIL=pre-release CLAW_STUB_BACKUP_EXIT=124 deploy "$SHA_BLOCKED")"
+assert_contains "a failed pre-release backup aborts a migration release" "$out" "the pre-release backup failed (exit 124)"
+assert_contains "it names the override" "$out" "CLAW_DEPLOY_SKIP_BACKUP=1"
+assert_equals "nothing is recreated after a failed pre-release backup" "$(all_up_count)" "0"
+assert_equals "no post-release backup follows" "$(backup_count post-release)" "0"
+assert_equals "the aborted release is not recorded" "$(deployed_sha)" "$SHA_PLAIN"
+assert_contains "the aborted release records failed status" "$(cat "$PROD/.deploy/status.json")" '"state":"failed"'
+assert_contains "the image tags are put back" "$out" "Rollback summary:"
+
+reset_docker_log
+out="$(CLAW_DEPLOY_SKIP_BACKUP=1 CLAW_STUB_BACKUP_FAIL=pre-release deploy "$SHA_BLOCKED")"
+assert_contains "the override releases past a broken backup" "$out" "Deployment successful"
+assert_contains "the override is announced" "$out" "WARNING: CLAW_DEPLOY_SKIP_BACKUP=1"
+assert_equals "the override runs no backup" "$(backup_count '')" "0"
+
+start_from_head
+SHA_POST_FAILS="$(release_commit 10.5.0 apps/claw-payment-service/src/main.ts 'post backup fails')"
+reset_docker_log
+out="$(CLAW_STUB_BACKUP_FAIL=post-release CLAW_STUB_BACKUP_SLEEP=3 CLAW_DEPLOY_BACKUP_HEARTBEAT=1 deploy "$SHA_POST_FAILS")"
+assert_contains "a failed post-release backup only warns" "$out" "WARNING: the post-release backup failed (exit 1)"
+assert_contains "the deployment still succeeds" "$out" "Deployment successful"
+assert_equals "and is recorded" "$(deployed_sha)" "$SHA_POST_FAILS"
+assert_contains "a long backup keeps the connection talking" "$out" "The post-release backup is still running"
+assert_contains "the clean-up still runs" "$out" "Docker disk after clean-up:"
+
+start_from_head
+SHA_DOCS_AGAIN="$(release_commit 10.5.0 docs/notes.md 'docs after backups')"
+reset_docker_log
+out="$(deploy "$SHA_DOCS_AGAIN")"
+assert_equals "a release that rebuilds nothing takes no backup" "$(backup_count '')" "0"
+
+out="$(CLAW_DEPLOY_BACKUP_TIMEOUT=soon deploy "$SHA_DOCS_AGAIN")"
+assert_contains "rejects a non-numeric backup timeout" "$out" "CLAW_DEPLOY_BACKUP_TIMEOUT must be a whole number"
+rm -rf "${CLAW_DEPLOY_BACKUP_CONF_DIR:?}"
 
 # ─── No database is ever brought up, by any path of this rehearsal ───────────
 # Every `up` of every scenario above, against every service of the real databases file except clamav.

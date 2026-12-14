@@ -1,39 +1,138 @@
-# Runbook: nightly backups and the outside uptime check
+# Runbook: encrypted backups to Google Drive and the outside uptime check
 
 Code: `scripts/backup/` (backup, check, restore, proof), `infra/backup/` (installer, systemd units),
 `.github/workflows/uptime-check.yml`. Manual one-off dumps: [database recovery](runbook-database-recovery.md).
 
 ## What happens
 
-Every night at about 02:30 UTC `claw-backup.timer` runs `claw-backup.sh`:
+Every night at about 02:30 UTC `claw-backup.timer` runs `claw-backup.sh` (kind `daily`). The deployer can also run it
+around a release ([below](#release-backups-and-the-command-line)).
 
-| Backed up                                              | How                                                                       |
-| ------------------------------------------------------ | ------------------------------------------------------------------------- |
-| every database in every Postgres container, plus roles | `pg_dump -Fc`, `pg_dumpall --globals-only`; containers are discovered     |
-| every database in both MongoDBs (shared and watchdog)  | `mongodump --archive --gzip`                                              |
-| volume `file-storage-data` (user files)                | tar + gzip                                                                |
-| volume `watchdog-archive-data` (watchdog's 90-day log) | tar + gzip; with the watchdog Mongo this is now its real off-server copy  |
-| `/srv/clawai/.env`                                     | as is (it holds `ENCRYPTION_KEY`: without it stored credentials are lost) |
+**Nothing is kept on the server.** Each dump is a pipe, `dump | zstd | age | rclone rcat`, straight to Google Drive:
+no dump file is ever written to the server disk. Only a lock, `status.json`, the inventory and the last-success time
+live in `/var/lib/claw-backup`.
+
+| Backed up                                                      | How                                                                       | File on Drive                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------- |
+| every database in **every** Postgres container, plus roles     | `pg_dump -Fc -Z0`, `pg_dumpall --globals-only`                            | `pg__<container>__db__<db>.dump.zst.age`          |
+| every database in **every** MongoDB, operational logs included | `mongodump --archive` (`claw_server_logs`, `claw_client_logs` too)        | `mongo__<container>__db__<db>.archive.zst.age`    |
+| **every** Redis                                                | `BGSAVE`, wait for it to finish, then the RDB file                        | `redis__<container>.rdb.zst.age`                  |
+| **every** RabbitMQ: users, vhosts, queues, exchanges, policies | `rabbitmqctl export_definitions -`                                        | `rabbitmq__<container>__definitions.json.zst.age` |
+| volume `file-storage-data` (user files)                        | tar                                                                       | `volume__file-storage-data.tar.zst.age`           |
+| volume `watchdog-archive-data` (watchdog's 90-day log)         | tar; with the watchdog MongoDB this is its real off-server copy           | `volume__watchdog-archive-data.tar.zst.age`       |
+| `/srv/clawai/.env`                                             | as is (it holds `ENCRYPTION_KEY`: without it stored credentials are lost) | `env.zst.age`                                     |
+
+| Not backed up                                | Why                                          |
+| -------------------------------------------- | -------------------------------------------- |
+| **messages waiting in RabbitMQ queues**      | transient; only the definitions are exported |
+| MongoDB `local` and `config`                 | MongoDB's own internals                      |
+| Highlight clips and uploads, local AI models | large, reproducible                          |
+| Grafana, Prometheus, ClamAV signatures       | rebuilt                                      |
+| TLS certificates                             | reissued                                     |
+
+**Databases are discovered, never listed.** A container is Postgres, MongoDB, Redis or RabbitMQ by its image variables
+(`PG_MAJOR`, `MONGO_VERSION`, `REDIS_VERSION`, `RABBITMQ_VERSION`) or its image name (`postgres`, `pgvector`,
+`*-postgres`, `mongo`, `redis`, `rabbitmq`), never by container name, so a new database is backed up the first night.
+
+**A run fails (non-zero, and the check alerts) when**
+
+- a running database container produced no backup file (the coverage guard),
+- a database container is stopped, or one of the four kinds has no running container,
+- a database or volume that the last good run had is gone,
+- a dump, the compression, the encryption or the upload fails (the dump is retried once),
+- Drive's checksum or size of an uploaded file differs from what was sent.
 
 **The watchdog's "offsite" archive is on the server's own disk.** The watchdog moves records older than 90 days into
 `WATCHDOG_OFFSITE_ARCHIVE_PATH`, which is the volume `watchdog-archive-data`. Only this backup takes a copy off the
-server, so **until the setup below is done there is no copy anywhere else**. Newer records are in the watchdog's own
-MongoDB, backed up as `mongo__claw-mongo-security-watchdog__db__claw_security_watchdog`. The Drive copy is not
-tamper-proof: the server can delete what it uploaded, so someone with root on the server can delete it too.
+server, so **until the setup below is done there is no copy anywhere else**. The Drive copy is not tamper-proof: the
+server can delete what it uploaded, so someone with root on the server can delete it too.
 
-**Not backed up:** MongoDB `claw_server_logs` and `claw_client_logs` (operational logs, 30-day TTL, most of the 7 GB;
-`claw_audit`, with the usage ledger, IS backed up), Redis, RabbitMQ, Highlight clips and uploads, local AI models,
-Grafana, Prometheus, ClamAV signatures, TLS certificates (reissued).
+### Compression and encryption
 
-Every file is encrypted with [age](https://age-encryption.org) **before it is written to disk**. The server holds only
-the public key, so neither the server nor Google can read a backup. **If the private key is lost, every backup is
-useless.** Copies go to `/var/backups/claw-backup/runs/<time>/` and to Google Drive, folder `ClawAI-Backups`.
-`MANIFEST.sha256` is written and uploaded last, only for a complete run; an incomplete one has `PARTIAL.sha256`.
+Every stream is compressed with `zstd -T2 -12` **before** encryption (encrypted bytes do not compress). Level 12 with
+two threads needs about 150 MB, which fits the unit's 1 GB limit beside age, rclone and docker; `-19 --long=27` with
+`-T0` needs several hundred MB per thread and could be killed. Change it with `CLAW_BACKUP_ZSTD_ARGS`; restoring
+needs no flag.
 
-Retention, local and Drive: the newest run of each of the last 7 days and of the last 4 weeks. The newest good run is
-never deleted. Nothing old is deleted unless tonight's run was good. Incomplete runs are removed after 3 days.
+Then every file is encrypted with [age](https://age-encryption.org). The server holds only the public key, so neither
+the server nor Google can read a backup. **If the private key is lost, every backup is useless.**
 
-The run is niced, I/O idle, limited to 1 GB of memory, holds a lock, and refuses to start under 20 GB free.
+### Names, manifest, retention
+
+A run is one folder in `gdrive:ClawAI-Backups` named `<UTC date-time>_<release>_<kind>`:
+
+```
+2026-12-14T0230Z_v1.298.0_daily
+```
+
+- `release` is the `version` in the root `package.json` of the deployed checkout `/srv/clawai`, the same field
+  `scripts/deploy-prod.sh` calls `DEPLOYMENT_VERSION`. A daily run that cannot read it is named `unknown`; a release
+  run refuses.
+- `kind` is `daily`, `pre-release` or `post-release`.
+
+`MANIFEST.sha256` (the sha256 of every encrypted file) is uploaded **last**, only for a complete run. An incomplete run
+has `PARTIAL.sha256` or nothing.
+
+Retention, on Drive only:
+
+| Kind                                             | Kept                                             |
+| ------------------------------------------------ | ------------------------------------------------ |
+| every complete run younger than 7 days, any kind | all of them, however many there are in a day     |
+| `daily`, older                                   | the newest run of each of 4 weeks                |
+| `pre-release`, `post-release`, older             | every run of the last 10 releases, for each kind |
+| incomplete, any kind                             | 3 days                                           |
+
+The newest good run of each kind is never deleted. Nothing is deleted unless the current run is complete, and
+`--no-prune` deletes nothing at all. What is deleted goes to **Drive's trash**, where it can be taken back for 30 days
+(it counts against the Drive quota until then).
+
+**Only this server's runs are pruned.** The installer writes an id to `/etc/claw-backup/host-id`; every run carries it
+(a `HOST-<id>` file and the first line of its manifest). A second or rebuilt server has another id, so it cannot remove
+these runs, and its own are not removed by this one. Delete runs of a retired server by hand in Drive.
+
+The run is niced, I/O idle, limited to 1 GB of memory, holds a lock, and refuses to start under 200 MB free in
+`/var/lib/claw-backup` (a sanity floor: nothing large is written).
+
+## Release backups and the command line
+
+```bash
+sudo bash /srv/clawai/scripts/backup/claw-backup.sh [--kind daily|pre-release|post-release] \
+  [--release vX.Y.Z] [--timeout SECONDS] [--lock-wait MINUTES] [--accept-removed] [--no-prune]
+```
+
+| Option        | Meaning                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------- |
+| `--kind`      | default `daily`                                                                              |
+| `--release`   | default: read from `/srv/clawai/package.json`                                                |
+| `--timeout`   | total seconds, lock wait included; default none                                              |
+| `--lock-wait` | minutes to wait when another run holds the lock; default 0 for `daily`, 30 for release kinds |
+| `--no-prune`  | delete no old run afterwards                                                                 |
+
+| Exit  | Meaning                                                      |
+| ----- | ------------------------------------------------------------ |
+| `0`   | a good backup (the only result to rely on)                   |
+| `1`   | failed or incomplete                                         |
+| `2`   | wrong arguments, or a release run that cannot read a release |
+| `75`  | the lock was not obtained in time                            |
+| `124` | `--timeout` reached                                          |
+| `143` | stopped by a signal                                          |
+
+Run by hand as root outside systemd, the script puts itself in a scope with the unit's limits (1 GB, lowest CPU and
+I/O priority).
+
+### What the deployer runs
+
+`scripts/deploy-prod.sh` runs the backup itself, only for a release that rebuilds a service:
+
+| Kind           | When                                                                                                                                                         | If it fails                                                                             |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `pre-release`  | the release changes a Prisma `migration.sql` (or is a first deployment); after the build, before any container is recreated; named after the **old** release | the deployment is **aborted**, nothing recreated, image tags put back                   |
+| `post-release` | every such release, after the healthy rollout is recorded, before the disk clean-up; named after the **new** release                                         | a WARNING only; run `claw-backup.sh --kind post-release --release vX.Y.Z` by hand later |
+
+It passes `--timeout 7200 --lock-wait 60` (`CLAW_DEPLOY_BACKUP_TIMEOUT` changes the first), prints a
+"still running" line every 30 s, uses `sudo -n` when the deploy user cannot read `/etc/claw-backup`, and on a host
+without that directory warns and deploys. When the tool itself is broken and a release cannot wait, run the
+deployment on the server with `CLAW_DEPLOY_SKIP_BACKUP=1` (no backup is taken at all).
 
 ## One-time setup
 
@@ -75,26 +174,38 @@ the rest of the Drive. Keep `claw-drive.conf` next to the key: a restore needs i
 
 The code must already be deployed (`ls /srv/clawai/infra/backup`).
 
+The Drive config is a secret: it goes into your own home folder on the server, readable by you only, never `/tmp`.
+The first line makes an empty private file, and `scp` keeps its mode when it writes into it.
+
 ```powershell
-scp "$env:USERPROFILE\claw-drive.conf" <user>@<server>:/tmp/claw-drive.conf
+ssh <user>@<server> "install -m 600 /dev/null claw-drive.conf"
+scp "$env:USERPROFILE\claw-drive.conf" <user>@<server>:claw-drive.conf
 ```
 
 ```bash
 cd /srv/clawai && sudo bash infra/backup/install-backup.sh \
   --age-recipient age1PASTE_PUBLIC_KEY \
-  --rclone-config /tmp/claw-drive.conf
+  --rclone-config ~/claw-drive.conf
 ```
 
-The installer installs `age` and a pinned, checksum-verified rclone (`/opt/claw-backup/bin/rclone`), moves the Drive
-config to `/etc/claw-backup/rclone.conf` (0600, the `/tmp` copy is deleted), installs both timers, **runs the first
-backup** and verifies. It is safe to run again; with no arguments it keeps the configuration.
+The installer installs `age`, `zstd` and a pinned, checksum-verified rclone (`/opt/claw-backup/bin/rclone`), moves the
+Drive config to `/etc/claw-backup/rclone.conf` (0600, your copy is deleted), writes the host id, installs both timers,
+**runs the first backup** and verifies. It is safe to run again; with no arguments it keeps the configuration.
+
+**Who can run code as root here.** The units run the scripts straight from `/srv/clawai`, which every deploy updates, so
+whoever can push to `main` can run code as root on the server. This is accepted by design.
 
 ### 4. Prove it once with the real key (PC)
 
+Install zstd too (`winget search zstandard`, or a release from `github.com/facebook/zstd`). Decrypt to a file, never
+through a PowerShell pipe (it changes binary bytes).
+
 ```powershell
 rclone --config "$env:USERPROFILE\claw-drive.conf" lsf gdrive:ClawAI-Backups
-rclone --config "$env:USERPROFILE\claw-drive.conf" copy gdrive:ClawAI-Backups/<run>/env.age "$env:TEMP\claw-check"
-age -d -i "$env:USERPROFILE\claw-backup-key.txt" "$env:TEMP\claw-check\env.age" | Select-Object -First 1
+rclone --config "$env:USERPROFILE\claw-drive.conf" copy gdrive:ClawAI-Backups/<run>/env.zst.age "$env:TEMP\claw-check"
+age -d -i "$env:USERPROFILE\claw-backup-key.txt" -o "$env:TEMP\claw-check\env.zst" "$env:TEMP\claw-check\env.zst.age"
+zstd -d "$env:TEMP\claw-check\env.zst" -o "$env:TEMP\claw-check\env.txt"
+Get-Content "$env:TEMP\claw-check\env.txt" -TotalCount 1
 Remove-Item -Recurse -Force "$env:TEMP\claw-check"
 ```
 
@@ -104,8 +215,8 @@ A first line of the server's `.env` means the whole chain works. Then check the 
 rclone --config "$env:USERPROFILE\claw-drive.conf" lsf gdrive:ClawAI-Backups/<run> --include "*watchdog*"
 ```
 
-It must list `volume__watchdog-archive-data.tar.gz.age` and
-`mongo__claw-mongo-security-watchdog__db__claw_security_watchdog.archive.gz.age`.
+It must list `volume__watchdog-archive-data.tar.zst.age` and
+`mongo__claw-mongo-security-watchdog__db__claw_security_watchdog.archive.zst.age`.
 
 ## Day to day
 
@@ -129,40 +240,103 @@ run is 26 hours old or older, which also covers a run that never started. The
 | Message in the log                            | Do                                                                                            |
 | --------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `container X is 'exited' ... NOT backed up`   | start it, or add it to `CLAW_BACKUP_SKIP_CONTAINERS` and run once with `--accept-removed`     |
+| `no running <kind> container was found`       | start it (all four kinds are required: `CLAW_BACKUP_REQUIRE_KINDS`)                           |
+| `coverage: ... produced no backup file`       | read the error above it for that container and fix the cause                                  |
 | `... was in the last good backup and is gone` | if removed on purpose: `sudo bash /srv/clawai/scripts/backup/claw-backup.sh --accept-removed` |
-| `upload to gdrive:... failed`                 | Drive full, or access revoked: redo setup step 2, then step 3 with only `--rclone-config`     |
-| `only N GB free`                              | free disk space                                                                               |
+| `... does not hold the bytes that were sent`  | run again; if it repeats, check Drive and the network                                         |
+| `cannot reach gdrive:...`                     | Drive full, or access revoked: redo setup step 2, then step 3 with only `--rclone-config`     |
+| `only N MB free`                              | free disk space                                                                               |
 
 ## Restore
 
-The target containers must be running; stop the application services first.
+**Restore into a throwaway container first.** Look at the data there, and only then decide about a live one.
 
-### Rehearsal (changes nothing live)
+`claw-restore.sh` writes into nothing until you name the target. Without `--confirm-overwrite <name>` it only prints
+what each file would overwrite and exits 3. Give the flag once per container or volume, with its exact name (with the
+`--prefix` if you use one). A name that matches nothing stops the run before anything is written. The end of the output
+lists the flags for what was left out; copy only the ones you mean.
 
-Start empty database containers named `test-<original name>`, then:
+The target containers must be running; stop the application services first. Every file is `age(zstd(dump))`;
+`claw-restore.sh` decrypts, decompresses and loads it (needs `age` and `zstd`).
+
+| Exit | Meaning                                   |
+| ---- | ----------------------------------------- |
+| `0`  | everything selected was restored          |
+| `1`  | something failed                          |
+| `2`  | wrong usage                               |
+| `3`  | a target was not confirmed, so left alone |
+
+### Pick a run
 
 ```bash
-sudo bash scripts/backup/claw-restore.sh fetch latest /root/restore
-sudo bash scripts/backup/claw-restore.sh restore /root/restore --identity /root/claw-backup-key.txt --prefix test-
+sudo bash scripts/backup/claw-restore.sh list                                       # every run, by name
+sudo bash scripts/backup/claw-restore.sh fetch 2026-12-14T0230Z_v1.298.0_daily /root/restore   # a named run
+sudo bash scripts/backup/claw-restore.sh fetch latest /root/restore                 # newest complete run, any kind
+sudo bash scripts/backup/claw-restore.sh fetch latest:pre-release /root/restore     # newest of one kind
 ```
 
+`fetch` writes the encrypted files into the folder you name, which must be empty or new, and checks their sha256. That
+folder is temporary: delete it after the restore. Restore uses only the files the run's manifest lists, and before it
+writes anything it decrypts and decompresses every file it is about to use from end to end: one unreadable file stops
+the whole restore with nothing changed. `latest` means the newest complete run in the Drive folder, whichever server
+made it: if more than one server writes there, name the run.
+
+### Into a throwaway container (changes nothing live)
+
+Start an empty container named `test-<original name>`, from the same image, with a throwaway password. For the chat
+database (the superuser name must be the same as the original's):
+
+```bash
+docker run -d --name test-claw-pg-chat -e POSTGRES_USER=<same user> -e POSTGRES_PASSWORD=throwaway pgvector/pgvector:pg16
+
+sudo bash scripts/backup/claw-restore.sh restore /root/restore --identity /root/claw-backup-key.txt \
+  --prefix test- --only 'pg__claw-pg-chat__*'                                       # prints the plan, writes nothing
+sudo bash scripts/backup/claw-restore.sh restore /root/restore --identity /root/claw-backup-key.txt \
+  --prefix test- --only 'pg__claw-pg-chat__*' --confirm-overwrite test-claw-pg-chat
+
+docker rm -f -v test-claw-pg-chat                                                   # when you are done
+```
+
+The same works for MongoDB (`test-claw-mongodb`), Redis, RabbitMQ and the volumes (`test-file-storage-data`).
+
+### Into a live container (destroys what is there)
+
+Only after the throwaway restore looked right. Take a fresh backup first, **with `--no-prune`** so that taking it
+removes nothing (`sudo bash /srv/clawai/scripts/backup/claw-backup.sh --no-prune`), stop the application services, then
+name exactly the one target:
+
+```bash
+sudo bash scripts/backup/claw-restore.sh restore /root/restore --identity /root/claw-backup-key.txt \
+  --overwrite-live --only 'pg__claw-pg-chat__*' --confirm-overwrite claw-pg-chat
+```
+
+What each kind does to its target: Postgres drops and recreates each database and alters the roles (their passwords
+too); MongoDB drops and replaces the collections of each database; Redis is stopped, gets the saved RDB file and is
+started again; RabbitMQ imports the definitions over its own; a volume has the files unpacked over its content. A Redis
+with append-only persistence turned on reads its append-only file instead of the RDB file; production Redis does not.
+
 ### The server is gone
+
+This is the one case where every target is new and empty. Still read the printed plan before confirming.
 
 1. New Linux server with Docker; clone the repository to `/srv/clawai`.
 2. Copy `claw-backup-key.txt` and a **copy** of `claw-drive.conf` to `/root/`.
 3. `sudo bash infra/backup/install-backup.sh --age-recipient age1... --rclone-config /root/claw-drive.conf --skip-first-run`
-   then `sudo systemctl stop claw-backup.timer claw-backup-check.timer` (an empty server must not back itself up).
+   then `sudo systemctl disable --now claw-backup.timer claw-backup-check.timer` (an empty server must not back itself
+   up, not even after a reboot). The new server has its own host id, so it cannot prune the old server's runs.
 4. `sudo bash scripts/backup/claw-restore.sh fetch latest /root/restore`
 5. Put the secrets back:
-   `sudo bash scripts/backup/claw-restore.sh restore /root/restore --identity /root/claw-backup-key.txt --overwrite-live --only env.age --env-out /srv/clawai/.env`
+   `sudo bash scripts/backup/claw-restore.sh restore /root/restore --identity /root/claw-backup-key.txt --overwrite-live --only env.zst.age --env-out /srv/clawai/.env`
 6. Start only the databases:
    `docker network create claw-network; docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.yml up -d`
 7. `sudo bash scripts/backup/claw-restore.sh restore /root/restore --identity /root/claw-backup-key.txt --overwrite-live`
-   This **drops and replaces** each database. One item that fails does not stop the rest; the end lists what failed.
-   `claw-firecrawl-postgres` (scraper queue, disposable) lives in the services compose file, so it is reported as not
-   running here: ignore it, or start it with `--profile firecrawl` first.
+   prints the plan (exit 3). Check every line is a new, empty container, then run it again with the printed
+   `--confirm-overwrite` flags. One item that fails does not stop the rest; the end lists what failed.
+   `claw-firecrawl-postgres`, `claw-firecrawl-redis` and `claw-firecrawl-rabbitmq` (scraper queue, disposable) live in
+   the services compose file, so they are not running here: leave their flags out, or start them with
+   `--profile firecrawl` first.
 8. Start the whole stack, check the site, then `shred -u /root/claw-backup-key.txt`, `rm -rf /root/restore`,
-   and `sudo systemctl start claw-backup.timer claw-backup-check.timer`.
+   and `sudo systemctl enable --now claw-backup.timer claw-backup-check.timer`.
 
 If rclone cannot be used, download one run folder from Drive in a browser and pass that folder to `claw-restore.sh`.
 
@@ -194,8 +368,13 @@ is up. GitHub also disables scheduled workflows after 60 days without repository
 ## Proof
 
 ```bash
-bash scripts/backup/restore-proof.sh                    # throwaway containers: backup, upload, restore, compare
-node --test tools/__tests__/backup-scripts.test.mjs     # retention and guards
+bash scripts/backup/restore-proof.sh                    # made-up data, all four kinds: backup, restore, compare
+node --test tools/__tests__/backup-scripts.test.mjs     # fakes only: names, CLI, discovery, coverage, retention, restore
 ```
+
+**Restore is never tested against a real database.** The proof runs inside its own nested Docker daemon
+(`cbproof-dind-<pid>`, privileged): the host daemon only gets that one container, so the backup and the restore inside it
+cannot see or touch any other container or volume. It checks that the nested daemon is another, empty one, and refuses
+on a host that has `/etc/claw-backup`. Do not run it on the production server.
 
 Upgrading rclone: change the version and both checksums at the top of `infra/backup/install-backup.sh`.

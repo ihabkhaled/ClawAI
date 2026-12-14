@@ -65,6 +65,11 @@
 #                               written for a skipped change), so the next normal
 #                               deployment applies it. file-service and every
 #                               application health check are unaffected.
+#   CLAW_DEPLOY_SKIP_BACKUP     1 = emergency only: take NO release backup, so a
+#                               broken backup tool cannot block a hotfix. Only the
+#                               exact value 1 counts.
+#   CLAW_DEPLOY_BACKUP_TIMEOUT  seconds one release backup may take, the wait for a
+#                               running nightly backup included (default 7200)
 #
 # A deployment that fails after the build started ROLLS BACK: every image it
 # rebuilt gets its :latest tag back on the image that was running, every
@@ -97,11 +102,53 @@
 #     forward only (scripts/docker-entrypoint.prod.sh)
 #   * print .env or any secret
 #
-# Unused BuildKit cache is bounded to 20 GB before every image build and again
-# after it, whether the deployment succeeded or failed. This does not remove
-# images, containers, networks, or volumes; it only evicts rebuildable cache.
-# Until 2026-09-25 the prune ran only after a HEALTHY rollout, so a run of
-# failed deploys grew the cache to 236 GB and filled the production disk.
+# Docker disk clean-up (owner order 2026-12-14: production keeps its disk at about
+# 10-20% used, cleaned automatically, never by hand, never at the cost of an outage).
+#   * Unused BuildKit cache is bounded to 10 GB before every image build (the
+#     bound is a no-op while the cache is under it) and again after the
+#     deployment. It evicts rebuildable cache only.
+#   * After EVERY deployment that started a build, healthy, rolled back or
+#     failed, the EXIT trap (or the end of a healthy run, once the SHA is
+#     recorded) runs cleanup_docker_disk, in this order: dangling images
+#     (`docker image prune -f`), then the cache bound, then one log line with
+#     the disk use of Docker's root dir and a WARNING above 20%. Images go
+#     first because images pin cache records: 265 dangling images (157 GB) kept
+#     101 GB of cache "in use" although the bound asked for 20 GB.
+#   * It runs only once the rollout result is known and any rollback has
+#     finished. Docker itself keeps a dangling image that a container (running
+#     or stopped) uses; the previous image of every rebuilt service is tagged
+#     <name>:claw-rollback before the build, so it is never dangling. Tagged
+#     images, containers, networks and volumes are never touched.
+#   * One exception: an image pinned by digest (`name:tag@sha256:...`, clamav and
+#     the firecrawl sidecars) has no local tag, so the prune may count it as
+#     dangling (production is Docker 29.7.1 on the containerd `overlayfs` store).
+#     While a container uses it, it is kept; an unused one may be removed and is
+#     pulled again by digest the next time it is needed.
+#   * Unused TAGGED images are deliberately NOT removed: backup scripts and the
+#     security watchdog run images by `docker run` on demand, so an image no
+#     container uses today may be needed tomorrow and the deployer cannot list
+#     them. See docs/11-runbooks/runbook-production-disk-cleanup.md.
+#   * Every step is best effort (a failure is a WARNING, never the deployment's
+#     outcome), time-bounded, and says it is still working every 30 seconds.
+# Until 2026-09-25 the cache prune ran only after a HEALTHY rollout, so a run of
+# failed deploys grew the cache to 236 GB and filled the production disk. Until
+# 2026-12-14 images were never removed at all.
+#
+# Release backups (owner order 2026-12-14), scripts/backup/claw-backup.sh, only for
+# a release that rebuilds a service:
+#   * pre-release: only when the release carries a database migration (a changed
+#     prisma/migrations/*/migration.sql between the deployed and the target commit;
+#     a first deployment cannot tell, so it counts). Taken after the build and
+#     before ANY container is recreated, named after the OLD release. If it fails,
+#     the deployment is ABORTED with nothing recreated: migrations are never
+#     reversed (see "Rollback"), so migrating without a backup is the one risk that
+#     cannot be undone, and a delayed release costs far less.
+#   * post-release: after the healthy rollout is recorded and before the disk
+#     clean-up, named after the NEW release. A failure only warns: the release is
+#     already serving, and failing or rolling it back would not repair a backup.
+#   * A host without the tool (no /etc/claw-backup) gets a WARNING and deploys.
+#     CLAW_DEPLOY_SKIP_BACKUP=1 is the emergency way past a broken tool.
+# Runbook: docs/11-runbooks/runbook-backups.md
 #
 # A release commit re-versions every workspace manifest. A package.json or
 # package-lock.json whose only differences are those release versions is not
@@ -222,11 +269,39 @@ VERSION_BAKED_MANIFESTS=(
 # Changed manifests dropped from the plan because only release versions moved.
 VERSION_ONLY_FILES=()
 
-# Build-cache bookkeeping for the EXIT trap: a deployment that started an image
-# build bounds the cache on the way out unless the success path already did.
+# Docker disk clean-up bookkeeping for the EXIT trap: a deployment that started an
+# image build cleans up on the way out unless the success path already did.
 BUILD_ATTEMPTED=0
-BUILD_CACHE_BOUNDED=0
+DOCKER_CLEANUP_DONE=0
+# Host-level numbers of this deployer: it runs before any service exists, so they
+# are neither registry settings nor env vars (rule 76 covers application code).
+# invariant(host-deployer): the owner's disk target is 10-20% used; the cache bound
+# keeps the rebuildable part small enough for that on the 387 GB production disk.
+BUILD_CACHE_BOUND="10GB"
 BUILD_CACHE_PRUNE_TIMEOUT_SECONDS=900
+IMAGE_PRUNE_TIMEOUT_SECONDS=900
+DOCKER_DISK_WARN_PERCENT=20
+DOCKER_INFO_TIMEOUT_SECONDS=30
+CLEANUP_HEARTBEAT_SECONDS=30
+
+# Release backups (backup_before_release, backup_after_release). The directory is
+# the one infra/backup/install-backup.sh creates: without it the tool is not
+# installed. Only the rehearsal points it elsewhere.
+BACKUP_CONF_DIR="${CLAW_DEPLOY_BACKUP_CONF_DIR:-/etc/claw-backup}"
+BACKUP_SCRIPT_REL="scripts/backup/claw-backup.sh"
+BACKUP_TIMEOUT_SECONDS="${CLAW_DEPLOY_BACKUP_TIMEOUT:-7200}"
+# invariant(host-deployer): how long a release backup waits for a running nightly one before giving up.
+BACKUP_LOCK_WAIT_MINUTES=60
+BACKUP_HEARTBEAT_SECONDS="${CLAW_DEPLOY_BACKUP_HEARTBEAT:-30}"
+# invariant(host-deployer): time the tool gets past its own --timeout to clean up before the deployer kills it.
+BACKUP_KILL_GRACE_SECONDS=60
+SKIP_BACKUP="${CLAW_DEPLOY_SKIP_BACKUP:-0}"
+# What runs in the background right now, so an aborted deployment leaves nothing
+# behind (kill_running_children). `timeout` puts its command in a process group of
+# its own, which the orphan guard's group signal does not reach.
+BACKUP_PID=""
+CLEANUP_PID=""
+CLEANUP_OUT=""
 
 # Rollback state (snapshot_rollback_images, perform_rollback). Armed from just
 # before the first build until every service has been verified healthy.
@@ -317,6 +392,7 @@ cleanup() {
   local status=$?
   trap - EXIT
   stop_orphan_guard
+  kill_running_children
   # First, before anything is recorded or notified: production is broken until
   # this has run, and the notification goes through auth-service, which may be
   # one of the broken services.
@@ -327,9 +403,10 @@ cleanup() {
     record_failed_deployment || true
   fi
   # Every outcome, not only a healthy one: a failed or aborted build leaves
-  # just as much BuildKit cache behind, and nothing else ever evicts it.
-  if [ "$BUILD_ATTEMPTED" = "1" ] && [ "$BUILD_CACHE_BOUNDED" != "1" ]; then
-    cleanup_build_cache || true
+  # just as much BuildKit cache and as many dangling images behind, and nothing
+  # else ever evicts them. After the rollback above, never before it.
+  if [ "$BUILD_ATTEMPTED" = "1" ] && [ "$DOCKER_CLEANUP_DONE" != "1" ]; then
+    cleanup_docker_disk || true
   fi
   if [ "$LOCK_DIR_HELD" = "1" ]; then
     rm -f "$LOCK_DIR/pid" 2>/dev/null || true
@@ -355,6 +432,9 @@ on_terminating_signal() {
   trap '' PIPE
   err "" || true
   err "Deployment aborted by SIG$1." || true
+  # Here too, not only in cleanup: a signal during the EXIT trap's own disk
+  # clean-up exits without running that trap a second time.
+  kill_running_children
   if [ "$ROLLBACK_ARMED" = "1" ] && [ "$ORPHAN_GUARD" = "1" ]; then
     err "Rolling back; the rest of this output goes to $ROLLBACK_LOG" || true
     exec >>"$ROLLBACK_LOG" 2>&1
@@ -364,6 +444,23 @@ on_terminating_signal() {
 trap 'on_terminating_signal TERM 15' TERM
 trap 'on_terminating_signal INT 2' INT
 trap 'on_terminating_signal HUP 1' HUP
+
+# Stops a release backup or a docker prune still running, and removes the prune's
+# output file.
+kill_running_children() {
+  local pid
+  for pid in "$BACKUP_PID" "$CLEANUP_PID"; do
+    if [ -n "$pid" ]; then
+      kill_process_tree "$pid" || true
+    fi
+  done
+  if [ -n "$CLEANUP_OUT" ]; then
+    rm -f "$CLEANUP_OUT" || true
+  fi
+  BACKUP_PID=""
+  CLEANUP_PID=""
+  CLEANUP_OUT=""
+}
 
 log() { printf '%s\n' "$*"; }
 err() { printf '%s\n' "$*" >&2; }
@@ -2345,17 +2442,227 @@ record_deployment() {
 # BuildKit layers during a multi-service release. Keep a useful warm cache for
 # the next deployment without allowing those rebuildable layers to consume the
 # host disk. It runs before every build (a no-op while the cache is under the
-# bound), after a healthy rollout, and from the EXIT trap after a failed one.
+# bound) and inside cleanup_docker_disk after the deployment's result is known.
 # It excludes every persistent Docker resource. It is best-effort: a cleanup
 # failure is loud but never changes the deployment's outcome, and it is bounded
 # so a wedged prune cannot hold the deploy lock.
+#
+# Which flag bounds the cache matters. `--keep-storage` is deprecated in current
+# BuildKit/buildx (hidden from `--help`), whose own flags are `--reserved-space`
+# (a floor the cache may always keep), `--max-used-space` (the ceiling) and
+# `--min-free-space`. 101 GB of cache survived a 20 GB `--keep-storage` on
+# 2026-12-14, most likely because the old flag no longer acts as a ceiling and
+# because 265 dangling images pinned cache records (hence the image prune runs
+# first). `--max-used-space` is the ceiling. The CLI's own help says whether it
+# is there; an older CLI without it keeps the old flag.
 cleanup_build_cache() {
   section "Cleaning Docker build cache..."
-  if timeout --kill-after=30 "$BUILD_CACHE_PRUNE_TIMEOUT_SECONDS" \
-    docker builder prune --all --force --keep-storage 20GB 200>&-; then
-    log "Docker build cache is bounded to 20 GB."
+  local help bound_flag="--keep-storage"
+  help="$(docker builder prune --help 2>&1 200>&- || true)"
+  case "$help" in
+    *--max-used-space*) bound_flag="--max-used-space" ;;
+  esac
+  if run_cleanup_step "Docker build cache cleanup" \
+    timeout --kill-after=30 "$BUILD_CACHE_PRUNE_TIMEOUT_SECONDS" \
+    docker builder prune --all --force "$bound_flag" "$BUILD_CACHE_BOUND" 200>&-; then
+    log "Docker build cache is bounded to ${BUILD_CACHE_BOUND/GB/ GB} ($bound_flag)."
   else
     err "WARNING: Docker build cache cleanup failed; the deployment outcome is unchanged."
+  fi
+  return 0
+}
+
+# Runs one cleanup command with its output held back, and says it is still
+# working every CLEANUP_HEARTBEAT_SECONDS: a prune of hundreds of gigabytes is
+# silent for minutes, and a silent SSH channel is what a stateful firewall drops.
+# Only the "reclaimed" line is shown on success; the last lines on failure. The
+# caller closes fd 200 (the deploy lock) on the call, so nothing here inherits it.
+# Foreground polling, no helper process: nothing can outlive this function.
+run_cleanup_step() {
+  local label="$1" out pid status=0 beat
+  shift
+  out="$(mktemp "${TMPDIR:-/tmp}/claw-docker-cleanup.XXXXXXXX")" || return 1
+  CLEANUP_OUT="$out"
+  "$@" >"$out" 2>&1 &
+  pid=$!
+  CLEANUP_PID="$pid"
+  beat=$SECONDS
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 0.2
+    if [ $((SECONDS - beat)) -ge "$CLEANUP_HEARTBEAT_SECONDS" ]; then
+      log "  $label is still running..."
+      beat=$SECONDS
+    fi
+  done
+  wait "$pid" || status=$?
+  CLEANUP_PID=""
+  if [ "$status" -eq 0 ]; then
+    grep -i 'reclaimed' "$out" | sed 's/^/  /' || true
+  else
+    tail -n 3 "$out" | sed 's/^/  /' >&2 || true
+  fi
+  rm -f "$out"
+  CLEANUP_OUT=""
+  return "$status"
+}
+
+# Dangling (untagged) images only (an unused digest-pinned one may count, see
+# "Docker disk clean-up" at the top): what every rebuild leaves behind when its
+# :latest tag moves on. Never `-a`: that would remove every image no container
+# uses at this moment, including the :claw-rollback ones and any image a
+# scheduled job runs. Docker keeps a dangling image that any container, running
+# or stopped, still uses.
+cleanup_dangling_images() {
+  section "Removing dangling Docker images..."
+  if run_cleanup_step "Dangling image removal" \
+    timeout --kill-after=30 "$IMAGE_PRUNE_TIMEOUT_SECONDS" \
+    docker image prune -f 200>&-; then
+    log "Dangling Docker images removed; tagged images, containers, networks and volumes were not touched."
+  else
+    err "WARNING: dangling Docker image cleanup failed; the deployment outcome is unchanged."
+  fi
+  return 0
+}
+
+# One line: how full Docker's disk is after the clean-up, and a WARNING above the
+# owner's 20% target. Docker's root dir is not readable by the deploy user on most
+# hosts, so the checkout's own filesystem is the fallback (one disk on production).
+report_docker_disk_use() {
+  local root path usage='' percent free_gb
+  # Bounded: a wedged dockerd must not hang here while the deploy lock is held.
+  root="$(timeout --kill-after=5 "$DOCKER_INFO_TIMEOUT_SECONDS" docker info --format '{{.DockerRootDir}}' 2>/dev/null 200>&- || true)"
+  for path in "$root" "$PROJECT_ROOT"; do
+    [ -n "$path" ] || continue
+    usage="$(df -Pk "$path" 2>/dev/null | awk 'NR == 2 { gsub(/%/, "", $5); printf "%d %d", $5, $4 / 1048576 }' || true)"
+    if [ -n "$usage" ]; then
+      break
+    fi
+  done
+  if [ -z "$usage" ]; then
+    err "WARNING: could not read the disk use of Docker's storage."
+    return 0
+  fi
+  percent="${usage%% *}"
+  free_gb="${usage##* }"
+  log "Docker disk after clean-up: ${percent}% used, ${free_gb} GB free (target 10-20% used)."
+  if [ "$percent" -gt "$DOCKER_DISK_WARN_PERCENT" ]; then
+    err "WARNING: disk use is ${percent}%, above the ${DOCKER_DISK_WARN_PERCENT}% target. The automatic clean-up has run; see docs/11-runbooks/runbook-production-disk-cleanup.md."
+  fi
+  return 0
+}
+
+# After every deployment that started a build, once its result is known and any
+# rollback is done. Images first: they pin build-cache records, so the cache
+# bound cannot evict them while the images exist.
+cleanup_docker_disk() {
+  DOCKER_CLEANUP_DONE=1
+  cleanup_dangling_images || true
+  cleanup_build_cache || true
+  report_docker_disk_use || true
+  return 0
+}
+
+# =============================================================================
+# Release backups
+# =============================================================================
+# The root package.json version of a commit; empty when it cannot be read.
+release_version_of() {
+  git show "$1:package.json" 2>/dev/null |
+    sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1 || true
+}
+
+# Whether this release can change a database schema. A first deployment (or a
+# recorded SHA that is unknown) has no diff to read, so it counts as yes.
+release_carries_migrations() {
+  [ "$FIRST_DEPLOYMENT" = "1" ] && return 0
+  grep -qE '(^|/)prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE"
+}
+
+# False, with the reason said out loud, when no backup is going to be taken.
+release_backup_wanted() {
+  local kind="$1"
+  if [ "$SKIP_BACKUP" = "1" ]; then
+    err "WARNING: CLAW_DEPLOY_SKIP_BACKUP=1: NO $kind backup is taken."
+    return 1
+  fi
+  if [ ! -d "$BACKUP_CONF_DIR" ]; then
+    err "WARNING: the backup tool is not installed on this host (no $BACKUP_CONF_DIR): NO $kind backup is taken. Install: docs/11-runbooks/runbook-backups.md."
+    return 1
+  fi
+}
+
+# Runs one release backup, bounded, with its output passed through and a line
+# every BACKUP_HEARTBEAT_SECONDS so the SSH channel is never silent. Returns the
+# tool's status (124 timed out, 75 the nightly run held the lock too long).
+# Its settings and keys are root-only, so a deploy user that is not root needs
+# passwordless sudo; without it the backup fails like any other.
+run_release_backup() {
+  local kind="$1" release="$2" status=0 beat started script="$PROJECT_ROOT/$BACKUP_SCRIPT_REL"
+  local -a command=(timeout --kill-after=30 "$((BACKUP_TIMEOUT_SECONDS + BACKUP_KILL_GRACE_SECONDS))")
+  if [ ! -f "$script" ]; then
+    err "  $BACKUP_SCRIPT_REL is missing from the checkout."
+    return 1
+  fi
+  if [ ! -r "$BACKUP_CONF_DIR" ]; then
+    command+=(sudo -n)
+  fi
+  command+=(bash "$script" --kind "$kind" --timeout "$BACKUP_TIMEOUT_SECONDS"
+    --lock-wait "$BACKUP_LOCK_WAIT_MINUTES")
+  if [ -n "$release" ]; then
+    command+=(--release "$release")
+  fi
+  "${command[@]}" 200>&- &
+  BACKUP_PID=$!
+  started=$SECONDS
+  beat=$SECONDS
+  while kill -0 "$BACKUP_PID" 2>/dev/null; do
+    sleep 0.2
+    if [ $((SECONDS - beat)) -ge "$BACKUP_HEARTBEAT_SECONDS" ]; then
+      log "  The $kind backup is still running ($((SECONDS - started))s of at most ${BACKUP_TIMEOUT_SECONDS}s)..."
+      beat=$SECONDS
+    fi
+  done
+  wait "$BACKUP_PID" || status=$?
+  BACKUP_PID=""
+  return "$status"
+}
+
+# Before ANY container is recreated, so before any migration can run. A failure
+# ends the deployment (see "Release backups" at the top).
+backup_before_release() {
+  local old_sha="$1" release status=0
+  [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
+  if ! release_carries_migrations; then
+    log "No database migration in this release: no pre-release backup."
+    return 0
+  fi
+  release_backup_wanted pre-release || return 0
+  # Passed explicitly: the checkout already holds the NEW commit's package.json.
+  # 0.0.0 stands for "no previous release is known".
+  release="0.0.0"
+  if [ -n "$old_sha" ]; then
+    release="$(release_version_of "$old_sha")"
+    release="${release:-0.0.0}"
+  fi
+  section "Backing up before the database migration (release $release)..."
+  run_release_backup pre-release "$release" || status=$?
+  if [ "$status" -ne 0 ]; then
+    die "the pre-release backup failed (exit $status), and this release carries a database migration. No container was recreated. Fix the backup (docs/11-runbooks/runbook-backups.md) and deploy again, or, only in an emergency, run with CLAW_DEPLOY_SKIP_BACKUP=1."
+  fi
+  log "Pre-release backup of $release done."
+}
+
+# After the healthy, recorded rollout. Never changes the deployment's outcome.
+backup_after_release() {
+  local status=0
+  [ "${#PLAN_SERVICES[@]}" -gt 0 ] || return 0
+  release_backup_wanted post-release || return 0
+  section "Backing up the new release (${DEPLOYMENT_VERSION:-unknown version})..."
+  run_release_backup post-release "$DEPLOYMENT_VERSION" || status=$?
+  if [ "$status" -ne 0 ]; then
+    err "WARNING: the post-release backup failed (exit $status); the deployment is unaffected. Run it by hand: docs/11-runbooks/runbook-backups.md."
+  else
+    log "Post-release backup done."
   fi
   return 0
 }
@@ -2610,6 +2917,10 @@ main() {
     die "CLAW_DEPLOY_BUILD_STALL_POLL must be at least 1 second"
   fi
 
+  case "$BACKUP_TIMEOUT_SECONDS" in
+    '' | *[!0-9]* | 0) die "CLAW_DEPLOY_BACKUP_TIMEOUT must be a whole number of seconds, at least 1" ;;
+  esac
+
   local target_rev="$1"
   case "$target_rev" in
     *[!0-9a-fA-F]* | '') die "not a commit SHA: '$target_rev' (expected 7-40 hex characters)" ;;
@@ -2670,7 +2981,7 @@ main() {
   DEPLOYMENT_TARGET_SHA="$new_sha"
   DEPLOYMENT_PREVIOUS_SHA="$old_sha"
   DEPLOYMENT_DEPLOYED_SHA="$old_sha"
-  DEPLOYMENT_VERSION="$(git show "$new_sha:package.json" | sed -nE 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n 1)"
+  DEPLOYMENT_VERSION="$(release_version_of "$new_sha")"
   DEPLOYMENT_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   DEPLOYMENT_STATUS_ACTIVE=1
   set_deployment_phase "preparing"
@@ -2860,6 +3171,10 @@ main() {
     die "docker compose build failed"
   fi
 
+  # After the build (as close to the migration as it can be) and before any
+  # container moves. A failure dies here and the EXIT trap puts the tags back.
+  backup_before_release "$old_sha"
+
   section "Deploying services..."
   log ""
   set_deployment_phase "deploying"
@@ -2949,8 +3264,6 @@ main() {
   warn_stale_scanner_signatures
 
   set_deployment_phase "finalizing"
-  cleanup_build_cache
-  BUILD_CACHE_BOUNDED=1
   local scanner_recorded=""
   if [ "$PLAN_CLAMAV" = "1" ]; then
     scanner_recorded=" $CLAMAV_SERVICE"
@@ -2960,6 +3273,12 @@ main() {
   log ""
   log "Deployment successful."
   log "Recorded deployed SHA: $new_sha"
+
+  backup_after_release || true
+
+  # Last, once the result is recorded and nothing can need the old images: a slow
+  # or failed clean-up can no longer change what this deployment is.
+  cleanup_docker_disk
 }
 
 # A service deleted between the two commits leaves a container behind that keeps
