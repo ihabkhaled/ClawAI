@@ -23,7 +23,7 @@
     "@eslint/js": "^9.39.4",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
-    "@swc/core": "^1.16.22",
+    "@swc/core": "^1.16.30",
     "@types/amqplib": "^2.2.1",
     "babel-plugin-transform-import-meta": "^3.1.0",
     "eslint": "^10.16.0",
