@@ -1,7 +1,7 @@
 # ADR-304: Production backups are streamed encrypted to the owner's Google Drive, and the deployer keeps the disk clean
 
 - Status: Accepted (2026-12-14, the owner's decisions of that day). The code is on main.
-  **Not installed on the server yet, and no production backup or restore has been proven.**
+  Installed on the server 2026-12-15: the first real backup ran (64 files, 1.42 GiB, exit 0, about 10 minutes, 504 MB peak memory), reached Google Drive, and one file was decrypted with the owner's key. The daily timer (02:37 UTC) and the freshness check are enabled. **A full restore of a real backup is not proven; restores are only ever tested on made-up data in throwaway containers.**
 - Amends: nothing. It is the first ADR for backups. The disk part extends the build-cache bound the deployer has had since
   2026-09-25 (header of `scripts/deploy-prod.sh`).
 - Rules: [rule 63](../../rules/63-docs-move-with-code.md), [rule 69](../../rules/69-security-pass-on-every-change.md),
