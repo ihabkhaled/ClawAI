@@ -182,7 +182,8 @@ describe('a reply cut off by our own output limit on the platform path', () => {
     expect(dialled.map((body) => body['maxTokens'])).toEqual([1000, 2000]);
     const cutOff = costs().find((row) => row['succeeded'] === false);
     expect(cutOff).toMatchObject({ unusableReply: false });
-    expect(cutOff?.['absorbedUserId'] ?? null).toBeNull();
+    // Attributed to the user (cost stays visible and counts toward the daily limit) but no strike of the model.
+    expect(cutOff?.['absorbedUserId']).toBe('user1');
   });
 
   it('cut off twice is named HIGHLIGHT_MODEL_REPLY_CUT_OFF', async () => {

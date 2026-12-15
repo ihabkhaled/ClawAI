@@ -519,12 +519,12 @@ describe('a reply cut off by our own output limit is ours, not the model’s or 
     expect(openReservations()).toBe(0);
   });
 
-  it('is booked to no user and counts no strike against the model', async () => {
+  it('is attributed to the user for the books but counts no strike against the model', async () => {
     chat.answers = [CUT, GOOD];
 
     await manager.invoke(request());
 
-    expect(absorbed()).toHaveLength(0);
+    expect(absorbed()).toHaveLength(1);
     expect(costs().filter((row) => row['unusableReply'] === true)).toHaveLength(0);
     // The platform still paid for the cut-off call: its row stays in the platform's daily books.
     expect(costs()).toEqual([
@@ -547,7 +547,7 @@ describe('a reply cut off by our own output limit is ours, not the model’s or 
     expect(openReservations()).toBe(0);
   });
 
-  it('never stops the model for the job and never fills the user’s daily limit', async () => {
+  it('never stops the model for the job: the rows are the user’s for the books but no strike', async () => {
     for (let index = 0; index < HIGHLIGHT_UNUSABLE_MODEL_HARD_LIMIT + 4; index += 1) {
       chat.answers = [CUT, CUT_AGAIN];
       await manager.invoke(batch(index));
@@ -555,7 +555,7 @@ describe('a reply cut off by our own output limit is ours, not the model’s or 
 
     // A model that gave `unusableReply` rows this often would have been refused after 4 (or 8).
     expect(chat.generated).toHaveLength((HIGHLIGHT_UNUSABLE_MODEL_HARD_LIMIT + 4) * 2);
-    expect(absorbed()).toHaveLength(0);
+    expect(costs().filter((row) => row['unusableReply'] === true)).toHaveLength(0);
   });
 
   it('a hidden-thinking reply that used the whole room is the same: asked again, not a strike', async () => {

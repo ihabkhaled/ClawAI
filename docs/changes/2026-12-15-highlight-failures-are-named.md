@@ -14,3 +14,8 @@
 - **Safe fields only:** codes, counts and pick provider/model names; no prompt, URL, text, e-mail, key or provider text.
 - **Not changed:** the finished event, the user notification, the job's outcome (a publish error never changes it).
 - **Proof:** `highlight-finished-publisher.spec.ts`, `highlight-job-failed.consumer.spec.ts`, `highlight-failure-ticket.utility.spec.ts`.
+
+## Review follow-up (2026-12-15)
+
+- A cut-off reply row keeps `absorbed_user_id` (it counts toward the user's daily limit and admins see whose it is); still no strike. Over the limit the platform path takes the call, so the job never fails. Cut-off detection (`billed >= room`) can miss a Gemini cut-off because chat's answer has no finish reason: it fails safe (an unreadable reply is still asked again).
+- Mongo cache capped in both compose stacks after the v1.299.1 build killed mongod (see the overloaded-by-builds runbook).

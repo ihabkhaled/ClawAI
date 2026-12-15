@@ -124,11 +124,13 @@ export class HighlightAbsorbedCostManager {
   /** The platform pays for this dial: the row says what, and for whom. */
   book(dialKey: string, cost: HighlightAbsorbedCost): Promise<void> {
     const { userId, systemFault, ...facts } = cost;
-    // A cut-off reply is ours (ADR-305): the platform pays, but it is not the user's unpaid call and no strike of the model.
+    // A cut-off reply is ours (ADR-305): no strike of the model, but the platform's cost stays attributed to the user,
+    // so it counts toward the user's daily limit and stays visible to admins (security review 2026-12-15).
     return this.budget.settle(dialKey, {
       ...facts,
       succeeded: false,
-      ...(systemFault === true ? { unusableReply: false } : { absorbedUserId: userId }),
+      absorbedUserId: userId,
+      ...(systemFault === true ? { unusableReply: false } : {}),
     });
   }
 
