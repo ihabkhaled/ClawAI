@@ -2,7 +2,7 @@
 
 Batch: empty-history-turn-anthropic
 Date: 2026-12-15
-Commits: (fill in after committing)
+Commits: 76e35be6f
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
