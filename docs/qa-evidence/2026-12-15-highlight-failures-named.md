@@ -2,7 +2,7 @@
 
 Batch: highlight-failures-named
 Date: 2026-12-15
-Commits: the Highlight failure slices and the Mongo cap of this push, on top of c334ca82b
+Commits: the Highlight failure slices, the Mongo cap, and 8f2907276 (test expectation), on top of c334ca82b
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
