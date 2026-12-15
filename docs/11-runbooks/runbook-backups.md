@@ -134,6 +134,8 @@ It passes `--timeout 7200 --lock-wait 60` (`CLAW_DEPLOY_BACKUP_TIMEOUT` changes 
 without that directory warns and deploys. When the tool itself is broken and a release cannot wait, run the
 deployment on the server with `CLAW_DEPLOY_SKIP_BACKUP=1` (no backup is taken at all).
 
+**The deploy robot logs in as `deploy`, not your user.** It needs `/etc/sudoers.d/claw-backup-deploy` (one line: `deploy` may run `bash <repo>/scripts/backup/claw-backup.sh *` as root; the installer writes it). Without it the pre-release backup fails with `sudo: I'm sorry ... I can't do that` and the deployment aborts before any container is touched (happened 2026-12-15, v1.300.1; fixed by adding the rule and re-running the deploy).
+
 ## One-time setup
 
 Steps 1 and 2 run on the **owner's Windows PC** (PowerShell). The private key never leaves it.

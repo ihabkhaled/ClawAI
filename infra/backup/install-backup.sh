@@ -168,6 +168,20 @@ if [ "$FIRST_RUN" -eq 1 ]; then
   systemctl reset-failed claw-backup-check.service 2>/dev/null || true
 fi
 
+# The deployer (scripts/deploy-prod.sh) logs in as `deploy` and runs release backups through `sudo -n`: the keys are
+# root-only. One narrow rule, nothing else (2026-12-15: without it the pre-release backup failed and a deploy aborted).
+if id deploy >/dev/null 2>&1 && [ -d /etc/sudoers.d ]; then
+  rule="$(mktemp)"
+  printf '%s\n' "deploy ALL=(root) NOPASSWD: /usr/bin/bash $REPO/scripts/backup/claw-backup.sh *" >"$rule"
+  if visudo -cf "$rule" >/dev/null; then
+    install -m 0440 -o root -g root "$rule" /etc/sudoers.d/claw-backup-deploy
+    say "the deploy user may run the backup script (sudoers rule)"
+  else
+    say "WARNING: sudoers rule for the deploy user was not valid; release backups will fail"
+  fi
+  rm -f "$rule"
+fi
+
 systemctl enable --now claw-backup.timer claw-backup-check.timer >/dev/null
 say "timers enabled"
 if [ "$FIRST_RUN" -eq 1 ]; then verify; else say "installed; no backup has run yet"; fi
