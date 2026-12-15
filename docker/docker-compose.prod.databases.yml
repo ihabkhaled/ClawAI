@@ -503,6 +503,8 @@ services:
     image: mongo:7
     container_name: claw-mongodb
     restart: unless-stopped
+    # Cache bounded (2026-12-15): unbounded, mongod grew to 5 GB and the kernel killed it while images were built.
+    command: ['--wiredTigerCacheSizeGB', '1.5']
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-claw}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?MONGO_PASSWORD is required - set a unique value with scripts/rotate-db-passwords.sh}
@@ -530,6 +532,8 @@ services:
     image: mongo:7
     container_name: claw-mongo-security-watchdog
     restart: unless-stopped
+    # Cache bounded (2026-12-15): unbounded, mongod grew to 5 GB and the kernel killed it while images were built.
+    command: ['--wiredTigerCacheSizeGB', '0.5']
     environment:
       MONGO_INITDB_ROOT_USERNAME: watchdog
       MONGO_INITDB_ROOT_PASSWORD: ${WATCHDOG_MONGO_PASSWORD:?WATCHDOG_MONGO_PASSWORD is required - production never starts a data store without its own password}

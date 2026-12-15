@@ -27,6 +27,10 @@ both seen on 2026-09-25:
    cache after every deployment, healthy or not
    ([runbook-production-disk-cleanup.md](runbook-production-disk-cleanup.md)).
 
+## Mongo memory is capped (2026-12-15)
+
+mongod's cache was unbounded: it grew to 5 GB during the v1.299.1 build and the kernel killed it (`dmesg | grep -i oom`). Both compose stacks now start `claw-mongodb` with `--wiredTigerCacheSizeGB 1.5` and `claw-mongo-security-watchdog` with `0.5`. A deploy that changes this recreates the container once.
+
 ## Diagnose
 
 ```bash
