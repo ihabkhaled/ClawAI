@@ -153,6 +153,11 @@ Links messages to files via fileId. Types include `document`, `image`, etc.
      user rows store `metadata.fileIds`. Files attached but none readable
      (a video still processing): `ATTACHMENT_ONLY_UNREADABLE_INSTRUCTION`,
      logged as `assemble: attachment-only turn with no readable file`.
+     **An EARLIER attachment-only turn (2026-12-15).** A voice note sent with no text is stored empty and
+     replayed in history. Anthropic refuses an empty user message on every model, so every later turn of that
+     thread failed (`messages.N: user messages must have non-empty content`, prod 2026-12-14, Sonnet, Fable and
+     Haiku). `buildProviderChatMessages` now sends `EARLIER_ATTACHMENT_ONLY_TURN_NOTE` for an empty earlier user
+     turn and drops an empty earlier assistant turn. Spec: `context-assembly-empty-history-turn.spec.ts`.
    - **What a file showed is kept with the thread** (rule 42 §26). When the
      vision helper describes a picture or video frames, the text is saved on the
      answer (`metadata.imageObservations`, `metadata.videoObservations`) on

@@ -87,3 +87,12 @@ export const ATTACHMENT_ONLY_MIME_PREFIX_KINDS: ReadonlyArray<
   ['video/', 'video'],
   ['image/', 'image'],
 ];
+
+/**
+ * What an EARLIER attachment-only user turn reads as in history. Its stored text is empty, and
+ * Anthropic refuses an empty user message ("user messages must have non-empty content") on every
+ * model, so every later turn of that thread failed (prod 2026-12-14). The file itself reaches the
+ * model through the attachment pointer, never through this line.
+ */
+export const EARLIER_ATTACHMENT_ONLY_TURN_NOTE =
+  '[The user sent an attachment with no typed message.]';

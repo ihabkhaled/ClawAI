@@ -123,6 +123,7 @@ import {
   NO_VISION_IMAGE_WITH_OCR_FRAME,
   NO_VISION_IMAGE_WITHOUT_TEXT_NOTE,
 } from '../constants/attachment-delivery.constants';
+import { EARLIER_ATTACHMENT_ONLY_TURN_NOTE } from '../constants/attachment-only-turn.constants';
 import { IMAGE_FILE_PLACEHOLDER_PREFIX } from '../constants/media-placeholder.constants';
 import {
   NATIVE_AUDIO_TRANSCRIPT_FAILED_NOTE,
@@ -1369,6 +1370,13 @@ ${reminder}`;
       const content = isLastUser
         ? this.withLinkedLanguageReminder(groundedTurn, msg.id, context)
         : quotedContent;
+      // Providers refuse an empty history turn (Anthropic: "user messages must have non-empty content").
+      if (!isLastUser && content.trim().length === 0) {
+        if (role === 'user') {
+          messages.push({ role, content: EARLIER_ATTACHMENT_ONLY_TURN_NOTE });
+        }
+        continue;
+      }
       if (isLastUser && (mediaFiles.length > 0 || frameParts.length > 0)) {
         messages.push({
           role,
