@@ -135,6 +135,12 @@ export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
   // The shortlist the judges read (ADR-237, 2026-12-13): candidates per clip asked for, and the most a job keeps.
   { key: 'candidatesPerClip', labelKey: 'highlights.admin.candidatesPerClip', kind: INTEGER },
   { key: 'maxCandidates', labelKey: 'highlights.admin.maxCandidates', kind: INTEGER },
+  // What one user's unpaid model calls may cost per UTC day before the platform's own path serves them (ADR-305).
+  {
+    key: 'unpaidDailyLimitMicroUsd',
+    labelKey: 'highlights.admin.unpaidDailyLimitMicroUsd',
+    kind: MONEY,
+  },
 ];
 
 /**

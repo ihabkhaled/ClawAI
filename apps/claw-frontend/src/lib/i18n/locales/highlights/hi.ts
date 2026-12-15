@@ -415,6 +415,12 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     resume: 'जारी रखें',
     resumeError: 'काम जारी नहीं हो सका।',
     failedTitle: 'यह काम पूरा नहीं हुआ',
+    failureSideUser:
+      'यह आपकी ओर से है: आपका प्लान, क्रेडिट, सीमाएँ, वीडियो या लिंक। यह ClawAI की गलती नहीं है।',
+    failureSideSystem:
+      'यह हमारी ओर से है और हम इसे ठीक कर रहे हैं। इसके लिए कुछ नहीं काटा गया, यह आपके मासिक कामों में नहीं गिना गया, और आप फिर कोशिश कर सकते हैं।',
+    failureReasonsTitle: 'क्या गड़बड़ हुई',
+    failureReasonLine: '{stage}: {reason} (संख्या: {count})',
     partialNote:
       '{requested} में से केवल {ready} क्लिप पर्याप्त अच्छी थीं। गिनती पूरी करने के लिए कमज़ोर पल कभी नहीं जोड़े जाते।',
     framesNotChecked:
@@ -605,6 +611,11 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     jobsEmpty: 'अभी कोई काम नहीं है।',
     columnUser: 'उपयोगकर्ता',
     columnStatus: 'स्थिति',
+    unpaidDailyLimitMicroUsd:
+      'एक उपयोगकर्ता की बिना भुगतान वाली मॉडल कॉल की रोज़ की अधिकतम लागत (USD)',
+    columnFailure: 'विफलता',
+    failureSideUser: 'उपयोगकर्ता की ओर',
+    failureSideSystem: 'सिस्टम की ओर',
     columnPlatform: 'प्लेटफ़ॉर्म',
     columnProgress: 'प्रगति',
     columnCharged: 'मंज़ूर सीमा में गिना गया',
@@ -779,6 +790,18 @@ export const highlightsHi: HighlightsLocaleTranslation = {
       'डाउनलोड का समय खत्म हो गया और ये नतीजे हटा दिए गए। इन्हें दोबारा बनाने के लिए नया काम शुरू करें।',
     processingFailed: 'वीडियो की प्रोसेसिंग विफल हुई।',
     aiFailed: 'AI मॉडल अपना काम पूरा नहीं कर सके।',
+    modelQuorum: 'इस वीडियो के लिए बहुत कम AI मॉडल ने उपयोगी जवाब दिया।',
+    modelUnavailable: 'इस चरण के AI मॉडल उपलब्ध नहीं थे।',
+    modelReplyInvalid: 'एक AI मॉडल ने ऐसे रूप में जवाब दिया जिसे हम पढ़ नहीं सके।',
+    modelReplyCutOff: 'एक AI मॉडल का जवाब पूरा होने से पहले कट गया, दूसरी कोशिश के बाद भी।',
+    unpaidLimitReached:
+      'बिना भुगतान वाली AI कॉल की रोज़ की सीमा पूरी हो गई, इसलिए ClawAI ने खुद कॉल की।',
+    transcriptionFailed: 'वीडियो की आवाज़ को टेक्स्ट में नहीं बदला जा सका।',
+    renderFailed: 'क्लिप काटे और बनाए नहीं जा सके।',
+    tooManyGaps: 'अच्छे क्लिप बनाने के लिए वीडियो के बहुत से हिस्से प्रोसेस नहीं हो सके।',
+    stageFailed: 'प्रोसेसिंग का एक चरण विफल हो गया।',
+    jobTimeout: 'काम में अनुमत समय से अधिक लगा और उसे रोक दिया गया।',
+    diskUnavailable: 'सर्वर पर इस वीडियो के लिए खाली कार्य-स्थान नहीं था।',
     noClips: 'कोई पल क्लिप बनने लायक अच्छा नहीं था।',
     clipNotReady: 'यह क्लिप अभी तैयार नहीं है।',
     clipChanged: 'इस बीच क्लिप बदल गई। इसे दोबारा लोड किया गया है; फिर संपादित करें।',

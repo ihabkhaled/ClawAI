@@ -426,6 +426,12 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     resume: 'استئناف',
     resumeError: 'تعذّر استئناف المهمة.',
     failedTitle: 'لم تكتمل هذه المهمة',
+    failureSideUser:
+      'هذا من جانبك: باقتك أو رصيدك أو حدودك أو الفيديو أو الرابط. وليس خطأ من ClawAI.',
+    failureSideSystem:
+      'هذا من جانبنا ونحن نعمل على إصلاحه. لم يُخصم أي مبلغ بسببه، ولم يُحتسب ضمن مهامك الشهرية، ويمكنك المحاولة مرة أخرى.',
+    failureReasonsTitle: 'ما الذي حدث',
+    failureReasonLine: '{stage}: {reason} (العدد: {count})',
     partialNote:
       'المقاطع الجيدة بما يكفي: {ready} من {requested}. لا نضيف لحظات ضعيفة لإكمال العدد.',
     framesNotChecked:
@@ -618,6 +624,11 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     jobsEmpty: 'لا توجد مهام بعد.',
     columnUser: 'المستخدم',
     columnStatus: 'الحالة',
+    unpaidDailyLimitMicroUsd:
+      'أقصى تكلفة يومية لاستدعاءات النماذج غير المدفوعة لمستخدم واحد (دولار)',
+    columnFailure: 'الفشل',
+    failureSideUser: 'جانب المستخدم',
+    failureSideSystem: 'جانب النظام',
     columnPlatform: 'المنصة',
     columnProgress: 'التقدم',
     columnCharged: 'المحتسب من الحد الموافق عليه',
@@ -793,6 +804,18 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     resultsExpired: 'انتهت مدة التنزيل وحُذفت هذه النتائج. ابدأ مهمة جديدة لإنشائها من جديد.',
     processingFailed: 'فشلت معالجة الفيديو.',
     aiFailed: 'لم تتمكن نماذج الذكاء الاصطناعي من إتمام عملها.',
+    modelQuorum: 'عدد قليل جدًا من نماذج الذكاء الاصطناعي قدّم إجابة صالحة لهذا الفيديو.',
+    modelUnavailable: 'نماذج الذكاء الاصطناعي لهذه الخطوة لم تكن متاحة.',
+    modelReplyInvalid: 'أجاب أحد النماذج بصيغة لم نستطع قراءتها.',
+    modelReplyCutOff: 'انقطعت إجابة أحد النماذج قبل أن تكتمل، حتى بعد محاولة ثانية.',
+    unpaidLimitReached:
+      'تم بلوغ الحد اليومي للاستدعاءات غير المدفوعة، فأجرى ClawAI الاستدعاء بنفسه.',
+    transcriptionFailed: 'تعذّر تحويل الكلام في الفيديو إلى نص.',
+    renderFailed: 'تعذّر قص المقاطع وإنتاجها.',
+    tooManyGaps: 'تعذّرت معالجة أجزاء كثيرة جدًا من الفيديو لإنتاج مقاطع جيدة.',
+    stageFailed: 'فشلت إحدى خطوات المعالجة.',
+    jobTimeout: 'استغرقت المهمة وقتًا أطول من المسموح، فتم إيقافها.',
+    diskUnavailable: 'لم تتوفر مساحة عمل حرة على الخادم لهذا الفيديو.',
     noClips: 'لم تكن أي لحظة جيدة بما يكفي لتصبح مقطعًا.',
     clipNotReady: 'هذا المقطع غير جاهز بعد.',
     clipChanged: 'تغيّر هذا المقطع في هذه الأثناء. أُعيد تحميله، فعدّله مجددًا.',

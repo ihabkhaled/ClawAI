@@ -34,6 +34,7 @@ const DEFAULTS = {
   maxSearchesPerJob: 40,
   candidatesPerClip: 5,
   maxCandidates: 150,
+  unpaidDailyLimitMicroUsd: 1_000_000,
 };
 
 describe('optional Highlight settings', () => {
@@ -55,6 +56,7 @@ describe('optional Highlight settings', () => {
       ['', '40'],
       ['', '5'],
       ['', '150'],
+      ['', '1.00'],
     ]);
     const built = withHighlightAddedSettings({ config: {} as never, invalidPaths: [] }, {});
     expect(built.config).toEqual({});
@@ -119,6 +121,21 @@ describe('optional Highlight settings', () => {
       { candidatesPerClip: '2.5' },
     );
     expect(bad.invalidPaths).toEqual(['candidatesPerClip']);
+  });
+});
+
+describe('the unpaid daily limit setting (ADR-305)', () => {
+  it('is typed in dollars and sent in micro-USD, blank removes it', () => {
+    const typed = withHighlightAddedSettings(
+      { config: {} as never, invalidPaths: [] },
+      { unpaidDailyLimitMicroUsd: '2.5' },
+    );
+    expect(typed.config).toEqual({ unpaidDailyLimitMicroUsd: 2_500_000 });
+    const blank = withHighlightAddedSettings(
+      { config: { unpaidDailyLimitMicroUsd: 1 } as never, invalidPaths: [] },
+      { unpaidDailyLimitMicroUsd: '' },
+    );
+    expect(blank.config).toEqual({});
   });
 });
 

@@ -1,6 +1,7 @@
 import type { HighlightAdminJobView } from '@claw/shared-types';
 import { createElement } from 'react';
 
+import { AdminHighlightFailureCell } from '@/components/admin/highlights/admin-highlight-failure-cell';
 import { Button } from '@/components/ui/button';
 import { HIGHLIGHT_CANCELLABLE_JOB_STATUSES } from '@/constants/highlight.constants';
 import { HighlightEnumSection } from '@/enums/highlight.enum';
@@ -28,6 +29,11 @@ export function adminHighlightJobColumns(
       key: 'status',
       header: t('highlights.admin.columnStatus'),
       render: (job) => t(highlightEnumKey(HighlightEnumSection.JOB_STATUS, job.status)),
+    },
+    {
+      key: 'failure',
+      header: t('highlights.admin.columnFailure'),
+      render: (job) => createElement(AdminHighlightFailureCell, { job, t }),
     },
     {
       key: 'platform',

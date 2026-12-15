@@ -1,4 +1,11 @@
-import { HighlightJobStatus, HighlightPauseReason, ProductFeature } from '@claw/shared-types';
+import {
+  HighlightErrorCode,
+  HighlightFailureSide,
+  HighlightJobStatus,
+  HighlightPauseReason,
+  HighlightStage,
+  ProductFeature,
+} from '@claw/shared-types';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -112,5 +119,44 @@ describe('HighlightProgress, as the first real jobs showed it (2026-11-30)', () 
     mount(highlightJob({ approvedMaxMicroUsd: 0, modelsPaidByClawAi: true }));
 
     expect(screen.queryByText(/Maximum you approved/u)).not.toBeInTheDocument();
+  });
+});
+
+describe('HighlightProgress, a failed job (ADR-305)', () => {
+  it('names the reason, each failed stage and whose side it is on, without a provider or model', () => {
+    mount(
+      highlightJob({
+        status: HighlightJobStatus.FAILED,
+        failureCode: HighlightErrorCode.HIGHLIGHT_MODEL_QUORUM,
+        failureReasons: [
+          {
+            stage: HighlightStage.JUDGE,
+            code: HighlightErrorCode.HIGHLIGHT_MODEL_REPLY_CUT_OFF,
+            side: HighlightFailureSide.SYSTEM,
+            count: 2,
+          },
+        ],
+      }),
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Too few of the AI models');
+    expect(alert.textContent).toContain('cut off');
+    expect(alert.textContent).toContain('Count: 2');
+    expect(alert.textContent).toContain('This is on our side');
+  });
+
+  it('says it is the user’s side for a plan, credit, or link reason', () => {
+    mount(
+      highlightJob({
+        status: HighlightJobStatus.FAILED,
+        failureCode: HighlightErrorCode.HIGHLIGHT_SOURCE_TOO_LONG,
+        failureReasons: [],
+      }),
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('This is from your side');
+    expect(alert.textContent).not.toContain('This is on our side');
   });
 });

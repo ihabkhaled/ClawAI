@@ -447,6 +447,12 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     resume: 'Fortsetzen',
     resumeError: 'Der Auftrag konnte nicht fortgesetzt werden.',
     failedTitle: 'Dieser Auftrag wurde nicht abgeschlossen',
+    failureSideUser:
+      'Das liegt auf Ihrer Seite: Ihr Tarif, Guthaben, Limits, Video oder Link. Es ist kein Fehler von ClawAI.',
+    failureSideSystem:
+      'Das liegt auf unserer Seite und wir beheben es. Dafür wurde nichts berechnet, es zählt nicht zu Ihren Monatsaufträgen und Sie können es erneut versuchen.',
+    failureReasonsTitle: 'Was schiefgelaufen ist',
+    failureReasonLine: '{stage}: {reason} (Anzahl: {count})',
     partialNote:
       'Nur {ready} von {requested} Clips waren gut genug. Schwache Momente werden nie ergänzt, um die Zahl zu erreichen.',
     framesNotChecked:
@@ -645,6 +651,10 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     jobsEmpty: 'Es gibt noch keine Aufträge.',
     columnUser: 'Benutzer',
     columnStatus: 'Zustand',
+    unpaidDailyLimitMicroUsd: 'Höchste unbezahlte Modellaufrufe je Nutzer und Tag (USD)',
+    columnFailure: 'Fehler',
+    failureSideUser: 'Seite des Nutzers',
+    failureSideSystem: 'Seite des Systems',
     columnPlatform: 'Plattform',
     columnProgress: 'Fortschritt',
     columnCharged: 'Auf das Maximum angerechnet',
@@ -833,6 +843,20 @@ export const highlightsDe: HighlightsLocaleTranslation = {
       'Die Downloadzeit ist abgelaufen und diese Ergebnisse wurden gelöscht. Starten Sie einen neuen Auftrag, um sie erneut zu erstellen.',
     processingFailed: 'Die Videoverarbeitung ist fehlgeschlagen.',
     aiFailed: 'Die KI-Modelle konnten ihre Arbeit nicht abschließen.',
+    modelQuorum: 'Zu wenige KI-Modelle haben für dieses Video eine brauchbare Antwort geliefert.',
+    modelUnavailable: 'Die KI-Modelle für diesen Schritt waren nicht verfügbar.',
+    modelReplyInvalid: 'Ein KI-Modell hat in einer Form geantwortet, die wir nicht lesen konnten.',
+    modelReplyCutOff:
+      'Die Antwort eines KI-Modells wurde abgeschnitten, bevor sie fertig war, auch nach einem zweiten Versuch.',
+    unpaidLimitReached:
+      'Das Tageslimit für unbezahlte KI-Aufrufe war erreicht, deshalb hat ClawAI den Aufruf selbst übernommen.',
+    transcriptionFailed: 'Die Sprache im Video konnte nicht in Text umgewandelt werden.',
+    renderFailed: 'Die Clips konnten nicht geschnitten und gerendert werden.',
+    tooManyGaps:
+      'Zu viele Teile des Videos konnten nicht verarbeitet werden, um gute Clips zu erstellen.',
+    stageFailed: 'Ein Verarbeitungsschritt ist fehlgeschlagen.',
+    jobTimeout: 'Der Auftrag hat länger als erlaubt gedauert und wurde gestoppt.',
+    diskUnavailable: 'Der Server hatte keinen freien Arbeitsspeicherplatz für dieses Video.',
     noClips: 'Kein Moment war gut genug für einen Clip.',
     clipNotReady: 'Dieser Clip ist noch nicht fertig.',
     clipChanged:

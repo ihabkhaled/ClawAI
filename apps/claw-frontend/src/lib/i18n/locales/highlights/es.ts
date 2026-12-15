@@ -440,6 +440,12 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     resume: 'Reanudar',
     resumeError: 'No se pudo reanudar el trabajo.',
     failedTitle: 'Este trabajo no terminó',
+    failureSideUser:
+      'Esto viene de tu lado: tu plan, tu crédito, tus límites, tu vídeo o tu enlace. No es un fallo de ClawAI.',
+    failureSideSystem:
+      'Esto es de nuestro lado y lo estamos arreglando. No se cobró nada, no contó para tus trabajos del mes y puedes volver a intentarlo.',
+    failureReasonsTitle: 'Qué salió mal',
+    failureReasonLine: '{stage}: {reason} (Cantidad: {count})',
     partialNote:
       'Solo {ready} de {requested} clips alcanzaron la calidad necesaria. Nunca añadimos momentos flojos para completar la cifra.',
     framesNotChecked:
@@ -637,6 +643,10 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     jobsEmpty: 'Todavía no hay trabajos.',
     columnUser: 'Usuario',
     columnStatus: 'Estado',
+    unpaidDailyLimitMicroUsd: 'Máximo diario de llamadas a modelos sin pago por usuario (USD)',
+    columnFailure: 'Fallo',
+    failureSideUser: 'Lado del usuario',
+    failureSideSystem: 'Lado del sistema',
     columnPlatform: 'Plataforma',
     columnProgress: 'Progreso',
     columnCharged: 'Contado del máximo aprobado',
@@ -822,6 +832,19 @@ export const highlightsEs: HighlightsLocaleTranslation = {
       'El plazo de descarga terminó y estos resultados se borraron. Inicia un trabajo nuevo para crearlos de nuevo.',
     processingFailed: 'Falló el procesado del vídeo.',
     aiFailed: 'Los modelos de IA no pudieron terminar su trabajo.',
+    modelQuorum: 'Muy pocos modelos de IA dieron una respuesta utilizable para este vídeo.',
+    modelUnavailable: 'Los modelos de IA de este paso no estaban disponibles.',
+    modelReplyInvalid: 'Un modelo de IA respondió en un formato que no pudimos leer.',
+    modelReplyCutOff:
+      'La respuesta de un modelo de IA se cortó antes de terminar, también tras un segundo intento.',
+    unpaidLimitReached:
+      'Se alcanzó el límite diario de llamadas de IA sin pago, así que ClawAI hizo la llamada por su cuenta.',
+    transcriptionFailed: 'No se pudo convertir en texto el habla del vídeo.',
+    renderFailed: 'No se pudieron cortar ni renderizar los clips.',
+    tooManyGaps: 'Demasiadas partes del vídeo no se pudieron procesar para crear buenos clips.',
+    stageFailed: 'Falló un paso del procesamiento.',
+    jobTimeout: 'El trabajo tardó más del tiempo permitido y se detuvo.',
+    diskUnavailable: 'El servidor no tenía espacio de trabajo libre para este vídeo.',
     noClips: 'Ningún momento fue lo bastante bueno para ser un clip.',
     clipNotReady: 'Este clip todavía no está listo.',
     clipChanged: 'El clip cambió mientras tanto. Se ha recargado; edítalo de nuevo.',

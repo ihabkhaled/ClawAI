@@ -143,6 +143,7 @@ export function highlightJob(overrides: Partial<HighlightJobDetail> = {}): Highl
     modelsPaidByClawAi: false,
     pauseReason: null,
     failureCode: null,
+    failureReasons: [],
     createdAt: '2026-11-29T10:00:00.000Z',
     startedAt: null,
     finishedAt: null,

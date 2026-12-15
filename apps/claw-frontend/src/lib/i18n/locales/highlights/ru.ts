@@ -441,6 +441,12 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     resume: 'Продолжить',
     resumeError: 'Не удалось продолжить задачу.',
     failedTitle: 'Задача не завершилась',
+    failureSideUser:
+      'Причина на вашей стороне: тариф, кредит, лимиты, видео или ссылка. Это не ошибка ClawAI.',
+    failureSideSystem:
+      'Причина на нашей стороне, мы это исправляем. За это ничего не списано, это не учтено в ваших задачах за месяц, и вы можете повторить попытку.',
+    failureReasonsTitle: 'Что пошло не так',
+    failureReasonLine: '{stage}: {reason} (Количество: {count})',
     partialNote:
       'Достаточно хорошими оказались только {ready} из {requested} клипов. Мы никогда не добавляем слабые моменты ради количества.',
     framesNotChecked:
@@ -639,6 +645,11 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     jobsEmpty: 'Задач пока нет.',
     columnUser: 'Пользователь',
     columnStatus: 'Статус',
+    unpaidDailyLimitMicroUsd:
+      'Максимум неоплачиваемых вызовов моделей на пользователя в день (USD)',
+    columnFailure: 'Сбой',
+    failureSideUser: 'Сторона пользователя',
+    failureSideSystem: 'Сторона системы',
     columnPlatform: 'Платформа',
     columnProgress: 'Ход работы',
     columnCharged: 'Учтено в одобренном лимите',
@@ -820,6 +831,18 @@ export const highlightsRu: HighlightsLocaleTranslation = {
       'Срок скачивания истёк, и эти результаты удалены. Запустите новую задачу, чтобы создать их снова.',
     processingFailed: 'Обработка видео не удалась.',
     aiFailed: 'Модели ИИ не смогли завершить работу.',
+    modelQuorum: 'Слишком мало ИИ-моделей дали пригодный ответ по этому видео.',
+    modelUnavailable: 'ИИ-модели для этого шага были недоступны.',
+    modelReplyInvalid: 'ИИ-модель ответила в форме, которую мы не смогли прочитать.',
+    modelReplyCutOff: 'Ответ ИИ-модели оборвался, не закончившись, и после второй попытки тоже.',
+    unpaidLimitReached:
+      'Достигнут дневной лимит неоплачиваемых вызовов ИИ, поэтому ClawAI выполнил вызов сам.',
+    transcriptionFailed: 'Речь из видео не удалось превратить в текст.',
+    renderFailed: 'Не удалось вырезать и собрать клипы.',
+    tooManyGaps: 'Слишком много частей видео не удалось обработать для хороших клипов.',
+    stageFailed: 'Не удался один из шагов обработки.',
+    jobTimeout: 'Задача шла дольше допустимого времени и была остановлена.',
+    diskUnavailable: 'На сервере не нашлось свободного рабочего места для этого видео.',
     noClips: 'Ни один момент не оказался достаточно хорош для клипа.',
     clipNotReady: 'Этот клип ещё не готов.',
     clipChanged: 'Клип изменился за это время. Он загружен заново, отредактируйте ещё раз.',

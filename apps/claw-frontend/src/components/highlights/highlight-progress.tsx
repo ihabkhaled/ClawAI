@@ -1,6 +1,7 @@
 import { HighlightJobStatus } from '@claw/shared-types';
 
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
+import { HighlightFailureReasons } from '@/components/highlights/highlight-failure-reasons';
 import { HighlightFramesNotice } from '@/components/highlights/highlight-frames-notice';
 import { HighlightPausedPanel } from '@/components/highlights/highlight-paused-panel';
 import { HighlightResearchList } from '@/components/highlights/highlight-research-list';
@@ -13,6 +14,10 @@ import { HIGHLIGHT_CANCELLABLE_JOB_STATUSES } from '@/constants/highlight.consta
 import { HighlightEnumSection, HighlightWalletScope } from '@/enums/highlight.enum';
 import type { HighlightProgressProps } from '@/types/highlight-component.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
+import {
+  highlightFailureSideNoteKey,
+  highlightFailureSideOfCode,
+} from '@/utilities/highlight-failure.utility';
 import {
   highlightEnumKey,
   highlightErrorMessageKey,
@@ -74,6 +79,10 @@ export function HighlightProgress({ page, job }: HighlightProgressProps): React.
         <div role="alert" className="text-destructive text-sm">
           <p className="font-semibold">{t('highlights.job.failedTitle')}</p>
           <p>{t(highlightErrorMessageKey(job.failureCode))}</p>
+          <HighlightFailureReasons reasons={job.failureReasons} t={t} />
+          <p className="mt-2">
+            {t(highlightFailureSideNoteKey(highlightFailureSideOfCode(job.failureCode)))}
+          </p>
         </div>
       ) : null}
       {job.status === HighlightJobStatus.COMPLETED_PARTIAL ? (

@@ -433,6 +433,12 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     resume: '再開',
     resumeError: 'ジョブを再開できませんでした。',
     failedTitle: 'このジョブは完了しませんでした',
+    failureSideUser:
+      'これはお客様側の事情です：プラン、クレジット、上限、動画またはリンク。ClawAIの不具合ではありません。',
+    failureSideSystem:
+      'これは当社側の問題で、修正に取り組んでいます。料金は発生せず、月間ジョブ数にも数えられません。もう一度お試しください。',
+    failureReasonsTitle: '何が起きたか',
+    failureReasonLine: '{stage}：{reason}（回数：{count}）',
     partialNote:
       '基準を満たしたクリップは {requested} 本中 {ready} 本だけでした。本数を埋めるために弱い場面を加えることはありません。',
     framesNotChecked:
@@ -630,6 +636,10 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     jobsEmpty: 'ジョブはまだありません。',
     columnUser: 'ユーザー',
     columnStatus: '状態',
+    unpaidDailyLimitMicroUsd: '1ユーザーあたりの1日の無料モデル呼び出し費用の上限（USD）',
+    columnFailure: '失敗',
+    failureSideUser: 'ユーザー側',
+    failureSideSystem: 'システム側',
     columnPlatform: 'プラットフォーム',
     columnProgress: '進行状況',
     columnCharged: '上限への算入額',
@@ -807,6 +817,18 @@ export const highlightsJa: HighlightsLocaleTranslation = {
       'ダウンロード期限が過ぎ、この結果は削除されました。作り直すには新しいジョブを開始してください。',
     processingFailed: '動画の処理に失敗しました。',
     aiFailed: 'AI モデルが作業を完了できませんでした。',
+    modelQuorum: 'この動画に使える回答を返したAIモデルが少なすぎました。',
+    modelUnavailable: 'この手順のAIモデルが利用できませんでした。',
+    modelReplyInvalid: 'AIモデルが読み取れない形式で回答しました。',
+    modelReplyCutOff: 'AIモデルの回答が完了前に途切れました。2回目の試行でも同じでした。',
+    unpaidLimitReached:
+      '料金が発生しないAI呼び出しの1日の上限に達したため、ClawAI自身が呼び出しました。',
+    transcriptionFailed: '動画の音声をテキストに変換できませんでした。',
+    renderFailed: 'クリップを切り出して作成できませんでした。',
+    tooManyGaps: '良いクリップを作るために処理できない動画の部分が多すぎました。',
+    stageFailed: '処理の1つの手順が失敗しました。',
+    jobTimeout: 'ジョブが許可された時間を超えたため停止しました。',
+    diskUnavailable: 'サーバーにこの動画用の空き作業領域がありませんでした。',
     noClips: 'クリップにできる水準の場面がありませんでした。',
     clipNotReady: 'このクリップはまだ完成していません。',
     clipChanged: 'その間にクリップが変更されました。再読み込みしたので、編集し直してください。',

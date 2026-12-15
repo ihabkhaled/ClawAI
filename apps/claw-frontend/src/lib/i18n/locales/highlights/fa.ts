@@ -428,6 +428,12 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     resume: 'ادامه',
     resumeError: 'ادامهٔ کار انجام نشد.',
     failedTitle: 'این کار تمام نشد',
+    failureSideUser:
+      'این از طرف شماست: طرح، اعتبار، محدودیت‌ها، ویدیو یا پیوند شما. خطای ClawAI نیست.',
+    failureSideSystem:
+      'این از طرف ماست و در حال رفع آن هستیم. بابت آن چیزی کسر نشد، جزو کارهای ماهانهٔ شما حساب نشد و می‌توانید دوباره تلاش کنید.',
+    failureReasonsTitle: 'چه اتفاقی افتاد',
+    failureReasonLine: '{stage}: {reason} (تعداد: {count})',
     partialNote:
       'فقط {ready} از {requested} کلیپ به اندازهٔ کافی خوب بود. برای پر کردن تعداد هرگز لحظهٔ ضعیف نمی‌افزاییم.',
     framesNotChecked:
@@ -624,6 +630,11 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     jobsEmpty: 'هنوز کاری نیست.',
     columnUser: 'کاربر',
     columnStatus: 'وضعیت',
+    unpaidDailyLimitMicroUsd:
+      'بیشترین هزینهٔ روزانهٔ فراخوانی‌های بدون پرداخت مدل برای هر کاربر (دلار)',
+    columnFailure: 'خطا',
+    failureSideUser: 'سمت کاربر',
+    failureSideSystem: 'سمت سیستم',
     columnPlatform: 'سکو',
     columnProgress: 'پیشرفت',
     columnCharged: 'محاسبه‌شده از سقف تأییدشده',
@@ -802,6 +813,18 @@ export const highlightsFa: HighlightsLocaleTranslation = {
       'مهلت دانلود تمام شد و این نتایج حذف شدند. برای ساختن دوباره آن‌ها کار تازه‌ای شروع کنید.',
     processingFailed: 'پردازش ویدیو ناموفق بود.',
     aiFailed: 'مدل‌های هوش مصنوعی نتوانستند کار را تمام کنند.',
+    modelQuorum: 'تعداد بسیار کمی از مدل‌های هوش مصنوعی پاسخ قابل استفاده‌ای برای این ویدیو دادند.',
+    modelUnavailable: 'مدل‌های هوش مصنوعی این مرحله در دسترس نبودند.',
+    modelReplyInvalid: 'یکی از مدل‌های هوش مصنوعی با قالبی پاسخ داد که نتوانستیم بخوانیم.',
+    modelReplyCutOff: 'پاسخ یکی از مدل‌های هوش مصنوعی پیش از پایان قطع شد، حتی پس از تلاش دوم.',
+    unpaidLimitReached:
+      'سقف روزانهٔ فراخوانی‌های بدون پرداخت پر شد، بنابراین ClawAI خودش فراخوانی را انجام داد.',
+    transcriptionFailed: 'گفتار ویدیو به متن تبدیل نشد.',
+    renderFailed: 'برش و پردازش کلیپ‌ها انجام نشد.',
+    tooManyGaps: 'بخش‌های بسیار زیادی از ویدیو برای ساخت کلیپ‌های خوب پردازش نشد.',
+    stageFailed: 'یکی از مراحل پردازش ناموفق بود.',
+    jobTimeout: 'کار بیش از زمان مجاز طول کشید و متوقف شد.',
+    diskUnavailable: 'سرور برای این ویدیو فضای کاری آزاد نداشت.',
     noClips: 'هیچ لحظه‌ای برای کلیپ شدن به اندازهٔ کافی خوب نبود.',
     clipNotReady: 'این کلیپ هنوز آماده نیست.',
     clipChanged: 'در این فاصله کلیپ تغییر کرد. دوباره بارگیری شد؛ از نو ویرایش کنید.',

@@ -323,6 +323,10 @@ export type HighlightsLocaleTranslation = {
     resume: string;
     resumeError: string;
     failedTitle: string;
+    failureSideUser: string;
+    failureSideSystem: string;
+    failureReasonsTitle: string;
+    failureReasonLine: string;
     partialNote: string;
     framesNotChecked: string;
   };
@@ -506,6 +510,10 @@ export type HighlightsLocaleTranslation = {
     jobsEmpty: string;
     columnUser: string;
     columnStatus: string;
+    unpaidDailyLimitMicroUsd: string;
+    columnFailure: string;
+    failureSideUser: string;
+    failureSideSystem: string;
     columnPlatform: string;
     columnProgress: string;
     columnCharged: string;

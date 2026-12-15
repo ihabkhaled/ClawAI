@@ -429,6 +429,12 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     resume: 'Resume',
     resumeError: 'The job could not be resumed.',
     failedTitle: 'This job did not finish',
+    failureSideUser:
+      'This is from your side: your plan, credit, limits, video or link. It is not a fault of ClawAI.',
+    failureSideSystem:
+      'This is on our side and we are fixing it. Nothing was charged for it, it did not count toward your monthly jobs, and you can try again.',
+    failureReasonsTitle: 'What went wrong',
+    failureReasonLine: '{stage}: {reason} (Count: {count})',
     partialNote:
       'Only {ready} of {requested} clips were good enough. Weak moments are never added to fill the number.',
     framesNotChecked:
@@ -623,6 +629,10 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     jobsEmpty: 'There are no jobs yet.',
     columnUser: 'User',
     columnStatus: 'Status',
+    unpaidDailyLimitMicroUsd: 'Most unpaid model calls one user may cost per day (USD)',
+    columnFailure: 'Failure',
+    failureSideUser: 'User side',
+    failureSideSystem: 'System side',
     columnPlatform: 'Platform',
     columnProgress: 'Progress',
     columnCharged: 'Counted toward approval',
@@ -800,6 +810,19 @@ export const highlightsEn: HighlightsLocaleTranslation = {
       'The download time ended and these results were deleted. Start a new job to make them again.',
     processingFailed: 'Processing the video failed.',
     aiFailed: 'The AI models could not finish their work.',
+    modelQuorum: 'Too few of the AI models gave a usable answer for this video.',
+    modelUnavailable: 'The AI models for this step were not available.',
+    modelReplyInvalid: 'An AI model answered in a form we could not read.',
+    modelReplyCutOff:
+      'An AI model’s answer was cut off before it was finished, also after a second try.',
+    unpaidLimitReached:
+      'The daily limit of unpaid AI calls was reached, so ClawAI made the call itself.',
+    transcriptionFailed: 'The speech in the video could not be turned into text.',
+    renderFailed: 'The clips could not be cut and rendered.',
+    tooManyGaps: 'Too many parts of the video could not be processed to make good clips.',
+    stageFailed: 'One processing step failed.',
+    jobTimeout: 'The job took longer than the time allowed and was stopped.',
+    diskUnavailable: 'The server had no free working space for this video.',
     noClips: 'No moment was good enough to become a clip.',
     clipNotReady: 'This clip is not ready yet.',
     clipChanged: 'This clip changed in the meantime. It was reloaded; edit it again.',
