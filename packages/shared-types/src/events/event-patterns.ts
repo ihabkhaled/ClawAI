@@ -75,6 +75,9 @@ export enum EventPattern {
   // only: never a URL, title, transcript or token.
   HIGHLIGHT_JOB_FINISHED = 'highlight.job_finished',
   HIGHLIGHT_PUBLICATION_FINISHED = 'highlight.publication_finished',
+  // Published once per Highlight job that ends FAILED on the SYSTEM side (live-service -> audit-service,
+  // which opens a system feedback ticket). Codes, counts and model names only; redelivery-safe.
+  HIGHLIGHT_JOB_FAILED = 'highlight.job_failed',
   // Plugins and MCP (plugin-service -> audit-service). Best effort, once per
   // fact. Ids, names, codes and counts only: never arguments, results or
   // anything from a credential. Consumers must tolerate redelivery.

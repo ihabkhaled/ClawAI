@@ -12,3 +12,7 @@ export const HIGHLIGHT_OUTBOX_LOCK_TTL_MS = 60_000;
 export const HIGHLIGHT_JOB_LINK_PREFIX = '/highlights/';
 export const HIGHLIGHT_NOTIFICATION_KEY_PREFIX = 'hl:';
 export const HIGHLIGHT_NOTIFICATION_KEY_SUFFIX = ':finished';
+
+/** The code a FAILED job carries when its column is empty; still a SYSTEM-side failure. */
+// invariant(wire): a label on the failure event, never a setting.
+export const HIGHLIGHT_UNKNOWN_FAILURE_CODE = 'UNKNOWN';

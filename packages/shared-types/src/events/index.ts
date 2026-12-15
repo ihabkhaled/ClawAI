@@ -18,6 +18,8 @@ export type {
 } from './plugin-events.types';
 export type {
   HighlightJobFinishedPayload,
+  HighlightJobFailedPayload,
+  HighlightJobFailedReason,
   HighlightPublicationFinishedPayload,
 } from './highlight-events.types';
 export type {

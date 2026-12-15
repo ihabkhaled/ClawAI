@@ -23,6 +23,9 @@ function job(overrides: Partial<HighlightPendingFinishedJob> = {}): HighlightPen
     clipsExpireAt: new Date('2026-11-29T14:00:00Z'),
     resultsWipedAt: null,
     clips: [{ status: 'READY' }, { status: 'READY' }, { status: 'FAILED' }],
+    failureCode: null,
+    failureReasons: null,
+    planSlug: 'pro',
     ...overrides,
   } as HighlightPendingFinishedJob;
 }
@@ -94,6 +97,83 @@ describe('HighlightFinishedDeliveryService', () => {
     publications.enqueueForJob.mockRejectedValue(new Error('down'));
     await expect(service.deliver(job(), NOW)).resolves.toBe(false);
     expect(rabbit.publishConfirmed).toHaveBeenCalledTimes(2);
+  });
+
+  describe('highlight.job_failed (a ticket for the team)', () => {
+    const reasons = [
+      {
+        stage: 'JUDGE',
+        code: 'HIGHLIGHT_MODEL_REPLY_CUT_OFF',
+        side: 'SYSTEM',
+        provider: 'GEMINI',
+        model: 'gemini-2.5-flash',
+        count: 2,
+      },
+    ];
+
+    it('sends one for a SYSTEM-side failure, with codes and pick names only', async () => {
+      const { service, published } = delivery();
+      await service.deliver(
+        job({
+          status: 'FAILED',
+          clips: [],
+          failureCode: 'HIGHLIGHT_MODEL_QUORUM',
+          failureReasons: reasons,
+        }),
+        NOW,
+      );
+      expect(published('highlight.job_failed')).toEqual({
+        jobId: 'job1',
+        userId: 'u1',
+        failureCode: 'HIGHLIGHT_MODEL_QUORUM',
+        side: 'SYSTEM',
+        stage: 'JUDGE',
+        planSlug: 'pro',
+        failureReasons: reasons,
+        failedAt: NOW.toISOString(),
+      });
+    });
+
+    it('sends none for a USER-side failure', async () => {
+      const { service, published } = delivery();
+      await service.deliver(
+        job({ status: 'FAILED', clips: [], failureCode: 'HIGHLIGHT_SOURCE_TOO_LONG' }),
+        NOW,
+      );
+      expect(published('highlight.job_failed')).toBeUndefined();
+    });
+
+    it('sends none for a job that did not fail', async () => {
+      const { service, published } = delivery();
+      await service.deliver(
+        job({ status: 'CANCELLED', failureCode: 'HIGHLIGHT_MODEL_QUORUM' }),
+        NOW,
+      );
+      expect(published('highlight.job_failed')).toBeUndefined();
+    });
+
+    it('swallows a publish failure: the other steps still run and the delivery is retried', async () => {
+      const { service, rabbit } = delivery();
+      rabbit.publishConfirmed.mockImplementation(async (pattern: string) => {
+        if (pattern === 'highlight.job_failed') throw new Error('broker down');
+      });
+      await expect(
+        service.deliver(
+          job({ status: 'FAILED', clips: [], failureCode: 'HIGHLIGHT_MODEL_QUORUM' }),
+          NOW,
+        ),
+      ).resolves.toBe(false);
+      expect(rabbit.publishConfirmed).toHaveBeenCalledTimes(3);
+    });
+
+    it('ignores a stored value that is not a list (the schema also caps it at 24)', async () => {
+      const { service, published } = delivery();
+      await service.deliver(
+        job({ status: 'FAILED', clips: [], failureCode: 'X', failureReasons: 'garbage' }),
+        NOW,
+      );
+      expect(published('highlight.job_failed')).toMatchObject({ failureReasons: [], stage: null });
+    });
   });
 
   it('delivers without a publication package', async () => {

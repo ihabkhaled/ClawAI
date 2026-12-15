@@ -111,3 +111,10 @@ row's e-mail or name can be the target's). Action, severity and time are never t
 feedback tickets that carry the user as staff (`history[].actorId`, `lastActorId`) get the placeholder and an empty email.
 Not covered: public (signed-out) feedback tickets, which are matched only by e-mail (the event carries none), and
 attachments (file-service owns the bytes). Batches of 500; a failure throws; a second run is a no-op.
+
+## System feedback tickets from events (2026-12-15)
+
+`modules/feedback/consumers` opens one idempotent system ticket (`FeedbackManager.createSystemTicket`, keyed on `externalKey`) for each failure event:
+
+- `threads.generation_failed` -> `ThreadGenerationFailedConsumer`, key `threads-generation:<jobId>`.
+- `highlight.job_failed` -> `HighlightJobFailedConsumer`, key `highlights-generation:<jobId>`, title `Highlight job failed: <code>`, body from `utilities/highlight-failure-ticket.utility.ts` (job, owner id, plan, code, side, stage, then one row per reason: stage, code, side, provider, model, count). Live-service sends it only for SYSTEM-side codes (`highlightFailureSideOf`); a user-side failure never reaches here. The body is built from the event's safe fields only: never add a prompt, URL, text or key to the payload or the render.

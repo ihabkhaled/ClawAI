@@ -8970,6 +8970,11 @@
         "source": "packages/shared-types/src/events/event-patterns.ts"
       },
       {
+        "key": "HIGHLIGHT_JOB_FAILED",
+        "pattern": "highlight.job_failed",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
         "key": "HIGHLIGHT_JOB_FINISHED",
         "pattern": "highlight.job_finished",
         "source": "packages/shared-types/src/events/event-patterns.ts"
@@ -14575,7 +14580,7 @@
       },
       "claw-audit-service": {
         "runner": "vitest",
-        "testFiles": 49
+        "testFiles": 51
       },
       "claw-auth-service": {
         "runner": "vitest",
@@ -15617,7 +15622,7 @@
     "dockerServiceCount": 69,
     "endpointCount": 1145,
     "envVarCount": 432,
-    "eventCount": 198,
+    "eventCount": 199,
     "frontendRouteCount": 220,
     "localeCount": 13,
     "nginxRouteCount": 90,
@@ -15627,7 +15632,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4533,
+    "totalTestFiles": 4535,
     "workspaceCount": 32
   }
 }

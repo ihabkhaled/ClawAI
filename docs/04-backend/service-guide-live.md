@@ -1919,3 +1919,5 @@ within the policy cache time). Logs show the host and the code only. `egress gua
 (WARN) means a link led inside our network and was refused. Temp folders are `claw-media-link-*` under the system temp
 directory and are removed after every request. A fetch holds up to about 70 MB of memory while it uploads the file to
 file-service.
+
+**Ticket for a system-side failure (2026-12-15, ADR-305).** The finished-event outbox (API role; the worker role has no broker client, ADR-237) also publishes `highlight.job_failed` for a FAILED job whose code is on our side. audit-service files one system ticket per job (`highlights-generation:<jobId>`). A user-side failure publishes nothing; a publish error is logged and never changes the job.

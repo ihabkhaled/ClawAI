@@ -938,6 +938,16 @@
       "producers": []
     },
     {
+      "consumers": [
+        "claw-audit-service"
+      ],
+      "key": "HIGHLIGHT_JOB_FAILED",
+      "pattern": "highlight.job_failed",
+      "producers": [
+        "claw-live-service"
+      ]
+    },
+    {
       "consumers": [],
       "key": "HIGHLIGHT_JOB_FINISHED",
       "pattern": "highlight.job_finished",

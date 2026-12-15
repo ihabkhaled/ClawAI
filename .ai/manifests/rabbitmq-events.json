@@ -516,6 +516,11 @@
       "source": "packages/shared-types/src/events/event-patterns.ts"
     },
     {
+      "key": "HIGHLIGHT_JOB_FAILED",
+      "pattern": "highlight.job_failed",
+      "source": "packages/shared-types/src/events/event-patterns.ts"
+    },
+    {
       "key": "HIGHLIGHT_JOB_FINISHED",
       "pattern": "highlight.job_finished",
       "source": "packages/shared-types/src/events/event-patterns.ts"

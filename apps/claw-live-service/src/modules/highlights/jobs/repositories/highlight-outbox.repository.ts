@@ -30,6 +30,9 @@ export class HighlightOutboxRepository {
         clipsExpireAt: true,
         resultsWipedAt: true,
         clips: { select: { status: true } },
+        failureCode: true,
+        failureReasons: true,
+        planSlug: true,
       },
     });
   }

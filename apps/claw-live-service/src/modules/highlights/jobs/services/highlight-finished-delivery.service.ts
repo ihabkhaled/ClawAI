@@ -8,6 +8,7 @@ import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-r
 import type { HighlightPendingFinishedJob } from '../types/highlight-outbox.types';
 import {
   highlightJobDelivered,
+  toHighlightFailedPayload,
   toHighlightFinishedNotification,
   toHighlightFinishedPayload,
 } from '../utilities/highlight-finished-payload.utility';
@@ -38,6 +39,12 @@ export class HighlightFinishedDeliveryService {
           toHighlightFinishedPayload(job, now),
         ),
       ),
+      // Only a SYSTEM-side failure: audit-service opens one ticket from it (rule 17: safe fields only).
+      await this.attempt(job.id, 'failure report', async () => {
+        const failed = toHighlightFailedPayload(job, now);
+        if (failed === null) return;
+        await this.rabbit.publishConfirmed(EventPattern.HIGHLIGHT_JOB_FAILED, failed);
+      }),
       await this.attempt(job.id, 'notification', async () => {
         if (notification === null) return;
         await this.rabbit.publishConfirmed(EventPattern.USER_NOTIFICATION_REQUESTED, notification);

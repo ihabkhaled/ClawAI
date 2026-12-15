@@ -13,4 +13,9 @@ export type HighlightPendingFinishedJob = {
   clipsExpireAt: Date | null;
   resultsWipedAt: Date | null;
   clips: { status: string }[];
+  /** The headline code of a FAILED job; null for any other end. */
+  failureCode: string | null;
+  /** The stored named reasons (ADR-305); parsed on read, a bad value means none. */
+  failureReasons: unknown;
+  planSlug: string;
 };

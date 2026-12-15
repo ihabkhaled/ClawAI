@@ -1,3 +1,5 @@
+import type { HighlightFailureSide } from '../enums/highlight-failure-side.enum';
+import type { HighlightStage } from '../enums/highlight-stage.enum';
 import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
 import type { HighlightPublicationStatus } from '../enums/highlight-publication-status.enum';
 
@@ -30,4 +32,31 @@ export interface HighlightPublicationFinishedPayload {
   userId: string;
   status: HighlightPublicationStatus;
   timestamp: string;
+}
+
+/** One named reason a stage of a failed job failed. Codes, counts and the pick's own names only. */
+export interface HighlightJobFailedReason {
+  stage: HighlightStage;
+  code: string;
+  side: HighlightFailureSide;
+  provider: string | null;
+  model: string | null;
+  count: number;
+}
+
+/**
+ * `highlight.job_failed`. One Highlight Studio job ended FAILED on the SYSTEM side (ADR-305);
+ * audit-service opens one system feedback ticket from it. Never a prompt, URL, title, transcript,
+ * e-mail, key or provider text. At most 24 reasons. Consumers must tolerate redelivery.
+ */
+export interface HighlightJobFailedPayload {
+  jobId: string;
+  userId: string;
+  failureCode: string;
+  side: HighlightFailureSide;
+  /** The first failed stage, or null when the job failed outside a stage. */
+  stage: HighlightStage | null;
+  planSlug: string;
+  failureReasons: HighlightJobFailedReason[];
+  failedAt: string;
 }
