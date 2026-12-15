@@ -130,6 +130,11 @@ export type HighlightAbsorbedCost = {
   costMicroUsd: bigint | null;
   /** The reply could not be used (unreadable, empty, blocked, cut off). */
   unusableReply: boolean;
+  /**
+   * ADR-305: the reply was cut off by our own output limit. The platform pays and the row is kept, but it is
+   * booked to no user (not the daily unpaid limit) and is no unusable strike of the model.
+   */
+  systemFault?: boolean;
   inputTokens: number | null;
   outputTokens: number | null;
   latencyMs: number;
@@ -145,6 +150,8 @@ export type HighlightRecordedReply = HighlightPickIdentity & {
 
 /** One billed dial of a pick: its live reservation, its platform cost row and chat's id. */
 export type HighlightBilledDial = {
+  /** The repair attempt, the last one: a cut-off reply of it is named, not retried again (ADR-305). */
+  finalTry: boolean;
   ticket: HighlightSpendTicket;
   dialKey: string;
   chatRequestId: string;
@@ -202,6 +209,8 @@ export type HighlightPlatformSpend = {
 export type HighlightPlatformPickDial = {
   dialId: string;
   userPrompt: string;
+  /** The repair attempt, the last one (ADR-305). */
+  finalTry: boolean;
 };
 
 /** All a platform call reads of a request. */

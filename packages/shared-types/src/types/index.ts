@@ -212,6 +212,7 @@ export type {
   HighlightCreateJobRequest,
   HighlightEstimateRequest,
   HighlightEstimateResponse,
+  HighlightFailureReasonView,
   HighlightJobDetail,
   HighlightJobListResponse,
   HighlightJobModelView,
@@ -281,6 +282,7 @@ export type {
 } from './highlight-plan-limits.type';
 export type {
   HighlightAdminJobListResponse,
+  HighlightAdminFailureReasonView,
   HighlightAdminJobView,
   HighlightAdminOverview,
   HighlightAdminPolicyRollbackRequest,

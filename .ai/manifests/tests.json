@@ -26,7 +26,7 @@
     },
     "@claw/shared-types": {
       "runner": "vitest",
-      "testFiles": 11
+      "testFiles": 12
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
@@ -78,7 +78,7 @@
     },
     "claw-live-service": {
       "runner": "vitest",
-      "testFiles": 342
+      "testFiles": 344
     },
     "claw-llamacpp-service": {
       "runner": "vitest",
@@ -130,5 +130,5 @@
     }
   },
   "generated": true,
-  "total": 4530
+  "total": 4533
 }

@@ -12,8 +12,8 @@ import {
   HIGHLIGHT_UNPAID_DIALS_PER_REQUEST,
   HIGHLIGHT_UNUSABLE_MODEL_HARD_LIMIT,
   HIGHLIGHT_UNUSABLE_MODEL_STOP_AFTER,
-  HIGHLIGHT_UNUSABLE_USER_DAILY_MICRO_USD,
 } from '../constants/highlight-absorbed.constants';
+import { HIGHLIGHT_ADMIN_PLAN_SLUG } from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_PLATFORM_UNKNOWN_COST_MICRO_USD } from '../constants/highlight-models.constants';
 import { HighlightBudgetOutcome } from '../enums/highlight-budget-outcome.enum';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
@@ -46,17 +46,31 @@ export class HighlightAbsorbedCostManager {
   ) {}
 
   /**
-   * Why this pick may not be dialled now, or null. Calls already in flight are not counted, so a
-   * limit can be passed by what one job runs at once.
+   * ADR-305: true when the user's unpaid calls of today reached the policy's daily limit. That is a limit of
+   * ours, so it never fails a job: the caller sends the call through the platform's own path and records
+   * HIGHLIGHT_UNPAID_LIMIT_REACHED. An admin plan never reaches it. Calls in flight are not counted, so a job
+   * can pass the limit by what it runs at once.
+   */
+  async dailyLimitReached<TReply>(request: HighlightPickedModelRequest<TReply>): Promise<boolean> {
+    if ((await this.calls.jobPlanSlug(request.jobId)) === HIGHLIGHT_ADMIN_PLAN_SLUG) return false;
+    const [spent, limit] = await Promise.all([
+      this.budget.absorbedTodayMicroUsd(request.userId),
+      this.budget.unpaidDailyLimitMicroUsd(),
+    ]);
+    if (spent < limit) return false;
+    this.logger.warn(
+      `reason=${HighlightErrorCode.HIGHLIGHT_UNPAID_LIMIT_REACHED} the platform path takes the call jobId=${request.jobId} position=${String(request.position)}`,
+    );
+    return true;
+  }
+
+  /**
+   * Why this pick may not be dialled now, or null: it keeps failing this job (ADR-250). The daily limit
+   * is NOT a refusal any more (dailyLimitReached). Calls already in flight are not counted.
    */
   async refusalFor<TReply>(
     request: HighlightPickedModelRequest<TReply>,
   ): Promise<HighlightModelFailure | null> {
-    const spent = await this.budget.absorbedTodayMicroUsd(request.userId);
-    if (spent >= HIGHLIGHT_UNUSABLE_USER_DAILY_MICRO_USD) {
-      this.logger.warn(`the user reached the daily limit of unpaid calls jobId=${request.jobId}`);
-      return highlightRefused(HighlightErrorCode.HIGHLIGHT_CAPACITY);
-    }
     const { jobId, provider, model } = request;
     const unusable = await this.budget.countUnusable(jobId, provider, model);
     if (unusable < HIGHLIGHT_UNUSABLE_MODEL_STOP_AFTER) return null;
@@ -109,8 +123,13 @@ export class HighlightAbsorbedCostManager {
 
   /** The platform pays for this dial: the row says what, and for whom. */
   book(dialKey: string, cost: HighlightAbsorbedCost): Promise<void> {
-    const { userId, ...facts } = cost;
-    return this.budget.settle(dialKey, { ...facts, succeeded: false, absorbedUserId: userId });
+    const { userId, systemFault, ...facts } = cost;
+    // A cut-off reply is ours (ADR-305): the platform pays, but it is not the user's unpaid call and no strike of the model.
+    return this.budget.settle(dialKey, {
+      ...facts,
+      succeeded: false,
+      ...(systemFault === true ? { unusableReply: false } : { absorbedUserId: userId }),
+    });
   }
 
   /** Nothing was billed to the platform: never sent, refused, or the user paid. */

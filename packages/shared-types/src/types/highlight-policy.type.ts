@@ -165,6 +165,12 @@ export type HighlightPolicyAddedSettings = {
   candidatesPerClip?: number;
   /** The most candidates one job shortlists, whatever the clip count. Default 150 (it was 60). */
   maxCandidates?: number;
+  /**
+   * What one user's unpaid model calls (replies the user was not charged for) may cost the platform in one UTC day,
+   * in micro-USD, all jobs together (ADR-250, ADR-305). Default 1,000,000 (1 USD). Reaching it never fails a job:
+   * further calls of that user go through the platform's own path and the reason is recorded. Admin plans never reach it.
+   */
+  unpaidDailyLimitMicroUsd?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;

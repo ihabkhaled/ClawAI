@@ -487,6 +487,17 @@ describe('failure rules', () => {
     const job = await finishJob(jobId);
 
     expect(job.failureCode).toBe('HIGHLIGHT_MODEL_QUORUM');
+    // ADR-305: the headline code stays; the named reasons say why each unit failed, and whose side it is.
+    expect(job.failureReasons).toEqual([
+      {
+        stage: 'JUDGE',
+        code: 'HIGHLIGHT_MODEL_UNAVAILABLE',
+        side: 'SYSTEM',
+        provider: null,
+        model: null,
+        count: 3,
+      },
+    ]);
     expect(completionFailure).toHaveBeenCalledTimes(1);
     expect(completionFailure.mock.calls[0]).toHaveLength(2);
   });

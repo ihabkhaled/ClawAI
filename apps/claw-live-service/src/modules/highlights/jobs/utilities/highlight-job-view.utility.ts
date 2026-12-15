@@ -31,6 +31,10 @@ import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
+import {
+  parseHighlightFailureReasons,
+  toHighlightOwnerFailureReasons,
+} from '../../contracts/schemas/highlight-failure-reasons.schema';
 import { HIGHLIGHT_RESEARCH_URL_MAX_CHARS } from '../constants/highlight-job.constants';
 import { highlightStoredDeclarationsSchema } from '../schemas/highlight-stored-json.schema';
 import type {
@@ -84,6 +88,9 @@ export function toHighlightJobSummary(
     pauseReason:
       row.pauseReason === null ? null : toEnumMember(HighlightPauseReason, row.pauseReason),
     failureCode: errorCodeOf(row.failureCode),
+    failureReasons: toHighlightOwnerFailureReasons(
+      parseHighlightFailureReasons(row.failureReasons),
+    ),
     createdAt: row.createdAt.toISOString(),
     startedAt: isoOrNull(row.startedAt),
     finishedAt: isoOrNull(row.finishedAt),

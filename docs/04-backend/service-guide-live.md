@@ -525,6 +525,14 @@ A deleted job keeps that fact in `highlight_tombstones.failure_code`. The list i
   them) and the notification kinds `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED` and `YOUTUBE_REAUTH_REQUIRED` are in
   [event-flow-map](../../context/event-flow-map.md). Notifications carry a count and no text: no video title, channel
   name or link.
+- Event `highlight.job_failed` (ADR-305, `HighlightJobFailedPayload`): the same delivery pass
+  (`HighlightFinishedDeliveryService`, API role, from the finished-event marker) publishes it once for a job that ended
+  FAILED with a SYSTEM-side code (`highlightFailureSideOf`); never for a USER-side code, a cancel or a completed job. It
+  carries the job id, owner id, code, side, first failed stage, plan slug, `failedAt` and up to 24 reasons
+  (stage, code, side, provider, model, count); no prompt, URL, title, text, e-mail, key or provider text. A publish
+  error is logged without its content and never changes the job: the pass retries the delivery (every step is
+  idempotent). audit-service opens one system feedback ticket, key `highlights-generation:<jobId>`. It is published here
+  and not from the engine because the worker role holds no RabbitMQ client (ADR-237).
 
 ### Rules the contracts set for the next packages
 
@@ -723,6 +731,16 @@ is unchanged. A job's rows in this table are the whole story of a job that was j
 Known limits: chat's account-exhaustion breaker (Redis) is readable only from chat's admin route, so live uses
 connector-service's health snapshot (DOWN connectors) and the failure it just saw; an open breaker answers
 `PROVIDER_CREDIT_EXHAUSTED` at once and the next candidate is tried. No frontend string says "replaced X" yet.
+
+### Highlight failures are named, and a limit of ours never fails a job ([ADR-305](../13-adr/adr-305-highlight-failures-are-named-and-system-limits-never-fail-a-job.md), 2026-12-15)
+
+| Part               | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cut-off reply      | Billed output (completion plus hidden thinking) reached the call's output room and the reply cannot be read: asked once more with `HIGHLIGHT_CUT_OFF_RETRY_FACTOR` (2) times the room (ceiling 32,768); chat's hold and live's reservation use the larger room. Booked with `systemFault`: no `absorbed_user_id`, no `unusable_reply`. Still cut off: `HIGHLIGHT_MODEL_REPLY_CUT_OFF`, a pick fault (ADR-255 may replace the model) |
+| Daily unpaid limit | Policy setting `unpaidDailyLimitMicroUsd` (default 1,000,000, 0 to 1e12). `HighlightAbsorbedCostManager.dailyLimitReached`: admin plan never; otherwise over the limit sends the call to the platform-paid path (billed bucket) and logs `HIGHLIGHT_UNPAID_LIMIT_REACHED`. `refusalFor` keeps only the per-job strikes                                                                                                              |
+| Reasons            | `highlight_jobs.failure_reasons` (JSONB, at most 24): `{stage, code, side, provider, model, count}`, written with `failure_code` by the engine (`buildHighlightFailureReasons`). Owner view `failureReasons` has no provider or model; the admin job view has them                                                                                                                                                                  |
+| Side               | `highlightFailureSideOf` (`HIGHLIGHT_USER_SIDE_ERROR_CODES` in `@claw/shared-types`): USER = plan, credit, limit, the user's video or link; everything else SYSTEM                                                                                                                                                                                                                                                                  |
+| Cost to the user   | A system code is in neither the monthly quota list nor the not-continuable list: it never counts a job and the job may be continued                                                                                                                                                                                                                                                                                                 |
 
 ### Highlight jobs use the daily token allowance ([ADR-257](../13-adr/adr-257-highlight-jobs-use-the-daily-token-allowance.md), 2026-12-02)
 

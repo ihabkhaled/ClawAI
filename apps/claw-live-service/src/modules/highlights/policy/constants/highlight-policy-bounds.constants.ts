@@ -74,6 +74,8 @@ export const HIGHLIGHT_POLICY_BOUNDS: Required<HighlightPolicyBounds> = {
     // The shortlist (ADR-237 amendment 2026-12-13): at least one candidate a clip, never more than a stored result holds.
     candidatesPerClip: between(1, HIGHLIGHT_CANDIDATES_PER_CLIP_CEILING),
     maxCandidates: between(1, HIGHLIGHT_MAX_CANDIDATES_CEILING),
+    // What the platform absorbs of one user's unpaid calls a day (ADR-305): zero sends every call of the user to the platform path.
+    unpaidDailyLimitMicroUsd: between(0, HIGHLIGHT_PLATFORM_BUDGET_CEILING_MICRO_USD),
   },
   global: {
     minClipMs: clipMs,

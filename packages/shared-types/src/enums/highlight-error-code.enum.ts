@@ -88,6 +88,16 @@ export enum HighlightErrorCode {
   HIGHLIGHT_MODEL_QUORUM = 'HIGHLIGHT_MODEL_QUORUM',
   HIGHLIGHT_MODEL_UNAVAILABLE = 'HIGHLIGHT_MODEL_UNAVAILABLE',
   HIGHLIGHT_MODEL_REPLY_INVALID = 'HIGHLIGHT_MODEL_REPLY_INVALID',
+  /**
+   * A model's JSON reply ran into the output limit and was cut off, also after one retry with a larger limit. Ours, never the
+   * model's or the user's: it adds nothing to the user's daily unpaid cap or to the model's strikes (ADR-305).
+   */
+  HIGHLIGHT_MODEL_REPLY_CUT_OFF = 'HIGHLIGHT_MODEL_REPLY_CUT_OFF',
+  /**
+   * The user's daily limit of unpaid model calls was reached. It never fails a job: the call is made by the platform's own
+   * path and this reason is recorded (ADR-305). SYSTEM side.
+   */
+  HIGHLIGHT_UNPAID_LIMIT_REACHED = 'HIGHLIGHT_UNPAID_LIMIT_REACHED',
   HIGHLIGHT_TRANSCRIPTION_FAILED = 'HIGHLIGHT_TRANSCRIPTION_FAILED',
   HIGHLIGHT_RENDER_FAILED = 'HIGHLIGHT_RENDER_FAILED',
   HIGHLIGHT_NO_CLIPS = 'HIGHLIGHT_NO_CLIPS',

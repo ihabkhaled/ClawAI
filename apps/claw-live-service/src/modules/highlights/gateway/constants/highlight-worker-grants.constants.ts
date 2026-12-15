@@ -78,6 +78,7 @@ export const HIGHLIGHT_WORKER_JOB_COLUMNS: readonly string[] = [
   'resume_at',
   'pause_reason',
   'failure_code',
+  'failure_reasons',
   'started_at',
   'finished_at',
   'source_expires_at',

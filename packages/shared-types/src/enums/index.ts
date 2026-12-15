@@ -86,6 +86,11 @@ export { HighlightClipFraming } from './highlight-clip-framing.enum';
 export { HighlightClipStatus } from './highlight-clip-status.enum';
 export { HighlightRefundStatus } from './highlight-refund-status.enum';
 export { HighlightErrorCode } from './highlight-error-code.enum';
+export { HighlightFailureSide } from './highlight-failure-side.enum';
+export {
+  HIGHLIGHT_USER_SIDE_ERROR_CODES,
+  highlightFailureSideOf,
+} from './highlight-failure-side.constants';
 export { HighlightEventType } from './highlight-event-type.enum';
 export { HighlightJobStatus } from './highlight-job-status.enum';
 export { HighlightMediaDisposition } from './highlight-media-disposition.enum';

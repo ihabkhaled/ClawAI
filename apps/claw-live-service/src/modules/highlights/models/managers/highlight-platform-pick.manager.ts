@@ -28,7 +28,6 @@ import { highlightCallTokenBound } from '../../contracts/utilities/highlight-tok
 import { HighlightChatGenerateClient } from '../clients/highlight-chat-generate.client';
 import { HIGHLIGHT_UNPAID_DIALS_PER_REQUEST } from '../constants/highlight-absorbed.constants';
 import { HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX } from '../constants/highlight-models.constants';
-import { HighlightBudgetBucket } from '../enums/highlight-budget-bucket.enum';
 import { HighlightBudgetOutcome } from '../enums/highlight-budget-outcome.enum';
 import { HighlightChatOutcomeKind } from '../enums/highlight-chat-outcome-kind.enum';
 import { HighlightModelCallRepository } from '../repositories/highlight-model-call.repository';
@@ -55,6 +54,11 @@ import {
   parseHighlightReply,
 } from '../utilities/highlight-model-reply.utility';
 import { highlightBilledOutputTokens } from '../utilities/highlight-provider-cost.utility';
+import {
+  highlightCutOffReply,
+  highlightCutOffRetryTokens,
+  isHighlightCutOffReply,
+} from '../utilities/highlight-cut-off.utility';
 import { highlightPlatformPickCostMicroUsd } from '../utilities/highlight-platform-pick-cost.utility';
 import { highlightPlatformReservationMicroUsd } from '../utilities/highlight-platform-reservation.utility';
 import { HighlightAbsorbedCostManager } from './highlight-absorbed-cost.manager';
@@ -104,13 +108,20 @@ export class HighlightPlatformPickManager {
     const first = await this.attempt(request, rate, {
       dialId: request.requestId,
       userPrompt: request.prompt.user,
+      finalTry: false,
     });
-    return first.kind !== HighlightModelResultKind.INVALID_REPLY || request.signal.aborted
-      ? first
-      : this.attempt(request, rate, {
-          dialId: `${request.requestId}${HIGHLIGHT_MODEL_REPAIR_SUFFIX}`,
-          userPrompt: `${request.prompt.user}\n\n${HIGHLIGHT_MODEL_REPAIR_INSTRUCTION}`,
-        });
+    if (first.kind !== HighlightModelResultKind.INVALID_REPLY || request.signal.aborted)
+      return first;
+    // A reply cut off by our own output limit is asked once more with more room (ADR-305).
+    const retried =
+      first.cutOff === true
+        ? { ...request, maxOutputTokens: highlightCutOffRetryTokens(request.maxOutputTokens) }
+        : request;
+    return this.attempt(retried, rate, {
+      dialId: `${request.requestId}${HIGHLIGHT_MODEL_REPAIR_SUFFIX}`,
+      userPrompt: `${request.prompt.user}\n\n${HIGHLIGHT_MODEL_REPAIR_INSTRUCTION}`,
+      finalTry: true,
+    });
   }
 
   /** What chat checks on every call too: still offered, priced, on the plan, sees. */
@@ -220,7 +231,8 @@ export class HighlightPlatformPickManager {
     const keyPrefix = `${HIGHLIGHT_PLATFORM_PICK_KEY_PREFIX}${dial.dialId}#`;
     const idempotencyKey = `${keyPrefix}${randomUUID()}`;
     const reserved = await this.budget.reserve({
-      bucket: HighlightBudgetBucket.FREE,
+      // A Free job draws on the Free budget; a billed job sent here by its daily unpaid limit (ADR-305) on the other one.
+      bucket: this.budget.bucketOf(await this.calls.jobPlanSlug(request.jobId)),
       reservedMicroUsd: highlightPlatformReservationMicroUsd(
         this.pricing,
         rate,
@@ -254,9 +266,12 @@ export class HighlightPlatformPickManager {
       this.logger.error(`chat did not confirm a platform-paid call jobId=${request.jobId}`);
       return highlightTransient();
     }
-    const result = await this.accept(request, outcome.answer);
+    const result = await this.accept(request, outcome.answer, dial);
     if (result.kind === HighlightModelResultKind.INVALID_REPLY) {
-      await this.bookUnusable(request, idempotencyKey, rate, outcome, Date.now() - started);
+      await this.bookUnusable(request, idempotencyKey, rate, outcome, {
+        latencyMs: Date.now() - started,
+        cutOff: result.cutOff === true,
+      });
     }
     return result;
   }
@@ -273,7 +288,7 @@ export class HighlightPlatformPickManager {
       outcome.kind === HighlightChatOutcomeKind.REJECTED &&
       isHighlightUnusableCode(outcome.code)
     ) {
-      await this.bookUnusable(request, key, rate, outcome, latencyMs);
+      await this.bookUnusable(request, key, rate, outcome, { latencyMs, cutOff: false });
       return highlightPickInvalidReply();
     }
     if (outcome.kind === HighlightChatOutcomeKind.UNKNOWN) {
@@ -294,16 +309,17 @@ export class HighlightPlatformPickManager {
     key: string,
     rate: HighlightModelRate,
     outcome: HighlightChatOutcome,
-    latencyMs: number,
+    facts: { latencyMs: number; cutOff: boolean },
   ): Promise<void> {
     const answer = outcome.kind === HighlightChatOutcomeKind.OK ? outcome.answer : null;
     return this.absorbed.book(key, {
       userId: request.userId,
       costMicroUsd: highlightPlatformPickCostMicroUsd(rate, outcome),
-      unusableReply: true,
+      unusableReply: !facts.cutOff,
+      ...(facts.cutOff ? { systemFault: true } : {}),
       inputTokens: answer?.inputTokens ?? null,
       outputTokens: answer === null ? null : highlightBilledOutputTokens(answer),
-      latencyMs,
+      latencyMs: facts.latencyMs,
     });
   }
 
@@ -348,9 +364,14 @@ export class HighlightPlatformPickManager {
   private async accept<TReply>(
     request: HighlightPickedModelRequest<TReply>,
     answer: HighlightChatAnswer,
+    dial: HighlightPlatformPickDial,
   ): Promise<HighlightModelResult<TReply>> {
     const parsed = parseHighlightReply(answer.content, request.schema);
-    if (!parsed.ok) return highlightPickInvalidReply();
+    if (!parsed.ok) {
+      return isHighlightCutOffReply(request.maxOutputTokens, highlightBilledOutputTokens(answer))
+        ? highlightCutOffReply(dial.finalTry)
+        : highlightPickInvalidReply();
+    }
     await this.calls.record({
       requestId: request.requestId,
       jobId: request.jobId,

@@ -96,6 +96,13 @@ export const HIGHLIGHT_OBSERVE_CALL_MAX_OUTPUT_TOKENS = 4_000;
  */
 export const HIGHLIGHT_MODEL_REQUEST_ID_MAX_CHARS = 118;
 export const HIGHLIGHT_MODEL_REPAIR_SUFFIX = ':repair';
+/**
+ * ADR-305: a JSON reply that ran into its output limit is asked once more with this many times the output
+ * room, never above HIGHLIGHT_MODEL_MAX_OUTPUT_TOKENS (chat's own ceiling). The hold and the reservation of
+ * that retry are sized at the larger room, so chat and live stay consistent.
+ */
+// invariant(math): twice the room; the judge verdict that was cut at 4096 tokens fits in 8192, and the ceiling bounds it for any caller.
+export const HIGHLIGHT_CUT_OFF_RETRY_FACTOR = 2;
 /** ADR-255: the attempt of replacement N of a pick is `<request id>:f<N>` (N is 1 or 2). */
 export const HIGHLIGHT_PICK_REPLACEMENT_SUFFIX = ':f';
 /**

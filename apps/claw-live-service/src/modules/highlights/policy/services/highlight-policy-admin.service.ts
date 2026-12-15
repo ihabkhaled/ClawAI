@@ -20,6 +20,7 @@ import {
   HIGHLIGHT_DEFAULT_PROBES_PER_USER_PER_DAY,
   HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS,
   HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB,
+  HIGHLIGHT_DEFAULT_UNPAID_DAILY_LIMIT_MICRO_USD,
   HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR,
   HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS,
 } from '../../contracts/constants/highlight-policy.constants';
@@ -159,6 +160,7 @@ export class HighlightPolicyAdminService {
         maxSearchesPerJob: HIGHLIGHT_DEFAULT_SEARCHES_PER_JOB,
         candidatesPerClip: HIGHLIGHT_DEFAULT_CANDIDATES_PER_CLIP,
         maxCandidates: HIGHLIGHT_DEFAULT_MAX_CANDIDATES,
+        unpaidDailyLimitMicroUsd: HIGHLIGHT_DEFAULT_UNPAID_DAILY_LIMIT_MICRO_USD,
       },
       note: row.note,
       createdBy: row.createdBy,

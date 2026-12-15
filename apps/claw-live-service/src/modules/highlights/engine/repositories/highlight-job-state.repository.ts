@@ -26,6 +26,8 @@ import type {
   HighlightStageRunRow,
   HighlightUnitRow,
 } from '../types/highlight-engine.types';
+import type { HighlightStoredFailureReason } from '../../contracts/schemas/highlight-failure-reasons.schema';
+import { buildHighlightFailureReasons } from '../utilities/highlight-failure-reasons.utility';
 import { highlightProgressPercent } from '../utilities/highlight-progress.utility';
 import { asEnum } from '../utilities/highlight-stored-enum.utility';
 
@@ -50,6 +52,30 @@ export class HighlightJobStateRepository {
       where: this.stageKey(jobId, stage),
       orderBy: [{ phase: 'asc' }, { createdAt: 'asc' }, { unitKey: 'asc' }],
     });
+  }
+
+  /** The named reasons a job failed (ADR-305), read inside the transaction that ends it. Never throws a value away unread. */
+  async failureReasons(tx: FencedTx, jobId: string): Promise<HighlightStoredFailureReason[]> {
+    const stages = await tx.highlightStageRun.findMany({
+      where: { jobId, status: StoredStageStatus.FAILED },
+      select: { stage: true, errorCode: true },
+    });
+    if (stages.length === 0) return [];
+    const [units, picks] = await Promise.all([
+      tx.highlightWorkUnit.findMany({
+        where: {
+          jobId,
+          status: HighlightWorkUnitStatus.FAILED,
+          stage: { in: stages.map((run) => run.stage) },
+        },
+        select: { stage: true, unitKey: true, errorCode: true },
+      }),
+      tx.highlightJobModel.findMany({
+        where: { jobId },
+        select: { position: true, provider: true, model: true },
+      }),
+    ]);
+    return buildHighlightFailureReasons(stages, units, picks);
   }
 
   countReadyClips(tx: FencedTx, jobId: string): Promise<number> {

@@ -2,6 +2,7 @@
 
 - Status: Accepted (2026-12-01)
 - Amends: [ADR-237](adr-237-highlight-studio.md) point 4 (money) and the engine's retry rule
+- Amended by: [ADR-305](adr-305-highlight-failures-are-named-and-system-limits-never-fail-a-job.md) (a cut-off reply is ours: retried bigger, no strike, not in the user's daily unpaid cap; that cap is a policy setting and never fails a job)
 - Extended by: [ADR-255](adr-255-a-failed-judge-is-replaced-not-failed.md) (a pick that cannot answer is replaced; the unusable-reply money rules hold for every replacement)
 
 ## Context

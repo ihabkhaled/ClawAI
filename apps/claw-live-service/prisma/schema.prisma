@@ -883,6 +883,9 @@ model HighlightJob {
   deleteRequestedAt DateTime? @map("delete_requested_at")
   /// A HighlightErrorCode.
   failureCode       String?   @map("failure_code")
+  /// ADR-305: the named reasons a job failed, [{ stage, code, side, provider, model, count }], at most 24, codes and
+  /// the picks' names only. Null for a job that did not fail or failed before this column. Written with failure_code.
+  failureReasons    Json?     @map("failure_reasons")
 
   queuedAt               DateTime  @default(now()) @map("queued_at")
   startedAt              DateTime? @map("started_at")

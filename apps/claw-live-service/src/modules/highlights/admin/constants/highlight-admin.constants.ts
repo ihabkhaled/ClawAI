@@ -28,6 +28,7 @@ export const HIGHLIGHT_ADMIN_JOB_SELECT = {
   durationMs: true,
   chargedMicroUsd: true,
   failureCode: true,
+  failureReasons: true,
   createdAt: true,
   finishedAt: true,
 } satisfies Prisma.HighlightJobSelect;

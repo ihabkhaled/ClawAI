@@ -9,7 +9,7 @@ import {
   HighlightJobStatus,
   HighlightPauseReason,
   HighlightStageStatus,
-  type Prisma,
+  Prisma,
 } from '../../../../generated/prisma';
 import { HIGHLIGHT_MS_PER_HOUR } from '../../contracts/constants/highlight-policy.constants';
 import type { HighlightJobLease } from '../../contracts/types/highlight-job.types';
@@ -99,9 +99,12 @@ export class HighlightJobLifecycleManager {
       async (tx) => {
         await this.state.resetRunningUnits(tx, lease.jobId);
         await this.closeRunningStages(tx, lease.jobId, HighlightStageStatus.FAILED);
+        const reasons = await this.state.failureReasons(tx, lease.jobId);
         return this.end(tx, lease, retention, {
           status: HighlightJobStatus.FAILED,
           failureCode: errorCode,
+          // Additive (ADR-305): the named reasons beside the one headline code, which old clients still read.
+          failureReasons: reasons.length === 0 ? Prisma.DbNull : reasons,
         });
       },
     );

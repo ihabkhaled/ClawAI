@@ -1,6 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD } from '../../contracts/constants/highlight-policy.constants';
+import {
+  HIGHLIGHT_DEFAULT_FREE_DAILY_BUDGET_MICRO_USD,
+  HIGHLIGHT_DEFAULT_UNPAID_DAILY_LIMIT_MICRO_USD,
+} from '../../contracts/constants/highlight-policy.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import { isHighlightPlatformPaidPlan } from '../../contracts/utilities/highlight-platform-paid.utility';
@@ -53,6 +56,14 @@ export class HighlightPlatformBudgetService {
   /** What one user's unpaid calls cost the platform today (UTC), in all jobs together. */
   absorbedTodayMicroUsd(userId: string): Promise<bigint> {
     return this.ledger.absorbedMicroUsd(userId, highlightUtcDayStart(new Date()));
+  }
+
+  /** The policy's daily limit of one user's unpaid calls, in micro-USD (absent = the default). */
+  async unpaidDailyLimitMicroUsd(): Promise<bigint> {
+    const { config } = await this.policy.active();
+    return BigInt(
+      config.unpaidDailyLimitMicroUsd ?? HIGHLIGHT_DEFAULT_UNPAID_DAILY_LIMIT_MICRO_USD,
+    );
   }
 
   /** For a reservation whose call was never made. */

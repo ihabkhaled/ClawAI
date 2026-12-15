@@ -32,6 +32,9 @@ export const HIGHLIGHT_DEFAULT_CANDIDATES_PER_CLIP = 5;
 /** Used while a policy version carries no `maxCandidates` (ADR-237 amendment 2026-12-13: it was 60). */
 // invariant(unit): the seeded default of the optional maxCandidates policy setting (registry-editable); absent means this.
 export const HIGHLIGHT_DEFAULT_MAX_CANDIDATES = 150;
+/** Used while a policy version carries no `unpaidDailyLimitMicroUsd` (ADR-250: 1 USD; ADR-305 made it a policy setting). */
+// invariant(unit): the seeded default of the optional unpaidDailyLimitMicroUsd policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_UNPAID_DAILY_LIMIT_MICRO_USD = 1_000_000;
 
 export const HIGHLIGHT_FREE_PLAN_SLUG = 'free';
 /** Staff plan slug; the policy must have a row for it. */

@@ -149,3 +149,7 @@ All additive.
   `PLUGIN_OAUTH_*` error codes.
 - `Permission.ADMIN_SETTINGS_MANAGE` (admin): writes to a service's registry settings (ADR-295). Reading them needs the existing
   `ADMIN_SYSTEM_VIEW`.
+
+## Highlight failure side (ADR-305, 2026-12-15)
+
+`highlightFailureSideOf(code)` (`enums/highlight-failure-side.constants.ts`) says whether a Highlight failure is on the user's side (plan, credit, daily limit, their own video or link) or ours (`HighlightFailureSide`). Any code not listed is ours. Jobs carry `failureReasons` (`{stage, code, side, count}`; admins also see provider and model). New codes: `HIGHLIGHT_MODEL_REPLY_CUT_OFF`, `HIGHLIGHT_UNPAID_LIMIT_REACHED`.

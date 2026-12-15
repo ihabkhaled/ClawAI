@@ -5,7 +5,7 @@ import {
   HighlightJobStatus,
   HighlightStageStatus,
   HighlightWorkUnitStatus,
-  type Prisma,
+  Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_NOT_CONTINUABLE_FAILURE_CODES } from '../constants/highlight-continue.constants';
@@ -57,6 +57,7 @@ export class HighlightJobContinueRepository {
       data: {
         status: HighlightJobStatus.QUEUED,
         failureCode: null,
+        failureReasons: Prisma.DbNull,
         currentStage: null,
         // A fresh run budget: a job that timed out must not time out again at once.
         startedAt: null,

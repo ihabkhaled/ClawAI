@@ -7,6 +7,10 @@ import {
 
 import { HIGHLIGHT_UPLOAD_PLATFORM_LABEL } from '../../contracts/constants/highlight-policy.constants';
 import { highlightQuotaDay } from '../../contracts/utilities/highlight-quota-day.utility';
+import {
+  parseHighlightFailureReasons,
+  toHighlightAdminFailureReasons,
+} from '../../contracts/schemas/highlight-failure-reasons.schema';
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { HIGHLIGHT_ADMIN_DAY_MS } from '../constants/highlight-admin.constants';
 import type { HighlightAdminJobRow, HighlightAdminWindows } from '../types/highlight-admin.types';
@@ -31,6 +35,9 @@ export function toHighlightAdminJobView(row: HighlightAdminJobRow): HighlightAdm
     chargedMicroUsd: Number(row.chargedMicroUsd),
     failureCode:
       row.failureCode === null ? null : toEnumMember(HighlightErrorCode, row.failureCode),
+    failureReasons: toHighlightAdminFailureReasons(
+      parseHighlightFailureReasons(row.failureReasons),
+    ),
     createdAt: row.createdAt.toISOString(),
     finishedAt: row.finishedAt?.toISOString() ?? null,
   };

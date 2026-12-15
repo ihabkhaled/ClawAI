@@ -1,4 +1,5 @@
 import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
+import type { HighlightFailureSide } from '../enums/highlight-failure-side.enum';
 import type { FeatureDenialReason } from '../feature-access/feature-denial-reason.enum';
 import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
 import type { HighlightStage } from '../enums/highlight-stage.enum';
@@ -34,6 +35,17 @@ export type HighlightAdminOverview = {
   freeProviderCostTodayMicroUsd?: number;
 };
 
+/** A named failure reason with the model it came from, for administrators only (ADR-305). */
+export type HighlightAdminFailureReasonView = {
+  stage: HighlightStage;
+  code: HighlightErrorCode;
+  side: HighlightFailureSide;
+  /** The pick's provider and model; null for a reason that is not a model's. */
+  provider: string | null;
+  model: string | null;
+  count: number;
+};
+
 /** A job as an administrator sees it. No source URL, title or transcript. */
 export type HighlightAdminJobView = {
   id: string;
@@ -45,6 +57,8 @@ export type HighlightAdminJobView = {
   durationMs: number;
   chargedMicroUsd: number;
   failureCode: HighlightErrorCode | null;
+  /** Per-pick reasons of a failed job (ADR-305); empty for an older job or one that did not fail. */
+  failureReasons: HighlightAdminFailureReasonView[];
   createdAt: string;
   finishedAt: string | null;
 };

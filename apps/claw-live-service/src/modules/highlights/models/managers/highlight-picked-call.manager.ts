@@ -43,6 +43,11 @@ import {
   highlightStorableReply,
   parseHighlightReply,
 } from '../utilities/highlight-model-reply.utility';
+import {
+  highlightCutOffReply,
+  highlightCutOffRetryTokens,
+  isHighlightCutOffReply,
+} from '../utilities/highlight-cut-off.utility';
 import { highlightPickOwedCharge } from '../utilities/highlight-pick-owed.utility';
 import { assertHighlightModelRequest } from '../utilities/highlight-model-request.utility';
 import {
@@ -110,15 +115,24 @@ export class HighlightPickedCallManager {
     if (!rate.isPriced || rate.isFallbackRate) {
       return highlightRefused(HighlightErrorCode.HIGHLIGHT_MODEL_NOT_PRICED);
     }
-    const first = await this.attempt(request, rate, request.requestId, request.prompt.user);
-    return first.kind !== HighlightModelResultKind.INVALID_REPLY || request.signal.aborted
-      ? first
-      : this.attempt(
-          request,
-          rate,
-          `${request.requestId}${HIGHLIGHT_MODEL_REPAIR_SUFFIX}`,
-          `${request.prompt.user}\n\n${HIGHLIGHT_MODEL_REPAIR_INSTRUCTION}`,
-        );
+    // ADR-305: the platform's own path takes the call once the user's unpaid calls reached their daily limit.
+    // That limit is ours: it never fails a job, and a call the platform pays for adds nothing to the user's charge.
+    if (await this.absorbed.dailyLimitReached(request)) return this.platformPicks.invoke(request);
+    const first = await this.attempt(request, rate, request.requestId, request.prompt.user, false);
+    if (first.kind !== HighlightModelResultKind.INVALID_REPLY || request.signal.aborted)
+      return first;
+    // A reply cut off by our own output limit is asked once more with more room (ADR-305).
+    const retried =
+      first.cutOff === true
+        ? { ...request, maxOutputTokens: highlightCutOffRetryTokens(request.maxOutputTokens) }
+        : request;
+    return this.attempt(
+      retried,
+      rate,
+      `${request.requestId}${HIGHLIGHT_MODEL_REPAIR_SUFFIX}`,
+      `${request.prompt.user}\n\n${HIGHLIGHT_MODEL_REPAIR_INSTRUCTION}`,
+      true,
+    );
   }
 
   /** One dial, alone among the user's billed picks. */
@@ -127,8 +141,11 @@ export class HighlightPickedCallManager {
     rate: HighlightModelRate,
     chatRequestId: string,
     userPrompt: string,
+    finalTry: boolean,
   ): Promise<HighlightModelResult<TReply>> {
-    return this.inTurn(request, () => this.attemptDial(request, rate, chatRequestId, userPrompt));
+    return this.inTurn(request, () =>
+      this.attemptDial(request, rate, chatRequestId, userPrompt, finalTry),
+    );
   }
 
   /** A stored reply whose charge is still pending counts tokens at chat: it waits for its turn. */
@@ -160,6 +177,7 @@ export class HighlightPickedCallManager {
     rate: HighlightModelRate,
     chatRequestId: string,
     userPrompt: string,
+    finalTry: boolean,
   ): Promise<HighlightModelResult<TReply>> {
     // Another holder of this request id may have answered while this one waited for its turn.
     const stored = await this.calls.findByRequestId(request.requestId);
@@ -186,7 +204,7 @@ export class HighlightPickedCallManager {
       await this.spend.settleSpend(ticket, 0n);
       return dialKey;
     }
-    const dial = { ticket, dialKey, chatRequestId, rate, startedAt: Date.now() };
+    const dial = { ticket, dialKey, chatRequestId, rate, startedAt: Date.now(), finalTry };
     let outcome: HighlightChatOutcome;
     try {
       outcome = await this.chat.generate(request, chatRequestId, userPrompt);
@@ -270,7 +288,11 @@ export class HighlightPickedCallManager {
     dial: HighlightBilledDial,
     answer: HighlightChatAnswer,
   ): Promise<HighlightModelFailure | HighlightModelPaused> {
-    await this.book(request, dial, answer, true);
+    // ADR-305: a reply that used all its output room was cut off by OUR limit: booked to no user, no strike.
+    const cutOff =
+      !answer.clamped &&
+      isHighlightCutOffReply(request.maxOutputTokens, highlightBilledOutputTokens(answer));
+    await this.book(request, dial, answer, true, cutOff);
     if (answer.settlement !== null) await this.release(request, dial, answer.settlement);
     // A chat that charged by itself (no hold left to give back) counts what it says the user paid.
     await this.spend.settleSpend(
@@ -278,7 +300,8 @@ export class HighlightPickedCallManager {
       answer.settlement === null ? answer.costMicroUsd : 0n,
     );
     // A reply cut by the balance cannot be repaired by asking again.
-    return answer.clamped ? highlightPausedForCredit() : highlightPickInvalidReply();
+    if (answer.clamped) return highlightPausedForCredit();
+    return cutOff ? highlightCutOffReply(dial.finalTry) : highlightPickInvalidReply();
   }
 
   /** A reply that cannot be stored was never delivered: the user is not charged for it. */
@@ -420,11 +443,13 @@ export class HighlightPickedCallManager {
     dial: HighlightBilledDial,
     answer: HighlightChatAnswer | null,
     unusableReply: boolean,
+    cutOff = false,
   ): Promise<void> {
     return this.absorbed.book(dial.dialKey, {
       userId: request.userId,
       costMicroUsd: answer === null ? null : highlightProviderCostMicroUsd(dial.rate, answer),
-      unusableReply,
+      unusableReply: unusableReply && !cutOff,
+      ...(cutOff ? { systemFault: true } : {}),
       inputTokens: answer?.inputTokens ?? null,
       outputTokens: answer === null ? null : highlightBilledOutputTokens(answer),
       latencyMs: Date.now() - dial.startedAt,

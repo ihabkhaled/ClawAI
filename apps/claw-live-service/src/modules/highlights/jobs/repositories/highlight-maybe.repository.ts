@@ -8,7 +8,7 @@ import {
   HighlightStage,
   HighlightStageStatus,
   HighlightWorkUnitStatus,
-  type Prisma,
+  Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_ADMISSION_LOCK_PREFIX } from '../constants/highlight-job.constants';
@@ -193,6 +193,7 @@ export class HighlightMaybeRepository {
         status: HighlightJobStatus.QUEUED,
         approvedMaxMicroUsd,
         failureCode: null,
+        failureReasons: Prisma.DbNull,
         currentStage: null,
         // A fresh run budget: the job finished long ago and must not time out at once.
         startedAt: null,

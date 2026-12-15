@@ -109,6 +109,11 @@ export type HighlightModelFailure = {
    * the model gateway: the caller of `invokePicked` sees a result without it.
    */
   pickFault?: string;
+  /**
+   * ADR-305: the reply could not be read because it ran into the output limit. A picked call that sees it on the
+   * first reply asks once more with more room. Never leaves the model gateway (the plain failure drops it).
+   */
+  cutOff?: boolean;
 };
 
 export type HighlightModelResult<TReply> =

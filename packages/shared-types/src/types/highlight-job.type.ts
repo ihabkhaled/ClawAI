@@ -1,6 +1,7 @@
 import type { HighlightAspect } from '../enums/highlight-aspect.enum';
 import type { HighlightCategory } from '../enums/highlight-category.enum';
 import type { HighlightErrorCode } from '../enums/highlight-error-code.enum';
+import type { HighlightFailureSide } from '../enums/highlight-failure-side.enum';
 import type { HighlightJobStatus } from '../enums/highlight-job-status.enum';
 import type { HighlightPauseReason } from '../enums/highlight-pause-reason.enum';
 import type { HighlightRefundStatus } from '../enums/highlight-refund-status.enum';
@@ -14,6 +15,18 @@ import type { HighlightUploadView } from './highlight-upload.type';
 
 // REST contract of `/api/v1/highlights`. Money is integer micro-USD, offsets are
 // integer milliseconds and times are ISO-8601 strings.
+
+/**
+ * One named reason a stage of a failed job failed (ADR-305). Plain codes only: the client translates
+ * `code` and uses `side` to say whose side it is. Never provider text, a prompt or a key.
+ */
+export type HighlightFailureReasonView = {
+  stage: HighlightStage;
+  code: HighlightErrorCode;
+  side: HighlightFailureSide;
+  /** How many units of the stage ended with this reason. */
+  count: number;
+};
 
 /** One model the user picked. */
 export type HighlightModelRef = {
@@ -209,6 +222,11 @@ export type HighlightJobSummary = {
   modelsPaidByClawAi: boolean;
   pauseReason: HighlightPauseReason | null;
   failureCode: HighlightErrorCode | null;
+  /**
+   * Why a FAILED job failed: one entry for each stage, code and side (empty for an older job or one that did not
+   * fail). `failureCode` stays the one headline code. Bounded, plain codes (ADR-305).
+   */
+  failureReasons: HighlightFailureReasonView[];
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;

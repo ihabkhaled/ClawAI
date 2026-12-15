@@ -103,6 +103,7 @@ const policyShapeSchema = z.strictObject({
   maxSearchesPerJob: within(added.maxSearchesPerJob).optional(),
   candidatesPerClip: within(added.candidatesPerClip).optional(),
   maxCandidates: within(added.maxCandidates).optional(),
+  unpaidDailyLimitMicroUsd: within(added.unpaidDailyLimitMicroUsd).optional(),
   wordTimingEnabled: z.boolean().optional(),
   fileSourceEnabled: z.boolean().optional(),
   youtubeDownloadScopeEnabled: z.boolean().optional(),
