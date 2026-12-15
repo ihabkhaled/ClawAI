@@ -166,7 +166,7 @@ describe('useHighlightUpload', () => {
       'highlights.errors.youtubeDownloadDisabled',
     ],
     [HighlightErrorCode.HIGHLIGHT_CONCURRENCY_LIMIT, 'highlights.upload.errors.busy'],
-    [HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE, 'highlights.errors.capacity'],
+    [HighlightErrorCode.HIGHLIGHT_DISK_UNAVAILABLE, 'highlights.errors.diskUnavailable'],
   ])('shows the refusal of create (%s) by its code', async (code, key) => {
     repo.createUpload.mockRejectedValue(refusal(code));
     const { result } = mount();
