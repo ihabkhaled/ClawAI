@@ -12,8 +12,12 @@ import {
   findBypassRecommendations,
 } from '../lib/analyzers.mjs';
 
+// Walking the repository takes seconds and none of these tests changes the result, so they share one.
+let inventory;
+const sharedInventory = () => (inventory ??= extractAll());
+
 test('extractAll returns every declared dimension', () => {
-  const inv = extractAll();
+  const inv = sharedInventory();
   for (const key of [
     'workspaces',
     'ports',
@@ -34,7 +38,7 @@ test('extractAll returns every declared dimension', () => {
 });
 
 test('workspaces include the frontend and shared packages, classified', () => {
-  const inv = extractAll();
+  const inv = sharedInventory();
   const names = inv.workspaces.map((w) => w.name);
   assert.ok(names.includes('claw-frontend'), 'frontend present');
   assert.equal(
@@ -49,7 +53,7 @@ test('workspaces include the frontend and shared packages, classified', () => {
 });
 
 test('ports are verified facts sourced from shared-constants', () => {
-  const inv = extractAll();
+  const inv = sharedInventory();
   const auth = inv.ports.AUTH_SERVICE_PORT;
   assert.equal(auth.value, 4001);
   assert.equal(auth.confidence, 'verified');
@@ -57,7 +61,7 @@ test('ports are verified facts sourced from shared-constants', () => {
 });
 
 test('events and permissions are non-empty and sorted', () => {
-  const inv = extractAll();
+  const inv = sharedInventory();
   assert.ok(inv.events.length > 50, 'many events');
   const patterns = inv.events.map((e) => e.pattern);
   assert.deepEqual(patterns, [...patterns].sort(), 'events sorted by pattern');
@@ -65,7 +69,7 @@ test('events and permissions are non-empty and sorted', () => {
 });
 
 test('i18n key count is tagged unverified (line-based heuristic)', () => {
-  const inv = extractAll();
+  const inv = sharedInventory();
   assert.ok(isUnverified(inv.i18n.approxKeyCount), 'approx key count is unverified');
   assert.equal(inv.i18n.localeCount, inv.i18n.locales.length);
 });
@@ -105,7 +109,7 @@ test('stableStringify sorts keys recursively', () => {
 });
 
 test('port-coverage analyzer flags services missing a port constant', () => {
-  const inv = extractAll();
+  const inv = sharedInventory();
   const gaps = findPortCoverageGaps(inv);
   // client-logs and server-logs services have no *_SERVICE_PORT constant.
   assert.ok(Array.isArray(gaps));
@@ -113,7 +117,7 @@ test('port-coverage analyzer flags services missing a port constant', () => {
 });
 
 test('contradiction analyzer returns evidence-bearing findings', () => {
-  const inv = extractAll();
+  const inv = sharedInventory();
   const findings = findContradictions(inv);
   for (const f of findings) {
     assert.ok(f.message && Array.isArray(f.evidence) && f.evidence.length > 0);

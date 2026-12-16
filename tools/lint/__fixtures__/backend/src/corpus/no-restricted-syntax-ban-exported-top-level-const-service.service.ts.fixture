@@ -1,0 +1,2 @@
+// corpus: no-restricted-syntax | Extract exported constants to a dedicated
+export const LIMIT = 5;

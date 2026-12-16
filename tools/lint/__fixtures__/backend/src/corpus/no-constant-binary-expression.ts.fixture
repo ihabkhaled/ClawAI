@@ -1,0 +1,2 @@
+// corpus: no-constant-binary-expression
+export const never = (x: number): boolean => x === [];

@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/aria-unsupported-elements
+export function Corpus() {
+  return <meta aria-hidden="true" />;
+}

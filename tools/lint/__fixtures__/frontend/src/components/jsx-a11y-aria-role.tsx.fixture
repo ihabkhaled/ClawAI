@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/aria-role
+export function Corpus() {
+  return <div role="foobar" />;
+}

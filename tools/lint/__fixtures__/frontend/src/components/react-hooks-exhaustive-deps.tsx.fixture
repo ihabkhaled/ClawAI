@@ -1,0 +1,9 @@
+// corpus: react-hooks/exhaustive-deps
+import { useEffect } from 'react';
+
+export function Corpus({ id }: { id: string }) {
+  useEffect(() => {
+    console.warn(id);
+  }, []);
+  return <div />;
+}

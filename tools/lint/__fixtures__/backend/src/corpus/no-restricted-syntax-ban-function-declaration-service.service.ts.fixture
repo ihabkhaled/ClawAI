@@ -1,0 +1,9 @@
+// corpus: no-restricted-syntax | Extract standalone functions to a dedicated
+function helper(): number {
+  return 1;
+}
+export class Holder {
+  run(): number {
+    return helper();
+  }
+}

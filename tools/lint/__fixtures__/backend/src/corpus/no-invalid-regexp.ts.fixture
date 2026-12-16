@@ -1,0 +1,2 @@
+// corpus: no-invalid-regexp
+export const bad = new RegExp('[');

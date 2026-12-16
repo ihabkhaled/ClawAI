@@ -1,0 +1,4 @@
+// corpus: no-restricted-syntax | Use the shared Button component
+export function Corpus() {
+  return <button type="button">x</button>;
+}

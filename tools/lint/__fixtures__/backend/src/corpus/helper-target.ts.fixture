@@ -1,0 +1,2 @@
+// corpus-helper
+export const helper = 1;

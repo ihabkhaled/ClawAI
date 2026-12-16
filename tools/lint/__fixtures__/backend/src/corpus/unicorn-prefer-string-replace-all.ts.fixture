@@ -1,0 +1,2 @@
+// corpus: unicorn/prefer-string-replace-all
+export const swap = (s: string): string => s.replace(/a/g, 'b');

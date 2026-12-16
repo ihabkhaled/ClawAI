@@ -1,0 +1,4 @@
+// corpus: no-empty-static-block
+export class Holder {
+  static {}
+}

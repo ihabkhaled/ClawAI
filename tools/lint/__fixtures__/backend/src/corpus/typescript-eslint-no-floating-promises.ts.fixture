@@ -1,0 +1,7 @@
+// corpus: @typescript-eslint/no-floating-promises
+export async function work(): Promise<number> {
+  return 1;
+}
+export function run(): void {
+  work();
+}

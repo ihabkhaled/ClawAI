@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/default-param-last
+export function join(a = 1, b: number): number {
+  return a + b;
+}

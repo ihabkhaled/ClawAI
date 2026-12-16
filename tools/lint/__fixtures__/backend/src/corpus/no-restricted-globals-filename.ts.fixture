@@ -1,0 +1,2 @@
+// corpus: no-restricted-globals | ESM has no __filename
+export const here = __filename;

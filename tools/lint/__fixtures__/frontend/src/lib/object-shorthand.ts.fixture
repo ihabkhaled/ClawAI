@@ -1,0 +1,3 @@
+// corpus: object-shorthand
+const a = 1;
+export const o = { a: a };

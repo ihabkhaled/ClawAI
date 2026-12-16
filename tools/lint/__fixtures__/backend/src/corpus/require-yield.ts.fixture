@@ -1,0 +1,4 @@
+// corpus: require-yield
+export function* gen(): Generator<number> {
+  return 1;
+}

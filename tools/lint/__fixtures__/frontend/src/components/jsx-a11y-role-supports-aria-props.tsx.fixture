@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/role-supports-aria-props
+export function Corpus() {
+  return <a href="https://example.com" role="link" aria-checked="true">x</a>;
+}

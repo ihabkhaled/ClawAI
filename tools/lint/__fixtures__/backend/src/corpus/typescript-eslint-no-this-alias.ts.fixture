@@ -1,0 +1,7 @@
+// corpus: @typescript-eslint/no-this-alias
+export class Holder {
+  get(): this {
+    const self = this;
+    return self;
+  }
+}

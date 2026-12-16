@@ -119,8 +119,9 @@ export function changedFilesSince(base, tree, cwd = REPO_ROOT) {
     } catch {
       // A base that shares no history with HEAD is compared as-is.
     }
-    return git(['diff', '--name-only', '--no-renames', from, tree], { cwd })
-      .split(/\r?\n/u)
+    // -z: git quotes a non-ASCII name otherwise, and a quoted name matches no workspace.
+    return git(['diff', '--name-only', '-z', '--no-renames', from, tree], { cwd })
+      .split('\0')
       .filter(Boolean);
   } catch {
     return null;

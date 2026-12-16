@@ -5,11 +5,18 @@ name: CI
 # advisory; ai-native-os runs independently. Their failures do not block a release. What each job
 # proves, and what the local hooks prove before it, is the gate matrix in rules/23.
 #
+# How jobs are cut (tools/__tests__/ci-job-boundaries.test.mjs enforces it):
+#  - one job proves one thing, so a failure never stops or hides another check;
+#  - required and advisory checks never share a job, and `ci-success` needs no
+#    advisory one, so an advisory failure cannot hold a release;
+#  - a job may cover many workspaces only for one quick kind of check (lint,
+#    typecheck, build), and then every workspace runs and is reported by name.
+#
 # Third-party actions are pinned to commit SHAs (the comment names the tag).
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, experiment/native-toolchain-performance]
   pull_request:
 
 concurrency:
@@ -24,12 +31,16 @@ jobs:
     name: Detect affected workspaces
     runs-on: ubuntu-latest
     outputs:
-      matrix: ${{ steps.affected.outputs.matrix }}
-      # The same workspaces, except those whose suite is split across shards
-      # (tools/affected/index.mjs, TEST_SHARDS). Only the test job uses it.
+      # Every affected workspace, space separated: the quick checks run them in one job.
+      workspaces: ${{ steps.affected.outputs.workspaces }}
+      # One entry per workspace tested whole, and one per shard of the workspaces
+      # split across jobs (tools/affected/index.mjs, TEST_SHARDS).
       test_matrix: ${{ steps.affected.outputs.test_matrix }}
+      shard_matrix: ${{ steps.affected.outputs.shard_matrix }}
+      build_matrix: ${{ steps.affected.outputs.build_matrix }}
       merge_matrix: ${{ steps.affected.outputs.merge_matrix }}
       has_affected: ${{ steps.affected.outputs.has_affected }}
+      has_whole: ${{ steps.affected.outputs.has_whole }}
       has_sharded: ${{ steps.affected.outputs.has_sharded }}
       includes_chat: ${{ steps.affected.outputs.includes_chat }}
       full: ${{ steps.affected.outputs.full }}
@@ -44,20 +55,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-
-      # Runs here because this job is required by "CI success" and needs no
-      # install: the checker is Node standard library only (rules/70).
-      - name: Dependencies and actions only move up
-        env:
-          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -n "$BASE_SHA" ] && ! [[ "$BASE_SHA" =~ ^0+$ ]] && git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; then
-            node tools/deps/no-downgrade.mjs --base="$BASE_SHA" --head=HEAD --lockfile
-          else
-            echo "::warning::No comparable base; the downgrade check was SKIPPED, not passed."
-          fi
 
       - name: Calculate affected matrix
         id: affected
@@ -92,11 +89,14 @@ jobs:
           fi
 
           {
-            echo "matrix=$(jq -c '.matrix' <<<"$result")"
+            echo "workspaces=$(jq -r '.workspaces' <<<"$result")"
             echo "test_matrix=$(jq -c '.testMatrix' <<<"$result")"
+            echo "shard_matrix=$(jq -c '.shardMatrix' <<<"$result")"
+            echo "build_matrix=$(jq -c '.buildMatrix' <<<"$result")"
             echo "merge_matrix=$(jq -c '.mergeMatrix' <<<"$result")"
             echo "has_affected=$(jq -r '.hasAffected' <<<"$result")"
-            echo "has_sharded=$(jq -r '.mergeMatrix.include | length > 0' <<<"$result")"
+            echo "has_whole=$(jq -r '.testMatrix.include | length > 0' <<<"$result")"
+            echo "has_sharded=$(jq -r '.shardMatrix.include | length > 0' <<<"$result")"
             echo "includes_chat=$(jq -r '.includesChat' <<<"$result")"
             echo "full=$(jq -r '.full' <<<"$result")"
             echo "deploy=$(jq -r '.deploy' <<<"$result")"
@@ -104,6 +104,31 @@ jobs:
             echo "has_dockerfiles=$(jq -r '.dockerfiles | length > 0' <<<"$result")"
           } >> "$GITHUB_OUTPUT"
           jq . <<<"$result"
+
+  # A job of its own, not a step of `changes`: every other job waits for that one,
+  # so a refused downgrade would have hidden all of them. Needs no install: the
+  # checker is Node standard library only (rules/70).
+  dependency-direction:
+    name: Dependencies only move up
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Dependencies and actions only move up
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$BASE_SHA" ] && ! [[ "$BASE_SHA" =~ ^0+$ ]] && git merge-base "$BASE_SHA" HEAD >/dev/null 2>&1; then
+            node tools/deps/no-downgrade.mjs --base="$BASE_SHA" --head=HEAD --lockfile
+          else
+            echo "::warning::No comparable base; the downgrade check was SKIPPED, not passed."
+          fi
 
   # One install, one shared-package build (topological, computed from the
   # package.json files) and every Prisma client, shared with every matrix job
@@ -145,40 +170,45 @@ jobs:
             packages/*/dist
             apps/*/src/generated
 
-  # Lint and typecheck in one job per workspace. Lint fails on any error and on
-  # any warning above tools/lint/warnings-baseline.json (the backlog can only
-  # shrink). The ESLint cache and tsbuildinfo persist between runs.
-  static:
-    name: Static (${{ matrix.service }})
+  # Lint and typecheck take seconds per workspace with the native tools, so each
+  # is one job over every affected workspace (tools/affected/ci-run.mjs). They are
+  # two jobs: a lint error must not hide a type error. Lint fails on any error and
+  # on any warning above tools/lint/warnings-baseline.json (it can only shrink).
+  lint:
+    name: Lint
     needs: [changes, setup]
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/prepare
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ${{ matrix.dir }}/node_modules/.cache/eslint
-            ${{ matrix.dir }}/node_modules/.cache/tsc
-          key: static-${{ matrix.slug }}-${{ github.sha }}
-          restore-keys: static-${{ matrix.slug }}-
       - name: Lint (no error; no warning above the baseline)
-        run: node tools/lint/ratchet.mjs check --workspace=${{ matrix.workspace }}
+        env:
+          WORKSPACES: ${{ needs.changes.outputs.workspaces }}
+        run: node tools/affected/ci-run.mjs lint
+
+  typecheck:
+    name: Typecheck
+    needs: [changes, setup]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare
       - name: Typecheck
-        run: npm run typecheck --workspace=${{ matrix.workspace }}
+        env:
+          WORKSPACES: ${{ needs.changes.outputs.workspaces }}
+        run: node tools/affected/ci-run.mjs typecheck
 
   test:
     name: Test (${{ matrix.service }})
     needs: [changes, setup]
+    if: needs.changes.outputs.has_whole == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      # Sharded for the workspaces that need it; one entry per workspace otherwise.
+      # One job per workspace: suites are long, and one failing suite must not
+      # touch another. The sharded workspaces run in `test-shard`.
       matrix: ${{ fromJSON(needs.changes.outputs.test_matrix) }}
-    env:
+    env: &test-env
       NODE_OPTIONS: --max-old-space-size=8192
       JWT_SECRET: this_is_a_test_secret_that_is_32chars_long
       ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
@@ -215,14 +245,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/prepare
-      - name: Hoist vite to root (frontend hoisting fix)
-        if: matrix.slug == 'frontend'
-        run: npm install --no-save vite
-      # A whole-suite job enforces the workspace's coverage floor here
-      # (tools/coverage/thresholds.json: the declared thresholds once the suite
-      # meets them, otherwise a measured floor that only rises).
+      # This job enforces the workspace's coverage floor (tools/coverage/thresholds.json:
+      # the declared thresholds once the suite meets them, otherwise a measured
+      # floor that only rises).
       - name: Test with coverage
-        if: matrix.shards == 1
         env:
           WORKSPACE: ${{ matrix.workspace }}
         run: |
@@ -230,28 +256,42 @@ jobs:
           npm run test --workspace="$WORKSPACE" -- \
             --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.reporter=lcov \
             "${floor[@]}"
+      - name: Repo-relative lcov for the changed-lines check
+        run: node tools/coverage/changed-lines.mjs normalize ${{ matrix.dir }} ${{ matrix.dir }}/coverage/lcov.info > lcov-${{ matrix.slug }}.info
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-${{ matrix.slug }}
+          retention-days: 3
+          path: lcov-${{ matrix.slug }}.info
+
+  # The workspaces whose suite is split across jobs. A job of its own, so a failing
+  # service suite does not cancel the merge of these shards.
+  test-shard:
+    name: Test (${{ matrix.service }})
+    needs: [changes, setup]
+    if: needs.changes.outputs.has_sharded == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.changes.outputs.shard_matrix) }}
+    env: *test-env
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare
+      - name: Hoist vite to root (frontend hoisting fix)
+        if: matrix.slug == 'frontend'
+        run: npm install --no-save vite
       # vitest splits the FILES across shards, so every test still runs exactly
       # once across the matrix. A shard sees part of the suite, so its own
       # coverage thresholds are zeroed; the coverage-merge job merges the blob
       # reports and enforces the floor on the whole.
       - name: Test shard with coverage (blob report)
-        if: matrix.shards > 1
         run: >-
           npm run test --workspace=${{ matrix.workspace }} --
           --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=blob --reporter=default --coverage
           --coverage.thresholds.branches=0 --coverage.thresholds.functions=0
           --coverage.thresholds.lines=0 --coverage.thresholds.statements=0
-      - name: Repo-relative lcov for the changed-lines check
-        if: matrix.shards == 1
-        run: node tools/coverage/changed-lines.mjs normalize ${{ matrix.dir }} ${{ matrix.dir }}/coverage/lcov.info > lcov-${{ matrix.slug }}.info
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.shards == 1
-        with:
-          name: coverage-${{ matrix.slug }}
-          retention-days: 3
-          path: lcov-${{ matrix.slug }}.info
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.shards > 1
         with:
           name: blob-${{ matrix.slug }}-${{ matrix.shard }}
           retention-days: 1
@@ -260,8 +300,7 @@ jobs:
 
   coverage-merge:
     name: Coverage (${{ matrix.service }}, merged shards)
-    needs: [changes, setup, test]
-    if: needs.changes.outputs.has_sharded == 'true' && needs.test.result == 'success'
+    needs: [changes, setup, test-shard]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -298,13 +337,13 @@ jobs:
   # even where the workspace average is lower (tools/coverage/thresholds.json).
   changed-lines-coverage:
     name: Changed-lines coverage
-    needs: [changes, test, coverage-merge]
+    needs: [changes, test, test-shard, coverage-merge]
     if: >-
       always() &&
       github.event_name == 'pull_request' &&
       needs.changes.outputs.has_affected == 'true' &&
-      needs.test.result == 'success' &&
-      (needs.coverage-merge.result == 'success' || needs.coverage-merge.result == 'skipped')
+      !contains(needs.*.result, 'failure') &&
+      !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -358,33 +397,30 @@ jobs:
       - name: Execute Runtime V2 Lua on Redis 7
         run: npm run test:runtime-v2:redis --workspace=claw-chat-service
 
+  # Builds start as soon as setup is done: they need nothing from lint or tests,
+  # and a failing test used to hide every build. `ci-success` requires them all the
+  # same. The frontend build is long and its own job; the rest take seconds together.
   build:
-    name: Build (${{ matrix.service }})
-    needs: [changes, setup, static, test, coverage-merge, runtime-v2-coverage, runtime-v2-redis]
-    if: >-
-      always() &&
-      needs.changes.result == 'success' &&
-      needs.changes.outputs.has_affected == 'true' &&
-      needs.setup.result == 'success' &&
-      needs.static.result == 'success' &&
-      needs.test.result == 'success' &&
-      (needs.coverage-merge.result == 'success' || needs.coverage-merge.result == 'skipped') &&
-      (needs.runtime-v2-coverage.result == 'success' || needs.runtime-v2-coverage.result == 'skipped') &&
-      (needs.runtime-v2-redis.result == 'success' || needs.runtime-v2-redis.result == 'skipped')
+    name: Build (${{ matrix.name }})
+    needs: [changes, setup]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.changes.outputs.build_matrix) }}
     env:
       NODE_OPTIONS: --max-old-space-size=8192
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/prepare
-      - run: npm run build --workspace=${{ matrix.workspace }}
+      - name: Build
+        env:
+          WORKSPACES: ${{ matrix.workspaces }}
+        run: node tools/affected/ci-run.mjs build
 
   # Cheap repository-wide policy checks: formatting ratchet, coverage-threshold
   # and lint-baseline ratchets (never lower than the base), production
-  # dependency audit, and workflow lint.
+  # dependency audit, and workflow lint. Advisory: never needed by `ci-success`.
+  # Each check runs whatever the one before it said.
   policy:
     name: Policy (format, ratchets, npm audit, actionlint)
     continue-on-error: true
@@ -394,11 +430,14 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/prepare
+        id: prepare
         with:
           build-outputs: 'false'
       - name: Formatting ratchet
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: npm run format:check
       - name: Coverage thresholds only go up
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -408,6 +447,7 @@ jobs:
             node tools/coverage/thresholds.mjs check
           fi
       - name: Lint warning baseline only shrinks
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -417,6 +457,7 @@ jobs:
             echo "No comparable base; nothing to compare."
           fi
       - name: Tunables ratchet
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -425,8 +466,10 @@ jobs:
             node tools/tunables/ratchet.mjs check-baseline --base="$BASE_REF"
           fi
       - name: Production dependency audit (high/critical, reviewed allowlist)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: node tools/security/npm-audit.mjs
       - name: actionlint (pinned release, pinned checksum)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:
           ACTIONLINT_VERSION: 1.7.12
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
@@ -482,9 +525,34 @@ jobs:
   # an uploading workflow would conflict with it. This job runs the same
   # default suite WITHOUT uploading and fails on any finding, so a CodeQL alert
   # blocks the merge and the release instead of only appearing on a dashboard.
-  codeql:
-    name: CodeQL (javascript-typescript)
+  #
+  # One whole-repository scan took 10 to 16 minutes, the longest job of every run.
+  # It is split into parallel partitions of the source tree (.github/codeql/*.yml),
+  # each with the same query suite and gate, and each including packages/**. Their
+  # union equals the old scan; the codeql-partitions job proves it.
+  #
+  # What a partition cannot see is a data flow that crosses into another one.
+  # Services reach each other over HTTP and RabbitMQ, which static analysis never
+  # links, and share code only through packages/**. The few relative imports that do
+  # cross are pinned in tools/__tests__/ci-codeql-partitions.test.mjs.
+  codeql-partitions:
+    name: CodeQL partitions cover every file
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: The partitions scan exactly what one whole scan did
+        run: node tools/affected/codeql-partitions.mjs check
+
+  codeql:
+    name: CodeQL (${{ matrix.partition }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        partition: [frontend, chat-live-research, other, auth-routing-plugin]
     permissions:
       contents: read
       # codeql-action requires this scope even with `upload: never`.
@@ -499,16 +567,13 @@ jobs:
         with:
           languages: javascript-typescript
           build-mode: none
-          config: |
-            paths-ignore:
-              - '**/node_modules/**'
-              - '**/dist/**'
-              - '**/src/generated/**'
-              - '**/.next/**'
+          config-file: ./.github/codeql/${{ matrix.partition }}.yml
       - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
-          category: /language:javascript-typescript
+          category: /language:javascript-typescript/partition:${{ matrix.partition }}
           upload: never
+          # Default setup keeps the database; four partial ones would replace one another.
+          upload-database: false
           output: ${{ runner.temp }}/codeql-results
       - name: Fail on any CodeQL finding
         run: node tools/security/sarif-gate.mjs "$RUNNER_TEMP/codeql-results"
@@ -551,8 +616,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the image
+        id: image
         run: docker build -f "${{ matrix.dockerfile }}" -t claw-scan:ci .
+      # Both scans report, whatever the other one or the build said.
       - name: Scan the Dockerfile for misconfiguration
+        if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: config
@@ -560,6 +628,7 @@ jobs:
           severity: HIGH,CRITICAL
           exit-code: '1'
       - name: Scan the image for vulnerabilities
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: image
@@ -588,21 +657,27 @@ jobs:
           git -C "${RUNNER_TEMP}/submodule" remote add origin https://github.com/ihabkhaled/ClawAI-Coding-Agent.git
           git -C "${RUNNER_TEMP}/submodule" fetch -q --depth=1 origin "$sha"
 
+  # The one gate a release waits for. It needs every REQUIRED job and no advisory
+  # one (`policy`, `osv-scan`), and it lists every job that failed, not just the first.
   ci-success:
     name: CI success
     if: always()
     needs:
       [
         changes,
+        dependency-direction,
         setup,
-        static,
+        lint,
+        typecheck,
         test,
+        test-shard,
         coverage-merge,
         changed-lines-coverage,
         runtime-v2-coverage,
         runtime-v2-redis,
         build,
         secrets,
+        codeql-partitions,
         codeql,
         image-scan,
         submodule-integrity,
@@ -611,38 +686,33 @@ jobs:
     steps:
       - name: Require every applicable gate
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
-          HAS_AFFECTED: ${{ needs.changes.outputs.has_affected }}
-          HAS_SHARDED: ${{ needs.changes.outputs.has_sharded }}
-          INCLUDES_CHAT: ${{ needs.changes.outputs.includes_chat }}
-          HAS_DOCKERFILES: ${{ needs.changes.outputs.has_dockerfiles }}
+          NEEDS: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
-          BUILD_RESULT: ${{ needs.build.result }}
-          COVERAGE_MERGE_RESULT: ${{ needs.coverage-merge.result }}
-          CHANGED_LINES_RESULT: ${{ needs.changed-lines-coverage.result }}
-          RUNTIME_COVERAGE_RESULT: ${{ needs.runtime-v2-coverage.result }}
-          RUNTIME_REDIS_RESULT: ${{ needs.runtime-v2-redis.result }}
-          IMAGE_SCAN_RESULT: ${{ needs.image-scan.result }}
         run: |
-          for result in $RESULTS; do
-            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
-              echo "A required CI job ended with: $result"
-              exit 1
-            fi
-          done
-          require() {
-            if [ "$2" != "success" ]; then
-              echo "$1 applies to this change, but its job ended with: $2"
-              exit 1
-            fi
-          }
-          if [ "$HAS_AFFECTED" = "true" ]; then
-            require "The build gate" "$BUILD_RESULT"
-            if [ "$EVENT_NAME" = "pull_request" ]; then require "Changed-lines coverage" "$CHANGED_LINES_RESULT"; fi
+          set -euo pipefail
+          output() { jq -r --arg name "$1" '.changes.outputs[$name] // ""' <<<"$NEEDS"; }
+          # A job listed here applies to this change: if it was skipped, that is a hole, not a pass.
+          applies=" changes dependency-direction secrets codeql-partitions codeql submodule-integrity "
+          if [ "$(output has_affected)" = "true" ]; then
+            applies+="setup lint typecheck build "
+            if [ "$EVENT_NAME" = "pull_request" ]; then applies+="changed-lines-coverage "; fi
           fi
-          if [ "$HAS_SHARDED" = "true" ] && [ "$HAS_AFFECTED" = "true" ]; then require "Merged shard coverage" "$COVERAGE_MERGE_RESULT"; fi
-          if [ "$INCLUDES_CHAT" = "true" ]; then
-            require "Runtime V2 security coverage" "$RUNTIME_COVERAGE_RESULT"
-            require "Runtime V2 Redis authority" "$RUNTIME_REDIS_RESULT"
-          fi
-          if [ "$HAS_DOCKERFILES" = "true" ]; then require "The image scan" "$IMAGE_SCAN_RESULT"; fi
+          if [ "$(output has_whole)" = "true" ]; then applies+="test "; fi
+          if [ "$(output has_sharded)" = "true" ]; then applies+="test-shard coverage-merge "; fi
+          if [ "$(output includes_chat)" = "true" ]; then applies+="runtime-v2-coverage runtime-v2-redis "; fi
+          if [ "$(output has_dockerfiles)" = "true" ]; then applies+="image-scan "; fi
+
+          failed=0
+          printf '### Required checks\n\n| Check | Result |\n| --- | --- |\n' >>"$GITHUB_STEP_SUMMARY"
+          while read -r job result; do
+            verdict="$result"
+            if [ "$result" = "skipped" ] && [[ "$applies" != *" $job "* ]]; then
+              verdict="not needed for this change"
+            elif [ "$result" != "success" ]; then
+              echo "::error title=Required check::$job ended with: $result"
+              failed=1
+            fi
+            echo "$job: $verdict"
+            echo "| $job | $verdict |" >>"$GITHUB_STEP_SUMMARY"
+          done < <(jq -r 'to_entries[] | "\(.key) \(.value.result)"' <<<"$NEEDS")
+          exit "$failed"

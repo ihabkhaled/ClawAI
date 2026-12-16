@@ -1,0 +1,12 @@
+// corpus: react/no-find-dom-node
+import { Component } from 'react';
+import ReactDOM from 'react-dom';
+
+export class Corpus extends Component {
+  find(): unknown {
+    return ReactDOM.findDOMNode(this);
+  }
+  render() {
+    return <div />;
+  }
+}

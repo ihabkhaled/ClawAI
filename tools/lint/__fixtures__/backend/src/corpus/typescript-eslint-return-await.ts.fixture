@@ -1,0 +1,8 @@
+// corpus: @typescript-eslint/return-await
+export async function load(p: Promise<number>): Promise<number> {
+  try {
+    return p;
+  } catch {
+    return 0;
+  }
+}

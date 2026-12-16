@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/prefer-literal-enum-member
+export enum Computed {
+  A = 'a'.length,
+}

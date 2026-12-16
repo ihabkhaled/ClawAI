@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/img-redundant-alt
+export function Corpus() {
+  return <img src="x.png" alt="image of a cat" />;
+}

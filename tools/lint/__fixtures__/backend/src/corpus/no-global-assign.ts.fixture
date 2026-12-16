@@ -1,0 +1,4 @@
+// corpus: no-global-assign
+export function f(): void {
+  Math = {} as never;
+}

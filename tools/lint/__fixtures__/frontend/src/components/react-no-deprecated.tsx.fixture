@@ -1,0 +1,11 @@
+// corpus: react/no-deprecated
+import { Component } from 'react';
+
+export class Corpus extends Component {
+  componentWillMount(): void {
+    return;
+  }
+  render() {
+    return <div />;
+  }
+}

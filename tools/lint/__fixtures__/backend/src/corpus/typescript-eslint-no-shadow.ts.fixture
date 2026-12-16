@@ -1,0 +1,5 @@
+// corpus: @typescript-eslint/no-shadow
+export function outer(a: number): number {
+  const inner = (a: number): number => a;
+  return inner(a);
+}

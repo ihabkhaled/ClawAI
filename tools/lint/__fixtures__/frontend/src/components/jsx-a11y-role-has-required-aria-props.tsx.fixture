@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/role-has-required-aria-props
+export function Corpus() {
+  return <div role="checkbox" />;
+}

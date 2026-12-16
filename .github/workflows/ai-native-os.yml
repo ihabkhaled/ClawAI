@@ -8,8 +8,15 @@ name: ai-native-os
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, experiment/native-toolchain-performance]
   pull_request:
+
+# A newer push to a pull request makes the older run pointless. Pushes keep every run: each commit
+# on main or develop deserves its own result, so a push's group is its own commit (a shared group
+# would drop a queued run).
+concurrency:
+  group: ai-native-os-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -126,6 +133,7 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
+      # Full history: a pre-push test looks for the merge base with main.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

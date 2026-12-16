@@ -1,0 +1,2 @@
+// corpus: @typescript-eslint/no-inferrable-types
+export const count: number = 5;

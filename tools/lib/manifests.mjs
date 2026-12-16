@@ -111,12 +111,13 @@ function buildEventGraph(inv) {
   const services = inv.workspaces.filter((w) => w.type === 'nestjs-service');
   const usage = {};
   for (const e of inv.events) usage[e.pattern] = { key: e.key, producers: [], consumers: [] };
+  const eventKeys = inv.events.map((e) => e.key);
   // Lightweight scan: look for `EventPattern.<KEY>` and publish/subscribe verbs.
   for (const ws of services) {
     const files = scanServiceText(ws.dir);
+    const mentioned = mentionedEventKeys(files, eventKeys);
     for (const e of inv.events) {
-      const token = `EventPattern.${e.key}`;
-      if (!files.includes(token)) continue;
+      if (!mentioned.has(e.key)) continue;
       const publishes = new RegExp(`publish[^;]{0,80}${e.key}|${e.key}[^;]{0,80}publish`).test(files);
       if (publishes) usage[e.pattern].producers.push(ws.name);
       else usage[e.pattern].consumers.push(ws.name);
@@ -133,6 +134,33 @@ function buildEventGraph(inv) {
       }))
       .sort((a, b) => cmp(a.pattern, b.pattern)),
   };
+}
+
+/**
+ * The event keys K for which `EventPattern.K` occurs in `text` as a plain substring, found in one pass
+ * over the text. (Asking `text.includes(\`EventPattern.${K}\`)` once per key rescans every service's
+ * source for every key, which was most of the manifest build.) Substring semantics are kept: a key
+ * that is the start of a longer name still counts, exactly as `includes` counted it. The lookahead
+ * visits every start position, so overlapping occurrences are not skipped.
+ */
+export function mentionedEventKeys(text, eventKeys) {
+  const keys = new Set(eventKeys);
+  const found = new Set();
+  const seenNames = new Set();
+  for (const match of text.matchAll(/(?=EventPattern\.(\w+))/gu)) {
+    const name = match[1];
+    if (seenNames.has(name)) continue;
+    seenNames.add(name);
+    for (let length = 1; length <= name.length; length += 1) {
+      const prefix = name.slice(0, length);
+      if (keys.has(prefix)) found.add(prefix);
+    }
+  }
+  // A key with a character outside [A-Za-z0-9_] cannot be found by the pass above.
+  for (const key of keys) {
+    if (!/^\w+$/u.test(key) && text.includes(`EventPattern.${key}`)) found.add(key);
+  }
+  return found;
 }
 
 function scanServiceText(dir) {

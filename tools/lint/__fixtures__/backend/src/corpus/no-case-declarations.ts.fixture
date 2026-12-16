@@ -1,0 +1,10 @@
+// corpus: no-case-declarations
+export function pick(x: number): number {
+  switch (x) {
+    case 1:
+      const a = 1;
+      return a;
+    default:
+      return 0;
+  }
+}

@@ -1,0 +1,2 @@
+// corpus: unicorn/prefer-string-slice
+export const tail = (s: string): string => s.substr(1);

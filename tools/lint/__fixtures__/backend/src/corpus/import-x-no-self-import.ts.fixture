@@ -1,0 +1,3 @@
+// corpus: import-x/no-self-import
+import * as self from './import-x-no-self-import.ts';
+export const mine = self;

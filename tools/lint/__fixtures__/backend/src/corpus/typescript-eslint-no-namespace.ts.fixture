@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-namespace
+export namespace Space {
+  export const a = 1;
+}

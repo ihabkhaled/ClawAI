@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/media-has-caption
+export function Corpus() {
+  return <video src="x.mp4" />;
+}

@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/scope
+export function Corpus() {
+  return <div scope="col" />;
+}

@@ -1,0 +1,6 @@
+// corpus: no-unused-labels
+export function f(): number {
+  label: {
+    return 1;
+  }
+}

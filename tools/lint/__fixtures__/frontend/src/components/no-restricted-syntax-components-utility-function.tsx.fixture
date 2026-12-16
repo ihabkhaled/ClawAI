@@ -1,0 +1,4 @@
+// corpus: no-restricted-syntax | Extract utility functions to src/utilities
+export function formatName(a: string): string {
+  return a;
+}

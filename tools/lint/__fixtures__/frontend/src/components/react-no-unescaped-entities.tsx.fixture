@@ -1,0 +1,4 @@
+// corpus: react/no-unescaped-entities
+export function Corpus() {
+  return <div>"quoted"</div>;
+}

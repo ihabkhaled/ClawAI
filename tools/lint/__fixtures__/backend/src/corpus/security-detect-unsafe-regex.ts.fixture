@@ -1,0 +1,2 @@
+// corpus: security/detect-unsafe-regex
+export const evil = /(a+)+$/;

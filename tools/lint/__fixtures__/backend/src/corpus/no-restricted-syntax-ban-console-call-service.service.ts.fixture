@@ -1,0 +1,6 @@
+// corpus: no-restricted-syntax | Use NestJS Logger
+export class Holder {
+  run(): void {
+    console.log('x');
+  }
+}

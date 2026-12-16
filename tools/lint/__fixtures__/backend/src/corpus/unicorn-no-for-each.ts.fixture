@@ -1,0 +1,6 @@
+// corpus: unicorn/no-for-each
+export function f(a: number[]): void {
+  a.forEach((x) => {
+    void x;
+  });
+}

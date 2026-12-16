@@ -1,0 +1,2 @@
+// corpus: no-useless-backreference
+export const back = /\1(a)/;

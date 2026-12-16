@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/no-redundant-roles
+export function Corpus() {
+  return <button role="button" />;
+}

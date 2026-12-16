@@ -1,0 +1,3 @@
+// corpus: unicorn/prefer-node-protocol
+import { join } from 'path';
+export const j = join;

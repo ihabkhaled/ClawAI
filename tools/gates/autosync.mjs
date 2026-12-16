@@ -24,7 +24,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { createHash } from 'node:crypto';
 
-import { git, gitLines } from '../lib/git.mjs';
+import { git, gitPaths, readBlobs } from '../lib/git.mjs';
 import { normalizeEol, stableStringify } from '../lib/fact.mjs';
 import { isMain, readJson, repoPath } from '../lib/repo.mjs';
 import { analyzeText, deadTunableEntries } from '../tunables/lib.mjs';
@@ -81,23 +81,16 @@ const hasUnstaged = (rel) => {
 };
 
 function indexPaths() {
-  return new Set(gitLines(['ls-files']));
+  return new Set(gitPaths(['ls-files']));
 }
 
 function stagedFiles() {
-  return gitLines(['diff', '--cached', '--name-only', '--diff-filter=ACMR']);
+  return gitPaths(['diff', '--cached', '--name-only', '--diff-filter=ACMR']);
 }
 
+/** The staged text of one file, or null when the index has none. */
 function stagedBlob(path) {
-  try {
-    return execFileSync('git', ['show', `:${path}`], {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-  } catch {
-    return null;
-  }
+  return readBlobs([`:${path}`]).get(`:${path}`) ?? null;
 }
 
 function writeAndStage(rel, text, line) {
@@ -112,7 +105,17 @@ function syncFormatBaseline(index) {
   if (!existsSync(repoPath(FORMAT_BASELINE)) || hasUnstaged(FORMAT_BASELINE)) return;
   const document = readJson(repoPath(FORMAT_BASELINE));
   if (!document?.violations) return;
-  const dead = deadFormatEntries(document.violations, { inIndex: (p) => index.has(p), stagedBlob });
+  // One `git cat-file --batch` for every entry still in the index: the baseline lists hundreds of
+  // files and a `git show` process per entry was the slowest step of a commit.
+  const blobs = readBlobs(
+    Object.keys(document.violations)
+      .filter((p) => index.has(p))
+      .map((p) => `:${p}`),
+  );
+  const dead = deadFormatEntries(document.violations, {
+    inIndex: (p) => index.has(p),
+    stagedBlob: (p) => blobs.get(`:${p}`) ?? null,
+  });
   if (dead.length === 0) return;
   const next = {
     ...document,

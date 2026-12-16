@@ -1,0 +1,2 @@
+// corpus: no-script-url
+export const url = 'javascript:void(0)';

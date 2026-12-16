@@ -1,0 +1,4 @@
+// corpus: security/detect-disable-mustache-escape
+export function f(o: { escapeMarkup?: boolean }): void {
+  o.escapeMarkup = false;
+}

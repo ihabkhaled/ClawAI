@@ -1,0 +1,2 @@
+// corpus: security/detect-new-buffer
+export const make = (n: number): Buffer => new Buffer(n);

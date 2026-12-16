@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-non-null-asserted-optional-chain
+export function pick(x?: { a: number }): number {
+  return x?.a!;
+}

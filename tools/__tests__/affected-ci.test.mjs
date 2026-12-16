@@ -115,14 +115,18 @@ test('deploy paths and production Dockerfiles are detected for the conditional C
   assert.equal(touchesDeploy(['tools/release/version.mjs']), true);
   assert.equal(touchesDeploy(['.github/workflows/deploy-production.yml']), true);
   assert.equal(touchesDeploy(['apps/claw-chat-service/src/a.ts', 'docs/x.md']), false);
-  assert.deepEqual(changedDockerfiles(['apps/claw-health-service/Dockerfile', 'apps/claw-health-service/Dockerfile.dev', 'apps/claw-gone/Dockerfile']), [
-    'apps/claw-health-service/Dockerfile',
-  ]);
+  assert.deepEqual(
+    changedDockerfiles([
+      'apps/claw-health-service/Dockerfile',
+      'apps/claw-health-service/Dockerfile.dev',
+      'apps/claw-gone/Dockerfile',
+    ]),
+    ['apps/claw-health-service/Dockerfile'],
+  );
 });
 
 // The frontend's ~3,600 tests were the longest job in CI; vitest --shard
-// splits them. Only the test job shards — lint, typecheck and build stay one
-// job per workspace, because this account runs 20 jobs at once at most.
+// splits them. Every other suite is one job of its own.
 test('the test matrix shards the workspaces that need it, and only those', () => {
   const result = computeAffectedFromFiles(['package-lock.json'], workspaces);
   const testMatrix = createCiTestMatrix(result, workspaces, true).include;

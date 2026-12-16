@@ -53,7 +53,7 @@ Shared packages (`packages/shared-*`) build with
 ```bash
 npm run typecheck   # apps/claw-frontend/scripts/typecheck-ts7.mjs --noEmit … (TypeScript 7)
 npm run lint        # eslint src/ --concurrency=4 --cache   (lint:strict adds `next lint`)
-npm run build       # clear-cache then next build --turbopack
+npm run build       # clears `.next` except its compiler cache, then `next build --webpack`
 npm test            # vitest run   (test:cov adds --coverage)
 npm run test:e2e    # playwright test
 npm run dev         # clear-cache then next dev --turbopack --port 3000
@@ -192,7 +192,7 @@ Default is API-only. Split compose files are enumerated in
 (`node tools/affected/index.mjs ci-matrix`); a `setup` job installs once, builds
 the shared packages in dependency order (`node tools/affected/index.mjs shared-build`,
 order derived from each `package.json`) and generates every Prisma client; then
-`static` (lint ratchet + typecheck), `test` (+ coverage floors), `build`,
+`lint`, `typecheck`, `test` (+ coverage floors), `build`,
 `policy`, `secrets`, `codeql` and the rest run per affected workspace. A new
 workspace needs no hand-edited matrix entry — it joins once it is an npm
 workspace. Job by job:

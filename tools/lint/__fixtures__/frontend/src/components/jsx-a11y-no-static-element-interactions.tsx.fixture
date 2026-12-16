@@ -1,0 +1,6 @@
+// corpus: jsx-a11y/no-static-element-interactions
+const noop = (): void => undefined;
+
+export function Corpus() {
+  return <div onClick={noop} />;
+}

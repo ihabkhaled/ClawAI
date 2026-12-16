@@ -1,0 +1,8 @@
+// corpus: max-lines
+export function big(): number {
+  let n = 0;
+  // corpus-repeat 505
+  n += 1;
+  // corpus-end
+  return n;
+}

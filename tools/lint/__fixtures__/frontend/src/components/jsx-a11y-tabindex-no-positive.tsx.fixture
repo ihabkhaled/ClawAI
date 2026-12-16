@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/tabindex-no-positive
+export function Corpus() {
+  return <div tabIndex={1} />;
+}

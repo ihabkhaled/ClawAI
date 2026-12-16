@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-non-null-assertion
+export function pick(x?: number): number {
+  return x!;
+}

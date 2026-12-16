@@ -1,0 +1,4 @@
+// corpus: security/detect-eval-with-expression
+export function f(x: string): unknown {
+  return eval(x);
+}

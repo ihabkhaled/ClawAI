@@ -1,0 +1,3 @@
+// corpus: no-unexpected-multiline
+export const v = String
+(1);

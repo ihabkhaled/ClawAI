@@ -1,0 +1,4 @@
+// corpus: react/no-unknown-property
+export function Corpus() {
+  return <div class="x" />;
+}

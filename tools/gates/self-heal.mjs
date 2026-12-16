@@ -43,17 +43,19 @@ function commitThroughHooks(subject, docsTrailer) {
 /**
  * Every changed path in the working tree. Reads git's output untrimmed: the
  * first line of ` M path` starts with a space, and `git()` would strip it,
- * shifting the slice into the path.
+ * shifting the slice into the path. `-z` keeps git from quoting a non-ASCII name,
+ * and `--no-renames` makes every record a plain `XY path` (a rename would add a
+ * second record naming the old path).
  */
 export function dirtyPaths(options = {}) {
-  return execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], {
-    encoding: 'utf8',
-    maxBuffer: GIT_MAX_BUFFER_BYTES,
-    ...options,
-  })
-    .split('\n')
+  return execFileSync(
+    'git',
+    ['status', '--porcelain', '-z', '--no-renames', '--untracked-files=all'],
+    { encoding: 'utf8', maxBuffer: GIT_MAX_BUFFER_BYTES, ...options },
+  )
+    .split('\0')
     .filter(Boolean)
-    .map((line) => line.slice(3).replace(/^"|"$/gu, ''));
+    .map((record) => record.slice(3));
 }
 
 /**

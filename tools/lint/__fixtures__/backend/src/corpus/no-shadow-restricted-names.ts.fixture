@@ -1,0 +1,4 @@
+// corpus: no-shadow-restricted-names
+export function f(NaN: number): number {
+  return NaN;
+}

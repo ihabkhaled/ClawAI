@@ -1,0 +1,2 @@
+// corpus: no-useless-escape
+export const s = '\d';

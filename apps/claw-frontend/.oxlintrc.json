@@ -1,0 +1,449 @@
+{
+  // Oxlint replaces ESLint in this workspace, with the same rules, options, severities and file scope as the
+  // former eslint.config.mjs. Rules Oxlint has no (or a different) native version of run as JS plugins that
+  // load the real upstream ESLint rule code:
+  //   frontend/*  ./oxlint-frontend-plugin.mjs   react, jsx-a11y, unicorn and import-x rules, ESLint core
+  //   security/*  ./oxlint-security-plugin.mjs   the five eslint-plugin-security rules, ids unchanged
+  //   claw/*      ../../tools/lint/oxlint/claw-plugin.mjs   no-restricted-syntax
+  // Disable comments for those rules use these ids (// eslint-disable-next-line claw/no-restricted-syntax).
+  // Run it with: npm run lint (oxlint -c .oxlintrc.json src/).
+  "$schema": "../../node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "jsx-a11y", "unicorn", "import"],
+  "jsPlugins": [
+    "./oxlint-security-plugin.mjs",
+    "../../tools/lint/oxlint/claw-plugin.mjs",
+    "./oxlint-frontend-plugin.mjs"
+  ],
+  // Only the rules listed below run (the old config never enabled a whole category).
+  "categories": { "correctness": "off" },
+  "env": { "builtin": true },
+  "ignorePatterns": [
+    ".next/**",
+    "out/**",
+    "build/**",
+    "dist/**",
+    "node_modules/**",
+    "public/**",
+    "*.config.ts",
+    "*.config.js",
+    "*.config.mjs",
+    "*.config.cjs",
+    "vitest.config.ts",
+    "commitlint.config.cjs",
+    "postcss.config.*",
+    "tailwind.config.*",
+    "next.config.*"
+  ],
+  "overrides": [
+    // typescript-eslint "recommended" (plus its eslint-recommended overrides for TS files)
+    {
+      "files": ["**/*.{ts,tsx}"],
+      "rules": {
+        "no-var": "error",
+        "prefer-const": "error",
+        "prefer-rest-params": "error",
+        "prefer-spread": "error",
+        "no-array-constructor": "error",
+        "no-unused-expressions": "error",
+        "typescript/ban-ts-comment": "error",
+        "typescript/no-duplicate-enum-values": "error",
+        "typescript/no-empty-object-type": "error",
+        "typescript/no-extra-non-null-assertion": "error",
+        "typescript/no-misused-new": "error",
+        "typescript/no-namespace": "error",
+        "typescript/no-non-null-asserted-optional-chain": "error",
+        "typescript/no-require-imports": "error",
+        "typescript/no-this-alias": "error",
+        "typescript/no-unnecessary-type-constraint": "error",
+        "typescript/no-unsafe-declaration-merging": "error",
+        "typescript/no-unsafe-function-type": "error",
+        "typescript/no-wrapper-object-types": "error",
+        "typescript/prefer-as-const": "error",
+        "typescript/prefer-namespace-keyword": "error",
+        "typescript/triple-slash-reference": "error"
+      }
+    },
+    {
+      "files": ["**/*.{ts,tsx,js,jsx}"],
+      "rules": {
+        // react "recommended" (the jsx-runtime preset turns off react-in-jsx-scope)
+        "react/display-name": "error",
+        "react/jsx-key": "error",
+        "react/jsx-no-comment-textnodes": "error",
+        "react/jsx-no-duplicate-props": "error",
+        "react/jsx-no-target-blank": "error",
+        "react/jsx-no-undef": "error",
+        "react/no-children-prop": "error",
+        "react/no-danger-with-children": "error",
+        "react/no-direct-mutation-state": "error",
+        "react/no-find-dom-node": "error",
+        "react/no-is-mounted": "error",
+        "react/no-render-return-value": "error",
+        "react/no-string-refs": "error",
+        "react/no-unescaped-entities": "error",
+        "react/no-unknown-property": "error",
+        "react/require-render-return": "error",
+        "frontend/react-no-deprecated": "error",
+        "frontend/react-prop-types": "error",
+
+        // jsx-a11y "recommended"
+        "jsx-a11y/alt-text": "error",
+        "jsx-a11y/anchor-has-content": "error",
+        "jsx-a11y/anchor-is-valid": "error",
+        "jsx-a11y/aria-activedescendant-has-tabindex": "error",
+        "jsx-a11y/aria-props": "error",
+        "jsx-a11y/aria-proptypes": "error",
+        "jsx-a11y/aria-role": "error",
+        "jsx-a11y/aria-unsupported-elements": "error",
+        "jsx-a11y/autocomplete-valid": "error",
+        "jsx-a11y/click-events-have-key-events": "warn",
+        "jsx-a11y/heading-has-content": "error",
+        "jsx-a11y/html-has-lang": "error",
+        "jsx-a11y/iframe-has-title": "error",
+        "jsx-a11y/img-redundant-alt": "error",
+        "jsx-a11y/interactive-supports-focus": [
+          "error",
+          {
+            "tabbable": [
+              "button",
+              "checkbox",
+              "link",
+              "searchbox",
+              "spinbutton",
+              "switch",
+              "textbox"
+            ]
+          }
+        ],
+        "jsx-a11y/label-has-associated-control": "warn",
+        "jsx-a11y/media-has-caption": "error",
+        "jsx-a11y/mouse-events-have-key-events": "error",
+        "jsx-a11y/no-access-key": "error",
+        "jsx-a11y/no-autofocus": "error",
+        "jsx-a11y/no-distracting-elements": "error",
+        "jsx-a11y/no-interactive-element-to-noninteractive-role": [
+          "error",
+          { "tr": ["none", "presentation"], "canvas": ["img"] }
+        ],
+        "jsx-a11y/no-noninteractive-element-interactions": [
+          "error",
+          {
+            "handlers": [
+              "onClick",
+              "onError",
+              "onLoad",
+              "onMouseDown",
+              "onMouseUp",
+              "onKeyPress",
+              "onKeyDown",
+              "onKeyUp"
+            ],
+            "alert": ["onKeyUp", "onKeyDown", "onKeyPress"],
+            "body": ["onError", "onLoad"],
+            "dialog": ["onKeyUp", "onKeyDown", "onKeyPress"],
+            "iframe": ["onError", "onLoad"],
+            "img": ["onError", "onLoad"]
+          }
+        ],
+        "jsx-a11y/no-noninteractive-element-to-interactive-role": [
+          "error",
+          {
+            "ul": ["listbox", "menu", "menubar", "radiogroup", "tablist", "tree", "treegrid"],
+            "ol": ["listbox", "menu", "menubar", "radiogroup", "tablist", "tree", "treegrid"],
+            "li": [
+              "menuitem",
+              "menuitemradio",
+              "menuitemcheckbox",
+              "option",
+              "row",
+              "tab",
+              "treeitem"
+            ],
+            "table": ["grid"],
+            "td": ["gridcell"],
+            "fieldset": ["radiogroup", "presentation"]
+          }
+        ],
+        "jsx-a11y/no-noninteractive-tabindex": [
+          "error",
+          { "tags": [], "roles": ["tabpanel"], "allowExpressionValues": true }
+        ],
+        "jsx-a11y/no-redundant-roles": "error",
+        // Severity-only in the old config, so the recommended preset's options still applied.
+        "jsx-a11y/no-static-element-interactions": [
+          "warn",
+          {
+            "allowExpressionValues": true,
+            "handlers": [
+              "onClick",
+              "onMouseDown",
+              "onMouseUp",
+              "onKeyPress",
+              "onKeyDown",
+              "onKeyUp"
+            ]
+          }
+        ],
+        "frontend/role-has-required-aria-props": "error",
+        "jsx-a11y/role-supports-aria-props": "error",
+        "jsx-a11y/scope": "error",
+        "jsx-a11y/tabindex-no-positive": "error",
+
+        // react-hooks (the plugin's rules live under the react plugin in Oxlint)
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "warn",
+
+        // Core JS
+        "no-console": ["error", { "allow": ["warn", "error"] }],
+        "eqeqeq": ["error", "always"],
+        "no-eval": "error",
+        "no-implied-eval": "error",
+        "no-new-func": "error",
+        "no-script-url": "error",
+        "no-param-reassign": ["error", { "props": false }],
+        "no-nested-ternary": "error",
+        "curly": ["error", "all"],
+        "no-else-return": "error",
+        "frontend/no-return-await": "error",
+        "prefer-template": "error",
+        "object-shorthand": "error",
+        "no-useless-rename": "error",
+
+        // TypeScript
+        "typescript/no-explicit-any": "error",
+        "typescript/consistent-type-imports": [
+          "error",
+          { "prefer": "type-imports", "fixStyle": "separate-type-imports" }
+        ],
+        "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }],
+        "typescript/no-empty-interface": "error",
+        "typescript/no-inferrable-types": "error",
+
+        // React
+        "react/jsx-boolean-value": ["error", "never"],
+        "react/jsx-curly-brace-presence": ["error", { "props": "never", "children": "never" }],
+        "react/self-closing-comp": "error",
+        "react/no-danger": "error",
+        "react/no-array-index-key": "warn",
+        "react/no-unstable-nested-components": "error",
+        "react/jsx-no-useless-fragment": ["error", { "allowExpressions": true }],
+        "frontend/jsx-no-constructed-context-values": "error",
+
+        // Security (eslint-plugin-security, loaded as is)
+        "security/detect-non-literal-regexp": "warn",
+        "security/detect-unsafe-regex": "error",
+        "security/detect-eval-with-expression": "error",
+        "security/detect-no-csrf-before-method-override": "error",
+        "security/detect-possible-timing-attacks": "warn",
+
+        // Unicorn. The old comment: the rule also checks directory names; the ignore list covers names the
+        // framework dictates and we cannot rename: __tests__ and __mocks__, Next.js dynamic segments
+        // ([threadId], [...slug]) and route groups ((portal)). Oxlint's native rule does not check directories,
+        // so the upstream rule runs (frontend/filename-case).
+        "frontend/filename-case": [
+          "error",
+          {
+            "cases": { "kebabCase": true, "pascalCase": true },
+            "ignore": ["^__tests__$", "^__mocks__$", "^\\[.+\\]$", "^\\(.+\\)$"]
+          }
+        ],
+        "unicorn/prefer-node-protocol": "error",
+        "unicorn/prefer-string-replace-all": "warn",
+        "unicorn/no-nested-ternary": "error",
+        "frontend/no-for-each": "warn",
+
+        // Imports
+        "frontend/import-order": [
+          "error",
+          {
+            "groups": ["builtin", "external", "internal", "parent", "sibling", "index"],
+            "pathGroups": [{ "pattern": "@/**", "group": "internal", "position": "before" }],
+            "pathGroupsExcludedImportTypes": ["builtin"],
+            "newlines-between": "always",
+            "alphabetize": { "order": "asc", "caseInsensitive": true }
+          }
+        ],
+        "import/no-duplicates": "error",
+        "import/no-self-import": "error",
+        "import/first": "error",
+        "import/newline-after-import": "error",
+        "frontend/no-useless-path-segments": "error"
+      }
+    },
+
+    // ── Separation-of-concerns blocks (no-restricted-syntax) ──
+    {
+      "files": ["src/enums/**/*.ts"],
+      "rules": {
+        "claw/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TSUnionType > TSLiteralType",
+            "message": "Use an enum from src/enums/ instead of string literal unions."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/types/**/*.ts"],
+      "rules": {
+        "claw/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TSEnumDeclaration",
+            "message": "Define enums in src/enums/ only. Import them where needed."
+          },
+          {
+            "selector": "TSUnionType > TSLiteralType",
+            "message": "Use an enum from src/enums/ instead of string literal unions."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/**/*.tsx"],
+      "rules": {
+        "claw/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TSUnionType > TSLiteralType",
+            "message": "Use an enum from src/enums/ instead of string literal unions."
+          },
+          {
+            "selector": "TSEnumDeclaration",
+            "message": "Define enums in src/enums/ only. Import them where needed."
+          },
+          {
+            "selector": "TSTypeAliasDeclaration",
+            "message": "Extract types to src/types/<domain>.types.ts."
+          },
+          {
+            "selector": "TSInterfaceDeclaration",
+            "message": "Extract interfaces to src/types/<domain>.types.ts."
+          },
+          {
+            "selector": "FunctionDeclaration[id.name=/^use[A-Z]/]",
+            "message": "Extract hooks to src/hooks/useX.ts. TSX files are pure render only."
+          },
+          {
+            "selector": "VariableDeclarator[id.name=/^use[A-Z]/] > ArrowFunctionExpression",
+            "message": "Extract hooks to src/hooks/useX.ts. TSX files are pure render only."
+          },
+          {
+            "selector": "VariableDeclaration[kind=\"const\"] > VariableDeclarator[id.name=/^[A-Z][A-Z0-9_]+$/]",
+            "message": "Extract constants to src/constants/. No SCREAMING_CASE in TSX files."
+          },
+          {
+            "selector": "ExportNamedDeclaration > FunctionDeclaration[id.name=/^(format|parse|transform|convert|calculate|validate|sanitize|normalize|serialize|deserialize)/]",
+            "message": "Extract utility functions to src/utilities/ or src/lib/."
+          },
+          {
+            "selector": "Program > VariableDeclaration[kind=\"const\"] > VariableDeclarator[init.type!=\"ArrowFunctionExpression\"][init.type!=\"CallExpression\"]",
+            "message": "Module-level const declarations in component files must be extracted to src/constants/. Only component definitions are allowed inline."
+          },
+          {
+            "selector": "Program > FunctionDeclaration:not([id.name=/^[A-Z]/]):not([id.name=/^use[A-Z]/])",
+            "message": "Non-component helper functions must be extracted to src/utilities/. Only component definitions (PascalCase) are allowed inline."
+          },
+          {
+            "selector": "JSXOpeningElement[name.name='button']",
+            "message": "Use the shared Button component from @/components/ui/button."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/hooks/**/*.ts", "src/stores/**/*.ts"],
+      "rules": {
+        "claw/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TSEnumDeclaration",
+            "message": "Define enums in src/enums/ only. Import them where needed."
+          },
+          {
+            "selector": "TSUnionType > TSLiteralType",
+            "message": "Use an enum from src/enums/ instead of string literal unions."
+          },
+          {
+            "selector": "TSTypeAliasDeclaration",
+            "message": "Extract types to src/types/<domain>.types.ts."
+          },
+          {
+            "selector": "TSInterfaceDeclaration",
+            "message": "Extract interfaces to src/types/<domain>.types.ts."
+          },
+          {
+            "selector": "Program > VariableDeclaration[kind=\"const\"] > VariableDeclarator[init.type!=\"ObjectExpression\"][init.type!=\"CallExpression\"][init.type!=\"ArrowFunctionExpression\"]",
+            "message": "Module-level const declarations in hooks/services/stores must be extracted to src/constants/. Only service objects and store definitions are allowed inline."
+          },
+          {
+            "selector": "Program > FunctionDeclaration:not([id.name=/^use[A-Z]/])",
+            "message": "Helper functions in hooks/services/stores must be extracted to src/utilities/."
+          }
+        ]
+      }
+    },
+    {
+      "files": ["src/services/**/*.ts"],
+      "rules": {
+        "claw/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "TSEnumDeclaration",
+            "message": "Define enums in src/enums/ only. Import them where needed."
+          },
+          {
+            "selector": "TSUnionType > TSLiteralType",
+            "message": "Use an enum from src/enums/ instead of string literal unions."
+          },
+          {
+            "selector": "TSTypeAliasDeclaration",
+            "message": "Extract types to src/types/<domain>.types.ts."
+          },
+          {
+            "selector": "TSInterfaceDeclaration",
+            "message": "Extract interfaces to src/types/<domain>.types.ts."
+          },
+          {
+            "selector": "Program > VariableDeclaration[kind=\"const\"] > VariableDeclarator[init.type!=\"ObjectExpression\"][init.type!=\"CallExpression\"][init.type!=\"ArrowFunctionExpression\"]",
+            "message": "Module-level const declarations in hooks/services/stores must be extracted to src/constants/. Only service objects and store definitions are allowed inline."
+          }
+        ]
+      }
+    },
+
+    // shadcn/ui components are exempt from the separation-of-concerns rules and a few others.
+    // Listed after the blocks above so it also wins over the src/**/*.tsx block.
+    {
+      "files": ["src/components/ui/**/*.{ts,tsx}"],
+      "rules": {
+        "claw/no-restricted-syntax": "off",
+        "react/no-danger": "off",
+        "frontend/filename-case": "off",
+        "react/display-name": "off",
+        "frontend/react-prop-types": "off",
+        "typescript/no-empty-interface": "off",
+        "typescript/no-empty-object-type": "off",
+        "typescript/consistent-type-imports": "off",
+        "no-unused-vars": "off",
+        "jsx-a11y/heading-has-content": "off",
+        "curly": "off",
+        "frontend/no-for-each": "off"
+      }
+    },
+
+    // Test files relax a few rules.
+    {
+      "files": ["tests/**/*.{ts,tsx}", "**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}"],
+      "rules": {
+        "claw/no-restricted-syntax": "off",
+        "typescript/no-explicit-any": "off",
+        "no-console": "off",
+        "security/detect-possible-timing-attacks": "off",
+        "react/no-danger": "off",
+        "no-script-url": "off"
+      }
+    }
+  ]
+}

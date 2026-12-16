@@ -186,11 +186,11 @@
       "file": "rules/21-security-and-secrets.md"
     },
     {
-      "bytes": 5178,
+      "bytes": 5880,
       "file": "rules/22-testing-and-coverage.md"
     },
     {
-      "bytes": 17239,
+      "bytes": 17256,
       "file": "rules/23-git-commits-hooks-and-release-gates.md"
     },
     {
@@ -488,7 +488,7 @@
       "file": "skills/add-a-media-generation-provider.md"
     },
     {
-      "bytes": 22887,
+      "bytes": 22937,
       "file": "skills/add-a-new-service.md"
     },
     {

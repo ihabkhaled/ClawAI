@@ -1,0 +1,4 @@
+// corpus: prefer-rest-params
+export function f(): unknown[] {
+  return Array.prototype.slice.call(arguments);
+}

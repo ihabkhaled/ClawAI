@@ -123,6 +123,7 @@ qa-run.log
 apps/claw-frontend/scripts/*
 !apps/claw-frontend/scripts/run-vitest.cjs
 !apps/claw-frontend/scripts/clear-cache.mjs
+!apps/claw-frontend/scripts/clear-build-output.mjs
 !apps/claw-frontend/scripts/typecheck-ts7.mjs
 # Lighthouse CI's pricing catalog stand-in (docs/09-testing/lighthouse-ci.md).
 !apps/claw-frontend/scripts/lighthouse-pricing-fixture.mjs
@@ -162,3 +163,6 @@ __pycache__/
 # Pentest reports stay local (rule 74)
 **/pentest-findings-*
 **/pentest-report*
+
+# Throwaway folders of tools/lint/parity.mjs corpus runs
+.lint-corpus-*

@@ -1,0 +1,2 @@
+// corpus: unicorn/prefer-at
+export const last = (a: number[]): number | undefined => a[a.length - 1];

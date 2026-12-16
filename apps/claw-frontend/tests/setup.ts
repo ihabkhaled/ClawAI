@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
 import { vi } from 'vitest';
 
+// Next installs globalThis.AsyncLocalStorage the first time its server code loads and never again. A reused
+// worker must have it from the start, or a later file could load Next code that picked the stub instead.
+import 'next/dist/server/node-environment-baseline';
+
 // jsdom does not ship ResizeObserver. Hooks like use-rich-prompt-textarea
 // (which latches manual textarea resize via ResizeObserver) instantiate one
 // on mount; without this polyfill every test that mounts such a hook throws

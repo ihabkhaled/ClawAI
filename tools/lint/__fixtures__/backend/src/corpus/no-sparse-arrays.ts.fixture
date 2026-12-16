@@ -1,0 +1,2 @@
+// corpus: no-sparse-arrays
+export const sparse = [1, , 2];

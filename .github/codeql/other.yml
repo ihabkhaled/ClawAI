@@ -1,0 +1,22 @@
+# CodeQL partition "other" (one job of the codeql matrix in .github/workflows/ci.yml).
+# The partitions together scan exactly what one whole-repository scan scanned:
+# tools/affected/codeql-partitions.mjs proves it from the tracked files, in CI and
+# in tools/__tests__/ci-codeql-partitions.test.mjs. packages/** is in every
+# partition because the services import it. Read that guard before editing this.
+name: other
+# No `paths`: this partition is the complement of the others, so a new folder, a new
+# service and every root file land here by default and are never left unscanned.
+paths-ignore:
+  - '**/node_modules/**'
+  - '**/dist/**'
+  - '**/src/generated/**'
+  - '**/.next/**'
+  - apps/claw-frontend
+  - apps/claw-chat-service
+  - apps/claw-live-service
+  - apps/claw-research-service
+  - apps/claw-auth-service
+  - apps/claw-routing-service
+  - apps/claw-plugin-service
+  - apps/claw-workspace-service
+  - apps/claw-security-watchdog

@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 
-import { gitLines } from '../lib/git.mjs';
+import { gitPaths } from '../lib/git.mjs';
 import { isMain, listFiles, readJson, readText, repoPath } from '../lib/repo.mjs';
 import { EXAMPLE_MARKER, GENERATED_MARKER, isHistorical } from './docs-policy.mjs';
 
@@ -20,7 +20,7 @@ const REPO_URL = 'https://github.com/ihabkhaled/ClawAI/blob/main/';
 
 /** Tracked markdown, classified. */
 export function listDocs() {
-  return gitLines(['ls-files', '--', '*.md'])
+  return gitPaths(['ls-files', '--', '*.md'])
     .filter((rel) => existsSync(repoPath(rel)))
     .map((rel) => ({ rel, kind: classify(rel) }));
 }
@@ -152,7 +152,7 @@ let cachedScripts = null;
 function knownScripts() {
   if (cachedScripts) return cachedScripts;
   const names = new Set();
-  for (const rel of gitLines(['ls-files', '--', 'package.json', '*/package.json'])) {
+  for (const rel of gitPaths(['ls-files', '--', 'package.json', '*/package.json'])) {
     for (const name of Object.keys(readJson(repoPath(rel))?.scripts ?? {})) names.add(name);
   }
   cachedScripts = names;

@@ -1,0 +1,7 @@
+// corpus: no-extra-boolean-cast
+export function f(a: unknown): number {
+  if (!!a) {
+    return 1;
+  }
+  return 0;
+}

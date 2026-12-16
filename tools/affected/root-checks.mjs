@@ -1,5 +1,5 @@
 // Root-invariant checks for the local hooks. A change outside every workspace —
-// the lockfile, the ESLint config, a root tsconfig, the hooks themselves — used
+// the lockfile, the lint config, a root tsconfig, the hooks themselves — used
 // to print "local scope" and run nothing at all. Each class below now runs the
 // cheapest check that can actually fail for it; CI still runs the full
 // all-workspace pass on any root-invariant change.
@@ -8,21 +8,24 @@ import { npmInvocation } from '../lib/npm.mjs';
 
 const LOCKFILE =
   /^(?:package-lock\.json|(?:apps|packages)\/[^/]+\/package\.json|package\.json|\.npmrc)$/u;
-const ESLINT_CONFIG = /^(?:eslint\.config\.(?:mjs|cjs|js)|eslint\/|\.lintstagedrc\.cjs$)/u;
+// The ESLint configs stay in the tree as the parity reference, so they still count; the Oxlint configs and
+// the shared Oxlint code (tools/lint/oxlint/, the hook wrapper) are what lints now.
+const LINT_CONFIG =
+  /^(?:eslint\.config\.(?:mjs|cjs|js)|eslint\/|\.lintstagedrc\.cjs$|oxlint\.config\.(?:ts|mjs|js)|\.oxlintrc\.jsonc?$|tools\/lint\/(?:oxlint\/|lint-files\.mjs$))/u;
 const ROOT_TSCONFIG = /^tsconfig[^/]*\.json$/u;
 const TOOLING = /^(?:tools\/|scripts\/|eslint\/|\.husky\/)/u;
 
-/** Paths under these trees are lintable by the root ESLint config. */
+/** Paths under these trees are lintable by the workspaces' Oxlint configs. */
 const LINTABLE = /^(?:apps|packages)\/[^/]+\/src\/.*\.(?:ts|tsx)$/u;
 
 /**
- * Files per ESLint invocation. One command line naming every changed file overflowed
+ * Files per lint invocation. One command line naming every changed file overflowed
  * Windows' limit (spawn ENAMETOOLONG at 488 files, 2026-11-22), so targets are batched.
  */
-export const ESLINT_BATCH_SIZE = 80;
+export const LINT_BATCH_SIZE = 80;
 
-/** A small, always-present file used to prove the ESLint config still loads. */
-export const ESLINT_CANARY = 'packages/shared-constants/src/index.ts';
+/** A small, always-present file used to prove the lint config still loads. */
+export const LINT_CANARY = 'packages/shared-constants/src/index.ts';
 
 function tsconfigExtends(workspaceDir, rootConfig) {
   const config = readJson(repoPath(workspaceDir, 'tsconfig.json'));
@@ -54,21 +57,21 @@ export function planRootChecks(files, workspaces, { includeTooling = false } = {
     ]);
   }
 
-  if (files.some((f) => ESLINT_CONFIG.test(f))) {
+  if (files.some((f) => LINT_CONFIG.test(f))) {
     const lintable = files.filter((f) => LINTABLE.test(f));
-    const targets = lintable.length > 0 ? lintable : [ESLINT_CANARY];
-    reasons.push(`ESLint config changed → architecture:check + lint ${targets.length} file(s)`);
+    const targets = lintable.length > 0 ? lintable : [LINT_CANARY];
+    reasons.push(`Lint config changed → architecture:check + lint ${targets.length} file(s)`);
     npmTask('architecture-check', ['run', 'architecture:check']);
-    for (let start = 0; start < targets.length; start += ESLINT_BATCH_SIZE) {
-      const batch = start / ESLINT_BATCH_SIZE;
+    for (let start = 0; start < targets.length; start += LINT_BATCH_SIZE) {
+      const batch = start / LINT_BATCH_SIZE;
       tasks.push({
-        name: batch === 0 ? 'eslint-config-loads' : `eslint-config-loads ${batch + 1}`,
+        name: batch === 0 ? 'lint-config-loads' : `lint-config-loads ${batch + 1}`,
         command: process.execPath,
         args: [
-          'node_modules/eslint/bin/eslint.js',
+          'tools/lint/lint-files.mjs',
           '--max-warnings',
           '0',
-          ...targets.slice(start, start + ESLINT_BATCH_SIZE),
+          ...targets.slice(start, start + LINT_BATCH_SIZE),
         ],
         options: {},
       });

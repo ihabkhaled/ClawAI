@@ -1,0 +1,2 @@
+// corpus: no-misleading-character-class
+export const thumbs = /^[👍]$/;

@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-unused-vars
+export function leave(): void {
+  const unused = 1;
+}

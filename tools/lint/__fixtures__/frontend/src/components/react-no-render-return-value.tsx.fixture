@@ -1,0 +1,7 @@
+// corpus: react/no-render-return-value
+import ReactDOM from 'react-dom';
+
+export function Corpus() {
+  const out = ReactDOM.render(<div />, document.body);
+  return <div>{String(out)}</div>;
+}

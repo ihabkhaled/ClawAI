@@ -1,0 +1,2 @@
+// corpus: no-debugger
+debugger;

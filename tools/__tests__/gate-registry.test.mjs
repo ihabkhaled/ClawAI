@@ -102,13 +102,13 @@ test('the hooks call the auto-fix tools the registry relies on', () => {
   assert.match(read('tools/gates/autosync.mjs'), /audit-fix\.mjs/u);
 });
 
-test('lint-staged keeps eslint and prettier in ONE glob (they must never run concurrently)', () => {
+test('lint-staged keeps the linter and prettier in ONE glob (they must never run concurrently)', () => {
   const config = read('.lintstagedrc.cjs');
   const globs = [...config.matchAll(/^\s{2}'([^']+)':/gmu)];
   assert.equal(
     globs.length,
     1,
-    'a second glob would run eslint --fix and prettier --write concurrently',
+    'a second glob would run oxlint --fix and prettier --write concurrently',
   );
 });
 

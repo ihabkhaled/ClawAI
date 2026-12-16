@@ -1,0 +1,5 @@
+// corpus: @typescript-eslint/no-unsafe-declaration-merging
+export interface Merged {
+  a: number;
+}
+export class Merged {}

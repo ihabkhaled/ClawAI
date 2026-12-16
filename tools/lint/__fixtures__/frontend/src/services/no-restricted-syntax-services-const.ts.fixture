@@ -1,0 +1,3 @@
+// corpus: no-restricted-syntax | Module-level const declarations in hooks/services/stores
+const LIMIT = 5;
+export const service = { limit: (): number => LIMIT };

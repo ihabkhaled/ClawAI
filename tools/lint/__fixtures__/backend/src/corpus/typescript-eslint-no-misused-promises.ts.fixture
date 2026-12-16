@@ -1,0 +1,6 @@
+// corpus: @typescript-eslint/no-misused-promises
+export function check(): void {
+  if (Promise.resolve(true)) {
+    return;
+  }
+}

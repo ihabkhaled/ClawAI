@@ -73,13 +73,19 @@ qa/test-memory-service.sh   # auth → endpoints → psql verify → log scan �
 
 ## Enforcement
 
-- **CI `test` job** — every workspace suite runs with `--coverage` and the floor
+- **CI `test` and `test-shard` jobs** — every workspace suite runs with `--coverage` and the floor
   from `tools/coverage/thresholds.mjs flags`; a sharded suite (the frontend) is
   merged in `coverage-merge`, which enforces its floor on the whole.
 - **CI `changed-lines-coverage`** (pull requests) — `tools/coverage/changed-lines.mjs`.
 - **CI `policy`** — `tools/coverage/thresholds.mjs check --base=<base>`: nothing
   went down.
-- **Unit test config** — `vitest.config.ts` `test.coverage.thresholds` (declared).
+- **Unit test config** — `vitest.config.ts` `coverage.thresholds` (declared). Most services share one
+  setup, [`tools/vitest/node-preset.mjs`](../tools/vitest/node-preset.mjs) (a few small suites keep their own, where
+  sharing gained nothing): a worker runs many spec files, and `isolation-hygiene.setup.mjs` puts environment, globals, timers, mocks and modules back after each.
+  The frontend uses the same file and also gives every spec file a new jsdom window (`tests/jsdom-environment.ts`).
+  A spec that passes alone and fails in the suite leaks something else: fix the leak or the hygiene file, never
+  the assertion. After a change to the shared setup, prove each suite unchanged with
+  `node tools/vitest/verify-suite.mjs --ws=<dir> --ref=<commit before>`.
 - **Tests** — `tools/__tests__/ci-gates.test.mjs`.
 - **Review checklist** — the batch's `docs/qa-evidence/` record (rules/60) carries
   the QA-script evidence.

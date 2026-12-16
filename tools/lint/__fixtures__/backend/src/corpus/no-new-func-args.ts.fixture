@@ -1,0 +1,2 @@
+// corpus: no-new-func
+export const fn2 = new Function('a', 'return a');

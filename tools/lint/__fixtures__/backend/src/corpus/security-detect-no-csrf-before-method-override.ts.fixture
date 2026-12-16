@@ -1,0 +1,5 @@
+// corpus: security/detect-no-csrf-before-method-override
+export function f(express: any, app: any): void {
+  app.use(express.csrf());
+  app.use(express.methodOverride());
+}

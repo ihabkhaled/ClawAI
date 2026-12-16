@@ -35,7 +35,7 @@ Every root `npm run` script, from the root `package.json`:
 | `npm run architecture:check`       | `node --test "eslint/architecture-plugin/__tests__/*.test.mjs"`                                                                                           |
 | `npm run audit`                    | `node tools/audit/index.mjs`                                                                                                                              |
 | `npm run audit:check`              | `node tools/audit/index.mjs --check`                                                                                                                      |
-| `npm run build`                    | `npm run build --workspaces --if-present`                                                                                                                 |
+| `npm run build`                    | `node tools/affected/ci-run.mjs build --all`                                                                                                              |
 | `npm run build:frontend`           | `npm run build --workspace=claw-frontend`                                                                                                                 |
 | `npm run dev:frontend`             | `npm run dev --workspace=claw-frontend`                                                                                                                   |
 | `npm run docs:check`               | `node tools/knowledge/verify.mjs`                                                                                                                         |
@@ -65,7 +65,7 @@ Every root `npm run` script, from the root `package.json`:
 | `npm run knowledge:test:rehearsal` | `node --test --test-name-pattern="^end-to-end rehearsal:" tools/__tests__/deploy-prod.test.mjs`                                                           |
 | `npm run knowledge:verify`         | `node tools/knowledge/verify.mjs`                                                                                                                         |
 | `npm run lighthouse`               | Lighthouse CI (`@lhci/cli` 0.15.x) with `apps/claw-frontend/lighthouserc.json` — CI runs the same version, sharded, in `.github/workflows/lighthouse.yml` |
-| `npm run lint`                     | `npm run lint --workspaces --if-present`                                                                                                                  |
+| `npm run lint`                     | `node tools/affected/ci-run.mjs lint --all`                                                                                                               |
 | `npm run lint-staged`              | `lint-staged`                                                                                                                                             |
 | `npm run lint:fix`                 | `npm run lint:fix --workspaces --if-present`                                                                                                              |
 | `npm run lint:baseline`            | `node tools/lint/ratchet.mjs baseline`                                                                                                                    |
@@ -81,7 +81,7 @@ Every root `npm run` script, from the root `package.json`:
 | `npm run seed:versioned`           | `node tools/release/seed-versioned.mjs`                                                                                                                   |
 | `npm run test`                     | `npm run test --workspaces --if-present`                                                                                                                  |
 | `npm run test:frontend`            | `npm run test --workspace=claw-frontend`                                                                                                                  |
-| `npm run typecheck`                | `npm run typecheck --workspaces --if-present`                                                                                                             |
+| `npm run typecheck`                | `node tools/affected/ci-run.mjs typecheck --all`                                                                                                          |
 | `npm run validate:affected`        | `node tools/affected/index.mjs lint && node tools/affected/index.mjs typecheck && node tools/affected/index.mjs test`                                     |
 
 The `docker:*` scripts in the root `package.json` call `docker compose` against a root `docker-compose.yml` that no longer exists, so they are left out. Start, stop and inspect the stack with `./scripts/claw.sh` — see [[Docker and Containers|Docker-and-Containers]].

@@ -1,0 +1,2 @@
+// corpus: import-x/no-mutable-exports
+export let counter = 0;

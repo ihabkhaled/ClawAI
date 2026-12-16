@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/iframe-has-title
+export function Corpus() {
+  return <iframe src="x" />;
+}

@@ -1,0 +1,4 @@
+// corpus: no-restricted-syntax | Extract hooks to src/hooks/useX.ts
+export function useInline(): number {
+  return 1;
+}

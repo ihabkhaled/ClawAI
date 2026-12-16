@@ -1,0 +1,5 @@
+// corpus: @typescript-eslint/no-duplicate-enum-values
+export enum Same {
+  A = 1,
+  B = 1,
+}

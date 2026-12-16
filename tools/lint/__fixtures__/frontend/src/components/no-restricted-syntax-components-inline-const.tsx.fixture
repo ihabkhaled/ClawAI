@@ -1,0 +1,5 @@
+// corpus: no-restricted-syntax | Module-level const declarations in component files
+const label = "x";
+export function Corpus() {
+  return <div>{label}</div>;
+}

@@ -1,0 +1,2 @@
+// corpus: unicorn/prefer-array-find
+export const first = (a: number[]): number | undefined => a.filter((x) => x > 1)[0];

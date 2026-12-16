@@ -1,0 +1,3 @@
+// corpus: sort-imports
+import { join, basename } from 'node:path';
+export const both = [join, basename];

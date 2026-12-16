@@ -1,0 +1,14 @@
+# CodeQL partition "frontend" (one job of the codeql matrix in .github/workflows/ci.yml).
+# The partitions together scan exactly what one whole-repository scan scanned:
+# tools/affected/codeql-partitions.mjs proves it from the tracked files, in CI and
+# in tools/__tests__/ci-codeql-partitions.test.mjs. packages/** is in every
+# partition because the services import it. Read that guard before editing this.
+name: frontend
+paths:
+  - apps/claw-frontend
+  - packages
+paths-ignore:
+  - '**/node_modules/**'
+  - '**/dist/**'
+  - '**/src/generated/**'
+  - '**/.next/**'

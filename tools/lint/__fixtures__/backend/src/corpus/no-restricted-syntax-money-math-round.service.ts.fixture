@@ -1,0 +1,4 @@
+// corpus: no-restricted-syntax | Use roundHalfUpDivide
+export function round(a: number): number {
+  return Math.round(a);
+}

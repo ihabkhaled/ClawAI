@@ -1,0 +1,2 @@
+// corpus: security/detect-object-injection
+export const get = (o: Record<string, number>, k: string): number | undefined => o[k];

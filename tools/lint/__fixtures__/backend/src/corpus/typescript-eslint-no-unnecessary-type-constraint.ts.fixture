@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-unnecessary-type-constraint
+export function same<T extends unknown>(x: T): T {
+  return x;
+}

@@ -1,0 +1,5 @@
+// corpus: no-restricted-syntax | No SCREAMING_CASE in TSX files
+export function Corpus() {
+  const LIMIT = 5;
+  return <div>{LIMIT}</div>;
+}

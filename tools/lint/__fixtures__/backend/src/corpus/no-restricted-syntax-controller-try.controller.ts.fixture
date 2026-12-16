@@ -1,0 +1,10 @@
+// corpus: no-restricted-syntax | Controllers must not use try/catch
+export class Holder {
+  run(): void {
+    try {
+      return;
+    } catch {
+      return;
+    }
+  }
+}

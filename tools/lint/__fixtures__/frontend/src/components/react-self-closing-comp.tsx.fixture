@@ -1,0 +1,4 @@
+// corpus: react/self-closing-comp
+export function Corpus() {
+  return <div></div>;
+}

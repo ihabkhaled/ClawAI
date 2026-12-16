@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/explicit-function-return-type
+export function noReturnType() {
+  return 1;
+}

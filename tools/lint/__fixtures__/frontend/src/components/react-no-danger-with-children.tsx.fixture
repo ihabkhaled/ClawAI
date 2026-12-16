@@ -1,0 +1,4 @@
+// corpus: react/no-danger-with-children
+export function Corpus() {
+  return <div dangerouslySetInnerHTML={{ __html: "x" }}>y</div>;
+}

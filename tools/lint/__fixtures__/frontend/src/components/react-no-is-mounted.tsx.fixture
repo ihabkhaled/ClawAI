@@ -1,0 +1,11 @@
+// corpus: react/no-is-mounted
+import { Component } from 'react';
+
+export class Corpus extends Component {
+  check(): boolean {
+    return this.isMounted();
+  }
+  render() {
+    return <div />;
+  }
+}

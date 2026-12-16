@@ -48,7 +48,10 @@ function checkRange(range) {
   const changed = new Set();
   const owing = [];
   for (const c of commits) {
-    const files = git(['show', '--name-only', '--format=', c.sha]).split('\n').filter(Boolean);
+    // NUL-separated: git quotes a non-ASCII path otherwise, and a quoted path matches no product folder.
+    const files = git(['show', '--name-only', '-z', '--format=', c.sha])
+      .split('\0')
+      .filter(Boolean);
     for (const f of files) changed.add(f);
     if (commitOwesEvidence(c.subject, files)) owing.push(c);
   }

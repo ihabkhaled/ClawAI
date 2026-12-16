@@ -1,0 +1,2 @@
+// corpus: security/detect-buffer-noassert
+export const read = (b: Buffer): number => b.readUInt8(0, true);

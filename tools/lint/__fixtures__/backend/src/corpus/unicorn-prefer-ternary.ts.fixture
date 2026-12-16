@@ -1,0 +1,10 @@
+// corpus: unicorn/prefer-ternary
+export function f(a: boolean): number {
+  let x: number;
+  if (a) {
+    x = 1;
+  } else {
+    x = 2;
+  }
+  return x;
+}

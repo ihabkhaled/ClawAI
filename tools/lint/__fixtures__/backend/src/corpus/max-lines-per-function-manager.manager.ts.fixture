@@ -1,0 +1,8 @@
+// corpus: max-lines-per-function
+export function long(): number {
+  let n = 0;
+  // corpus-repeat 85
+  n += 1;
+  // corpus-end
+  return n;
+}

@@ -1,0 +1,2 @@
+// corpus: no-console
+console.log('x');

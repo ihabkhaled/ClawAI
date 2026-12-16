@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "react/jsx-uses-vars": "The rule never reports: it only marks JSX identifiers as used for no-unused-vars.",
+    "no-octal": "The TypeScript parser rejects a legacy octal literal as a syntax error before any rule runs, in both linters.",
+    "no-nonoctal-decimal-escape": "The TypeScript parser rejects a \\8 or \\9 escape in strict-mode code as a syntax error before any rule runs, in both linters.",
+    "unicorn/no-array-push-push": "Deprecated in eslint-plugin-unicorn 80 (replaced by prefer-single-call): the rule no longer reports anything."
+  }
+}

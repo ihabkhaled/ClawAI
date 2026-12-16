@@ -1,0 +1,4 @@
+// corpus: react/no-string-refs
+export function Corpus() {
+  return <div ref="x" />;
+}

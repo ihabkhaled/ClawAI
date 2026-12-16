@@ -1,0 +1,7 @@
+// corpus: no-restricted-syntax | Extract interfaces to src/types
+interface Local {
+  a: number;
+}
+export function Corpus({ a }: Local) {
+  return <div>{a}</div>;
+}

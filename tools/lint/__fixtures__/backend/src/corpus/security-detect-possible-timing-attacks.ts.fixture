@@ -1,0 +1,7 @@
+// corpus: security/detect-possible-timing-attacks
+export function same(token: string, other: string): boolean {
+  if (token === other) {
+    return true;
+  }
+  return false;
+}

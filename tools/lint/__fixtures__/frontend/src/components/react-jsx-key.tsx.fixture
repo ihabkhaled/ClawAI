@@ -1,0 +1,4 @@
+// corpus: react/jsx-key
+export function Corpus() {
+  return <ul>{[1, 2].map((n) => <li>{n}</li>)}</ul>;
+}

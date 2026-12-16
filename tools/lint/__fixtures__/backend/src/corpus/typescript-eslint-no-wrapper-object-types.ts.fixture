@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-wrapper-object-types
+export function size(x: String): number {
+  return x.length;
+}

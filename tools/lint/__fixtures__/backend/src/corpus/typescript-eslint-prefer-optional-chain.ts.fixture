@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/prefer-optional-chain
+export function pick(a?: { b: number }): number | undefined {
+  return a && a.b;
+}

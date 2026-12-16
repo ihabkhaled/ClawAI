@@ -1,0 +1,2 @@
+// corpus: unicorn/prefer-includes
+export const has = (a: number[]): boolean => a.indexOf(1) !== -1;

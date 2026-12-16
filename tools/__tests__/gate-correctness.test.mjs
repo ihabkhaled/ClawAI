@@ -14,11 +14,7 @@ import {
   testInvocation,
 } from '../affected/index.mjs';
 import { gateJobs } from '../affected/pool.mjs';
-import {
-  ESLINT_BATCH_SIZE,
-  ESLINT_CANARY,
-  planRootChecks,
-} from '../affected/root-checks.mjs';
+import { LINT_BATCH_SIZE, LINT_CANARY, planRootChecks } from '../affected/root-checks.mjs';
 import {
   sharedBuildOrder,
   sharedInputHashes,
@@ -194,33 +190,49 @@ test('a lockfile-only change runs a lockfile consistency check locally', () => {
   assert.ok(tasks[0].args.includes('--dry-run'));
 });
 
-test('an ESLint config change runs architecture:check and lints real files', () => {
+test('a lint config change runs architecture:check and lints real files', () => {
   const onlyConfig = planRootChecks(['eslint.config.mjs'], fake);
+  assert.ok(
+    onlyConfig.tasks[1].args.includes('tools/lint/lint-files.mjs'),
+    'the hook wrapper lints, not a bare linter',
+  );
+  for (const config of [
+    'oxlint.config.ts',
+    '.oxlintrc.json',
+    'tools/lint/oxlint/backend.config.mjs',
+    'tools/lint/lint-files.mjs',
+  ]) {
+    assert.deepEqual(
+      planRootChecks([config], fake).tasks.map((t) => t.name),
+      ['architecture-check', 'lint-config-loads'],
+      `${config} is lint config`,
+    );
+  }
   assert.deepEqual(
     onlyConfig.tasks.map((t) => t.name),
-    ['architecture-check', 'eslint-config-loads'],
+    ['architecture-check', 'lint-config-loads'],
   );
-  assert.ok(onlyConfig.tasks[1].args.includes(ESLINT_CANARY));
-  assert.ok(existsSync(repoPath(ESLINT_CANARY)));
+  assert.ok(onlyConfig.tasks[1].args.includes(LINT_CANARY));
+  assert.ok(existsSync(repoPath(LINT_CANARY)));
 
   const withSource = planRootChecks(['.lintstagedrc.cjs', 'apps/claw-chat-service/src/a.ts'], fake);
   assert.ok(withSource.tasks[1].args.includes('apps/claw-chat-service/src/a.ts'));
   assert.ok(withSource.tasks[1].args.includes('--max-warnings'));
 });
 
-test('a large ESLint-config change lints in batches so the command line stays short', () => {
+test('a large lint-config change lints in batches so the command line stays short', () => {
   const many = Array.from({ length: 170 }, (_, i) => `apps/claw-chat-service/src/f${i}.ts`);
   const { tasks } = planRootChecks(['eslint.config.mjs', ...many], fake);
-  const lint = tasks.filter((t) => t.name.startsWith('eslint-config-loads'));
+  const lint = tasks.filter((t) => t.name.startsWith('lint-config-loads'));
   assert.deepEqual(
     lint.map((t) => t.name),
-    ['eslint-config-loads', 'eslint-config-loads 2', 'eslint-config-loads 3'],
+    ['lint-config-loads', 'lint-config-loads 2', 'lint-config-loads 3'],
   );
   assert.equal(
     lint.reduce((n, t) => n + t.args.filter((a) => a.endsWith('.ts')).length, 0),
     170,
   );
-  assert.ok(lint.every((t) => t.args.length <= ESLINT_BATCH_SIZE + 3));
+  assert.ok(lint.every((t) => t.args.length <= LINT_BATCH_SIZE + 3));
 });
 
 test('tooling tests run only at pre-push, only for tooling changes, and never the rehearsal', () => {
@@ -306,7 +318,7 @@ test('a shared change tests only the package locally; dependents are typechecked
   ]);
 });
 
-test('the lint gate runs CI\'s lint ratchet for each direct workspace, never a bare eslint', () => {
+test("the lint gate runs CI's lint ratchet for each direct workspace, never a bare eslint", () => {
   const result = computeAffectedFromFiles(['apps/claw-chat-service/src/x.ts'], fake);
   const { scope, tasks } = planGate('lint', result, fake);
   assert.deepEqual(scope, ['claw-chat-service']);
