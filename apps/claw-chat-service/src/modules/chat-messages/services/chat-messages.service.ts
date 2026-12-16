@@ -46,6 +46,7 @@ import {
   attachmentModalityFields,
   buildAttachmentDigest,
 } from '../utilities/attachment-modality.utility';
+import { spokenResearchIntent } from '../utilities/spoken-research-intent.utility';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { DerivedImageDescriptionStore } from './derived-image-description-store.service';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
@@ -921,17 +922,49 @@ export class ChatMessagesService implements OnModuleInit {
     // An attachment-only send has nothing to search for: the voice note or
     // document IS the question, and a web search on "" or "." would only
     // spend a research run and hand the model noise.
-    if (isTrivialUserText(dto.content)) {
+    // Nothing typed but a voice note or recording IS the question: research what was said (its transcript).
+    const intent = await this.researchIntentOf(userId, dto);
+    if (intent === null) {
       this.logger.log(`research: skipped for thread ${threadId} — no typed text to research`);
+      if (this.researchWasRequested(dto) && (dto.fileIds?.length ?? 0) > 0) {
+        // Asked for, not run: say so (never silent). The model is told by the researchRequested flag.
+        await this.narration.append(threadId, { kind: NarrationKind.RESEARCH_FAILED });
+      }
       return null;
     }
-    return this.runResearchForIntent(userId, userToken, threadId, dto.content, {
+    return this.runResearchForIntent(userId, userToken, threadId, intent, {
       mode: dto.researchMode,
       providerId: dto.researchProviderId,
       forcedProvider,
       forcedModel,
       fileIds: dto.fileIds,
     });
+  }
+
+  private researchWasRequested(dto: CreateMessageDto): boolean {
+    return dto.researchMode !== undefined && dto.researchMode !== ResearchMode.NONE;
+  }
+
+  /**
+   * The text to research: what was typed, else (research on, nothing typed) what the turn's voice note or recording
+   * says, read from the same transcript the model is given. Null when there is nothing to research.
+   */
+  private async researchIntentOf(userId: string, dto: CreateMessageDto): Promise<string | null> {
+    if (!isTrivialUserText(dto.content)) {
+      return dto.content;
+    }
+    const info = this.attachmentInfo;
+    if (!this.researchWasRequested(dto) || info === undefined || (dto.fileIds?.length ?? 0) === 0) {
+      return null;
+    }
+    try {
+      return spokenResearchIntent(await info.textOnly(dto.fileIds ?? [], userId));
+    } catch (error: unknown) {
+      this.logger.warn(
+        `research: transcript unreadable - ${error instanceof Error ? error.message : 'error'}`,
+      );
+      return null;
+    }
   }
 
   /**

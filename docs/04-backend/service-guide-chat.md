@@ -389,6 +389,16 @@ auth header on the streaming (`runExecutor`) and buffered
 (`generateOnce`, `generateOnceStream`) send them too. The Ollama-cloud tool-loop
 path does not send them yet.
 
+## Research on a voice-note-only turn (2026-12-16)
+
+A turn with no typed text and a voice note or recording still researches when a research mode other than NONE is
+chosen. `ChatMessagesService.runResearchIfRequested` (the one place normal chat and Threads share) asks
+`researchIntentOf`: typed text wins; else `spokenResearchIntent` builds the research text from the delivered
+transcript of the turn's audio or video (any language). No usable transcript (placeholder, failed, empty, unreadable)
+means no run, a `research_failed` work-log step, and the model is told the web step did not succeed. Research off
+stays off. The labs' `enrichForOrchestration` never searches an empty query (warning `research.noQuery`); they do not
+read the transcript yet. Change note: `docs/changes/2026-12-16-research-on-voice-note-turns.md`.
+
 ## One judgement of a model turn (2026-12-11)
 
 `classifyModelTurn`

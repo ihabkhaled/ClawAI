@@ -224,6 +224,22 @@ export class ResearchEnricherManager {
   async enrichForOrchestration(
     input: ResearchOrchestrationInput,
   ): Promise<ResearchOrchestrationResult> {
+    if (
+      input.mode !== undefined &&
+      input.mode !== ResearchMode.NONE &&
+      isTrivialUserText(input.query)
+    ) {
+      // A voice-note-only lab turn has no typed query; never search "" and never skip silently.
+      return {
+        transcript: this.buildSkippedOrchestrationTranscript(
+          input.mode,
+          input.query,
+          input.providerId,
+          'research.noQuery',
+        ),
+        systemPrompt: '',
+      };
+    }
     const mode = await this.resolveMode(input.mode, input.query);
     if (mode === ResearchMode.NONE) {
       return { transcript: null, systemPrompt: '' };
