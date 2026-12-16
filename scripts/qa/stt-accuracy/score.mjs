@@ -65,7 +65,12 @@ export function errorRate(reference, hypothesis, language) {
   const ref = tokens(reference, language);
   const hyp = tokens(hypothesis, language);
   const errors = editDistance(ref, hyp);
-  return { unit: CER_LANGUAGES.has(language) ? 'CER' : 'WER', errors, length: ref.length, rate: ref.length === 0 ? (hyp.length === 0 ? 0 : 1) : errors / ref.length };
+  return {
+    unit: CER_LANGUAGES.has(language) ? 'CER' : 'WER',
+    errors,
+    length: ref.length,
+    rate: ref.length === 0 ? (hyp.length === 0 ? 0 : 1) : errors / ref.length,
+  };
 }
 
 function countMissing(refTokens, hypTokens, hypCompact) {
@@ -87,7 +92,11 @@ export function numericErrorRate(reference, hypothesis, language) {
   const ref = normalize(reference, language).match(/\d+/g) ?? [];
   const hyp = normalize(hypothesis, language).match(/\d+/g) ?? [];
   const missing = countMissing(ref, hyp, compact(hypothesis, language));
-  return { errors: missing, length: ref.length, rate: ref.length === 0 ? null : missing / ref.length };
+  return {
+    errors: missing,
+    length: ref.length,
+    rate: ref.length === 0 ? null : missing / ref.length,
+  };
 }
 
 const LATIN_LETTER = /[a-z]/;
@@ -98,10 +107,16 @@ const LATIN_LETTER = /[a-z]/;
  */
 export function brandErrorRate(reference, hypothesis, language, scriptKind) {
   if (scriptKind === 'latin') return { errors: 0, length: 0, rate: null };
-  const ref = normalize(reference, language).split(' ').filter((t) => LATIN_LETTER.test(t));
+  const ref = normalize(reference, language)
+    .split(' ')
+    .filter((t) => LATIN_LETTER.test(t));
   const hyp = normalize(hypothesis, language).split(' ').filter(Boolean);
   const missing = countMissing(ref, hyp, compact(hypothesis, language));
-  return { errors: missing, length: ref.length, rate: ref.length === 0 ? null : missing / ref.length };
+  return {
+    errors: missing,
+    length: ref.length,
+    rate: ref.length === 0 ? null : missing / ref.length,
+  };
 }
 
 /** Which pass bar applies to a corpus item. */

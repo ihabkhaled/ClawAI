@@ -1,6 +1,6 @@
 // Shared helpers: paths, corpus, QA account login (credentials stay in memory, never printed or written).
-import { mkdirSync, readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const HERE = dirname(fileURLToPath(import.meta.url));
@@ -52,7 +52,10 @@ export function readAdminAccount() {
 export async function call(base, token, method, path, body) {
   const res = await fetch(`${base}${path}`, {
     method,
-    headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      'Content-Type': 'application/json',
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   return { status: res.status, data: await res.json().catch(() => null) };
@@ -68,4 +71,20 @@ export async function login(base) {
 
 export const errorCode = (data) => data?.code ?? data?.error?.code ?? data?.errorCode ?? '';
 
-export const MIME_BY_EXT = { mp3: 'audio/mpeg', wav: 'audio/wav', webm: 'audio/webm', ogg: 'audio/ogg', m4a: 'audio/mp4', flac: 'audio/flac' };
+export const MIME_BY_EXT = {
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  webm: 'audio/webm',
+  ogg: 'audio/ogg',
+  m4a: 'audio/mp4',
+  flac: 'audio/flac',
+};
+
+/** A program found on absolute PATH entries only: never one planted in the folder the script runs from. */
+export function findExecutable(name, env = process.env, platform = process.platform) {
+  const file = platform === 'win32' ? `${name}.exe` : name;
+  const folders = String(env.PATH ?? env.Path ?? '')
+    .split(delimiter)
+    .filter(isAbsolute);
+  return folders.map((folder) => join(folder, file)).find((path) => existsSync(path)) ?? null;
+}

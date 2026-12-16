@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { brandErrorRate, editDistance, errorRate, mapDigits, normalize, numericErrorRate, pool, tokens } from '../score.mjs';
+import { findExecutable } from '../lib.mjs';
+import {
+  brandErrorRate,
+  editDistance,
+  errorRate,
+  mapDigits,
+  normalize,
+  numericErrorRate,
+  pool,
+  tokens,
+} from '../score.mjs';
 
 test('editDistance basics', () => {
   assert.equal(editDistance(['a', 'b'], ['a', 'b']), 0);
@@ -87,9 +97,20 @@ test('brand: iPhone 15 in Hindi counts iphone as brand and 15 as numeric', () =>
 });
 
 test('pool micro-averages', () => {
-  assert.deepEqual(pool([{ errors: 1, length: 4 }, { errors: 0, length: 6 }]), { errors: 1, length: 10, rate: 0.1 });
+  assert.deepEqual(
+    pool([
+      { errors: 1, length: 4 },
+      { errors: 0, length: 6 },
+    ]),
+    { errors: 1, length: 10, rate: 0.1 },
+  );
 });
 
 test('tokens of cjk drop spaces', () => {
   assert.deepEqual(tokens('今 天', 'zh'), ['今', '天']);
+});
+
+test('findExecutable never looks in a relative folder such as the working one', () => {
+  assert.equal(findExecutable('lib', { PATH: '.' }, 'linux'), null);
+  assert.equal(findExecutable('no-such-program', { PATH: process.cwd() }, 'linux'), null);
 });
