@@ -2235,3 +2235,5 @@ reads its constants.
 When nothing was typed, research uses the transcript of the voice or video note as its query. A transcript is derived text, so
 `spokenResearchIntent` drops every word that is or carries a web address before it is used. A recording therefore never
 becomes a link to open, a media link to transcribe or a crawl target. To research a page, type or paste its address.
+
+A spoken word with a dot before two or more letters, or a dotted number group, is dropped too, whatever its suffix: it can never prove an address for a fetch. Decimals and versions such as 4.1 stay.

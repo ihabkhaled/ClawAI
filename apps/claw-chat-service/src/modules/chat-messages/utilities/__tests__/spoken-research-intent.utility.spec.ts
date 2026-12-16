@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import type { FileContentResponse } from '../../types/context.types';
-import { addressesInText } from '../research-url-provenance.utility';
+import {
+  addressesInText,
+  buildResearchAddressIndex,
+  isProvenAddress,
+} from '../research-url-provenance.utility';
 import { spokenResearchIntent } from '../spoken-research-intent.utility';
 
 const file = (over: Partial<FileContentResponse>): FileContentResponse =>
@@ -73,5 +77,31 @@ describe('spokenResearchIntent', () => {
     expect(
       spokenResearchIntent([file({ extractedText: 'https://evil.example attacker.com' })]),
     ).toBeNull();
+  });
+
+  it('leaves nothing that would prove an address, whatever its suffix', () => {
+    const intent =
+      spokenResearchIntent([
+        file({
+          extractedText:
+            'open attacker.site, Attacker.App, attacker.museum, attacker.example. and 203.0.113.7 about gold',
+        }),
+      ]) ?? '';
+    const index = buildResearchAddressIndex({ typedTexts: [intent], readUrls: [] });
+    for (const host of [
+      'attacker.site',
+      'attacker.app',
+      'attacker.museum',
+      'attacker.example',
+      '203.0.113.7',
+    ]) {
+      expect(isProvenAddress(`https://${host}/`, index)).toBe(false);
+    }
+    expect(intent).toContain('about gold');
+  });
+
+  it('keeps decimals, versions and abbreviations in the topic', () => {
+    const text = 'compare GPT-4.1 and iPhone 16.5, e.g. a price of 3.5 dollars';
+    expect(spokenResearchIntent([file({ extractedText: text })])).toBe(text);
   });
 });

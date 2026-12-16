@@ -29,3 +29,9 @@ export const VOICE_NOTE_TRANSCRIPT_FRAME =
  * one side breaks a test instead of silently drifting.
  */
 export const AUDIO_TRANSCRIPTION_PLACEHOLDER_PREFIX = '[Audio file: ';
+
+/**
+ * A spoken word that may name a place to open: a dot before a two-letter-or-longer ending (any script, any suffix),
+ * or a dotted number group (IPv4). It must stay at least as broad as what proves an address for a fetch.
+ */
+export const SPOKEN_HOST_LIKE_PATTERN = /[\p{L}\p{N}_-]\.[\p{L}\p{M}]{2}|\d\.\d{1,3}\.\d/u;

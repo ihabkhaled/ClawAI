@@ -2,7 +2,10 @@ import {
   RESEARCH_ATTACHMENT_DIGEST_MAX_CHARS,
   RESEARCH_ATTACHMENT_DIGEST_PER_FILE_CHARS,
 } from '../constants/attachment-modality.constants';
-import { AUDIO_TRANSCRIPTION_PLACEHOLDER_PREFIX } from '../constants/voice-note.constants';
+import {
+  AUDIO_TRANSCRIPTION_PLACEHOLDER_PREFIX,
+  SPOKEN_HOST_LIKE_PATTERN,
+} from '../constants/voice-note.constants';
 import type { FileContentResponse } from '../types/context.types';
 import { isTrivialUserText } from './attachment-only-turn.utility';
 import { addressesInText } from './research-url-provenance.utility';
@@ -23,7 +26,7 @@ function spokenTextOf(file: FileContentResponse): string {
 
 function namesAnAddress(word: string): boolean {
   return (
-    word.includes('://') || word.toLowerCase().includes('www.') || addressesInText(word).length > 0
+    word.includes('://') || SPOKEN_HOST_LIKE_PATTERN.test(word) || addressesInText(word).length > 0
   );
 }
 
