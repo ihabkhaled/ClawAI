@@ -1,0 +1,4 @@
+// corpus: import-x/no-duplicates
+import { Server } from 'node:http';
+import { createServer } from 'node:http';
+export const both = [Server, createServer];

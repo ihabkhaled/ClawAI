@@ -1,0 +1,5 @@
+// corpus: import-x/order
+import { join } from 'node:path';
+import { useState } from 'react';
+import { clsx } from 'clsx';
+export const all = [join, useState, clsx];

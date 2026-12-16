@@ -1,0 +1,5 @@
+// corpus: no-empty
+export function f(a: boolean): void {
+  if (a) {
+  }
+}

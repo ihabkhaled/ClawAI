@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/prefer-nullish-coalescing
+export function pick(a: string | null): string {
+  return a || 'fallback';
+}

@@ -1,0 +1,8 @@
+// corpus: react/require-render-return
+import { Component } from 'react';
+
+export class Corpus extends Component {
+  render() {
+    <div />;
+  }
+}

@@ -1,0 +1,2 @@
+// corpus: unicorn/no-nested-ternary
+export const pick = (a: boolean, b: boolean): number => (a ? b ? 1 : 2 : 3);

@@ -1,0 +1,4 @@
+// corpus: no-unused-private-class-members
+export class Holder {
+  #hidden = 1;
+}

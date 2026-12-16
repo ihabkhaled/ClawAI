@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-unused-expressions
+export function touch(x: number): void {
+  x;
+}

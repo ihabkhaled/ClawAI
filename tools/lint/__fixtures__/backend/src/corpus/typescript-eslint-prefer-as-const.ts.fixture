@@ -1,0 +1,2 @@
+// corpus: @typescript-eslint/prefer-as-const
+export const letter = 'a' as 'a';

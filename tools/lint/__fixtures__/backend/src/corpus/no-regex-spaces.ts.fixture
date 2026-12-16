@@ -1,0 +1,2 @@
+// corpus: no-regex-spaces
+export const spaced = /a   b/;

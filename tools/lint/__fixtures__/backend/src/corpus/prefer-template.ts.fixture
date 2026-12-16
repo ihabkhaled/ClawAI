@@ -1,0 +1,2 @@
+// corpus: prefer-template
+export const greet = (a: string): string => 'hi ' + a;

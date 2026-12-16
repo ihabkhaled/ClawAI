@@ -162,3 +162,6 @@ __pycache__/
 # Pentest reports stay local (rule 74)
 **/pentest-findings-*
 **/pentest-report*
+
+# Throwaway folders of tools/lint/parity.mjs corpus runs
+.lint-corpus-*

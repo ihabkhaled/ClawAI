@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-extra-non-null-assertion
+export function read(x?: { a?: number }): number | undefined {
+  return x!!.a;
+}

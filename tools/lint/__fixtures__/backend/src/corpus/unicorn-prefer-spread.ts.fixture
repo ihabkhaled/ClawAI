@@ -1,0 +1,2 @@
+// corpus: unicorn/prefer-spread
+export const copy = (s: Set<number>): number[] => Array.from(s);

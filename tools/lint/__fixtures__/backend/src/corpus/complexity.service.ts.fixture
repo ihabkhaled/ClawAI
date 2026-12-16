@@ -1,0 +1,10 @@
+// corpus: complexity
+export function branches(a: number): number {
+  let n = 0;
+  // corpus-repeat 12
+  if (a > 1) {
+    n += 1;
+  }
+  // corpus-end
+  return n;
+}

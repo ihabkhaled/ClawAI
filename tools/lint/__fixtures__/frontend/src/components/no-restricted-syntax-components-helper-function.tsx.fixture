@@ -1,0 +1,7 @@
+// corpus: no-restricted-syntax | Non-component helper functions must be extracted
+function helper(): number {
+  return 1;
+}
+export function Corpus() {
+  return <div>{helper()}</div>;
+}

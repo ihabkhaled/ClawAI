@@ -1,0 +1,3 @@
+// corpus: @typescript-eslint/no-useless-empty-export
+export const a = 1;
+export {};

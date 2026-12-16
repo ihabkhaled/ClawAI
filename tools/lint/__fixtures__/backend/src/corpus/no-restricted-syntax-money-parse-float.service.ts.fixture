@@ -1,0 +1,4 @@
+// corpus: no-restricted-syntax | Never parse money as a float
+export function parse(a: string): number {
+  return parseFloat(a);
+}

@@ -1,0 +1,3 @@
+// corpus: no-restricted-syntax | Extract type aliases to a dedicated
+type Local = { a: number };
+export const used = (x: Local): number => x.a;

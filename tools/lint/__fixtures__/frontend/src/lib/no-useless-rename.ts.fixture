@@ -1,0 +1,5 @@
+// corpus: no-useless-rename
+export function pick(o: { x: number }): number {
+  const { x: x } = o;
+  return x;
+}

@@ -1,0 +1,12 @@
+// corpus: no-fallthrough
+export function f(x: number): number {
+  let n = 0;
+  switch (x) {
+    case 1:
+      n += 1;
+    case 2:
+      n += 2;
+      break;
+  }
+  return n;
+}

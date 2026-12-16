@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/prefer-namespace-keyword
+declare module Legacy {
+  const a: number;
+}

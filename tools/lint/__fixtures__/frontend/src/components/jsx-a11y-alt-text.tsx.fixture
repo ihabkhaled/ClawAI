@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/alt-text
+export function Corpus() {
+  return <img src="x.png" />;
+}

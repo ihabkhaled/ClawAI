@@ -1,0 +1,5 @@
+// corpus: react/no-unstable-nested-components
+export function Corpus() {
+  const Inner = () => <div />;
+  return <Inner />;
+}

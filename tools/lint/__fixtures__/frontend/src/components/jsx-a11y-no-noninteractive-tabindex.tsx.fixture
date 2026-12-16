@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/no-noninteractive-tabindex
+export function Corpus() {
+  return <div tabIndex={0} />;
+}

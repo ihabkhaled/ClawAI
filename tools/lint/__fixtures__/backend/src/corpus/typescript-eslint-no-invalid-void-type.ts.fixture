@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-invalid-void-type
+export function take(x: void): void {
+  return x;
+}

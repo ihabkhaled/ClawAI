@@ -1,0 +1,5 @@
+// corpus: no-restricted-syntax | Extract interfaces to src/types
+interface Local {
+  a: number;
+}
+export const used = (x: Local): number => x.a;

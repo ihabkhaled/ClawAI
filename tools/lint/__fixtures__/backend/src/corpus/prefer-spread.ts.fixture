@@ -1,0 +1,4 @@
+// corpus: prefer-spread
+export function f(a: number[]): number {
+  return Math.max.apply(Math, a);
+}

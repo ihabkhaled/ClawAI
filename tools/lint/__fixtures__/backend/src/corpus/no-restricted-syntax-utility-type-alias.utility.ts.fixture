@@ -1,0 +1,5 @@
+// corpus: no-restricted-syntax | Extract type aliases to a dedicated
+type Local = { a: number };
+export function used(x: Local): number {
+  return x.a;
+}

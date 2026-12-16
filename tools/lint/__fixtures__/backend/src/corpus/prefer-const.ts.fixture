@@ -1,0 +1,3 @@
+// corpus: prefer-const
+let never = 1;
+export { never };

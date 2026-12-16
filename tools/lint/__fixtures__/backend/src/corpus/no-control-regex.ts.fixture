@@ -1,0 +1,2 @@
+// corpus: no-control-regex
+export const control = /\x00/;

@@ -1,0 +1,3 @@
+// corpus: no-delete-var
+var gone = 1;
+delete gone;

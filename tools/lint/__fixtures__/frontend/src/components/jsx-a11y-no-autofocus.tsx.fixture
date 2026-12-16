@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/no-autofocus
+export function Corpus() {
+  return <input autoFocus />;
+}

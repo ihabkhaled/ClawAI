@@ -1,0 +1,2 @@
+// corpus: no-nonoctal-decimal-escape
+export const s = '\8';

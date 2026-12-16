@@ -1,0 +1,2 @@
+// corpus: no-prototype-builtins
+export const has = (o: object): boolean => o.hasOwnProperty('a');

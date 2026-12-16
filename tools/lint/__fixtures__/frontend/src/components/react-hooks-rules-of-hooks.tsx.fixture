@@ -1,0 +1,9 @@
+// corpus: react-hooks/rules-of-hooks
+import { useState } from 'react';
+
+export function Corpus({ on }: { on: boolean }) {
+  if (on) {
+    useState(0);
+  }
+  return <div />;
+}

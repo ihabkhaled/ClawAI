@@ -1,0 +1,7 @@
+// corpus: no-restricted-syntax | Define enums in src/enums/ only
+enum Local {
+  A,
+}
+export function Corpus() {
+  return <div>{Local.A}</div>;
+}

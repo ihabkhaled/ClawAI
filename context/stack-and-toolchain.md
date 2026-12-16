@@ -53,7 +53,7 @@ Shared packages (`packages/shared-*`) build with
 ```bash
 npm run typecheck   # apps/claw-frontend/scripts/typecheck-ts7.mjs --noEmit … (TypeScript 7)
 npm run lint        # eslint src/ --concurrency=4 --cache   (lint:strict adds `next lint`)
-npm run build       # clear-cache then next build --turbopack
+npm run build       # clears `.next` except its compiler cache, then `next build --webpack`
 npm test            # vitest run   (test:cov adds --coverage)
 npm run test:e2e    # playwright test
 npm run dev         # clear-cache then next dev --turbopack --port 3000

@@ -1,0 +1,2 @@
+// corpus: use-isnan
+export const bad = (x: number): boolean => x === NaN;

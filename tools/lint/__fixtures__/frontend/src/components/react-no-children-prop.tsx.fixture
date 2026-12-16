@@ -1,0 +1,4 @@
+// corpus: react/no-children-prop
+export function Corpus() {
+  return <div children="x" />;
+}

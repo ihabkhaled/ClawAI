@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-dynamic-delete
+export function drop(o: Record<string, number>, k: string): void {
+  delete o[k];
+}

@@ -1,0 +1,5 @@
+// corpus: no-param-reassign
+export function g(a: number): number {
+  a += 1;
+  return a;
+}

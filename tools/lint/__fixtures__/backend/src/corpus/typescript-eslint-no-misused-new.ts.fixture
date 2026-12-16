@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-misused-new
+export interface Bad {
+  new (): Bad;
+}

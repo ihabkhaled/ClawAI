@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/aria-proptypes
+export function Corpus() {
+  return <div aria-hidden="yes" />;
+}

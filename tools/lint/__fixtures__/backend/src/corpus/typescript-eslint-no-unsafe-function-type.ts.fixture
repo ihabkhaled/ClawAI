@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-unsafe-function-type
+export function call(fn: Function): Function {
+  return fn;
+}

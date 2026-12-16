@@ -1,0 +1,2 @@
+// corpus: valid-typeof
+export const t = (x: unknown): boolean => typeof x === 'strnig';

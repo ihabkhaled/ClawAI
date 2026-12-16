@@ -1,0 +1,4 @@
+// corpus: no-restricted-syntax | Use the shared logger
+export function log(): void {
+  console.log('x');
+}

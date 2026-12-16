@@ -1,0 +1,5 @@
+// corpus: security/detect-child-process
+const cp = require('child_process');
+export function run(cmd: string): void {
+  cp.exec(cmd);
+}

@@ -1,0 +1,6 @@
+// corpus: jsx-a11y/mouse-events-have-key-events
+const noop = (): void => undefined;
+
+export function Corpus() {
+  return <div onMouseOver={noop} />;
+}

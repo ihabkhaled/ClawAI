@@ -1,0 +1,6 @@
+// corpus: jsx-a11y/interactive-supports-focus
+const noop = (): void => undefined;
+
+export function Corpus() {
+  return <div role="button" onClick={noop} />;
+}

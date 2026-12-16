@@ -1,0 +1,8 @@
+// corpus: react/jsx-no-constructed-context-values
+import { createContext } from 'react';
+
+const Ctx = createContext({});
+
+export function Corpus() {
+  return <Ctx.Provider value={{}}>x</Ctx.Provider>;
+}

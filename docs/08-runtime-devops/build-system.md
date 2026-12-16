@@ -55,16 +55,16 @@ Two TypeScript versions coexist on purpose:
 
 ---
 
-## 3. tsc-alias (why a second step)
+## 3. After the compiler: aliases and the Prisma client (why a second step)
 
 The compiler emits `.ts` → `.js` but does **not** rewrite path aliases. After it
 runs, `dist/` still contains imports of `@app/...` / `@common/...` / `@modules/...`.
-`tsc-alias -f` reads the `paths` map from `tsconfig.build.json`, rewrites those
-to relative paths, and adds the `.js` extensions ESM needs, so
-`node dist/main.js` resolves with no runtime path-mapping loader. Prisma-backed
-services run `tools/typescript/copy-generated-prisma.mjs` between the compile and
-the `tsc-alias` pass, so `dist/generated/prisma` exists when the extensions are
-resolved.
+`tools/typescript/build.mjs` runs the native compiler and then, in the same process,
+`finish-build.mjs`: it copies the generated Prisma client into `dist/`, rewrites the
+`paths` aliases of `tsconfig.build.json` to relative paths and adds the `.js`
+extensions ESM needs, so `node dist/main.js` resolves with no runtime path-mapping
+loader. Its output is byte-identical to `tsc-alias -f`, which remains the fallback for a
+tsconfig shape the in-process step does not support.
 
 ---
 
@@ -72,19 +72,19 @@ resolved.
 
 Backend services (`apps/claw-auth-service/package.json` is representative):
 
-| Script      | Command                                                                                                                                                          |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev`       | `nodemon --legacy-watch --polling-interval 2000 --watch src --ext ts,json --delay 1500ms --signal SIGTERM ../../tools/dev/serve-dev.mjs`                         |
-| `build`     | `node ../../tools/typescript/run-ts7.mjs -p tsconfig.build.json && node ../../tools/typescript/copy-generated-prisma.mjs && tsc-alias -p tsconfig.build.json -f` |
-| `typecheck` | `node ../../tools/typescript/run-ts7.mjs --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/typecheck.tsbuildinfo`                                 |
-| `start`     | `node dist/main.js`                                                                                                                                              |
+| Script      | Command                                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev`       | `nodemon --legacy-watch --polling-interval 2000 --watch src --ext ts,json --delay 1500ms --signal SIGTERM ../../tools/dev/serve-dev.mjs` |
+| `build`     | `node ../../tools/typescript/build.mjs -p tsconfig.build.json`                                                                           |
+| `typecheck` | `node ../../tools/typescript/run-ts7.mjs --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/typecheck.tsbuildinfo`         |
+| `start`     | `node dist/main.js`                                                                                                                      |
 
 `dev` watches `src/` and, on every change, rebuilds and restarts node:
 `tools/dev/serve-dev.mjs` builds and then serves in the process nodemon forked, so exactly
 one server process exists
 ([why](hot-reload-matrix.md#why-an-old-node-kept-answering-after-an-edit-eaddrinuse-fixed-2026-11-30)).
-The 1500ms nodemon delay debounces bursts of saves. (Services without Prisma omit the
-`copy-generated-prisma.mjs` step.)
+The 1500ms nodemon delay debounces bursts of saves. (Services without Prisma have
+no generated client to copy; the build step skips it.)
 
 Polling (`--legacy-watch`) is required: on Docker Desktop for Windows, file events
 from a bind-mounted host folder never reach the container (checked with
@@ -115,10 +115,31 @@ imports such as `highlight.js/styles/github.css` and `tailwindcss` still work.
 
 | Script      | Command                                                                                                                          |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `build`     | `node ../../tools/typescript/run-ts7.mjs -p tsconfig.build.json && tsc-alias -p tsconfig.build.json -f`                          |
+| `build`     | `node ../../tools/typescript/build.mjs -p tsconfig.build.json`                                                                   |
 | `typecheck` | `node ../../tools/typescript/run-ts7.mjs --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/typecheck.tsbuildinfo` |
-| `lint`      | `eslint src/ --cache --cache-strategy content --cache-location node_modules/.cache/eslint/`                                      |
+| `lint`      | `oxlint --type-aware src/`                                                                                                       |
 | `test`      | `vitest run` (an empty suite fails)                                                                                              |
+
+**Frontend production build** (`claw-frontend`): `npm run build` runs
+`node apps/claw-frontend/scripts/clear-build-output.mjs && next build --webpack`. Production stays on webpack: Turbopack was
+tried and reverted on 2026-10-27 because it could not resolve the Google font loader in CI
+([admin-model-billing-and-exposure.md](../05-frontend/admin-model-billing-and-exposure.md)).
+
+- `clear-build-output.mjs` removes everything in `.next` **except `.next/cache`**. That folder is webpack's
+  persistent cache (about 1.9 GB after one build, 2.1 GB after a few edits), keyed by the content of
+  every input, so it only saves work and cannot ship a stale page. The old `clear-cache` removed it too,
+  so every build paid a cold compile.
+- `npm run clear-cache` (used by `dev`) still removes the whole `.next`. To force a cold build, run it first.
+- Measured on 5 CPUs, 3 interleaved rounds, median CPU time: cold 206 s, same source with cache 120 s,
+  after a small edit 120 s. A cache that survives a fresh checkout (every file gets a new modification
+  time) is just as fast, and every warm result matched a cold build of the same inputs (same 244 routes
+  with the same static/dynamic marks, same 4,250 files, same JS and CSS bytes; after a source,
+  `NEXT_PUBLIC_*`, `next.config.mjs`, `globals.css` or Tailwind config edit as well). What differs
+  between any two builds, cold or warm, is only the per-build keys Next.js writes (server action encryption
+  key and preview-mode keys, which live in `.next/cache/.rscinfo` and `.previewinfo`, so a kept cache also
+  keeps them for up to 14 days), the `trace` timing logs, and the order of keys and chunk lists in some manifests.
+- The cache compresses to about 140 MB with zstd (1.9 GB raw), so it is cheap to carry. It is not yet persisted
+  between CI runs or Docker image builds, so those still start cold.
 
 ---
 
@@ -160,7 +181,7 @@ compiler (`node tools/typescript/run-ts7.mjs --version`), builds the shared
 packages in dependency order (`node tools/affected/index.mjs shared-build` — the
 order is derived from each `package.json`, never hard-coded), generates every
 Prisma client, and uploads `packages/*/dist` + `apps/*/src/generated` as an
-artifact. The per-workspace jobs (static = lint ratchet + typecheck, test, build)
+artifact. The lint, typecheck, test and build jobs
 run over the **affected** matrix only and restore that artifact through
 `.github/actions/prepare`. Job by job:
 [ci-cd-pipeline.md](ci-cd-pipeline.md).

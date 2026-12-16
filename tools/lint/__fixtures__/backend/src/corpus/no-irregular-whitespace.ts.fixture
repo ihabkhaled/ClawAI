@@ -1,0 +1,2 @@
+// corpus: no-irregular-whitespace
+export const a = 1;

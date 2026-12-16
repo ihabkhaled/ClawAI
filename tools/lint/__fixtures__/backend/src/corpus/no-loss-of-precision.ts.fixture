@@ -1,0 +1,2 @@
+// corpus: no-loss-of-precision
+export const big = 9007199254740993;

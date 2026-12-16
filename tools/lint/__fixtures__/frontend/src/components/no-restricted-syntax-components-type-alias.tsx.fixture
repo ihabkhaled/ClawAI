@@ -1,0 +1,5 @@
+// corpus: no-restricted-syntax | Extract types to src/types
+type Local = { a: number };
+export function Corpus({ a }: Local) {
+  return <div>{a}</div>;
+}

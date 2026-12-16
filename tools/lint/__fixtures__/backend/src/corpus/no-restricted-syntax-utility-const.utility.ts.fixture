@@ -1,0 +1,5 @@
+// corpus: no-restricted-syntax | Extract top-level constants to a dedicated
+const LIMIT = 5;
+export function used(): number {
+  return LIMIT;
+}

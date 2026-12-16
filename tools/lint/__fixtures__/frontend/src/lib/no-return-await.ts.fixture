@@ -1,0 +1,4 @@
+// corpus: no-return-await
+export async function load(p: Promise<number>): Promise<number> {
+  return await p;
+}

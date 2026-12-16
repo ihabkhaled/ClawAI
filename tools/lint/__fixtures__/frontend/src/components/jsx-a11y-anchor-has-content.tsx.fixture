@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/anchor-has-content
+export function Corpus() {
+  return <a href="https://example.com" />;
+}

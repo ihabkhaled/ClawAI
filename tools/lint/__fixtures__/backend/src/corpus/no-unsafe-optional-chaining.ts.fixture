@@ -1,0 +1,4 @@
+// corpus: no-unsafe-optional-chaining
+export function f(a?: { b: { c: number } }): number {
+  return (a?.b).c;
+}

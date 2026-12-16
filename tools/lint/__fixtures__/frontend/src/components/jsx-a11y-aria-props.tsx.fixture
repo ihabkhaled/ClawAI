@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/aria-props
+export function Corpus() {
+  return <div aria-foo="x" />;
+}

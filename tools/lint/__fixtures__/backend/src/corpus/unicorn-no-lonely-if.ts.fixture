@@ -1,0 +1,8 @@
+// corpus: unicorn/no-lonely-if
+export function f(a: boolean, b: boolean): void {
+  if (a) {
+    if (b) {
+      return;
+    }
+  }
+}

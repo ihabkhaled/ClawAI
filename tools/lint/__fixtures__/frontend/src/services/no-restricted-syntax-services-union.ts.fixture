@@ -1,0 +1,2 @@
+// corpus: no-restricted-syntax | Use an enum from src/enums
+export const f = (x: 'a' | 'b'): string => x;

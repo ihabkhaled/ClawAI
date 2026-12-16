@@ -1,0 +1,5 @@
+// corpus: no-restricted-syntax | Helper functions in hooks/services/stores
+function helper(): number {
+  return 1;
+}
+export const useCorpus = (): number => helper();

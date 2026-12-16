@@ -1,0 +1,7 @@
+// corpus: no-restricted-syntax | Extract exported constants to a dedicated
+export class Holder {
+  run(): void {
+    return;
+  }
+}
+export const LIMIT = 5;

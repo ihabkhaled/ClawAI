@@ -1,0 +1,2 @@
+// corpus: @typescript-eslint/no-require-imports
+export const fsModule = require('node:fs');

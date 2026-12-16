@@ -1,0 +1,6 @@
+// corpus: no-restricted-syntax | Controllers must not throw
+export class Holder {
+  run(): void {
+    throw new Error('x');
+  }
+}

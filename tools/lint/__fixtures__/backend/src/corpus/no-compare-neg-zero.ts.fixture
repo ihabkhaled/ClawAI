@@ -1,0 +1,2 @@
+// corpus: no-compare-neg-zero
+export const isNegZero = (x: number): boolean => x === -0;

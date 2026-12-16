@@ -1,0 +1,11 @@
+// corpus: react/no-direct-mutation-state
+import { Component } from 'react';
+
+export class Corpus extends Component<object, { a: number }> {
+  bump(): void {
+    this.state.a = 1;
+  }
+  render() {
+    return <div />;
+  }
+}

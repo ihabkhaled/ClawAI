@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/no-interactive-element-to-noninteractive-role
+export function Corpus() {
+  return <button role="img" />;
+}

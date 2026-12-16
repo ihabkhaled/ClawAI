@@ -1,0 +1,5 @@
+// corpus: curly
+export function pick(a: boolean): number {
+  if (a) return 1;
+  return 2;
+}

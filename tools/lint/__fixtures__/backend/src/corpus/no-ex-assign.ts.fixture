@@ -1,0 +1,8 @@
+// corpus: no-ex-assign
+export function f(): void {
+  try {
+    return;
+  } catch (e) {
+    e = 1;
+  }
+}

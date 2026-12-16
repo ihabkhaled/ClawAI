@@ -1,0 +1,4 @@
+// corpus: react/prop-types
+export function Corpus({ label }) {
+  return <div>{label.text}</div>;
+}

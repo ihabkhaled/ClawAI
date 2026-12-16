@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/label-has-associated-control
+export function Corpus() {
+  return <label>name</label>;
+}

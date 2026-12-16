@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/heading-has-content
+export function Corpus() {
+  return <h1 />;
+}

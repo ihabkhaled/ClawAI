@@ -1,0 +1,2 @@
+// corpus: @typescript-eslint/no-empty-object-type
+export type Nothing = {};

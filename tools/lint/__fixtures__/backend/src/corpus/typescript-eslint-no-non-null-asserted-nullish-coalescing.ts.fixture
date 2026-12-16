@@ -1,0 +1,4 @@
+// corpus: @typescript-eslint/no-non-null-asserted-nullish-coalescing
+export function pick(o: { a?: number }): number {
+  return o.a! ?? 1;
+}

@@ -1,0 +1,6 @@
+// corpus: @typescript-eslint/unified-signatures
+export function f(a: string): void;
+export function f(a: number): void;
+export function f(a: string | number): void {
+  void a;
+}

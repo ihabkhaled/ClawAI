@@ -6,14 +6,22 @@
 // extensionless directory import fine either way. Node's ESM loader has no
 // such fallback, so tsc-alias's `-f` pass (which adds the .js/`/index.js`
 // extension by checking what exists on disk) needs dist/generated/prisma to
-// already exist WHEN IT RUNS — this script is that copy, run between the
-// TypeScript compile and the tsc-alias pass in every Prisma-backed service's
-// build script.
+// already exist WHEN IT RUNS — this copy runs between the TypeScript compile
+// and the import rewrite in every Prisma-backed service's build.
+//
+// build.mjs / finish-build.mjs call `copyGeneratedPrisma`; running this file
+// directly does the same copy from the current folder.
 import { cpSync, existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const source = 'src/generated';
-const destination = 'dist/generated';
+export function copyGeneratedPrisma(cwd = process.cwd()) {
+  const source = join(cwd, 'src/generated');
+  if (existsSync(source)) {
+    cpSync(source, join(cwd, 'dist/generated'), { recursive: true });
+  }
+}
 
-if (existsSync(source)) {
-  cpSync(source, destination, { recursive: true });
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  copyGeneratedPrisma();
 }

@@ -1,0 +1,6 @@
+// corpus: no-restricted-syntax | Do not use `as unknown as X`
+export class Holder {
+  run(x: number): string {
+    return x as unknown as string;
+  }
+}

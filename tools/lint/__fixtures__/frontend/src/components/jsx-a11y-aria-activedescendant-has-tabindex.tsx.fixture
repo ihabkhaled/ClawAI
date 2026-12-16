@@ -1,0 +1,4 @@
+// corpus: jsx-a11y/aria-activedescendant-has-tabindex
+export function Corpus() {
+  return <div aria-activedescendant="x" />;
+}

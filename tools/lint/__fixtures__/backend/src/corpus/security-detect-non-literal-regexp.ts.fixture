@@ -1,0 +1,2 @@
+// corpus: security/detect-non-literal-regexp
+export const make = (s: string): RegExp => new RegExp(s);

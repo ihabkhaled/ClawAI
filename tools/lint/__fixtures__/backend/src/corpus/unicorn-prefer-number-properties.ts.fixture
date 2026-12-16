@@ -1,0 +1,2 @@
+// corpus: unicorn/prefer-number-properties
+export const nan = (x: number): boolean => isNaN(x);

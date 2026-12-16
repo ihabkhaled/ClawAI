@@ -1,0 +1,6 @@
+// corpus: jsx-a11y/no-noninteractive-element-interactions
+const noop = (): void => undefined;
+
+export function Corpus() {
+  return <h1 onClick={noop}>x</h1>;
+}

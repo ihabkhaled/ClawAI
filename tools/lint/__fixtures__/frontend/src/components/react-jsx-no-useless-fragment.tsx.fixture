@@ -1,0 +1,4 @@
+// corpus: react/jsx-no-useless-fragment
+export function Corpus() {
+  return <><div /></>;
+}

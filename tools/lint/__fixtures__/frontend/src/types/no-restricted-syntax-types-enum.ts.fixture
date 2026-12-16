@@ -1,0 +1,4 @@
+// corpus: no-restricted-syntax | Define enums in src/enums/ only
+export enum Local {
+  A,
+}

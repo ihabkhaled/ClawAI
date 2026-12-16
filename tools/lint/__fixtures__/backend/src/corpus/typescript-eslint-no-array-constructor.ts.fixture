@@ -1,0 +1,2 @@
+// corpus: @typescript-eslint/no-array-constructor
+export const list = new Array(1, 2, 3);

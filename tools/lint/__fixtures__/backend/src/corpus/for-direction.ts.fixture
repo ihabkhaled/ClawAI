@@ -1,0 +1,6 @@
+// corpus: for-direction
+export function down(): void {
+  for (let i = 0; i < 10; i--) {
+    void i;
+  }
+}

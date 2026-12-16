@@ -1,0 +1,4 @@
+// corpus: react/jsx-no-duplicate-props
+export function Corpus() {
+  return <div id="a" id="b" />;
+}

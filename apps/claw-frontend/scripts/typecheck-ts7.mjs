@@ -6,22 +6,9 @@
 // "typescript" (^6.0.3) stays installed alongside it because @typescript-eslint
 // still caps its peer range at <6.1.0. Both packages declare a bin literally
 // named `tsc`, so npm can only link one of them into node_modules/.bin — which
-// one wins is undefined. We sidestep that by resolving typescript7's own
-// package.json (an explicitly exported subpath) through Node's normal
-// hoisting-aware resolution, then spawning its bin/tsc directly by path.
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { spawnSync } from 'node:child_process';
+// one wins is undefined. We sidestep that by resolving the native compiler
+// binary of typescript7 ourselves and starting it directly; the shared helper
+// falls back to typescript7's own bin/tsc when the binary cannot be found.
+import { execCompiler } from '../../../tools/typescript/native-tsc.mjs';
 
-const require = createRequire(import.meta.url);
-const ts7PackageJson = require.resolve('typescript7/package.json');
-const tsc = join(dirname(ts7PackageJson), 'bin', 'tsc');
-
-const result = spawnSync(process.execPath, [tsc, ...process.argv.slice(2)], {
-  stdio: 'inherit',
-});
-
-if (result.error) {
-  throw result.error;
-}
-process.exit(result.status ?? 1);
+execCompiler(process.argv.slice(2), import.meta.url);

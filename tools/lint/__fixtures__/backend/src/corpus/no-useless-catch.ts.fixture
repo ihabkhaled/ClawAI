@@ -1,0 +1,8 @@
+// corpus: no-useless-catch
+export function f(): void {
+  try {
+    return;
+  } catch (e) {
+    throw e;
+  }
+}

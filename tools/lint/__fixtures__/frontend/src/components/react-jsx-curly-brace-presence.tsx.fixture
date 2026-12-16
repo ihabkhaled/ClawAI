@@ -1,0 +1,4 @@
+// corpus: react/jsx-curly-brace-presence
+export function Corpus() {
+  return <div title={"x"} />;
+}

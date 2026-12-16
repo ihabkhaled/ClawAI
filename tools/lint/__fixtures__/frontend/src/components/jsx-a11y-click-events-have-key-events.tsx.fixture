@@ -1,0 +1,6 @@
+// corpus: jsx-a11y/click-events-have-key-events
+const noop = (): void => undefined;
+
+export function Corpus() {
+  return <div onClick={noop}>x</div>;
+}

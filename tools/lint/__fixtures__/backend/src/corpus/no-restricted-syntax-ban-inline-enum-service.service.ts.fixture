@@ -1,0 +1,5 @@
+// corpus: no-restricted-syntax | Extract enums to common/enums
+enum Local {
+  A,
+}
+export const used = Local.A;

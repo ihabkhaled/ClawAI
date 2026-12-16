@@ -1,0 +1,4 @@
+// corpus: react/jsx-no-comment-textnodes
+export function Corpus() {
+  return <div>// not a comment</div>;
+}
