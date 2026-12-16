@@ -45,12 +45,16 @@ function capped(tableValue: number, override: number | null, depth: number): num
 }
 
 /**
- * The Google budget of a run (ADR-228): the depth row (an absent or unknown depth is depth 0), then the SERPAPI
+ * The Google budget of a run (ADR-228): the depth row of `table` (the run's live registry values; an absent or unknown depth is depth 0), then the SERPAPI
  * provider's `publicConfig` override. Invalid override values are ignored, never an error.
  */
-export function resolveGoogleBudget(depth: number | null, publicConfig: unknown): GoogleBudget {
+export function resolveGoogleBudget(
+  depth: number | null,
+  publicConfig: unknown,
+  table: readonly GoogleBudget[] = RESEARCH_GOOGLE_BUDGETS,
+): GoogleBudget {
   const effectiveDepth = depth !== null && Number.isInteger(depth) && depth >= 0 ? depth : 0;
-  const row = RESEARCH_GOOGLE_BUDGETS.at(effectiveDepth) ?? RESEARCH_GOOGLE_BUDGETS[0];
+  const row = table.at(effectiveDepth) ?? table[0];
   const queries = integerSetting(
     publicConfig,
     GOOGLE_MAX_QUERIES_CONFIG_KEY,
@@ -130,7 +134,7 @@ export function planGoogleRun(input: GooglePlanInput): GooglePlan {
   if (input.google === null) {
     return none;
   }
-  const budget = resolveGoogleBudget(input.depth, input.google.publicConfig);
+  const budget = resolveGoogleBudget(input.depth, input.google.publicConfig, input.table);
   if (budget.queries < 1) {
     return none;
   }

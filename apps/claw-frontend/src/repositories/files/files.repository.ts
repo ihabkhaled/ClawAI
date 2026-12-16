@@ -3,6 +3,7 @@ import { apiClient } from '@/services/shared/api-client';
 import type {
   UploadedFile,
   FileChunk,
+  SpeechUploadHints,
   UploadFileRequest,
   ChunkedUploadStatus,
   InitChunkedUploadRequest,
@@ -115,9 +116,13 @@ export const filesRepository = {
     return response.data;
   },
 
-  async completeChunkedUpload(uploadId: string): Promise<UploadedFile> {
+  async completeChunkedUpload(
+    uploadId: string,
+    speechHints?: SpeechUploadHints,
+  ): Promise<UploadedFile> {
     const response = await apiClient.post<UploadedFile>(
       `/files/upload/chunked/${uploadId}/complete`,
+      speechHints,
     );
     return response.data;
   },

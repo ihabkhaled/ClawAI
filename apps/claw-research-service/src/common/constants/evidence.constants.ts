@@ -5,21 +5,20 @@ export const EVIDENCE_COMPRESSED_SNIPPET_LENGTH = 200;
 /** Snippet length in detailed mode. */
 export const EVIDENCE_DETAILED_SNIPPET_LENGTH = 1500;
 
+/*
+ * How many search hits a run opens, how many pages of one host, how many in flight and how long the page phase may
+ * take are registry settings now (`research.pages.*`, `research.run.workDeadlineMs`, rule 76, 2026-12-16).
+ */
 /**
- * Search hits fetched after a search_then_fetch workflow (ADR-211). Was 3,
- * fetched one after another. Distinct hosts come first; see
- * `EVIDENCE_FETCH_MAX_PER_HOST`.
+ * The page count the governance level table may never be set below (a plan level reads at least this many).
+ * invariant(contract): the floor the admin Research levels were validated against before the page count became a setting.
  */
 export const EVIDENCE_FETCH_TOP_N = 8;
-/** Most hits taken from one host, so one site cannot fill the batch. */
-export const EVIDENCE_FETCH_MAX_PER_HOST = 2;
-/** Pages of a fetch batch in flight at once (across hosts; one host is serial). */
-export const EVIDENCE_FETCH_CONCURRENCY = 6;
 /**
- * Wall-clock cap for one whole fetch phase. Pages that finished are used;
- * unfinished ones are reported TIMEOUT. The phase never hangs the answer.
+ * Pages in flight at once for the callers that have no run settings (deep-research job pages, caption reads);
+ * a search run reads `research.pages.concurrency`.
  */
-export const EVIDENCE_FETCH_PHASE_DEADLINE_MS = 30_000;
+export const EVIDENCE_FETCH_CONCURRENCY = 6;
 /**
  * Total characters of fetched-page text one bundle may carry above the
  * per-item floor (`EVIDENCE_DETAILED_SNIPPET_LENGTH`). Shared fairly,

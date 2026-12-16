@@ -586,7 +586,7 @@ describe('ResearchManager', () => {
       return (payload.bundle ?? {}) as never;
     }
 
-    it('fetches the top 8 search hits at once (more than 1 in flight), not one by one', async () => {
+    it('fetches the top 12 search hits at once (more than 1 in flight), not one by one', async () => {
       searchReturns(12);
       let inFlight = 0;
       let max = 0;
@@ -603,12 +603,12 @@ describe('ResearchManager', () => {
         workflow: ResearchWorkflowKind.SEARCH_THEN_FETCH,
       });
 
-      expect(fetchService.fetchPage).toHaveBeenCalledTimes(8);
+      expect(fetchService.fetchPage).toHaveBeenCalledTimes(12);
       expect(max).toBeGreaterThan(1);
       expect(max).toBeLessThanOrEqual(6);
       const bundle = lastBundle();
-      expect(bundle.fetchReport).toHaveLength(8);
-      expect(bundle.fetchSummary?.ok).toBe(8);
+      expect(bundle.fetchReport).toHaveLength(12);
+      expect(bundle.fetchSummary?.ok).toBe(12);
       expect(bundle.fetchSummary?.sumMs ?? 0).toBeGreaterThan(bundle.fetchSummary?.wallMs ?? 0);
     });
 

@@ -4,6 +4,8 @@
 // books it as platform cost. The real adapter, walk, meter and cost manager run; only the HTTP calls,
 // the rate card and the ledger table are stubbed.
 
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { type ArgumentsHost, HttpStatus } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -153,6 +155,7 @@ const buildHarness = async (
       TranscriptionManager,
       TranscriptionMeterManager,
       TranscriptionCostManager,
+      { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
       TranscriptionChunkManager,
       TranscriptionReadManager,
       FileMediaMetricsService,

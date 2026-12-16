@@ -330,7 +330,8 @@ describe('SearchExecutionService research-engine entry points', () => {
       searchCacheKey(
         'eu ai act',
         all.map((p) => p.id),
-        10,
+        // The key carries the merged-list size (research.search.mergedResultsCap, 16), so a cap change misses.
+        16,
       ),
     );
   });
@@ -390,7 +391,7 @@ describe('SearchExecutionService research-engine entry points', () => {
 
     await built.service.executeExpansion('u1', { query: 'gpai' }, true);
 
-    expect(built.cache.read).toHaveBeenCalledWith(searchCacheKey('gpai', ['p-OLLAMA_WEB'], 10));
+    expect(built.cache.read).toHaveBeenCalledWith(searchCacheKey('gpai', ['p-OLLAMA_WEB'], 16));
   });
 
   it('execute (POST /research/search) never touches the cache', async () => {

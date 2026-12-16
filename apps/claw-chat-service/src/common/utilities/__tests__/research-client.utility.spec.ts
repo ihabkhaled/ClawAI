@@ -40,7 +40,7 @@ describe('runResearch', () => {
     expect(JSON.stringify(call)).not.toContain('user-bearer-that-must-not-be-sent');
   });
 
-  it('uses workflow-based maxResults defaults and timeout', async () => {
+  it('sends no maxResults of its own (research-service sets the ask per mode) and the run timeout', async () => {
     mockedHttpRequest.mockResolvedValue({
       ok: true,
       status: 200,
@@ -57,11 +57,10 @@ describe('runResearch', () => {
     expect(mockedHttpRequest).toHaveBeenCalledWith(
       expect.objectContaining({
         timeoutMs: 60_000,
-        body: expect.objectContaining({
-          maxResults: 6,
-        }),
       }),
     );
+    const sent = mockedHttpRequest.mock.calls[0]?.[0] as { body: Record<string, unknown> };
+    expect('maxResults' in sent.body).toBe(false);
   });
 
   it('preserves explicit maxResults when provided', async () => {

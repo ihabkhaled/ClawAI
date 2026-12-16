@@ -156,7 +156,9 @@ export interface TranscriptionRequestContext {
   /** OpenAI-compatible `language` (ISO 639-1) for a chunk. Absent = the adapter sends none. */
   speechLanguage?: string;
   /** OpenAI-compatible `prompt` (already cleaned background text) for a chunk. */
-  speechPrompt?: string;
+  speechPrompt?: string | undefined;
+  /** Overrides the job-wide provider call limit (a second listening takes exactly one call). */
+  maxProviderCalls?: number;
 }
 
 /** What the OpenAI-compatible adapter may add to its form: both optional, never both empty strings. */

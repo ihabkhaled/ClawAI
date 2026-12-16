@@ -14,6 +14,7 @@ import {
 } from '../../../../generated/prisma';
 import { SearchExecutionService } from '../../../search/services/search-execution.service';
 import { SearchProviderHealthService } from '../../../search/services/search-provider-health.service';
+import { DEFAULT_RESEARCH_TUNABLES } from '../../../tunable-settings/utilities/research-tunables.utility';
 import { ResearchEvidenceStoreService } from '../../services/research-evidence-store.service';
 import { MultiQuerySearchManager } from '../multi-query-search.manager';
 import { ResearchManager } from '../research.manager';
@@ -500,7 +501,7 @@ describe('cost rule: round >= 2 runs the PRIMARY on expansion providers only', (
     expect(bundle.stats?.queriesRun).toBe(0);
   });
 
-  it('end to end through SearchExecutionService: round 2 asks the expansion providers and Google once, never another paid provider', async () => {
+  it('end to end through SearchExecutionService: round 2 asks the expansion providers, Google once and a paid provider only inside its paid turns', async () => {
     const providers = [
       SearchProviderKind.EXA,
       SearchProviderKind.OLLAMA_WEB,
@@ -558,6 +559,8 @@ describe('cost rule: round >= 2 runs the PRIMARY on expansion providers only', (
       excludes: () => false,
       recordSearch: vi.fn(),
       recordGoogle: vi.fn(),
+      recordProviderText: vi.fn(),
+      tunables: DEFAULT_RESEARCH_TUNABLES,
     };
 
     await manager.run(
@@ -568,7 +571,8 @@ describe('cost rule: round >= 2 runs the PRIMARY on expansion providers only', (
       [],
       [],
     );
-    expect(calledKinds.sort()).toEqual(['OLLAMA_WEB', 'SERPAPI']);
+    // Exa joins as a paid expansion provider (research.search.paidExpansionMaxPerRun, 2 per run).
+    expect(calledKinds.sort()).toEqual(['EXA', 'OLLAMA_WEB', 'SERPAPI']);
 
     calledKinds.length = 0;
     await manager.run(

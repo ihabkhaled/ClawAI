@@ -29,10 +29,10 @@ vi.mock('@/repositories/chat/chat.repository', () => ({
   chatRepository: { sendParallel: vi.fn() },
 }));
 vi.mock('@/lib/i18n', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 vi.mock('@/lib/i18n/use-translation', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 vi.mock('@/hooks/chat/use-judge-model-options', () => ({
   useJudgeModelOptions: () => ({ options: [], isLoading: false }),

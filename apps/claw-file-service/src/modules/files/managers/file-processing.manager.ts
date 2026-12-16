@@ -1,3 +1,4 @@
+import { type SttHintInput } from '../types/stt-accuracy.types';
 import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import {
@@ -64,7 +65,7 @@ export class FileProcessingManager {
     private readonly zipExpansionManager: ZipExpansionManager,
   ) {}
 
-  async processFile(file: FileRow): Promise<void> {
+  async processFile(file: FileRow, hints?: SttHintInput): Promise<void> {
     this.logger.log(`processFile: starting processing for file ${file.id} (${file.mimeType})`);
 
     if (isArchiveMimeType(file.mimeType)) {
@@ -92,8 +93,8 @@ export class FileProcessingManager {
 
       this.logger.log(`File ${file.id} processed: ${String(chunkCount)} chunks created`);
 
-      await this.requestTranscription(file);
-      await this.requestVideoProcessing(file);
+      await this.requestTranscription(file, hints);
+      await this.requestVideoProcessing(file, hints);
     } catch (error: unknown) {
       // A PDF that cannot be kept ends with a code, never a database or library message, and with no chunks.
       const isPdf = file.mimeType === MIME_TYPE_PDF;
@@ -359,11 +360,11 @@ export class FileProcessingManager {
   // the placeholder into real text, and a fire-and-forget publish that lands in
   // a closed channel loses it with no trace. A broker outage must surface as a
   // recorded extractionError, not as a file that is quietly never transcribed.
-  private async requestTranscription(file: FileRow): Promise<void> {
+  private async requestTranscription(file: FileRow, hints?: SttHintInput): Promise<void> {
     if (!file.mimeType.startsWith('audio/')) {
       return;
     }
-    const payload = TranscriptionManager.buildRequest(file);
+    const payload = TranscriptionManager.buildRequest(file, hints);
     try {
       await this.rabbitMQService.publishConfirmed(EventPattern.FILE_TRANSCRIBE_REQUESTED, payload);
       this.logger.log(`requestTranscription: queued transcription for fileId=${file.id}`);
@@ -388,11 +389,11 @@ export class FileProcessingManager {
    * only thing that will ever replace the placeholder, so a broker outage is
    * recorded on the row instead of being lost.
    */
-  async requestVideoProcessing(file: FileRow): Promise<void> {
+  async requestVideoProcessing(file: FileRow, hints?: SttHintInput): Promise<void> {
     if (!file.mimeType.startsWith('video/')) {
       return;
     }
-    const payload = VideoProcessingManager.buildRequest(file);
+    const payload = VideoProcessingManager.buildRequest(file, hints);
     try {
       await this.rabbitMQService.publishConfirmed(
         EventPattern.FILE_VIDEO_PROCESS_REQUESTED,

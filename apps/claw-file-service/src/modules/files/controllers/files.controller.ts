@@ -30,6 +30,8 @@ import {
 import {
   type ChunkIndexParamDto,
   chunkIndexParamSchema,
+  type CompleteChunkedUploadDto,
+  completeChunkedUploadSchema,
   type InitChunkedUploadDto,
   initChunkedUploadSchema,
   type UploadChunkDto,
@@ -96,8 +98,9 @@ export class FilesController {
   async completeChunkedUpload(
     @CurrentUser() user: AuthenticatedUser,
     @Param(new ZodValidationPipe(uploadIdParamSchema)) params: UploadIdParamDto,
+    @Body(new ZodValidationPipe(completeChunkedUploadSchema)) body: CompleteChunkedUploadDto,
   ): Promise<OwnerFileView> {
-    return this.filesService.completeChunkedUpload(user.id, params.uploadId);
+    return this.filesService.completeChunkedUpload(user.id, params.uploadId, body);
   }
 
   // The client aborts an in-progress chunked upload (the user removed the

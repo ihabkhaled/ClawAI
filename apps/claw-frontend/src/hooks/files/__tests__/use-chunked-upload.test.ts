@@ -109,7 +109,31 @@ describe('useChunkedUpload', () => {
     expect(fileId).toBe('file-2');
     expect(filesRepository.initChunkedUpload).toHaveBeenCalledTimes(1);
     expect(filesRepository.uploadChunk).toHaveBeenCalledTimes(3);
-    expect(filesRepository.completeChunkedUpload).toHaveBeenCalledWith('up-1');
+    expect(filesRepository.completeChunkedUpload).toHaveBeenCalledWith('up-1', undefined);
+  });
+
+  it('sends the speech hints on both upload paths', async () => {
+    vi.mocked(filesRepository.uploadFile).mockResolvedValue({ id: 'file-6' } as never);
+    vi.mocked(filesRepository.initChunkedUpload).mockResolvedValue({
+      uploadId: 'up-6',
+      totalChunks: 3,
+      receivedChunks: [],
+      complete: false,
+    });
+    vi.mocked(filesRepository.completeChunkedUpload).mockResolvedValue({ id: 'file-7' } as never);
+    const speechHints = { sttLanguageHint: 'ar-EG', sttContext: 'gold' };
+
+    const { result } = renderHook(() => useChunkedUpload());
+    await act(async () => {
+      await result.current.upload(smallFile(5), { speechHints });
+      await result.current.upload(smallFile(25), { speechHints });
+    });
+
+    expect(filesRepository.uploadFile).toHaveBeenCalledWith(
+      expect.objectContaining(speechHints),
+      undefined,
+    );
+    expect(filesRepository.completeChunkedUpload).toHaveBeenCalledWith('up-6', speechHints);
   });
 
   it('retries a failed chunk on a file large enough to be chunked, then succeeds', async () => {

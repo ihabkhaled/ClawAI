@@ -4,6 +4,7 @@ import {
   SettingAppliesAt,
   SettingDanger,
   SettingFailMode,
+  SettingRelationOperator,
   SettingType,
 } from '@claw/shared-settings';
 
@@ -24,35 +25,494 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
  * exactly what the code always deleted. The maximum is 90 days: the rows carry the user id and the question
  * text, and keeping personal data longer than a quarter needs a privacy decision, not an admin edit.
  */
-export const researchSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
-  crawlDefaultMaxPages: defineSetting({
-    key: 'research.crawlDefaultMaxPages',
+/** One whole-number setting; every deeper-research key below is a `Live` or `NextRun` caution that falls back to its default. */
+function intSetting(input: {
+  key: string;
+  default: number;
+  min: number;
+  max: number;
+  unit: string;
+  group: string;
+  description: string;
+  appliesAt?: SettingAppliesAt;
+  danger?: SettingDanger;
+}): ReturnType<typeof defineSetting<SettingType.Int>> {
+  return defineSetting({
+    key: input.key,
     type: SettingType.Int,
-    default: 20,
-    min: 1,
-    max: 100,
+    default: input.default,
+    min: input.min,
+    max: input.max,
     step: 1,
-    unit: 'pages',
-    description:
-      "How many pages one site crawl reads, the start page included, when the request did not name a size. Each page is a request to someone else's server and one billed page read, so a bigger default makes every such crawl slower and dearer. A request that names its own size, and the runtime crawl, ignore it. The hard ceiling of 200 pages stays fixed in code. 20 is what the service always used.",
-    group: 'Crawl',
-    appliesAt: SettingAppliesAt.Live,
-    danger: SettingDanger.Caution,
+    unit: input.unit,
+    description: input.description,
+    group: input.group,
+    appliesAt: input.appliesAt ?? SettingAppliesAt.NextRun,
+    danger: input.danger ?? SettingDanger.Caution,
     failMode: SettingFailMode.Default,
-  }),
-  sourceRetentionDays: defineSetting({
-    key: 'research.sourceRetentionDays',
-    type: SettingType.Int,
-    default: 30,
-    min: 30,
-    max: 90,
-    step: 1,
-    unit: 'days',
-    description:
-      "How many days the stored evidence of a research run (pages read, snippets and the claims checked against them) is kept before the hourly cleanup deletes it for good. It can only be raised: 30 is the shortest, because lowering it would delete evidence sooner and a deletion cannot be undone. Longer keeps users' research data longer (it is tied to their account until they delete it). Applies at the next cleanup. 30 is what the service always used.",
-    group: 'Retention',
-    appliesAt: SettingAppliesAt.NextRun,
-    danger: SettingDanger.Dangerous,
-    failMode: SettingFailMode.Default,
-  }),
-});
+  });
+}
+
+const DEPTH_GROUP = 'Depth tables';
+const GOOGLE_GROUP = 'Google';
+
+export const researchSettingsRegistry = defineRegistry(
+  TUNABLE_SETTINGS_SCOPE,
+  {
+    crawlDefaultMaxPages: defineSetting({
+      key: 'research.crawlDefaultMaxPages',
+      type: SettingType.Int,
+      default: 20,
+      min: 1,
+      max: 100,
+      step: 1,
+      unit: 'pages',
+      description:
+        "How many pages one site crawl reads, the start page included, when the request did not name a size. Each page is a request to someone else's server and one billed page read, so a bigger default makes every such crawl slower and dearer. A request that names its own size, and the runtime crawl, ignore it. The hard ceiling of 200 pages stays fixed in code. 20 is what the service always used.",
+      group: 'Crawl',
+      appliesAt: SettingAppliesAt.Live,
+      danger: SettingDanger.Caution,
+      failMode: SettingFailMode.Default,
+    }),
+    sourceRetentionDays: defineSetting({
+      key: 'research.sourceRetentionDays',
+      type: SettingType.Int,
+      default: 30,
+      min: 30,
+      max: 90,
+      step: 1,
+      unit: 'days',
+      description:
+        "How many days the stored evidence of a research run (pages read, snippets and the claims checked against them) is kept before the hourly cleanup deletes it for good. It can only be raised: 30 is the shortest, because lowering it would delete evidence sooner and a deletion cannot be undone. Longer keeps users' research data longer (it is tied to their account until they delete it). Applies at the next cleanup. 30 is what the service always used.",
+      group: 'Retention',
+      appliesAt: SettingAppliesAt.NextRun,
+      danger: SettingDanger.Dangerous,
+      failMode: SettingFailMode.Default,
+    }),
+
+    // ---- Deeper web research (2026-12-16, "aggressive"): every number below is admin-editable, so a cost spike turns down without a release.
+    mergedResultsCap: intSetting({
+      key: 'research.search.mergedResultsCap',
+      default: 16,
+      min: 8,
+      max: 40,
+      unit: 'results',
+      group: 'Search',
+      description:
+        'How many merged hits one search keeps after combining every provider (before it was the number one provider was asked for, so three providers that each returned 8 still left 8). Higher keeps more distinct pages for the page-reading step; it costs no extra provider call. Never below what the caller asked for. Applies to research runs only.',
+    }),
+    resultsPerProviderSearch: intSetting({
+      key: 'research.search.resultsSearchOnly',
+      default: 10,
+      min: 1,
+      max: 25,
+      unit: 'results',
+      group: 'Search',
+      description:
+        'Results each search provider is asked for in a search-only run. A caller that asks for more still gets more. A provider with a lower limit of its own (Ollama web search, Google pages, Brave, Tavily) is asked for its own maximum instead. Higher means more text per paid call and more pages to rank; 10 is one Google page.',
+    }),
+    resultsPerProviderFetch: intSetting({
+      key: 'research.search.resultsSearchThenFetch',
+      default: 10,
+      min: 1,
+      max: 25,
+      unit: 'results',
+      group: 'Search',
+      description:
+        'Results each search provider is asked for when the run goes on to read pages. A caller that asks for more still gets more. Providers with a lower limit of their own are asked for that maximum.',
+    }),
+    resultsPerProviderExtract: intSetting({
+      key: 'research.search.resultsSearchAndExtract',
+      default: 10,
+      min: 1,
+      max: 25,
+      unit: 'results',
+      group: 'Search',
+      description:
+        'Results each search provider is asked for when the run reads pages and extracts facts. It can never be lower than the search-only value (a deeper mode must not look at fewer results than a shallow one).',
+    }),
+    searchAutoCeilingMs: intSetting({
+      key: 'research.search.autoCeilingMs',
+      default: 20_000,
+      min: 5_000,
+      max: 22_000,
+      unit: 'ms',
+      group: 'Search',
+      description:
+        'Longest the slowest search provider may delay an answer when every provider runs in parallel. Each provider is also bound by its own timeout. The chat service waits 24 s for the search phase, so this cannot go above 22 s. Lower answers sooner and loses a slow provider; 20,000 is what the service always used.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    paidExpansionMaxPerRun: intSetting({
+      key: 'research.search.paidExpansionMaxPerRun',
+      default: 2,
+      min: 0,
+      max: 4,
+      unit: 'queries',
+      group: 'Search',
+      description:
+        'How many extra queries (expansion queries and later-round queries) Exa and Firecrawl may each answer in one research run, besides the first query they always answer. Each one is a paid call. 0 keeps them to one query per run, as before. A provider whose "expansion" option is set to false is never asked.',
+      danger: SettingDanger.Dangerous,
+    }),
+    exaMaxCharacters: intSetting({
+      key: 'research.search.exaMaxCharacters',
+      default: 4_000,
+      min: 500,
+      max: 20_000,
+      unit: 'characters',
+      group: 'Search',
+      description:
+        'How much page text Exa returns per result. It is stored with the search answer and, with "use provider content" on, can stand in for opening the page. More text is a longer answer from Exa and a bigger cache entry.',
+    }),
+    serpApiExtraRows: intSetting({
+      key: 'research.search.serpApiExtraRows',
+      default: 5,
+      min: 0,
+      max: 10,
+      unit: 'rows',
+      group: 'Search',
+      description:
+        'How many extra rows of a Google answer are read as evidence on top of the organic results: the answer box (at most one) and the "people also ask" questions. They come in the same paid call, so they cost nothing more. 0 reads only the organic results, as before.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    useProviderContent: defineSetting({
+      key: 'research.useProviderContent',
+      type: SettingType.Bool,
+      default: true,
+      unit: '',
+      description:
+        'When on, a long page text that Exa or Firecrawl already returned with a search hit counts as that page being read, so the page is not opened again (no extra fetch, no extra page unit). A short, empty or "turn on JavaScript" text is never used; those pages are still opened. Off opens every page itself, as before.',
+      group: 'Pages',
+      appliesAt: SettingAppliesAt.NextRun,
+      danger: SettingDanger.Caution,
+      failMode: SettingFailMode.Default,
+    }),
+    providerContentMinChars: intSetting({
+      key: 'research.providerContentMinChars',
+      default: 1_500,
+      min: 300,
+      max: 12_000,
+      unit: 'characters',
+      group: 'Pages',
+      description:
+        'The least text a search provider must have returned for a page before that text is used instead of opening the page. Higher means more pages are opened themselves. Only matters while "use provider content" is on.',
+    }),
+    fetchTopN: intSetting({
+      key: 'research.pages.fetchTopN',
+      default: 12,
+      min: 4,
+      max: 30,
+      unit: 'pages',
+      group: 'Pages',
+      description:
+        'How many search hits a run without a depth opens (before: 8). A run with a depth uses the per-depth page numbers below. Every page is a billed page read and takes part of the 30-second page phase; the page phase cuts off what is not finished.',
+    }),
+    fetchMaxPerHost: intSetting({
+      key: 'research.pages.maxPerHost',
+      default: 2,
+      min: 1,
+      max: 4,
+      unit: 'pages',
+      group: 'Pages',
+      description:
+        "Most pages one website may supply to a page batch, so one site cannot fill it. Higher is heavier on someone else's server (pages of one host are still read one after another).",
+    }),
+    fetchConcurrency: intSetting({
+      key: 'research.pages.concurrency',
+      default: 6,
+      min: 2,
+      max: 12,
+      unit: 'pages',
+      group: 'Pages',
+      description:
+        'How many pages of a batch are read at the same time, across different websites. Higher finishes sooner and uses more of this service and of the sidecars; 6 is what the service always used.',
+    }),
+    fetchPhaseDeadlineMs: intSetting({
+      key: 'research.pages.phaseDeadlineMs',
+      default: 30_000,
+      min: 10_000,
+      max: 45_000,
+      unit: 'ms',
+      group: 'Pages',
+      description:
+        'Wall-clock cap for the whole page-reading phase of one run. Pages that finished are used; the rest are reported as timed out. It can never be above the run deadline, and the run keeps the time extraction needs after it.',
+    }),
+    runWorkDeadlineMs: intSetting({
+      key: 'research.run.workDeadlineMs',
+      default: 52_000,
+      min: 45_000,
+      max: 53_500,
+      unit: 'ms',
+      group: 'Pages',
+      description:
+        'How long one search, read and extract run may take before this service stops waiting for other services. The chat service gives up on a run after 60 s and the answer needs 6.5 s after it, so this cannot go above 53.5 s. It must not be below the page-phase deadline.',
+    }),
+    depthQueries0: intSetting({
+      key: 'research.depth.queries0',
+      default: 1,
+      min: 1,
+      max: 20,
+      unit: 'queries',
+      group: DEPTH_GROUP,
+      description:
+        'Search queries (the primary plus its expansions) a run at depth 0 sends. Chat narrows this to its own table, so a number above what chat plans is never used. Higher costs more provider calls.',
+    }),
+    depthPages0: intSetting({
+      key: 'research.depth.pages0',
+      default: 12,
+      min: 4,
+      max: 30,
+      unit: 'pages',
+      group: DEPTH_GROUP,
+      description:
+        'Search hits a run at depth 0 opens. A plan level that sets its own page number (admin Research levels) still wins. Every page is a billed page read.',
+    }),
+    googleQueries0: intSetting({
+      key: 'research.google.queries0',
+      default: 1,
+      min: 0,
+      max: 20,
+      unit: 'queries',
+      group: GOOGLE_GROUP,
+      description:
+        "Paid Google (SerpApi) queries a run at depth 0 sends, the primary included. 0 switches Google off at this depth. The Google provider's own googleMaxQueriesPerRun option still applies on top (it can lower it, and from depth 3 replace it).",
+      danger: SettingDanger.Dangerous,
+    }),
+    googlePages0: intSetting({
+      key: 'research.google.pages0',
+      default: 1,
+      min: 1,
+      max: 10,
+      unit: 'pages',
+      group: GOOGLE_GROUP,
+      description:
+        "Google result pages (10 results each, one paid SerpApi call per page) read for the primary query at depth 0. The Google provider's own googleMaxPages option still applies on top.",
+      danger: SettingDanger.Dangerous,
+    }),
+    depthQueries1: intSetting({
+      key: 'research.depth.queries1',
+      default: 2,
+      min: 1,
+      max: 20,
+      unit: 'queries',
+      group: DEPTH_GROUP,
+      description:
+        'Search queries (the primary plus its expansions) a run at depth 1 sends. Chat narrows this to its own table, so a number above what chat plans is never used. Higher costs more provider calls.',
+    }),
+    depthPages1: intSetting({
+      key: 'research.depth.pages1',
+      default: 12,
+      min: 4,
+      max: 30,
+      unit: 'pages',
+      group: DEPTH_GROUP,
+      description:
+        'Search hits a run at depth 1 opens. A plan level that sets its own page number (admin Research levels) still wins. Every page is a billed page read.',
+    }),
+    googleQueries1: intSetting({
+      key: 'research.google.queries1',
+      default: 1,
+      min: 0,
+      max: 20,
+      unit: 'queries',
+      group: GOOGLE_GROUP,
+      description:
+        "Paid Google (SerpApi) queries a run at depth 1 sends, the primary included. 0 switches Google off at this depth. The Google provider's own googleMaxQueriesPerRun option still applies on top (it can lower it, and from depth 3 replace it).",
+      danger: SettingDanger.Dangerous,
+    }),
+    googlePages1: intSetting({
+      key: 'research.google.pages1',
+      default: 2,
+      min: 1,
+      max: 10,
+      unit: 'pages',
+      group: GOOGLE_GROUP,
+      description:
+        "Google result pages (10 results each, one paid SerpApi call per page) read for the primary query at depth 1. The Google provider's own googleMaxPages option still applies on top.",
+      danger: SettingDanger.Dangerous,
+    }),
+    depthQueries2: intSetting({
+      key: 'research.depth.queries2',
+      default: 4,
+      min: 1,
+      max: 20,
+      unit: 'queries',
+      group: DEPTH_GROUP,
+      description:
+        'Search queries (the primary plus its expansions) a run at depth 2 sends. Chat narrows this to its own table, so a number above what chat plans is never used. Higher costs more provider calls.',
+    }),
+    depthPages2: intSetting({
+      key: 'research.depth.pages2',
+      default: 12,
+      min: 4,
+      max: 30,
+      unit: 'pages',
+      group: DEPTH_GROUP,
+      description:
+        'Search hits a run at depth 2 opens. A plan level that sets its own page number (admin Research levels) still wins. Every page is a billed page read.',
+    }),
+    googleQueries2: intSetting({
+      key: 'research.google.queries2',
+      default: 2,
+      min: 0,
+      max: 20,
+      unit: 'queries',
+      group: GOOGLE_GROUP,
+      description:
+        "Paid Google (SerpApi) queries a run at depth 2 sends, the primary included. 0 switches Google off at this depth. The Google provider's own googleMaxQueriesPerRun option still applies on top (it can lower it, and from depth 3 replace it).",
+      danger: SettingDanger.Dangerous,
+    }),
+    googlePages2: intSetting({
+      key: 'research.google.pages2',
+      default: 2,
+      min: 1,
+      max: 10,
+      unit: 'pages',
+      group: GOOGLE_GROUP,
+      description:
+        "Google result pages (10 results each, one paid SerpApi call per page) read for the primary query at depth 2. The Google provider's own googleMaxPages option still applies on top.",
+      danger: SettingDanger.Dangerous,
+    }),
+    depthQueries3: intSetting({
+      key: 'research.depth.queries3',
+      default: 6,
+      min: 1,
+      max: 20,
+      unit: 'queries',
+      group: DEPTH_GROUP,
+      description:
+        'Search queries (the primary plus its expansions) a run at depth 3 sends. Chat narrows this to its own table, so a number above what chat plans is never used. Higher costs more provider calls.',
+    }),
+    depthPages3: intSetting({
+      key: 'research.depth.pages3',
+      default: 14,
+      min: 4,
+      max: 30,
+      unit: 'pages',
+      group: DEPTH_GROUP,
+      description:
+        'Search hits a run at depth 3 opens. A plan level that sets its own page number (admin Research levels) still wins. Every page is a billed page read.',
+    }),
+    googleQueries3: intSetting({
+      key: 'research.google.queries3',
+      default: 3,
+      min: 0,
+      max: 20,
+      unit: 'queries',
+      group: GOOGLE_GROUP,
+      description:
+        "Paid Google (SerpApi) queries a run at depth 3 sends, the primary included. 0 switches Google off at this depth. The Google provider's own googleMaxQueriesPerRun option still applies on top (it can lower it, and from depth 3 replace it).",
+      danger: SettingDanger.Dangerous,
+    }),
+    googlePages3: intSetting({
+      key: 'research.google.pages3',
+      default: 2,
+      min: 1,
+      max: 10,
+      unit: 'pages',
+      group: GOOGLE_GROUP,
+      description:
+        "Google result pages (10 results each, one paid SerpApi call per page) read for the primary query at depth 3. The Google provider's own googleMaxPages option still applies on top.",
+      danger: SettingDanger.Dangerous,
+    }),
+    depthQueries4: intSetting({
+      key: 'research.depth.queries4',
+      default: 10,
+      min: 1,
+      max: 20,
+      unit: 'queries',
+      group: DEPTH_GROUP,
+      description:
+        'Search queries (the primary plus its expansions) a run at depth 4 sends. Chat narrows this to its own table, so a number above what chat plans is never used. Higher costs more provider calls.',
+    }),
+    depthPages4: intSetting({
+      key: 'research.depth.pages4',
+      default: 18,
+      min: 4,
+      max: 30,
+      unit: 'pages',
+      group: DEPTH_GROUP,
+      description:
+        'Search hits a run at depth 4 opens. A plan level that sets its own page number (admin Research levels) still wins. Every page is a billed page read.',
+    }),
+    googleQueries4: intSetting({
+      key: 'research.google.queries4',
+      default: 4,
+      min: 0,
+      max: 20,
+      unit: 'queries',
+      group: GOOGLE_GROUP,
+      description:
+        "Paid Google (SerpApi) queries a run at depth 4 sends, the primary included. 0 switches Google off at this depth. The Google provider's own googleMaxQueriesPerRun option still applies on top (it can lower it, and from depth 3 replace it).",
+      danger: SettingDanger.Dangerous,
+    }),
+    googlePages4: intSetting({
+      key: 'research.google.pages4',
+      default: 3,
+      min: 1,
+      max: 10,
+      unit: 'pages',
+      group: GOOGLE_GROUP,
+      description:
+        "Google result pages (10 results each, one paid SerpApi call per page) read for the primary query at depth 4. The Google provider's own googleMaxPages option still applies on top.",
+      danger: SettingDanger.Dangerous,
+    }),
+    depthQueries5: intSetting({
+      key: 'research.depth.queries5',
+      default: 14,
+      min: 1,
+      max: 20,
+      unit: 'queries',
+      group: DEPTH_GROUP,
+      description:
+        'Search queries (the primary plus its expansions) a run at depth 5 sends. Chat narrows this to its own table, so a number above what chat plans is never used. Higher costs more provider calls.',
+    }),
+    depthPages5: intSetting({
+      key: 'research.depth.pages5',
+      default: 22,
+      min: 4,
+      max: 30,
+      unit: 'pages',
+      group: DEPTH_GROUP,
+      description:
+        'Search hits a run at depth 5 opens. A plan level that sets its own page number (admin Research levels) still wins. Every page is a billed page read.',
+    }),
+    googleQueries5: intSetting({
+      key: 'research.google.queries5',
+      default: 6,
+      min: 0,
+      max: 20,
+      unit: 'queries',
+      group: GOOGLE_GROUP,
+      description:
+        "Paid Google (SerpApi) queries a run at depth 5 sends, the primary included. 0 switches Google off at this depth. The Google provider's own googleMaxQueriesPerRun option still applies on top (it can lower it, and from depth 3 replace it).",
+      danger: SettingDanger.Dangerous,
+    }),
+    googlePages5: intSetting({
+      key: 'research.google.pages5',
+      default: 5,
+      min: 1,
+      max: 10,
+      unit: 'pages',
+      group: GOOGLE_GROUP,
+      description:
+        "Google result pages (10 results each, one paid SerpApi call per page) read for the primary query at depth 5. The Google provider's own googleMaxPages option still applies on top.",
+      danger: SettingDanger.Dangerous,
+    }),
+  },
+  {
+    relations: [
+      // A deeper mode must never look at fewer results than a shallower one.
+      {
+        left: 'research.search.resultsSearchOnly',
+        operator: SettingRelationOperator.LessOrEqual,
+        right: 'research.search.resultsSearchAndExtract',
+      },
+      // The page phase has to fit inside the run.
+      {
+        left: 'research.pages.phaseDeadlineMs',
+        operator: SettingRelationOperator.LessOrEqual,
+        right: 'research.run.workDeadlineMs',
+      },
+    ],
+  },
+);

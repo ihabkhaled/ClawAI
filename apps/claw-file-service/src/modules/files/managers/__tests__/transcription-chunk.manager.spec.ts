@@ -5,6 +5,8 @@
 // wire (`fetch`) is stubbed to FAIL the test if it is ever called: a chunk must
 // never take a user wallet hold.
 
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { HttpStatus, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,6 +114,7 @@ const buildHarness = async (
       TranscriptionManager,
       TranscriptionMeterManager,
       TranscriptionCostManager,
+      { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
       { provide: TranscriptionPlatformCostRepository, useValue: { create: vi.fn() } },
       TranscriptionChunkManager,
       TranscriptionChunkService,
@@ -493,8 +496,8 @@ describe('TranscriptionChunkManager speech hints (2026-12-13)', () => {
     await harness.manager.transcribe(dto());
 
     expect(mockedGemini.mock.calls[0]?.[6]).toBe(TRANSCRIBE_CHUNK_INSTRUCTION);
-    // Seven arguments, exactly as before the hints existed: nothing is appended to the form.
-    expect(mockedOpenAi.mock.calls[0]).toHaveLength(7);
+    // No speech hints: nothing is appended to the form.
+    expect(mockedOpenAi.mock.calls[0]?.[7]).toBeUndefined();
     expect(harness.capability.findPreferredModels).not.toHaveBeenCalled();
   });
 

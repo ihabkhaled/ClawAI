@@ -71,6 +71,31 @@ export const serpApiRowSchema = z.looseObject({
   date: text,
 });
 
+/**
+ * The two free extras of a Google answer. Both are optional and read one by one, so a malformed block drops that
+ * block, never the organic results. `answer_box` carries the direct answer; each `related_questions` row carries a
+ * question, the snippet that answers it and the page it came from.
+ */
+export const serpApiExtrasSchema = z.looseObject({
+  answer_box: z.unknown().optional(),
+  related_questions: z.array(z.unknown()).nullish().catch(undefined),
+});
+
+export const serpApiAnswerBoxSchema = z.looseObject({
+  link: address.optional().catch(undefined),
+  title: text,
+  answer: text,
+  result: text,
+  snippet: text,
+});
+
+export const serpApiRelatedQuestionSchema = z.looseObject({
+  link: address.optional().catch(undefined),
+  title: text,
+  question: text,
+  snippet: text,
+});
+
 export const ollamaWebReplySchema = tavilyReplySchema;
 
 export const ollamaWebRowSchema = z.looseObject({ url: address, title: text, content: text });

@@ -1,39 +1,23 @@
-import { EVIDENCE_FETCH_TOP_N, EVIDENCE_MAX_ITEMS } from './evidence.constants';
+import { DEFAULT_RESEARCH_TUNABLES } from '../../modules/tunable-settings/utilities/research-tunables.utility';
+import { EVIDENCE_MAX_ITEMS } from './evidence.constants';
 import type { DepthBudget, GoogleBudget } from '../../modules/research/types/research-engine.types';
 import type { GoogleRoute } from '../../modules/search/types/search-provider-selection.types';
 
 /**
- * Research depth budgets (research engine B2), indexed by depth 0-5.
- * `queries` = primary + expansion queries; `fetchTopN` = search hits opened.
- * Depth absent keeps today's behaviour (one query, `EVIDENCE_FETCH_TOP_N`).
- * chat-service clamps depth to 3 for now; L4-L5 come with per-plan config (B8).
- * Depth 1 reads as many pages as today (8): chat-service sends depth 1 for every
- * plan without a council, and that must never read fewer pages than no depth.
+ * The built-in depth tables, indexed by depth 0-5: the REGISTRY DEFAULTS of `research.depth.queries<N>`,
+ * `research.depth.pages<N>`, `research.google.queries<N>` and `research.google.pages<N>` (rule 76). A run reads the
+ * live values (`readResearchTunables`); these two are what the governance level table starts from and what the
+ * spend estimate prices, so they can never drift from the seeded defaults.
+ *
+ * `queries` = primary + expansion queries; `fetchTopN` = search hits opened. chat-service sends depth 1 for every
+ * plan without a council, and that must never read fewer pages than no depth. Google (ADR-228) reaches research only
+ * through the SERPAPI provider; every query and every page is one paid SerpAPI search, so a round-1 run costs
+ * `queries + primaryPages - 1` of them and a follow-up round (>= 2) costs one.
  */
-export const RESEARCH_DEPTH_BUDGETS: readonly DepthBudget[] = [
-  { queries: 1, fetchTopN: EVIDENCE_FETCH_TOP_N },
-  { queries: 2, fetchTopN: EVIDENCE_FETCH_TOP_N },
-  { queries: 4, fetchTopN: 8 },
-  { queries: 6, fetchTopN: 12 },
-  { queries: 10, fetchTopN: 16 },
-  { queries: 14, fetchTopN: 20 },
-];
-
-/**
- * Google budgets (ADR-228), indexed by depth 0-5 like `RESEARCH_DEPTH_BUDGETS`; an absent depth is depth 0.
- * Google reaches research only through the SERPAPI provider (engine=google). `queries` = Google queries of one
- * run, the primary included; `primaryPages` = result pages read for the primary query (10 results per page).
- * Every query and every page is one paid SerpAPI search, so a round-1 run costs `queries + primaryPages - 1`
- * of them and a follow-up round (>= 2) costs one.
- */
-export const RESEARCH_GOOGLE_BUDGETS: readonly GoogleBudget[] = [
-  { queries: 1, primaryPages: 1 },
-  { queries: 1, primaryPages: 1 },
-  { queries: 2, primaryPages: 1 },
-  { queries: 3, primaryPages: 2 },
-  { queries: 4, primaryPages: 3 },
-  { queries: 6, primaryPages: 5 },
-];
+export const RESEARCH_DEPTH_BUDGETS: readonly DepthBudget[] =
+  DEFAULT_RESEARCH_TUNABLES.depthBudgets;
+export const RESEARCH_GOOGLE_BUDGETS: readonly GoogleBudget[] =
+  DEFAULT_RESEARCH_TUNABLES.googleBudgets;
 
 /** SERPAPI `publicConfig` keys (DB-level, admin-set) that override the two Google budget numbers. */
 export const GOOGLE_MAX_QUERIES_CONFIG_KEY = 'googleMaxQueriesPerRun';

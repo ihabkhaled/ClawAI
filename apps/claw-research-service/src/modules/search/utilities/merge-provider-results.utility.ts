@@ -52,6 +52,9 @@ export function mergeProviderResults(sets: readonly ProviderResultSet[]): Search
         ...base,
         snippet: base.snippet ?? other.snippet,
         publishedAt: base.publishedAt ?? other.publishedAt,
+        ...((base.pageText ?? other.pageText) === undefined
+          ? {}
+          : { pageText: base.pageText ?? other.pageText }),
       };
       existing.rankScore = Math.max(existing.rankScore, rankScore);
     }

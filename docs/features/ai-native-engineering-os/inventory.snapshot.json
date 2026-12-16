@@ -11213,7 +11213,7 @@
           "file": "skills/communicate-briefly.md"
         },
         {
-          "bytes": 12734,
+          "bytes": 13025,
           "file": "skills/convert-a-constant-to-a-setting.md"
         },
         {
@@ -14588,7 +14588,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 504
+        "testFiles": 507
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14604,11 +14604,11 @@
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 153
+        "testFiles": 160
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1377
+        "testFiles": 1379
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14644,7 +14644,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 197
+        "testFiles": 204
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15632,7 +15632,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4537,
+    "totalTestFiles": 4556,
     "workspaceCount": 32
   }
 }

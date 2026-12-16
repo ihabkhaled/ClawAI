@@ -27,6 +27,8 @@ import {
   splitQueryBudget,
   tagResultByHost,
 } from '../utilities/platform-plan.utility';
+import { resultsAskFor } from '../utilities/results-ask.utility';
+import { PaidExpansionBudget } from '../../search/utilities/paid-expansion-budget.utility';
 import { planExpansionQueries } from '../utilities/query-expansion.utility';
 import { withContradictionQuery } from '../utilities/contradiction-query.utility';
 import { fuseQueryResults } from '../utilities/query-fusion.utility';
@@ -131,6 +133,7 @@ export class MultiQuerySearchManager {
     const fused = fuseQueryResults(this.resultSets(clamped.query, all, answers))
       .map((result) => (plan === null ? result : tagResultByHost(result, plan.all)))
       .filter((result) => !state.excludes(result.url));
+    state.recordProviderText(fused);
     if (answers.primaryFailure !== null && fused.length === 0) {
       // Nothing else produced a result either: the run fails as it always did.
       throw answers.primaryFailure;
@@ -183,12 +186,14 @@ export class MultiQuerySearchManager {
         round: state.round,
         primary: primaryQuery,
         expansions,
+        table: state.tunables.googleBudgets,
       }),
       round: state.round,
+      paid: new PaidExpansionBudget(state.tunables.paidExpansionMaxPerRun),
       useCache: dto.searchProviderId === undefined && Object.keys(dto.filters ?? {}).length === 0,
       base: {
         providerId: dto.searchProviderId,
-        maxResults: dto.maxResults,
+        maxResults: resultsAskFor(dto.workflow, dto.maxResults, state.tunables),
         filters: {
           ...(dto.filters ?? {}),
           researchWorkflow: dto.workflow,
@@ -211,6 +216,7 @@ export class MultiQuerySearchManager {
         useCache,
         phase.round,
         google.primary,
+        phase.paid,
       ).catch((error: unknown) => {
         // Every provider failed or timed out, each asked once: the other queries, the platforms'
         // APIs and the pages still count. Any other error (a plan refusal, a bug) ends the run.
@@ -227,6 +233,7 @@ export class MultiQuerySearchManager {
             { ...base, query },
             useCache,
             google.expansions.has(query) ? google.primary : NO_GOOGLE_ROUTE,
+            phase.paid,
           ),
         ),
       ),
@@ -235,7 +242,13 @@ export class MultiQuerySearchManager {
           const query = siteQueryOf(platform, phase.primaryQuery);
           return {
             platform,
-            outcome: await this.runExpansion(userId, { ...base, query }, useCache, NO_GOOGLE_ROUTE),
+            outcome: await this.runExpansion(
+              userId,
+              { ...base, query },
+              useCache,
+              NO_GOOGLE_ROUTE,
+              phase.paid,
+            ),
           };
         }),
       ),
@@ -268,10 +281,11 @@ export class MultiQuerySearchManager {
     useCache: boolean,
     round: number,
     google: GoogleRoute,
+    paid?: PaidExpansionBudget,
   ): Promise<SearchExecutionResult | null> {
     return round < RESEARCH_PRIMARY_EXPANSION_ONLY_FROM_ROUND
       ? this.searchService.executeCached(userId, dto, useCache, google)
-      : this.searchService.executeExpansion(userId, dto, useCache, google);
+      : this.searchService.executeExpansion(userId, dto, useCache, google, paid);
   }
 
   /** One expansion (or site) query; never rejects (a failure becomes the outcome's error). */
@@ -280,9 +294,10 @@ export class MultiQuerySearchManager {
     dto: ExecuteSearchDto,
     useCache: boolean,
     google: GoogleRoute,
+    paid?: PaidExpansionBudget,
   ): Promise<ExpansionOutcome> {
     try {
-      const result = await this.searchService.executeExpansion(userId, dto, useCache, google);
+      const result = await this.searchService.executeExpansion(userId, dto, useCache, google, paid);
       return { query: dto.query, result, error: null };
     } catch (error) {
       return { query: dto.query, result: null, error: describeFetchFailure(error) };

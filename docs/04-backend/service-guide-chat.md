@@ -389,6 +389,16 @@ auth header on the streaming (`runExecutor`) and buffered
 (`generateOnce`, `generateOnceStream`) send them too. The Ollama-cloud tool-loop
 path does not send them yet.
 
+## Research on a voice-note-only turn (2026-12-16)
+
+A turn with no typed text and a voice note or recording still researches when a research mode other than NONE is
+chosen. `ChatMessagesService.runResearchIfRequested` (the one place normal chat and Threads share) asks
+`researchIntentOf`: typed text wins; else `spokenResearchIntent` builds the research text from the delivered
+transcript of the turn's audio or video (any language). No usable transcript (placeholder, failed, empty, unreadable)
+means no run, a `research_failed` work-log step, and the model is told the web step did not succeed. Research off
+stays off. The labs' `enrichForOrchestration` never searches an empty query (warning `research.noQuery`); they do not
+read the transcript yet. Change note: `docs/changes/2026-12-16-research-on-voice-note-turns.md`.
+
 ## One judgement of a model turn (2026-12-11)
 
 `classifyModelTurn`
@@ -2211,3 +2221,19 @@ alert rules exist for them yet.
 
 **Runbook.** A bad edit: `DELETE` the key (the default returns, audited). Release rollback: an older image ignores the two tables and
 reads its constants.
+
+## Update 2026-12-16 - research rounds are settings, and chat leaves the result count to research-service
+
+- `chat.researchMaxRounds` (3, 1 to 5) and `chat.researchRoundsBudgetMs` (60000) replace the two research-round constants in
+  `research-gate.constants.ts` and `research-client.constants.ts`; both are read per turn from the registry (rule 76).
+- chat-service no longer sends `maxResults` to research-service unless the caller named one. research-service picks the count per
+  mode from its own settings and clamps it to each provider's real ceiling
+  ([research guide](service-guide-research.md), "Deeper research").
+
+## Update 2026-12-16 - a recording can name a topic, never an address
+
+When nothing was typed, research uses the transcript of the voice or video note as its query. A transcript is derived text, so
+`spokenResearchIntent` drops every word that is or carries a web address before it is used. A recording therefore never
+becomes a link to open, a media link to transcribe or a crawl target. To research a page, type or paste its address.
+
+A spoken word with a dot before two or more letters, or a dotted number group, is dropped too, whatever its suffix: it can never prove an address for a fetch. Decimals and versions such as 4.1 stay.

@@ -1,12 +1,14 @@
-import { EVIDENCE_FETCH_TOP_N } from '../../../common/constants/evidence.constants';
 import {
   RESEARCH_ENGINE_MAX_HITS_KEPT,
   THREAD_MEMORY_EXTRA_CONFIDENCE,
   THREAD_MEMORY_MAX_EXTRAS,
 } from '../../../common/constants/research-engine.constants';
-import { RESEARCH_RUN_WORK_DEADLINE_MS } from '../../../common/constants/research-run-budget.constants';
 import { contentHashOf } from '../../../common/utilities/content-hash.utility';
 import { sha1Short } from '../../../common/utilities/hash.utility';
+import {
+  DEFAULT_RESEARCH_TUNABLES,
+  type ResearchTunables,
+} from '../../tunable-settings/utilities/research-tunables.utility';
 import { canonicalUrlKey } from './fetch-targets.utility';
 import { depthBudgetOf, isEngineRequest } from './research-depth.utility';
 import { platformFieldsOf } from './evidence-builder.utility';
@@ -62,17 +64,43 @@ export class ResearchRunState {
     /** The depth table row an admin set (plan B8); used only when the run has a depth. */
     configured: DepthBudget | null = null,
     /** Nothing in the run waits on another service past this moment. */
-    readonly workDeadlineAt: number = startedAt + RESEARCH_RUN_WORK_DEADLINE_MS,
+    readonly workDeadlineAt: number = startedAt + DEFAULT_RESEARCH_TUNABLES.runWorkDeadlineMs,
+    /** The registry numbers this run was started with (read once, so a run never sees two values of a key). */
+    readonly tunables: ResearchTunables = DEFAULT_RESEARCH_TUNABLES,
   ) {
-    const builtIn = depthBudgetOf(dto.depth);
-    const budget = builtIn === null ? null : (configured ?? builtIn);
+    const builtIn = depthBudgetOf(dto.depth, tunables.depthBudgets);
+    // The admin's governance level table wins when it differs from the seeded defaults; a row that is still the
+    // defaults is no decision, so the live registry value (research.depth.*) applies.
+    const seeded = depthBudgetOf(dto.depth, DEFAULT_RESEARCH_TUNABLES.depthBudgets);
+    const decided =
+      configured !== null &&
+      (seeded?.queries !== configured.queries || seeded?.fetchTopN !== configured.fetchTopN);
+    const budget = builtIn === null ? null : ((decided ? configured : null) ?? builtIn);
     this.engine = isEngineRequest(dto);
     this.round = dto.round ?? 1;
     this.depth = dto.depth ?? null;
-    this.fetchTopN = budget?.fetchTopN ?? EVIDENCE_FETCH_TOP_N;
+    this.fetchTopN = budget?.fetchTopN ?? tunables.fetchTopN;
     this.expansionCap = budget === null ? 0 : Math.max(0, budget.queries - 1);
     this.excluded = new Set((dto.excludeUrls ?? []).map((url) => canonicalUrlKey(url)));
     this.languages = dto.languages ?? [];
+  }
+
+  /**
+   * Page text a search provider (Exa, Firecrawl) returned with a hit, by canonical URL. Kept beside the run, never
+   * on the evidence item, so it cannot reach the bundle or the stored sources unless a page is built from it.
+   */
+  private readonly providerText = new Map<string, string>();
+
+  recordProviderText(results: ReadonlyArray<{ url: string; pageText?: string }>): void {
+    for (const { url, pageText } of results) {
+      if (pageText !== undefined && pageText.length > 0) {
+        this.providerText.set(canonicalUrlKey(url), pageText);
+      }
+    }
+  }
+
+  providerTextOf(url: string): string | null {
+    return this.providerText.get(canonicalUrlKey(url)) ?? null;
   }
 
   /** A URL read earlier in this turn: never fetched again, its search hit dropped. */

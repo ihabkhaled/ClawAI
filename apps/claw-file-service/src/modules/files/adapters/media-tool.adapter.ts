@@ -16,6 +16,7 @@ import {
   buildAudioExtractArgs,
   buildFrameArgs,
   buildProbeArgs,
+  buildSpeechNormalizeArgs,
   buildVolumeDetectArgs,
 } from '../utilities/media-args.utility';
 
@@ -108,5 +109,23 @@ export const detectAudioVolume = async (
     signal,
   });
   logger.debug(`detectAudioVolume: status=${result.status} exit=${String(result.exitCode)}`);
+  return result;
+};
+
+/** A voice note as 16 kHz mono loudness-normalised MP3, written to `outputPath` (speech models hear it better). */
+export const normalizeSpeechAudio = async (
+  inputPath: string,
+  outputPath: string,
+  signal?: AbortSignal,
+): Promise<MediaProcessResult> => {
+  const result = await runMediaProcess({
+    command: FFMPEG_BINARY,
+    args: buildSpeechNormalizeArgs(inputPath, outputPath),
+    timeoutMs: MEDIA_AUDIO_EXTRACT_TIMEOUT_MS,
+    maxStdoutBytes: MEDIA_STDOUT_MAX_BYTES,
+    maxStderrBytes: MEDIA_STDERR_MAX_BYTES,
+    signal,
+  });
+  logger.debug(`normalizeSpeechAudio: status=${result.status} exit=${String(result.exitCode)}`);
   return result;
 };

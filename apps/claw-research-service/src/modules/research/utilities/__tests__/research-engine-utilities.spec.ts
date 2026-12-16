@@ -24,21 +24,21 @@ const hit = (url: string, extra: Partial<SearchResult> = {}): SearchResult => ({
 describe('RESEARCH_DEPTH_BUDGETS / depthBudgetOf', () => {
   it('matches the contract table', () => {
     expect(RESEARCH_DEPTH_BUDGETS.map((row) => [row.queries, row.fetchTopN])).toEqual([
-      [1, EVIDENCE_FETCH_TOP_N],
-      [2, 8],
-      [4, 8],
-      [6, 12],
-      [10, 16],
-      [14, 20],
+      [1, 12],
+      [2, 12],
+      [4, 12],
+      [6, 14],
+      [10, 18],
+      [14, 22],
     ]);
     expect(EVIDENCE_FETCH_TOP_N).toBe(8);
   });
 
   it('returns the row for 0-5 and null when absent or outside the table', () => {
-    expect(depthBudgetOf(3)).toEqual({ queries: 6, fetchTopN: 12 });
-    expect(depthBudgetOf(0)).toEqual({ queries: 1, fetchTopN: 8 });
+    expect(depthBudgetOf(3)).toEqual({ queries: 6, fetchTopN: 14 });
+    expect(depthBudgetOf(0)).toEqual({ queries: 1, fetchTopN: 12 });
     // Depth 1 never reads fewer pages than a request with no depth (chat-service sends it by default).
-    expect(depthBudgetOf(1)).toEqual({ queries: 2, fetchTopN: 8 });
+    expect(depthBudgetOf(1)).toEqual({ queries: 2, fetchTopN: 12 });
     expect(depthBudgetOf(undefined)).toBeNull();
     expect(depthBudgetOf(6)).toBeNull();
     expect(depthBudgetOf(-1)).toBeNull();

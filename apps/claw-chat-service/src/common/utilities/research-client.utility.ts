@@ -7,9 +7,6 @@ import {
   RESEARCH_CRAWL_REQUEST_TIMEOUT_MS,
   RESEARCH_REQUEST_TIMEOUT_MS,
   RESEARCH_TOOL_FETCH_TIMEOUT_MS,
-  SEARCH_FETCH_EXTRACT_DEFAULT_MAX_RESULTS,
-  SEARCH_ONLY_DEFAULT_MAX_RESULTS,
-  SEARCH_THEN_FETCH_DEFAULT_MAX_RESULTS,
 } from '../constants/research-client.constants';
 import type {
   ResearchRequest,
@@ -51,7 +48,8 @@ export async function runResearch(
         searchProviderId: request.searchProviderId,
         requestedModel: request.requestedModel,
         requestedProvider: request.requestedProvider,
-        maxResults: request.maxResults ?? inferDefaultMaxResults(request.workflow),
+        // Absent unless a caller named a number: research-service sets the ask per mode (a registry setting).
+        ...(request.maxResults === undefined ? {} : { maxResults: request.maxResults }),
         correlationId: request.correlationId,
         maxPages: request.maxPages,
         render: request.render,
@@ -172,22 +170,4 @@ function researchEngineFields(request: ResearchRequest): Partial<ResearchRequest
       ? {}
       : { excludeUrls: request.excludeUrls }),
   };
-}
-
-function inferDefaultMaxResults(workflow: ResearchWorkflow): number {
-  switch (workflow) {
-    case ResearchWorkflow.SEARCH_ONLY:
-      return SEARCH_ONLY_DEFAULT_MAX_RESULTS;
-    case ResearchWorkflow.SEARCH_THEN_FETCH:
-      return SEARCH_THEN_FETCH_DEFAULT_MAX_RESULTS;
-    case ResearchWorkflow.SEARCH_FETCH_EXTRACT:
-      return SEARCH_FETCH_EXTRACT_DEFAULT_MAX_RESULTS;
-    case ResearchWorkflow.SITE_CRAWL:
-      // SITE_CRAWL has no search step, so this value is never read by
-      // research-service for it; a value is still returned because the
-      // request body always carries one.
-      return SEARCH_ONLY_DEFAULT_MAX_RESULTS;
-    default:
-      return SEARCH_ONLY_DEFAULT_MAX_RESULTS;
-  }
 }

@@ -29,7 +29,7 @@ describe('file settings registry', () => {
   });
 
   it('keeps every key under the file scope with a unit, description and group', () => {
-    expect(fileSettingsRegistry.definitions).toHaveLength(1);
+    expect(fileSettingsRegistry.definitions).toHaveLength(17);
     for (const definition of fileSettingsRegistry.definitions) {
       expect(definition.key.startsWith('file.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -54,6 +54,99 @@ describe('file settings registry', () => {
   });
 
   it('holds no key outside the keys a production reader exists for', () => {
-    expect([...fileSettingsRegistry.keys()]).toEqual(['file.chunkedUploadMaxOpenSessionsPerUser']);
+    expect([...fileSettingsRegistry.keys()].sort()).toEqual(
+      [
+        'file.chunkedUploadMaxOpenSessionsPerUser',
+        'file.stt.callsPerCandidate',
+        'file.stt.contextMaxChars',
+        'file.stt.easyLanguageModel',
+        'file.stt.hardLanguageModel',
+        'file.stt.hardLanguageSet',
+        'file.stt.hintsEnabled',
+        'file.stt.maxAudioBytes',
+        'file.stt.maxProviderCalls',
+        'file.stt.normalizeAudio',
+        'file.stt.providerTimeoutMs',
+        'file.stt.rateLimitBackoffMs',
+        'file.stt.recheckEnabled',
+        'file.stt.recheckMaxPerJob',
+        'file.stt.recheckModel',
+        'file.stt.refusedProviderCooldownMs',
+        'file.stt.riskThreshold',
+      ].sort(),
+    );
+  });
+
+  describe('speech to text keys (2026-12-16)', () => {
+    it('keeps the old constants as the defaults, so the deploy changes nothing', () => {
+      expect(settings.sttProviderTimeoutMs.default).toBe(120_000);
+      expect(settings.sttMaxProviderCalls.default).toBe(4);
+      expect(settings.sttCallsPerCandidate.default).toBe(2);
+      expect(settings.sttRateLimitBackoffMs.default).toBe(2_000);
+      expect(settings.sttRefusedProviderCooldownMs.default).toBe(60_000);
+      expect(settings.sttMaxAudioBytes.default).toBe(12 * 1024 * 1024);
+    });
+
+    it('seeds the new accuracy keys as the owner decided', () => {
+      expect(settings.sttHintsEnabled.default).toBe(true);
+      expect(settings.sttNormalizeAudio.default).toBe(true);
+      expect(settings.sttRecheckEnabled.default).toBe(true);
+      expect(settings.sttContextMaxChars.default).toBe(600);
+      expect(settings.sttRecheckMaxPerJob.default).toBe(1);
+      expect(settings.sttRiskThreshold.default).toBe(0.35);
+      expect(settings.sttHardLanguageSet.default).toBe('dialect-heavy');
+      expect(settings.sttHardLanguageModel.default).toBe('gemini-2.5-flash');
+      expect(settings.sttEasyLanguageModel.default).toBe('gemini-2.5-flash-lite');
+      expect(settings.sttRecheckModel.default).toBe('gemini-2.5-flash');
+    });
+
+    it('pins the bounds the owner named: context 0-2000, re-check calls 0-3', () => {
+      expect([settings.sttContextMaxChars.min, settings.sttContextMaxChars.max]).toEqual([0, 2000]);
+      expect([settings.sttRecheckMaxPerJob.min, settings.sttRecheckMaxPerJob.max]).toEqual([0, 3]);
+      expect([settings.sttRiskThreshold.min, settings.sttRiskThreshold.max]).toEqual([0.05, 1]);
+    });
+
+    it('only lowers the audio cost cap, never raises it', () => {
+      expect(settings.sttMaxAudioBytes.max).toBe(settings.sttMaxAudioBytes.default);
+      expect(validateValue(settings.sttMaxAudioBytes, 12 * 1024 * 1024 + 1).ok).toBe(false);
+      expect(validateValue(settings.sttMaxAudioBytes, 6 * 1024 * 1024).ok).toBe(true);
+    });
+
+    it.each([
+      ['recheckMaxPerJob', -1],
+      ['recheckMaxPerJob', 4],
+      ['contextMaxChars', 2001],
+      ['contextMaxChars', -1],
+      ['riskThreshold', 0],
+      ['riskThreshold', 1.5],
+      ['maxProviderCalls', 0],
+      ['maxProviderCalls', 9],
+      ['callsPerCandidate', 4],
+    ])('refuses %s = %s and never clamps it', (name, value) => {
+      const definition = fileSettingsRegistry.get(`file.stt.${name}`);
+      expect(definition).toBeDefined();
+      if (definition !== undefined) {
+        expect(validateValue(definition, value).ok).toBe(false);
+      }
+    });
+
+    it('accepts the edges of the bounds', () => {
+      expect(validateValue(settings.sttRecheckMaxPerJob, 0).ok).toBe(true);
+      expect(validateValue(settings.sttRecheckMaxPerJob, 3).ok).toBe(true);
+      expect(validateValue(settings.sttContextMaxChars, 2000).ok).toBe(true);
+      expect(validateValue(settings.sttRiskThreshold, 0.35).ok).toBe(true);
+      expect(validateValue(settings.sttHardLanguageSet, 'arabic-only').ok).toBe(true);
+      expect(validateValue(settings.sttHardLanguageSet, 'everything').ok).toBe(false);
+    });
+
+    it('names every model key as an audio-transcription model for the shared picker', () => {
+      for (const key of [
+        'sttHardLanguageModel',
+        'sttEasyLanguageModel',
+        'sttRecheckModel',
+      ] as const) {
+        expect(settings[key].modelRole).toBe('audio-transcription');
+      }
+    });
   });
 });

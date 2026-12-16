@@ -139,13 +139,35 @@ export const DEFAULT_PROVIDER_SCORES: ReadonlyMap<string, number> = new Map<stri
  */
 export const RESEARCH_MAX_INTENT_LENGTH = 8_000;
 
+// AUTO search runs EVERY enabled + ACTIVE provider in parallel and waits for all of them to settle (ADR-210). Each
+// provider is bound by its own `timeoutMs`, never by more than `research.search.autoCeilingMs` (registry, 20 s).
+
 /**
- * AUTO search runs EVERY enabled + ACTIVE provider in parallel and waits for
- * all of them to settle (ADR-210). Each provider is bound by its own
- * `timeoutMs`, never by more than this ceiling, so the slowest provider can
- * delay the answer by at most this long.
+ * The most results one request may ask each provider for; a provider that documents a lower maximum is asked for
+ * that, however many the run wants. A kind absent here has no limit below the 25 of `SEARCH_MAX_MAX_RESULTS`.
+ * invariant(provider-limit): Ollama web search `max_results` tops out at 10, a Google page holds 10 organic rows,
+ * Brave `count` and Tavily `max_results` accept 20.
  */
-export const SEARCH_AUTO_CEILING_MS = 20_000;
+export const PROVIDER_RESULTS_CEILING: ReadonlyMap<string, number> = new Map<string, number>([
+  [SearchProviderKind.OLLAMA_WEB, 10],
+  [SearchProviderKind.SERPAPI, 10],
+  [SearchProviderKind.BRAVE, 20],
+  [SearchProviderKind.TAVILY, 20],
+]);
+
+/** The provider kinds that may answer a limited number of expansion queries a run, paid (`research.search.paidExpansionMaxPerRun`). */
+export const SEARCH_PAID_EXPANSION_PROVIDER_KINDS: ReadonlySet<string> = new Set<string>([
+  SearchProviderKind.EXA,
+  SearchProviderKind.FIRECRAWL,
+]);
+
+/**
+ * The most page text kept from one provider hit (Firecrawl markdown; Exa asks for less by its own setting).
+ * invariant(wire): the search answer is cached in Redis and returned whole; the stored excerpt cap is the same size.
+ */
+export const PROVIDER_PAGE_TEXT_MAX_CHARS = 12_000;
+/** The most characters of one SerpApi answer-box or related-question row kept as a snippet. */
+export const SERPAPI_EXTRA_ROW_MAX_CHARS = 1_200;
 
 /** Rank smoothing K in `(K+1)/(K+rank)`: rank 1 scores 1, rank 10 about 0.55. */
 export const SEARCH_RANK_SMOOTHING = 10;

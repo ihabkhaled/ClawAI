@@ -211,21 +211,25 @@ describe('Google in every research run: round 1 (ADR-228)', () => {
 
     await built.manager.run('u1', dto({ depth: 5, round: 1, queries: EXTRAS }));
 
-    // 10 Google + 1 EXA + 1 TAVILY + 7 OLLAMA_WEB (primary + 6 expansions).
-    expect(built.calls).toHaveLength(19);
-    expect(built.recordUsage).toHaveBeenCalledTimes(19);
+    // 10 Google + 3 EXA (primary + 2 paid expansions) + 1 TAVILY + 7 OLLAMA_WEB (primary + 6 expansions).
+    expect(built.calls).toHaveLength(21);
+    expect(built.recordUsage).toHaveBeenCalledTimes(21);
   });
 
-  it('other paid providers are unchanged: the primary once, never an expansion, never a page', async () => {
+  it('other paid providers: Tavily answers the primary once; Exa also answers its 2 paid expansions; neither ever reads a page', async () => {
     const built = harness(ALL_PAID);
 
     await built.manager.run('u1', dto({ depth: 5, round: 1, queries: EXTRAS }));
 
-    for (const kind of [SearchProviderKind.EXA, SearchProviderKind.TAVILY]) {
-      const calls = kindCalls(built, kind);
-      expect(calls).toHaveLength(1);
-      expect(calls[0]?.request.query).toBe('eu ai act fines');
-      expect(calls[0]?.request.start).toBeUndefined();
+    const tavily = kindCalls(built, SearchProviderKind.TAVILY);
+    expect(tavily).toHaveLength(1);
+    expect(tavily[0]?.request.query).toBe('eu ai act fines');
+    // Exa: the primary (every provider answers it) plus research.search.paidExpansionMaxPerRun (2) expansions.
+    const exa = kindCalls(built, SearchProviderKind.EXA);
+    expect(exa).toHaveLength(3);
+    expect(exa.filter((call) => call.request.query === 'eu ai act fines')).toHaveLength(1);
+    for (const call of [...tavily, ...exa]) {
+      expect(call.request.start).toBeUndefined();
     }
     expect(kindCalls(built, SearchProviderKind.OLLAMA_WEB)).toHaveLength(7);
   });
@@ -286,7 +290,7 @@ describe('Google in every research run: follow-up rounds (ADR-228)', () => {
     }
   });
 
-  it('round >= 2 keeps the cost rule for every other paid provider: they are not asked at all', async () => {
+  it('round >= 2 keeps the cost rule: Tavily is not asked at all, Exa only inside its 2 paid turns', async () => {
     const built = harness(ALL_PAID);
 
     await built.manager.run(
@@ -294,7 +298,7 @@ describe('Google in every research run: follow-up rounds (ADR-228)', () => {
       dto({ depth: 3, round: 2, searchQuery: 'follow up query', queries: ['another'] }),
     );
 
-    expect(kindCalls(built, SearchProviderKind.EXA)).toHaveLength(0);
+    expect(kindCalls(built, SearchProviderKind.EXA)).toHaveLength(2);
     expect(kindCalls(built, SearchProviderKind.TAVILY)).toHaveLength(0);
     // The expansion provider answers the primary and the one extra query.
     expect(kindCalls(built, SearchProviderKind.OLLAMA_WEB)).toHaveLength(2);
@@ -306,7 +310,7 @@ describe('Google in every research run: follow-up rounds (ADR-228)', () => {
 
     await built.manager.run('u1', dto({ depth: 3, round: 2, searchQuery: 'follow up query' }));
 
-    expect(built.calls.map((call) => call.kind)).toEqual(['SERPAPI']);
+    expect(built.calls.map((call) => call.kind).sort()).toEqual(['EXA', 'SERPAPI']);
     expect(bundleOf(built).warnings.join(' ')).not.toContain('skipped in this follow-up round');
     expect(bundleOf(built).stats?.queriesRun).toBe(1);
   });
@@ -348,8 +352,8 @@ describe('Google in every research run: the admin override and the breaker', () 
 
     await built.manager.run('u1', dto({ depth: 2, queries: EXTRAS }));
 
-    // depth 2 default: 2 queries, 1 page.
-    expect(kindCalls(built, SearchProviderKind.SERPAPI)).toHaveLength(2);
+    // depth 2 default: 2 queries and 2 pages (the page is one more paid call).
+    expect(kindCalls(built, SearchProviderKind.SERPAPI)).toHaveLength(3);
   });
 
   it('an invalid override is ignored: the depth default applies', async () => {
@@ -369,7 +373,7 @@ describe('Google in every research run: the admin override and the breaker', () 
 
     expect(run).toMatchObject({ status: ResearchRunStatus.COMPLETED });
     expect(kindCalls(built, SearchProviderKind.SERPAPI)).toHaveLength(0);
-    expect(kindCalls(built, SearchProviderKind.EXA)).toHaveLength(1);
+    expect(kindCalls(built, SearchProviderKind.EXA)).toHaveLength(3);
   });
 });
 

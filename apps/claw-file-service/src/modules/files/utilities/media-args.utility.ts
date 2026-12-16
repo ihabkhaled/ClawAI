@@ -1,4 +1,14 @@
 import {
+  STT_NORMALIZE_BITRATE,
+  STT_NORMALIZE_CHANNELS,
+  STT_NORMALIZE_CODEC,
+  STT_NORMALIZE_FORMAT,
+  STT_NORMALIZE_LOUDNESS_FILTER,
+  STT_NORMALIZE_MAX_SECONDS,
+  STT_NORMALIZE_SAMPLE_RATE,
+} from '../constants/stt-accuracy.constants';
+import {
+  AUDIO_PROBE_FORMAT_WHITELIST,
   MEDIA_DERIVED_AUDIO_FORMAT_WHITELIST,
   MEDIA_FORMAT_WHITELIST,
   MEDIA_PROTOCOL_WHITELIST,
@@ -160,6 +170,41 @@ export function buildFrameArgs(
     'image2',
     '-c:v',
     'mjpeg',
+    '-y',
+    outputPath,
+  ];
+}
+
+/**
+ * A voice note -> 16 kHz mono MP3 with loudness normalised (EBU R128 `loudnorm`), for the speech model.
+ * The input is the temp copy of the stored (already scanned) bytes; the guard whitelists are the audio
+ * set (no hls, no concat). The only variable parts are the two paths the caller built inside its temp dir.
+ */
+export function buildSpeechNormalizeArgs(inputPath: string, outputPath: string): string[] {
+  return [
+    ...ffmpegPreamble(),
+    ...inputGuardArgs(AUDIO_PROBE_FORMAT_WHITELIST),
+    '-i',
+    inputPath,
+    '-map',
+    '0:a:0',
+    '-vn',
+    '-sn',
+    '-dn',
+    '-af',
+    STT_NORMALIZE_LOUDNESS_FILTER,
+    '-ac',
+    STT_NORMALIZE_CHANNELS,
+    '-ar',
+    STT_NORMALIZE_SAMPLE_RATE,
+    '-c:a',
+    STT_NORMALIZE_CODEC,
+    '-b:a',
+    STT_NORMALIZE_BITRATE,
+    '-t',
+    String(STT_NORMALIZE_MAX_SECONDS),
+    '-f',
+    STT_NORMALIZE_FORMAT,
     '-y',
     outputPath,
   ];

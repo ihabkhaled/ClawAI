@@ -548,3 +548,17 @@ Compare, in-thread Compare and the seven labs render the chat composer's `Compos
 ## Big pastes and the pick-overridden notice (ADR-219, ADR-218, 2026-11-22)
 
 A paste over 20,000 characters (`PASTED_TEXT_ATTACHMENT_THRESHOLD_CHARS`) is not put in the composer: `use-composer-dropzone` turns it into a `Pasted text N.txt` attachment through the normal chunked upload, on every surface that shares the composer. Inline text is capped at `MESSAGE_CONTENT_MAX_CHARS` (100,000). An assistant bubble whose metadata has `intentPickOverridden` shows `IntentPickOverriddenNotice` (13 locales): the picked image/video/file model was replaced by a chat model for a text turn.
+
+## Speech hints on voice and video uploads (2026-12-16)
+
+`useComposerAttachments` (chat, Compare and the labs) sends two optional fields with an `audio/*` or `video/*` file, on both the single
+request and the chunked completion:
+
+- `sttLanguageHint`: a non-English interface names its language, with the browser's regional variant (`ar-EG`). An English interface sends
+  the browser's first language only when it is not English. A wrong hint is worse than none.
+- `sttContext`: the open thread's recent messages, newest first, up to 2,400 characters. No thread (Compare, labs) means no context.
+
+`useSpeechUploadHints` reads both at upload time from the message cache; it makes no request. The server treats the context as data and
+cuts it to its own setting (`service-guide-file.md`).
+
+The context is left out for a local-only or privacy-first thread, and when the thread's mode is not known: its words never go to a cloud model.

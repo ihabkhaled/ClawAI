@@ -1,3 +1,5 @@
+import type { SpeechUploadHints } from './file.types';
+
 /** Point-in-time read of an in-flight upload. Recomputed on a tick, not per byte. */
 export type UploadProgressSnapshot = {
   percent: number;
@@ -25,6 +27,8 @@ export type ChunkedUploadCallOptions = {
    * `upload` then rejects; the caller reads its own signal to tell the two apart.
    */
   signal?: AbortSignal;
+  /** Sent with a voice or video upload only. */
+  speechHints?: SpeechUploadHints;
 };
 
 export type UseChunkedUploadReturn = {

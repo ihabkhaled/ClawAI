@@ -1,5 +1,6 @@
 import { mergeProviderResults } from '../utilities/merge-provider-results.utility';
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
@@ -8,7 +9,7 @@ import { ResearchMetricsService } from '../../metrics/services/research-metrics.
 import {
   DEFAULT_PROVIDER_SCORES,
   FETCH_EXTRACT_PROVIDER_SCORES,
-  SEARCH_AUTO_CEILING_MS,
+  PROVIDER_RESULTS_CEILING,
   SEARCH_DEFAULT_MAX_RESULTS,
   SEARCH_DEFAULT_TIMEOUT_MS,
   SERPAPI_RESULTS_PER_PAGE,
@@ -31,6 +32,9 @@ import {
 import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
 import { ResearchUsageLease } from '../../../common/utilities/research-usage-lease.utility';
 import { withSafeErrorMessage } from '../../../common/utilities/stored-failure-text.utility';
+import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
+import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
+import type { PaidExpansionBudget } from '../utilities/paid-expansion-budget.utility';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
 import { SearchRunRepository } from '../repositories/search-run.repository';
@@ -79,6 +83,7 @@ export class SearchExecutionService {
     private readonly cache: SearchResultCacheService,
     @Optional() private readonly spend?: ResearchSpendService,
     @Optional() private readonly metrics?: ResearchMetricsService,
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   async execute(userId: string, dto: ExecuteSearchDto): Promise<SearchExecutionResult> {
@@ -137,10 +142,12 @@ export class SearchExecutionService {
     dto: ExecuteSearchDto,
     useCache: boolean,
     google?: GoogleRoute,
+    paid?: PaidExpansionBudget,
   ): Promise<SearchExecutionResult | null> {
     const selection = narrowToExpansionProviders(
       await this.resolveProviders(dto.providerId, dto.filters),
       google,
+      paid,
     );
     return selection !== null && !(await this.googleAloneIsOpen(selection, google?.providerId))
       ? this.executeSelectionCached(userId, dto, selection, useCache)
@@ -223,12 +230,15 @@ export class SearchExecutionService {
     useCache: boolean,
   ): Promise<SearchExecutionResult> {
     const maxResults = dto.maxResults ?? SEARCH_DEFAULT_MAX_RESULTS;
+    // A research search keeps more merged hits than one provider was asked for (`research.search.mergedResultsCap`);
+    // a deeper Google page is one provider's own page and keeps its ask.
+    const mergeCap = this.mergeCapFor(maxResults, dto.start !== undefined);
     const key =
       useCache && dto.providerId === undefined
         ? searchCacheKey(
             dto.query,
             selection.candidates.map((provider) => provider.id),
-            maxResults,
+            mergeCap,
             languageFilterOf(dto.filters),
             dto.start ?? 0,
           )
@@ -237,26 +247,26 @@ export class SearchExecutionService {
     if (cached !== null) {
       return cached;
     }
-    const result = await this.runSelection(userId, dto, selection, maxResults);
+    const result = await this.runSelection(userId, dto, selection, maxResults, mergeCap);
     if (key !== null) {
       void this.cache.write(key, result);
     }
     return result;
   }
 
+  /** The run must always leave RUNNING: the catch marks it FAILED unless a terminal state was written. */
   private async runSelection(
     userId: string,
     dto: PagedSearchDto,
     selection: ProviderSelection,
     maxResults: number,
+    mergeCap: number = maxResults,
   ): Promise<SearchExecutionResult> {
     const run = await this.startRun(userId, dto, selection);
-
     const warnings: string[] = [];
     const attemptedProviders: string[] = [];
     const networkCallIds: string[] = [];
-    // The run must always leave RUNNING: whatever throws below, the catch marks
-    // it FAILED unless a terminal state was already written.
+    const trail: [string[], string[], string[]] = [attemptedProviders, warnings, networkCallIds];
     let terminal = false;
     let entries: ProviderCallEntry[] = [];
     try {
@@ -277,7 +287,7 @@ export class SearchExecutionService {
         selection,
         run,
         dto,
-        maxResults,
+        mergeCap,
         entries,
         attemptedProviders,
         warnings,
@@ -290,11 +300,7 @@ export class SearchExecutionService {
       return result;
     } catch (error) {
       await this.abandonRun(run, entries, error, terminal);
-      return this.emptyUnlessBusiness(error, run, selection, dto.query, [
-        attemptedProviders,
-        warnings,
-        networkCallIds,
-      ]);
+      return this.emptyUnlessBusiness(error, run, selection, dto.query, trail);
     }
   }
 
@@ -309,6 +315,18 @@ export class SearchExecutionService {
     if (!terminal) {
       await this.failRunQuietly(run, error);
     }
+  }
+
+  /** The merged list's size: the caller's ask, or the registry cap when that is larger (research searches only). */
+  private mergeCapFor(maxResults: number, singleProviderPage: boolean): number {
+    if (singleProviderPage) {
+      return maxResults;
+    }
+    const cap = readResearchSetting(
+      this.settings,
+      researchSettingsRegistry.settings.mergedResultsCap,
+    );
+    return Math.max(maxResults, cap);
   }
 
   private noneAnswered(entries: ProviderCallEntry[]): boolean {
@@ -480,7 +498,10 @@ export class SearchExecutionService {
       const call = adapter.search(
         {
           query: dto.query,
-          maxResults,
+          maxResults: Math.min(
+            maxResults,
+            PROVIDER_RESULTS_CEILING.get(provider.kind) ?? maxResults,
+          ),
           filters: dto.filters,
           ...(dto.start === undefined ? {} : { start: dto.start }),
         },
@@ -605,7 +626,10 @@ export class SearchExecutionService {
   private boundFor(provider: SearchProvider): number {
     const own = provider.timeoutMs;
     const valid = Number.isFinite(own) && own > 0 ? own : SEARCH_DEFAULT_TIMEOUT_MS;
-    return Math.min(valid, SEARCH_AUTO_CEILING_MS);
+    return Math.min(
+      valid,
+      readResearchSetting(this.settings, researchSettingsRegistry.settings.searchAutoCeilingMs),
+    );
   }
 
   private buildOutcome(

@@ -1389,6 +1389,8 @@ file-service is the first service on the shared `@claw/shared-settings-nest` pac
 | ------------------------------------------ | ------- | ------- | ------------------ | ------- | ------------------------------------------- |
 | `file.chunkedUploadMaxOpenSessionsPerUser` | 10      | 2 to 10 | caution, default   | live    | `CHUNKED_UPLOAD_MAX_OPEN_SESSIONS_PER_USER` |
 
+The sixteen `file.stt.*` keys are in "Speech accuracy" below.
+
 The maximum equals the default, so the cap can only be **lowered** (the same shape as `routing.syncedPriceMaxChangeFactor`): staged chunks are not
 scanned until `complete` (rule 73, [ADR-262](../13-adr/adr-262-every-byte-path-of-file-service-is-scanned-and-the-scan-is-callable.md)), so cap x 50 MB x 24 h is
 the bound on unscanned bytes one account can park on disk, and raising it would loosen a security bound. The ceiling is the constant
@@ -1417,3 +1419,58 @@ exception filter copies only `min`, `max` and `currentVersion` from a `BusinessE
 
 **Observability.** `claw_file_settings_*` is served on the same `GET /api/v1/metrics` as the media series (scrape job `claw-file-media`, internal
 only). **Runbook.** A bad edit: `DELETE` the key (the default returns, audited). Rollback of the release: the older image ignores the two tables.
+
+## Speech accuracy: hints, rules, model order, second listening (2026-12-16)
+
+A voice note or a video track used to be sent with one generic instruction: no language, no background, no rule for names. Stored notes of an
+Egyptian-Arabic speaker mixing English showed the cost: brand names flipped between Latin and Arabic letters from one note to the next, a model
+name heard as another word, numbers never checked. Now (every value an admin setting, `file.stt.*`, group "Speech to text"):
+
+1. **Hints on the upload and the video path.** `POST /files/upload`, and the body of `POST /files/upload/chunked/:uploadId/complete` (the path every file over one chunk takes), take two optional fields, `sttLanguageHint` (a BCP-47 tag, at most 35
+   characters, e.g. `ar-EG`) and `sttContext` (title and recent thread text, at most 2,400 characters on the wire). They travel in the
+   `FILE_TRANSCRIBE_REQUESTED` and `FILE_VIDEO_PROCESS_REQUESTED` messages as `sttLanguageHint` and `sttContext` (optional; an older peer
+   ignores them, an older message carries none). The context is cleaned (`cleanSttContext`: links, mail addresses, markdown links, markup and angle
+   brackets, control and format characters removed, whitespace folded, cut to `file.stt.contextMaxChars` code points) and shown to the model as
+   DATA between `<background>` tags after a preamble that says it is not an instruction. It is never logged. A tag that is not a well-formed
+   BCP-47 shape is dropped. `ar-EG` becomes "Egyptian Arabic (ar-EG)" through a table (`STT_DIALECT_LABELS`), else the platform's own language name.
+   OpenAI and the local container get `language` (two-letter code) and `prompt` (the context).
+2. **Rules in every instruction** (`STT_ACCURACY_RULES`): keep English brand, model and product names and acronyms in Latin script exactly as
+   spoken and spell a name the same way every time; figures (prices, dates, times, years, phone numbers, measurements, above ten) as digits while small counting words stay words, and no currency or unit word dropped; never translate; do not invent words; write `[unclear]` for what cannot be
+   heard; keep fillers and stutters to a minimum. The video instruction keeps its `[mm:ss]` format. `file.stt.hintsEnabled` = false is the kill
+   switch: the plain pre-2026-12-16 instruction and call shape. `VIDEO_TRANSCRIPTION_INSTRUCTION` itself is unchanged, because
+   `transcribe-media` (research-service) and `transcribe-chunk` (live-service) share their own paths and keep their wording.
+3. **A stronger first model for hard languages.** `resolveSttLanguageProfile` takes the hint, else the script of the context. A hard language
+   (Arabic, Persian, Pashto, Urdu, Kurdish, Sindhi, Hindi, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, Kannada, Malayalam, Nepali, Sinhala,
+   Burmese, Khmer, Lao, Thai, Amharic, Tigrinya, Hausa, Yoruba, Igbo, Somali under the default set) starts with `file.stt.hardLanguageModel`
+   (`gemini-2.5-flash`); every other note starts with `file.stt.easyLanguageModel` (`gemini-2.5-flash-lite`, today's order). The pick goes in
+   front of the normal walk only when the catalogue holds it as an audio-capable row (`findPreferredModels`); otherwise the walk is unchanged.
+   `file.stt.hardLanguageSet` chooses the set: `dialect-heavy`, `arabic-only`, `off`.
+4. **A second listening for risky notes.** After a transcript, `assessTranscriptRisk` adds up signs: numbers and number words 0.35, a Latin name
+   inside non-Latin speech 0.35, `[unclear]` 0.5, a very short answer for a long recording 0.4, repetition 0.4, the wrong script for the hinted
+   language 0.5 (capped at 1). At or above `file.stt.riskThreshold` (0.35: one sign is enough) and with `file.stt.recheckMaxPerJob` above 0, ONE
+   more call listens again, with a different model when the catalogue holds one (`file.stt.recheckModel`, `gemini-2.5-flash`), told the draft as
+   DATA and the risky words to check. `acceptRecheck` keeps the correction only if it passes the same cleaning (no refusal, no echoed tags or
+   fences), keeps the script and a length band, changes only spans within two words of a risky word (or inserts a name or number), at most six
+   words per span and 40 percent of the transcript in all; a language-mismatch fix is accepted only if it lands in the hinted script. Anything
+   else, a failed call, a credit refusal or a cancel keeps the first transcript, so delivery is never blocked. A pass is one call, no retry, under
+   its own PAYG request id (`...:recheck1`), charged to the uploader like the first. Calls per job are the normal cap (`file.stt.maxProviderCalls`, 4) plus `recheckMaxPerJob`. A transcript with provider segments (OpenAI whisper on a video) is not re-checked.
+5. **Normalised audio for voice notes.** With `file.stt.normalizeAudio`, `normalizeSpeechBytes` re-encodes the STORED bytes (scanned at upload,
+   rule 73) as 16 kHz mono 64 kbit/s MP3 with `loudnorm` (I=-16, TP=-1.5, LRA=11) through the guarded ffmpeg wrapper: an argument array
+   (`buildSpeechNormalizeArgs`), `-protocol_whitelist file,pipe`, the audio format whitelist, one fixed input name in a private temp dir removed in
+   `finally`, no shell, inside `wholeFileMemoryBudget`, never stored, output capped at `file.stt.maxAudioBytes`. Any failure sends the original.
+   The hold and the size gate keep the ORIGINAL size, so the hold can only be larger. A video track is already 16 kHz mono and is not converted again.
+6. **The old constants are settings** with the old values as defaults: `providerTimeoutMs` 120000 (10000 to 600000), `maxProviderCalls` 4 (1 to 8),
+   `callsPerCandidate` 2 (1 to 3), `rateLimitBackoffMs` 2000 (0 to 30000), `refusedProviderCooldownMs` 60000 (0 to 3600000), `maxAudioBytes` 12 MiB
+   (1 MiB to 12 MiB: a cost cap, tighten only). The constants stay as the seed source. Not converted (still baselined constants):
+   `TRANSCRIPTION_CAPABILITY_CACHE_TTL_MS`, `TRANSCRIPTION_CONNECTOR_TIMEOUT_MS`, `TRANSCRIPTION_MAX_CANDIDATES_PER_PROVIDER`,
+   `LOCAL_SPEECH_PROBE_TIMEOUT_MS` (a static cache and a pure selector with no reader in reach), and the `maxAudioBytes` ceiling in
+   `transcribe-media` and `transcribe-read`.
+
+**Keys.** `file.stt.hintsEnabled` true; `contextMaxChars` 600 (0 to 2000); `normalizeAudio` true; `hardLanguageSet` `dialect-heavy`;
+`hardLanguageModel` `gemini-2.5-flash`; `easyLanguageModel` `gemini-2.5-flash-lite`; `recheckEnabled` true; `recheckMaxPerJob` 1 (0 to 3);
+`recheckModel` `gemini-2.5-flash`; `riskThreshold` 0.35 (0.05 to 1); plus the six above. Cost: a risky note takes up to one more call (the owner
+approved about 2x on affected notes). **Open:** the registry has no list or map type, so the dialect table and the hard-language members are
+code data (`invariant(data)`); the three model keys are validated by shape on write and against the audio catalogue when used, but the admin
+screen does not show the shared `ModelPicker` for them yet (rule 71, to be built). **Who sends the hints:** the uploader (the composer), not
+chat-service; the job is requested by file-service from the upload, so a hint must arrive with the upload. Chunked uploads and
+`upload-internal` carry no hint yet.

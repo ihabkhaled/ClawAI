@@ -5,6 +5,8 @@
 // stubbed. So what is asserted is the exact reserve / finalize / release body
 // auth-service would receive — surface, requestId, units — not a mock's view.
 
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -128,6 +130,7 @@ const buildHarness = async (
       TranscriptionManager,
       TranscriptionMeterManager,
       TranscriptionCostManager,
+      { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
       {
         provide: TranscriptionRateClient,
         useValue: { findRates: vi.fn().mockResolvedValue(null) },
@@ -275,6 +278,9 @@ describe('TranscriptionManager — PAYG metering', () => {
       'audio/webm',
       'gemini-2.5-flash',
       700,
+      expect.stringContaining('Transcribe the attached audio verbatim'),
+      undefined,
+      undefined,
     );
     expect(h.wire()[1]).toEqual({
       path: 'finalize',
@@ -578,7 +584,9 @@ describe('TranscriptionManager.transcribeDerivedAudio — video audio track', ()
       'audio/mpeg',
       'gemini-2.5-flash',
       700,
-      'TIMESTAMPED',
+      expect.stringMatching(/^TIMESTAMPED Rules: /u),
+      undefined,
+      undefined,
     );
     expect(h.wire()[0]?.body).toMatchObject({
       requestId: 'transcription:video-1:video-audio:GEMINI',

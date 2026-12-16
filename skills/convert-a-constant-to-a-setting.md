@@ -139,6 +139,9 @@ A service that has no registry yet does **not** copy another service's `modules/
 7. The nginx location when the route prefix is not proxied yet, the frontend `REGISTRY_SETTINGS_API_BASES` entry and the translated
    `registry-setting-text/<scope>.ts` block.
 
+8. Every registered key, group and unit needs text in all 13 locales, in the same change: `registry-setting-text-guard.test.ts` reads the settings file
+   and fails otherwise. It reads `defineSetting({` and a local `intSetting({` wrapper; another wrapper name has to be added to the guard.
+
 Adopted so far (ADR-301): threads, thread-generation, file and research; live-service has none. Scope names are lowercase letters, digits and hyphens
 (`/^[a-z][a-z0-9-]{0,31}$/`), so `thread-generation`, never `threadGeneration`. Shapes already used: **tighten-only** (default = maximum, for a spend or
 security guard), **raise-only** (default = minimum, for a retention that deletes data) and **effective value = min(setting, a code ceiling)** for a number that is

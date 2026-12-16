@@ -1,14 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import {
   EXA_API_DEFAULT_BASE,
   EXA_SEARCH_PATH,
   HEALTH_CHECK_TIMEOUT_MS,
+  PROVIDER_PAGE_TEXT_MAX_CHARS,
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
 import { exaReplySchema, exaRowSchema } from '../schemas/provider-reply.schema';
+import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
+import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
@@ -25,6 +29,8 @@ export class ExaAdapter implements SearchAdapter {
   readonly kind = SearchProviderKind.EXA;
 
   private readonly logger = new Logger(ExaAdapter.name);
+
+  constructor(@Optional() private readonly settings?: CachedSettingsReader) {}
 
   async healthCheck(context: SearchAdapterContext): Promise<ProviderHealthResult> {
     if (context.credentials.apiKey === undefined || context.credentials.apiKey.length === 0) {
@@ -59,7 +65,14 @@ export class ExaAdapter implements SearchAdapter {
     const body = JSON.stringify({
       query: request.query,
       numResults: request.maxResults,
-      contents: { text: true, summary: true, highlights: { maxCharacters: 1200 } },
+      // `auto` lets Exa pick its keyword or neural search per query; the page text is bounded by a setting, the
+      // summary and the highlights stay (the snippet uses them, the text can stand in for a page read).
+      type: 'auto',
+      contents: {
+        text: { maxCharacters: this.maxCharacters() },
+        summary: true,
+        highlights: { maxCharacters: 1200 },
+      },
     });
 
     await context.onNetworkCall?.();
@@ -79,7 +92,10 @@ export class ExaAdapter implements SearchAdapter {
       id: item.id ?? sha1Short(item.url),
       title: item.title ?? item.url,
       url: item.url,
-      snippet: item.summary ?? item.highlights?.[0] ?? item.text ?? null,
+      snippet: item.summary ?? item.highlights?.join(' ... ') ?? item.text ?? null,
+      ...(item.text === undefined || item.text.length === 0
+        ? {}
+        : { pageText: item.text.slice(0, PROVIDER_PAGE_TEXT_MAX_CHARS) }),
       publishedAt: item.publishedDate ?? null,
       freshness: item.publishedDate ?? null,
       score: item.score ?? 1 - index / Math.max(1, request.maxResults),
@@ -88,6 +104,10 @@ export class ExaAdapter implements SearchAdapter {
     }));
 
     return { results, latencyMs: Date.now() - start };
+  }
+
+  private maxCharacters(): number {
+    return readResearchSetting(this.settings, researchSettingsRegistry.settings.exaMaxCharacters);
   }
 
   private buildUrl(baseUrl: string): URL {

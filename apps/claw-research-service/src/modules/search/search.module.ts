@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { BraveAdapter } from './adapters/brave.adapter';
 import { ExaAdapter } from './adapters/exa.adapter';
 import { FirecrawlAdapter } from './adapters/firecrawl.adapter';
@@ -20,6 +21,7 @@ import { SearchProviderService } from './services/search-provider.service';
 import { SearchResultCacheService } from './services/search-result-cache.service';
 
 @Module({
+  imports: [TunableSettingsModule],
   controllers: [SearchProviderController, SearchController],
   providers: [
     SearchProviderRepository,

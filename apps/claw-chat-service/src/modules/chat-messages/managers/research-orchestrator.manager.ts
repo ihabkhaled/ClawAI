@@ -7,10 +7,7 @@ import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { PlannedResearchAction } from '../../../common/enums/planned-research-action.enum';
 import type { ResearchRenderHint } from '../../../common/enums/research-render-hint.enum';
 import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
-import {
-  RESEARCH_ROUND_MIN_REMAINING_MS,
-  RESEARCH_ROUNDS_BUDGET_MS,
-} from '../../../common/constants/research-gate.constants';
+import { RESEARCH_ROUND_MIN_REMAINING_MS } from '../../../common/constants/research-gate.constants';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { SELF_CRAWL_NARRATION } from '../constants/platform-identity.constants';
@@ -70,7 +67,7 @@ import {
  *
  * Rounds (B2): after the first search, a depth of 2 or 3 asks the gate's models what is still missing. Research
  * stops when they say done, offer no new query, a round adds no new page, the round cap (= depth) is reached, the
- * turn's research has run `RESEARCH_ROUNDS_BUDGET_MS`, or the run was stopped (user Stop, or a newer message replaced it). A stopped turn keeps what it read.
+ * turn's research has run `chat.researchRoundsBudgetMs`, or the run was stopped (user Stop, or a newer message replaced it). A stopped turn keeps what it read.
  *
  * Every step is also written to the narration log, which is stored on the
  * answer, so the whole sequence is still there after a refresh.
@@ -284,7 +281,10 @@ export class ResearchOrchestratorManager {
       depth,
       excludeUrls: evidenceUrls(prior),
     });
-    const maxRounds = maxRoundsForDepth(depth);
+    const maxRounds = maxRoundsForDepth(
+      depth,
+      readChatSetting(this.settings, chatSettingsRegistry.settings.researchMaxRounds),
+    );
     // A follow-up like "search again" means nothing on its own; the gap check also reads what it was resolved to.
     const question = query === null ? input.intent : `${input.intent}\nSearching for: ${query}`;
     for (let round = 2; gathered !== null && round <= maxRounds; round += 1) {
@@ -513,7 +513,11 @@ export class ResearchOrchestratorManager {
       return true;
     }
     const elapsed = Date.now() - turn.startedAt;
-    if (elapsed > RESEARCH_ROUNDS_BUDGET_MS - RESEARCH_ROUND_MIN_REMAINING_MS) {
+    const budgetMs = readChatSetting(
+      this.settings,
+      chatSettingsRegistry.settings.researchRoundsBudgetMs,
+    );
+    if (elapsed > budgetMs - RESEARCH_ROUND_MIN_REMAINING_MS) {
       this.logger.log(
         `rounds: round ${String(round)} not started - research budget spent (${String(elapsed)}ms)`,
       );

@@ -21,6 +21,11 @@ export type SearchResult = {
   providers?: string[];
   /** Raw provider payload (may contain extra fields). */
   raw?: Record<string, unknown>;
+  /**
+   * Page text the provider itself returned for this hit (Exa `text`, Firecrawl `markdown`), bounded. It can stand in
+   * for opening the page when `research.useProviderContent` is on; it is never put on an evidence item.
+   */
+  pageText?: string;
 };
 
 export type SearchRequest = {

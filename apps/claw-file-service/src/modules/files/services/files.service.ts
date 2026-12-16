@@ -76,7 +76,9 @@ import {
   type ChunkedUploadAbortResult,
   type ChunkedUploadStatus,
 } from '../types/chunked-upload.types';
+import { type CompleteChunkedUploadDto } from '../dto/chunked-upload.dto';
 import { type UploadFileDto } from '../dto/upload-file.dto';
+import { toSttHintInput } from '../utilities/stt-hints.utility';
 import { type ListFilesQueryDto } from '../dto/list-files-query.dto';
 import {
   type CreateInternalFileBody,
@@ -108,6 +110,7 @@ import { extractTextFromPdf } from '../../../common/utilities/pdf-parser.utility
 import { PdfUnreadableError } from '../../../common/errors/pdf-unreadable.error';
 import { PdfPasswordProtectedError } from '../../../common/errors/pdf-password-protected.error';
 import { isDamagedPdfError, isPdfPasswordError } from '../utilities/pdf-read-error.utility';
+import { type SttHintInput } from '../types/stt-accuracy.types';
 import { FileProcessingManager } from '../managers/file-processing.manager';
 import { readVideoMediaSummary } from '../utilities/video-media-summary.utility';
 import { creditRefusalPart } from '../utilities/transcription-credit-refusal.utility';
@@ -234,14 +237,18 @@ export class FilesService {
    * reassembled bytes are already unreachable while the base64 copy goes to the
    * database: only one whole copy of the file is held per upload at that point.
    */
-  async completeChunkedUpload(userId: string, uploadId: string): Promise<OwnerFileView> {
+  async completeChunkedUpload(
+    userId: string,
+    uploadId: string,
+    speech: CompleteChunkedUploadDto = {},
+  ): Promise<OwnerFileView> {
     // Reading the pieces, the checks and the database write each hold the whole file; finishing
     // several large uploads together peaked the service near 1.5 GB. This one waits for its place
     // in the memory budget BEFORE any piece is read (a stranger's session throws here, as before).
     const sizeBytes = this.chunkedUploadManager.declaredSizeBytes(userId, uploadId);
     return this.withinMemoryBudget(uploadId, sizeBytes, async () => {
       const record = await this.prepareChunkedUpload(userId, uploadId);
-      return toOwnerFileView(await this.saveUploadRecord(record));
+      return toOwnerFileView(await this.saveUploadRecord(record, toSttHintInput(speech)));
     });
   }
 
@@ -282,7 +289,7 @@ export class FilesService {
   ): Promise<FileRow> {
     return this.withinMemoryBudget(dto.filename, contentBuffer.length, async () => {
       const record = await this.prepareUpload(userId, dto.filename, dto.mimeType, contentBuffer);
-      return this.saveUploadRecord({ ...record, purpose: dto.purpose });
+      return this.saveUploadRecord({ ...record, purpose: dto.purpose }, toSttHintInput(dto));
     });
   }
 
@@ -329,13 +336,13 @@ export class FilesService {
   }
 
   /** Create the row, then publish and start extraction, as every upload path does. */
-  private async saveUploadRecord(record: CreateFileData): Promise<FileRow> {
+  private async saveUploadRecord(record: CreateFileData, hints?: SttHintInput): Promise<FileRow> {
     const file = await this.createRow(record);
     this.logger.log(
       `persistUploadedFile: uploaded file ${file.id} "${file.filename}" (security checks passed)`,
     );
     this.publishUploadCompleted(file);
-    this.startExtraction(file);
+    this.startExtraction(file, hints);
     return file;
   }
 
@@ -364,8 +371,12 @@ export class FilesService {
    * file" reply: FileProcessingManager existed and was correct, but nothing on
    * the upload path ever called it.
    */
-  private startExtraction(file: FileRow): void {
-    void this.fileProcessingManager.processFile(file).catch((error: unknown) => {
+  private startExtraction(file: FileRow, hints?: SttHintInput): void {
+    void (
+      hints === undefined
+        ? this.fileProcessingManager.processFile(file)
+        : this.fileProcessingManager.processFile(file, hints)
+    ).catch((error: unknown) => {
       // processFile already records FAILED and publishes the failure event; this
       // catch exists only so an unexpected throw cannot become an unhandled
       // rejection and take the process down.

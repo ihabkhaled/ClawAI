@@ -166,7 +166,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 504,
+      "testFiles": 507,
       "testRunner": "vitest"
     },
     {
@@ -267,7 +267,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 153,
+      "testFiles": 160,
       "testRunner": "vitest"
     },
     {
@@ -607,7 +607,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 197,
+      "testFiles": 204,
       "testRunner": "vitest"
     },
     {

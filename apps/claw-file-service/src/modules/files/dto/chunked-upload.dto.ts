@@ -5,6 +5,10 @@ import {
   CHUNKED_UPLOAD_MAX_CHUNK_BYTES,
   CHUNKED_UPLOAD_MAX_CHUNKS,
 } from '../constants/chunked-upload.constants';
+import {
+  STT_CONTEXT_WIRE_MAX_CHARS,
+  STT_LANGUAGE_HINT_WIRE_MAX_CHARS,
+} from '../constants/stt-accuracy.constants';
 
 export const initChunkedUploadSchema = z.object({
   filename: z
@@ -57,3 +61,13 @@ export const uploadChunkSchema = z.object({
 });
 
 export type UploadChunkDto = z.infer<typeof uploadChunkSchema>;
+
+// The optional speech hints of a chunked audio or video upload, sent with `complete` (same bounds as upload-file.dto).
+export const completeChunkedUploadSchema = z
+  .object({
+    sttLanguageHint: z.string().max(STT_LANGUAGE_HINT_WIRE_MAX_CHARS).optional(),
+    sttContext: z.string().max(STT_CONTEXT_WIRE_MAX_CHARS).optional(),
+  })
+  .default({});
+
+export type CompleteChunkedUploadDto = z.infer<typeof completeChunkedUploadSchema>;

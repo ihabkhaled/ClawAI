@@ -177,6 +177,23 @@ export class FetchService {
   }
 
   /** `fetchPage`, reduced to what a tool-calling model may see (no raw HTML). */
+  /**
+   * May page text a search provider already handed us stand in for opening this URL? Only when the URL is one this
+   * service would open: the domain policy allows it and its robots.txt does not Disallow it. Nothing is fetched or
+   * billed for the page itself; a false answer means the caller opens the page the normal way (which refuses it).
+   */
+  async mayUseProviderText(url: string): Promise<boolean> {
+    try {
+      const normalized = this.normalizeUrl(url);
+      this.enforceDomainPolicy(normalized);
+      const robots = await this.robots.evaluate(normalized);
+      // UNREACHABLE is a complete Disallow of the origin (RFC 9309), so it is not enough either.
+      return robots.outcome === RobotsOutcome.ALLOWED;
+    } catch {
+      return false;
+    }
+  }
+
   async fetchPageForTool(userId: string, dto: FetchRequestDto): Promise<ToolFetchView> {
     const result = await this.fetchPage(userId, dto);
     return {

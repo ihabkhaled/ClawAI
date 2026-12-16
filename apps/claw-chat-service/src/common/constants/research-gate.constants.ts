@@ -226,15 +226,13 @@ export const RESEARCH_MAX_DEPTH = 5;
 /** A plan with a search step and no council verdict researches at this depth (a quick lookup). */
 export const RESEARCH_DEFAULT_SEARCH_DEPTH = 1;
 
-/** Search rounds per turn: depth 1 → 1 round, depth 2 → 2, depth 3 → 3; never more than this. */
-export const RESEARCH_MAX_ROUNDS = 3;
-
+// Search rounds per turn (`chat.researchMaxRounds`, default 3) and the wall time a turn's research may spend before a
+// further round is not started (`chat.researchRoundsBudgetMs`, default 60 s) are registry settings (rule 76).
 /**
- * Wall time a turn's research may spend (rounds 2+ only; the first search and a user-named crawl always run). A round
- * starts only while at least `RESEARCH_ROUND_MIN_REMAINING_MS` of it is left, because a round takes 10-25 s (its
+ * A round starts only while at least this much of the rounds budget is left, because a round takes 10-25 s (its
  * fetch phase is capped at 30 s): measured 2026-11-28, a third round started with 8 s left ran research to 56 s.
+ * invariant(timeout): a measured lower bound of one round's duration, not a preference.
  */
-export const RESEARCH_ROUNDS_BUDGET_MS = 60_000;
 export const RESEARCH_ROUND_MIN_REMAINING_MS = 20_000;
 
 /**

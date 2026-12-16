@@ -7,9 +7,21 @@
 
 /** Mirrors chat-service `RESEARCH_REQUEST_TIMEOUT_MS` (24 s search + 36 s fetch); services share no code. */
 export const CHAT_RESEARCH_WAIT_MS = 60_000;
-/** What is left after it stores the bundle, closes the ledger and sends the answer. */
-export const RESEARCH_RUN_WORK_DEADLINE_MS = 52_000;
-/** Extraction's own time, kept free by the page phase, so a slow page phase never skips extraction. */
+/*
+ * The run's work deadline itself (what is left of `CHAT_RESEARCH_WAIT_MS` after the bundle is stored, the ledger
+ * closed and the answer sent) is the registry key `research.run.workDeadlineMs`, default 52 s (rule 76).
+ */
+/**
+ * The highest run deadline the registry may hold.
+ * invariant(wire): chat-service gives up on a run after `CHAT_RESEARCH_WAIT_MS` and loses every result after it;
+ * the run must end 5 s before that with the last usage settlement (1.5 s) after it (pinned by the time-budget spec).
+ * The key's own maximum is the same number, and `ensureDeadlineOrder` clamps to it.
+ */
+export const RESEARCH_RUN_DEADLINE_CEILING_MS = 53_500;
+/**
+ * Extraction's own time, kept free by the page phase, so a slow page phase never skips extraction.
+ * invariant(timeout): one of the worst-case terms whose sum must fit `CHAT_RESEARCH_WAIT_MS` (the admission test pins the sum).
+ */
 export const RESEARCH_EXTRACTION_BUDGET_MS = 6_000;
 /** The plan lookup of the admission step; past it the plan counts as unreadable. */
 export const RESEARCH_PLAN_LOOKUP_BUDGET_MS = 3_000;
