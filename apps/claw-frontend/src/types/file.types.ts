@@ -73,6 +73,14 @@ export type UploadFileRequest = {
   content?: string;
   /** `ImageMask` keeps the file out of the library; it is scanned like any upload. */
   purpose?: FilePurpose;
+} & SpeechUploadHints;
+
+/** What the client knows about a recording's speech, so the server can transcribe it better. */
+export type SpeechUploadHints = {
+  /** BCP-47 tag, e.g. `ar-EG`. */
+  sttLanguageHint?: string;
+  /** Recent thread text, for names and topics. */
+  sttContext?: string;
 };
 
 /** Response shape shared by every chunked-upload endpoint (init/chunk/status). */

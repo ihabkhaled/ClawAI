@@ -9,6 +9,7 @@ import {
   UPLOAD_PROGRESS_TICK_MS,
 } from '@/constants/chunked-upload.constants';
 import { filesRepository } from '@/repositories/files/files.repository';
+import type { SpeechUploadHints } from '@/types/file.types';
 import type {
   ChunkedUploadCallOptions,
   UseChunkedUploadParams,
@@ -105,7 +106,11 @@ export function useChunkedUpload({
   );
 
   const uploadChunked = useCallback(
-    async (file: File, signal: AbortSignal | undefined): Promise<string> => {
+    async (
+      file: File,
+      signal: AbortSignal | undefined,
+      speechHints: SpeechUploadHints | undefined,
+    ): Promise<string> => {
       const totalChunks = computeChunkCount(file.size, CHUNKED_UPLOAD_CHUNK_BYTES);
       const key = `${file.name}:${String(file.size)}:${String(file.lastModified)}`;
       const startedAt = Date.now();
@@ -154,7 +159,7 @@ export function useChunkedUpload({
 
         // Past this point the file is being stored; an abort no longer applies.
         throwIfUploadAborted(signal);
-        const uploaded = await filesRepository.completeChunkedUpload(uploadId);
+        const uploaded = await filesRepository.completeChunkedUpload(uploadId, speechHints);
         sessionRef.current = null;
         return uploaded.id;
       } catch (chunkedError) {
@@ -185,7 +190,11 @@ export function useChunkedUpload({
   );
 
   const uploadSingleShot = useCallback(
-    async (file: File, signal: AbortSignal | undefined): Promise<string> => {
+    async (
+      file: File,
+      signal: AbortSignal | undefined,
+      speechHints: SpeechUploadHints | undefined,
+    ): Promise<string> => {
       const startedAt = Date.now();
       const content = await readFileAsBase64(file);
       throwIfUploadAborted(signal);
@@ -196,6 +205,7 @@ export function useChunkedUpload({
           sizeBytes: file.size,
           storagePath: `/uploads/${file.name}`,
           content,
+          ...speechHints,
         },
         signal,
       );
@@ -229,8 +239,8 @@ export function useChunkedUpload({
 
       try {
         const fileId = shouldChunkUpload(file.size, CHUNKED_UPLOAD_THRESHOLD_BYTES)
-          ? await uploadChunked(file, signal)
-          : await uploadSingleShot(file, signal);
+          ? await uploadChunked(file, signal, options?.speechHints)
+          : await uploadSingleShot(file, signal, options?.speechHints);
         return fileId;
       } catch (uploadError) {
         const normalized = uploadError instanceof Error ? uploadError : new Error('Upload failed');

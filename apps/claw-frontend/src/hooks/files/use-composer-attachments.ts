@@ -5,6 +5,7 @@ import { MAX_ATTACHMENTS_PER_MESSAGE } from '@/constants/composer-attachment.con
 import { ComposerAttachmentState } from '@/enums/composer-attachment-state.enum';
 import { useChunkedUpload } from '@/hooks/files/use-chunked-upload';
 import { useComposerUploadEntries } from '@/hooks/files/use-composer-upload-entries';
+import { useSpeechUploadHints } from '@/hooks/files/use-speech-upload-hints';
 import { useTranslation } from '@/lib/i18n';
 import { uploadFileSchema } from '@/lib/validation/file.schema';
 import { queryKeys } from '@/repositories/shared/query-keys';
@@ -52,6 +53,7 @@ export function useComposerAttachments({
   const [pendingUploads, setPendingUploads] = useState<PendingComposerUpload[]>([]);
   const { upload, progress } = useChunkedUpload();
   const uploads = useComposerUploadEntries();
+  const speechHintsFor = useSpeechUploadHints();
   const { begin, settle, dismiss } = uploads;
   const selectedRef = useRef(selectedFileIds);
   const pendingRef = useRef(0);
@@ -74,7 +76,11 @@ export function useComposerAttachments({
   const uploadOne = useCallback(
     async (file: File, pending: PendingComposerUpload, signal: AbortSignal): Promise<void> => {
       try {
-        const fileId = await upload(file, { signal });
+        const speechHints = speechHintsFor(pending.mimeType);
+        const fileId = await upload(file, {
+          signal,
+          ...(speechHints === undefined ? {} : { speechHints }),
+        });
         if (signal.aborted) {
           // Taken back while the last request was already answering: the
           // file is stored, but the user said they do not want it attached.
@@ -121,7 +127,7 @@ export function useComposerAttachments({
         setPendingUploads((list) => list.filter((item) => item.key !== pending.key));
       }
     },
-    [onChange, queryClient, settle, t, upload],
+    [onChange, queryClient, settle, speechHintsFor, t, upload],
   );
 
   const ingestFiles = useCallback(

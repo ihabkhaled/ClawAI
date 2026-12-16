@@ -83,3 +83,8 @@ export const MAX_ATTACHMENTS_PER_MESSAGE = 10;
 
 /** The drop handler of a surface with no composer: the zone is inert. */
 export const NOOP_FILE_INGEST = (): void => undefined;
+
+// invariant(wire): the longest `sttContext` the upload endpoints accept; the server's setting cuts it further.
+export const STT_CONTEXT_WIRE_MAX_CHARS = 2_400;
+// invariant(wire): the longest `sttLanguageHint` the upload endpoints accept.
+export const STT_LANGUAGE_HINT_WIRE_MAX_CHARS = 35;

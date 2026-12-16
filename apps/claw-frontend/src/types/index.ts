@@ -322,6 +322,7 @@ export type {
   UploadedFile,
   FileChunk,
   UploadFileRequest,
+  SpeechUploadHints,
   ChunkedUploadStatus,
   InitChunkedUploadRequest,
 } from './file.types';

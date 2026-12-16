@@ -34,10 +34,10 @@ vi.mock('@/hooks/research/use-research-providers', () => ({
   useResearchProviders: () => ({ providers: [], isLoading: false }),
 }));
 vi.mock('@/lib/i18n', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 vi.mock('@/lib/i18n/use-translation', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({ t: (key: string) => key, locale: 'en' }),
 }));
 vi.mock('@/utilities', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
