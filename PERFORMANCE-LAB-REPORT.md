@@ -657,21 +657,22 @@ GitHub does not report CPU or memory per step, so those are measured locally onl
 
 ## 8. Proof that nothing was weakened
 
-| Check                                     | Result                                                                                                                                                                                                                     |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub, full matrix                       | Six full runs, every job that ran passed: run 49866783759 (three attempts, 79 jobs) and run 49878829602 (three attempts, 55 jobs). `Changed-lines coverage` is skipped because it runs on pull requests only, as on `main` |
-| Test counts                               | Equal in every workspace (table below)                                                                                                                                                                                     |
-| Converted test suites                     | Compared test by test with the old setup in at least three shuffled runs each; frontend in eight                                                                                                                           |
-| Coverage                                  | Thresholds unchanged; every suite meets them; frontend coverage is equal within 0.01 of a point (87.19% of lines)                                                                                                          |
-| Lint rules                                | 247 fixtures and the real source compared between ESLint and Oxlint; only the differences in section 9 remain                                                                                                              |
-| Lint warnings                             | The baseline file is unchanged                                                                                                                                                                                             |
-| Service builds                            | 18,146 output files byte-identical                                                                                                                                                                                         |
-| Frontend build                            | Same routes, files and bytes with and without the cache in five change scenarios, apart from per-build keys, logs and the order of keys                                                                                    |
-| CodeQL                                    | The four jobs report the same four accepted findings as the single job on `main`                                                                                                                                           |
-| Architecture, knowledge and tooling tests | 1,537 passed, 3 skipped, 0 failed                                                                                                                                                                                          |
-| Production images                         | All 24 built and scanned on GitHub                                                                                                                                                                                         |
-| Secrets                                   | gitleaks over every commit before each push: none found                                                                                                                                                                    |
-| Hooks                                     | No commit or push skipped a hook                                                                                                                                                                                           |
+| Check                                     | Result                                                                                                                                              |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub `CI`, full matrix                  | Eight full runs, every job that ran passed. `Changed-lines coverage` is skipped because it runs on pull requests only, as on `main`                 |
+| GitHub `ai-native-os`                     | Every job passed on the final code. Before that, its advisory tooling tests failed on every run because of a mistake on this branch; see section 10 |
+| Test counts                               | Equal in every workspace (table below)                                                                                                              |
+| Converted test suites                     | Compared test by test with the old setup in at least three shuffled runs each; frontend in eight                                                    |
+| Coverage                                  | Thresholds unchanged; every suite meets them; frontend coverage is equal within 0.01 of a point (87.19% of lines)                                   |
+| Lint rules                                | 247 fixtures and the real source compared between ESLint and Oxlint; only the differences in section 9 remain                                       |
+| Lint warnings                             | The baseline file is unchanged                                                                                                                      |
+| Service builds                            | 18,146 output files byte-identical                                                                                                                  |
+| Frontend build                            | Same routes, files and bytes with and without the cache in five change scenarios, apart from per-build keys, logs and the order of keys             |
+| CodeQL                                    | The four jobs report the same four accepted findings as the single job on `main`                                                                    |
+| Architecture, knowledge and tooling tests | 1,537 passed, 3 skipped, 0 failed                                                                                                                   |
+| Production images                         | All 24 built and scanned on GitHub                                                                                                                  |
+| Secrets                                   | gitleaks over every commit before each push: none found                                                                                             |
+| Hooks                                     | No commit or push skipped a hook                                                                                                                    |
 
 | Workspace                      | Tests, before        | Tests, after         |
 | ------------------------------ | -------------------- | -------------------- |
@@ -738,6 +739,11 @@ GitHub does not report CPU or memory per step, so those are measured locally onl
 8. **What limits GitHub now:** the setup job that every check waits for, the 20-job limit, and the slowest CodeQL job.
    More frontend test shards would not help.
 
+9. **A mistake made and fixed here.** The tooling-tests job was given a shortened git history to save time. One test needs
+   the full history and failed on every GitHub run until commit `21df36624` restored it. The job is advisory, so the
+   workflow stayed green while it failed. `main` has the same blind spot: an advisory failure there shows only if
+   someone opens the run.
+
 ## 11. Problems found on `main`
 
 Both were in the `main` commit this experiment started from.
@@ -750,7 +756,7 @@ Both were in the `main` commit this experiment started from.
 
 ## 12. No-merge evidence
 
-Checked through the GitHub API on 2026-12-16, before this report was committed.
+Checked through the GitHub API on 2026-12-16, before the last update of this report.
 
 | Item                           | Evidence                                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------------------------ |
@@ -762,7 +768,7 @@ Checked through the GitHub API on 2026-12-16, before this report was committed.
 | Pull requests from this branch | None, open or closed. None of its commits is in any pull request                                 |
 | Deployments from this branch   | None. Only `CI` and `ai-native-os` ran. The release workflow acts only on `main`                 |
 
-Commits, oldest first. The commit that adds this report comes after them.
+Commits, oldest first. The last update of this report comes after them.
 
 | Commit      | Subject                                                                     |
 | ----------- | --------------------------------------------------------------------------- |
@@ -775,11 +781,15 @@ Commits, oldest first. The commit that adds this report comes after them.
 | `0da13b86a` | build(deps): move semver 6 to the patched release                           |
 | `6d7ec69e6` | test(tooling): keep the old test setup where sharing workers gained nothing |
 | `29115692b` | docs: name the split lint and typecheck jobs everywhere                     |
+| `7c3078bb8` | docs: report the performance lab results                                    |
+| `21df36624` | ci: give the tooling tests their full git history back                      |
 
-| GitHub run                   | Commit      | Result          | Start to finish |
-| ---------------------------- | ----------- | --------------- | --------------- |
-| 49866783759, attempts 1 to 3 | `0da13b86a` | Passed, 79 jobs | 394, 398, 351 s |
-| 49878829602, attempts 1 to 3 | `29115692b` | Passed, 55 jobs | 284, 299, 342 s |
+| GitHub run                   | Commit      | Result                                                 | Start to finish |
+| ---------------------------- | ----------- | ------------------------------------------------------ | --------------- |
+| 49866783759, attempts 1 to 3 | `0da13b86a` | Passed, 79 jobs                                        | 394, 398, 351 s |
+| 49878829602, attempts 1 to 3 | `29115692b` | Passed, 55 jobs                                        | 284, 299, 342 s |
+| 49883829690                  | `7c3078bb8` | `CI` passed                                            | not timed       |
+| 49886097783 and 49886097807  | `21df36624` | `CI` and `ai-native-os` passed, advisory jobs included | not timed       |
 
 ## 13. If you want to adopt this
 
