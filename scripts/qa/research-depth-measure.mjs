@@ -36,7 +36,8 @@ function fail(message) {
 
 if (!base) fail('Usage: --base <local or dev gateway url> [--account Admin] [--depth 0-5]');
 const host = new URL(base).hostname;
-if (BLOCKED_HOSTS.test(host)) fail('Refusing to run against production. Use the local or dev stack.');
+if (BLOCKED_HOSTS.test(host))
+  fail('Refusing to run against production. Use the local or dev stack.');
 if (!Number.isInteger(depth) || depth < 0 || depth > 5) fail('--depth must be 0 to 5.');
 
 function readLogin() {
@@ -46,7 +47,7 @@ function readLogin() {
     .filter((line) => line.trim() && !line.trim().startsWith('#'))
     .map((line) => line.split('|').map((part) => part.trim()));
   const row = rows.find((cells) => cells.length >= 4 && cells[0].toLowerCase().startsWith(account));
-  if (!row) fail(`No "${account}" login in ${file}.`);
+  if (!row) fail('No login of that account kind in the accounts file (RESEARCH_MEASURE_ACCOUNTS).');
   return { email: row[2], password: row[3] };
 }
 
@@ -62,7 +63,10 @@ const login = await call('/api/v1/auth/login', {
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify(readLogin()),
 });
-const headers = { 'content-type': 'application/json', authorization: `Bearer ${login.accessToken}` };
+const headers = {
+  'content-type': 'application/json',
+  authorization: `Bearer ${login.accessToken}`,
+};
 
 const totals = [];
 for (const workflow of WORKFLOWS) {
@@ -98,7 +102,8 @@ for (const workflow of WORKFLOWS) {
 
 for (const workflow of WORKFLOWS) {
   const rows = totals.filter((row) => row.workflow === workflow);
-  const mean = (pick) => Math.round((rows.reduce((sum, row) => sum + pick(row), 0) / rows.length) * 10) / 10;
+  const mean = (pick) =>
+    Math.round((rows.reduce((sum, row) => sum + pick(row), 0) / rows.length) * 10) / 10;
   console.log(
     `${workflow}: mean merged ${mean((row) => row.merged)}, mean pages read ${mean((row) => row.pagesRead)}, mean seconds ${mean((row) => row.seconds)}`,
   );

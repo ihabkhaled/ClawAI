@@ -496,8 +496,8 @@ describe('TranscriptionChunkManager speech hints (2026-12-13)', () => {
     await harness.manager.transcribe(dto());
 
     expect(mockedGemini.mock.calls[0]?.[6]).toBe(TRANSCRIBE_CHUNK_INSTRUCTION);
-    // Seven arguments, exactly as before the hints existed: nothing is appended to the form.
-    expect(mockedOpenAi.mock.calls[0]).toHaveLength(7);
+    // No speech hints: nothing is appended to the form.
+    expect(mockedOpenAi.mock.calls[0]?.[7]).toBeUndefined();
     expect(harness.capability.findPreferredModels).not.toHaveBeenCalled();
   });
 

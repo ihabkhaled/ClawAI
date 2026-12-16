@@ -70,6 +70,8 @@ const SAME_AS_ENGLISH = new Set([
   'unit:micro-USD:it',
   'unit:micro-USD:pt',
   'unit:pages:fr',
+  'unit:bytes:es',
+  'unit:bytes:pt',
   'unit:prompts:es',
   'unit:prompts:fr',
   'unit:prompts:pt',
@@ -87,14 +89,32 @@ function unescapeLiteral(text: string): string {
   return text.replaceAll(/\\(.)/gu, '$1');
 }
 
+/** A setting is declared with `defineSetting({` or with a local `intSetting({` wrapper around it. */
+function settingBlocks(source: string): string[] {
+  return source
+    .split(/(?:defineSetting|intSetting)\(\{/u)
+    .slice(1)
+    .filter((block) => !/^\s*key:\s*input\.key\b/u.test(block));
+}
+
+/** A group is a literal, or a `const NAME = '...'` declared in the same file. */
+function readGroup(block: string, source: string): string {
+  const match = /group:\s*(?:'([^']*)'|([A-Z][A-Z0-9_]*))/u.exec(block);
+  if (match?.[2] === undefined) {
+    return match?.[1] ?? '';
+  }
+  const declared = [...source.matchAll(/const ([A-Z][A-Z0-9_]*) = '([^']*)'/gu)];
+  return declared.find((entry) => entry[1] === match[2])?.[2] ?? '';
+}
+
 function readSettings(service: string, file: string): SourceSetting[] {
   const source = readFileSync(path.join(APPS, service, SETTINGS_DIR, file), 'utf8');
-  const blocks = source.split('defineSetting({').slice(1);
+  const blocks = settingBlocks(source);
   expect(blocks.length, `${file} defines no setting`).toBeGreaterThan(0);
   return blocks.map((block) => {
     const key = /key:\s*'([^']+)'/u.exec(block)?.[1] ?? '';
     const unit = /unit:\s*'([^']*)'/u.exec(block)?.[1] ?? '';
-    const group = /group:\s*'([^']*)'/u.exec(block)?.[1] ?? '';
+    const group = readGroup(block, source);
     const description = /description:\s*(['"])((?:\\.|(?!\1)[^\\])*)\1/u.exec(block)?.[2];
     expect(key, `a setting in ${file} has no key`).not.toBe('');
     expect(description, `${key} has no description`).toBeDefined();
@@ -127,14 +147,10 @@ for (const { scope, service, file } of SCOPES) {
   describe.skipIf(!present)(`registry setting text: ${scope}`, () => {
     const settings = present ? readSettings(service, file) : [];
 
-    it('reads every registered key', () => {
-      expect(settings.length).toBe(
-        (
-          readFileSync(path.join(APPS, service, SETTINGS_DIR, file), 'utf8').match(
-            /defineSetting\(\{/gu,
-          ) ?? []
-        ).length,
-      );
+    it('reads every registered key once', () => {
+      const source = readFileSync(path.join(APPS, service, SETTINGS_DIR, file), 'utf8');
+      const written = [...source.matchAll(/\bkey:\s*'([^']+)'/gu)].map((match) => match[1]);
+      expect(settings.map((setting) => setting.key)).toEqual(written);
     });
 
     it.each(settings.map((setting) => [setting.key, setting] as const))(

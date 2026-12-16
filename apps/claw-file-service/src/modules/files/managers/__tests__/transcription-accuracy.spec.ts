@@ -166,7 +166,8 @@ describe('upload path accuracy', () => {
       gemini.mockResolvedValue({ text: 'hello there friend' });
       const { manager } = await build({ 'file.stt.hintsEnabled': 'false' });
       await manager.handleJob({ ...job, sttLanguageHint: 'ar-EG', sttContext: 'Audi' });
-      expect(gemini.mock.calls[0]).toHaveLength(6);
+      // Nothing is passed where the instruction goes, so the adapter's plain default is sent.
+      expect(gemini.mock.calls[0]?.[6]).toBeUndefined();
     });
 
     it('with the context limit at 0 sends no background', async () => {

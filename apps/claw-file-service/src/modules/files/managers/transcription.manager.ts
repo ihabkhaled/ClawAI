@@ -1258,19 +1258,19 @@ export class TranscriptionManager implements OnModuleInit {
   ): Promise<TranscriptionProviderResult> {
     const { base64, mimeType, instruction, signal, deadlineAt } = context;
     // The GRANTED ceiling from the hold, never the requested one (rule 37 item 2).
-    const args = [baseUrl, apiKey, base64, mimeType, model, maxOutputTokens] as const;
-    const timeoutMs = this.requestedTimeoutMs(deadlineAt);
-    if (timeoutMs !== undefined) {
-      return transcribeWithGemini(...args, instruction, signal, timeoutMs);
-    }
-    if (signal !== undefined) {
-      // The video path: cancellable. `instruction` undefined → the adapter default.
-      return transcribeWithGemini(...args, instruction, signal);
-    }
-    // The instruction is passed only when the caller has its own (a video's timestamped lines).
-    return instruction === undefined
-      ? transcribeWithGemini(...args)
-      : transcribeWithGemini(...args, instruction);
+    // Every argument is named: an undefined one takes the adapter's default, and no spread can move
+    // the instruction into the address position.
+    return transcribeWithGemini(
+      baseUrl,
+      apiKey,
+      base64,
+      mimeType,
+      model,
+      maxOutputTokens,
+      instruction,
+      signal,
+      this.requestedTimeoutMs(deadlineAt),
+    );
   }
 
   private callOpenAiCompatible(
@@ -1280,24 +1280,17 @@ export class TranscriptionManager implements OnModuleInit {
     model: string,
   ): Promise<TranscriptionProviderResult> {
     const { base64, mimeType, signal, deadlineAt } = context;
-    const args = [baseUrl, apiKey, base64, mimeType, model] as const;
-    const timeoutMs = this.requestedTimeoutMs(deadlineAt);
-    const speech = this.speechHints(context);
-    // Only a note with hints, a deadline or an admin-changed timeout takes the long form.
-    if (speech === undefined && deadlineAt !== undefined) {
-      return transcribeWithOpenAi(...args, signal, timeoutMs);
-    }
-    if (speech !== undefined || timeoutMs !== undefined) {
-      return transcribeWithOpenAi(
-        ...args,
-        signal,
-        timeoutMs ?? TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
-        speech,
-      );
-    }
-    return signal === undefined
-      ? transcribeWithOpenAi(...args)
-      : transcribeWithOpenAi(...args, signal);
+    // Named, not spread: an undefined signal or timeout takes the adapter's default.
+    return transcribeWithOpenAi(
+      baseUrl,
+      apiKey,
+      base64,
+      mimeType,
+      model,
+      signal,
+      this.requestedTimeoutMs(deadlineAt),
+      this.speechHints(context),
+    );
   }
 
   private async callProvider(

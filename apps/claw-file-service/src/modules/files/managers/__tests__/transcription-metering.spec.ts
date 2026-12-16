@@ -279,6 +279,8 @@ describe('TranscriptionManager — PAYG metering', () => {
       'gemini-2.5-flash',
       700,
       expect.stringContaining('Transcribe the attached audio verbatim'),
+      undefined,
+      undefined,
     );
     expect(h.wire()[1]).toEqual({
       path: 'finalize',
@@ -583,6 +585,8 @@ describe('TranscriptionManager.transcribeDerivedAudio — video audio track', ()
       'gemini-2.5-flash',
       700,
       expect.stringMatching(/^TIMESTAMPED Rules: /u),
+      undefined,
+      undefined,
     );
     expect(h.wire()[0]?.body).toMatchObject({
       requestId: 'transcription:video-1:video-audio:GEMINI',

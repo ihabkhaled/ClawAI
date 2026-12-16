@@ -365,6 +365,9 @@ describe('TranscriptionReadManager (POST /files/transcribe-text)', () => {
         'audio/mpeg',
         'gemini-2.5-flash',
         900,
+        undefined,
+        undefined,
+        undefined,
       );
     });
 

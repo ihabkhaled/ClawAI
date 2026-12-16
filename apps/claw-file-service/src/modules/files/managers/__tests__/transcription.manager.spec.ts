@@ -197,6 +197,8 @@ describe('TranscriptionManager', () => {
       'gemini-2.5-flash',
       expect.any(Number),
       expect.stringContaining('Transcribe the attached audio verbatim'),
+      undefined,
+      undefined,
     );
     expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith('file-1', {
       extractedText: 'Hello, this is the recording.',
@@ -234,6 +236,9 @@ describe('TranscriptionManager', () => {
       expect.any(String),
       'audio/mpeg',
       'gpt-4o-mini-transcribe',
+      undefined,
+      undefined,
+      undefined,
     );
     expect(publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_COMPLETED).model).toBe(
       'gpt-4o-mini-transcribe',
@@ -296,6 +301,9 @@ describe('TranscriptionManager', () => {
       expect.any(String),
       'audio/mpeg',
       'Systran/faster-whisper-small',
+      undefined,
+      undefined,
+      undefined,
     );
     const completed = publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_COMPLETED);
     expect(completed.provider).toBe('LOCAL');
@@ -441,6 +449,8 @@ describe('TranscriptionManager', () => {
       'gemini-2.5-flash',
       expect.any(Number),
       expect.stringContaining('Transcribe the attached audio verbatim'),
+      undefined,
+      undefined,
     );
   });
 
@@ -484,6 +494,8 @@ describe('TranscriptionManager', () => {
         'models/antigravity-preview-05-2026',
         expect.any(Number),
         expect.stringContaining('Transcribe the attached audio verbatim'),
+        undefined,
+        undefined,
       );
       expect(mockedOpenAi).toHaveBeenCalledWith(
         expect.any(String),
@@ -491,6 +503,9 @@ describe('TranscriptionManager', () => {
         expect.any(String),
         'audio/mpeg',
         'gpt-4o-mini-transcribe',
+        undefined,
+        undefined,
+        undefined,
       );
       const completed = publishedPayload(harness.rabbit, EventPattern.FILE_TRANSCRIBE_COMPLETED);
       expect(completed.provider).toBe('OPENAI');
