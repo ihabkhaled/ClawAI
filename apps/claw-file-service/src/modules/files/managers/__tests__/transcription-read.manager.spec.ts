@@ -6,6 +6,8 @@
 // the plan limit. So the asserted reserve / finalize / release bodies are what
 // auth-service would receive: surface, requestId and units.
 
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { HttpStatus, UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -135,6 +137,7 @@ const buildHarness = async (
       TranscriptionManager,
       TranscriptionMeterManager,
       TranscriptionCostManager,
+      { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
       {
         provide: TranscriptionRateClient,
         useValue: { findRates: vi.fn().mockResolvedValue(null) },

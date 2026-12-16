@@ -7,6 +7,19 @@ import {
   SettingType,
 } from '@claw/shared-settings';
 
+import {
+  MAX_TRANSCRIBABLE_AUDIO_BYTES,
+  TRANSCRIPTION_CALLS_PER_CANDIDATE,
+  TRANSCRIPTION_MAX_PROVIDER_CALLS,
+  TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
+  TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS,
+  TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS,
+} from '../../files/constants/transcription.constants';
+import {
+  STT_HARD_SET_DIALECT_HEAVY,
+  STT_HARD_SET_OPTIONS,
+  STT_MODEL_ROLE,
+} from '../../files/constants/stt-accuracy.constants';
 import { CHUNKED_UPLOAD_OPEN_SESSIONS_CEILING } from '../../files/constants/chunked-upload.constants';
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 
@@ -20,6 +33,238 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
  * admin can only make the limit stricter. It fails to its default, never refuses: a refusal would lock every
  * large upload out because a settings read failed, and the default is the number production ran with.
  */
+const STT_GROUP = 'Speech to text';
+
+/**
+ * Speech-to-text accuracy and its old constants (rule 76). Each default is the value the code ran with before
+ * (the transcription constants stay as the seed source), except the new accuracy keys, which are on by owner
+ * decision 2026-12-16 ("extra STT cost up to about 2x on affected notes is approved").
+ */
+const sttSettings = {
+  sttHintsEnabled: defineSetting({
+    key: 'file.stt.hintsEnabled',
+    type: SettingType.Bool,
+    default: true,
+    unit: 'on/off',
+    description:
+      'Send the spoken-language hint, the cleaned background text and the accuracy rules (keep English brand names in Latin script, numbers as digits, [unclear] instead of guessing) to the speech-to-text model for voice notes and video tracks. Off returns to the plain instruction used before 2026-12-16.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  sttContextMaxChars: defineSetting({
+    key: 'file.stt.contextMaxChars',
+    type: SettingType.Int,
+    default: 600,
+    min: 0,
+    max: 2000,
+    step: 50,
+    unit: 'characters',
+    description:
+      'How many characters of background text (title, recent thread text) may follow the audio as a hint. 0 sends no background text. The text is cleaned of links and markup first and is shown to the model as data, never as instructions.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  sttNormalizeAudio: defineSetting({
+    key: 'file.stt.normalizeAudio',
+    type: SettingType.Bool,
+    default: true,
+    unit: 'on/off',
+    description:
+      'Convert a voice note to 16 kHz mono and even out its loudness before it is sent to the speech model. The converted copy is made from the stored (already scanned) file and is never kept. If the conversion fails the original is sent. Video tracks are already converted.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  sttHardLanguageSet: defineSetting({
+    key: 'file.stt.hardLanguageSet',
+    type: SettingType.Enum,
+    default: STT_HARD_SET_DIALECT_HEAVY,
+    options: STT_HARD_SET_OPTIONS,
+    unit: 'choice',
+    description:
+      'Which spoken languages count as hard, so the stronger model is tried first: dialect-heavy (Arabic, Persian, Urdu, Hindi, Thai and other low-resource or dialect-heavy languages), arabic-only, or off (every note starts with the easy-language model).',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  sttHardLanguageModel: defineSetting({
+    key: 'file.stt.hardLanguageModel',
+    type: SettingType.ModelId,
+    modelRole: STT_MODEL_ROLE,
+    default: 'gemini-2.5-flash',
+    unit: 'model',
+    description:
+      'The speech model tried first for a hard language. It is used only when it is an audio-capable model of the connector catalogue; otherwise the normal order applies. The next model of the normal order follows it.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttEasyLanguageModel: defineSetting({
+    key: 'file.stt.easyLanguageModel',
+    type: SettingType.ModelId,
+    modelRole: STT_MODEL_ROLE,
+    default: 'gemini-2.5-flash-lite',
+    unit: 'model',
+    description:
+      'The speech model tried first for every other language (the cheapest one that hears clearly). Used only when it is an audio-capable model of the connector catalogue.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttRecheckEnabled: defineSetting({
+    key: 'file.stt.recheckEnabled',
+    type: SettingType.Bool,
+    default: true,
+    unit: 'on/off',
+    description:
+      'After a transcript, look for risky parts (numbers, English names inside Arabic or other non-Latin speech, [unclear], a very short or repetitive answer, the wrong script for the hinted language). When the risk is at or above the threshold, listen once more with a different model and keep the correction only if it changed nothing but those parts. Costs up to about twice as much on the notes it applies to.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttRecheckMaxPerJob: defineSetting({
+    key: 'file.stt.recheckMaxPerJob',
+    type: SettingType.Int,
+    default: 1,
+    min: 0,
+    max: 3,
+    step: 1,
+    unit: 'calls',
+    description:
+      'The most second-listening calls one voice note or video may take, on top of the normal limit of provider calls. 0 turns the second listening off. Every call is paid like the first one.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttRecheckModel: defineSetting({
+    key: 'file.stt.recheckModel',
+    type: SettingType.ModelId,
+    modelRole: STT_MODEL_ROLE,
+    default: 'gemini-2.5-flash',
+    unit: 'model',
+    description:
+      'The speech model used for the second listening. A different model from the one that made the first transcript is preferred; when none is configured the same one is used. Used only when it is an audio-capable model of the connector catalogue.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttRiskThreshold: defineSetting({
+    key: 'file.stt.riskThreshold',
+    type: SettingType.Float,
+    default: 0.35,
+    min: 0.05,
+    max: 1,
+    step: 0.05,
+    unit: 'score',
+    description:
+      'The risk score (0 to 1) at which a transcript is listened to a second time. Numbers and English names inside non-Latin speech each add 0.35, [unclear] or a wrong script 0.5, a very short or repeating answer 0.4. At 0.35 one such sign is enough; raise it to re-check only notes with several.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttProviderTimeoutMs: defineSetting({
+    key: 'file.stt.providerTimeoutMs',
+    type: SettingType.Int,
+    default: TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
+    min: 10_000,
+    max: 600_000,
+    step: 5_000,
+    unit: 'ms',
+    description:
+      'How long one speech-to-text provider call may take before it is abandoned. A chunk caller that states its own patience is still cut shorter.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  sttMaxProviderCalls: defineSetting({
+    key: 'file.stt.maxProviderCalls',
+    type: SettingType.Int,
+    default: TRANSCRIPTION_MAX_PROVIDER_CALLS,
+    min: 1,
+    max: 8,
+    step: 1,
+    unit: 'calls',
+    description:
+      'The most paid provider calls one transcription job may make while walking the models, retries included. A second listening has its own limit (file.stt.recheckMaxPerJob).',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttCallsPerCandidate: defineSetting({
+    key: 'file.stt.callsPerCandidate',
+    type: SettingType.Int,
+    default: TRANSCRIPTION_CALLS_PER_CANDIDATE,
+    min: 1,
+    max: 3,
+    step: 1,
+    unit: 'calls',
+    description:
+      'The most calls one model may take in a job: the first plus retries after a busy or empty answer.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  sttRateLimitBackoffMs: defineSetting({
+    key: 'file.stt.rateLimitBackoffMs',
+    type: SettingType.Int,
+    default: TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS,
+    min: 0,
+    max: 30_000,
+    step: 500,
+    unit: 'ms',
+    description: 'The one short pause before a job retries a model that answered "busy" (429).',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  sttRefusedProviderCooldownMs: defineSetting({
+    key: 'file.stt.refusedProviderCooldownMs',
+    type: SettingType.Int,
+    default: TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS,
+    min: 0,
+    max: 3_600_000,
+    step: 10_000,
+    unit: 'ms',
+    description:
+      'How long a provider that refused its key or has no credit is not called again, so a topped-up or replaced key works again by itself.',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  sttMaxAudioBytes: defineSetting({
+    key: 'file.stt.maxAudioBytes',
+    type: SettingType.Int,
+    default: MAX_TRANSCRIBABLE_AUDIO_BYTES,
+    min: 1_048_576,
+    max: MAX_TRANSCRIBABLE_AUDIO_BYTES,
+    step: 1_048_576,
+    unit: 'bytes',
+    description:
+      'The most audio one job sends to a speech-to-text provider. This is a cost limit: it can only be lowered (12 MiB is the value file-service ran with and the highest allowed, about 25 minutes of browser-recorded voice).',
+    group: STT_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+} as const;
+
 export const fileSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   chunkedUploadMaxOpenSessionsPerUser: defineSetting({
     key: 'file.chunkedUploadMaxOpenSessionsPerUser',
@@ -36,4 +281,5 @@ export const fileSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     danger: SettingDanger.Caution,
     failMode: SettingFailMode.Default,
   }),
+  ...sttSettings,
 });

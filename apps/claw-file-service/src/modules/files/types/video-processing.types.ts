@@ -157,6 +157,9 @@ export type DerivedAudioTranscriptionInput = {
   /** Inserted into the PAYG request id so it never collides with an audio upload. */
   requestScope: string;
   instruction: string;
+  /** Optional spoken-language tag and background text from the uploader (cleaned by the manager). */
+  languageHint?: string | undefined;
+  context?: string | undefined;
   /** The video job's cancel signal: aborts the provider HTTP call, releases the hold. */
   signal?: AbortSignal;
 };

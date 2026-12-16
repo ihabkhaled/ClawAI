@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import {
   EventPattern,
   type FileTranscribeCompletedPayload,
@@ -11,6 +12,7 @@ import {
 import { type File, FileIngestionStatus } from '../../../generated/prisma';
 import { readFile } from '../../../common/utilities';
 import { FilesRepository } from '../repositories/files.repository';
+import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
 import { TranscriptionCapabilityClient } from '../clients/transcription-capability.client';
 import { TranscriptionCostManager } from './transcription-cost.manager';
 import { TranscriptionMeterManager } from './transcription-meter.manager';
@@ -34,22 +36,18 @@ import {
   GEMINI_TRANSCRIPTION_DEFAULT_BASE_URL,
   LOCAL_TRANSCRIPTION_MODEL,
   LOCAL_TRANSCRIPTION_PROVIDER,
-  MAX_TRANSCRIBABLE_AUDIO_BYTES,
   OPENAI_TRANSCRIPTION_DEFAULT_BASE_URL,
-  TRANSCRIPTION_CALLS_PER_CANDIDATE,
   TRANSCRIPTION_CONTENT_BLOCKED_MESSAGE,
   TRANSCRIPTION_EMPTY_TRANSCRIPT_ERROR,
   TRANSCRIPTION_INCOMPLETE_MESSAGE,
-  TRANSCRIPTION_MAX_PROVIDER_CALLS,
+  TRANSCRIPTION_INSTRUCTION,
   TRANSCRIPTION_NO_CAPABLE_CONNECTOR_MESSAGE,
   TRANSCRIPTION_NO_USABLE_MODEL_MESSAGE,
   TRANSCRIPTION_PROVIDER_BUSY_MESSAGE,
   TRANSCRIPTION_PROVIDER_FAILED_MESSAGE,
   TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
   TRANSCRIPTION_PROVIDER_UNAVAILABLE_MESSAGE,
-  TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS,
   TRANSCRIPTION_REFUSAL_ERROR,
-  TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS,
   TRANSCRIPTION_TOO_LARGE_MESSAGE,
 } from '../constants/transcription.constants';
 import { TRANSCRIBE_CHUNK_MAX_SECONDS } from '../constants/transcribe-chunk.constants';
@@ -91,6 +89,24 @@ import {
   holdAudioSeconds,
 } from '../utilities/transcription-payg.utility';
 import { type FileRow } from '../types/files.types';
+import {
+  type SttHintFields,
+  type SttHintInput,
+  type SttLanguageProfile,
+} from '../types/stt-accuracy.types';
+import {
+  buildRecheckInstruction,
+  buildSttInstruction,
+  cleanSttContext,
+  isoLanguageOf,
+  normaliseLanguageHint,
+  resolveSttLanguageProfile,
+  sttHintFields,
+} from '../utilities/stt-hints.utility';
+import { acceptRecheck, assessTranscriptRisk } from '../utilities/stt-risk.utility';
+import { pickRecheckCapability, preferredModelsFor } from '../utilities/stt-model-order.utility';
+import { normalizeSpeechBytes } from '../utilities/stt-normalize.utility';
+import { preferCandidates } from '../utilities/transcription-candidates.utility';
 
 /**
  * B6b — turns an uploaded audio file into a transcript, out of band.
@@ -121,7 +137,25 @@ export class TranscriptionManager implements OnModuleInit {
     private readonly meter: TranscriptionMeterManager,
     private readonly metrics: FileMediaMetricsService,
     private readonly costs: TranscriptionCostManager,
+    private readonly settings: CachedSettingsReader,
   ) {}
+
+  /** A number setting, read from the cached registry (the default until it loads, never a throw). */
+  private num(definition: { key: string }): number {
+    return Number(this.settings.get(definition.key));
+  }
+
+  private flag(definition: { key: string }): boolean {
+    return this.settings.get(definition.key) === true;
+  }
+
+  private text(definition: { key: string }): string {
+    return String(this.settings.get(definition.key));
+  }
+
+  private get maxAudioBytes(): number {
+    return this.num(fileSettingsRegistry.settings.sttMaxAudioBytes);
+  }
 
   /**
    * Subscribing at module init is load-bearing, not tidiness. The topic
@@ -153,6 +187,7 @@ export class TranscriptionManager implements OnModuleInit {
       return;
     }
     const { fileId, userId } = parsed.data;
+    const hints = this.readHints(parsed.data.sttLanguageHint, parsed.data.sttContext);
     this.metrics.recordQueueWait(MediaJobKind.TRANSCRIPTION, parsed.data.timestamp, Date.now());
 
     const file = await this.filesRepository.findById(fileId);
@@ -184,7 +219,7 @@ export class TranscriptionManager implements OnModuleInit {
       return;
     }
 
-    await this.runTranscription(file, userId, candidates);
+    await this.runTranscription(file, userId, candidates, hints);
   }
 
   /**
@@ -195,6 +230,7 @@ export class TranscriptionManager implements OnModuleInit {
     file: File,
     userId: string,
     candidates: TranscriptionCapability[],
+    hints: SttHintInput = {},
   ): Promise<void> {
     const startedAt = Date.now();
 
@@ -204,7 +240,7 @@ export class TranscriptionManager implements OnModuleInit {
     if (!this.isTranscribableSize(file)) {
       this.logger.warn(
         `runTranscription: refusing ${file.id} — ${String(file.sizeBytes)} bytes exceeds ` +
-          `${String(MAX_TRANSCRIBABLE_AUDIO_BYTES)}`,
+          `${String(this.maxAudioBytes)}`,
       );
       await this.recordFailure(file, TRANSCRIPTION_TOO_LARGE_MESSAGE);
       this.publishFailed(file.id, userId, 'AUDIO_TOO_LARGE', TRANSCRIPTION_TOO_LARGE_MESSAGE);
@@ -241,7 +277,13 @@ export class TranscriptionManager implements OnModuleInit {
       sizeBytes: file.sizeBytes,
       ...(audioSeconds === undefined ? {} : { audioSeconds }),
     };
-    const outcome = await this.runCandidates(context, candidates);
+    const prepared = await this.withNormalizedAudio(context);
+    const outcome = await this.runWithAccuracy(
+      prepared,
+      candidates,
+      hints,
+      TRANSCRIPTION_INSTRUCTION,
+    );
     if (outcome !== null) {
       this.metrics.recordTranscriptionJob(
         TranscriptionMetricSource.UPLOAD,
@@ -322,7 +364,7 @@ export class TranscriptionManager implements OnModuleInit {
   async transcribeDerivedAudio(
     input: DerivedAudioTranscriptionInput,
   ): Promise<DerivedAudioTranscriptionOutcome> {
-    if (input.sizeBytes > MAX_TRANSCRIBABLE_AUDIO_BYTES) {
+    if (input.sizeBytes > this.maxAudioBytes) {
       this.logger.warn(`transcribeDerivedAudio: fileId=${input.fileId} derived track too large`);
       return { status: DerivedTranscriptionStatus.FAILED, reason: TRANSCRIPTION_TOO_LARGE_MESSAGE };
     }
@@ -337,7 +379,7 @@ export class TranscriptionManager implements OnModuleInit {
       const reason = error instanceof Error ? error.message : 'capability lookup failed';
       return { status: DerivedTranscriptionStatus.FAILED, reason };
     }
-    const outcome = await this.runCandidates(
+    const outcome = await this.runWithAccuracy(
       {
         fileId: input.fileId,
         userId: input.userId,
@@ -351,6 +393,8 @@ export class TranscriptionManager implements OnModuleInit {
         needsSegments: true,
       },
       candidates,
+      this.readHints(input.languageHint, input.context),
+      input.instruction,
     );
     if (outcome === null) {
       return {
@@ -521,11 +565,18 @@ export class TranscriptionManager implements OnModuleInit {
   ): Promise<TranscriptionCandidateOutcome | null> {
     const { provider } = capability;
     const model = this.effectiveModel(capability, context);
-    for (let call = 0; call < TRANSCRIPTION_CALLS_PER_CANDIDATE; call += 1) {
+    for (
+      let call = 0;
+      call < this.num(fileSettingsRegistry.settings.sttCallsPerCandidate);
+      call += 1
+    ) {
       if (this.isCallPointless(context)) {
         return null;
       }
-      if (walk.calls >= TRANSCRIPTION_MAX_PROVIDER_CALLS) {
+      if (
+        walk.calls >=
+        (context.maxProviderCalls ?? this.num(fileSettingsRegistry.settings.sttMaxProviderCalls))
+      ) {
         this.logger.warn(
           `runCandidates: fileId=${context.fileId} stopping after ${String(walk.calls)} provider calls`,
         );
@@ -554,43 +605,61 @@ export class TranscriptionManager implements OnModuleInit {
         }
         return { ...outcome, capability, model };
       } catch (error: unknown) {
-        if (error instanceof TranscriptionResponseError && error.billed !== undefined) {
-          await this.noteUnusable(context, walk, {
-            provider,
-            model,
-            reason: unusableReasonOf(error.issue),
-            result: error.billed,
-          });
-        } else {
-          await this.noteUnanswered(context, walk, { provider, model }, trace);
-        }
-        const raw = error instanceof Error ? error.message : 'Unknown transcription error';
-        const kind = classifyTranscriptionFailure(error);
-        this.metrics.recordTranscriptionAttempt(provider, this.failureMetricOutcome(kind));
-        if (kind === TranscriptionFailureKind.TERMINAL) {
-          this.logger.error(
-            `runCandidates: fileId=${context.fileId} provider=${provider} model=${model} failed — ${raw}`,
-          );
-          return {
-            status: TranscriptionAttemptStatus.FAILED,
-            reason: this.terminalReason(error),
-            isPermanent: this.isPermanentBlock(error, walk),
-            capability,
-            model,
-          };
-        }
-        walk.seen.add(kind);
-        this.logger.warn(
-          `runCandidates: fileId=${context.fileId} provider=${provider} model=${model} kind=${kind} — ${raw}`,
-        );
-        if (await this.retrySameCandidate(context, kind, walk)) {
+        const settled = await this.settleFailedCall(context, capability, walk, { trace, error });
+        if (settled.retry) {
           continue;
         }
-        this.blockProvider(provider, kind, walk);
-        return null;
+        return settled.outcome;
       }
     }
     return null;
+  }
+
+  /** Books a failed call, then says whether to retry this candidate, give up the job or walk on. */
+  private async settleFailedCall(
+    context: TranscriptionRequestContext,
+    capability: TranscriptionCapability,
+    walk: TranscriptionWalkState,
+    failed: { trace: TranscriptionCallTrace; error: unknown },
+  ): Promise<{ retry: boolean; outcome: TranscriptionCandidateOutcome | null }> {
+    const { provider } = capability;
+    const model = this.effectiveModel(capability, context);
+    const { trace, error } = failed;
+    if (error instanceof TranscriptionResponseError && error.billed !== undefined) {
+      await this.noteUnusable(context, walk, {
+        provider,
+        model,
+        reason: unusableReasonOf(error.issue),
+        result: error.billed,
+      });
+    } else {
+      await this.noteUnanswered(context, walk, { provider, model }, trace);
+    }
+    const raw = error instanceof Error ? error.message : 'Unknown transcription error';
+    const kind = classifyTranscriptionFailure(error);
+    this.metrics.recordTranscriptionAttempt(provider, this.failureMetricOutcome(kind));
+    if (kind === TranscriptionFailureKind.TERMINAL) {
+      this.logger.error(
+        `runCandidates: fileId=${context.fileId} provider=${provider} model=${model} failed — ${raw}`,
+      );
+      const outcome: TranscriptionCandidateOutcome = {
+        status: TranscriptionAttemptStatus.FAILED,
+        reason: this.terminalReason(error),
+        isPermanent: this.isPermanentBlock(error, walk),
+        capability,
+        model,
+      };
+      return { retry: false, outcome };
+    }
+    walk.seen.add(kind);
+    this.logger.warn(
+      `runCandidates: fileId=${context.fileId} provider=${provider} model=${model} kind=${kind} — ${raw}`,
+    );
+    if (await this.retrySameCandidate(context, kind, walk)) {
+      return { retry: true, outcome: null };
+    }
+    this.blockProvider(provider, kind, walk);
+    return { retry: false, outcome: null };
   }
 
   /** Out of this walk when the kind says so; a refused account also sits out the next minute. */
@@ -603,7 +672,8 @@ export class TranscriptionManager implements OnModuleInit {
       walk.blockedProviders.add(provider);
     }
     if (this.isAccountRefusal(kind)) {
-      const until = Date.now() + TRANSCRIPTION_REFUSED_PROVIDER_COOLDOWN_MS;
+      const until =
+        Date.now() + this.num(fileSettingsRegistry.settings.sttRefusedProviderCooldownMs);
       this.refusedProviders.set(provider, { kind, until });
     }
   }
@@ -703,13 +773,10 @@ export class TranscriptionManager implements OnModuleInit {
     if (
       kind === TranscriptionFailureKind.RATE_LIMITED &&
       !walk.backoffUsed &&
-      this.hasTimeFor(
-        context,
-        TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS + TRANSCRIBE_MIN_PROVIDER_CALL_MS,
-      )
+      this.hasTimeFor(context, this.backoffMs() + TRANSCRIBE_MIN_PROVIDER_CALL_MS)
     ) {
       walk.backoffUsed = true;
-      await waitForTranscriptionBackoff(TRANSCRIPTION_RATE_LIMIT_BACKOFF_MS);
+      await waitForTranscriptionBackoff(this.backoffMs());
       return true;
     }
     if (kind === TranscriptionFailureKind.EMPTY_RESPONSE && !walk.emptyRetryUsed) {
@@ -971,9 +1038,266 @@ export class TranscriptionManager implements OnModuleInit {
     };
   }
 
+  /** The hints a job carries, cleaned. Off (or none sent) gives an empty object: the plain old instruction. */
+  private readHints(rawLanguage: string | undefined, rawContext: string | undefined): SttHintInput {
+    if (!this.flag(fileSettingsRegistry.settings.sttHintsEnabled)) {
+      return {};
+    }
+    return {
+      languageHint: normaliseLanguageHint(rawLanguage),
+      context: cleanSttContext(
+        rawContext,
+        this.num(fileSettingsRegistry.settings.sttContextMaxChars),
+      ),
+    };
+  }
+
+  /**
+   * One walk with the accuracy features: the instruction (rules, language, background), the
+   * language-aware model order, then at most `recheckMaxPerJob` second listenings. With hints off the
+   * walk is exactly the plain one. Never throws; a failed second listening keeps the first transcript.
+   */
+  async runWithAccuracy(
+    context: TranscriptionRequestContext,
+    candidates: TranscriptionCapability[],
+    hints: SttHintInput,
+    baseInstruction: string,
+  ): Promise<TranscriptionRunOutcome | null> {
+    if (!this.flag(fileSettingsRegistry.settings.sttHintsEnabled)) {
+      const plain = await this.runCandidates(context, candidates);
+      return plain === null ? null : this.maybeRecheck(context, plain, candidates, undefined);
+    }
+    const profile = resolveSttLanguageProfile(
+      hints,
+      this.text(fileSettingsRegistry.settings.sttHardLanguageSet),
+    );
+    const speechLanguage = isoLanguageOf(profile.tag);
+    const enriched: TranscriptionRequestContext = {
+      ...context,
+      instruction: buildSttInstruction(baseInstruction, {
+        languageHint: hints.languageHint,
+        context: hints.context,
+        profile,
+      }),
+      ...(speechLanguage === undefined ? {} : { speechLanguage }),
+      ...(hints.context === undefined ? {} : { speechPrompt: hints.context }),
+    };
+    const ordered = await this.orderForLanguage(candidates, profile);
+    const outcome = await this.runCandidates(enriched, ordered);
+    return outcome === null ? null : this.maybeRecheck(enriched, outcome, ordered, profile);
+  }
+
+  /** The configured first model for this language in front of the normal walk; the walk itself when the catalogue cannot say. */
+  private async orderForLanguage(
+    candidates: TranscriptionCapability[],
+    profile: SttLanguageProfile,
+  ): Promise<TranscriptionCapability[]> {
+    try {
+      const picks = preferredModelsFor(profile, {
+        hardModel: this.text(fileSettingsRegistry.settings.sttHardLanguageModel),
+        easyModel: this.text(fileSettingsRegistry.settings.sttEasyLanguageModel),
+      });
+      return preferCandidates(await this.capabilityClient.findPreferredModels(picks), candidates);
+    } catch {
+      return candidates;
+    }
+  }
+
+  /**
+   * A second listening for a transcript with risky parts. Runs only when enabled, the cap is above 0
+   * and the risk score reaches the threshold. Each pass is one paid call under its own request id and
+   * never retries. The correction replaces the transcript only if `acceptRecheck` allows it; every
+   * other outcome (a refusal, an error, a rejected rewrite) keeps the first transcript.
+   */
+  private async maybeRecheck(
+    context: TranscriptionRequestContext,
+    outcome: TranscriptionRunOutcome,
+    candidates: TranscriptionCapability[],
+    profile: SttLanguageProfile | undefined,
+  ): Promise<TranscriptionRunOutcome> {
+    const maxPasses = this.num(fileSettingsRegistry.settings.sttRecheckMaxPerJob);
+    if (
+      outcome.status !== TranscriptionAttemptStatus.COMPLETED ||
+      !this.flag(fileSettingsRegistry.settings.sttRecheckEnabled) ||
+      maxPasses <= 0 ||
+      (outcome.result.segments?.length ?? 0) > 0 ||
+      context.platformPaid === true
+    ) {
+      return outcome;
+    }
+    const threshold = this.num(fileSettingsRegistry.settings.sttRiskThreshold);
+    const options = { hintedPrimary: profile?.primary, sizeBytes: context.sizeBytes };
+    let current: TranscriptionRunOutcome = outcome;
+    for (let pass = 1; pass <= maxPasses; pass += 1) {
+      if (current.status !== TranscriptionAttemptStatus.COMPLETED) {
+        break;
+      }
+      const risk = assessTranscriptRisk(current.transcript, options);
+      if (risk.score < threshold) {
+        break;
+      }
+      const next = await this.recheckOnce(context, current, candidates, risk, pass, options);
+      if (next === null) {
+        break;
+      }
+      current = next;
+    }
+    return current;
+  }
+
+  private async recheckOnce(
+    context: TranscriptionRequestContext,
+    current: Extract<TranscriptionRunOutcome, { status: TranscriptionAttemptStatus.COMPLETED }>,
+    candidates: TranscriptionCapability[],
+    risk: ReturnType<typeof assessTranscriptRisk>,
+    pass: number,
+    options: { hintedPrimary: string | undefined },
+  ): Promise<TranscriptionRunOutcome | null> {
+    try {
+      const recheckModel = this.text(fileSettingsRegistry.settings.sttRecheckModel);
+      const preferred = await this.capabilityClient
+        .findPreferredModels([{ provider: 'GEMINI', model: recheckModel }])
+        .catch(() => [] as TranscriptionCapability[]);
+      const capability = pickRecheckCapability(
+        preferCandidates(preferred, candidates),
+        current.capability,
+        recheckModel,
+      );
+      const instruction =
+        capability === undefined
+          ? undefined
+          : buildRecheckInstruction(
+              context.instruction ?? TRANSCRIPTION_INSTRUCTION,
+              current.transcript,
+              risk.riskyTokens,
+            );
+      if (capability === undefined || instruction === undefined) {
+        return null;
+      }
+      const second = await this.runCandidates(
+        {
+          ...context,
+          instruction,
+          requestScope: `${context.requestScope ?? 'stt'}-recheck${String(pass)}`,
+          maxProviderCalls: 1,
+          // The draft is the only text in this call; the background is not sent twice.
+          speechPrompt: undefined,
+        },
+        [capability],
+      );
+      if (second?.status !== TranscriptionAttemptStatus.COMPLETED) {
+        this.logger.log(
+          `recheck: fileId=${context.fileId} pass=${String(pass)} kept the first transcript (no usable answer)`,
+        );
+        return null;
+      }
+      const verdict = acceptRecheck(current.transcript, second.transcript, risk, options);
+      this.logger.log(
+        `recheck: fileId=${context.fileId} pass=${String(pass)} score=${risk.score.toFixed(2)} ${verdict.accepted ? 'accepted' : `kept the first transcript (${verdict.reason})`}`,
+      );
+      return verdict.accepted
+        ? {
+            ...second,
+            transcript: verdict.text,
+            unusableCalls: [...current.unusableCalls, ...second.unusableCalls],
+          }
+        : null;
+    } catch (error: unknown) {
+      this.logger.warn(
+        `recheck: fileId=${context.fileId} pass=${String(pass)} failed (${error instanceof Error ? error.name : 'unknown'}) — the first transcript is kept`,
+      );
+      return null;
+    }
+  }
+
+  /**
+   * A voice note re-encoded as 16 kHz mono with even loudness, or the same context when the setting is
+   * off or ffmpeg could not do it. The size and seconds the hold uses stay the ORIGINAL file's, so the
+   * hold can only be larger than the converted bytes, never smaller.
+   */
+  private async withNormalizedAudio(
+    context: TranscriptionRequestContext,
+  ): Promise<TranscriptionRequestContext> {
+    if (!this.flag(fileSettingsRegistry.settings.sttNormalizeAudio)) {
+      return context;
+    }
+    const converted = await normalizeSpeechBytes(context.base64, this.maxAudioBytes);
+    return converted === null
+      ? context
+      : { ...context, base64: converted.base64, mimeType: converted.mimeType };
+  }
+
+  private backoffMs(): number {
+    return this.num(fileSettingsRegistry.settings.sttRateLimitBackoffMs);
+  }
+
+  private providerTimeoutSetting(): number {
+    return this.num(fileSettingsRegistry.settings.sttProviderTimeoutMs);
+  }
+
   /** What is left of the caller's patience, never more than the provider timeout. */
   private providerTimeoutMs(deadlineAt: number): number {
-    return Math.max(1, Math.min(TRANSCRIPTION_PROVIDER_TIMEOUT_MS, deadlineAt - Date.now()));
+    return Math.max(1, Math.min(this.providerTimeoutSetting(), deadlineAt - Date.now()));
+  }
+
+  /** The caller's remaining patience, or an admin-changed timeout; undefined = the adapter default. */
+  private requestedTimeoutMs(deadlineAt: number | undefined): number | undefined {
+    if (deadlineAt !== undefined) {
+      return this.providerTimeoutMs(deadlineAt);
+    }
+    const setting = this.providerTimeoutSetting();
+    return setting === TRANSCRIPTION_PROVIDER_TIMEOUT_MS ? undefined : setting;
+  }
+
+  private callGemini(
+    baseUrl: string,
+    apiKey: string,
+    context: TranscriptionRequestContext,
+    model: string,
+    maxOutputTokens: number,
+  ): Promise<TranscriptionProviderResult> {
+    const { base64, mimeType, instruction, signal, deadlineAt } = context;
+    // The GRANTED ceiling from the hold, never the requested one (rule 37 item 2).
+    const args = [baseUrl, apiKey, base64, mimeType, model, maxOutputTokens] as const;
+    const timeoutMs = this.requestedTimeoutMs(deadlineAt);
+    if (timeoutMs !== undefined) {
+      return transcribeWithGemini(...args, instruction, signal, timeoutMs);
+    }
+    if (signal !== undefined) {
+      // The video path: cancellable. `instruction` undefined → the adapter default.
+      return transcribeWithGemini(...args, instruction, signal);
+    }
+    // The instruction is passed only when the caller has its own (a video's timestamped lines).
+    return instruction === undefined
+      ? transcribeWithGemini(...args)
+      : transcribeWithGemini(...args, instruction);
+  }
+
+  private callOpenAiCompatible(
+    baseUrl: string,
+    apiKey: string,
+    context: TranscriptionRequestContext,
+    model: string,
+  ): Promise<TranscriptionProviderResult> {
+    const { base64, mimeType, signal, deadlineAt } = context;
+    const args = [baseUrl, apiKey, base64, mimeType, model] as const;
+    const timeoutMs = this.requestedTimeoutMs(deadlineAt);
+    const speech = this.speechHints(context);
+    // Only a note with hints, a deadline or an admin-changed timeout takes the long form.
+    if (speech === undefined && deadlineAt !== undefined) {
+      return transcribeWithOpenAi(...args, signal, timeoutMs);
+    }
+    if (speech !== undefined || timeoutMs !== undefined) {
+      return transcribeWithOpenAi(
+        ...args,
+        signal,
+        timeoutMs ?? TRANSCRIPTION_PROVIDER_TIMEOUT_MS,
+        speech,
+      );
+    }
+    return signal === undefined
+      ? transcribeWithOpenAi(...args)
+      : transcribeWithOpenAi(...args, signal);
   }
 
   private async callProvider(
@@ -984,73 +1308,12 @@ export class TranscriptionManager implements OnModuleInit {
     model: string,
     maxOutputTokens: number,
   ): Promise<TranscriptionProviderResult> {
-    const { base64, mimeType, instruction, signal, deadlineAt } = context;
-    if (deadlineAt !== undefined) {
-      const timeoutMs = this.providerTimeoutMs(deadlineAt);
-      if (provider === 'GEMINI') {
-        return transcribeWithGemini(
-          baseUrl,
-          apiKey,
-          base64,
-          mimeType,
-          model,
-          maxOutputTokens,
-          instruction,
-          signal,
-          timeoutMs,
-        );
-      }
-      if (provider === 'OPENAI' || provider === LOCAL_TRANSCRIPTION_PROVIDER) {
-        const hints = this.speechHints(context);
-        // No hints = the same call as before this field existed (a chunk caller that sends none).
-        return hints === undefined
-          ? transcribeWithOpenAi(baseUrl, apiKey, base64, mimeType, model, signal, timeoutMs)
-          : transcribeWithOpenAi(
-              baseUrl,
-              apiKey,
-              base64,
-              mimeType,
-              model,
-              signal,
-              timeoutMs,
-              hints,
-            );
-      }
-    }
-    if (provider === 'GEMINI' && signal !== undefined) {
-      // The video path: cancellable. `instruction` undefined → the adapter default.
-      return transcribeWithGemini(
-        baseUrl,
-        apiKey,
-        base64,
-        mimeType,
-        model,
-        maxOutputTokens,
-        instruction,
-        signal,
-      );
-    }
     if (provider === 'GEMINI') {
-      // The GRANTED ceiling from the hold, never the requested one (rule 37 item 2).
-      // The instruction is passed only when the caller has its own (a video's
-      // timestamped lines); an audio upload keeps the adapter's default.
-      return instruction === undefined
-        ? transcribeWithGemini(baseUrl, apiKey, base64, mimeType, model, maxOutputTokens)
-        : transcribeWithGemini(
-            baseUrl,
-            apiKey,
-            base64,
-            mimeType,
-            model,
-            maxOutputTokens,
-            instruction,
-          );
+      return this.callGemini(baseUrl, apiKey, context, model, maxOutputTokens);
     }
     if (provider === 'OPENAI' || provider === LOCAL_TRANSCRIPTION_PROVIDER) {
       // LOCAL is the same OpenAI-compatible endpoint on the free container.
-      return signal === undefined
-        ? transcribeWithOpenAi(baseUrl, apiKey, base64, mimeType, model)
-        : transcribeWithOpenAi(baseUrl, apiKey, base64, mimeType, model, signal);
+      return this.callOpenAiCompatible(baseUrl, apiKey, context, model);
     }
     // Unreachable while the capability client filters on
     // TRANSCRIPTION_PROVIDER_PRIORITY; kept so adding a provider there without
@@ -1072,7 +1335,7 @@ export class TranscriptionManager implements OnModuleInit {
    * that is worth doing, and they are the number we already have.
    */
   private isTranscribableSize(file: File): boolean {
-    return file.sizeBytes <= MAX_TRANSCRIBABLE_AUDIO_BYTES;
+    return file.sizeBytes <= this.maxAudioBytes;
   }
 
   private readAudioBase64(file: File): string {
@@ -1173,8 +1436,12 @@ export class TranscriptionManager implements OnModuleInit {
   }
 
   /** Exported shape of the job this manager consumes, for the producer side. */
-  static buildRequest(file: FileRow): FileTranscribeRequestedPayload {
+  static buildRequest(
+    file: FileRow,
+    hints?: SttHintInput,
+  ): FileTranscribeRequestedPayload & SttHintFields {
     return {
+      ...sttHintFields(hints),
       fileId: file.id,
       userId: file.userId,
       filename: file.filename,

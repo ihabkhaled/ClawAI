@@ -468,6 +468,28 @@ Three behaviours worth knowing before changing it:
 Runbook: [`skills/add-a-voice-note-or-transcription-path.md`](../../skills/add-a-voice-note-or-transcription-path.md) ·
 [`docs/11-runbooks/runbook-voice-note-transcription-failed.md`](../../docs/11-runbooks/runbook-voice-note-transcription-failed.md).
 
+## Speech accuracy: hints, rules, order, second listening (2026-12-16)
+
+Voice notes and video tracks no longer go out with one generic instruction. Full design: `docs/04-backend/service-guide-file.md` → "Speech accuracy".
+
+- **Hints ride the upload.** `POST /files/upload` takes optional `sttLanguageHint` (BCP-47) and `sttContext`; they travel in the two job
+  messages as optional fields (`sttHintFields`, `transcribeJobSchema`, `videoProcessJobSchema`). The context is untrusted: `cleanSttContext` strips
+  links and markup, it is shown as DATA between `<background>` tags, bounded by `file.stt.contextMaxChars`, and NEVER logged. Chunked upload and
+  `upload-internal` carry no hint yet.
+- **One entry point for the accuracy features: `TranscriptionManager#runWithAccuracy`** (upload and video track). `transcribe-chunk`,
+  `transcribe-media` and `transcribe-text` call `runCandidates` directly and are unchanged. `file.stt.hintsEnabled` = false is the kill switch.
+- **The second listening is bounded and never blocks.** At most `file.stt.recheckMaxPerJob` extra calls, each one call with no retry under its
+  own request id (`...-recheckN`); the correction is kept only if `acceptRecheck` allows it, else the first transcript stays. A new risk sign or
+  acceptance rule needs a test in `stt-risk.utility.spec.ts` and a line in the guide.
+- **Normalised audio is derived from scanned bytes** (`normalizeSpeechBytes`): the stored file was scanned at upload (rule 73), the conversion
+  runs after, in the guarded ffmpeg wrapper (argument array, protocol and format whitelists, fixed names, no shell), inside the whole-file memory
+  budget, never stored; failure sends the original. The hold keeps the ORIGINAL size.
+- **The old transcription constants are settings** (`file.stt.providerTimeoutMs`, `maxProviderCalls`, `callsPerCandidate`, `rateLimitBackoffMs`,
+  `refusedProviderCooldownMs`, `maxAudioBytes`): the constants in `transcription.constants.ts` are their seed defaults. `maxAudioBytes` is tighten-only.
+  `TranscriptionManager` takes a `CachedSettingsReader` as its last constructor argument; specs pass `createDefaultSettingsReader()`.
+- **Model keys** (`hardLanguageModel`, `easyLanguageModel`, `recheckModel`) are `ModelId` settings used only when the audio catalogue holds them
+  (`findPreferredModels`). The admin screen must offer them through `ModelPicker` (rule 71): not built yet.
+
 ## Video is processed here: probe, plan limit, audio track, frames (multimodal batch 7)
 
 A video upload lands `COMPLETED` with `extractedText = "[Video file: x.mp4]"`

@@ -39,6 +39,7 @@ import {
 } from '../../constants/transcription.constants';
 import { waitForTranscriptionBackoff } from '../../utilities/transcription-backoff.utility';
 import { probeAudioSeconds } from '../../utilities/audio-duration.utility';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 vi.mock('../../adapters/gemini-transcription.adapter', () => ({
   transcribeWithGemini: vi.fn(),
@@ -48,6 +49,9 @@ vi.mock('../../adapters/openai-transcription.adapter', () => ({
 }));
 vi.mock('../../utilities/transcription-backoff.utility', () => ({
   waitForTranscriptionBackoff: vi.fn(() => Promise.resolve()),
+}));
+vi.mock('../../utilities/stt-normalize.utility', () => ({
+  normalizeSpeechBytes: vi.fn(() => Promise.resolve(null)),
 }));
 vi.mock('../../utilities/audio-duration.utility', () => ({
   probeAudioSeconds: vi.fn(),
@@ -150,6 +154,7 @@ const buildHarness = (file: File | null): Harness => {
     {
       recordPlatformCost: vi.fn().mockResolvedValue(undefined),
     } as unknown as TranscriptionCostManager,
+    createDefaultSettingsReader(),
   );
   return { manager, filesRepository, rabbit, capability, payg, metrics };
 };
@@ -191,6 +196,7 @@ describe('TranscriptionManager', () => {
       'audio/mpeg',
       'gemini-2.5-flash',
       expect.any(Number),
+      expect.stringContaining('Transcribe the attached audio verbatim'),
     );
     expect(harness.filesRepository.saveExtractionResult).toHaveBeenCalledWith('file-1', {
       extractedText: 'Hello, this is the recording.',
@@ -434,6 +440,7 @@ describe('TranscriptionManager', () => {
       'audio/mpeg',
       'gemini-2.5-flash',
       expect.any(Number),
+      expect.stringContaining('Transcribe the attached audio verbatim'),
     );
   });
 
@@ -476,6 +483,7 @@ describe('TranscriptionManager', () => {
         'audio/mpeg',
         'models/antigravity-preview-05-2026',
         expect.any(Number),
+        expect.stringContaining('Transcribe the attached audio verbatim'),
       );
       expect(mockedOpenAi).toHaveBeenCalledWith(
         expect.any(String),

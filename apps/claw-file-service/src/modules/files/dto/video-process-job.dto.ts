@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  STT_CONTEXT_WIRE_MAX_CHARS,
+  STT_LANGUAGE_HINT_WIRE_MAX_CHARS,
+} from '../constants/stt-accuracy.constants';
 
 /**
  * The fields `VideoProcessingManager` needs off the bus. Narrower than
@@ -11,6 +15,8 @@ export const videoProcessJobSchema = z.object({
   userId: z.string().min(1),
   // The publisher's ISO time (BaseEventPayload), for the queue-wait metric only.
   timestamp: z.string().max(64).optional(),
+  sttLanguageHint: z.string().max(STT_LANGUAGE_HINT_WIRE_MAX_CHARS).optional(),
+  sttContext: z.string().max(STT_CONTEXT_WIRE_MAX_CHARS).optional(),
 });
 
 export type VideoProcessJobDto = z.infer<typeof videoProcessJobSchema>;

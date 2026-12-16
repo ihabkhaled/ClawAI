@@ -59,6 +59,8 @@ import { VideoPlanLimitManager } from './video-plan-limit.manager';
 import { TranscriptionManager } from './transcription.manager';
 import { VideoCancellationManager } from './video-cancellation.manager';
 import { type FileRow } from '../types/files.types';
+import { type SttHintFields, type SttHintInput } from '../types/stt-accuracy.types';
+import { sttHintFields } from '../utilities/stt-hints.utility';
 
 /**
  * Multimodal batch 7 — turns a stored video into a timestamped document.
@@ -97,6 +99,9 @@ export class VideoProcessingManager implements OnModuleInit {
   /** Identifies this process's jobs in the per-file lock value. */
   private readonly ownerToken = randomUUID();
 
+  /** In this process only: the hints of the job being processed, by file id. */
+  private readonly hintsByFile = new Map<string, SttHintInput>();
+
   constructor(
     private readonly filesRepository: FilesRepository,
     private readonly rabbitMQService: RabbitMQService,
@@ -124,8 +129,12 @@ export class VideoProcessingManager implements OnModuleInit {
   }
 
   /** The job this manager consumes, for the producer side. */
-  static buildRequest(file: FileRow): FileVideoProcessRequestedPayload {
+  static buildRequest(
+    file: FileRow,
+    hints?: SttHintInput,
+  ): FileVideoProcessRequestedPayload & SttHintFields {
     return {
+      ...sttHintFields(hints),
       fileId: file.id,
       userId: file.userId,
       filename: file.filename,
@@ -178,9 +187,15 @@ export class VideoProcessingManager implements OnModuleInit {
       this.logger.log(`handleJob: fileId=${fileId} already being processed — skipping duplicate`);
       return;
     }
+    // The uploader's speech hints ride the job message; they are read again (cleaned) by the transcription step.
+    this.hintsByFile.set(fileId, {
+      languageHint: parsed.data.sttLanguageHint,
+      context: parsed.data.sttContext,
+    });
     try {
       await this.process(file);
     } finally {
+      this.hintsByFile.delete(fileId);
       await this.redis.del(lockKey);
     }
   }
@@ -341,6 +356,8 @@ export class VideoProcessingManager implements OnModuleInit {
       audioSeconds: Math.ceil(summary.durationMs / 1000),
       requestScope: VIDEO_TRANSCRIPTION_REQUEST_SCOPE,
       instruction: VIDEO_TRANSCRIPTION_INSTRUCTION,
+      languageHint: this.hintsByFile.get(file.id)?.languageHint,
+      context: this.hintsByFile.get(file.id)?.context,
       signal,
     });
     if (result.status === DerivedTranscriptionStatus.CANCELLED) {

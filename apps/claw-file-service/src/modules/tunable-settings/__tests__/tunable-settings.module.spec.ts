@@ -119,8 +119,14 @@ describe('FileTunableSettingsModule (a real Nest app over an in-memory Prisma)',
     expect(status).toBe(200);
     expect(body['scope']).toBe('file');
     const items = body['items'] as Array<Record<string, unknown>>;
-    expect(items).toHaveLength(1);
-    expect(items[0]).toMatchObject({ key: KEY, min: 2, max: 10, default: 10, canEdit: true });
+    expect(items).toHaveLength(17);
+    expect(items.find((item) => item['key'] === KEY)).toMatchObject({
+      key: KEY,
+      min: 2,
+      max: 10,
+      default: 10,
+      canEdit: true,
+    });
   });
 
   it('lowers the cap, takes effect on this replica at once and audits the change', async () => {

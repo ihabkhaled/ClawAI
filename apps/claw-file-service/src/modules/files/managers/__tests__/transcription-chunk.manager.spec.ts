@@ -5,6 +5,8 @@
 // wire (`fetch`) is stubbed to FAIL the test if it is ever called: a chunk must
 // never take a user wallet hold.
 
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { HttpStatus, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -112,6 +114,7 @@ const buildHarness = async (
       TranscriptionManager,
       TranscriptionMeterManager,
       TranscriptionCostManager,
+      { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
       { provide: TranscriptionPlatformCostRepository, useValue: { create: vi.fn() } },
       TranscriptionChunkManager,
       TranscriptionChunkService,

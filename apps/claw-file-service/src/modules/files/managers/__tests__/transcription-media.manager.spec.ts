@@ -4,6 +4,8 @@
 // ffmpeg manager and the rate card are stubbed. The PAYG wire (`fetch`) is stubbed to FAIL the
 // test if it is ever called: no user is ever charged for this route.
 
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PaygMeter } from '@claw/shared-entitlements';
@@ -107,6 +109,7 @@ async function harness(
       TranscriptionManager,
       TranscriptionMeterManager,
       TranscriptionCostManager,
+      { provide: CachedSettingsReader, useValue: createDefaultSettingsReader() },
       TranscriptionMediaManager,
       FileMediaMetricsService,
       // ADR-262: the scan itself is proved in every-byte-path-scanned.spec.ts; here the bytes are clean.
