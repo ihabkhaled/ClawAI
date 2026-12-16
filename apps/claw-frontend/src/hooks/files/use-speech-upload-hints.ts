@@ -4,7 +4,8 @@ import { useCallback } from 'react';
 
 import { useTranslation } from '@/lib/i18n';
 import { queryKeys } from '@/repositories/shared/query-keys';
-import type { MessagesListResponse, SpeechUploadHints } from '@/types';
+import type { ChatThread, MessagesListResponse, SpeechUploadHints } from '@/types';
+import { isLocalOnlyRoutingMode } from '@/utilities/local-model-scope.utility';
 import { buildSttContext, resolveSttLanguageHint } from '@/utilities/speech-hints.utility';
 
 /**
@@ -21,11 +22,16 @@ export function useSpeechUploadHints(): (mimeType: string) => SpeechUploadHints 
       if (!mimeType.startsWith('audio/') && !mimeType.startsWith('video/')) {
         return undefined;
       }
-      const cached =
+      const thread =
         threadId === undefined
           ? undefined
+          : queryClient.getQueryData<ChatThread>(queryKeys.threads.detail(threadId));
+      // The words of a local-only or privacy-first thread never go to a cloud model. An unknown mode counts as one.
+      const cached =
+        thread === undefined || isLocalOnlyRoutingMode(thread.routingMode)
+          ? undefined
           : queryClient.getQueryData<InfiniteData<MessagesListResponse>>(
-              queryKeys.threads.messagesInfinite(threadId),
+              queryKeys.threads.messagesInfinite(thread.id),
             );
       const sttLanguageHint = resolveSttLanguageHint(
         locale,

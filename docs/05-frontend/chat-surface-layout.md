@@ -560,3 +560,5 @@ request and the chunked completion:
 
 `useSpeechUploadHints` reads both at upload time from the message cache; it makes no request. The server treats the context as data and
 cuts it to its own setting (`service-guide-file.md`).
+
+The context is left out for a local-only or privacy-first thread, and when the thread's mode is not known: its words never go to a cloud model.
