@@ -20,7 +20,7 @@ import { existsSync } from 'node:fs';
 
 import { cmp } from '../lib/fact.mjs';
 import { extractTests, extractWorkspaces } from '../lib/extractors.mjs';
-import { assertCommit, git, gitLines, resolveDefaultBase } from '../lib/git.mjs';
+import { assertCommit, git, gitPaths, isUnmappablePath, resolveDefaultBase } from '../lib/git.mjs';
 import { npmInvocation } from '../lib/npm.mjs';
 import { isMain, repoPath } from '../lib/repo.mjs';
 import { listFragmentDocs } from '../knowledge/count-fragments.mjs';
@@ -45,16 +45,19 @@ export function loadWorkspaces() {
  * Otherwise it is `base...HEAD` plus staged and unstaged edits.
  */
 export function changedFiles(base, { staged = false, head } = {}) {
-  if (staged) return [...new Set(gitLines(['diff', '--name-only', '--cached']))].sort();
+  // NUL-separated and unquoted (gitPaths): a quoted non-ASCII name matches no workspace and its
+  // gates would be skipped. --no-renames lists a moved file under its old path too, so the
+  // workspace it left is judged as well.
+  if (staged) return [...new Set(gitPaths(['diff', '--name-only', '--cached']))].sort();
   assertCommit(base);
   if (head) {
     assertCommit(head);
-    return gitLines(['diff', '--name-only', `${base}...${head}`]).sort();
+    return gitPaths(['diff', '--name-only', `${base}...${head}`]).sort();
   }
   const parts = [
-    ...gitLines(['diff', '--name-only', `${base}...HEAD`]),
-    ...gitLines(['diff', '--name-only', '--cached']),
-    ...gitLines(['diff', '--name-only']),
+    ...gitPaths(['diff', '--name-only', `${base}...HEAD`]),
+    ...gitPaths(['diff', '--name-only', '--cached']),
+    ...gitPaths(['diff', '--name-only']),
   ];
   return [...new Set(parts)].sort();
 }
@@ -99,7 +102,14 @@ export function computeAffectedFromFiles(files, workspaces) {
   };
 
   let rootInvariant = false;
+  let unmappable = false;
   for (const f of files) {
+    // A path that cannot be mapped to a workspace safely widens the scope to every workspace.
+    if (isUnmappablePath(f)) {
+      rootInvariant = true;
+      unmappable = true;
+      continue;
+    }
     if (isDocumentation(f)) continue;
     const owner = workspaces.find((ws) => f.startsWith(`${ws.dir}/`));
     if (owner) {
@@ -132,7 +142,13 @@ export function computeAffectedFromFiles(files, workspaces) {
     }))
     .sort((a, b) => cmp(a.name, b.name));
 
-  return { changedFileCount: files.length, rootInvariant, affected: result, files };
+  return {
+    changedFileCount: files.length,
+    rootInvariant,
+    affected: result,
+    files,
+    ...(unmappable ? { unmappable } : {}),
+  };
 }
 
 export function computeAffected(base, { staged = false, head } = {}) {
@@ -153,8 +169,7 @@ function serviceName(workspace) {
  * CI at about four minutes while every other workspace finished in under one.
  * `vitest --shard=i/n` splits the files; each shard is a job of its own.
  *
- * Only the TEST matrix is sharded: the static (lint + typecheck) and build jobs
- * stay one per workspace, because this account runs at most 20 jobs at once.
+ * Only test suites are split. This account runs at most 20 jobs at once.
  */
 export const TEST_SHARDS = { 'claw-frontend': 4 };
 
@@ -199,6 +214,23 @@ export function createCiMatrix(result, workspaces, full = false) {
 }
 
 /**
+ * The build jobs: the frontend build is long and alone, every other workspace
+ * builds in seconds and shares one job (tools/affected/ci-run.mjs).
+ */
+export function createCiBuildMatrix(result, workspaces, full = false) {
+  const names = createCiMatrix(result, workspaces, full).include.map(({ workspace }) => workspace);
+  const groups = [
+    { name: 'frontend', members: names.filter((name) => name === 'claw-frontend') },
+    { name: 'packages and services', members: names.filter((name) => name !== 'claw-frontend') },
+  ];
+  return {
+    include: groups
+      .filter(({ members }) => members.length > 0)
+      .map(({ name, members }) => ({ name, workspaces: members.join(' ') })),
+  };
+}
+
+/**
  * The sharded workspaces whose blob reports are merged after the test job —
  * that merge is where their coverage thresholds are enforced, because no
  * single shard sees the whole suite.
@@ -228,6 +260,13 @@ export function changedDockerfiles(files) {
 }
 
 const SOURCE_FILE = /\/src\/.+\.(?:ts|tsx|mts|js|jsx)$/u;
+/**
+ * File names that may be handed to `vitest related` as command-line arguments: letters, digits and
+ * `_ @ . ( ) [ ] / -` (Next.js folders are named `[locale]` and `(portal)`). Any other character, a
+ * non-ASCII letter, a space, `&` or `%`, could be read by a shell or an option parser, so such a
+ * change runs the whole suite instead. (Git now lists such names unquoted, see gitPaths.)
+ */
+const RELATED_ARGUMENT = /^[A-Za-z0-9_@.()[\]/-]+$/u;
 /** cmd.exe refuses a command line over 8191 characters; npm and vitest need some of that. */
 const MAX_RELATED_ARGS_LENGTH = 6000;
 
@@ -242,7 +281,7 @@ export function testInvocation(entry, workspace) {
   const related =
     workspace.scripts.includes('test:related') &&
     entry.files.length > 0 &&
-    entry.files.every((f) => SOURCE_FILE.test(f));
+    entry.files.every((f) => SOURCE_FILE.test(f) && RELATED_ARGUMENT.test(f));
   if (!related) return { script: 'test', args: [] };
   const args = entry.files.map((f) => f.slice(workspace.dir.length + 1));
   if (args.join(' ').length > MAX_RELATED_ARGS_LENGTH) return { script: 'test', args: [] };
@@ -283,7 +322,8 @@ export function planGate(
 ) {
   const byName = new Map(workspaces.map((ws) => [ws.name, ws]));
   const has = (name, s) => byName.get(name)?.scripts.includes(s) ?? false;
-  const all = result.rootInvariant && expandRoot;
+  // An unmappable path (see isUnmappablePath) runs every workspace: widen, never narrow.
+  const all = (result.rootInvariant && expandRoot) || result.unmappable === true;
   const entries = all
     ? workspaces.map((ws) => ({ name: ws.name, kind: 'direct', files: [] }))
     : result.affected.filter((entry) => kinds.includes(entry.kind));
@@ -364,7 +404,7 @@ export async function runGate(script, result, options = {}) {
   const workspaces = loadWorkspaces();
   const { scope, tasks } = planGate(script, result, workspaces, options);
   const label =
-    result.rootInvariant && options.expandRoot
+    (result.rootInvariant && options.expandRoot) || result.unmappable === true
       ? '(root invariant — ALL workspaces)'
       : scope.join(', ');
   console.log(`affected:${script} → ${label || '(none)'}`);
@@ -400,8 +440,8 @@ export async function runRootChecks(files, { tooling = false } = {}) {
 /** True when the working tree has no unstaged or untracked changes. */
 function workingTreeMatchesIndex() {
   return (
-    gitLines(['diff', '--name-only']).length === 0 &&
-    gitLines(['ls-files', '--others', '--exclude-standard']).length === 0
+    gitPaths(['diff', '--name-only']).length === 0 &&
+    gitPaths(['ls-files', '--others', '--exclude-standard']).length === 0
   );
 }
 
@@ -421,7 +461,7 @@ function knowledgeStep(record) {
   // against, so a check right after the write would prove nothing new.
   runNode('tools/audit/index.mjs', []);
   git(['add', '--', '.ai', 'docs/features/ai-native-engineering-os/inventory.snapshot.json']);
-  const agents = gitLines([
+  const agents = gitPaths([
     'ls-files',
     '--modified',
     '--others',
@@ -434,7 +474,7 @@ function knowledgeStep(record) {
   // Docs carrying `<!-- count:x -->` fragments are rewritten by the build too. Leaving them
   // unstaged is what made pre-push fail with "stale count fragment" (ADR-202).
   const fragmentDocs = new Set(listFragmentDocs());
-  const refreshed = gitLines(['ls-files', '--modified', '--', '*.md']).filter((rel) =>
+  const refreshed = gitPaths(['ls-files', '--modified', '--', '*.md']).filter((rel) =>
     fragmentDocs.has(rel),
   );
   if (refreshed.length > 0) {
@@ -506,19 +546,22 @@ async function main() {
       ? { affected: [], changedFileCount: 0, rootInvariant: true, files: [] }
       : computeAffected(base, { head });
     const matrix = createCiMatrix(result, workspaces, full);
+    const tests = createCiTestMatrix(result, workspaces, full).include;
     const dockerfiles = full
-      ? changedDockerfiles(gitLines(['ls-files']))
+      ? changedDockerfiles(gitPaths(['ls-files']))
       : changedDockerfiles(result.files);
     process.stdout.write(
       JSON.stringify({
+        buildMatrix: createCiBuildMatrix(result, workspaces, full),
         deploy: full || touchesDeploy(result.files),
         dockerfiles,
         full: full || result.rootInvariant,
         hasAffected: matrix.include.length > 0,
         includesChat: matrix.include.some(({ workspace }) => workspace === 'claw-chat-service'),
-        matrix,
         mergeMatrix: createCiMergeMatrix(result, workspaces, full),
-        testMatrix: createCiTestMatrix(result, workspaces, full),
+        shardMatrix: { include: tests.filter(({ shards }) => shards > 1) },
+        testMatrix: { include: tests.filter(({ shards }) => shards === 1) },
+        workspaces: matrix.include.map(({ workspace }) => workspace).join(' '),
       }),
     );
     return true;

@@ -7,7 +7,7 @@
 // check fails on a total written outside a fragment.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
-import { gitLines } from '../lib/git.mjs';
+import { gitPaths } from '../lib/git.mjs';
 import { repoPath } from '../lib/repo.mjs';
 
 const FRAGMENT = /(<!--\s*count:([\w-]+)\s*-->)([^<]*)(<!--\s*\/count\s*-->)/gu;
@@ -37,7 +37,7 @@ export function unknownFragmentKeys(text, values) {
 }
 
 function docsWithFragments() {
-  return gitLines(['grep', '-l', '-F', '<!-- count:', '--', '*.md']).filter((rel) => existsSync(repoPath(rel)));
+  return gitPaths(['grep', '-l', '-F', '<!-- count:', '--', '*.md']).filter((rel) => existsSync(repoPath(rel)));
 }
 
 /** Rewrite stale fragments in place. Returns the docs it changed. */

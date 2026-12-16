@@ -12,7 +12,7 @@
 // own CLAUDE.md, README.md and service guide) plus the static entries below.
 import { readFileSync } from 'node:fs';
 
-import { git, gitLines } from '../lib/git.mjs';
+import { git, gitLines, gitPaths } from '../lib/git.mjs';
 import { discoverWorkspaces, isMain } from '../lib/repo.mjs';
 
 const DOC = /\.md$/u;
@@ -174,7 +174,7 @@ function main() {
   const msgIndex = args.indexOf('--commit-msg');
   if (msgIndex >= 0) {
     const message = readFileSync(args[msgIndex + 1], 'utf8');
-    const files = gitLines(['diff', '--cached', '--name-only']);
+    const files = gitPaths(['diff', '--cached', '--name-only']);
     process.exit(report(impactProblems(message, files), '') ? 0 : 1);
   }
   const rangeIndex = args.indexOf('--range');
@@ -186,7 +186,7 @@ function main() {
       // has no checker predates the rule and is not judged retroactively.
       if (!commitHasChecker(sha)) continue;
       const message = git(['log', '-1', '--format=%B', sha]);
-      const files = gitLines(['diff-tree', '--no-commit-id', '--name-only', '-r', sha]);
+      const files = gitPaths(['diff-tree', '--no-commit-id', '--name-only', '-r', sha]);
       ok = report(impactProblems(message, files), ` for ${sha.slice(0, 10)}`) && ok;
     }
     if (ok) console.log(`docs:impact OK — every commit in ${range} declares its docs impact`);
