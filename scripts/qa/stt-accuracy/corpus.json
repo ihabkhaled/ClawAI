@@ -1,0 +1,759 @@
+{
+  "version": 1,
+  "note": "Original sentences written for the STT accuracy benchmark. Reference text is what is spoken.",
+  "metric": {
+    "cer": ["ja", "zh"]
+  },
+  "items": [
+    {
+      "id": "ar-msa-1",
+      "language": "ar",
+      "accent": "Arabic MSA",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar",
+      "styleHint": "Speak clearly in Modern Standard Arabic, news-reader style.",
+      "reference": "ذهبت صباح اليوم إلى السوق لشراء الخبز والحليب وبعض الخضروات الطازجة للعائلة",
+      "tags": ["everyday"]
+    },
+    {
+      "id": "ar-msa-2",
+      "language": "ar",
+      "accent": "Arabic MSA",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar",
+      "styleHint": "Speak clearly in Modern Standard Arabic, news-reader style.",
+      "reference": "سيبدأ الاجتماع في تمام الساعة 9 صباحا في مكتب الشركة بمدينة الرياض",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "ar-msa-3",
+      "language": "ar",
+      "accent": "Arabic MSA",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar",
+      "styleHint": "Speak clearly in Modern Standard Arabic, news-reader style.",
+      "reference": "اشترى أخي هاتف iPhone 15 جديدا بسعر 3500 ريال من المتجر القريب",
+      "tags": ["numbers", "codeswitch"]
+    },
+    {
+      "id": "ar-msa-4",
+      "language": "ar",
+      "accent": "Arabic MSA",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar",
+      "styleHint": "Speak clearly in Modern Standard Arabic, news-reader style.",
+      "reference": "تقع جامعة القاهرة في مدينة الجيزة وقد تأسست عام 1908 كما يقول الكتاب",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "ar-msa-5",
+      "language": "ar",
+      "accent": "Arabic MSA",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar",
+      "styleHint": "Speak clearly in Modern Standard Arabic, news-reader style.",
+      "reference": "أرجو أن تتصل بي على الرقم 0501234567 إذا تأخرت الرحلة عن موعدها المعتاد",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "ar-eg-1",
+      "language": "ar",
+      "accent": "Arabic Egyptian",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-EG",
+      "styleHint": "Speak in a natural Egyptian Arabic accent, casual conversation.",
+      "reference": "أنا رايح الشغل دلوقتي وهرجع بالليل لو المواصلات مش زحمة أوي",
+      "tags": ["everyday", "dialect"]
+    },
+    {
+      "id": "ar-eg-2",
+      "language": "ar",
+      "accent": "Arabic Egyptian",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-EG",
+      "styleHint": "Speak in a natural Egyptian Arabic accent, casual conversation.",
+      "reference": "عايز كيلو طماطم وكيلو بصل وزجاجة زيت من فضلك يا أستاذ",
+      "tags": ["everyday", "dialect", "numbers"]
+    },
+    {
+      "id": "ar-eg-3",
+      "language": "ar",
+      "accent": "Arabic Egyptian",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-EG",
+      "styleHint": "Speak in a natural Egyptian Arabic accent, casual conversation.",
+      "reference": "اشتريت عربية MG7 جديدة بمليون و200 ألف جنيه من المعرض في مدينة نصر",
+      "tags": ["numbers", "codeswitch", "dialect", "place"]
+    },
+    {
+      "id": "ar-eg-4",
+      "language": "ar",
+      "accent": "Arabic Egyptian",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-EG",
+      "styleHint": "Speak in a natural Egyptian Arabic accent, casual conversation.",
+      "reference": "إحنا هنقابل بعض قدام محطة مترو الدقي الساعة 6 ونروح سوا",
+      "tags": ["numbers", "place", "dialect"]
+    },
+    {
+      "id": "ar-eg-5",
+      "language": "ar",
+      "accent": "Arabic Egyptian",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-EG",
+      "styleHint": "Speak in a natural Egyptian Arabic accent, casual conversation.",
+      "reference": "ابني بيذاكر كل يوم ساعتين بس لسه مش فاهم الحساب كويس",
+      "tags": ["everyday", "dialect", "numbers"]
+    },
+    {
+      "id": "ar-gulf-1",
+      "language": "ar",
+      "accent": "Arabic Gulf",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-SA",
+      "styleHint": "Speak in a natural Gulf Arabic accent, casual conversation.",
+      "reference": "شلونك اليوم وشو سويت امس بعد ما رجعت من الدوام وانت تعبان",
+      "tags": ["everyday", "dialect"]
+    },
+    {
+      "id": "ar-gulf-2",
+      "language": "ar",
+      "accent": "Arabic Gulf",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-SA",
+      "styleHint": "Speak in a natural Gulf Arabic accent, casual conversation.",
+      "reference": "ابغى اروح مجمع الرقعي مع الشباب بعد صلاة العصر ونتعشى هناك",
+      "tags": ["dialect", "place"]
+    },
+    {
+      "id": "ar-gulf-3",
+      "language": "ar",
+      "accent": "Arabic Gulf",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-SA",
+      "styleHint": "Speak in a natural Gulf Arabic accent, casual conversation.",
+      "reference": "شريت سيارة Audi A3 موديل 2022 بسعر 85 الف درهم من وكالة دبي",
+      "tags": ["numbers", "codeswitch", "dialect", "place"]
+    },
+    {
+      "id": "ar-gulf-4",
+      "language": "ar",
+      "accent": "Arabic Gulf",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-SA",
+      "styleHint": "Speak in a natural Gulf Arabic accent, casual conversation.",
+      "reference": "الطقس حار مرة هالايام والحرارة توصل 46 درجة في وقت الظهر",
+      "tags": ["numbers", "dialect"]
+    },
+    {
+      "id": "ar-gulf-5",
+      "language": "ar",
+      "accent": "Arabic Gulf",
+      "scriptKind": "arabic",
+      "ttsLocale": "ar-SA",
+      "styleHint": "Speak in a natural Gulf Arabic accent, casual conversation.",
+      "reference": "وين الجوال تبعي لازم اتصل على امي قبل ما تنام الساعة 10",
+      "tags": ["numbers", "dialect", "everyday"]
+    },
+    {
+      "id": "en-us-1",
+      "language": "en",
+      "accent": "English US",
+      "scriptKind": "latin",
+      "ttsLocale": "en-US",
+      "styleHint": "Speak in a standard American English accent.",
+      "reference": "I will pick up the kids from school at 3:30 and then we can stop by the grocery store",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "en-us-2",
+      "language": "en",
+      "accent": "English US",
+      "scriptKind": "latin",
+      "ttsLocale": "en-US",
+      "styleHint": "Speak in a standard American English accent.",
+      "reference": "The new laptop costs 1299 dollars and comes with a two year warranty from the manufacturer",
+      "tags": ["numbers"]
+    },
+    {
+      "id": "en-us-3",
+      "language": "en",
+      "accent": "English US",
+      "scriptKind": "latin",
+      "ttsLocale": "en-US",
+      "styleHint": "Speak in a standard American English accent.",
+      "reference": "Please call me back at 415 555 0132 before noon because the meeting moved to Tuesday",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "en-us-4",
+      "language": "en",
+      "accent": "English US",
+      "scriptKind": "latin",
+      "ttsLocale": "en-US",
+      "styleHint": "Speak in a standard American English accent.",
+      "reference": "We drove from Chicago to Denver last summer and stopped in Omaha for the night",
+      "tags": ["place", "everyday"]
+    },
+    {
+      "id": "en-us-5",
+      "language": "en",
+      "accent": "English US",
+      "scriptKind": "latin",
+      "ttsLocale": "en-US",
+      "styleHint": "Speak in a standard American English accent.",
+      "reference": "She bought an iPhone 15 and a pair of wireless headphones for her brother birthday",
+      "tags": ["numbers", "brand"]
+    },
+    {
+      "id": "en-uk-1",
+      "language": "en",
+      "accent": "English UK",
+      "scriptKind": "latin",
+      "ttsLocale": "en-GB",
+      "styleHint": "Speak in a British English accent, southern England.",
+      "reference": "I am catching the 8:15 train from Manchester to London so I should arrive around eleven",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "en-uk-2",
+      "language": "en",
+      "accent": "English UK",
+      "scriptKind": "latin",
+      "ttsLocale": "en-GB",
+      "styleHint": "Speak in a British English accent, southern England.",
+      "reference": "The flat on Baker Street costs 1800 pounds a month which is rather steep for two rooms",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "en-uk-3",
+      "language": "en",
+      "accent": "English UK",
+      "scriptKind": "latin",
+      "ttsLocale": "en-GB",
+      "styleHint": "Speak in a British English accent, southern England.",
+      "reference": "Could you pop to the shop and fetch some milk biscuits and a loaf of bread please",
+      "tags": ["everyday"]
+    },
+    {
+      "id": "en-uk-4",
+      "language": "en",
+      "accent": "English UK",
+      "scriptKind": "latin",
+      "ttsLocale": "en-GB",
+      "styleHint": "Speak in a British English accent, southern England.",
+      "reference": "My mum has lived in Edinburgh since 1998 and she loves the castle and the old streets",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "en-uk-5",
+      "language": "en",
+      "accent": "English UK",
+      "scriptKind": "latin",
+      "ttsLocale": "en-GB",
+      "styleHint": "Speak in a British English accent, southern England.",
+      "reference": "He ordered a Samsung Galaxy S24 online and it arrived at the house within three days",
+      "tags": ["numbers", "brand"]
+    },
+    {
+      "id": "es-mx-1",
+      "language": "es",
+      "accent": "Spanish Mexico",
+      "scriptKind": "latin",
+      "ttsLocale": "es-MX",
+      "styleHint": "Habla con acento mexicano natural.",
+      "reference": "Mañana voy al mercado de Coyoacán a comprar tortillas frescas y un kilo de jitomate",
+      "tags": ["place", "everyday"]
+    },
+    {
+      "id": "es-mx-2",
+      "language": "es",
+      "accent": "Spanish Mexico",
+      "scriptKind": "latin",
+      "ttsLocale": "es-MX",
+      "styleHint": "Habla con acento mexicano natural.",
+      "reference": "El celular cuesta 8500 pesos y me lo entregan en la Ciudad de México el viernes",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "es-mx-3",
+      "language": "es",
+      "accent": "Spanish Mexico",
+      "scriptKind": "latin",
+      "ttsLocale": "es-MX",
+      "styleHint": "Habla con acento mexicano natural.",
+      "reference": "Llámame al 55 1234 5678 si llegas tarde porque la reunión empieza a las 4",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "es-mx-4",
+      "language": "es",
+      "accent": "Spanish Mexico",
+      "scriptKind": "latin",
+      "ttsLocale": "es-MX",
+      "styleHint": "Habla con acento mexicano natural.",
+      "reference": "Mi hermano compró un iPhone 15 para regalárselo a mi mamá el día de su cumpleaños",
+      "tags": ["numbers", "brand"]
+    },
+    {
+      "id": "es-mx-5",
+      "language": "es",
+      "accent": "Spanish Mexico",
+      "scriptKind": "latin",
+      "ttsLocale": "es-MX",
+      "styleHint": "Habla con acento mexicano natural.",
+      "reference": "Fuimos a Guadalajara en 2019 y comimos tacos con toda la familia en la plaza",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "es-es-1",
+      "language": "es",
+      "accent": "Spanish Spain",
+      "scriptKind": "latin",
+      "ttsLocale": "es-ES",
+      "styleHint": "Habla con acento castellano de España.",
+      "reference": "Esta tarde he quedado con mis amigos en la plaza mayor de Madrid para tomar un café",
+      "tags": ["place", "everyday"]
+    },
+    {
+      "id": "es-es-2",
+      "language": "es",
+      "accent": "Spanish Spain",
+      "scriptKind": "latin",
+      "ttsLocale": "es-ES",
+      "styleHint": "Habla con acento castellano de España.",
+      "reference": "El piso en Barcelona cuesta 950 euros al mes y tiene dos habitaciones muy luminosas",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "es-es-3",
+      "language": "es",
+      "accent": "Spanish Spain",
+      "scriptKind": "latin",
+      "ttsLocale": "es-ES",
+      "styleHint": "Habla con acento castellano de España.",
+      "reference": "Mi abuela nació en Sevilla en 1946 y todavía cocina el mejor gazpacho de toda la familia",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "es-es-4",
+      "language": "es",
+      "accent": "Spanish Spain",
+      "scriptKind": "latin",
+      "ttsLocale": "es-ES",
+      "styleHint": "Habla con acento castellano de España.",
+      "reference": "Necesito que me llames al 612 345 678 antes de las doce porque salgo de viaje",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "es-es-5",
+      "language": "es",
+      "accent": "Spanish Spain",
+      "scriptKind": "latin",
+      "ttsLocale": "es-ES",
+      "styleHint": "Habla con acento castellano de España.",
+      "reference": "Mi primo se ha comprado un Seat León nuevo y dice que gasta muy poca gasolina",
+      "tags": ["brand", "everyday"]
+    },
+    {
+      "id": "fr-1",
+      "language": "fr",
+      "accent": "French",
+      "scriptKind": "latin",
+      "ttsLocale": "fr-FR",
+      "styleHint": "Parle avec un accent français standard.",
+      "reference": "Je vais prendre le train de 7 heures 45 pour Lyon et je reviendrai demain soir",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "fr-2",
+      "language": "fr",
+      "accent": "French",
+      "scriptKind": "latin",
+      "ttsLocale": "fr-FR",
+      "styleHint": "Parle avec un accent français standard.",
+      "reference": "Ce téléphone coûte 649 euros et la livraison à Marseille prend environ trois jours",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "fr-3",
+      "language": "fr",
+      "accent": "French",
+      "scriptKind": "latin",
+      "ttsLocale": "fr-FR",
+      "styleHint": "Parle avec un accent français standard.",
+      "reference": "Pouvez-vous me rappeler au 06 12 34 56 78 avant midi pour confirmer le rendez-vous",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "fr-4",
+      "language": "fr",
+      "accent": "French",
+      "scriptKind": "latin",
+      "ttsLocale": "fr-FR",
+      "styleHint": "Parle avec un accent français standard.",
+      "reference": "Ma grand-mère habite à Bordeaux depuis 1985 et elle fait le meilleur gâteau du quartier",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "fr-5",
+      "language": "fr",
+      "accent": "French",
+      "scriptKind": "latin",
+      "ttsLocale": "fr-FR",
+      "styleHint": "Parle avec un accent français standard.",
+      "reference": "Nous avons acheté une Renault Clio d occasion pour mon fils qui commence ses études",
+      "tags": ["brand", "everyday"]
+    },
+    {
+      "id": "de-1",
+      "language": "de",
+      "accent": "German",
+      "scriptKind": "latin",
+      "ttsLocale": "de-DE",
+      "styleHint": "Sprich mit einem Standard-Hochdeutsch Akzent.",
+      "reference": "Ich fahre morgen um 8 Uhr 30 mit dem Zug von Berlin nach München zu meiner Schwester",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "de-2",
+      "language": "de",
+      "accent": "German",
+      "scriptKind": "latin",
+      "ttsLocale": "de-DE",
+      "styleHint": "Sprich mit einem Standard-Hochdeutsch Akzent.",
+      "reference": "Die neue Waschmaschine kostet 549 Euro und wird am Donnerstag zu uns nach Hause geliefert",
+      "tags": ["numbers"]
+    },
+    {
+      "id": "de-3",
+      "language": "de",
+      "accent": "German",
+      "scriptKind": "latin",
+      "ttsLocale": "de-DE",
+      "styleHint": "Sprich mit einem Standard-Hochdeutsch Akzent.",
+      "reference": "Bitte rufen Sie mich unter 030 1234567 zurück weil der Termin auf Freitag verschoben wurde",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "de-4",
+      "language": "de",
+      "accent": "German",
+      "scriptKind": "latin",
+      "ttsLocale": "de-DE",
+      "styleHint": "Sprich mit einem Standard-Hochdeutsch Akzent.",
+      "reference": "Mein Großvater wurde 1951 in Hamburg geboren und arbeitete vierzig Jahre lang im Hafen",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "de-5",
+      "language": "de",
+      "accent": "German",
+      "scriptKind": "latin",
+      "ttsLocale": "de-DE",
+      "styleHint": "Sprich mit einem Standard-Hochdeutsch Akzent.",
+      "reference": "Er hat sich einen gebrauchten Volkswagen Golf gekauft und ist damit sehr zufrieden",
+      "tags": ["brand", "everyday"]
+    },
+    {
+      "id": "hi-1",
+      "language": "hi",
+      "accent": "Hindi",
+      "scriptKind": "devanagari",
+      "ttsLocale": "hi-IN",
+      "styleHint": "Speak in a natural Indian Hindi accent.",
+      "reference": "मैं कल सुबह दिल्ली से मुंबई की ट्रेन पकड़ूंगा और शाम तक वहां पहुंच जाऊंगा",
+      "tags": ["place", "everyday"]
+    },
+    {
+      "id": "hi-2",
+      "language": "hi",
+      "accent": "Hindi",
+      "scriptKind": "devanagari",
+      "ttsLocale": "hi-IN",
+      "styleHint": "Speak in a natural Indian Hindi accent.",
+      "reference": "इस नए फोन की कीमत 24999 रुपये है और दुकान शनिवार को दोपहर 2 बजे खुलती है",
+      "tags": ["numbers"]
+    },
+    {
+      "id": "hi-3",
+      "language": "hi",
+      "accent": "Hindi",
+      "scriptKind": "devanagari",
+      "ttsLocale": "hi-IN",
+      "styleHint": "Speak in a natural Indian Hindi accent.",
+      "reference": "कृपया मुझे 9876543210 पर फोन करें क्योंकि मीटिंग का समय बदल गया है",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "hi-4",
+      "language": "hi",
+      "accent": "Hindi",
+      "scriptKind": "devanagari",
+      "ttsLocale": "hi-IN",
+      "styleHint": "Speak in a natural Indian Hindi accent.",
+      "reference": "मेरे भाई ने नया iPhone 15 खरीदा है और वह उसे बहुत पसंद आया",
+      "tags": ["numbers", "codeswitch"]
+    },
+    {
+      "id": "hi-5",
+      "language": "hi",
+      "accent": "Hindi",
+      "scriptKind": "devanagari",
+      "ttsLocale": "hi-IN",
+      "styleHint": "Speak in a natural Indian Hindi accent.",
+      "reference": "हम 2018 में जयपुर घूमने गए थे और वहां का किला हमें बहुत सुंदर लगा",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "ja-1",
+      "language": "ja",
+      "accent": "Japanese",
+      "scriptKind": "cjk",
+      "ttsLocale": "ja-JP",
+      "styleHint": "Speak in a standard Tokyo Japanese accent.",
+      "reference": "明日の朝8時に東京駅で友達と待ち合わせをして一緒に京都へ行く予定です",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "ja-2",
+      "language": "ja",
+      "accent": "Japanese",
+      "scriptKind": "cjk",
+      "ttsLocale": "ja-JP",
+      "styleHint": "Speak in a standard Tokyo Japanese accent.",
+      "reference": "この新しいパソコンは129800円で来週の水曜日に自宅へ届きます",
+      "tags": ["numbers"]
+    },
+    {
+      "id": "ja-3",
+      "language": "ja",
+      "accent": "Japanese",
+      "scriptKind": "cjk",
+      "ttsLocale": "ja-JP",
+      "styleHint": "Speak in a standard Tokyo Japanese accent.",
+      "reference": "私の妹は先月iPhone 15を買ってとても喜んでいます",
+      "tags": ["numbers", "codeswitch"]
+    },
+    {
+      "id": "ja-4",
+      "language": "ja",
+      "accent": "Japanese",
+      "scriptKind": "cjk",
+      "ttsLocale": "ja-JP",
+      "styleHint": "Speak in a standard Tokyo Japanese accent.",
+      "reference": "電話番号は090の1234の5678ですので夕方までにご連絡ください",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "ja-5",
+      "language": "ja",
+      "accent": "Japanese",
+      "scriptKind": "cjk",
+      "ttsLocale": "ja-JP",
+      "styleHint": "Speak in a standard Tokyo Japanese accent.",
+      "reference": "祖父は1950年に大阪で生まれて長い間小さな工場で働いていました",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "zh-1",
+      "language": "zh",
+      "accent": "Mandarin Chinese",
+      "scriptKind": "cjk",
+      "ttsLocale": "zh-CN",
+      "styleHint": "Speak in standard Mandarin with a Beijing accent.",
+      "reference": "明天早上八点我要坐高铁从上海去北京参加一个很重要的会议",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "zh-2",
+      "language": "zh",
+      "accent": "Mandarin Chinese",
+      "scriptKind": "cjk",
+      "ttsLocale": "zh-CN",
+      "styleHint": "Speak in standard Mandarin with a Beijing accent.",
+      "reference": "这台新电脑一共花了6999元而且下周三就可以送到我家",
+      "tags": ["numbers"]
+    },
+    {
+      "id": "zh-3",
+      "language": "zh",
+      "accent": "Mandarin Chinese",
+      "scriptKind": "cjk",
+      "ttsLocale": "zh-CN",
+      "styleHint": "Speak in standard Mandarin with a Beijing accent.",
+      "reference": "我哥哥上个月买了一部iPhone 15他每天都用它拍照",
+      "tags": ["numbers", "codeswitch"]
+    },
+    {
+      "id": "zh-4",
+      "language": "zh",
+      "accent": "Mandarin Chinese",
+      "scriptKind": "cjk",
+      "ttsLocale": "zh-CN",
+      "styleHint": "Speak in standard Mandarin with a Beijing accent.",
+      "reference": "请你在中午之前打电话给我号码是13800138000因为会议改时间了",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "zh-5",
+      "language": "zh",
+      "accent": "Mandarin Chinese",
+      "scriptKind": "cjk",
+      "ttsLocale": "zh-CN",
+      "styleHint": "Speak in standard Mandarin with a Beijing accent.",
+      "reference": "我爷爷1952年出生在成都他在一家小工厂工作了四十年",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "tr-1",
+      "language": "tr",
+      "accent": "Turkish",
+      "scriptKind": "latin",
+      "ttsLocale": "tr-TR",
+      "styleHint": "Speak in standard Istanbul Turkish.",
+      "reference": "Yarın sabah saat 8 de İstanbul dan Ankara ya giden trene bineceğim ve akşam döneceğim",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "tr-2",
+      "language": "tr",
+      "accent": "Turkish",
+      "scriptKind": "latin",
+      "ttsLocale": "tr-TR",
+      "styleHint": "Speak in standard Istanbul Turkish.",
+      "reference": "Yeni aldığım telefon 25000 lira tuttu ve kargo ile iki gün içinde elime ulaştı",
+      "tags": ["numbers"]
+    },
+    {
+      "id": "tr-3",
+      "language": "tr",
+      "accent": "Turkish",
+      "scriptKind": "latin",
+      "ttsLocale": "tr-TR",
+      "styleHint": "Speak in standard Istanbul Turkish.",
+      "reference": "Lütfen beni 0532 123 45 67 numaralı telefondan ara çünkü toplantı saati değişti",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "tr-4",
+      "language": "tr",
+      "accent": "Turkish",
+      "scriptKind": "latin",
+      "ttsLocale": "tr-TR",
+      "styleHint": "Speak in standard Istanbul Turkish.",
+      "reference": "Dedem 1948 yılında İzmir de doğdu ve uzun yıllar limanda çalıştı",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "tr-5",
+      "language": "tr",
+      "accent": "Turkish",
+      "scriptKind": "latin",
+      "ttsLocale": "tr-TR",
+      "styleHint": "Speak in standard Istanbul Turkish.",
+      "reference": "Kardeşim yeni bir Toyota Corolla aldı ve çok memnun kaldı",
+      "tags": ["brand", "everyday"]
+    },
+    {
+      "id": "ru-1",
+      "language": "ru",
+      "accent": "Russian",
+      "scriptKind": "cyrillic",
+      "ttsLocale": "ru-RU",
+      "styleHint": "Speak in a standard Moscow Russian accent.",
+      "reference": "Завтра утром я поеду на поезде из Москвы в Санкт-Петербург к старому другу",
+      "tags": ["place", "everyday"]
+    },
+    {
+      "id": "ru-2",
+      "language": "ru",
+      "accent": "Russian",
+      "scriptKind": "cyrillic",
+      "ttsLocale": "ru-RU",
+      "styleHint": "Speak in a standard Moscow Russian accent.",
+      "reference": "Новый телефон стоит 54990 рублей и курьер привезёт его в четверг после обеда",
+      "tags": ["numbers"]
+    },
+    {
+      "id": "ru-3",
+      "language": "ru",
+      "accent": "Russian",
+      "scriptKind": "cyrillic",
+      "ttsLocale": "ru-RU",
+      "styleHint": "Speak in a standard Moscow Russian accent.",
+      "reference": "Пожалуйста позвоните мне по номеру 8 916 123 45 67 до полудня потому что встреча перенесена",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "ru-4",
+      "language": "ru",
+      "accent": "Russian",
+      "scriptKind": "cyrillic",
+      "ttsLocale": "ru-RU",
+      "styleHint": "Speak in a standard Moscow Russian accent.",
+      "reference": "Мой дедушка родился в 1949 году в Казани и всю жизнь работал на заводе",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "ru-5",
+      "language": "ru",
+      "accent": "Russian",
+      "scriptKind": "cyrillic",
+      "ttsLocale": "ru-RU",
+      "styleHint": "Speak in a standard Moscow Russian accent.",
+      "reference": "Брат купил новый iPhone 15 и подарил старый телефон нашей маме",
+      "tags": ["numbers", "codeswitch"]
+    },
+    {
+      "id": "pt-br-1",
+      "language": "pt",
+      "accent": "Portuguese Brazil",
+      "scriptKind": "latin",
+      "ttsLocale": "pt-BR",
+      "styleHint": "Fale com sotaque brasileiro natural.",
+      "reference": "Amanhã de manhã vou pegar o ônibus de São Paulo para o Rio de Janeiro visitar minha tia",
+      "tags": ["place", "everyday"]
+    },
+    {
+      "id": "pt-br-2",
+      "language": "pt",
+      "accent": "Portuguese Brazil",
+      "scriptKind": "latin",
+      "ttsLocale": "pt-BR",
+      "styleHint": "Fale com sotaque brasileiro natural.",
+      "reference": "O celular novo custa 3499 reais e a entrega em Salvador demora uns quatro dias",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "pt-br-3",
+      "language": "pt",
+      "accent": "Portuguese Brazil",
+      "scriptKind": "latin",
+      "ttsLocale": "pt-BR",
+      "styleHint": "Fale com sotaque brasileiro natural.",
+      "reference": "Me liga no 11 91234 5678 antes do meio dia porque a reunião mudou de horário",
+      "tags": ["numbers", "everyday"]
+    },
+    {
+      "id": "pt-br-4",
+      "language": "pt",
+      "accent": "Portuguese Brazil",
+      "scriptKind": "latin",
+      "ttsLocale": "pt-BR",
+      "styleHint": "Fale com sotaque brasileiro natural.",
+      "reference": "Meu avô nasceu em 1947 em Recife e trabalhou a vida inteira numa pequena fábrica",
+      "tags": ["numbers", "place"]
+    },
+    {
+      "id": "pt-br-5",
+      "language": "pt",
+      "accent": "Portuguese Brazil",
+      "scriptKind": "latin",
+      "ttsLocale": "pt-BR",
+      "styleHint": "Fale com sotaque brasileiro natural.",
+      "reference": "Meu irmão comprou um Volkswagen Gol usado e está muito feliz com o carro",
+      "tags": ["brand", "everyday"]
+    }
+  ]
+}

@@ -466,3 +466,9 @@ enough. Live-model e2e specs (for example `tests/e2e/chat-streaming-scroll.spec.
 relative properties because answer length varies, and simulate the reader with real input
 (`page.mouse.wheel`). Headless Playwright only in agent sessions. Full rules:
 [rules/48](../../rules/48-lint-and-test-only-what-changed.md).
+
+## Speech-to-text accuracy benchmark (2026-12-16)
+
+Word and character error rates for voice notes across languages and accents, on a generated speech corpus:
+`scripts/qa/stt-accuracy/`. How to run it, the baseline numbers and their limits:
+[stt-accuracy-benchmark.md](stt-accuracy-benchmark.md).
