@@ -1,9 +1,11 @@
 # Performance lab report
 
-Status: **EXPERIMENT COMPLETE — NO MERGE — NO DEPLOYMENT.**
+Status: **adopted.** The owner approved the merge on 2026-12-16, after the experiment ended
+([ADR-306](docs/13-adr/adr-306-oxlint-shared-test-processes-and-one-check-per-job.md)). Everything below is the report as it
+stood when the experiment closed, with nothing merged or deployed.
 
 Branch `experiment/native-toolchain-performance`, compared with untouched `main` at `6f4e3c21c` (v1.300.3).
-Measured on 2026-12-16. Nothing here is on `main`.
+Measured on 2026-12-16.
 
 ## 1. Result
 
@@ -754,7 +756,7 @@ Both were in the `main` commit this experiment started from.
 2. **A new `semver` advisory** (GHSA-rfgr-cjwv-66j6, moderate, development tools only) failed the dependency check. Fixed on
    this branch by moving to 6.3.2. Other work has since fixed it on `main` too.
 
-## 12. No-merge evidence
+## 12. No-merge evidence during the experiment
 
 Checked through the GitHub API on 2026-12-16, before the last update of this report.
 
@@ -791,13 +793,11 @@ Commits, oldest first. The last update of this report comes after them.
 | 49883829690                  | `7c3078bb8` | `CI` passed                                            | not timed       |
 | 49886097783 and 49886097807  | `21df36624` | `CI` and `ai-native-os` passed, advisory jobs included | not timed       |
 
-## 13. If you want to adopt this
+## 13. Adoption
 
-Review and land it in parts, in this order. `main` has moved on by 22 commits, so the branch needs updating first.
+The experiment closed with **EXPERIMENT COMPLETE — NO MERGE — NO DEPLOYMENT.** The owner then asked for the branch to be
+brought up to date, merged and released. `main` was merged in at `13b972870` (v1.301.1). Its new work was checked with the
+new tools in the four workspaces it changed: 27,291 tests passed (chat 7,254, file 2,207, research 2,904, frontend 14,926),
+typecheck and lint passed, and both linters reported the same findings apart from the reviewed differences.
 
-1. The gate fix: it closes a real gap. (`main` already has the `semver` patch.)
-2. Oxlint and the one-step build.
-3. The GitHub Actions layout.
-4. Shared test processes: the largest saving, and the one to watch for a few weeks.
-
-**EXPERIMENT COMPLETE — NO MERGE — NO DEPLOYMENT.**
+Watch the shared test processes for a few weeks: a failure that depends on file order points there first.
