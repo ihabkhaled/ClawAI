@@ -2229,3 +2229,9 @@ reads its constants.
 - chat-service no longer sends `maxResults` to research-service unless the caller named one. research-service picks the count per
   mode from its own settings and clamps it to each provider's real ceiling
   ([research guide](service-guide-research.md), "Deeper research").
+
+## Update 2026-12-16 - a recording can name a topic, never an address
+
+When nothing was typed, research uses the transcript of the voice or video note as its query. A transcript is derived text, so
+`spokenResearchIntent` drops every word that is or carries a web address before it is used. A recording therefore never
+becomes a link to open, a media link to transcribe or a crawl target. To research a page, type or paste its address.
