@@ -2,7 +2,7 @@
 
 Batch: stt-accuracy-benchmark
 Date: 2026-12-16
-Commits: to be filled by the lead
+Commits: 06ba9e0aa, 8236cb1e2
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a

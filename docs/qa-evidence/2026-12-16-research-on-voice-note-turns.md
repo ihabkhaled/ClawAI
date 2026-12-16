@@ -2,7 +2,7 @@
 
 Batch: research-on-voice-note-turns
 Date: 2026-12-16
-Commits: to be filled by the lead
+Commits: c9d8d9c27, 423ca9716, 2d55b7f57
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a

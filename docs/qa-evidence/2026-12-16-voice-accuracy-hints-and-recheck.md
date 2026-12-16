@@ -2,7 +2,7 @@
 
 Batch: voice-accuracy-hints-and-recheck
 Date: 2026-12-16
-Commits: to be filled by the lead
+Commits: 6d2abba5b
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a

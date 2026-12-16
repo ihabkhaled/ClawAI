@@ -2,7 +2,7 @@
 
 Batch: deeper-research-settings
 Date: 2026-12-16
-Commits: to be filled by the lead
+Commits: cdb259c9d
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
