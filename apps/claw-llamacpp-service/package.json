@@ -1,6 +1,6 @@
 {
   "name": "claw-llamacpp-service",
-  "version": "1.300.1",
+  "version": "1.300.3",
   "private": true,
   "description": "Claw Llama.cpp Service - Local Frontier LLM runtime (llama-server proxy + lifecycle)",
   "license": "UNLICENSED",
@@ -41,7 +41,7 @@
     "amqplib": "^2.4.3",
     "async-mutex": "^0.5.0",
     "axios": "^1.22.0",
-    "helmet": "^8.3.0",
+    "helmet": "^9.0.0",
     "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.3",
     "nestjs-pino": "^5.3.2",
