@@ -1,7 +1,6 @@
 import {
   RESEARCH_DEPTH_QUERY_BUDGET,
   RESEARCH_MAX_DEPTH,
-  RESEARCH_MAX_ROUNDS,
   RESEARCH_REQUEST_LANGUAGE_PATTERN,
   RESEARCH_REQUEST_MAX_EXCLUDE_URLS,
   RESEARCH_REQUEST_MAX_LANGUAGES,
@@ -11,6 +10,7 @@ import {
   RESEARCH_REQUEST_QUERY_MAX_CHARS,
   RESEARCH_REQUEST_THREAD_ID_MAX_CHARS,
 } from '../../../common/constants/research-gate.constants';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { stripUrlFragment } from '../../../common/utilities/strip-url-fragment.utility';
 import { trimTrailingSlashes } from '../../../common/utilities/trim-trailing-slashes.utility';
 import type { ResearchEngineFieldsInput } from '../types/research-orchestration.types';
@@ -24,9 +24,15 @@ export function clampResearchDepth(depth: number | undefined): number {
     : Math.min(Math.max(0, Math.round(depth)), RESEARCH_MAX_DEPTH);
 }
 
-/** Search rounds a depth allows: depth 0-1 one round, depth 2 two, depth 3 three. */
-export function maxRoundsForDepth(depth: number): number {
-  return Math.max(1, Math.min(clampResearchDepth(depth), RESEARCH_MAX_ROUNDS));
+/**
+ * Search rounds a depth allows: depth 0-1 one round, depth 2 two, deeper as many as `maxRounds`
+ * (`chat.researchMaxRounds`, default 3, read by the caller).
+ */
+export function maxRoundsForDepth(
+  depth: number,
+  maxRounds: number = chatSettingsRegistry.settings.researchMaxRounds.default,
+): number {
+  return Math.max(1, Math.min(clampResearchDepth(depth), maxRounds));
 }
 
 /** Two queries are the same query when they differ only in case and spacing. */

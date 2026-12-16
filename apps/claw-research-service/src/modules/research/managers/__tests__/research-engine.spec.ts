@@ -12,6 +12,7 @@ import { SearchProviderRunStatus } from '../../../../common/enums/search-provide
 import { BusinessException } from '../../../../common/errors/business.exception';
 import { contentHashOf } from '../../../../common/utilities/content-hash.utility';
 import { ResearchEvidenceStoreService } from '../../services/research-evidence-store.service';
+import { PaidExpansionBudget } from '../../../search/utilities/paid-expansion-budget.utility';
 import { ResearchRunState } from '../../utilities/research-run-state.utility';
 import { MultiQuerySearchManager } from '../multi-query-search.manager';
 import { ResearchManager } from '../research.manager';
@@ -270,6 +271,7 @@ describe('ResearchManager — engine run (B1+B2)', () => {
       expect.objectContaining({ query: 'a one' }),
       true,
       NO_GOOGLE_ROUTE,
+      expect.any(PaidExpansionBudget),
     );
   });
 
@@ -282,7 +284,7 @@ describe('ResearchManager — engine run (B1+B2)', () => {
     expect(bundleOf(h).stats?.queriesRun).toBe(1);
   });
 
-  it('fetches the depth budget of pages (depth 1 = 8, never fewer than today), max 2 per host', async () => {
+  it('fetches the depth budget of pages (depth 1 = 12, never fewer than before), max 2 per host', async () => {
     const h = harness();
     const urls = Array.from(
       { length: 12 },
@@ -292,7 +294,7 @@ describe('ResearchManager — engine run (B1+B2)', () => {
 
     await h.manager.run('u1', engineDto({ depth: 1 }));
 
-    expect(h.fetchPage).toHaveBeenCalledTimes(8);
+    expect(h.fetchPage).toHaveBeenCalledTimes(12);
     const hosts = h.fetchPage.mock.calls.map(
       (call) => new URL((call[1] as { url: string }).url).host,
     );

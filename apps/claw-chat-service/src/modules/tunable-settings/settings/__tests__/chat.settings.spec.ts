@@ -36,6 +36,10 @@ describe('chat settings registry', () => {
     ['mediaToolCallsPerAnswer', 2],
     // RESEARCH_PLANNER_DEFAULT_MAX_PAGES = 12
     ['researchPlannerMaxPages', 12],
+    // RESEARCH_MAX_ROUNDS = 3
+    ['researchMaxRounds', 3],
+    // RESEARCH_ROUNDS_BUDGET_MS = 60_000
+    ['researchRoundsBudgetMs', 60_000],
     // PROVIDER_BREAKER_OPEN_MS = 600_000
     ['providerBreakerOpenMs', 600_000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
@@ -55,6 +59,8 @@ describe('chat settings registry', () => {
     ['pluginCallsPerTurn', 1, 20, 1, 'calls'],
     ['mediaToolCallsPerAnswer', 0, 10, 1, 'calls'],
     ['researchPlannerMaxPages', 1, 200, 1, 'pages'],
+    ['researchMaxRounds', 1, 5, 1, 'rounds'],
+    ['researchRoundsBudgetMs', 30_000, 180_000, 5_000, 'ms'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
   ] as const)('%s is bounded %i to %i in steps of %i (%s)', (name, min, max, step, unit) => {
     expect([settings[name].min, settings[name].max, settings[name].step]).toEqual([min, max, step]);
@@ -63,7 +69,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(13);
+    expect(chatSettingsRegistry.definitions).toHaveLength(15);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -94,6 +100,8 @@ describe('chat settings registry', () => {
       'pluginCallsPerTurn',
       'mediaToolCallsPerAnswer',
       'researchPlannerMaxPages',
+      'researchMaxRounds',
+      'researchRoundsBudgetMs',
       'providerBreakerOpenMs',
     ] as const) {
       expect(settings[name].danger).toBe(SettingDanger.Caution);
@@ -120,6 +128,8 @@ describe('chat settings registry', () => {
       'mediaToolTurnBudget',
       'runtimeV2TransientProviderRetries',
       'runtimeV2EmptyResponseRetries',
+      'researchMaxRounds',
+      'researchRoundsBudgetMs',
     ] as const) {
       expect(settings[name].appliesAt).toBe(SettingAppliesAt.NextRun);
     }
@@ -162,6 +172,10 @@ describe('chat settings registry', () => {
     ['mediaToolCallsPerAnswer', 11],
     ['researchPlannerMaxPages', 0],
     ['researchPlannerMaxPages', 201],
+    ['researchMaxRounds', 0],
+    ['researchMaxRounds', 6],
+    ['researchRoundsBudgetMs', 29_999],
+    ['researchRoundsBudgetMs', 180_001],
     ['providerBreakerOpenMs', 59_999],
     ['providerBreakerOpenMs', 3_600_001],
   ] as const)('refuses %s = %i', (name, value) => {
@@ -178,7 +192,9 @@ describe('chat settings registry', () => {
       'chat.modelResearchSearchesPerRun',
       'chat.pluginCallsPerTurn',
       'chat.providerBreakerOpenMs',
+      'chat.researchMaxRounds',
       'chat.researchPlannerMaxPages',
+      'chat.researchRoundsBudgetMs',
       'chat.runtimeV2EmptyResponseRetries',
       'chat.runtimeV2TransientProviderRetries',
       'chat.webFetchesPerAnswer',

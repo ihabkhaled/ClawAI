@@ -52,6 +52,19 @@ export function isThinContent(
   return length < LOW_TEXT_MAX_CHARS && scriptDriven && html.length >= LOW_TEXT_MIN_HTML_CHARS;
 }
 
+/**
+ * The same shell test for TEXT a search provider (Exa, Firecrawl) returned with a hit, where there is no markup to
+ * look at: a short text that is a "turn on JavaScript" wall or a sign-in wall is not the page. Longer text is not
+ * judged by these markers (a real article may mention both).
+ */
+export function isThinProviderText(text: string): boolean {
+  const body = text.trim();
+  return (
+    body.length < JS_WALL_MAX_TEXT_CHARS &&
+    (containsAny(body, JS_WALL_MARKERS) || containsAny(body, LOGIN_WALL_MARKERS))
+  );
+}
+
 /** True when the text asks the visitor to sign in. */
 export function isLoginWall(content: string): boolean {
   return containsAny(content, LOGIN_WALL_MARKERS);

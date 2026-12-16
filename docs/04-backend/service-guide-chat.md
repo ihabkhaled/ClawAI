@@ -2221,3 +2221,11 @@ alert rules exist for them yet.
 
 **Runbook.** A bad edit: `DELETE` the key (the default returns, audited). Release rollback: an older image ignores the two tables and
 reads its constants.
+
+## Update 2026-12-16 - research rounds are settings, and chat leaves the result count to research-service
+
+- `chat.researchMaxRounds` (3, 1 to 5) and `chat.researchRoundsBudgetMs` (60000) replace the two research-round constants in
+  `research-gate.constants.ts` and `research-client.constants.ts`; both are read per turn from the registry (rule 76).
+- chat-service no longer sends `maxResults` to research-service unless the caller named one. research-service picks the count per
+  mode from its own settings and clamps it to each provider's real ceiling
+  ([research guide](service-guide-research.md), "Deeper research").

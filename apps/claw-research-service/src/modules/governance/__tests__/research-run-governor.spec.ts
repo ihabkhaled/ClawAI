@@ -47,7 +47,7 @@ describe('ResearchRunGovernorService', () => {
     const grant = await governed(g, 'r1', dto({ depth: 5 }));
 
     expect(grant.dto.depth).toBe(2);
-    expect(grant.budget).toEqual({ queries: 4, fetchTopN: 8 });
+    expect(grant.budget).toEqual({ queries: 4, fetchTopN: 12 });
     expect(grant.warnings).toEqual([
       'Research depth was limited to level 2: your plan allows research up to this depth.',
     ]);
@@ -69,7 +69,7 @@ describe('ResearchRunGovernorService', () => {
 
     expect((await governed(g, 'r1', dto({ depth: 3 }))).budget).toEqual({
       queries: 6,
-      fetchTopN: 12,
+      fetchTopN: 14,
     });
   });
 

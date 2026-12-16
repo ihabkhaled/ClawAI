@@ -1,11 +1,11 @@
 import { type Mock, vi } from 'vitest';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { type BusinessException } from '../../../../common/errors/business.exception';
+import { DEFAULT_RESEARCH_TUNABLES } from '../../../tunable-settings/utilities/research-tunables.utility';
 import { ResearchErrorCode } from '../../../../common/enums/research-error-code.enum';
 import { SearchExecutionMode } from '../../../../common/enums/search-execution-mode.enum';
 import { SearchProviderRunStatus } from '../../../../common/enums/search-provider-run-status.enum';
 import {
-  SEARCH_AUTO_CEILING_MS,
   SEARCH_BREAKER_COOLDOWN_MS,
   SEARCH_BREAKER_FAILURE_THRESHOLD,
 } from '../../../../common/constants/search.constants';
@@ -445,9 +445,9 @@ describe('SearchExecutionService', () => {
         .then(() => {
           settledAfter = Date.now() - started;
         });
-      await vi.advanceTimersByTimeAsync(SEARCH_AUTO_CEILING_MS);
+      await vi.advanceTimersByTimeAsync(DEFAULT_RESEARCH_TUNABLES.searchAutoCeilingMs);
 
-      expect(settledAfter).toBe(SEARCH_AUTO_CEILING_MS);
+      expect(settledAfter).toBe(DEFAULT_RESEARCH_TUNABLES.searchAutoCeilingMs);
     } finally {
       vi.useRealTimers();
     }

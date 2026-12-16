@@ -5,6 +5,7 @@ import {
   FIRECRAWL_API_DEFAULT_BASE,
   FIRECRAWL_SEARCH_PATH,
   HEALTH_CHECK_TIMEOUT_MS,
+  PROVIDER_PAGE_TEXT_MAX_CHARS,
 } from '../../../common/constants/search.constants';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
@@ -82,6 +83,9 @@ export class FirecrawlAdapter implements SearchAdapter {
       title: item.title ?? item.url,
       url: item.url,
       snippet: item.description ?? item.markdown ?? null,
+      ...(item.markdown === undefined || item.markdown.length === 0
+        ? {}
+        : { pageText: item.markdown.slice(0, PROVIDER_PAGE_TEXT_MAX_CHARS) }),
       publishedAt: item.metadata?.publishedTime ?? null,
       freshness: item.metadata?.publishedTime ?? null,
       score: 1 - index / Math.max(1, request.maxResults),

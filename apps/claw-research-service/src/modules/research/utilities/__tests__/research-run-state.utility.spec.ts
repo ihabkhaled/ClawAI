@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ResearchWorkflowKind } from '../../../../common/enums/research-workflow-kind.enum';
 import { contentHashOf } from '../../../../common/utilities/content-hash.utility';
 import { sha1Short } from '../../../../common/utilities/hash.utility';
+import { DEFAULT_RESEARCH_TUNABLES } from '../../../tunable-settings/utilities/research-tunables.utility';
 import { ResearchRunState } from '../research-run-state.utility';
 import type { ResearchSource } from '../../../../generated/prisma';
 import type { ExecuteResearchDto } from '../../dto/execute-research.dto';
@@ -59,7 +60,7 @@ describe('ResearchRunState — old-shape request is the identity of today', () =
 
   it('keeps today defaults', () => {
     expect(state.engine).toBe(false);
-    expect(state.fetchTopN).toBe(8);
+    expect(state.fetchTopN).toBe(12);
     expect(state.expansionCap).toBe(0);
     expect(state.round).toBe(1);
     expect(state.depth).toBeNull();
@@ -93,16 +94,16 @@ describe('ResearchRunState — engine request', () => {
     );
 
     expect(state.engine).toBe(true);
-    expect(state.fetchTopN).toBe(12);
+    expect(state.fetchTopN).toBe(14);
     expect(state.expansionCap).toBe(5);
     expect(state.round).toBe(2);
     expect(state.excludes('http://a.example/p')).toBe(true);
     expect(state.excludes('https://a.example/other')).toBe(false);
   });
 
-  it('depth absent in an engine request keeps today budget (8 pages, no expansion)', () => {
+  it('depth absent in an engine request keeps the no-depth budget (12 pages, no expansion)', () => {
     const state = new ResearchRunState({ ...legacy, threadId: 't1' }, 0);
-    expect(state.fetchTopN).toBe(8);
+    expect(state.fetchTopN).toBe(12);
     expect(state.expansionCap).toBe(0);
   });
 
@@ -230,5 +231,50 @@ describe('ResearchRunState — engine request', () => {
     const state = new ResearchRunState(legacy, 0);
     state.noteDirect([item({ url: 'https://www.user.example/x/' })]);
     expect([...state.directKeys]).toEqual(['user.example/x']);
+  });
+});
+
+describe('ResearchRunState — registry tunables and the governance level table (2026-12-16)', () => {
+  const base: ExecuteResearchDto = { ...legacy, depth: 1 };
+
+  it('uses the live registry depth row, not the seeded default', () => {
+    const tunables = {
+      ...DEFAULT_RESEARCH_TUNABLES,
+      depthBudgets: DEFAULT_RESEARCH_TUNABLES.depthBudgets.map((entry) => ({
+        ...entry,
+        fetchTopN: 20,
+      })),
+    };
+    const state = new ResearchRunState(base, 0, null, 99, tunables);
+    expect(state.fetchTopN).toBe(20);
+    expect(state.workDeadlineAt).toBe(99);
+  });
+
+  it('lets a governance row that is still the seeded default fall through to the live registry value', () => {
+    const live = {
+      ...DEFAULT_RESEARCH_TUNABLES,
+      depthBudgets: DEFAULT_RESEARCH_TUNABLES.depthBudgets.map((entry) => ({
+        ...entry,
+        fetchTopN: 20,
+      })),
+    };
+    const seeded = DEFAULT_RESEARCH_TUNABLES.depthBudgets[1];
+    const state = new ResearchRunState(base, 0, seeded ?? null, 99, live);
+    expect(state.fetchTopN).toBe(20);
+  });
+
+  it('keeps an admin governance row that differs from the defaults', () => {
+    const state = new ResearchRunState(base, 0, { queries: 2, fetchTopN: 9 }, 99);
+    expect(state.fetchTopN).toBe(9);
+  });
+
+  it('keeps provider page text beside the run by canonical URL, never on an item', () => {
+    const state = new ResearchRunState(base, 0);
+    state.recordProviderText([
+      { url: 'https://www.a.example/p/?utm_source=x', pageText: 'full text' },
+      { url: 'https://b.example/none' },
+    ]);
+    expect(state.providerTextOf('http://a.example/p')).toBe('full text');
+    expect(state.providerTextOf('https://b.example/none')).toBeNull();
   });
 });

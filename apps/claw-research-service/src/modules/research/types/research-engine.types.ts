@@ -1,3 +1,4 @@
+import type { PaidExpansionBudget } from '../../search/utilities/paid-expansion-budget.utility';
 import type { ResearchPlatform, ResearchSource, SearchProvider } from '../../../generated/prisma';
 import type { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
 import type {
@@ -36,6 +37,8 @@ export type GooglePlanInput = {
   primary: string;
   /** The run's planned expansion queries (already deduped and inside the depth budget). */
   expansions: readonly string[];
+  /** The run's live depth table (`research.google.*`); absent = the seeded defaults. */
+  table?: readonly GoogleBudget[];
 };
 
 /** One extra Google results page of the primary query. */
@@ -162,6 +165,8 @@ export type SearchPhasePlan = {
   base: Omit<ExecuteSearchDto, 'query'>;
   useCache: boolean;
   round: number;
+  /** Turns left for Exa and Firecrawl to answer expansion queries in this run (one instance per run). */
+  paid: PaidExpansionBudget;
 };
 
 /**

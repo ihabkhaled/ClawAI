@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import { RESEARCH_LANGUAGE_CODE_PATTERN } from '../../../common/constants/research-engine.constants';
@@ -12,7 +13,10 @@ import {
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { sha1Short } from '../../../common/utilities/hash.utility';
 import { serpApiReplySchema, serpApiRowSchema } from '../schemas/provider-reply.schema';
-import { readProviderRows } from '../utilities/provider-reply.utility';
+import { readReplyBody, unreadableReply, usableRows } from '../utilities/provider-reply.utility';
+import { serpApiExtraRows } from '../utilities/serpapi-extra-rows.utility';
+import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
+import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
@@ -28,6 +32,8 @@ export class SerpApiAdapter implements SearchAdapter {
   readonly kind = SearchProviderKind.SERPAPI;
 
   private readonly logger = new Logger(SerpApiAdapter.name);
+
+  constructor(@Optional() private readonly settings?: CachedSettingsReader) {}
 
   async healthCheck(context: SearchAdapterContext): Promise<ProviderHealthResult> {
     if (context.credentials.apiKey === undefined || context.credentials.apiKey.length === 0) {
@@ -65,8 +71,13 @@ export class SerpApiAdapter implements SearchAdapter {
       throw new Error(`SerpApi search failed: HTTP ${response.status}`);
     }
 
-    const rows = await readProviderRows('SerpApi', response, serpApiReplySchema, serpApiRowSchema);
-    const results: SearchResult[] = rows.map((item, index) => ({
+    const body = await readReplyBody(response);
+    const envelope = serpApiReplySchema.safeParse(body);
+    if (!envelope.success) {
+      throw unreadableReply('SerpApi');
+    }
+    const rows = usableRows(envelope.data, serpApiRowSchema);
+    const organic: SearchResult[] = rows.map((item, index) => ({
       id: sha1Short(item.link),
       title: item.title ?? item.link,
       url: item.link,
@@ -82,8 +93,14 @@ export class SerpApiAdapter implements SearchAdapter {
       providerKind: SearchProviderKind.SERPAPI,
       raw: item,
     }));
+    // The answer box and "people also ask" come in the same paid call (research.search.serpApiExtraRows).
+    const extras = serpApiExtraRows(
+      body,
+      organic,
+      readResearchSetting(this.settings, researchSettingsRegistry.settings.serpApiExtraRows),
+    );
 
-    return { results, latencyMs: Date.now() - start };
+    return { results: [...organic, ...extras], latencyMs: Date.now() - start };
   }
 
   /**

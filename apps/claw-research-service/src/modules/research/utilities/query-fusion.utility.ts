@@ -49,6 +49,9 @@ export function fuseQueryResults(sets: readonly QueryResultSet[]): FusedSearchRe
         ...entry.result,
         snippet: entry.result.snippet ?? result.snippet,
         publishedAt: entry.result.publishedAt ?? result.publishedAt,
+        ...((entry.result.pageText ?? result.pageText) === undefined
+          ? {}
+          : { pageText: entry.result.pageText ?? result.pageText }),
         ...(entry.result.platform === undefined && result.platform !== undefined
           ? { platform: result.platform, platformCategory: result.platformCategory }
           : {}),

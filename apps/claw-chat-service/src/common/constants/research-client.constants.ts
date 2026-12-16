@@ -25,9 +25,9 @@ export const RESEARCH_REQUEST_TIMEOUT_MS =
  * 60 s (ADR-121) plus robots.txt and the cache, so the call needs a little more.
  */
 export const RESEARCH_TOOL_FETCH_TIMEOUT_MS = 75_000;
-export const SEARCH_ONLY_DEFAULT_MAX_RESULTS = 8;
-export const SEARCH_THEN_FETCH_DEFAULT_MAX_RESULTS = 8;
-export const SEARCH_FETCH_EXTRACT_DEFAULT_MAX_RESULTS = 6;
+// How many results each search provider is asked for per mode is research-service's registry setting now
+// (`research.search.resultsSearchOnly` / `resultsSearchThenFetch` / `resultsSearchAndExtract`): chat sends none
+// unless a caller names a number, and research-service never asks for fewer than its setting.
 
 /**
  * A crawl reads up to forty pages at concurrency four, so it needs longer than

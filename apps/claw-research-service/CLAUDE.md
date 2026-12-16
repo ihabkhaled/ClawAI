@@ -701,3 +701,29 @@ text; `errorMessage` stays as the fixed sentence. A new route returning a run mu
 - **Migration `20261212160000_tunable_settings`** is additive and idempotent; the boot seeder is `ON CONFLICT DO NOTHING`. The actor ids have no foreign
   key and account deletion clears them (`clearSettingStamps`). Metrics: `claw_research_settings_*` through `ResearchMetricsService.registerSection`
   on the existing `GET /api/v1/metrics`. Rollback: `DELETE` the key; an older image ignores the tables.
+
+## Deeper research is a set of settings (2026-12-16, owner decision "Aggressive")
+
+[Change note](../../docs/changes/2026-12-16-deeper-research-settings.md). The numbers that set how wide one research turn goes are registry keys in
+`settings/research.settings.ts`, read once per run into a `ResearchTunables` snapshot (`utilities/research-tunables.utility.ts`, falls back to the
+seeded defaults when no reader or the reader throws). Paid-call growth up to about 3x per turn is approved; turn any key down to cut it.
+
+- **Merge cap** `research.search.mergedResultsCap` (16, 8 to 40): research paths keep this many merged hits, not one provider's ask. Plain `execute()` is unchanged.
+- **Results asked per provider** `research.search.resultsSearchOnly|resultsSearchThenFetch|resultsSearchAndExtract` (10, 1 to 25). Extract is never below
+  search (a relation plus `resultsAskFor`). Each vendor's real ceiling (`PROVIDER_RESULTS_CEILING`: Ollama web 10, SerpAPI 10, Brave 20, Tavily 20) clamps the ask.
+  chat-service no longer sends `maxResults` unless the caller named one.
+- **Pages read** `research.pages.fetchTopN` 12, `maxPerHost` 2, `concurrency` 6, `phaseDeadlineMs` 30000; run deadline `research.run.workDeadlineMs` 52000
+  (45000 to 53500: chat waits 60 s minus 5 s margin minus 1.5 s settlement). `ensureDeadlineOrder` keeps run deadline >= phase deadline + 6000 ms.
+- **Paid expansion** `research.search.paidExpansionMaxPerRun` (2, 0 to 4, dangerous): Exa and Firecrawl may answer that many expansion/later-round queries
+  per run (`PaidExpansionBudget`). `publicConfig.expansion` on a provider still overrides.
+- **Provider page text** `research.useProviderContent` (true), `providerContentMinChars` (1500), `exaMaxCharacters` (4000). Exa `text` and Firecrawl `markdown` can
+  satisfy a page read with no fetch, only if long enough, not thin (`isThinProviderText`) and `FetchService.mayUseProviderText(url)` is true (domain policy and
+  robots outcome ALLOWED). The text lives in `ResearchRunState`, never on evidence items; the page carries no `fetch` provenance. Everything still passes the existing guards.
+- **SerpAPI extras** `research.search.serpApiExtraRows` (5, 0 to 10): `answer_box` and `related_questions` become bounded evidence rows (schema-validated).
+  Not yet used as follow-up query ideas.
+- **Depth tables** `research.depth.queries0..5`, `research.depth.pages0..5`, `research.google.queries0..5`, `research.google.pages0..5` (Google depth 1 is now 2 pages;
+  depth 2 pages moved 1 to 2 to stay monotonic). `googleMaxQueriesPerRun`/`googleMaxPages` overrides still win. A governance `levelBudgets` row equal to the
+  seeded default defers to the live registry; a different stored row still overrides.
+- **Constants kept** (each with `// invariant(...)`): `EVIDENCE_FETCH_TOP_N` 8 (governance floor), `RESEARCH_EXTRACTION_BUDGET_MS`, `RESEARCH_RUN_DEADLINE_CEILING_MS` 53500.
+- **Chat keys** `chat.researchMaxRounds` (3, 1 to 5) and `chat.researchRoundsBudgetMs` (60000) replace the two chat constants.
+- **Measure it** (local or dev stack only, never production): `node scripts/qa/research-depth-measure.mjs --base http://localhost:4000 --depth 1`.

@@ -4,7 +4,7 @@ import { HighlightModelApiStyle } from '@claw/shared-types';
 import { ProviderSelectionMode } from '../../../../common/enums/provider-selection-mode.enum';
 import { ResearchWorkflowKind } from '../../../../common/enums/research-workflow-kind.enum';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
-import { RESEARCH_RUN_WORK_DEADLINE_MS } from '../../../../common/constants/research-run-budget.constants';
+import { DEFAULT_RESEARCH_TUNABLES } from '../../../tunable-settings/utilities/research-tunables.utility';
 import { ClaimModelAssessmentManager } from '../../../validation/managers/claim-model-assessment.manager';
 import { searchResultToEvidence } from '../../utilities/evidence-builder.utility';
 import { ResearchManager } from '../research.manager';
@@ -172,7 +172,7 @@ describe('the claim comparison inside a research run (ADR-252)', () => {
 
     const { waitedMs } = await run();
 
-    expect(waitedMs).toBeLessThanOrEqual(RESEARCH_RUN_WORK_DEADLINE_MS);
+    expect(waitedMs).toBeLessThanOrEqual(DEFAULT_RESEARCH_TUNABLES.runWorkDeadlineMs);
   });
 
   it('does not call the model when too little of the run is left', async () => {

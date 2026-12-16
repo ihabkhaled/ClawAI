@@ -51,7 +51,7 @@ export type ResearchEngineFieldsInput = {
 
 /** What one AUTO research turn tracks across its steps and rounds (research engine B2). */
 export type ResearchTurnState = {
-  /** When the turn's research began; rounds 2+ start only within `RESEARCH_ROUNDS_BUDGET_MS` of it. */
+  /** When the turn's research began; rounds 2+ start only within `chat.researchRoundsBudgetMs` of it. */
   startedAt: number;
   /** The thread's Stop signal, when Stop can reach this turn. */
   signal?: AbortSignal;

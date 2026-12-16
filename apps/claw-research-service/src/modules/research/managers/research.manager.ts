@@ -1,14 +1,15 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import {
   describeErrorForLog,
   describeFetchFailure,
 } from '../../../common/utilities/describe-fetch-failure.utility';
 import {
-  EVIDENCE_FETCH_CONCURRENCY,
-  EVIDENCE_FETCH_MAX_PER_HOST,
-  EVIDENCE_FETCH_PHASE_DEADLINE_MS,
-} from '../../../common/constants/evidence.constants';
+  readResearchTunables,
+  type ResearchTunables,
+} from '../../tunable-settings/utilities/research-tunables.utility';
+import { isUsableProviderText, pageFromProviderText } from '../utilities/provider-content.utility';
 import { CRAWL_SITE_CONCURRENCY } from '../../../common/constants/crawl.constants';
 import { DIRECT_FETCH_CONFIDENCE } from '../../../common/constants/url-detection.constants';
 import { clampSearchQuery } from '../../../common/utilities/search-query.utility';
@@ -50,10 +51,7 @@ import {
   CAPTION_MIN_DEPTH,
   PAGE_PHASE_MIN_BUDGET_MS,
 } from '../../../common/constants/media-research.constants';
-import {
-  EXTRACTION_TIME_UP_REASON,
-  RESEARCH_RUN_WORK_DEADLINE_MS,
-} from '../../../common/constants/research-run-budget.constants';
+import { EXTRACTION_TIME_UP_REASON } from '../../../common/constants/research-run-budget.constants';
 import { waitAtMost } from '../../../common/utilities/wait-at-most.utility';
 import {
   extractionDeadlineAt,
@@ -112,11 +110,14 @@ export class ResearchManager {
     @Optional() private readonly spend?: ResearchSpendService,
     @Optional() private readonly speech?: MediaSpeechService,
     @Optional() private readonly claimModel?: ClaimModelAssessmentManager,
+    @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
 
   async run(userId: string, dto: ExecuteResearchDto): Promise<ResearchRun> {
     // Counted from here, so admission time comes out of the same budget the caller waits for.
-    const workDeadlineAt = Date.now() + RESEARCH_RUN_WORK_DEADLINE_MS;
+    // The registry numbers are read once, here, so one run never sees two values of one key.
+    const tunables = readResearchTunables(this.settings);
+    const workDeadlineAt = Date.now() + tunables.runWorkDeadlineMs;
     const run = await this.runs.create({
       userId,
       requestedModel: dto.requestedModel,
@@ -130,7 +131,7 @@ export class ResearchManager {
     // Plan B8: the depth and monthly bounds of the plan are applied here, the one
     // path every caller takes, before anything is searched.
     const work = (grant: ResearchRunGrant): Promise<ResearchRun> =>
-      this.execute(userId, run.id, grant, workDeadlineAt);
+      this.execute(userId, run.id, grant, workDeadlineAt, tunables);
     return this.governor === undefined
       ? work({ dto, budget: null, warnings: [] })
       : this.governor.govern(userId, run.id, dto, work);
@@ -142,6 +143,7 @@ export class ResearchManager {
     runId: string,
     grant: ResearchRunGrant,
     workDeadlineAt: number,
+    tunables: ResearchTunables,
   ): Promise<ResearchRun> {
     const { dto } = grant;
     const trace: ResearchTraceEntry[] = [];
@@ -150,7 +152,7 @@ export class ResearchManager {
     const items: EvidenceItem[] = [];
     // Research engine B1+B2: identity of today's pipeline unless the request
     // sent an engine field (threadId, queries, languages, depth, round, excludeUrls).
-    const state = new ResearchRunState(dto, Date.now(), grant.budget, workDeadlineAt);
+    const state = new ResearchRunState(dto, Date.now(), grant.budget, workDeadlineAt, tunables);
 
     try {
       // A URL the user wrote is opened FIRST and on its own terms. It used to
@@ -219,6 +221,7 @@ export class ResearchManager {
       toolsUsed,
       warnings,
       phase,
+      state.tunables,
     );
     const search = await this.runSearch(userId, dto, state, trace, toolsUsed, warnings);
     const hits = state.keptHits(search.items, dto.maxResults);
@@ -654,6 +657,7 @@ export class ResearchManager {
       resultsFound: searchResult.results.length,
     });
     state.recordGoogle(googleCountsOf([searchResult], []));
+    state.recordProviderText(searchResult.results);
     return {
       items: searchResult.results.map((result) => searchResultToEvidence(result)),
       providerSelection: {
@@ -694,6 +698,7 @@ export class ResearchManager {
     toolsUsed: string[],
     warnings: string[],
     phase: FetchPhaseState,
+    tunables: ResearchTunables,
   ): Promise<{ items: EvidenceItem[]; rawByUrl: Map<string, string> }> {
     const rawByUrl = new Map<string, string>();
     if (urls.length === 0) {
@@ -719,8 +724,8 @@ export class ResearchManager {
           { url, render: dto.render },
           purposeOfRequestedUrl(url, dto.userLinkUrls),
         ),
-      concurrency: EVIDENCE_FETCH_CONCURRENCY,
-      deadlineMs: EVIDENCE_FETCH_PHASE_DEADLINE_MS,
+      concurrency: tunables.fetchConcurrency,
+      deadlineMs: tunables.fetchPhaseDeadlineMs,
     });
     phase.record(outcomes, 'user');
     this.logBatch('user', outcomes);
@@ -785,7 +790,7 @@ export class ResearchManager {
     const targets = selectFetchTargets(
       searchItems,
       state.fetchTopN - frontierShareOf(state.engine, state.depth, state.fetchTopN),
-      EVIDENCE_FETCH_MAX_PER_HOST,
+      state.tunables.fetchMaxPerHost,
     );
     // Thread memory (a): a target this thread read in the last 24 h is served
     // from the stored excerpt, so it is not fetched (and not billed) again.
@@ -797,7 +802,14 @@ export class ResearchManager {
         trace.push(traceEntry('fetch.reused', 'ok', 0, `${target.url}: from thread memory`));
       }
     }
-    const live = targets.filter((target) => !reused.has(target));
+    // A long page text that Exa or Firecrawl already returned with the hit counts as the page read: nothing is
+    // fetched or billed for it. Only when it is real text (not a shell), and the URL is one we would open.
+    const provided = await this.pagesFromProviderText(
+      targets.filter((target) => !reused.has(target)),
+      state,
+      trace,
+    );
+    const live = targets.filter((target) => !reused.has(target) && !provided.has(target));
     const fetchedByTarget = new Map<EvidenceItem, EvidenceItem>();
     const rawByUrl = new Map<string, string>();
     const links: PageLinks[] = [];
@@ -805,8 +817,8 @@ export class ResearchManager {
     const outcomes = await runFetchBatch(live, {
       urlOf: (item) => item.url,
       worker: (item) => this.fetchService.fetchPage(userId, { url: item.url }),
-      concurrency: EVIDENCE_FETCH_CONCURRENCY,
-      deadlineMs: firstWaveBudgetMs(pageBudgetMs, hasFrontier),
+      concurrency: state.tunables.fetchConcurrency,
+      deadlineMs: firstWaveBudgetMs(pageBudgetMs, hasFrontier, state.tunables.fetchPhaseDeadlineMs),
     });
     phase.record(outcomes, 'search');
     this.logBatch('search', outcomes);
@@ -823,10 +835,53 @@ export class ResearchManager {
     }
     // Rank order of the targets, whichever way each page was obtained.
     const items = targets.flatMap((target) => {
-      const page = reused.get(target) ?? fetchedByTarget.get(target);
+      const page = reused.get(target) ?? provided.get(target) ?? fetchedByTarget.get(target);
       return page === undefined ? [] : [page];
     });
     return { items, rawByUrl, targets, links };
+  }
+
+  /**
+   * Targets whose page text a search provider already returned (`research.useProviderContent`): the hit becomes a
+   * page read without a fetch. A short, empty or shell text is not used (the page is opened normally), and neither
+   * is a URL whose domain policy or robots.txt would refuse the fetch.
+   */
+  private async pagesFromProviderText(
+    targets: readonly EvidenceItem[],
+    state: ResearchRunState,
+    trace: ResearchTraceEntry[],
+  ): Promise<Map<EvidenceItem, EvidenceItem>> {
+    const provided = new Map<EvidenceItem, EvidenceItem>();
+    if (!state.tunables.useProviderContent) {
+      return provided;
+    }
+    const candidates = targets.flatMap((target) => {
+      const text = state.providerTextOf(target.url);
+      return text !== null && isUsableProviderText(text, state.tunables.providerContentMinChars)
+        ? [{ target, text }]
+        : [];
+    });
+    const checked = await Promise.all(
+      candidates.map(async ({ target, text }) => ({
+        target,
+        text,
+        allowed: await this.fetchService.mayUseProviderText(target.url),
+      })),
+    );
+    for (const { target, text, allowed } of checked) {
+      if (allowed) {
+        provided.set(target, pageFromProviderText(target, text));
+        trace.push(
+          traceEntry(
+            'fetch.provider',
+            'ok',
+            0,
+            `${target.url}: page text from the search provider`,
+          ),
+        );
+      }
+    }
+    return provided;
   }
 
   /**
@@ -843,7 +898,12 @@ export class ResearchManager {
     const { trace, toolsUsed, warnings, phase } = run;
     const now = Date.now();
     const extracts = this.needsExtract(dto.workflow);
-    const pageBudgetMs = pagePhaseBudgetMs(state.workDeadlineAt, extracts, now);
+    const pageBudgetMs = pagePhaseBudgetMs(
+      state.workDeadlineAt,
+      extracts,
+      now,
+      state.tunables.fetchPhaseDeadlineMs,
+    );
     const deadlineAt = now + pageBudgetMs;
     const targets = [...input.searchTargets];
     const [direct, searched] = await Promise.all([
@@ -896,7 +956,7 @@ export class ResearchManager {
     const outcomes = await runFetchBatch(picked, {
       urlOf: (candidate) => candidate.url,
       worker: (candidate) => this.fetchService.fetchPage(userId, { url: candidate.url }),
-      concurrency: EVIDENCE_FETCH_CONCURRENCY,
+      concurrency: state.tunables.fetchConcurrency,
       deadlineMs: remainingMs,
     });
     run.phase.record(outcomes, 'search');

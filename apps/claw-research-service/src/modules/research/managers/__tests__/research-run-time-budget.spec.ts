@@ -4,7 +4,7 @@ import { ResearchUsageService } from '../../../../common/services/research-usage
 import { ProviderSelectionMode } from '../../../../common/enums/provider-selection-mode.enum';
 import { ResearchWorkflowKind } from '../../../../common/enums/research-workflow-kind.enum';
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
-import { EVIDENCE_FETCH_PHASE_DEADLINE_MS } from '../../../../common/constants/evidence.constants';
+import { DEFAULT_RESEARCH_TUNABLES } from '../../../tunable-settings/utilities/research-tunables.utility';
 import {
   CHAT_RESEARCH_WAIT_MS,
   ENTITLEMENTS_CALL_TIMEOUT_MS,
@@ -13,13 +13,10 @@ import {
   RESEARCH_LEDGER_TX_TIMEOUT_MS,
   RESEARCH_MIN_PAGE_PHASE_MS,
   RESEARCH_PLAN_LOOKUP_BUDGET_MS,
-  RESEARCH_RUN_WORK_DEADLINE_MS,
+  RESEARCH_RUN_DEADLINE_CEILING_MS,
   RESEARCH_USAGE_SETTLE_WAIT_MS,
 } from '../../../../common/constants/research-run-budget.constants';
-import {
-  OLLAMA_CONNECTOR_KEY_TIMEOUT_MS,
-  SEARCH_AUTO_CEILING_MS,
-} from '../../../../common/constants/search.constants';
+import { OLLAMA_CONNECTOR_KEY_TIMEOUT_MS } from '../../../../common/constants/search.constants';
 import { buildGovernance } from '../../../governance/__tests__/governance-harness';
 import { PLATFORM_MAX_TIMEOUT_MS } from '../../../platforms/constants/platform-admin.constants';
 import { searchResultToEvidence } from '../../utilities/evidence-builder.utility';
@@ -29,6 +26,8 @@ import type { EvidenceBundle } from '../../types/evidence-bundle.types';
 
 const HITS = 20;
 const NEVER = Number.POSITIVE_INFINITY;
+const SEARCH_AUTO_CEILING_MS_NOW = DEFAULT_RESEARCH_TUNABLES.searchAutoCeilingMs;
+const RUN_WORK_DEADLINE_MS_NOW = DEFAULT_RESEARCH_TUNABLES.runWorkDeadlineMs;
 
 type Timing = {
   /** Time spent before the pipeline starts (run row, admission). */
@@ -224,6 +223,20 @@ describe('the time one research run may take (chat waits 60 s)', () => {
   });
 });
 
+describe('the settings bounds keep the run inside what chat waits for', () => {
+  it('the highest run deadline the registry allows still ends 5 s before chat gives up, settlement included', () => {
+    expect(RESEARCH_RUN_DEADLINE_CEILING_MS + RESEARCH_USAGE_SETTLE_WAIT_MS).toBeLessThanOrEqual(
+      CHAT_RESEARCH_WAIT_MS - 5_000,
+    );
+  });
+
+  it('the highest page phase the registry allows still leaves extraction time inside the highest run deadline', () => {
+    expect(45_000 + RESEARCH_EXTRACTION_BUDGET_MS).toBeLessThanOrEqual(
+      RESEARCH_RUN_DEADLINE_CEILING_MS,
+    );
+  });
+});
+
 describe('the sum of every wait in one run', () => {
   // Admission: the plan lookup, then the locked ledger transaction.
   const admission =
@@ -232,31 +245,31 @@ describe('the sum of every wait in one run', () => {
   // (its own limit, then one usage hold started just before it), then the settlement.
   const search =
     Math.max(
-      OLLAMA_CONNECTOR_KEY_TIMEOUT_MS + SEARCH_AUTO_CEILING_MS,
+      OLLAMA_CONNECTOR_KEY_TIMEOUT_MS + SEARCH_AUTO_CEILING_MS_NOW,
       PLATFORM_MAX_TIMEOUT_MS + ENTITLEMENTS_CALL_TIMEOUT_MS,
     ) + RESEARCH_USAGE_SETTLE_WAIT_MS;
 
   it('leaves a page phase and extraction even when admission and search are at their worst', () => {
     expect(
       admission + search + RESEARCH_MIN_PAGE_PHASE_MS + RESEARCH_EXTRACTION_BUDGET_MS,
-    ).toBeLessThanOrEqual(RESEARCH_RUN_WORK_DEADLINE_MS);
+    ).toBeLessThanOrEqual(RUN_WORK_DEADLINE_MS_NOW);
   });
 
   it('ends at least 5 s before chat gives up, the last settlement included', () => {
     // Extraction stops waiting at the work deadline; only its last settlement may follow.
-    expect(RESEARCH_RUN_WORK_DEADLINE_MS + RESEARCH_USAGE_SETTLE_WAIT_MS).toBeLessThanOrEqual(
+    expect(RUN_WORK_DEADLINE_MS_NOW + RESEARCH_USAGE_SETTLE_WAIT_MS).toBeLessThanOrEqual(
       CHAT_RESEARCH_WAIT_MS - 5_000,
     );
   });
 
   it('gives pasted links their whole 30 s without reaching into extraction time', () => {
-    expect(admission + EVIDENCE_FETCH_PHASE_DEADLINE_MS).toBeLessThanOrEqual(
-      RESEARCH_RUN_WORK_DEADLINE_MS - RESEARCH_EXTRACTION_BUDGET_MS,
+    expect(admission + DEFAULT_RESEARCH_TUNABLES.fetchPhaseDeadlineMs).toBeLessThanOrEqual(
+      RUN_WORK_DEADLINE_MS_NOW - RESEARCH_EXTRACTION_BUDGET_MS,
     );
   });
 
   it('keeps the usual 30 s page phase unless the time left is shorter', () => {
-    const deadline = RESEARCH_RUN_WORK_DEADLINE_MS;
+    const deadline = RUN_WORK_DEADLINE_MS_NOW;
     expect(pagePhaseBudgetMs(deadline, false, 21_000)).toBe(30_000);
     expect(pagePhaseBudgetMs(deadline, true, 16_000)).toBe(30_000);
     expect(pagePhaseBudgetMs(deadline, true, admission + search)).toBe(

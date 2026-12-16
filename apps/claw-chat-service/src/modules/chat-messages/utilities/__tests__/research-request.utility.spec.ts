@@ -42,7 +42,12 @@ describe('depth and rounds', () => {
   });
 
   it('allows one round up to depth 1, then one per depth level, never more than 3', () => {
-    expect([0, 1, 2, 3, 5].map(maxRoundsForDepth)).toEqual([1, 1, 2, 3, 3]);
+    expect([0, 1, 2, 3, 5].map((depth) => maxRoundsForDepth(depth))).toEqual([1, 1, 2, 3, 3]);
+  });
+
+  it('honours the registry cap on rounds: a higher cap runs deeper turns longer, a lower one stops sooner', () => {
+    expect([3, 4, 5].map((depth) => maxRoundsForDepth(depth, 5))).toEqual([3, 4, 5]);
+    expect([1, 2, 5].map((depth) => maxRoundsForDepth(depth, 1))).toEqual([1, 1, 1]);
   });
 });
 

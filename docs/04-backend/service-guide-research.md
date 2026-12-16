@@ -1086,3 +1086,13 @@ version is a 409 with `currentVersion`. `GlobalExceptionFilter` copies only `min
 
 **Runbook.** A bad edit: `DELETE` the key (default returns, audited). Rollback of the release: an older image ignores the two tables, and because
 retention can only be raised, no rollback or reset deletes more than the 30 days the service always deleted.
+
+## Update 2026-12-16 - deeper research is admin-editable (owner decision "Aggressive")
+
+The width of one research turn is now registry settings, not constants. Defaults raise it: results per provider 10 in every mode (was 8/8/6, extract
+never below search), merged hits kept 16 (was cut to 8), pages read 12 (was 8), Google depth 1 reads 2 pages, Exa and Firecrawl answer up to 2 expansion
+queries per run, Exa text and Firecrawl markdown can satisfy a page read without a fetch (long enough, not thin, domain policy and robots allow), and SerpAPI
+`answer_box` and `related_questions` become evidence rows. Expected paid-call growth is up to about 3x per turn; each key can be turned down at
+`/admin/settings/research`. Full key list with defaults and bounds: `apps/claw-research-service/CLAUDE.md`, section "Deeper research is a set of settings".
+Vendor ceilings clamp every ask (Ollama web 10, SerpAPI 10, Brave 20, Tavily 20). The run deadline stays at most 53500 ms so chat's 60 s wait still holds.
+Check the effect on a local or dev stack with `scripts/qa/research-depth-measure.mjs`. No migration: the boot seeder writes the new keys.

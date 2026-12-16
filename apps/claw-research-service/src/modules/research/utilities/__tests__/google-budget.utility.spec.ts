@@ -33,9 +33,9 @@ const CHINESE_TRADITIONAL = '中國經濟';
 const CHINESE_AI_ACT = '欧盟人工智能法案';
 
 describe('the Google budget table (ADR-228)', () => {
-  it('is [1,1,2,3,4,6] Google queries and [1,1,1,2,3,5] primary pages for depth 0-5', () => {
+  it('is [1,1,2,3,4,6] Google queries and [1,2,2,2,3,5] primary pages for depth 0-5 (depth 1 reads 2 pages since 2026-12-16)', () => {
     expect(RESEARCH_GOOGLE_BUDGETS.map((row) => row.queries)).toEqual([1, 1, 2, 3, 4, 6]);
-    expect(RESEARCH_GOOGLE_BUDGETS.map((row) => row.primaryPages)).toEqual([1, 1, 1, 2, 3, 5]);
+    expect(RESEARCH_GOOGLE_BUDGETS.map((row) => row.primaryPages)).toEqual([1, 2, 2, 2, 3, 5]);
   });
 
   it.each([0, 1, 2, 3, 4, 5])('depth %i without an override is its table row', (depth) => {
@@ -68,10 +68,10 @@ describe('the SERPAPI publicConfig override', () => {
   it('below depth 3 it is only an upper cap: it can lower the default, never raise it', () => {
     expect(resolveGoogleBudget(2, { [queriesKey]: 20, [pagesKey]: 10 })).toEqual({
       queries: 2,
-      primaryPages: 1,
+      primaryPages: 2,
     });
     expect(resolveGoogleBudget(0, { [queriesKey]: 5 })).toEqual({ queries: 1, primaryPages: 1 });
-    expect(resolveGoogleBudget(2, { [queriesKey]: 1 })).toEqual({ queries: 1, primaryPages: 1 });
+    expect(resolveGoogleBudget(2, { [queriesKey]: 1 })).toEqual({ queries: 1, primaryPages: 2 });
     expect(resolveGoogleBudget(null, { [queriesKey]: 0 })).toEqual({ queries: 0, primaryPages: 1 });
   });
 
