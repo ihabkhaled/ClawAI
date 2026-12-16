@@ -82,6 +82,24 @@ function sourceFiles(directory) {
   });
 }
 
+// The three tests below scan the same source files, so the tree is walked and read once.
+let sources;
+function esmSources() {
+  if (sources === undefined) {
+    sources = [];
+    for (const workspace of esmWorkspaces()) {
+      const source = join(workspace, 'src');
+      if (!existsSync(source)) {
+        continue;
+      }
+      for (const file of sourceFiles(source)) {
+        sources.push({ file, text: readFileSync(file, 'utf8') });
+      }
+    }
+  }
+  return sources;
+}
+
 function packageRoot(specifier) {
   const segments = specifier.split('/');
   return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0];
@@ -96,20 +114,13 @@ function calledMembers(source, localName) {
 
 function collectNamespaceImports() {
   const found = [];
-  for (const workspace of esmWorkspaces()) {
-    const source = join(workspace, 'src');
-    if (!existsSync(source)) {
-      continue;
-    }
-    for (const file of sourceFiles(source)) {
-      const text = readFileSync(file, 'utf8');
-      for (const match of text.matchAll(NAMESPACE_IMPORT)) {
-        const [, localName, specifier] = match;
-        if (SKIPPED_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
-          continue;
-        }
-        found.push({ file, specifier, members: calledMembers(text, localName) });
+  for (const { file, text } of esmSources()) {
+    for (const match of text.matchAll(NAMESPACE_IMPORT)) {
+      const [, localName, specifier] = match;
+      if (SKIPPED_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
+        continue;
       }
+      found.push({ file, specifier, members: calledMembers(text, localName) });
     }
   }
   return found;
@@ -216,43 +227,38 @@ test('constructor-parameter types imported from a CJS package survive ESM linkin
   const violations = [];
   let checkedNames = 0;
 
-  for (const workspace of esmWorkspaces()) {
-    const source = join(workspace, 'src');
-    if (!existsSync(source)) {
-      continue;
-    }
-    for (const file of sourceFiles(source)) {
-      const text = readFileSync(file, 'utf8');
-      for (const match of text.matchAll(NAMED_IMPORT)) {
-        const [, clause, specifier] = match;
-        if (SKIPPED_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
-          continue;
-        }
-        if (!existsSync(repoPath('node_modules', packageRoot(specifier), 'package.json'))) {
-          continue;
-        }
-        const constructorTypes = constructorParameterTypes(text);
-        const names = valueSpecifiers(clause).filter((name) => constructorTypes.has(name));
-        if (names.length === 0) {
-          continue;
-        }
-        const namespace = await import(specifier);
-        for (const name of names) {
-          checkedNames += 1;
-          // Missing from the namespace is not enough. A name absent from BOTH
-          // the namespace and `.default` is a pure type (`ZodSchema`,
-          // `PipeTransform`); tsgo knows it is not a value, emits `Object` into
-          // the metadata and drops the import entirely, so nothing can fail.
-          // The dangerous case is a name that IS a runtime value — a class like
-          // mongoose's `Connection` — which the CJS lexer failed to re-export.
-          // Then tsgo emits a real import and Node rejects the link.
-          const isRuntimeValue = namespace.default?.[name] !== undefined;
-          if (namespace[name] === undefined && isRuntimeValue) {
-            violations.push(
-              `${relative(repoPath(), file)}: '${specifier}' has no export '${name}' under ESM ` +
-                `(Node throws at link time). Use \`import type { ${name} }\` if it is only a type.`,
-            );
-          }
+  for (const { file, text } of esmSources()) {
+    // Same for every import of this file, so read it at most once.
+    let constructorTypes;
+    for (const match of text.matchAll(NAMED_IMPORT)) {
+      const [, clause, specifier] = match;
+      if (SKIPPED_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
+        continue;
+      }
+      if (!existsSync(repoPath('node_modules', packageRoot(specifier), 'package.json'))) {
+        continue;
+      }
+      constructorTypes ??= constructorParameterTypes(text);
+      const names = valueSpecifiers(clause).filter((name) => constructorTypes.has(name));
+      if (names.length === 0) {
+        continue;
+      }
+      const namespace = await import(specifier);
+      for (const name of names) {
+        checkedNames += 1;
+        // Missing from the namespace is not enough. A name absent from BOTH
+        // the namespace and `.default` is a pure type (`ZodSchema`,
+        // `PipeTransform`); tsgo knows it is not a value, emits `Object` into
+        // the metadata and drops the import entirely, so nothing can fail.
+        // The dangerous case is a name that IS a runtime value — a class like
+        // mongoose's `Connection` — which the CJS lexer failed to re-export.
+        // Then tsgo emits a real import and Node rejects the link.
+        const isRuntimeValue = namespace.default?.[name] !== undefined;
+        if (namespace[name] === undefined && isRuntimeValue) {
+          violations.push(
+            `${relative(repoPath(), file)}: '${specifier}' has no export '${name}' under ESM ` +
+              `(Node throws at link time). Use \`import type { ${name} }\` if it is only a type.`,
+          );
         }
       }
     }
@@ -279,25 +285,16 @@ const DEFAULT_IMPORT = /import ([A-Za-z_$][\w$]*)\s*(?:,\s*\{[^}]*\}\s*)?from ['
 
 function collectDefaultImportSpecifiers() {
   const found = new Map();
-  for (const workspace of esmWorkspaces()) {
-    const source = join(workspace, 'src');
-    if (!existsSync(source)) {
-      continue;
+  for (const { file, text } of esmSources()) {
+    if (file.endsWith('.tsx')) {
+      continue; // the frontend is bundled by Next, not linked by Node
     }
-    for (const file of sourceFiles(source)) {
-      if (file.endsWith('.tsx')) {
-        continue; // the frontend is bundled by Next, not linked by Node
+    for (const [, localName, specifier] of text.matchAll(DEFAULT_IMPORT)) {
+      if (localName === 'type' || SKIPPED_PREFIXES.some((prefix) => specifier.startsWith(prefix))) {
+        continue;
       }
-      for (const [, localName, specifier] of readFileSync(file, 'utf8').matchAll(DEFAULT_IMPORT)) {
-        if (
-          localName === 'type' ||
-          SKIPPED_PREFIXES.some((prefix) => specifier.startsWith(prefix))
-        ) {
-          continue;
-        }
-        if (!found.has(specifier)) {
-          found.set(specifier, relative(repoPath(), file));
-        }
+      if (!found.has(specifier)) {
+        found.set(specifier, relative(repoPath(), file));
       }
     }
   }

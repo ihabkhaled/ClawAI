@@ -10,8 +10,15 @@ import { inspectRepository } from '../knowledge/doctor.mjs';
 import { benchmarkScenarios } from '../knowledge/benchmark.mjs';
 import { hash } from '../lib/fact.mjs';
 
+// The manifests and the generated file set read the whole repository (seconds each) and no test
+// changes them, so the tests that only inspect them share one build each.
+let manifests;
+const sharedManifests = () => (manifests ??= buildManifests());
+let generated;
+const sharedGeneratedFiles = () => (generated ??= computeGeneratedFiles());
+
 test('manifests include the core derivable set', () => {
-  const m = buildManifests();
+  const m = sharedManifests();
   for (const key of [
     'repository',
     'services',
@@ -33,7 +40,7 @@ test('manifests include the core derivable set', () => {
 });
 
 test('data-ownership manifest lists each DB-owning service with its models', () => {
-  const m = buildManifests();
+  const m = sharedManifests();
   const owners = m['data-ownership'].byService;
   assert.ok(owners.length >= 10, 'many services own data');
   const auth = owners.find((o) => o.service === 'claw-auth-service');
@@ -56,7 +63,7 @@ test('every task-pack reviewer has a matching agents/<role>.md file', async () =
 });
 
 test('event graph infers message.created chat→routing', () => {
-  const m = buildManifests();
+  const m = sharedManifests();
   const evt = m['event-graph'].events.find((e) => e.pattern === 'message.created');
   assert.ok(evt, 'message.created present');
   assert.ok(evt.producers.includes('claw-chat-service'), 'chat produces it');
@@ -64,7 +71,7 @@ test('event graph infers message.created chat→routing', () => {
 });
 
 test('generated .ai file set is deterministic (byte-identical)', () => {
-  const a = computeGeneratedFiles();
+  const a = sharedGeneratedFiles();
   const b = computeGeneratedFiles();
   const keysA = Object.keys(a).sort();
   const keysB = Object.keys(b).sort();
@@ -73,7 +80,7 @@ test('generated .ai file set is deterministic (byte-identical)', () => {
 });
 
 test('BOOTSTRAP.md is generated and within a compact budget', () => {
-  const files = computeGeneratedFiles();
+  const files = sharedGeneratedFiles();
   const boot = files['.ai/BOOTSTRAP.md'];
   assert.ok(boot, 'bootstrap generated');
   assert.ok(boot.includes('knowledge:context'), 'points to context resolver');
@@ -82,7 +89,7 @@ test('BOOTSTRAP.md is generated and within a compact budget', () => {
 });
 
 test('every workspace gets a generated AGENTS.md', () => {
-  const files = computeGeneratedFiles();
+  const files = sharedGeneratedFiles();
   const agentsFiles = Object.keys(files).filter((f) => f.endsWith('/AGENTS.md'));
   assert.ok(
     agentsFiles.length >= 20,
