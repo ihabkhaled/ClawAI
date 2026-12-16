@@ -1,0 +1,59 @@
+// Gives every spec file a clean world although workers are reused (isolate: false in node-preset.mjs).
+// Vitest runs setup files again for each spec file, so this takes a snapshot before the file and puts it back
+// after. Each line below answers a leak found in this repository's own specs.
+import { createRequire } from 'node:module';
+import { afterAll, vi } from 'vitest';
+
+// The code under test is evaluated again per file (module-level caches, singletons, counters). Packages in
+// node_modules stay loaded: that is where the time is saved.
+vi.resetModules();
+
+/** The Logger class the specs use: Logger.overrideLogger(false) would silence it for every later file. */
+function nestLogger() {
+  try {
+    return createRequire(`${process.cwd()}/package.json`)('@nestjs/common').Logger;
+  } catch {
+    return undefined; // A package without Nest.
+  }
+}
+
+const env = { ...process.env };
+const globals = Object.getOwnPropertyDescriptors(globalThis);
+const logger = nestLogger();
+const loggerState = logger && {
+  staticInstanceRef: logger.staticInstanceRef,
+  logLevels: logger.logLevels,
+};
+const isVitestInternal = (key) => /^(?:__vitest|\$\$)/iu.test(key);
+// pdf.js installs these once, when it loads. It stays loaded for the next file, so they stay too.
+const PDFJS_GLOBALS = new Set(['DOMMatrix', 'ImageData', 'Path2D', 'pdfjsLib', 'pdfjsWorker']);
+
+/** Undo direct writes such as `global.fetch = stub`, which vi.unstubAllGlobals does not know about. */
+function restoreGlobals() {
+  for (const key of Object.getOwnPropertyNames(globalThis)) {
+    if (isVitestInternal(key)) continue;
+    const before = globals[key];
+    const now = Object.getOwnPropertyDescriptor(globalThis, key);
+    if (!before) {
+      if (now.configurable && !PDFJS_GLOBALS.has(key)) delete globalThis[key];
+    } else if (now.value !== before.value || now.get !== before.get || now.set !== before.set) {
+      Object.defineProperty(globalThis, key, before);
+    }
+  }
+}
+
+/** Undo direct writes such as `process.env.X = '1'`. */
+function restoreEnv() {
+  for (const key of Object.keys(process.env)) if (!(key in env)) delete process.env[key];
+  Object.assign(process.env, env);
+}
+
+afterAll(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  restoreEnv();
+  restoreGlobals();
+  Object.assign(logger ?? {}, loggerState);
+});

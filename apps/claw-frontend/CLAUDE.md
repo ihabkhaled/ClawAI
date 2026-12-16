@@ -275,6 +275,14 @@ src/
 
 ---
 
+### How the unit tests run
+
+A worker runs many spec files (`isolate: false`), about four times faster than one process per file. Each file
+still starts clean: `tests/new-window.setup.ts` gives it a new jsdom window, and the setup files put globals, env,
+timers and mocks back after it. If a spec passes alone and fails in the suite, fix the leak in the spec's own
+clean-up or in `tests/*.setup.ts`, never by changing an assertion. After a change to this setup, prove the suite
+unchanged with `node tools/vitest/verify-suite.mjs --ws=apps/claw-frontend --ref=<commit before>`.
+
 ## Code Quality Checklist
 
 Before every commit, verify:
