@@ -342,7 +342,8 @@ test('waiting jobs start in the order they queued (FIFO)', async () => {
     const runDir = join(dir, 'run');
     const job = writeJobScript(dir);
     const env = { CLAW_SLICE_QUEUE_DIR: queueDir, CLAW_SLICE_SLOTS: '1', CLAW_SLICE_POLL_MS: '30' };
-    const runs = [wrapper(env, [process.execPath, job, runDir, '0', '700'])];
+    // The first job must still hold the slot while three more processes start and queue, on a busy machine too.
+    const runs = [wrapper(env, [process.execPath, job, runDir, '0', '8000'])];
     await waitFor(() => slotFiles(queueDir).length === 1, 'the first job to hold the slot');
     for (let i = 1; i <= 3; i += 1) {
       runs.push(wrapper(env, [process.execPath, job, runDir, String(i), '120']));
