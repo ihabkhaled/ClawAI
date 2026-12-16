@@ -57,6 +57,10 @@ sentence makes a skipped clip. For several voices and accents use `--provider=ge
 - Brand error rate: Latin tokens with a letter (`mg7`, `audi`, `iphone`) in a non-Latin reference that are missing in the
   transcript (`MG 7` still matches). Not applicable to Latin-script sentences.
 
+**Limit (2026-12-16):** `transcribe-and-score.mjs` calls `/files/transcribe-text`, which sends the plain instruction. It does NOT
+exercise the voice-note accuracy features (hints, rules, model order, second listening). To measure those, upload the
+clip with `POST /files/upload` and `sttLanguageHint`, read the stored transcript, score it with `score.mjs`, delete the file.
+
 ## Proposed pass bars (to be agreed by the owner)
 
 | Group                                                  | Bar                    |

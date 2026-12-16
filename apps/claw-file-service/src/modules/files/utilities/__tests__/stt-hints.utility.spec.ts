@@ -123,7 +123,8 @@ describe('buildSttInstruction', () => {
     expect(text.startsWith(TRANSCRIPTION_INSTRUCTION)).toBe(true);
     expect(text).toContain(STT_ACCURACY_RULES);
     expect(text).toMatch(/Latin script/);
-    expect(text).toMatch(/numbers as digits/);
+    expect(text).toMatch(/Keep small counting words as words/);
+    expect(text).toMatch(/Never drop a currency or unit word/);
     expect(text).toMatch(/Never translate/);
     expect(text).toMatch(/Do not invent words/);
     expect(text).toContain('[unclear]');

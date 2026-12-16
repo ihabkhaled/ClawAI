@@ -1435,7 +1435,7 @@ name heard as another word, numbers never checked. Now (every value an admin set
    BCP-47 shape is dropped. `ar-EG` becomes "Egyptian Arabic (ar-EG)" through a table (`STT_DIALECT_LABELS`), else the platform's own language name.
    OpenAI and the local container get `language` (two-letter code) and `prompt` (the context).
 2. **Rules in every instruction** (`STT_ACCURACY_RULES`): keep English brand, model and product names and acronyms in Latin script exactly as
-   spoken and spell a name the same way every time; numbers as digits; never translate; do not invent words; write `[unclear]` for what cannot be
+   spoken and spell a name the same way every time; figures (prices, dates, times, years, phone numbers, measurements, above ten) as digits while small counting words stay words, and no currency or unit word dropped; never translate; do not invent words; write `[unclear]` for what cannot be
    heard; keep fillers and stutters to a minimum. The video instruction keeps its `[mm:ss]` format. `file.stt.hintsEnabled` = false is the kill
    switch: the plain pre-2026-12-16 instruction and call shape. `VIDEO_TRANSCRIPTION_INSTRUCTION` itself is unchanged, because
    `transcribe-media` (research-service) and `transcribe-chunk` (live-service) share their own paths and keep their wording.
