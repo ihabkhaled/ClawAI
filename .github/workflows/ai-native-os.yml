@@ -8,8 +8,15 @@ name: ai-native-os
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, experiment/native-toolchain-performance]
   pull_request:
+
+# A newer push to a pull request makes the older run pointless. Pushes keep every run: each commit
+# on main or develop deserves its own result, so a push's group is its own commit (a shared group
+# would drop a queued run).
+concurrency:
+  group: ai-native-os-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -126,9 +133,9 @@ jobs:
     continue-on-error: true
     runs-on: ubuntu-latest
     steps:
+      # No history needed: the tooling tests build their own throwaway repositories (the whole fast
+      # suite passes on a depth-1 clone).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: ./.github/actions/prepare
         with:
           build-outputs: 'false'
@@ -142,9 +149,8 @@ jobs:
     if: needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     steps:
+      # No history needed: the rehearsal builds its own throwaway repositories (it passes on a depth-1 clone).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       # The rehearsal tests import dev dependencies (yaml), so node_modules must exist (it failed
       # with ERR_MODULE_NOT_FOUND whenever a change touched deploy paths).
       - uses: ./.github/actions/prepare

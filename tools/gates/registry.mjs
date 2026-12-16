@@ -28,18 +28,20 @@ export const GATES = [
   {
     id: 'lint-staged-format-lint',
     what: 'ESLint (--max-warnings 0) then Prettier on every staged file, strictly in sequence (one lint-staged glob)',
-    ci: [{ workflow: CI, job: 'static' }],
+    ci: [{ workflow: CI, job: 'lint' }],
     local: { point: 'pre-commit', via: '.husky/pre-commit', invokes: 'lint-staged' },
     failable: 'yes-fixed-automatically',
     autofix: {
       kind: 'auto',
-      how: 'eslint --fix then prettier --write; results are re-staged by lint-staged',
+      how: 'oxlint --fix then prettier --write; results are re-staged by lint-staged',
     },
   },
   {
     id: 'dependency-no-downgrade',
     what: 'no package.json spec, action pin or directly locked dependency version goes down (rules/70)',
-    ci: [{ workflow: CI, job: 'changes', step: 'Dependencies and actions only move up' }],
+    ci: [
+      { workflow: CI, job: 'dependency-direction', step: 'Dependencies and actions only move up' },
+    ],
     local: { point: 'pre-push', via: 'tools/gates/pre-push.mjs', invokes: 'downgradeProblem' },
     failable: 'yes-needs-judgment',
     autofix: { kind: 'none', how: '' },
@@ -49,7 +51,7 @@ export const GATES = [
   {
     id: 'lint-ratchet',
     what: 'the ESLint ratchet of every workspace the change touches: no error, no warning above the baseline',
-    ci: [{ workflow: CI, job: 'static', step: 'Lint (no error; no warning above the baseline)' }],
+    ci: [{ workflow: CI, job: 'lint', step: 'Lint (no error; no warning above the baseline)' }],
     local: {
       point: 'pre-push',
       via: 'tools/gates/pre-push.mjs',
@@ -57,12 +59,12 @@ export const GATES = [
     },
     failable: 'yes-needs-judgment',
     autofix: { kind: 'none', how: '' },
-    human: 'a lint error is a code defect; `eslint --fix` fixes the import-order and format ones',
+    human: 'a lint error is a code defect; `oxlint --fix` fixes the import-order and format ones',
   },
   {
     id: 'typecheck',
     what: 'tsc/tsgo typecheck of every workspace the change affects',
-    ci: [],
+    ci: [{ workflow: CI, job: 'typecheck' }],
     local: {
       point: 'pre-commit',
       via: 'tools/gates/pre-commit.mjs',
@@ -75,7 +77,10 @@ export const GATES = [
   {
     id: 'unit-tests',
     what: 'Vitest/Jest of the changed workspaces (sharded, with coverage in CI)',
-    ci: [{ workflow: CI, job: 'test' }],
+    ci: [
+      { workflow: CI, job: 'test' },
+      { workflow: CI, job: 'test-shard' },
+    ],
     local: { point: 'pre-push', via: 'tools/gates/pre-push.mjs', invokes: "['test'" },
     failable: 'yes-needs-judgment',
     autofix: { kind: 'none', how: '' },
@@ -278,7 +283,10 @@ export const GATES = [
   {
     id: 'codeql',
     what: 'CodeQL javascript-typescript, fail on any finding not accepted in codeql-accepted.json',
-    ci: [{ workflow: CI, job: 'codeql' }],
+    ci: [
+      { workflow: CI, job: 'codeql' },
+      { workflow: CI, job: 'codeql-partitions' },
+    ],
     local: { point: 'ci-only', reason: 'needs the CodeQL engine and database' },
     failable: 'yes-needs-judgment',
     autofix: { kind: 'none', how: '' },

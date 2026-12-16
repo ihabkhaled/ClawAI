@@ -27,36 +27,53 @@ version and a SHA-256.
 
 `release.yml` runs only when the `CI` workflow concluded `success` for a push to
 main. `CI success` fails whenever any required job it aggregates failed or was cancelled,
-or when a job that applies to the change (build, merged coverage, changed-lines
-coverage, Runtime V2, image scan) did not succeed. Policy is marked
+or when a job that applies to the change was skipped. It lists every failed job, not just the first. Policy is marked
 `continue-on-error: true` and excluded from the aggregate. `ai-native-os.yml`
 runs independently, so its failures cannot change the `CI` workflow conclusion.
 
+## How jobs are cut
+
+[`ci-job-boundaries.test.mjs`](../../tools/__tests__/ci-job-boundaries.test.mjs) enforces these:
+
+- One job proves one thing. A job waits only for `changes` and `setup` (merged and changed-lines coverage also wait
+  for the tests they read), so a failed check never stops or hides another one.
+- A job is either required (listed in `CI success`) or advisory (`policy`, `osv-scan`). The two never share a job, and
+  nothing waits for an advisory one. The checks inside `policy` all run, whatever the one before them said.
+- Test suites are long, so each has its own job. Lint, typecheck and build take seconds per workspace, so each of
+  those kinds is shared by many workspaces ([`ci-run.mjs`](../../tools/affected/ci-run.mjs)): every workspace runs and
+  each failure is named in the log, the annotations and the summary.
+- The four CodeQL jobs do not follow a data flow from one partition into another. Services only share code through
+  `packages/**`, which all four scan; the few other imports that cross are pinned in a test.
+
 ## `ci.yml` jobs
 
-| Job                                       | Runs when                       | Proves                                                                                                                                                                               |
-| ----------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `changes`                                 | always                          | No version moved down (rules/70); affected workspaces; deploy paths; changed Dockerfiles                                                                                             |
-| `setup`                                   | any workspace affected          | One `npm ci` (cached by OS + Node + lockfile hash), shared packages built in dependency order, every Prisma client generated                                                         |
-| `static`                                  | per affected workspace          | ESLint: no error, no warning above `tools/lint/warnings-baseline.json`; typecheck                                                                                                    |
-| `test`                                    | per affected workspace (shards) | The suite passes with `--coverage`; a whole suite meets its coverage floor                                                                                                           |
-| `coverage-merge`                          | a sharded workspace was tested  | Merged shard coverage meets the workspace floor (no single shard sees the whole suite)                                                                                               |
-| `changed-lines-coverage`                  | pull requests                   | Lines the PR adds or changes in workspace source meet `changedLines` on their own                                                                                                    |
-| `runtime-v2-coverage`, `runtime-v2-redis` | chat-service affected           | Runtime V2 security coverage and the Redis Lua authority                                                                                                                             |
-| `build`                                   | after static + test pass        | Each affected workspace builds                                                                                                                                                       |
-| `policy`                                  | always                          | Advisory formatting ratchet; coverage thresholds and lint baseline; production `npm audit`; actionlint (with shellcheck)                                                             |
-| `secrets`                                 | always                          | gitleaks over every commit the push or PR adds, with `.gitleaks.toml`                                                                                                                |
-| `codeql`                                  | always                          | CodeQL default suite for javascript-typescript; a finding not in `tools/security/codeql-accepted.json` fails, unless it is only in a test file or a local QA script (then a warning) |
-| `osv-scan`                                | always                          | OSV-Scanner (pinned release and checksum) over `package-lock.json`, development tools included; advisory like `policy`                                                               |
-| `image-scan`                              | a production Dockerfile changed | The image builds; Trivy finds no fixable HIGH/CRITICAL vulnerability and no HIGH/CRITICAL Dockerfile misconfiguration                                                                |
-| `submodule-integrity`                     | always                          | The coding-agent submodule pointer exists upstream                                                                                                                                   |
-| `CI success`                              | always                          | Required gates above; Policy is advisory                                                                                                                                             |
+| Job                                       | Runs when                                                   | Proves                                                                                                                                                                               |
+| ----------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `changes`                                 | always                                                      | Affected workspaces; deploy paths; changed Dockerfiles. No check of its own: every other job waits for it                                                                            |
+| `dependency-direction`                    | always                                                      | No version moved down (rules/70)                                                                                                                                                     |
+| `setup`                                   | any workspace affected                                      | One `npm ci` (cached by OS + Node + lockfile hash), shared packages built in dependency order, every Prisma client generated                                                         |
+| `lint`                                    | any workspace affected                                      | One job, every affected workspace reported by name. Oxlint: no error, no warning above `tools/lint/warnings-baseline.json`                                                           |
+| `typecheck`                               | any workspace affected                                      | One job, every affected workspace reported by name                                                                                                                                   |
+| `test`, `test-shard`                      | one job per affected workspace, or per shard of a split one | The suite passes with `--coverage`; a whole suite meets its coverage floor                                                                                                           |
+| `coverage-merge`                          | a sharded workspace was tested                              | Merged shard coverage meets the workspace floor (no single shard sees the whole suite)                                                                                               |
+| `changed-lines-coverage`                  | pull requests                                               | Lines the PR adds or changes in workspace source meet `changedLines` on their own                                                                                                    |
+| `runtime-v2-coverage`, `runtime-v2-redis` | chat-service affected                                       | Runtime V2 security coverage and the Redis Lua authority                                                                                                                             |
+| `build`                                   | any workspace affected, right after `setup`                 | Each affected workspace builds: the frontend in its own job, the rest together                                                                                                       |
+| `policy`                                  | always                                                      | Advisory formatting ratchet; coverage thresholds and lint baseline; production `npm audit`; actionlint (with shellcheck)                                                             |
+| `secrets`                                 | always                                                      | gitleaks over every commit the push or PR adds, with `.gitleaks.toml`                                                                                                                |
+| `codeql`                                  | always                                                      | CodeQL default suite for javascript-typescript; a finding not in `tools/security/codeql-accepted.json` fails, unless it is only in a test file or a local QA script (then a warning) |
+| `codeql-partitions`                       | always                                                      | The parallel CodeQL jobs (`.github/codeql/*.yml`) scan every file one whole scan would                                                                                               |
+| `osv-scan`                                | always                                                      | OSV-Scanner (pinned release and checksum) over `package-lock.json`, development tools included; advisory like `policy`                                                               |
+| `image-scan`                              | a production Dockerfile changed                             | The image builds; Trivy finds no fixable HIGH/CRITICAL vulnerability and no HIGH/CRITICAL Dockerfile misconfiguration                                                                |
+| `submodule-integrity`                     | always                                                      | The coding-agent submodule pointer exists upstream                                                                                                                                   |
+| `CI success`                              | always                                                      | Required gates above; Policy is advisory                                                                                                                                             |
 
 Matrix jobs do not install or build anything themselves: the local
 [`prepare`](../../.github/actions/prepare/action.yml) action restores
 `node_modules` from the setup job's cache (falling back to `npm ci` on a miss) and
 downloads the `build-outputs` artifact (`packages/*/dist`, `apps/*/src/generated`).
-The ESLint cache and the TypeScript build info persist per workspace.
+Lint runs on Oxlint, which keeps no cache. The few warnings only
+Oxlint reports are reviewed in `tools/lint/parity-allowlist.json`; `node tools/lint/parity.mjs diff` compares it with ESLint.
 
 A root-invariant change (lockfile, root config, CI, tooling) or an unavailable
 comparison base selects every workspace.
