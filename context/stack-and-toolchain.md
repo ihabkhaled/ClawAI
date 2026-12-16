@@ -192,7 +192,7 @@ Default is API-only. Split compose files are enumerated in
 (`node tools/affected/index.mjs ci-matrix`); a `setup` job installs once, builds
 the shared packages in dependency order (`node tools/affected/index.mjs shared-build`,
 order derived from each `package.json`) and generates every Prisma client; then
-`static` (lint ratchet + typecheck), `test` (+ coverage floors), `build`,
+`lint`, `typecheck`, `test` (+ coverage floors), `build`,
 `policy`, `secrets`, `codeql` and the rest run per affected workspace. A new
 workspace needs no hand-edited matrix entry — it joins once it is an npm
 workspace. Job by job:

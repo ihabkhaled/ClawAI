@@ -121,7 +121,7 @@ imports such as `highlight.js/styles/github.css` and `tailwindcss` still work.
 | `test`      | `vitest run` (an empty suite fails)                                                                                              |
 
 **Frontend production build** (`claw-frontend`): `npm run build` runs
-`node apps/claw-frontend/scripts/clear-build-output.mjs && next build --webpack`. Production stays on webpack: Turbopack was
+`apps/claw-frontend/scripts/clear-build-output.mjs`, then `next build --webpack`. Production stays on webpack: Turbopack was
 tried and reverted on 2026-10-27 because it could not resolve the Google font loader in CI
 ([admin-model-billing-and-exposure.md](../05-frontend/admin-model-billing-and-exposure.md)).
 

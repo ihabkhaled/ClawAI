@@ -201,7 +201,7 @@ measured coverage that only rises. Policy and the dated path to 92 %:
 
 | Red job                   | Usual cause → fix                                                                                                                                                                |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `static` (lint)           | A new warning above the baseline in a file you changed: fix it (lint-staged would have caught it locally)                                                                        |
+| `lint`                    | A new warning above the baseline in a file you changed: fix it (lint-staged would have caught it locally)                                                                        |
 | `test` / `coverage-merge` | Coverage under the floor: add tests; never lower the floor or the threshold                                                                                                      |
 | `changed-lines-coverage`  | The listed changed lines are not executed by any test: cover them                                                                                                                |
 | `policy`, `ai-native-os`  | Visible advisory only; these findings do not block release                                                                                                                       |

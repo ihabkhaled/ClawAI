@@ -4,7 +4,7 @@
 // above the baseline fails, so the existing backlog never blocks a change but
 // nothing new can join it. The baseline itself may only shrink.
 //
-//   node tools/lint/ratchet.mjs check --workspace=<name>     (CI static job)
+//   node tools/lint/ratchet.mjs check --workspace=<name>     (one workspace)
 //   node tools/lint/ratchet.mjs check-baseline --base=<ref>  (CI: baseline never grows)
 //   node tools/lint/ratchet.mjs baseline [--workspace=<name>] [--bootstrap]
 //
