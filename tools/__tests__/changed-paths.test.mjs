@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
+import '../lib/test-git-env.mjs';
 import {
   changedFiles,
   computeAffectedFromFiles,
@@ -109,11 +110,12 @@ test('every changedFiles branch is NUL-safe: a range, and the working tree', () 
 
 test('gitPaths reads names untouched: spaces, quotes, no trimming', () => {
   inRepo((dir) => {
-    write(dir, 'a b/ leading.txt');
-    write(dir, 'q"uote.txt');
+    // Windows cannot store a name with a quote character.
+    const names = ['a b/ leading.txt', ...(process.platform === 'win32' ? [] : ['q"uote.txt'])];
+    for (const name of names) write(dir, name);
     git(dir, ['add', '.']);
     const paths = gitPaths(['diff', '--cached', '--name-only']);
-    assert.deepEqual(paths.sort(), ['a b/ leading.txt', 'q"uote.txt']);
+    assert.deepEqual(paths.sort(), names);
     assert.deepEqual(gitPaths(['ls-files', '--', '*.md']), ['README.md']);
   });
 });

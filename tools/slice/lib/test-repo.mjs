@@ -5,12 +5,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
+import '../../lib/test-git-env.mjs';
 import { gitOut } from './git-run.mjs';
-
-// A hook (pre-push) exports these; they would point every sandbox git call at the real repository.
-for (const name of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_PREFIX']) {
-  Reflect.deleteProperty(process.env, name);
-}
 
 export function createSandbox() {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'claw-slice-test-')));

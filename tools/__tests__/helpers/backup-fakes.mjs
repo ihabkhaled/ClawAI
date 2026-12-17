@@ -216,7 +216,8 @@ export function run(world, script, args = [], env = {}) {
     ],
     {
       encoding: 'utf8',
-      timeout: 120_000,
+      // Only against a hang: starting the fakes one by one takes minutes on a busy Windows machine.
+      timeout: 600_000,
       env: {
         ...process.env,
         FAKE_WORLD: world,

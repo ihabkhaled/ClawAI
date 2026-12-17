@@ -242,7 +242,8 @@ export function loadFixtures() {
         const full = join(dir, entry.name);
         if (entry.isDirectory()) walk(full);
         else if (entry.name.endsWith('.fixture')) {
-          const raw = readFileSync(full, 'utf8');
+          // A Windows checkout may have CRLF; the headers and the code are written for LF.
+          const raw = readFileSync(full, 'utf8').replaceAll('\r\n', '\n');
           const expects = [];
           for (const line of raw.split('\n')) {
             const match = HEADER.exec(line);

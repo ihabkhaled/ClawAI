@@ -6,6 +6,7 @@ import path from 'node:path';
 import process from 'node:process';
 import test from 'node:test';
 
+import '../lib/test-git-env.mjs';
 import {
   deadFormatEntries,
   deadLintEntries,
