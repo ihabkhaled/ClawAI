@@ -69,6 +69,19 @@ export { CreditBucket } from './credit-bucket.enum';
 export { CreditLedgerKind } from './credit-ledger-kind.enum';
 export { PaygBillingMode } from './payg-billing-mode.enum';
 export { PaygSurface } from './payg-surface.enum';
+export {
+  DeepResearchAdmissionOutcome,
+  DeepResearchAdmissionReason,
+  DeepResearchBillingKind,
+  DeepResearchJobOrigin,
+  DeepResearchJobSize,
+  DeepResearchOwnershipLabel,
+  DeepResearchReadRoute,
+  DeepResearchReportOutcome,
+  DeepResearchSettlement,
+  DeepResearchSourceType,
+  DeepResearchStage,
+} from './deep-research.enum';
 // === Highlight Studio ===
 export { HighlightActivityKind } from './highlight-activity-kind.enum';
 export { HighlightAgreement } from './highlight-agreement.enum';

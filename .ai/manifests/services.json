@@ -586,6 +586,8 @@
         "FetchStrategyConfig",
         "HostStrategyMemory",
         "PageCache",
+        "ResearchCatalogProbe",
+        "ResearchCatalogSource",
         "ResearchClaim",
         "ResearchClaimEvidence",
         "ResearchCostEntry",
@@ -603,6 +605,7 @@
         "RuntimeCrawlPage",
         "RuntimeCrawlRun",
         "SearchProvider",
+        "SearchProviderTemplate",
         "SearchRun",
         "TunableSetting",
         "TunableSettingHistory"

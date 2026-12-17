@@ -9160,6 +9160,16 @@
         "source": "packages/shared-types/src/events/event-patterns.ts"
       },
       {
+        "key": "RESEARCH_DEEP_JOB_FINISHED",
+        "pattern": "research.deep_job.finished",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
+        "key": "RESEARCH_DEEP_JOB_SOURCES_READY",
+        "pattern": "research.deep_job.sources_ready",
+        "source": "packages/shared-types/src/events/event-patterns.ts"
+      },
+      {
         "key": "ROUTER_TRACE_EMITTED",
         "pattern": "router.trace.emitted",
         "source": "packages/shared-types/src/events/event-patterns.ts"
@@ -13990,6 +14000,16 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchCatalogProbe"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchCatalogSource"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchClaim"
           },
           {
@@ -14071,6 +14091,11 @@
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "SearchProvider"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "SearchProviderTemplate"
           },
           {
             "confidence": "verified",
@@ -14568,7 +14593,7 @@
       },
       "@claw/shared-types": {
         "runner": "vitest",
-        "testFiles": 12
+        "testFiles": 13
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
@@ -15622,7 +15647,7 @@
     "dockerServiceCount": 69,
     "endpointCount": 1145,
     "envVarCount": 432,
-    "eventCount": 199,
+    "eventCount": 201,
     "frontendRouteCount": 220,
     "localeCount": 13,
     "nginxRouteCount": 90,
@@ -15632,7 +15657,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4556,
+    "totalTestFiles": 4557,
     "workspaceCount": 32
   }
 }

@@ -40,6 +40,7 @@ import type {
   DeepJobPlan,
   DeepJobUserFacts,
 } from '../types/deep-research.types';
+import { SOURCE_COLUMN_DEFAULTS } from './deep-research-row-defaults';
 
 const settings = { ...DEEP_JOB_DEFAULT_SETTINGS, enabled: true };
 const plan: DeepJobPlan = {
@@ -269,6 +270,7 @@ describe('pages and result bundle', () => {
   });
 
   const source = (index: number, over: Partial<ResearchJobSource> = {}): ResearchJobSource => ({
+    ...SOURCE_COLUMN_DEFAULTS,
     id: String(index),
     jobId: 'job-1',
     url: `https://s${String(index)}.example/p`,

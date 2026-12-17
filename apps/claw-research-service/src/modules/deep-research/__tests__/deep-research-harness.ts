@@ -25,6 +25,7 @@ import type {
   DeepJobSourceBrief,
   DeepJobUserFacts,
 } from '../types/deep-research.types';
+import { JOB_COLUMN_DEFAULTS, SOURCE_COLUMN_DEFAULTS } from './deep-research-row-defaults';
 
 const isActive = (job: ResearchJob): boolean =>
   job.status === ResearchJobStatus.QUEUED || job.status === ResearchJobStatus.RUNNING;
@@ -36,6 +37,7 @@ export const makeJob = (overrides: Partial<ResearchJob> = {}): ResearchJob => {
   const topic = overrides.topic ?? 'solar panel recycling in Europe';
   const questions = overrides.questions ?? [];
   return {
+    ...JOB_COLUMN_DEFAULTS,
     id: 'job-1',
     userId: 'user-1',
     runId: 'run-1',
@@ -200,6 +202,7 @@ export class FakeJobStore {
       const existing = rows.find((row) => row.canonicalKey === hit.canonicalKey);
       if (existing === undefined) {
         rows.push({
+          ...SOURCE_COLUMN_DEFAULTS,
           ...hit,
           id: `s${String(rows.length + 1)}`,
           jobId: input.jobId,

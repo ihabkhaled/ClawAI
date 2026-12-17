@@ -706,6 +706,16 @@
       "source": "packages/shared-types/src/events/event-patterns.ts"
     },
     {
+      "key": "RESEARCH_DEEP_JOB_FINISHED",
+      "pattern": "research.deep_job.finished",
+      "source": "packages/shared-types/src/events/event-patterns.ts"
+    },
+    {
+      "key": "RESEARCH_DEEP_JOB_SOURCES_READY",
+      "pattern": "research.deep_job.sources_ready",
+      "source": "packages/shared-types/src/events/event-patterns.ts"
+    },
+    {
       "key": "ROUTER_TRACE_EMITTED",
       "pattern": "router.trace.emitted",
       "source": "packages/shared-types/src/events/event-patterns.ts"

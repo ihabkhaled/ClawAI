@@ -873,6 +873,22 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
 Migrations `20261201150000_research_background_jobs` and
 `20261211090000_deep_research_report` are additive. Jobs are deleted 30 days after they end.
 
+**Database shape prepared for Deep research as a paid job (2026-12-17).** Migrations `20261217100000_research_enums` and
+`20261217100100_deep_research_and_providers` are additive and change no behaviour: nothing reads or writes the new columns
+until the slices that use them land.
+
+- `research_jobs`: who started it (`origin`), `size`, `billing`, the key auth-service holds the count under (`requestKey`,
+  unique), the report model and text, counters, `deletedAt` (texts wiped, counters kept), and `searchDocument`, a
+  generated full-text column with trigram indexes on `topic` and `title`.
+- `research_job_sources`: source type, how it was read, who owns the outlet and where that label comes from, language,
+  country, result page and position, failure code, note and citation number.
+- `search_providers`: `purpose` (search or platform read), `templateId`, `vendor`, `deepResearchOnly`, price of one call,
+  `creditExhaustedAt`, `archivedAt`. Existing rows keep every value they have.
+- New tables: `search_provider_templates` (ready set-ups, never a key), `research_catalog_sources`, `research_catalog_probes`.
+- New enum values: job status `WRITING` and `COMPLETED_PARTIAL`, provider kind `ACTOR_RUN`.
+- The generated column and the three GIN indexes exist only in SQL, as Prisma cannot express them. `prisma migrate dev`
+  therefore proposes to drop them: delete those lines from any migration it writes.
+
 **Operations**
 
 - Turn it on: Research -> Research budgets -> Background research: switch it on, add a plan with at least 1 job.

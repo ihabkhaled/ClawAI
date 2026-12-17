@@ -1299,6 +1299,18 @@
       ]
     },
     {
+      "consumers": [],
+      "key": "RESEARCH_DEEP_JOB_FINISHED",
+      "pattern": "research.deep_job.finished",
+      "producers": []
+    },
+    {
+      "consumers": [],
+      "key": "RESEARCH_DEEP_JOB_SOURCES_READY",
+      "pattern": "research.deep_job.sources_ready",
+      "producers": []
+    },
+    {
       "consumers": [
         "claw-chat-service"
       ],
