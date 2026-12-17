@@ -946,6 +946,9 @@ Composer button `PromptLibraryButton` opens `PromptLibraryDialog` (`components/c
 
 ## Public marketing: session-aware navbar and public feedback
 
+- A marketing page's "open" button uses a `*_PORTAL_PATH` constant that must be a real page: take it from `ROUTES`.
+  `marketing-portal-paths.test.ts` checks every one against the `page.tsx` files.
+
 Marketing pages stay public and static. The `(marketing)` layout reads no cookies, no auth store and
 never redirects (`app/__tests__/marketing-layout-static.test.ts` enforces it), so the HTML a crawler
 gets is always the signed-out one.

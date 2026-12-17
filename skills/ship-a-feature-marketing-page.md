@@ -89,6 +89,7 @@ fr hi it ja pt ru th zh`. Shared pieces already exist: `src/components/marketing
    Features column. `src/utilities/marketing-footer-data.utility.ts` builds the columns; `marketing-footer.test.tsx` checks every link resolves.
 9. **Navigation and internal links**: the features hub, the homepage band for a flagship, `/pricing` when a plan gates the feature, and the
    learn, use-case or compare pages that mention the topic. A header entry needs a `marketing.header.*` key in all 13 locales.
+   The "open" button's `*_PORTAL_PATH` comes from `ROUTES`, never a typed string; `marketing-portal-paths.test.ts` checks it opens a real page.
 10. **Video**: `src/constants/marketing-videos.constants.ts` (entry, placement, duration, poster), translated titles in
     `src/lib/i18n/locales/marketing-videos-translations.ts`, files in `public/marketing/videos/`. The player is click-to-play with a lazy
     poster (`src/components/marketing/shared/marketing-video.tsx`); keep it that way. Add a caption track when the clip speaks and a prose

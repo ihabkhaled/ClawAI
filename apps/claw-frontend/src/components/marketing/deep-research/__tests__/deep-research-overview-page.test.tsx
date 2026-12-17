@@ -123,7 +123,7 @@ describe('DeepResearchOverviewPage, launched', () => {
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
 
     expect(hrefs).toContain('/ar/how-we-read-the-web');
-    expect(hrefs).toContain('/ar/research/deep');
+    expect(hrefs).toContain('/ar/deep-research');
     expect(hrefs).toContain('/ar/register');
   });
 });

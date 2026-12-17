@@ -11672,7 +11672,7 @@
           "file": "skills/security-review.md"
         },
         {
-          "bytes": 9375,
+          "bytes": 9519,
           "file": "skills/ship-a-feature-marketing-page.md"
         },
         {
@@ -14865,7 +14865,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1432
+        "testFiles": 1433
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15889,7 +15889,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4751,
+    "totalTestFiles": 4752,
     "workspaceCount": 32
   }
 }

@@ -1,4 +1,6 @@
-/** The public landing page for Deep research. `/research/deep` is the signed-in jobs page. */
+import { ROUTES } from '@/constants/routes.constants';
+
+/** The public landing page for Deep research. The signed-in jobs page is `ROUTES.DEEP_RESEARCH`. */
 export const DEEP_RESEARCH_MARKETING_PATH = '/features/deep-research';
 
 /** The registry slug: the path without its leading slash. */
@@ -21,7 +23,7 @@ export const DEEP_RESEARCH_REVIEW_DATE = '2026-12-17';
 export const DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED = false;
 
 /** Where a signed-in user starts. Always localised with `localisePath`. */
-export const DEEP_RESEARCH_PORTAL_PATH = '/research/deep';
+export const DEEP_RESEARCH_PORTAL_PATH = ROUTES.DEEP_RESEARCH;
 
 /** Where a new visitor creates an account. */
 export const DEEP_RESEARCH_SIGN_UP_PATH = '/register';
