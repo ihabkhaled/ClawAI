@@ -40,6 +40,16 @@ describe('SearchProviderService.tryOut: the admin Try button', () => {
     { reset: vi.fn() } as never,
   );
 
+  const onSearchFailure = vi.fn(async (..._args: unknown[]) => {});
+  const withCredit = new SearchProviderService(
+    repository as never,
+    { getAdapter: () => ({ search }) } as never,
+    {} as never,
+    { reset: vi.fn() } as never,
+    undefined,
+    { onSearchFailure } as never,
+  );
+
   beforeEach(() => {
     vi.clearAllMocks();
     repository.findById.mockResolvedValue(row);
@@ -56,6 +66,24 @@ describe('SearchProviderService.tryOut: the admin Try button', () => {
     expect(result.results).toHaveLength(3);
     expect(Object.keys(result.results[0] ?? {}).sort()).toEqual(['snippet', 'title', 'url']);
     expect(repository.update).not.toHaveBeenCalled();
+  });
+
+  it('treats an out-of-credit answer like a search does: marks the row and says so in plain words', async () => {
+    const { GenericHttpFailure, GenericHttpSearchError } =
+      await import('../../errors/generic-http-search.error');
+    search.mockRejectedValue(
+      new GenericHttpSearchError(
+        GenericHttpFailure.OUT_OF_CREDIT,
+        'SerpApi search failed: HTTP 402',
+        429,
+      ),
+    );
+    const result = await withCredit.tryOut('p1');
+    expect(result.ok).toBe(false);
+    expect(result.errorMessage).toContain('out of credit');
+    expect(result.errorMessage).not.toContain('402');
+    expect(onSearchFailure).toHaveBeenCalledTimes(1);
+    expect(onSearchFailure.mock.calls[0]?.[0]).toBe(row);
   });
 
   it('turns an adapter failure into a fixed sentence, never the raw error', async () => {

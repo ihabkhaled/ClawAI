@@ -19,6 +19,7 @@ import {
 } from '../types/vendor-read.types';
 import { trySampleFor } from '../utilities/try-sample.utility';
 import { vendorQueryOf } from '../utilities/vendor-input.utility';
+import { refusalOf } from '../utilities/vendor-refusal-detail.utility';
 import { toVendorRow } from '../utilities/vendor-row.utility';
 import { VendorReadService } from './vendor-read.service';
 
@@ -100,6 +101,7 @@ export class ProviderTryService {
       query: shown,
       results: [],
       errorMessage: message,
+      reason: message,
     });
     const context = await this.providers.buildContext(provider);
     if ((context.credentials.apiKey ?? '') === '') {
@@ -139,12 +141,31 @@ export class ProviderTryService {
         return VENDOR_TRY_MESSAGES.notPublic;
       }
       default: {
-        return this.failureMessage(tried.failure);
+        return this.failureMessage(tried.failure, tried.detail);
       }
     }
   }
 
-  private failureMessage(failure: VendorReadFailure | null): string {
+  /** The sentence for a failure, with the status and kind of refusal the vendor named (never its text) when it gave one. */
+  private failureMessage(failure: VendorReadFailure | null, detail: string | undefined): string {
+    const base = this.failureSentence(failure);
+    const refusal = refusalOf(detail);
+    return refusal === null
+      ? base
+      : `${this.refusalSentence(refusal.status, base)} (${refusal.text})`;
+  }
+
+  private refusalSentence(status: number, base: string): string {
+    if (status === 404) {
+      return VENDOR_TRY_MESSAGES.notFound;
+    }
+    if (status === 400 || status === 422) {
+      return VENDOR_TRY_MESSAGES.badInput;
+    }
+    return status >= 500 ? VENDOR_TRY_MESSAGES.vendorError : base.replace(/\.$/u, '');
+  }
+
+  private failureSentence(failure: VendorReadFailure | null): string {
     switch (failure) {
       case VendorReadFailure.REJECTED:
       case VendorReadFailure.BLOCKED: {

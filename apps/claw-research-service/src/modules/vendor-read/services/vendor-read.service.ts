@@ -144,6 +144,7 @@ export class VendorReadService {
           costMicroUsd: booked,
         },
         failure: failure?.failure ?? null,
+        ...(failure === null ? {} : { detail: failure.message }),
       };
     }
   }

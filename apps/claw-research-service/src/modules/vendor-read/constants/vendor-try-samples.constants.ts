@@ -21,7 +21,7 @@ export const VENDOR_TRY_SAMPLES: ReadonlyMap<PlatformReadKind, string> = new Map
   [PlatformReadKind.THREADS_PROFILE, 'zuck'],
   [PlatformReadKind.INSTAGRAM_PROFILE, 'instagram'],
   [PlatformReadKind.X_PROFILE, 'nasa'],
-  [PlatformReadKind.SUBSTACK_POSTS, 'lennysnewsletter'],
+  [PlatformReadKind.SUBSTACK_POSTS, 'lenny'],
   [PlatformReadKind.X_SEARCH, 'nasa'],
   [PlatformReadKind.FACEBOOK_SEARCH, 'nasa'],
   [PlatformReadKind.INSTAGRAM_HASHTAG, 'nasa'],
@@ -49,4 +49,8 @@ export const VENDOR_TRY_MESSAGES = {
   slow: 'The vendor did not answer in time.',
   unreadable: 'The vendor answered, but not in the shape this row expects.',
   failed: 'The vendor could not be reached or did not answer.',
+  refused: 'The vendor refused this request',
+  notFound: 'The vendor does not know this sample. Type another one',
+  vendorError: 'The vendor had an error. Try again later',
+  badInput: 'The vendor did not accept this input',
 } as const;

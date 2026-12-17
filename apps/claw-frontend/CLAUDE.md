@@ -2237,3 +2237,5 @@ The admin settings page reads its per-setting text from `lib/i18n/locales/regist
 Deep research admin (2026-12-17): the switch has three states (`DeepResearchAvailability`); the hub is `/research/deep-settings`
 (`components/research/deep/deep-research-admin-hub.tsx`, texts in `locales/deep-research-hub/`, all 13 files). An admin keeps the sidebar entry while Off
 (`useDeepResearchEntry`). `/settings` has `DeepResearchSettingsCard`. `/admin/settings/[scope]` has `RegistrySettingsScopeNav`.
+
+The Try panel shows a failed try's fixed sentence from the server's `reason` field (status and plain kind of refusal, never the vendor text); `errorMessage` is never rendered.

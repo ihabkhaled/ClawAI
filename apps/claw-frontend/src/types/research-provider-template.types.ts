@@ -104,6 +104,8 @@ export type ResearchProviderTryResult = {
   query: string;
   results: Array<{ title: string; url: string; snippet: string | null }>;
   errorMessage?: string;
+  /** The server's fixed sentence for a failure; the only error text the screen shows. */
+  reason?: string;
 };
 
 export type ResearchProviderVendorKeyResult = { vendor: string; updated: number; enabled: number };

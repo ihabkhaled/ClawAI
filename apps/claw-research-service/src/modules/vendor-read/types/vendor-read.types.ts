@@ -100,7 +100,12 @@ export type VendorCallOutcome = { costMicroUsd: number } & (
 );
 
 /** A call's outcome with what it failed with, for the admin Try (a fixed sentence is chosen from it, never the vendor's text). */
-export type VendorTryOutcome = { outcome: VendorCallOutcome; failure: VendorReadFailure | null };
+export type VendorTryOutcome = {
+  outcome: VendorCallOutcome;
+  failure: VendorReadFailure | null;
+  /** The status and kind of refusal the vendor named (`HTTP 400 (kind)`), cut from a fixed sentence; never the vendor's text. */
+  detail?: string;
+};
 
 /** The money caps of paid vendor reads, in micro-USD. */
 export type VendorCaps = {

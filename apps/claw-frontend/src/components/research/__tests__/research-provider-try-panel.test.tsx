@@ -18,7 +18,7 @@ describe('ResearchProviderTryPanel', () => {
     expect(container.textContent).toBe('');
   });
 
-  it('shows a fixed failure sentence, not the vendor text', () => {
+  it("shows the failure line and the server's fixed sentence (status and kind, never the vendor text)", () => {
     render(
       <ResearchProviderTryPanel
         isPending={false}
@@ -28,11 +28,14 @@ describe('ResearchProviderTryPanel', () => {
           query: 'q',
           results: [],
           errorMessage: 'raw vendor text',
+          reason: 'The vendor does not know this sample (HTTP 404, not_found)',
         }}
       />,
     );
-    expect(screen.getByRole('alert').textContent).toBe('researchProviderTemplates.tryFail');
-    expect(screen.queryByText('raw vendor text')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('researchProviderTemplates.tryFail');
+    expect(
+      screen.getByText('The vendor does not know this sample (HTTP 404, not_found)'),
+    ).toBeTruthy();
   });
 
   it('says so when a good try returned no rows, and shows a snippet when there is one', () => {

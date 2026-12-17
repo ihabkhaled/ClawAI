@@ -108,7 +108,7 @@ export const vendorReadSettingDefinitions = {
   }),
   vendorTryMaxChargeMicroUsd: moneySetting({
     key: 'research.vendorTryMaxChargeMicroUsd',
-    default: 20_000,
+    default: 50_000,
     max: 500_000,
     description:
       'The most one admin Try or Test of a paid vendor row may spend, in micro-USD. A run that could cost more is told this as its own cap (a flat-price row dearer than this is refused). It is counted in the same daily vendor spend as jobs, and the platform day cap still applies. 0 turns Try and Test of paid vendor rows off.',

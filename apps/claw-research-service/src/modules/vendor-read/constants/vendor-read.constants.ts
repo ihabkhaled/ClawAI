@@ -107,6 +107,8 @@ export const ACTOR_STATUS_RATE_LIMITED = 429;
 export const ACTOR_STATUS_REJECTED: ReadonlySet<number> = new Set([401, 403]);
 // invariant(security): the largest start, poll or abort body read, in bytes: a hostile reply cannot fill memory.
 export const ACTOR_CONTROL_BODY_MAX_BYTES = 256 * 1024;
+// invariant(security): the most of an error answer read, only to find the kind of refusal in it.
+export const ACTOR_REFUSAL_BODY_MAX_BYTES = 4 * 1024;
 // invariant(security): the largest dataset body read, in bytes: a hostile or runaway reply cannot fill memory.
 export const ACTOR_DATASET_BODY_MAX_BYTES = 4 * 1024 * 1024;
 /** invariant(wire): USD to micro-USD. */

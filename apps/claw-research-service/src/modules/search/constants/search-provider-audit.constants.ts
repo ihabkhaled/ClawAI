@@ -18,6 +18,10 @@ export const SEARCH_PROVIDER_AUDIT_ACTIONS: ReadonlyMap<SearchProviderAuditEvent
 /** invariant(unit): the fixed, harmless sentence the admin Try button sends, so a try never sends anything of a user's. */
 export const PROVIDER_TRY_QUERY = 'best open source vector database';
 
+/** The sentence the Try button shows when the vendor says its account is out of credit (the row is marked and the admins told once, as in a search). */
+export const PROVIDER_TRY_OUT_OF_CREDIT =
+  'The vendor account is out of credit. The row is marked; clear it after you top up.';
+
 /** invariant(unit): how many results the Try button shows. */
 export const PROVIDER_TRY_RESULTS = 3;
 

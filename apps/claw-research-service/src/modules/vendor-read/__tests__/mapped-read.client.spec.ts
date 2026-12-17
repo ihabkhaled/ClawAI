@@ -111,6 +111,23 @@ describe('MappedReadClient', () => {
     expect(error.message).not.toContain(FAKE_KEY);
   });
 
+  it('names the kind of refusal a vendor gave, and nothing else of its answer', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ success: false, code: 'not_found', message: `gone ${FAKE_KEY}` }),
+            {
+              status: 404,
+            },
+          ),
+      ),
+    );
+    const error = await failureOf(read('serpent-substack-posts', 'q'));
+    expect(error.message).toBe('Vendor read failed: HTTP 404 (not_found)');
+  });
+
   it('refuses an answer that is not JSON, and a network failure', async () => {
     vi.stubGlobal(
       'fetch',

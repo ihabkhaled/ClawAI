@@ -58,7 +58,7 @@ describe('ProviderTryService: the admin Try and Test of a paid vendor row', () =
       string,
       { maxChargeUsd: number; maxItems: number },
     ];
-    expect(actor.maxChargeUsd).toBe(0.02);
+    expect(actor.maxChargeUsd).toBe(0.05);
     expect(actor.maxItems).toBe(3);
     expect(result.query).toBe('nasa');
     expect(h.redis.total(':day:')).toBe(25_000 * 1);
@@ -117,6 +117,32 @@ describe('ProviderTryService: the admin Try and Test of a paid vendor row', () =
       expect(result.errorMessage).toBe(sentence);
       expect(JSON.stringify(result)).not.toContain('secret vendor text');
     }
+  });
+
+  it('tells the admin the status and kind the vendor named, never its text', async () => {
+    const h = await tryHarness('serpent-substack-posts', []);
+    h.mapped.read.mockRejectedValue(
+      new VendorReadError(
+        VendorReadFailure.UNREACHABLE,
+        'Vendor read failed: HTTP 404 (not_found)',
+      ),
+    );
+    const notFound = await h.service.tryOut('id-serpent-substack-posts');
+    expect(notFound.errorMessage).toBe(
+      'The vendor does not know this sample. Type another one (HTTP 404, not_found)',
+    );
+    h.mapped.read.mockRejectedValue(
+      new VendorReadError(VendorReadFailure.UNREACHABLE, 'Vendor read failed: HTTP 503'),
+    );
+    expect((await h.service.tryOut('id-serpent-substack-posts')).errorMessage).toBe(
+      'The vendor had an error. Try again later (HTTP 503)',
+    );
+    h.mapped.read.mockRejectedValue(
+      new VendorReadError(VendorReadFailure.REJECTED, 'Actor provider failed: HTTP 401'),
+    );
+    expect((await h.service.tryOut('id-serpent-substack-posts')).errorMessage).toBe(
+      'The vendor refused the key or the request (HTTP 401)',
+    );
   });
 
   it('keeps the search adapter path for a row that is not a vendor read, with the fixed sentence or vetted words', async () => {

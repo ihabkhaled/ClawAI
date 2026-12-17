@@ -9,6 +9,7 @@ import { SearchProviderStatus } from '../../../common/enums/search-provider-stat
 import { decryptString, encryptString } from '../../../common/utilities/crypto.utility';
 import { safeProviderValidationError } from '../../../common/utilities/stored-failure-text.utility';
 import {
+  PROVIDER_TRY_OUT_OF_CREDIT,
   PROVIDER_TRY_QUERY,
   PROVIDER_TRY_RESULTS,
 } from '../constants/search-provider-audit.constants';
@@ -24,6 +25,7 @@ import { isOllamaCloudBaseUrl } from '../utilities/ollama-cloud-url.utility';
 import { sanitizeProvider, sanitizeProviders } from '../utilities/provider-sanitizer.utility';
 import { isUniqueViolation, nameTaken } from '../utilities/provider-errors.utility';
 import { SearchProviderAuditService } from './search-provider-audit.service';
+import { SearchProviderCreditService } from './search-provider-credit.service';
 import { SearchProviderHealthService } from './search-provider-health.service';
 import type { SanitizedSearchProvider } from '../types/sanitized-search-provider.types';
 import type { ProviderTryResult, SearchProviderChoice } from '../types/search-provider-admin.types';
@@ -46,6 +48,7 @@ export class SearchProviderService {
     private readonly ollamaKey: OllamaConnectorKeyClient,
     private readonly health: SearchProviderHealthService,
     @Optional() private readonly audit?: SearchProviderAuditService,
+    @Optional() private readonly credit?: SearchProviderCreditService,
   ) {}
 
   async list(): Promise<SanitizedSearchProvider[]> {
@@ -249,14 +252,22 @@ export class SearchProviderService {
           .map(({ title, url, snippet }) => ({ title, url, snippet })),
       };
     } catch (error) {
+      // A vendor that says its account is empty is handled as in a search: the row is marked and the admins told once.
+      const empty = SearchProviderCreditService.isOutOfCredit(error);
+      const shown = empty
+        ? PROVIDER_TRY_OUT_OF_CREDIT
+        : (safeProviderValidationError(error instanceof Error ? error.message : undefined) ??
+          undefined);
+      if (empty) {
+        await this.credit?.onSearchFailure(provider, error);
+      }
       return {
         ok: false,
         latencyMs: Date.now() - started,
         query,
         results: [],
-        errorMessage:
-          safeProviderValidationError(error instanceof Error ? error.message : undefined) ??
-          undefined,
+        errorMessage: shown,
+        ...(shown === undefined ? {} : { reason: shown }),
       };
     }
   }

@@ -5,6 +5,8 @@ export type ProviderTryResult = {
   query: string;
   results: Array<{ title: string; url: string; snippet: string | null }>;
   errorMessage?: string;
+  /** The fixed sentence the admin screen may show for a failure (status and kind of refusal included); the screen never shows `errorMessage`. */
+  reason?: string;
 };
 
 /** `skipped`: rows of the vendor that point at another host and so did not get the key. */

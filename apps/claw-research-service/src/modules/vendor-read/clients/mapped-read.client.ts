@@ -11,7 +11,8 @@ import {
   genericBaseUrlError,
   parseGenericMapping,
 } from '../../search/utilities/generic-http-config.utility';
-import { readReplyBody } from '../../search/utilities/provider-reply.utility';
+import { refusalSuffix } from '../utilities/vendor-refusal-kind.utility';
+import { readReplyBody, readReplyText } from '../../search/utilities/provider-reply.utility';
 import { VendorReadError, VendorReadFailure } from '../types/vendor-read-error';
 
 /** One call of a mapped HTTP vendor row: the reply as parsed JSON (untrusted), read through the reply byte cap. */
@@ -79,8 +80,13 @@ export class MappedReadClient {
         : new VendorReadError(VendorReadFailure.UNREACHABLE, 'Vendor network error');
     }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
-      throw this.statusError(response.status, mapping.errors);
+      let refusal: string | null = null;
+      try {
+        refusal = await readReplyText(response);
+      } catch {
+        await response.body?.cancel().catch(() => {});
+      }
+      throw this.statusError(response.status, mapping.errors, refusalSuffix(refusal));
     }
     if (!/json/iu.test(response.headers.get('content-type') ?? '')) {
       await response.body?.cancel().catch(() => {});
@@ -107,19 +113,29 @@ export class MappedReadClient {
           retryable?: number[] | undefined;
         }
       | undefined,
+    kind: string,
   ): VendorReadError {
     if ((errors?.outOfCredit ?? GENERIC_DEFAULT_OUT_OF_CREDIT).includes(status)) {
-      return new VendorReadError(VendorReadFailure.OUT_OF_CREDIT, 'Vendor read failed: HTTP 402');
+      return new VendorReadError(
+        VendorReadFailure.OUT_OF_CREDIT,
+        `Vendor read failed: HTTP 402${kind}`,
+      );
     }
     if ((errors?.rateLimited ?? GENERIC_DEFAULT_RATE_LIMITED).includes(status)) {
-      return new VendorReadError(VendorReadFailure.RATE_LIMITED, 'Vendor read failed: HTTP 429');
+      return new VendorReadError(
+        VendorReadFailure.RATE_LIMITED,
+        `Vendor read failed: HTTP 429${kind}`,
+      );
     }
     if ((errors?.retryable ?? GENERIC_DEFAULT_RETRYABLE).includes(status)) {
-      return new VendorReadError(VendorReadFailure.UNREACHABLE, 'Vendor read failed: HTTP 503');
+      return new VendorReadError(
+        VendorReadFailure.UNREACHABLE,
+        `Vendor read failed: HTTP 503${kind}`,
+      );
     }
     return new VendorReadError(
       VendorReadFailure.UNREACHABLE,
-      `Vendor read failed: HTTP ${String(status)}`,
+      `Vendor read failed: HTTP ${String(status)}${kind}`,
     );
   }
 }

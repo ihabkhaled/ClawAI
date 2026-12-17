@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PinnedEgressError, pinnedFetch } from '@claw/shared-utilities';
 
+import { refusalSuffix } from '../utilities/vendor-refusal-kind.utility';
 import { readLimitedBody } from '../../fetch/utilities/limited-body.utility';
 import {
   ACTOR_ABORT_PATH,
@@ -9,6 +10,7 @@ import {
   ACTOR_CONTROL_BODY_MAX_BYTES,
   ACTOR_DATASET_BODY_MAX_BYTES,
   ACTOR_DATASET_ITEMS_PATH,
+  ACTOR_REFUSAL_BODY_MAX_BYTES,
   ACTOR_RUN_ID_PATTERN,
   ACTOR_RUN_PATH,
   ACTOR_START_PATH,
@@ -308,8 +310,7 @@ export class ActorRunClient {
       throw this.networkError(error);
     }
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
-      throw this.statusError(response.status);
+      throw this.statusError(response.status, await this.refusalText(response));
     }
     let text: string;
     try {
@@ -326,25 +327,41 @@ export class ActorRunClient {
     }
   }
 
-  private statusError(status: number): VendorReadError {
+  /** A refusal's body, small, only to read the kind of refusal from it; never kept or shown. */
+  private async refusalText(response: Response): Promise<string | null> {
+    try {
+      return new TextDecoder().decode(
+        await readLimitedBody(response.body, ACTOR_REFUSAL_BODY_MAX_BYTES),
+      );
+    } catch {
+      await response.body?.cancel().catch(() => {});
+      return null;
+    }
+  }
+
+  private statusError(status: number, body: string | null = null): VendorReadError {
+    const kind = refusalSuffix(body);
     if (ACTOR_STATUS_OUT_OF_CREDIT.has(status)) {
       return new VendorReadError(
         VendorReadFailure.OUT_OF_CREDIT,
-        'Actor provider failed: HTTP 402',
+        `Actor provider failed: HTTP 402${kind}`,
       );
     }
     if (status === ACTOR_STATUS_RATE_LIMITED) {
-      return new VendorReadError(VendorReadFailure.RATE_LIMITED, 'Actor provider failed: HTTP 429');
+      return new VendorReadError(
+        VendorReadFailure.RATE_LIMITED,
+        `Actor provider failed: HTTP 429${kind}`,
+      );
     }
     if (ACTOR_STATUS_REJECTED.has(status)) {
       return new VendorReadError(
         VendorReadFailure.REJECTED,
-        `Actor provider failed: HTTP ${String(status)}`,
+        `Actor provider failed: HTTP ${String(status)}${kind}`,
       );
     }
     return new VendorReadError(
       VendorReadFailure.UNREACHABLE,
-      `Actor provider failed: HTTP ${String(status)}`,
+      `Actor provider failed: HTTP ${String(status)}${kind}`,
     );
   }
 

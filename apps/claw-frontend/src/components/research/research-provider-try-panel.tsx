@@ -35,9 +35,14 @@ export function ResearchProviderTryPanel({
       {result.ok ? (
         <p role="status">{t('researchProviderTemplates.tryOk', { ms: result.latencyMs })}</p>
       ) : (
-        <p role="alert" className="text-destructive">
-          {t('researchProviderTemplates.tryFail')}
-        </p>
+        <div role="alert" className="text-destructive">
+          <p>{t('researchProviderTemplates.tryFail')}</p>
+          {result.reason === undefined ? null : (
+            <p dir="auto" className="text-xs [overflow-wrap:anywhere]">
+              {result.reason}
+            </p>
+          )}
+        </div>
       )}
       {result.ok && result.results.length === 0 ? (
         <p>{t('researchProviderTemplates.tryEmpty')}</p>

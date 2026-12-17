@@ -181,6 +181,31 @@ describe('ActorRunClient lifecycle', () => {
     ).toBe('10');
   });
 
+  it('names the kind of refusal of a refused start, never the vendor text', async () => {
+    install(() =>
+      jsonResponse(
+        {
+          error: {
+            type: 'max-total-charge-usd-below-minimum',
+            message: `below ${FAKE_KEY} minimum`,
+          },
+        },
+        400,
+      ),
+    );
+    const error = (await client
+      .run(FAKE_KEY, ACTOR, 'q', SETTINGS)
+      .catch((e: unknown) => e)) as VendorReadError;
+    expect(error.message).toBe(
+      'Actor provider failed: HTTP 400 (max-total-charge-usd-below-minimum)',
+    );
+    install(() => jsonResponse({ error: { type: 'a b <script>', message: 'x' } }, 400));
+    const odd = (await client
+      .run(FAKE_KEY, ACTOR, 'q', SETTINGS)
+      .catch((e: unknown) => e)) as VendorReadError;
+    expect(odd.message).toBe('Actor provider failed: HTTP 400');
+  });
+
   it('maps 402, 429 and 401 to fixed sentences that name only the status', async () => {
     for (const [status, failure, text] of [
       [402, VendorReadFailure.OUT_OF_CREDIT, 'HTTP 402'],

@@ -36,3 +36,7 @@ lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (
 ## Open gaps
 
 L03, L04, L05, L07, L08, L12 (security:check) and L13: need the lead's stack, a vendor key and a browser. Sample values for Substack (`lennysnewsletter`), Telegram (`durov`), Threads (`zuck`), YouTube and the others were not called live; an admin can type another in the Try panel. The Serpent web row timeout for new rows is raised by the corrections table at boot (30 s), not in `search-provider-template.seed.ts` (owned by another slice).
+
+## Follow-up 2026-12-18 (slice fin-prod-try-fixes)
+
+Production Try found 3 failures. Causes found by direct vendor calls with the lab keys (one Apify run of at most $0.05; no key printed): Facebook actor answered 400 `max-total-charge-usd-below-minimum` (minimum $0.024, Try cap was $0.02), fixed by default cap 50000 and re-proved by one real run at $0.05 (accepted, 201); Serpent Substack answered 404 `not_found` for `lennysnewsletter` and 200 for `lenny` and `platformer`, sample changed to `lenny`; SerpAPI Scholar 402 was already typed as out of credit in a search but a Try never marked the row, now it does. Failed Try messages carry status and kind. No stored production row needed a data correction. Tests: vendor-read, search, tunable-settings 77 files, 1076 passed.
