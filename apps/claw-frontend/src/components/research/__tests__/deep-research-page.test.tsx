@@ -7,13 +7,15 @@ import DeepResearchPage from '@/app/(portal)/deep-research/page';
 import { DeepResearchComposerLink } from '@/components/research/deep/deep-research-composer-link';
 import { DeepResearchJobStatus, DeepResearchRefusal } from '@/enums/deep-research.enum';
 import { deepResearchEn } from '@/lib/i18n/locales/deep-research/en';
+import { deepResearchJobsEn } from '@/lib/i18n/locales/deep-research-jobs/en';
 import { ApiClientError } from '@/services/shared/api-client';
 import type { DeepResearchEligibility, DeepResearchJob } from '@/types/deep-research.types';
 import { startRequestOf } from '@/utilities/deep-research.utility';
 
 const repository = vi.hoisted(() => ({
   eligibility: vi.fn(),
-  list: vi.fn(),
+  listPage: vi.fn(),
+  remove: vi.fn(),
   get: vi.fn(),
   start: vi.fn(),
   cancel: vi.fn(),
@@ -27,21 +29,43 @@ vi.mock('@/repositories/research/deep-research.repository', () => ({
   deepResearchRepository: repository,
 }));
 vi.mock('@/repositories/chat/chat.repository', () => ({ chatRepository: { createThread } }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const replace = vi.hoisted(() => vi.fn());
+const search = vi.hoisted(() => ({ value: '' }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push, replace }),
+  usePathname: () => '/deep-research',
+  useSearchParams: () => new URLSearchParams(search.value),
+  useParams: () => ({ jobId: 'job-1' }),
+}));
+vi.mock('@/hooks/chat/use-available-models', () => ({
+  useAvailableModels: () => ({ groupedModels: [], isLoading: false }),
+}));
+vi.mock('@/components/chat/model-picker', () => ({
+  ModelPicker: (props: { id?: string; ariaLabel?: string }) => (
+    <button type="button" id={props.id} data-testid="model-picker">
+      {props.ariaLabel}
+    </button>
+  ),
+}));
 vi.mock('@/hooks/auth/use-can-open-route', () => ({ useCanOpenRoute: () => canOpen }));
 // The real English dictionary: a missing key would show up as a raw key on screen.
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     locale: 'en',
     t: (key: string, params?: Record<string, unknown>) => {
+      const dictionary = key.startsWith('deepResearchJobs.') ? deepResearchJobsEn : deepResearchEn;
       const value = key
         .split('.')
         .slice(1)
         .reduce<unknown>(
           (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-          deepResearchEn,
+          dictionary,
         );
-      const text = key.startsWith('deepResearch.') && typeof value === 'string' ? value : key;
+      const text =
+        (key.startsWith('deepResearch.') || key.startsWith('deepResearchJobs.')) &&
+        typeof value === 'string'
+          ? value
+          : key;
       return Object.entries(params ?? {}).reduce(
         (out, [name, param]) => out.replace(`{${name}}`, String(param)),
         text,
@@ -92,31 +116,146 @@ const wrap = (children: ReactNode): React.ReactElement => (
 );
 
 describe('deep research page', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    canOpen.mockReturnValue(true);
-    repository.eligibility.mockResolvedValue(eligible);
-    repository.list.mockResolvedValue([]);
+  const listed = {
+    ...job,
+    title: 'Solar panel recycling',
+    origin: 'PAGE',
+    billing: 'INCLUDED',
+    stage: null,
+    language: 'en',
+    languages: ['en'],
+    hasReport: false,
+  };
+  const page = (data: unknown[], total = data.length, limit = 25, pageNo = 1) => ({
+    data,
+    meta: { total, page: pageNo, limit, totalPages: Math.max(1, Math.ceil(total / limit)) },
   });
 
-  it('says what the job may do and who pays, and starts only with the usage accepted', async () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    search.value = '';
+    canOpen.mockReturnValue(true);
+    repository.eligibility.mockResolvedValue(eligible);
+    repository.listPage.mockResolvedValue(page([]));
+  });
+
+  it('says what the job may do and who pays, and starts with no tick box', async () => {
     repository.start.mockResolvedValue(job);
     render(wrap(<DeepResearchPage />));
     expect(await screen.findByText(deepResearchEn.cost.who)).toBeTruthy();
     expect(screen.getByText(deepResearchEn.cost.noPrices)).toBeTruthy();
     const submit = screen.getByTestId('deep-start-submit') as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText(deepResearchEn.form.topic), {
       target: { value: 'solar panel recycling' },
     });
-    expect(submit.disabled).toBe(true);
-    fireEvent.click(screen.getByRole('checkbox'));
+    await waitFor(() => expect(submit.disabled).toBe(false));
     fireEvent.click(submit);
     await waitFor(() =>
       expect(repository.start).toHaveBeenCalledWith({
         topic: 'solar panel recycling',
-        acknowledgeUsage: true,
       }),
     );
+  });
+
+  it('chooses the report model with the chat picker, never a text box, and sends the focus', async () => {
+    render(wrap(<DeepResearchPage />));
+    await screen.findByTestId('deep-start-submit');
+    expect(screen.getByTestId('model-picker')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /model/i })).toBeNull();
+    fireEvent.change(screen.getByPlaceholderText(deepResearchJobsEn.form.focusPlaceholder), {
+      target: { value: 'only European sources' },
+    });
+    fireEvent.change(screen.getByLabelText(deepResearchEn.form.topic), {
+      target: { value: 'solar panel recycling' },
+    });
+    repository.start.mockResolvedValue(job);
+    fireEvent.click(screen.getByTestId('deep-start-submit'));
+    await waitFor(() =>
+      expect(repository.start).toHaveBeenCalledWith(
+        expect.objectContaining({ focus: 'only European sources' }),
+      ),
+    );
+  });
+
+  it('shows how many jobs are left before the person decides', async () => {
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      allowance: {
+        limit: 5,
+        used: 2,
+        remaining: 3,
+        priceMicroUsd: 1_000_000,
+        creditAvailableMicroUsd: 5_000_000,
+        exempt: false,
+      },
+    });
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByTestId('deep-allowance')).toHaveProperty(
+      'textContent',
+      '3 of 5 included jobs left this month.',
+    );
+  });
+
+  it('asks for paid consent every time, and only then starts', async () => {
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      allowance: {
+        limit: 5,
+        used: 5,
+        remaining: 0,
+        priceMicroUsd: 1_000_000,
+        creditAvailableMicroUsd: 5_000_000,
+        exempt: false,
+      },
+    });
+    repository.start.mockResolvedValue(job);
+    render(wrap(<DeepResearchPage />));
+    await screen.findByTestId('deep-start-submit');
+    fireEvent.change(screen.getByLabelText(deepResearchEn.form.topic), {
+      target: { value: 'solar panel recycling' },
+    });
+    fireEvent.click(screen.getByTestId('deep-start-submit'));
+    expect(await screen.findByTestId('deep-research-consent')).toBeTruthy();
+    expect(repository.start).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('deep-research-consent-confirm'));
+    await waitFor(() =>
+      expect(repository.start).toHaveBeenCalledWith(
+        expect.objectContaining({
+          confirmedPaid: true,
+          confirmedPriceMicroUsd: 1_000_000,
+          topic: 'solar panel recycling',
+        }),
+      ),
+    );
+  });
+
+  it('opens the consent box when the server says the job costs credit', async () => {
+    repository.start.mockRejectedValue(
+      new ApiClientError({
+        message: 'consent',
+        status: 409,
+        code: 'DEEP_RESEARCH_CONSENT_REQUIRED',
+      }),
+    );
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      allowance: {
+        limit: 5,
+        used: 1,
+        remaining: 4,
+        priceMicroUsd: 1_000_000,
+        creditAvailableMicroUsd: 5_000_000,
+        exempt: false,
+      },
+    });
+    render(wrap(<DeepResearchPage />));
+    await screen.findByTestId('deep-allowance');
+    fireEvent.change(screen.getByLabelText(deepResearchEn.form.topic), {
+      target: { value: 'solar panel recycling' },
+    });
+    fireEvent.click(screen.getByTestId('deep-start-submit'));
+    expect(await screen.findByTestId('deep-research-consent')).toBeTruthy();
   });
 
   it('shows why a job cannot start, with no form', async () => {
@@ -144,32 +283,100 @@ describe('deep research page', () => {
     fireEvent.change(screen.getByLabelText(deepResearchEn.form.topic), {
       target: { value: 'solar panel recycling' },
     });
-    fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByTestId('deep-start-submit'));
     expect(await screen.findByText(deepResearchEn.refusal.alreadyRunning)).toBeTruthy();
   });
 
-  it('shows real counters and cancels a running job', async () => {
-    repository.list.mockResolvedValue([job]);
-    repository.get.mockResolvedValue({ ...job, bundle: null });
+  it('asks for page one with the default size and lists the jobs in a table', async () => {
+    repository.listPage.mockResolvedValue(page([listed], 51));
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findAllByText('Solar panel recycling')).not.toHaveLength(0);
+    expect(repository.listPage).toHaveBeenCalledWith({ page: '1', limit: '25', order: 'desc' });
+    expect(screen.getByTestId('pagination-next')).toBeTruthy();
+  });
+
+  it('reads page, size, search and filters from the URL', async () => {
+    search.value = 'page=2&limit=50&q=solar&status=COMPLETED&sort=title&order=asc';
+    repository.listPage.mockResolvedValue(page([listed], 120, 50, 2));
+    render(wrap(<DeepResearchPage />));
+    await waitFor(() =>
+      expect(repository.listPage).toHaveBeenCalledWith({
+        page: '2',
+        limit: '50',
+        order: 'asc',
+        sort: 'title',
+        q: 'solar',
+        status: 'COMPLETED',
+      }),
+    );
+  });
+
+  it('ignores a page size outside 10, 25, 50, 100', async () => {
+    search.value = 'limit=20';
+    render(wrap(<DeepResearchPage />));
+    await waitFor(() =>
+      expect(repository.listPage).toHaveBeenCalledWith(expect.objectContaining({ limit: '25' })),
+    );
+  });
+
+  it('writes a page change and a search into the URL', async () => {
+    repository.listPage.mockResolvedValue(page([listed], 120, 25, 1));
+    render(wrap(<DeepResearchPage />));
+    fireEvent.click(await screen.findByTestId('pagination-next'));
+    expect(replace).toHaveBeenCalledWith('/deep-research?page=2', { scroll: false });
+    fireEvent.change(screen.getByTestId('deep-jobs-search'), { target: { value: 'solar' } });
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith('/deep-research?q=solar', { scroll: false }),
+    );
+  });
+
+  it('offers exactly the page sizes 10, 25, 50 and 100', async () => {
+    repository.listPage.mockResolvedValue(page([listed], 120));
+    render(wrap(<DeepResearchPage />));
+    fireEvent.click(await screen.findByTestId('pagination-rows-per-page'));
+    const options = (await screen.findAllByRole('option')).map((option) => option.textContent);
+    expect(options).toEqual(['10', '25', '50', '100']);
+  });
+
+  it('says so when nothing matches, and when there are no jobs at all', async () => {
+    search.value = 'q=zzz';
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByText(deepResearchJobsEn.noMatchTitle)).toBeTruthy();
+  });
+
+  it('says there are no jobs yet', async () => {
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByText(deepResearchJobsEn.emptyTitle)).toBeTruthy();
+  });
+
+  it('says the list failed and offers a retry', async () => {
+    repository.listPage.mockRejectedValue(new Error('down'));
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByText(deepResearchJobsEn.errors.load)).toBeTruthy();
+  });
+
+  it('cancels a working job from its menu', async () => {
+    repository.listPage.mockResolvedValue(page([listed]));
     repository.cancel.mockResolvedValue({ ...job, bundle: null });
     render(wrap(<DeepResearchPage />));
-    expect(await screen.findByText('Searches: 12 of 120')).toBeTruthy();
-    expect(screen.getByText('Pages read: 4 (limit 40)')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('deep-job-job-1-cancel'));
+    const menu = await screen.findAllByTestId('deep-job-job-1-menu');
+    fireEvent.pointerDown(menu[0] as HTMLElement, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByTestId('deep-job-job-1-cancel'));
     await waitFor(() => expect(repository.cancel).toHaveBeenCalledWith('job-1'));
   });
 
-  it('offers a result only for a job that ended with sources', async () => {
-    repository.list.mockResolvedValue([
-      job,
-      { ...job, id: 'empty', status: DeepResearchJobStatus.CANCELLED, sourcesFound: 0 },
-      { ...job, id: 'done', status: DeepResearchJobStatus.COMPLETED },
-    ]);
-    repository.get.mockResolvedValue({ ...job, bundle: null });
+  it('deletes a job only after the person confirms', async () => {
+    repository.listPage.mockResolvedValue(
+      page([{ ...listed, status: DeepResearchJobStatus.COMPLETED }]),
+    );
+    repository.remove.mockResolvedValue(undefined);
     render(wrap(<DeepResearchPage />));
-    await screen.findByTestId('deep-job-done');
-    expect(screen.getAllByText(deepResearchEn.actions.view)).toHaveLength(1);
+    const menu = await screen.findAllByTestId('deep-job-job-1-menu');
+    fireEvent.pointerDown(menu[0] as HTMLElement, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByTestId('deep-job-job-1-delete'));
+    expect(repository.remove).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: deepResearchJobsEn.actions.delete }));
+    await waitFor(() => expect(repository.remove).toHaveBeenCalledWith('job-1'));
   });
 
   it('asks again whether a job may start while one is still running', async () => {
@@ -185,30 +392,6 @@ describe('deep research page', () => {
     expect(await screen.findByTestId('deep-start-submit', {}, { timeout: 8000 })).toBeTruthy();
     expect(screen.queryByText(deepResearchEn.refusal.alreadyRunning)).toBeNull();
   }, 15_000);
-
-  it('opens a new chat with the finished sources attached', async () => {
-    const done = { ...job, status: DeepResearchJobStatus.COMPLETED };
-    repository.list.mockResolvedValue([done]);
-    repository.get.mockResolvedValue({
-      ...done,
-      bundle: {
-        intent: job.topic,
-        workflow: 'SEARCH_THEN_FETCH',
-        mode: 'detailed',
-        requestedModel: null,
-        toolsUsed: [],
-        items: [],
-        warnings: [],
-        providerSelection: { providerName: null },
-      },
-    });
-    createThread.mockResolvedValue({ id: 'thread-7' });
-    repository.attachToChat.mockResolvedValue(done);
-    render(wrap(<DeepResearchPage />));
-    fireEvent.click(await screen.findByTestId('deep-use-in-chat'));
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/chat/thread-7'));
-    expect(repository.attachToChat).toHaveBeenCalledWith('job-1', 'thread-7');
-  });
 });
 
 describe('the composer link', () => {
@@ -220,7 +403,7 @@ describe('the composer link', () => {
   it.each([
     [DeepResearchRefusal.SWITCHED_OFF, false],
     [DeepResearchRefusal.NOT_ON_PLAN, false],
-    [DeepResearchRefusal.MONTHLY_JOBS_USED, true],
+    [DeepResearchRefusal.NO_CREDIT_OR_LIMIT, true],
     [null, true],
   ])('for reason %s is shown: %s', async (reason, shown) => {
     repository.eligibility.mockResolvedValue({ ...eligible, reason });
@@ -241,12 +424,17 @@ describe('the composer link', () => {
 });
 
 describe('the start request', () => {
-  const draft = { topic: 'solar panels', questions: 'cost?\nx\n', maxQueries: '', consent: true };
+  const draft = {
+    topic: 'solar panels',
+    focus: '',
+    model: null,
+    questions: 'cost?\nx\n',
+    maxQueries: '',
+  };
 
   it('drops short question lines and refuses a number outside the caps', () => {
     expect(startRequestOf(draft, 100)?.questions).toEqual(['cost?']);
     expect(startRequestOf({ ...draft, maxQueries: '500' }, 100)).toBeNull();
     expect(startRequestOf({ ...draft, maxQueries: '2' }, 100)).toBeNull();
-    expect(startRequestOf({ ...draft, consent: false }, 100)).toBeNull();
   });
 });

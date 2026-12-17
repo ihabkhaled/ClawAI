@@ -10,6 +10,7 @@ import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchAr } from './deep-research/ar';
+import { deepResearchJobsAr } from './deep-research-jobs/ar';
 import { deepResearchPlanAr } from './deep-research-plan/ar';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessAr } from './feature-access/ar';
@@ -4978,6 +4979,7 @@ export const ar: TranslationDictionary = {
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ar,
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.ar,
   deepResearch: deepResearchAr,
+  deepResearchJobs: deepResearchJobsAr,
   researchGovernance: researchGovernanceAr,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.ar,
   pickedModel: PICKED_MODEL_TRANSLATIONS.ar,

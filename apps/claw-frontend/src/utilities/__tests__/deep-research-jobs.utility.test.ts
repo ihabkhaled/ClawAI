@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+
+import { DeepResearchJobSourceType } from '@/enums/deep-research-jobs.enum';
+import { DeepResearchJobStatus } from '@/enums/deep-research.enum';
+import type { DeepResearchJobSourceView } from '@/types/deep-research-jobs.types';
+import type { DeepResearchJob } from '@/types/deep-research.types';
+import {
+  clampDeepSearch,
+  deepListQueryFrom,
+  deepListRequestParams,
+  deepSourcesNotOpened,
+  groupDeepSources,
+  hasDeepListFilters,
+  shouldPollDeepJobs,
+} from '@/utilities/deep-research-jobs.utility';
+
+const reader = (values: Record<string, string>) => (name: string) => values[name] ?? '';
+const job = (status: DeepResearchJobStatus, createdAt: string) =>
+  ({ status, createdAt, activeSeconds: 0 }) as unknown as DeepResearchJob;
+const source = (over: Partial<DeepResearchJobSourceView>) =>
+  ({
+    sourceType: DeepResearchJobSourceType.NEWS,
+    language: 'en',
+    read: true,
+    ...over,
+  }) as DeepResearchJobSourceView;
+
+describe('deep research list utilities', () => {
+  it('falls back to page 1, 25 rows and newest first for bad URL values', () => {
+    const query = deepListQueryFrom(reader({ page: '-3', limit: '20', sort: 'DROP', order: 'x' }));
+    expect(query).toMatchObject({ page: 1, limit: 25, sort: '', order: 'desc' });
+  });
+
+  it('keeps the four allowed sizes', () => {
+    for (const limit of [10, 25, 50, 100]) {
+      expect(deepListQueryFrom(reader({ limit: String(limit) })).limit).toBe(limit);
+    }
+  });
+
+  it('caps the search text and sends only what is set', () => {
+    expect(clampDeepSearch(`  ${'a'.repeat(500)}`)).toHaveLength(200);
+    const query = deepListQueryFrom(reader({ q: 'solar', from: '2026-12-01', to: '2026-12-02' }));
+    expect(deepListRequestParams(query)).toEqual({
+      page: '1',
+      limit: '25',
+      order: 'desc',
+      q: 'solar',
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-02T23:59:59.999Z',
+    });
+    expect(hasDeepListFilters(query)).toBe(true);
+    expect(hasDeepListFilters(deepListQueryFrom(reader({ q: 'solar' })))).toBe(false);
+  });
+
+  it('polls only while a recent job is live', () => {
+    const now = Date.parse('2026-12-17T12:00:00Z');
+    expect(
+      shouldPollDeepJobs([job(DeepResearchJobStatus.RUNNING, '2026-12-17T11:00:00Z')], now),
+    ).toBe(true);
+    expect(
+      shouldPollDeepJobs([job(DeepResearchJobStatus.RUNNING, '2026-12-10T11:00:00Z')], now),
+    ).toBe(false);
+    expect(
+      shouldPollDeepJobs([job(DeepResearchJobStatus.COMPLETED, '2026-12-17T11:00:00Z')], now),
+    ).toBe(false);
+  });
+
+  it('groups sources by type then language and lists the unread ones', () => {
+    const list = [source({}), source({ language: 'ar' }), source({ read: false })];
+    const groups = groupDeepSources(list);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.languages.map((entry) => entry.language)).toEqual(['en', 'ar']);
+    expect(deepSourcesNotOpened(list)).toHaveLength(1);
+  });
+});

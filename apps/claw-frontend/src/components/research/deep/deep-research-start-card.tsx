@@ -1,9 +1,12 @@
+import { DeepResearchAllowanceLine } from '@/components/research/deep/deep-research-allowance-line';
+import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
+import { DeepResearchModelField } from '@/components/research/deep/deep-research-model-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  DEEP_RESEARCH_FOCUS_MAX,
   DEEP_RESEARCH_QUERIES_MIN,
   DEEP_RESEARCH_TOPIC_MAX,
 } from '@/constants/deep-research.constants';
@@ -16,6 +19,7 @@ export function DeepResearchStartCard({
   t,
   locale,
   eligibility,
+  allowance,
   form,
 }: DeepResearchStartCardProps): React.ReactElement {
   const caps = eligibility.caps;
@@ -91,23 +95,31 @@ export function DeepResearchStartCard({
                     })
                   : t('deepResearch.cost.noPrices')}
               </p>
-              {eligibility.monthlyJobs === null ? null : (
-                <p className="text-muted-foreground text-xs">
-                  {t('deepResearch.cost.usedThisMonth', {
-                    used: eligibility.jobsUsedThisMonth,
-                    monthly: eligibility.monthlyJobs,
-                  })}
-                </p>
+              {allowance === null ? null : (
+                <DeepResearchAllowanceLine t={t} allowance={allowance} locale={locale} />
               )}
             </div>
           )}
-          <label htmlFor="deep-consent" className="flex items-start gap-2 text-sm">
-            <Checkbox
-              id="deep-consent"
-              checked={form.draft.consent}
-              onCheckedChange={(checked) => form.change({ consent: checked === true })}
+          <DeepResearchModelField
+            t={t}
+            model={form.draft.model}
+            onPick={(model) => form.change({ model })}
+          />
+          <label htmlFor="deep-focus" className="flex flex-col gap-1 text-sm font-medium">
+            {t('deepResearchJobs.form.focus')}
+            <Textarea
+              id="deep-focus"
+              name="deep-focus"
+              rows={2}
+              maxLength={DEEP_RESEARCH_FOCUS_MAX}
+              dir={textFieldDirection(form.draft.focus)}
+              value={form.draft.focus}
+              placeholder={t('deepResearchJobs.form.focusPlaceholder')}
+              onChange={(event) => form.change({ focus: event.target.value })}
             />
-            <span>{t('deepResearch.form.consent')}</span>
+            <span className="text-muted-foreground text-xs font-normal">
+              {t('deepResearchJobs.form.focusHint')}
+            </span>
           </label>
           {form.errorKey === null ? null : (
             <p role="alert" className="text-destructive text-sm" data-testid="deep-start-error">
@@ -123,6 +135,14 @@ export function DeepResearchStartCard({
             {form.isStarting ? t('deepResearch.form.starting') : t('deepResearch.form.start')}
           </Button>
         </form>
+        <DeepResearchConsentDialog
+          t={t}
+          open={form.consentOpen}
+          price={allowance === null ? '' : formatEstimatedUsd(allowance.priceMicroUsd, locale)}
+          isStarting={form.isStarting}
+          onConfirm={form.confirmPaid}
+          onClose={form.dismissConsent}
+        />
       </CardContent>
     </Card>
   );

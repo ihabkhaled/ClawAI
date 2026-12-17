@@ -10197,6 +10197,11 @@
         "route": "/dashboard"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/deep-research/[jobId]/page.tsx",
+        "kind": "page",
+        "route": "/deep-research/[jobId]"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/deep-research/page.tsx",
         "kind": "page",
         "route": "/deep-research"
@@ -11537,7 +11542,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6467
+        "value": 6468
       },
       "localeCount": 13,
       "locales": [
@@ -14637,7 +14642,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1386
+        "testFiles": 1388
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14673,7 +14678,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 214
+        "testFiles": 218
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15652,7 +15657,7 @@
     "endpointCount": 1145,
     "envVarCount": 432,
     "eventCount": 201,
-    "frontendRouteCount": 220,
+    "frontendRouteCount": 221,
     "localeCount": 13,
     "nginxRouteCount": 90,
     "permissionCount": 100,
@@ -15661,7 +15666,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4576,
+    "totalTestFiles": 4582,
     "workspaceCount": 32
   }
 }

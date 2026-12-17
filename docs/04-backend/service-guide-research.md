@@ -857,11 +857,22 @@ limits and the rule for adding a new awaited call have one home:
 | ---------- | ---------------------------------- | ----------------------------------------------------- |
 | GET        | `/research/deep/eligibility`       | `RESEARCH_USE`                                        |
 | POST       | `/research/deep/jobs`              | `RESEARCH_USE` + the plan's research unlock; 202      |
-| GET        | `/research/deep/jobs[/:id]`        | owner (another user = 404)                            |
+| GET        | `/research/deep/jobs`              | owner; paginated list, see below                      |
+| GET        | `/research/deep/jobs/:id`          | owner (another user or a removed job = 404)           |
 | POST       | `/research/deep/jobs/:id/cancel`   | owner                                                 |
 | POST       | `/research/deep/jobs/:id/chat`     | owner; body `{threadId}`; 409 when there is no result |
 | GET/PATCH  | `/research/deep/admin`             | admin + `RESEARCH_PROVIDERS_MANAGE`                   |
 | PUT/DELETE | `/research/deep/admin/plans/:slug` | admin; `free` is refused                              |
+
+**The list** (`ResearchJobListRepository`, reusable by an admin table): `page`, `limit` (10, 25, 50 or 100 only), `sort`
+(`createdAt`, `status`, `title`, `duration`, `sources`, `billing`, `origin`, `relevance`), `order`, `q` (200 characters), `status`,
+`origin`, `billing`, `language`, `from`, `to`, `hasReport`. The answer is `{data, meta:{total,page,limit,totalPages}}`. It is
+always the signed-in user's, removed jobs never appear, and a `userId` parameter is refused. A request with no query
+string still gets the old plain array of the newest 20, so an old browser bundle keeps working. Search is the full-text
+column `searchDocument` OR a part-of-a-word match OR trigram similarity (typos), all parameterised; sort keys map to fixed
+SQL fragments. `GET /:id` adds `reportMarkdown`, `reportWordCount` and `sources` (type, language, ownership label only when
+it has a source, how it was read, why it could not be opened). Measured on 50,000 made-up rows: 1.6 to 8 ms for a
+search by one owner; an unscoped query was 189 ms, so the later admin table needs its own plan.
 
 A refusal's `code` is `DEEP_RESEARCH_<reason>` (`SWITCHED_OFF`, `NOT_ON_PLAN`, `PLAN_UNREADABLE` 503,
 `ALREADY_RUNNING`, `QUEUE_FULL`, `PLATFORM_DAILY_LIMIT`, `TOO_MANY_STARTS` (20 a day per user),

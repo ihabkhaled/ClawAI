@@ -15,23 +15,45 @@ import {
 } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
+import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
+import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
+import { toSourceView } from '../utilities/deep-job-source-view.utility';
+import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
 import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
 import { isActiveStatus, toJobView } from '../utilities/deep-job-view.utility';
 import type { ResearchJob } from '../../../generated/prisma';
-import type { DeepJobDetail, DeepJobView } from '../types/deep-research.types';
+import type { DeepJobDetail, DeepJobListResult, DeepJobView } from '../types/deep-research.types';
 
 /** An owner's jobs: list, read, cancel and use the result in a chat. Another user's job is a 404. */
 @Injectable()
 export class DeepResearchJobsService {
   constructor(
     private readonly jobs: ResearchJobRepository,
+    private readonly lists: ResearchJobListRepository,
+    private readonly sourceViews: ResearchJobSourceViewRepository,
     private readonly runs: ResearchRunRepository,
     private readonly finalizer: DeepJobFinalizeManager,
     private readonly evidence: ResearchEvidenceStoreService,
   ) {}
 
+  /** One page of the owner's jobs: filtered, searched and sorted by the database. */
+  async listPage(userId: string, query: ListDeepJobsDto): Promise<DeepJobListResult> {
+    const now = new Date();
+    const { rows, total } = await this.lists.listPage(userId, query);
+    return {
+      data: rows.map((job) => toJobView(job, now)),
+      meta: {
+        total,
+        page: query.page,
+        limit: query.limit,
+        totalPages: Math.max(1, Math.ceil(total / query.limit)),
+      },
+    };
+  }
+
+  /** The older answer (the newest few, no paging) for a client that sends no list options. */
   async list(userId: string): Promise<DeepJobView[]> {
     const now = new Date();
     const rows = await this.jobs.listOwned(userId, DEEP_JOB_LIST_LIMIT);
@@ -41,11 +63,15 @@ export class DeepResearchJobsService {
   async get(userId: string, id: string): Promise<DeepJobDetail> {
     const job = await this.owned(userId, id);
     const run = isActiveStatus(job.status) ? null : await this.runs.findById(job.runId, userId);
+    const sources = await this.sourceViews.forDetail(job.id);
     const now = new Date();
     return {
       ...toJobView(job, now),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
+      reportMarkdown: job.reportMarkdown,
+      reportWordCount: job.reportWordCount,
+      sources: sources.map(toSourceView),
     };
   }
 
@@ -103,6 +129,7 @@ export class DeepResearchJobsService {
 
   private async owned(userId: string, id: string): Promise<ResearchJob> {
     const job = await this.jobs.findOwned(id, userId);
+    // A removed job is gone for its owner too (the repository skips it): no read, no cancel, no chat.
     if (job === null) {
       throw new EntityNotFoundException('ResearchJob', id);
     }

@@ -1,0 +1,223 @@
+import type {
+  DeepResearchExportFormat,
+  DeepResearchJobBilling,
+  DeepResearchJobOrigin,
+  DeepResearchJobOwnership,
+  DeepResearchJobReadRoute,
+  DeepResearchJobSourceType,
+  DeepResearchListSort,
+} from '@/enums/deep-research-jobs.enum';
+import type { AnswerExportOption } from '@/types/answer-export.types';
+import type { ModelPickerGroup } from '@/types/component.types';
+import type { DeepResearchJob, DeepResearchJobDetail } from '@/types/deep-research.types';
+import type { TranslateFunction } from '@/types/i18n.types';
+import type { SortOrder } from '@/types/observability-explorer.types';
+import type { PaginationMeta } from '@/types/pagination.types';
+
+/** One row of the jobs table: the job plus where it started and who paid. */
+/** The fields the list adds to a job; the detail carries them too. */
+export type DeepResearchJobListFields = {
+  title: string;
+  origin: DeepResearchJobOrigin;
+  billing: DeepResearchJobBilling;
+  stage: string | null;
+  language: string | null;
+  languages: string[];
+  hasReport: boolean;
+};
+
+export type DeepResearchListedJob = DeepResearchJob & DeepResearchJobListFields;
+
+/** A report waiting to be saved: its text and the format chosen. */
+export type DeepResearchExportTarget = { content: string; option: AnswerExportOption };
+
+/** `GET /research/deep/jobs?page&limit...` (the shared paginated shape). */
+export type DeepResearchJobListResult = {
+  data: DeepResearchListedJob[];
+  meta: PaginationMeta;
+};
+
+export type DeepResearchListFilters = {
+  status: string;
+  origin: string;
+  billing: string;
+  language: string;
+  from: string;
+  to: string;
+  hasReport: string;
+};
+
+/** What the table sends: the controls and the filters, all optional on the wire. */
+export type DeepResearchListQuery = DeepResearchListFilters & {
+  page: number;
+  limit: number;
+  /** A `DeepResearchListSort` value, or empty for the default order. */
+  sort: string;
+  order: SortOrder;
+  q: string;
+};
+
+export type DeepResearchJobSourceView = {
+  id: string;
+  url: string;
+  host: string;
+  title: string | null;
+  sourceType: DeepResearchJobSourceType;
+  language: string | null;
+  readRoute: DeepResearchJobReadRoute;
+  ownershipLabel: DeepResearchJobOwnership | null;
+  ownershipSource: string | null;
+  read: boolean;
+  failureCode: string | null;
+  citationIndex: number | null;
+};
+
+/** `GET /research/deep/jobs/:id`, with the fields added for the detail page. */
+export type DeepResearchJobFullDetail = DeepResearchJobDetail &
+  DeepResearchJobListFields & {
+    reportMarkdown?: string | null;
+    reportWordCount?: number | null;
+    sources?: DeepResearchJobSourceView[];
+  };
+
+/** Sources of one type, then of one language, in the order the server sent them. */
+export type DeepResearchSourceGroup = {
+  type: DeepResearchJobSourceType;
+  languages: Array<{ language: string | null; sources: DeepResearchJobSourceView[] }>;
+};
+
+export type DeepResearchListControls = {
+  searchDraft: string;
+  query: DeepResearchListQuery;
+  hasActiveFilters: boolean;
+  setSearchDraft: (value: string) => void;
+  setFilter: (name: keyof DeepResearchListFilters, value: string) => void;
+  clearFilters: () => void;
+  setSort: (column: DeepResearchListSort) => void;
+  toggleOrder: () => void;
+  setLimit: (limit: number) => void;
+  setPage: (page: number) => void;
+};
+
+export type UseDeepResearchJobsListReturn = {
+  controls: DeepResearchListControls;
+  result: DeepResearchJobListResult | null;
+  isLoading: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  refetch: () => void;
+};
+
+export type DeepResearchRowExport = {
+  exportingId: string | null;
+  failedId: string | null;
+  exportJob: (jobId: string, format: DeepResearchExportFormat) => void;
+};
+
+export type UseDeepResearchRowActionsReturn = {
+  errorKey: string | null;
+  cancellingId: string | null;
+  deletingId: string | null;
+  pendingDelete: DeepResearchListedJob | null;
+  askDelete: (job: DeepResearchListedJob) => void;
+  dismissDelete: () => void;
+  confirmDelete: () => void;
+  cancel: (jobId: string) => void;
+  export: DeepResearchRowExport;
+};
+
+export type DeepResearchJobsToolbarProps = {
+  t: TranslateFunction;
+  controls: DeepResearchListControls;
+};
+
+export type DeepResearchJobsTableProps = {
+  t: TranslateFunction;
+  locale: string;
+  list: UseDeepResearchJobsListReturn;
+  actions: UseDeepResearchRowActionsReturn;
+};
+
+export type DeepResearchJobRowActionsProps = {
+  t: TranslateFunction;
+  job: DeepResearchListedJob;
+  actions: UseDeepResearchRowActionsReturn;
+};
+
+export type DeepResearchConsentDialogProps = {
+  t: TranslateFunction;
+  open: boolean;
+  /** The price as shown, for example "$1.00". */
+  price: string;
+  isStarting: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+};
+
+export type DeepResearchModelChoice = { provider: string; model: string } | null;
+
+export type DeepResearchJobDetailProps = {
+  t: TranslateFunction;
+  locale: string;
+  job: DeepResearchJobFullDetail;
+  isAttaching: boolean;
+  isCancelling: boolean;
+  onUseInChat: (job: DeepResearchJobFullDetail) => void;
+  onCancel: (jobId: string) => void;
+};
+
+export type DeepResearchSourceGroupsProps = {
+  t: TranslateFunction;
+  sources: DeepResearchJobSourceView[];
+};
+
+export type UseDeepResearchJobDetailReturn = {
+  job: DeepResearchJobFullDetail | null;
+  isLoading: boolean;
+  isNotFound: boolean;
+  isError: boolean;
+  isAttaching: boolean;
+  isCancelling: boolean;
+  actionErrorKey: string | null;
+  useInChat: (job: DeepResearchJobFullDetail) => void;
+  cancel: (jobId: string) => void;
+};
+
+/** What a person has left this month, as `GET eligibility` sends it (`allowance`). */
+export type DeepResearchJobsAllowance = {
+  /** Null: no monthly cap. */
+  limit: number | null;
+  used: number;
+  /** Null: no cap. */
+  remaining: number | null;
+  priceMicroUsd: number;
+  creditAvailableMicroUsd: number;
+  /** Administrators are neither counted nor charged. */
+  exempt: boolean;
+};
+
+export type UseDeepResearchModelChoiceReturn = {
+  groups: ModelPickerGroup[];
+  isLoading: boolean;
+  value: string;
+  autoValue: string;
+  onChange: (value: string | null) => void;
+};
+
+export type DeepResearchModelFieldProps = {
+  t: TranslateFunction;
+  model: DeepResearchModelChoice;
+  onPick: (model: DeepResearchModelChoice) => void;
+};
+
+export type DeepResearchAllowanceLineProps = {
+  t: TranslateFunction;
+  allowance: DeepResearchJobsAllowance;
+  locale: string;
+};
+
+export type DeepResearchStatusBadgeProps = {
+  t: TranslateFunction;
+  status: DeepResearchJob['status'];
+  testId?: string;
+};

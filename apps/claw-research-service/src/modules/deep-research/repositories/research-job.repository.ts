@@ -67,7 +67,7 @@ export class ResearchJobRepository {
   }
 
   async findOwned(id: string, userId: string): Promise<ResearchJob | null> {
-    return this.prisma.researchJob.findFirst({ where: { id, userId } });
+    return this.prisma.researchJob.findFirst({ where: { id, userId, deletedAt: null } });
   }
 
   async listOwned(userId: string, take: number): Promise<ResearchJob[]> {

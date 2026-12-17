@@ -18,15 +18,21 @@ export const DEEP_RESEARCH_QUESTION_MIN = 3;
 export const DEEP_RESEARCH_QUESTION_MAX = 300;
 export const DEEP_RESEARCH_MAX_QUESTIONS = 20;
 export const DEEP_RESEARCH_QUERIES_MIN = 5;
+/** The code the server answers a start with when the job costs credit and the user has not agreed. */
+export const DEEP_RESEARCH_CONSENT_CODE = 'DEEP_RESEARCH_CONSENT_REQUIRED';
 export const DEEP_RESEARCH_REFUSAL_PREFIX = 'DEEP_RESEARCH_';
 export const DEEP_RESEARCH_FREE_PLAN = 'free';
 export const DEEP_RESEARCH_THREAD_TITLE_MAX = 80;
 
+/** invariant(wire): the longest focus text the start route accepts; the server holds the same cap. */
+export const DEEP_RESEARCH_FOCUS_MAX = 300;
+
 export const DEEP_RESEARCH_EMPTY_FORM: DeepResearchFormDraft = {
   topic: '',
+  focus: '',
+  model: null,
   questions: '',
   maxQueries: '',
-  consent: false,
 };
 
 export const DEEP_RESEARCH_ACTIVE_STATUSES: ReadonlySet<DeepResearchJobStatus> = new Set([
@@ -37,6 +43,8 @@ export const DEEP_RESEARCH_ACTIVE_STATUSES: ReadonlySet<DeepResearchJobStatus> =
 export const DEEP_RESEARCH_STATUS_KEYS: Readonly<Record<DeepResearchJobStatus, string>> = {
   [DeepResearchJobStatus.QUEUED]: 'deepResearch.status.queued',
   [DeepResearchJobStatus.RUNNING]: 'deepResearch.status.running',
+  [DeepResearchJobStatus.WRITING]: 'deepResearchJobs.status.writing',
+  [DeepResearchJobStatus.COMPLETED_PARTIAL]: 'deepResearchJobs.status.completedPartial',
   [DeepResearchJobStatus.COMPLETED]: 'deepResearch.status.completed',
   [DeepResearchJobStatus.CANCELLED]: 'deepResearch.status.cancelled',
   [DeepResearchJobStatus.FAILED]: 'deepResearch.status.failed',
@@ -73,9 +81,11 @@ export const DEEP_RESEARCH_REFUSAL_KEYS: Readonly<Record<DeepResearchRefusal, st
   [DeepResearchRefusal.QUEUE_FULL]: 'deepResearch.refusal.queueFull',
   [DeepResearchRefusal.PLATFORM_DAILY_LIMIT]: 'deepResearch.refusal.dailyLimit',
   [DeepResearchRefusal.TOO_MANY_STARTS]: 'deepResearch.refusal.tooManyStarts',
-  [DeepResearchRefusal.MONTHLY_JOBS_USED]: 'deepResearch.refusal.monthlyUsed',
   [DeepResearchRefusal.PLATFORM_BUDGET]: 'deepResearch.refusal.platformBudget',
   [DeepResearchRefusal.USER_BUDGET]: 'deepResearch.refusal.userBudget',
+  [DeepResearchRefusal.NO_CREDIT_OR_LIMIT]: 'deepResearchJobs.refusal.noCreditOrLimit',
+  [DeepResearchRefusal.EMAIL_NOT_VERIFIED]: 'deepResearchJobs.refusal.emailNotVerified',
+  [DeepResearchRefusal.ACCOUNT_TOO_NEW]: 'deepResearchJobs.refusal.accountTooNew',
 };
 
 export const DEEP_RESEARCH_SETTING_LABEL_KEYS: Readonly<Record<DeepResearchSettingField, string>> =

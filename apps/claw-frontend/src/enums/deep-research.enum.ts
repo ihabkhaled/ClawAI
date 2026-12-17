@@ -2,7 +2,11 @@
 export enum DeepResearchJobStatus {
   QUEUED = 'QUEUED',
   RUNNING = 'RUNNING',
+  /** Sources are ready and the owner's chat model is writing the report. */
+  WRITING = 'WRITING',
   COMPLETED = 'COMPLETED',
+  /** Delivered with gaps. */
+  COMPLETED_PARTIAL = 'COMPLETED_PARTIAL',
   CANCELLED = 'CANCELLED',
   FAILED = 'FAILED',
 }
@@ -37,9 +41,12 @@ export enum DeepResearchRefusal {
   QUEUE_FULL = 'QUEUE_FULL',
   PLATFORM_DAILY_LIMIT = 'PLATFORM_DAILY_LIMIT',
   TOO_MANY_STARTS = 'TOO_MANY_STARTS',
-  MONTHLY_JOBS_USED = 'MONTHLY_JOBS_USED',
   PLATFORM_BUDGET = 'PLATFORM_BUDGET',
   USER_BUDGET = 'USER_BUDGET',
+  /** The monthly count is used and the credit does not cover one job (ADR-307). */
+  NO_CREDIT_OR_LIMIT = 'NO_CREDIT_OR_LIMIT',
+  EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED',
+  ACCOUNT_TOO_NEW = 'ACCOUNT_TOO_NEW',
 }
 
 /** The number fields of the admin's platform settings. */

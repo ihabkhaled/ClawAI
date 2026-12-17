@@ -9,6 +9,7 @@ import { usePermissions } from '@/hooks/auth/use-permissions';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useServiceAvailability } from '@/hooks/health/use-service-availability';
+import { useDeepResearchOffered } from '@/hooks/research/use-deep-research-offered';
 import type { UseSidebarVisibleItemsReturn } from '@/types';
 import { applyServiceAvailability } from '@/utilities/service-availability.utility';
 import { applyFeatureAccess, filterSidebarItems } from '@/utilities/sidebar-visibility.utility';
@@ -24,14 +25,17 @@ export function useSidebarVisibleItems(): UseSidebarVisibleItemsReturn {
   const { health, isLoading } = useServiceAvailability();
   const live = useFeatureAccess(ProductFeature.LIVE_VIDEOS);
   const highlights = useFeatureAccess(ProductFeature.HIGHLIGHTS);
+  const deepResearch = useDeepResearchOffered();
 
   const items = useMemo<SidebarItem[]>(() => {
     const visible = applyFeatureAccess(
-      filterSidebarItems(SIDEBAR_NAV_ITEMS, can, has, isSuperAdmin),
+      filterSidebarItems(SIDEBAR_NAV_ITEMS, can, has, isSuperAdmin).filter(
+        (item) => item.deepResearch !== true || deepResearch,
+      ),
       { [ProductFeature.LIVE_VIDEOS]: live, [ProductFeature.HIGHLIGHTS]: highlights },
     );
     return isLoading ? visible : applyServiceAvailability(visible, health);
-  }, [can, has, live, highlights, health, isLoading, isSuperAdmin]);
+  }, [can, has, live, highlights, deepResearch, health, isLoading, isSuperAdmin]);
 
   return { items };
 }

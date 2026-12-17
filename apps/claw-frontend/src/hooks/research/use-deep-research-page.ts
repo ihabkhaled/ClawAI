@@ -1,24 +1,26 @@
+import { useDeepResearchForm } from '@/hooks/research/use-deep-research-form';
+import { useDeepResearchJobsList } from '@/hooks/research/use-deep-research-jobs-list';
+import { useDeepResearchQueries } from '@/hooks/research/use-deep-research-queries';
+import { useDeepResearchRowActions } from '@/hooks/research/use-deep-research-row-actions';
 import { useTranslation } from '@/lib/i18n';
 import type { UseDeepResearchPageReturn } from '@/types/deep-research.types';
+import { allowanceOf } from '@/utilities/deep-research-allowance.utility';
 
-import { useDeepResearchActions } from './use-deep-research-actions';
-import { useDeepResearchForm } from './use-deep-research-form';
-import { useDeepResearchQueries } from './use-deep-research-queries';
-
-/** Controller for `/deep-research`. */
+/** Controller for `/deep-research`: the start form and the user's jobs table. */
 export function useDeepResearchPage(): UseDeepResearchPageReturn {
   const { t, locale } = useTranslation();
-  const { eligibility, jobs, detail, select } = useDeepResearchQueries();
+  const { eligibility } = useDeepResearchQueries();
+  const list = useDeepResearchJobsList();
+  const allowance = allowanceOf(eligibility.data ?? null);
   return {
     t,
     locale,
     eligibility: eligibility.data ?? null,
-    isLoading: eligibility.isLoading || jobs.isLoading,
-    isError: eligibility.isError || jobs.isError,
-    jobs: jobs.data ?? [],
-    selected: detail.data ?? null,
-    select,
-    form: useDeepResearchForm(eligibility.data?.caps?.maxQueries ?? 0, select),
-    actions: useDeepResearchActions(),
+    allowance,
+    isLoading: eligibility.isLoading,
+    isError: eligibility.isError,
+    form: useDeepResearchForm(eligibility.data?.caps?.maxQueries ?? 0, allowance),
+    list,
+    rowActions: useDeepResearchRowActions(),
   };
 }
