@@ -98,6 +98,10 @@ import type { RecoveryStats } from './recovery.types';
 import type { ReplayCaseDetail, ReplayRunSummary, RunComparisonResult } from './replay-run.types';
 import type { ReplayBatchResult } from './replay.types';
 import type {
+  ResearchProviderListView,
+  UseResearchProviderEditReturn,
+} from './research-provider-edit.types';
+import type {
   OrchestrationResearchPayload,
   ResearchOptions,
   SanitizedResearchProvider,
@@ -1193,7 +1197,10 @@ export type ResearchProviderFormState = {
 
 export type UseResearchProvidersPageReturn = {
   t: TranslateFunction;
+  /** Whether the signed-in user may create, edit, delete and test providers. */
+  canWrite: boolean;
   providers: SanitizedResearchProvider[];
+  view: ResearchProviderListView;
   isLoading: boolean;
   isError: boolean;
   isCreateOpen: boolean;
@@ -1206,11 +1213,18 @@ export type UseResearchProvidersPageReturn = {
   ) => void;
   isCreatePending: boolean;
   createError: string | null;
+  edit: UseResearchProviderEditReturn;
+  pendingDelete: SanitizedResearchProvider | null;
+  requestDelete: (provider: SanitizedResearchProvider) => void;
+  cancelDelete: () => void;
+  confirmDelete: () => Promise<void>;
   isDeletePending: boolean;
   isTestPending: boolean;
+  /** A fixed translated sentence about the last test, never the provider's reply. */
   lastTestMessage: string | null;
+  /** A fixed translated sentence about the last failed delete, or null. */
+  actionError: string | null;
   handleSubmit: () => Promise<void>;
-  handleDelete: (id: string) => void;
   handleTest: (id: string) => void;
 };
 

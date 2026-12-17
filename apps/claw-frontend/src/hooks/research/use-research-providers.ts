@@ -7,6 +7,7 @@ import type {
   ProviderHealthResult,
   SanitizedResearchProvider,
 } from '@/types';
+import type { UpdateResearchProviderVariables } from '@/types/research-provider-edit.types';
 
 export function useResearchProviders(): {
   providers: SanitizedResearchProvider[];
@@ -42,22 +43,41 @@ export function useCreateResearchProvider(): {
   return { mutateAsync: m.mutateAsync, isPending: m.isPending, error: m.error as Error | null };
 }
 
+export function useUpdateResearchProvider(): {
+  mutateAsync: (variables: UpdateResearchProviderVariables) => Promise<SanitizedResearchProvider>;
+  isPending: boolean;
+} {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: ({ id, body }: UpdateResearchProviderVariables) =>
+      researchRepository.updateProvider(id, body),
+    // Settled, not only success: a 404 (deleted by someone else) must refresh the list too.
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.researchProviders.all });
+    },
+  });
+  return { mutateAsync: m.mutateAsync, isPending: m.isPending };
+}
+
 export function useDeleteResearchProvider(): {
-  mutate: (id: string) => void;
+  mutateAsync: (id: string) => Promise<void>;
   isPending: boolean;
 } {
   const qc = useQueryClient();
   const m = useMutation({
     mutationFn: (id: string) => researchRepository.deleteProvider(id),
-    onSuccess: () => {
+    onSettled: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.researchProviders.all });
     },
   });
-  return { mutate: m.mutate, isPending: m.isPending };
+  return { mutateAsync: m.mutateAsync, isPending: m.isPending };
 }
 
 export function useTestResearchProvider(): {
-  mutate: (id: string, options?: { onSuccess?: (result: ProviderHealthResult) => void }) => void;
+  mutate: (
+    id: string,
+    options?: { onSuccess?: (result: ProviderHealthResult) => void; onError?: () => void },
+  ) => void;
   isPending: boolean;
   lastResult: ProviderHealthResult | undefined;
 } {

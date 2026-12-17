@@ -6,6 +6,7 @@ import type {
   ResearchRun,
   SanitizedResearchProvider,
 } from '@/types';
+import type { UpdateResearchProviderRequest } from '@/types/research-provider-edit.types';
 
 const BASE = '/research';
 
@@ -25,6 +26,17 @@ export const researchRepository = {
   async createProvider(body: CreateResearchProviderRequest): Promise<SanitizedResearchProvider> {
     const response = await apiClient.post<SanitizedResearchProvider>(
       `${BASE}/search-providers`,
+      body,
+    );
+    return response.data;
+  },
+
+  async updateProvider(
+    id: string,
+    body: UpdateResearchProviderRequest,
+  ): Promise<SanitizedResearchProvider> {
+    const response = await apiClient.patch<SanitizedResearchProvider>(
+      `${BASE}/search-providers/${id}`,
       body,
     );
     return response.data;

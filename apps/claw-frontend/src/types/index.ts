@@ -1038,7 +1038,6 @@ export type {
   EvidenceViewerProps,
   ResearchRunDetailsProps,
   ResearchProviderFormProps,
-  ResearchProviderRowProps,
   ConnectorStatusBadgeProps,
   ConnectorDetailViewProps,
   CompareResultCardProps,
