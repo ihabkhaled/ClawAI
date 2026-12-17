@@ -108,4 +108,16 @@ describe('toCatalogEntry', () => {
     expect(entry.monthlyTokenQuota).toBeNull();
     expect(entry.maxChatsPerDay).toBe(0);
   });
+
+  it('publishes the Deep research overage price, as given, only once the feature is public', () => {
+    expect(toCatalogEntry(plan(), [], [], true, 1_250_000).deepResearchOveragePriceMicroUsd).toBe(
+      1_250_000,
+    );
+  });
+
+  it('leaves the Deep research price out while the feature is not public', () => {
+    const entry = toCatalogEntry(plan(), [], [], false, 1_250_000);
+
+    expect('deepResearchOveragePriceMicroUsd' in entry).toBe(false);
+  });
 });

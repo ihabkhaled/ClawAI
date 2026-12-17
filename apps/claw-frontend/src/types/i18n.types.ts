@@ -5578,6 +5578,7 @@ export type TranslationDictionary = {
         LIVE_ENHANCE: string;
         HIGHLIGHT_STUDIO: string;
         HIGHLIGHT_MODELS: string;
+        DEEP_RESEARCH: string;
         VISION_HELPER: string;
         TTS: string;
       };
@@ -5792,6 +5793,7 @@ export type TranslationDictionary = {
       FILE_GENERATION: string;
       PLUGIN_CALLS: string;
       THREAD_GENERATION: string;
+      DEEP_RESEARCH: string;
     };
     invoices: {
       title: string;

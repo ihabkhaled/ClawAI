@@ -5824,6 +5824,7 @@ export const es: TranslationDictionary = {
         LIVE_ENHANCE: 'Mejora de tarjetas en directo (modelo elegido)',
         HIGHLIGHT_STUDIO: 'Highlight Studio (procesamiento y renderizado)',
         HIGHLIGHT_MODELS: 'Highlight Studio (modelos elegidos)',
+        DEEP_RESEARCH: 'Investigación profunda',
         VISION_HELPER: 'Asistente de descripción de imágenes',
         THREADS: 'Publicaciones de Threads',
         TTS: 'Lectura en voz alta (texto a voz)',
@@ -6053,6 +6054,7 @@ export const es: TranslationDictionary = {
       FILE_GENERATION: 'Archivos creados por IA',
       PLUGIN_CALLS: 'Llamadas a plugins',
       THREAD_GENERATION: 'Threads creados',
+      DEEP_RESEARCH: 'Investigación profunda',
     },
     invoices: {
       title: 'Facturas',

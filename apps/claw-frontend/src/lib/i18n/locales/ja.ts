@@ -5744,6 +5744,7 @@ export const ja: TranslationDictionary = {
         LIVE_ENHANCE: 'ライブカードの改善（選択したモデル）',
         HIGHLIGHT_STUDIO: 'Highlight Studio（処理とレンダリング）',
         HIGHLIGHT_MODELS: 'Highlight Studio（選択したモデル）',
+        DEEP_RESEARCH: 'ディープリサーチ',
         VISION_HELPER: '画像説明ヘルパー',
         THREADS: 'Threads の投稿',
         TTS: '読み上げ（音声合成）',
@@ -5968,6 +5969,7 @@ export const ja: TranslationDictionary = {
       FILE_GENERATION: 'AI が作成したファイル',
       PLUGIN_CALLS: 'プラグイン呼び出し',
       THREAD_GENERATION: '作成した Thread',
+      DEEP_RESEARCH: 'ディープリサーチ',
     },
     invoices: {
       title: '請求書',

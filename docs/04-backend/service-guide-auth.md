@@ -1392,3 +1392,87 @@ A three-lens panel judged ten numbers next to money. In auth these four stay con
 reserve), `THREAD_FREE_REFUND_WINDOW_MS` (the denominator of `auth.threadFreeRefundsPerDay`), `CREDIT_GRANT_RENEWAL_INTERVAL_MS` (bound by
 `@Interval` at boot) and `PLAN_TRIAL_DEFAULT_DAYS` (only a fallback; the length is `Plan.trialDurationDays`). Do not turn them into settings
 without reading the ADR.
+
+## Deep research allowance (ADR-307, 2026-12-17)
+
+`modules/deep-research-allowance/` decides who may start a Deep research job and what pays for it. research-service calls three
+internal routes behind `ServiceTokenGuard`:
+
+- `POST internal/deep-research/admit` `{userId, requestId, confirmedPaid}` answers `INCLUDED`, `PAID`, `EXEMPT`, `NEEDS_CONSENT` or
+  `REFUSED` (`PLAN_OFF`, `NO_CREDIT_OR_LIMIT`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_TOO_NEW`, `PLAN_UNREADABLE`) with size, price, used,
+  limit, remaining and the credit available. Errors: 404 for an unknown user, 409 `DEEP_RESEARCH_ADMISSION_IN_PROGRESS` when the
+  same id is still being decided (retry).
+- `POST internal/deep-research/settle` `{userId, requestId, settlement: CONSUME | RELEASE}` answers
+  `{applied, state, settlement, billing, refundedMicroUsd}`. `applied: false` means nothing changed (a repeat, or the job was
+  already settled the other way). A RELEASE of a request nobody holds anything for (unknown, another user's, only quoted) answers
+  `{applied: false, state: null, billing: null}`: nothing held, not an error. A RELEASE of a claim that never finished (the worker died
+  between the hold or charge and the saved answer) is 409 `DEEP_RESEARCH_ADMISSION_IN_PROGRESS` while the claim is younger than
+  60 s, and after that takes it over and gives back the slot and the dollar it took. 404 for a CONSUME of an unknown id, 409
+  `DEEP_RESEARCH_NOT_ADMITTED` to consume a job that was only quoted or never finished. The settle result type is local to auth-service; it is not yet in `@claw/shared-types`.
+- `GET internal/deep-research/allowance/:userId` answers the `DeepResearchAllowanceSnapshot` (also the usage page row).
+
+**Decision order:** administrator (`EXEMPT`, no count, no money) -> plan (`deepResearchJobsPerMonth` 0 = `PLAN_OFF`; an unreadable
+column, a negative or fractional count or an unknown size = `PLAN_UNREADABLE`) -> Free guards (verified email, then
+`auth.deepResearchFreeMinAccountAgeHours`, default 24; they apply to the default plan and to a trial) -> the monthly included count
+-> consent -> credit. `null` = unlimited, answered `INCLUDED` with `limit: null` and still counted for the usage row. A trial plan
+lends nothing: its holder gets the default plan's number and guards. Months are UTC; a job counts in the month it was admitted.
+
+**What pays, by state** (one job is paid by exactly one of the three):
+
+| State of the request                                                 | Count                                            | Credit                                      | Who pays          |
+| -------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------- | ----------------- |
+| `INCLUDED` (count left)                                              | one slot held, kept on CONSUME, freed on RELEASE | untouched                                   | the plan          |
+| `NEEDS_CONSENT` (count used, credit covers the price, not confirmed) | none                                             | none; the price is only quoted              | nobody yet        |
+| `PAID` (count used, confirmed, credit covers it)                     | none                                             | price charged at admit; returned on RELEASE | the user's credit |
+| `EXEMPT` (administrator)                                             | none (recorded for the admin's own count)        | none                                        | the platform      |
+| `REFUSED`                                                            | none                                             | none                                        | nobody            |
+
+**Idempotency.** `deep_research_admissions` has one row per `(userId, requestId)` and is the memory. The first caller claims it
+(unique key); a parallel caller with the same id polls for the decision (then 409); a claim older than the stale time belongs to a
+crashed worker and is taken over. The three timings are registry settings: `auth.deepResearchClaimStaleSeconds` (60, floor 30),
+`auth.deepResearchClaimWaitSeconds` (3) and `auth.deepResearchClaimPollMs` (100). No value can lose money, because of the fence below. While ACTIVE or CONSUMED the same id answers the same
+outcome and never holds again. **After a RELEASE the id is decided afresh** as a new attempt (`attempt` + 1): count, guards,
+consent and credit are checked again, with a new usage record (`<id>#<attempt>`) and a new credit request id (`dr:<row>:<attempt>`),
+so a re-admitted paid job is charged again and each attempt is refunded once. The old attempt's owed refund or slot is settled
+first. research-service never admits a request key whose attempt is still pending. NEEDS_CONSENT keeps only a QUOTED row with the price; REFUSED keeps
+nothing, so the same id can be asked again. Two different ids racing for the last included job are ordered by
+`FeatureUsageRepository.reserveWithinCaps` (per-user advisory lock): one wins, the other is asked for consent.
+
+**A RELEASE that arrives first.** A RELEASE for a request nobody admitted still answers "nothing held" and stores a tombstone row
+(`tombstone`, RELEASED, no slot, no money), so a late admit with that key is refused with 409 `DEEP_RESEARCH_REQUEST_RELEASED` instead of
+taking a hold no job will settle. A CONSUME of an unknown or burned key is 404 with the body code `DEEP_RESEARCH_REQUEST_UNKNOWN`, so
+the research side can tell it from a missing route. A user that does not exist gets no tombstone.
+
+**Crashes and slow workers (the money rules).** Every claim carries `(attempt, claimedAt)`. `markActive`, `markQuoted` and `dropClaim`
+match on both and on PENDING, and `markActive` says whether it moved. A worker that lost its claim (taken over, or abandoned by a
+RELEASE) does not overwrite the new owner: it undoes what it took itself (releases its slot, refunds its own credit id) and answers 409. A stale PENDING claim is first abandoned to RELEASED (it can then never be saved by its owner) and then undone by its derived
+keys, BOTH the slot (`<id>#<attempt>`) and the dollar (`dr:<row>:<attempt>`), whatever its billing says, because a worker that
+died after the charge leaves the row INCLUDED. Then the id is decided again as a new attempt (chosen over resuming the old charge:
+it is one rule for every outcome, and the new decision may be included, a quote or a refusal). The same undo runs on RELEASE of
+the stale claim and on admit again, so the wallet comes out equal in every crash case (`deep-research-allowance.crash.spec.ts`,
+`.postgres.spec.ts`). A refund whose hold is still open answers `refundPending: true` and moves nothing yet: repeat the RELEASE; the
+credit sweeper also reclaims an open hold after 15 minutes.
+
+**Why the dollar is charged at start, not held.** A job runs up to 24 hours; the credit sweeper reclaims any open hold after 15
+minutes (`PAYG_RESERVATION_TTL_MS`), so a held dollar would come back mid-job and the job would run free. Options weighed: a longer
+hold for this surface (needs a surface-aware sweeper cutoff and a longer Redis counter lifetime, which weakens the over-hold guard
+for every user) or settle at start and refund on failure. Chosen: `DeepResearchCreditService.charge` reserves and finalizes the fixed
+price in one call and RELEASE refunds it through `CreditJobRefundService`, which returns each hold once. If the refund cannot move
+yet, `refundedMicroUsd` stays null on the row and a repeated RELEASE completes it. A charge the ledger already shows (a crash after
+the money moved) is not repeated. Metering off (the kill switch) means no credit exists: the count used then answers
+`NO_CREDIT_OR_LIMIT`.
+
+**Price between consent and charge.** The price is the setting `auth.deepResearchOveragePriceMicroUsd` (default 1,000,000, 100,000 to
+50,000,000, fails closed). A NEEDS_CONSENT answer stores the price shown. A confirmed request is charged the current price only if it
+is not higher than the shown one; a higher price answers NEEDS_CONSENT again with the new price; a lower one is charged lower. A
+confirmed request with no earlier quote is charged the current price (the caller attests the user saw it). Plan pages read the same
+number from the plan catalog (`deepResearchOveragePriceMicroUsd` on every catalog entry).
+
+**Usage page.** `UsageViewService` takes the `DEEP_RESEARCH` row from this service (used, limit, remaining, month window); an
+administrator reads as exempt. **Not launched yet:** the row and the catalogue's `deepResearchOveragePriceMicroUsd` are shown only
+while the system setting `deep_research.public` is on (`SystemSettingService.isEnabled(..., false)`, the same switch as the plan
+columns); admit, settle and allowance do not read it. All money here is BigInt micro-USD; numbers appear only at the wire.
+
+Tests use an in-memory stand-in for the database that keeps the unique key and the conditional updates
+(`__tests__/deep-research-allowance.fixture.ts`); `deep-research-allowance.postgres.spec.ts` runs the races against a real
+Postgres when `DEEP_RESEARCH_PG_URL` names a throwaway database (skipped otherwise).

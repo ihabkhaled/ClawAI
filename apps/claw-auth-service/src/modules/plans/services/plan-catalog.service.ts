@@ -4,6 +4,8 @@ import { BusinessException, EntityNotFoundException } from '../../../common/erro
 import { BillingIntervalKind } from '../../../generated/prisma';
 import { PLAN_INTERVAL_PRICE_DERIVED } from '../constants/plan-interval-pricing.constants';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { DEEP_RESEARCH_PUBLIC_SETTING_KEY } from '../constants/plan-deep-research.constants';
 import { PlanIntervalPricingService } from './plan-interval-pricing.service';
 import { PlanBillingRepository } from '../repositories/plan-billing.repository';
@@ -36,6 +38,7 @@ export class PlanCatalogService {
     private readonly billing: PlanBillingRepository,
     private readonly intervalPricing: PlanIntervalPricingService,
     private readonly settings: SystemSettingService,
+    private readonly tunables: CachedSettingsReader,
   ) {}
 
   async listCatalog(): Promise<PlanCatalogEntry[]> {
@@ -54,6 +57,11 @@ export class PlanCatalogService {
       false,
     );
 
+    // One admin setting for every plan: the pricing pages draw "then $X each" from it, never a literal.
+    const deepResearchPrice = this.tunables.get(
+      authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd,
+    );
+
     const entries = await Promise.all(
       purchasable.map(async (plan) => {
         const rules = await this.billing.listFeatureRules(plan.id);
@@ -62,6 +70,7 @@ export class PlanCatalogService {
           prices.filter((price) => price.planId === plan.id).map(toPriceVersionView),
           rules.map(toFeatureRuleView),
           deepResearchPublic,
+          deepResearchPrice,
         );
       }),
     );

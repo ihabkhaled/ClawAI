@@ -52,6 +52,7 @@
         "CreditLedgerEntry",
         "CreditPackage",
         "CreditPackageVersion",
+        "DeepResearchAdmission",
         "DeploymentCredential",
         "DeviceAuthorizationGrant",
         "EmailChangeRequest",

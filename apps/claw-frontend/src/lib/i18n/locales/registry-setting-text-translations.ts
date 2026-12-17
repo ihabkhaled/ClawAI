@@ -1,6 +1,7 @@
 import { AUTH_ABUSE_ACCOUNTS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-abuse-accounts';
 import { AUTH_SESSIONS_CREDIT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/auth-sessions-credit';
 import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat';
+import { DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/deep-research';
 import { FILE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file';
 import { PAYMENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/payment';
 import { RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research';
@@ -18,6 +19,7 @@ import type { RegistrySettingTextDictionary } from '@/types/registry-settings-i1
 export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...AUTH_SESSIONS_CREDIT_SETTING_TEXT,
   ...AUTH_ABUSE_ACCOUNTS_SETTING_TEXT,
+  ...DEEP_RESEARCH_SETTING_TEXT,
   ...PAYMENT_SETTING_TEXT,
   ...ROUTING_SETTING_TEXT,
   ...CHAT_SETTING_TEXT,

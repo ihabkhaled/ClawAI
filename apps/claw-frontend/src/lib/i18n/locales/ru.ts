@@ -5793,6 +5793,7 @@ export const ru: TranslationDictionary = {
         LIVE_ENHANCE: 'Улучшение карточки трансляции (выбранная модель)',
         HIGHLIGHT_STUDIO: 'Highlight Studio (обработка и рендеринг)',
         HIGHLIGHT_MODELS: 'Highlight Studio (выбранные модели)',
+        DEEP_RESEARCH: 'Глубокое исследование',
         VISION_HELPER: 'Помощник описания изображений',
         THREADS: 'Публикации Threads',
         TTS: 'Чтение вслух (синтез речи)',
@@ -6022,6 +6023,7 @@ export const ru: TranslationDictionary = {
       FILE_GENERATION: 'Файлы, созданные ИИ',
       PLUGIN_CALLS: 'Вызовы плагинов',
       THREAD_GENERATION: 'Созданные Thread',
+      DEEP_RESEARCH: 'Глубокое исследование',
     },
     invoices: {
       title: 'Счета',

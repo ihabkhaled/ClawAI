@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { SystemSettingsModule } from '../system-settings/system-settings.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { PlansController } from './controllers/plans.controller';
 import { PlansInternalController } from './controllers/plans-internal.controller';
 import { PlansService } from './services/plans.service';
@@ -10,7 +11,7 @@ import { PlanBillingRepository } from './repositories/plan-billing.repository';
 import { ExposedModelClient } from './clients/exposed-model.client';
 
 @Module({
-  imports: [SystemSettingsModule],
+  imports: [SystemSettingsModule, TunableSettingsModule],
   controllers: [PlansController, PlansInternalController],
   providers: [
     PlansService,

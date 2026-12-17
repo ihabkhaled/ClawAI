@@ -5734,6 +5734,7 @@ export const fa: TranslationDictionary = {
         LIVE_ENHANCE: 'بهبود کارت پخش زنده (با مدل انتخابی شما)',
         HIGHLIGHT_STUDIO: 'Highlight Studio (پردازش و رندر)',
         HIGHLIGHT_MODELS: 'Highlight Studio (مدل‌های انتخابی شما)',
+        DEEP_RESEARCH: 'پژوهش عمیق',
         VISION_HELPER: 'دستیار توصیف تصویر',
         THREADS: 'نوشته‌های تردز',
         TTS: 'بلندخوانی (تبدیل متن به گفتار)',
@@ -5960,6 +5961,7 @@ export const fa: TranslationDictionary = {
       FILE_GENERATION: 'فایل‌های نوشته‌شده با هوش مصنوعی',
       PLUGIN_CALLS: 'فراخوانی افزونه‌ها',
       THREAD_GENERATION: 'Threadهای ساخته‌شده',
+      DEEP_RESEARCH: 'پژوهش عمیق',
     },
     invoices: {
       title: 'فاکتورها',

@@ -1,0 +1,25 @@
+import { DeepResearchSettlement } from '@claw/shared-types';
+import { z } from 'zod';
+
+import { CREDIT_USER_ID_MAX_LENGTH } from '../../credit/constants/credit.constants';
+import { DEEP_RESEARCH_REQUEST_ID_MAX_LENGTH } from '../constants/deep-research-allowance.constants';
+
+const userId = z.string().min(1).max(CREDIT_USER_ID_MAX_LENGTH);
+const requestId = z.string().min(1).max(DEEP_RESEARCH_REQUEST_ID_MAX_LENGTH);
+
+export const deepResearchAdmitSchema = z.strictObject({
+  userId,
+  requestId,
+  confirmedPaid: z.boolean(),
+});
+export type DeepResearchAdmitDto = z.infer<typeof deepResearchAdmitSchema>;
+
+export const deepResearchSettleSchema = z.strictObject({
+  userId,
+  requestId,
+  settlement: z.enum(DeepResearchSettlement),
+});
+export type DeepResearchSettleDto = z.infer<typeof deepResearchSettleSchema>;
+
+export const deepResearchAllowanceParamSchema = z.strictObject({ userId });
+export type DeepResearchAllowanceParamDto = z.infer<typeof deepResearchAllowanceParamSchema>;

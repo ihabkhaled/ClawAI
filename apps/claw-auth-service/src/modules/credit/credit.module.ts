@@ -95,6 +95,8 @@ import { ThreadJobBudgetCreditLinkService } from './services/thread-job-budget-c
     CreditLedgerRepository,
     CreditFreeAllowanceService,
     CreditFreeAllowanceRepository,
+    CreditJobRefundService,
+    CreditDebitLookupService,
     ModelRateClient,
   ],
 })

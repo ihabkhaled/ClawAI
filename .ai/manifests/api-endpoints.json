@@ -1292,6 +1292,21 @@
       },
       {
         "method": "POST",
+        "route": "/internal/deep-research/admit",
+        "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/deep-research/allowance/:userId",
+        "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/internal/deep-research/settle",
+        "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/deployment/notify",
         "source": "apps/claw-auth-service/src/modules/deployment/controllers/deployment-internal.controller.ts"
       },
@@ -5771,5 +5786,5 @@
     ]
   },
   "generated": true,
-  "total": 1145
+  "total": 1148
 }

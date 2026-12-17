@@ -40,6 +40,7 @@ const PRODUCERS = [
   'apps/claw-live-service/src/modules/enhance/clients/enhance-model.client.ts',
   'apps/claw-live-service/src/modules/highlights/billing/managers/highlight-fixed-hold.manager.ts',
   'apps/claw-live-service/src/modules/highlights/models/clients/highlight-chat-generate.client.ts',
+  'apps/claw-auth-service/src/modules/deep-research-allowance/services/deep-research-credit.service.ts',
   'apps/claw-image-service/src/modules/video-generation/managers/video-execution.manager.ts',
   'apps/claw-routing-service/src/modules/routing/managers/router-inference-coordinator.manager.ts',
   'apps/claw-workspace-service/src/modules/ai-actions/managers/ai-action-execution.manager.ts',

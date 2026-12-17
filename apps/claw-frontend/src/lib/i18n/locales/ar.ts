@@ -5618,6 +5618,7 @@ export const ar: TranslationDictionary = {
         LIVE_ENHANCE: 'تحسين بطاقة البث المباشر (بالنموذج الذي تختاره)',
         HIGHLIGHT_STUDIO: 'Highlight Studio (المعالجة والتصيير)',
         HIGHLIGHT_MODELS: 'Highlight Studio (النماذج التي اخترتها)',
+        DEEP_RESEARCH: 'البحث المعمّق',
         VISION_HELPER: 'مساعد وصف الصور',
         THREADS: 'منشورات ثريدز',
         TTS: 'القراءة بصوت عالٍ (تحويل النص إلى كلام)',
@@ -5839,6 +5840,7 @@ export const ar: TranslationDictionary = {
       FILE_GENERATION: 'ملفات يكتبها الذكاء الاصطناعي',
       PLUGIN_CALLS: 'استدعاءات الإضافات',
       THREAD_GENERATION: 'إنشاءات Thread',
+      DEEP_RESEARCH: 'البحث المعمّق',
     },
     invoices: {
       title: 'الفواتير',

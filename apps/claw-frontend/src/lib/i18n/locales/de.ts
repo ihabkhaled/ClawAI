@@ -5863,6 +5863,7 @@ export const de: TranslationDictionary = {
         LIVE_ENHANCE: 'Live-Karte verbessern (gewähltes Modell)',
         HIGHLIGHT_STUDIO: 'Highlight Studio (Verarbeitung und Rendering)',
         HIGHLIGHT_MODELS: 'Highlight Studio (gewählte Modelle)',
+        DEEP_RESEARCH: 'Tiefenrecherche',
         VISION_HELPER: 'Bildbeschreibungs-Helfer',
         THREADS: 'Threads',
         TTS: 'Vorlesen (Text-zu-Sprache)',
@@ -6096,6 +6097,7 @@ export const de: TranslationDictionary = {
       FILE_GENERATION: 'KI-erstellte Dateien',
       PLUGIN_CALLS: 'Plugin-Aufrufe',
       THREAD_GENERATION: 'Erstellte Threads',
+      DEEP_RESEARCH: 'Tiefenrecherche',
     },
     invoices: {
       title: 'Rechnungen',

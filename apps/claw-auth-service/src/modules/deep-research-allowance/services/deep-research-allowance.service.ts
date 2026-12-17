@@ -1,0 +1,770 @@
+import { DeepResearchReuseBlock } from '../enums/deep-research-reuse.enum';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import {
+  DeepResearchAdmissionOutcome,
+  DeepResearchAdmissionReason,
+  type DeepResearchAdmissionResult,
+  type DeepResearchAllowanceSnapshot,
+  DeepResearchJobSize,
+  DeepResearchSettlement,
+  UserRole,
+} from '@claw/shared-types';
+
+import { BusinessException, EntityNotFoundException } from '../../../common/errors';
+import { utcMonthKey } from '../../../common/utilities/period-key.utility';
+import {
+  DeepResearchAdmissionBilling,
+  DeepResearchAdmissionState,
+  PlanFeatureKey,
+  PlanFeatureWindow,
+} from '../../../generated/prisma';
+import { AuthRepository } from '../../auth/repositories/auth.repository';
+import { CreditWalletService } from '../../credit/services/credit-wallet.service';
+import { PlansRepository } from '../../plans/repositories/plans.repository';
+import { FeatureUsageRepository } from '../../quota/repositories/feature-usage.repository';
+import { type FeatureAllowanceSnapshot } from '../../quota/types/quota.types';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
+import {
+  DEEP_RESEARCH_MS_PER_SECOND,
+  DEEP_RESEARCH_NO_EFFECT as NO_EFFECT,
+} from '../constants/deep-research-allowance.constants';
+import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
+import {
+  type DeepResearchAdmissionRow,
+  type DeepResearchClaim,
+  type DeepResearchContext,
+  type DeepResearchMoney,
+  type DeepResearchOwnedClaim,
+  type DeepResearchPlanFacts,
+  type DeepResearchSettleResult,
+  type DeepResearchSideEffect,
+  type DeepResearchSubject,
+} from '../types/deep-research-allowance.types';
+import {
+  creditRequestIdFor,
+  featureRequestIdFor,
+  gateRefusal,
+  sleep,
+  toAdmissionResult,
+  toAllowanceSnapshot,
+  toDeepResearchPlanFacts,
+} from '../utilities/deep-research-decision.utility';
+import { DeepResearchCreditService } from './deep-research-credit.service';
+
+/** A released request is NOT here: it is decided afresh, as a new attempt (CONTRACTS section 3). */
+const REPLAYABLE: ReadonlySet<DeepResearchAdmissionState> = new Set([
+  DeepResearchAdmissionState.ACTIVE,
+  DeepResearchAdmissionState.CONSUMED,
+]);
+
+/**
+ * Who may start a Deep research job and what pays for it (ADR-307, rule 46).
+ *
+ * Decision order: administrator, plan (off / unreadable), Free guards, the monthly included count,
+ * the user's consent, the user's credit. A job is paid by exactly one of the count, the credit or
+ * nothing, never two: a PAID job never takes an included slot and an INCLUDED job never touches credit.
+ *
+ * Idempotent on `(userId, requestId)`: the `deep_research_admissions` row is the memory. The first
+ * caller claims it (unique key); a concurrent caller with the same id waits for the answer; a caller
+ * after settlement gets the settled answer and nothing is held again. Only INCLUDED, PAID and EXEMPT
+ * answers are remembered as holds: NEEDS_CONSENT keeps just the quoted price, REFUSED keeps nothing.
+ */
+@Injectable()
+export class DeepResearchAllowanceService {
+  private readonly logger = new Logger(DeepResearchAllowanceService.name);
+
+  constructor(
+    private readonly users: AuthRepository,
+    private readonly plans: PlansRepository,
+    private readonly usage: FeatureUsageRepository,
+    private readonly admissions: DeepResearchAdmissionRepository,
+    private readonly credit: DeepResearchCreditService,
+    private readonly wallets: CreditWalletService,
+    private readonly tunables: CachedSettingsReader,
+  ) {}
+
+  async admit(
+    input: { userId: string; requestId: string; confirmedPaid: boolean },
+    now: Date = new Date(),
+  ): Promise<DeepResearchAdmissionResult> {
+    const context = await this.resolveContext(input.userId, now);
+    const existing = await this.admissions.find(input.userId, input.requestId);
+    if (existing?.tombstone === true) throw this.requestReleased();
+    if (existing !== null && REPLAYABLE.has(existing.state)) {
+      return this.replay(existing, context);
+    }
+    if (context.subject.isAdmin) {
+      return this.admitExempt(input, context);
+    }
+    const { facts } = context;
+    if (facts === null) return this.refuse(context, DeepResearchAdmissionReason.PLAN_UNREADABLE);
+    const gate = gateRefusal(
+      context.subject,
+      facts,
+      now,
+      this.tunables.get(authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours),
+    );
+    if (gate !== null) return this.refuse(context, gate);
+    const claim = await this.claim(input, context, facts);
+    return claim.kind === 'replay'
+      ? this.replay(claim.row, context)
+      : this.decideOwned(input, context, facts, claim);
+  }
+
+  async settle(
+    input: { userId: string; requestId: string; settlement: DeepResearchSettlement },
+    now: Date = new Date(),
+  ): Promise<DeepResearchSettleResult> {
+    const row = await this.admissions.find(input.userId, input.requestId);
+    const releasing = input.settlement === DeepResearchSettlement.RELEASE;
+    if (row === null || DeepResearchAllowanceService.isUndecided(row)) {
+      return this.settleUndecided(row, input, now);
+    }
+    const target = releasing
+      ? DeepResearchAdmissionState.RELEASED
+      : DeepResearchAdmissionState.CONSUMED;
+    const moved =
+      row.state === DeepResearchAdmissionState.ACTIVE &&
+      (await this.admissions.settle(row.id, target, now));
+    const current = moved ? { ...row, state: target } : await this.reread(row);
+    // The side effect runs for the winner and, to heal a crash between the state change and the
+    // effect, again for a repeat of the same settlement. Each effect is idempotent by itself.
+    const effect =
+      current.state === target ? await this.applySideEffect(current, input.settlement) : NO_EFFECT;
+    return this.settleResult(current, input.settlement, moved, effect);
+  }
+
+  /** What the research page and the usage page show. Read-only. */
+  async snapshot(userId: string, now: Date = new Date()): Promise<DeepResearchAllowanceSnapshot> {
+    const context = await this.resolveContext(userId, now);
+    const money = await this.peekMoney(userId, context.priceMicroUsd);
+    if (context.subject.isAdmin) {
+      const used = await this.admissions.countMonth(
+        userId,
+        context.monthKey,
+        DeepResearchAdmissionBilling.EXEMPT,
+      );
+      return toAllowanceSnapshot({
+        size: DeepResearchJobSize.LARGE,
+        limit: null,
+        used,
+        exempt: true,
+        blockedBy: null,
+        money,
+      });
+    }
+    const { facts } = context;
+    if (facts === null) {
+      return toAllowanceSnapshot({
+        size: DeepResearchJobSize.STANDARD,
+        limit: null,
+        used: 0,
+        exempt: false,
+        blockedBy: DeepResearchAdmissionReason.PLAN_UNREADABLE,
+        money,
+      });
+    }
+    const used = await this.includedUsed(userId, context.monthKey);
+    const gate = gateRefusal(
+      context.subject,
+      facts,
+      now,
+      this.tunables.get(authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours),
+    );
+    const full = facts.limit !== null && used >= facts.limit;
+    const broke = full && money.creditAvailableMicroUsd < money.priceMicroUsd;
+    return toAllowanceSnapshot({
+      size: facts.size,
+      limit: facts.limit,
+      used,
+      exempt: false,
+      blockedBy: gate ?? (broke ? DeepResearchAdmissionReason.NO_CREDIT_OR_LIMIT : null),
+      money,
+    });
+  }
+
+  /** The usage page row (used, limit, remaining) in the shape of every other metered feature. */
+  async usageRow(userId: string): Promise<FeatureAllowanceSnapshot> {
+    const view = await this.snapshot(userId);
+    return {
+      feature: PlanFeatureKey.DEEP_RESEARCH,
+      allowed: view.exempt || view.blockedBy === null,
+      limit: view.limit,
+      used: view.used,
+      remaining: view.remaining,
+      window: PlanFeatureWindow.MONTH,
+    };
+  }
+
+  // ── decision ──────────────────────────────────────────────────────────────
+
+  private async admitExempt(
+    input: { userId: string; requestId: string },
+    context: DeepResearchContext,
+  ): Promise<DeepResearchAdmissionResult> {
+    const claim = await this.claim(input, context, null);
+    if (claim.kind === 'replay') return this.replay(claim.row, context);
+    // Nothing is held for an administrator, so a lost claim has nothing to undo.
+    if (
+      !(await this.admissions.markActive(claim.row, {
+        billing: DeepResearchAdmissionBilling.EXEMPT,
+      }))
+    ) {
+      throw this.inProgress();
+    }
+    const used = await this.admissions.countMonth(
+      input.userId,
+      context.monthKey,
+      DeepResearchAdmissionBilling.EXEMPT,
+    );
+    return toAdmissionResult({
+      outcome: DeepResearchAdmissionOutcome.EXEMPT,
+      reason: null,
+      size: DeepResearchJobSize.LARGE,
+      limit: null,
+      used,
+      money: await this.peekMoney(input.userId, context.priceMicroUsd),
+    });
+  }
+
+  private async decideOwned(
+    input: { userId: string; requestId: string; confirmedPaid: boolean },
+    context: DeepResearchContext,
+    facts: DeepResearchPlanFacts,
+    claim: DeepResearchOwnedClaim,
+  ): Promise<DeepResearchAdmissionResult> {
+    const caps =
+      facts.limit === null
+        ? []
+        : [
+            {
+              limit: facts.limit,
+              window: PlanFeatureWindow.MONTH,
+              where: { periodKey: context.monthKey },
+            },
+          ];
+    const held = await this.usage.reserveWithinCaps(
+      {
+        userId: input.userId,
+        planId: facts.planId,
+        feature: PlanFeatureKey.DEEP_RESEARCH,
+        window: PlanFeatureWindow.MONTH,
+        periodKey: context.monthKey,
+        requestId: featureRequestIdFor(input.requestId, claim.row.attempt),
+      },
+      caps,
+    );
+    if (held.held) {
+      const active = await this.admissions.markActive(claim.row, {
+        billing: DeepResearchAdmissionBilling.INCLUDED,
+        featureUsageId: held.record.id,
+      });
+      if (!active) {
+        // A slow owner whose claim was taken over: give back the slot it took itself and answer 409.
+        await this.usage.release(held.record.id);
+        throw this.inProgress();
+      }
+      return toAdmissionResult({
+        outcome: DeepResearchAdmissionOutcome.INCLUDED,
+        reason: null,
+        size: facts.size,
+        limit: facts.limit,
+        used: await this.includedUsed(input.userId, context.monthKey),
+        money: await this.peekMoney(input.userId, context.priceMicroUsd),
+      });
+    }
+    return this.decidePaid(input, context, facts, claim, held.used);
+  }
+
+  private async decidePaid(
+    input: { userId: string; confirmedPaid: boolean },
+    context: DeepResearchContext,
+    facts: DeepResearchPlanFacts,
+    claim: DeepResearchOwnedClaim,
+    used: number,
+  ): Promise<DeepResearchAdmissionResult> {
+    const price = context.priceMicroUsd;
+    const money: DeepResearchMoney = {
+      priceMicroUsd: price,
+      creditAvailableMicroUsd: await this.credit.availableMicroUsd(input.userId),
+    };
+    const answer = this.answerFor(facts, used, money);
+    if (money.creditAvailableMicroUsd < price) {
+      await this.admissions.dropClaim(claim.row);
+      return answer(
+        DeepResearchAdmissionOutcome.REFUSED,
+        DeepResearchAdmissionReason.NO_CREDIT_OR_LIMIT,
+      );
+    }
+    // The user pays at most the price they were shown: a price that rose since the quote asks again.
+    const consented =
+      input.confirmedPaid && (claim.quotedMicroUsd === null || price <= claim.quotedMicroUsd);
+    if (!consented) {
+      if (!(await this.admissions.markQuoted(claim.row, price))) throw this.inProgress();
+      return answer(DeepResearchAdmissionOutcome.NEEDS_CONSENT, null);
+    }
+    return this.chargeAndActivate(input, claim, price, answer);
+  }
+
+  /** Charges the dollar, saves the answer under the claim's fence, and undoes the charge if the claim was lost. */
+  private async chargeAndActivate(
+    input: { userId: string },
+    claim: DeepResearchOwnedClaim,
+    price: bigint,
+    answer: ReturnType<DeepResearchAllowanceService['answerFor']>,
+  ): Promise<DeepResearchAdmissionResult> {
+    const creditRequestId = creditRequestIdFor(claim.row);
+    const charged = await this.credit.charge({
+      userId: input.userId,
+      creditRequestId,
+      priceMicroUsd: price,
+      since: claim.row.createdAt,
+    });
+    if (charged === null) {
+      await this.admissions.dropClaim(claim.row);
+      return answer(
+        DeepResearchAdmissionOutcome.REFUSED,
+        DeepResearchAdmissionReason.NO_CREDIT_OR_LIMIT,
+      );
+    }
+    const active = await this.admissions.markActive(claim.row, {
+      billing: DeepResearchAdmissionBilling.PAID,
+      creditRequestId,
+      chargedMicroUsd: charged,
+    });
+    if (!active) {
+      // A slow owner whose claim was taken over: give back the dollar it took itself and answer 409.
+      await this.credit.refund({
+        userId: input.userId,
+        creditRequestId,
+        since: claim.row.createdAt,
+      });
+      throw this.inProgress();
+    }
+    return answer(DeepResearchAdmissionOutcome.PAID, null);
+  }
+
+  private answerFor(
+    facts: DeepResearchPlanFacts,
+    used: number,
+    money: DeepResearchMoney,
+  ): (
+    outcome: DeepResearchAdmissionOutcome,
+    reason: DeepResearchAdmissionReason | null,
+  ) => DeepResearchAdmissionResult {
+    return (outcome, reason) =>
+      toAdmissionResult({ outcome, reason, size: facts.size, limit: facts.limit, used, money });
+  }
+
+  /** The answer for a job already admitted: the same outcome, with the counts as they are now. */
+  private async replay(
+    row: DeepResearchAdmissionRow,
+    context: DeepResearchContext,
+  ): Promise<DeepResearchAdmissionResult> {
+    const outcome = {
+      [DeepResearchAdmissionBilling.INCLUDED]: DeepResearchAdmissionOutcome.INCLUDED,
+      [DeepResearchAdmissionBilling.PAID]: DeepResearchAdmissionOutcome.PAID,
+      [DeepResearchAdmissionBilling.EXEMPT]: DeepResearchAdmissionOutcome.EXEMPT,
+    }[row.billing];
+    const exempt = row.billing === DeepResearchAdmissionBilling.EXEMPT;
+    const used = exempt
+      ? await this.admissions.countMonth(
+          row.userId,
+          context.monthKey,
+          DeepResearchAdmissionBilling.EXEMPT,
+        )
+      : await this.includedUsed(row.userId, context.monthKey);
+    const paid = row.billing === DeepResearchAdmissionBilling.PAID;
+    return toAdmissionResult({
+      outcome,
+      reason: null,
+      size:
+        row.size === DeepResearchJobSize.LARGE
+          ? DeepResearchJobSize.LARGE
+          : DeepResearchJobSize.STANDARD,
+      limit: exempt ? null : (context.facts?.limit ?? null),
+      used,
+      money: await this.peekMoney(row.userId, paid ? row.chargedMicroUsd : context.priceMicroUsd),
+    });
+  }
+
+  private async refuse(
+    context: DeepResearchContext,
+    reason: DeepResearchAdmissionReason,
+  ): Promise<DeepResearchAdmissionResult> {
+    const limit = context.facts?.limit ?? null;
+    return toAdmissionResult({
+      outcome: DeepResearchAdmissionOutcome.REFUSED,
+      reason,
+      size: context.facts?.size ?? DeepResearchJobSize.STANDARD,
+      limit,
+      used:
+        context.facts === null
+          ? 0
+          : await this.includedUsed(context.subject.userId, context.monthKey),
+      money: await this.peekMoney(context.subject.userId, context.priceMicroUsd),
+    });
+  }
+
+  // ── claim ─────────────────────────────────────────────────────────────────
+
+  private async claim(
+    input: { userId: string; requestId: string },
+    context: DeepResearchContext,
+    facts: DeepResearchPlanFacts | null,
+  ): Promise<DeepResearchClaim> {
+    const fresh = DeepResearchAllowanceService.freshClaim(context, facts);
+    const deadline = Date.now() + this.claimTiming().waitMs;
+    while (Date.now() < deadline) {
+      if (await this.admissions.tryClaim({ ...input, ...fresh })) {
+        return this.owned(input, null);
+      }
+      const row = await this.admissions.find(input.userId, input.requestId);
+      if (row === null) continue;
+      if (row.tombstone) throw this.requestReleased();
+      if (REPLAYABLE.has(row.state)) return { kind: 'replay', row };
+      const reused = await this.reuse(input, row, fresh, context);
+      if (reused === DeepResearchReuseBlock.BUSY) {
+        await this.waitForDecision(row, deadline);
+      } else if (reused !== DeepResearchReuseBlock.LOST) {
+        return reused;
+      }
+    }
+    throw this.inProgress();
+  }
+
+  /**
+   * Takes over a row that may be decided again: quoted, released, or a claim whose owner died. BUSY =
+   * someone is deciding it right now; LOST = someone else took it over first.
+   */
+  private async reuse(
+    input: { userId: string; requestId: string },
+    row: DeepResearchAdmissionRow,
+    fresh: ReturnType<typeof DeepResearchAllowanceService.freshClaim>,
+    context: DeepResearchContext,
+  ): Promise<DeepResearchClaim | DeepResearchReuseBlock> {
+    const quoted = row.state === DeepResearchAdmissionState.QUOTED;
+    let reusing = row;
+    if (row.state === DeepResearchAdmissionState.PENDING) {
+      if (!this.isStale(row, context.now)) return DeepResearchReuseBlock.BUSY;
+      // The owner died (or is only slow): give the claim up first. After this its owner can no longer
+      // mark it active, so what it took can be given back below; a claim the owner just finished is not
+      // PENDING any more and this loses, which is right.
+      if (!(await this.admissions.abandonStale(row, context.now)))
+        return DeepResearchReuseBlock.LOST;
+      reusing = { ...row, state: DeepResearchAdmissionState.RELEASED };
+    }
+    // A released attempt (abandoned here or settled earlier) may still owe its refund or its slot: give
+    // both back before the id is decided again as a new attempt.
+    if (reusing.state === DeepResearchAdmissionState.RELEASED) {
+      await this.applySideEffect(reusing, DeepResearchSettlement.RELEASE);
+    }
+    if (!(await this.admissions.takeOver(reusing, fresh))) return DeepResearchReuseBlock.LOST;
+    return this.owned(input, quoted ? row.priceMicroUsd : null);
+  }
+
+  /** The claim timing, all registry settings (auth.deepResearchClaim*). */
+  private claimTiming(): { staleMs: number; waitMs: number; pollMs: number } {
+    const { settings } = authSettingsRegistry;
+    return {
+      staleMs:
+        this.tunables.get(settings.deepResearchClaimStaleSeconds) * DEEP_RESEARCH_MS_PER_SECOND,
+      waitMs:
+        this.tunables.get(settings.deepResearchClaimWaitSeconds) * DEEP_RESEARCH_MS_PER_SECOND,
+      pollMs: this.tunables.get(settings.deepResearchClaimPollMs),
+    };
+  }
+
+  private isStale(row: DeepResearchAdmissionRow, now: Date): boolean {
+    return now.getTime() - row.claimedAt.getTime() > this.claimTiming().staleMs;
+  }
+
+  private static freshClaim(
+    context: DeepResearchContext,
+    facts: DeepResearchPlanFacts | null,
+  ): {
+    billing: DeepResearchAdmissionBilling;
+    periodKey: string;
+    size: DeepResearchJobSize;
+    priceMicroUsd: bigint;
+    now: Date;
+  } {
+    return {
+      billing: context.subject.isAdmin
+        ? DeepResearchAdmissionBilling.EXEMPT
+        : DeepResearchAdmissionBilling.INCLUDED,
+      periodKey: context.monthKey,
+      size: facts?.size ?? DeepResearchJobSize.LARGE,
+      priceMicroUsd: context.priceMicroUsd,
+      now: context.now,
+    };
+  }
+
+  private async owned(
+    input: { userId: string; requestId: string },
+    quotedMicroUsd: bigint | null,
+  ): Promise<DeepResearchClaim> {
+    const row = await this.admissions.find(input.userId, input.requestId);
+    if (row === null) throw this.inProgress();
+    return { kind: 'owned', row, quotedMicroUsd };
+  }
+
+  /** A second caller with the same id lets the first decide; it never decides in parallel. */
+  private async waitForDecision(row: DeepResearchAdmissionRow, deadline: number): Promise<void> {
+    const { pollMs } = this.claimTiming();
+    while (Date.now() < deadline) {
+      await sleep(pollMs);
+      const current = await this.admissions.find(row.userId, row.requestId);
+      if (current?.state !== DeepResearchAdmissionState.PENDING) return;
+    }
+    throw this.inProgress();
+  }
+
+  // ── settlement ────────────────────────────────────────────────────────────
+
+  /**
+   * Gives back what a RELEASED attempt took, or commits the slot on CONSUME. A row that never saved its
+   * ids (a claim abandoned after a crash) is undone by its derived keys, BOTH the slot and the dollar,
+   * whatever its billing says: a crash after the charge leaves billing INCLUDED, and the money is still owed.
+   */
+  private async applySideEffect(
+    row: DeepResearchAdmissionRow,
+    settlement: DeepResearchSettlement,
+  ): Promise<DeepResearchSideEffect> {
+    const releasing = settlement === DeepResearchSettlement.RELEASE;
+    if (row.billing === DeepResearchAdmissionBilling.EXEMPT) return NO_EFFECT;
+    const abandoned = row.featureUsageId === null && row.creditRequestId === null;
+    if (row.billing === DeepResearchAdmissionBilling.INCLUDED || (abandoned && releasing)) {
+      await this.settleSlot(row, releasing);
+    }
+    const owesRefund =
+      releasing && (row.billing === DeepResearchAdmissionBilling.PAID || abandoned);
+    return owesRefund ? this.refundCharge(row) : NO_EFFECT;
+  }
+
+  private async settleSlot(row: DeepResearchAdmissionRow, releasing: boolean): Promise<void> {
+    const slotId = row.featureUsageId ?? (releasing ? await this.findSlotId(row) : null);
+    if (slotId === null) return;
+    await (releasing ? this.usage.release(slotId) : this.usage.consume(slotId));
+  }
+
+  private async refundCharge(row: DeepResearchAdmissionRow): Promise<DeepResearchSideEffect> {
+    if (row.refundedMicroUsd !== null) {
+      return { refundedMicroUsd: row.refundedMicroUsd, refundPending: false };
+    }
+    const refund = await this.credit.refund({
+      userId: row.userId,
+      creditRequestId: row.creditRequestId ?? creditRequestIdFor(row),
+      since: row.createdAt,
+    });
+    if (refund.pending) {
+      // The charge's hold is still open: the credit sweeper reclaims it (15 minutes), or a repeat of
+      // RELEASE refunds it once it is closed.
+      this.logger.warn(`settle: refund still pending request=${row.requestId}`);
+      return { refundedMicroUsd: 0n, refundPending: true };
+    }
+    await this.admissions.recordRefund(row.id, refund.refundedMicroUsd);
+    return { refundedMicroUsd: refund.refundedMicroUsd, refundPending: false };
+  }
+
+  /** The slot a claim held before it could save its id (crash between the hold and the saved answer). */
+  private async findSlotId(row: DeepResearchAdmissionRow): Promise<string | null> {
+    const slot = await this.usage.findByRequest({
+      userId: row.userId,
+      feature: PlanFeatureKey.DEEP_RESEARCH,
+      requestId: featureRequestIdFor(row.requestId, row.attempt),
+    });
+    return slot?.id ?? null;
+  }
+
+  /**
+   * A RELEASE for a request nobody admitted answers "nothing held" and leaves a tombstone, so a late admit
+   * with the same key is refused instead of taking a hold that no job will ever settle. Losing the insert
+   * race to a real admit just means the request is known now: settle it the normal way.
+   */
+  private async burnUnknownRequest(
+    input: { userId: string; requestId: string; settlement: DeepResearchSettlement },
+    now: Date,
+  ): Promise<DeepResearchSettleResult> {
+    if ((await this.users.findUserById(input.userId)) === null)
+      return this.nothingHeld(input.settlement);
+    const placed = await this.admissions.tombstone({
+      userId: input.userId,
+      requestId: input.requestId,
+      periodKey: utcMonthKey(now),
+      now,
+    });
+    return placed ? this.nothingHeld(input.settlement) : this.settle(input, now);
+  }
+
+  private nothingHeld(settlement: DeepResearchSettlement): DeepResearchSettleResult {
+    return {
+      applied: false,
+      state: null,
+      settlement,
+      billing: null,
+      refundedMicroUsd: 0,
+      refundPending: false,
+    };
+  }
+
+  /** A burned key, a quote, or a claim still deciding: nothing was admitted. */
+  private static isUndecided(row: DeepResearchAdmissionRow): boolean {
+    return (
+      row.tombstone ||
+      row.state === DeepResearchAdmissionState.QUOTED ||
+      row.state === DeepResearchAdmissionState.PENDING
+    );
+  }
+
+  /** A request with no saved answer yet: unknown, only quoted, or still being decided (or died deciding). */
+  private async settleUndecided(
+    row: DeepResearchAdmissionRow | null,
+    input: { userId: string; requestId: string; settlement: DeepResearchSettlement },
+    now: Date,
+  ): Promise<DeepResearchSettleResult> {
+    const releasing = input.settlement === DeepResearchSettlement.RELEASE;
+    if (row?.tombstone === true) {
+      if (releasing) return this.nothingHeld(input.settlement);
+      throw this.requestUnknown();
+    }
+    if (row === null) {
+      // Giving back what was never held is already true; only a CONSUME of nothing is a caller bug.
+      if (releasing) return this.burnUnknownRequest(input, now);
+      throw this.requestUnknown();
+    }
+    if (!releasing) throw this.notAdmitted();
+    // A quote held nothing, so giving it back is already true; a claim still deciding answers 409
+    // until it is stale, then it is taken over and whatever it held is given back.
+    return row.state === DeepResearchAdmissionState.QUOTED
+      ? this.settleResult(row, input.settlement, false, NO_EFFECT)
+      : this.releaseStalePending(row, now);
+  }
+
+  /**
+   * A crash between the hold or the charge and the saved answer leaves a PENDING row. Once its claim is
+   * stale a RELEASE takes it over and gives back whatever was held or charged: the slot (looked up by its
+   * request key) and the dollar (looked up by its credit request id). Both are no-ops if nothing happened.
+   * A younger claim may still be deciding: 409, try again.
+   */
+  private async releaseStalePending(
+    row: DeepResearchAdmissionRow,
+    now: Date,
+  ): Promise<DeepResearchSettleResult> {
+    if (!this.isStale(row, now)) throw this.inProgress();
+    if (!(await this.admissions.abandonStale(row, now))) {
+      return this.settleResult(
+        await this.reread(row),
+        DeepResearchSettlement.RELEASE,
+        false,
+        NO_EFFECT,
+      );
+    }
+    const released = { ...row, state: DeepResearchAdmissionState.RELEASED };
+    const effect = await this.applySideEffect(released, DeepResearchSettlement.RELEASE);
+    return this.settleResult(released, DeepResearchSettlement.RELEASE, true, effect);
+  }
+
+  private settleResult(
+    row: DeepResearchAdmissionRow,
+    settlement: DeepResearchSettlement,
+    applied: boolean,
+    effect: DeepResearchSideEffect,
+  ): DeepResearchSettleResult {
+    return {
+      applied,
+      state: row.state,
+      settlement,
+      billing: row.billing,
+      refundedMicroUsd: Number(row.refundedMicroUsd ?? effect.refundedMicroUsd),
+      refundPending: effect.refundPending,
+    };
+  }
+
+  private async reread(row: DeepResearchAdmissionRow): Promise<DeepResearchAdmissionRow> {
+    return (await this.admissions.find(row.userId, row.requestId)) ?? row;
+  }
+
+  // ── facts ─────────────────────────────────────────────────────────────────
+
+  private async resolveContext(userId: string, now: Date): Promise<DeepResearchContext> {
+    const user = await this.users.findUserById(userId);
+    if (user === null) throw new EntityNotFoundException('User', userId);
+    const isAdmin = user.role === UserRole.ADMIN;
+    const subject: DeepResearchSubject = {
+      userId,
+      isAdmin,
+      emailVerified: user.emailVerifiedAt !== null,
+      accountCreatedAt: user.createdAt,
+    };
+    return {
+      subject,
+      facts: isAdmin ? null : await this.resolveFacts(userId, now),
+      priceMicroUsd: BigInt(
+        this.tunables.get(authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd),
+      ),
+      monthKey: utcMonthKey(now),
+      now,
+    };
+  }
+
+  private async resolveFacts(userId: string, now: Date): Promise<DeepResearchPlanFacts | null> {
+    const effective =
+      (await this.plans.findEffectiveForUser(userId, now)) ?? (await this.plans.findDefault());
+    if (effective === null) return null;
+    const freePlan = effective.isTrial ? await this.plans.findDefault() : null;
+    return toDeepResearchPlanFacts(effective, freePlan);
+  }
+
+  private async includedUsed(userId: string, monthKey: string): Promise<number> {
+    return this.usage.countWhere({
+      userId,
+      feature: PlanFeatureKey.DEEP_RESEARCH,
+      periodKey: monthKey,
+    });
+  }
+
+  /** The wallet as a read: it moves nothing and takes no hold. */
+  private async peekMoney(userId: string, priceMicroUsd: bigint): Promise<DeepResearchMoney> {
+    const balances = await this.wallets.getBalances(userId);
+    return {
+      priceMicroUsd,
+      creditAvailableMicroUsd: balances.availableMicroUsd > 0n ? balances.availableMicroUsd : 0n,
+    };
+  }
+
+  private inProgress(): BusinessException {
+    return new BusinessException(
+      'The same Deep research request is being decided; try again',
+      'DEEP_RESEARCH_ADMISSION_IN_PROGRESS',
+      HttpStatus.CONFLICT,
+    );
+  }
+
+  /** Our own code in the body, so the research side can tell an unknown request from a missing route. */
+  private requestUnknown(): BusinessException {
+    return new BusinessException(
+      'No such Deep research request',
+      'DEEP_RESEARCH_REQUEST_UNKNOWN',
+      HttpStatus.NOT_FOUND,
+    );
+  }
+
+  /** A RELEASE for this key arrived first: the key is burned and cannot start a job. */
+  private requestReleased(): BusinessException {
+    return new BusinessException(
+      'This Deep research request was released before it was admitted',
+      'DEEP_RESEARCH_REQUEST_RELEASED',
+      HttpStatus.CONFLICT,
+    );
+  }
+
+  private notAdmitted(): BusinessException {
+    return new BusinessException(
+      'This Deep research request has not been admitted',
+      'DEEP_RESEARCH_NOT_ADMITTED',
+      HttpStatus.CONFLICT,
+    );
+  }
+}

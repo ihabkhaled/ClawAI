@@ -5705,6 +5705,7 @@ export const en: TranslationDictionary = {
         LIVE_ENHANCE: 'Live card enhance (your chosen model)',
         HIGHLIGHT_STUDIO: 'Highlight Studio (processing and rendering)',
         HIGHLIGHT_MODELS: 'Highlight Studio (your chosen models)',
+        DEEP_RESEARCH: 'Deep research',
         VISION_HELPER: 'Image description helper',
         THREADS: 'Threads',
         TTS: 'Read aloud (text-to-speech)',
@@ -5929,6 +5930,7 @@ export const en: TranslationDictionary = {
       FILE_GENERATION: 'AI-written files',
       PLUGIN_CALLS: 'Plugin calls',
       THREAD_GENERATION: 'Thread creations',
+      DEEP_RESEARCH: 'Deep research',
     },
     invoices: {
       title: 'Invoices',

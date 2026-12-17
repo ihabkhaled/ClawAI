@@ -26,6 +26,7 @@ import { ThreadJobBudgetRepository } from './repositories/thread-job-budget.repo
 import { ThreadJobBudgetFreeMeterRepository } from '../credit/repositories/thread-job-budget-free-meter.repository';
 import { ThreadJobBudgetService } from '../credit/services/thread-job-budget.service';
 import { ThreadJobBudgetSweeperService } from '../credit/services/thread-job-budget-sweeper.service';
+import { DeepResearchAllowanceModule } from '../deep-research-allowance/deep-research-allowance.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { ThreadJobBudgetSweeperService } from '../credit/services/thread-job-bud
     CreditModule,
     SystemSettingsModule,
     TunableSettingsModule,
+    DeepResearchAllowanceModule,
   ],
   controllers: [
     EntitlementsInternalController,

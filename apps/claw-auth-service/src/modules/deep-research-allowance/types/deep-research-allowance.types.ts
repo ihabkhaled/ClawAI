@@ -1,0 +1,94 @@
+import {
+  type DeepResearchAdmissionOutcome,
+  type DeepResearchAdmissionReason,
+  type DeepResearchJobSize,
+  type DeepResearchSettlement,
+} from '@claw/shared-types';
+
+import {
+  type DeepResearchAdmission,
+  type DeepResearchAdmissionBilling,
+  type DeepResearchAdmissionState,
+} from '../../../generated/prisma';
+
+/** What the plan says about Deep research, already validated. `limit: null` = no cap, `0` = off. */
+export type DeepResearchPlanFacts = {
+  planId: string;
+  limit: number | null;
+  size: DeepResearchJobSize;
+  /** True when the numbers are Free's: a Free account, or a trial standing in for a paid plan. */
+  appliesFreeGuards: boolean;
+};
+
+/** Who is asking, reduced to what the decision needs. */
+export type DeepResearchSubject = {
+  userId: string;
+  isAdmin: boolean;
+  emailVerified: boolean;
+  accountCreatedAt: Date;
+};
+
+/** A refusal before anything is held. */
+export type DeepResearchGateRefusal = { reason: DeepResearchAdmissionReason };
+
+export type DeepResearchAdmissionRow = DeepResearchAdmission;
+
+/** The answer to a settle call. `applied` is false when the job was already settled the other way. */
+export type DeepResearchSettleResult = {
+  applied: boolean;
+  /** The state the admission is in after this call; null when no such request is known (nothing held). */
+  state: DeepResearchAdmissionState | null;
+  settlement: DeepResearchSettlement;
+  billing: DeepResearchAdmissionBilling | null;
+  /** Micro-USD returned to the user by this call or an earlier RELEASE; 0 otherwise. */
+  refundedMicroUsd: number;
+  /** True when the refund could not move yet (its hold is still open): repeat the RELEASE to finish it. */
+  refundPending: boolean;
+};
+
+/** What a settlement did to the wallet, before it is shaped for the wire. */
+export type DeepResearchSideEffect = { refundedMicroUsd: bigint; refundPending: boolean };
+
+/** The price and the credit, as numbers on the wire, BigInt inside. */
+export type DeepResearchMoney = {
+  priceMicroUsd: bigint;
+  creditAvailableMicroUsd: bigint;
+};
+
+/** The plan columns this module reads. Optional so a plan row that predates them reads as unreadable. */
+export type DeepResearchPlanRow = {
+  id: string;
+  isDefault: boolean;
+  isTrial: boolean;
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: string;
+};
+
+/** Everything one admit call reads before it decides. */
+export type DeepResearchContext = {
+  subject: DeepResearchSubject;
+  /** Null for an administrator, and when the plan cannot be read. */
+  facts: DeepResearchPlanFacts | null;
+  priceMicroUsd: bigint;
+  monthKey: string;
+  now: Date;
+};
+
+export type DeepResearchOwnedClaim = {
+  kind: 'owned';
+  row: DeepResearchAdmissionRow;
+  /** The price the user was shown on an earlier NEEDS_CONSENT answer, if any. */
+  quotedMicroUsd: bigint | null;
+};
+
+export type DeepResearchClaim =
+  DeepResearchOwnedClaim | { kind: 'replay'; row: DeepResearchAdmissionRow };
+
+export type DeepResearchResultInput = {
+  outcome: DeepResearchAdmissionOutcome;
+  reason: DeepResearchAdmissionReason | null;
+  size: DeepResearchJobSize;
+  limit: number | null;
+  used: number;
+  money: DeepResearchMoney;
+};

@@ -1,0 +1,444 @@
+// An in-memory stand-in for the database and the wallet that keeps the two properties the service
+// relies on: a unique (user, request id) key, and conditional updates that one caller wins. Each fake
+// method awaits once before it acts, so parallel callers really interleave.
+import { type Mock, vi } from 'vitest';
+import { UserRole } from '@claw/shared-types';
+
+import {
+  DeepResearchAdmissionBilling,
+  DeepResearchAdmissionState,
+  FeatureUsageState,
+} from '../../../generated/prisma';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
+import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
+
+export const HOUR = 60 * 60 * 1000;
+export const NOW = new Date('2026-12-20T12:00:00.000Z');
+export const DOLLAR = 1_000_000n;
+
+type Row = {
+  id: string;
+  userId: string;
+  requestId: string;
+  billing: DeepResearchAdmissionBilling;
+  state: DeepResearchAdmissionState;
+  periodKey: string;
+  size: string;
+  attempt: number;
+  tombstone: boolean;
+  priceMicroUsd: bigint;
+  chargedMicroUsd: bigint;
+  refundedMicroUsd: bigint | null;
+  featureUsageId: string | null;
+  creditRequestId: string | null;
+  createdAt: Date;
+  claimedAt: Date;
+  settledAt: Date | null;
+};
+type Usage = { id: string; userId: string; requestId: string; periodKey: string; state: string };
+
+export type PlanSpec = {
+  id?: string;
+  limit?: number | null;
+  size?: string;
+  isDefault?: boolean;
+  isTrial?: boolean;
+  unreadable?: boolean;
+};
+export type HarnessOptions = {
+  plan?: PlanSpec;
+  freePlan?: PlanSpec;
+  role?: UserRole;
+  emailVerified?: boolean;
+  accountAgeHours?: number;
+  creditMicroUsd?: bigint;
+  settings?: Record<string, number>;
+};
+
+async function tick(): Promise<void> {
+  await Promise.resolve();
+}
+
+function planRow(spec: PlanSpec): Record<string, unknown> {
+  return {
+    id: spec.id ?? 'plan-1',
+    isDefault: spec.isDefault ?? false,
+    isTrial: spec.isTrial ?? false,
+    ...(spec.unreadable
+      ? {}
+      : {
+          deepResearchJobsPerMonth: spec.limit === undefined ? 5 : spec.limit,
+          deepResearchJobSize: spec.size ?? 'STANDARD',
+        }),
+  };
+}
+
+type Fn<Args extends unknown[], Result> = Mock<(...args: Args) => Promise<Result>>;
+type Hold = { userId: string; requestId: string; periodKey: string };
+type Cap = { limit: number; where: { periodKey?: string } };
+type ChargeInput = { creditRequestId: string; priceMicroUsd: bigint; userId: string };
+
+/** What the specs reach into: the service and the fakes it was built on, with their call records. */
+export type Harness = {
+  service: DeepResearchAllowanceService;
+  rows: Row[];
+  usages: Usage[];
+  wallet: { available: bigint };
+  charged: Map<string, bigint>;
+  refunded: Set<string>;
+  admissions: {
+    tryClaim: Fn<[Record<string, unknown>], boolean>;
+    markActive: Fn<[Row, Record<string, unknown>], boolean>;
+    find: Fn<[string, string], Row | null>;
+    dropClaim: Fn<[Row], void>;
+  };
+  usage: {
+    reserveWithinCaps: Fn<[Hold, Cap[]], unknown>;
+    release: Fn<[string], void>;
+    consume: Fn<[string], void>;
+  };
+  credit: {
+    availableMicroUsd: Fn<[], bigint>;
+    charge: Fn<[ChargeInput], bigint | null>;
+    refund: Fn<[{ creditRequestId: string }], { pending: boolean; refundedMicroUsd: bigint }>;
+  };
+  plans: { findEffectiveForUser: Fn<[], unknown> };
+  setSetting: (key: string, value: number) => void;
+  setRefundPending: (value: boolean) => void;
+};
+
+export function buildHarness(options: HarnessOptions = {}): Harness {
+  const rows: Row[] = [];
+  const usages: Usage[] = [];
+  const wallet = { available: options.creditMicroUsd ?? 0n };
+  const charged = new Map<string, bigint>();
+  const refunded = new Set<string>();
+  const settings = new Map<string, number>(Object.entries(options.settings ?? {}));
+  let sequence = 0;
+  let refundPending = false;
+
+  const find = (userId: string, requestId: string): Row | undefined =>
+    rows.find((r) => r.userId === userId && r.requestId === requestId);
+
+  // The claim fence: still PENDING, same attempt, same claim time (the real repository's where clause).
+  const ownedBy = (claim: Row): Row | undefined =>
+    rows.find(
+      (r) =>
+        r.id === claim.id &&
+        r.state === DeepResearchAdmissionState.PENDING &&
+        r.attempt === claim.attempt &&
+        r.claimedAt.getTime() === claim.claimedAt.getTime(),
+    );
+
+  const admissions = {
+    find: vi.fn(async (userId: string, requestId: string) => {
+      await tick();
+      const row = find(userId, requestId);
+      return row === undefined ? null : { ...row };
+    }),
+    tryClaim: vi.fn(async (input: Record<string, unknown>) => {
+      await tick();
+      if (find(input['userId'] as string, input['requestId'] as string)) return false;
+      sequence += 1;
+      rows.push({
+        id: `adm-${String(sequence)}`,
+        userId: input['userId'] as string,
+        requestId: input['requestId'] as string,
+        billing: input['billing'] as DeepResearchAdmissionBilling,
+        state: DeepResearchAdmissionState.PENDING,
+        periodKey: input['periodKey'] as string,
+        size: input['size'] as string,
+        attempt: 0,
+        tombstone: false,
+        priceMicroUsd: input['priceMicroUsd'] as bigint,
+        chargedMicroUsd: 0n,
+        refundedMicroUsd: null,
+        featureUsageId: null,
+        creditRequestId: null,
+        createdAt: input['now'] as Date,
+        claimedAt: input['now'] as Date,
+        settledAt: null,
+      });
+      return true;
+    }),
+    takeOver: vi.fn(async (row: Row, input: Record<string, unknown>) => {
+      await tick();
+      const live = rows.find((r) => r.id === row.id);
+      if (
+        live?.state !== row.state ||
+        live.claimedAt.getTime() !== row.claimedAt.getTime() ||
+        live.attempt !== row.attempt
+      ) {
+        return false;
+      }
+      const restart = live.state === DeepResearchAdmissionState.RELEASED;
+      Object.assign(live, {
+        state: DeepResearchAdmissionState.PENDING,
+        billing: input['billing'],
+        periodKey: input['periodKey'],
+        size: input['size'],
+        priceMicroUsd: input['priceMicroUsd'],
+        claimedAt: input['now'],
+        ...(restart
+          ? {
+              attempt: live.attempt + 1,
+              featureUsageId: null,
+              creditRequestId: null,
+              chargedMicroUsd: 0n,
+              refundedMicroUsd: null,
+              settledAt: null,
+            }
+          : {}),
+      });
+      return true;
+    }),
+    abandonStale: vi.fn(async (row: Row, now: Date) => {
+      await tick();
+      const live = rows.find((r) => r.id === row.id);
+      if (
+        live?.state !== DeepResearchAdmissionState.PENDING ||
+        live.claimedAt.getTime() !== row.claimedAt.getTime()
+      ) {
+        return false;
+      }
+      Object.assign(live, { state: DeepResearchAdmissionState.RELEASED, settledAt: now });
+      return true;
+    }),
+    tombstone: vi.fn(async (input: { userId: string; requestId: string; now: Date }) => {
+      await tick();
+      if (find(input.userId, input.requestId)) return false;
+      sequence += 1;
+      rows.push({
+        id: `adm-${String(sequence)}`,
+        userId: input.userId,
+        requestId: input.requestId,
+        billing: DeepResearchAdmissionBilling.INCLUDED,
+        state: DeepResearchAdmissionState.RELEASED,
+        periodKey: '',
+        size: 'STANDARD',
+        attempt: 0,
+        tombstone: true,
+        priceMicroUsd: 0n,
+        chargedMicroUsd: 0n,
+        refundedMicroUsd: null,
+        featureUsageId: null,
+        creditRequestId: null,
+        createdAt: input.now,
+        claimedAt: input.now,
+        settledAt: input.now,
+      });
+      return true;
+    }),
+    markQuoted: vi.fn(async (claim: Row, price: bigint) => {
+      await tick();
+      const row = ownedBy(claim);
+      if (row === undefined) return false;
+      Object.assign(row, {
+        state: DeepResearchAdmissionState.QUOTED,
+        billing: DeepResearchAdmissionBilling.PAID,
+        priceMicroUsd: price,
+      });
+      return true;
+    }),
+    markActive: vi.fn(async (claim: Row, data: Record<string, unknown>) => {
+      await tick();
+      const row = ownedBy(claim);
+      if (row === undefined) return false;
+      Object.assign(row, {
+        state: DeepResearchAdmissionState.ACTIVE,
+        billing: data['billing'],
+        featureUsageId: (data['featureUsageId'] as string | undefined) ?? null,
+        creditRequestId: (data['creditRequestId'] as string | undefined) ?? null,
+        chargedMicroUsd: (data['chargedMicroUsd'] as bigint | undefined) ?? 0n,
+      });
+      return true;
+    }),
+    dropClaim: vi.fn(async (claim: Row) => {
+      await tick();
+      const row = ownedBy(claim);
+      if (row !== undefined) rows.splice(rows.indexOf(row), 1);
+    }),
+    settle: vi.fn(async (id: string, to: DeepResearchAdmissionState, now: Date) => {
+      await tick();
+      const row = rows.find((r) => r.id === id);
+      if (row?.state !== DeepResearchAdmissionState.ACTIVE) return false;
+      Object.assign(row, { state: to, settledAt: now });
+      return true;
+    }),
+    recordRefund: vi.fn(async (id: string, amount: bigint) => {
+      await tick();
+      const row = rows.find((r) => r.id === id);
+      if (row) row.refundedMicroUsd ??= amount;
+    }),
+    countMonth: vi.fn(async (userId: string, periodKey: string, billing: string) => {
+      await tick();
+      return rows.filter(
+        (r) =>
+          r.userId === userId &&
+          r.periodKey === periodKey &&
+          r.billing === billing &&
+          (r.state === DeepResearchAdmissionState.ACTIVE ||
+            r.state === DeepResearchAdmissionState.CONSUMED),
+      ).length;
+    }),
+  };
+
+  const counted = (u: Usage): boolean =>
+    u.state === FeatureUsageState.RESERVED || u.state === FeatureUsageState.CONSUMED;
+  const usage = {
+    // The real one holds a per-user advisory lock: the body below has no await, so it is atomic too.
+    reserveWithinCaps: vi.fn(
+      async (
+        hold: { userId: string; requestId: string; periodKey: string },
+        caps: Array<{ limit: number; where: { periodKey?: string } }>,
+      ) => {
+        await tick();
+        const existing = usages.find(
+          (u) => u.userId === hold.userId && u.requestId === hold.requestId,
+        );
+        if (existing !== undefined && existing.state !== FeatureUsageState.RELEASED) {
+          return { held: true, record: existing };
+        }
+        for (const cap of caps) {
+          const used = usages.filter(
+            (u) => u.userId === hold.userId && u.periodKey === cap.where.periodKey && counted(u),
+          ).length;
+          if (used >= cap.limit) return { held: false, used, cap };
+        }
+        if (existing) {
+          existing.state = FeatureUsageState.RESERVED;
+          return { held: true, record: existing };
+        }
+        const record = {
+          id: `use-${String(usages.length + 1)}`,
+          userId: hold.userId,
+          requestId: hold.requestId,
+          periodKey: hold.periodKey,
+          state: FeatureUsageState.RESERVED as string,
+        };
+        usages.push(record);
+        return { held: true, record };
+      },
+    ),
+    findByRequest: vi.fn(async (where: { userId: string; requestId: string }) => {
+      await tick();
+      return (
+        usages.find((u) => u.userId === where.userId && u.requestId === where.requestId) ?? null
+      );
+    }),
+    countWhere: vi.fn(async (where: { userId: string; periodKey: string }) => {
+      await tick();
+      return usages.filter(
+        (u) => u.userId === where.userId && u.periodKey === where.periodKey && counted(u),
+      ).length;
+    }),
+    consume: vi.fn(async (id: string) => {
+      await tick();
+      const u = usages.find((x) => x.id === id);
+      if (u?.state === FeatureUsageState.RESERVED) u.state = FeatureUsageState.CONSUMED;
+    }),
+    release: vi.fn(async (id: string) => {
+      await tick();
+      const u = usages.find((x) => x.id === id);
+      if (u?.state === FeatureUsageState.RESERVED) u.state = FeatureUsageState.RELEASED;
+    }),
+  };
+
+  const credit = {
+    availableMicroUsd: vi.fn(async () => {
+      await tick();
+      return wallet.available;
+    }),
+    charge: vi.fn(
+      async (input: { creditRequestId: string; priceMicroUsd: bigint; userId: string }) => {
+        await tick();
+        if (charged.has(input.creditRequestId)) return input.priceMicroUsd;
+        if (wallet.available < input.priceMicroUsd) return null;
+        wallet.available -= input.priceMicroUsd;
+        charged.set(input.creditRequestId, input.priceMicroUsd);
+        return input.priceMicroUsd;
+      },
+    ),
+    refund: vi.fn(async (input: { creditRequestId: string }) => {
+      await tick();
+      if (refundPending) return { pending: true, refundedMicroUsd: 0n };
+      const paid = charged.get(input.creditRequestId) ?? 0n;
+      if (!refunded.has(input.creditRequestId)) {
+        refunded.add(input.creditRequestId);
+        wallet.available += paid;
+      }
+      return { pending: false, refundedMicroUsd: paid };
+    }),
+  };
+
+  const wallets = {
+    getBalances: vi.fn(async () => {
+      await tick();
+      return { availableMicroUsd: wallet.available };
+    }),
+  };
+  const created = new Date(NOW.getTime() - (options.accountAgeHours ?? 100) * HOUR);
+  const users = {
+    findUserById: vi.fn(async (id: string) => {
+      await tick();
+      return id === 'ghost'
+        ? null
+        : {
+            id,
+            role: options.role ?? UserRole.USER,
+            emailVerifiedAt: options.emailVerified === false ? null : created,
+            createdAt: created,
+          };
+    }),
+  };
+  const planSpec = options.plan ?? {};
+  const plans = {
+    findEffectiveForUser: vi.fn(async () => planRow(planSpec)),
+    findDefault: vi.fn(async () =>
+      planRow({ id: 'free', limit: 5, isDefault: true, ...options.freePlan }),
+    ),
+  };
+  const tunables = {
+    get: vi.fn(
+      (setting: { key: string; default: number }) => settings.get(setting.key) ?? setting.default,
+    ),
+  };
+  const service = new DeepResearchAllowanceService(
+    users as never,
+    plans as never,
+    usage as never,
+    admissions as never,
+    credit as never,
+    wallets as never,
+    tunables as never,
+  );
+  return {
+    service,
+    rows,
+    usages,
+    wallet,
+    charged,
+    refunded,
+    admissions,
+    usage,
+    credit,
+    plans,
+    setSetting: (key: string, value: number) => {
+      settings.set(key, value);
+    },
+    setRefundPending: (value: boolean) => {
+      refundPending = value;
+    },
+  };
+}
+
+export const PRICE_KEY = authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd.key;
+export const AGE_KEY = authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours.key;
+
+export function ask(
+  requestId: string,
+  confirmedPaid = false,
+  userId = 'u1',
+): { userId: string; requestId: string; confirmedPaid: boolean } {
+  return { userId, requestId, confirmedPaid };
+}

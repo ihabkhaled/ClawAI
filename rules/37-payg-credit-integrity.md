@@ -245,7 +245,7 @@ paid model, rule 1 applies to it like anything else.
     env var ([ADR-153](../docs/13-adr/adr-153-anthropic-prompt-caching-with-cache-write-billing.md);
     tests: `credit-cache-write.spec.ts`, `cache-write-billing.spec.ts`).
 25. **A fixed-price surface is priced by the caller's versioned policy, never by a rate.**
-    A surface in auth's `FIXED_PRICE_SURFACES` (`LIVE_INTELLIGENCE` and `HIGHLIGHT_STUDIO`;
+    A surface in auth's `FIXED_PRICE_SURFACES` (`LIVE_INTELLIGENCE`, `HIGHLIGHT_STUDIO` and `DEEP_RESEARCH`;
     never `HIGHLIGHT_MODELS`, which is token-priced) reserves
     and finalizes with `fixedCostMicroUsd` (integer, ≤ $100) and every token, call and
     unit count 0; it is accepted for no other surface (400 `CREDIT_FIXED_PRICE_NOT_ALLOWED`),
@@ -258,6 +258,16 @@ paid model, rule 1 applies to it like anything else.
     settles up to the hold, a caller that delivers part of a unit holds the whole price and
     finalizes only what is due (Highlight Studio charges the viewed share of a 10-minute
     analysis block, ADR-237; `highlight-fixed-charge-replay.spec.ts`).
+    **A job that outlives the 15-minute hold sweeper is charged at start, not held.** The credit
+    sweeper reclaims any open hold after `PAYG_RESERVATION_TTL_MS` (15 minutes) and a Deep research
+    job runs up to 24 hours, so `DEEP_RESEARCH` reserves and finalizes in the same call
+    (`DeepResearchCreditService.charge`, never an open hold) and a job that delivers nothing gets the
+    dollar back through the existing job-refund path, once per hold (ADR-307; tests:
+    `deep-research-credit.service.spec.ts`, `deep-research-allowance.concurrency.spec.ts`). The price is the
+    admin setting `auth.deepResearchOveragePriceMicroUsd`; the user is charged at most the price they were
+    shown, and a price that rose since the quote asks again. One job is paid by exactly one of the plan's
+    monthly count, the credit or nothing (administrator), never two. A RELEASED request id is decided afresh as a new attempt (new usage record, new credit request id), so a replay
+    can never hand out a free job; a stale unfinished claim is given back on RELEASE.
 26. **A hold prices a prompt the way settlement will.** A model with a long-prompt tier bills the whole request at the
     tier above a prompt size. Price both sides through `@claw/shared-utilities` (`calculateCostMicroUsd`,
     `clampOutputTokensToBalance`, `estimateInputCostMicroUsd`), which holds at the tier from 80% of the size, and pass

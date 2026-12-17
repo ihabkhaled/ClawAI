@@ -173,6 +173,23 @@ export class FeatureUsageRepository {
     });
   }
 
+  /** The run reserved under one request id, if any. */
+  async findByRequest(params: {
+    userId: string;
+    feature: PlanFeatureKey;
+    requestId: string;
+  }): Promise<FeatureUsageRecord | null> {
+    return this.prisma.featureUsageRecord.findUnique({
+      where: {
+        userId_feature_requestId: {
+          userId: params.userId,
+          feature: params.feature,
+          requestId: params.requestId,
+        },
+      },
+    });
+  }
+
   async findById(id: string): Promise<FeatureUsageRecord | null> {
     return this.prisma.featureUsageRecord.findUnique({ where: { id } });
   }
