@@ -30,6 +30,7 @@ import {
 } from '../affected/index.mjs';
 import { downgradeProblem } from '../deps/no-downgrade.mjs';
 import { parsePrePushRefs, resolveDefaultBase, treeOf } from '../lib/git.mjs';
+import { dropHookGitEnv } from '../lib/hook-git-env.mjs';
 import { isMain } from '../lib/repo.mjs';
 import { runPrePushSecurity } from '../security/pre-push-security.mjs';
 import { runCiParity } from './ci-parity.mjs';
@@ -181,6 +182,8 @@ export async function prePush(stdinText, { security = runPrePushSecurity } = {})
 }
 
 if (isMain(import.meta.url)) {
+  // The gates run tests, and tests create repositories: none of them may inherit this hook's GIT_DIR.
+  dropHookGitEnv();
   prePush(readStdin()).then(
     (ok) => process.exit(ok ? 0 : 1),
     (error) => {

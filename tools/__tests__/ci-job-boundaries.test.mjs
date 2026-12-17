@@ -17,7 +17,8 @@ const { jobs } = yaml.load(readFileSync(repoPath('.github', 'workflows', 'ci.yml
 const REQUIRED = jobs['ci-success'].needs;
 const ADVISORY = ['osv-scan', 'policy'];
 const needsOf = (job) => [jobs[job].needs ?? []].flat();
-const bashWithJq = spawnSync('bash', ['-c', 'command -v jq'], { encoding: 'utf8' }).status === 0;
+// It must answer as on the runner: a broken shim can come first on PATH, and the Windows build writes CRLF.
+const bashWithJq = spawnSync('bash', ['-c', 'jq -n 1'], { encoding: 'utf8' }).stdout === '1\n';
 
 test('every job is either required or advisory, never both', () => {
   const all = Object.keys(jobs).filter((job) => job !== 'ci-success');

@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
+import '../lib/test-git-env.mjs';
 import {
   actionDowngrades,
   applyWaivers,

@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import '../lib/test-git-env.mjs';
 import {
   classifyCommand,
   cleanEnv,

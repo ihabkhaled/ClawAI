@@ -14,6 +14,7 @@ import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
+import '../lib/test-git-env.mjs';
 import { REPO_ROOT } from '../lib/repo.mjs';
 import {
   baselineGrowth,

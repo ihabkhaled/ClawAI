@@ -156,6 +156,13 @@ CI job by job, and how a red job blocks release:
    The receipt and the pre-push also run CI's per-workspace **lint ratchet** (`tools/lint/ratchet.mjs check`) for every
    workspace the change touches: lint-staged only sees the staged files, so an import-order error elsewhere in the
    workspace used to reach GitHub (the 2026-12 `fr.ts` failure).
+9. **Nothing a hook starts may inherit the hook's repository.** git exports `GIT_DIR` to every hook, and a child that
+   keeps it acts on this repository from any directory. A push from a slice worktree on 2026-12-17 ran the tooling tests
+   that way: their `git init`, `git config` and `git commit` made the shared config bare, set a test identity and put
+   fixture commits on the slice branch. `tools/gates/pre-push.mjs` now drops those variables before it starts a gate
+   (`tools/lib/hook-git-env.mjs`), and every tooling test that creates a repository imports `tools/lib/test-git-env.mjs`
+   first. If it ever happens again: `core.bare` back to `false`, remove the `[user]` and `[commit]` sections and
+   `core.autocrlf` the tests wrote, and reset the branch to its last real commit.
 
 ## Prohibited patterns
 
@@ -171,7 +178,7 @@ CI job by job, and how a red job blocks release:
 - **Hooks** — `.husky/pre-commit`, `.husky/commit-msg`, `.husky/pre-push`,
   delegating to `tools/gates/*` and `tools/affected/index.mjs`.
 - **CI** — `.github/workflows/ci.yml`; `CI success` gates `release.yml`.
-- **Tests** — `tools/__tests__/security-check.test.mjs`, `tools/__tests__/gate-correctness.test.mjs`,
+- **Tests** — `tools/__tests__/security-check.test.mjs`, `tools/__tests__/hook-git-env.test.mjs`, `tools/__tests__/gate-correctness.test.mjs`,
   `tools/__tests__/gate-receipt.test.mjs`, `tools/__tests__/affected-ci.test.mjs`,
   `tools/__tests__/ai-native-workflow.test.mjs`, `tools/__tests__/ci-gates.test.mjs`.
 - **Generated files** — [rules/24](24-generated-files-and-knowledge-freshness.md#generated-artifacts-are-a-hard-gate-never-optional).
