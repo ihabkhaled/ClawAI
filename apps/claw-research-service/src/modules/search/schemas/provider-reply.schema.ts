@@ -58,10 +58,14 @@ export const braveRowSchema = z.looseObject({
   profile: z.looseObject({ long_name: text }).optional().catch(undefined),
 });
 
-/** No `organic_results` is a search with no results. */
-export const serpApiReplySchema = z
-  .looseObject({ organic_results: z.array(z.unknown()).nullish() })
-  .transform((body) => body.organic_results ?? []);
+/** No result list (`organic_results` for Google, `video_results` for YouTube, ...) is a search with no results. */
+export const serpApiReplySchemaFor = (resultsKey: string): z.ZodType<unknown[]> =>
+  z
+    .looseObject({ [resultsKey]: z.array(z.unknown()).nullish() })
+    .transform(
+      (body): unknown[] =>
+        (Object.entries(body).find(([key]) => key === resultsKey)?.[1] as unknown[]) ?? [],
+    );
 
 export const serpApiRowSchema = z.looseObject({
   link: address,
