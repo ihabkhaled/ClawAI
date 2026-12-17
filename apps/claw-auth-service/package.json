@@ -1,6 +1,6 @@
 {
   "name": "claw-auth-service",
-  "version": "1.303.0",
+  "version": "1.304.0",
   "private": true,
   "description": "Claw Auth Service - Authentication, users, and sessions",
   "license": "UNLICENSED",
