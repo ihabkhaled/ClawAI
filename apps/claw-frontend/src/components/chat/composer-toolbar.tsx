@@ -3,7 +3,9 @@ import { ComposerResearchChip } from '@/components/chat/composer-research-chip';
 import { CreditIndicator } from '@/components/chat/credit-indicator';
 import { ModelSelector } from '@/components/chat/model-selector';
 import { VoiceVideoRecorder } from '@/components/chat/voice-video-recorder';
+import { DEEP_RESEARCH_SURFACE_SUPPORT } from '@/constants/deep-research-chat.constants';
 import { ResearchMode } from '@/enums/research-mode.enum';
+import { ResearchSurface } from '@/enums/research-surface.enum';
 import type { ComposerToolbarProps } from '@/types';
 
 /**
@@ -67,6 +69,7 @@ export function ComposerToolbar({
         onResearchChange={onResearchChange}
         researchProviders={researchProviders}
         isResearchProvidersLoading={isResearchProvidersLoading}
+        deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.CHAT]}
         threadId={threadId}
         draft={draft}
         onInsertPrompt={onInsertPrompt}
@@ -87,6 +90,7 @@ export function ComposerToolbar({
           isProvidersLoading={isResearchProvidersLoading}
           onChange={onResearchChange}
           disabled={disabled}
+          deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.CHAT]}
         />
       ) : null}
       <VoiceVideoRecorder

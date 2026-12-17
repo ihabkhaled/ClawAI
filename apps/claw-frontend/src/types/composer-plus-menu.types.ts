@@ -21,6 +21,8 @@ export type ComposerPlusMenuProps = {
   onResearchChange: (value: ResearchOptions) => void;
   researchProviders: SanitizedResearchProvider[];
   isResearchProvidersLoading: boolean;
+  /** Offer Deep research here: only on a surface whose backend takes the mode. */
+  deepResearch?: boolean;
   /** Null on the new-chat surface, where there is no thread to hold packs or memory. */
   threadId: string | null;
   draft: string;
@@ -120,6 +122,7 @@ export type ComposerResearchPanelProps = {
   isProvidersLoading: boolean;
   onChange: (value: ResearchOptions) => void;
   disabled: boolean;
+  deepResearch?: boolean;
 };
 
 export type ComposerResearchChipProps = ComposerResearchPanelProps;

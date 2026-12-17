@@ -2,6 +2,7 @@ import {
   HTTP_CLIENT_ERROR_STATUS_MAX,
   HTTP_CLIENT_ERROR_STATUS_MIN,
 } from '@/constants/api.constants';
+import { DEEP_RESEARCH_ERROR_KEYS } from '@/constants/deep-research-chat.constants';
 import { ApiErrorCode } from '@/enums';
 import type { ApiClientError } from '@/services/shared/api-client';
 import type { TranslateFunction } from '@/types';
@@ -9,8 +10,9 @@ import type { TranslateFunction } from '@/types';
 import { fileUploadErrorKey } from './file-upload-error.utility';
 import { translateRateLimitError } from './rate-limit.utility';
 
-const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map([
+const API_ERROR_MESSAGE_KEY_BY_CODE: ReadonlyMap<string, string> = new Map<string, string>([
   [ApiErrorCode.PLAN_TRIAL_EXPIRED, 'chat.errors.planTrialExpired'],
+  ...DEEP_RESEARCH_ERROR_KEYS,
   [ApiErrorCode.PASSWORD_CHANGE_REQUIRED, 'auth.mustChangePasswordBody'],
   [ApiErrorCode.ACCOUNT_DELETED, 'codeLabels.apiErrors.accountDeleted'],
   [ApiErrorCode.RUN_NOT_RESUMABLE, 'codeLabels.chainRun.notResumable'],

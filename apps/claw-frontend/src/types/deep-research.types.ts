@@ -9,6 +9,7 @@ import type {
   DeepResearchStopReason,
 } from '@/enums/deep-research.enum';
 import type { ResearchEvidenceBundle } from '@/types';
+import type { DeepResearchAllowance } from '@/types/deep-research-chat.types';
 import type {
   DeepResearchJobsAllowance,
   UseDeepResearchJobsListReturn,
@@ -86,6 +87,11 @@ export type DeepResearchEligibility = {
   jobsUsedThisMonth: number;
   estimatedMaxCostMicroUsd: number;
   pricesSet: boolean;
+  /** Added with Deep research in chat (ADR-307). Absent from an older server. */
+  /** Null when auth-service could not be asked. */
+  allowance?: DeepResearchAllowance | null;
+  queueLength?: number;
+  running?: number;
 };
 
 export type StartDeepResearchRequest = {

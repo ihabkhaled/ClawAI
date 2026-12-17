@@ -1,4 +1,6 @@
 import { apiClient } from '@/services/shared/api-client';
+import type { ChatMessage } from '@/types';
+import type { DeepResearchPreflight, DeepResearchWireJob } from '@/types/deep-research-chat.types';
 import type {
   DeepResearchJobFullDetail,
   DeepResearchJobListResult,
@@ -14,6 +16,10 @@ import type {
 } from '@/types/deep-research.types';
 
 const BASE = '/research/deep';
+/** chat-service `/deep-research`: the chat side of the feature (preflight, stop, summary). */
+const CHAT_BASE = '/deep-research';
+const messagePath = (messageId: string): string =>
+  `${CHAT_BASE}/messages/${encodeURIComponent(messageId)}`;
 const jobPath = (jobId: string): string => `${BASE}/jobs/${encodeURIComponent(jobId)}`;
 
 /** research-service `/research/deep`: the signed-in user's jobs, and the admin settings. */
@@ -29,8 +35,34 @@ export const deepResearchRepository = {
     return response.data;
   },
 
+  /** Can the picked model write a report, and does the remaining allowance cover it. */
+  async preflight(provider: string, model: string): Promise<DeepResearchPreflight> {
+    const response = await apiClient.post<DeepResearchPreflight>(`${CHAT_BASE}/preflight`, {
+      provider,
+      model,
+    });
+    return response.data;
+  },
+
+  /** Stop writing: the finished sections stay and the report is marked partial. */
+  async stopWriting(messageId: string): Promise<void> {
+    await apiClient.post(`${messagePath(messageId)}/stop`);
+  },
+
+  /** A short summary of the finished report, saved as a new message in the thread. */
+  async summarize(messageId: string): Promise<ChatMessage> {
+    const response = await apiClient.post<ChatMessage>(`${messagePath(messageId)}/summary`);
+    return response.data;
+  },
+
   async get(jobId: string): Promise<DeepResearchJobFullDetail> {
     const response = await apiClient.get<DeepResearchJobFullDetail>(jobPath(jobId));
+    return response.data;
+  },
+
+  /** The job as the server sends it; the chat card reads the same cache entry as the Deep research page. */
+  async getChatJob(jobId: string): Promise<DeepResearchWireJob> {
+    const response = await apiClient.get<DeepResearchWireJob>(jobPath(jobId));
     return response.data;
   },
 

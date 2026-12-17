@@ -110,6 +110,17 @@ export const useThreadDataController = ({
               ...(research.providerId !== undefined
                 ? { researchProviderId: research.providerId }
                 : {}),
+              ...(research.confirmedPaid === true
+                ? {
+                    confirmedPaid: true,
+                    ...(research.confirmedPriceMicroUsd !== undefined
+                      ? { confirmedPriceMicroUsd: research.confirmedPriceMicroUsd }
+                      : {}),
+                  }
+                : {}),
+              ...(research.clientRequestId !== undefined
+                ? { clientRequestId: research.clientRequestId }
+                : {}),
             }
           : {}),
       });

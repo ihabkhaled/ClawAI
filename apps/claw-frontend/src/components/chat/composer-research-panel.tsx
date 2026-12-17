@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 
+import { DeepResearchPanelOption } from '@/components/research/deep/chat/deep-research-panel-option';
 import { DeepResearchComposerLink } from '@/components/research/deep/deep-research-composer-link';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,6 +24,7 @@ export function ComposerResearchPanel({
   isProvidersLoading,
   onChange,
   disabled,
+  deepResearch = false,
 }: ComposerResearchPanelProps): React.ReactElement {
   const { t } = useTranslation();
   const selectable = providers.filter((provider) => provider.enabled);
@@ -62,8 +64,16 @@ export function ComposerResearchPanel({
             </Button>
           );
         })}
+        {deepResearch ? (
+          <DeepResearchPanelOption
+            enabled
+            selected={value.mode === ResearchMode.DEEP}
+            disabled={disabled}
+            onPick={(mode) => onChange({ ...value, mode, providerId: undefined })}
+          />
+        ) : null}
       </div>
-      {value.mode === ResearchMode.NONE ? null : (
+      {value.mode === ResearchMode.NONE || value.mode === ResearchMode.DEEP ? null : (
         <div
           role="radiogroup"
           aria-label={t('research.toggle.providerLabel')}

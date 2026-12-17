@@ -1,0 +1,179 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  DeepResearchGateKind,
+  DeepResearchPreflightWarning,
+} from '@/enums/deep-research-chat.enum';
+import { ResearchMode } from '@/enums/research-mode.enum';
+import { useDeepResearchSendGuard } from '@/hooks/research/use-deep-research-send-guard';
+import { queryKeys } from '@/repositories/shared/query-keys';
+import type { DeepResearchPreflight } from '@/types/deep-research-chat.types';
+import type { DeepResearchEligibility } from '@/types/deep-research.types';
+
+const preflightMock = vi.hoisted(() => vi.fn());
+vi.mock('@/repositories/research/deep-research.repository', () => ({
+  deepResearchRepository: { preflight: preflightMock },
+}));
+vi.mock('@/lib/i18n', () => ({
+  useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
+}));
+
+const clean: DeepResearchPreflight = {
+  provider: 'p',
+  model: 'm',
+  contextWindowTokens: 128_000,
+  maxOutputTokens: 16_000,
+  warnings: [],
+  estimatedTokens: 30_000,
+  remainingTokens: null,
+  fits: true,
+};
+
+const eligibility = (remaining: number): DeepResearchEligibility => ({
+  available: true,
+  reason: null,
+  caps: null,
+  monthlyJobs: 5,
+  jobsUsedThisMonth: 5 - remaining,
+  estimatedMaxCostMicroUsd: 0,
+  pricesSet: true,
+  allowance: {
+    size: 'STANDARD',
+    limit: 5,
+    used: 5 - remaining,
+    remaining,
+    priceMicroUsd: 1_000_000,
+    creditAvailableMicroUsd: 4_000_000,
+    exempt: false,
+    blockedBy: null,
+  },
+});
+
+const model = { provider: 'p', model: 'm', displayName: 'M' };
+
+function setup(data: DeepResearchEligibility, selected: typeof model | null = model) {
+  const client = new QueryClient();
+  client.setQueryData(queryKeys.deepResearch.eligibility(), data);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return renderHook(() => useDeepResearchSendGuard({ selectedModel: selected }), { wrapper });
+}
+
+const deep = { mode: ResearchMode.DEEP };
+
+describe('the Deep research send guard', () => {
+  beforeEach(() => {
+    preflightMock.mockReset();
+    preflightMock.mockResolvedValue(clean);
+  });
+
+  it('lets every other mode go straight through, without asking the server', () => {
+    const send = vi.fn();
+    const { result } = setup(eligibility(3));
+    expect(result.current.intercept({ mode: ResearchMode.AUTO }, send)).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+    expect(preflightMock).not.toHaveBeenCalled();
+  });
+
+  it('sends at once, with no consent, when the preflight is clean and the job is included', async () => {
+    const send = vi.fn();
+    const { result } = setup(eligibility(3));
+    expect(result.current.intercept(deep, send)).toBe(true);
+    await waitFor(() => expect(send).toHaveBeenCalledWith(null));
+    expect(preflightMock).toHaveBeenCalledWith('p', 'm');
+    expect(result.current.isOpen).toBe(false);
+  });
+
+  it('holds the send behind a model warning, then sends unpaid on confirm', async () => {
+    preflightMock.mockResolvedValue({
+      ...clean,
+      warnings: [DeepResearchPreflightWarning.SMALL_CONTEXT],
+    });
+    const send = vi.fn();
+    const { result } = setup(eligibility(3));
+    act(() => {
+      result.current.intercept(deep, send);
+    });
+    await waitFor(() => expect(result.current.gate?.kind).toBe(DeepResearchGateKind.WARN));
+    expect(send).not.toHaveBeenCalled();
+    act(() => result.current.confirm());
+    expect(send).toHaveBeenCalledWith(null);
+  });
+
+  it('warns when the remaining AI allowance cannot cover a report', async () => {
+    preflightMock.mockResolvedValue({ ...clean, fits: false, remainingTokens: 10 });
+    const { result } = setup(eligibility(3));
+    act(() => {
+      result.current.intercept(deep, vi.fn());
+    });
+    await waitFor(() =>
+      expect(result.current.gate?.notices.map((n) => n.key)).toEqual([
+        'deepResearchChat.gate.allowanceShort',
+      ]),
+    );
+  });
+
+  it('asks every time for a paid job and sends with the price the user saw', async () => {
+    const send = vi.fn();
+    const { result } = setup(eligibility(0));
+    act(() => {
+      result.current.intercept(deep, send);
+    });
+    await waitFor(() => expect(result.current.gate?.kind).toBe(DeepResearchGateKind.PAID));
+    expect(result.current.gate).toMatchObject({ price: '$1.00', priceMicroUsd: 1_000_000 });
+    act(() => result.current.confirm());
+    expect(send).toHaveBeenCalledWith(1_000_000);
+  });
+
+  it('skips the preflight for AUTO (no picked model) and still asks for the paid consent', async () => {
+    const { result } = setup(eligibility(0), null);
+    act(() => {
+      result.current.intercept(deep, vi.fn());
+    });
+    await waitFor(() => expect(result.current.gate?.kind).toBe(DeepResearchGateKind.PAID));
+    expect(preflightMock).not.toHaveBeenCalled();
+  });
+
+  it('still goes on when the preflight itself fails', async () => {
+    preflightMock.mockRejectedValue(new Error('down'));
+    const send = vi.fn();
+    const { result } = setup(eligibility(3));
+    act(() => {
+      result.current.intercept(deep, send);
+    });
+    await waitFor(() => expect(send).toHaveBeenCalledWith(null));
+  });
+
+  it('a double click on Send asks once, and a double click on confirm sends once', async () => {
+    const send = vi.fn();
+    const { result } = setup(eligibility(0));
+    act(() => {
+      result.current.intercept(deep, send);
+      result.current.intercept(deep, send);
+    });
+    await waitFor(() => expect(result.current.isOpen).toBe(true));
+    expect(preflightMock).toHaveBeenCalledTimes(1);
+    act(() => {
+      result.current.confirm();
+      result.current.confirm();
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends nothing when the box is closed', async () => {
+    const send = vi.fn();
+    const { result } = setup(eligibility(0));
+    act(() => {
+      result.current.intercept(deep, send);
+    });
+    await waitFor(() => expect(result.current.isOpen).toBe(true));
+    act(() => result.current.close());
+    act(() => result.current.confirm());
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.isOpen).toBe(false);
+  });
+});

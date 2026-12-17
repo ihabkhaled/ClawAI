@@ -1,0 +1,119 @@
+import type { DeepResearchChatLocaleTranslation } from '@/types/deep-research-chat-i18n.types';
+
+export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
+  mode: {
+    label: 'Ricerca approfondita',
+    tooltip: 'Un lungo rapporto con fonti citate, da molte fonti. Funziona in background.',
+  },
+  blocked: {
+    planOff: 'Non è nel tuo piano',
+    noCreditOrLimit: 'Non hai credito né limite mensile',
+    emailNotVerified: 'Prima verifica la tua email',
+    accountTooNew: 'Disponibile quando l’account ha un giorno',
+    planUnreadable: 'Al momento non disponibile',
+  },
+  gate: {
+    paidTitle: 'Questa costa {price} dal tuo credito',
+    paidBody:
+      'Hai usato le ricerche approfondite del mese. Questa costa {price} dal tuo credito, e solo se parte.',
+    warnTitle: 'Prima di iniziare',
+    warnBody: 'Questo lavoro usa una delle tue ricerche approfondite mensili.',
+    noCreditTitle: 'Non hai credito né limite mensile',
+    noCreditBody:
+      'Hai usato le ricerche approfondite del mese e non hai credito. Aggiungi credito per eseguirne un’altra.',
+    blockedTitle: 'La ricerca approfondita non è disponibile',
+    weakModel:
+      'Questo modello potrebbe essere troppo piccolo per un rapporto lungo (finestra di contesto piccola, limite di output basso o lento). Un modello più forte scrive un rapporto più completo.',
+    allowanceShort:
+      'La quota di IA rimasta potrebbe non coprire l’intero rapporto. Scegli un rapporto più breve o un altro modello, o riprova più tardi.',
+    topUp: 'Aggiungi credito',
+    payAndStart: 'Paga {price} e avvia',
+    startAnyway: 'Avvia comunque',
+    smallOutput:
+      'Questo modello ha un limite di output piccolo, quindi il rapporto può risultare breve.',
+    unknownLimits:
+      'I limiti di questo modello non sono noti, quindi il rapporto può risultare breve.',
+  },
+  suggestion: {
+    title: 'Eseguire una ricerca approfondita su questo?',
+    usesOne: 'Usa una delle tue ricerche approfondite mensili.',
+    run: 'Esegui ricerca approfondita',
+  },
+  card: {
+    title: 'Ricerca approfondita',
+    queuePosition: 'In coda: posizione {position}',
+    counters: '{searches} ricerche, {pages} pagine lette, {sources} fonti',
+    canLeave: 'Puoi lasciare questa pagina. Ti avviseremo al termine.',
+    openPage: 'Apri la ricerca approfondita',
+    cancelled: 'Questo lavoro è stato annullato.',
+    failed: 'Non è stato possibile completare questo lavoro.',
+    loadFailed: 'Impossibile caricare l’avanzamento.',
+    missing: 'Questo lavoro non è più disponibile.',
+    stopWriting: 'Interrompi la scrittura',
+    stopHint: 'Le sezioni finite vengono mantenute e il rapporto è segnato come parziale.',
+    stopFailed: 'Impossibile fermare il rapporto.',
+    sections: '{done} sezioni su {total} scritte',
+  },
+  stage: {
+    planning: 'Pianificazione delle domande',
+    searching: 'Ricerca',
+    reading: 'Lettura delle pagine',
+    notes: 'Presa di appunti',
+    gaps: 'Colmare le lacune',
+    writing: 'Scrittura del rapporto',
+    done: 'Fatto',
+  },
+  cancel: {
+    button: 'Annulla',
+    title: 'Annullare questo lavoro?',
+    body: 'Il lavoro si ferma ora. Se non ha ancora cercato, non viene usato nulla.',
+    confirm: 'Annulla lavoro',
+    keep: 'Lascia in esecuzione',
+    failed: 'Impossibile annullare il lavoro.',
+  },
+  report: {
+    title: 'Rapporto di ricerca approfondita',
+    partial: 'Questo rapporto è più breve del previsto. Mantiene le fonti trovate.',
+    coverage:
+      '{searches} ricerche, {links} link visti, {pages} pagine lette ({notOpened} non si sono aperte). Lingue: {languages}.',
+    noLanguages: 'non registrate',
+    summarize: 'Riassumi',
+    sources: 'Fonti ({count})',
+    showAll: 'Mostra tutte ({count})',
+    summaryFailed: 'Impossibile scrivere il riassunto.',
+  },
+  ownership: {
+    state: 'Statale',
+    mainstream: 'Media tradizionali',
+    independent: 'Indipendente',
+    unknown: 'Senza etichetta',
+  },
+  route: {
+    live: 'Letta in diretta',
+    feed: 'Da un feed',
+    api: 'Da un’API aperta',
+    vendor: 'Tramite un servizio di lettura',
+    archive: 'Da una copia d’archivio',
+    snippet: 'Solo estratto',
+  },
+  errors: {
+    consentRequired:
+      'Il prezzo o il tuo conteggio mensile è cambiato. Scegli ricerca approfondita e invia di nuovo.',
+    refused: 'La ricerca approfondita non ha potuto avviare questo lavoro.',
+    unavailable:
+      'Non abbiamo potuto confermare se il lavoro è partito. Premi di nuovo: la stessa richiesta non viene mai addebitata due volte.',
+    modelRequired: 'Scegli un modello per scrivere il rapporto, poi invia di nuovo.',
+    modelNotAllowed: 'Questo modello non è disponibile per te nella ricerca approfondita.',
+    allowanceTooSmall:
+      'La quota di IA rimasta è troppo piccola per scrivere un rapporto. Scegli un altro modello o riprova più tardi.',
+    notAvailableHere: 'La ricerca approfondita può partire solo da un normale messaggio di chat.',
+    rerunNotSupported:
+      'Un messaggio di ricerca approfondita non può essere rigenerato né modificato. Invia un nuovo messaggio.',
+    reportNotFinished: 'Il rapporto non è ancora finito.',
+    admissionUnavailable:
+      'La ricerca approfondita non ha potuto verificare il tuo piano. Non è stato addebitato nulla. Riprova tra poco.',
+    requestKeyTaken:
+      'Questa richiesta è già stata usata per un altro lavoro. Inviala di nuovo come nuovo messaggio.',
+  },
+  summarizePrompt: 'Riassumi brevemente il rapporto di ricerca approfondita qui sopra.',
+};

@@ -6,6 +6,7 @@ import { ResearchMode } from '@/enums/research-mode.enum';
 import { useComposerMaskEdit } from '@/hooks/chat/use-composer-mask-edit';
 import { usePluginMentionSelection } from '@/hooks/chat/use-plugin-mention-selection';
 import { useComposerAttachments } from '@/hooks/files/use-composer-attachments';
+import { useDeepResearchSendGuard } from '@/hooks/research/use-deep-research-send-guard';
 import { useResearchProviders } from '@/hooks/research/use-research-providers';
 import { useTranslation } from '@/lib/i18n';
 import { sendMessageSchema } from '@/lib/validation/message.schema';
@@ -37,6 +38,7 @@ export const useMessageComposerState = ({
   const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const [research, setResearch] = useState<ResearchOptions>(DEFAULT_RESEARCH_OPTIONS);
   const providerQuery = useResearchProviders();
+  const deepResearchGuard = useDeepResearchSendGuard({ selectedModel });
   const pluginMentions = usePluginMentionSelection({ value: content, onValueChange: setContent });
   const {
     ingestFiles,
@@ -154,37 +156,61 @@ export const useMessageComposerState = ({
         researchMode: research.mode,
       },
     });
-    const sentFileIds = selectedFileIds.length > 0 ? selectedFileIds : undefined;
-    const sentResearch = research.mode === ResearchMode.NONE ? undefined : research;
-    const maskFileId = consumeMaskFor(sentFileIds);
-    const sentPluginRefs = pluginMentions.payload.pluginRefs;
-    if (sentPluginRefs !== undefined) {
-      onSend(
-        result.data.content,
-        selectedModel ?? undefined,
-        sentFileIds,
-        sentResearch,
-        maskFileId,
-        sentPluginRefs,
-      );
-    } else if (maskFileId === undefined) {
-      onSend(result.data.content, selectedModel ?? undefined, sentFileIds, sentResearch);
-    } else {
-      onSend(
-        result.data.content,
-        selectedModel ?? undefined,
-        sentFileIds,
-        sentResearch,
-        maskFileId,
-      );
+    // One id per press of Send, kept for the consent retry, so a repeat can never start a second job.
+    const clientRequestId = crypto.randomUUID();
+    const dispatch = (confirmedPriceMicroUsd: number | null): void => {
+      const sentFileIds = selectedFileIds.length > 0 ? selectedFileIds : undefined;
+      const sentResearch =
+        research.mode === ResearchMode.NONE
+          ? undefined
+          : {
+              ...research,
+              ...(research.mode === ResearchMode.DEEP ? { clientRequestId } : {}),
+              ...(confirmedPriceMicroUsd !== null
+                ? { confirmedPaid: true, confirmedPriceMicroUsd }
+                : {}),
+            };
+      const maskFileId = consumeMaskFor(sentFileIds);
+      const sentPluginRefs = pluginMentions.payload.pluginRefs;
+      if (sentPluginRefs !== undefined) {
+        onSend(
+          result.data.content,
+          selectedModel ?? undefined,
+          sentFileIds,
+          sentResearch,
+          maskFileId,
+          sentPluginRefs,
+        );
+      } else if (maskFileId === undefined) {
+        onSend(result.data.content, selectedModel ?? undefined, sentFileIds, sentResearch);
+      } else {
+        onSend(
+          result.data.content,
+          selectedModel ?? undefined,
+          sentFileIds,
+          sentResearch,
+          maskFileId,
+        );
+      }
+      setContent('');
+      // Cleared explicitly rather than left to the effect: the message has been
+      // sent, so a draft of it is no longer a draft.
+      clearComposerDraft(threadId);
+      setSelectedFileIds([]);
+      // A mention belongs to one message, like the files above.
+      pluginMentions.clear();
+
+      // One Deep research per pick: the next message is an ordinary one again.
+      if (research.mode === ResearchMode.DEEP) {
+        setResearch(DEFAULT_RESEARCH_OPTIONS);
+      }
+    };
+    // Deep research asks first (warnings, the price): the send waits for the box and the composer
+    // keeps the text until the user confirms.
+    if (deepResearchGuard.intercept(research, dispatch)) {
+      return false;
     }
-    setContent('');
-    // Cleared explicitly rather than left to the effect: the message has been
-    // sent, so a draft of it is no longer a draft.
-    clearComposerDraft(threadId);
-    setSelectedFileIds([]);
-    // A mention belongs to one message, like the files above.
-    pluginMentions.clear();
+    dispatch(null);
     return true;
   }, [
     content,
@@ -197,6 +223,7 @@ export const useMessageComposerState = ({
     consumeMaskFor,
     quoteCount,
     pluginMentions,
+    deepResearchGuard,
     t,
   ]);
 
@@ -257,5 +284,6 @@ export const useMessageComposerState = ({
     removeAttachment,
     maskEdit,
     pluginMentions,
+    deepResearchGuard,
   };
 };

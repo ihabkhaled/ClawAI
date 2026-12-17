@@ -1,0 +1,59 @@
+# Deep research in the chat (frontend)
+
+Frontend half of ADR-307. The mode, its admission and the report writing are backend work (slices `dr-allowance`,
+`dr-admission`, `dr-chat-mode`); this page is what the browser does with them.
+
+## What the user sees
+
+1. **Dropdown entry.** "Deep research" is the sixth and last entry of the research dropdown (`ComposerResearchPanel`, and
+   `ResearchToggle` when a surface uses the select). Beside it: "3 of 5 left this month", "$1.00 each" once the count is used,
+   or why it is not available. Switched off, unreadable or on an old server: no entry and no request. Which surfaces offer it
+   is one table, `DEEP_RESEARCH_SURFACE_SUPPORT`; see `context/chat-surface-parity-map.md`.
+2. **The box before sending** (`DeepResearchGateDialog`, lazy). On Send the guard asks `POST /deep-research/preflight` for the
+   picked model (AUTO has no picked model: no call; a failed call never blocks) and builds the box with `buildDeepResearchGate`:
+   warnings for a small context, a small output limit or unknown limits, a warning when the remaining AI allowance cannot cover a
+   report, the paid confirmation every time the monthly count is used ("This one costs $1.00 from your credit", price from the
+   server), and the refusal with the top-up link when there is no credit and no count. Nothing to say: the message goes out at
+   once. A second press while the check runs is ignored. After one Deep research send the composer returns to AUTO.
+3. **AUTO's suggestion** (`DeepResearchSuggestionCard`, lazy): "Run Deep research on this?", how many are left and that it uses
+   one. Nothing starts without the click. The message carries only `{ suggested: true }`, so the click reads the user message
+   just before it (`GET /chat-messages/thread/:id?before=<id>`) and sends that as the question through the same box.
+4. **Progress card** (`DeepResearchProgressCard`): stage, counters, place in line while waiting, Cancel with a confirmation (before the report is written), Stop writing (while it is written: finished sections stay and the
+   report is marked partial), "you can leave, we will notify you", link to the Deep research page, and the cancelled / failed end states.
+5. **Report** (`DeepResearchReportCard` above the message text, which the existing markdown renderer draws, with Copy and
+   export): partial notice, coverage line, Summarize (`POST /deep-research/messages/:id/summary`, a new message in the thread), sources with who stands behind them and how they were read. An unknown
+   owner is never shown as a claim.
+
+## How it is wired
+
+- The thread message carries `metadata.type = 'deep_research'` and `metadata.deepResearch.jobId` (also `state`, `sectionsDone`,
+  `sectionsTotal`, `partialReason`); `MessageBubble` hands it to `DeepResearchBubbleLazy`. The job is read from
+  `GET /research/deep/jobs/:id`, so a reload or another device shows the same card.
+- `useDeepResearchJob` asks again only while the tab is visible, the job is queued, running or writing, and it is younger than the
+  age bound (`deepCardPollDelay`). When the job ends it reads the thread's messages and the allowance again.
+- Send: `POST /chat-messages` with `researchMode: 'DEEP_RESEARCH'` and a `clientRequestId` (a UUID made once per press of Send,
+  kept for the consent retry). After the paid confirmation it also sends `confirmedPaid: true` and `confirmedPriceMicroUsd`, the
+  price the user saw. Every `DEEP_RESEARCH_*` refusal code has words in 13 languages (`DEEP_RESEARCH_ERROR_KEYS`, one list for
+  chat-service and research-service codes, shared with the jobs page through `resolveApiErrorMessage`); a refusal also reads the
+  allowance again.
+- The send guard reads the eligibility answer the dropdown already fetched (cache only); a composer that never offered the
+  entry asks nothing.
+- Words: `lib/i18n/locales/deep-research-chat/<locale>.ts` (13 languages, namespace `deepResearchChat`). No provider, vendor,
+  funnel or internal target in any string; `deep-research-chat-translations.test.ts` checks.
+
+## Contract (read from the built `dr-chat-mode` and `dr-admission` trees)
+
+- `GET /research/deep/eligibility`: `allowance` (shared `DeepResearchAllowanceSnapshot`, or null when auth-service could not be asked:
+  no entry then), `queueLength`, `running`.
+- `GET /research/deep/jobs/:id` (`DeepJobView` + detail): `status` (incl. `WRITING`, `COMPLETED_PARTIAL`), free-form `stage`,
+  `queuePosition`, the counters, `languages`, and `sources[]` (`citationIndex`, nullable `ownershipLabel`, `readRoute`, `read`).
+  There is no `coverage` object: `toDeepResearchChatJob` builds the coverage line from the counters and sources.
+- chat-service: `POST /deep-research/preflight`, `POST /deep-research/messages/:id/stop`, `POST /deep-research/messages/:id/summary`.
+  nginx has no `/api/v1/deep-research` location yet: the lead must route it to chat-service (infra, not in this slice).
+
+## Tests
+
+- Vitest: `deep-research-chat.utility.test.ts`, `deep-research-card.test.tsx`, `deep-research-gate.test.tsx`,
+  `composer-research-panel-deep.test.tsx`, `use-deep-research-send-guard.test.tsx` (preflight, double press), `deep-research-chat-translations.test.ts`.
+- Playwright with the network mocked: `apps/claw-frontend/tests/e2e/deep-research-chat.spec.ts` (send, consent, refusal, progress,
+  finish, partial, cancel, phone layout). Needs a local stack (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).

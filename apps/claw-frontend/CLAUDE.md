@@ -2076,3 +2076,17 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
   of slice `sp-form-templates`. Words: `researchProviderEdit.*` in `research-provider-edit-translations.ts` (13 locales).
 
 - **Deep research (ADR-307):** the Usage page row (`billing.features.DEEP_RESEARCH`) and the catalogue price appear only while the server setting `deep_research.public` is on; the five `auth.deepResearch*` registry settings have 13-language text in `lib/i18n/locales/registry-setting-text/deep-research.ts`.
+
+## Deep research in chat (ADR-307, 2026-12-17)
+
+- `ResearchMode.DEEP` is the last entry of the research dropdown. Every surface with the dropdown passes `deepResearch=` from
+  `DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.X]`; flip a surface to `true` only after its backend takes the mode, and add
+  its row to `context/chat-surface-parity-map.md`.
+- The entry exists only when `GET /research/deep/eligibility` says the feature is on (`buildDeepResearchEntry`); off means no entry.
+- A send in this mode goes through `useDeepResearchSendGuard` (server preflight warnings, paid confirmation every time, top-up
+  refusal). Never send `confirmedPaid` without the box; it goes with `confirmedPriceMicroUsd` and a `clientRequestId` made once
+  per press. The composer returns to AUTO after one send.
+- A message with `metadata.type = 'deep_research'` (job id at `metadata.deepResearch.jobId`) renders `DeepResearchBubbleLazy` (progress, then the report). Polling stops while
+  the tab is hidden, when the job ends and past the age bound. Lazy-load new dialogs and cards here.
+- Copy lives in `lib/i18n/locales/deep-research-chat/` (13 languages). Never name a provider or an internal target in it.
+- Full notes: `docs/05-frontend/deep-research.md`.

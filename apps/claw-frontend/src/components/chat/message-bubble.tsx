@@ -51,6 +51,8 @@ import { VideoGenerationBubble } from '@/components/chat/video-generation-bubble
 import { WhyThisModelPanel } from '@/components/chat/why-this-model-panel';
 import { WorkflowBadge } from '@/components/chat/workflow-badge';
 import { CopyButton } from '@/components/common/copy-button';
+import { DeepResearchBubbleLazy } from '@/components/research/deep/chat/deep-research-bubble.lazy';
+import { DeepResearchSuggestionCardLazy } from '@/components/research/deep/chat/deep-research-suggestion-card.lazy';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MESSAGE_ROLE_LABEL_KEYS } from '@/constants';
@@ -70,6 +72,10 @@ import {
 } from '@/utilities';
 import { readAnswerSegments } from '@/utilities/answer-segments.utility';
 import { resolveStoredErrorMessage } from '@/utilities/chat-stream-error.utility';
+import {
+  readDeepResearchJobId,
+  readDeepResearchSuggestion,
+} from '@/utilities/deep-research-chat.utility';
 import { readFileLimit } from '@/utilities/file-limit.utility';
 import { readImageMaskRefusal } from '@/utilities/image-mask-refusal.utility';
 import { readMediaGenerations } from '@/utilities/media-generation.utility';
@@ -144,6 +150,9 @@ function MessageBubbleBase({
       ? metadata['generationId']
       : undefined;
   const isFileGeneration = metadata?.['type'] === 'file_generation';
+  // Deep research (ADR-307): the message carries the job id; the card reads the job, so it survives a reload.
+  const deepResearchJobId = isUser ? null : readDeepResearchJobId(metadata);
+  const deepResearchSuggestion = isUser ? null : readDeepResearchSuggestion(metadata);
   const fileLimit = readFileLimit(metadata);
   const planFeatureRefusal = readPlanFeatureRefusal(metadata);
   const imageMaskRefusal = readImageMaskRefusal(metadata);
@@ -334,7 +343,19 @@ function MessageBubbleBase({
           {!isUser && planFeatureRefusal !== null ? (
             <PlanFeatureNotice feature={planFeatureRefusal} />
           ) : null}
-          {!isUser && !isImageGeneration && !isVideoGeneration && !isFileGeneration && !isNotice
+          {deepResearchJobId === null ? null : (
+            <DeepResearchBubbleLazy
+              jobId={deepResearchJobId}
+              message={message}
+              hasReport={hasVisibleAssistantContent}
+            />
+          )}
+          {!isUser &&
+          !isImageGeneration &&
+          !isVideoGeneration &&
+          !isFileGeneration &&
+          !isNotice &&
+          (deepResearchJobId === null || hasVisibleAssistantContent)
             ? assistantContent
             : null}
           {/* Media the chat model made with a tool: cards under its reply. */}
@@ -360,6 +381,10 @@ function MessageBubbleBase({
               reached, and a reader wants the reply first. */}
           {storedReasoning === null ? null : <MessageReasoningPanel reasoning={storedReasoning} />}
         </div>
+
+        {deepResearchSuggestion === null ? null : (
+          <DeepResearchSuggestionCardLazy message={message} suggestion={deepResearchSuggestion} />
+        )}
 
         {isUser && message.content.trim().length > 0 ? (
           <div

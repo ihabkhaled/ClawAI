@@ -154,3 +154,27 @@ A local-only message or thread reaches no cloud reviewer or helper (chat-service
 | Normal chat, judge, critic        | Applied (turn scope, chokepoint, reviewer check)                                                          |
 | Compare and in-thread Compare     | Applied: the named lanes may be cloud, the judge, critic and helpers may not                              |
 | Consensus, Escalation, seven labs | NOT applied: their models are the user's picks and they never read the thread's mode. Open owner question |
+
+## Deep research in the research dropdown (ADR-307, 2026-12-17)
+
+Deep research is the sixth and last entry of the research dropdown (`ResearchMode.DEEP` = wire `DEEP_RESEARCH`). It is offered per surface from ONE
+table, `DEEP_RESEARCH_SURFACE_SUPPORT` (`apps/claw-frontend/src/constants/deep-research-chat.constants.ts`), and only when the
+eligibility answer says the feature is on (switched off: no entry, no request). A surface flips to `true` only after its
+backend accepts `researchMode: DEEP_RESEARCH`; never before (rule 59, "no entry a backend refuses").
+
+| Surface                                                                                         | Frontend entry                | Offers Deep research                     | Backend that takes it                                     |
+| ----------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------- | --------------------------------------------------------- |
+| Normal chat (thread and new chat)                                                               | `ComposerToolbar`             | yes (`ResearchSurface.CHAT`)             | chat-service `ChatMessagesService` (slice `dr-chat-mode`) |
+| Compare Models                                                                                  | `chat/compare/page.tsx`       | no, follow-up (slice `dr-chat-surfaces`) | answers 400 `DEEP_RESEARCH_NOT_AVAILABLE_HERE` today      |
+| In-thread Compare                                                                               | `in-thread-compare-panel.tsx` | no, follow-up (slice `dr-chat-surfaces`) | answers 400 `DEEP_RESEARCH_NOT_AVAILABLE_HERE` today      |
+| Consensus, Escalation, Repair, Decompose, Best-of-N, Verify, Pipeline, Cost-Ensemble, Role Pack | `OrchestrationPageShell`      | no, follow-up (slice `dr-chat-surfaces`) | answers 400 `DEEP_RESEARCH_NOT_AVAILABLE_HERE` today      |
+| Judge / critic                                                                                  | none (no dropdown)            | not applicable                           | not applicable                                            |
+
+Rows marked "follow-up" are refused by chat-service today (`DEEP_RESEARCH_NOT_AVAILABLE_HERE`: compare, consensus, escalation,
+judge, labs, pipelines). When slice `dr-chat-surfaces` makes a backend accept the mode, it sets the matching entry to `true`
+(one line each), updates the table above, and walks `deep-research-chat.spec.ts` there.
+
+What every surface that offers it gets for free: the caption beside the entry ("3 of 5 left this month", "$1.00 each", or
+why it is not available), the box before sending (preflight warnings, allowance warning, paid confirmation every time, the
+no-credit refusal with the top-up link), and a single send per confirmation. The message in the thread
+(`metadata.type = 'deep_research'`, `metadata.deepResearch.jobId`) renders the progress card and the report on any thread page.

@@ -1,0 +1,118 @@
+import type { DeepResearchChatLocaleTranslation } from '@/types/deep-research-chat-i18n.types';
+
+export const deepResearchChatPt: DeepResearchChatLocaleTranslation = {
+  mode: {
+    label: 'Pesquisa aprofundada',
+    tooltip: 'Um relatório longo e com citações, de muitas fontes. Roda em segundo plano.',
+  },
+  blocked: {
+    planOff: 'Não está no seu plano',
+    noCreditOrLimit: 'Você não tem crédito nem limite mensal',
+    emailNotVerified: 'Confirme primeiro o seu e-mail',
+    accountTooNew: 'Disponível quando a conta tiver um dia',
+    planUnreadable: 'Indisponível no momento',
+  },
+  gate: {
+    paidTitle: 'Esta custa {price} do seu crédito',
+    paidBody:
+      'Você usou as pesquisas aprofundadas do mês. Esta custa {price} do seu crédito, e só se for iniciada.',
+    warnTitle: 'Antes de começar',
+    warnBody: 'Este trabalho usa uma das suas pesquisas aprofundadas mensais.',
+    noCreditTitle: 'Você não tem crédito nem limite mensal',
+    noCreditBody:
+      'Você usou as pesquisas aprofundadas do mês e não tem crédito. Adicione crédito para fazer outra.',
+    blockedTitle: 'A pesquisa aprofundada não está disponível',
+    weakModel:
+      'Este modelo pode ser pequeno para um relatório longo (janela de contexto pequena, limite de saída pequeno ou lento). Um modelo mais forte escreve um relatório mais completo.',
+    allowanceShort:
+      'Sua cota de IA restante pode não cobrir o relatório inteiro. Escolha um relatório menor ou outro modelo, ou tente mais tarde.',
+    topUp: 'Adicionar crédito',
+    payAndStart: 'Pagar {price} e começar',
+    startAnyway: 'Começar mesmo assim',
+    smallOutput: 'Este modelo tem um limite de saída pequeno, então o relatório pode ficar curto.',
+    unknownLimits: 'Os limites deste modelo são desconhecidos, então o relatório pode ficar curto.',
+  },
+  suggestion: {
+    title: 'Fazer uma pesquisa aprofundada sobre isto?',
+    usesOne: 'Usa uma das suas pesquisas aprofundadas mensais.',
+    run: 'Fazer pesquisa aprofundada',
+  },
+  card: {
+    title: 'Pesquisa aprofundada',
+    queuePosition: 'Na fila: posição {position}',
+    counters: '{searches} buscas, {pages} páginas lidas, {sources} fontes',
+    canLeave: 'Você pode sair desta página. Avisaremos quando terminar.',
+    openPage: 'Abrir pesquisa aprofundada',
+    cancelled: 'Este trabalho foi cancelado.',
+    failed: 'Não foi possível concluir este trabalho.',
+    loadFailed: 'Não foi possível carregar o andamento.',
+    missing: 'Este trabalho não está mais disponível.',
+    stopWriting: 'Parar de escrever',
+    stopHint: 'As seções prontas são mantidas e o relatório é marcado como parcial.',
+    stopFailed: 'Não foi possível parar o relatório.',
+    sections: '{done} de {total} seções escritas',
+  },
+  stage: {
+    planning: 'Planejando as perguntas',
+    searching: 'Buscando',
+    reading: 'Lendo páginas',
+    notes: 'Fazendo anotações',
+    gaps: 'Preenchendo lacunas',
+    writing: 'Escrevendo o relatório',
+    done: 'Concluído',
+  },
+  cancel: {
+    button: 'Cancelar',
+    title: 'Cancelar este trabalho?',
+    body: 'O trabalho para agora. Se ainda não buscou, nada é usado.',
+    confirm: 'Cancelar trabalho',
+    keep: 'Continuar',
+    failed: 'Não foi possível cancelar o trabalho.',
+  },
+  report: {
+    title: 'Relatório de pesquisa aprofundada',
+    partial: 'Este relatório é mais curto que o planejado. Ele mantém as fontes encontradas.',
+    coverage:
+      '{searches} buscas, {links} links vistos, {pages} páginas lidas ({notOpened} não puderam ser abertas). Idiomas: {languages}.',
+    noLanguages: 'não registrados',
+    summarize: 'Resumir',
+    sources: 'Fontes ({count})',
+    showAll: 'Mostrar as {count}',
+    summaryFailed: 'Não foi possível escrever o resumo.',
+  },
+  ownership: {
+    state: 'Estatal',
+    mainstream: 'Mídia tradicional',
+    independent: 'Independente',
+    unknown: 'Sem rótulo',
+  },
+  route: {
+    live: 'Lida ao vivo',
+    feed: 'De um feed',
+    api: 'De uma API aberta',
+    vendor: 'Por um serviço de leitura',
+    archive: 'De uma cópia de arquivo',
+    snippet: 'Apenas trecho',
+  },
+  errors: {
+    consentRequired:
+      'O preço ou a sua contagem mensal mudou. Escolha pesquisa aprofundada e envie de novo.',
+    refused: 'A pesquisa aprofundada não conseguiu iniciar este trabalho.',
+    unavailable:
+      'Não conseguimos confirmar se o trabalho começou. Pressione de novo: a mesma solicitação nunca é cobrada duas vezes.',
+    modelRequired: 'Escolha um modelo para escrever o relatório e envie de novo.',
+    modelNotAllowed: 'Este modelo não está disponível para você na pesquisa aprofundada.',
+    allowanceTooSmall:
+      'Sua cota de IA restante é pequena demais para escrever um relatório. Escolha outro modelo ou tente mais tarde.',
+    notAvailableHere:
+      'A pesquisa aprofundada só pode ser iniciada a partir de uma mensagem de chat normal.',
+    rerunNotSupported:
+      'Uma mensagem de pesquisa aprofundada não pode ser regenerada nem editada. Envie uma nova mensagem.',
+    reportNotFinished: 'O relatório ainda não terminou.',
+    admissionUnavailable:
+      'A pesquisa aprofundada não conseguiu verificar o seu plano. Nada foi cobrado. Tente de novo em instantes.',
+    requestKeyTaken:
+      'Esta solicitação já foi usada para outro trabalho. Envie-a de novo como uma nova mensagem.',
+  },
+  summarizePrompt: 'Resuma em poucas linhas o relatório de pesquisa aprofundada acima.',
+};

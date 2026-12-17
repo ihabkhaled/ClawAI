@@ -1,0 +1,96 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo, useRef, useState } from 'react';
+
+import { DeepResearchGateKind } from '@/enums/deep-research-chat.enum';
+import { ResearchMode } from '@/enums/research-mode.enum';
+import { useTranslation } from '@/lib/i18n';
+import { deepResearchRepository } from '@/repositories/research/deep-research.repository';
+import { queryKeys } from '@/repositories/shared/query-keys';
+import type {
+  DeepResearchGateView,
+  DeepResearchPendingSend,
+  DeepResearchPreflight,
+  DeepResearchSendCallback,
+  DeepResearchSendGuard,
+  DeepResearchSendGuardParams,
+} from '@/types/deep-research-chat.types';
+import type { DeepResearchEligibility } from '@/types/deep-research.types';
+import type { ResearchOptions } from '@/types/research.types';
+import { buildDeepResearchGate } from '@/utilities/deep-research-chat.utility';
+
+/**
+ * The box before a Deep research send: model and allowance warnings (from the server's preflight),
+ * and the paid confirmation every time. A double click cannot send twice: a press while the check
+ * runs is ignored, and the first confirm drops the held send.
+ */
+export function useDeepResearchSendGuard({
+  selectedModel,
+}: DeepResearchSendGuardParams): DeepResearchSendGuard {
+  const { locale } = useTranslation();
+  const queryClient = useQueryClient();
+  const pending = useRef<DeepResearchPendingSend | null>(null);
+  const checking = useRef(false);
+  const [gate, setGate] = useState<DeepResearchGateView | null>(null);
+
+  const check = useCallback(
+    async (send: DeepResearchSendCallback): Promise<void> => {
+      // A check that fails must not block a send the server will judge anyway.
+      const preflight: DeepResearchPreflight | null =
+        selectedModel === null
+          ? null
+          : await deepResearchRepository
+              .preflight(selectedModel.provider, selectedModel.model)
+              .catch(() => null);
+      // Read what the dropdown already fetched; a composer that never offered the entry asks nothing.
+      const eligibility = queryClient.getQueryData<DeepResearchEligibility>(
+        queryKeys.deepResearch.eligibility(),
+      );
+      const view = buildDeepResearchGate({
+        eligibleAllowance: eligibility?.allowance ?? null,
+        preflight,
+        locale,
+      });
+      if (view.kind === DeepResearchGateKind.NONE) {
+        send(null);
+        return;
+      }
+      pending.current = { send, priceMicroUsd: view.priceMicroUsd };
+      setGate(view);
+    },
+    [queryClient, selectedModel, locale],
+  );
+
+  const intercept = useCallback(
+    (research: ResearchOptions, send: DeepResearchSendCallback): boolean => {
+      if (research.mode !== ResearchMode.DEEP) {
+        return false;
+      }
+      if (checking.current || pending.current !== null) {
+        return true;
+      }
+      checking.current = true;
+      void check(send).finally(() => {
+        checking.current = false;
+      });
+      return true;
+    },
+    [check],
+  );
+
+  const close = useCallback((): void => {
+    pending.current = null;
+    setGate(null);
+  }, []);
+
+  const confirm = useCallback((): void => {
+    const held = pending.current;
+    pending.current = null;
+    setGate(null);
+    held?.send(held.priceMicroUsd);
+  }, []);
+
+  return useMemo(
+    () => ({ gate, isOpen: gate !== null, intercept, confirm, close }),
+    [gate, intercept, confirm, close],
+  );
+}

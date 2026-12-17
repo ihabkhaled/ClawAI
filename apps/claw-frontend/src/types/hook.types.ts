@@ -85,6 +85,10 @@ import type {
 } from './component.types';
 import type { OrchestrationContextPackPayload } from './composer-context.types';
 import type { CostEnsembleResult as CostEnsembleResultType } from './cost-ensemble.types';
+import type {
+  DeepResearchGateDialogProps,
+  DeepResearchSendGuard,
+} from './deep-research-chat.types';
 import type { AggregatedHealth } from './health.types';
 import type { TranslateFunction } from './i18n.types';
 import type { ImageGeneration } from './image-generation.types';
@@ -768,6 +772,8 @@ export type UseMessageComposerReturn = {
   maskEditDialog: MaskEditDialogProps;
   /** The `@` plugin picker's chips, handed to RichPromptTextarea. */
   pluginMentions: UsePluginMentionSelectionReturn;
+  /** The box before a Deep research send (warnings, the price). */
+  deepResearchGate: DeepResearchGateDialogProps;
 };
 
 export type UseMessageComposerStateReturn = {
@@ -797,6 +803,8 @@ export type UseMessageComposerStateReturn = {
   maskEdit: UseComposerMaskEditReturn;
   /** The plugins this message @mentions; cleared once it is sent. */
   pluginMentions: UsePluginMentionSelectionReturn;
+  /** Deep research's box before sending (warnings, the price). */
+  deepResearchGuard: DeepResearchSendGuard;
 };
 
 // Inputs to the keyboard / autosize / IME controller for RichPromptTextarea.
