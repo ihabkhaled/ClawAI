@@ -4240,8 +4240,53 @@
     "claw-research-service": [
       {
         "method": "GET",
+        "route": "/",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "DELETE",
+        "route": "/:id",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/:id",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "PATCH",
+        "route": "/:id",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/:id/probe",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/:id/probes",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/candidates",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-internal.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/health",
         "source": "apps/claw-research-service/src/modules/health/health.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/import",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
       },
       {
         "method": "POST",
@@ -4572,6 +4617,11 @@
         "method": "GET",
         "route": "/research/search/runs/:id",
         "source": "apps/claw-research-service/src/modules/search/controllers/search.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/sources",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-internal.controller.ts"
       }
     ],
     "claw-routing-service": [
@@ -5886,5 +5936,5 @@
     ]
   },
   "generated": true,
-  "total": 1168
+  "total": 1178
 }

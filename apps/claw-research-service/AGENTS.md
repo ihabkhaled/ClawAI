@@ -23,8 +23,8 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Port: 4016
 - Database: postgresql
 - Prisma models: FetchJob, FetchStrategyConfig, HostStrategyMemory, PageCache, ResearchCatalogProbe, ResearchCatalogSource, ResearchClaim, ResearchClaimEvidence, ResearchCostEntry, ResearchGovernanceConfig, ResearchJob, ResearchJobConfig, ResearchJobPlanLimit, ResearchJobSource, ResearchMediaTranscription, ResearchPlanLimit, ResearchPlatform, ResearchRun, ResearchSource, RuntimeCrawlConfig, RuntimeCrawlPage, RuntimeCrawlRun, SearchProvider, SearchProviderTemplate, SearchRun, TunableSetting, TunableSettingHistory
-- API endpoints: 67 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 257 (vitest)
+- API endpoints: 77 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 266 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

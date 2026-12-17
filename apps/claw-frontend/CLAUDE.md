@@ -2137,3 +2137,10 @@ fallback label and no brand. Component specs get the catalogue from the global m
 `DEEP_RESEARCH_WRITER` is one more section of the Assistant models tab (shared ModelPicker, Text need, any provider), with its texts in all 13 locales in `smart-router-admin-translations.ts`. The 17 `chat.deepResearch*` registry settings have their admin texts in `registry-setting-text/chat-deep-research.ts`.
 
 - Registry setting text for research-service Deep research admission keys (`research.deepAdmission.*`) lives in `src/lib/i18n/locales/registry-setting-text/research-admission.ts` (13 locales, guarded by `registry-setting-text-guard.test.ts`).
+
+## The source catalogue section (2026-12-17)
+
+`/research/platforms` ends with a "Source catalogue" section (`components/research/catalog/`, hooks `use-research-catalog*.ts`,
+repository `research-catalog.repository.ts` on `/research/catalog/sources`). It is closed by default and fetches nothing until opened.
+Its texts are NOT in the 13 big locale files: they live in `lib/i18n/locales/research-catalog/<locale>.ts` (one typed object per
+language, a test checks the same keys everywhere). Add or change a text in all 13 files. Domains and codes are shown `dir="ltr"`.

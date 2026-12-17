@@ -66,6 +66,10 @@ export enum ResearchErrorCode {
   // Provider config
   NAME_TAKEN = 'NAME_TAKEN',
   CONFIG_INVALID = 'CONFIG_INVALID',
+  /** A body the scanner judged not clean (rule 73). */
+  UPLOAD_REJECTED = 'UPLOAD_REJECTED',
+  /** The scanner gave no verdict (down, unsure): the body is refused, never let through. */
+  ANTIVIRUS_UNAVAILABLE = 'ANTIVIRUS_UNAVAILABLE',
   /** A saved key never follows a base URL to another host: the request must bring a new key (or clear it). */
   SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST = 'SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST',
 

@@ -80,8 +80,8 @@ describe('research settings registry', () => {
     expect(keys).toContain('research.crawlDefaultMaxPages');
     expect(keys).toContain('research.sourceRetentionDays');
     // 2 original + 39 deeper-research keys + 11 deep-worker keys + 14 admission keys + 33 deep planner, notes and
-    // hand-over keys (each group is pinned in its own spec).
-    expect(researchSettingsRegistry.definitions).toHaveLength(99);
+    // hand-over keys + 5 source-catalogue keys (each group is pinned in its own spec).
+    expect(researchSettingsRegistry.definitions).toHaveLength(104);
     // The report hand-over is on by default: the chat writer is on main before this ships (ADR-307).
     expect(researchSettingsRegistry.settings.handoverEnabled.default).toBe(true);
     expect(keys.every((key) => key.startsWith('research.'))).toBe(true);

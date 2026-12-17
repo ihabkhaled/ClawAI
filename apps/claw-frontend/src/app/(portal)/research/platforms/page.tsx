@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
+import { ResearchCatalogSection } from '@/components/research/catalog/research-catalog-section';
 import { ResearchPlatformFilter } from '@/components/research/platforms/research-platform-filter';
 import { ResearchPlatformFormDialog } from '@/components/research/platforms/research-platform-form-dialog';
 import { ResearchPlatformGroup } from '@/components/research/platforms/research-platform-group';
@@ -97,6 +98,8 @@ export default function ResearchPlatformsPage(): React.ReactElement {
           ))}
         </div>
       ) : null}
+
+      <ResearchCatalogSection />
     </div>
   );
 }

@@ -416,7 +416,7 @@
   ],
   "skills": [
     {
-      "bytes": 43840,
+      "bytes": 44484,
       "file": "skills/00-index.md"
     },
     {
@@ -496,7 +496,7 @@
       "file": "skills/add-a-payment-gateway-flow.md"
     },
     {
-      "bytes": 4420,
+      "bytes": 4916,
       "file": "skills/add-a-platform-adapter.md"
     },
     {
@@ -518,6 +518,10 @@
     {
       "bytes": 5378,
       "file": "skills/add-a-shared-package-to-a-service.md"
+    },
+    {
+      "bytes": 3112,
+      "file": "skills/add-a-source-to-the-research-catalog.md"
     },
     {
       "bytes": 33351,
@@ -786,6 +790,10 @@
     {
       "bytes": 3348,
       "file": "skills/pick-a-model-with-the-chat-dropdown.md"
+    },
+    {
+      "bytes": 3630,
+      "file": "skills/probe-a-platform.md"
     },
     {
       "bytes": 6650,

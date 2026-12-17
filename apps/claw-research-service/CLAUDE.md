@@ -35,6 +35,7 @@ Controller → Service → Repository (data access)
 - `ResearchRun` (now with `threadId`), `ResearchSource` — research runs and the
   evidence store (research engine B1, see below).
 - `ResearchPlatform` — the platform registry (research engine B3, see below).
+- `ResearchCatalogSource`, `ResearchCatalogProbe` — the source catalogue (see "Source catalogue" below).
 
 ## Fetch invariants (ADR-121 — every fetch, every tier)
 
@@ -308,6 +309,26 @@ ClawAI-ResearchBot/1.0`, no key, no contact email. Parsers are pure (`parse`), s
 
 - GitHub and Stack Overflow match every word, so their adapters send `toKeywordQuery(query)` (first 4 keywords,
   filler and bare years dropped). A new API with the same behaviour uses it too.
+
+## Source catalogue (2026-12-17)
+
+Module `src/modules/catalog/`. Skill: `skills/add-a-source-to-the-research-catalog.md`.
+
+- **Tables** `research_catalog_sources` (one row per domain, countries and languages arrays, type, ownership label with
+  its source, feed, last verdict, counters, `enabled`, `isSystem`) and `research_catalog_probes` (one row per probe request).
+- **Seeder** `CatalogSeedBootstrapService` (boot, idempotent): inserts the domains of `CATALOG_SEED_LINES` that are missing,
+  `isSystem: true`, no verdict, label UNKNOWN. It never updates a row. A failure only warns. A seeded row is disabled, never
+  deleted. Seed data is unverified beyond DNS; probes give the verdicts.
+- **Readers** (`CatalogReaderManager`) go only through `CatalogFetcherService` -> `FetchService` (robots, SSRF, size cap):
+  saved feed, page feed discovery, WordPress REST, Discourse JSON, news and plain sitemaps, guessed feed paths, JSON-LD,
+  ActivityPub, AT Protocol. XML passes `isXmlSafeToRead` first (no entity or DOCTYPE subset, depth limit).
+- **Admin** `research/catalog/sources` (list, get, probes, create, import, patch, delete, `:id/probe`): admin role plus
+  `RESEARCH_PROVIDERS_MANAGE`; audit lines carry field names only. Import takes JSON, but the content is cleared by file-service's scan before it is read (rule 73; 422 not clean, 503 scanner down, 413 over 15 MB).
+- **Internal API for other slices** (service token): `GET internal/research/catalog/sources?countries=&languages=&types=` and
+  `GET internal/research/catalog/candidates` (feed items become discovery candidates, `discoveredVia: CATALOG_FEED`).
+  In code: `CatalogQueryService` (exported by `CatalogModule`).
+- **Settings** (registry, group "Source catalogue"): `research.catalog.feedMaxItems`, `readerMaxChars`, `readerMaxAttempts`,
+  `sourcesPerRequestMax`, `candidatesPerSource`.
 
 ## Key Environment Variables
 

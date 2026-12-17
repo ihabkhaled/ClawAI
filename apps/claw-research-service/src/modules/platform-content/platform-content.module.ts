@@ -24,6 +24,6 @@ import { PlatformContentService } from './services/platform-content.service';
     PlatformContentSettingsService,
     PlatformContentService,
   ],
-  exports: [PlatformContentService],
+  exports: [PlatformContentService, PlatformContentScanClient],
 })
 export class PlatformContentModule {}

@@ -25,6 +25,7 @@ import { MetricsModule } from '../modules/metrics/metrics.module';
 import { HealthModule } from '../modules/health/health.module';
 import { PlatformContentModule } from '../modules/platform-content/platform-content.module';
 import { PlatformsModule } from '../modules/platforms/platforms.module';
+import { CatalogModule } from '../modules/catalog/catalog.module';
 import { ResearchModule } from '../modules/research/research.module';
 import { RuntimeCrawlModule } from '../modules/runtime-crawl/runtime-crawl.module';
 import { ScrapeModule } from '../modules/scrape/scrape.module';
@@ -97,6 +98,7 @@ import { ResearchUsageModule } from '../common/services/research-usage.module';
     FetchModule,
     ScrapeModule,
     PlatformsModule,
+    CatalogModule,
     PlatformContentModule,
     MetricsModule,
     ResearchGovernanceModule,

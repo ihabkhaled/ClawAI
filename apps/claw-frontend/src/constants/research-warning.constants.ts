@@ -193,10 +193,11 @@ export const RESEARCH_CODE_KEYS: ReadonlyMap<string, string> = new Map(
         'NAME_TAKEN',
         'CONFIG_INVALID',
         'SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST',
+        'ANTIVIRUS_UNAVAILABLE',
       ],
       rateLimited: ['PROVIDER_RATE_LIMITED'],
       repository: ['CLONE_FAILED', 'CLONE_UNSUPPORTED_HOST'],
-      unsupported: ['WORKFLOW_NOT_IMPLEMENTED', 'INVALID_INTENT'],
+      unsupported: ['WORKFLOW_NOT_IMPLEMENTED', 'INVALID_INTENT', 'UPLOAD_REJECTED'],
       notInPlan: ['PLAN_FEATURE_DISABLED'],
       planUnreadable: ['ENTITLEMENTS_UNAVAILABLE'],
       crawlLimit: [

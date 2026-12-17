@@ -508,6 +508,59 @@ export const researchSettingsRegistry = defineRegistry(
     ...deepAdmissionSettings,
     // ---- Deep research planner, notes, gaps and report hand-over (2026-12-17).
     ...deepPlannerSettings,
+    // ---- Source catalogue (Deep research, ADR-307): how much a protocol reader takes from one site.
+    catalogFeedMaxItems: intSetting({
+      key: 'research.catalog.feedMaxItems',
+      default: 50,
+      min: 5,
+      max: 200,
+      unit: 'links',
+      group: 'Source catalogue',
+      description:
+        'How many links one read of a catalogue source (its feed, WordPress posts, forum topics, news sitemap) keeps. Each kept link can become a page the research job reads, so a higher number widens what one site contributes and can cost more page reads. Applies to the next read of a source.',
+    }),
+    catalogReaderMaxChars: intSetting({
+      key: 'research.catalog.readerMaxChars',
+      default: 1_000_000,
+      min: 50_000,
+      max: 4_000_000,
+      unit: 'characters',
+      group: 'Source catalogue',
+      description:
+        'The largest feed, sitemap or JSON body a catalogue reader parses. A longer body is refused whole, never cut and half read. Lower is safer against huge or hostile files; higher lets very large feeds through. Applies to the next read of a source.',
+    }),
+    catalogReaderMaxAttempts: intSetting({
+      key: 'research.catalog.readerMaxAttempts',
+      default: 8,
+      min: 1,
+      max: 20,
+      unit: 'requests',
+      group: 'Source catalogue',
+      description:
+        "The most requests one read or one probe of a catalogue source may make to that site while it looks for a feed or an API (saved feed, home page, advertised feeds, WordPress, Discourse, news sitemaps, guessed paths, social protocols). Each is a polite request to someone else's server and one page read of the plan, so higher finds more sites readable and asks that site for more. Applies to the next read.",
+    }),
+    catalogCandidatesPerSource: intSetting({
+      key: 'research.catalog.candidatesPerSource',
+      default: 5,
+      min: 1,
+      max: 20,
+      unit: 'links',
+      group: 'Source catalogue',
+      description:
+        "How many of a catalogue source's newest feed links become page candidates for a research job when the caller names no number. Each candidate can cost one page read, so a higher number lets one site take a bigger share of the job. Applies to the next request.",
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    catalogSourcesPerRequestMax: intSetting({
+      key: 'research.catalog.sourcesPerRequestMax',
+      default: 100,
+      min: 10,
+      max: 500,
+      unit: 'sources',
+      group: 'Source catalogue',
+      description:
+        'The most catalogue sources one planner or discovery request gets back (its feeds included). It bounds how many sites one research job can add from the catalogue in one step. Applies at once.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
   },
   {
     relations: [

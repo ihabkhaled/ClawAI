@@ -4267,8 +4267,53 @@
       "claw-research-service": [
         {
           "method": "GET",
+          "route": "/",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/:id",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/:id",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "PATCH",
+          "route": "/:id",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/:id/probe",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/:id/probes",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/candidates",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-internal.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/health",
           "source": "apps/claw-research-service/src/modules/health/health.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/import",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
         },
         {
           "method": "POST",
@@ -4599,6 +4644,11 @@
           "method": "GET",
           "route": "/research/search/runs/:id",
           "source": "apps/claw-research-service/src/modules/search/controllers/search.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/sources",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-internal.controller.ts"
         }
       ],
       "claw-routing-service": [
@@ -11145,7 +11195,7 @@
       ],
       "skills": [
         {
-          "bytes": 43840,
+          "bytes": 44484,
           "file": "skills/00-index.md"
         },
         {
@@ -11225,7 +11275,7 @@
           "file": "skills/add-a-payment-gateway-flow.md"
         },
         {
-          "bytes": 4420,
+          "bytes": 4916,
           "file": "skills/add-a-platform-adapter.md"
         },
         {
@@ -11247,6 +11297,10 @@
         {
           "bytes": 5378,
           "file": "skills/add-a-shared-package-to-a-service.md"
+        },
+        {
+          "bytes": 3112,
+          "file": "skills/add-a-source-to-the-research-catalog.md"
         },
         {
           "bytes": 33351,
@@ -11515,6 +11569,10 @@
         {
           "bytes": 3348,
           "file": "skills/pick-a-model-with-the-chat-dropdown.md"
+        },
+        {
+          "bytes": 3630,
+          "file": "skills/probe-a-platform.md"
         },
         {
           "bytes": 6650,
@@ -14782,7 +14840,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1420
+        "testFiles": 1422
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14818,7 +14876,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 257
+        "testFiles": 266
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15794,7 +15852,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1168,
+    "endpointCount": 1178,
     "envVarCount": 432,
     "eventCount": 201,
     "frontendRouteCount": 221,
@@ -15806,7 +15864,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4685,
+    "totalTestFiles": 4696,
     "workspaceCount": 32
   }
 }

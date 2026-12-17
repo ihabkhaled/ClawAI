@@ -1,0 +1,45 @@
+# Skill - add a source to the research catalogue
+
+Use when Deep research should know one more public site (news, agency, forum, blog, official, reference), or when a
+country is thin. Code: `apps/claw-research-service/src/modules/catalog/`. Admin screen: `/research/platforms`, section
+"Source catalogue". Public pages only: no login, cookie, captcha solving, proxy or paywall bypass.
+
+## One site, by hand
+
+1. Admin opens the catalogue section, "Add a site": domain, type, countries (ISO codes, `ZZ` = world), languages,
+   optional feed address. A label (state, mainstream, independent) is allowed only with the source that names it; with
+   no source it stays "no label". Never guess an ownership label.
+2. "Probe now" runs the site through the product's own fetch path (robots, SSRF guard, size cap) and stores a verdict.
+3. Admin routes are `research/catalog/sources` (GET list, GET :id, GET :id/probes, POST, PATCH :id, DELETE :id,
+   POST :id/probe, POST import). Admin role plus `RESEARCH_PROVIDERS_MANAGE`; every change writes an audit line
+   (field names only, never values).
+
+## Many sites (seed)
+
+1. Add lines to the right file in `modules/catalog/constants/catalog-seed-<region>.constants.ts`. Format:
+   `CC[,CC]|lang[,lang]|TYPE|domain[,domain]`. One row per domain; several country codes for a multi-country site.
+2. Only real, public sites you have confirmed (open the site, or a search shows it). Never invent a domain. A thin
+   country stays thin; list it in the slice report. Exclude only illegal or harmful sites.
+3. The boot seeder inserts what is missing by domain and never overwrites a row an admin edited. A seeded row is
+   switched off by the admin, never deleted (it would return at the next boot). Rows start with no verdict.
+4. `constants/__tests__/catalog-seed.constants.spec.ts` checks the format, unique domains and that every UN member
+   code has rows.
+
+## Verdicts from the probe tool
+
+`node scripts/qa/deep-research-catalog-import.mjs --rows <rows.jsonl> --vantage dev|prod --api <url> --token-env <ENV NAME>`
+posts the `dr-probe-harness` JSONL as JSON batches to the import route (only verdicts, routes, statuses and numbers,
+never page text); the service scans that JSON through file-service before it reads it (rule 73) and refuses when the scanner is down. It updates known domains and reports unknown ones; it never creates a site. `--dry-run` prints the
+batches. The token comes from the named environment variable and is never printed.
+
+## A new protocol reader
+
+Add a pure function under `modules/catalog/utilities/` (function-only files), register it in
+`managers/catalog-reader.manager.ts`, fetch only through `CatalogFetcherService` (it wraps `FetchService`), run any
+XML through `isXmlSafeToRead` first, and test it with a small fixture plus hostile input (entity declaration, deep
+nesting, cyclic JSON-LD, cut JSON).
+
+## Rules that apply
+
+Every limit is a registry setting (`research.catalog.*`, rule 76); web pages and feeds are hostile input; the admin text
+lives in `apps/claw-frontend/src/lib/i18n/locales/research-catalog/` in all 13 languages (rule 20).

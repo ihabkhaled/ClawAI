@@ -54,3 +54,10 @@ adapter answers `blocked`; it never works around it.
 - Send a cookie, token, key, proxy or captcha solution.
 - Add a second fetch path beside `ctx.fetchPublic`.
 - Promise a platform works: say what the probe showed.
+
+## Not this skill: a whole site, not one platform
+
+A platform adapter reads ONE platform's single URL from a fixed host. To make Deep research start from a country's sites
+(any news site, forum or agency), add the site to the research catalogue instead:
+[add-a-source-to-the-research-catalog.md](add-a-source-to-the-research-catalog.md). The catalogue readers (feeds,
+WordPress REST, Discourse, sitemaps, JSON-LD, ActivityPub, AT Protocol) are separate and never use `PLATFORM_API_FIXED_HOSTS`.

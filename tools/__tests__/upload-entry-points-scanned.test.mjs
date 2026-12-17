@@ -512,6 +512,16 @@ const ALLOW_LIST = new Map([
         'provider webhooks: the raw mount is capped by WEBHOOK_BODY_MAX_BYTES and checked by HMAC',
     },
   ],
+  [
+    'apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts',
+    {
+      scanSite: 'apps/claw-research-service/src/modules/catalog/services/catalog-import.service.ts',
+      needle: 'this.scanner.scan(',
+      anchor: 'private async assertClean(',
+      reason:
+        'POST research/catalog/sources/import (admin): the probe results JSON is serialized and cleared by file-service scan (ADR-262) before any row is read or written; 422 when not clean, 503 when the scanner gives no verdict, 413 over 15,000,000 bytes',
+    },
+  ],
 ]);
 
 // Places user bytes (or bytes from a user's link) arrive that no pattern above can see, because the bytes are fetched or

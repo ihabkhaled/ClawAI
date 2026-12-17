@@ -1305,3 +1305,15 @@ encrypted column. No code change, no enum value, no migration is needed for a ne
 - **Does not change:** the Prisma schema, admission, the job pipeline, the per-row admin settings (`maxConcurrentJobs` still applies
   platform-wide; the lower of it and `jobsAtOnce` wins).
 - Runbook: [runbook-research-worker](../11-runbooks/runbook-research-worker.md).
+
+## Update 2026-12-17 - the source catalogue
+
+A per-country catalogue of public sites (about 3,600 domains seeded, one row per domain, label UNKNOWN, no verdict) lives
+in `research_catalog_sources`; probe runs are `research_catalog_probes`. The seed is data in the service
+(`modules/catalog/constants/catalog-seed-*.constants.ts`), inserted at boot by an idempotent seeder that never overwrites an
+admin edit. Beyond DNS the domains are not verified; verdicts come from probes (admin "Probe now", or the probe tool's JSONL
+through `scripts/qa/deep-research-catalog-import.mjs`). Readers use the existing `FetchService` (robots, SSRF, size cap) and
+cover RSS/Atom discovery, WordPress REST, Discourse, news and plain sitemaps, JSON-LD, ActivityPub and AT Protocol, with a
+safe XML gate. Other slices read it through `CatalogQueryService` or the internal routes (sources, candidates). Admin screen:
+`/research/platforms`, section "Source catalogue" (paged table, filters, add, edit, switch off, probe now; 13 languages in
+`lib/i18n/locales/research-catalog/`). Five registry settings: `research.catalog.*`. Detail: `apps/claw-research-service/CLAUDE.md`.
