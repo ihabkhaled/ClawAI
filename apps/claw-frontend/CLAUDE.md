@@ -2060,3 +2060,15 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
   `expectedVersion` and a reason; a 409 says "changed by someone else" and offers Reload. A `model_id` setting uses the shared
   `ModelPicker` (rule 71). Wire enums are mirrored in `enums/registry-setting.enum.ts`: change them with the package.
   Note: [`docs/05-frontend/admin-registry-settings.md`](../../docs/05-frontend/admin-registry-settings.md).
+
+## Research providers screen: edit (2026-12-17, slice `sp-edit-screen`)
+
+- `/research/providers` creates, **edits**, tests and deletes search providers (`PATCH /research/search-providers/:id`). Only an admin
+  sees a write control; the list is the shared `DataTable` with a search box and the shared `Pagination`.
+- A save sends **only the fields that changed** against the provider as it was when the dialog opened
+  (`buildResearchProviderUpdate`). The API key is write-only: the field starts empty, "a key is stored" is a hint, empty keeps the stored
+  key. The kind cannot be edited (the update route does not take it).
+- Every failure is a translated sentence chosen by status (409 name taken, 400 refused, 404 deleted by someone else, else generic); the
+  server's text is never shown. A test shows a fixed sentence plus the latency, never the provider's reply. Delete asks first.
+- Form parts are small and reusable (`research-provider-connection-fields.tsx`, `research-provider-limits-fields.tsx`) for the template form
+  of slice `sp-form-templates`. Words: `researchProviderEdit.*` in `research-provider-edit-translations.ts` (13 locales).

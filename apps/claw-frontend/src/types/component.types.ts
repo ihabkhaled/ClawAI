@@ -1272,14 +1272,6 @@ export type EvidenceViewerProps = {
   maxSnippetChars?: number;
 };
 
-export type ResearchProviderRowProps = {
-  provider: SanitizedResearchProvider;
-  onTest: (id: string) => void;
-  onDelete: (id: string) => void;
-  isTestPending: boolean;
-  isDeletePending: boolean;
-};
-
 export type ResearchProviderFormProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;

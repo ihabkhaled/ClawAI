@@ -33,6 +33,7 @@ import type { RegistrySettingsSectionTranslation } from '@/types/registry-settin
 import type { ResearchGovernanceLocaleTranslation } from '@/types/research-governance-i18n.types';
 import type { ResearchNoticeLocaleTranslation } from '@/types/research-notice-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
+import type { ResearchProviderEditLocaleTranslation } from '@/types/research-provider-edit-i18n.types';
 import type { AdminWatchdogTranslation } from '@/types/security-watchdog-i18n.types';
 import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
 
@@ -4807,6 +4808,7 @@ export type TranslationDictionary = {
   routerTrace: RouterTraceLocaleTranslation;
   narration: NarrationLocaleTranslation;
   researchPlatforms: ResearchPlatformsLocaleTranslation;
+  researchProviderEdit: ResearchProviderEditLocaleTranslation;
   deepResearch: DeepResearchLocaleTranslation;
   researchGovernance: ResearchGovernanceLocaleTranslation;
   pickedModel: PickedModelLocaleTranslation;

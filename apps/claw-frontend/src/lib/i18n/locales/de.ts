@@ -44,6 +44,7 @@ import { REGISTRY_SETTINGS_TRANSLATIONS } from './registry-settings-translations
 import { researchGovernanceDe } from './research-governance/de';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
+import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -5204,6 +5205,7 @@ export const de: TranslationDictionary = {
   routerTrace: ROUTER_TRACE_TRANSLATIONS.de,
   narration: NARRATION_TRANSLATIONS.de,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.de,
+  researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.de,
   deepResearch: deepResearchDe,
   researchGovernance: researchGovernanceDe,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.de,
