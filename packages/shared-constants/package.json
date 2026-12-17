@@ -15,8 +15,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
-    "@swc/core": "^1.16.22",
-    "eslint": "^10.16.0",
+    "@swc/core": "^1.16.30",
+    "eslint": "^10.17.0",
     "eslint-plugin-unicorn": "80.0.0",
     "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",
