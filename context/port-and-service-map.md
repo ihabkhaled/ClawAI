@@ -8,34 +8,34 @@ The canonical port table. Ground truth: `.ai/manifests/ports.json` (the 18
 
 ## Port table
 
-| Service           | Port     | Port source                       | DB                                    |
-| ----------------- | -------- | --------------------------------- | ------------------------------------- |
-| frontend          | 3000     | env (`FRONTEND_PORT`)             | —                                     |
-| auth              | 4001     | shared-constants                  | Postgres                              |
-| chat              | 4002     | shared-constants                  | Postgres                              |
-| connector         | 4003     | shared-constants                  | Postgres                              |
-| routing           | 4004     | shared-constants                  | Postgres                              |
-| memory            | 4005     | shared-constants                  | Postgres                              |
-| file              | 4006     | shared-constants                  | Postgres                              |
-| audit             | 4007     | shared-constants                  | Mongo                                 |
-| ollama            | 4008     | shared-constants                  | Postgres                              |
-| health            | 4009     | shared-constants                  | none                                  |
-| _prometheus_      | _9090_   | _image only, never published_     | _own TSDB volume_                     |
-| _grafana_         | _3000_   | _image only, never published_     | _own volume (dashboards are code)_    |
-| **client-logs**   | **4010** | **env-only (`CLIENT_LOGS_PORT`)** | Mongo                                 |
-| **server-logs**   | **4011** | **env-only (`SERVER_LOGS_PORT`)** | Mongo                                 |
-| image             | 4012     | shared-constants                  | Postgres                              |
-| file-generation   | 4013     | shared-constants                  | Postgres                              |
-| workspace         | 4014     | shared-constants                  | Postgres                              |
-| agent             | 4015     | shared-constants                  | Postgres                              |
-| research          | 4016     | shared-constants                  | Postgres                              |
-| llamacpp          | 4017     | shared-constants                  | Postgres (Debian base)                |
-| payment           | 4018     | shared-constants                  | Postgres                              |
-| threads           | 4019     | shared-constants                  | none (health-only foundation)         |
-| thread-generation | 4020     | shared-constants                  | PostgreSQL (`claw_thread_generation`) |
-| plugin            | 4021     | shared-constants                  | PostgreSQL (`claw_plugin`)            |
-| live              | 4022     | shared-constants                  | PostgreSQL (`claw_live`), Redis       |
-| security-watchdog | 4100     | shared-constants                  | MongoDB (`claw_security_watchdog`)    |
+| Service           | Port     | Port source                       | DB                                                  |
+| ----------------- | -------- | --------------------------------- | --------------------------------------------------- |
+| frontend          | 3000     | env (`FRONTEND_PORT`)             | —                                                   |
+| auth              | 4001     | shared-constants                  | Postgres                                            |
+| chat              | 4002     | shared-constants                  | Postgres                                            |
+| connector         | 4003     | shared-constants                  | Postgres                                            |
+| routing           | 4004     | shared-constants                  | Postgres                                            |
+| memory            | 4005     | shared-constants                  | Postgres                                            |
+| file              | 4006     | shared-constants                  | Postgres                                            |
+| audit             | 4007     | shared-constants                  | Mongo                                               |
+| ollama            | 4008     | shared-constants                  | Postgres                                            |
+| health            | 4009     | shared-constants                  | none                                                |
+| _prometheus_      | _9090_   | _image only, never published_     | _own TSDB volume_                                   |
+| _grafana_         | _3000_   | _image only, never published_     | _own volume (dashboards are code)_                  |
+| **client-logs**   | **4010** | **env-only (`CLIENT_LOGS_PORT`)** | Mongo                                               |
+| **server-logs**   | **4011** | **env-only (`SERVER_LOGS_PORT`)** | Mongo                                               |
+| image             | 4012     | shared-constants                  | Postgres                                            |
+| file-generation   | 4013     | shared-constants                  | Postgres                                            |
+| workspace         | 4014     | shared-constants                  | Postgres                                            |
+| agent             | 4015     | shared-constants                  | Postgres                                            |
+| research          | 4016     | shared-constants                  | Postgres (+ `research-worker`: same image, no port) |
+| llamacpp          | 4017     | shared-constants                  | Postgres (Debian base)                              |
+| payment           | 4018     | shared-constants                  | Postgres                                            |
+| threads           | 4019     | shared-constants                  | none (health-only foundation)                       |
+| thread-generation | 4020     | shared-constants                  | PostgreSQL (`claw_thread_generation`)               |
+| plugin            | 4021     | shared-constants                  | PostgreSQL (`claw_plugin`)                          |
+| live              | 4022     | shared-constants                  | PostgreSQL (`claw_live`), Redis                     |
+| security-watchdog | 4100     | shared-constants                  | MongoDB (`claw_security_watchdog`)                  |
 
 Backend services occupy **4001–4022** contiguously, except the existing
 client-logs/server-logs env-only ports 4010–4011. New services continue at 4023. `security-watchdog` is the exception: port 4100, plain http, no host port; only its dashboard API is routed by nginx.

@@ -10,6 +10,7 @@ import {
   DEFAULT_SEARCH_PROVIDER_TIMEOUT_MS,
 } from '../constants/default-search-provider.constants';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
+import { currentRoleRunsApiLoops } from '../../../common/utilities/research-role.utility';
 
 @Injectable()
 export class SearchProviderBootstrapService implements OnModuleInit {
@@ -18,6 +19,10 @@ export class SearchProviderBootstrapService implements OnModuleInit {
   constructor(private readonly providers: SearchProviderRepository) {}
 
   async onModuleInit(): Promise<void> {
+    // Seeds and sweeps belong to the API role; the worker container must not repeat them.
+    if (!currentRoleRunsApiLoops()) {
+      return;
+    }
     const enabledProvider = await this.providers.findFirstEnabled();
     if (enabledProvider !== null) {
       return;

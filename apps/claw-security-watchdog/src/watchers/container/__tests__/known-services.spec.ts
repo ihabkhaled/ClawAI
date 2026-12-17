@@ -27,3 +27,16 @@ describe('known compose services: research scraper tier', () => {
     ).toBe(false);
   });
 });
+
+describe('known compose services: deep research worker', () => {
+  it('knows research-worker as a backend service, once', () => {
+    expect(DEFAULT_KNOWN_COMPOSE_SERVICES.filter((s) => s === 'research-worker')).toHaveLength(1);
+    expect(DEFAULT_BACKEND_COMPOSE_SERVICES).toContain('research-worker');
+  });
+
+  it('lets the worker reach the same outside hosts research-service does', () => {
+    expect(ALLOWED_EGRESS_SERVICES.some((r) => r.containerPattern === 'claw-research-worker')).toBe(
+      true,
+    );
+  });
+});

@@ -31,7 +31,7 @@ import { FetchStrategyOrchestratorService } from './fetch-strategy-orchestrator.
 import { RobotsPolicyService } from './robots-policy.service';
 import { type FetchJob, FetchJobStatus, FetchStrategyKind } from '../../../generated/prisma';
 import type { EscalationOptions } from '../types/fetch-strategy.types';
-import type { FetchResult, ToolFetchView } from '../types/fetch.types';
+import type { FetchPageExtra, FetchResult, ToolFetchView } from '../types/fetch.types';
 import type { RobotsDecision } from '../types/robots-policy.types';
 import type { FetchRequestDto } from '../dto/fetch-request.dto';
 
@@ -67,6 +67,7 @@ export class FetchService {
     userId: string,
     dto: FetchRequestDto,
     purpose: FetchPurpose = FetchPurpose.PAGE,
+    extra: FetchPageExtra = {},
   ): Promise<FetchResult> {
     const normalized = this.normalizeUrl(dto.url);
     this.enforceDomainPolicy(normalized);
@@ -103,7 +104,7 @@ export class FetchService {
     try {
       const { result } = await this.orchestrator.fetchWithEscalation(
         { url: normalized, timeoutMs: dto.timeoutMs },
-        { ...this.escalationOptions(purpose, robots), renderHint: dto.render },
+        { ...this.escalationOptions(purpose, robots, extra.excludeKinds), renderHint: dto.render },
       );
       await this.persist(job.id, result, cacheKey);
       outcome = 'CONSUME';
@@ -255,8 +256,12 @@ export class FetchService {
     );
   }
 
-  private escalationOptions(purpose: FetchPurpose, robots: RobotsDecision): EscalationOptions {
-    const excludeKinds: FetchStrategyKind[] = [];
+  private escalationOptions(
+    purpose: FetchPurpose,
+    robots: RobotsDecision,
+    callerExcludes: readonly FetchStrategyKind[] = [],
+  ): EscalationOptions {
+    const excludeKinds: FetchStrategyKind[] = [...callerExcludes];
     // The env switch stays as the operator's hard kill for the in-process
     // browser (a resource lever — ADR-094); DB enablement cannot override it.
     if (!AppConfig.get().RESEARCH_HEADLESS_RENDER_ENABLED) {

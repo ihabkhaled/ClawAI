@@ -233,11 +233,28 @@ export type DeepJobStepResult =
   | { step: DeepJobStep.BACKOFF; job: ResearchJob; delayMs: number }
   | { step: DeepJobStep.LOST };
 
+/** The worker container's limits (registry keys `research.deepWorker.*`), read once per slice. */
+export type DeepWorkerLimits = {
+  jobsAtOnce: number;
+  fetchesPerJob: number;
+  fetchesTotal: number;
+  headlessPageSharePercent: number;
+  memoryPauseMb: number;
+  memoryWaitMs: number;
+  tickMs: number;
+  leaseMs: number;
+  sweepIntervalMs: number;
+  backoffBaseMs: number;
+  backoffMaxMs: number;
+};
+
 /** What one slice runs with: the job, who owns it, the settings and the prices. */
 export type DeepJobSliceContext = {
   job: ResearchJob;
   leaseToken: string;
   settings: DeepJobSettings;
+  /** The worker limits this slice runs under (one reading, so a slice never sees two values of a key). */
+  limits: DeepWorkerLimits;
   prices: UnitCosts;
   startedAt: number;
 };

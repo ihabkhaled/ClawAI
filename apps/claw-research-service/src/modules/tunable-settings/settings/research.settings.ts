@@ -9,6 +9,7 @@ import {
 } from '@claw/shared-settings';
 
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
+import { deepWorkerSettings } from './deep-worker.settings';
 
 /**
  * Every admin-tunable number research-service owns (rule 76, ADR-295, ADR-300). A default here is the value the
@@ -498,9 +499,18 @@ export const researchSettingsRegistry = defineRegistry(
         "Google result pages (10 results each, one paid SerpApi call per page) read for the primary query at depth 5. The Google provider's own googleMaxPages option still applies on top.",
       danger: SettingDanger.Dangerous,
     }),
+
+    // ---- Deep research worker container (2026-12-17): limits of the `research-worker` process.
+    ...deepWorkerSettings,
   },
   {
     relations: [
+      // The first back-off wait never exceeds the longest one.
+      {
+        left: 'research.deepWorker.backoffBaseMs',
+        operator: SettingRelationOperator.LessOrEqual,
+        right: 'research.deepWorker.backoffMaxMs',
+      },
       // A deeper mode must never look at fewer results than a shallower one.
       {
         left: 'research.search.resultsSearchOnly',

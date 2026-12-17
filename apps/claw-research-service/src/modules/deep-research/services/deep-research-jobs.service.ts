@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 
 import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
@@ -8,7 +8,6 @@ import { EntityNotFoundException } from '../../../common/errors/entity-not-found
 import { ResearchRunRepository } from '../../research/repositories/research-run.repository';
 import { ResearchEvidenceStoreService } from '../../research/services/research-evidence-store.service';
 import {
-  DEEP_JOB_LEASE_MS,
   DEEP_JOB_LIST_LIMIT,
   DEEP_JOB_NOT_READY_CODE,
   DEEP_JOB_NOT_READY_MESSAGE_KEY,
@@ -20,6 +19,8 @@ import { ResearchJobSourceViewRepository } from '../repositories/research-job-so
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
+import { DeepWorkerLimitsService } from './deep-worker-limits.service';
+import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
 import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
 import { isActiveStatus, toJobView } from '../utilities/deep-job-view.utility';
@@ -36,6 +37,7 @@ export class DeepResearchJobsService {
     private readonly runs: ResearchRunRepository,
     private readonly finalizer: DeepJobFinalizeManager,
     private readonly evidence: ResearchEvidenceStoreService,
+    @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
   ) {}
 
   /** One page of the owner's jobs: filtered, searched and sorted by the database. */
@@ -88,7 +90,9 @@ export class DeepResearchJobsService {
       id,
       leaseToken,
       now,
-      new Date(now.getTime() + DEEP_JOB_LEASE_MS),
+      new Date(
+        now.getTime() + (this.workerLimits?.current() ?? DEFAULT_DEEP_WORKER_LIMITS).leaseMs,
+      ),
     );
     if (free !== null) {
       await this.finalizer.finalize(free, leaseToken, DeepJobStopReason.CANCELLED_BY_USER);

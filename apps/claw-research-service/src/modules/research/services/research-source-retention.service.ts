@@ -14,6 +14,7 @@ import { MS_PER_DAY } from '../../governance/constants/research-governance.const
 import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
 import { ResearchClaimRepository } from '../../validation/repositories/research-claim.repository';
 import { ResearchSourceRepository } from '../repositories/research-source.repository';
+import { currentRoleRunsApiLoops } from '../../../common/utilities/research-role.utility';
 
 /**
  * Deletes `research_sources` rows (and the claims checked against them) older than
@@ -37,6 +38,10 @@ export class ResearchSourceRetentionService implements OnModuleInit, OnModuleDes
   ) {}
 
   onModuleInit(): void {
+    // Seeds and sweeps belong to the API role; the worker container must not repeat them.
+    if (!currentRoleRunsApiLoops()) {
+      return;
+    }
     void this.safeSweep();
     this.timer = setInterval(() => void this.safeSweep(), RESEARCH_SOURCE_SWEEP_INTERVAL_MS);
     this.timer.unref();

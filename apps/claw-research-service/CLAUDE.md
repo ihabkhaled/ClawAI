@@ -629,6 +629,18 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 - Metered calls run inside a `ResearchSpendService` scope so the job and the ledger row carry their cost.
 - The result is the shared `EvidenceBundle` on the job's `ResearchRun`; keep new warnings fixed text and numbers.
 
+## Roles: the API and the job worker are two containers (2026-12-17)
+
+- `RESEARCH_ROLE` `api` | `worker` | `all` ([guide](../../docs/04-backend/service-guide-research.md#update-2026-12-17---deep-research-jobs-run-in-their-own-container-slice-dr-worker)).
+  The API process never runs a job; the worker never serves HTTP, migrates, seeds or sweeps. **A new loop, consumer or seed gets a
+  role check** (`currentRoleRunsApiLoops()` / `currentRoleRunsJobWorker()`), or the worker runs it a second time.
+- Production refuses an unset or `all` role. Never set it in `.env`; compose sets it per container.
+- Keep `enableShutdownHooks` in both bootstraps: it is what hands a job back on SIGTERM.
+- Worker numbers are `research.deepWorker.*` settings read through `DeepWorkerLimitsService` (one reading per slice in
+  `context.limits`); lease and back-off use `sliceLeaseUntil(context)` / `backoffDelayMs(n, limits)`. No new constants here.
+- A worker container change touches `docker/docker-compose.{dev,prod}.services.yml`, the egress and known-service lists of the
+  watchdog and `tools/__tests__/deploy-prod-research-worker.test.mjs`.
+
 ## What a finished background job adds (ADR-281, 2026-12-11)
 
 - One metered academic round per job, topic text only, at most 5 academic APIs.

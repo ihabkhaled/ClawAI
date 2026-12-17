@@ -1,14 +1,10 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
-import {
-  FETCH_STRATEGY_DEFAULT_ENABLED,
-  FETCH_STRATEGY_DEFAULT_TIER,
-  FETCH_STRATEGY_DEFAULT_TIMEOUT_MS,
-  SIDECAR_DEFAULT_BASE_URL,
-} from '../constants/fetch-strategy.constants';
 import { FetchStrategyConfigRepository } from '../repositories/fetch-strategy-config.repository';
 import { FetchStrategyKind } from '../../../generated/prisma';
+import { currentRoleRunsApiLoops } from '../../../common/utilities/research-role.utility';
+import { strategyDefaultsFor } from '../utilities/strategy-defaults.utility';
 
 /**
  * Idempotent seeder: every `FetchStrategyKind` gets exactly one
@@ -23,6 +19,10 @@ export class FetchStrategyBootstrapService implements OnModuleInit {
   constructor(private readonly configs: FetchStrategyConfigRepository) {}
 
   async onModuleInit(): Promise<void> {
+    // Seeds and sweeps belong to the API role; the worker container must not repeat them.
+    if (!currentRoleRunsApiLoops()) {
+      return;
+    }
     for (const kind of Object.values(FetchStrategyKind)) {
       await this.ensureSeeded(kind);
     }
@@ -33,16 +33,16 @@ export class FetchStrategyBootstrapService implements OnModuleInit {
     if (existing !== null) {
       return;
     }
-    const baseUrl = SIDECAR_DEFAULT_BASE_URL[kind];
+    const defaults = strategyDefaultsFor(kind);
     await this.configs.create({
       kind,
-      enabled: FETCH_STRATEGY_DEFAULT_ENABLED[kind],
-      tier: FETCH_STRATEGY_DEFAULT_TIER[kind],
-      timeoutMs: FETCH_STRATEGY_DEFAULT_TIMEOUT_MS[kind],
-      publicConfig: toInputJson(baseUrl === undefined ? {} : { baseUrl }),
+      enabled: defaults.enabled,
+      tier: defaults.tier,
+      timeoutMs: defaults.timeoutMs,
+      publicConfig: toInputJson(
+        defaults.baseUrl === undefined ? {} : { baseUrl: defaults.baseUrl },
+      ),
     });
-    this.logger.log(
-      `Seeded fetch strategy ${kind} (enabled=${String(FETCH_STRATEGY_DEFAULT_ENABLED[kind])})`,
-    );
+    this.logger.log(`Seeded fetch strategy ${kind} (enabled=${String(defaults.enabled)})`);
   }
 }

@@ -13,7 +13,7 @@ container. Each watcher is a plain module under `src/watchers/<domain>/index.ts`
 `start()` function, dynamically imported by `src/main.ts` (`fs.readdir`, no hardcoded list). Keep
 it that way: do not introduce `@nestjs/*` here, and do not add your watcher's name to `main.ts`.
 
-A new compose container goes into `DEFAULT_KNOWN_COMPOSE_SERVICES` (`src/watchers/container/known-services.ts`), or the container watcher flags it as unknown. `research-browser` (ADR-292) is listed there and is not an allowed egress source: its only way out is `scraper-egress`.
+A new compose container goes into `DEFAULT_KNOWN_COMPOSE_SERVICES` (`src/watchers/container/known-services.ts`), or the container watcher flags it as unknown. `research-browser` (ADR-292) is listed there and is not an allowed egress source: its only way out is `scraper-egress`. `research-worker` (the Deep research job worker, research-service's image with `RESEARCH_ROLE=worker`) is in both service lists and in `src/watchers/network/allowed-egress.config.ts`, because it makes the same searches and page reads as `research-service`.
 
 ## Ownership
 

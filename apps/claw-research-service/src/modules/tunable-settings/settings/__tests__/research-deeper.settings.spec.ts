@@ -87,7 +87,7 @@ describe('deeper research settings (2026-12-16)', () => {
         definition.default,
       ]),
     );
-    expect(researchSettingsRegistry.relations).toHaveLength(2);
+    expect(researchSettingsRegistry.relations).toHaveLength(3);
     expect(findRelationViolations(researchSettingsRegistry.relations, defaults)).toEqual([]);
     // extract below search-only
     const extractLow = new Map(defaults).set('research.search.resultsSearchAndExtract', 5);

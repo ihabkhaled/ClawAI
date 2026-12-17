@@ -1,5 +1,5 @@
 import { DEEP_JOB_MAX_SOURCES } from '../constants/deep-research.constants';
-import { leaseUntilFor } from './deep-job-limits.utility';
+import { sliceLeaseUntil } from './deep-job-limits.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import { mergeHits } from './deep-job-sources.utility';
 import type { SpendTotals } from '../../governance/types/research-governance.types';
@@ -30,7 +30,7 @@ export function checkpointAfterSearch(
   return {
     jobId: context.job.id,
     leaseToken: context.leaseToken,
-    leaseUntil: leaseUntilFor(context.settings.searchIntervalMs),
+    leaseUntil: sliceLeaseUntil(context),
     planState: {
       ...state,
       inflight: [],

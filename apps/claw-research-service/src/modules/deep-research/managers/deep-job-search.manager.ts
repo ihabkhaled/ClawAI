@@ -15,7 +15,7 @@ import {
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepResearchPacerService } from '../services/deep-research-pacer.service';
-import { leaseUntilFor, sliceTimeIsUp } from '../utilities/deep-job-limits.utility';
+import { sliceLeaseUntil, sliceTimeIsUp } from '../utilities/deep-job-limits.utility';
 import { planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { hitsOfQuery } from '../utilities/deep-job-sources.utility';
 import {
@@ -76,7 +76,7 @@ export class DeepJobSearchManager {
     const held = await this.jobs.heartbeat(
       context.job.id,
       context.leaseToken,
-      leaseUntilFor(context.settings.searchIntervalMs),
+      sliceLeaseUntil(context),
     );
     phase.lost = held === null;
     return held !== null && !held.cancelRequested;

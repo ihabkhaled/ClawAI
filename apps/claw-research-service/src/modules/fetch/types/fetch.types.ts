@@ -2,6 +2,12 @@ import type { FetchStrategyKind } from '../../../generated/prisma';
 import type { HtmlMetadata } from '../../../common/types/html-extract.types';
 import type { PageExtractionKind } from '../enums/page-extraction-kind.enum';
 
+/** What a caller inside the service may ask of one page read beyond the request itself. */
+export type FetchPageExtra = {
+  /** Strategies this read must not use (deep research keeps the headless browser to a share of its pages). */
+  excludeKinds?: readonly FetchStrategyKind[];
+};
+
 export type FetchRequest = {
   url: string;
   /** Override the adapter's default timeout. */

@@ -79,8 +79,8 @@ describe('research settings registry', () => {
     const keys = [...researchSettingsRegistry.keys()];
     expect(keys).toContain('research.crawlDefaultMaxPages');
     expect(keys).toContain('research.sourceRetentionDays');
-    // 2 original + 39 deeper-research keys (research-deeper.settings.spec.ts pins each).
-    expect(researchSettingsRegistry.definitions).toHaveLength(41);
+    // 2 original + 39 deeper-research keys + 11 deep-worker keys (research-deeper.settings.spec.ts pins each).
+    expect(researchSettingsRegistry.definitions).toHaveLength(52);
     expect(keys.every((key) => key.startsWith('research.'))).toBe(true);
   });
 });

@@ -980,9 +980,6 @@
       "sort-imports": 1,
       "unicorn/no-useless-undefined": 1
     },
-    "apps/claw-research-service/src/modules/fetch/services/fetch-strategy-bootstrap.service.ts": {
-      "security/detect-object-injection": 5
-    },
     "apps/claw-research-service/src/modules/fetch/utilities/escalation-helpers.utility.ts": {
       "security/detect-object-injection": 1
     },

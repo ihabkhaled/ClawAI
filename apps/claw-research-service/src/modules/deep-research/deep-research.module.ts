@@ -8,6 +8,7 @@ import { ResearchSourceRepository } from '../research/repositories/research-sour
 import { ResearchEvidenceStoreService } from '../research/services/research-evidence-store.service';
 import { ResearchAccessGuard } from '../runtime-crawl/guards/research-access.guard';
 import { SearchModule } from '../search/search.module';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ClaimModelClient } from '../validation/clients/claim-model.client';
 import { ClaimModelLedgerRepository } from '../validation/repositories/claim-model-ledger.repository';
 import { ResearchClaimRepository } from '../validation/repositories/research-claim.repository';
@@ -31,6 +32,8 @@ import { DeepJobNoticeService } from './services/deep-job-notice.service';
 import { DeepResearchJobsService } from './services/deep-research-jobs.service';
 import { DeepResearchPacerService } from './services/deep-research-pacer.service';
 import { DeepResearchSettingsService } from './services/deep-research-settings.service';
+import { DeepWorkerFetchGate } from './services/deep-worker-fetch-gate.service';
+import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
 
 /**
  * Background research jobs (ADR-253). Search and fetch go through the shared
@@ -39,7 +42,7 @@ import { DeepResearchSettingsService } from './services/deep-research-settings.s
  * provides its own instances.
  */
 @Module({
-  imports: [SearchModule, FetchModule, PlatformsModule],
+  imports: [SearchModule, FetchModule, PlatformsModule, TunableSettingsModule],
   controllers: [DeepResearchController, DeepResearchAdminController],
   providers: [
     ResearchAccessGuard,
@@ -54,6 +57,8 @@ import { DeepResearchSettingsService } from './services/deep-research-settings.s
     ResearchJobSourceRepository,
     ResearchJobSettingsRepository,
     DeepResearchSettingsService,
+    DeepWorkerLimitsService,
+    DeepWorkerFetchGate,
     DeepResearchFactsService,
     DeepResearchAdmissionService,
     DeepResearchJobsService,

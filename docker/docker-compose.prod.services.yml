@@ -679,6 +679,10 @@ services:
     container_name: claw-research-service
     restart: unless-stopped
     env_file: ../.env
+    environment:
+      # The API container never runs deep research jobs (research-worker below does). Set here, never in
+      # .env: production refuses to boot with the role unset or `all` (tools/__tests__/deploy-prod-research-worker.test.mjs).
+      RESEARCH_ROLE: api
     ports:
       - '127.0.0.1:4016:4016'
     volumes:
@@ -697,6 +701,67 @@ services:
       - claw-network
       # The only ClawAI container on the isolated scraper networks (ADR-121, TD-047): one per sidecar and
       # one for the headless browser, so nothing but this service reaches any of them.
+      - scraper-crawl4ai
+      - scraper-flaresolverr
+      - scraper-firecrawl
+      - research-browser-link
+
+  # ---------------------------------------------------------------------------
+  # Research Worker (deep research jobs; the same image as research-service)
+  # ---------------------------------------------------------------------------
+  # Deep research jobs run here so they can never slow the API (plan 6.5, ADR-253). Same build and image as
+  # research-service, role `worker`: no HTTP server, no published port, no migrations, no seeds, no sweeps. It reads
+  # pages through the same tiers, so it is on exactly the networks research-service is on and no other. Its health is
+  # a heartbeat file the process touches every 10 s. One CPU, 2 GB and no extra swap; a busy worker pauses at the
+  # memory threshold (research.deepWorker.memoryPauseMb) instead of being killed. SIGTERM gives its jobs back at
+  # once (shutdown hooks), so the grace period only has to cover closing connections. Limits and members are
+  # pinned by tools/__tests__/deploy-prod-research-worker.test.mjs.
+  research-worker:
+    labels:
+      claw.service: research-worker
+    logging: *claw-logging
+    build:
+      context: ..
+      dockerfile: apps/claw-research-service/Dockerfile
+    image: claw-research-service
+    container_name: claw-research-worker
+    restart: unless-stopped
+    env_file: ../.env
+    environment:
+      RESEARCH_ROLE: worker
+      # Node's heap stays under the container's 2 GB; the registry's memory pause sits below this.
+      NODE_OPTIONS: --max-old-space-size=1536
+    depends_on:
+      # research-service migrates and seeds before it listens; the worker does neither.
+      research-service:
+        condition: service_healthy
+    init: true
+    cpus: 1
+    mem_limit: 2g
+    memswap_limit: 2g
+    pids_limit: 256
+    oom_score_adj: 500
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    volumes:
+      - ../certs:/certs:ro
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "const s = require('node:fs').statSync(require('node:os').tmpdir() + '/research-worker.heartbeat', { throwIfNoEntry: false }); process.exit(s !== undefined && Date.now() - s.mtimeMs < 60000 ? 0 : 1)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 90s
+    networks:
+      - claw-network
       - scraper-crawl4ai
       - scraper-flaresolverr
       - scraper-firecrawl
