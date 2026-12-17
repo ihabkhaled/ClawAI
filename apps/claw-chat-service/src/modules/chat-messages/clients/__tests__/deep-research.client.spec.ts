@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { resetInternalHostAllowlist } from '@claw/shared-utilities';
 import { afterAll, beforeAll, vi } from 'vitest';
 
 import { DeepResearchClient } from '../deep-research.client';
@@ -53,8 +54,16 @@ beforeAll(async () => {
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   world.baseUrl = `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`;
+  // Declared the way a deployment declares it. The host guard stands down only when no `*_API_URL`-style variable is
+  // set, and GitHub's runners set GITHUB_API_URL: without this the spec passes locally and fails there.
+  vi.stubEnv('RESEARCH_SERVICE_URL', world.baseUrl);
+  resetInternalHostAllowlist();
 });
-afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  resetInternalHostAllowlist();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+});
 
 const startBody = {
   userId: 'user-1',

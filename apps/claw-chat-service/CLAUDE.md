@@ -18,6 +18,10 @@ Chat microservice for the Claw platform. Manages chat threads and messages. Runs
 
 Baseline rules for every backend service (commands, absolute rules, declarations, library wrapping, Docker rebuild, workflow phases, checklists, output format): [docs/04-backend/backend-service-baseline.md](../../docs/04-backend/backend-service-baseline.md). This file adds only what is specific to `claw-chat-service`.
 
+## A spec that calls a local test server (2026-12-17)
+
+`httpRequest` refuses a host that is not declared, but stands down when no `*_API_URL`, `*_BASE_URL`, `*_SERVICE_URL` or `*_ENDPOINT` variable exists. A developer PC has none; GitHub's runners set `GITHUB_API_URL`, so an undeclared `127.0.0.1` server passes locally and fails there. Declare it: `vi.stubEnv('<NAME>_SERVICE_URL', baseUrl)` then `resetInternalHostAllowlist()`, and undo both in `afterAll` (example: `deep-research.client.spec.ts`). Check with `GITHUB_API_URL=https://api.github.com npx vitest run <file>`.
+
 ## Architecture
 
 ```
