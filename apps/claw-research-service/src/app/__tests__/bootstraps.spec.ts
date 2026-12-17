@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RESEARCH_WORKER_HEARTBEAT_MS } from '../../common/constants/research-worker.constants';
+import { DeepJobWorkerManager } from '../../modules/deep-research/managers/deep-job-worker.manager';
 import { bootstrapResearchApi } from '../research-api.bootstrap';
 import { bootstrapResearchWorker } from '../research-worker.bootstrap';
 
@@ -34,6 +35,9 @@ vi.mock('@claw/shared-rabbitmq', () => ({
   RabbitMQLoggerService: class RabbitMQLoggerService {
     setRabbitMQ = mocks.setupLogger;
   },
+}));
+vi.mock('../../modules/deep-research/managers/deep-job-worker.manager', () => ({
+  DeepJobWorkerManager: class FakeWorkerManager {},
 }));
 vi.mock('../app.module', () => ({ AppModule: class AppModule {} }));
 vi.mock('../config/app.config', () => ({
@@ -91,10 +95,15 @@ describe('bootstrapResearchApi', () => {
 });
 
 describe('bootstrapResearchWorker', () => {
+  const worker = { isTicking: vi.fn(() => true) };
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
-    mocks.app.get.mockReturnValue({});
+    worker.isTicking.mockReturnValue(true);
+    mocks.app.get.mockImplementation((token: unknown) =>
+      token === DeepJobWorkerManager ? worker : {},
+    );
   });
 
   afterEach(() => {
@@ -112,6 +121,18 @@ describe('bootstrapResearchWorker', () => {
 
     vi.advanceTimersByTime(RESEARCH_WORKER_HEARTBEAT_MS * 2);
     expect(mocks.fs.utimesSync).toHaveBeenCalledTimes(3);
+    vi.clearAllTimers();
+  });
+
+  it('stops writing the heartbeat when the job loop is not ticking, and resumes when it is', async () => {
+    await bootstrapResearchWorker();
+    worker.isTicking.mockReturnValue(false);
+    vi.advanceTimersByTime(RESEARCH_WORKER_HEARTBEAT_MS * 3);
+    expect(mocks.fs.utimesSync).toHaveBeenCalledTimes(1);
+
+    worker.isTicking.mockReturnValue(true);
+    vi.advanceTimersByTime(RESEARCH_WORKER_HEARTBEAT_MS);
+    expect(mocks.fs.utimesSync).toHaveBeenCalledTimes(2);
     vi.clearAllTimers();
   });
 

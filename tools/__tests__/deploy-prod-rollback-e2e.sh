@@ -494,5 +494,34 @@ assert_equals "the release over a broken service exits non-zero" "$([ "$status" 
 assert_contains "it says it uses the image an earlier deployment kept" "$out" "kept by an earlier deployment"
 assert_equals "worker comes back healthy on the last good release" "$(releases_of worker)" "healthy v1"
 
+# ─── 7. A service that is NEW in the failed release ──────────────────────────
+# The previous compose file does not define it, so `up` cannot recreate it. The way back is to remove the
+# containers this release created for it (and only those), reported as removed, not as a failed rollback.
+write_service web healthy v1
+write_service worker healthy v1
+write_service chat healthy v1
+write_service extra healthy v7
+{
+  printf '  extra:\n    build:\n      context: ..\n      dockerfile: apps/claw-extra/Dockerfile\n'
+  printf '    restart: unless-stopped\n    stop_grace_period: 1s\n    init: true\n'
+  printf "    healthcheck:\n      test: ['CMD', 'grep', '-q', '^healthy', '/app/state']\n"
+  printf '      interval: 1s\n      timeout: 3s\n      retries: 2\n      start_period: 0s\n'
+} >>"$SRC/docker/docker-compose.prod.services.yml"
+write_service web broken v7
+SHA_V7="$(commit 'v7: a new service, and web broken')"
+out="$(deploy "$SHA_V7")"
+status=$?
+echo "--- failed release with a new service output ---"
+printf '%s\n' "$out" | sed -n '/ROLLING BACK/,$p'
+echo "------------------------------------------------"
+assert_equals "the release with a new service and a broken web exits non-zero" "$([ "$status" -ne 0 ] && echo nonzero || echo zero)" "nonzero"
+assert_equals "the new service's containers are removed" "$(containers extra)" ""
+assert_contains "it says the service is new in this release and was removed" "$out" "the containers it created were removed: extra"
+assert_equals "it does not call that a failed rollback" "$(printf '%s' "$out" | grep -c 'ROLLBACK FAILED' || true)" "0"
+assert_equals "it does not claim there is no previous image for it" "$(printf '%s' "$out" | grep -c 'NO PREVIOUS IMAGE.*extra' || true)" "0"
+wait_all_healthy web
+assert_equals "web is back on v1" "$(releases_of web)" "healthy v1"
+assert_equals "the other services are back and healthy" "$(releases_of chat)" "healthy v1"
+
 printf '\n%s passed, %s failed\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]

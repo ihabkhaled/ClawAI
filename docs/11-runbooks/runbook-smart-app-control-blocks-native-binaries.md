@@ -55,3 +55,5 @@ failure caused by this block only, and only when all of these hold:
 4. GitHub CI is read after the push and its real result is reported.
 
 Never use `--no-verify` for any other reason ([ADR-061](../13-adr/adr-061-git-hook-policy-no-bypass.md)).
+
+**Oxlint and tsgolint (since ESLint was removed, 2026-12-17).** The block now also hits the Oxlint and tsgolint binaries. On Windows the pre-push `lint` gate and the tooling test "every rule an Oxlint config switches on has a fixture" both fail with the same Application Control message. This is the same exception with the same four conditions above: run lint in Linux (step 2), report that plainly, and read GitHub CI after the push.

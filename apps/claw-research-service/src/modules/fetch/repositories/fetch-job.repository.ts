@@ -29,4 +29,21 @@ export class FetchJobRepository {
       omit: { content: true },
     });
   }
+
+  /** One bounded step of the retention sweep: up to `limit` records that started before `cutoff`. Returns how many went. */
+  async deleteStartedBeforeBatch(cutoff: Date, limit: number): Promise<number> {
+    const rows = await this.prisma.fetchJob.findMany({
+      where: { startedAt: { lt: cutoff } },
+      select: { id: true },
+      orderBy: { startedAt: 'asc' },
+      take: limit,
+    });
+    if (rows.length === 0) {
+      return 0;
+    }
+    const result = await this.prisma.fetchJob.deleteMany({
+      where: { id: { in: rows.map((row) => row.id) } },
+    });
+    return result.count;
+  }
 }

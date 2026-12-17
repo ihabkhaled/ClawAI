@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
 
 import { RESEARCH_WORKER_HEARTBEAT_MS } from '../common/constants/research-worker.constants';
+import { DeepJobWorkerManager } from '../modules/deep-research/managers/deep-job-worker.manager';
 import { AppModule } from './app.module';
 
 /**
@@ -20,8 +21,9 @@ function touchHeartbeat(): void {
 
 /**
  * Starts the deep research worker as an application context: nothing listens on any port. The job
- * worker (`DeepJobWorkerManager`) starts with the module graph; the heartbeat file the container
- * health check reads starts only after the graph is up (database, Redis and RabbitMQ connected).
+ * worker (`DeepJobWorkerManager`) starts with the module graph. The heartbeat file the container health check
+ * reads is written once the graph is up (database, Redis and RabbitMQ connected), and after that only while the
+ * job loop has ticked successfully: a dead loop stops the heartbeat and the container turns unhealthy.
  */
 export async function bootstrapResearchWorker(): Promise<void> {
   const app = await NestFactory.createApplicationContext(AppModule, { bufferLogs: true });
@@ -29,7 +31,12 @@ export async function bootstrapResearchWorker(): Promise<void> {
   // SIGTERM from a deploy: the worker manager gives its leases back (`onModuleDestroy`), then Nest
   // closes the connections and ends the process with the signal.
   app.enableShutdownHooks(['SIGTERM', 'SIGINT']);
+  const worker = app.get(DeepJobWorkerManager);
   touchHeartbeat();
   // Not unref'd: it also keeps the event loop alive for the job timers, which are.
-  setInterval(touchHeartbeat, RESEARCH_WORKER_HEARTBEAT_MS);
+  setInterval(() => {
+    if (worker.isTicking()) {
+      touchHeartbeat();
+    }
+  }, RESEARCH_WORKER_HEARTBEAT_MS);
 }

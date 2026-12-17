@@ -192,6 +192,13 @@ Plan: `docs/implementation/autonomous-research-engine-plan.md` §4 B1/B2.
   thin shell = `THIN`), `discoveredVia` = `ResearchSourceDiscovery`. Retention: rows older than
   `research.sourceRetentionDays` (30 by default, raise-only to 90) deleted at boot and hourly by `ResearchSourceRetentionService` (unref'd timer, cleared on
   destroy, logs `research.sources.swept deleted=<n>`).
+- **Worker health and browser share.** The worker's heartbeat file is touched only while `DeepJobWorkerManager.isTicking()` (last tick ended without error, within three tick intervals), so a dead job loop turns the container unhealthy. `research.deepWorker.headlessPageSharePercent` starts at 25 (the headless browser is the dearest way to read; 100 = unlimited).
+- **Fetch tables stay bounded.** `FetchRetentionService` (api/all role only, self-rescheduling unref'd timer) deletes `page_cache`
+  rows that expired more than `research.pageCacheRetentionDays` ago (7) and `fetch_jobs` rows started more than
+  `research.fetchJobRetentionDays` ago (30, 7 to 90), in batches of `research.fetchRetentionBatchSize` (500), at most
+  `research.fetchRetentionMaxRowsPerSweep` (20,000) per table per run, every `research.fetchRetentionIntervalMs` (1 h). No foreign key or relation
+  points at either table; the only readers are the user's fetch history and job-by-id (not found once swept) and `FetchService` (serves only
+  fresh cache rows). Saved reports and evidence keep their own text copy.
 - **Thread memory** (`threadId` set): this user's AND thread's rows from the last 24 h (cap 50).
   (a) A SEARCH fetch target whose page was read OK in the window is served from the stored excerpt:
   no fetch, no `WEB_FETCH`, no `fetch` provenance, `reusedFromRunId` set. Pasted URLs are always

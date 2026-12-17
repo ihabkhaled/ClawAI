@@ -159,6 +159,9 @@ for (const [file, compose] of COMPOSE) {
 
   test(`${file}: the headless browser holds no secret and is the one place Chromium runs`, () => {
     const browser = compose.services['research-browser'];
+    // Chromium must not take the host's cores from the API: memory, pids and CPU are all capped.
+    assert.equal(browser.cpus, 1);
+    assert.ok(browser.mem_limit && browser.pids_limit);
     assert.deepEqual(browser.cap_drop, ['ALL']);
     assert.ok(browser.security_opt.includes('no-new-privileges:true'));
     for (const key of ['env_file', 'ports', 'secrets']) {

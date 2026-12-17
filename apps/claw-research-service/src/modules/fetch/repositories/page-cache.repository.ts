@@ -37,4 +37,21 @@ export class PageCacheRepository {
     });
     return result.count;
   }
+
+  /** One bounded step of the retention sweep: up to `limit` pages that expired before `cutoff`. Returns how many went. */
+  async deleteExpiredBatch(cutoff: Date, limit: number): Promise<number> {
+    const rows = await this.prisma.pageCache.findMany({
+      where: { expiresAt: { lt: cutoff } },
+      select: { key: true },
+      orderBy: { expiresAt: 'asc' },
+      take: limit,
+    });
+    if (rows.length === 0) {
+      return 0;
+    }
+    const result = await this.prisma.pageCache.deleteMany({
+      where: { key: { in: rows.map((row) => row.key) } },
+    });
+    return result.count;
+  }
 }

@@ -1552,6 +1552,7 @@ services:
     command: ['node', 'dist/browser-server.main.js']
     init: true
     shm_size: '1gb'
+    cpus: 1
     mem_limit: 2g
     pids_limit: 512
     cap_drop:

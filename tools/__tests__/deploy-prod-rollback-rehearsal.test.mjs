@@ -2,7 +2,9 @@
 // `npm run knowledge:test:rehearsal` runs it in parallel with the (longer) end-to-end rehearsal there.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
 
@@ -56,3 +58,36 @@ test(
   },
   () => runRollbackRehearsal(false),
 );
+
+// A service that is NEW in the failed release is absent from the previous compose file, so the rollback removes the
+// containers the release created for it instead of trying to `up` it. The decision is this function; the full
+// behaviour is the "NEW in the failed release" scenario of the rehearsal above.
+test('compose_defines_service tells a new service from one the previous release had', () => {
+  const script = readFileSync(repoPath('scripts/deploy-prod.sh'), 'utf8');
+  const start = script.indexOf('compose_defines_service() {');
+  assert.notEqual(start, -1, 'the helper exists');
+  const body = script.slice(start, script.indexOf('\n}\n', start) + 3);
+  const dir = mkdtempSync(path.join(tmpdir(), 'claw-compose-'));
+  try {
+    const compose = path.join(dir, 'compose.yml');
+    writeFileSync(
+      compose,
+      'x-a: &a\n  k: v\nservices:\n  web:\n    image: web\n  worker:\n    image: w\nvolumes:\n  extra:\n',
+    );
+    const ask = (name) =>
+      spawnSync(
+        bashBinary,
+        ['-c', `${body}\ncompose_defines_service "$1" "$2"`, 'bash', compose, name],
+        {
+          encoding: 'utf8',
+        },
+      ).status;
+    assert.equal(ask('web'), 0);
+    assert.equal(ask('worker'), 0, 'an image-only service counts too');
+    assert.equal(ask('extra'), 1, 'a volume of the same name is not a service');
+    assert.equal(ask('wor'), 1, 'a prefix is not a match');
+    assert.match(script, /the containers it created were removed/u);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

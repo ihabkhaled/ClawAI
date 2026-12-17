@@ -146,7 +146,8 @@ Rollback guard (`scripts/deploy-prod.sh`,
 [PRODUCTION_DEPLOYMENT §2.5a](../PRODUCTION_DEPLOYMENT.md#25a-a-failed-deployment-rolls-back)): a deployment that fails
 after the build started puts the previous images and containers back and still exits non-zero.
 `tools/__tests__/deploy-prod-rollback-e2e.sh` runs the real deployer through a first deployment, a two-service release
-with a migration, a scaled service, a failed build and an already broken service; the `deploy-rehearsal` job runs it
+with a migration, a scaled service, a failed build, an already broken service and a release that adds a new service (its
+containers, absent from the previous compose file, are removed and reported as removed, never as a failed rollback); the `deploy-rehearsal` job runs it
 against a fake daemon, and `CLAW_DEPLOY_DOCKER_REHEARSAL=1 npm run knowledge:test:rehearsal` also runs it against a
 real one.
 

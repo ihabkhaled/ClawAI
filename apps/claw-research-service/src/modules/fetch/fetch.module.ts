@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { HostReadLimiterService } from '../../common/services/host-read-limiter.service';
+import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ArchiveSnapshotFetchAdapter } from './adapters/archive-snapshot-fetch.adapter';
 import { Crawl4AiFetchAdapter } from './adapters/crawl4ai-fetch.adapter';
 import { FirecrawlFetchAdapter } from './adapters/firecrawl-fetch.adapter';
@@ -18,6 +19,7 @@ import { FetchJobRepository } from './repositories/fetch-job.repository';
 import { FetchStrategyConfigRepository } from './repositories/fetch-strategy-config.repository';
 import { HostStrategyMemoryRepository } from './repositories/host-strategy-memory.repository';
 import { PageCacheRepository } from './repositories/page-cache.repository';
+import { FetchRetentionService } from './services/fetch-retention.service';
 import { FetchStrategyBootstrapService } from './services/fetch-strategy-bootstrap.service';
 import { FetchStrategyOrchestratorService } from './services/fetch-strategy-orchestrator.service';
 import { FetchStrategyRegistryService } from './services/fetch-strategy-registry.service';
@@ -27,6 +29,7 @@ import { RobotsPolicyService } from './services/robots-policy.service';
 import { SidecarHealthService } from './services/sidecar-health.service';
 
 @Module({
+  imports: [TunableSettingsModule],
   controllers: [FetchController, FetchInternalController, FetchStrategyController],
   providers: [
     OfficialApiFetchAdapter,
@@ -45,6 +48,7 @@ import { SidecarHealthService } from './services/sidecar-health.service';
     HostStrategyMemoryRepository,
     FetchStrategyRegistryService,
     FetchStrategyBootstrapService,
+    FetchRetentionService,
     FetchStrategyStatusService,
     FetchStrategyOrchestratorService,
     RobotsPolicyService,

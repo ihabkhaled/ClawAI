@@ -230,3 +230,36 @@ describe('the deep job worker timers and limits', () => {
     await worker.onModuleDestroy();
   });
 });
+
+describe('the deep job worker heartbeat signal', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is not ticking before the first tick, is after a good one, and stops after three missed intervals', async () => {
+    const fixture = build({ tickMs: 1000 });
+    fixture.jobs.claimNext.mockResolvedValue(null as never);
+    expect(fixture.worker.isTicking()).toBe(false);
+
+    await fixture.worker.tick();
+    expect(fixture.worker.isTicking()).toBe(true);
+
+    vi.advanceTimersByTime(3000);
+    expect(fixture.worker.isTicking()).toBe(true);
+    vi.advanceTimersByTime(1);
+    expect(fixture.worker.isTicking()).toBe(false);
+  });
+
+  it('does not count a tick whose claim failed', async () => {
+    const fixture = build({ tickMs: 1000 });
+    fixture.jobs.claimNext.mockRejectedValue(new Error('database down'));
+
+    await fixture.worker.tick();
+
+    expect(fixture.worker.isTicking()).toBe(false);
+  });
+});

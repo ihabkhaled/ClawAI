@@ -70,8 +70,19 @@ const excludedOf = (call: unknown[]): readonly FetchStrategyKind[] =>
   (call[3] as { excludeKinds: FetchStrategyKind[] }).excludeKinds;
 
 describe('the page phase under the worker limits', () => {
-  it('lets every page try the headless browser at the default share', async () => {
+  it('lets a quarter of the pages try the headless browser at the default share (25)', async () => {
     const { manager, fetchPage, context, input } = build({});
+
+    await manager.run(context, input);
+
+    const asked = fetchPage.mock.calls.length;
+    const allowed = fetchPage.mock.calls.filter((call) => excludedOf(call).length === 0).length;
+    expect(asked).toBeGreaterThan(0);
+    expect(allowed).toBe(Math.ceil(asked / 4));
+  });
+
+  it('lets every page try the headless browser at share 100', async () => {
+    const { manager, fetchPage, context, input } = build({ headlessPageSharePercent: 100 });
 
     await manager.run(context, input);
 

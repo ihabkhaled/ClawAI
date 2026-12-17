@@ -864,6 +864,16 @@ parse_compose_services() {
   ' "$1"
 }
 
+# True when the compose file defines `service` under `services:` (image-only services included, which
+# parse_compose_images leaves out).
+compose_defines_service() {
+  awk -v want="$2" '
+    /^[^[:space:]#]/ { in_services = ($0 ~ /^services:[[:space:]]*$/) ? 1 : 0; next }
+    in_services && /^  [A-Za-z0-9_.-]+:[[:space:]]*$/ { name = $0; sub(/^  /, "", name); sub(/:[[:space:]]*$/, "", name); if (name == want) found = 1 }
+    END { exit found ? 0 : 1 }
+  ' "$1"
+}
+
 # Emits one `service|image|dockerfile` record per compose service that BUILDS
 # the image it NAMES (`build.dockerfile` plus a service-level `image:`).
 # Services naming one image share it: plan_image_builds builds it once and
@@ -2068,8 +2078,8 @@ perform_rollback() {
 
   local failed_phase="$DEPLOYMENT_PHASE" failed_service="$DEPLOYMENT_CURRENT_SERVICE"
   local old_sha="$DEPLOYMENT_PREVIOUS_SHA"
-  local service ref old_ref count_before count_now index migrations=''
-  local -a ordered=() recreated=() restored=() untouched=() broken=() none=() uncovered=()
+  local service ref old_ref count_before count_now index cid migrations=''
+  local -a ordered=() recreated=() restored=() untouched=() broken=() none=() uncovered=() removed=()
   local -A created=() tag_failed=()
 
   section "ROLLING BACK: the deployment failed. Putting the previous images back..."
@@ -2123,6 +2133,17 @@ perform_rollback() {
   fi
 
   for service in ${ordered[@]+"${ordered[@]}"}; do
+    # A service that is NEW in this release has no definition in the previous compose file, so `up` cannot recreate
+    # it (it errors, and used to be reported as a failed rollback while the new container ran on next to the old
+    # images). The way back for it is to remove the containers THIS release created; never one it did not create.
+    if [ -n "$previous_compose" ] && ! compose_defines_service "$previous_compose" "$service"; then
+      # shellcheck disable=SC2086
+      for cid in ${created[$service]}; do
+        remove_replica "$cid"
+      done
+      removed+=("$service")
+      continue
+    fi
     if [ -z "${ROLLBACK_IMAGE[$service]:-}" ]; then
       none+=("$service")
       continue
@@ -2170,6 +2191,9 @@ perform_rollback() {
   section "Rollback summary:"
   if [ "${#restored[@]}" -gt 0 ]; then
     log "  Rolled back to the previous image and healthy: ${restored[*]}"
+  fi
+  if [ "${#removed[@]}" -gt 0 ]; then
+    log "  New in this release (not in the previous compose file); the containers it created were removed: ${removed[*]}"
   fi
   if [ "${#untouched[@]}" -gt 0 ]; then
     log "  Container never replaced; image tag put back on the previous image: ${untouched[*]}"

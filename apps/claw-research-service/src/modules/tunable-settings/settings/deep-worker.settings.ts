@@ -71,7 +71,7 @@ export const deepWorkerSettings = {
   }),
   headlessPageSharePercent: workerSetting({
     key: 'research.deepWorker.headlessPageSharePercent',
-    default: 100,
+    default: 25,
     min: 0,
     max: 100,
     unit: '%',

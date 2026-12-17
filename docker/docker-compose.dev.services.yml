@@ -1609,6 +1609,7 @@ services:
       - ../apps/claw-research-service/src:/app/apps/claw-research-service/src:ro
     init: true
     shm_size: '1gb'
+    cpus: 1
     mem_limit: 2g
     pids_limit: 512
     cap_drop:

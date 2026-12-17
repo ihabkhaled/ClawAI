@@ -42,6 +42,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
   private pausedForMemory = false;
   private claiming = false;
   private stopping = false;
+  private lastTickOkAt: number | null = null;
 
   constructor(
     private readonly jobs: ResearchJobRepository,
@@ -62,6 +63,20 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     }
     this.scheduleTick();
     this.scheduleSweep();
+  }
+
+  /**
+   * True while the job loop is ticking: the last tick ended without an error, no longer ago than three tick
+   * intervals. The worker's heartbeat file is written only while this holds, so a dead timer chain or a database
+   * that fails every claim lets the container health check turn unhealthy.
+   */
+  isTicking(now: number = Date.now()): boolean {
+    // invariant(math): three missed ticks in a row, not one slow tick, mean the loop is not running.
+    const MISSED_TICKS_TOLERATED = 3;
+    return (
+      this.lastTickOkAt !== null &&
+      now - this.lastTickOkAt <= MISSED_TICKS_TOLERATED * this.limits().tickMs
+    );
   }
 
   /** Called by Nest on SIGTERM (shutdown hooks): stop claiming and give every held job back at once. */
@@ -137,6 +152,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
         }
         void this.drive(claimed.job, claimed.leaseToken);
       }
+      this.lastTickOkAt = Date.now();
     } catch (error) {
       this.logger.warn(`research.deep claim failed: ${describeErrorForLog(error)}`);
     } finally {

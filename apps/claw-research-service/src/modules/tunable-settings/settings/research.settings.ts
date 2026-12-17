@@ -95,6 +95,64 @@ export const researchSettingsRegistry = defineRegistry(
       failMode: SettingFailMode.Default,
     }),
 
+    // ---- Page cache and fetch job retention (2026-12-17): the sweep that bounds the two fetch tables on disk.
+    pageCacheRetentionDays: intSetting({
+      key: 'research.pageCacheRetentionDays',
+      default: 7,
+      min: 1,
+      max: 90,
+      unit: 'days',
+      group: 'Retention',
+      appliesAt: SettingAppliesAt.NextRun,
+      description:
+        'How many days a cached web page is kept after it expired before the cleanup deletes it. An expired page is never served, so this only decides how long the unused copy stays on disk. Applies at the next cleanup.',
+    }),
+    fetchJobRetentionDays: intSetting({
+      key: 'research.fetchJobRetentionDays',
+      default: 30,
+      min: 7,
+      max: 90,
+      unit: 'days',
+      group: 'Retention',
+      appliesAt: SettingAppliesAt.NextRun,
+      danger: SettingDanger.Dangerous,
+      description:
+        "How many days a user's page-fetch record (address, status and text read) is kept before the cleanup deletes it for good. After that it leaves the user's fetch history. Saved research reports keep their own copy. A deletion cannot be undone. Applies at the next cleanup.",
+    }),
+    fetchRetentionIntervalMs: intSetting({
+      key: 'research.fetchRetentionIntervalMs',
+      default: 3_600_000,
+      min: 60_000,
+      max: 86_400_000,
+      unit: 'ms',
+      group: 'Retention',
+      appliesAt: SettingAppliesAt.NextRun,
+      description:
+        'How often the page cache and fetch record cleanup runs, in milliseconds (3,600,000 is one hour). Applies after the current wait ends.',
+    }),
+    fetchRetentionBatchSize: intSetting({
+      key: 'research.fetchRetentionBatchSize',
+      default: 500,
+      min: 50,
+      max: 5000,
+      unit: 'rows',
+      group: 'Retention',
+      appliesAt: SettingAppliesAt.NextRun,
+      description:
+        'How many rows one cleanup step deletes at a time. Small steps keep each database lock short so the API stays fast. Applies at the next cleanup.',
+    }),
+    fetchRetentionMaxRowsPerSweep: intSetting({
+      key: 'research.fetchRetentionMaxRowsPerSweep',
+      default: 20_000,
+      min: 500,
+      max: 1_000_000,
+      unit: 'rows',
+      group: 'Retention',
+      appliesAt: SettingAppliesAt.NextRun,
+      description:
+        'The most rows one cleanup run deletes from each table before it waits for the next run. A backlog is worked off over several runs. Applies at the next cleanup.',
+    }),
+
     // ---- Deeper web research (2026-12-16, "aggressive"): every number below is admin-editable, so a cost spike turns down without a release.
     mergedResultsCap: intSetting({
       key: 'research.search.mergedResultsCap',

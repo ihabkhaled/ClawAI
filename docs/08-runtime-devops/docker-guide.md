@@ -90,7 +90,7 @@ with `RESEARCH_ROLE=all` (the API and the job worker in one process). Production
 `claw-research-service` (`RESEARCH_ROLE=api`: HTTP, seeds, sweeps, never a job) and `claw-research-worker`
 (`RESEARCH_ROLE=worker`: deep research jobs only): 1 CPU, 2 GiB without swap (`memswap_limit` equals `mem_limit`),
 256 processes, no capabilities, `no-new-privileges`, `oom_score_adj 500`, `init`, 30 s stop grace, **no published port
-and no HTTP server**, heartbeat-file healthcheck (`<tmp>/research-worker.heartbeat`, under 60 s old). It keeps
+and no HTTP server**, heartbeat-file healthcheck (`<tmp>/research-worker.heartbeat`, under 60 s old; written only while the job loop ticks). It keeps
 `env_file: ../.env` and exactly research-service's networks (the scraper networks and `research-browser-link`), because
 it reads pages through the same tiers; it starts only after research-service is healthy. `RESEARCH_ROLE` is set by
 compose, never in `.env`: production refuses to boot with it unset or `all`, so a deploy can never leave jobs with no
@@ -422,7 +422,9 @@ research-service is the one application container on those networks.
 container from the `claw-research-service` image (`node dist/browser-server.main.js`): no `env_file`, no secret,
 no published port, `cap_drop: ALL`, a `noexec` tmpfs, one variable (`HEADLESS_EGRESS_PROXY`) and one internal
 network, `research-browser-link` (`claw-research-browser-link`, 10.213.83.0/24), shared with research-service and
-`scraper-egress` only. Health: a TCP connect to its port 3300. Proof:
+`scraper-egress` only. Limits: `cpus: 1`, `mem_limit: 2g`, `pids_limit: 512` (in both compose files, pinned by
+`egress-isolation-network.test.mjs`); the opt-in scraper sidecars (`crawl4ai`, `flaresolverr`, `firecrawl-*`) have a memory
+limit and no `cpus`, and run only when `CLAW_SCRAPER_PROFILES` names them (empty by default). Health: a TCP connect to its port 3300. Proof:
 `node --env-file=.env scripts/qa/headless-browser-isolation-proof.mjs` (dev stack up). A running
 sidecar is still unused until its tier is enabled DB-level
 (`PATCH /api/v1/research/fetch-strategies/<KIND>`); see

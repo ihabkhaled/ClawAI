@@ -1205,6 +1205,10 @@ repository, audit, metrics exporter and controller come from the package. Same d
 | `research.crawlDefaultMaxPages` | 20      | 1 to 100 | pages | caution, default, live               | `CRAWL_DEFAULT_MAX_PAGES`                  |
 | `research.sourceRetentionDays`  | 30      | 30 to 90 | days  | **dangerous**, default, next cleanup | `RESEARCH_SOURCE_RETENTION_DAYS` and `_MS` |
 
+- **Fetch retention keys** (group Retention, next cleanup): `research.pageCacheRetentionDays` 7 (1 to 90, days kept after a cached page expired),
+  `research.fetchJobRetentionDays` 30 (7 to 90, dangerous: a swept record leaves the user's fetch history), `research.fetchRetentionIntervalMs` 3,600,000
+  (60,000 to 86,400,000), `research.fetchRetentionBatchSize` 500 (50 to 5,000) and `research.fetchRetentionMaxRowsPerSweep` 20,000 (500 to 1,000,000, per table per
+  run). `FetchRetentionService` runs in the api/all role only; nothing else in the schema references `page_cache` or `fetch_jobs`.
 - **`crawlDefaultMaxPages`** is the size of a site crawl when the request named none (`SiteCrawlManager.crawl`, read at the start of each crawl, so a
   change is live). It does not touch a request that names its own size, nor the runtime crawl (which always passes its plan limit). The hard
   ceiling `CRAWL_MAX_PAGES_CEILING` (200) is not a setting: it stays a constant, `invariant(security)`, because it bounds outbound requests to other
