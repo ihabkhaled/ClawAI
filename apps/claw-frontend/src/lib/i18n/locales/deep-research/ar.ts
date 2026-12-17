@@ -38,6 +38,7 @@ export const deepResearchAr: DeepResearchLocaleTranslation = {
     queryCap: 'توقفت عند حد عمليات البحث.',
     timeCap: 'توقفت عند الحد الزمني.',
     costCap: 'توقفت عند حد الإنفاق.',
+    pageCap: 'توقفت عند حد الصفحات.',
     saturated: 'توقفت لأن عمليات البحث الجديدة لم تعثر على جديد.',
     noNewQueries: 'توقفت لعدم وجود عمليات بحث جديدة.',
     providersUnavailable: 'توقفت لأن مزودي البحث لم يعودوا يستجيبون.',

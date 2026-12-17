@@ -25,7 +25,7 @@ import {
   refillPlanState,
   siteQueries,
 } from '../utilities/deep-job-query-planner.utility';
-import { hitsOfQuery, pickPages } from '../utilities/deep-job-sources.utility';
+import { hitsOfQuery } from '../utilities/deep-job-sources.utility';
 import { leaseUntilFor } from '../utilities/deep-job-limits.utility';
 import { sitePlatformsOf } from '../utilities/deep-job-sites.utility';
 import { toDeepSettings } from '../utilities/deep-job-view.utility';
@@ -306,19 +306,6 @@ describe('pages and result bundle', () => {
       }),
     );
     expect(hitsOfQuery('q', results, 1).map((hit) => hit.url)).toEqual(['https://ok.example/a']);
-  });
-
-  it('takes at most five pages of one site over the whole job', () => {
-    const sources = Array.from({ length: 12 }, (_, index) => ({
-      id: String(index),
-      url: `https://one.example/${String(index)}`,
-      canonicalKey: String(index),
-      host: 'one.example',
-      title: null,
-      score: 1,
-      fetchTried: index < 3,
-    }));
-    expect(pickPages(sources, 10)).toHaveLength(2);
   });
 
   const source = (index: number, over: Partial<ResearchJobSource> = {}): ResearchJobSource => ({

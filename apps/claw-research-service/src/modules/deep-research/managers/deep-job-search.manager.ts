@@ -1,72 +1,86 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { NO_GOOGLE_ROUTE } from '../../../common/constants/research-engine.constants';
-import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
-import { BusinessException } from '../../../common/errors/business.exception';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
-import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
-import { SearchExecutionService } from '../../search/services/search-execution.service';
+import { FetchService } from '../../fetch/services/fetch.service';
 import {
   DEEP_JOB_FAILURES_BEFORE_BACKOFF,
   DEEP_JOB_PRIMARY_WEIGHT,
-  DEEP_JOB_RATE_LIMIT_PENALTY_MS,
-  DEEP_JOB_RESULTS_PER_QUERY,
 } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepResearchPacerService } from '../services/deep-research-pacer.service';
+import { queryCostOf } from '../utilities/deep-job-engines.utility';
 import { sliceLeaseUntil, sliceTimeIsUp } from '../utilities/deep-job-limits.utility';
-import { planStateOf } from '../utilities/deep-job-plan-state.utility';
-import { hitsOfQuery } from '../utilities/deep-job-sources.utility';
 import {
-  emptySearchPhase,
-  isRateLimitedFailure,
-  noteAnswer,
-} from '../utilities/deep-job-search-phase.utility';
-import type { DeepJobSearchPhase, DeepJobSliceContext } from '../types/deep-research.types';
+  embeddedArticleUrl,
+  isRedirectLink,
+  resolvedArticleUrl,
+} from '../utilities/deep-job-news-link.utility';
+import { sourceTypeOf } from '../utilities/deep-job-sources.utility';
+import { planStateOf } from '../utilities/deep-job-plan-state.utility';
+import { queryKeyOf } from '../utilities/deep-job-query-planner.utility';
+import { emptySearchPhase, noteQuery } from '../utilities/deep-job-search-phase.utility';
+import { hostLaneKey } from '../../research/utilities/fetch-batch.utility';
+import { canonicalUrlKey } from '../../research/utilities/fetch-targets.utility';
+import { DeepJobEnginesManager } from './deep-job-engines.manager';
+import type { DeepDiscoveryTunables, DeepJobSearchInput } from '../types/deep-discovery.types';
+import type {
+  DeepJobHit,
+  DeepJobSearchPhase,
+  DeepJobSliceContext,
+} from '../types/deep-research.types';
 
 /**
- * The searches of one slice, one at a time and paced. They go ONLY to the
- * expansion providers (free or self-hosted by the cost rule) and never to
- * Google through SerpAPI. Each call holds the owner's `WEB_SEARCH` unit like any
- * research search.
+ * The searches of one slice, one query at a time and paced; each query goes to every engine row fit for a Deep
+ * research job (`DeepJobEnginesManager`). Each call holds the owner's `WEB_SEARCH` unit like any research search.
+ * News redirect links are turned into the article address before anything is ranked or read.
  */
 @Injectable()
 export class DeepJobSearchManager {
   private readonly logger = new Logger(DeepJobSearchManager.name);
 
   constructor(
-    private readonly search: SearchExecutionService,
+    private readonly engines: DeepJobEnginesManager,
+    private readonly fetch: FetchService,
     private readonly jobs: ResearchJobRepository,
     private readonly pacer: DeepResearchPacerService,
   ) {}
 
-  async run(
-    context: DeepJobSliceContext,
-    queries: readonly string[],
-    knownKeys: Set<string>,
-  ): Promise<DeepJobSearchPhase> {
+  async run(context: DeepJobSliceContext, input: DeepJobSearchInput): Promise<DeepJobSearchPhase> {
     const state = planStateOf(context.job.planState);
     const phase = emptySearchPhase(context.job.consecutiveFailures, state);
-    for (const [index, query] of queries.entries()) {
-      if (!(await this.mayContinue(context, phase))) {
-        phase.untried = queries.slice(index);
+    if (input.engines.length === 0) {
+      phase.untried = [...input.queries];
+      phase.stop = DeepJobStopReason.NO_SEARCH_PROVIDER;
+      return phase;
+    }
+    const pausedUntil = new Map<string, number>();
+    for (const [index, query] of input.queries.entries()) {
+      if (!(await this.mayContinue(context, phase, input))) {
+        phase.untried = input.queries.slice(index);
         break;
       }
-      await this.searchOne(context, query, knownKeys, phase);
+      await this.searchOne(context, query, input, phase, pausedUntil);
     }
+    phase.hits = await this.withArticleAddresses(context, input.tunables, phase.hits);
     return phase;
   }
 
-  /** Stops on a spent bound, a failing provider, the job's own clock, a lost lease or a cancel. */
+  /** Stops on a spent bound, a failing engine set, the money cap, the job's own clock, a lost lease or a cancel. */
   private async mayContinue(
     context: DeepJobSliceContext,
     phase: DeepJobSearchPhase,
+    input: DeepJobSearchInput,
   ): Promise<boolean> {
     const failing =
       phase.rateLimited || phase.consecutiveFailures >= DEEP_JOB_FAILURES_BEFORE_BACKOFF;
     const retrying = failing && phase.attempted.length > 0;
     if (phase.stop !== null || retrying) {
+      return false;
+    }
+    const left = input.moneyLeft();
+    if (left !== null && left < queryCostOf(input.engines, input.tunables.pagesPerQuery)) {
+      phase.moneyCapped = true;
       return false;
     }
     if (sliceTimeIsUp(context.job, context.startedAt, Date.now())) {
@@ -85,51 +99,72 @@ export class DeepJobSearchManager {
   private async searchOne(
     context: DeepJobSliceContext,
     query: string,
-    knownKeys: Set<string>,
+    input: DeepJobSearchInput,
     phase: DeepJobSearchPhase,
+    pausedUntil: Map<string, number>,
   ): Promise<void> {
     phase.attempted.push(query);
-    try {
-      const result = await this.search.executeExpansion(
-        context.job.userId,
-        { query, maxResults: DEEP_JOB_RESULTS_PER_QUERY },
-        true,
-        NO_GOOGLE_ROUTE,
-      );
-      if (result === null) {
-        phase.stop = DeepJobStopReason.NO_SEARCH_PROVIDER;
-        return;
-      }
-      const weight = query === context.job.topic ? DEEP_JOB_PRIMARY_WEIGHT : 1;
-      noteAnswer(phase, result, hitsOfQuery(query, result.results, weight), knownKeys);
-      this.slowDownIfLimited(phase);
-    } catch (error) {
-      this.noteFailure(context.job.id, error, phase);
-    }
-  }
-
-  private noteFailure(jobId: string, error: unknown, phase: DeepJobSearchPhase): void {
-    if (isAllowanceRefusal(error)) {
+    const answer = await this.engines.ask({
+      userId: context.job.userId,
+      query,
+      meta: input.meta[queryKeyOf(query)],
+      weight: query === context.job.topic ? DEEP_JOB_PRIMARY_WEIGHT : 1,
+      engines: input.engines,
+      tunables: input.tunables,
+      pausedUntil,
+      now: Date.now,
+    });
+    if (answer.allowanceRefused && answer.answered === 0) {
       phase.stop = DeepJobStopReason.ALLOWANCE_USED;
+      phase.requestsSent += answer.sent;
       return;
     }
-    if (
-      error instanceof BusinessException &&
-      error.code === ResearchErrorCode.NO_ENABLED_PROVIDER
-    ) {
-      phase.stop = DeepJobStopReason.NO_SEARCH_PROVIDER;
-      return;
+    noteQuery(phase, answer, input.knownKeys);
+    if (phase.rateLimited) {
+      this.pacer.penalize(input.tunables.rateLimitBackoffMs);
     }
-    phase.failed += 1;
-    phase.consecutiveFailures += 1;
-    phase.rateLimited = phase.rateLimited || isRateLimitedFailure(error);
-    this.slowDownIfLimited(phase);
-    this.logger.warn(`research.deep search failed job=${jobId}: ${describeErrorForLog(error)}`);
   }
 
-  private slowDownIfLimited(phase: DeepJobSearchPhase): void {
-    if (phase.rateLimited) {
-      this.pacer.penalize(DEEP_JOB_RATE_LIMIT_PENALTY_MS);
+  /**
+   * Turns news redirect links into the article address, through the same safe fetch path every read uses (SSRF,
+   * robots, size limits); an older link is decoded without any request. A link that cannot be resolved is dropped:
+   * its wrapper page is not the article. At most `newsResolvePerSlice` are resolved per slice; the rest are dropped.
+   */
+  private async withArticleAddresses(
+    context: DeepJobSliceContext,
+    tunables: DeepDiscoveryTunables,
+    hits: readonly DeepJobHit[],
+  ): Promise<DeepJobHit[]> {
+    let budget = tunables.newsResolvePerSlice;
+    const resolved: DeepJobHit[] = [];
+    for (const hit of hits) {
+      if (!isRedirectLink(hit.url)) {
+        resolved.push(hit);
+        continue;
+      }
+      const decoded = embeddedArticleUrl(hit.url);
+      const article = decoded ?? (budget > 0 ? await this.resolveByFetch(context, hit.url) : null);
+      budget -= decoded === null ? 1 : 0;
+      if (article !== null) {
+        resolved.push({
+          ...hit,
+          url: article,
+          canonicalKey: canonicalUrlKey(article),
+          host: hostLaneKey(article),
+          sourceType: sourceTypeOf(hostLaneKey(article), hit.sourceType),
+        });
+      }
+    }
+    return resolved;
+  }
+
+  private async resolveByFetch(context: DeepJobSliceContext, url: string): Promise<string | null> {
+    try {
+      const page = await this.fetch.fetchPage(context.job.userId, { url });
+      return resolvedArticleUrl(page.finalUrl);
+    } catch (error) {
+      this.logger.warn(`research.deep news link not resolved: ${describeErrorForLog(error)}`);
+      return null;
     }
   }
 }

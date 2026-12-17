@@ -38,6 +38,7 @@ export const deepResearchHi: DeepResearchLocaleTranslation = {
     queryCap: 'खोज सीमा पर रुका।',
     timeCap: 'समय सीमा पर रुका।',
     costCap: 'खर्च सीमा पर रुका।',
+    pageCap: 'पृष्ठ सीमा पर रुक गया।',
     saturated: 'नई खोजों में कुछ नया न मिलने पर रुका।',
     noNewQueries: 'आज़माने के लिए नई खोज न बचने पर रुका।',
     providersUnavailable: 'खोज सेवाओं के जवाब बंद होने पर रुका।',

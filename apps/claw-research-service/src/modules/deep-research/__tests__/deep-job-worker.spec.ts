@@ -45,13 +45,15 @@ describe('background research jobs', () => {
     expect(harness.persist).toHaveBeenCalledOnce();
   });
 
-  it('asks only expansion providers and routes Google to nobody (never SerpAPI)', async () => {
+  it('asks every enabled deep research row, each page cached', async () => {
     harness.store.add(makeJob({ maxQueries: 7 }));
 
     await harness.worker.processNext();
 
+    expect(harness.executeExpansion).toHaveBeenCalled();
     for (const call of harness.executeExpansion.mock.calls) {
-      expect(call[3]).toEqual({ providerId: null });
+      expect((call[2] as { id: string }).id).toBe('row-1');
+      expect(call[3]).toBe(true);
     }
   });
 
@@ -273,12 +275,12 @@ describe('background research jobs', () => {
 
   it('says so when no free search provider exists', async () => {
     harness.store.add(makeJob());
-    harness.executeExpansion.mockResolvedValue(null);
+    harness.state.engines = [];
 
     await harness.worker.processNext();
 
     expect(harness.store.job().stopReason).toBe(DeepJobStopReason.NO_SEARCH_PROVIDER);
-    expect(harness.executeExpansion).toHaveBeenCalledTimes(1);
+    expect(harness.executeExpansion).not.toHaveBeenCalled();
   });
 
   it('ends when new searches stop finding new pages', async () => {

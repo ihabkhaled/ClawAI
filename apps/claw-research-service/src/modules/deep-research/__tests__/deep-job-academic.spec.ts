@@ -47,7 +47,7 @@ describe('academic sources of a background research job', () => {
 
   it('counts the round as one search of the cap and meters every platform request', async () => {
     harness.state.prices = { ...harness.state.prices, platformCall: 7 };
-    harness.store.add(makeJob({ maxQueries: 12, maxPages: 1 }));
+    harness.store.add(makeJob({ maxQueries: 12, maxPages: 40 }));
 
     await harness.worker.processNext();
 

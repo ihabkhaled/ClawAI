@@ -6,15 +6,15 @@ import type {
 } from '@claw/shared-types';
 import type {
   ResearchJob,
-  ResearchJobSource,
   ResearchJobStatus,
   ResearchOwnershipLabel,
   ResearchPlatform,
   ResearchReadRoute,
   ResearchSourceType,
 } from '../../../generated/prisma';
-import type { SpendTotals, UnitCosts } from '../../governance/types/research-governance.types';
+import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
+import type { DeepJobCandidate, DeepJobQueryMeta } from './deep-discovery.types';
 import type { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import type { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import type { DeepJobStep } from '../enums/deep-job-step.enum';
@@ -122,12 +122,18 @@ export type DeepJobPlanState = {
   providersUsed: string[];
   /** The one academic round was charged. */
   academicAsked: boolean;
+  /** The one social round was started. */
+  socialAsked: boolean;
+  /** What the planner said about a queued query, by `queryKeyOf(query)`. Absent on a job started before planning. */
+  meta?: Record<string, DeepJobQueryMeta>;
 };
 
 /** What the academic round of a job found. */
 export type DeepJobAcademicFound = {
   hits: DeepJobHit[];
   providersUsed: string[];
+  /** Vendor money (measured plus estimated) the round booked on the job, in micro-USD. */
+  vendorCostMicroUsd?: number;
 };
 
 export type DeepJobSeeds = {
@@ -161,18 +167,22 @@ export type DeepJobHit = {
   score: number;
   providerKind: string | null;
   publishedAt: Date | null;
+  /** Where the engine ranked it (1-based page and position), the query's language and country, and its type. */
+  rankPage?: number;
+  rankPosition?: number;
+  language?: string | null;
+  country?: string | null;
+  sourceType?: ResearchSourceType;
 };
 
-export type DeepJobSourceBrief = Pick<
-  ResearchJobSource,
-  'id' | 'url' | 'canonicalKey' | 'host' | 'title' | 'score' | 'fetchTried'
->;
+export type DeepJobSourceBrief = DeepJobCandidate;
 
 export type DeepJobReadPage = {
   id: string;
   title: string | null;
   snippet: string;
   contentHash: string;
+  readRoute: ResearchReadRoute;
 };
 
 /** The counters a checkpoint adds to (never sets), so a stale value cannot overwrite one. */
@@ -186,7 +196,13 @@ export type DeepJobCounter =
   | 'platformCalls'
   | 'pageFetches'
   | 'costMicroUsd'
-  | 'activeMs';
+  | 'activeMs'
+  | 'searchesAnswered'
+  | 'linksSeen'
+  | 'pagesAttempted'
+  | 'pagesReplaced'
+  | 'pagesBlocked'
+  | 'vendorCostMicroUsd';
 
 /** One fenced write of a job: counters and its sources, all or nothing. */
 export type DeepJobCheckpoint = {
@@ -201,6 +217,8 @@ export type DeepJobCheckpoint = {
   hits?: readonly DeepJobHit[];
   triedSourceIds?: readonly string[];
   readPages?: readonly DeepJobReadPage[];
+  /** Pages that were tried and not read: why, so the owner sees an honest coverage note. */
+  failedPages?: readonly { id: string; failureCode: string }[];
 };
 
 export type DeepJobOpenInput = {
@@ -305,6 +323,11 @@ export type DeepJobSearchPhase = {
   cachedSearches: number;
   providersUsed: string[];
   rateLimited: boolean;
+  /** The job's money cap left no room for the next query: searching ended, reading goes on. */
+  moneyCapped: boolean;
+  /** Result-page requests sent to the engines, and how many were answered (the coverage ledger). */
+  requestsSent: number;
+  requestsAnswered: number;
   lost: boolean;
   stop: DeepJobStopReason | null;
 };
@@ -314,14 +337,8 @@ export type DeepJobPhaseResult = {
   job: ResearchJob | null;
   stop: DeepJobStopReason | null;
   rateLimited: boolean;
-};
-
-export type DeepJobPagesFetch = {
-  pages: DeepJobReadPage[];
-  /** The owner's page read allowance refused a fetch. */
-  refused: boolean;
-  totals: SpendTotals;
-  elapsedMs: number;
+  /** True when there was nothing to read (no room, or no candidate left): the caller may end the job. */
+  idle?: boolean;
 };
 
 /** After the queries are charged: either the slice already ended, or what to search. */
@@ -334,6 +351,8 @@ export type DeepJobSearchStage =
       knownKeys: Set<string>;
       /** Empty unless this slice makes the job's academic round. */
       academic: ResearchPlatform[];
+      /** True once per job: the topic also goes to the social vendor rows. */
+      social: boolean;
     };
 
 export type DeepJobView = {

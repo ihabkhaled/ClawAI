@@ -1,33 +1,42 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
-import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
 import { FetchPurpose } from '../../fetch/enums/fetch-purpose.enum';
-import { FetchStrategyKind } from '../../../generated/prisma';
+import { FetchStrategyKind, type ResearchJob } from '../../../generated/prisma';
 import { FetchService } from '../../fetch/services/fetch.service';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import { totalsOf } from '../../governance/utilities/spend-cost.utility';
+import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 import { runFetchBatch } from '../../research/utilities/fetch-batch.utility';
+import { DEEP_PERCENT } from '../constants/deep-discovery.constants';
 import { DEEP_JOB_PAGES_PHASE_MS } from '../constants/deep-research.constants';
+import { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
+import { sleepFor } from '../utilities/deep-job-sleep.utility';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
-import { sliceLeaseUntil, slicePageRoom } from '../utilities/deep-job-limits.utility';
-import { pickPages, readPageOf } from '../utilities/deep-job-sources.utility';
-import { headlessPageAllowance } from '../utilities/deep-worker-limits.utility';
 import { DeepWorkerFetchGate } from '../services/deep-worker-fetch-gate.service';
-import type { SpendScope } from '../../governance/types/research-governance.types';
+import { sliceLeaseUntil, slicePageRoom } from '../utilities/deep-job-limits.utility';
+import { readCandidate } from '../utilities/deep-job-read-retry.utility';
+import { selectPages, takeReplacement } from '../utilities/deep-job-selector.utility';
+import { headlessPageAllowance } from '../utilities/deep-worker-limits.utility';
+import type { SpendScope, SpendTotals } from '../../governance/types/research-governance.types';
 import type {
-  DeepJobPagesFetch,
+  DeepJobCandidate,
+  DeepJobPagesInput,
+  DeepJobReadOutcome,
+} from '../types/deep-discovery.types';
+import type {
   DeepJobPhaseResult,
+  DeepJobReadPage,
   DeepJobSliceContext,
-  DeepJobSourceBrief,
 } from '../types/deep-research.types';
 
 /**
- * Reads this slice's share of pages through the ONE fetch path (`FetchService`:
- * domain policy, robots.txt, SSRF checks, size limits, the owner's allowance).
- * Pages are charged to the job before they are fetched; links on them are never
- * followed.
+ * Reads this slice's share of pages through the ONE fetch path (`FetchService`: domain policy, robots.txt, SSRF
+ * checks, size limits, the owner's allowance). The fair selector picks the pages plus a reserve; a page that fails
+ * for good is replaced by the next reserve candidate of the same type, in waves, and each wave is written before
+ * the next starts. A page is charged to the job before it is fetched; only an excerpt of its text is kept, and
+ * only one wave of pages is in memory at a time. Links on a page are never followed.
  */
 @Injectable()
 export class DeepJobPagesManager {
@@ -39,105 +48,228 @@ export class DeepJobPagesManager {
     private readonly sources: ResearchJobSourceRepository,
     private readonly spend: ResearchSpendService,
     @Optional() private readonly gate: DeepWorkerFetchGate = new DeepWorkerFetchGate(),
+    @Optional() private readonly metrics?: ResearchMetricsService,
+    @Optional() private readonly sleep: (ms: number) => Promise<void> = sleepFor,
   ) {}
 
-  async run(context: DeepJobSliceContext): Promise<DeepJobPhaseResult> {
-    const room = slicePageRoom(context.job, context.prices);
-    const targets = room === 0 ? [] : pickPages(await this.sources.briefs(context.job.id), room);
-    if (targets.length === 0) {
-      return { job: context.job, stop: null, rateLimited: false };
+  async run(context: DeepJobSliceContext, input: DeepJobPagesInput): Promise<DeepJobPhaseResult> {
+    const { tunables } = input;
+    const room = Math.min(
+      slicePageRoom(context.job, context.prices, input.bounds, input.draining),
+      tunables.readBatchSize,
+    );
+    const idle = { job: context.job, stop: null, rateLimited: false, idle: true };
+    if (room <= 0) {
+      return idle;
     }
-    const charged = await this.jobs.checkpoint({
-      jobId: context.job.id,
-      leaseToken: context.leaseToken,
-      leaseUntil: sliceLeaseUntil(context),
-      add: { pagesUsed: targets.length },
-      triedSourceIds: targets.map((target) => target.id),
+    const [briefs, totals] = await Promise.all([
+      this.sources.briefs(context.job.id, input.bounds.maxLinks),
+      this.sources.readTotals(context.job.id),
+    ]);
+    const selection = selectPages(briefs, {
+      wanted: room,
+      extra: Math.ceil((room * tunables.extraCandidatePercent) / DEEP_PERCENT),
+      maxPerSite: tunables.maxPagesPerSite,
+      maxSourceTypeSharePercent: tunables.maxSourceTypeSharePercent,
+      maxLanguageSharePercent: tunables.maxLanguageSharePercent,
+      deepRankSharePercent: tunables.deepRankSharePercent,
+      newSiteSharePercent: tunables.newSiteSharePercent,
+      readHosts: totals.hosts,
+      readTypes: totals.types,
+      readLanguages: totals.languages,
     });
-    return charged === null
-      ? { job: null, stop: null, rateLimited: false }
-      : this.record(context, await this.read(context, targets));
+    return selection.primary.length === 0 ? idle : this.readInWaves(context, input, selection);
   }
 
-  /** The batch inside a spend scope, so the calls are priced and counted on this job. */
-  private async read(
+  private async readInWaves(
     context: DeepJobSliceContext,
-    targets: readonly DeepJobSourceBrief[],
-  ): Promise<DeepJobPagesFetch> {
+    input: DeepJobPagesInput,
+    selection: { primary: DeepJobCandidate[]; reserve: Map<string, DeepJobCandidate[]> },
+  ): Promise<DeepJobPhaseResult> {
     const { userId } = context.job;
     const scope: SpendScope = { userId, tally: [], closed: false };
     const startedAt = Date.now();
+    let job: ResearchJob = context.job;
+    let recorded: SpendTotals = totalsOf([], context.prices);
+    let recordedAt = startedAt;
     let refused = false;
-    // The headless browser is the dearest way to read a page: only this share of the slice may try it.
-    let headlessLeft = headlessPageAllowance(
-      targets.length,
-      context.limits.headlessPageSharePercent,
-    );
+    let wave = selection.primary;
+    let headlessLeft = headlessPageAllowance(wave.length, context.limits.headlessPageSharePercent);
     const headlessAllowed = (): boolean => {
-      if (context.limits.headlessPageSharePercent >= 100) {
+      if (context.limits.headlessPageSharePercent >= DEEP_PERCENT) {
         return true;
       }
       headlessLeft -= 1;
       return headlessLeft >= 0;
     };
-    const outcomes = await this.spend.runInScope(scope, () =>
-      runFetchBatch(targets, {
-        urlOf: (target) => target.url,
-        worker: async (target) => {
-          try {
+    const lost: DeepJobPhaseResult = { job: null, stop: null, rateLimited: false };
+    let ended: DeepJobPhaseResult | null = null;
+    await this.spend.runInScope(scope, async () => {
+      while (wave.length > 0 && ended === null && !refused) {
+        const charged = await this.jobs.checkpoint({
+          jobId: job.id,
+          leaseToken: context.leaseToken,
+          leaseUntil: sliceLeaseUntil(context),
+          add: { pagesUsed: wave.length, pagesAttempted: wave.length },
+          triedSourceIds: wave.map((target) => target.id),
+        });
+        if (charged === null) {
+          ended = lost;
+          return;
+        }
+        job = charged;
+        const outcomes = await this.readWave(context, input, wave, headlessAllowed);
+        const totals = totalsOf(scope.tally, context.prices);
+        const next = this.replacementsFor(wave, outcomes, selection.reserve, job, input, {
+          spent: totals,
+          pagePrice: context.prices.pageFetch,
+        });
+        refused = outcomes.some(
+          (outcome) =>
+            outcome.kind === 'FAILED' && outcome.failure === DeepJobReadFailure.ALLOWANCE,
+        );
+        const now = Date.now();
+        const written = await this.record(context, job, outcomes, next.length, {
+          totals,
+          recorded,
+          elapsedMs: now - recordedAt,
+        });
+        recordedAt = now;
+        if (written === null) {
+          ended = lost;
+          return;
+        }
+        job = written;
+        recorded = totals;
+        wave = refused ? [] : next;
+      }
+    });
+    // A fetch that outlives the phase lands on the owner's day row, not on the job.
+    scope.closed = true;
+    return (
+      ended ?? { job, stop: refused ? DeepJobStopReason.ALLOWANCE_USED : null, rateLimited: false }
+    );
+  }
+
+  /** One wave of candidates, each read with its retries; the text is cut to an excerpt inside `readCandidate`. */
+  private async readWave(
+    context: DeepJobSliceContext,
+    input: DeepJobPagesInput,
+    wave: readonly DeepJobCandidate[],
+    headlessAllowed: () => boolean,
+  ): Promise<DeepJobReadOutcome[]> {
+    const { userId } = context.job;
+    const batch = await runFetchBatch(wave, {
+      urlOf: (target) => target.url,
+      worker: async (target) =>
+        readCandidate(target.id, {
+          fetch: () => {
             const excludeKinds = headlessAllowed() ? [] : [FetchStrategyKind.HEADLESS_BROWSER];
             // The worker-wide gate holds the pages of every job this container runs under one total.
-            const page = await this.gate.run(context.limits.fetchesTotal, () =>
+            return this.gate.run(context.limits.fetchesTotal, () =>
               this.fetch.fetchPage(userId, { url: target.url }, FetchPurpose.PAGE, {
                 excludeKinds,
               }),
             );
-            return readPageOf(target, page);
-          } catch (error) {
-            refused = refused || isAllowanceRefusal(error);
-            throw error;
-          }
-        },
-        concurrency: context.limits.fetchesPerJob,
-        deadlineMs: DEEP_JOB_PAGES_PHASE_MS,
-      }),
-    );
-    // A fetch that outlives the phase lands on the owner's day row, not on the job.
-    scope.closed = true;
-    const pages = outcomes.flatMap((outcome) =>
-      outcome.status === 'OK' && outcome.value !== null && outcome.value !== undefined
-        ? [outcome.value]
-        : [],
-    );
-    this.logger.log(
-      `research.deep pages job=${context.job.id} asked=${String(targets.length)} read=${String(pages.length)}`,
-    );
-    return {
-      pages,
-      refused,
-      totals: totalsOf(scope.tally, context.prices),
-      elapsedMs: Date.now() - startedAt,
-    };
+          },
+          retries: input.tunables.readRetries,
+          backoffMs: input.tunables.readRetryBackoffMs,
+          sleep: this.sleep,
+        }),
+      concurrency: context.limits.fetchesPerJob,
+      deadlineMs: DEEP_JOB_PAGES_PHASE_MS,
+    });
+    return batch.map((outcome, index): DeepJobReadOutcome => {
+      const id = wave.at(index)?.id ?? '';
+      return outcome.status === 'OK' && outcome.value !== undefined
+        ? outcome.value
+        : { kind: 'FAILED', id, failure: DeepJobReadFailure.TIMEOUT, attempts: 1 };
+    });
   }
 
+  /** The next wave: one reserve candidate per page that was not read, while the page cap and the money allow. */
+  private replacementsFor(
+    wave: readonly DeepJobCandidate[],
+    outcomes: readonly DeepJobReadOutcome[],
+    reserve: Map<string, DeepJobCandidate[]>,
+    job: ResearchJob,
+    input: DeepJobPagesInput,
+    money: { spent: SpendTotals; pagePrice: number },
+  ): DeepJobCandidate[] {
+    const byId = new Map(wave.map((target) => [target.id, target]));
+    let pagesLeft = input.bounds.maxPages - job.pagesUsed;
+    let moneyLeft =
+      input.bounds.maxCostMicroUsd === null
+        ? null
+        : input.bounds.maxCostMicroUsd - Number(job.costMicroUsd) - money.spent.costMicroUsd;
+    const next: DeepJobCandidate[] = [];
+    for (const outcome of outcomes) {
+      const failed = byId.get(outcome.id);
+      if (outcome.kind === 'READ' || failed === undefined || pagesLeft <= 0) {
+        continue;
+      }
+      if (moneyLeft !== null && (moneyLeft <= 0 || moneyLeft < money.pagePrice)) {
+        break;
+      }
+      const replacement = takeReplacement(reserve, failed);
+      if (replacement === null) {
+        break;
+      }
+      next.push(replacement);
+      pagesLeft -= 1;
+      moneyLeft = moneyLeft === null ? null : moneyLeft - money.pagePrice;
+    }
+    return next;
+  }
+
+  /** One wave's results and counters in one fenced write; `recorded` is what earlier waves already wrote. */
   private async record(
     context: DeepJobSliceContext,
-    fetched: DeepJobPagesFetch,
-  ): Promise<DeepJobPhaseResult> {
-    const job = await this.jobs.checkpoint({
-      jobId: context.job.id,
+    job: ResearchJob,
+    outcomes: readonly DeepJobReadOutcome[],
+    replaced: number,
+    spend: { totals: SpendTotals; recorded: SpendTotals; elapsedMs: number },
+  ): Promise<ResearchJob | null> {
+    const { totals, recorded } = spend;
+    const readPages: DeepJobReadPage[] = [];
+    const failedPages: Array<{ id: string; failureCode: string }> = [];
+    let blocked = 0;
+    for (const outcome of outcomes) {
+      if (outcome.kind === 'READ') {
+        readPages.push({
+          id: outcome.id,
+          title: outcome.page.title,
+          snippet: outcome.page.excerpt,
+          contentHash: outcome.page.contentHash,
+          readRoute: outcome.page.route,
+        });
+      } else {
+        failedPages.push({ id: outcome.id, failureCode: outcome.failure });
+        blocked += outcome.kind === 'BLOCKED' ? 1 : 0;
+      }
+    }
+    const written = await this.jobs.checkpoint({
+      jobId: job.id,
       leaseToken: context.leaseToken,
       leaseUntil: sliceLeaseUntil(context),
       add: {
-        pagesRead: fetched.pages.length,
-        pageFetches: fetched.totals.pageFetches,
-        costMicroUsd: fetched.totals.costMicroUsd,
-        activeMs: fetched.elapsedMs,
+        pagesRead: readPages.length,
+        // A robots or policy refusal was never attempted: it is counted as blocked, not as an attempt.
+        pagesAttempted: -blocked,
+        pagesBlocked: blocked,
+        pagesReplaced: replaced,
+        pageFetches: totals.pageFetches - recorded.pageFetches,
+        costMicroUsd: totals.costMicroUsd - recorded.costMicroUsd,
+        activeMs: spend.elapsedMs,
       },
-      readPages: fetched.pages,
+      readPages,
+      failedPages,
       progressed: true,
     });
-    const stop = fetched.refused ? DeepJobStopReason.ALLOWANCE_USED : null;
-    return { job, stop, rateLimited: false };
+    this.metrics?.recordDeepPages(readPages.length, failedPages.length - blocked);
+    this.logger.log(
+      `research.deep pages job=${job.id} asked=${String(outcomes.length)} read=${String(readPages.length)} blocked=${String(blocked)}`,
+    );
+    return written;
   }
 }

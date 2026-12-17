@@ -39,6 +39,7 @@ export const deepResearchEn: DeepResearchLocaleTranslation = {
     queryCap: 'Stopped at its search limit.',
     timeCap: 'Stopped at its time limit.',
     costCap: 'Stopped at its spending limit.',
+    pageCap: 'Stopped at its page limit.',
     saturated: 'Stopped because new searches found nothing new.',
     noNewQueries: 'Stopped because there were no new searches to try.',
     providersUnavailable: 'Stopped because the search providers stopped answering.',

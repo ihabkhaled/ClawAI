@@ -2144,3 +2144,15 @@ fallback label and no brand. Component specs get the catalogue from the global m
 repository `research-catalog.repository.ts` on `/research/catalog/sources`). It is closed by default and fetches nothing until opened.
 Its texts are NOT in the 13 big locale files: they live in `lib/i18n/locales/research-catalog/<locale>.ts` (one typed object per
 language, a test checks the same keys everywhere). Add or change a text in all 13 files. Domains and codes are shown `dir="ltr"`.
+
+## Deep research stop reasons and setting texts (2026-12-17)
+
+- The stop reasons are mirrored in three places (`enums/deep-research.enum.ts`, `constants/deep-research.constants.ts`, `constants/research-warning.constants.ts`) plus a text per locale in `lib/i18n/locales/deep-research/`. `PAGE_CAP` ("it read as many pages as its size allows") is the newest; a new server stop reason touches all four.
+- `registry-setting-text-guard.test.ts` reads every `*.settings.ts` of a service listed in its `SCOPES` row (`files`). A new settings file is added to that list and gets title and description in 13 locales (`registry-setting-text/research-deep.ts` holds the Deep research worker and discovery ones).
+
+## The source catalogue section (2026-12-17)
+
+`/research/platforms` ends with a "Source catalogue" section (`components/research/catalog/`, hooks `use-research-catalog*.ts`,
+repository `research-catalog.repository.ts` on `/research/catalog/sources`). It is closed by default and fetches nothing until opened.
+Its texts are NOT in the 13 big locale files: they live in `lib/i18n/locales/research-catalog/<locale>.ts` (one typed object per
+language, a test checks the same keys everywhere). Add or change a text in all 13 files. Domains and codes are shown `dir="ltr"`.

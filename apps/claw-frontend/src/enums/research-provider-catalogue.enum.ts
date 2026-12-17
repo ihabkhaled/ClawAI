@@ -1,6 +1,7 @@
 /** What a provider kind is for (research-service `ProviderKindPurpose`). */
 export enum ResearchProviderPurpose {
   SEARCH = 'SEARCH',
+  PLATFORM_READ = 'PLATFORM_READ',
 }
 
 /** Whether a kind needs a key (research-service `ProviderKeyRequirement`). */

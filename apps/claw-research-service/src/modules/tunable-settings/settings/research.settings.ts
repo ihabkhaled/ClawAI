@@ -10,8 +10,10 @@ import {
 
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 import { deepAdmissionSettings } from './deep-admission.settings';
-import { deepWorkerSettings } from './deep-worker.settings';
+import { deepDiscoverySettings } from './deep-discovery.settings';
 import { deepPlannerSettings } from './deep-planner.settings';
+import { deepWorkerSettings } from './deep-worker.settings';
+import { vendorReadSettingDefinitions } from './vendor-read.settings';
 
 /**
  * Every admin-tunable number research-service owns (rule 76, ADR-295, ADR-300). A default here is the value the
@@ -504,6 +506,11 @@ export const researchSettingsRegistry = defineRegistry(
 
     // ---- Deep research worker container (2026-12-17): limits of the `research-worker` process.
     ...deepWorkerSettings,
+
+    // ---- Deep research discovery (2026-12-17): engines, pages, fair selection, job size.
+    ...deepDiscoverySettings,
+    // Paid vendor reads of public content (ADR-309), kept in their own file.
+    ...vendorReadSettingDefinitions,
     // ---- Deep research admission and settlement (2026-12-17): job-size bounds, start limit, retention.
     ...deepAdmissionSettings,
     // ---- Deep research planner, notes, gaps and report hand-over (2026-12-17).
@@ -564,6 +571,17 @@ export const researchSettingsRegistry = defineRegistry(
   },
   {
     relations: [
+      // A Large job never reads fewer pages, or may spend less, than a Standard one.
+      {
+        left: 'research.deepDiscovery.standardMaxPages',
+        operator: SettingRelationOperator.LessOrEqual,
+        right: 'research.deepDiscovery.largeMaxPages',
+      },
+      {
+        left: 'research.deepDiscovery.standardMaxCostMicroUsd',
+        operator: SettingRelationOperator.LessOrEqual,
+        right: 'research.deepDiscovery.largeMaxCostMicroUsd',
+      },
       // The first back-off wait never exceeds the longest one.
       {
         left: 'research.deepWorker.backoffBaseMs',

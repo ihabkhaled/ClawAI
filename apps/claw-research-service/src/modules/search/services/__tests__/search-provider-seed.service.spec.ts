@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { SEARCH_PROVIDER_ROW_SEEDS } from '../../seeds/search-provider-row.seed';
-import { SEARCH_PROVIDER_TEMPLATE_SEEDS } from '../../seeds/search-provider-template.seed';
+import { SEEDED_PROVIDER_ROWS } from '../../seeds/search-provider-row.seed';
+import { SEEDED_PROVIDER_TEMPLATES } from '../../seeds/search-provider-template.seed';
 import { isAskableProvider } from '../../utilities/provider-askable.utility';
 import { type Harness, searchProviderHarness } from './support/search-provider-harness';
 
@@ -33,12 +33,12 @@ describe('SearchProviderSeedService', () => {
     const second = await h.seed.seed();
 
     expect(first).toEqual({
-      templates: SEARCH_PROVIDER_TEMPLATE_SEEDS.length,
-      rows: SEARCH_PROVIDER_ROW_SEEDS.length,
+      templates: SEEDED_PROVIDER_TEMPLATES.length,
+      rows: SEEDED_PROVIDER_ROWS.length,
     });
     expect(second).toEqual({ templates: 0, rows: 0 });
-    expect(h.prisma.templates.rows).toHaveLength(SEARCH_PROVIDER_TEMPLATE_SEEDS.length);
-    expect(h.prisma.providers.rows).toHaveLength(SEARCH_PROVIDER_ROW_SEEDS.length);
+    expect(h.prisma.templates.rows).toHaveLength(SEEDED_PROVIDER_TEMPLATES.length);
+    expect(h.prisma.providers.rows).toHaveLength(SEEDED_PROVIDER_ROWS.length);
   });
 
   it('seeds rows switched off, without a key, named by vendor and tied to their template', async () => {
@@ -101,7 +101,7 @@ describe('SearchProviderSeedService', () => {
     expect(h.prisma.providers.rows.filter((row) => row['name'] === 'Serpent Google')).toHaveLength(
       1,
     );
-    expect(h.prisma.providers.rows).toHaveLength(SEARCH_PROVIDER_ROW_SEEDS.length);
+    expect(h.prisma.providers.rows).toHaveLength(SEEDED_PROVIDER_ROWS.length);
   });
 
   it('does not stop the service from starting when the database fails', async () => {
@@ -117,8 +117,8 @@ describe('SearchProviderSeedService', () => {
     const h = searchProviderHarness();
     await Promise.all([h.seed.seed(), h.seed.seed()]);
 
-    expect(h.prisma.templates.rows).toHaveLength(SEARCH_PROVIDER_TEMPLATE_SEEDS.length);
-    expect(h.prisma.providers.rows).toHaveLength(SEARCH_PROVIDER_ROW_SEEDS.length);
+    expect(h.prisma.templates.rows).toHaveLength(SEEDED_PROVIDER_TEMPLATES.length);
+    expect(h.prisma.providers.rows).toHaveLength(SEEDED_PROVIDER_ROWS.length);
   });
 });
 

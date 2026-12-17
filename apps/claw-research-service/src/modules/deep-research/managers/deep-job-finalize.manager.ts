@@ -4,15 +4,15 @@ import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-ki
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import { ResearchEvidenceStoreService } from '../../research/services/research-evidence-store.service';
-import {
-  DEEP_JOB_CANCEL_REASONS,
-  DEEP_JOB_FAILURE_REASONS,
-} from '../constants/deep-research.constants';
+import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
+import { DEEP_JOB_CANCEL_REASONS } from '../constants/deep-research.constants';
+import { outcomeOf } from '../utilities/deep-job-outcome.utility';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
 import { DeepJobNoticeService } from '../services/deep-job-notice.service';
 import { DeepJobEndManager } from './deep-job-end.manager';
 import { buildJobBundle, stopTextOf } from '../utilities/deep-job-bundle.utility';
+import { coverageOf, endStatusOf } from '../utilities/deep-job-coverage.utility';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
 import type { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepJobHandoverManager } from './deep-job-handover.manager';
@@ -34,6 +34,7 @@ export class DeepJobFinalizeManager {
     private readonly handover: DeepJobHandoverManager,
     private readonly notices: DeepJobNoticeService,
     @Optional() private readonly ends?: DeepJobEndManager,
+    @Optional() private readonly metrics?: ResearchMetricsService,
   ) {}
 
   async finalize(
@@ -42,7 +43,7 @@ export class DeepJobFinalizeManager {
     reason: DeepJobStopReason,
   ): Promise<boolean> {
     const bundle = await this.bundleOf(job, reason);
-    const status = this.statusOf(reason, bundle);
+    const status = this.statusOf(job, reason, bundle);
     const now = new Date();
     // A job that ends partial (it stopped early, or some pages failed) still has sources and notes worth a report.
     const wroteSomething =
@@ -68,6 +69,7 @@ export class DeepJobFinalizeManager {
     this.notices.notifyInBackground(job, status, reason);
     // The row is saved: the finished event goes out and the count and price are settled (one function).
     await this.ends?.ended(job.id);
+    this.metrics?.recordDeepJob(outcomeOf(status));
     this.logger.log(
       `research.deep finished job=${job.id} status=${status} reason=${reason} ` +
         `queries=${String(job.queriesUsed)} pagesRead=${String(job.pagesRead)} ` +
@@ -114,13 +116,14 @@ export class DeepJobFinalizeManager {
     }
   }
 
-  private statusOf(reason: DeepJobStopReason, bundle: EvidenceBundle | null): ResearchJobStatus {
-    if (DEEP_JOB_CANCEL_REASONS.has(reason)) {
-      return ResearchJobStatus.CANCELLED;
-    }
-    return DEEP_JOB_FAILURE_REASONS.has(reason) || bundle === null
-      ? ResearchJobStatus.FAILED
-      : ResearchJobStatus.COMPLETED;
+  private statusOf(
+    job: ResearchJob,
+    reason: DeepJobStopReason,
+    bundle: EvidenceBundle | null,
+  ): ResearchJobStatus {
+    return DEEP_JOB_CANCEL_REASONS.has(reason)
+      ? ResearchJobStatus.CANCELLED
+      : endStatusOf(reason, bundle !== null, coverageOf(job));
   }
 
   /** The evidence store rows: citation checks and thread memory read them like any run's. */

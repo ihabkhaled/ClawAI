@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 
+import {
+  type ResearchJob,
+  type ResearchPlatform,
+  ResearchSourceType,
+} from '../../../generated/prisma';
 import { PlatformSearchService } from '../../platforms/services/platform-search.service';
 import { DEEP_JOB_ACADEMIC_WEIGHT } from '../constants/deep-research.constants';
 import { headOf } from '../utilities/deep-job-query-planner.utility';
 import { hitsOfQuery } from '../utilities/deep-job-sources.utility';
-import type { ResearchJob, ResearchPlatform } from '../../../generated/prisma';
 import type { DeepJobAcademicFound } from '../types/deep-research.types';
 
 /**
@@ -28,7 +32,12 @@ export class DeepJobAcademicManager {
     const answered = outcomes.filter((outcome) => outcome.results.length > 0);
     return {
       hits: answered.flatMap((outcome) =>
-        hitsOfQuery(query, outcome.results, DEEP_JOB_ACADEMIC_WEIGHT),
+        hitsOfQuery(query, outcome.results, DEEP_JOB_ACADEMIC_WEIGHT).map((hit, position) => ({
+          ...hit,
+          rankPage: 1,
+          rankPosition: position + 1,
+          sourceType: ResearchSourceType.ACADEMIC,
+        })),
       ),
       providersUsed: answered.map((outcome) => outcome.name),
     };

@@ -40,6 +40,7 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     queryCap: 'Beim Suchlimit beendet.',
     timeCap: 'Beim Zeitlimit beendet.',
     costCap: 'Beim Ausgabenlimit beendet.',
+    pageCap: 'Gestoppt am Seitenlimit.',
     saturated: 'Beendet, weil neue Suchen nichts Neues fanden.',
     noNewQueries: 'Beendet, weil es keine neuen Suchen mehr gab.',
     providersUnavailable: 'Beendet, weil die Suchanbieter nicht mehr antworteten.',

@@ -76,6 +76,28 @@ export class RedisService implements OnModuleDestroy {
     return { count: Number(replies?.[1]?.[1] ?? 0), resetInMs: Number(replies?.[2]?.[1] ?? 0) };
   }
 
+  /**
+   * Adds `delta` (negative to give back) to a whole-number counter shared by every replica and returns the new
+   * value. The counter is created with its expiry in the same transaction (`SET NX EX`, then `INCRBY`), so a key
+   * can never be left without one. Rejects on timeout or error: a caller that guards money treats that as a refusal.
+   */
+  async addToCounterBounded(
+    key: string,
+    delta: number,
+    ttlSeconds: number,
+    timeoutMs: number,
+  ): Promise<number> {
+    const replies = await this.bounded(
+      this.client.multi().set(key, '0', 'EX', ttlSeconds, 'NX').incrby(key, delta).exec(),
+      timeoutMs,
+    );
+    const value = Number(replies?.[1]?.[1]);
+    if (!Number.isFinite(value)) {
+      throw new Error('Redis counter reply was not a number');
+    }
+    return value;
+  }
+
   private async bounded<T>(command: Promise<T>, timeoutMs: number): Promise<T> {
     command.catch(() => {});
     let timer: NodeJS.Timeout | undefined;

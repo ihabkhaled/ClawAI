@@ -38,6 +38,7 @@ export const deepResearchFa: DeepResearchLocaleTranslation = {
     queryCap: 'در سقف جست‌وجو متوقف شد.',
     timeCap: 'در سقف زمان متوقف شد.',
     costCap: 'در سقف هزینه متوقف شد.',
+    pageCap: 'در حد مجاز صفحه‌ها متوقف شد.',
     saturated: 'متوقف شد چون جست‌وجوهای تازه چیز تازه‌ای نمی‌یافتند.',
     noNewQueries: 'متوقف شد چون جست‌وجوی تازه‌ای نمانده بود.',
     providersUnavailable: 'متوقف شد چون سرویس‌های جست‌وجو دیگر پاسخ نمی‌دادند.',

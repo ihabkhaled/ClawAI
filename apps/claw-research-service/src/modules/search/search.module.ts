@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 
 import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
+import { VendorCoreModule } from '../vendor-read/vendor-core.module';
+import { ActorRunAdapter } from './adapters/actor-run.adapter';
 import { BraveAdapter } from './adapters/brave.adapter';
 import { ExaAdapter } from './adapters/exa.adapter';
 import { FirecrawlAdapter } from './adapters/firecrawl.adapter';
@@ -29,7 +31,7 @@ import { SearchProviderService } from './services/search-provider.service';
 import { SearchResultCacheService } from './services/search-result-cache.service';
 
 @Module({
-  imports: [TunableSettingsModule],
+  imports: [TunableSettingsModule, VendorCoreModule],
   controllers: [SearchProviderController, SearchProviderAdminController, SearchController],
   providers: [
     SearchProviderRepository,
@@ -55,6 +57,7 @@ import { SearchResultCacheService } from './services/search-result-cache.service
     BraveAdapter,
     SerpApiAdapter,
     GenericHttpAdapter,
+    ActorRunAdapter,
   ],
   exports: [
     SearchProviderService,

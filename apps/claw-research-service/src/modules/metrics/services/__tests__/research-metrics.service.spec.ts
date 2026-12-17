@@ -1,3 +1,4 @@
+import { DeepResearchJobOutcome } from '../../enums/research-metric-outcome.enum';
 import { ResearchMetricsService } from '../research-metrics.service';
 
 describe('ResearchMetricsService sections', () => {
@@ -37,5 +38,19 @@ describe('ResearchMetricsService sections', () => {
     });
 
     expect(() => metrics.render()).not.toThrow();
+  });
+
+  it('counts the K1, K2 and K3 measures of Deep research as plain totals', () => {
+    const metrics = new ResearchMetricsService();
+    metrics.recordDeepPages(8, 2);
+    metrics.recordDeepSearches(9, 1);
+    metrics.recordDeepJob(DeepResearchJobOutcome.PARTIAL);
+
+    const output = metrics.render();
+
+    expect(output).toContain('claw_research_deep_pages_total{outcome="ok"} 8');
+    expect(output).toContain('claw_research_deep_pages_total{outcome="failed"} 2');
+    expect(output).toContain('claw_research_deep_searches_total{outcome="ok"} 9');
+    expect(output).toContain('claw_research_deep_jobs_total{outcome="partial"} 1');
   });
 });

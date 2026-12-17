@@ -39,6 +39,7 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     queryCap: '検索回数の上限で終了しました。',
     timeCap: '時間の上限で終了しました。',
     costCap: '費用の上限で終了しました。',
+    pageCap: 'ページ数の上限で停止しました。',
     saturated: '新しい検索で新しい情報が見つからなくなり終了しました。',
     noNewQueries: '試せる新しい検索がなくなり終了しました。',
     providersUnavailable: '検索サービスが応答しなくなったため終了しました。',

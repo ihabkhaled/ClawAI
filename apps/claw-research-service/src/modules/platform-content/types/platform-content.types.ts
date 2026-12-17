@@ -101,12 +101,14 @@ export interface PlatformContentAdapter {
 
 /** What `POST /internal/platform-content/read` answers. */
 export type PlatformContentOutcome =
-  | { status: PlatformContentStatus.OK; record: PlatformContentRecord }
+  | { status: PlatformContentStatus.OK; record: PlatformContentRecord; costMicroUsd?: number }
   | {
       status: PlatformContentStatus.BLOCKED;
       platform: string;
       reason: PlatformContentBlockedReason;
       message: string;
+      /** What paid vendor reads of this link cost, set only when above 0 (the job books it once). */
+      costMicroUsd?: number;
     }
   | { status: PlatformContentStatus.UNSUPPORTED; message: string }
   | { status: PlatformContentStatus.DISABLED; message: string };
@@ -115,4 +117,11 @@ export type PlatformContentReadRequest = {
   url: string;
   userId: string;
   timeoutMs?: number | undefined;
+  /**
+   * Set only by a Deep research job (in this process, never by a route): the job that may spend money on a paid
+   * read of the public link after our own server was refused (ADR-309). Absent, no vendor is ever asked.
+   */
+  deepResearchJobId?: string | undefined;
+  /** Money the job has left under its cap, in micro-USD: a paid read that could cost more is not asked. Null or absent: no cap given. */
+  deepResearchBudgetMicroUsd?: number | null | undefined;
 };

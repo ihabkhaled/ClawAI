@@ -39,6 +39,7 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
     queryCap: 'Fermato al limite di ricerche.',
     timeCap: 'Fermato al limite di tempo.',
     costCap: 'Fermato al limite di spesa.',
+    pageCap: 'Fermata al limite di pagine.',
     saturated: 'Fermato perché le nuove ricerche non trovavano nulla di nuovo.',
     noNewQueries: 'Fermato perché non c’erano nuove ricerche da provare.',
     providersUnavailable: 'Fermato perché i motori di ricerca non rispondevano più.',

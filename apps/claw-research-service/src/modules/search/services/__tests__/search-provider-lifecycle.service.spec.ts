@@ -105,7 +105,8 @@ describe('Vendor key', () => {
 
     const result = await h.lifecycle.setVendorKey({ vendor: 'serpent', apiKey: NEW_KEY }, ACTOR);
 
-    expect(result).toEqual({ vendor: 'serpent', updated: 6, enabled: 0, skipped: 0 });
+    // 6 search rows + the 11 paid Serpent platform-read rows (ADR-309): one vendor key, all stay OFF.
+    expect(result).toEqual({ vendor: 'serpent', updated: 17, enabled: 0, skipped: 0 });
     for (const name of [
       'Serpent Google',
       'Serpent Bing',

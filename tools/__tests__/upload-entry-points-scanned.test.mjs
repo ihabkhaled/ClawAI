@@ -726,6 +726,54 @@ const UNDISCOVERED = new Map([
         'custom search provider reply (GENERIC_HTTP): JSON text from an admin-declared public https host, read through readReplyBody (8 MiB cap), checked field by field against the row mapping, cut to a size, never stored as a file, never parsed as anything but JSON, never relayed',
     },
   ],
+  [
+    'apps/claw-research-service/src/modules/vendor-read/clients/actor-run.client.ts',
+    {
+      textOnly: true,
+      cap: {
+        file: 'apps/claw-research-service/src/modules/vendor-read/constants/vendor-read.constants.ts',
+        needle: 'ACTOR_DATASET_BODY_MAX_BYTES',
+      },
+      reason:
+        'paid actor run (ACTOR_RUN, Deep research jobs only): the run and dataset replies are JSON text from an admin-declared https vendor host, each read through a byte-limited reader (256 KiB for control calls, 4 MiB for the dataset), parsed as JSON only, cut field by field, never stored as a file, never relayed; the vendor is sent only search words or a public link, never user bytes, and a media link in a reply is never downloaded',
+    },
+  ],
+  [
+    'apps/claw-research-service/src/modules/vendor-read/clients/mapped-read.client.ts',
+    {
+      textOnly: true,
+      cap: {
+        file: 'apps/claw-research-service/src/modules/search/utilities/provider-reply.utility.ts',
+        needle: 'SEARCH_REPLY_MAX_BYTES',
+      },
+      reason:
+        'paid mapped read of public content (Serpent social endpoints, Deep research jobs only): JSON text from an admin-declared https vendor host, read through readReplyBody (8 MiB cap), parsed as JSON only, never stored as a file, never relayed; the vendor is sent only search words or a public link, and a media link in a reply is never downloaded',
+    },
+  ],
+  [
+    'apps/claw-research-service/src/modules/vendor-read/utilities/vendor-items.utility.ts',
+    {
+      textOnly: true,
+      cap: {
+        file: 'apps/claw-research-service/src/modules/vendor-read/utilities/vendor-items.utility.ts',
+        needle: 'textMaxChars',
+      },
+      reason:
+        'every vendor reply item (search hit or link read) is checked field by field against the row mapping: text cut to the textMaxChars setting and stripped of control characters, links kept only as http(s) without a login, no media or file bytes kept, so hostile text stays data and never an instruction',
+    },
+  ],
+  [
+    'apps/claw-research-service/src/modules/vendor-read/services/platform-read.service.ts',
+    {
+      textOnly: true,
+      cap: {
+        file: 'apps/claw-research-service/src/modules/platform-content/utilities/normalize-record.utility.ts',
+        needle: 'normalizeRecord',
+      },
+      reason:
+        'paid read of a public link in the platform-content chain (after our own server was refused, Deep research jobs only): the link is vetted public (no login or key-like part) before a vendor sees it, the answer is a text excerpt labelled as a vendor copy, then clamped and fence-proofed by normalizeRecord like every platform record; no bytes of the user are relayed and none are stored',
+    },
+  ],
 ]);
 const ALL_ENTRIES = new Map([...ALLOW_LIST, ...UNDISCOVERED]);
 

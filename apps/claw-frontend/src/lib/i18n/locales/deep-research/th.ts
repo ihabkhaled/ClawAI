@@ -37,6 +37,7 @@ export const deepResearchTh: DeepResearchLocaleTranslation = {
     queryCap: 'หยุดเมื่อถึงจำนวนการค้นหาสูงสุด',
     timeCap: 'หยุดเมื่อถึงเวลาสูงสุด',
     costCap: 'หยุดเมื่อถึงวงเงินสูงสุด',
+    pageCap: 'หยุดที่ขีดจำกัดจำนวนหน้า',
     saturated: 'หยุดเพราะการค้นหาใหม่ไม่พบสิ่งใหม่',
     noNewQueries: 'หยุดเพราะไม่มีการค้นหาใหม่ให้ลอง',
     providersUnavailable: 'หยุดเพราะบริการค้นหาไม่ตอบสนอง',

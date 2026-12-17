@@ -1,4 +1,3 @@
-import { DEEP_JOB_MAX_SOURCES } from '../constants/deep-research.constants';
 import { sliceLeaseUntil } from './deep-job-limits.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import { mergeHits } from './deep-job-sources.utility';
@@ -11,8 +10,12 @@ import type {
 } from '../types/deep-research.types';
 
 /** New pages stop being stored once the job holds its maximum; known ones still gain score. */
-function storableHits(phase: DeepJobSearchPhase, storedBefore: number): DeepJobHit[] {
-  const room = Math.max(0, DEEP_JOB_MAX_SOURCES - storedBefore);
+function storableHits(
+  phase: DeepJobSearchPhase,
+  storedBefore: number,
+  maxLinks: number,
+): DeepJobHit[] {
+  const room = Math.max(0, maxLinks - storedBefore);
   return mergeHits(phase.hits).slice(0, room);
 }
 
@@ -24,6 +27,8 @@ export function checkpointAfterSearch(
   context: DeepJobSliceContext,
   phase: DeepJobSearchPhase,
   totals: SpendTotals,
+  maxLinks: number,
+  vendorCostMicroUsd = 0,
 ): DeepJobCheckpoint {
   const state = planStateOf(context.job.planState);
   const unsent = phase.untried;
@@ -41,14 +46,19 @@ export function checkpointAfterSearch(
     },
     add: {
       queriesUsed: -unsent.length,
-      failedQueries: phase.failed,
+      // Sent minus answered result-page requests; with `searchesAnswered` it is the K2 ledger.
+      failedQueries: phase.requestsSent - phase.requestsAnswered,
+      searchesAnswered: phase.requestsAnswered,
+      linksSeen: phase.hits.length,
       searchCalls: totals.searchCalls,
       platformCalls: totals.platformCalls,
       costMicroUsd: totals.costMicroUsd,
+      // Already inside costMicroUsd; kept apart so the owner's report can show what vendors charged.
+      vendorCostMicroUsd,
       activeMs: Date.now() - context.startedAt,
     },
     consecutiveFailures: phase.consecutiveFailures,
     progressed: phase.attempted.length > phase.failed,
-    hits: storableHits(phase, context.job.sourcesFound),
+    hits: storableHits(phase, context.job.sourcesFound, maxLinks),
   };
 }

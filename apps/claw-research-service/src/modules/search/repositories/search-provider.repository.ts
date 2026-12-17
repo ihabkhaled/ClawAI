@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { CHAT_REACHABLE } from '../constants/chat-reachable.constants';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { isAskableProvider } from '../utilities/provider-askable.utility';
 import type { Prisma, SearchProvider } from '../../../generated/prisma';
@@ -20,14 +21,51 @@ export class SearchProviderRepository {
     return this.prisma.searchProvider.findUnique({ where: { name } });
   }
 
+  /** The rows chat research may use: never a job-only row (ADR-309), whatever its other flags say. */
   async findFirstEnabled(): Promise<SearchProvider | null> {
     return (await this.findEnabled())[0] ?? null;
   }
 
-  /** The rows search may ask: enabled, ACTIVE, not archived, not out of credit, and with a key where one is needed. */
+  /**
+   * The rows a chat research search may ask. A row marked `deepResearchOnly` (too slow or too dear for a chat turn)
+   * is never one of them; an archived row, a row out of credit and a keyless template row are never asked by anyone.
+   */
   async findEnabled(): Promise<SearchProvider[]> {
     const rows = await this.prisma.searchProvider.findMany({
-      where: { enabled: true, status: 'ACTIVE', archivedAt: null },
+      where: { ...CHAT_REACHABLE, enabled: true, status: 'ACTIVE', archivedAt: null },
+      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows.filter((row) => isAskableProvider(row));
+  }
+
+  /**
+   * The search rows a Deep research job may ask: every enabled, ACTIVE, not archived row that answers web searches
+   * (`deepResearchOnly` rows included, an actor row never), except one the vendor said is out of credit. Rank order.
+   */
+  async findForDeepResearch(): Promise<SearchProvider[]> {
+    const rows = await this.prisma.searchProvider.findMany({
+      where: {
+        enabled: true,
+        status: 'ACTIVE',
+        purpose: 'SEARCH',
+        kind: { not: 'ACTOR_RUN' },
+        archivedAt: null,
+        creditExhaustedAt: null,
+      },
+      orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
+    });
+    return rows.filter((row) => isAskableProvider(row));
+  }
+
+  /** The enabled vendor rows (paid reads of public content): job-only rows, for Deep research jobs only. */
+  async findEnabledVendorRows(): Promise<SearchProvider[]> {
+    const rows = await this.prisma.searchProvider.findMany({
+      where: {
+        enabled: true,
+        status: 'ACTIVE',
+        archivedAt: null,
+        OR: [{ purpose: 'PLATFORM_READ' }, { deepResearchOnly: true }, { kind: 'ACTOR_RUN' }],
+      },
       orderBy: [{ priority: 'asc' }, { createdAt: 'asc' }],
     });
     return rows.filter((row) => isAskableProvider(row));

@@ -36,6 +36,7 @@ export type DeepResearchLocaleTranslation = {
     queryCap: string;
     timeCap: string;
     costCap: string;
+    pageCap: string;
     saturated: string;
     noNewQueries: string;
     providersUnavailable: string;

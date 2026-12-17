@@ -3,6 +3,9 @@ import { type MetricCounter, type MetricHistogram, MetricsRegistry } from '@claw
 
 import {
   MS_PER_SECOND,
+  RESEARCH_DEEP_JOBS_METRIC,
+  RESEARCH_DEEP_PAGES_METRIC,
+  RESEARCH_DEEP_SEARCHES_METRIC,
   RESEARCH_DEPTH_LIMITED_METRIC,
   RESEARCH_FETCH_DURATION_METRIC,
   RESEARCH_FETCH_METRIC,
@@ -15,6 +18,8 @@ import {
   RESEARCH_UNITS_METRIC,
 } from '../constants/research-metrics.constants';
 import {
+  DeepResearchJobOutcome,
+  DeepResearchMeasure,
   ResearchCallOutcome,
   ResearchFetchOutcome,
   type ResearchRunMetricOutcome,
@@ -54,6 +59,11 @@ export class ResearchMetricsService {
   );
   private readonly units: MetricCounter = this.registry.counter(RESEARCH_UNITS_METRIC);
   private readonly spend: MetricCounter = this.registry.counter(RESEARCH_SPEND_METRIC);
+  private readonly deepPages: MetricCounter = this.registry.counter(RESEARCH_DEEP_PAGES_METRIC);
+  private readonly deepSearches: MetricCounter = this.registry.counter(
+    RESEARCH_DEEP_SEARCHES_METRIC,
+  );
+  private readonly deepJobs: MetricCounter = this.registry.counter(RESEARCH_DEEP_JOBS_METRIC);
 
   /** A skipped provider (open breaker, plan refusal) made no call, so it has no latency. */
   recordProviderCall(
@@ -100,6 +110,23 @@ export class ResearchMetricsService {
   recordUnits(kind: ResearchSpendKind, units: number, costMicroUsd: number): void {
     this.units.inc({ kind }, units);
     this.spend.inc({ kind }, costMicroUsd);
+  }
+
+  /** K1: page reads of a Deep research job that gave text, and that did not. Counts only. */
+  recordDeepPages(read: number, failed: number): void {
+    this.deepPages.inc({ outcome: DeepResearchMeasure.OK }, read);
+    this.deepPages.inc({ outcome: DeepResearchMeasure.FAILED }, failed);
+  }
+
+  /** K2: result-page requests of a Deep research job that were answered, and that were not. */
+  recordDeepSearches(answered: number, failed: number): void {
+    this.deepSearches.inc({ outcome: DeepResearchMeasure.OK }, answered);
+    this.deepSearches.inc({ outcome: DeepResearchMeasure.FAILED }, failed);
+  }
+
+  /** K3: how one Deep research job ended. */
+  recordDeepJob(outcome: DeepResearchJobOutcome): void {
+    this.deepJobs.inc({ outcome });
   }
 
   /**

@@ -17,6 +17,8 @@ change to how a custom provider is described. Most vendors need no code: they ar
   is right: copy `brave.adapter.ts`, keep every request through `assertSafeRequestUrl` and every reply through
   `readProviderRows`, and pin its request in `search-adapters-request-pin.spec.ts`.
 - The thing to read is a page or a post, not a search: that is a platform reader, not a provider.
+- The thing to read is a public social post, profile or link through a paid vendor (Serpent social endpoints, an Apify actor): that is a
+  vendor read row, not a search row. See "Paid reads of public content" below.
 
 ## The order
 
@@ -46,6 +48,25 @@ change to how a custom provider is described. Most vendors need no code: they ar
    reply, the rows read, one row with hostile text, one with a bad address. Fakes are never key-shaped (no `sk-`, `ghp_`, `AKIA`).
 7. **The vendor's reply is a byte path** (rule 73): it is covered by the one row 21f in `context/upload-entry-points.md` and the
    guard entry for `generic-http.adapter.ts`. A new coded adapter that reads a reply adds its own row, with its cap.
+
+## Paid reads of public content (ACTOR_RUN and PLATFORM_READ rows, ADR-309)
+
+For Deep research jobs only; chat research can never reach them. Three signs keep them out of chat (`deepResearchOnly`, `purpose` not SEARCH, kind
+ACTOR_RUN) and the save sets them from the row's shape.
+
+1. **A mapped read** (`GENERIC_HTTP` with a `read` block naming the platform and what is read) or **an actor run** (kind `ACTOR_RUN` with an
+   `actor` block: an allow-listed actor id, an input that holds `{{query}}` and `{{limit}}` as whole values, the field paths, the item limit and the
+   money cap per run). Start from a template in `vendor-read/templates/platform-read-templates.ts`; every row is seeded OFF with no key.
+2. **Public content only.** The save refuses cookie, session, token, password, login and private-profile keys anywhere in the config. The vendor gets
+   only search words or a public link, never a user's bytes or the job id.
+3. **Switches and money** are registry settings (`research.vendor*`): one switch per platform (default off), the money cap per job and per day, a
+   separate pair for Facebook, results per platform, the run timeout. At a cap the step is skipped and the job goes on.
+4. **Cost on every path.** A call returns its cost (the reported charge, the run cap for a failed run, the flat price for a timed-out mapped call, 0 when
+   nothing was sent). The job books it once; the vendor-read module writes no ledger row.
+5. **Tests**: copy `vendor-read/__tests__` (a recorded reply as a fixture, a hostile text, a refused credential key, success, failure and timeout cost, a
+   cap, the platform switch off).
+6. **Byte paths** are rows 21h and 21i of `context/upload-entry-points.md` and the guard entries for `actor-run.client.ts`, `mapped-read.client.ts`,
+   `vendor-items.utility.ts` and `platform-read.service.ts`.
 
 ## What a custom provider gets for free
 

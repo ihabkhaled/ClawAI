@@ -37,6 +37,7 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     queryCap: '达到搜索上限后结束。',
     timeCap: '达到时间上限后结束。',
     costCap: '达到花费上限后结束。',
+    pageCap: '已达到页面数量上限而停止。',
     saturated: '新的搜索找不到新内容，任务结束。',
     noNewQueries: '没有可尝试的新搜索，任务结束。',
     providersUnavailable: '搜索服务不再响应，任务结束。',

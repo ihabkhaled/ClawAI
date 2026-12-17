@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { ResearchSourceType } from '../../../generated/prisma';
 import type { DeepJobPlanState } from '../types/deep-research.types';
 
 const planStateSchema = z.object({
@@ -12,6 +13,19 @@ const planStateSchema = z.object({
   providersUsed: z.array(z.string()),
   // Absent on a job started before academic sources existed.
   academicAsked: z.boolean().default(false),
+  // The one social round was charged (absent on a job started before it existed).
+  socialAsked: z.boolean().default(false),
+  // What the planner said about a queued query (language, country, source type), by query key.
+  meta: z
+    .record(
+      z.string(),
+      z.object({
+        language: z.string().nullable(),
+        country: z.string().nullable(),
+        sourceType: z.nativeEnum(ResearchSourceType).nullable(),
+      }),
+    )
+    .default({}),
 });
 
 export const emptyPlanState = (): DeepJobPlanState => ({
@@ -23,6 +37,8 @@ export const emptyPlanState = (): DeepJobPlanState => ({
   cachedSearches: 0,
   providersUsed: [],
   academicAsked: false,
+  socialAsked: false,
+  meta: {},
 });
 
 /** The stored JSON as a plan state; a row that cannot be read gives an empty one. */

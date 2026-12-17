@@ -1,7 +1,7 @@
 import type { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 
 /** What a provider row of this kind is for. */
-export type ProviderKindPurpose = 'SEARCH';
+export type ProviderKindPurpose = 'SEARCH' | 'PLATFORM_READ';
 
 /** Does the kind need a key? OPTIONAL: it works without one (SearXNG) or borrows one (Ollama web). */
 export type ProviderKeyRequirement = 'REQUIRED' | 'OPTIONAL';

@@ -23,6 +23,7 @@ import { DeepJobSettlementService } from './services/deep-job-settlement.service
 import { DeepJobSettlementLoopService } from './services/deep-job-settlement-loop.service';
 import { DeepResearchEvidenceController } from './controllers/deep-research-evidence.controller';
 import { DeepJobAcademicManager } from './managers/deep-job-academic.manager';
+import { DeepJobEnginesManager } from './managers/deep-job-engines.manager';
 import { DeepJobFinalizeManager } from './managers/deep-job-finalize.manager';
 import { DeepJobGapsManager } from './managers/deep-job-gaps.manager';
 import { DeepJobHandoverManager } from './managers/deep-job-handover.manager';
@@ -30,6 +31,8 @@ import { DeepJobNotesManager } from './managers/deep-job-notes.manager';
 import { DeepJobPagesManager } from './managers/deep-job-pages.manager';
 import { DeepJobPlannerManager } from './managers/deep-job-planner.manager';
 import { DeepJobSearchManager } from './managers/deep-job-search.manager';
+import { VendorReadModule } from '../vendor-read/vendor-read.module';
+import { DeepJobSocialManager } from './managers/deep-job-social.manager';
 import { DeepJobSliceManager } from './managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from './managers/deep-job-worker.manager';
 import { ResearchJobEvidenceRepository } from './repositories/research-job-evidence.repository';
@@ -59,7 +62,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
  * provides its own instances.
  */
 @Module({
-  imports: [SearchModule, FetchModule, PlatformsModule, TunableSettingsModule],
+  imports: [SearchModule, FetchModule, PlatformsModule, TunableSettingsModule, VendorReadModule],
   controllers: [
     DeepResearchController,
     DeepResearchInternalController,
@@ -92,8 +95,10 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepResearchAdmissionService,
     DeepResearchJobsService,
     DeepResearchPacerService,
+    DeepJobEnginesManager,
     DeepJobSearchManager,
     DeepJobAcademicManager,
+    DeepJobSocialManager,
     DeepJobPagesManager,
     DeepJobSliceManager,
     ClaimModelClient,

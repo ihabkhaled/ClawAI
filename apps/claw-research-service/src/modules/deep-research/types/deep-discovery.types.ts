@@ -1,0 +1,209 @@
+import type {
+  ResearchJobSource,
+  ResearchReadRoute,
+  ResearchSourceType,
+  SearchProvider,
+} from '../../../generated/prisma';
+import type { DeepJobHit } from './deep-research.types';
+import type { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
+
+/** Every number discovery uses, read once per slice from the registry (`research.deepDiscovery.*`). */
+export type DeepDiscoveryTunables = {
+  pagesPerQuery: number;
+  resultsPerPage: number;
+  rateLimitBackoffMs: number;
+  maxPagesPerSite: number;
+  maxSourceTypeSharePercent: number;
+  maxLanguageSharePercent: number;
+  deepRankSharePercent: number;
+  newSiteSharePercent: number;
+  extraCandidatePercent: number;
+  readRetries: number;
+  readRetryBackoffMs: number;
+  standardMaxPages: number;
+  largeMaxPages: number;
+  standardMaxCostMicroUsd: number;
+  largeMaxCostMicroUsd: number;
+  maxLinksPerJob: number;
+  readBatchSize: number;
+  newsResolvePerSlice: number;
+};
+
+/**
+ * One query the job sends, and what the planner knows about it. The planner (or the code-written fallback, with
+ * every field null) supplies a list of these; the engines receive the language and country as filters.
+ */
+export type DeepJobQuerySpec = {
+  query: string;
+  language: string | null;
+  country: string | null;
+  sourceType: ResearchSourceType | null;
+};
+
+/** What the planner stored for a queued query, by `queryKeyOf(query)`. */
+export type DeepJobQueryMeta = Pick<DeepJobQuerySpec, 'language' | 'country' | 'sourceType'>;
+
+/** The bounds of one job after its size, the registry and the hard code ceilings were applied. */
+export type DeepJobBounds = {
+  maxPages: number;
+  maxLinks: number;
+  /** Null = no money cap. */
+  maxCostMicroUsd: number | null;
+};
+
+/** One search engine row a job may ask, with what one call is estimated to cost. */
+export type DeepJobEngine = {
+  row: SearchProvider;
+  /** Micro-USD per call: the row's own price, else the admin's price of its kind, else 0. */
+  callPriceMicroUsd: number;
+  /** The part of that price the search service already books by the admin's price of the row's kind. */
+  kindPriceMicroUsd: number;
+};
+
+/** A source as the selector sees it: where it ranked, what it is, how it was reached. */
+export type DeepJobCandidate = Pick<
+  ResearchJobSource,
+  | 'id'
+  | 'url'
+  | 'canonicalKey'
+  | 'host'
+  | 'title'
+  | 'score'
+  | 'fetchTried'
+  | 'rankPage'
+  | 'rankPosition'
+  | 'language'
+  | 'sourceType'
+>;
+
+/** The shares and limits one selection works under, already turned into counts for this slice. */
+export type DeepJobSelectionRules = {
+  /** Pages the slice must read; the selector returns this many plus the extra candidates. */
+  wanted: number;
+  /** Extra candidates beyond `wanted`, held back as replacements. */
+  extra: number;
+  maxPerSite: number;
+  maxSourceTypeSharePercent: number;
+  maxLanguageSharePercent: number;
+  deepRankSharePercent: number;
+  newSiteSharePercent: number;
+  /** Pages already read per host, per type and per language in earlier slices (the quotas span the job). */
+  readHosts: ReadonlyMap<string, number>;
+  readTypes: ReadonlyMap<string, number>;
+  readLanguages: ReadonlyMap<string, number>;
+};
+
+/** What a selection returns: the pages to read now, and the replacements by source type. */
+export type DeepJobSelection = {
+  primary: DeepJobCandidate[];
+  /** The same candidates the selector would pick next, in order, grouped by their source type. */
+  reserve: Map<string, DeepJobCandidate[]>;
+};
+
+/** The outcome of one candidate after its retries. */
+export type DeepJobReadOutcome =
+  | { kind: 'READ'; id: string; page: DeepJobReadPageResult }
+  | { kind: 'BLOCKED'; id: string; failure: DeepJobReadFailure }
+  | { kind: 'FAILED'; id: string; failure: DeepJobReadFailure; attempts: number };
+
+export type DeepJobReadPageResult = {
+  title: string | null;
+  excerpt: string;
+  contentHash: string;
+  route: ResearchReadRoute;
+};
+
+/** The coverage ledger of one job, as counters (plan 6.4). Shown to the owner as honest counts. */
+export type DeepJobCoverage = {
+  searchesSent: number;
+  searchesAnswered: number;
+  linksSeen: number;
+  pagesAttempted: number;
+  pagesRead: number;
+  pagesReplaced: number;
+  pagesBlocked: number;
+};
+
+/** What a job has already tried to read, as counts (the quotas span the whole job, not one slice). */
+export type DeepJobReadTotals = {
+  hosts: Map<string, number>;
+  types: Map<string, number>;
+  languages: Map<string, number>;
+};
+
+/** What every engine answered for one query. */
+export type DeepJobQueryAnswer = {
+  hits: DeepJobHit[];
+  /** Result-page requests sent and answered (a cache hit counts as answered). */
+  sent: number;
+  answered: number;
+  cached: number;
+  /** Engine names that returned at least one result. */
+  engines: string[];
+  /** An engine said "too many requests": that row was set aside, the others went on. */
+  rateLimited: boolean;
+  /** The owner's search allowance refused a call: nothing more may be asked. */
+  allowanceRefused: boolean;
+};
+
+export type DeepJobQueryRequest = {
+  userId: string;
+  query: string;
+  meta: DeepJobQueryMeta | undefined;
+  weight: number;
+  engines: readonly DeepJobEngine[];
+  tunables: DeepDiscoveryTunables;
+  /** Row id to the time (ms since epoch) it may be asked again; rows set aside by an earlier query of this slice. */
+  pausedUntil: Map<string, number>;
+  now: () => number;
+};
+
+/** What one slice's reading runs with. */
+export type DeepJobPagesInput = {
+  tunables: DeepDiscoveryTunables;
+  bounds: DeepJobBounds;
+  /** True when searching is over (cap, saturation, no engines): this slice only reads what was found. */
+  draining: boolean;
+};
+
+/** What one slice's searches run with. */
+export type DeepJobSearchInput = {
+  /** The queries charged to this slice, in order. */
+  queries: readonly string[];
+  /** What the planner said about a queued query, by `queryKeyOf(query)`. */
+  meta: Readonly<Record<string, DeepJobQueryMeta>>;
+  knownKeys: Set<string>;
+  engines: readonly DeepJobEngine[];
+  tunables: DeepDiscoveryTunables;
+  /** Money still free under the job's cap, counting what this slice has already spent; null = no cap. */
+  moneyLeft: () => number | null;
+};
+
+/** What one slice works under, read once at its start so it never sees two values of a setting. */
+export type DeepJobSliceRules = {
+  tunables: DeepDiscoveryTunables;
+  bounds: DeepJobBounds;
+};
+
+/** One social search for a job: the money is counted against `jobId`, which is never sent to a vendor. */
+export type DeepJobSocialRequest = {
+  jobId: string;
+  query: string;
+  languages: readonly string[];
+  /** Money the job may still spend under its cap, vendor spend included; null = no cap. The port stays within it. */
+  budgetMicroUsd: number | null;
+};
+
+/** What the social port returns: ordinary search results with their platform, plus what the vendors charged. */
+export type DeepJobSocialOutcome = {
+  results: ReadonlyArray<{
+    url: string;
+    title: string;
+    snippet?: string | null;
+    publishedAt?: string | null;
+    platform: string;
+  }>;
+  costMicroUsd: number;
+  /** Calls that failed or timed out but may still be billed by the vendor, at their estimate. Booked like measured cost. */
+  estimatedMicroUsd?: number;
+};

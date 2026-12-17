@@ -137,7 +137,27 @@ export const PROVIDER_KIND_CATALOGUE: readonly ProviderKindEntry[] = [
     defaultScore: 10,
     fetchExtractScore: 10,
     // The request/response mapping a custom provider is driven by (checked by the generic adapter's schema).
-    fields: [...COMMON_FIELDS, { key: 'mapping', type: 'object' }],
+    fields: [
+      ...COMMON_FIELDS,
+      { key: 'mapping', type: 'object' },
+      // A mapped read of public content (ADR-309): a row with a `read` block is job-only, never asked by chat.
+      { key: 'read', type: 'object' },
+    ],
+  },
+  {
+    kind: SearchProviderKind.ACTOR_RUN,
+    label: 'Actor run',
+    brand: 'Actor',
+    defaultBaseUrl: 'https://api.apify.com',
+    key: 'REQUIRED',
+    purpose: 'PLATFORM_READ',
+    defaultScore: 10,
+    fetchExtractScore: 10,
+    // A paid run of a public-content actor, for Deep research jobs only (ADR-309): the actor block and the read block.
+    fields: [
+      { key: 'actor', type: 'object' },
+      { key: 'read', type: 'object' },
+    ],
   },
 ];
 

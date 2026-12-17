@@ -379,7 +379,7 @@ describe('search provider routes', () => {
     // The audit lines exist, and name who did what to which row.
     expect(
       logged.some(
-        (line) => line.includes('search_provider.vendor_key_set') && line.includes('"rows":7'),
+        (line) => line.includes('search_provider.vendor_key_set') && line.includes('"rows":18'),
       ),
     ).toBe(true);
     expect(logged.some((line) => line.includes('search_provider.archived'))).toBe(true);

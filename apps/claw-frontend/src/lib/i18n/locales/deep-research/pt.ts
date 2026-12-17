@@ -39,6 +39,7 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
     queryCap: 'Parou no limite de buscas.',
     timeCap: 'Parou no limite de tempo.',
     costCap: 'Parou no limite de gasto.',
+    pageCap: 'Parou no limite de páginas.',
     saturated: 'Parou porque as novas buscas não encontravam nada novo.',
     noNewQueries: 'Parou porque não havia mais buscas novas.',
     providersUnavailable: 'Parou porque os provedores de busca deixaram de responder.',

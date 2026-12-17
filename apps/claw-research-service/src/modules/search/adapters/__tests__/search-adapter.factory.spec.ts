@@ -1,5 +1,6 @@
 import { SearchProviderKind } from '../../../../common/enums/search-provider-kind.enum';
 import { BusinessException } from '../../../../common/errors/business.exception';
+import { ActorRunAdapter } from '../actor-run.adapter';
 import { BraveAdapter } from '../brave.adapter';
 import { ExaAdapter } from '../exa.adapter';
 import { FirecrawlAdapter } from '../firecrawl.adapter';
@@ -19,6 +20,7 @@ describe('SearchAdapterFactory', () => {
   const brave = new BraveAdapter();
   const serpApi = new SerpApiAdapter();
   const genericHttp = new GenericHttpAdapter();
+  const actorRun = new ActorRunAdapter({} as never, {} as never, {} as never);
   const factory = new SearchAdapterFactory(
     tavily,
     ollama,
@@ -28,6 +30,7 @@ describe('SearchAdapterFactory', () => {
     brave,
     serpApi,
     genericHttp,
+    actorRun,
   );
 
   it.each([
@@ -39,6 +42,7 @@ describe('SearchAdapterFactory', () => {
     [SearchProviderKind.BRAVE, brave],
     [SearchProviderKind.SERPAPI, serpApi],
     [SearchProviderKind.GENERIC_HTTP, genericHttp],
+    [SearchProviderKind.ACTOR_RUN, actorRun],
   ])('returns the correct adapter for kind %s', (kind, expected) => {
     expect(factory.getAdapter(kind)).toBe(expected);
   });

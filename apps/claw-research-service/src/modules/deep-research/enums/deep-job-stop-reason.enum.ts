@@ -3,6 +3,8 @@ export enum DeepJobStopReason {
   QUERY_CAP = 'QUERY_CAP',
   TIME_CAP = 'TIME_CAP',
   COST_CAP = 'COST_CAP',
+  /** The job read as many pages as its size allows. */
+  PAGE_CAP = 'PAGE_CAP',
   /** Many queries in a row found no page the job did not already have. */
   SATURATED = 'SATURATED',
   NO_NEW_QUERIES = 'NO_NEW_QUERIES',

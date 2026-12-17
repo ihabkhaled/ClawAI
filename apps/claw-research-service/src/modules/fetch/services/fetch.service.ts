@@ -106,13 +106,14 @@ export class FetchService {
         { url: normalized, timeoutMs: dto.timeoutMs },
         { ...this.escalationOptions(purpose, robots, extra.excludeKinds), renderHint: dto.render },
       );
+      // A redirect to another host is that host's page: its robots.txt applies before anything is stored or served.
+      await this.enforceRobotsAfterRedirect(normalized, result.finalUrl, purpose);
       await this.persist(job.id, result, cacheKey);
       outcome = 'CONSUME';
       this.countFetch(ResearchFetchOutcome.SERVED, result);
       return result;
     } catch (error) {
-      this.countFetch(ResearchFetchOutcome.FAILED);
-      throw await this.failJob(job.id, normalized, error);
+      throw await this.failedFetch(job.id, normalized, error);
     } finally {
       await this.settleFetch(userId, reservationId, outcome);
     }
@@ -240,6 +241,35 @@ export class FetchService {
       HttpStatus.FORBIDDEN,
       { url, robotsUrl: robots.robotsUrl },
     );
+  }
+
+  /**
+   * The same robots.txt rule for the host a redirect ended on. A link a person handed us keeps its exception, and a
+   * same-origin redirect was covered by the check before the fetch.
+   */
+  private async enforceRobotsAfterRedirect(
+    requested: string,
+    finalUrl: string | null | undefined,
+    purpose: FetchPurpose,
+  ): Promise<void> {
+    if (purpose === FetchPurpose.USER_LINK || !finalUrl) {
+      return;
+    }
+    if (new URL(finalUrl).origin === new URL(requested).origin) {
+      return;
+    }
+    this.enforceDomainPolicy(finalUrl);
+    this.enforceRobots(finalUrl, await this.robots.evaluate(finalUrl));
+  }
+
+  /** Ends the job row and gives back what `fetchPage` throws: a robots refusal stays one, anything else is a fixed failure. */
+  private async failedFetch(jobId: string, normalized: string, error: unknown): Promise<unknown> {
+    const refusal =
+      error instanceof BusinessException &&
+      error.code === ResearchErrorCode.FETCH_ROBOTS_DISALLOWED;
+    this.countFetch(refusal ? ResearchFetchOutcome.REFUSED : ResearchFetchOutcome.FAILED);
+    const failure = await this.failJob(jobId, normalized, error);
+    return refusal ? error : failure;
   }
 
   /** The per-site speed limit of user links: nothing is fetched, stored or billed when full. */

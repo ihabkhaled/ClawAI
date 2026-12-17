@@ -198,6 +198,9 @@ per-Thread cost is on the app's `/research/governance` page, never in a metric.
 | `page_fetch_duration_seconds`     | histogram | `strategy`                      |
 | `runs_total`                      | counter   | `workflow`, `outcome`, `depth`  |
 | `run_duration_seconds`            | histogram | `depth`                         |
+| `deep_pages_total`                | counter   | `outcome` (ok, failed): K1      |
+| `deep_searches_total`             | counter   | `outcome` (ok, failed): K2      |
+| `deep_jobs_total`                 | counter   | `outcome`: K3                   |
 | `depth_limited_total`             | counter   | `reason`                        |
 | `units_total`                     | counter   | `kind` (delivered calls)        |
 | `estimated_cost_micro_usd_total`  | counter   | `kind` (0 until prices are set) |

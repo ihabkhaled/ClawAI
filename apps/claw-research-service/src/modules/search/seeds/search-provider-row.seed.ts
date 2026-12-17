@@ -1,3 +1,4 @@
+import { PLATFORM_READ_ROW_SEEDS } from '../../vendor-read/templates/platform-read-templates';
 import type { SearchProviderSeedRow } from '../types/search-provider-template.types';
 
 /**
@@ -106,4 +107,10 @@ export const SEARCH_PROVIDER_ROW_SEEDS: readonly SearchProviderSeedRow[] = [
     defaultOn: false,
     description: 'Mojeek independent index.',
   },
+];
+
+/** What the seeder writes: the search rows, then the paid platform-read rows (all OFF, no key). */
+export const SEEDED_PROVIDER_ROWS: readonly SearchProviderSeedRow[] = [
+  ...SEARCH_PROVIDER_ROW_SEEDS,
+  ...PLATFORM_READ_ROW_SEEDS,
 ];

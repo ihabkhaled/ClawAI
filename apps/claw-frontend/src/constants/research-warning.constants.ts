@@ -259,6 +259,7 @@ export const RESEARCH_DEEP_STOP_TEXTS: ReadonlyMap<string, DeepResearchStopReaso
   ['it reached its search limit', DeepResearchStopReason.QUERY_CAP],
   ['it reached its time limit', DeepResearchStopReason.TIME_CAP],
   ['it reached its spending limit', DeepResearchStopReason.COST_CAP],
+  ['it read as many pages as its size allows', DeepResearchStopReason.PAGE_CAP],
   ['new searches stopped finding new sources', DeepResearchStopReason.SATURATED],
   ['it had no new searches left to try', DeepResearchStopReason.NO_NEW_QUERIES],
   ['the search providers stopped answering', DeepResearchStopReason.PROVIDERS_UNAVAILABLE],

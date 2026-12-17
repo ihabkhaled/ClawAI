@@ -61,6 +61,7 @@ export const DEEP_RESEARCH_STOP_KEYS: Readonly<Record<DeepResearchStopReason, st
   [DeepResearchStopReason.QUERY_CAP]: 'deepResearch.stop.queryCap',
   [DeepResearchStopReason.TIME_CAP]: 'deepResearch.stop.timeCap',
   [DeepResearchStopReason.COST_CAP]: 'deepResearch.stop.costCap',
+  [DeepResearchStopReason.PAGE_CAP]: 'deepResearch.stop.pageCap',
   [DeepResearchStopReason.SATURATED]: 'deepResearch.stop.saturated',
   [DeepResearchStopReason.NO_NEW_QUERIES]: 'deepResearch.stop.noNewQueries',
   [DeepResearchStopReason.PROVIDERS_UNAVAILABLE]: 'deepResearch.stop.providersUnavailable',

@@ -9,6 +9,8 @@ import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.en
 import { NO_UNIT_COSTS } from '../../governance/constants/research-governance.constants';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
 import { DeepJobAcademicManager } from '../managers/deep-job-academic.manager';
+import { DeepJobEnginesManager } from '../managers/deep-job-engines.manager';
+import { DeepJobSocialManager } from '../managers/deep-job-social.manager';
 import { DeepJobEndManager } from '../managers/deep-job-end.manager';
 import { DeepJobSettlementService } from '../services/deep-job-settlement.service';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
@@ -19,6 +21,7 @@ import { DeepJobWorkerManager } from '../managers/deep-job-worker.manager';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
+import type { DeepJobReadTotals } from '../types/deep-discovery.types';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type {
   DeepJobCheckpoint,
@@ -176,9 +179,14 @@ export class FakeJobStore {
     const tried = new Set(input.triedSourceIds ?? []);
     for (const row of rows) {
       row.fetchTried = row.fetchTried || tried.has(row.id);
+      const failed = input.failedPages?.find((entry) => entry.id === row.id);
+      if (failed !== undefined) {
+        row.failureCode = failed.failureCode;
+      }
       const page = input.readPages?.find((read) => read.id === row.id);
       if (page !== undefined) {
-        Object.assign(row, page, { fetched: true });
+        const { title, ...rest } = page;
+        Object.assign(row, rest, title === null ? {} : { title }, { fetched: true });
       }
     }
     const current = new Map(Object.entries(job));
@@ -265,6 +273,24 @@ export class FakeJobStore {
     return true;
   };
 
+  briefs = async (jobId: string, limit = 5000): Promise<DeepJobSourceBrief[]> =>
+    [...(this.sources.get(jobId) ?? [])]
+      .sort((a, b) => b.score - a.score || a.canonicalKey.localeCompare(b.canonicalKey))
+      .slice(0, limit);
+
+  readTotals = async (jobId: string): Promise<DeepJobReadTotals> => {
+    const totals: DeepJobReadTotals = { hosts: new Map(), types: new Map(), languages: new Map() };
+    for (const row of this.sources.get(jobId) ?? []) {
+      if (!row.fetchTried) {
+        continue;
+      }
+      totals.hosts.set(row.host, (totals.hosts.get(row.host) ?? 0) + 1);
+      totals.types.set(row.sourceType, (totals.types.get(row.sourceType) ?? 0) + 1);
+      totals.languages.set(row.language ?? '', (totals.languages.get(row.language ?? '') ?? 0) + 1);
+    }
+    return totals;
+  };
+
   markSettled = async (id: string, now: Date): Promise<boolean> => {
     const job = this.job(id);
     if (job.settledAt !== null) {
@@ -293,13 +319,20 @@ export class FakeJobStore {
 
   oldestUnsettledSince = async (): Promise<Date | null> => null;
 
-  briefs = async (jobId: string): Promise<DeepJobSourceBrief[]> =>
-    [...(this.sources.get(jobId) ?? [])].sort((a, b) => b.score - a.score);
-
   forBundle = async (jobId: string): Promise<ResearchJobSource[]> => [
     ...(this.sources.get(jobId) ?? []),
   ];
 }
+
+/** One keyless engine row, as the repository returns it. */
+const ENGINE_ROW = {
+  id: 'row-1',
+  name: 'Free Search',
+  kind: 'OLLAMA_WEB',
+  encryptedSecret: null,
+  publicConfig: null,
+  costMicroUsdPerCall: null,
+};
 
 const ENABLED: DeepJobSettings = {
   ...DEEP_JOB_DEFAULT_SETTINGS,
@@ -367,8 +400,13 @@ export type DeepHarness = {
   worker: DeepJobWorkerManager;
   slices: DeepJobSliceManager;
   finalizer: DeepJobFinalizeManager;
+  /** The engine call of the discovery step (one result page of one row). */
   executeExpansion: Mock;
   fetchPage: Mock;
+  /** The social search port of the job's one social round. */
+  social: { search: Mock };
+  /** Registry numbers a test changes; every other key keeps its seeded default. */
+  tuning: Record<string, number>;
   runApiPlatforms: Mock;
   persist: Mock;
   handOver: Mock;
@@ -381,6 +419,7 @@ export type DeepHarness = {
     facts: DeepJobUserFacts;
     prices: UnitCosts;
     platforms: Array<Record<string, unknown>>;
+    engines: Array<Record<string, unknown>>;
   };
 };
 
@@ -399,6 +438,18 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     platforms: [{ accessMethod: 'SITE_SEARCH', domains: ['news.example'] }] as Array<
       Record<string, unknown>
     >,
+    engines: [ENGINE_ROW] as Array<Record<string, unknown>>,
+  };
+  const tuning: Record<string, number> = {
+    'research.deepDiscovery.pagesPerQuery': 1,
+    // The size numbers sit below the plan's own caps, so a test's `maxPages` is the page cap.
+    'research.deepDiscovery.standardMaxPages': 1,
+    'research.deepDiscovery.largeMaxPages': 1,
+    'research.deepDiscovery.readRetryBackoffMs': 0,
+  };
+  const reader = {
+    get: (definition: { key: string; default: unknown }) =>
+      tuning[definition.key] ?? definition.default,
   };
   const settings = {
     current: async () => ({ settings: state.settings, plans: state.plans }),
@@ -463,20 +514,29 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     ends,
   );
   const pacer = { wait: vi.fn(async () => {}), penalize: vi.fn() };
+  const engines = new DeepJobEnginesManager(
+    { executeEnginePage: executeExpansion, engineIsOpen: async () => false } as never,
+    { findForDeepResearch: async () => state.engines } as never,
+    spend,
+  );
+  const social = { search: vi.fn(async () => ({ results: [], costMicroUsd: 0 })) };
   const slices = new DeepJobSliceManager(
     store as never,
     store as never,
     { findEnabled: async () => state.platforms } as never,
     { of: async () => state.facts } as never,
-    new DeepJobSearchManager({ executeExpansion } as never, store as never, pacer as never),
+    new DeepJobSearchManager(engines, { fetchPage } as never, store as never, pacer as never),
     new DeepJobPagesManager({ fetchPage } as never, store as never, store as never, spend),
     spend,
     new DeepJobAcademicManager({ runApiPlatforms } as never),
+    engines,
+    new DeepJobSocialManager(social as never, spend),
     { ensure: planEnsure } as never,
     { run: vi.fn(async () => ({ lost: false, written: 0 })) } as never,
     { round: vi.fn(async () => null) } as never,
     { saveStage: vi.fn(async () => true) } as never,
     new DeepPlannerLimitsService(),
+    reader as never,
   );
   const worker = new DeepJobWorkerManager(
     store as never,
@@ -493,6 +553,8 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
     finalizer,
     executeExpansion,
     fetchPage,
+    social,
+    tuning,
     runApiPlatforms,
     persist,
     handOver,

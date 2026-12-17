@@ -4,8 +4,8 @@ import { SearchProviderStatus } from '../../../common/enums/search-provider-stat
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
 import { SearchProviderTemplateRepository } from '../repositories/search-provider-template.repository';
-import { SEARCH_PROVIDER_ROW_SEEDS } from '../seeds/search-provider-row.seed';
-import { SEARCH_PROVIDER_TEMPLATE_SEEDS } from '../seeds/search-provider-template.seed';
+import { SEEDED_PROVIDER_ROWS } from '../seeds/search-provider-row.seed';
+import { SEEDED_PROVIDER_TEMPLATES } from '../seeds/search-provider-template.seed';
 import { publicConfigFor, readTemplateConfig } from '../utilities/provider-from-template.utility';
 import { isUniqueViolation } from '../utilities/provider-errors.utility';
 import type { Prisma } from '../../../generated/prisma';
@@ -40,12 +40,12 @@ export class SearchProviderSeedService implements OnModuleInit {
 
   private async seedTemplates(): Promise<number> {
     const existing = new Set(
-      (await this.templates.findManyBySlugs(SEARCH_PROVIDER_TEMPLATE_SEEDS.map((t) => t.slug))).map(
+      (await this.templates.findManyBySlugs(SEEDED_PROVIDER_TEMPLATES.map((t) => t.slug))).map(
         (row) => row.slug,
       ),
     );
     let added = 0;
-    for (const seed of SEARCH_PROVIDER_TEMPLATE_SEEDS) {
+    for (const seed of SEEDED_PROVIDER_TEMPLATES) {
       if (existing.has(seed.slug)) {
         continue;
       }
@@ -73,9 +73,9 @@ export class SearchProviderSeedService implements OnModuleInit {
   }
 
   private async seedRows(): Promise<number> {
-    const names = SEARCH_PROVIDER_ROW_SEEDS.map((row) => row.name);
+    const names = SEEDED_PROVIDER_ROWS.map((row) => row.name);
     const taken = new Set((await this.providers.findManyByNames(names)).map((row) => row.name));
-    const missing = SEARCH_PROVIDER_ROW_SEEDS.filter((row) => !taken.has(row.name));
+    const missing = SEEDED_PROVIDER_ROWS.filter((row) => !taken.has(row.name));
     if (missing.length === 0) {
       return 0;
     }

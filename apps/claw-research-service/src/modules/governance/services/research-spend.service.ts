@@ -61,6 +61,22 @@ export class ResearchSpendService {
     });
   }
 
+  /**
+   * A cost that was measured or estimated by the caller (a vendor read, or a search row's own price on top of its kind price).
+   * It counts no unit of the plan allowance: only money.
+   */
+  recordCost(
+    userId: string,
+    kind: ResearchSpendKind,
+    costMicroUsd: number,
+    providerKind: string | null = null,
+  ): void {
+    if (costMicroUsd <= 0) {
+      return;
+    }
+    this.add(userId, { kind, units: 0, providerKind, costMicroUsd });
+  }
+
   /** One speech-to-text job: the seconds read and what the provider billed the platform. */
   recordMedia(userId: string, seconds: number, costMicroUsd: number): void {
     this.add(userId, {

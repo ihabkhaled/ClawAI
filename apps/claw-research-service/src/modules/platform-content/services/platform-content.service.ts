@@ -22,7 +22,10 @@ import type {
 import { blocked, isBlocked } from '../utilities/blocked.utility';
 import { findAdapter } from '../utilities/find-adapter.utility';
 import { normalizeRecord } from '../utilities/normalize-record.utility';
+import { blockedOutcome, okOutcome } from '../utilities/outcome.utility';
 import { parsePlatformUrl } from '../utilities/url.utility';
+import { PlatformReadService } from '../../vendor-read/services/platform-read.service';
+import type { VendorLinkRead } from '../../vendor-read/types/vendor-read.types';
 import { PlatformContentFallbackService } from './platform-content-fallback.service';
 import { PlatformContentFetchService } from './platform-content-fetch.service';
 import { PlatformContentSettingsService } from './platform-content-settings.service';
@@ -43,6 +46,7 @@ export class PlatformContentService {
     private readonly fetcher: PlatformContentFetchService,
     private readonly fallback: PlatformContentFallbackService,
     @Optional() private readonly hostLimiter?: HostReadLimiterService,
+    @Optional() private readonly vendorRead?: PlatformReadService,
   ) {}
 
   async read(request: PlatformContentReadRequest): Promise<PlatformContentOutcome> {
@@ -86,7 +90,40 @@ export class PlatformContentService {
     const live = await this.readLive(adapter, match, liveSignal);
     return !isBlocked(live)
       ? { status: PlatformContentStatus.OK, record: normalizeRecord(live) }
-      : this.afterBlock(live, match, request.userId, signal, deadlineAt);
+      : this.afterBlock(live, match, request, signal, deadlineAt);
+  }
+
+  /**
+   * The paid read of a public link (ADR-309): only for a Deep research job, only after our own server was refused,
+   * and never for a page that is gone (not found). Any failure is a miss, so the archive and the snippet still follow.
+   */
+  private async vendorCopy(
+    live: PlatformContentBlocked,
+    match: PlatformContentMatch,
+    request: PlatformContentReadRequest,
+  ): Promise<VendorLinkRead> {
+    const jobId = request.deepResearchJobId;
+    if (
+      jobId === undefined ||
+      this.vendorRead === undefined ||
+      live.reason === PlatformContentBlockedReason.NOT_FOUND
+    ) {
+      return { record: null, costMicroUsd: 0 };
+    }
+    try {
+      return await this.vendorRead.read(
+        jobId,
+        match.canonicalUrl,
+        match.kind,
+        undefined,
+        request.deepResearchBudgetMicroUsd,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `platform-content vendor read failed: ${error instanceof Error ? error.name : 'unknown'}`,
+      );
+      return { record: null, costMicroUsd: 0 };
+    }
   }
 
   private async readLive(
@@ -110,27 +147,33 @@ export class PlatformContentService {
   private async afterBlock(
     live: PlatformContentBlocked,
     match: PlatformContentMatch,
-    userId: string,
-    signal: AbortSignal,
-    deadlineAt: number,
+    request: PlatformContentReadRequest,
+    firstSignal: AbortSignal,
+    firstDeadlineAt: number,
   ): Promise<PlatformContentOutcome> {
     // A scan refusal is final: the same bytes would be refused from an archive, and a scanner that is down
     // is not a reason to fetch more.
-    if (live.reason !== PlatformContentBlockedReason.SCAN_REFUSED) {
-      const archived = await this.fallback.archived(match, signal);
-      if (archived !== null) {
-        return { status: PlatformContentStatus.OK, record: normalizeRecord(archived) };
-      }
-      const snippet = await this.fallback.snippet(userId, match, deadlineAt - Date.now());
-      if (snippet !== null) {
-        return { status: PlatformContentStatus.OK, record: normalizeRecord(snippet) };
-      }
+    if (live.reason === PlatformContentBlockedReason.SCAN_REFUSED) {
+      return blockedOutcome(live, match, 0);
     }
-    return {
-      status: PlatformContentStatus.BLOCKED,
-      platform: match.platform,
-      reason: live.reason,
-      message: `${match.platform} could not be read (${live.reason}): ${live.message}`,
-    };
+    const askedAt = Date.now();
+    const vendor = await this.vendorCopy(live, match, request);
+    const cost = vendor.costMicroUsd;
+    if (vendor.record !== null) {
+      return okOutcome(normalizeRecord(vendor.record), cost);
+    }
+    // A paid run has its own, longer budget (a setting): the archive and the snippet keep theirs.
+    const spent = request.deepResearchJobId === undefined ? 0 : Date.now() - askedAt;
+    const deadlineAt = firstDeadlineAt + spent;
+    const signal =
+      spent > 0 ? AbortSignal.timeout(Math.max(1, deadlineAt - Date.now())) : firstSignal;
+    const archived = await this.fallback.archived(match, signal);
+    if (archived !== null) {
+      return okOutcome(normalizeRecord(archived), cost);
+    }
+    const snippet = await this.fallback.snippet(request.userId, match, deadlineAt - Date.now());
+    return snippet === null
+      ? blockedOutcome(live, match, cost)
+      : okOutcome(normalizeRecord(snippet), cost);
   }
 }

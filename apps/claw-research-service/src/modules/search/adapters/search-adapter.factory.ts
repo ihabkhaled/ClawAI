@@ -3,6 +3,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
+import { ActorRunAdapter } from './actor-run.adapter';
 import { BraveAdapter } from './brave.adapter';
 import { ExaAdapter } from './exa.adapter';
 import { FirecrawlAdapter } from './firecrawl.adapter';
@@ -24,6 +25,7 @@ export class SearchAdapterFactory {
     private readonly brave: BraveAdapter,
     private readonly serpApi: SerpApiAdapter,
     private readonly genericHttp: GenericHttpAdapter,
+    private readonly actorRun: ActorRunAdapter,
   ) {}
 
   getAdapter(kind: SearchProviderKind | string): SearchAdapter {
@@ -44,6 +46,8 @@ export class SearchAdapterFactory {
         return this.serpApi;
       case SearchProviderKind.GENERIC_HTTP:
         return this.genericHttp;
+      case SearchProviderKind.ACTOR_RUN:
+        return this.actorRun;
       default:
         throw new BusinessException(
           'research.search_provider.unsupported_kind',

@@ -41,6 +41,7 @@ import { SearchProviderCreditService } from './search-provider-credit.service';
 import { SearchProviderHealthService } from './search-provider-health.service';
 import { SearchProviderService } from './search-provider.service';
 import { SearchResultCacheService } from './search-result-cache.service';
+import { isJobOnlyProvider } from '../utilities/job-only-provider.utility';
 import { classifySearchError, httpStatusOf } from '../utilities/classify-search-error.utility';
 import {
   isGoogleProvider,
@@ -185,6 +186,32 @@ export class SearchExecutionService {
     }
     const page = { ...dto, maxResults: SERPAPI_RESULTS_PER_PAGE };
     return this.executeSelectionCached(userId, page, selection, useCache);
+  }
+
+  /**
+   * One result page of one engine row for a Deep research job (ADR-308): that row alone, the results from
+   * `dto.start` on, its own cache entry. Rejects when the row fails, so the caller can set that row aside without
+   * stopping the others. The row's breaker still learns from every call; `engineIsOpen` tells the caller about it.
+   */
+  async executeEnginePage(
+    userId: string,
+    dto: PagedSearchDto,
+    provider: SearchProvider,
+    useCache: boolean,
+  ): Promise<SearchExecutionResult> {
+    const selection: ProviderSelection = {
+      primary: provider,
+      candidates: [provider],
+      mode: ProviderSelectionMode.EXPLICIT,
+      executionMode: SearchExecutionMode.EXPLICIT,
+    };
+    return this.executeSelectionCached(userId, dto, selection, useCache);
+  }
+
+  /** True while the row's breaker is open (it failed, ran out of credit or was rate limited, and is cooling down). */
+  async engineIsOpen(providerId: string): Promise<boolean> {
+    await this.health.hydrate([providerId]);
+    return this.health.isOpen(providerId);
   }
 
   /** The primary keeps ADR-210's every-provider rule; only a Google route to nobody narrows an AUTO run. */
@@ -870,7 +897,12 @@ export class SearchExecutionService {
   }
 
   private assertEnabled(provider: SearchProvider): void {
-    if (!provider.enabled || provider.status !== 'ACTIVE' || !isAskableProvider(provider)) {
+    if (
+      !provider.enabled ||
+      provider.status !== 'ACTIVE' ||
+      !isAskableProvider(provider) ||
+      isJobOnlyProvider(provider)
+    ) {
       throw new BusinessException(
         'research.search.provider_disabled',
         ResearchErrorCode.PROVIDER_DISABLED,

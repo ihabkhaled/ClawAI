@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { HostReadLimiterService } from '../../common/services/host-read-limiter.service';
 import { SearchModule } from '../search/search.module';
+import { VendorReadModule } from '../vendor-read/vendor-read.module';
 import { PLATFORM_CONTENT_ADAPTER_LIST } from './adapters';
 import { PlatformContentScanClient } from './clients/platform-content-scan.client';
 import { PLATFORM_CONTENT_ADAPTERS } from './constants/platform-content.constants';
@@ -13,7 +14,7 @@ import { PlatformContentService } from './services/platform-content.service';
 
 /** Platform content adapters: chat reads ONE public post, video or page as data (ADR-225, ADR-271). */
 @Module({
-  imports: [SearchModule],
+  imports: [SearchModule, VendorReadModule],
   controllers: [PlatformContentInternalController],
   providers: [
     { provide: PLATFORM_CONTENT_ADAPTERS, useValue: PLATFORM_CONTENT_ADAPTER_LIST },

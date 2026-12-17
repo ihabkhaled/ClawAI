@@ -47,6 +47,8 @@ export type SearchResponse = {
   results: SearchResult[];
   latencyMs: number;
   warnings?: string[];
+  /** What a paid vendor reported charging for this search, in micro-USD (actor-run providers only). */
+  costMicroUsd?: number;
 };
 
 export type ResultSetQuality = {
@@ -79,4 +81,9 @@ export type SearchAdapterContext = {
   timeoutMs: number;
   /** Fail-soft accounting hook invoked once immediately before each search network request. */
   onNetworkCall?: () => Promise<void>;
+  /**
+   * Set only by the Deep research job path: the job a paid vendor call is counted against. An ACTOR_RUN provider
+   * refuses any call without it, so chat research can never reach one.
+   */
+  deepResearchJobId?: string;
 };

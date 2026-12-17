@@ -18,7 +18,7 @@ import {
   DEEP_JOB_NOT_YET_DUE,
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
-import { DEEP_JOB_LOCK_KEY } from '../constants/deep-research.constants';
+import { DEEP_JOB_BIGINT_COUNTERS, DEEP_JOB_LOCK_KEY } from '../constants/deep-research.constants';
 import {
   freeWaitCutoff,
   inClaimOrder,
@@ -615,7 +615,7 @@ export class ResearchJobRepository {
     const added = Object.fromEntries(
       Object.entries(input.add).map(([field, value]) => [
         field,
-        { increment: field === 'costMicroUsd' ? BigInt(value) : value },
+        { increment: DEEP_JOB_BIGINT_COUNTERS.has(field) ? BigInt(value) : value },
       ]),
     );
     return {
@@ -647,10 +647,14 @@ export class ResearchJobRepository {
         data: { fetchTried: true },
       });
     }
-    for (const { id, ...page } of input.readPages ?? []) {
+    for (const { id, failureCode } of input.failedPages ?? []) {
+      await tx.researchJobSource.updateMany({ where: { jobId, id }, data: { failureCode } });
+    }
+    for (const { id, title, ...page } of input.readPages ?? []) {
+      // A page without a title of its own keeps the one its search result had.
       await tx.researchJobSource.updateMany({
         where: { jobId, id },
-        data: withoutNulDeep({ ...page, fetched: true }),
+        data: withoutNulDeep({ ...page, ...(title === null ? {} : { title }), fetched: true }),
       });
     }
   }

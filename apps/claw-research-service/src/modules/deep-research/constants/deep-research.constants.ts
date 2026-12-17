@@ -84,11 +84,10 @@ export const DEEP_JOB_HEAD_END_MARKS: ReadonlySet<string> = new Set([
 ]);
 
 export const DEEP_JOB_SLICE_QUERIES = 5;
-export const DEEP_JOB_RESULTS_PER_QUERY = 10;
+/** The most sources the job detail page lists (a view cap; the job itself may hold more). */
 export const DEEP_JOB_MAX_SOURCES = 600;
 export const DEEP_JOB_SNIPPET_MAX_CHARS = 6000;
 export const DEEP_JOB_PAGES_PHASE_MS = 30_000;
-export const DEEP_JOB_MAX_PAGES_PER_HOST = 5;
 /** One search can be several metered network calls; used for the upper cost estimate. */
 export const DEEP_JOB_CALLS_PER_QUERY = 3;
 /** The topic itself ranks its pages twice as high as a follow-up query does. */
@@ -107,7 +106,6 @@ export const DEEP_JOB_MAX_CONSECUTIVE_FAILURES = 12;
 export const DEEP_JOB_MAX_RESUMES = 5;
 /** How long a job waits when auth-service cannot say what the owner's plan is. */
 export const DEEP_JOB_PLAN_RETRY_MS = 60_000;
-export const DEEP_JOB_RATE_LIMIT_PENALTY_MS = 30_000;
 
 /** A job not finished this long after its owner started it ends with what it has. */
 export const DEEP_JOB_TTL_MS = 24 * 60 * 60 * 1000;
@@ -152,6 +150,7 @@ export const DEEP_JOB_STOP_TEXT: Readonly<Record<DeepJobStopReason, string>> = {
   [DeepJobStopReason.QUERY_CAP]: 'it reached its search limit',
   [DeepJobStopReason.TIME_CAP]: 'it reached its time limit',
   [DeepJobStopReason.COST_CAP]: 'it reached its spending limit',
+  [DeepJobStopReason.PAGE_CAP]: 'it read as many pages as its size allows',
   [DeepJobStopReason.SATURATED]: 'new searches stopped finding new sources',
   [DeepJobStopReason.NO_NEW_QUERIES]: 'it had no new searches left to try',
   [DeepJobStopReason.PROVIDERS_UNAVAILABLE]: 'the search providers stopped answering',
@@ -164,3 +163,9 @@ export const DEEP_JOB_STOP_TEXT: Readonly<Record<DeepJobStopReason, string>> = {
   [DeepJobStopReason.INTERNAL_ERROR]: 'an internal error stopped it',
   [DeepJobStopReason.REPORT_NOT_WRITTEN]: 'the report could not be written in time',
 };
+
+/** Checkpoint counters that are 64-bit money columns (the rest are plain integers). */
+export const DEEP_JOB_BIGINT_COUNTERS: ReadonlySet<string> = new Set([
+  'costMicroUsd',
+  'vendorCostMicroUsd',
+]);

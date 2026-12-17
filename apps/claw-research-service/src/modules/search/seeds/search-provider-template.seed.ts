@@ -1,5 +1,6 @@
 import { SEARCH_DEFAULT_TIMEOUT_MS } from '../../../common/constants/search.constants';
 import { SearchProviderPurpose } from '../../../generated/prisma';
+import { PLATFORM_READ_TEMPLATE_SEEDS } from '../../vendor-read/templates/platform-read-templates';
 import type {
   SearchProviderTemplateSeed,
   SerpentMapping,
@@ -262,4 +263,10 @@ export const SEARCH_PROVIDER_TEMPLATE_SEEDS: readonly SearchProviderTemplateSeed
     costMicroUsdPerCall: null,
     sortOrder: 90,
   },
+];
+
+/** What the seeder writes: the search templates, then the paid platform-read ones (ADR-309), one table. */
+export const SEEDED_PROVIDER_TEMPLATES: readonly SearchProviderTemplateSeed[] = [
+  ...SEARCH_PROVIDER_TEMPLATE_SEEDS,
+  ...PLATFORM_READ_TEMPLATE_SEEDS,
 ];

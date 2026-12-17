@@ -7,6 +7,8 @@ import { FetchStrategyKind, PlatformApiKind } from '../../../generated/prisma';
 import { ResearchDepthLimitReason } from '../../governance/enums/research-depth-limit-reason.enum';
 import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
 import {
+  DeepResearchJobOutcome,
+  DeepResearchMeasure,
   ResearchCallOutcome,
   ResearchFetchOutcome,
   ResearchRunMetricOutcome,
@@ -94,3 +96,24 @@ export const RESEARCH_SPEND_METRIC: CounterDefinition = {
 };
 
 export const MS_PER_SECOND = 1000;
+
+/** K1: pages read with real text / pages attempted (a robots refusal is never attempted, so it is not counted). */
+export const RESEARCH_DEEP_PAGES_METRIC: CounterDefinition = {
+  name: 'claw_research_deep_pages_total',
+  help: 'Deep research page reads attempted, by outcome (K1 page success).',
+  labels: { outcome: Object.values(DeepResearchMeasure) },
+};
+
+/** K2: searches answered / searches sent. */
+export const RESEARCH_DEEP_SEARCHES_METRIC: CounterDefinition = {
+  name: 'claw_research_deep_searches_total',
+  help: 'Deep research result-page requests sent to the engines, by outcome (K2 search success).',
+  labels: { outcome: Object.values(DeepResearchMeasure) },
+};
+
+/** K3: jobs that delivered a report / jobs started. */
+export const RESEARCH_DEEP_JOBS_METRIC: CounterDefinition = {
+  name: 'claw_research_deep_jobs_total',
+  help: 'Deep research jobs ended, by outcome (K3 job success).',
+  labels: { outcome: Object.values(DeepResearchJobOutcome) },
+};

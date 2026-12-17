@@ -39,6 +39,7 @@ export const deepResearchRu: DeepResearchLocaleTranslation = {
     queryCap: 'Остановлена по лимиту поисков.',
     timeCap: 'Остановлена по лимиту времени.',
     costCap: 'Остановлена по лимиту расходов.',
+    pageCap: 'Остановлено на лимите страниц.',
     saturated: 'Остановлена: новые поиски не находили ничего нового.',
     noNewQueries: 'Остановлена: не осталось новых поисков.',
     providersUnavailable: 'Остановлена: поисковые сервисы перестали отвечать.',

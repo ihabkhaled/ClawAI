@@ -6,5 +6,6 @@ export enum SearchProviderKind {
   FIRECRAWL = 'FIRECRAWL',
   BRAVE = 'BRAVE',
   SERPAPI = 'SERPAPI',
+  ACTOR_RUN = 'ACTOR_RUN',
   GENERIC_HTTP = 'GENERIC_HTTP',
 }

@@ -1,6 +1,5 @@
 import {
   DEEP_JOB_ACADEMIC_CALLS,
-  DEEP_JOB_CALLS_PER_QUERY,
   DEEP_JOB_MAX_CONSECUTIVE_FAILURES,
   DEEP_JOB_MAX_DRY_QUERIES,
   DEEP_JOB_MAX_RESUMES,
@@ -8,10 +7,11 @@ import {
 } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DEFAULT_DEEP_WORKER_LIMITS } from './deep-worker-limits.utility';
-import { dearestSearchPrice } from './deep-job-admission.utility';
+import { ownBoundsOf } from './deep-job-bounds.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
+import type { DeepJobBounds } from '../types/deep-discovery.types';
 import type {
   DeepJobSettings,
   DeepJobSliceContext,
@@ -46,21 +46,28 @@ function interruptionOf(job: ResearchJob, settings: DeepJobSettings): DeepJobSto
 }
 
 /** Money still unspent under the job's money cap; null = no cap. */
-function moneyLeft(job: ResearchJob): number | null {
-  return job.maxCostMicroUsd === null ? null : Number(job.maxCostMicroUsd - job.costMicroUsd);
+function moneyLeft(job: ResearchJob, bounds: DeepJobBounds): number | null {
+  return bounds.maxCostMicroUsd === null ? null : bounds.maxCostMicroUsd - Number(job.costMicroUsd);
 }
 
 /** The job used up one of its own bounds. A money cap of 0 only bites once something costs money. */
-function exhaustionOf(job: ResearchJob, now: number): DeepJobStopReason | null {
+function exhaustionOf(
+  job: ResearchJob,
+  now: number,
+  bounds: DeepJobBounds,
+): DeepJobStopReason | null {
   if (now >= job.expiresAt.getTime() || job.activeMs >= job.maxMinutes * MS_PER_MINUTE) {
     return DeepJobStopReason.TIME_CAP;
   }
-  const left = moneyLeft(job);
+  const left = moneyLeft(job, bounds);
   if (left !== null && left <= 0 && job.costMicroUsd > 0n) {
     return DeepJobStopReason.COST_CAP;
   }
   if (job.queriesUsed >= job.maxQueries) {
     return DeepJobStopReason.QUERY_CAP;
+  }
+  if (job.pagesUsed >= bounds.maxPages) {
+    return DeepJobStopReason.PAGE_CAP;
   }
   if (job.consecutiveFailures >= DEEP_JOB_MAX_CONSECUTIVE_FAILURES) {
     return DeepJobStopReason.PROVIDERS_UNAVAILABLE;
@@ -75,16 +82,39 @@ export function stopReasonBeforeSlice(
   job: ResearchJob,
   settings: DeepJobSettings,
   now: number,
+  bounds: DeepJobBounds = ownBoundsOf(job),
 ): DeepJobStopReason | null {
-  return interruptionOf(job, settings) ?? exhaustionOf(job, now);
+  return interruptionOf(job, settings) ?? exhaustionOf(job, now, bounds);
 }
 
-/** How many queries the next slice may send: never past the query cap or the money cap. */
-export function sliceQueryRoom(job: ResearchJob, prices: UnitCosts): number {
+/**
+ * The stop reasons after which a job still reads the pages it found before it ends: searching is over, reading is
+ * not. A page cap, the clock, a cancel or a switch-off end it at once.
+ */
+export const DRAINABLE_STOP_REASONS: ReadonlySet<DeepJobStopReason> = new Set([
+  DeepJobStopReason.COST_CAP,
+  DeepJobStopReason.QUERY_CAP,
+  DeepJobStopReason.SATURATED,
+  DeepJobStopReason.NO_NEW_QUERIES,
+  DeepJobStopReason.PROVIDERS_UNAVAILABLE,
+  DeepJobStopReason.NO_SEARCH_PROVIDER,
+]);
+
+/**
+ * How many queries the next slice may send: never past the query cap or the money cap. `queryCostMicroUsd` is
+ * what one query could cost at most (every engine row, every page), 0 when no price is set.
+ */
+export function sliceQueryRoom(
+  job: ResearchJob,
+  queryCostMicroUsd: number,
+  bounds: DeepJobBounds = ownBoundsOf(job),
+): number {
   const byCount = Math.min(DEEP_JOB_SLICE_QUERIES, job.maxQueries - job.queriesUsed);
-  const price = DEEP_JOB_CALLS_PER_QUERY * dearestSearchPrice(prices);
-  const left = moneyLeft(job);
-  const room = left === null || price === 0 ? byCount : Math.min(byCount, Math.floor(left / price));
+  const left = moneyLeft(job, bounds);
+  const room =
+    left === null || queryCostMicroUsd === 0
+      ? byCount
+      : Math.min(byCount, Math.floor(left / queryCostMicroUsd));
   return Math.max(0, room);
 }
 
@@ -92,28 +122,33 @@ export function sliceQueryRoom(job: ResearchJob, prices: UnitCosts): number {
 export function academicRoundIsAffordable(
   job: ResearchJob,
   prices: UnitCosts,
-  searches: number,
+  search: { queries: number; queryCostMicroUsd: number },
+  bounds: DeepJobBounds = ownBoundsOf(job),
 ): boolean {
-  const left = moneyLeft(job);
+  const left = moneyLeft(job, bounds);
   const needed =
-    DEEP_JOB_ACADEMIC_CALLS * prices.platformCall +
-    searches * DEEP_JOB_CALLS_PER_QUERY * dearestSearchPrice(prices);
+    DEEP_JOB_ACADEMIC_CALLS * prices.platformCall + search.queries * search.queryCostMicroUsd;
   return left === null || prices.platformCall === 0 || left >= needed;
 }
 
 /**
- * How many pages this slice may open: the pages still allowed spread over the
- * slices still ahead, so early searches do not take the whole page budget.
+ * How many pages this slice may open: the pages still allowed spread over the slices still ahead, so early
+ * searches do not take the whole page budget. A draining job (searching is over) has no slices ahead.
  */
-export function slicePageRoom(job: ResearchJob, prices: UnitCosts): number {
-  const pagesLeft = job.maxPages - job.pagesUsed;
+export function slicePageRoom(
+  job: ResearchJob,
+  prices: UnitCosts,
+  bounds: DeepJobBounds = ownBoundsOf(job),
+  draining = false,
+): number {
+  const pagesLeft = bounds.maxPages - job.pagesUsed;
   if (pagesLeft <= 0) {
     return 0;
   }
-  const queriesLeft = Math.max(0, job.maxQueries - job.queriesUsed);
+  const queriesLeft = draining ? 0 : Math.max(0, job.maxQueries - job.queriesUsed);
   const slicesLeft = 1 + Math.ceil(queriesLeft / DEEP_JOB_SLICE_QUERIES);
   const share = Math.max(1, Math.ceil(pagesLeft / slicesLeft));
-  const left = moneyLeft(job);
+  const left = moneyLeft(job, bounds);
   const affordable =
     left === null || prices.pageFetch === 0 ? share : Math.floor(left / prices.pageFetch);
   return Math.max(0, Math.min(share, pagesLeft, affordable));

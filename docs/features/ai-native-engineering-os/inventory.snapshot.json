@@ -11195,7 +11195,7 @@
       ],
       "skills": [
         {
-          "bytes": 44484,
+          "bytes": 55859,
           "file": "skills/00-index.md"
         },
         {
@@ -11287,7 +11287,7 @@
           "file": "skills/add-a-search-provider-from-a-template.md"
         },
         {
-          "bytes": 5277,
+          "bytes": 7335,
           "file": "skills/add-a-search-provider.md"
         },
         {
@@ -14876,7 +14876,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 266
+        "testFiles": 288
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15864,7 +15864,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4696,
+    "totalTestFiles": 4718,
     "workspaceCount": 32
   }
 }

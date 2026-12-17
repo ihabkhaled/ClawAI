@@ -15,6 +15,8 @@ import {
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { OllamaConnectorKeyClient } from '../clients/ollama-connector-key.client';
 import { originOf } from '../utilities/base-url-origin.utility';
+import { jobOnlyFlagsOf } from '../../vendor-read/utilities/job-only-flags.utility';
+import { vendorReadConfigError } from '../../vendor-read/utilities/vendor-row.utility';
 import { genericProviderConfigError } from '../utilities/generic-http-config.utility';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
 import { assertSerpApiEngineConfig } from '../utilities/serpapi-engine-config-guard.utility';
@@ -97,6 +99,7 @@ export class SearchProviderService {
       allowlistDomains: dto.allowlistDomains ?? [],
       blocklistDomains: dto.blocklistDomains ?? [],
       timeoutMs: dto.timeoutMs ?? 15_000,
+      ...jobOnlyFlagsOf(dto.kind, dto.publicConfig),
     });
     this.auditChange(SearchProviderAuditEvent.CREATED, actorId, created);
     return sanitizeProvider(created);
@@ -132,6 +135,7 @@ export class SearchProviderService {
     };
     if (dto.publicConfig !== undefined) {
       data.publicConfig = dto.publicConfig as Prisma.InputJsonValue;
+      Object.assign(data, jobOnlyFlagsOf(existing.kind, dto.publicConfig));
     }
     if (dto.secretConfig !== undefined) {
       const encrypted = this.encryptSecretConfig(dto.secretConfig);
@@ -180,11 +184,12 @@ export class SearchProviderService {
     baseUrl: string | undefined,
     publicConfig: Record<string, unknown> | undefined,
   ): void {
-    const message = genericProviderConfigError(
-      kind === (SearchProviderKind.GENERIC_HTTP as string),
-      baseUrl,
-      publicConfig,
-    );
+    const message =
+      genericProviderConfigError(
+        kind === (SearchProviderKind.GENERIC_HTTP as string),
+        baseUrl,
+        publicConfig,
+      ) ?? (publicConfig === undefined ? null : vendorReadConfigError(kind, publicConfig));
     if (message !== null) {
       throw new BusinessException(
         'research.search_provider.config_invalid',

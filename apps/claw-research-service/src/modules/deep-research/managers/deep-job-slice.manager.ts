@@ -1,7 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import { totalsOf } from '../../governance/utilities/spend-cost.utility';
+import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 import { ResearchPlatformRepository } from '../../platforms/repositories/research-platform.repository';
 import {
   DEEP_JOB_CANCEL_REASONS,
@@ -18,18 +20,25 @@ import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
 import { DeepResearchFactsService } from '../services/deep-research-facts.service';
 import { academicPlatformsOf, withAcademicHits } from '../utilities/deep-job-academic.utility';
+import { deepJobBoundsOf } from '../utilities/deep-job-bounds.utility';
+import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.utility';
+import { queryCostOf } from '../utilities/deep-job-engines.utility';
 import {
   academicRoundIsAffordable,
   backoffDelayMs,
+  DRAINABLE_STOP_REASONS,
   sliceLeaseUntil,
   sliceQueryRoom,
   stopReasonBeforeSlice,
 } from '../utilities/deep-job-limits.utility';
 import { planStateOf, takeQueries } from '../utilities/deep-job-plan-state.utility';
 import { refillPlanState } from '../utilities/deep-job-query-planner.utility';
+import { plannedQueriesOf, withPlannerQueries } from '../utilities/deep-job-query-spec.utility';
 import { sitePlatformsOf } from '../utilities/deep-job-sites.utility';
 import { checkpointAfterSearch } from '../utilities/deep-job-search-checkpoint.utility';
 import { DeepJobAcademicManager } from './deep-job-academic.manager';
+import { DeepJobEnginesManager } from './deep-job-engines.manager';
+import { DeepJobSocialManager } from './deep-job-social.manager';
 import { DeepJobGapsManager } from './deep-job-gaps.manager';
 import { DeepJobNotesManager } from './deep-job-notes.manager';
 import { DeepJobPagesManager } from './deep-job-pages.manager';
@@ -37,7 +46,9 @@ import { DeepJobPlannerManager } from './deep-job-planner.manager';
 import { DeepJobSearchManager } from './deep-job-search.manager';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { SpendScope } from '../../governance/types/research-governance.types';
+import type { DeepJobEngine, DeepJobSliceRules } from '../types/deep-discovery.types';
 import type {
+  DeepJobAcademicFound,
   DeepJobSearchStage,
   DeepJobSliceContext,
   DeepJobStepResult,
@@ -45,9 +56,9 @@ import type {
 } from '../types/deep-research.types';
 
 /**
- * One bounded slice of a job: check every bound, charge the queries, search,
- * record, read pages, record. Everything the next slice needs is in the database,
- * so any worker can run it.
+ * One bounded slice of a job: check every bound, charge the queries, search every engine, record, read pages (the
+ * fair selection, with replacements), record. When searching is over the job reads what it found before it ends.
+ * Everything the next slice needs is in the database, so any worker can run it.
  */
 @Injectable()
 export class DeepJobSliceManager {
@@ -60,11 +71,15 @@ export class DeepJobSliceManager {
     private readonly pages: DeepJobPagesManager,
     private readonly spend: ResearchSpendService,
     private readonly academic: DeepJobAcademicManager,
+    private readonly engines: DeepJobEnginesManager,
+    private readonly social: DeepJobSocialManager,
     private readonly planner: DeepJobPlannerManager,
     private readonly notes: DeepJobNotesManager,
     private readonly gaps: DeepJobGapsManager,
     private readonly evidence: ResearchJobEvidenceRepository,
     private readonly plannerLimits: DeepPlannerLimitsService,
+    @Optional() private readonly reader?: CachedSettingsReader,
+    @Optional() private readonly metrics?: ResearchMetricsService,
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
@@ -74,9 +89,11 @@ export class DeepJobSliceManager {
 
   private async step(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
     const { job } = context;
-    const bound = stopReasonBeforeSlice(job, context.settings, Date.now());
+    const tunables = readDeepDiscoveryTunables(this.reader);
+    const rules: DeepJobSliceRules = { tunables, bounds: deepJobBoundsOf(job, tunables) };
+    const bound = stopReasonBeforeSlice(job, context.settings, Date.now(), rules.bounds);
     if (bound !== null) {
-      return { step: DeepJobStep.STOP, job, reason: bound };
+      return this.endOrDrain(context, rules, job, bound);
     }
     const gate = await this.planGate(job);
     if (gate !== null) {
@@ -88,10 +105,40 @@ export class DeepJobSliceManager {
       return { step: DeepJobStep.LOST };
     }
     const plannedContext = { ...context, job: planned };
-    const room = sliceQueryRoom(planned, context.prices);
+    const engines = await this.engines.enginesFor(context.prices);
+    const queryCost = queryCostOf(engines, tunables.pagesPerQuery);
+    const room = sliceQueryRoom(planned, queryCost, rules.bounds);
     return room === 0
-      ? { step: DeepJobStep.STOP, job: planned, reason: DeepJobStopReason.COST_CAP }
-      : this.searchThenRead(plannedContext, room);
+      ? this.endOrDrain(plannedContext, rules, planned, DeepJobStopReason.COST_CAP)
+      : this.searchThenRead(plannedContext, rules, { engines, queryCost }, room);
+  }
+
+  /**
+   * A job whose searching is over keeps reading the pages it found (one batch per slice) and ends only when none is
+   * left to read, the page cap is reached or the page allowance is used. Other reasons end it at once.
+   */
+  private async endOrDrain(
+    context: DeepJobSliceContext,
+    rules: DeepJobSliceRules,
+    job: ResearchJob,
+    reason: DeepJobStopReason,
+  ): Promise<DeepJobStepResult> {
+    if (!DRAINABLE_STOP_REASONS.has(reason)) {
+      return { step: DeepJobStep.STOP, job, reason };
+    }
+    const read = await this.pages.run(
+      { ...context, job, startedAt: Date.now() },
+      { ...rules, draining: true },
+    );
+    if (read.job === null) {
+      return { step: DeepJobStep.LOST };
+    }
+    if (read.stop !== null) {
+      return { step: DeepJobStep.STOP, job: read.job, reason: read.stop };
+    }
+    return read.idle === true
+      ? { step: DeepJobStep.STOP, job: read.job, reason }
+      : { step: DeepJobStep.CONTINUE, job: read.job };
   }
 
   /**
@@ -154,20 +201,25 @@ export class DeepJobSliceManager {
 
   private async searchThenRead(
     context: DeepJobSliceContext,
+    rules: DeepJobSliceRules,
+    discovery: { engines: DeepJobEngine[]; queryCost: number },
     room: number,
   ): Promise<DeepJobStepResult> {
-    const stage = await this.charge(context, room);
+    const stage = await this.charge(context, rules, discovery, room);
     if (stage.result !== null) {
       return stage.result;
     }
-    const searched = await this.search(stage);
+    const searched = await this.search(stage, rules, discovery.engines);
     if (searched === null) {
       return { step: DeepJobStep.LOST };
     }
     if (searched.stop !== null) {
-      return { step: DeepJobStep.STOP, job: searched.job, reason: searched.stop };
+      return this.endOrDrain(context, rules, searched.job, searched.stop);
     }
-    const read = await this.pages.run({ ...context, job: searched.job, startedAt: Date.now() });
+    const read = await this.pages.run(
+      { ...context, job: searched.job, startedAt: Date.now() },
+      { ...rules, draining: false },
+    );
     if (read.job === null) {
       return { step: DeepJobStep.LOST };
     }
@@ -177,15 +229,25 @@ export class DeepJobSliceManager {
     return this.next(read.job, searched.rateLimited, context.limits);
   }
 
-  /** Picks the next queries (refilling the queue from what was found) and charges them. */
-  private async charge(context: DeepJobSliceContext, room: number): Promise<DeepJobSearchStage> {
+  /** Picks the next queries (the planner's first, then code-written ones) and charges them. */
+  private async charge(
+    context: DeepJobSliceContext,
+    rules: DeepJobSliceRules,
+    discovery: { queryCost: number },
+    room: number,
+  ): Promise<DeepJobSearchStage> {
     const { job } = context;
     const [briefs, platforms] = await Promise.all([
-      this.sources.briefs(job.id),
+      this.sources.briefs(job.id, rules.bounds.maxLinks),
       this.platforms.findEnabled(),
     ]);
+    // The planner's queries go first; the code-written ones refill the queue and are the fallback.
+    const seeded = withPlannerQueries(
+      planStateOf(job.planState),
+      plannedQueriesOf(job.researchPlan),
+    );
     const refilled = refillPlanState({
-      state: planStateOf(job.planState),
+      state: seeded,
       seeds: { topic: job.topic, questions: job.questions },
       titles: briefs,
       sites: sitePlatformsOf(platforms),
@@ -194,19 +256,28 @@ export class DeepJobSliceManager {
     const due =
       !refilled.academicAsked &&
       room > 1 &&
-      academicRoundIsAffordable(job, context.prices, room - 1);
+      academicRoundIsAffordable(
+        job,
+        context.prices,
+        { queries: room - 1, queryCostMicroUsd: discovery.queryCost },
+        rules.bounds,
+      );
     const academic = due ? academicPlatformsOf(platforms) : [];
     const rounds = academic.length > 0 ? 1 : 0;
     const { state, taken } = takeQueries(refilled, room - rounds);
     if (taken.length === 0) {
       const reason = DeepJobStopReason.NO_NEW_QUERIES;
-      return { result: { step: DeepJobStep.STOP, job, reason } };
+      return { result: await this.endOrDrain(context, rules, job, reason) };
     }
     const charged = await this.jobs.checkpoint({
       jobId: job.id,
       leaseToken: context.leaseToken,
       leaseUntil: sliceLeaseUntil(context),
-      planState: { ...state, academicAsked: state.academicAsked || rounds > 0 },
+      planState: {
+        ...state,
+        academicAsked: state.academicAsked || rounds > 0,
+        socialAsked: true,
+      },
       add: { queriesUsed: taken.length + rounds, slices: 1 },
     });
     return charged === null
@@ -217,28 +288,60 @@ export class DeepJobSliceManager {
           taken,
           knownKeys: new Set(briefs.map((brief) => brief.canonicalKey)),
           academic,
+          social: !state.socialAsked,
         };
   }
 
   /** The searches, then one checkpoint that gives back whatever was never sent. */
   private async search(
     stage: Extract<DeepJobSearchStage, { result: null }>,
+    rules: DeepJobSliceRules,
+    engines: readonly DeepJobEngine[],
   ): Promise<{ job: ResearchJob; stop: DeepJobStopReason | null; rateLimited: boolean } | null> {
     const { context } = stage;
     const scope: SpendScope = { userId: context.job.userId, tally: [], closed: false };
-    const [phase, found] = await this.spend.runInScope(scope, () =>
-      Promise.all([
-        this.searches.run(context, stage.taken, stage.knownKeys),
+    const planState = planStateOf(context.job.planState);
+    const moneyLeft = (): number | null =>
+      rules.bounds.maxCostMicroUsd === null
+        ? null
+        : rules.bounds.maxCostMicroUsd -
+          Number(context.job.costMicroUsd) -
+          totalsOf(scope.tally, context.prices).costMicroUsd;
+    const [phase, found, social] = await this.spend.runInScope(scope, async () => {
+      // Vendor spend counts inside the job's cap, so the social round runs first and the searches see what it cost.
+      const vendor: DeepJobAcademicFound = stage.social
+        ? await this.social.run(context.job, moneyLeft())
+        : { hits: [], providersUsed: [] };
+      const [searched, academic] = await Promise.all([
+        this.searches.run(context, {
+          queries: stage.taken,
+          meta: planState.meta ?? {},
+          knownKeys: stage.knownKeys,
+          engines,
+          tunables: rules.tunables,
+          moneyLeft,
+        }),
         this.academic.run(context.job, stage.academic),
-      ]),
-    );
+      ]);
+      return [searched, academic, vendor] as const;
+    });
     scope.closed = true;
     if (phase.lost) {
       return null;
     }
     const totals = totalsOf(scope.tally, context.prices);
     const job = await this.jobs.checkpoint(
-      checkpointAfterSearch(context, withAcademicHits(phase, found), totals),
+      checkpointAfterSearch(
+        context,
+        withAcademicHits(withAcademicHits(phase, found), social),
+        totals,
+        rules.bounds.maxLinks,
+        social.vendorCostMicroUsd ?? 0,
+      ),
+    );
+    this.metrics?.recordDeepSearches(
+      phase.requestsAnswered,
+      phase.requestsSent - phase.requestsAnswered,
     );
     return job === null ? null : { job, stop: phase.stop, rateLimited: phase.rateLimited };
   }

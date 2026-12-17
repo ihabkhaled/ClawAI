@@ -1,15 +1,15 @@
-import { contentHashOf } from '../../../common/utilities/content-hash.utility';
 import { hostLaneKey } from '../../research/utilities/fetch-batch.utility';
 import { canonicalUrlKey } from '../../research/utilities/fetch-targets.utility';
 import { toDateOrNull } from '../../research/utilities/research-source-rows.utility';
+import { ResearchSourceType } from '../../../generated/prisma';
 import {
-  DEEP_JOB_MAX_PAGES_PER_HOST,
-  DEEP_JOB_RRF_K,
-  DEEP_JOB_SNIPPET_MAX_CHARS,
-} from '../constants/deep-research.constants';
-import type { FetchResult } from '../../fetch/types/fetch.types';
+  DEEP_JOB_HOST_SOURCE_TYPES,
+  DEEP_JOB_LABEL_MAX_CHARS,
+} from '../constants/deep-discovery.constants';
+import { DEEP_JOB_RRF_K, DEEP_JOB_SNIPPET_MAX_CHARS } from '../constants/deep-research.constants';
 import type { PlatformTaggedResult } from '../../platforms/types/platform.types';
-import type { DeepJobHit, DeepJobReadPage, DeepJobSourceBrief } from '../types/deep-research.types';
+import type { DeepJobQueryMeta } from '../types/deep-discovery.types';
+import type { DeepJobHit } from '../types/deep-research.types';
 
 const WEB_PROTOCOLS: ReadonlySet<string> = new Set(['http:', 'https:']);
 
@@ -52,41 +52,59 @@ export function mergeHits(hits: readonly DeepJobHit[]): DeepJobHit[] {
   return [...byKey.values()];
 }
 
-/** The best pages never opened, at most `DEEP_JOB_MAX_PAGES_PER_HOST` per site over the whole job. */
-export function pickPages(
-  sources: readonly DeepJobSourceBrief[],
-  limit: number,
-): DeepJobSourceBrief[] {
-  const perHost = new Map<string, number>();
-  for (const source of sources) {
-    if (source.fetchTried) {
-      perHost.set(source.host, (perHost.get(source.host) ?? 0) + 1);
+export type PageOfHits = {
+  query: string;
+  results: readonly PlatformTaggedResult[];
+  weight: number;
+  /** The engine row that answered (its name, cut to a label). */
+  engine: string;
+  /** 1-based result page of that engine. */
+  page: number;
+  /** Results per page of that engine, so rank carries on across pages. */
+  perPage: number;
+  meta?: DeepJobQueryMeta | undefined;
+};
+
+/** The source type of a site: a known host decides, else what the planner said the query was for, else OTHER. */
+export function sourceTypeOf(
+  host: string,
+  planned: ResearchSourceType | null | undefined,
+): ResearchSourceType {
+  const bare = host.toLowerCase().replace(/^www\./u, '');
+  for (const [suffix, type] of DEEP_JOB_HOST_SOURCE_TYPES) {
+    if (bare === suffix || bare.endsWith(`.${suffix}`)) {
+      return type;
     }
   }
-  const picked: DeepJobSourceBrief[] = [];
-  for (const source of [...sources].sort((a, b) => b.score - a.score)) {
-    const opened = perHost.get(source.host) ?? 0;
-    if (picked.length < limit && !source.fetchTried && opened < DEEP_JOB_MAX_PAGES_PER_HOST) {
-      picked.push(source);
-      perHost.set(source.host, opened + 1);
-    }
-  }
-  return picked;
+  return planned ?? ResearchSourceType.OTHER;
 }
 
-/** A fetched page as the job stores it; null when only a shell came back (it was not read). */
-export function readPageOf(
-  source: DeepJobSourceBrief,
-  result: FetchResult,
-): DeepJobReadPage | null {
-  const text = result.content.slice(0, DEEP_JOB_SNIPPET_MAX_CHARS);
-  if (result.thinContent === true || text.trim().length === 0) {
-    return null;
-  }
-  return {
-    id: source.id,
-    title: result.title ?? source.title,
-    snippet: text,
-    contentHash: contentHashOf(result.content),
-  };
+/**
+ * One result page of one engine as job hits. The score is reciprocal rank over the position across pages, so a
+ * result from page 2 scores below page 1 of the same engine, and the page, position, engine and language are kept
+ * for the fair selector.
+ */
+export function hitsOfPage(input: PageOfHits): DeepJobHit[] {
+  const offset = (input.page - 1) * input.perPage;
+  return input.results
+    .filter((result) => isWebUrl(result.url))
+    .map((result, rank) => {
+      const host = hostLaneKey(result.url);
+      return {
+        url: result.url,
+        canonicalKey: canonicalUrlKey(result.url),
+        host,
+        title: result.title,
+        snippet: (result.snippet ?? '').slice(0, DEEP_JOB_SNIPPET_MAX_CHARS),
+        query: input.query,
+        score: input.weight / (DEEP_JOB_RRF_K + offset + rank + 1),
+        providerKind: input.engine.slice(0, DEEP_JOB_LABEL_MAX_CHARS),
+        publishedAt: toDateOrNull(result.publishedAt),
+        rankPage: input.page,
+        rankPosition: rank + 1,
+        language: input.meta?.language ?? null,
+        country: input.meta?.country ?? null,
+        sourceType: sourceTypeOf(host, input.meta?.sourceType),
+      };
+    });
 }

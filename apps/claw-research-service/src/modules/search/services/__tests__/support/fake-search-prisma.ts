@@ -8,10 +8,17 @@ type Where = Record<string, unknown>;
 
 const matches = (row: Row, where: Where): boolean =>
   Object.entries(where).every(([field, want]) => {
+    if (field === 'OR') {
+      return (want as Where[]).some((branch) => matches(row, branch));
+    }
     const have = new Map(Object.entries(row)).get(field);
-    return want !== null && typeof want === 'object' && 'in' in (want as Row)
-      ? (want as { in: unknown[] }).in.includes(have)
-      : have === want;
+    if (want !== null && typeof want === 'object' && 'in' in (want as Row)) {
+      return (want as { in: unknown[] }).in.includes(have);
+    }
+    if (want !== null && typeof want === 'object' && 'not' in (want as Row)) {
+      return have !== (want as { not: unknown }).not;
+    }
+    return have === want;
   });
 
 /** Prisma ignores a field whose value is undefined; so does the fake. */
