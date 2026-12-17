@@ -11045,7 +11045,7 @@
       ],
       "skills": [
         {
-          "bytes": 43196,
+          "bytes": 43518,
           "file": "skills/00-index.md"
         },
         {
@@ -11459,6 +11459,10 @@
         {
           "bytes": 7300,
           "file": "skills/run-live-intelligence-qa.md"
+        },
+        {
+          "bytes": 13211,
+          "file": "skills/run-the-deep-research-e2e-lane.md"
         },
         {
           "bytes": 5899,
