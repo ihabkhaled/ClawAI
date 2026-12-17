@@ -1,6 +1,6 @@
 {
   "name": "claw-image-service",
-  "version": "1.310.0",
+  "version": "1.310.1",
   "private": true,
   "description": "Claw Image Service - AI image generation orchestration",
   "license": "UNLICENSED",
