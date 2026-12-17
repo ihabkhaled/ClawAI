@@ -48,6 +48,7 @@ import { researchGovernanceRu } from './research-governance/ru';
 import { RESEARCH_NOTICE_TRANSLATIONS } from './research-notice-translations';
 import { RESEARCH_PLATFORMS_TRANSLATIONS } from './research-platforms-translations';
 import { RESEARCH_PROVIDER_EDIT_TRANSLATIONS } from './research-provider-edit-translations';
+import { RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS } from './research-provider-template-translations';
 import { ROUTER_TRACE_TRANSLATIONS } from './router-trace-translations';
 import { SECURITY_WATCHDOG_TRANSLATIONS } from './security-watchdog-translations';
 import { SKIPPED_PROVIDERS_TRANSLATIONS } from './skipped-providers-translations';
@@ -5141,6 +5142,7 @@ export const ru: TranslationDictionary = {
   registrySettings: REGISTRY_SETTINGS_TRANSLATIONS.ru.section,
   adminWatchdog: SECURITY_WATCHDOG_TRANSLATIONS.ru.admin,
   adminCredit: ADMIN_CREDIT_TRANSLATIONS.ru.admin,
+  researchProviderTemplates: RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS.ru,
   routerTrace: ROUTER_TRACE_TRANSLATIONS.ru,
   narration: NARRATION_TRANSLATIONS.ru,
   researchPlatforms: RESEARCH_PLATFORMS_TRANSLATIONS.ru,

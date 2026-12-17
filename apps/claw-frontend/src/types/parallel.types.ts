@@ -8,7 +8,7 @@ import type {
 } from './composer-attachment.types';
 import type { FileDeliveryEntry } from './file-delivery.types';
 import type { PluginRefPayload, UsePluginMentionSelectionReturn } from './plugin-mention.types';
-import type { ResearchOptions, SanitizedResearchProvider } from './research.types';
+import type { ResearchOptions, ResearchProviderChoice } from './research.types';
 
 export type ParallelModelResponse = {
   provider: string;
@@ -146,7 +146,7 @@ export type UseParallelComparePageReturn = {
   // orchestration labs use. Defaults to AUTO, not NONE.
   research: ResearchOptions;
   setResearch: (value: ResearchOptions) => void;
-  researchProviders: SanitizedResearchProvider[];
+  researchProviders: ResearchProviderChoice[];
   isResearchProvidersLoading: boolean;
   // File attachments selected for the compare run. Threaded into the
   // parallel send payload as `fileIds` and reset on successful send.
@@ -211,7 +211,7 @@ export type UseInThreadCompareReturn = {
   // orchestration labs use. Defaults to AUTO, not NONE.
   research: ResearchOptions;
   setResearch: (value: ResearchOptions) => void;
-  researchProviders: SanitizedResearchProvider[];
+  researchProviders: ResearchProviderChoice[];
   isResearchProvidersLoading: boolean;
   // File attachments selected for the in-thread compare run. Threaded into
   // the parallel send payload as `fileIds` and reset on successful send /

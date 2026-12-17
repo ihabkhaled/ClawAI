@@ -18,10 +18,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { RESEARCH_PROVIDER_KINDS, RESEARCH_PROVIDER_LABELS } from '@/constants/research.constants';
-import type { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchProviderFormProps } from '@/types';
+import type { ResearchProviderKind } from '@/types/research-provider-kind.types';
 
 export function ResearchProviderForm({
   open,
@@ -31,6 +30,7 @@ export function ResearchProviderForm({
   onSubmit,
   isPending,
   error,
+  kinds,
 }: ResearchProviderFormProps): React.ReactElement {
   const { t } = useTranslation();
   return (
@@ -53,9 +53,9 @@ export function ResearchProviderForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {RESEARCH_PROVIDER_KINDS.map((k) => (
-                  <SelectItem key={k} value={k}>
-                    {RESEARCH_PROVIDER_LABELS[k]}
+                {kinds.map((k) => (
+                  <SelectItem key={k.kind} value={k.kind}>
+                    {k.label}
                   </SelectItem>
                 ))}
               </SelectContent>

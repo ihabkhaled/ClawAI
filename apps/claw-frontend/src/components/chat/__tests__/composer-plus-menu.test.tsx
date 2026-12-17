@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComposerPlusMenu } from '@/components/chat/composer-plus-menu';
 import { ComposerContextDialog } from '@/enums/composer-context-dialog.enum';
 import { ResearchMode } from '@/enums/research-mode.enum';
-import { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
 import { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
 import type { ComposerPlusMenuProps } from '@/types/composer-plus-menu.types';
 import type { FileLibraryMenuInnerProps } from '@/types/file-library-ui.types';
@@ -94,7 +93,7 @@ vi.mock('@/components/chat/preview-context-dialog', () => ({
 
 const provider = (id: string, name: string, enabled = true): SanitizedResearchProvider => ({
   id,
-  kind: ResearchProviderKind.EXA,
+  kind: 'EXA',
   name,
   description: null,
   baseUrl: '',

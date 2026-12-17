@@ -41,7 +41,6 @@ import type { EmptyStateVariant } from '@/enums/empty-state-variant.enum';
 import type { LoadingStateVariant } from '@/enums/loading-state.enum';
 import type { Locale } from '@/enums/locale.enum';
 import type { PlanGrantDurationUnit } from '@/enums/plan-grant-duration-unit.enum';
-import type { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
 import type { CostClass } from '@/enums/router-models.enum';
 import type { ResolvedTheme, Theme } from '@/enums/theme.enum';
 import type { WorkspaceConnectorStatus } from '@/enums/workspace-connector-status.enum';
@@ -60,9 +59,13 @@ import type { FeatureUpgradeDialogProps } from '@/types/feature-access.types';
 import type { TranslationDictionary, TranslateFunction } from '@/types/i18n.types';
 import type { ShortenedTableLabels } from '@/types/markdown-table.types';
 import type {
+  ResearchProviderKind,
+  ResearchProviderKindSummary,
+} from '@/types/research-provider-kind.types';
+import type {
   ResearchEvidenceBundle,
   ResearchOptions,
-  SanitizedResearchProvider,
+  ResearchProviderChoice,
 } from '@/types/research.types';
 import type { RoleOption, RoleSelection } from '@/types/role-selection.types';
 import type { ThreadCreateDialogProps } from '@/types/thread-publication.types';
@@ -1106,7 +1109,7 @@ export type ComposerToolbarProps = {
   canResearch: boolean;
   research: ResearchOptions;
   onResearchChange: (value: ResearchOptions) => void;
-  researchProviders: SanitizedResearchProvider[];
+  researchProviders: ResearchProviderChoice[];
   isResearchProvidersLoading: boolean;
   /** Null on the new-chat surface, where there is no thread to preview yet. */
   threadId: string | null;
@@ -1257,7 +1260,7 @@ export type ComposerDropzoneProps = {
 
 export type ResearchToggleProps = {
   value: ResearchOptions;
-  providers: SanitizedResearchProvider[];
+  providers: ResearchProviderChoice[];
   isProvidersLoading?: boolean;
   onChange: (value: ResearchOptions) => void;
   disabled?: boolean;
@@ -1285,6 +1288,7 @@ export type ResearchProviderFormProps = {
   onSubmit: () => void;
   isPending: boolean;
   error: string | null;
+  kinds: readonly ResearchProviderKindSummary[];
 };
 
 type ResearchProviderFormStateValue = {
@@ -2228,7 +2232,7 @@ export type InThreadComparePanelProps = {
   // to carry a mode-only control with no provider picker and a NONE default.
   research: ResearchOptions;
   onResearchChange: (value: ResearchOptions) => void;
-  researchProviders: SanitizedResearchProvider[];
+  researchProviders: ResearchProviderChoice[];
   isResearchProvidersLoading: boolean;
   // Plan-feature gates: hide judge / critic / research controls when the
   // user's plan does not unlock them. ADMIN passes true via usePlanFeatures.

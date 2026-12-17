@@ -35,4 +35,6 @@ export enum UserNotificationKind {
   DEEP_RESEARCH_READY = 'DEEP_RESEARCH_READY',
   /** A background research job stopped before it finished (never sent for the user's own cancel). */
   DEEP_RESEARCH_FAILED = 'DEEP_RESEARCH_FAILED',
+  /** A search provider ran out of credit and is skipped (to every administrator, once per vendor per outage). */
+  SEARCH_PROVIDER_OUT_OF_CREDIT = 'SEARCH_PROVIDER_OUT_OF_CREDIT',
 }

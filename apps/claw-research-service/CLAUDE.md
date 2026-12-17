@@ -24,7 +24,8 @@ Controller → Service → Repository (data access)
 
 ## Owned Tables
 
-- `SearchProvider` — DB-backed provider definition (Tavily, SearXNG, Ollama Web, …).
+- `SearchProvider` — DB-backed provider definition (Tavily, SearXNG, Ollama Web, …). A row is askable only if not archived, not out of credit, and (a template row or generic kind) it has a key or needs none. Archive renames the row and drops its key; DELETE archives. Every admin action is audited (ids and names only, never a key).
+- `SearchProviderTemplate` — vendor templates seeded by slug at boot (insert only; an admin-changed system template is never overwritten). Seed rows start off with no key ("needs key"); the seed never touches an existing name.
 - `SearchRun` — one search execution with its normalized results.
 - `FetchJob`, `PageCache` — `FetchService`'s job ledger (incl. `servedBy`,
   `archivedAt`) and 15-minute page cache.
@@ -243,6 +244,13 @@ results may only be shown unchanged to the asking user and may not be cached, an
 - `fetchTopN` stays 16/20 at depth 4/5: the fetch phase is capped at 30 s for 6 pages at a time. Depth 4-5 reach a run
   only through the plan bounds of ADR-248.
 
+## Provider kinds catalogue (2026-12-17)
+
+- One place describes a provider kind: `modules/search/constants/provider-kinds.catalogue.ts`. A new kind adds an entry there (and its
+  adapter), never a map elsewhere; the frontend reads `GET /research/search-providers/kinds` (+ `/details` for admins).
+- AUTO ranking: `providerScore` (`publicConfig.score`, `fetchExtractScore`, else the catalogue default). Do not add score maps.
+- `isGoogleProvider(provider)` takes the row: SERPAPI on the Google engine only. Any code that treats "SERPAPI" as Google must use it.
+
 ## Platform registry (research engine B3, 2026-11-28)
 
 Plan: `docs/implementation/autonomous-research-engine-plan.md` §4 B3. Module `src/modules/platforms/`.
@@ -321,24 +329,32 @@ docker rmi claw-research-service
 
 ## API (Phase 1)
 
-| Method | Path                                         | Notes                                         |
-| ------ | -------------------------------------------- | --------------------------------------------- |
-| GET    | `/api/v1/research/search-providers`          | List configured providers                     |
-| POST   | `/api/v1/research/search-providers`          | Admin-only. Encrypts secret                   |
-| GET    | `/api/v1/research/search-providers/:id`      |                                               |
-| PATCH  | `/api/v1/research/search-providers/:id`      | Admin-only                                    |
-| DELETE | `/api/v1/research/search-providers/:id`      | Admin-only                                    |
-| POST   | `/api/v1/research/search-providers/:id/test` | Admin-only. Updates status                    |
-| POST   | `/api/v1/research/search`                    | Execute a search run                          |
-| GET    | `/api/v1/research/search/runs`               | Current user's runs                           |
-| GET    | `/api/v1/research/search/runs/:id`           | Single run                                    |
-| GET    | `/api/v1/research/fetch-strategies`          | Admin-only. Escalation-layer status (ADR-121) |
-| PATCH  | `/api/v1/research/fetch-strategies/:kind`    | Admin-only. Enable/tune a strategy            |
-| GET    | `/api/v1/research/platforms[/:id]`           | Admin. Platform registry (B3)                 |
-| POST   | `/api/v1/research/platforms`                 | Admin. 409 on a taken slug                    |
-| PATCH  | `/api/v1/research/platforms/:id`             | Admin. Merged shape re-checked                |
-| DELETE | `/api/v1/research/platforms/:id`             | Admin. A seed slug returns at boot            |
-| POST   | `/api/v1/research/platforms/:id/test`        | Admin. Sample query: count, latency, code     |
+| Method | Path                                                 | Notes                                                          |
+| ------ | ---------------------------------------------------- | -------------------------------------------------------------- |
+| GET    | `/api/v1/research/search-providers`                  | Admin-only. List configured providers                          |
+| GET    | `/api/v1/research/search-providers/choices`          | Research users: id, name, kind of askable rows                 |
+| GET    | `/api/v1/research/search-provider-templates`         | Admin-only. Vendor templates                                   |
+| POST   | `/api/v1/research/search-providers/from-template`    | Admin-only. Create from a template, 409 on a name clash        |
+| POST   | `/api/v1/research/search-providers/vendor-key`       | Admin-only. One key for every row of a vendor, replies a count |
+| POST   | `/api/v1/research/search-providers/:id/duplicate`    | Admin-only. Server copies the key                              |
+| GET    | `/api/v1/research/search-providers/:id/usage`        | Admin-only. What else uses the row                             |
+| POST   | `/api/v1/research/search-providers/:id/archive`      | Admin-only. Frees the name, keeps run history                  |
+| POST   | `/api/v1/research/search-providers/:id/clear-credit` | Admin-only. Clears out-of-credit                               |
+| POST   | `/api/v1/research/search-providers`                  | Admin-only. Encrypts secret                                    |
+| GET    | `/api/v1/research/search-providers/:id`              |                                                                |
+| PATCH  | `/api/v1/research/search-providers/:id`              | Admin-only                                                     |
+| DELETE | `/api/v1/research/search-providers/:id`              | Admin-only                                                     |
+| POST   | `/api/v1/research/search-providers/:id/test`         | Admin-only. Updates status                                     |
+| POST   | `/api/v1/research/search`                            | Execute a search run                                           |
+| GET    | `/api/v1/research/search/runs`                       | Current user's runs                                            |
+| GET    | `/api/v1/research/search/runs/:id`                   | Single run                                                     |
+| GET    | `/api/v1/research/fetch-strategies`                  | Admin-only. Escalation-layer status (ADR-121)                  |
+| PATCH  | `/api/v1/research/fetch-strategies/:kind`            | Admin-only. Enable/tune a strategy                             |
+| GET    | `/api/v1/research/platforms[/:id]`                   | Admin. Platform registry (B3)                                  |
+| POST   | `/api/v1/research/platforms`                         | Admin. 409 on a taken slug                                     |
+| PATCH  | `/api/v1/research/platforms/:id`                     | Admin. Merged shape re-checked                                 |
+| DELETE | `/api/v1/research/platforms/:id`                     | Admin. A seed slug returns at boot                             |
+| POST   | `/api/v1/research/platforms/:id/test`                | Admin. Sample query: count, latency, code                      |
 
 ## Runtime crawl (ADR-150, 2026-10-02)
 
@@ -766,3 +782,5 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
   `HTTP 503` (`genericStatusError`). One provider out of credit never fails a search.
 - **The seven coded adapters are unchanged**: `search-adapters-request-pin.spec.ts` pins their request bytes; change one on purpose
   and edit its line there in the same commit.
+
+- `POST /research/search-providers/:id/try` (admin): runs one fixed sentence through the row and returns the first 3 results (title, address, snippet) or a fixed failure sentence. Records nothing, never echoes the adapter's raw error.

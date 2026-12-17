@@ -46,6 +46,7 @@ export const NOTIFICATION_EMAIL_KIND: Readonly<Record<UserNotificationKind, Auth
   [UserNotificationKind.YOUTUBE_REAUTH_REQUIRED]: AuthEmailKind.YOUTUBE_REAUTH_REQUIRED,
   [UserNotificationKind.DEEP_RESEARCH_READY]: AuthEmailKind.DEEP_RESEARCH_READY,
   [UserNotificationKind.DEEP_RESEARCH_FAILED]: AuthEmailKind.DEEP_RESEARCH_FAILED,
+  [UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT,
 };
 
 /** What a person gets before they change anything: in-app and email on, push opt-in. */

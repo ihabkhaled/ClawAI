@@ -11,23 +11,36 @@ import { SearxngAdapter } from './adapters/searxng.adapter';
 import { SerpApiAdapter } from './adapters/serpapi.adapter';
 import { TavilyAdapter } from './adapters/tavily.adapter';
 import { OllamaConnectorKeyClient } from './clients/ollama-connector-key.client';
+import { SearchProviderAdminController } from './controllers/search-provider-admin.controller';
 import { SearchController } from './controllers/search.controller';
 import { SearchProviderController } from './controllers/search-provider.controller';
+import { SearchProviderTemplateRepository } from './repositories/search-provider-template.repository';
 import { SearchProviderRepository } from './repositories/search-provider.repository';
 import { SearchRunRepository } from './repositories/search-run.repository';
 import { SearchExecutionService } from './services/search-execution.service';
+import { SearchProviderAuditService } from './services/search-provider-audit.service';
 import { SearchProviderBootstrapService } from './services/search-provider-bootstrap.service';
+import { SearchProviderCreditService } from './services/search-provider-credit.service';
 import { SearchProviderHealthService } from './services/search-provider-health.service';
+import { SearchProviderLifecycleService } from './services/search-provider-lifecycle.service';
+import { SearchProviderSeedService } from './services/search-provider-seed.service';
+import { SearchProviderTemplateService } from './services/search-provider-template.service';
 import { SearchProviderService } from './services/search-provider.service';
 import { SearchResultCacheService } from './services/search-result-cache.service';
 
 @Module({
   imports: [TunableSettingsModule],
-  controllers: [SearchProviderController, SearchController],
+  controllers: [SearchProviderController, SearchProviderAdminController, SearchController],
   providers: [
     SearchProviderRepository,
     SearchRunRepository,
     SearchProviderBootstrapService,
+    SearchProviderTemplateRepository,
+    SearchProviderAuditService,
+    SearchProviderCreditService,
+    SearchProviderLifecycleService,
+    SearchProviderSeedService,
+    SearchProviderTemplateService,
     SearchProviderService,
     OllamaConnectorKeyClient,
     SearchExecutionService,

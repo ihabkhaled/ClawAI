@@ -4435,6 +4435,11 @@
       },
       {
         "method": "GET",
+        "route": "/research/search-provider-templates",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/research/search-providers",
         "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
       },
@@ -4460,8 +4465,58 @@
       },
       {
         "method": "POST",
+        "route": "/research/search-providers/:id/archive",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/search-providers/:id/clear-credit",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/search-providers/:id/duplicate",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/research/search-providers/:id/test",
         "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/search-providers/:id/try",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/search-providers/:id/usage",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/search-providers/choices",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/search-providers/from-template",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/search-providers/kinds",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/search-providers/kinds/details",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/research/search-providers/vendor-key",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
       },
       {
         "method": "GET",
@@ -5786,5 +5841,5 @@
     ]
   },
   "generated": true,
-  "total": 1148
+  "total": 1159
 }

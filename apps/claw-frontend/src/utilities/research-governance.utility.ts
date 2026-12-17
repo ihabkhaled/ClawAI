@@ -11,7 +11,6 @@ import {
   RESEARCH_MEDIA_MINUTES_MAX,
   RESEARCH_LEVEL_QUERIES_MAX,
   RESEARCH_LEVEL_QUERIES_MIN,
-  RESEARCH_PRICED_PROVIDER_KINDS,
   RESEARCH_UNIT_PRICE_MAX_USD,
 } from '@/constants/research-governance.constants';
 import { ResearchCostGroupBy, ResearchThreadRefKind } from '@/enums/research-governance.enum';
@@ -67,10 +66,9 @@ export function settingsToDraft(settings: ResearchGovernanceSettings): ResearchS
     fallbackMaxDepth: settings.fallbackMaxDepth,
     levels: levelsToDraft(settings.levelBudgets),
     searchPrices: Object.fromEntries(
-      Object.entries(settings.unitCosts.search).map(([kind, price]) => [
-        kind,
-        microUsdToUsdText(price),
-      ]),
+      Object.entries(settings.unitCosts.search).flatMap(([kind, price]) =>
+        price === undefined ? [] : [[kind, microUsdToUsdText(price)] as const],
+      ),
     ),
     platformPrice: microUsdToUsdText(settings.unitCosts.platformCall),
     fetchPrice: microUsdToUsdText(settings.unitCosts.pageFetch),
@@ -116,9 +114,8 @@ function parsePrice(text: string | undefined): number | null {
 
 function parseUnitCosts(draft: ResearchSettingsDraft): ResearchUnitCosts | null {
   const entered = new Map(Object.entries(draft.searchPrices));
-  const search = RESEARCH_PRICED_PROVIDER_KINDS.map(
-    (kind) => [kind, parsePrice(entered.get(kind))] as const,
-  );
+  // Every kind with a price box on screen: the draft holds one entry per served kind (see the prices card).
+  const search = [...entered.keys()].map((kind) => [kind, parsePrice(entered.get(kind))] as const);
   const platformCall = parsePrice(draft.platformPrice);
   const pageFetch = parsePrice(draft.fetchPrice);
   const pageExtract = parsePrice(draft.extractPrice);
@@ -131,7 +128,11 @@ function parseUnitCosts(draft: ResearchSettingsDraft): ResearchUnitCosts | null 
     return null;
   }
   return {
-    search: Object.fromEntries(search.filter(([, price]) => price !== 0)),
+    search: Object.fromEntries(
+      search.flatMap(([kind, price]) =>
+        price === null || price === 0 ? [] : [[kind, price] as const],
+      ),
+    ),
     platformCall,
     pageFetch,
     pageExtract,

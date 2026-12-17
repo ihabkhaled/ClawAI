@@ -1,10 +1,7 @@
 import { useState } from 'react';
 
 import { RESEARCH_PROVIDER_ERROR_KEYS } from '@/constants/research-provider-edit.constants';
-import {
-  INITIAL_RESEARCH_PROVIDER_FORM,
-  RESEARCH_PROVIDER_DEFAULT_BASE_URLS,
-} from '@/constants/research.constants';
+import { INITIAL_RESEARCH_PROVIDER_FORM } from '@/constants/research.constants';
 import { usePermissions } from '@/hooks/auth/use-permissions';
 import { useTranslation } from '@/lib/i18n';
 import type {
@@ -14,20 +11,23 @@ import type {
   UseResearchProvidersPageReturn,
 } from '@/types';
 import { researchProviderSaveErrorKey } from '@/utilities/research-provider-edit.utility';
+import { researchProviderDefaultBaseUrl } from '@/utilities/research-provider-kind.utility';
 
 import { useResearchProviderEdit } from './use-research-provider-edit';
+import { useResearchProviderKindDetails } from './use-research-provider-kinds';
 import { useResearchProviderList } from './use-research-provider-list';
 import {
   useCreateResearchProvider,
   useDeleteResearchProvider,
-  useResearchProviders,
+  useResearchProviderAdminList,
   useTestResearchProvider,
 } from './use-research-providers';
 
 export function useResearchProvidersPage(): UseResearchProvidersPageReturn {
   const { t } = useTranslation();
   const { isAdmin } = usePermissions();
-  const list = useResearchProviders();
+  const list = useResearchProviderAdminList();
+  const served = useResearchProviderKindDetails(isAdmin);
   const view = useResearchProviderList(list.providers);
   const edit = useResearchProviderEdit(list.providers, !list.isLoading && !list.isError);
   const create = useCreateResearchProvider();
@@ -45,18 +45,28 @@ export function useResearchProvidersPage(): UseResearchProvidersPageReturn {
     setForm((prev) => {
       if (key === 'kind') {
         const nextKind = value as ResearchProviderFormState['kind'];
-        const currentDefault = RESEARCH_PROVIDER_DEFAULT_BASE_URLS[prev.kind];
+        const currentDefault = researchProviderDefaultBaseUrl(prev.kind, served.kinds);
         return {
           ...prev,
           kind: nextKind,
           baseUrl:
             prev.baseUrl === currentDefault || prev.baseUrl.trim().length === 0
-              ? RESEARCH_PROVIDER_DEFAULT_BASE_URLS[nextKind]
+              ? researchProviderDefaultBaseUrl(nextKind, served.kinds)
               : prev.baseUrl,
         };
       }
       return { ...prev, [key]: value };
     });
+  };
+
+  // The first served kind fills the empty form once the list is there (its address follows it).
+  const firstKind = served.kinds[0];
+  const openCreate = (): void => {
+    setCreateError(null);
+    setIsCreateOpen(true);
+    if (form.kind === '' && firstKind !== undefined) {
+      setForm((prev) => ({ ...prev, kind: firstKind.kind, baseUrl: firstKind.defaultBaseUrl }));
+    }
   };
 
   const handleSubmit = async (): Promise<void> => {
@@ -117,10 +127,8 @@ export function useResearchProvidersPage(): UseResearchProvidersPageReturn {
     isLoading: list.isLoading,
     isError: list.isError,
     isCreateOpen,
-    openCreate: () => {
-      setCreateError(null);
-      setIsCreateOpen(true);
-    },
+    openCreate,
+    kinds: served.kinds,
     closeCreate: () => setIsCreateOpen(false),
     form,
     setFormField,

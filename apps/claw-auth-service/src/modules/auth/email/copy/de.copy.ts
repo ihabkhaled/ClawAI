@@ -388,5 +388,21 @@ export const DE_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Sie erhalten diese Nachricht, weil Sie auf ClawAI eine Tiefenrecherche gestartet haben. In Ihren Benachrichtigungseinstellungen können Sie diese E-Mails abschalten.',
     },
+    [AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: {
+      subject: 'Bei einem Suchanbieter ist das Guthaben aufgebraucht',
+      preheader: 'Öffnen Sie die Anbieter-Ansicht, um die Markierung zu entfernen.',
+      heading: 'Bei einem Suchanbieter ist das Guthaben aufgebraucht',
+      intro:
+        'Ein Suchanbieter hat gemeldet, dass sein Guthaben aufgebraucht ist, daher fragt ClawAI ihn nicht mehr an.',
+      bodyLines: [
+        'Die übrigen Anbieter antworten weiter. Laden Sie das Konto beim Anbieter auf und entfernen Sie dann die Markierung „Guthaben aufgebraucht“ in der Anbieter-Ansicht.',
+      ],
+      actionLabel: 'Suchanbieter öffnen',
+      fallbackNote:
+        'Falls die Schaltfläche nicht funktioniert, kopieren Sie die untenstehende Adresse in Ihren Browser:',
+      expiryNote: null,
+      securityNote:
+        'Sie erhalten dies, weil Sie Administrator bei ClawAI sind. Diese E-Mails können Sie in den Benachrichtigungseinstellungen ausschalten.',
+    },
   },
 };

@@ -5,6 +5,7 @@ import { ExternalLink, Search } from 'lucide-react';
 import { ResearchNoticeLine } from '@/components/research/research-notice-line';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useResearchProviderKinds } from '@/hooks/research/use-research-provider-kinds';
 import type { EvidenceViewerProps } from '@/types';
 import { previewSnippet } from '@/utilities/evidence-snippet.utility';
 import { describeFetchStrategy } from '@/utilities/narration.utility';
@@ -24,6 +25,7 @@ export function EvidenceViewer({
   locale,
   maxSnippetChars,
 }: EvidenceViewerProps): React.ReactElement | null {
+  const { kinds } = useResearchProviderKinds();
   if (bundle === null) {
     return null;
   }
@@ -46,7 +48,8 @@ export function EvidenceViewer({
               </span>
             ) : null}
             <span>
-              {t('research.evidence.toolsUsed')}: {researchToolsLabel(bundle.toolsUsed, t, locale)}
+              {t('research.evidence.toolsUsed')}:{' '}
+              {researchToolsLabel(bundle.toolsUsed, t, locale, kinds)}
             </span>
           </div>
         </div>
@@ -98,8 +101,8 @@ export function EvidenceViewer({
                     </Badge>
                   ) : null}
                   {item.providerKind !== null &&
-                  researchProviderLabel(item.providerKind) !== null ? (
-                    <span>• {researchProviderLabel(item.providerKind)}</span>
+                  researchProviderLabel(item.providerKind, kinds) !== null ? (
+                    <span>• {researchProviderLabel(item.providerKind, kinds)}</span>
                   ) : null}
                   <span>
                     • {t('research.evidence.confidence')}: {(item.confidence * 100).toFixed(0)}%

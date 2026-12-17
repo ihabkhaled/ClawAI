@@ -334,5 +334,16 @@ export const ZH_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         '你收到这封邮件是因为你在 ClawAI 上发起了深度研究。可以在通知设置中关闭此类邮件。',
     },
+    [AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: {
+      subject: '某个搜索提供商的额度已用完',
+      preheader: '打开搜索提供商页面以清除标记。',
+      heading: '某个搜索提供商的额度已用完',
+      intro: '一个搜索提供商报告其额度已用完，因此 ClawAI 已停止调用它。',
+      bodyLines: ['其他提供商会继续响应。请先在提供商处充值，然后在提供商页面清除“额度用完”标记。'],
+      actionLabel: '打开搜索提供商',
+      fallbackNote: '如果按钮无法使用，请复制下方地址并粘贴至你的浏览器中打开。',
+      expiryNote: null,
+      securityNote: '你收到此邮件是因为你是 ClawAI 的管理员。你可以在通知设置中关闭这些邮件。',
+    },
   },
 };

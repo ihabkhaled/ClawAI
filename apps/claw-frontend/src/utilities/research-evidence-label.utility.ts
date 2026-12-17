@@ -2,7 +2,6 @@ import {
   RESEARCH_MODE_KEYS,
   RESEARCH_OTHER_TOOL_KEY,
   RESEARCH_PLATFORM_KIND_PREFIX,
-  RESEARCH_PROVIDER_KIND_BRANDS,
   RESEARCH_SEARCH_TOOL_PREFIX,
   RESEARCH_SEARCH_WITH_TOOL_KEY,
   RESEARCH_SOURCE_KEYS,
@@ -17,17 +16,25 @@ import {
 } from '@/constants/research-evidence-label.constants';
 import type { TranslateFunction } from '@/types';
 import type { ResearchRoadmapSummary } from '@/types/research-notice.types';
+import type { ResearchProviderKindSummary } from '@/types/research-provider-kind.types';
 import { formatLocalList } from '@/utilities/list-format.utility';
 import { researchPlatformDisplayName } from '@/utilities/research-platform-name.utility';
+import { researchProviderKindBrand } from '@/utilities/research-provider-kind.utility';
 import { researchRunWorkflowLabel } from '@/utilities/research-run.utility';
 import { describeResearchWarning } from '@/utilities/research-warning.utility';
 
-/** Who found an item, by brand name; `null` for a kind this app does not know. */
-export function researchProviderLabel(kind: string): string | null {
+/**
+ * Who found an item, by brand name; `null` for a kind the served catalogue (`kinds`) does not list, or before it
+ * has loaded.
+ */
+export function researchProviderLabel(
+  kind: string,
+  kinds: readonly ResearchProviderKindSummary[] = [],
+): string | null {
   if (kind.startsWith(RESEARCH_PLATFORM_KIND_PREFIX)) {
     return researchPlatformDisplayName(kind.slice(RESEARCH_PLATFORM_KIND_PREFIX.length));
   }
-  return RESEARCH_PROVIDER_KIND_BRANDS.get(kind) ?? null;
+  return researchProviderKindBrand(kind, kinds);
 }
 
 /** How an item was read; `null` for a source this app does not know. */
@@ -41,7 +48,11 @@ export function researchModeLabel(mode: string, t: TranslateFunction): string {
   return key === undefined ? mode : t(key);
 }
 
-function researchToolLabel(tool: string, t: TranslateFunction): string {
+function researchToolLabel(
+  tool: string,
+  t: TranslateFunction,
+  kinds: readonly ResearchProviderKindSummary[],
+): string {
   const known =
     RESEARCH_TOOL_KEYS.get(tool) ??
     RESEARCH_TOOL_PREFIX_KEYS.find(([prefix]) => tool.startsWith(prefix))?.[1];
@@ -50,7 +61,7 @@ function researchToolLabel(tool: string, t: TranslateFunction): string {
   }
   if (tool.startsWith(RESEARCH_SEARCH_TOOL_PREFIX)) {
     const kind = tool.slice(RESEARCH_SEARCH_TOOL_PREFIX.length).toUpperCase();
-    const name = researchProviderLabel(kind);
+    const name = researchProviderLabel(kind, kinds);
     return name === null ? t(RESEARCH_OTHER_TOOL_KEY) : t(RESEARCH_SEARCH_WITH_TOOL_KEY, { name });
   }
   return t(RESEARCH_OTHER_TOOL_KEY);
@@ -61,8 +72,9 @@ export function researchToolsLabel(
   tools: readonly string[],
   t: TranslateFunction,
   locale: string,
+  kinds: readonly ResearchProviderKindSummary[] = [],
 ): string {
-  const labels = new Set(tools.map((tool) => researchToolLabel(tool, t)));
+  const labels = new Set(tools.map((tool) => researchToolLabel(tool, t, kinds)));
   return formatLocalList([...labels], locale) || '—';
 }
 
@@ -102,6 +114,7 @@ export function researchRoadmapLine(
   summary: ResearchRoadmapSummary,
   t: TranslateFunction,
   locale: string,
+  kinds: readonly ResearchProviderKindSummary[] = [],
 ): string {
   const { workflow, itemCount, toolsUsed, warningCount = 0 } = summary;
   const parts = [
@@ -111,7 +124,7 @@ export function researchRoadmapLine(
     parts.push(t('researchNotice.provenance.items', { count: String(itemCount) }));
   }
   if (Array.isArray(toolsUsed) && toolsUsed.length > 0) {
-    parts.push(researchToolsLabel(toolsUsed, t, locale));
+    parts.push(researchToolsLabel(toolsUsed, t, locale, kinds));
   }
   if (warningCount > 0) {
     parts.push(t('researchNotice.provenance.warnings', { count: String(warningCount) }));

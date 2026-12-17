@@ -2,14 +2,15 @@
 
 import { Globe, Plus } from 'lucide-react';
 
-import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
 import { FetchStrategiesCard } from '@/components/research/fetch-strategies-card';
+import { ResearchProviderDeleteConfirm } from '@/components/research/research-provider-delete-confirm';
 import { ResearchProviderEditDialog } from '@/components/research/research-provider-edit-dialog';
 import { ResearchProviderForm } from '@/components/research/research-provider-form';
 import { ResearchProviderTable } from '@/components/research/research-provider-table';
+import { ResearchProviderTemplateToolbar } from '@/components/research/research-provider-template-toolbar';
 import { Button } from '@/components/ui/button';
 import { useResearchProvidersPage } from '@/hooks/research/use-research-providers-page';
 
@@ -23,10 +24,13 @@ export default function ResearchProvidersPage(): React.ReactElement {
         description={ctrl.t('research.providers.description')}
         actions={
           ctrl.canWrite ? (
-            <Button onClick={ctrl.openCreate}>
-              <Plus className="me-2 size-4" />
-              {ctrl.t('research.providers.createButton')}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <ResearchProviderTemplateToolbar />
+              <Button onClick={ctrl.openCreate}>
+                <Plus className="me-2 size-4" />
+                {ctrl.t('research.providers.createButton')}
+              </Button>
+            </div>
           ) : null
         }
       />
@@ -41,6 +45,7 @@ export default function ResearchProvidersPage(): React.ReactElement {
             onSubmit={() => void ctrl.handleSubmit()}
             isPending={ctrl.isCreatePending}
             error={ctrl.createError}
+            kinds={ctrl.kinds}
           />
           <ResearchProviderEditDialog
             open={ctrl.edit.editing !== null}
@@ -53,17 +58,11 @@ export default function ResearchProvidersPage(): React.ReactElement {
             errorKey={ctrl.edit.errorKey}
             isGone={ctrl.edit.isGone}
           />
-          <ConfirmDialog
-            open={ctrl.pendingDelete !== null}
-            onOpenChange={(o) => (o ? undefined : ctrl.cancelDelete())}
-            title={ctrl.t('researchProviderEdit.deleteTitle', {
-              name: ctrl.pendingDelete?.name ?? '',
-            })}
-            description={ctrl.t('researchProviderEdit.deleteDescription')}
-            confirmLabel={ctrl.t('researchProviderEdit.delete')}
-            cancelLabel={ctrl.t('common.cancel')}
+          <ResearchProviderDeleteConfirm
+            provider={ctrl.pendingDelete}
             onConfirm={() => void ctrl.confirmDelete()}
-            isConfirming={ctrl.isDeletePending}
+            onCancel={ctrl.cancelDelete}
+            isPending={ctrl.isDeletePending}
           />
         </>
       ) : null}

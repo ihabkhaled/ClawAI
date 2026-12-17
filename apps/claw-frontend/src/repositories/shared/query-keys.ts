@@ -634,7 +634,15 @@ export const queryKeys = {
   researchProviders: {
     all: ['researchProviders'] as const,
     list: () => ['researchProviders', 'list'] as const,
+    choices: () => ['researchProviders', 'choices'] as const,
+    templates: () => ['researchProviders', 'templates'] as const,
+    usage: (id: string) => ['researchProviders', 'usage', id] as const,
     detail: (id: string) => ['researchProviders', 'detail', id] as const,
+  },
+  researchProviderKinds: {
+    all: ['researchProviderKinds'] as const,
+    list: () => ['researchProviderKinds', 'list'] as const,
+    details: () => ['researchProviderKinds', 'details'] as const,
   },
   researchFetchStrategies: {
     all: ['researchFetchStrategies'] as const,

@@ -10,11 +10,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { RESEARCH_PROVIDER_LABELS, RESEARCH_MODES } from '@/constants/research.constants';
+import { RESEARCH_MODES } from '@/constants/research.constants';
 import { ResearchMode } from '@/enums/research-mode.enum';
+import { useResearchProviderKinds } from '@/hooks/research/use-research-provider-kinds';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchToggleProps } from '@/types';
 import { getProviderPlaceholder } from '@/utilities';
+import { researchProviderKindLabel } from '@/utilities/research-provider-kind.utility';
 
 export function ResearchToggle({
   value,
@@ -25,6 +27,7 @@ export function ResearchToggle({
   deepResearch = false,
 }: ResearchToggleProps): React.ReactElement {
   const { t } = useTranslation();
+  const { kinds } = useResearchProviderKinds();
   const selectableProviders = providers.filter((provider) => provider.enabled);
   const providerValue = value.providerId ?? 'auto';
   // No longer dims based on `value.mode === OFF`. Plan-feature gating happens
@@ -117,7 +120,7 @@ export function ResearchToggle({
             </SelectItem>
             {selectableProviders.map((provider) => (
               <SelectItem key={provider.id} value={provider.id} className="text-xs">
-                {provider.name} ({RESEARCH_PROVIDER_LABELS[provider.kind] ?? provider.kind})
+                {provider.name} ({researchProviderKindLabel(provider.kind, kinds)})
               </SelectItem>
             ))}
           </SelectContent>

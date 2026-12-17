@@ -166,7 +166,8 @@ export function googleCountsOf(
   const answers = (result: SearchExecutionResult): SearchExecutionResult['providers'] =>
     result.providers.filter(
       (outcome) =>
-        outcome.kind === GOOGLE_PROVIDER_KIND && outcome.status === SearchProviderRunStatus.OK,
+        (outcome.google ?? outcome.kind === GOOGLE_PROVIDER_KIND) &&
+        outcome.status === SearchProviderRunStatus.OK,
     );
   const all = [...queries, ...pages].flatMap((result) => answers(result));
   return {

@@ -159,3 +159,7 @@ All additive.
 ## Deep research surface (ADR-307)
 
 `PaygSurface.DEEP_RESEARCH` is a fixed-price surface: it must be listed in the auth-service `FIXED_PRICE_SURFACES`, have a producer in `tools/__tests__/payg-surface-exhaustiveness.test.mjs` and a label in all 13 frontend locales.
+
+## Notification audience (2026-12-17)
+
+`UserNotificationRequestedPayload.audience` (`UserNotificationAudience.ADMINS`) tells every active admin instead of one user (send `userId: ''`). New kind `UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT`.

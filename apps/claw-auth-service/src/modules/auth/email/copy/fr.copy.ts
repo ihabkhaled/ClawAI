@@ -387,5 +387,21 @@ export const FR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Vous recevez ce message parce que vous avez lancé une recherche approfondie sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notifications.',
     },
+    [AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: {
+      subject: 'Un fournisseur de recherche n’a plus de crédit',
+      preheader: 'Ouvrez l’écran des fournisseurs pour retirer la marque.',
+      heading: 'Un fournisseur de recherche n’a plus de crédit',
+      intro:
+        'Un fournisseur de recherche a signalé que son crédit est épuisé ; ClawAI ne l’interroge donc plus.',
+      bodyLines: [
+        'Les autres fournisseurs continuent de répondre. Rechargez le compte chez le fournisseur, puis retirez la marque « crédit épuisé » sur l’écran des fournisseurs.',
+      ],
+      actionLabel: 'Ouvrir les fournisseurs de recherche',
+      fallbackNote:
+        "Si le bouton ne fonctionne pas, copiez l'adresse ci-dessous dans votre navigateur :",
+      expiryNote: null,
+      securityNote:
+        'Vous recevez ceci parce que vous êtes administrateur sur ClawAI. Vous pouvez désactiver ces e-mails dans vos paramètres de notification.',
+    },
   },
 };

@@ -1,7 +1,7 @@
 import type { ResearchMode } from '@/enums/research-mode.enum';
-import type { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
 import type { ResearchProviderSelectionMode } from '@/enums/research-provider-selection-mode.enum';
 import type { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
+import type { ResearchProviderKind } from '@/types/research-provider-kind.types';
 
 export type ResearchOptions = {
   mode: ResearchMode;
@@ -29,6 +29,17 @@ export type ResearchOptions = {
 export type OrchestrationResearchPayload = {
   researchMode?: ResearchMode;
   researchProviderId?: string;
+};
+
+/**
+ * What the chat research picker may know about a provider: no URL, no config, no key state. The full row is
+ * `SanitizedResearchProvider`, read by administrators only (the list route is admin only).
+ */
+export type ResearchProviderChoice = {
+  id: string;
+  kind: ResearchProviderKind;
+  name: string;
+  enabled: boolean;
 };
 
 export type SanitizedResearchProvider = {

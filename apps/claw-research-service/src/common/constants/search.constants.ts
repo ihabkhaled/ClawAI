@@ -97,31 +97,8 @@ export const SERPAPI_HL_ALIASES: ReadonlyMap<string, string> = new Map<string, s
 ]);
 /** The provider kind Google reaches research through (a string, so it compares with the Prisma row kind). */
 export const GOOGLE_PROVIDER_KIND: string = SearchProviderKind.SERPAPI;
-
-/**
- * Provider-kind → score lookups consumed by SearchExecutionService.scoreProvider.
- * Keep both maps in sync with the SearchProviderKind enum. Higher score wins
- * when the AUTO selection mode picks a primary candidate.
- */
-export const FETCH_EXTRACT_PROVIDER_SCORES: ReadonlyMap<string, number> = new Map<string, number>([
-  [SearchProviderKind.FIRECRAWL, 100],
-  [SearchProviderKind.EXA, 90],
-  [SearchProviderKind.BRAVE, 80],
-  [SearchProviderKind.TAVILY, 70],
-  [SearchProviderKind.SERPAPI, 60],
-  [SearchProviderKind.SEARXNG, 50],
-  [SearchProviderKind.OLLAMA_WEB, 40],
-]);
-
-export const DEFAULT_PROVIDER_SCORES: ReadonlyMap<string, number> = new Map<string, number>([
-  [SearchProviderKind.EXA, 100],
-  [SearchProviderKind.BRAVE, 90],
-  [SearchProviderKind.TAVILY, 80],
-  [SearchProviderKind.SERPAPI, 70],
-  [SearchProviderKind.FIRECRAWL, 65],
-  [SearchProviderKind.SEARXNG, 60],
-  [SearchProviderKind.OLLAMA_WEB, 50],
-]);
+/** The `publicConfig` key that names a SERPAPI row's engine (missing = Google, `SERPAPI_DEFAULT_ENGINE`). */
+export const SERPAPI_ENGINE_CONFIG_KEY = 'engine';
 
 /**
  * Longest INTENT a research run will accept.

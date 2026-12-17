@@ -5,6 +5,7 @@ import {
   RESEARCH_PROVIDER_DOMAIN_MAX_CHARS,
   RESEARCH_PROVIDER_DOMAINS_MAX,
   RESEARCH_PROVIDER_ERROR_KEYS,
+  RESEARCH_PROVIDER_KEY_REQUIRED_CODE,
   RESEARCH_PROVIDER_NAME_MAX,
   RESEARCH_PROVIDER_NAME_MIN,
   RESEARCH_PROVIDER_PRIORITY_MAX,
@@ -124,8 +125,34 @@ function domainsValid(text: string): boolean {
   );
 }
 
+function hostOf(address: string): string | null {
+  try {
+    return new URL(address).host.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** True when the address now points at another host while the provider keeps a stored key and no new key was typed. */
+export function needsKeyForNewHost(
+  original: SanitizedResearchProvider,
+  form: ResearchProviderEditForm,
+): boolean {
+  return (
+    original.hasSecret &&
+    form.apiKey.trim().length === 0 &&
+    hostOf(form.baseUrl.trim()) !== hostOf(original.baseUrl)
+  );
+}
+
 /** The i18n key of the first thing wrong with the typed values, or null when they can be sent. */
-export function researchProviderEditValidationKey(form: ResearchProviderEditForm): string | null {
+export function researchProviderEditValidationKey(
+  form: ResearchProviderEditForm,
+  original?: SanitizedResearchProvider,
+): string | null {
+  if (original !== undefined && needsKeyForNewHost(original, form)) {
+    return RESEARCH_PROVIDER_ERROR_KEYS.keyForNewHost;
+  }
   const name = form.name.trim();
   if (name.length < RESEARCH_PROVIDER_NAME_MIN || name.length > RESEARCH_PROVIDER_NAME_MAX) {
     return RESEARCH_PROVIDER_ERROR_KEYS.nameLength;
@@ -164,6 +191,9 @@ export function researchProviderEditValidationKey(form: ResearchProviderEditForm
 /** A failed save in words: a taken name, values refused, a provider that is gone, or anything else. Never the server's text. */
 export function researchProviderSaveErrorKey(error: unknown): string {
   if (error instanceof ApiClientError) {
+    if (error.code === RESEARCH_PROVIDER_KEY_REQUIRED_CODE) {
+      return RESEARCH_PROVIDER_ERROR_KEYS.keyForNewHost;
+    }
     if (error.status === RESEARCH_PROVIDER_STATUS_CONFLICT) {
       return RESEARCH_PROVIDER_ERROR_KEYS.nameTaken;
     }

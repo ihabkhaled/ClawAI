@@ -7,8 +7,6 @@ import { ResearchSpendService } from '../../governance/services/research-spend.s
 import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 
 import {
-  DEFAULT_PROVIDER_SCORES,
-  FETCH_EXTRACT_PROVIDER_SCORES,
   PROVIDER_RESULTS_CEILING,
   SEARCH_DEFAULT_MAX_RESULTS,
   SEARCH_DEFAULT_TIMEOUT_MS,
@@ -37,7 +35,9 @@ import { readResearchSetting } from '../../tunable-settings/utilities/research-t
 import type { PaidExpansionBudget } from '../utilities/paid-expansion-budget.utility';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
+import { providerScore } from '../utilities/provider-kind-catalogue.utility';
 import { SearchRunRepository } from '../repositories/search-run.repository';
+import { SearchProviderCreditService } from './search-provider-credit.service';
 import { SearchProviderHealthService } from './search-provider-health.service';
 import { SearchProviderService } from './search-provider.service';
 import { SearchResultCacheService } from './search-result-cache.service';
@@ -47,6 +47,7 @@ import {
   narrowToExpansionProviders,
   withoutGoogleProviders,
 } from '../utilities/expansion-provider.utility';
+import { isAskableProvider } from '../utilities/provider-askable.utility';
 import { languageFilterOf, searchCacheKey } from '../utilities/search-cache-key.utility';
 import type { ExecuteSearchDto } from '../dto/execute-search.dto';
 import type { Prisma, SearchProvider, SearchRun } from '../../../generated/prisma';
@@ -84,6 +85,7 @@ export class SearchExecutionService {
     @Optional() private readonly spend?: ResearchSpendService,
     @Optional() private readonly metrics?: ResearchMetricsService,
     @Optional() private readonly settings?: CachedSettingsReader,
+    @Optional() private readonly credit?: SearchProviderCreditService,
   ) {}
 
   async execute(userId: string, dto: ExecuteSearchDto): Promise<SearchExecutionResult> {
@@ -108,7 +110,9 @@ export class SearchExecutionService {
   /** The explicitly picked provider as a one-row list, or none when it is missing, disabled or not ACTIVE. */
   private async enabledPick(providerId: string): Promise<SearchProvider[]> {
     const picked = await this.providerRepository.findById(providerId);
-    return picked?.enabled === true && picked.status === 'ACTIVE' ? [picked] : [];
+    return picked?.enabled === true && picked.status === 'ACTIVE' && isAskableProvider(picked)
+      ? [picked]
+      : [];
   }
 
   /**
@@ -531,7 +535,14 @@ export class SearchExecutionService {
       run.userId,
       'WEB_SEARCH',
       requestIdPrefix,
-      (units) => this.spend?.record(run.userId, ResearchSpendKind.SEARCH, units, provider.kind),
+      (units) =>
+        this.spend?.record(
+          run.userId,
+          ResearchSpendKind.SEARCH,
+          units,
+          provider.kind,
+          provider.costMicroUsdPerCall ?? null,
+        ),
     );
   }
 
@@ -598,6 +609,8 @@ export class SearchExecutionService {
   ): ProviderCallEntry {
     const classified = classifySearchError(error);
     this.health.recordFailure(provider.id, httpStatusOf(error));
+    // A vendor that says it is out of credit is left out until an admin clears it; the search goes on without it.
+    void this.credit?.onSearchFailure(provider, error);
     const outcome = this.buildOutcome(provider, classified.status, latencyMs, 0, {
       code: classified.code,
     });
@@ -646,6 +659,7 @@ export class SearchExecutionService {
       latencyMs,
       resultCount,
       errorCode: failure?.code ?? null,
+      google: isGoogleProvider(provider),
     };
   }
 
@@ -825,8 +839,7 @@ export class SearchExecutionService {
     }
 
     const ranked = [...enabled].sort(
-      (left, right) =>
-        this.scoreProvider(right.kind, filters) - this.scoreProvider(left.kind, filters),
+      (left, right) => this.scoreProvider(right, filters) - this.scoreProvider(left, filters),
     );
     const primary = ranked[0];
     if (primary === undefined) {
@@ -844,11 +857,9 @@ export class SearchExecutionService {
     };
   }
 
-  private scoreProvider(kind: string, filters?: Record<string, unknown>): number {
+  private scoreProvider(provider: SearchProvider, filters?: Record<string, unknown>): number {
     const workflow = this.extractWorkflow(filters);
-    const isFetchExtract = workflow.includes('FETCH') || workflow.includes('EXTRACT');
-    const scoreMap = isFetchExtract ? FETCH_EXTRACT_PROVIDER_SCORES : DEFAULT_PROVIDER_SCORES;
-    return scoreMap.get(kind) ?? 10;
+    return providerScore(provider, workflow.includes('FETCH') || workflow.includes('EXTRACT'));
   }
 
   private extractWorkflow(filters?: Record<string, unknown>): string {
@@ -859,7 +870,7 @@ export class SearchExecutionService {
   }
 
   private assertEnabled(provider: SearchProvider): void {
-    if (!provider.enabled || provider.status !== 'ACTIVE') {
+    if (!provider.enabled || provider.status !== 'ACTIVE' || !isAskableProvider(provider)) {
       throw new BusinessException(
         'research.search.provider_disabled',
         ResearchErrorCode.PROVIDER_DISABLED,

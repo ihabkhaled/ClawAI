@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
-import { UserStatus } from '../../../generated/prisma';
+import { UserRole, UserStatus } from '../../../generated/prisma';
 import { DEFAULT_NOTIFICATION_PREFERENCES } from '../constants/notifications.constants';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type {
@@ -85,6 +85,15 @@ export class UserNotificationsRepository {
       select: { inAppEnabled: true, emailEnabled: true, pushEnabled: true },
     });
     return row;
+  }
+
+  /** Every active administrator, for a notice that is for all of them. */
+  async findActiveAdminIds(): Promise<string[]> {
+    const admins = await this.prisma.user.findMany({
+      where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
+      select: { id: true },
+    });
+    return admins.map((admin) => admin.id);
   }
 
   async findRecipient(userId: string): Promise<NotificationRecipientRecord | null> {

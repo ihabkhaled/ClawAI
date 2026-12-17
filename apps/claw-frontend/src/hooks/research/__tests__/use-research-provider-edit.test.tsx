@@ -4,7 +4,6 @@ import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RESEARCH_PROVIDER_ERROR_KEYS } from '@/constants/research-provider-edit.constants';
-import { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
 import { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
 import { useResearchProviderEdit } from '@/hooks/research/use-research-provider-edit';
 import { researchRepository } from '@/repositories/research/research.repository';
@@ -19,7 +18,7 @@ const updateProvider = vi.mocked(researchRepository.updateProvider);
 
 const provider: SanitizedResearchProvider = {
   id: 'p1',
-  kind: ResearchProviderKind.TAVILY,
+  kind: 'TAVILY',
   name: 'Tavily Main',
   description: null,
   baseUrl: 'https://api.example.com',

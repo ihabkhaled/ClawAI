@@ -1,12 +1,17 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
+import { SearchProviderAuditEvent } from '../../../common/enums/search-provider-audit-event.enum';
 import { ResearchErrorCode } from '../../../common/enums/research-error-code.enum';
 import { SearchProviderKind } from '../../../common/enums/search-provider-kind.enum';
 import { SearchProviderStatus } from '../../../common/enums/search-provider-status.enum';
 import { decryptString, encryptString } from '../../../common/utilities/crypto.utility';
 import { safeProviderValidationError } from '../../../common/utilities/stored-failure-text.utility';
+import {
+  PROVIDER_TRY_QUERY,
+  PROVIDER_TRY_RESULTS,
+} from '../constants/search-provider-audit.constants';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { OllamaConnectorKeyClient } from '../clients/ollama-connector-key.client';
 import { originOf } from '../utilities/base-url-origin.utility';
@@ -15,8 +20,11 @@ import { SearchProviderRepository } from '../repositories/search-provider.reposi
 import { assertSerpApiEngineConfig } from '../utilities/serpapi-engine-config-guard.utility';
 import { isOllamaCloudBaseUrl } from '../utilities/ollama-cloud-url.utility';
 import { sanitizeProvider, sanitizeProviders } from '../utilities/provider-sanitizer.utility';
+import { isUniqueViolation, nameTaken } from '../utilities/provider-errors.utility';
+import { SearchProviderAuditService } from './search-provider-audit.service';
 import { SearchProviderHealthService } from './search-provider-health.service';
 import type { SanitizedSearchProvider } from '../types/sanitized-search-provider.types';
+import type { ProviderTryResult, SearchProviderChoice } from '../types/search-provider-admin.types';
 import type {
   ProviderHealthResult,
   SearchAdapterContext,
@@ -35,17 +43,35 @@ export class SearchProviderService {
     private readonly adapterFactory: SearchAdapterFactory,
     private readonly ollamaKey: OllamaConnectorKeyClient,
     private readonly health: SearchProviderHealthService,
+    @Optional() private readonly audit?: SearchProviderAuditService,
   ) {}
 
   async list(): Promise<SanitizedSearchProvider[]> {
     return sanitizeProviders(await this.repository.list());
   }
 
+  /**
+   * What the chat research picker may show any research user: the rows search can ask now, with an id, a name
+   * and a kind. No URL, no config, no key state, no archived or out-of-credit row.
+   */
+  async choices(): Promise<SearchProviderChoice[]> {
+    // Job-only rows (deep research only, paid actor runs) are never offered to an ordinary user.
+    const askable = (await this.repository.findEnabled()).filter(
+      (row) => !row.deepResearchOnly && String(row.kind) !== 'ACTOR_RUN',
+    );
+    return askable.map((row) => ({
+      id: row.id,
+      name: row.name,
+      kind: row.kind,
+      enabled: true as const,
+    }));
+  }
+
   async getById(id: string): Promise<SanitizedSearchProvider> {
     return sanitizeProvider(await this.loadOrThrow(id));
   }
 
-  async create(dto: CreateSearchProviderDto): Promise<SanitizedSearchProvider> {
+  async create(dto: CreateSearchProviderDto, actorId?: string): Promise<SanitizedSearchProvider> {
     assertSerpApiEngineConfig(dto.kind, dto.publicConfig);
     this.assertConfigAllowed(dto.kind, dto.baseUrl, dto.publicConfig ?? {});
     const existing = await this.repository.findByName(dto.name);
@@ -72,14 +98,27 @@ export class SearchProviderService {
       blocklistDomains: dto.blocklistDomains ?? [],
       timeoutMs: dto.timeoutMs ?? 15_000,
     });
+    this.auditChange(SearchProviderAuditEvent.CREATED, actorId, created);
     return sanitizeProvider(created);
   }
 
-  async update(id: string, dto: UpdateSearchProviderDto): Promise<SanitizedSearchProvider> {
+  async update(
+    id: string,
+    dto: UpdateSearchProviderDto,
+    actorId?: string,
+  ): Promise<SanitizedSearchProvider> {
     const existing = await this.loadOrThrow(id);
     assertSerpApiEngineConfig(existing.kind, dto.publicConfig);
     this.assertConfigAllowed(existing.kind, dto.baseUrl, dto.publicConfig);
     this.assertKeyFollowsHost(existing, dto);
+    // A rename onto a name another row holds is a conflict, as it is on create.
+    if (
+      dto.name !== undefined &&
+      dto.name !== existing.name &&
+      (await this.repository.findByName(dto.name)) !== null
+    ) {
+      throw nameTaken(dto.name);
+    }
     const data: Prisma.SearchProviderUpdateInput = {
       name: dto.name,
       description: dto.description,
@@ -108,12 +147,9 @@ export class SearchProviderService {
         data.secretVersion = existing.secretVersion + 1;
       }
     }
-    return sanitizeProvider(await this.repository.update(id, data));
-  }
-
-  async delete(id: string): Promise<void> {
-    await this.loadOrThrow(id);
-    await this.repository.delete(id);
+    const updated = await this.updateOrConflict(id, data, dto.name);
+    this.auditChange(SearchProviderAuditEvent.UPDATED, actorId, updated);
+    return sanitizeProvider(updated);
   }
 
   /** The adapter's error is raw (driver, network, URL) text: only a fixed sentence leaves here. */
@@ -179,6 +215,38 @@ export class SearchProviderService {
     );
   }
 
+  /** Runs one fixed sentence through the row and shows the first results. Records nothing; never throws the adapter's error. */
+  async tryOut(id: string): Promise<ProviderTryResult> {
+    const provider = await this.loadOrThrow(id);
+    const adapter = this.adapterFactory.getAdapter(provider.kind);
+    const started = Date.now();
+    try {
+      const context = await this.buildContext(provider);
+      const response = await adapter.search(
+        { query: PROVIDER_TRY_QUERY, maxResults: PROVIDER_TRY_RESULTS },
+        context,
+      );
+      return {
+        ok: true,
+        latencyMs: response.latencyMs,
+        query: PROVIDER_TRY_QUERY,
+        results: response.results
+          .slice(0, PROVIDER_TRY_RESULTS)
+          .map(({ title, url, snippet }) => ({ title, url, snippet })),
+      };
+    } catch (error) {
+      return {
+        ok: false,
+        latencyMs: Date.now() - started,
+        query: PROVIDER_TRY_QUERY,
+        results: [],
+        errorMessage:
+          safeProviderValidationError(error instanceof Error ? error.message : undefined) ??
+          undefined,
+      };
+    }
+  }
+
   /** Build an adapter call context from a DB row — decrypts secrets. */
   async buildContext(provider: SearchProvider): Promise<SearchAdapterContext> {
     const credentials = await this.resolveCredentials(provider);
@@ -203,10 +271,39 @@ export class SearchProviderService {
 
   private async loadOrThrow(id: string): Promise<SearchProvider> {
     const provider = await this.repository.findById(id);
-    if (provider === null) {
+    if (provider === null || (provider.archivedAt ?? null) !== null) {
       throw new EntityNotFoundException('SearchProvider', id);
     }
     return provider;
+  }
+
+  /** Only ids and names go to the audit: never the secret config, a URL or a mapping. */
+  private auditChange(
+    event: SearchProviderAuditEvent.CREATED | SearchProviderAuditEvent.UPDATED,
+    actorId: string | undefined,
+    row: SearchProvider,
+  ): void {
+    if (actorId === undefined) {
+      return;
+    }
+    this.audit?.record(event, actorId, {
+      providerId: row.id,
+      providerName: row.name,
+      ...(row.vendor === null ? {} : { vendor: row.vendor }),
+    });
+  }
+
+  /** A rename that lost a race for the name is a 409, not a 500. */
+  private async updateOrConflict(
+    id: string,
+    data: Prisma.SearchProviderUpdateInput,
+    name: string | undefined,
+  ): Promise<SearchProvider> {
+    try {
+      return await this.repository.update(id, data);
+    } catch (error) {
+      throw name !== undefined && isUniqueViolation(error) ? nameTaken(name) : error;
+    }
   }
 
   private encryptSecretConfig(secret: Record<string, string> | undefined): string | undefined {

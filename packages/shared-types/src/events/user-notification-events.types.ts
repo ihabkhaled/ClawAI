@@ -1,3 +1,4 @@
+import type { UserNotificationAudience } from '../enums/user-notification-audience.enum';
 import type { UserNotificationKind } from '../enums/user-notification-kind.enum';
 
 /**
@@ -7,7 +8,10 @@ import type { UserNotificationKind } from '../enums/user-notification-kind.enum'
 export interface UserNotificationRequestedPayload {
   /** Same key = same notification. A redelivered event never makes a second one. */
   dedupeKey: string;
+  /** The one recipient. Send an empty string when `audience` is set. */
   userId: string;
+  /** Set to tell a whole group instead of one user; the dedupe key then applies to each member. */
+  audience?: UserNotificationAudience;
   kind: UserNotificationKind;
   /** A path inside the portal, starting with `/`. */
   link: string;

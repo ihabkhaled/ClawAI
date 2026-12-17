@@ -3,6 +3,7 @@
 import { Pencil, ShieldCheck, Trash2 } from 'lucide-react';
 
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
+import { ResearchProviderRowActions } from '@/components/research/research-provider-row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -73,6 +74,7 @@ export function ResearchProviderTable({
                 >
                   <Trash2 className="size-4" />
                 </Button>
+                <ResearchProviderRowActions provider={p} canWrite={canWrite} />
               </div>
             ),
           },

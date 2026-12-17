@@ -5,11 +5,36 @@ import { queryKeys } from '@/repositories/shared/query-keys';
 import type {
   CreateResearchProviderRequest,
   ProviderHealthResult,
+  ResearchProviderChoice,
   SanitizedResearchProvider,
 } from '@/types';
 import type { UpdateResearchProviderVariables } from '@/types/research-provider-edit.types';
 
+/**
+ * The research picker's providers, for every research user: id, name and kind only. The full list is admin only, so
+ * the composer never reads it (the admin screen uses `useResearchProviderAdminList`).
+ */
 export function useResearchProviders(): {
+  providers: ResearchProviderChoice[];
+  isLoading: boolean;
+  isError: boolean;
+  error: Error | null;
+} {
+  const query = useQuery({
+    queryKey: queryKeys.researchProviders.choices(),
+    queryFn: () => researchRepository.listProviderChoices(),
+    staleTime: 30_000,
+  });
+  return {
+    providers: query.data ?? [],
+    isLoading: query.isLoading,
+    isError: query.isError,
+    error: query.error as Error | null,
+  };
+}
+
+/** The admin screen's list: full rows, administrators only. */
+export function useResearchProviderAdminList(): {
   providers: SanitizedResearchProvider[];
   isLoading: boolean;
   isError: boolean;

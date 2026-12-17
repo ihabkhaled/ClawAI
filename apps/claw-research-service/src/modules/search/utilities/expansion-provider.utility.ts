@@ -1,8 +1,10 @@
+import { SERPAPI_DEFAULT_ENGINE } from '../../../common/constants/serpapi-engines.constants';
 import {
   GOOGLE_PROVIDER_KIND,
   SEARCH_EXPANSION_CONFIG_KEY,
   SEARCH_EXPANSION_PROVIDER_KINDS,
   SEARCH_PAID_EXPANSION_PROVIDER_KINDS,
+  SERPAPI_ENGINE_CONFIG_KEY,
 } from '../../../common/constants/search.constants';
 import type { PaidExpansionBudget } from './paid-expansion-budget.utility';
 import type { SearchProvider } from '../../../generated/prisma';
@@ -44,9 +46,20 @@ export function isPaidExpansionProvider(
   return !operatorDecided && SEARCH_PAID_EXPANSION_PROVIDER_KINDS.has(provider.kind);
 }
 
-/** Is this the Google provider (SERPAPI, engine=google)? */
-export function isGoogleProvider(provider: Pick<SearchProvider, 'kind'>): boolean {
-  return provider.kind === GOOGLE_PROVIDER_KIND;
+/**
+ * Is this the Google provider: a SERPAPI row whose `publicConfig.engine` is missing or `google`? A SERPAPI row of
+ * another engine (Yandex, Bing, ...) is an ordinary provider: no Google budget, route or paging rules apply to it.
+ */
+export function isGoogleProvider(provider: Pick<SearchProvider, 'kind' | 'publicConfig'>): boolean {
+  if (provider.kind !== GOOGLE_PROVIDER_KIND) {
+    return false;
+  }
+  const config = provider.publicConfig;
+  if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+    return true;
+  }
+  const engine = new Map(Object.entries(config)).get(SERPAPI_ENGINE_CONFIG_KEY);
+  return engine === undefined || engine === SERPAPI_DEFAULT_ENGINE;
 }
 
 /**

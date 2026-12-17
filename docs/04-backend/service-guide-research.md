@@ -27,6 +27,21 @@ Both tables plus enums are defined in `apps/claw-research-service/prisma/schema.
 | `OLLAMA_WEB` | `OllamaWebSearchAdapter` | Optional `apiKey` Bearer; without one it borrows the Ollama connector's key (see below). POST `/api/web_search`. Scores by result index (no native score in response). |
 | `SEARXNG`    | `SearxngAdapter`         | Optional basic auth. GET `/search?format=json`. Respects `language` + `timeRange` filters.                                                                             |
 
+**The provider kinds catalogue (slice sp-kinds-catalogue, 2026-12-17).** One place describes every kind:
+`modules/search/constants/provider-kinds.catalogue.ts` (label, short brand, default base URL, key `REQUIRED`/`OPTIONAL`,
+accepted `publicConfig` fields, ranking defaults). Two read routes, declared before `:id`: `GET /research/search-providers/kinds`
+(any researcher: kind, label, brand, purpose) and `GET .../kinds/details` (admin + `ADMIN_SYSTEM_VIEW`: also default URL, key rule,
+fields, and for SERPAPI the `engines` of `SERPAPI_ENGINES` with label, query parameter, results key, paging style and whether country and language are sent). The old score maps in `search.constants.ts` are gone:
+AUTO ranks by `providerScore` = the row's own `publicConfig.score` / `fetchExtractScore` (whole numbers 0-1000, checked by the
+create/update DTO) else the kind's catalogue default (same numbers as before; a kind with no entry ranks 10). The frontend no longer
+holds kinds, labels, default URLs or brands: it reads these routes and shows a readable fallback for a kind it is not told about.
+`ACTOR_RUN` is not listed until its adapter exists.
+
+**Google is a SERPAPI row on the Google engine.** `isGoogleProvider` is true for a SERPAPI row whose `publicConfig.engine` is
+missing or `google`. A SERPAPI row of any other engine is an ordinary provider: never chosen by `findGoogleProvider`, not limited by
+the Google budget, route or paging, left in when the Google budget is 0, and not counted by `googleCountsOf` (outcomes carry
+`google`; an outcome without it falls back to the kind). Its calls still go through `onNetworkCall`, so the SerpApi usage count covers it.
+
 **The Ollama web key (2026-11-29).** A provider row without its own secret borrows the key of the
 Ollama connector (`OllamaConnectorKeyClient`, connector-service internal config, cached 60 s).
 It borrows only when BOTH the provider's base URL and the connector's are `ollama.com` over https
@@ -59,7 +74,8 @@ Every adapter returns the same normalized `SearchResult` shape (`id`, `title`, `
 
 All under `/api/v1/research/…`:
 
-- `search-providers` CRUD + `:id/test` (admin-only write).
+- `search-providers` CRUD + `:id/test`; the list and `:id` are admin-only; `search-providers/choices` serves the chat picker (id, name, kind only).
+- Admin, audited: `search-provider-templates`, `search-providers/from-template`, `vendor-key`, `:id/duplicate`, `:id/usage`, `:id/archive`, `:id/clear-credit` (skill `add-a-search-provider-from-a-template.md`). A 402-style "out of credit" reply sets `creditExhaustedAt`, skips the row and raises one audit event. `costMicroUsdPerCall` feeds the research cost ledger.
 - `search` (POST) to execute.
 - `search/runs` (GET list, GET one) for the caller's history.
 

@@ -48,7 +48,6 @@ import type {
 } from '@/types/role-selection.types';
 
 import type { SidebarItem } from '../constants/sidebar.constants';
-import type { ResearchProviderKind } from '../enums/research-provider-kind.enum';
 
 import type { AdaptiveLearningInsights } from './adaptive-learning.types';
 import type { AdminUserActor } from './admin-user-capability.types';
@@ -106,8 +105,13 @@ import type {
   UseResearchProviderEditReturn,
 } from './research-provider-edit.types';
 import type {
+  ResearchProviderKind,
+  ResearchProviderKindDetail,
+} from './research-provider-kind.types';
+import type {
   OrchestrationResearchPayload,
   ResearchOptions,
+  ResearchProviderChoice,
   SanitizedResearchProvider,
 } from './research.types';
 import type { UploadProgressSnapshot } from './upload-progress.types';
@@ -784,7 +788,7 @@ export type UseMessageComposerStateReturn = {
   setSelectedFileIds: (value: string[]) => void;
   research: ResearchOptions;
   setResearch: (value: ResearchOptions) => void;
-  researchProviders: SanitizedResearchProvider[];
+  researchProviders: ResearchProviderChoice[];
   isResearchProvidersLoading: boolean;
   handleSubmit: (e: React.FormEvent) => void;
   /** Event-free submit — RichPromptTextarea owns the Enter/IME contract. */
@@ -1213,6 +1217,8 @@ export type UseResearchProvidersPageReturn = {
   isError: boolean;
   isCreateOpen: boolean;
   openCreate: () => void;
+  /** The served kinds (admin view) the create form picks from. */
+  kinds: ResearchProviderKindDetail[];
   closeCreate: () => void;
   form: ResearchProviderFormState;
   setFormField: <K extends keyof ResearchProviderFormState>(
@@ -1410,7 +1416,7 @@ export type UseOrchestrationComposerReturn = {
   /** Selected research mode + provider, defaulted to AUTO exactly like chat. */
   research: ResearchOptions;
   setResearch: (next: ResearchOptions) => void;
-  researchProviders: SanitizedResearchProvider[];
+  researchProviders: ResearchProviderChoice[];
   isResearchProvidersLoading: boolean;
   /**
    * Ready-to-spread payload fragment. Empty object when the mode is NONE, so
