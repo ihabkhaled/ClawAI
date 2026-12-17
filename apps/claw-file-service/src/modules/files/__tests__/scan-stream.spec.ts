@@ -660,32 +660,38 @@ describe('POST /internal/files/scan-stream: the service token', () => {
 });
 
 describe('POST /internal/files/scan-stream: memory stays bounded', () => {
-  it('streams 800 MB through to clamd while the process grows by a constant 100 MB or less, not by the file', async () => {
+  it('streams 800 MB through to clamd holding only a few pieces at a time, never the file', async () => {
     const total = 800_000_000;
     state.cap = 900_000_000;
     state.deadline = 60_000;
-    globalThis.gc?.();
-    const base = process.memoryUsage();
-    let peak = 0;
-    let peakRss = 0;
-    let peakHeap = 0;
+    let sent = 0;
+    let peakInFlight = 0;
+    const counted = async function* (): AsyncGenerator<Buffer> {
+      for await (const piece of media(MP4_HEAD, total)) {
+        peakInFlight = Math.max(peakInFlight, sent - (clamStreams[0]?.bytes ?? 0));
+        sent += piece.length;
+        yield piece;
+      }
+    };
+    const baseRss = process.memoryUsage().rss;
+    let peakGrowth = 0;
     const sampler = setInterval(() => {
-      const now = process.memoryUsage();
-      peakRss = Math.max(peakRss, now.rss - base.rss);
-      peakHeap = Math.max(peakHeap, now.heapUsed + now.external - (base.heapUsed + base.external));
-      peak = Math.max(peakRss, peakHeap);
+      peakGrowth = Math.max(peakGrowth, process.memoryUsage().rss - baseRss);
     }, 20);
     let hit: Hit;
     try {
-      hit = await send({ size: total, headers: goodHeaders(total), body: media(MP4_HEAD, total) });
+      hit = await send({ size: total, headers: goodHeaders(total), body: counted() });
     } finally {
       clearInterval(sampler);
     }
     clean200(hit);
     expect(clamStreams[0]?.bytes).toBe(total);
-    // Held whole it would be 800 MB (and more, with copies). A pipe holds a few 64 KB pieces: the growth measured
-    // here is the same at 200 MB and at 800 MB (about 90 MB of runtime and garbage), so it is a constant.
-    expect(peak).toBeLessThan(160_000_000);
+    // The exact proof: bytes the sender has handed over that clamd has not received yet. Only socket buffers and a
+    // few pieces fit between them, whatever the size of the file and whenever the garbage collector runs.
+    expect(peakInFlight).toBeLessThan(32_000_000);
+    // The coarse proof, for a copy kept on the side. Process growth also holds garbage not collected yet (90 to 175 MB
+    // seen on GitHub), so this limit only has to stay far from the 800 MB a held file would take.
+    expect(peakGrowth).toBeLessThan(400_000_000);
   }, 60_000);
 });
 

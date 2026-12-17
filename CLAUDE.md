@@ -44,8 +44,9 @@ working in Claude Code, plus a compact index
 > [`skills/convert-a-constant-to-a-setting.md`](skills/convert-a-constant-to-a-setting.md).
 
 > **Work lands in small slices ([rule 77](rules/77-work-lands-in-small-slices.md)).** One concern per `slice/<name>` branch and
-> worktree (`npm run slice:start`), heavy jobs through `npm run slice:queue`, a pull request labelled `slice`, and a batch is
-> not done while `npm run slice:status` exits 1. GitHub auto-merge and branch protection are off until the owner approves them. **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
+> worktree (`npm run slice:start`), heavy jobs through `npm run slice:queue`, pushed straight to `main` by the lead with
+> **no pull request** (2 to 3 related slices per commit, one landing at a time, every GitHub check read), and a batch is not done while
+> `npm run slice:status` exits 1. **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
 
 ## Read order for a task
 

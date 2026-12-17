@@ -1,7 +1,7 @@
 {
   "aiEntrypoints": [
     {
-      "bytes": 14690,
+      "bytes": 14727,
       "file": "CLAUDE.md"
     },
     {
@@ -62,7 +62,7 @@
       "file": "rules/00-master-rules.md"
     },
     {
-      "bytes": 11949,
+      "bytes": 11994,
       "file": "rules/00-non-negotiable-rules.md"
     },
     {
@@ -190,7 +190,7 @@
       "file": "rules/22-testing-and-coverage.md"
     },
     {
-      "bytes": 18087,
+      "bytes": 18114,
       "file": "rules/23-git-commits-hooks-and-release-gates.md"
     },
     {
@@ -406,11 +406,11 @@
       "file": "rules/76-business-and-operational-numbers-are-registry-settings.md"
     },
     {
-      "bytes": 11816,
+      "bytes": 12301,
       "file": "rules/77-work-lands-in-small-slices.md"
     },
     {
-      "bytes": 13437,
+      "bytes": 13419,
       "file": "rules/README.md"
     }
   ],

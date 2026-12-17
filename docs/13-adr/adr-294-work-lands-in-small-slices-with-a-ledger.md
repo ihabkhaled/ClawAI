@@ -68,6 +68,20 @@ and a rollback meant reverting all of it. Nothing recorded which parts existed, 
 - **`NOT_RUN` per slice weakens rule 60 on purpose.** A reason that does not name the change is still rejected, and a slice that
   touches a surface still walks that lane.
 
+## Addendum, 2026-12-17: straight to main, no pull request
+
+**Decision (owner).** The lead pushes each landing straight to `main`; no pull request is opened. Landings are medium-sized: 2 to 3 related
+slices, about one an hour.
+
+**Why.** Twelve pull requests in one night each waited for two full CI runs (once on the pull request, once on `main`), and the owner reads
+`main`, not pull requests.
+
+**What it costs, and the answer.** CI now runs after the commit is on `main`, so a red commit is possible. Every hook runs first on the exact
+commit, changed-lines coverage is checked locally, landings are serialized, and nothing lands on a red `main` but its fix. `release.yml`
+still releases only a commit whose CI passed, so a red commit never deploys by itself.
+
+**Would change it.** Two people landing at once, or more than an occasional red `main`: go back to pull requests with a merge queue.
+
 ## Rollback
 
 The tools are additive and the ledger is a git-ignored file. Stop using `slice:*` and land with the normal loop of

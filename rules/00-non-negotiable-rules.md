@@ -105,8 +105,8 @@ points, clear enough to act on.
     ([rules/76](76-business-and-operational-numbers-are-registry-settings.md),
     [skill](../skills/convert-a-constant-to-a-setting.md)).
 24. **Work lands in small slices.** One concern per `slice/<name>` branch and
-    worktree, scoped checks, a pull request labelled `slice`, and a batch is never
-    called done while `npm run slice:status` exits 1
+    worktree, scoped checks, pushed straight to `main` by the lead once `main` is green
+    (no pull request), and a batch is never called done while `npm run slice:status` exits 1
     ([rules/77](77-work-lands-in-small-slices.md)).
 
 ## Prohibited patterns

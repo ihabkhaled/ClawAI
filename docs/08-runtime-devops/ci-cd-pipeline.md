@@ -235,13 +235,15 @@ rule 8, [skill](../../skills/never-push-a-red-github-check.md)):
 ## Slices
 
 Work lands as small one-concern slices ([rules/77](../../rules/77-work-lands-in-small-slices.md),
-[ADR-294](../13-adr/adr-294-work-lands-in-small-slices-with-a-ledger.md)): a short-lived branch `slice/<name>` and a pull
-request labelled `slice`, which runs the same `ci.yml` as any pull request; `CI success` is the check that must be green.
+[ADR-294](../13-adr/adr-294-work-lands-in-small-slices-with-a-ledger.md)): a short-lived local branch `slice/<name>`
+that the lead pushes straight to `main`, with no pull request (owner order, 2026-12-17). `ci.yml` then runs on `main`, and `CI success` must be
+green before the next push: CI on `main` cancels an older run, so a push too early leaves the earlier commit without a result. The
+`Changed-lines coverage` job runs only on pull requests, so it is run locally before the push.
 **Status (owner approved 2026-12-12):** on: the `slice` label, repository auto-merge, delete branch on merge, and the deploy
 hold: `release.yml` skips its `deploy` job while the repository variable `CLAW_DEPLOY_HOLD` (set by `npm run slice:hold`) is non-empty, so
 clear it and dispatch `deploy-production` once for the wave. The tunables ratchet (`npm run tunables:check`, rule 76) is a step of the
 `policy` job. **Not on:** branch protection on `main` (required `ci-success`), because the release bot pushes with the built-in token
-and would be blocked; `slice:land` watches CI and merges only when green. A push to `main` that passes `CI success` still releases and deploys.
+and would be blocked. A push to `main` that passes `CI success` still releases and deploys.
 
 ## Adding a new workspace
 

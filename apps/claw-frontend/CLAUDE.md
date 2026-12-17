@@ -124,6 +124,12 @@ Page → usePageController()
          └── useSharedHook()
 ```
 
+### A form filled from server data is filled while rendering, never in an effect (2026-12-17)
+
+`useEffect(() => setValues(baseline), [baseline])` paints one frame with the old, empty fields, and a slow CI machine read
+that frame (a red `main`). Keep the last seeded input in state and compare it while rendering, as
+`use-security-settings-form.ts` and `use-context-save-proposal-form.ts` do.
+
 ## Extraction Table
 
 | What              | Where                                      |

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import type { SecuritySettingKey } from '@/enums/security-setting-key.enum';
 import type {
@@ -24,11 +24,13 @@ export function useSecuritySettingsForm(
   const baseline = useMemo(() => buildSecuritySettingValues(settings ?? []), [settings]);
   const [values, setValues] = useState<SecuritySettingValues>(baseline);
   const [errors, setErrors] = useState<SecuritySettingErrors>({});
-
-  useEffect(() => {
+  const [seededBaseline, setSeededBaseline] = useState(baseline);
+  if (seededBaseline !== baseline) {
+    // Re-seeded while rendering, not in an effect: an effect leaves one painted frame with the old (empty) fields.
+    setSeededBaseline(baseline);
     setValues(baseline);
     setErrors({});
-  }, [baseline]);
+  }
 
   const setValue = useCallback((key: SecuritySettingKey, value: string): void => {
     setValues((current) => ({ ...current, [key]: value }));
