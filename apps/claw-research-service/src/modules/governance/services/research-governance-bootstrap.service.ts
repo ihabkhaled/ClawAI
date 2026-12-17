@@ -13,6 +13,7 @@ import {
 } from '../constants/research-governance.constants';
 import { ResearchCostEntryRepository } from '../repositories/research-cost-entry.repository';
 import { ResearchPlanLimitRepository } from '../repositories/research-plan-limit.repository';
+import { currentRoleRunsApiLoops } from '../../../common/utilities/research-role.utility';
 
 /**
  * Seeds the plan rows create-if-missing (an admin's edit is never overwritten)
@@ -29,6 +30,10 @@ export class ResearchGovernanceBootstrapService implements OnApplicationBootstra
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
+    // Seeds and sweeps belong to the API role; the worker container must not repeat them.
+    if (!currentRoleRunsApiLoops()) {
+      return;
+    }
     await this.seed();
     void this.sweep();
     this.timer = setInterval(() => void this.sweep(), COST_SWEEP_INTERVAL_MS);

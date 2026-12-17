@@ -22,18 +22,22 @@ import type { RegistrySettingLocaleTexts } from '@/types/registry-settings-i18n.
 const APPS = path.resolve(__dirname, '../../../../..');
 const SETTINGS_DIR = 'src/modules/tunable-settings/settings';
 const SCOPES = [
-  { scope: 'auth', service: 'claw-auth-service', file: 'auth.settings.ts' },
-  { scope: 'payment', service: 'claw-payment-service', file: 'payment.settings.ts' },
-  { scope: 'routing', service: 'claw-routing-service', file: 'routing.settings.ts' },
-  { scope: 'chat', service: 'claw-chat-service', file: 'chat.settings.ts' },
-  { scope: 'threads', service: 'claw-threads-service', file: 'threads.settings.ts' },
+  { scope: 'auth', service: 'claw-auth-service', files: ['auth.settings.ts'] },
+  { scope: 'payment', service: 'claw-payment-service', files: ['payment.settings.ts'] },
+  { scope: 'routing', service: 'claw-routing-service', files: ['routing.settings.ts'] },
+  { scope: 'chat', service: 'claw-chat-service', files: ['chat.settings.ts'] },
+  { scope: 'threads', service: 'claw-threads-service', files: ['threads.settings.ts'] },
   {
     scope: 'thread-generation',
     service: 'claw-thread-generation-service',
-    file: 'thread-generation.settings.ts',
+    files: ['thread-generation.settings.ts'],
   },
-  { scope: 'file', service: 'claw-file-service', file: 'file.settings.ts' },
-  { scope: 'research', service: 'claw-research-service', file: 'research.settings.ts' },
+  { scope: 'file', service: 'claw-file-service', files: ['file.settings.ts'] },
+  {
+    scope: 'research',
+    service: 'claw-research-service',
+    files: ['research.settings.ts', 'deep-worker.settings.ts'],
+  },
 ] as const;
 const LOCALES = Object.values(Locale);
 const FOREIGN = LOCALES.filter((locale) => locale !== Locale.EN);
@@ -65,6 +69,24 @@ const SAME_AS_ENGLISH = new Set([
   'unit:ms:fr',
   'unit:ms:it',
   'unit:ms:pt',
+  'unit:%:de',
+  'unit:%:es',
+  'unit:%:fr',
+  'unit:%:hi',
+  'unit:%:it',
+  'unit:%:ja',
+  'unit:%:pt',
+  'unit:%:ru',
+  'unit:%:th',
+  'unit:%:zh',
+  'unit:MB:de',
+  'unit:MB:es',
+  'unit:MB:it',
+  'unit:MB:ja',
+  'unit:MB:pt',
+  'unit:MB:zh',
+  'unit:links:it',
+  'unit:links:pt',
   'unit:micro-USD:es',
   'unit:micro-USD:fr',
   'unit:micro-USD:it',
@@ -89,10 +111,10 @@ function unescapeLiteral(text: string): string {
   return text.replaceAll(/\\(.)/gu, '$1');
 }
 
-/** A setting is declared with `defineSetting({` or with a local `intSetting({` wrapper around it. */
+/** A setting is declared with `defineSetting({` or with a local wrapper such as `intSetting({` or `workerSetting({` around it. */
 function settingBlocks(source: string): string[] {
   return source
-    .split(/(?:defineSetting|intSetting)\(\{/u)
+    .split(/(?:defineSetting|[a-z]+Setting)\(\{/u)
     .slice(1)
     .filter((block) => !/^\s*key:\s*input\.key\b/u.test(block));
 }
@@ -100,14 +122,22 @@ function settingBlocks(source: string): string[] {
 /** A group is a literal, or a `const NAME = '...'` declared in the same file. */
 function readGroup(block: string, source: string): string {
   const match = /group:\s*(?:'([^']*)'|([A-Z][A-Z0-9_]*))/u.exec(block);
-  if (match?.[2] === undefined) {
-    return match?.[1] ?? '';
+  if (match === null) {
+    // A wrapper (`workerSetting({`) sets the group itself: the file's one `const GROUP`.
+    return /const GROUP = '([^']*)'/u.exec(source)?.[1] ?? '';
+  }
+  if (match[2] === undefined) {
+    return match[1] ?? '';
   }
   const declared = [...source.matchAll(/const ([A-Z][A-Z0-9_]*) = '([^']*)'/gu)];
   return declared.find((entry) => entry[1] === match[2])?.[2] ?? '';
 }
 
-function readSettings(service: string, file: string): SourceSetting[] {
+function readSettings(service: string, files: readonly string[]): SourceSetting[] {
+  return files.flatMap((file) => readSettingsFile(service, file));
+}
+
+function readSettingsFile(service: string, file: string): SourceSetting[] {
   const source = readFileSync(path.join(APPS, service, SETTINGS_DIR, file), 'utf8');
   const blocks = settingBlocks(source);
   expect(blocks.length, `${file} defines no setting`).toBeGreaterThan(0);
@@ -141,14 +171,16 @@ function lostNames(english: string, translated: string): string[] {
   return KEPT_AS_WRITTEN.filter((name) => english.includes(name) && !translated.includes(name));
 }
 
-for (const { scope, service, file } of SCOPES) {
+for (const { scope, service, files } of SCOPES) {
   // A frontend-only checkout has no sibling service to read and skips; a service that is there but lost its registry file fails.
   const present = existsSync(path.join(APPS, service));
   describe.skipIf(!present)(`registry setting text: ${scope}`, () => {
-    const settings = present ? readSettings(service, file) : [];
+    const settings = present ? readSettings(service, files) : [];
 
     it('reads every registered key once', () => {
-      const source = readFileSync(path.join(APPS, service, SETTINGS_DIR, file), 'utf8');
+      const source = files
+        .map((file) => readFileSync(path.join(APPS, service, SETTINGS_DIR, file), 'utf8'))
+        .join('\n');
       const written = [...source.matchAll(/\bkey:\s*'([^']+)'/gu)].map((match) => match[1]);
       expect(settings.map((setting) => setting.key)).toEqual(written);
     });
@@ -256,7 +288,7 @@ describe('registry setting scopes are wired end to end', () => {
           .filter((file) => file.endsWith('.settings.ts'))
           .map((file) => `${service}/${file}`),
       );
-      const guarded = SCOPES.map((row) => `${row.service}/${row.file}`);
+      const guarded = SCOPES.flatMap((row) => row.files.map((file) => `${row.service}/${file}`));
       expect(found.sort()).toEqual(guarded.sort());
     },
   );

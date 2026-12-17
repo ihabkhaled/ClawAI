@@ -84,6 +84,22 @@ one pinned Hugging Face revision and checked against its SHA-256 (ADR-247); the 
 `onnxruntime-node` libraries. Operations:
 [runbook-highlight-worker](../11-runbooks/runbook-highlight-worker.md).
 
+**One image, two production containers (deep research, 2026-12-17).** Development runs ONE `claw-research-service`
+with `RESEARCH_ROLE=all` (the API and the job worker in one process). Production splits the same image
+(`image: claw-research-service`, built once by the deployer, shared with `research-browser`) into
+`claw-research-service` (`RESEARCH_ROLE=api`: HTTP, seeds, sweeps, never a job) and `claw-research-worker`
+(`RESEARCH_ROLE=worker`: deep research jobs only): 1 CPU, 2 GiB without swap (`memswap_limit` equals `mem_limit`),
+256 processes, no capabilities, `no-new-privileges`, `oom_score_adj 500`, `init`, 30 s stop grace, **no published port
+and no HTTP server**, heartbeat-file healthcheck (`<tmp>/research-worker.heartbeat`, under 60 s old). It keeps
+`env_file: ../.env` and exactly research-service's networks (the scraper networks and `research-browser-link`), because
+it reads pages through the same tiers; it starts only after research-service is healthy. `RESEARCH_ROLE` is set by
+compose, never in `.env`: production refuses to boot with it unset or `all`, so a deploy can never leave jobs with no
+runner or with two. Only `api`, `all` and unset hand over to the generic Prisma entrypoint; the worker never migrates
+or seeds (`apps/claw-research-service/docker-entrypoint.prod.sh`). SIGTERM gives a job back at once (shutdown hooks
+are on in both roles). Every number the worker obeys (jobs at once, fetches in flight, headless share, memory pause,
+tick, lease, sweep, back-off) is a `research.deepWorker.*` registry setting. Operations:
+[runbook-research-worker](../11-runbooks/runbook-research-worker.md).
+
 **Networks of the Highlight worker (production only).** The worker decodes untrusted media, so it is never on
 `claw-network`. It is on `claw-highlight-link` (with `live-service` and `highlight-db-relay`),
 `claw-highlight-egress` (with `highlight-egress`) and `claw-highlight-scan` (with the upload scanner

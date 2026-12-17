@@ -6,6 +6,7 @@ import {
 } from '../constants/runtime-crawl.constants';
 import { RuntimeCrawlRunRepository } from '../repositories/runtime-crawl-run.repository';
 import { RuntimeCrawlConfigService } from './runtime-crawl-config.service';
+import { currentRoleRunsApiLoops } from '../../../common/utilities/research-role.utility';
 
 /**
  * Purges finished crawl runs (and, by FK cascade, their pages) older than the
@@ -26,6 +27,10 @@ export class RuntimeCrawlRetentionService implements OnModuleInit, OnModuleDestr
   ) {}
 
   onModuleInit(): void {
+    // Seeds and sweeps belong to the API role; the worker container must not repeat them.
+    if (!currentRoleRunsApiLoops()) {
+      return;
+    }
     void this.safePurge();
     this.timer = setInterval(() => void this.safePurge(), RUNTIME_CRAWL_PURGE_INTERVAL_MS);
     this.timer.unref();

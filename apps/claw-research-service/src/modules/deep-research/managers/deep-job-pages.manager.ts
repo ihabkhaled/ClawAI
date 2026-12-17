@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
-import { EVIDENCE_FETCH_CONCURRENCY } from '../../../common/constants/evidence.constants';
 import { isAllowanceRefusal } from '../../../common/utilities/research-allowance.utility';
+import { FetchPurpose } from '../../fetch/enums/fetch-purpose.enum';
+import { FetchStrategyKind } from '../../../generated/prisma';
 import { FetchService } from '../../fetch/services/fetch.service';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import { totalsOf } from '../../governance/utilities/spend-cost.utility';
@@ -10,8 +11,10 @@ import { DEEP_JOB_PAGES_PHASE_MS } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
-import { leaseUntilFor, slicePageRoom } from '../utilities/deep-job-limits.utility';
+import { sliceLeaseUntil, slicePageRoom } from '../utilities/deep-job-limits.utility';
 import { pickPages, readPageOf } from '../utilities/deep-job-sources.utility';
+import { headlessPageAllowance } from '../utilities/deep-worker-limits.utility';
+import { DeepWorkerFetchGate } from '../services/deep-worker-fetch-gate.service';
 import type { SpendScope } from '../../governance/types/research-governance.types';
 import type {
   DeepJobPagesFetch,
@@ -35,6 +38,7 @@ export class DeepJobPagesManager {
     private readonly jobs: ResearchJobRepository,
     private readonly sources: ResearchJobSourceRepository,
     private readonly spend: ResearchSpendService,
+    @Optional() private readonly gate: DeepWorkerFetchGate = new DeepWorkerFetchGate(),
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobPhaseResult> {
@@ -46,7 +50,7 @@ export class DeepJobPagesManager {
     const charged = await this.jobs.checkpoint({
       jobId: context.job.id,
       leaseToken: context.leaseToken,
-      leaseUntil: leaseUntilFor(context.settings.searchIntervalMs),
+      leaseUntil: sliceLeaseUntil(context),
       add: { pagesUsed: targets.length },
       triedSourceIds: targets.map((target) => target.id),
     });
@@ -64,18 +68,37 @@ export class DeepJobPagesManager {
     const scope: SpendScope = { userId, tally: [], closed: false };
     const startedAt = Date.now();
     let refused = false;
+    // The headless browser is the dearest way to read a page: only this share of the slice may try it.
+    let headlessLeft = headlessPageAllowance(
+      targets.length,
+      context.limits.headlessPageSharePercent,
+    );
+    const headlessAllowed = (): boolean => {
+      if (context.limits.headlessPageSharePercent >= 100) {
+        return true;
+      }
+      headlessLeft -= 1;
+      return headlessLeft >= 0;
+    };
     const outcomes = await this.spend.runInScope(scope, () =>
       runFetchBatch(targets, {
         urlOf: (target) => target.url,
         worker: async (target) => {
           try {
-            return readPageOf(target, await this.fetch.fetchPage(userId, { url: target.url }));
+            const excludeKinds = headlessAllowed() ? [] : [FetchStrategyKind.HEADLESS_BROWSER];
+            // The worker-wide gate holds the pages of every job this container runs under one total.
+            const page = await this.gate.run(context.limits.fetchesTotal, () =>
+              this.fetch.fetchPage(userId, { url: target.url }, FetchPurpose.PAGE, {
+                excludeKinds,
+              }),
+            );
+            return readPageOf(target, page);
           } catch (error) {
             refused = refused || isAllowanceRefusal(error);
             throw error;
           }
         },
-        concurrency: EVIDENCE_FETCH_CONCURRENCY,
+        concurrency: context.limits.fetchesPerJob,
         deadlineMs: DEEP_JOB_PAGES_PHASE_MS,
       }),
     );
@@ -104,7 +127,7 @@ export class DeepJobPagesManager {
     const job = await this.jobs.checkpoint({
       jobId: context.job.id,
       leaseToken: context.leaseToken,
-      leaseUntil: leaseUntilFor(context.settings.searchIntervalMs),
+      leaseUntil: sliceLeaseUntil(context),
       add: {
         pagesRead: fetched.pages.length,
         pageFetches: fetched.totals.pageFetches,

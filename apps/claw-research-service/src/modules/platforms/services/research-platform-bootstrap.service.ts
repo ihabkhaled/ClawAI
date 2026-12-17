@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { PLATFORM_SEED } from '../constants/platform-seed.constants';
 import { ResearchPlatformRepository } from '../repositories/research-platform.repository';
+import { currentRoleRunsApiLoops } from '../../../common/utilities/research-role.utility';
 
 /**
  * Idempotent seeder for the platform registry (research engine B3): every seed
@@ -17,6 +18,10 @@ export class ResearchPlatformBootstrapService implements OnModuleInit {
   constructor(private readonly platforms: ResearchPlatformRepository) {}
 
   async onModuleInit(): Promise<void> {
+    // Seeds and sweeps belong to the API role; the worker container must not repeat them.
+    if (!currentRoleRunsApiLoops()) {
+      return;
+    }
     try {
       await this.seed();
     } catch (error) {

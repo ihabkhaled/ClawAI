@@ -5,25 +5,24 @@ import {
   Logger,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
+  Optional,
 } from '@nestjs/common';
 
+import { currentRoleRunsJobWorker } from '../../../common/utilities/research-role.utility';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { ResearchGovernanceSettingsService } from '../../governance/services/research-governance-settings.service';
-import {
-  DEEP_JOB_BACKOFF_BASE_MS,
-  DEEP_JOB_CONCURRENCY_CEILING,
-  DEEP_JOB_RETENTION_MS,
-  DEEP_JOB_SWEEP_INTERVAL_MS,
-  DEEP_JOB_TICK_MS,
-} from '../constants/deep-research.constants';
+import { DEEP_JOB_RETENTION_MS } from '../constants/deep-research.constants';
 import { DeepJobStep } from '../enums/deep-job-step.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepResearchSettingsService } from '../services/deep-research-settings.service';
 import { leaseUntilFor } from '../utilities/deep-job-limits.utility';
+import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
+import { DeepWorkerLimitsService } from '../services/deep-worker-limits.service';
 import { DeepJobFinalizeManager } from './deep-job-finalize.manager';
 import { DeepJobSliceManager } from './deep-job-slice.manager';
 import type { ResearchJob } from '../../../generated/prisma';
+import type { DeepWorkerLimits } from '../types/deep-research.types';
 
 /**
  * Runs due jobs in this process. A job belongs to the worker holding its lease;
@@ -34,7 +33,9 @@ import type { ResearchJob } from '../../../generated/prisma';
 export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(DeepJobWorkerManager.name);
   private readonly held = new Set<string>();
-  private timers: NodeJS.Timeout[] = [];
+  private tickTimer: NodeJS.Timeout | null = null;
+  private sweepTimer: NodeJS.Timeout | null = null;
+  private pausedForMemory = false;
   private claiming = false;
   private stopping = false;
 
@@ -44,24 +45,72 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     private readonly governance: ResearchGovernanceSettingsService,
     private readonly slices: DeepJobSliceManager,
     private readonly finalizer: DeepJobFinalizeManager,
+    @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
   ) {}
 
   onApplicationBootstrap(): void {
-    const tick = setInterval(() => void this.tick(), DEEP_JOB_TICK_MS);
-    const sweep = setInterval(() => void this.sweep(), DEEP_JOB_SWEEP_INTERVAL_MS);
-    tick.unref();
-    sweep.unref();
-    this.timers = [tick, sweep];
+    // The API container never runs jobs: only the `worker` role (and `all`, for development) does.
+    if (!currentRoleRunsJobWorker()) {
+      this.logger.log('research.deep job worker not started in this role');
+      return;
+    }
+    this.scheduleTick();
+    this.scheduleSweep();
   }
 
+  /** Called by Nest on SIGTERM (shutdown hooks): stop claiming and give every held job back at once. */
   async onModuleDestroy(): Promise<void> {
     this.stopping = true;
-    for (const timer of this.timers) {
-      clearInterval(timer);
+    for (const timer of [this.tickTimer, this.sweepTimer]) {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
     }
+    this.tickTimer = null;
+    this.sweepTimer = null;
     if (this.held.size > 0) {
       await this.jobs.releaseTokens([...this.held]);
     }
+  }
+
+  /** One reading of the worker limits; the seeded defaults when no registry is wired (a hand-built manager). */
+  private limits(): DeepWorkerLimits {
+    return this.workerLimits?.current() ?? DEFAULT_DEEP_WORKER_LIMITS;
+  }
+
+  /** Each wait is read again, so a changed tick or sweep interval applies at the next round. */
+  private scheduleTick(): void {
+    if (this.stopping) {
+      return;
+    }
+    this.tickTimer = setTimeout(() => {
+      void this.tick().finally(() => this.scheduleTick());
+    }, this.limits().tickMs);
+    this.tickTimer.unref();
+  }
+
+  private scheduleSweep(): void {
+    if (this.stopping) {
+      return;
+    }
+    this.sweepTimer = setTimeout(() => {
+      void this.sweep().finally(() => this.scheduleSweep());
+    }, this.limits().sweepIntervalMs);
+    this.sweepTimer.unref();
+  }
+
+  /** True while the worker holds too much memory to start more work (logged once per episode). */
+  private underMemoryPressure(limits: DeepWorkerLimits): boolean {
+    const pressed = this.workerLimits?.underMemoryPressure(limits) ?? false;
+    if (pressed !== this.pausedForMemory) {
+      this.pausedForMemory = pressed;
+      this.logger.warn(
+        pressed
+          ? `research.deep memory pause above=${String(limits.memoryPauseMb)}MB: no new work`
+          : 'research.deep memory pause over',
+      );
+    }
+    return pressed;
   }
 
   /** Claims every due job the platform has a slot for and runs each without waiting. */
@@ -71,7 +120,9 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     }
     this.claiming = true;
     try {
-      while (this.held.size < DEEP_JOB_CONCURRENCY_CEILING) {
+      const limits = this.limits();
+      // Memory first: a job claimed now would only be given back, and would count as a resume.
+      while (this.held.size < limits.jobsAtOnce && !this.underMemoryPressure(limits)) {
         const claimed = await this.claim();
         if (claimed === null) {
           break;
@@ -115,7 +166,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     const job = await this.jobs.claimNext(
       leaseToken,
       now,
-      leaseUntilFor(settings.searchIntervalMs, now),
+      leaseUntilFor(settings.searchIntervalMs, now, this.limits()),
       settings.maxConcurrentJobs,
     );
     if (job === null) {
@@ -133,7 +184,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       await this.runSlices(job, leaseToken);
     } catch (error) {
       this.logger.error(`research.deep slice failed job=${job.id}: ${describeErrorForLog(error)}`);
-      await this.giveBack(job.id, leaseToken, DEEP_JOB_BACKOFF_BASE_MS, true);
+      await this.giveBack(job.id, leaseToken, this.limits().backoffBaseMs, true);
     } finally {
       this.held.delete(leaseToken);
     }
@@ -143,6 +194,12 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
   private async runSlices(first: ResearchJob, leaseToken: string): Promise<void> {
     let job = first;
     while (!this.stopping) {
+      const limits = this.limits();
+      if (this.underMemoryPressure(limits)) {
+        // Wait instead of starting a slice that could push the container over its limit.
+        await this.giveBack(job.id, leaseToken, limits.memoryWaitMs, false);
+        return;
+      }
       const [{ settings }, governance] = await Promise.all([
         this.settings.current(),
         this.governance.current(),
@@ -151,6 +208,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
         job,
         leaseToken,
         settings,
+        limits,
         prices: governance.settings.unitCosts,
         startedAt: Date.now(),
       });

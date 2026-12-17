@@ -104,3 +104,5 @@ compares them), and `"too many comments"`, `file-service` and the product word `
 - Not seen in a browser yet: the four new pages (`/admin/settings/threads`, `/thread-generation`, `/file`, `/research`) and a real save (PUT) were not
   exercised, because the nginx locations and the controllers for the last four bases are owned by other slices. The frontend base paths above are the contract
   those slices must serve.
+
+- The 11 `research.deepWorker.*` keys (research-worker container) have text in all 13 locales in `registry-setting-text/research-worker.ts`, group "Deep research worker" and units `jobs`, `%`, `MB`. The guard now reads several settings files per scope (`research.settings.ts` and `deep-worker.settings.ts`), and a file with no row fails the "every settings file has a guard row" test.

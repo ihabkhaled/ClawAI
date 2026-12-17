@@ -1,30 +1,38 @@
 import {
   DEEP_JOB_ACADEMIC_CALLS,
-  DEEP_JOB_BACKOFF_BASE_MS,
-  DEEP_JOB_BACKOFF_MAX_MS,
   DEEP_JOB_CALLS_PER_QUERY,
-  DEEP_JOB_CONCURRENCY_CEILING,
-  DEEP_JOB_LEASE_MS,
   DEEP_JOB_MAX_CONSECUTIVE_FAILURES,
   DEEP_JOB_MAX_DRY_QUERIES,
   DEEP_JOB_MAX_RESUMES,
   DEEP_JOB_SLICE_QUERIES,
 } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+import { DEFAULT_DEEP_WORKER_LIMITS } from './deep-worker-limits.utility';
 import { dearestSearchPrice } from './deep-job-admission.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
-import type { DeepJobSettings } from '../types/deep-research.types';
+import type {
+  DeepJobSettings,
+  DeepJobSliceContext,
+  DeepWorkerLimits,
+} from '../types/deep-research.types';
 
 const MS_PER_MINUTE = 60_000;
 
 /**
  * When a lease given now ends. It outlasts the longest wait the shared pacer can
- * put before a search (every running job queued at the admin's interval).
+ * put before a search (every job this worker runs queued at the admin's interval).
  */
-export const leaseUntilFor = (searchIntervalMs: number, now: Date = new Date()): Date =>
-  new Date(now.getTime() + DEEP_JOB_LEASE_MS + searchIntervalMs * DEEP_JOB_CONCURRENCY_CEILING);
+export const leaseUntilFor = (
+  searchIntervalMs: number,
+  now: Date = new Date(),
+  limits: Pick<DeepWorkerLimits, 'leaseMs' | 'jobsAtOnce'> = DEFAULT_DEEP_WORKER_LIMITS,
+): Date => new Date(now.getTime() + limits.leaseMs + searchIntervalMs * limits.jobsAtOnce);
+
+/** The lease a slice renews under, from the limits it started with. */
+export const sliceLeaseUntil = (context: Pick<DeepJobSliceContext, 'settings' | 'limits'>): Date =>
+  leaseUntilFor(context.settings.searchIntervalMs, new Date(), context.limits);
 
 /** Someone, or something, ended the job from outside. */
 function interruptionOf(job: ResearchJob, settings: DeepJobSettings): DeepJobStopReason | null {
@@ -112,9 +120,12 @@ export function slicePageRoom(job: ResearchJob, prices: UnitCosts): number {
 }
 
 /** Doubles with every failed query in a row, capped. */
-export function backoffDelayMs(consecutiveFailures: number): number {
+export function backoffDelayMs(
+  consecutiveFailures: number,
+  limits: Pick<DeepWorkerLimits, 'backoffBaseMs' | 'backoffMaxMs'> = DEFAULT_DEEP_WORKER_LIMITS,
+): number {
   const steps = Math.max(0, Math.min(consecutiveFailures, 10) - 1);
-  return Math.min(DEEP_JOB_BACKOFF_MAX_MS, DEEP_JOB_BACKOFF_BASE_MS * 2 ** steps);
+  return Math.min(limits.backoffMaxMs, limits.backoffBaseMs * 2 ** steps);
 }
 
 /** True when the job's own time runs out during the current slice. */

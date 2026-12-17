@@ -26,6 +26,8 @@ export const DEFAULT_KNOWN_COMPOSE_SERVICES: readonly string[] = [
   'workspace-service',
   'agent-service',
   'research-service',
+  // Deep research job worker: research-service's image with RESEARCH_ROLE=worker, no published port
+  'research-worker',
   'payment-service',
   'llamacpp-service',
   'file-generation-service',
@@ -116,6 +118,7 @@ export const DEFAULT_BACKEND_COMPOSE_SERVICES: readonly string[] = [
   'workspace-service',
   'agent-service',
   'research-service',
+  'research-worker',
   'payment-service',
   'llamacpp-service',
   'file-generation-service',

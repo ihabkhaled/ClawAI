@@ -1,7 +1,13 @@
 import { assertInterServiceTokenNotPlaceholder } from '@claw/shared-utilities';
 import { z } from 'zod';
 
-const appConfigSchema = z.object({
+import { ResearchRole } from '../../common/enums/research-role.enum';
+
+const appConfigObjectSchema = z.object({
+  NODE_ENV: z.string().optional(),
+  // Which part of the service this process runs (`ResearchRole`). Unset is `all` outside production;
+  // production requires `api` or `worker` (see the refinement below).
+  RESEARCH_ROLE: z.nativeEnum(ResearchRole).optional(),
   RESEARCH_DATABASE_URL: z.string().min(1, 'RESEARCH_DATABASE_URL is required'),
   REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
   RABBITMQ_URL: z.string().min(1, 'RABBITMQ_URL is required'),
@@ -73,6 +79,23 @@ const appConfigSchema = z.object({
       const trimmed = value?.trim() ?? '';
       return trimmed.length > 0 ? trimmed : undefined;
     }),
+});
+
+const appConfigSchema = appConfigObjectSchema.transform((config, ctx) => {
+  const production = config.NODE_ENV === 'production';
+  if (
+    production &&
+    (config.RESEARCH_ROLE === undefined || config.RESEARCH_ROLE === ResearchRole.ALL)
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['RESEARCH_ROLE'],
+      message:
+        'RESEARCH_ROLE must be api or worker in production (all would run jobs beside the worker container)',
+    });
+    return z.NEVER;
+  }
+  return { ...config, RESEARCH_ROLE: config.RESEARCH_ROLE ?? ResearchRole.ALL };
 });
 
 export type AppConfigType = z.infer<typeof appConfigSchema>;

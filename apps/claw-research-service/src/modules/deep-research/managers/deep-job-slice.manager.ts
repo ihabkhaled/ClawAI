@@ -18,7 +18,7 @@ import { academicPlatformsOf, withAcademicHits } from '../utilities/deep-job-aca
 import {
   academicRoundIsAffordable,
   backoffDelayMs,
-  leaseUntilFor,
+  sliceLeaseUntil,
   sliceQueryRoom,
   stopReasonBeforeSlice,
 } from '../utilities/deep-job-limits.utility';
@@ -35,6 +35,7 @@ import type {
   DeepJobSearchStage,
   DeepJobSliceContext,
   DeepJobStepResult,
+  DeepWorkerLimits,
 } from '../types/deep-research.types';
 
 /**
@@ -109,7 +110,7 @@ export class DeepJobSliceManager {
     if (read.stop !== null) {
       return { step: DeepJobStep.STOP, job: read.job, reason: read.stop };
     }
-    return this.next(read.job, searched.rateLimited);
+    return this.next(read.job, searched.rateLimited, context.limits);
   }
 
   /** Picks the next queries (refilling the queue from what was found) and charges them. */
@@ -140,7 +141,7 @@ export class DeepJobSliceManager {
     const charged = await this.jobs.checkpoint({
       jobId: job.id,
       leaseToken: context.leaseToken,
-      leaseUntil: leaseUntilFor(context.settings.searchIntervalMs),
+      leaseUntil: sliceLeaseUntil(context),
       planState: { ...state, academicAsked: state.academicAsked || rounds > 0 },
       add: { queriesUsed: taken.length + rounds, slices: 1 },
     });
@@ -178,13 +179,17 @@ export class DeepJobSliceManager {
     return job === null ? null : { job, stop: phase.stop, rateLimited: phase.rateLimited };
   }
 
-  private next(job: ResearchJob, rateLimited: boolean): DeepJobStepResult {
+  private next(
+    job: ResearchJob,
+    rateLimited: boolean,
+    limits: DeepWorkerLimits,
+  ): DeepJobStepResult {
     const failing = job.consecutiveFailures >= DEEP_JOB_FAILURES_BEFORE_BACKOFF;
     return rateLimited || failing
       ? {
           step: DeepJobStep.BACKOFF,
           job,
-          delayMs: backoffDelayMs(Math.max(1, job.consecutiveFailures)),
+          delayMs: backoffDelayMs(Math.max(1, job.consecutiveFailures), limits),
         }
       : { step: DeepJobStep.CONTINUE, job };
   }

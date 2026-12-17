@@ -6222,6 +6222,12 @@
       },
       {
         "files": [
+          "docker/docker-compose.prod.services.yml"
+        ],
+        "name": "research-worker"
+      },
+      {
+        "files": [
           "docker/docker-compose.dev.services.yml",
           "docker/docker-compose.prod.services.yml"
         ],
@@ -11096,7 +11102,7 @@
           "file": "skills/add-a-media-generation-provider.md"
         },
         {
-          "bytes": 22937,
+          "bytes": 24719,
           "file": "skills/add-a-new-service.md"
         },
         {
@@ -14678,7 +14684,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 218
+        "testFiles": 227
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15653,7 +15659,7 @@
   "summary": {
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
-    "dockerServiceCount": 69,
+    "dockerServiceCount": 70,
     "endpointCount": 1145,
     "envVarCount": 432,
     "eventCount": 201,
@@ -15666,7 +15672,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4582,
+    "totalTestFiles": 4591,
     "workspaceCount": 32
   }
 }

@@ -1177,3 +1177,26 @@ encrypted column. No code change, no enum value, no migration is needed for a ne
   coded adapter's search and health request.
 - **A saved key follows its host**: on `PATCH` of any provider, changing the base URL's scheme, host or port while a key is stored and the request brings no `secretConfig` is refused with 400 `SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST`. A new key, or `secretConfig: {}` (which clears the key), allows it; another path on the same host is unaffected. Mapping request paths also refuse `%2e`, `%2f` and `%5c` in any case.
 - **Not here yet**: templates, the Duplicate button and the kinds catalogue (later slices of the search-providers programme).
+
+## Update 2026-12-17 - deep research jobs run in their own container (slice `dr-worker`)
+
+- **Roles.** `RESEARCH_ROLE` = `api` | `worker` | `all` (`common/enums/research-role.enum.ts`). The production compose file runs the
+  same image twice: `research-service` (`api`) and `research-worker` (`worker`, no port, 1 CPU, 2 GB, no extra swap). `api` never starts
+  `DeepJobWorkerManager`; `worker` starts only it (plus the heartbeat file its health check reads); `all` is development and tests.
+  Unset is `all` outside production; production refuses unset and `all` (`AppConfig`).
+- **Loops by role.** The seeds (search providers, platforms, fetch strategies, governance), the stale runtime-crawl sweep, the retention
+  sweeps and the `user.deleted` consumer start in `api` and `all` only, so the worker never repeats them (the stale-run sweep would
+  otherwise fail a crawl the API is running). `common/utilities/research-role.utility.ts` holds the predicates.
+- **Clean shutdown.** `enableShutdownHooks(['SIGTERM', 'SIGINT'])` is on in `app/research-api.bootstrap.ts` and
+  `app/research-worker.bootstrap.ts`. Before this, `onModuleDestroy` was never called on a deploy, so a job stayed owned until its lease
+  ran out. Now the worker gives every held job back at once. Proof: `app/__tests__/shutdown-signal.spec.ts` sends a real SIGTERM (Linux
+  only; Windows cannot deliver it).
+- **Limits are registry settings** (`research.deepWorker.*`, `modules/tunable-settings/settings/deep-worker.settings.ts`): jobs at once
+  (1), fetches in flight per job (6) and in total (6, `DeepWorkerFetchGate`), share of a slice's pages that may try the headless
+  browser (100 %, passed to `FetchService.fetchPage` as `excludeKinds`), a memory pause (1536 MB resident: no new claim, and a job is
+  given back to wait `memoryWaitMs` instead of starting its next slice), tick (5 s), lease (120 s), sweep (1 h), back-off (30 s to 10 min).
+  Each default equals the old constant. `DEEP_JOB_CONCURRENCY_CEILING` stays only as the admin screen's upper bound (invariant). The
+  slice context carries one reading (`context.limits`) so a slice never sees two values of a key.
+- **Does not change:** the Prisma schema, admission, the job pipeline, the per-row admin settings (`maxConcurrentJobs` still applies
+  platform-wide; the lower of it and `jobsAtOnce` wins).
+- Runbook: [runbook-research-worker](../11-runbooks/runbook-research-worker.md).

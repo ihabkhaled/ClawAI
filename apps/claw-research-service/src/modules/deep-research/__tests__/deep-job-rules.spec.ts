@@ -148,8 +148,15 @@ describe('who may start a job', () => {
 describe('the lease', () => {
   it('outlasts the longest wait the shared pacer can put before a search', () => {
     const now = new Date(0);
-    expect(leaseUntilFor(2000, now).getTime()).toBe(120_000 + 2000 * 5);
-    expect(leaseUntilFor(60_000, now).getTime()).toBeGreaterThan(5 * 60_000 + 20_000 + 30_000);
+    const five = { leaseMs: 120_000, jobsAtOnce: 5 };
+    expect(leaseUntilFor(2000, now, five).getTime()).toBe(120_000 + 2000 * 5);
+    expect(leaseUntilFor(60_000, now, five).getTime()).toBeGreaterThan(
+      5 * 60_000 + 20_000 + 30_000,
+    );
+  });
+
+  it('defaults to one job at a time and the lease the worker always used', () => {
+    expect(leaseUntilFor(2000, new Date(0)).getTime()).toBe(120_000 + 2000);
   });
 });
 

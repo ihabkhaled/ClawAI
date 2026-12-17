@@ -99,7 +99,8 @@ COPY --from=builder /app/packages /app/packages
 RUN --mount=type=bind,source=tools/docker/verify-runtime-imports.mjs,target=/tmp/verify-runtime-imports.mjs \
   node /tmp/verify-runtime-imports.mjs /app/dist /app/packages /app/prisma
 COPY scripts/docker-entrypoint.prod.sh /app/docker-entrypoint.prod.sh
-RUN chmod +x /app/docker-entrypoint.prod.sh
+COPY apps/claw-research-service/docker-entrypoint.prod.sh /app/docker-entrypoint.research.sh
+RUN chmod +x /app/docker-entrypoint.prod.sh /app/docker-entrypoint.research.sh
 # HeadlessFetchAdapter's Chromium, driven by Patchright (ADR-094, ADR-121).
 # A world-readable, non-/root path because the browser is downloaded here as
 # root but launched later as `nestjs` — the default (`~/.cache/ms-playwright`)
@@ -114,4 +115,4 @@ RUN node node_modules/patchright/cli.js install --with-deps chromium \
   && chmod -R o+rX /ms-playwright
 USER nestjs
 EXPOSE 4016
-CMD ["sh", "/app/docker-entrypoint.prod.sh"]
+CMD ["sh", "/app/docker-entrypoint.research.sh"]

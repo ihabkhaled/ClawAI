@@ -13,6 +13,7 @@ export const DEEP_JOB_PAGES_MIN = 1;
 export const DEEP_JOB_PAGES_CEILING = 300;
 export const DEEP_JOB_MINUTES_MIN = 1;
 export const DEEP_JOB_MINUTES_CEILING = 180;
+// invariant(capacity): what one 2 GB worker container can hold; the admin job limit and `research.deepWorker.jobsAtOnce` stay under it.
 export const DEEP_JOB_CONCURRENCY_CEILING = 5;
 export const DEEP_JOB_PER_USER_CEILING = 3;
 export const DEEP_JOB_QUEUE_CEILING = 100;
@@ -106,20 +107,14 @@ export const DEEP_JOB_ACADEMIC_WEIGHT = 1;
 export const DEEP_JOB_MAX_DRY_QUERIES = 20;
 export const DEEP_JOB_FAILURES_BEFORE_BACKOFF = 3;
 export const DEEP_JOB_MAX_CONSECUTIVE_FAILURES = 12;
-export const DEEP_JOB_BACKOFF_BASE_MS = 30_000;
-export const DEEP_JOB_BACKOFF_MAX_MS = 10 * 60 * 1000;
 export const DEEP_JOB_MAX_RESUMES = 5;
 /** How long a job waits when auth-service cannot say what the owner's plan is. */
 export const DEEP_JOB_PLAN_RETRY_MS = 60_000;
 export const DEEP_JOB_RATE_LIMIT_PENALTY_MS = 30_000;
 
-export const DEEP_JOB_TICK_MS = 5000;
-/** Longer than the longest gap between two heartbeats (one search or one page phase). */
-export const DEEP_JOB_LEASE_MS = 120_000;
 /** A job not finished this long after its owner started it ends with what it has. */
 export const DEEP_JOB_TTL_MS = 24 * 60 * 60 * 1000;
 export const DEEP_JOB_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-export const DEEP_JOB_SWEEP_INTERVAL_MS = 60 * 60 * 1000;
 export const DEEP_JOB_TX_MAX_WAIT_MS = 5000;
 export const DEEP_JOB_TX_TIMEOUT_MS = 20_000;
 

@@ -70,6 +70,13 @@ healthcheck:
 
 Each service exposes a `/api/v1/health` endpoint that returns basic health information. The `start_period: 45s` gives services time to start up, run Prisma migrations, and initialize before health checks begin.
 
+### Deep research worker (production `claw-research-worker`)
+
+No port and no HTTP server either: its check reads `research-worker.heartbeat` in the container's temp folder, touched every
+10 s once the module graph is up; under 60 s old is healthy, four failures in a row mark it unhealthy, `start_period` 90 s. It
+starts only after `research-service` is healthy. Like the Highlight worker it is not on the status page yet. Operations:
+[runbook-research-worker](../11-runbooks/runbook-research-worker.md).
+
 ### Highlight Studio worker (production `claw-highlight-worker`)
 
 The worker has no port and no HTTP server, so its check reads a heartbeat file the worker process touches

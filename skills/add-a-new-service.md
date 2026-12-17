@@ -363,3 +363,24 @@ for intentional exceptions. The ripgrep patterns above are the whole algorithm.
 - A generated database password shorter than 24 characters: the manifest check rejects it. Generate 48 hex characters.
 - Frontend connected to a service that health-service does not probe, the distributed nginx edge does not route, and CI does not measure (security-watchdog, 2026-12-06): the guard now fails for the health, Dependabot and coverage parts.
 - `env_file: ../.env` on a service that needs five variables: it can read every secret in the stack. Use an explicit `environment:`.
+
+## A worker role of an existing service (same image, second container)
+
+When a service's background loop must stop competing with its API (`highlight-worker`, `research-worker`), do not add
+a new service; add a **role**. Every place below must agree, and `tools/__tests__/deploy-prod-research-worker.test.mjs`
+is the model test.
+
+- [ ] One role variable (`LIVE_ROLE`, `RESEARCH_ROLE`) in the service's Zod `AppConfig`; `api` never runs the loop,
+      `worker` runs only it, `all` (development) runs both. Production refuses an unset or `all` role, so a deploy
+      cannot leave the loop with no runner or two kinds of runner. Gate every loop of the old process by role, not
+      only the one you moved: seeds, stale-run sweeps and consumers belong to `api`.
+- [ ] A second compose service with the **same** `build` and `image` (the deployer builds it once), role set in
+      `environment:` of BOTH containers, no published port, `cpus`, `mem_limit`, `memswap_limit` (= `mem_limit`),
+      `pids_limit`, `oom_score_adj > 0`, `cap_drop: [ALL]`, `no-new-privileges`, `stop_grace_period`, and the networks
+      the loop needs and no others. Development keeps one container with `all`.
+- [ ] A role-aware entrypoint: only `api`/`all` migrate and seed; the worker waits (`depends_on` the API, healthy).
+- [ ] A heartbeat-file health check (the worker has no port), `enableShutdownHooks` in both bootstraps so SIGTERM gives
+      work back, a test with a real signal.
+- [ ] Every limit the worker obeys is a registry setting (rule 76). The watchdog's known-services and egress lists, the
+      network-membership tests, docs (`docker-guide`, `service-catalog`, `port-and-service-map`,
+      `environment-ownership-map`, `environment-variables`) and a runbook name the new container.

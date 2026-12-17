@@ -4,6 +4,7 @@ import { ResearchErrorCode } from '../../../common/enums/research-error-code.enu
 import { RUNTIME_CRAWL_STALE_RUN_FACTOR } from '../constants/runtime-crawl.constants';
 import { RuntimeCrawlRunRepository } from '../repositories/runtime-crawl-run.repository';
 import { RuntimeCrawlConfigService } from './runtime-crawl-config.service';
+import { currentRoleRunsApiLoops } from '../../../common/utilities/research-role.utility';
 
 /**
  * Idempotent seeder for the singleton limits row (an admin edit is never
@@ -21,6 +22,10 @@ export class RuntimeCrawlBootstrapService implements OnModuleInit {
   ) {}
 
   async onModuleInit(): Promise<void> {
+    // Seeds and sweeps belong to the API role; the worker container must not repeat them.
+    if (!currentRoleRunsApiLoops()) {
+      return;
+    }
     const config = await this.config.get();
     const staleBefore = new Date(
       Date.now() - config.runTimeoutSeconds * RUNTIME_CRAWL_STALE_RUN_FACTOR * 1000,

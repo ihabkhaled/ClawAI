@@ -360,10 +360,13 @@ test('the deployer plans every container of the image from the REAL production c
   );
 });
 
-test('research-service and its headless browser are one image, planned and built once (ADR-292)', () => {
+test('research-service, its deep research worker and its headless browser are one image, planned and built once (ADR-292)', () => {
   const output = planFor('apps/claw-research-service/src/main.ts');
   assert.match(output, /builds:\n {2}research-service\nshared images:\n/u);
-  assert.match(output, / {2}claw-research-service: research-service research-browser\n/u);
+  assert.match(
+    output,
+    / {2}claw-research-service: research-service research-worker research-browser\n/u,
+  );
 });
 
 test('the deployer makes the upload scanner healthy BEFORE it recreates any application container (ADR-259)', () => {

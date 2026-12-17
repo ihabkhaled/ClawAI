@@ -140,6 +140,7 @@ research, and workspace add `@claw/shared-auth`. auth, payment, routing and chat
 - **Owns:** SearchProvider, SearchRun, ResearchRun, FetchJob, PageCache
 - **Responsibility:** dynamic search/fetch/scrape/clone + evidence orchestration (Tavily, SearXNG, Ollama Web). Imports `@claw/shared-auth`.
 - **Platform content:** `POST /internal/platform-content/read` reads one public post, video or page of about 60 platforms through adapters (public only, scanned, Wayback/snippet fallback; ADR-275).
+- **Two production containers, one image (2026-12-17):** `research-service` (`RESEARCH_ROLE=api`, port 4016) and `research-worker` (`RESEARCH_ROLE=worker`, deep research jobs, **no port**, 1 CPU, 2 GB, heartbeat health). Development runs one container with `all`. See `docs/08-runtime-devops/docker-guide.md`.
 
 ## claw-llamacpp-service — :4017 · PostgreSQL (Debian base)
 

@@ -4,6 +4,7 @@ import { CHAT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/chat
 import { FILE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file';
 import { PAYMENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/payment';
 import { RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research';
+import { RESEARCH_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-worker';
 import { ROUTING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing';
 import { THREAD_GENERATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/thread-generation';
 import { THREADS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/threads';
@@ -24,4 +25,5 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...THREAD_GENERATION_SETTING_TEXT,
   ...FILE_SETTING_TEXT,
   ...RESEARCH_SETTING_TEXT,
+  ...RESEARCH_WORKER_SETTING_TEXT,
 };

@@ -55,7 +55,17 @@ const RECORDED = new Map([
   ['claw-llamacpp-service', raised('llamacpp', ['INFERENCE_BODY_LIMIT', '8mb'])],
   ['claw-ollama-service', raised('ollama', ['INFERENCE_BODY_LIMIT', '75mb'])],
   ['claw-plugin-service', raised('plugin', ['CURATED_ENTRY_BODY_LIMIT', '2mb'])],
-  ['claw-research-service', raised('research', ['INTERNAL_BODY_LIMIT', '256kb'])],
+  [
+    'claw-research-service',
+    {
+      ...raised('research', ['INTERNAL_BODY_LIMIT', '256kb']),
+      // main.ts only picks the role (RESEARCH_ROLE); the API program sets the limit
+      wiring: [
+        'apps/claw-research-service/src/app/research-api.bootstrap.ts',
+        /^\s*configureBodyParser\(app\);/m,
+      ],
+    },
+  ],
   ['claw-routing-service', raised('routing', ['MESSAGE_BODY_LIMIT', '1mb'])],
   ['claw-server-logs-service', raised('server-logs', ['CONTAINER_INGEST_BODY_LIMIT', '1mb'])],
   // ----- one larger limit for the whole service -----
