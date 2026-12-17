@@ -1319,6 +1319,21 @@
         },
         {
           "method": "POST",
+          "route": "/internal/deep-research/admit",
+          "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/internal/deep-research/allowance/:userId",
+          "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/deep-research/settle",
+          "source": "apps/claw-auth-service/src/modules/deep-research-allowance/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/deployment/notify",
           "source": "apps/claw-auth-service/src/modules/deployment/controllers/deployment-internal.controller.ts"
         },
@@ -10860,7 +10875,7 @@
           "file": "rules/36-floating-ui-and-toast-clearance.md"
         },
         {
-          "bytes": 41819,
+          "bytes": 42897,
           "file": "rules/37-payg-credit-integrity.md"
         },
         {
@@ -11548,7 +11563,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6468
+        "value": 6470
       },
       "localeCount": 13,
       "locales": [
@@ -12913,6 +12928,11 @@
             "confidence": "verified",
             "source": "apps/claw-auth-service/prisma/schema.prisma",
             "value": "CreditPackageVersion"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "value": "DeepResearchAdmission"
           },
           {
             "confidence": "verified",
@@ -14624,7 +14644,7 @@
       },
       "claw-auth-service": {
         "runner": "vitest",
-        "testFiles": 324
+        "testFiles": 330
       },
       "claw-chat-service": {
         "runner": "vitest",
@@ -15660,7 +15680,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1145,
+    "endpointCount": 1148,
     "envVarCount": 432,
     "eventCount": 201,
     "frontendRouteCount": 221,
@@ -15672,7 +15692,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4591,
+    "totalTestFiles": 4597,
     "workspaceCount": 32
   }
 }

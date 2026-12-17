@@ -35,6 +35,7 @@ import { AdminStatisticsModule } from '../modules/admin-statistics/admin-statist
 import { GrafanaAccessModule } from '../modules/grafana-access/grafana-access.module';
 import { UsageAttributionModule } from '../modules/usage-attribution/usage-attribution.module';
 import { TunableSettingsModule } from '../modules/tunable-settings/tunable-settings.module';
+import { DeepResearchAllowanceModule } from '../modules/deep-research-allowance/deep-research-allowance.module';
 
 @Module({
   imports: [
@@ -107,6 +108,7 @@ import { TunableSettingsModule } from '../modules/tunable-settings/tunable-setti
     GrafanaAccessModule,
     UsageAttributionModule,
     TunableSettingsModule,
+    DeepResearchAllowanceModule,
     ThrottlerModule.forRoot(
       buildThrottlerOptions({
         ttl: Number(process.env['THROTTLE_TTL'] ?? 60000),

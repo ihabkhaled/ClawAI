@@ -2074,3 +2074,5 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
   server's text is never shown. A test shows a fixed sentence plus the latency, never the provider's reply. Delete asks first.
 - Form parts are small and reusable (`research-provider-connection-fields.tsx`, `research-provider-limits-fields.tsx`) for the template form
   of slice `sp-form-templates`. Words: `researchProviderEdit.*` in `research-provider-edit-translations.ts` (13 locales).
+
+- **Deep research (ADR-307):** the Usage page row (`billing.features.DEEP_RESEARCH`) and the catalogue price appear only while the server setting `deep_research.public` is on; the five `auth.deepResearch*` registry settings have 13-language text in `lib/i18n/locales/registry-setting-text/deep-research.ts`.

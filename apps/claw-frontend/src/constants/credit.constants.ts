@@ -101,6 +101,7 @@ export const PAYG_SURFACE_LABEL_KEYS: Record<PaygSurface, string> = {
   [PaygSurface.LIVE_ENHANCE]: 'billing.credit.surface.LIVE_ENHANCE',
   [PaygSurface.HIGHLIGHT_STUDIO]: 'billing.credit.surface.HIGHLIGHT_STUDIO',
   [PaygSurface.HIGHLIGHT_MODELS]: 'billing.credit.surface.HIGHLIGHT_MODELS',
+  [PaygSurface.DEEP_RESEARCH]: 'billing.credit.surface.DEEP_RESEARCH',
   [PaygSurface.VISION_HELPER]: 'billing.credit.surface.VISION_HELPER',
   [PaygSurface.TTS]: 'billing.credit.surface.TTS',
   [PaygSurface.THREADS]: 'billing.credit.surface.THREADS',

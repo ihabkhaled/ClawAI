@@ -17,6 +17,9 @@ import {
 import { buildUsageDateRanges } from '../utilities/usage-date-range.utility';
 import { ThreadAllowanceService } from '../../quota/services/thread-allowance.service';
 import { PlanFeatureKey } from '../../../generated/prisma';
+import { SystemSettingService } from '../../system-settings/services/system-setting.service';
+import { DEEP_RESEARCH_PUBLIC_SETTING_KEY } from '../../plans/constants/plan-deep-research.constants';
+import { DeepResearchAllowanceService } from '../../deep-research-allowance/services/deep-research-allowance.service';
 
 /**
  * Assembles what a user has consumed this day, week and month, plus which
@@ -35,6 +38,8 @@ export class UsageViewService {
     private readonly plans: PlansRepository,
     private readonly features: FeaturePolicyService,
     private readonly threads: ThreadAllowanceService,
+    private readonly deepResearch: DeepResearchAllowanceService,
+    private readonly settings: SystemSettingService,
   ) {}
 
   async getForUser(userId: string): Promise<UserUsageView> {
@@ -101,8 +106,20 @@ export class UsageViewService {
     // billingPeriodKey stays null: the policy service derives the right bucket
     // from each rule's own window, and a LIFETIME trial must not be handed a
     // period key that would reset it.
+    // Until Deep research has launched the Usage page has no row for it (same switch as the catalogue).
+    const deepResearchPublic = await this.settings.isEnabled(
+      DEEP_RESEARCH_PUBLIC_SETTING_KEY,
+      false,
+    );
+    const shown = Object.values(PlanFeatureKey).filter(
+      (feature) => deepResearchPublic || feature !== PlanFeatureKey.DEEP_RESEARCH,
+    );
     return Promise.all(
-      Object.values(PlanFeatureKey).map((feature) => {
+      shown.map((feature) => {
+        // Deep research is counted by its own allowance: an administrator reads as exempt, never observed.
+        if (feature === PlanFeatureKey.DEEP_RESEARCH) {
+          return this.deepResearch.usageRow(userId);
+        }
         if (observeUnmetered) {
           return this.features.evaluateObserved({ userId, feature });
         }

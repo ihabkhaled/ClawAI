@@ -50,6 +50,7 @@ describe('the Highlight Studio surfaces', () => {
     expect(FIXED_PRICE_SURFACES).toEqual([
       PaygSurface.LIVE_INTELLIGENCE,
       PaygSurface.HIGHLIGHT_STUDIO,
+      PaygSurface.DEEP_RESEARCH,
     ]);
     expect(isFixedPriceSurface(PaygSurface.HIGHLIGHT_STUDIO)).toBe(true);
     expect(isFixedPriceSurface(PaygSurface.HIGHLIGHT_MODELS)).toBe(false);

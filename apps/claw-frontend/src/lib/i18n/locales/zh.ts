@@ -5495,6 +5495,7 @@ export const zh: TranslationDictionary = {
         LIVE_ENHANCE: '直播卡片优化（所选模型）',
         HIGHLIGHT_STUDIO: 'Highlight Studio（处理与渲染）',
         HIGHLIGHT_MODELS: 'Highlight Studio（所选模型）',
+        DEEP_RESEARCH: '深度研究',
         VISION_HELPER: '图像描述助手',
         THREADS: 'Threads 文章',
         TTS: '朗读（文本转语音）',
@@ -5712,6 +5713,7 @@ export const zh: TranslationDictionary = {
       FILE_GENERATION: 'AI 生成的文件',
       PLUGIN_CALLS: '插件调用',
       THREAD_GENERATION: '已创建的 Thread',
+      DEEP_RESEARCH: '深度研究',
     },
     invoices: {
       title: '发票',

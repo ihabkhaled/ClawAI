@@ -1,0 +1,109 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { PAYG_ENABLED_SETTING_KEY } from '@claw/shared-constants';
+import { PaygSurface } from '@claw/shared-types';
+
+import { PaygRejectionException } from '../../../common/errors';
+import { CreditReservationManager } from '../../credit/managers/credit-reservation.manager';
+import { CreditDebitLookupService } from '../../credit/services/credit-debit-lookup.service';
+import { CreditGrantService } from '../../credit/services/credit-grant.service';
+import { CreditJobRefundService } from '../../credit/services/credit-job-refund.service';
+import { SystemSettingService } from '../../system-settings/services/system-setting.service';
+import {
+  DEEP_RESEARCH_CREDIT_MODEL,
+  DEEP_RESEARCH_CREDIT_PROVIDER,
+} from '../constants/deep-research-allowance.constants';
+
+/**
+ * The only place Deep research touches the wallet.
+ *
+ * A job runs for up to 24 hours but the credit sweeper reclaims any open hold after 15 minutes
+ * (`PAYG_RESERVATION_TTL_MS`). So the dollar is NOT held for the length of the job: it is reserved and
+ * settled in the same call (the user is charged at start), and a job that delivers nothing gets it back
+ * through the existing job-refund path, once per hold. See docs/04-backend/service-guide-auth.md.
+ */
+@Injectable()
+export class DeepResearchCreditService {
+  private readonly logger = new Logger(DeepResearchCreditService.name);
+
+  constructor(
+    private readonly reservations: CreditReservationManager,
+    private readonly grants: CreditGrantService,
+    private readonly refunds: CreditJobRefundService,
+    private readonly debits: CreditDebitLookupService,
+    private readonly settings: SystemSettingService,
+  ) {}
+
+  /** What the wallet can pay now. 0 while metering is off: no credit exists to spend. */
+  async availableMicroUsd(userId: string): Promise<bigint> {
+    if (!(await this.settings.isEnabled(PAYG_ENABLED_SETTING_KEY, false))) return 0n;
+    const balances = await this.grants.ensureCurrentPeriod(userId);
+    return balances.availableMicroUsd > 0n ? balances.availableMicroUsd : 0n;
+  }
+
+  /**
+   * Takes exactly `priceMicroUsd` from the wallet. Returns the amount charged, or null when the wallet
+   * could not pay (a concurrent spend took the credit, or metering is off). Repeating it with the same
+   * `creditRequestId` never charges twice: an open hold is reused, and a charge the ledger already shows
+   * (a crash after the money moved) is answered without moving it again.
+   */
+  async charge(input: {
+    userId: string;
+    creditRequestId: string;
+    priceMicroUsd: bigint;
+    since: Date;
+  }): Promise<bigint | null> {
+    const paid = await this.debits.debits({
+      userId: input.userId,
+      since: input.since,
+      groups: [{ key: 'job', requestIds: [input.creditRequestId] }],
+    });
+    if ((paid.items[0]?.debitedMicroUsd ?? 0) > 0) return input.priceMicroUsd;
+    const fixedCostMicroUsd = Number(input.priceMicroUsd);
+    try {
+      const hold = await this.reservations.reserve({
+        userId: input.userId,
+        requestId: input.creditRequestId,
+        provider: DEEP_RESEARCH_CREDIT_PROVIDER,
+        model: DEEP_RESEARCH_CREDIT_MODEL,
+        surface: PaygSurface.DEEP_RESEARCH,
+        workflow: null,
+        promptTokens: 0,
+        cachedPromptTokens: 0,
+        requestedMaxOutputTokens: 0,
+        fixedCostMicroUsd,
+      });
+      if (!hold.metered) return null;
+      const settled = await this.reservations.finalize({
+        reservationId: hold.reservationId,
+        promptTokens: 0,
+        completionTokens: 0,
+        cachedPromptTokens: 0,
+        reasoningTokens: 0,
+        toolCalls: 0,
+        searchCalls: 0,
+        fixedCostMicroUsd,
+      });
+      return settled.settled ? input.priceMicroUsd : null;
+    } catch (error) {
+      if (error instanceof PaygRejectionException) {
+        this.logger.warn(`charge: wallet could not pay user=${input.userId}`);
+        return null;
+      }
+      throw error;
+    }
+  }
+
+  /** Gives the dollar back, once. `pending` means a hold is still open and nothing moved yet. */
+  async refund(input: {
+    userId: string;
+    creditRequestId: string;
+    since: Date;
+  }): Promise<{ pending: boolean; refundedMicroUsd: bigint }> {
+    const result = await this.refunds.refund({
+      userId: input.userId,
+      since: input.since,
+      requestIds: [input.creditRequestId],
+    });
+    return { pending: result.pending, refundedMicroUsd: BigInt(result.refundedMicroUsd) };
+  }
+}

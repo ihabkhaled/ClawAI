@@ -152,6 +152,7 @@ model User {
   trialRedemption         PlanTrialRedemption?
   emailChangeRequests     EmailChangeRequest[]
   threadJobBudgets        ThreadJobBudget[]
+  deepResearchAdmissions  DeepResearchAdmission[]
   devices                 UserDevice[]
   abuseSignals            AbuseSignal[]
   abuseSuspensions        AbuseSuspension[]
@@ -1547,4 +1548,54 @@ model PushSubscription {
 
   @@index([userId])
   @@map("push_subscriptions")
+}
+
+/// What pays for one Deep research job (ADR-307). Mirrors the shared DeepResearchBillingKind.
+enum DeepResearchAdmissionBilling {
+  INCLUDED
+  PAID
+  EXEMPT
+}
+
+/// QUOTED: the user was shown the price and nothing is held. PENDING: a decision is being taken.
+/// ACTIVE: admitted and counted or charged. CONSUMED and RELEASED are final.
+enum DeepResearchAdmissionState {
+  QUOTED
+  PENDING
+  ACTIVE
+  CONSUMED
+  RELEASED
+}
+
+/// One Deep research admission per (user, request id): the memory that makes admit and settle
+/// idempotent. The monthly count itself lives in feature_usage_records (INCLUDED jobs only).
+model DeepResearchAdmission {
+  id                  String                       @id @default(cuid())
+  userId              String                       @map("user_id")
+  requestId           String                       @map("request_id") @db.VarChar(200)
+  billing             DeepResearchAdmissionBilling
+  state               DeepResearchAdmissionState   @default(PENDING)
+  periodKey           String                       @map("period_key")
+  /// STANDARD or LARGE, decided at admission so a replay answers the same size.
+  size                String                       @default("STANDARD") @db.VarChar(16)
+  /// 0 for the first try; a request admitted again after a RELEASE is a new attempt (new hold, new credit id).
+  attempt             Int                          @default(0)
+  /// A RELEASE arrived for a request this service never admitted: the key is burned, a late admit is refused.
+  tombstone           Boolean                      @default(false)
+  /// The price the user was quoted, or was charged, in micro-USD. 0 for INCLUDED and EXEMPT.
+  priceMicroUsd       BigInt                       @default(0) @map("price_micro_usd")
+  chargedMicroUsd     BigInt                       @default(0) @map("charged_micro_usd")
+  /// Null while a refund is still owed (a released PAID job); set once it was returned.
+  refundedMicroUsd    BigInt?                      @map("refunded_micro_usd")
+  featureUsageId      String?                      @map("feature_usage_id")
+  creditRequestId     String?                      @map("credit_request_id") @db.VarChar(220)
+  createdAt           DateTime                     @default(now()) @map("created_at")
+  claimedAt           DateTime                     @default(now()) @map("claimed_at")
+  settledAt           DateTime?                    @map("settled_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, requestId])
+  @@index([userId, periodKey, state])
+  @@map("deep_research_admissions")
 }

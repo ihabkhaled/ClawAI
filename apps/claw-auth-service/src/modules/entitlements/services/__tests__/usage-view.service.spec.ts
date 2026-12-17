@@ -2,6 +2,20 @@ import { vi } from 'vitest';
 import { PlanFeatureKey } from '../../../../generated/prisma';
 import { UsageViewService } from '../usage-view.service';
 
+const DEEP_RESEARCH_ALLOWANCE = {
+  usageRow: vi.fn().mockResolvedValue({
+    feature: PlanFeatureKey.DEEP_RESEARCH,
+    allowed: true,
+    limit: 5,
+    used: 2,
+    remaining: 3,
+    window: 'MONTH',
+  }),
+};
+
+const SWITCH_ON = { isEnabled: vi.fn().mockResolvedValue(true) };
+const SWITCH_OFF = { isEnabled: vi.fn().mockResolvedValue(false) };
+
 describe('UsageViewService', () => {
   beforeEach(() => {
     vi.useFakeTimers().setSystemTime(new Date('2026-08-01T12:00:00.000Z'));
@@ -50,6 +64,8 @@ describe('UsageViewService', () => {
       {
         snapshot: vi.fn().mockResolvedValue({ feature: PlanFeatureKey.THREAD_GENERATION }),
       } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_ON as never,
     );
 
     const result = await service.getForUser('user-1');
@@ -99,6 +115,8 @@ describe('UsageViewService', () => {
       {
         snapshot: vi.fn().mockResolvedValue({ feature: PlanFeatureKey.THREAD_GENERATION }),
       } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_ON as never,
     );
 
     const result = await service.getForUser('user-1');
@@ -134,6 +152,8 @@ describe('UsageViewService', () => {
       {
         snapshot: vi.fn().mockResolvedValue({ feature: PlanFeatureKey.THREAD_GENERATION }),
       } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_ON as never,
     );
 
     const result = await service.getForUser('admin-1');
@@ -168,6 +188,8 @@ describe('UsageViewService Thread allowance row', () => {
       { findEffectiveForUser: vi.fn().mockResolvedValue(plan) } as never,
       { evaluate } as never,
       { snapshot } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_ON as never,
     );
 
     const view = await service.getForUser('u1');
@@ -175,5 +197,49 @@ describe('UsageViewService Thread allowance row', () => {
     expect(view.features.find((row) => row.feature === 'THREAD_GENERATION')).toEqual(allowanceRow);
     expect(snapshot).toHaveBeenCalledWith('u1', plan);
     expect(evaluate.mock.calls.map(([input]) => input.feature)).not.toContain('THREAD_GENERATION');
+  });
+
+  it('takes the Deep research row from its own allowance, for a user and for an administrator', async () => {
+    const evaluate = vi.fn().mockResolvedValue({ feature: PlanFeatureKey.WEB_SEARCH });
+    const evaluateObserved = vi.fn().mockResolvedValue({ feature: PlanFeatureKey.WEB_SEARCH });
+    const service = new UsageViewService(
+      { sumTotalTokens: vi.fn().mockResolvedValue(0) } as never,
+      { findUserById: vi.fn().mockResolvedValue({ role: 'ADMIN', activePlanId: null }) } as never,
+      { findEffectiveForUser: vi.fn() } as never,
+      { evaluate, evaluateObserved } as never,
+      { snapshot: vi.fn() } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_ON as never,
+    );
+
+    const view = await service.getForUser('u1');
+
+    const row = view.features.find((f) => f.feature === PlanFeatureKey.DEEP_RESEARCH);
+    expect(row).toMatchObject({ limit: 5, used: 2, remaining: 3 });
+    expect(DEEP_RESEARCH_ALLOWANCE.usageRow).toHaveBeenCalledWith('u1');
+    // The generic feature policy never sees it: an unruled feature there would read as unlimited.
+    expect(evaluateObserved).not.toHaveBeenCalledWith({
+      userId: 'u1',
+      feature: PlanFeatureKey.DEEP_RESEARCH,
+    });
+  });
+
+  it('has no Deep research row while the feature is not public, and does not even read its allowance', async () => {
+    DEEP_RESEARCH_ALLOWANCE.usageRow.mockClear();
+    const service = new UsageViewService(
+      { sumTotalTokens: vi.fn().mockResolvedValue(0) } as never,
+      { findUserById: vi.fn().mockResolvedValue({ role: 'ADMIN', activePlanId: null }) } as never,
+      { findEffectiveForUser: vi.fn() } as never,
+      { evaluate: vi.fn(), evaluateObserved: vi.fn().mockResolvedValue({ feature: 'X' }) } as never,
+      { snapshot: vi.fn() } as never,
+      DEEP_RESEARCH_ALLOWANCE as never,
+      SWITCH_OFF as never,
+    );
+
+    const view = await service.getForUser('u1');
+
+    expect(view.features.some((f) => f.feature === PlanFeatureKey.DEEP_RESEARCH)).toBe(false);
+    expect(DEEP_RESEARCH_ALLOWANCE.usageRow).not.toHaveBeenCalled();
+    expect(SWITCH_OFF.isEnabled).toHaveBeenCalledWith('deep_research.public', false);
   });
 });

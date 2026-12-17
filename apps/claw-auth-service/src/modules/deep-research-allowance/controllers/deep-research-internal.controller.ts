@@ -1,0 +1,64 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  type DeepResearchAdmissionResult,
+  type DeepResearchAllowanceSnapshot,
+} from '@claw/shared-types';
+
+import { Public } from '../../../app/decorators/public.decorator';
+import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
+import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
+import {
+  type DeepResearchAdmitDto,
+  deepResearchAdmitSchema,
+  type DeepResearchAllowanceParamDto,
+  deepResearchAllowanceParamSchema,
+  type DeepResearchSettleDto,
+  deepResearchSettleSchema,
+} from '../dto/deep-research-allowance.dto';
+import { DeepResearchAllowanceService } from '../services/deep-research-allowance.service';
+import { type DeepResearchSettleResult } from '../types/deep-research-allowance.types';
+
+/**
+ * research-service decides here whether a Deep research job may start and what pays for it. @Public
+ * because the caller holds no user JWT; ServiceTokenGuard then requires the shared service token.
+ * These routes spend a user's monthly count and credit, so "nginx does not route it" is no authorisation.
+ */
+@Controller('internal/deep-research')
+@Public()
+@UseGuards(ServiceTokenGuard)
+export class DeepResearchInternalController {
+  constructor(private readonly allowance: DeepResearchAllowanceService) {}
+
+  @Post('admit')
+  @HttpCode(HttpStatus.OK)
+  async admit(
+    @Body(new ZodValidationPipe(deepResearchAdmitSchema)) dto: DeepResearchAdmitDto,
+  ): Promise<DeepResearchAdmissionResult> {
+    return this.allowance.admit(dto);
+  }
+
+  @Post('settle')
+  @HttpCode(HttpStatus.OK)
+  async settle(
+    @Body(new ZodValidationPipe(deepResearchSettleSchema)) dto: DeepResearchSettleDto,
+  ): Promise<DeepResearchSettleResult> {
+    return this.allowance.settle(dto);
+  }
+
+  @Get('allowance/:userId')
+  async snapshot(
+    @Param(new ZodValidationPipe(deepResearchAllowanceParamSchema))
+    params: DeepResearchAllowanceParamDto,
+  ): Promise<DeepResearchAllowanceSnapshot> {
+    return this.allowance.snapshot(params.userId);
+  }
+}

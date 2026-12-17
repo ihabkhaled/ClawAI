@@ -98,9 +98,16 @@ export enum PaygSurface {
    * approved maximum. Never free-allowance eligible.
    */
   HIGHLIGHT_MODELS = 'HIGHLIGHT_MODELS',
+  /**
+   * One Deep research job above the plan's monthly count (ADR-307). A fixed admin price in integer
+   * micro-USD, held when the job starts, settled when it delivers and released when it does not.
+   * The report's own model call is ordinary CHAT spend, never part of this. Never free-allowance
+   * eligible.
+   */
+  DEEP_RESEARCH = 'DEEP_RESEARCH',
 }
 
-// Deliberately NOT a member: RESEARCH. Research enrichment reaches search SaaS
+// Deliberately NOT a member: RESEARCH. Ordinary research enrichment reaches search SaaS
 // (Brave, Exa, Tavily, ...), never a paid model, and is metered separately
 // through FeatureUsageRecord's WEB_SEARCH / WEB_FETCH / WEB_EXTRACT allowances.
 // A member with no producer is worse than an absent one - it makes the enum

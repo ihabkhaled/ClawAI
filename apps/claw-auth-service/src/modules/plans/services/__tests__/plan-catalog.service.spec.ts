@@ -116,6 +116,7 @@ describe('PlanCatalogService', () => {
         billing as unknown as PlanBillingRepository,
       ),
       settings as unknown as SystemSettingService,
+      { get: () => 1_000_000 } as never,
     );
   });
 
@@ -127,6 +128,18 @@ describe('PlanCatalogService', () => {
       beforeEach(() => {
         billing.listActivePrices.mockResolvedValue([] as never);
         billing.listFeatureRules.mockResolvedValue([] as never);
+      });
+
+      it('publishes the one overage price from the registry setting once public, and not before', async () => {
+        plans.findAll.mockResolvedValue([plan({}), plan({ id: 'b', slug: 'b' })] as never);
+        const hidden = await service.listCatalog();
+        settings.isEnabled.mockResolvedValue(true);
+        const shown = await service.listCatalog();
+
+        expect(hidden.every((e) => !('deepResearchOveragePriceMicroUsd' in e))).toBe(true);
+        expect(shown.map((e) => e.deepResearchOveragePriceMicroUsd)).toEqual([
+          1_000_000, 1_000_000,
+        ]);
       });
 
       it('leaves them out until the feature has launched', async () => {

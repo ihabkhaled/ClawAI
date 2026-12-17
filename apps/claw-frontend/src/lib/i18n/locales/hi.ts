@@ -5619,6 +5619,7 @@ export const hi: TranslationDictionary = {
         LIVE_ENHANCE: 'लाइव कार्ड सुधार (आपका चुना हुआ मॉडल)',
         HIGHLIGHT_STUDIO: 'Highlight Studio (प्रोसेसिंग और रेंडरिंग)',
         HIGHLIGHT_MODELS: 'Highlight Studio (आपके चुने हुए मॉडल)',
+        DEEP_RESEARCH: 'गहन शोध',
         VISION_HELPER: 'छवि विवरण सहायक',
         THREADS: 'थ्रेड्स पोस्ट',
         TTS: 'पढ़कर सुनाना (टेक्स्ट-टू-स्पीच)',
@@ -5840,6 +5841,7 @@ export const hi: TranslationDictionary = {
       FILE_GENERATION: 'AI द्वारा लिखी फ़ाइलें',
       PLUGIN_CALLS: 'प्लगइन कॉल',
       THREAD_GENERATION: 'बनाए गए Thread',
+      DEEP_RESEARCH: 'गहन शोध',
     },
     invoices: {
       title: 'चालान',

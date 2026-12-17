@@ -5535,6 +5535,7 @@ export const th: TranslationDictionary = {
         LIVE_ENHANCE: 'ปรับปรุงการ์ดถ่ายทอดสด (โมเดลที่เลือก)',
         HIGHLIGHT_STUDIO: 'Highlight Studio (การประมวลผลและเรนเดอร์)',
         HIGHLIGHT_MODELS: 'Highlight Studio (โมเดลที่เลือก)',
+        DEEP_RESEARCH: 'การค้นคว้าเชิงลึก',
         VISION_HELPER: 'ผู้ช่วยอธิบายรูปภาพ',
         THREADS: 'โพสต์ Threads',
         TTS: 'อ่านออกเสียง (แปลงข้อความเป็นเสียงพูด)',
@@ -5753,6 +5754,7 @@ export const th: TranslationDictionary = {
       FILE_GENERATION: 'ไฟล์ที่ AI เขียน',
       PLUGIN_CALLS: 'การเรียกใช้ปลั๊กอิน',
       THREAD_GENERATION: 'Thread ที่สร้าง',
+      DEEP_RESEARCH: 'การค้นคว้าเชิงลึก',
     },
     invoices: {
       title: 'ใบแจ้งหนี้',

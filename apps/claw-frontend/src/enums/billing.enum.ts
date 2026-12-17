@@ -38,6 +38,8 @@ export enum PlanFeature {
   PLUGIN_CALLS = 'PLUGIN_CALLS',
   /** Thread creations per UTC month (ADR-242). */
   THREAD_GENERATION = 'THREAD_GENERATION',
+  /** Deep research jobs per UTC month, then a fixed price from credit (ADR-307). */
+  DEEP_RESEARCH = 'DEEP_RESEARCH',
 }
 
 export enum BillingGateway {

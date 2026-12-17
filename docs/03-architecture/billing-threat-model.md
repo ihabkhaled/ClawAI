@@ -241,6 +241,40 @@ choice, never refused). A failed quota record is only logged, as in chat.
   over it is capped at its base-rate hold. **Related:** a price keyed `models/<id>` is now matched, so a model no
   longer settles at another model's dearest rate.
 
+### Deep research allowance (2026-12-17, ADR-307; unit tests with an in-memory database, not run live)
+
+- **Attack:** start the same job twice, in parallel or after it settled, to take two holds or two charges for one job.
+  **Control:** one `deep_research_admissions` row per `(userId, requestId)` is the memory; the first caller claims it
+  (unique key), a parallel caller waits and gets the same answer, a caller while ACTIVE or CONSUMED gets the same answer and
+  nothing is held again; after a RELEASE the id is a new attempt with a new usage record and a new credit request id, decided
+  again from scratch (no free job from a replayed answer, no old debit mistaken for the new charge). The credit request id is derived from the row and attempt, and a charge the ledger already shows is not
+  repeated. **Residual:** a claim older than 60 s belongs to a crashed worker and is taken over; every step after the
+  claim is idempotent, so the takeover cannot double-hold. A stale claim is abandoned (its owner can no longer save it), then
+  its slot and dollar are given back by their derived keys whatever its billing says, so a crash after the charge loses nothing;
+  a younger claim answers 409. A slow owner whose claim was taken over fails the `(attempt, claimedAt)` fence, refunds its own
+  charge and answers 409, so it cannot overwrite the new owner or leave a charge behind.
+- **Attack:** a RELEASE for a request is delivered before its admit, then the admit takes a hold no job will settle. **Control:** the
+  RELEASE stores a tombstone for `(userId, requestId)`; the late admit is refused (409 `DEEP_RESEARCH_REQUEST_RELEASED`) and holds
+  nothing. A real admit that wins the race is released by the repeated RELEASE.
+- **Attack:** two requests race for the last included job. **Control:** the count is taken by
+  `FeatureUsageRepository.reserveWithinCaps` under a per-user advisory lock; exactly one gets it, the other is asked
+  for consent.
+- **Attack:** use the included count and the credit for one job, or take the credit for a job the plan already paid.
+  **Control:** an included job never calls the wallet and a paid job never takes an included slot (specs assert both).
+- **Attack:** raise the price after the user agreed. **Control:** the quote is stored on the admission row; a confirmed
+  request is charged the current price only when it is not higher than the quote, otherwise it asks again. A lower
+  price is charged lower.
+- **Attack:** a job that outlives the 15-minute hold sweeper loses its hold and runs free, or settles twice.
+  **Control:** the dollar is charged at start (reserve and finalize in one call, no open hold) and a job that delivers
+  nothing is refunded through the job-refund path, once per hold; RELEASE after CONSUME and CONSUME after RELEASE change
+  nothing and answer `applied: false`.
+- **Attack:** farm the free monthly jobs with throw-away accounts, or borrow a paid plan's number through a trial.
+  **Control:** a Free account needs a verified email and `auth.deepResearchFreeMinAccountAgeHours`; a trial gets Free's
+  number and Free's guards; the monthly cap is per UTC month.
+- **Attack:** call the internal routes without the service token, or settle another user's request id. **Control:**
+  `ServiceTokenGuard` on all three routes; a request id is looked up under the named user, so another user's id is a 404.
+  **Residual:** the routes trust the caller's `userId` (service-to-service), like every internal route.
+
 ---
 
 ## 3. What ClawAI is _not_

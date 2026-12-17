@@ -1079,3 +1079,25 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
   (`THREAD_FREE_REFUND_WINDOW_MS`) stays a constant.
 - Specs that build these services need a LOADED reader (`createLoadedSettingsReader`): a fail-closed key throws before the first load.
 - Deploy auth before chat-service, and do not edit the ceiling until chat is on the new build.
+
+## Deep research allowance (ADR-307)
+
+`modules/deep-research-allowance/` is the one place that decides who may start a Deep research job and what pays for it (routes
+`internal/deep-research/admit|settle|allowance/:userId`, `ServiceTokenGuard`). Easy to break:
+
+1. **The dollar is charged at start, never held.** `PaygSurface.DEEP_RESEARCH` reserves and finalizes in one call; a job lasts up to
+   24 hours and the sweeper reclaims any open hold after 15 minutes. A job that delivers nothing is refunded through
+   `CreditJobRefundService`. Do not turn it into a long hold without changing the sweeper for this surface.
+2. **`deep_research_admissions` is the memory.** One row per `(userId, requestId)`; only INCLUDED, PAID and EXEMPT are holds. A replay
+   of an ACTIVE or CONSUMED id answers the stored outcome and never holds again; a RELEASED id is a new attempt (`attempt` + 1, new
+   `<id>#n` usage record, new `dr:<row>:<n>` credit id). RELEASE of a stale PENDING claim gives back what it took; unknown = nothing held. NEEDS_CONSENT stores the quote only; REFUSED stores nothing.
+3. **A job is paid by exactly one of count, credit or nothing.** An included job never calls the wallet; a paid job never takes a slot.
+4. **A trial gets Free's number and Free's guards.** The price and the account age are registry settings
+   (`auth.deepResearchOveragePriceMicroUsd`, `auth.deepResearchFreeMinAccountAgeHours`).
+5. **`deep_research.public` hides the Usage row and the catalogue price** until launch (same switch as the plan columns,
+   `SystemSettingService.isEnabled(DEEP_RESEARCH_PUBLIC_SETTING_KEY, false)`); admit, settle and allowance never read it.
+6. **Claims are fenced.** `markActive`, `markQuoted` and `dropClaim` match `(attempt, claimedAt)` and PENDING; a loser undoes its own slot or dollar and
+   answers 409. A stale PENDING claim is abandoned, then undone by derived keys for BOTH slot and dollar, then decided as a new attempt.
+   The stale time, wait and poll are settings (`auth.deepResearchClaim*`). Settle answers `refundPending` when the refund cannot move yet.
+7. **A RELEASE of an unknown request leaves a tombstone** (`tombstone` column): a late admit with that key answers 409
+   `DEEP_RESEARCH_REQUEST_RELEASED`; a CONSUME of an unknown key is 404 `DEEP_RESEARCH_REQUEST_UNKNOWN` (code in the body).

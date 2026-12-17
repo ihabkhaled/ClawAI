@@ -36,6 +36,12 @@ describe('auth settings registry', () => {
     ['securityActivityMaxEntries', 5_000],
     ['creditHoldTtlSeconds', 1_800],
     ['concurrencySlotTtlSeconds', 3_600],
+    // ADR-307: Deep research (a price and a Free-plan guard).
+    ['deepResearchOveragePriceMicroUsd', 1_000_000],
+    ['deepResearchFreeMinAccountAgeHours', 24],
+    ['deepResearchClaimStaleSeconds', 60],
+    ['deepResearchClaimWaitSeconds', 3],
+    ['deepResearchClaimPollMs', 100],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -52,7 +58,7 @@ describe('auth settings registry', () => {
   });
 
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(17);
+    expect(authSettingsRegistry.definitions).toHaveLength(22);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);

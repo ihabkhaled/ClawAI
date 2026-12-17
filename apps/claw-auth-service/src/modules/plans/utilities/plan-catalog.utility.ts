@@ -42,7 +42,7 @@ export function toFeatureRuleView(rule: PlanFeatureRule): PlanFeatureRuleView {
  * is promised, not a cost we absorb: the pricing page has to be able to say
  * "30% of what you pay becomes connector credit", and it cannot without it.
  *
- * The two Deep research fields are published only when `deepResearchPublic` is true (the
+ * The Deep research fields and the overage price are published only when `deepResearchPublic` is true (the
  * `deep_research.public` setting): until the feature launches no plan card may mention it.
  */
 export function toCatalogEntry(
@@ -50,6 +50,7 @@ export function toCatalogEntry(
   prices: PlanPriceVersionView[],
   features: PlanFeatureRuleView[],
   deepResearchPublic = false,
+  deepResearchOveragePriceMicroUsd = 0,
 ): PlanCatalogEntry {
   const { deepResearchJobsPerMonth, deepResearchJobSize, ...featureFields } =
     toPlanFeatureFields(plan);
@@ -81,7 +82,9 @@ export function toCatalogEntry(
     maxUserMcpServers: plan.maxUserMcpServers,
     maxPluginCallsPerDay: plan.maxPluginCallsPerDay,
     ...featureFields,
-    ...(deepResearchPublic ? { deepResearchJobsPerMonth, deepResearchJobSize } : {}),
+    ...(deepResearchPublic
+      ? { deepResearchJobsPerMonth, deepResearchJobSize, deepResearchOveragePriceMicroUsd }
+      : {}),
     creditConnectorFreeRequestsPerMonth: plan.creditConnectorFreeRequestsPerMonth,
     featureGates: {
       allowCompareMode: plan.allowCompareMode,
