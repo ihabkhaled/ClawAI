@@ -65,6 +65,12 @@ export enum EventPattern {
   THREAD_GENERATION_FAILED = 'threads.generation_failed',
   // Published once when a job's draft is ready (generation-service -> threads-service).
   THREAD_GENERATION_COMPLETED = 'threads.generation_completed',
+  // Deep research jobs (ADR-307). Ids and counters only, never a topic, query or page text.
+  // Published once a job's sources and notes are saved (research-service -> chat-service, which
+  // writes the report). Consumers must tolerate redelivery.
+  RESEARCH_DEEP_JOB_SOURCES_READY = 'research.deep_job.sources_ready',
+  // Published once when a job ends (research-service -> audit-service).
+  RESEARCH_DEEP_JOB_FINISHED = 'research.deep_job.finished',
   // Live Intelligence (ADR-221): published once when a shared analysis run
   // ends (live-service -> audit-service; consumers must tolerate redelivery).
   // Carries ids, timings and totals only, never transcript or summary text.

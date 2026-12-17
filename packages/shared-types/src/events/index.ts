@@ -9,6 +9,10 @@ export type {
 } from './thread-generation-events.types';
 export type { LiveRunEndedPayload } from './live-events.types';
 export type {
+  DeepResearchJobFinishedPayload,
+  DeepResearchSourcesReadyPayload,
+} from './deep-research-events.types';
+export type {
   PluginEventBase,
   PluginInstalledPayload,
   PluginUninstalledPayload,

@@ -1,4 +1,5 @@
 import type {
+  DeepResearchJobSize,
   FeatureAccessMap,
   ModelCostClass,
   Permission,
@@ -94,6 +95,10 @@ export type UserEntitlements = {
       // auth-service omits them.
       maxThreadGenerationsPerMonth?: number | null;
       maxThreadGenerationsLifetime?: number | null;
+      // Deep research jobs per UTC month and how much work one may do. `null` = no cap, `0` = none.
+      // Enforced by auth-service when a job asks to start. Optional: an older auth-service omits them.
+      deepResearchJobsPerMonth?: number | null;
+      deepResearchJobSize?: DeepResearchJobSize;
     };
     featureGates: PlanFeatureGates;
   } | null;

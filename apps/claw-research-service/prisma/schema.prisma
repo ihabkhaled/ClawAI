@@ -18,6 +18,14 @@ enum SearchProviderKind {
   BRAVE
   SERPAPI
   GENERIC_HTTP
+  /// A vendor run that is started, waited for and read (ADR-308). Deep research jobs only.
+  ACTOR_RUN
+}
+
+/// SEARCH rows answer web searches. PLATFORM_READ rows read one platform's public content (ADR-309).
+enum SearchProviderPurpose {
+  SEARCH
+  PLATFORM_READ
 }
 
 enum SearchProviderStatus {
@@ -58,35 +66,82 @@ enum ResearchRunStatus {
 /// A DB-backed search provider definition. Admin-managed.
 /// Credentials live in `encryptedSecret` (AES-256-GCM) — never in .env.
 model SearchProvider {
-  id               String               @id @default(cuid())
-  kind             SearchProviderKind
-  name             String               @unique
-  description      String?
+  id                  String                @id @default(cuid())
+  kind                SearchProviderKind
+  name                String                @unique
+  description         String?
   /// Base URL for the provider (e.g. https://api.tavily.com, SearXNG host, or Ollama host).
-  baseUrl          String
+  baseUrl             String
   /// Encrypted secret blob — typically {"apiKey": "..."} JSON.
-  encryptedSecret  String?
-  secretVersion    Int                  @default(0)
-  enabled          Boolean              @default(true)
-  priority         Int                  @default(100)
-  status           SearchProviderStatus @default(ACTIVE)
+  encryptedSecret     String?
+  secretVersion       Int                   @default(0)
+  enabled             Boolean               @default(true)
+  priority            Int                   @default(100)
+  status              SearchProviderStatus  @default(ACTIVE)
   /// Additional provider-specific non-secret config (e.g. {"maxResults":10}).
-  publicConfig     Json                 @default("{}")
+  publicConfig        Json                  @default("{}")
   /// Per-provider domain allow/block lists.
-  allowlistDomains String[]             @default([])
-  blocklistDomains String[]             @default([])
+  allowlistDomains    String[]              @default([])
+  blocklistDomains    String[]              @default([])
   /// Per-run timeout in ms.
-  timeoutMs        Int                  @default(15000)
-  lastValidatedAt  DateTime?
-  validationError  String?
-  createdAt        DateTime             @default(now())
-  updatedAt        DateTime             @updatedAt
+  timeoutMs           Int                   @default(15000)
+  lastValidatedAt     DateTime?
+  validationError     String?
+  /// What the row is for (ADR-308, ADR-309). Rows made before the column are SEARCH.
+  purpose             SearchProviderPurpose @default(SEARCH)
+  /// The template the row was made from; null for rows made by hand or before templates.
+  templateId          String?
+  /// Rows of one vendor share a key: one key entered once fills every row with the same value.
+  vendor              String?
+  /// Too slow for a chat turn: only a Deep research job may ask it.
+  deepResearchOnly    Boolean               @default(false)
+  /// What one call costs, for the cost ledger. Null = the kind's platform-wide price applies.
+  costMicroUsdPerCall Int?
+  /// Set when the vendor said it is out of credit; the row is skipped until an admin clears it.
+  creditExhaustedAt   DateTime?
+  /// Archived instead of deleted, so search history stays. Archived rows are never listed or asked.
+  archivedAt          DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
 
-  runs SearchRun[]
+  template SearchProviderTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  runs     SearchRun[]
 
   @@index([kind])
   @@index([status])
+  @@index([purpose, enabled])
+  @@index([vendor])
   @@map("search_providers")
+}
+
+/// A ready provider set-up an administrator picks before pasting a key (ADR-308). Holds no secret.
+model SearchProviderTemplate {
+  id                  String                @id @default(cuid())
+  slug                String                @unique
+  vendor              String
+  label               String
+  description         String?
+  kind                SearchProviderKind
+  purpose             SearchProviderPurpose @default(SEARCH)
+  baseUrl             String
+  /// Copied into the new row's `publicConfig`. Never a key.
+  config              Json                  @default("{}")
+  /// The platform a PLATFORM_READ template reads, as in `research_platforms`.
+  platform            String?
+  deepResearchOnly    Boolean               @default(false)
+  costMicroUsdPerCall Int?
+  timeoutMs           Int                   @default(15000)
+  defaultPriority     Int                   @default(100)
+  /// Seeded by the product; an administrator's own template is false.
+  isSystem            Boolean               @default(false)
+  sortOrder           Int                   @default(0)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  providers SearchProvider[]
+
+  @@index([vendor])
+  @@map("search_provider_templates")
 }
 
 /// A single search execution against a provider.
@@ -203,38 +258,38 @@ model ResearchRun {
 /// Read back as thread memory (same user + thread, last 24 h). Rows older than
 /// 30 days are swept hourly (`ResearchSourceRetentionService`).
 model ResearchSource {
-  id            String      @id @default(cuid())
-  runId         String
-  run           ResearchRun @relation(fields: [runId], references: [id], onDelete: Cascade)
-  userId        String
-  threadId      String?
-  url           String
+  id                 String      @id @default(cuid())
+  runId              String
+  run                ResearchRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  userId             String
+  threadId           String?
+  url                String
   /// `canonicalUrlKey(url)`: the dedupe and thread-reuse key.
-  canonicalKey  String
-  host          String
-  title         String?
+  canonicalKey       String
+  host               String
+  title              String?
   /// The bundle text for this source, capped at 12,000 characters in code.
-  excerpt       String
+  excerpt            String
   /// sha256 hex of the normalised (lower-case, whitespace-collapsed) text.
-  contentHash   String
-  language      String?
+  contentHash        String
+  language           String?
   /// The search query that found it, when a search did.
-  query         String?
-  round         Int         @default(1)
+  query              String?
+  round              Int         @default(1)
   /// `ResearchSourceDiscovery`: SEARCH | DIRECT | CRAWL | THREAD_MEMORY.
-  discoveredVia String
-  providerKind  String?
+  discoveredVia      String
+  providerKind       String?
   /// 'OK' only for a page that was actually read; null for a search hit's snippet.
-  fetchStatus   String?
-  publishedAt   DateTime?
-  retrievedAt   DateTime    @default(now())
-  score         Float       @default(0)
+  fetchStatus        String?
+  publishedAt        DateTime?
+  retrievedAt        DateTime    @default(now())
+  score              Float       @default(0)
   /// B5 validation: publisher class, credibility score 0..1 and the syndication
   /// cluster id inside the run (copies of one text share it).
   sourceClass        String?
   credibilityScore   Float?
   syndicationCluster String?
-  createdAt     DateTime    @default(now())
+  createdAt          DateTime    @default(now())
 
   @@index([threadId, createdAt])
   @@index([runId])
@@ -260,9 +315,9 @@ model ResearchClaim {
   contradictCount Int         @default(0)
   createdAt       DateTime    @default(now())
 
-  evidence ResearchClaimEvidence[]
+  evidence   ResearchClaimEvidence[]
   /// CODE, or MODEL when a model matched any of its sources (ADR-252).
-  assessedBy      String   @default("CODE")
+  assessedBy String                  @default("CODE")
 
   @@index([runId])
   @@index([createdAt])
@@ -282,7 +337,7 @@ model ResearchClaimEvidence {
   /// Seconds into the media, for a quote from a timed transcript.
   timestampSec  Int?
   /// CODE, or MODEL when a model matched this sentence to the claim.
-  matchedBy       String   @default("CODE")
+  matchedBy     String        @default("CODE")
 
   @@index([claimId])
   @@map("research_claim_evidence")
@@ -483,28 +538,89 @@ model RuntimeCrawlConfig {
 enum ResearchJobStatus {
   QUEUED
   RUNNING
+  /// Sources and notes are saved; the owner's chat model is writing the report.
+  WRITING
   COMPLETED
+  /// Delivered with gaps: fewer sources than planned, or no written report.
+  COMPLETED_PARTIAL
   CANCELLED
   FAILED
 }
 
+enum ResearchJobOrigin {
+  PAGE
+  CHAT
+}
+
+enum ResearchJobSize {
+  STANDARD
+  LARGE
+}
+
+enum ResearchJobBilling {
+  INCLUDED
+  PAID
+  EXEMPT
+}
+
+enum ResearchSourceType {
+  NEWS
+  AGENCY
+  FORUM
+  BLOG
+  SOCIAL
+  VIDEO
+  ACADEMIC
+  OFFICIAL
+  REFERENCE
+  OTHER
+}
+
+enum ResearchReadRoute {
+  LIVE
+  FEED
+  API
+  VENDOR
+  ARCHIVE
+  SNIPPET
+}
+
+enum ResearchOwnershipLabel {
+  STATE
+  MAINSTREAM
+  INDEPENDENT
+  UNKNOWN
+}
+
+enum ResearchProbeVerdict {
+  READ_LIVE
+  READ_FEED
+  READ_API
+  READ_VENDOR
+  METADATA_ONLY
+  ARCHIVED
+  SNIPPET_ONLY
+  BLOCKED
+  DEAD
+}
+
 /// Singleton (id = 'default') DB-level switch and platform-wide bounds of background research. OFF by default.
 model ResearchJobConfig {
-  id                        String   @id
-  enabled                   Boolean  @default(false)
-  maxConcurrentJobs         Int      @default(1)
-  maxQueuedJobs             Int      @default(10)
-  maxActiveJobsPerUser      Int      @default(1)
-  platformJobsPerDay        Int      @default(10)
+  id                            String   @id
+  enabled                       Boolean  @default(false)
+  maxConcurrentJobs             Int      @default(1)
+  maxQueuedJobs                 Int      @default(10)
+  maxActiveJobsPerUser          Int      @default(1)
+  platformJobsPerDay            Int      @default(10)
   /// Estimated spend all jobs together may reach in a UTC month. Null = no money cap.
   platformMonthlyBudgetMicroUsd BigInt?
-  maxQueriesPerJob          Int      @default(300)
-  maxPagesPerJob            Int      @default(100)
-  maxMinutesPerJob          Int      @default(60)
+  maxQueriesPerJob              Int      @default(300)
+  maxPagesPerJob                Int      @default(100)
+  maxMinutesPerJob              Int      @default(60)
   /// Least time between two job searches started by one process (provider rate limits).
-  searchIntervalMs          Int      @default(2000)
-  updatedBy                 String?
-  updatedAt                 DateTime @updatedAt
+  searchIntervalMs              Int      @default(2000)
+  updatedBy                     String?
+  updatedAt                     DateTime @updatedAt
 
   @@map("research_job_configs")
 }
@@ -528,78 +644,135 @@ model ResearchJobPlanLimit {
 /// One background research job. Its result is the `ResearchRun` named by `runId`.
 /// A worker owns it through `leaseToken` until `leaseUntil`; every write is fenced by the token.
 model ResearchJob {
-  id                  String            @id @default(cuid())
-  userId              String
-  runId               String            @unique
-  threadId            String?
-  topic               String
-  questions           String[]          @default([])
-  status              ResearchJobStatus @default(QUEUED)
-  stopReason          String?
-  planSlug            String?
-  maxQueries          Int
-  maxPages            Int
-  maxMinutes          Int
-  maxCostMicroUsd     BigInt?
+  id                     String                   @id @default(cuid())
+  userId                 String
+  runId                  String                   @unique
+  threadId               String?
+  topic                  String
+  questions              String[]                 @default([])
+  status                 ResearchJobStatus        @default(QUEUED)
+  stopReason             String?
+  planSlug               String?
+  maxQueries             Int
+  maxPages               Int
+  maxMinutes             Int
+  maxCostMicroUsd        BigInt?
   /// Upper estimate counted against the platform's monthly job budget while the job is active.
-  reservedMicroUsd    BigInt            @default(0)
+  reservedMicroUsd       BigInt                   @default(0)
   /// Charged BEFORE the call, so a crash can never take a job past its caps.
-  queriesUsed         Int               @default(0)
-  pagesUsed           Int               @default(0)
-  pagesRead           Int               @default(0)
-  sourcesFound        Int               @default(0)
-  failedQueries       Int               @default(0)
-  slices              Int               @default(0)
-  searchCalls         Int               @default(0)
-  platformCalls       Int               @default(0)
-  pageFetches         Int               @default(0)
-  costMicroUsd        BigInt            @default(0)
-  activeMs            Int               @default(0)
+  queriesUsed            Int                      @default(0)
+  pagesUsed              Int                      @default(0)
+  pagesRead              Int                      @default(0)
+  sourcesFound           Int                      @default(0)
+  failedQueries          Int                      @default(0)
+  slices                 Int                      @default(0)
+  searchCalls            Int                      @default(0)
+  platformCalls          Int                      @default(0)
+  pageFetches            Int                      @default(0)
+  costMicroUsd           BigInt                   @default(0)
+  activeMs               Int                      @default(0)
   /// `DeepJobPlanState`: pending, in-flight and already scheduled queries.
-  planState           Json
+  planState              Json
   /// `DeepJobReport`: the model-written summary of a finished job. Null = none was started.
-  report              Json?
-  cancelRequested     Boolean           @default(false)
-  leaseToken          String?
-  leaseUntil          DateTime?
-  nextRunAt           DateTime          @default(now())
-  consecutiveFailures Int               @default(0)
+  report                 Json?
+  /// Who started it and where. A model never starts a job (ADR-307).
+  origin                 ResearchJobOrigin        @default(PAGE)
+  size                   ResearchJobSize          @default(STANDARD)
+  billing                ResearchJobBilling       @default(INCLUDED)
+  /// The key auth-service holds the count and the price under; also stops a second start. Unique.
+  requestKey             String?                  @unique
+  priceMicroUsd          BigInt                   @default(0)
+  /// When the count and the price were settled with auth-service. Null = still owed.
+  settledAt              DateTime?
+  title                  String?
+  focus                  String?
+  language               String?
+  /// Languages and countries (ISO codes) the job searches.
+  languages              String[]                 @default([])
+  countries              String[]                 @default([])
+  stage                  String?
+  chatUserMessageId      String?
+  chatAssistantMessageId String?
+  /// The chat model the owner chose to write the report.
+  reportProvider         String?
+  reportModel            String?
+  /// When the report was asked for; a report that never comes ends the job with its source list.
+  reportRequestedAt      DateTime?
+  /// The written report (Markdown), as chat-service sent it back.
+  reportMarkdown         String?
+  reportWordCount        Int?
+  /// `DeepResearchPlan`: sub-questions, vetted queries and rounds.
+  researchPlan           Json?
+  searchesAnswered       Int                      @default(0)
+  linksSeen              Int                      @default(0)
+  pagesAttempted         Int                      @default(0)
+  pagesReplaced          Int                      @default(0)
+  pagesBlocked           Int                      @default(0)
+  notesWritten           Int                      @default(0)
+  vendorCostMicroUsd     BigInt                   @default(0)
+  /// The owner removed the job: its texts are wiped, its counters stay for the daily start limit.
+  deletedAt              DateTime?
+  /// Full-text over title, topic and focus. Written by the database, never by the application.
+  searchDocument         Unsupported("tsvector")?
+  cancelRequested        Boolean                  @default(false)
+  leaseToken             String?
+  leaseUntil             DateTime?
+  nextRunAt              DateTime                 @default(now())
+  consecutiveFailures    Int                      @default(0)
   /// Times a worker took over a job whose owner stopped without giving it back.
-  resumeCount         Int               @default(0)
-  expiresAt           DateTime
-  createdAt           DateTime          @default(now())
-  startedAt           DateTime?
-  finishedAt          DateTime?
-  updatedAt           DateTime          @updatedAt
+  resumeCount            Int                      @default(0)
+  expiresAt              DateTime
+  createdAt              DateTime                 @default(now())
+  startedAt              DateTime?
+  finishedAt             DateTime?
+  updatedAt              DateTime                 @updatedAt
 
   sources ResearchJobSource[]
 
   @@index([status, nextRunAt])
   @@index([userId, createdAt])
   @@index([createdAt])
+  @@index([userId, deletedAt, createdAt])
+  @@index([status, reportRequestedAt])
   @@map("research_jobs")
 }
 
 /// One page a job found. `fetched` is true only when its text was really read.
 model ResearchJobSource {
-  id           String      @id @default(cuid())
-  jobId        String
-  job          ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
-  url          String
-  canonicalKey String
-  host         String
-  title        String?
-  snippet      String
-  query        String
-  score        Float       @default(0)
-  fetchTried   Boolean     @default(false)
-  fetched      Boolean     @default(false)
-  contentHash  String?
-  providerKind String?
-  publishedAt  DateTime?
-  createdAt    DateTime    @default(now())
+  id              String                 @id @default(cuid())
+  jobId           String
+  job             ResearchJob            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  url             String
+  canonicalKey    String
+  host            String
+  title           String?
+  snippet         String
+  query           String
+  score           Float                  @default(0)
+  fetchTried      Boolean                @default(false)
+  fetched         Boolean                @default(false)
+  contentHash     String?
+  providerKind    String?
+  publishedAt     DateTime?
+  sourceType      ResearchSourceType     @default(OTHER)
+  readRoute       ResearchReadRoute      @default(SNIPPET)
+  ownershipLabel  ResearchOwnershipLabel @default(UNKNOWN)
+  /// Where the ownership label comes from; a label with no source is never shown.
+  ownershipSource String?
+  language        String?
+  country         String?
+  /// Result page and position the link was first seen at, for the fair share of deep results.
+  rankPage        Int?
+  rankPosition    Int?
+  failureCode     String?
+  /// A platform model's short note on the page. Untrusted web text.
+  note            String?
+  /// The citation number in the report; null = not used.
+  citationIndex   Int?
+  createdAt       DateTime               @default(now())
 
   @@unique([jobId, canonicalKey])
+  @@index([jobId, fetched])
   @@map("research_job_sources")
 }
 
@@ -608,24 +781,24 @@ model ResearchJobSource {
 /// Singleton (id = 'default') DB-level research settings, edited by an admin. No
 /// .env var carries any of these.
 model ResearchGovernanceConfig {
-  id               String   @id
+  id                         String   @id
   /// Depth level 5 is off until an admin switches it on (owner decision, plan §8.4).
-  level5Enabled    Boolean  @default(false)
+  level5Enabled              Boolean  @default(false)
   /// Depth cap for a user whose plan has no row below. Never above 3: a deep level needs a plan row.
-  fallbackMaxDepth Int      @default(3)
+  fallbackMaxDepth           Int      @default(3)
   /// Speech to text for audio and video the user links, at the platform's cost (ADR-251).
-  mediaTranscriptionEnabled Boolean @default(true)
+  mediaTranscriptionEnabled  Boolean  @default(true)
   /// Platform content (public pages of known platforms read through their own adapters) in research and chat. Admin switch; on by default.
-  platformContentEnabled Boolean @default(true)
+  platformContentEnabled     Boolean  @default(true)
   /// Six `{queries, pages}` rows (depth 0-5). Null = the built-in table.
-  levelBudgets     Json?
+  levelBudgets               Json?
   /// Admin-set ESTIMATED price per call in micro-USD:
   /// `{search: {<provider kind>: n}, platformCall, pageFetch, pageExtract}`. Null = every price 0.
-  unitCosts        Json?
+  unitCosts                  Json?
   /// Most the claim comparison's model calls may cost the platform per UTC day (ADR-252); 0 = off.
-  claimCheckDailyCapMicroUsd Int @default(1000000)
-  updatedBy        String?
-  updatedAt        DateTime @updatedAt
+  claimCheckDailyCapMicroUsd Int      @default(1000000)
+  updatedBy                  String?
+  updatedAt                  DateTime @updatedAt
 
   @@map("research_governance_config")
 }
@@ -663,40 +836,40 @@ enum ResearchCostStatus {
 /// Counts are exact; `costMicroUsd` is an estimate from the admin's unit prices.
 /// Ids and counts only: never a query, a URL or page text.
 model ResearchCostEntry {
-  id             String             @id @default(cuid())
+  id                String             @id @default(cuid())
   /// `run:<runId>` or `direct:<userId>:<yyyy-mm-dd>`.
-  ledgerKey      String             @unique
-  origin         ResearchCostOrigin
-  status         ResearchCostStatus @default(RUNNING)
-  userId         String
-  runId          String?
+  ledgerKey         String             @unique
+  origin            ResearchCostOrigin
+  status            ResearchCostStatus @default(RUNNING)
+  userId            String
+  runId             String?
   /// The chat thread the run answered, when the caller sent one.
-  threadId       String?
+  threadId          String?
   /// The caller's job reference (`correlationId`) when there is no chat thread: a Threads generation job.
-  jobRef         String?
-  planSlug       String?
-  requestedDepth Int?
-  effectiveDepth Int?
+  jobRef            String?
+  planSlug          String?
+  requestedDepth    Int?
+  effectiveDepth    Int?
   /// Counts against the plan's monthly deep-run allowance.
-  deep           Boolean            @default(false)
-  searchCalls    Int                @default(0)
-  platformCalls  Int                @default(0)
-  pageFetches    Int                @default(0)
-  pageExtracts   Int                @default(0)
+  deep              Boolean            @default(false)
+  searchCalls       Int                @default(0)
+  platformCalls     Int                @default(0)
+  pageFetches       Int                @default(0)
+  pageExtracts      Int                @default(0)
   /// Seconds of linked media transcribed by speech to text (ADR-251); its cost is in `costMicroUsd`.
-  mediaSeconds   Int                @default(0)
-  costMicroUsd   BigInt             @default(0)
+  mediaSeconds      Int                @default(0)
+  costMicroUsd      BigInt             @default(0)
   /// Upper estimate held against the money budget while a deep run is running.
-  heldMicroUsd   BigInt             @default(0)
+  heldMicroUsd      BigInt             @default(0)
   /// The claim comparison's model calls (ADR-252). Their cost is also part of `costMicroUsd`.
-  modelCalls        Int             @default(0)
-  modelInputTokens  Int             @default(0)
-  modelOutputTokens Int             @default(0)
-  modelCostMicroUsd BigInt          @default(0)
+  modelCalls        Int                @default(0)
+  modelInputTokens  Int                @default(0)
+  modelOutputTokens Int                @default(0)
+  modelCostMicroUsd BigInt             @default(0)
   /// Upper estimate held while a model call is open.
-  modelHeldMicroUsd BigInt          @default(0)
-  startedAt      DateTime           @default(now())
-  completedAt    DateTime?
+  modelHeldMicroUsd BigInt             @default(0)
+  startedAt         DateTime           @default(now())
+  completedAt       DateTime?
 
   @@index([userId, startedAt])
   @@index([threadId, startedAt])
@@ -772,4 +945,60 @@ model TunableSettingHistory {
   @@index([key, createdAt])
   @@index([actorUserId])
   @@map("tunable_setting_history")
+}
+
+/// Sites Deep research knows by country, language and type (ADR-307). Data, edited by an administrator.
+model ResearchCatalogSource {
+  id              String                 @id @default(cuid())
+  domain          String                 @unique
+  name            String
+  homeUrl         String
+  sourceType      ResearchSourceType     @default(OTHER)
+  /// ISO 3166-1 alpha-2. Empty = worldwide.
+  countries       String[]               @default([])
+  /// BCP 47 tags.
+  languages       String[]               @default([])
+  ownershipLabel  ResearchOwnershipLabel @default(UNKNOWN)
+  ownershipSource String?
+  feedUrl         String?
+  /// The route the last good probe used.
+  readRoute       ResearchReadRoute?
+  lastVerdict     ResearchProbeVerdict?
+  lastProbedAt    DateTime?
+  successCount    Int                    @default(0)
+  failureCount    Int                    @default(0)
+  enabled         Boolean                @default(true)
+  /// Seeded by the product; an administrator's own row is false.
+  isSystem        Boolean                @default(false)
+  updatedBy       String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  probes ResearchCatalogProbe[]
+
+  @@index([sourceType, enabled])
+  @@index([lastVerdict])
+  @@map("research_catalog_sources")
+}
+
+/// One probe of one address by one method. Public facts only: no page text is kept.
+model ResearchCatalogProbe {
+  id         String                @id @default(cuid())
+  sourceId   String
+  source     ResearchCatalogSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  runId      String
+  url        String
+  method     String
+  /// Where the probe ran from; a site may answer two addresses differently.
+  vantage    String
+  verdict    ResearchProbeVerdict
+  httpStatus Int?
+  textChars  Int?
+  latencyMs  Int?
+  reason     String?
+  createdAt  DateTime              @default(now())
+
+  @@index([sourceId, createdAt])
+  @@index([runId])
+  @@map("research_catalog_probes")
 }
