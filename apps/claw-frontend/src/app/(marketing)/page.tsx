@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
 import { MarketingAdUnit } from '@/components/adsense/marketing-ad-unit';
+import { DeepResearchTeaser } from '@/components/marketing/deep-research/deep-research-teaser';
 import { FeaturePageTeaser } from '@/components/marketing/features/feature-page-teaser';
 import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
 import { CodingAgentBandSection } from '@/components/marketing/home/coding-agent-band-section';
@@ -102,6 +103,7 @@ export default async function HomePage(): Promise<React.ReactElement> {
       />
       <ThreadsBoardCtaSection />
       <HighlightStudioTeaser locale={locale} />
+      {await DeepResearchTeaser({ locale })}
       <FeaturePageTeaser locale={locale} capability={FeatureCapability.LINKS_IN_CHAT} />
       <CodingAgentBandSection />
       <HomeValueBandSection band={MARKETING_HOME_TEAMS_BAND} />

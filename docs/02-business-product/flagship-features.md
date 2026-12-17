@@ -349,6 +349,33 @@ English) and a native-speaker review of the 12 translations. Retake guide:
 [marketing screenshots](../features/highlight-studio/marketing-screenshots.md). Record:
 [change](../changes/2026-11-29-highlight-marketing.md), [QA](../qa-evidence/2026-11-29-highlight-marketing.md).
 
+## 19. Deep research — NOT LAUNCHED (page built 2026-12-17, hidden until launch)
+
+A research mode that works in the background across many public sources and languages and writes a long, cited report
+with its sources listed and what could not be opened ([ADR-307](../13-adr/adr-307-deep-research-is-a-research-mode-and-a-paid-job.md)).
+The public page `/features/deep-research` and the teasers on the home, features and pricing pages are built and
+**invisible**: the route answers 404 and nothing links to it until BOTH launch keys are on. Key 1 is
+`DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED` in `deep-research-marketing.constants.ts` (while false the page has no registry entry,
+so it is in no sitemap, `llms.txt`, feed, footer or hreflang set). Key 2 is the public setting that makes the plan catalogue
+carry the Deep research fields (plan-column slice); with the fields absent the page, teasers and pricing line say nothing.
+Launch flips both in one change. Wording rule: "the public web, news in many languages, forums, blogs and public social
+posts"; never "all platforms", never a success rate, no provider or competitor names, no number in the copy (the allowance per
+plan and the price above it are drawn live from the catalogue). The outline of a report on the page is labelled as an example.
+
+| Claim on the public page                                                                                            | Evidence                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Long report with sources, many sources and languages, runs in the background, chat or own page, kept and exportable | PLAN 6.8 / ADR-307; **not built yet at the time of writing: re-verify each claim against the shipped slices before launch**                  |
+| Written by the chat model the user picked                                                                           | CONTRACTS section 5 (chat-service writes with the job's model); **verify at launch**                                                         |
+| Sources labelled (state, mainstream, independent), unknown left unlabelled; what could not be opened is listed      | PLAN 0.3 item 11 and 6.8 item 5; **verify at launch**                                                                                        |
+| Plan allowance and price above it                                                                                   | live plan catalogue (`deepResearchJobsPerMonth`, `deepResearchOveragePriceMicroUsd`); `DeepResearchPlanLimits`, `buildDeepResearchPlanFacts` |
+| No screenshots, no video                                                                                            | nothing exists to capture yet; add real captures at launch (rule 66 item 5)                                                                  |
+
+**"How we read the web"** (`/how-we-read-the-web`, public now): the reader is `ClawAI-ResearchBot` (`RESEARCH_BOT_USER_AGENT`,
+`ROBOTS_USER_AGENT_TOKEN`), robots.txt is read before a page is opened (`FetchService`), one link a user hands it is read
+whatever robots.txt says, removal requests go to the company's public address (`PUBLIC_CONTACT_EMAIL`). The page does NOT say the
+reader always uses its own name: some fetch routes use a browser-like identity after a block (`TLS-impersonate`, headless). Review
+that wording if those routes change. Evidence: `research-service/src/modules/fetch/services/fetch.service.ts`.
+
 ---
 
 ## Known documentation drift found by this audit

@@ -10,6 +10,9 @@ import {
   parseAttributes,
 } from './extract.mjs';
 
+/** The link relation every WordPress site announces its API with. */
+const WORDPRESS_API_REL = 'https://api.w.org/';
+
 const NOT_AN_ARTICLE =
   /\/(tag|tags|category|categories|topic|topics|author|authors|page|search|login|signin|signup|register|about|contact|privacy|terms|feed|wp-json|wp-admin|cart|account|cookie|cookies|subscribe|newsletter|advertise|careers|help|faq|rss)(\/|$|\?)/iu;
 const TOPIC_PAGE = /\/(tag|tags|topic|topics|category|categories|search)(\/|$|\?)/iu;
@@ -154,7 +157,9 @@ export function detectHints(ctx, homePage) {
   const generator = (extractMeta(body).generator ?? '').toLowerCase();
   if (
     generator.includes('wordpress') ||
-    extractLinkTags(body).some((link) => link.rel.split(/\s+/u).includes('https://api.w.org/')) ||
+    extractLinkTags(body).some((link) =>
+      link.rel.split(/\s+/u).some((rel) => rel === WORDPRESS_API_REL),
+    ) ||
     ctx.site.domain === 'wordpress.com' ||
     ctx.site.domain.endsWith('.wordpress.com')
   ) {

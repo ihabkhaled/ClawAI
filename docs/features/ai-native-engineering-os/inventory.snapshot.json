@@ -4391,6 +4391,16 @@
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/research/deep/admin/dashboard",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-dashboard.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/research/deep/admin/jobs",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-dashboard.controller.ts"
+        },
+        {
           "method": "DELETE",
           "route": "/research/deep/admin/plans/:planSlug",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
@@ -9783,6 +9793,11 @@
         "route": "/features/[capability]"
       },
       {
+        "file": "apps/claw-frontend/src/app/(marketing)/features/deep-research/page.tsx",
+        "kind": "page",
+        "route": "/features/deep-research"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(marketing)/features/highlight-studio/page.tsx",
         "kind": "page",
         "route": "/features/highlight-studio"
@@ -9811,6 +9826,11 @@
         "file": "apps/claw-frontend/src/app/(marketing)/how-it-works/page.tsx",
         "kind": "page",
         "route": "/how-it-works"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(marketing)/how-we-read-the-web/page.tsx",
+        "kind": "page",
+        "route": "/how-we-read-the-web"
       },
       {
         "file": "apps/claw-frontend/src/app/(marketing)/integrations/[topic]/page.tsx",
@@ -10546,6 +10566,11 @@
         "file": "apps/claw-frontend/src/app/(portal)/profile/page.tsx",
         "kind": "page",
         "route": "/profile"
+      },
+      {
+        "file": "apps/claw-frontend/src/app/(portal)/research/deep-dashboard/page.tsx",
+        "kind": "page",
+        "route": "/research/deep-dashboard"
       },
       {
         "file": "apps/claw-frontend/src/app/(portal)/research/governance/page.tsx",
@@ -11729,7 +11754,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6472
+        "value": 6473
       },
       "localeCount": 13,
       "locales": [
@@ -14840,7 +14865,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1422
+        "testFiles": 1432
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14876,7 +14901,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 290
+        "testFiles": 298
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15852,10 +15877,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1178,
+    "endpointCount": 1180,
     "envVarCount": 432,
     "eventCount": 201,
-    "frontendRouteCount": 221,
+    "frontendRouteCount": 224,
     "localeCount": 13,
     "nginxRouteCount": 91,
     "permissionCount": 100,
@@ -15864,7 +15889,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4720,
+    "totalTestFiles": 4738,
     "workspaceCount": 32
   }
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 
+import { DeepResearchTeaser } from '@/components/marketing/deep-research/deep-research-teaser';
 import { FeaturePageTeaser } from '@/components/marketing/features/feature-page-teaser';
 import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
 import { PricingSection } from '@/components/marketing/home/pricing-section';
@@ -39,6 +40,8 @@ export default async function PricingPage(): Promise<React.ReactElement> {
       <PricingSection initialPlans={plans} highlightPlanLimits={highlightPlanLimits} standalone />
       {/* Highlight Studio's limits are per plan; the page that explains them is linked here. */}
       <HighlightStudioTeaser locale={locale} />
+      {/* Deep research: nothing until it has launched; then one live allowance line per plan. */}
+      {await DeepResearchTeaser({ locale, showPlanLine: true })}
       {/* Watching a linked video follows the plan's video limit; the page that explains it is linked here. */}
       <FeaturePageTeaser locale={locale} capability={FeatureCapability.LINKS_IN_CHAT} />
       <MarketingRequestSceneGallery page={MarketingScenePage.PRICING} />

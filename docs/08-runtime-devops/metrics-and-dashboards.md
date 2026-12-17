@@ -274,3 +274,27 @@ registry alerts match the payment section above; only the prefix, the scrape job
   `DangerousKeyChanged` rules are armed for the first one.
 - Verified with `promtool check rules` and `promtool test rules` (image `prom/prometheus:v3.5.0`, entrypoint `promtool`).
   `prometheus.yml` changed, so recreate `prometheus` on deploy (`scripts/deploy-prod.sh` already does for that directory).
+
+## Deep research: gauges, alerts and the dashboard (2026-12-17, slice dr-dashboard)
+
+The research **worker** has no HTTP server, so anything it counts in memory is never scraped. The research-service **API** therefore serves
+database-backed gauges on the same `claw-research` scrape (`DeepGaugesService`; one cheap read at most every 30 s, last snapshot served in between,
+`claw_research_deep_gauges_ok` 0 when the read fails). A gauge with no data is left out of the scrape, so a ratio alert can never fire on silence.
+Names are declared in `apps/claw-research-service/src/modules/deep-research/constants/deep-gauges.constants.ts`.
+
+| Gauge                                                                                                                                  | Meaning                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `claw_research_deep_jobs_waiting`, `_running`, `_writing`                                                                              | Live jobs by state                                                          |
+| `claw_research_deep_oldest_queued_seconds`                                                                                             | Wait of the oldest queued job                                               |
+| `claw_research_deep_oldest_due_seconds`                                                                                                | A RUNNING job due again with no live lease (worker died or stopped ticking) |
+| `claw_research_deep_oldest_unsettled_seconds`                                                                                          | Oldest ended job still owing auth-service its count and price               |
+| `claw_research_search_providers_out_of_credit`                                                                                         | Provider rows a vendor reported out of credit                               |
+| `claw_research_database_size_bytes`                                                                                                    | Size of the research database                                               |
+| `claw_research_deep_k1_page_success_ratio_7d`, `_k2_search_`, `_k3_job_`; `_pages_attempted_7d`, `_searches_sent_7d`, `_jobs_ended_7d` | K1-K3 over 7 days and the volumes behind them                               |
+
+Rules: `infra/prometheus/rules/deep-research.rules.yml`, nine alerts (K1 below 85%, K2 below 90%, K3 below 99%, worker not ticking, queue backlog,
+settlement stuck 15 min, vendor out of credit, database growth over 1 GiB a day, gauges failing). Every alert has a promtool test that fires it on these real
+names (`infra/prometheus/rule-tests/deep-research.rules.test.yml`, run with `promtool test rules`), and `tools/__tests__/deep-research-monitoring.test.mjs` checks
+that every metric the rules and the dashboard name is declared in code and that every alert has a firing test. Dashboard:
+`infra/grafana/dashboards/claw-deep-research.json` ("ClawAI - Deep research"). The per-user view is the admin page `/research/deep-dashboard`, never a metric.
+`prometheus.yml` did not change; the rules directory is already mounted, so recreate `prometheus` on deploy as for any rule change.

@@ -11,6 +11,7 @@ import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchZh } from './deep-research/zh';
 import { deepResearchChatZh } from './deep-research-chat/zh';
+import { deepResearchDashboardZh } from './deep-research-dashboard/zh';
 import { deepResearchJobsZh } from './deep-research-jobs/zh';
 import { deepResearchPlanZh } from './deep-research-plan/zh';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -4872,6 +4873,7 @@ export const zh: TranslationDictionary = {
   deepResearch: deepResearchZh,
   deepResearchJobs: deepResearchJobsZh,
   deepResearchChat: deepResearchChatZh,
+  deepResearchDashboard: deepResearchDashboardZh,
   researchGovernance: researchGovernanceZh,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.zh,
   pickedModel: PICKED_MODEL_TRANSLATIONS.zh,

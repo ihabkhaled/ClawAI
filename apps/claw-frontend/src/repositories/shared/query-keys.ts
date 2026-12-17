@@ -659,6 +659,11 @@ export const queryKeys = {
     job: (id: string) => ['deepResearch', 'job', id] as const,
     admin: () => ['deepResearch', 'admin'] as const,
   },
+  deepResearchDashboard: {
+    all: ['deepResearchDashboard'] as const,
+    overview: (days: number) => ['deepResearchDashboard', 'overview', days] as const,
+    jobs: (query: object) => ['deepResearchDashboard', 'jobs', query] as const,
+  },
   researchGovernance: {
     all: ['researchGovernance'] as const,
     settings: () => ['researchGovernance', 'settings'] as const,

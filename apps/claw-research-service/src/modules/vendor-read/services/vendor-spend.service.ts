@@ -92,6 +92,15 @@ export class VendorSpendService {
     }
   }
 
+  /** What every vendor read has spent today (UTC day), in micro-USD; null when the counter cannot be read. */
+  async daySpent(): Promise<number | null> {
+    try {
+      return await this.add(this.dayCounter('all', 0), 0);
+    } catch {
+      return null;
+    }
+  }
+
   private countersOf(jobId: string, platform: VendorPlatform): VendorSpendCounter[] {
     const caps = this.settings.caps();
     const counters = [

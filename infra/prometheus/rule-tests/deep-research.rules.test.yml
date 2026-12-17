@@ -1,0 +1,196 @@
+# promtool unit tests for rules/deep-research.rules.yml: every alert fires on the real gauge names. Run:
+#   promtool test rules infra/prometheus/rule-tests/deep-research.rules.test.yml
+rule_files:
+  - ../rules/deep-research.rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # K1 at 70% over 1000 pages fires after an hour; 95% never; too few pages never.
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_k1_page_success_ratio_7d'
+        values: '0.7x120'
+      - series: 'claw_research_deep_pages_attempted_7d'
+        values: '1000x120'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: ClawDeepResearchPageSuccessLow
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: ClawDeepResearchPageSuccessLow
+        exp_alerts:
+          - exp_labels: { severity: warning, component: deep-research }
+            exp_annotations:
+              summary: 'Deep research page success (K1) is below 85% over 7 days'
+              description: 'Look at the failure reasons and read routes on /research/deep-dashboard: a blocked host family, a dead reader tier or a vendor out of credit shows there first.'
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_k1_page_success_ratio_7d'
+        values: '0.95x120'
+      - series: 'claw_research_deep_pages_attempted_7d'
+        values: '1000x120'
+      - series: 'claw_research_deep_k2_search_success_ratio_7d'
+        values: '0.5x120'
+      - series: 'claw_research_deep_searches_sent_7d'
+        values: '10x120'
+    alert_rule_test:
+      - eval_time: 100m
+        alertname: ClawDeepResearchPageSuccessLow
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: ClawDeepResearchSearchSuccessLow
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_k2_search_success_ratio_7d'
+        values: '0.5x120'
+      - series: 'claw_research_deep_searches_sent_7d'
+        values: '1000x120'
+      - series: 'claw_research_deep_k3_job_success_ratio_7d'
+        values: '0.9x120'
+      - series: 'claw_research_deep_jobs_ended_7d'
+        values: '100x120'
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ClawDeepResearchSearchSuccessLow
+        exp_alerts:
+          - exp_labels: { severity: warning, component: deep-research }
+            exp_annotations:
+              summary: 'Deep research search success (K2) is below 90% over 7 days'
+              description: 'A search provider is failing or out of credit. See the provider health card on /research/governance and the search provider rows.'
+      - eval_time: 90m
+        alertname: ClawDeepResearchJobSuccessLow
+        exp_alerts:
+          - exp_labels: { severity: warning, component: deep-research }
+            exp_annotations:
+              summary: 'Deep research job success (K3) is below 99% over 7 days'
+              description: 'Failed jobs refund the owner. Open the jobs table on /research/deep-dashboard, filter status FAILED and read the stop reasons.'
+
+  # A stalled running job fires the worker alert; waiting jobs behind a running job do not; waiting jobs with nothing running do.
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_oldest_due_seconds'
+        values: '0 400x20'
+      - series: 'claw_research_deep_oldest_queued_seconds'
+        values: '1000x20'
+      - series: 'claw_research_deep_jobs_running'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: ClawDeepResearchWorkerNotTicking
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ClawDeepResearchWorkerNotTicking
+        exp_alerts:
+          - exp_labels: { severity: critical, component: deep-research }
+            exp_annotations:
+              summary: 'The Deep research worker is not picking up jobs'
+              description: 'Check the research-worker container and its log; a job whose lease ran out is taken over by the next worker tick. Runbook: docs/11-runbooks/runbook-research-worker.md.'
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_oldest_queued_seconds'
+        values: '1000x20'
+      - series: 'claw_research_deep_jobs_running'
+        values: '1x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ClawDeepResearchWorkerNotTicking
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_oldest_queued_seconds'
+        values: '1000x20'
+      - series: 'claw_research_deep_jobs_running'
+        values: '0x20'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: ClawDeepResearchWorkerNotTicking
+        exp_alerts:
+          - exp_labels: { severity: critical, component: deep-research }
+            exp_annotations:
+              summary: 'The Deep research worker is not picking up jobs'
+              description: 'Check the research-worker container and its log; a job whose lease ran out is taken over by the next worker tick. Runbook: docs/11-runbooks/runbook-research-worker.md.'
+
+  # Queue depth.
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_jobs_waiting'
+        values: '25x30'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ClawDeepResearchQueueBacklog
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: ClawDeepResearchQueueBacklog
+        exp_alerts:
+          - exp_labels: { severity: warning, component: deep-research }
+            exp_annotations:
+              summary: 'Deep research jobs are piling up in the queue'
+              description: 'More than 20 jobs wait, or the oldest has waited over an hour. Raise the worker slots or the jobs at once setting only if the host has room; see /research/deep-dashboard.'
+
+  # Oldest unsettled job.
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_oldest_unsettled_seconds'
+        values: '1200x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ClawDeepResearchSettlementStuck
+        exp_alerts:
+          - exp_labels: { severity: warning, component: deep-research }
+            exp_annotations:
+              summary: 'A finished Deep research job has not been settled with auth-service for over 15 minutes'
+              description: 'The owner still holds a slot and possibly a dollar for a job that ended. Check auth-service health and the research-service log for the settlement loop.'
+
+  # Vendor out of credit.
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_search_providers_out_of_credit'
+        values: '0 0 1x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ClawResearchVendorOutOfCredit
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: ClawResearchVendorOutOfCredit
+        exp_alerts:
+          - exp_labels: { severity: warning, component: deep-research }
+            exp_annotations:
+              summary: 'A search or read vendor is out of credit'
+              description: 'Top up the vendor, then clear the row on /research/providers. Search falls to the next provider meanwhile.'
+
+  # Database growth: +2 GiB in a day.
+  - interval: 1h
+    input_series:
+      - series: 'claw_research_database_size_bytes'
+        values: '1000000000+100000000x60'
+    alert_rule_test:
+      - eval_time: 10h
+        alertname: ClawResearchDatabaseGrowingFast
+        exp_alerts: []
+      - eval_time: 48h
+        alertname: ClawResearchDatabaseGrowingFast
+        exp_alerts:
+          - exp_labels: { severity: warning, component: deep-research }
+            exp_annotations:
+              summary: 'The research database grew by more than 1 GiB in a day'
+              description: 'Source rows and notes are kept per job; check the retention settings and the biggest tables before the disk fills.'
+
+  # The gauges themselves.
+  - interval: 1m
+    input_series:
+      - series: 'claw_research_deep_gauges_ok'
+        values: '1 1 0x20'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: ClawDeepResearchGaugesFailing
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: ClawDeepResearchGaugesFailing
+        exp_alerts:
+          - exp_labels: { severity: warning, component: deep-research }
+            exp_annotations:
+              summary: 'The Deep research gauges cannot be read from the database'
+              description: 'The queue, worker and settlement alerts are blind while this fires. Check the research database connection.'

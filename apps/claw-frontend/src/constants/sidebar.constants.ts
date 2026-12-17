@@ -136,6 +136,11 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
       { labelKey: 'nav.researchPlatforms', href: ROUTES.RESEARCH_PLATFORMS, icon: LayoutGrid },
       { labelKey: 'nav.researchGovernance', href: ROUTES.RESEARCH_GOVERNANCE, icon: Coins },
       { labelKey: 'nav.researchRuns', href: ROUTES.RESEARCH_RUNS, icon: Search },
+      {
+        labelKey: 'deepResearchDashboard.nav',
+        href: ROUTES.RESEARCH_DEEP_DASHBOARD,
+        icon: LayoutGrid,
+      },
     ],
   },
   {

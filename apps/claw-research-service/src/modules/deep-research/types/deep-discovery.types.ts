@@ -207,3 +207,10 @@ export type DeepJobSocialOutcome = {
   /** Calls that failed or timed out but may still be billed by the vendor, at their estimate. Booked like measured cost. */
   estimatedMicroUsd?: number;
 };
+
+/** The paid reads of one wave: each takes its share before it starts and gives it back when it ends. */
+export type BudgetShares = {
+  /** Money this read may spend; null = the job has no cap. */
+  take: () => number | null;
+  giveBack: (share: number | null) => void;
+};

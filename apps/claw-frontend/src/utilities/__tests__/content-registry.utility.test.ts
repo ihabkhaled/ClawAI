@@ -122,6 +122,7 @@ describe('content registry integrity', () => {
       '/features/live-intelligence/platforms',
       '/features/threads',
       '/how-it-works',
+      '/how-we-read-the-web',
       '/integrations',
       '/learn',
       '/local-first-ai',
@@ -231,6 +232,8 @@ describe('localized publication boundary', () => {
     const expectedCount =
       35 +
       // /features/highlight-studio (2026-11-29).
+      1 +
+      // /how-we-read-the-web (2026-12-17); /features/deep-research joins when its launch key flips.
       1 +
       LEARN_TOPIC_ORDER.length +
       1 +

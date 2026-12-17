@@ -12,6 +12,7 @@ import { ClaimModelClient } from '../validation/clients/claim-model.client';
 import { ClaimModelLedgerRepository } from '../validation/repositories/claim-model-ledger.repository';
 import { ResearchClaimRepository } from '../validation/repositories/research-claim.repository';
 import { DeepResearchAdminController } from './controllers/deep-research-admin.controller';
+import { DeepResearchDashboardController } from './controllers/deep-research-dashboard.controller';
 import { DeepResearchController } from './controllers/deep-research.controller';
 import { DeepResearchInternalController } from './controllers/deep-research-internal.controller';
 import { DeepAllowanceClient } from './clients/deep-allowance.client';
@@ -31,11 +32,16 @@ import { DeepJobNotesManager } from './managers/deep-job-notes.manager';
 import { DeepJobPagesManager } from './managers/deep-job-pages.manager';
 import { DeepJobPlannerManager } from './managers/deep-job-planner.manager';
 import { DeepJobSearchManager } from './managers/deep-job-search.manager';
+import { VendorCoreModule } from '../vendor-read/vendor-core.module';
+import { PlatformContentModule } from '../platform-content/platform-content.module';
 import { VendorReadModule } from '../vendor-read/vendor-read.module';
 import { DeepJobSocialManager } from './managers/deep-job-social.manager';
 import { DeepJobSliceManager } from './managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from './managers/deep-job-worker.manager';
 import { ResearchJobEvidenceRepository } from './repositories/research-job-evidence.repository';
+import { VendorDaySpendPort } from './ports/vendor-day-spend.port';
+import { ResearchJobDashboardRepository } from './repositories/research-job-dashboard.repository';
+import { ResearchJobGaugesRepository } from './repositories/research-job-gauges.repository';
 import { ResearchJobSettingsRepository } from './repositories/research-job-settings.repository';
 import { ResearchJobSourceRepository } from './repositories/research-job-source.repository';
 import { ResearchJobListRepository } from './repositories/research-job-list.repository';
@@ -46,6 +52,10 @@ import { DeepJobReportWritebackService } from './services/deep-job-report-writeb
 import { DeepJobSourcesReadyService } from './services/deep-job-sources-ready.service';
 import { DeepModelCallService } from './services/deep-model-call.service';
 import { DeepPlannerLimitsService } from './services/deep-planner-limits.service';
+import { DeepDashboardService } from './services/deep-dashboard.service';
+import { DeepGaugesService } from './services/deep-gauges.service';
+import { DeepVendorLedgerSpendService } from './services/deep-vendor-ledger-spend.service';
+import { DeepVendorLiveSpendService } from './services/deep-vendor-live-spend.service';
 import { DeepResearchAdmissionService } from './services/deep-research-admission.service';
 import { DeepResearchFactsService } from './services/deep-research-facts.service';
 import { DeepJobNoticeService } from './services/deep-job-notice.service';
@@ -62,12 +72,21 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
  * provides its own instances.
  */
 @Module({
-  imports: [SearchModule, FetchModule, PlatformsModule, TunableSettingsModule, VendorReadModule],
+  imports: [
+    SearchModule,
+    FetchModule,
+    PlatformsModule,
+    TunableSettingsModule,
+    VendorReadModule,
+    VendorCoreModule,
+    PlatformContentModule,
+  ],
   controllers: [
     DeepResearchController,
     DeepResearchInternalController,
     DeepResearchAdminController,
     DeepResearchEvidenceController,
+    DeepResearchDashboardController,
   ],
   providers: [
     ResearchPlatformRepository,
@@ -91,6 +110,12 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepJobEndManager,
     // The hand-over sweep and the report write-back end a job through the one end manager (settlement included).
     { provide: DeepJobEnder, useExisting: DeepJobEndManager },
+    ResearchJobDashboardRepository,
+    DeepVendorLedgerSpendService,
+    { provide: VendorDaySpendPort, useClass: DeepVendorLiveSpendService },
+    DeepDashboardService,
+    ResearchJobGaugesRepository,
+    DeepGaugesService,
     DeepResearchFactsService,
     DeepResearchAdmissionService,
     DeepResearchJobsService,

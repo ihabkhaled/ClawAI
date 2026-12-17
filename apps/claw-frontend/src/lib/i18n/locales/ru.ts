@@ -11,6 +11,7 @@ import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchRu } from './deep-research/ru';
 import { deepResearchChatRu } from './deep-research-chat/ru';
+import { deepResearchDashboardRu } from './deep-research-dashboard/ru';
 import { deepResearchJobsRu } from './deep-research-jobs/ru';
 import { deepResearchPlanRu } from './deep-research-plan/ru';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -5150,6 +5151,7 @@ export const ru: TranslationDictionary = {
   deepResearch: deepResearchRu,
   deepResearchJobs: deepResearchJobsRu,
   deepResearchChat: deepResearchChatRu,
+  deepResearchDashboard: deepResearchDashboardRu,
   researchGovernance: researchGovernanceRu,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.ru,
   pickedModel: PICKED_MODEL_TRANSLATIONS.ru,

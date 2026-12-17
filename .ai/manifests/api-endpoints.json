@@ -4364,6 +4364,16 @@
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/research/deep/admin/dashboard",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-dashboard.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/research/deep/admin/jobs",
+        "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-dashboard.controller.ts"
+      },
+      {
         "method": "DELETE",
         "route": "/research/deep/admin/plans/:planSlug",
         "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-admin.controller.ts"
@@ -5936,5 +5946,5 @@
     ]
   },
   "generated": true,
-  "total": 1178
+  "total": 1180
 }

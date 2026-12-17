@@ -1,0 +1,110 @@
+# Deep research alerts (plan section 6.4 and the operations review). The research WORKER has no HTTP server, so nothing it
+# counts can be scraped. These rules read gauges that the research-service API computes from the database at scrape time
+# (job claw-research, GET /api/v1/metrics, internal only); every name is declared in
+# apps/claw-research-service/src/modules/deep-research/constants/deep-gauges.constants.ts.
+# Prometheus here has no Alertmanager: the rules show on /alerts and in the ALERTS series Grafana reads.
+# A ratio rule needs a minimum volume so a quiet week cannot page on three pages. A null gauge is left out of the
+# scrape, so "no data" can never fire a ratio alert.
+groups:
+  - name: claw-deep-research-measures
+    rules:
+      # K1: pages read with real text over pages attempted, 7 days.
+      - alert: ClawDeepResearchPageSuccessLow
+        expr: claw_research_deep_k1_page_success_ratio_7d < 0.85 and claw_research_deep_pages_attempted_7d >= 200
+        for: 1h
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'Deep research page success (K1) is below 85% over 7 days'
+          description: 'Look at the failure reasons and read routes on /research/deep-dashboard: a blocked host family, a dead reader tier or a vendor out of credit shows there first.'
+
+      # K2: searches answered over searches sent, 7 days.
+      - alert: ClawDeepResearchSearchSuccessLow
+        expr: claw_research_deep_k2_search_success_ratio_7d < 0.9 and claw_research_deep_searches_sent_7d >= 50
+        for: 1h
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'Deep research search success (K2) is below 90% over 7 days'
+          description: 'A search provider is failing or out of credit. See the provider health card on /research/governance and the search provider rows.'
+
+      # K3: jobs that delivered (completed or partial) over jobs that ended on their own account, 7 days.
+      - alert: ClawDeepResearchJobSuccessLow
+        expr: claw_research_deep_k3_job_success_ratio_7d < 0.99 and claw_research_deep_jobs_ended_7d >= 20
+        for: 1h
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'Deep research job success (K3) is below 99% over 7 days'
+          description: 'Failed jobs refund the owner. Open the jobs table on /research/deep-dashboard, filter status FAILED and read the stop reasons.'
+
+  - name: claw-deep-research-operations
+    rules:
+      # A running job whose lease ran out and nobody took over, or waiting jobs while nothing runs: the worker is
+      # down, stuck or not ticking. A queue behind a running job is normal and does not count.
+      - alert: ClawDeepResearchWorkerNotTicking
+        expr: |
+          (claw_research_deep_oldest_due_seconds > 300)
+          or ((claw_research_deep_oldest_queued_seconds > 300) and (claw_research_deep_jobs_running == 0))
+        for: 5m
+        labels:
+          severity: critical
+          component: deep-research
+        annotations:
+          summary: 'The Deep research worker is not picking up jobs'
+          description: 'Check the research-worker container and its log; a job whose lease ran out is taken over by the next worker tick. Runbook: docs/11-runbooks/runbook-research-worker.md.'
+
+      - alert: ClawDeepResearchQueueBacklog
+        expr: (claw_research_deep_jobs_waiting > 20) or (claw_research_deep_oldest_queued_seconds > 3600)
+        for: 10m
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'Deep research jobs are piling up in the queue'
+          description: 'More than 20 jobs wait, or the oldest has waited over an hour. Raise the worker slots or the jobs at once setting only if the host has room; see /research/deep-dashboard.'
+
+      # An ended job still owes auth-service its count and price: the settlement loop is failing or auth-service is down.
+      - alert: ClawDeepResearchSettlementStuck
+        expr: claw_research_deep_oldest_unsettled_seconds > 900
+        for: 10m
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'A finished Deep research job has not been settled with auth-service for over 15 minutes'
+          description: 'The owner still holds a slot and possibly a dollar for a job that ended. Check auth-service health and the research-service log for the settlement loop.'
+
+      # A vendor said it is out of credit; the row is skipped until an admin clears it.
+      - alert: ClawResearchVendorOutOfCredit
+        expr: claw_research_search_providers_out_of_credit > 0
+        for: 5m
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'A search or read vendor is out of credit'
+          description: 'Top up the vendor, then clear the row on /research/providers. Search falls to the next provider meanwhile.'
+
+      - alert: ClawResearchDatabaseGrowingFast
+        expr: delta(claw_research_database_size_bytes[24h]) > 1073741824
+        for: 1h
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'The research database grew by more than 1 GiB in a day'
+          description: 'Source rows and notes are kept per job; check the retention settings and the biggest tables before the disk fills.'
+
+      - alert: ClawDeepResearchGaugesFailing
+        expr: claw_research_deep_gauges_ok == 0
+        for: 10m
+        labels:
+          severity: warning
+          component: deep-research
+        annotations:
+          summary: 'The Deep research gauges cannot be read from the database'
+          description: 'The queue, worker and settlement alerts are blind while this fires. Check the research database connection.'

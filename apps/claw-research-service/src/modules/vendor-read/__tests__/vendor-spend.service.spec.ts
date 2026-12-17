@@ -113,3 +113,20 @@ describe('VendorSpendService money caps', () => {
     expect(await spend.jobSpent('job')).toBe(80_000);
   });
 });
+
+describe('VendorSpendService day total', () => {
+  it('reads what every vendor read has spent today, without moving it', async () => {
+    const { spend } = await serviceOf();
+    expect(await spend.daySpent()).toBe(0);
+    const reservation = await spend.reserve('job-1', VendorPlatform.X, 100_000);
+    await spend.settle(reservation as VendorReservation, 30_000);
+    expect(await spend.daySpent()).toBe(30_000);
+    expect(await spend.daySpent()).toBe(30_000);
+  });
+
+  it('reads null, not zero, when the counter cannot be read', async () => {
+    const { spend, redis } = await serviceOf();
+    redis.down = true;
+    expect(await spend.daySpent()).toBeNull();
+  });
+});

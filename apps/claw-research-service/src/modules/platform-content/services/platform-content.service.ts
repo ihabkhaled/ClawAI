@@ -49,6 +49,12 @@ export class PlatformContentService {
     @Optional() private readonly vendorRead?: PlatformReadService,
   ) {}
 
+  /** True when an adapter recognises the link: pure, no network, no setting read. A job asks this before it reads. */
+  supports(rawUrl: string): boolean {
+    const url = parsePlatformUrl(rawUrl);
+    return url !== null && findAdapter(this.adapters, url) !== null;
+  }
+
   async read(request: PlatformContentReadRequest): Promise<PlatformContentOutcome> {
     if (!(await this.settings.isEnabled())) {
       return {

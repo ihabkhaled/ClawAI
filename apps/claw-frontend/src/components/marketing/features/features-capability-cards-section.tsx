@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 
 import { ComparisonSection } from '@/components/marketing/compare/comparison-section';
+import { DeepResearchTeaser } from '@/components/marketing/deep-research/deep-research-teaser';
 import { FeatureCapabilityCards } from '@/components/marketing/features/feature-capability-cards';
 import { HighlightStudioTeaser } from '@/components/marketing/highlight-studio/highlight-studio-teaser';
 import {
@@ -60,6 +61,7 @@ export async function FeaturesCapabilityCardsSection(): Promise<React.ReactEleme
     <>
       <script type="application/ld+json">{serializeJsonLd(jsonLd)}</script>
       <HighlightStudioTeaser locale={locale} />
+      {await DeepResearchTeaser({ locale })}
       <div className="editorial-comparison mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         <ComparisonSection id="feature-capabilities" title={hub.capabilitiesHeading}>
           <p className="editorial-comparison__body">{hub.capabilitiesIntro}</p>

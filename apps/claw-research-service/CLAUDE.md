@@ -856,3 +856,56 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - Money is micro-USD in Redis counters (`VendorSpendService`): reserve, give back, settle. Keys `research.vendor*`; platform switches default off. A new vendor platform needs an enum value, a switch key, a template and the spec pin of the key count.
 - Replies are untrusted bytes: keep the caps in `vendor-read.constants.ts` and the rows in `context/upload-entry-points.md`.
 - Look for a marker such as `{{...}}` or an email in typed text with `indexOf` or `includes`, not an unanchored pattern like `/\{\{[^}]*\}\}/`: it rescans from every start and the CI CodeQL step fails on it (`js/polynomial-redos`).
+
+## Deep research admin dashboard (slice dr-dashboard)
+
+- Admin-only read routes `GET research/deep/admin/dashboard` and `/jobs` (`DeepResearchDashboardController`). An admin sees job metadata, never another user's
+  question, report or sources: the list reads through `adminJobSelect`; do not add a text column to it. The search is an exact id.
+- Every dashboard read must stay bounded by the `createdAt` or `status` index. Today's vendor spend comes through the `VendorDaySpendPort` seam.
+- The worker has no HTTP server: alert gauges are database-backed and served by the API (`DeepGaugesService`, names in `deep-gauges.constants.ts`). A new alert
+  needs a gauge there, a promtool test, and an entry the monitoring guard test can find.
+
+## Deep research discovery (2026-12-17)
+
+- Discovery goes to every `findForDeepResearch()` row; chat research keeps `findEnabled()` (no `deepResearchOnly`, no archived). Never ask a
+  Deep-research-only row from chat code.
+- Reading is `DeepJobPagesManager` only, through `FetchService`, in waves (charge, read, record). Selection is the pure `selectPages`;
+  never add a second picker. Keep only the capped excerpt of a page.
+- Every number is a `research.deepDiscovery.*` setting; the hard ceilings in `deep-discovery.constants.ts` are invariants.
+- The planner supplies queries through `job.researchPlan.queries` only (`plannedQueriesOf`); social search comes through `DeepJobSocialSearchPort`.
+- K1/K2/K3 (`claw_research_deep_*`) are admin-only counts; never put them in a user reply. Coverage: `context/deep-research-coverage.md`.
+
+## Vendor reads (ACTOR_RUN, PLATFORM_READ, 2026-12-17)
+
+- Code lives in `src/modules/vendor-read/` (client, spend counters, settings, services, templates) plus `search/adapters/actor-run.adapter.ts`. `VendorCoreModule` holds the shared parts so `SearchModule` can import it without a cycle.
+- Job-only: `isJobOnlyProvider` (`search/utilities/job-only-provider.utility.ts`) is the single test; the repository filter, `assertEnabled` and the adapter all use it. Never add a chat path to these rows.
+- Config on save: `vendorReadConfigError(kind, publicConfig)` refuses cookie, session, token, password and login style keys (`FORBIDDEN_CREDENTIAL_KEY_PATTERN`). Placeholders are `{{query}}` and `{{limit}}` only, whole-value.
+- Money is micro-USD in Redis counters (`VendorSpendService`): reserve, give back, settle. Keys `research.vendor*`; platform switches default off. A new vendor platform needs an enum value, a switch key, a template and the spec pin of the key count.
+- Replies are untrusted bytes: keep the caps in `vendor-read.constants.ts` and the rows in `context/upload-entry-points.md`.
+
+## Deep research discovery (2026-12-17)
+
+- Discovery goes to every `findForDeepResearch()` row; chat research keeps `findEnabled()` (no `deepResearchOnly`, no archived). Never ask a
+  Deep-research-only row from chat code.
+- Reading is `DeepJobPagesManager` only, through `FetchService`, in waves (charge, read, record). Selection is the pure `selectPages`;
+  never add a second picker. Keep only the capped excerpt of a page.
+- Every number is a `research.deepDiscovery.*` setting; the hard ceilings in `deep-discovery.constants.ts` are invariants.
+- The planner supplies queries through `job.researchPlan.queries` only (`plannedQueriesOf`); social search comes through `DeepJobSocialSearchPort`.
+- K1/K2/K3 (`claw_research_deep_*`) are admin-only counts; never put them in a user reply. Coverage: `context/deep-research-coverage.md`.
+
+## Platform links inside a job (slice dr-platform-links, 2026-12-17)
+
+- A source whose link a platform adapter recognises (`PlatformContentService.supports`, pure) is read by `DeepJobPagesManager` through
+  `PlatformContentService.read` with `deepResearchJobId` and `deepResearchBudgetMicroUsd` (a fair share of the cap minus the spend so far, `shareOfBudget`; null with no cap: links of one wave are read side by side and together never pass the cap); every
+  other link still goes through `FetchService`. Free readers come first inside that service; the per-platform switches, per-job and per-day caps hold there.
+- A paid read's cost (OK and BLOCKED answers) is booked once per link with `spend.recordCost(PLATFORM, 'VENDOR')` into the slice tally and added to the job's
+  `vendorCostMicroUsd`. Never read `VendorSpendService.jobSpent` for it (double count). A blocked or throwing link is one failed page, never a failed job.
+- Platform text is untrusted: `platformRecordPage` keeps strings only, drops control and direction characters, caps each line and the excerpt (6000).
+
+## Vendor reads (ACTOR_RUN, PLATFORM_READ, 2026-12-17)
+
+- Code lives in `src/modules/vendor-read/` (client, spend counters, settings, services, templates) plus `search/adapters/actor-run.adapter.ts`. `VendorCoreModule` holds the shared parts so `SearchModule` can import it without a cycle.
+- Job-only: `isJobOnlyProvider` (`search/utilities/job-only-provider.utility.ts`) is the single test; the repository filter, `assertEnabled` and the adapter all use it. Never add a chat path to these rows.
+- Config on save: `vendorReadConfigError(kind, publicConfig)` refuses cookie, session, token, password and login style keys (`FORBIDDEN_CREDENTIAL_KEY_PATTERN`). Placeholders are `{{query}}` and `{{limit}}` only, whole-value.
+- Money is micro-USD in Redis counters (`VendorSpendService`): reserve, give back, settle. Keys `research.vendor*`; platform switches default off. A new vendor platform needs an enum value, a switch key, a template and the spec pin of the key count.
+- Replies are untrusted bytes: keep the caps in `vendor-read.constants.ts` and the rows in `context/upload-entry-points.md`.

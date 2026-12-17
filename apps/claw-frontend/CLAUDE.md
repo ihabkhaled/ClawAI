@@ -2162,3 +2162,53 @@ language, a test checks the same keys everywhere). Add or change a text in all 1
 repository `research-catalog.repository.ts` on `/research/catalog/sources`). It is closed by default and fetches nothing until opened.
 Its texts are NOT in the 13 big locale files: they live in `lib/i18n/locales/research-catalog/<locale>.ts` (one typed object per
 language, a test checks the same keys everywhere). Add or change a text in all 13 files. Domains and codes are shown `dir="ltr"`.
+
+## Deep research marketing page: two launch keys (2026-12-17)
+
+- `/features/deep-research`, its teasers (home, features hub, pricing) and the pricing allowance line are built but
+  INVISIBLE until BOTH keys are on, and they are checked per request in `lib/deep-research/deep-research-launch.ts`:
+  1. the code key `DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED` in `constants/deep-research-marketing.constants.ts` (false). While false
+     `content-registry.constants.ts` spreads in NO registry entry, so the page is in no sitemap, `llms.txt`, feed, footer or
+     hreflang set;
+  2. the plan catalogue carrying `deepResearchJobsPerMonth` (the auth service leaves it out while its public setting
+     `deep_research.public` is off). Catalogue unreadable counts as off.
+     Either off: the route answers 404 (`notFound()`), `DeepResearchTeaser` returns null, no number is drawn.
+- Plan allowance and the price above it are never copy: `DeepResearchPlanLimits` and the pricing teaser read
+  `deepResearchJobsPerMonth` and `deepResearchOveragePriceMicroUsd` from the catalogue (`utilities/deep-research-plan-facts.utility.ts`).
+- At launch flip, in one change: the code key to true; add `http://localhost:3000/en/features/deep-research` to
+  `lighthouserc.json` and run `node apps/claw-frontend/tools/lighthouse/build-pr-config.mjs`; add `/features/deep-research` to the expected lists in
+  `content-registry.utility.test.ts` (the `sitemap-coverage` exemption ends on its own); add real screenshots (rule 66 item 5);
+  re-verify every claim in `docs/02-business-product/flagship-features.md` section 19; native review of the 13 translations.
+- `/how-we-read-the-web` is published now and is true today: only the reader's name, robots.txt, user links, the browser-like
+  visits sentence and the removal address (`PUBLIC_CONTACT_EMAIL`). It says nothing about Deep research behaviour, so it needs no key.
+  Claim-to-code table: `docs/qa-evidence/2026-12-17-deep-research-marketing.md`.
+- Spec: `tests/e2e/deep-research-marketing.spec.ts` proves both states against a running stack.
+
+## Deep research admin dashboard
+
+`/research/deep-dashboard` (admin, read only) shows every user's Deep research jobs as metadata; the kill switch and daily cap are shown and linked to
+`/research/governance`, never edited here. See docs/05-frontend/deep-research-dashboard.md. Texts live in `lib/i18n/locales/deep-research-dashboard/`.
+
+## Deep research stop reasons and setting texts (2026-12-17)
+
+- The stop reasons are mirrored in three places (`enums/deep-research.enum.ts`, `constants/deep-research.constants.ts`, `constants/research-warning.constants.ts`) plus a text per locale in `lib/i18n/locales/deep-research/`. `PAGE_CAP` ("it read as many pages as its size allows") is the newest; a new server stop reason touches all four.
+- `registry-setting-text-guard.test.ts` reads every `*.settings.ts` of a service listed in its `SCOPES` row (`files`). A new settings file is added to that list and gets title and description in 13 locales (`registry-setting-text/research-deep.ts` holds the Deep research worker and discovery ones).
+
+## The source catalogue section (2026-12-17)
+
+`/research/platforms` ends with a "Source catalogue" section (`components/research/catalog/`, hooks `use-research-catalog*.ts`,
+repository `research-catalog.repository.ts` on `/research/catalog/sources`). It is closed by default and fetches nothing until opened.
+Its texts are NOT in the 13 big locale files: they live in `lib/i18n/locales/research-catalog/<locale>.ts` (one typed object per
+language, a test checks the same keys everywhere). Add or change a text in all 13 files. Domains and codes are shown `dir="ltr"`.
+
+## Deep research stop reasons and setting texts (2026-12-17)
+
+- The stop reasons are mirrored in three places (`enums/deep-research.enum.ts`, `constants/deep-research.constants.ts`, `constants/research-warning.constants.ts`) plus a text per locale in `lib/i18n/locales/deep-research/`. `PAGE_CAP` ("it read as many pages as its size allows") is the newest; a new server stop reason touches all four.
+- `registry-setting-text-guard.test.ts` reads every `*.settings.ts` of a service listed in its `SCOPES` row (`files`). A new settings file is added to that list and gets title and description in 13 locales (`registry-setting-text/research-deep.ts` holds the Deep research worker and discovery ones).
+
+## The source catalogue section (2026-12-17)
+
+`/research/platforms` ends with a "Source catalogue" section (`components/research/catalog/`, hooks `use-research-catalog*.ts`,
+repository `research-catalog.repository.ts` on `/research/catalog/sources`). It is closed by default and fetches nothing until opened.
+Its texts are NOT in the 13 big locale files: they live in `lib/i18n/locales/research-catalog/<locale>.ts` (one typed object per
+language, a test checks the same keys everywhere). Add or change a text in all 13 files. Domains and codes are shown `dir="ltr"`.

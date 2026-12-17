@@ -1,5 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
+import { PlatformContentService } from '../../platform-content/services/platform-content.service';
+import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
 import { FetchPurpose } from '../../fetch/enums/fetch-purpose.enum';
 import { FetchStrategyKind, type ResearchJob } from '../../../generated/prisma';
 import { FetchService } from '../../fetch/services/fetch.service';
@@ -10,6 +12,8 @@ import { runFetchBatch } from '../../research/utilities/fetch-batch.utility';
 import { DEEP_PERCENT } from '../constants/deep-discovery.constants';
 import { DEEP_JOB_PAGES_PHASE_MS } from '../constants/deep-research.constants';
 import { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
+import { shareOfBudget } from '../utilities/deep-job-budget-share.utility';
+import { readPlatformLink } from '../utilities/deep-job-platform-link.utility';
 import { sleepFor } from '../utilities/deep-job-sleep.utility';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
@@ -21,6 +25,7 @@ import { selectPages, takeReplacement } from '../utilities/deep-job-selector.uti
 import { headlessPageAllowance } from '../utilities/deep-worker-limits.utility';
 import type { SpendScope, SpendTotals } from '../../governance/types/research-governance.types';
 import type {
+  BudgetShares,
   DeepJobCandidate,
   DeepJobPagesInput,
   DeepJobReadOutcome,
@@ -36,7 +41,9 @@ import type {
  * checks, size limits, the owner's allowance). The fair selector picks the pages plus a reserve; a page that fails
  * for good is replaced by the next reserve candidate of the same type, in waves, and each wave is written before
  * the next starts. A page is charged to the job before it is fetched; only an excerpt of its text is kept, and
- * only one wave of pages is in memory at a time. Links on a page are never followed.
+ * only one wave of pages is in memory at a time. Links on a page are never followed. A source that is a post,
+ * video or thread of a supported platform goes through `PlatformContentService` instead (free readers first; a paid
+ * read only inside the job's money left); what those reads cost is booked once per wave into the job's own tally.
  */
 @Injectable()
 export class DeepJobPagesManager {
@@ -50,6 +57,7 @@ export class DeepJobPagesManager {
     @Optional() private readonly gate: DeepWorkerFetchGate = new DeepWorkerFetchGate(),
     @Optional() private readonly metrics?: ResearchMetricsService,
     @Optional() private readonly sleep: (ms: number) => Promise<void> = sleepFor,
+    @Optional() private readonly platformLinks?: PlatformContentService,
   ) {}
 
   async run(context: DeepJobSliceContext, input: DeepJobPagesInput): Promise<DeepJobPhaseResult> {
@@ -118,7 +126,10 @@ export class DeepJobPagesManager {
           return;
         }
         job = charged;
-        const outcomes = await this.readWave(context, input, wave, headlessAllowed);
+        const { outcomes, linkCostMicroUsd } = await this.readWave(context, input, wave, {
+          headlessAllowed,
+          moneyLeft: () => this.moneyLeft(input, charged, scope, context),
+        });
         const totals = totalsOf(scope.tally, context.prices);
         const next = this.replacementsFor(wave, outcomes, selection.reserve, job, input, {
           spent: totals,
@@ -133,6 +144,7 @@ export class DeepJobPagesManager {
           totals,
           recorded,
           elapsedMs: now - recordedAt,
+          linkCostMicroUsd,
         });
         recordedAt = now;
         if (written === null) {
@@ -156,35 +168,83 @@ export class DeepJobPagesManager {
     context: DeepJobSliceContext,
     input: DeepJobPagesInput,
     wave: readonly DeepJobCandidate[],
-    headlessAllowed: () => boolean,
-  ): Promise<DeepJobReadOutcome[]> {
+    gates: { headlessAllowed: () => boolean; moneyLeft: () => number | null },
+  ): Promise<{ outcomes: DeepJobReadOutcome[]; linkCostMicroUsd: number }> {
     const { userId } = context.job;
+    const { headlessAllowed } = gates;
+    let linkCostMicroUsd = 0;
+    const budgets = shareOfBudget(
+      wave.filter((target) => this.platformLinks?.supports(target.url) === true).length,
+      gates.moneyLeft,
+    );
     const batch = await runFetchBatch(wave, {
       urlOf: (target) => target.url,
-      worker: async (target) =>
-        readCandidate(target.id, {
-          fetch: () => {
-            const excludeKinds = headlessAllowed() ? [] : [FetchStrategyKind.HEADLESS_BROWSER];
-            // The worker-wide gate holds the pages of every job this container runs under one total.
-            return this.gate.run(context.limits.fetchesTotal, () =>
-              this.fetch.fetchPage(userId, { url: target.url }, FetchPurpose.PAGE, {
-                excludeKinds,
-              }),
-            );
-          },
-          retries: input.tunables.readRetries,
-          backoffMs: input.tunables.readRetryBackoffMs,
-          sleep: this.sleep,
-        }),
+      worker: async (target) => {
+        const link = await this.readAsPlatformLink(context, target, budgets);
+        linkCostMicroUsd += link.costMicroUsd;
+        return (
+          link.outcome ??
+          readCandidate(target.id, {
+            fetch: () => {
+              const excludeKinds = headlessAllowed() ? [] : [FetchStrategyKind.HEADLESS_BROWSER];
+              // The worker-wide gate holds the pages of every job this container runs under one total.
+              return this.gate.run(context.limits.fetchesTotal, () =>
+                this.fetch.fetchPage(userId, { url: target.url }, FetchPurpose.PAGE, {
+                  excludeKinds,
+                }),
+              );
+            },
+            retries: input.tunables.readRetries,
+            backoffMs: input.tunables.readRetryBackoffMs,
+            sleep: this.sleep,
+          })
+        );
+      },
       concurrency: context.limits.fetchesPerJob,
       deadlineMs: DEEP_JOB_PAGES_PHASE_MS,
     });
-    return batch.map((outcome, index): DeepJobReadOutcome => {
+    const outcomes = batch.map((outcome, index): DeepJobReadOutcome => {
       const id = wave.at(index)?.id ?? '';
       return outcome.status === 'OK' && outcome.value !== undefined
         ? outcome.value
         : { kind: 'FAILED', id, failure: DeepJobReadFailure.TIMEOUT, attempts: 1 };
     });
+    return { outcomes, linkCostMicroUsd };
+  }
+
+  private async readAsPlatformLink(
+    context: DeepJobSliceContext,
+    target: DeepJobCandidate,
+    budgets: BudgetShares,
+  ): Promise<{ outcome: DeepJobReadOutcome | null; costMicroUsd: number }> {
+    if (this.platformLinks?.supports(target.url) !== true) {
+      return { outcome: null, costMicroUsd: 0 };
+    }
+    const budgetMicroUsd = budgets.take();
+    const ask = { userId: context.job.userId, jobId: context.job.id, budgetMicroUsd };
+    const read = await readPlatformLink(this.platformLinks, target, ask, (line) =>
+      this.logger.warn(line),
+    );
+    // Booked before the share goes back, so the next read of this wave sees the money as spent, never as free.
+    if (read.costMicroUsd > 0) {
+      this.spend.recordCost(ask.userId, ResearchSpendKind.PLATFORM, read.costMicroUsd, 'VENDOR');
+    }
+    budgets.giveBack(budgetMicroUsd);
+    return read;
+  }
+
+  /** Money still free under the job's cap, counting this slice's spend so far; null when the job has no cap. */
+  private moneyLeft(
+    input: DeepJobPagesInput,
+    job: ResearchJob,
+    scope: SpendScope,
+    context: DeepJobSliceContext,
+  ): number | null {
+    return input.bounds.maxCostMicroUsd === null
+      ? null
+      : input.bounds.maxCostMicroUsd -
+          Number(job.costMicroUsd) -
+          totalsOf(scope.tally, context.prices).costMicroUsd;
   }
 
   /** The next wave: one reserve candidate per page that was not read, while the page cap and the money allow. */
@@ -228,7 +288,12 @@ export class DeepJobPagesManager {
     job: ResearchJob,
     outcomes: readonly DeepJobReadOutcome[],
     replaced: number,
-    spend: { totals: SpendTotals; recorded: SpendTotals; elapsedMs: number },
+    spend: {
+      totals: SpendTotals;
+      recorded: SpendTotals;
+      elapsedMs: number;
+      linkCostMicroUsd: number;
+    },
   ): Promise<ResearchJob | null> {
     const { totals, recorded } = spend;
     const readPages: DeepJobReadPage[] = [];
@@ -260,6 +325,8 @@ export class DeepJobPagesManager {
         pagesReplaced: replaced,
         pageFetches: totals.pageFetches - recorded.pageFetches,
         costMicroUsd: totals.costMicroUsd - recorded.costMicroUsd,
+        // Already inside costMicroUsd; kept apart so the owner's report can show what vendors charged.
+        vendorCostMicroUsd: spend.linkCostMicroUsd,
         activeMs: spend.elapsedMs,
       },
       readPages,

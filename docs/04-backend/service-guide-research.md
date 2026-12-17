@@ -1375,3 +1375,153 @@ cover RSS/Atom discovery, WordPress REST, Discourse, news and plain sitemaps, JS
 safe XML gate. Other slices read it through `CatalogQueryService` or the internal routes (sources, candidates). Admin screen:
 `/research/platforms`, section "Source catalogue" (paged table, filters, add, edit, switch off, probe now; 13 languages in
 `lib/i18n/locales/research-catalog/`). Five registry settings: `research.catalog.*`. Detail: `apps/claw-research-service/CLAUDE.md`.
+
+## Update 2026-12-17 - Deep research admin dashboard (slice dr-dashboard)
+
+**Routes** (admin only: `@Roles(ADMIN)` and `RESEARCH_PROVIDERS_MANAGE`, read only, next to `GET/PATCH research/deep/admin`):
+`GET research/deep/admin/dashboard?days=1|7|14|30` (default 7) answers the overview: switch state, jobs today against the daily cap, month spend,
+queue and the oldest wait, jobs by status and plan, partial and failed share, K1-K3, why pages failed (stored `failureCode` only), how pages were read
+(`readRoute`), vendor spend today with its daily cap (no cap while the live counter is unreadable), spend in the window, refunds. `GET
+research/deep/admin/jobs?page&limit=10|25|50|100&status&plan&from&to&q` is every user's jobs as metadata. A bad query is a 400; `q` is an exact job id or
+user id and never question text.
+
+**Privacy.** The list reads through one `select` (`adminJobSelect`): no `topic`, `questions`, `title`, `focus`, `report`, `reportMarkdown`, plan or source
+text and no thread or message id ever reaches an admin reply (guard spec `deep-dashboard.spec.ts`). The plan is silent on admins reading another user's
+question, so they cannot.
+
+**Query cost.** Every aggregate is bounded by the `createdAt` index (window of at most 30 days) or the `status` index (the live queue); the list defaults to
+the last 90 days unless a search or `from` is given, page 1000 at most. Measured on 50,000 made-up rows in a throwaway Postgres: first page 0.26 ms, status
+filter 0.13 ms, plan and status filter at offset 500 3.0 ms, the 7-day count 7.7 ms, search by user id 0.29 ms, status-by-plan grouping 2.9 ms. No new index
+is needed; if the table grows past a few million rows a `(status, createdAt)` index would help the status filter (the lead owns migrations).
+
+**Vendor spend.** `VendorDaySpendPort` is answered by `DeepVendorLiveSpendService`: the live Redis day counter (`VendorSpendService.daySpent()`, the counter every vendor read is held against) with the real cap from `research.vendorDayCapMicroUsd`. When the counter cannot be read it falls back to the jobs' own ledger (`DeepVendorLedgerSpendService`) with no cap, so the dashboard shows a lower-confidence number and never a zero.
+
+**Kill switch and daily cap** are not stored here: the screen shows them and links to the research budgets page, which edits `research_job_configs`.
+
+**Gauges for alerts.** The research worker has no HTTP server, so its counters cannot be scraped. `DeepGaugesService` adds database-backed gauges
+(`claw_research_deep_*`, `claw_research_search_providers_out_of_credit`, `claw_research_database_size_bytes`) to `GET /api/v1/metrics` of the API: it serves
+the last snapshot and starts one read when the snapshot is older than 30 s. See `docs/08-runtime-devops/metrics-and-dashboards.md`.
+
+## Update 2026-12-17 - Deep research discovery and fair reading (plan items S05 and P7)
+
+- **Every engine, a few pages.** `DeepJobEnginesManager` sends each query to every enabled `SEARCH` row a job may use
+  (`SearchProviderRepository.findForDeepResearch()`: `deepResearchOnly` rows allowed, archived and out-of-credit rows not),
+  `research.deepDiscovery.pagesPerQuery` result pages each (1 to 3). Depth comes from many query variants, not from paging one
+  query. A page with nothing new ends that row's paging; a failure ends that row only; a rate limit backs off that row alone
+  (`rateLimitBackoffMs`); an open breaker skips the row. Chat research never sees these rows (`findEnabled()` excludes
+  `deepResearchOnly` and archived rows). Each stored link keeps result page, position, engine (`providerKind`), language, country.
+- **Planner seam.** `job.researchPlan.queries` (query, language, country, source type) is read by `plannedQueriesOf`
+  (zod, clamped, URLs dropped, deduped, at most 1000) and put at the FRONT of the queue by `withPlannerQueries`, with its meta in
+  `planState.meta`. The code-written queries are the fallback and refill the queue.
+- **News redirects.** news.google.com links are decoded (older ids, no request) or resolved through `FetchService`, before
+  ranking. An unresolved link is dropped.
+- **Fair selector** (`selectPages`, pure and deterministic): one ranked pool, then reserved shares (never-seen sites, page 2+),
+  per-site cap, type and language share caps, wire-story copies count once. Settings: `maxPagesPerSite`,
+  `maxSourceTypeSharePercent`, `maxLanguageSharePercent`, `deepRankSharePercent`, `newSiteSharePercent`, `extraCandidatePercent`.
+- **Reading.** Only through `FetchService`, in waves of at most `readBatchSize`: charge first, read, record. Transient
+  failures retry at most `readRetries` (cap 2) with back-off; a final failure is replaced by the next candidate of the same type
+  (the extra 30%); robots refusals and domain blocks are never attempted and not counted as attempted. Each source row stores
+  `readRoute` and `failureCode`. Only a 6000-character excerpt is kept; page text is hostile data, never an instruction.
+- **Ledger and end.** Per job: `searchesAnswered`, `failedQueries` (failed result-page requests), `linksSeen`, `pagesAttempted`,
+  `pagesRead`, `pagesReplaced`, `pagesBlocked`. `endStatusOf` gives COMPLETED, COMPLETED_PARTIAL (delivered with gaps) or FAILED
+  (nothing collected). K1 (pages read / attempted), K2 (answered / sent) and K3 (job outcome) are service metrics only.
+- **Bounds.** `standardMaxPages` 500 / `largeMaxPages` 1500 (hard ceiling 5000), `standardMaxCostMicroUsd` / `largeMaxCostMicroUsd`
+  (the job's own smaller cap wins), `maxLinksPerJob` 3000 (ceiling 20000). A job at its money cap stops searching and keeps
+  reading what it found (drain). New stop reason `PAGE_CAP`.
+- **Social round.** Once per job the topic goes to `DeepJobSocialSearchPort` (optional; the vendor-read module binds it) with the
+  job id; results become `SOCIAL` links. No binding, or a failure, gives nothing and never stops the job.
+- **Redirects and robots.** `FetchService` now checks the landing host's robots.txt when a redirect ends on another origin
+  (a user-supplied link keeps its exception); the page is neither stored nor served, the unit is released.
+
+## Update 2026-12-17 - vendor reads for Deep research jobs (ACTOR_RUN and PLATFORM_READ rows)
+
+Provider rows can now do two job-only things. Chat research can never reach either (three signs: `deepResearchOnly`, `purpose` not SEARCH, kind ACTOR_RUN; the repository, `assertEnabled` and the adapter each refuse).
+
+- **ACTOR_RUN adapter** (`modules/search/adapters/actor-run.adapter.ts`, client `modules/vendor-read/clients/actor-run.client.ts`): start a run, poll with a bound, read the dataset, abort on failure or timeout. The key is only in the `Authorization` header. `{{query}}` and `{{limit}}` are whole-value placeholders filled as JSON values. Actor ids are allow-listed by shape. The money cap per run is sent to the vendor and checked again by us. A run needs `deepResearchJobId` in the adapter context.
+- **PLATFORM_READ rows** are one more step in the platform-content chain: own server first, then the vendor row, then archive, then snippet. Only a request with `deepResearchJobId` reaches it (the DTO is strict, chat cannot send it). New provenance `vendor`. NOT_FOUND and SCAN_REFUSED never go to a vendor.
+- **Social search** (`SocialSearchService.search`): given query, languages and platforms, asks the enabled rows and returns ordinary results plus platform and author handle. The discovery step of a job calls it with its job id.
+- **Money**: Redis atomic counters per job and per day (Facebook has its own pair). The step holds the cap before the call, gives back what was not used and settles to the vendor-reported cost. A cap reached means the step is skipped and the job continues. Unreadable Redis fails closed.
+- **Settings** (`research.vendor*`, `vendor-read.settings.ts`): job and day caps (micro-USD), Facebook caps, results per platform, run timeout, poll interval, text size, and one switch per platform (all default off).
+- **Public content only**: a key whose name looks like a cookie, session, token, password, login or private-profile option is refused on save, in any value and at any depth. The vendor gets only search words or a public link.
+- **Replies are a new byte path**: size caps (4 MiB dataset, 256 KiB control bodies, 8 MiB mapped reply), per-field cleaning and cuts, http(s) links only, media links never fetched.
+- **Templates**: 11 Serpent rows and 5 Apify rows (`modules/vendor-read/templates/platform-read-templates.ts`), seeded OFF. Serpent parameters and reply fields follow the 2026-12-13 paid trials (X profile takes `handle`, Reddit search items carry a `permalink` path only so the row has a fixed `urlPrefix`, a Reddit post is read with its community and post id taken from the link). Not recorded live: the Instagram post field names and the actors' author and date sub-fields. Press Test on each row before turning it on.
+- **Deep research hand-over**: `DeepJobSocialAdapter` has the shape of the job's social port (`search({ jobId, query, languages })` returning results and `costMicroUsd`); it is bound to the port after dr-discovery lands. Every vendor call returns the cost it is booked at on every path (a failed or timed-out Apify run books the vendor-reported charge or the run cap; a mapped call that timed out books its flat price), the social search sums them, and the request may carry `budgetMicroUsd` (money left under the job cap) which the search stays within. Deep research writes the one ledger row from that total; vendor-read writes none. A paid link read in the platform-content chain returns its own `costMicroUsd` on the OK or BLOCKED answer (only when above 0, also when the paid call failed after a charge); the request may carry `deepResearchBudgetMicroUsd`, and a row that could pass it is not asked while the free readers still follow. The job adds that figure to the same ledger row; the Redis day and job counters move once per call.
+- **Out of credit**: the row is switched off with `creditExhaustedAt` and an admin notice is logged.
+
+## Update 2026-12-17 - the source catalogue
+
+A per-country catalogue of public sites (about 3,600 domains seeded, one row per domain, label UNKNOWN, no verdict) lives
+in `research_catalog_sources`; probe runs are `research_catalog_probes`. The seed is data in the service
+(`modules/catalog/constants/catalog-seed-*.constants.ts`), inserted at boot by an idempotent seeder that never overwrites an
+admin edit. Beyond DNS the domains are not verified; verdicts come from probes (admin "Probe now", or the probe tool's JSONL
+through `scripts/qa/deep-research-catalog-import.mjs`). Readers use the existing `FetchService` (robots, SSRF, size cap) and
+cover RSS/Atom discovery, WordPress REST, Discourse, news and plain sitemaps, JSON-LD, ActivityPub and AT Protocol, with a
+safe XML gate. Other slices read it through `CatalogQueryService` or the internal routes (sources, candidates). Admin screen:
+`/research/platforms`, section "Source catalogue" (paged table, filters, add, edit, switch off, probe now; 13 languages in
+`lib/i18n/locales/research-catalog/`). Five registry settings: `research.catalog.*`. Detail: `apps/claw-research-service/CLAUDE.md`.
+
+## Update 2026-12-17 - Deep research discovery and fair reading (plan items S05 and P7)
+
+- **Every engine, a few pages.** `DeepJobEnginesManager` sends each query to every enabled `SEARCH` row a job may use
+  (`SearchProviderRepository.findForDeepResearch()`: `deepResearchOnly` rows allowed, archived and out-of-credit rows not),
+  `research.deepDiscovery.pagesPerQuery` result pages each (1 to 3). Depth comes from many query variants, not from paging one
+  query. A page with nothing new ends that row's paging; a failure ends that row only; a rate limit backs off that row alone
+  (`rateLimitBackoffMs`); an open breaker skips the row. Chat research never sees these rows (`findEnabled()` excludes
+  `deepResearchOnly` and archived rows). Each stored link keeps result page, position, engine (`providerKind`), language, country.
+- **Planner seam.** `job.researchPlan.queries` (query, language, country, source type) is read by `plannedQueriesOf`
+  (zod, clamped, URLs dropped, deduped, at most 1000) and put at the FRONT of the queue by `withPlannerQueries`, with its meta in
+  `planState.meta`. The code-written queries are the fallback and refill the queue.
+- **News redirects.** news.google.com links are decoded (older ids, no request) or resolved through `FetchService`, before
+  ranking. An unresolved link is dropped.
+- **Fair selector** (`selectPages`, pure and deterministic): one ranked pool, then reserved shares (never-seen sites, page 2+),
+  per-site cap, type and language share caps, wire-story copies count once. Settings: `maxPagesPerSite`,
+  `maxSourceTypeSharePercent`, `maxLanguageSharePercent`, `deepRankSharePercent`, `newSiteSharePercent`, `extraCandidatePercent`.
+- **Reading.** Only through `FetchService`, in waves of at most `readBatchSize`: charge first, read, record. Transient
+  failures retry at most `readRetries` (cap 2) with back-off; a final failure is replaced by the next candidate of the same type
+  (the extra 30%); robots refusals and domain blocks are never attempted and not counted as attempted. Each source row stores
+  `readRoute` and `failureCode`. Only a 6000-character excerpt is kept; page text is hostile data, never an instruction.
+- **Ledger and end.** Per job: `searchesAnswered`, `failedQueries` (failed result-page requests), `linksSeen`, `pagesAttempted`,
+  `pagesRead`, `pagesReplaced`, `pagesBlocked`. `endStatusOf` gives COMPLETED, COMPLETED_PARTIAL (delivered with gaps) or FAILED
+  (nothing collected). K1 (pages read / attempted), K2 (answered / sent) and K3 (job outcome) are service metrics only.
+- **Bounds.** `standardMaxPages` 500 / `largeMaxPages` 1500 (hard ceiling 5000), `standardMaxCostMicroUsd` / `largeMaxCostMicroUsd`
+  (the job's own smaller cap wins), `maxLinksPerJob` 3000 (ceiling 20000). A job at its money cap stops searching and keeps
+  reading what it found (drain). New stop reason `PAGE_CAP`.
+- **Social round.** Once per job the topic goes to `DeepJobSocialSearchPort` (optional; the vendor-read module binds it) with the
+  job id; results become `SOCIAL` links. No binding, or a failure, gives nothing and never stops the job.
+- **Redirects and robots.** `FetchService` now checks the landing host's robots.txt when a redirect ends on another origin
+  (a user-supplied link keeps its exception); the page is neither stored nor served, the unit is released.
+
+## Update 2026-12-17 - vendor reads for Deep research jobs (ACTOR_RUN and PLATFORM_READ rows)
+
+Provider rows can now do two job-only things. Chat research can never reach either (three signs: `deepResearchOnly`, `purpose` not SEARCH, kind ACTOR_RUN; the repository, `assertEnabled` and the adapter each refuse).
+
+- **ACTOR_RUN adapter** (`modules/search/adapters/actor-run.adapter.ts`, client `modules/vendor-read/clients/actor-run.client.ts`): start a run, poll with a bound, read the dataset, abort on failure or timeout. The key is only in the `Authorization` header. `{{query}}` and `{{limit}}` are whole-value placeholders filled as JSON values. Actor ids are allow-listed by shape. The money cap per run is sent to the vendor and checked again by us. A run needs `deepResearchJobId` in the adapter context.
+- **PLATFORM_READ rows** are one more step in the platform-content chain: own server first, then the vendor row, then archive, then snippet. Only a request with `deepResearchJobId` reaches it (the DTO is strict, chat cannot send it). New provenance `vendor`. NOT_FOUND and SCAN_REFUSED never go to a vendor.
+- **Social search** (`SocialSearchService.search`): given query, languages and platforms, asks the enabled rows and returns ordinary results plus platform and author handle. The discovery step of a job calls it with its job id.
+- **Money**: Redis atomic counters per job and per day (Facebook has its own pair). The step holds the cap before the call, gives back what was not used and settles to the vendor-reported cost. A cap reached means the step is skipped and the job continues. Unreadable Redis fails closed.
+- **Settings** (`research.vendor*`, `vendor-read.settings.ts`): job and day caps (micro-USD), Facebook caps, results per platform, run timeout, poll interval, text size, and one switch per platform (all default off).
+- **Public content only**: a key whose name looks like a cookie, session, token, password, login or private-profile option is refused on save, in any value and at any depth. The vendor gets only search words or a public link.
+- **Replies are a new byte path**: size caps (4 MiB dataset, 256 KiB control bodies, 8 MiB mapped reply), per-field cleaning and cuts, http(s) links only, media links never fetched.
+- **Templates**: 11 Serpent rows and 5 Apify rows (`modules/vendor-read/templates/platform-read-templates.ts`), seeded OFF. Serpent parameters and reply fields follow the 2026-12-13 paid trials (X profile takes `handle`, Reddit search items carry a `permalink` path only so the row has a fixed `urlPrefix`, a Reddit post is read with its community and post id taken from the link). Not recorded live: the Instagram post field names and the actors' author and date sub-fields. Press Test on each row before turning it on.
+- **Deep research hand-over**: `DeepJobSocialAdapter` has the shape of the job's social port (`search({ jobId, query, languages })` returning results and `costMicroUsd`); it is bound to the port after dr-discovery lands. Every vendor call returns the cost it is booked at on every path (a failed or timed-out Apify run books the vendor-reported charge or the run cap; a mapped call that timed out books its flat price), the social search sums them, and the request may carry `budgetMicroUsd` (money left under the job cap) which the search stays within. Deep research writes the one ledger row from that total; vendor-read writes none. A paid link read in the platform-content chain returns its own `costMicroUsd` on the OK or BLOCKED answer (only when above 0, also when the paid call failed after a charge); the request may carry `deepResearchBudgetMicroUsd`, and a row that could pass it is not asked while the free readers still follow. The job adds that figure to the same ledger row; the Redis day and job counters move once per call.
+- **Out of credit**: the row is switched off with `creditExhaustedAt` and an admin notice is logged.
+
+## Update 2026-12-17 - the source catalogue
+
+A per-country catalogue of public sites (about 3,600 domains seeded, one row per domain, label UNKNOWN, no verdict) lives
+in `research_catalog_sources`; probe runs are `research_catalog_probes`. The seed is data in the service
+(`modules/catalog/constants/catalog-seed-*.constants.ts`), inserted at boot by an idempotent seeder that never overwrites an
+admin edit. Beyond DNS the domains are not verified; verdicts come from probes (admin "Probe now", or the probe tool's JSONL
+through `scripts/qa/deep-research-catalog-import.mjs`). Readers use the existing `FetchService` (robots, SSRF, size cap) and
+cover RSS/Atom discovery, WordPress REST, Discourse, news and plain sitemaps, JSON-LD, ActivityPub and AT Protocol, with a
+safe XML gate. Other slices read it through `CatalogQueryService` or the internal routes (sources, candidates). Admin screen:
+`/research/platforms`, section "Source catalogue" (paged table, filters, add, edit, switch off, probe now; 13 languages in
+`lib/i18n/locales/research-catalog/`). Five registry settings: `research.catalog.*`. Detail: `apps/claw-research-service/CLAUDE.md`.
+
+## Update 2026-12-17 - platform links inside a Deep research job (slice `dr-platform-links`)
+
+A job source that is a post, video, reel or thread of a supported platform is no longer read as a plain page. `DeepJobPagesManager` asks
+`PlatformContentService.supports(url)` (no network) and then `read` with the job id and the money the job has left under its cap. Our own readers run first; a paid
+read of the public link happens only inside that budget and the per-platform, per-job and per-day caps. The cost of every answer (OK or blocked after a charge) is booked
+once per link into the job tally and its `vendorCostMicroUsd`. A link that cannot be read is one failed page; the source keeps the search snippet it already holds.
+Plain pages are untouched (`FetchService`). No login, cookie or proxy is used. Platform text is size-capped and cleaned before it is kept.

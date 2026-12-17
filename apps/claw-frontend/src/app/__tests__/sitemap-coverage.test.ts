@@ -4,6 +4,10 @@ import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEEP_RESEARCH_MARKETING_PATH,
+  DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED,
+} from '@/constants/deep-research-marketing.constants';
+import {
   DATA_DRIVEN_MARKETING_ROUTES,
   SEO_CLUSTER_ROUTE_EXPANSIONS,
 } from '@/constants/seo-cluster-routes.constants';
@@ -74,9 +78,18 @@ function expandRoutes(routes: string[]): string[] {
   });
 }
 
+/**
+ * Routes that exist on disk but answer 404 until their launch key is on (`deep-research-launch.ts`),
+ * and so have no registry entry yet. Once the key is on they are ordinary pages and are checked like
+ * the rest: the exemption disappears with the flag.
+ */
+const LAUNCH_GATED_ROUTES: readonly string[] = DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED
+  ? []
+  : [DEEP_RESEARCH_MARKETING_PATH];
+
 describe('sitemap coverage', () => {
   const allRoutes = collectRoutePaths(MARKETING_ROOT, '');
-  const routes = expandRoutes(allRoutes);
+  const routes = expandRoutes(allRoutes).filter((route) => !LAUNCH_GATED_ROUTES.includes(route));
   const dynamicRoutes = allRoutes.filter(
     (route) => isDynamicRoute(route) && SEO_CLUSTER_ROUTE_EXPANSIONS[route] === undefined,
   );
@@ -89,6 +102,11 @@ describe('sitemap coverage', () => {
   it('finds the public marketing routes on disk', () => {
     expect(routes.length).toBeGreaterThan(1);
     expect(routes).toContain('/');
+  });
+
+  it('keeps the launch-gated route on disk, so launching only flips the key', () => {
+    expect(expandRoutes(allRoutes)).toContain(DEEP_RESEARCH_MARKETING_PATH);
+    expect(routes.includes(DEEP_RESEARCH_MARKETING_PATH)).toBe(DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED);
   });
 
   it('exempts only the data-driven dynamic routes', () => {

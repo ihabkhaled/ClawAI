@@ -8,6 +8,14 @@ import {
   getModelFamilyPairSlug,
 } from '@/constants/compare-models.constants';
 import {
+  DEEP_RESEARCH_MARKETING_PATH,
+  DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED,
+  DEEP_RESEARCH_REVIEW_DATE,
+  DEEP_RESEARCH_SLUG,
+  READING_THE_WEB_PATH,
+  READING_THE_WEB_SLUG,
+} from '@/constants/deep-research-marketing.constants';
+import {
   getFeatureCapabilityReviewDate,
   FEATURES_CAPABILITY_ORDER,
   getFeatureCapabilityPath,
@@ -395,6 +403,35 @@ const PUBLISHED_CONTENT_CONFIGS: ReadonlyArray<PublishedContentConfig> = [
     structuredDataType: StructuredDataType.FAQ_PAGE,
     relatedSlugs: [LIVE_INTELLIGENCE_SLUG, 'features', 'how-it-works', 'pricing'],
     reviewDate: HIGHLIGHT_STUDIO_REVIEW_DATE,
+  },
+  // Deep research (2026-12-17): built ahead of the feature (rule 66). There is NO entry at all until
+  // DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED flips, so the page is in no sitemap, llms.txt, feed, footer
+  // or hreflang set, and the route answers 404 (`deep-research-launch.ts`).
+  ...(DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED
+    ? [
+        {
+          slug: DEEP_RESEARCH_SLUG,
+          path: DEEP_RESEARCH_MARKETING_PATH,
+          category: ContentCategory.FEATURES,
+          adEligibility: AdEligibility.ELIGIBLE,
+          feedEligibility: FeedEligibility.PUBLISHABLE,
+          structuredDataType: StructuredDataType.FAQ_PAGE,
+          relatedSlugs: [READING_THE_WEB_SLUG, 'features', 'pricing'],
+          reviewDate: DEEP_RESEARCH_REVIEW_DATE,
+        } satisfies PublishedContentConfig,
+      ]
+    : []),
+  // How the research reader behaves and how to ask us to stop (PLAN D9). True today, so published
+  // at once: research-service already identifies itself and obeys robots.txt.
+  {
+    slug: READING_THE_WEB_SLUG,
+    path: READING_THE_WEB_PATH,
+    category: ContentCategory.GUIDE,
+    adEligibility: AdEligibility.INELIGIBLE,
+    feedEligibility: FeedEligibility.NOT_PUBLISHABLE,
+    structuredDataType: StructuredDataType.WEB_PAGE,
+    relatedSlugs: ['security-and-privacy', 'features', 'contact'],
+    reviewDate: DEEP_RESEARCH_REVIEW_DATE,
   },
   // Comparison hub and its rival pages. Ad-ineligible on purpose: a page whose
   // job is to be a fair, checkable comparison of named competitors does not

@@ -1,4 +1,5 @@
 import { COMPARE_MODELS_PAGE_SEO_BY_LOCALE } from '@/constants/compare-models-seo.constants';
+import { DEEP_RESEARCH_SEO_BY_LOCALE } from '@/constants/deep-research-seo.constants';
 import { FEATURES_CLUSTER_PAGE_SEO_BY_LOCALE } from '@/constants/features-cluster-seo.constants';
 import { HIGHLIGHT_STUDIO_SEO_BY_LOCALE } from '@/constants/highlight-studio-seo.constants';
 import { INTEGRATIONS_PAGE_SEO_BY_LOCALE } from '@/constants/integrations-seo.constants';
@@ -62,6 +63,7 @@ const CLUSTER_SEO_SOURCES: ReadonlyArray<LocaleSeoSource> = [
   THREADS_PUBLIC_BOARD_SEO_BY_LOCALE,
   LIVE_INTELLIGENCE_SEO_BY_LOCALE,
   HIGHLIGHT_STUDIO_SEO_BY_LOCALE,
+  DEEP_RESEARCH_SEO_BY_LOCALE,
   FEATURES_CLUSTER_PAGE_SEO_BY_LOCALE,
   PROMPT_GUIDE_PAGE_SEO_BY_LOCALE,
   PUBLIC_COMMERCE_POLICY_SEO_BY_LOCALE,
