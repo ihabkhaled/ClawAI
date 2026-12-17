@@ -9,6 +9,8 @@ import { decryptString, encryptString } from '../../../common/utilities/crypto.u
 import { safeProviderValidationError } from '../../../common/utilities/stored-failure-text.utility';
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { OllamaConnectorKeyClient } from '../clients/ollama-connector-key.client';
+import { originOf } from '../utilities/base-url-origin.utility';
+import { genericProviderConfigError } from '../utilities/generic-http-config.utility';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
 import { assertSerpApiEngineConfig } from '../utilities/serpapi-engine-config-guard.utility';
 import { isOllamaCloudBaseUrl } from '../utilities/ollama-cloud-url.utility';
@@ -45,6 +47,7 @@ export class SearchProviderService {
 
   async create(dto: CreateSearchProviderDto): Promise<SanitizedSearchProvider> {
     assertSerpApiEngineConfig(dto.kind, dto.publicConfig);
+    this.assertConfigAllowed(dto.kind, dto.baseUrl, dto.publicConfig ?? {});
     const existing = await this.repository.findByName(dto.name);
     if (existing !== null) {
       throw new BusinessException(
@@ -75,6 +78,8 @@ export class SearchProviderService {
   async update(id: string, dto: UpdateSearchProviderDto): Promise<SanitizedSearchProvider> {
     const existing = await this.loadOrThrow(id);
     assertSerpApiEngineConfig(existing.kind, dto.publicConfig);
+    this.assertConfigAllowed(existing.kind, dto.baseUrl, dto.publicConfig);
+    this.assertKeyFollowsHost(existing, dto);
     const data: Prisma.SearchProviderUpdateInput = {
       name: dto.name,
       description: dto.description,
@@ -93,6 +98,13 @@ export class SearchProviderService {
       const encrypted = this.encryptSecretConfig(dto.secretConfig);
       if (encrypted !== undefined) {
         data.encryptedSecret = encrypted;
+        data.secretVersion = existing.secretVersion + 1;
+      } else if (
+        (existing.encryptedSecret ?? null) !== null &&
+        originOf(dto.baseUrl) !== originOf(existing.baseUrl)
+      ) {
+        // The admin cleared the key while moving the provider to another host: it is cleared, not carried.
+        data.encryptedSecret = null;
         data.secretVersion = existing.secretVersion + 1;
       }
     }
@@ -121,6 +133,50 @@ export class SearchProviderService {
       this.health.reset(id);
     }
     return errorMessage === null ? result : { ...result, errorMessage };
+  }
+
+  /**
+   * A public config never holds a key (it is listed to every user), and a custom (GENERIC_HTTP) provider needs a
+   * valid mapping and a public https base URL. The sentence names a path, never a value.
+   */
+  private assertConfigAllowed(
+    kind: string,
+    baseUrl: string | undefined,
+    publicConfig: Record<string, unknown> | undefined,
+  ): void {
+    const message = genericProviderConfigError(
+      kind === (SearchProviderKind.GENERIC_HTTP as string),
+      baseUrl,
+      publicConfig,
+    );
+    if (message !== null) {
+      throw new BusinessException(
+        'research.search_provider.config_invalid',
+        ResearchErrorCode.CONFIG_INVALID,
+        HttpStatus.BAD_REQUEST,
+        { message },
+      );
+    }
+  }
+
+  /**
+   * A saved key goes only to the host it was entered for. Moving a provider to another scheme, host or port
+   * needs a new key in the same request (or an explicit clear); the stored key is never dropped or sent on silently.
+   */
+  private assertKeyFollowsHost(existing: SearchProvider, dto: UpdateSearchProviderDto): void {
+    if (
+      dto.baseUrl === undefined ||
+      (existing.encryptedSecret ?? null) === null ||
+      dto.secretConfig !== undefined ||
+      originOf(dto.baseUrl) === originOf(existing.baseUrl)
+    ) {
+      return;
+    }
+    throw new BusinessException(
+      'research.search_provider.key_required_for_new_host',
+      ResearchErrorCode.SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST,
+      HttpStatus.BAD_REQUEST,
+    );
   }
 
   /** Build an adapter call context from a DB row — decrypts secrets. */

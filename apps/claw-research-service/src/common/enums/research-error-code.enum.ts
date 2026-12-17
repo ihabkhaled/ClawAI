@@ -66,6 +66,8 @@ export enum ResearchErrorCode {
   // Provider config
   NAME_TAKEN = 'NAME_TAKEN',
   CONFIG_INVALID = 'CONFIG_INVALID',
+  /** A saved key never follows a base URL to another host: the request must bring a new key (or clear it). */
+  SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST = 'SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST',
 
   // Runtime crawl (user-scoped, plan-gated; ADR-143)
   PLAN_FEATURE_DISABLED = 'PLAN_FEATURE_DISABLED',

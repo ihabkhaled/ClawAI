@@ -1993,6 +1993,8 @@ blocked, but the page is still drawn on our origin and a `meta refresh` redirect
   (`ResearchNoticeLine`); anything unknown is `research.evidence.warningGeneric`. No vendor name, HTTP status or code.
 - A new service sentence or `ResearchErrorCode` gets its line in `constants/research-warning.constants.ts`
   (the utility test reads the service's code enum, so a new code fails the build). Rules are anchored and linear.
+- That guard reads the enum in research-service, so a change there alone can turn the frontend tests red: run
+  `research-warning.utility.test.ts` from this folder whenever a research error code is added.
 - Workflow, mode, source, tool, provider kind, trace phase and status are words from
   `utilities/research-evidence-label.utility.ts`, never the stored value. The chat message provenance line and the
   platform test result use the same helpers.

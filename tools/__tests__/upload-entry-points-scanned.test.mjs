@@ -704,6 +704,18 @@ const UNDISCOVERED = new Map([
         'drive upload actions carry base64 bytes in a JSON draft: scanned when the draft is stored and again when the action runs (the adapters scan again right before the relay)',
     },
   ],
+  [
+    'apps/claw-research-service/src/modules/search/adapters/generic-http.adapter.ts',
+    {
+      textOnly: true,
+      cap: {
+        file: 'apps/claw-research-service/src/modules/search/utilities/provider-reply.utility.ts',
+        needle: 'SEARCH_REPLY_MAX_BYTES',
+      },
+      reason:
+        'custom search provider reply (GENERIC_HTTP): JSON text from an admin-declared public https host, read through readReplyBody (8 MiB cap), checked field by field against the row mapping, cut to a size, never stored as a file, never parsed as anything but JSON, never relayed',
+    },
+  ],
 ]);
 const ALL_ENTRIES = new Map([...ALLOW_LIST, ...UNDISCOVERED]);
 

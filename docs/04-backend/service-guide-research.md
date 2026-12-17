@@ -528,7 +528,7 @@ Documented in `.claude/Integrations/search-orchestration__MASTER_PLAN.md`. Summa
 - No fetch layer yet — search returns URLs, not page content.
 - No evidence bundle — chat-service cannot yet consume research output in prompt assembly.
 - No frontend admin UI for providers; API is the only surface.
-- `GENERIC_HTTP` provider kind is declared but not implemented (returns 501).
+- `GENERIC_HTTP` provider kind: built since 2026-12-17, see "Custom search providers (GENERIC_HTTP)" below.
 
 ## Update 2026-09-19 — internal route, crawl budget, bare domains
 
@@ -1126,3 +1126,43 @@ queries per run, Exa text and Firecrawl markdown can satisfy a page read without
 `/admin/settings/research`. Full key list with defaults and bounds: `apps/claw-research-service/CLAUDE.md`, section "Deeper research is a set of settings".
 Vendor ceilings clamp every ask (Ollama web 10, SerpAPI 10, Brave 20, Tavily 20). The run deadline stays at most 53500 ms so chat's 60 s wait still holds.
 Check the effect on a local or dev stack with `scripts/qa/research-depth-measure.mjs`. No migration: the boot seeder writes the new keys.
+
+## Custom search providers (GENERIC_HTTP), 2026-12-17
+
+A `SearchProvider` row of kind `GENERIC_HTTP` is a search API described by data. One adapter
+(`search/adapters/generic-http.adapter.ts`) is driven only by the row's `publicConfig.mapping`; the key stays in the
+encrypted column. No code change, no enum value, no migration is needed for a new vendor.
+
+- **The mapping** (`search/schemas/generic-http-mapping.schema.ts`, strict zod, version 1): `request` (GET or POST, path, the
+  query, count, country, language and freshness parameter names, a count cap, fixed extra parameters), `auth` (key in a
+  HEADER with an optional scheme such as Bearer, in the QUERY, or NONE), `response` (a dotted path to the result list, empty
+  for a bare list, and the field paths for title, url, snippet, date), `paging` (NONE, PAGE, OFFSET or PAGES_IN_ONE_CALL with
+  `perPage`, `maxPages`, `firstPage`), optional `errors` (status lists for out of credit, rate limited, retryable; defaults 402,
+  429, 502/503/504) and `health` (path and the smallest query). Unknown keys are refused; field paths are plain dotted
+  property paths, never evaluated; `__proto__`, `prototype` and `constructor` are refused as keys, path segments and
+  parameter names; request paths stay under the base URL.
+- **Checked twice**: on create and update (`SearchProviderService.assertConfigAllowed` -> 400 `CONFIG_INVALID`), and again in
+  the adapter on every call, so a row edited in the database is not trusted. A custom row also needs an https base URL on a
+  public host with no login, query or fragment.
+- **No key in the config**: on save, any value shaped like a credential (known key prefixes, JWT, bearer text, long random
+  tokens) or any non-empty value under a property named like one (`api_key`, `token`, `secret`, `password`, `authorization`)
+  is refused, for every provider kind, with a sentence that names the path and says the key belongs in the key field.
+- **On the wire**: the shared pinned client (`pinnedFetch`, ADR-245): https only, the host resolved once and every answer
+  checked, the connection made to a checked address, no redirect, no environment proxy. The reply is read through
+  `readReplyBody` (8 MiB cap), must have a JSON content type, and each field is cut to a size (title 300, snippet 1,500,
+  date 64 characters), stripped of control characters and read only through own properties. A result address must be a plain
+  http(s) link without a login. The reply is hostile text: it is never an instruction and never a field of ours (no `raw`).
+- **Paging**: PAGE and OFFSET call one page after another up to `maxPages`, stopping at a page with nothing new; a later page
+  that fails keeps what was read and adds a warning, the first page failing fails the call. PAGES_IN_ONE_CALL sends one request
+  naming how many pages. A provider that cannot go deeper (NONE, PAGES_IN_ONE_CALL) answers nothing, with no call, for a
+  deeper-page search (`start` above 0). `onNetworkCall` runs before each request, so each page is one `WEB_SEARCH` unit.
+- **Errors**: out of credit, rate limited and retryable statuses become a `GenericHttpSearchError` whose fixed message carries
+  402, 429 or 503, which the search execution already acts on (`classifySearchError`, the breaker: 402 opens the long
+  cool-down). One provider out of credit never fails a search: the others answer and the warning is a fixed sentence. The URL
+  (which can hold a query-placed key), headers and the provider's reply are in no error, log line or answer.
+- **Health check and test route**: `POST /research/search-providers/:id/test` runs the mapping's `health` request (or the search
+  path for "ping") and reports healthy on a 2xx JSON reply, with a fixed sentence otherwise.
+- **Proof the old kinds did not move**: `search-adapters-request-pin.spec.ts` pins the method, URL, headers and body of every
+  coded adapter's search and health request.
+- **A saved key follows its host**: on `PATCH` of any provider, changing the base URL's scheme, host or port while a key is stored and the request brings no `secretConfig` is refused with 400 `SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST`. A new key, or `secretConfig: {}` (which clears the key), allows it; another path on the same host is unaffected. Mapping request paths also refuse `%2e`, `%2f` and `%5c` in any case.
+- **Not here yet**: templates, the Duplicate button and the kinds catalogue (later slices of the search-providers programme).

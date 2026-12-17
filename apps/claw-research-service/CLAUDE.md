@@ -730,3 +730,27 @@ seeded defaults when no reader or the reader throws). Paid-call growth up to abo
 - **Constants kept** (each with `// invariant(...)`): `EVIDENCE_FETCH_TOP_N` 8 (governance floor), `RESEARCH_EXTRACTION_BUDGET_MS`, `RESEARCH_RUN_DEADLINE_CEILING_MS` 53500.
 - **Chat keys** `chat.researchMaxRounds` (3, 1 to 5) and `chat.researchRoundsBudgetMs` (60000) replace the two chat constants.
 - **Measure it** (local or dev stack only, never production): `node scripts/qa/research-depth-measure.mjs --base http://localhost:4000 --depth 1`.
+
+## Custom search providers: GENERIC_HTTP (2026-12-17)
+
+A row of kind `GENERIC_HTTP` is a search API described by data; `GenericHttpAdapter` is driven only by `publicConfig.mapping`
+(strict zod, `search/schemas/generic-http-mapping.schema.ts`; runbook [`skills/add-a-search-provider.md`](../../skills/add-a-search-provider.md),
+detail in the [service guide](../../docs/04-backend/service-guide-research.md)). Rules that must keep holding:
+
+- **The mapping is checked on save and again on use** (`SearchProviderService.assertConfigAllowed`, `parseGenericMapping`). Unknown keys
+  refused; field paths are plain dotted property paths, never evaluated; `__proto__`, `prototype`, `constructor` are refused as keys,
+  path segments and parameter names; `readGenericPath` reads own properties only (arrays by index only).
+- **No key in `publicConfig`**, for any kind: a credential-shaped value or a non-empty value under `api_key`, `token`, `secret`,
+  `password` or `authorization` is a 400 `CONFIG_INVALID` that names the path and says the key belongs in the key field. The key is
+  placed only in the header or query parameter the mapping names, and is in no error, log line, URL that is logged or answer: every error
+  the adapter throws is a fixed sentence (`GenericHttpSearchError`); never add the URL, a header or provider text to one.
+- **A saved key follows its host** (all kinds): `update` that changes the scheme, host or port of the base URL needs a new key in the same request, or an explicit clear (`secretConfig: {}`, which really clears it); otherwise 400 `SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST` and nothing is saved. The stored key is never dropped or sent on silently. Another path on the same host is fine.
+- **Request paths refuse `%2e`, `%2f` and `%5c`** in any case (the URL parser turns them into dot segments or a new authority).
+- **Egress is the shared pinned client** (`pinnedFetch`, `httpsOnly`, `redirect: 'error'`), never `fetch`, plus `assertSafeRequestUrl`
+  on the key-free URL. The base URL must be https on a public host with no login, query or fragment.
+- **The reply is hostile text**: `readReplyBody` (8 MiB), JSON content type only, each field cut to a size and stripped of control
+  characters, result links plain http(s) with no login, no `raw` kept. Row 21f of `context/upload-entry-points.md`.
+- **Errors reach the existing breaker through the message**: out of credit reports `HTTP 402`, rate limited `HTTP 429`, retryable
+  `HTTP 503` (`genericStatusError`). One provider out of credit never fails a search.
+- **The seven coded adapters are unchanged**: `search-adapters-request-pin.spec.ts` pins their request bytes; change one on purpose
+  and edit its line there in the same commit.

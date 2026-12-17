@@ -4,6 +4,7 @@ import { TunableSettingsModule } from '../tunable-settings/tunable-settings.modu
 import { BraveAdapter } from './adapters/brave.adapter';
 import { ExaAdapter } from './adapters/exa.adapter';
 import { FirecrawlAdapter } from './adapters/firecrawl.adapter';
+import { GenericHttpAdapter } from './adapters/generic-http.adapter';
 import { OllamaWebSearchAdapter } from './adapters/ollama-web.adapter';
 import { SearchAdapterFactory } from './adapters/search-adapter.factory';
 import { SearxngAdapter } from './adapters/searxng.adapter';
@@ -40,6 +41,7 @@ import { SearchResultCacheService } from './services/search-result-cache.service
     FirecrawlAdapter,
     BraveAdapter,
     SerpApiAdapter,
+    GenericHttpAdapter,
   ],
   exports: [
     SearchProviderService,
