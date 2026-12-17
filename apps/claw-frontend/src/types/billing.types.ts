@@ -1,4 +1,4 @@
-import type { FeatureAccessMap } from '@claw/shared-types';
+import type { DeepResearchJobSize, FeatureAccessMap } from '@claw/shared-types';
 
 import type {
   BillingGateway,
@@ -44,6 +44,13 @@ export type BillingPlan = {
   featureAccess?: Partial<FeatureAccessMap>;
   maxThreadGenerationsPerMonth?: number | null;
   maxThreadGenerationsLifetime?: number | null;
+  /**
+   * Deep research jobs per month (null = no cap, 0 = none), the size of one job and the price of one past the count in micro-USD.
+   * Served only once Deep research has launched; an older service, or one before launch, sends none.
+   */
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: DeepResearchJobSize;
+  deepResearchOveragePriceMicroUsd?: number | null;
   // Connector-credit rate in basis points. Optional because an older
   // payment-service omits it; 0 and absent both mean "grants none", and the
   // card says so rather than deriving a figure from undefined.

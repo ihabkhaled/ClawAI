@@ -71,6 +71,10 @@
         "perMonth": null,
         "lifetime": 1
       },
+      "deepResearch": {
+        "perMonth": 5,
+        "size": "STANDARD"
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "LIMITED",
@@ -188,6 +192,10 @@
         "perMonth": 1,
         "lifetime": null
       },
+      "deepResearch": {
+        "perMonth": 10,
+        "size": "STANDARD"
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "LIMITED",
@@ -302,6 +310,10 @@
       "threads": {
         "perMonth": 5,
         "lifetime": null
+      },
+      "deepResearch": {
+        "perMonth": 15,
+        "size": "STANDARD"
       },
       "features": {
         "COMPARE_MODE": {
@@ -418,6 +430,10 @@
         "perMonth": 50,
         "lifetime": null
       },
+      "deepResearch": {
+        "perMonth": 20,
+        "size": "STANDARD"
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "LIMITED",
@@ -532,6 +548,10 @@
       "threads": {
         "perMonth": null,
         "lifetime": null
+      },
+      "deepResearch": {
+        "perMonth": 25,
+        "size": "LARGE"
       },
       "features": {
         "COMPARE_MODE": {
@@ -648,6 +668,10 @@
         "perMonth": null,
         "lifetime": null
       },
+      "deepResearch": {
+        "perMonth": 30,
+        "size": "LARGE"
+      },
       "features": {
         "COMPARE_MODE": {
           "accessMode": "ENABLED",
@@ -762,6 +786,10 @@
       "threads": {
         "perMonth": null,
         "lifetime": null
+      },
+      "deepResearch": {
+        "perMonth": null,
+        "size": "LARGE"
       },
       "features": {
         "COMPARE_MODE": {

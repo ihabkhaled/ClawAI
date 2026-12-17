@@ -10,6 +10,7 @@ import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchFa } from './deep-research/fa';
+import { deepResearchPlanFa } from './deep-research-plan/fa';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
 import { featureAccessFa } from './feature-access/fa';
 import { FILE_LIBRARY_TRANSLATIONS } from './file-library-translations';
@@ -82,6 +83,7 @@ export const fa: TranslationDictionary = {
   pluginQa: PLUGIN_QA_FIXES_TRANSLATIONS.fa,
   pluginsStatus: PLUGINS_STATUS_TRANSLATIONS.fa,
   featureAccess: featureAccessFa,
+  deepResearchPlan: deepResearchPlanFa,
   platformModels: platformModelsFa,
   workspace: {
     ai_action: {

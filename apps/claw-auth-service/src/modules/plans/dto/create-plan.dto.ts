@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { trialDaysSchema } from './plan-trial.dto';
-import { planFeatureAccessSchema, planThreadAllowanceSchema } from './plan-feature-access.dto';
+import {
+  planDeepResearchJobsSchema,
+  planDeepResearchSizeSchema,
+  planFeatureAccessSchema,
+  planThreadAllowanceSchema,
+} from './plan-feature-access.dto';
 
 export const createPlanSchema = z
   .object({
@@ -52,6 +57,10 @@ export const createPlanSchema = z
     // The Thread allowance: per UTC month, and for the life of the account. null = no cap, 0 = none.
     maxThreadGenerationsPerMonth: planThreadAllowanceSchema.optional(),
     maxThreadGenerationsLifetime: planThreadAllowanceSchema.optional(),
+    // Deep research: jobs per UTC month (null = no cap, 0 = none) and the size of one job. Omitted on
+    // create = 0 jobs and STANDARD, so a new plan never gives research away.
+    deepResearchJobsPerMonth: planDeepResearchJobsSchema.optional(),
+    deepResearchJobSize: planDeepResearchSizeSchema.optional(),
     // null = unlimited, 0 = video disabled (ADR-122). Ten hours is the bound.
     maxVideoSeconds: z.number().int().min(0).max(36_000).nullable().optional(),
     // Free requests per credit connector per UTC month (ADR-142). null = unlimited,

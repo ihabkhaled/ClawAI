@@ -965,6 +965,10 @@ before. Tests: `credit-cache-write.spec.ts` ("cached audio"), `model-rate.client
 - **The lifetime cap counts rows with window `LIFETIME` and a plan id** (`toThreadAllowanceCaps`). Counting every
   row would take a lifetime Thread from a user who made Threads on a paid month.
 - **`ADD VALUE` to `PlanFeatureKey` needs its own migration**, and the plan-catalog spec lists every key.
+- **Deep research plan columns (2026-12-17):** `deepResearchJobsPerMonth` (`null` no cap, `0` none, DEFAULT 0) and
+  `deepResearchJobSize`. The catalogue output (`toCatalogEntry`) leaves both out until the system setting
+  `deep_research.public` is on, so no plan card names an unlaunched feature; entitlements and the admin view always carry
+  them. The migration only fills rows still on the default. `PlanFeatureKey.DEEP_RESEARCH` has its own migration.
 - **A new refusal field needs the filter:** `GlobalExceptionFilter` copies only reviewed fields
   (`pickFeatureRefusalFields`).
 - **Administrator authority is the role, not the enum:** use `assertSuperAdminForAdminTarget`, never

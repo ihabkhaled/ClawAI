@@ -1,4 +1,4 @@
-import type { FeatureAccessMap, PaygWalletSnapshot } from '@claw/shared-types';
+import type { DeepResearchJobSize, FeatureAccessMap, PaygWalletSnapshot } from '@claw/shared-types';
 
 import type { QuotaWindowKind } from '@/enums/quota-window-kind.enum';
 import type { UseMyUsageByClientReturn } from '@/types/client-surface.types';
@@ -88,6 +88,9 @@ export type PlanView = {
   /** Thread creations per UTC month and for the account's life. null = no cap, 0 = none. */
   maxThreadGenerationsPerMonth?: number | null;
   maxThreadGenerationsLifetime?: number | null;
+  /** Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Absent from an older auth-service. */
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: DeepResearchJobSize;
   /** Free requests per month per credit connector. null = unlimited, 0 = off. Absent from an older auth-service. */
   creditConnectorFreeRequestsPerMonth?: number | null;
   /** The free allowance's monthly money meter, micro-USD. null = no meter. Absent from an older auth-service. */
@@ -154,6 +157,9 @@ export type CreatePlanRequest = {
   featureAccess?: Partial<FeatureAccessMap>;
   maxThreadGenerationsPerMonth?: number | null;
   maxThreadGenerationsLifetime?: number | null;
+  /** Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Absent from an older auth-service. */
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: DeepResearchJobSize;
   name: string;
   slug: string;
   description?: string;
@@ -281,6 +287,9 @@ export type EntitlementPlanLimits = {
   /** Thread creations per UTC month and for the life of the account. null = no cap, 0 = none. */
   maxThreadGenerationsPerMonth?: number | null;
   maxThreadGenerationsLifetime?: number | null;
+  /** Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Absent from an older auth-service. */
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: DeepResearchJobSize;
 };
 
 // One enforced token window. `limit: null` is unlimited, `0` is disabled —
@@ -323,6 +332,9 @@ export type PlanFormState = {
   /** Blank = no cap, 0 = none. */
   maxThreadGenerationsPerMonth: string;
   maxThreadGenerationsLifetime: string;
+  /** Blank = no cap, 0 = none. */
+  deepResearchJobsPerMonth: string;
+  deepResearchJobSize: DeepResearchJobSize;
   name: string;
   slug: string;
   description: string;
@@ -632,3 +644,5 @@ export type AddTrialDaysResult = {
   /** Whole days from now to `expiresAt`, rounded up. */
   daysRemaining: number;
 };
+
+export type PlanDeepResearchFieldsProps = PlanFeatureAccessFieldsProps;

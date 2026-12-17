@@ -328,6 +328,26 @@ The right evidence is one full billing period of `credit_ledger_entries` data:
 median and p95 monthly spend per plan, and the fraction of users who hit each wall.
 Until then these are estimates that were reviewed, not measurements.
 
+## Deep research jobs per month (2026-12-17, not launched)
+
+A plan includes a number of Deep research jobs per UTC month and a job size. Owner decision 2026-12-13, an even ladder
+of +5 per tier; every number is a plan setting an administrator can edit, and it is shown on plan cards from the live
+catalogue, never typed into copy.
+
+| Plan      | Jobs per month | Job size |
+| --------- | -------------- | -------- |
+| Free      | 5              | Standard |
+| Starter   | 10             | Standard |
+| Plus      | 15             | Standard |
+| Pro       | 20             | Standard |
+| Team      | 25             | Large    |
+| Scale     | 30             | Large    |
+| Unlimited | no cap         | Large    |
+
+A custom plan starts at 0 (none) and Standard until an administrator decides. Nothing is shown to users, and no count is
+enforced by this column alone, until Deep research launches (`deep_research.public`; the allowance slice enforces the
+count and the price of a job past it).
+
 ## Related
 
 - [ADR-078](../13-adr/adr-078-payg-connector-credit.md) — why this is one number and not three

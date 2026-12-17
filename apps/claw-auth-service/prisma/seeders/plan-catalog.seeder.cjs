@@ -142,6 +142,21 @@ function threadAllowanceProjection(threads) {
   };
 }
 
+// The Deep research allowance columns, from a plan's `deepResearch` block: jobs per UTC month
+// (null = no cap, 0 = none) and how much work one job may do. A missing block, or a missing field,
+// is 0 jobs and STANDARD -- never null, which would mean unlimited. Existing rows are moved by
+// migration 20261217110100_plan_deep_research_allowance and an edited row is never rewritten.
+// Not in the checksummed `payload`, same as the media gates.
+const DEEP_RESEARCH_JOB_SIZES = ['STANDARD', 'LARGE'];
+
+function deepResearchProjection(block) {
+  const value = block ?? {};
+  return {
+    deepResearchJobsPerMonth: value.perMonth === undefined ? 0 : value.perMonth,
+    deepResearchJobSize: DEEP_RESEARCH_JOB_SIZES.includes(value.size) ? value.size : 'STANDARD',
+  };
+}
+
 // Free credit-connector requests per month (ADR-142). A missing value is 0 --
 // never null, which would mean unlimited. Fresh installs only (create/upgrade
 // branches); existing rows are moved by migration
@@ -213,6 +228,7 @@ function planColumns(definition) {
     ...pluginGateProjections(definition.plugins),
     ...creditAllowanceProjection(definition),
     ...threadAllowanceProjection(definition.threads),
+    ...deepResearchProjection(definition.deepResearch),
   };
 }
 
@@ -399,5 +415,6 @@ module.exports = {
   pluginGateProjections,
   creditAllowanceProjection,
   threadAllowanceProjection,
+  deepResearchProjection,
   computeDiscountedIntervalMinor,
 };

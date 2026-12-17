@@ -1,9 +1,10 @@
-import { FeatureAccessState } from '@claw/shared-types';
+import { DeepResearchJobSize, FeatureAccessState } from '@claw/shared-types';
 import { z } from 'zod';
 
 import {
   PAYG_CREDIT_PERCENT_BPS_MAX,
   PLAN_CALL_TOKEN_LIMIT,
+  PLAN_DEEP_RESEARCH_JOBS_LIMIT,
   PLAN_CREDIT_FREE_REQUESTS_LIMIT,
   PLAN_MAX_INSTALLED_PLUGINS_LIMIT,
   PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT,
@@ -121,6 +122,28 @@ const threadAllowanceField = z
   })
   .transform((value): number | null => parseThreadAllowance(value) ?? null);
 
+const DEEP_RESEARCH_JOBS_INVALID_KEY = 'deepResearchPlan.admin.jobsInvalid';
+
+/** Blank/null = no cap (null); a whole number 0..100000; anything else invalid (undefined). */
+function parseDeepResearchJobs(value: unknown): number | null | undefined {
+  if (value === null || blankToUndefined(value) === undefined) {
+    return null;
+  }
+  const count = typeof value === 'string' ? Number(value) : value;
+  return typeof count === 'number' &&
+    Number.isInteger(count) &&
+    count >= 0 &&
+    count <= PLAN_DEEP_RESEARCH_JOBS_LIMIT
+    ? count
+    : undefined;
+}
+
+const deepResearchJobsField = z
+  .custom<unknown>((value) => parseDeepResearchJobs(value) !== undefined, {
+    message: DEEP_RESEARCH_JOBS_INVALID_KEY,
+  })
+  .transform((value): number | null => parseDeepResearchJobs(value) ?? null);
+
 const featureStateField = z.nativeEnum(FeatureAccessState);
 
 export const createPlanSchema = z.object({
@@ -133,6 +156,8 @@ export const createPlanSchema = z.object({
     .optional(),
   maxThreadGenerationsPerMonth: threadAllowanceField,
   maxThreadGenerationsLifetime: threadAllowanceField,
+  deepResearchJobsPerMonth: deepResearchJobsField,
+  deepResearchJobSize: z.nativeEnum(DeepResearchJobSize),
   name: z
     .string()
     .min(1, 'Name is required')

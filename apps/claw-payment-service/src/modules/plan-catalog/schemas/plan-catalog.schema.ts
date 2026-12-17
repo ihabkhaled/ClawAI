@@ -1,4 +1,4 @@
-import { FeatureAccessState, ProductFeature } from '@claw/shared-types';
+import { DeepResearchJobSize, FeatureAccessState, ProductFeature } from '@claw/shared-types';
 import { z } from 'zod';
 
 // The price is validated as a NON-NEGATIVE INTEGER before it is allowed to
@@ -77,6 +77,18 @@ const catalogEntrySchema = z.object({
   featureAccess: featureAccessSchema.optional(),
   maxThreadGenerationsPerMonth: quotaSchema.optional(),
   maxThreadGenerationsLifetime: quotaSchema.optional(),
+  // Deep research (display only): jobs per month (null = no cap, 0 = none), the size of one job and,
+  // once auth publishes it, the price of a job past the count in micro-USD. Auth leaves them out until
+  // the feature has launched; an unknown size reads as absent instead of failing the whole catalogue.
+  deepResearchJobsPerMonth: quotaSchema.optional(),
+  deepResearchJobSize: z.enum(DeepResearchJobSize).optional().catch(undefined),
+  deepResearchOveragePriceMicroUsd: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000_000_000)
+    .nullable()
+    .optional(),
   featureGates: featureGatesSchema,
   // The connector-credit RATE, in basis points, so the billing page can show
   // what a plan grants each month the same way the public pricing page does.

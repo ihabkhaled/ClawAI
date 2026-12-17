@@ -216,6 +216,25 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
     expect(result.plan?.featureGates).toEqual(expect.objectContaining({ allowPlugins: false }));
   });
 
+  describe('the Deep research allowance', () => {
+    it.each([
+      [5, 'STANDARD'],
+      [0, 'STANDARD'],
+      [null, 'LARGE'],
+    ])('publishes %s jobs a month at size %s', async (jobs, size) => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue({
+        ...freePlanWithNoModelAccess,
+        deepResearchJobsPerMonth: jobs,
+        deepResearchJobSize: size,
+      } as unknown as PlanWithAccess);
+
+      const result = await service.getForUser('u1');
+
+      expect(result.plan?.limits.deepResearchJobsPerMonth).toBe(jobs);
+      expect(result.plan?.limits.deepResearchJobSize).toBe(size);
+    });
+  });
+
   describe('feature access and the Thread allowance (ADR-242)', () => {
     const gated = {
       ...freePlanWithNoModelAccess,
@@ -632,6 +651,8 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
         maxPluginCallsPerDay: null,
         maxThreadGenerationsPerMonth: null,
         maxThreadGenerationsLifetime: null,
+        deepResearchJobsPerMonth: null,
+        deepResearchJobSize: 'LARGE',
       },
       featureGates: {
         allowCompareMode: true,

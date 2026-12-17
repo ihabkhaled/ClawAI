@@ -1161,6 +1161,25 @@ Rule: `allowed = platformOpen AND (isAdmin OR (role permission AND plan state EN
 
 All `/admin/plans` routes need the ADMIN role and `ADMIN_PLANS_MANAGE`.
 
+### Deep research allowance on the plan (2026-12-17, not launched)
+
+Two columns on `plans`: `deepResearchJobsPerMonth` (`Int?`: `null` no cap, `0` none; DEFAULT 0) and
+`deepResearchJobSize` (`STANDARD` | `LARGE`; DEFAULT `STANDARD`). Migrations `20261217110000` (the
+`PlanFeatureKey.DEEP_RESEARCH` value, alone, because Postgres cannot use a new enum value in the transaction that adds
+it) and `20261217110100` (columns, then the seven system plans by slug: free 5, starter 10, plus 15, pro 20 as
+`STANDARD`; team 25 and scale 30 as `LARGE`; unlimited no cap as `LARGE`; table in `docs/business/plan-allowances.md`). Only a row still on the default
+is filled, so a number an administrator already set is never rewritten; custom plans stay 0 and `STANDARD`. The same
+numbers sit in `prisma/seeders/plan-catalog.json` (`deepResearch` block, not in the checksummed payload) and the parity spec
+`deep-research-allowance.parity.spec.ts` ties JSON, seeder and migration together.
+
+- `POST/PATCH /admin/plans` take both fields (`0..100000` or `null`; size enum); `GET /admin/plans` returns them
+  and an audit line `plan_feature_access_changed` records a change.
+- `/auth/me/entitlements`: `plan.limits.deepResearchJobsPerMonth` and `deepResearchJobSize` (always present).
+- `GET /internal/plans/catalog` (payment service and the public pricing page) carries them **only while the system
+  setting `deep_research.public` is `true`** (absent = false). Until the feature launches no plan card may name it;
+  turn the setting on in the same release as the main Deep research switch. The admin plan view is never gated.
+- Counting (reserve, consume, release) and the overage price are the allowance slice's, not this one.
+
 ### Thread budget `reserve` refusals (403)
 
 | `code`                         | When                                                    | Extra fields                                   |

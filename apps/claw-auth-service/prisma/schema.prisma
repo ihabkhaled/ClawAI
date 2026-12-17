@@ -420,6 +420,11 @@ model Plan {
   // RESEARCH_MODE, JUDGE_MODE and CRITIC_REVIEW rules never count or block a Thread.
   maxThreadGenerationsPerMonth        Int?                @map("max_thread_generations_per_month")
   maxThreadGenerationsLifetime        Int?                @map("max_thread_generations_lifetime")
+  // Deep research jobs per UTC calendar month, and how much work one job may do. NULL = no cap,
+  // 0 = none. DEFAULT 0 and STANDARD so a plan created without the fields never gives research
+  // away; the seven system plans are set by migration 20261217110100 and the plan catalogue.
+  deepResearchJobsPerMonth            Int?                @default(0) @map("deep_research_jobs_per_month")
+  deepResearchJobSize                 DeepResearchJobSize @default(STANDARD) @map("deep_research_job_size")
   // Free requests per UTC calendar month, PER credit connector, that the platform
   // absorbs when the user has no credit to cover a token-priced call (ADR-142).
   // NULL = unlimited, 0 = none. DEFAULT 0 so a plan created without the field
@@ -832,6 +837,14 @@ enum PlanFeatureKey {
   PLUGIN_CALLS
   /// One Thread generation job (ADR-242), capped by the plan's two Thread columns; it has no feature rule.
   THREAD_GENERATION
+  /// One Deep research job (plan column `deep_research_jobs_per_month`). Counted by the allowance service (reserve, consume, release).
+  DEEP_RESEARCH
+}
+
+/// How much work one Deep research job may do. A plan setting; STANDARD is the safe default.
+enum DeepResearchJobSize {
+  STANDARD
+  LARGE
 }
 
 /// What a plan says about a whole product feature (ADR-242).

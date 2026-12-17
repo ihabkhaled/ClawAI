@@ -1,3 +1,4 @@
+import { DeepResearchJobSize } from '@claw/shared-types';
 import { useCallback, useEffect, useState } from 'react';
 
 import {
@@ -43,6 +44,10 @@ const fromPlan = (plan: PlanView): PlanFormState => ({
   featureAccess: plan.featureAccess ?? PLAN_FORM_DEFAULTS.featureAccess,
   maxThreadGenerationsPerMonth: numToStr(plan.maxThreadGenerationsPerMonth ?? null),
   maxThreadGenerationsLifetime: numToStr(plan.maxThreadGenerationsLifetime ?? null),
+  // An older auth-service sends neither: the form then shows the safe default, 0 jobs and STANDARD.
+  deepResearchJobsPerMonth:
+    plan.deepResearchJobsPerMonth === undefined ? '0' : numToStr(plan.deepResearchJobsPerMonth),
+  deepResearchJobSize: plan.deepResearchJobSize ?? DeepResearchJobSize.STANDARD,
   creditConnectorFreeRequestsPerMonth: numToStr(plan.creditConnectorFreeRequestsPerMonth ?? null),
   creditConnectorFreeBudgetUsd: microUsdToUsdInput(plan.creditConnectorFreeBudgetMicroUsd),
   creditConnectorFreeMaxModelOutputUsd: microUsdToUsdInput(
@@ -98,6 +103,8 @@ const buildPayload = (state: PlanFormState): Record<string, unknown> => ({
   featureAccess: state.featureAccess,
   maxThreadGenerationsPerMonth: state.maxThreadGenerationsPerMonth,
   maxThreadGenerationsLifetime: state.maxThreadGenerationsLifetime,
+  deepResearchJobsPerMonth: state.deepResearchJobsPerMonth,
+  deepResearchJobSize: state.deepResearchJobSize,
   creditConnectorFreeRequestsPerMonth: state.creditConnectorFreeRequestsPerMonth,
   // Typed in dollars; the schema turns them into integer micro-USD under the API's own names.
   creditConnectorFreeBudgetMicroUsd: state.creditConnectorFreeBudgetUsd,

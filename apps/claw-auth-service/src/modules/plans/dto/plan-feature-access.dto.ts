@@ -1,5 +1,7 @@
 import { FeatureAccessState, ProductFeature } from '@claw/shared-types';
 import { z } from 'zod';
+import { DeepResearchJobSize } from '../../../generated/prisma';
+import { PLAN_DEEP_RESEARCH_JOBS_MAX } from '../constants/plan-deep-research.constants';
 import { PLAN_THREAD_GENERATIONS_MAX } from '../constants/plan-feature-access.constants';
 
 const state = z.nativeEnum(FeatureAccessState).optional();
@@ -20,3 +22,14 @@ export const planThreadAllowanceSchema = z
   .min(0)
   .max(PLAN_THREAD_GENERATIONS_MAX)
   .nullable();
+
+/** Deep research jobs per UTC month. null = no cap, 0 = none. */
+export const planDeepResearchJobsSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(PLAN_DEEP_RESEARCH_JOBS_MAX)
+  .nullable();
+
+/** How much work one Deep research job may do. */
+export const planDeepResearchSizeSchema = z.nativeEnum(DeepResearchJobSize);

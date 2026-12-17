@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
+import { PlanDeepResearchLine } from '@/components/feature-access/plan-deep-research-line';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -191,6 +192,10 @@ export function BillingPlanCard({
             maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
           })}
           t={t}
+        />
+        <PlanDeepResearchLine
+          jobsPerMonth={plan.deepResearchJobsPerMonth}
+          overagePriceMicroUsd={plan.deepResearchOveragePriceMicroUsd}
         />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
 

@@ -1,4 +1,8 @@
-import { type FeatureAccessMap, type FeatureAccessState } from '@claw/shared-types';
+import {
+  type DeepResearchJobSize,
+  type FeatureAccessMap,
+  type FeatureAccessState,
+} from '@claw/shared-types';
 import { type Plan, type PlanFeatureAccessState } from '../../../generated/prisma';
 import {
   type PlanFeatureAccessColumns,
@@ -47,12 +51,16 @@ export function toPlanFeatureFields(
     | 'threadGenerationAccess'
     | 'maxThreadGenerationsPerMonth'
     | 'maxThreadGenerationsLifetime'
+    | 'deepResearchJobsPerMonth'
+    | 'deepResearchJobSize'
   >,
 ): PlanFeatureAccessSnapshot {
   return {
     featureAccess: toFeatureAccessMap(plan),
     maxThreadGenerationsPerMonth: plan.maxThreadGenerationsPerMonth,
     maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
+    deepResearchJobsPerMonth: plan.deepResearchJobsPerMonth,
+    deepResearchJobSize: plan.deepResearchJobSize as DeepResearchJobSize,
   };
 }
 
@@ -64,5 +72,7 @@ export function toFeatureAccessSnapshot(
     featureAccess: plan.featureAccess,
     maxThreadGenerationsPerMonth: plan.maxThreadGenerationsPerMonth,
     maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
+    deepResearchJobsPerMonth: plan.deepResearchJobsPerMonth,
+    deepResearchJobSize: plan.deepResearchJobSize,
   };
 }

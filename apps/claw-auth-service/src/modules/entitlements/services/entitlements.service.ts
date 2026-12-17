@@ -23,6 +23,7 @@ import {
 import { toFeatureAccessMap } from '../../plans/utilities/plan-feature-access.utility';
 import {
   pickAllowedModelAccess,
+  pickDeepResearchAllowance,
   pickThreadAllowance,
   resolveFreeCreditCeiling,
 } from '../utilities/entitlement-projection.utility';
@@ -200,21 +201,7 @@ export class EntitlementsService {
       name: plan.name,
       isTrial: plan.isTrial,
       ...trialPresentation,
-      limits: {
-        dailyTokens: plan.dailyTokenQuota ?? null,
-        weeklyTokens: plan.weeklyTokenQuota ?? null,
-        monthlyTokens: plan.monthlyTokenQuota ?? null,
-        chatsPerDay: plan.maxChatsPerDay ?? null,
-        messagesPerDay: plan.maxMessagesPerDay ?? null,
-        workspaceConnections: plan.maxWorkspaceConnections ?? null,
-        contextPacks: plan.maxContextPacks ?? null,
-        memoryItems: plan.maxMemoryItems ?? null,
-        maxVideoSeconds: plan.maxVideoSeconds,
-        maxInstalledPlugins: plan.maxInstalledPlugins,
-        maxUserMcpServers: plan.maxUserMcpServers,
-        maxPluginCallsPerDay: plan.maxPluginCallsPerDay,
-        ...pickThreadAllowance(plan),
-      },
+      limits: this.toEntitlementLimits(plan),
       featureGates: {
         allowCompareMode: plan.allowCompareMode,
         allowJudgeMode: plan.allowJudgeMode,
@@ -237,6 +224,27 @@ export class EntitlementsService {
         allowTextToSpeech: plan.allowTextToSpeech,
         allowPlugins: plan.allowPlugins,
       },
+    };
+  }
+
+  private toEntitlementLimits(
+    plan: PlanWithAccess,
+  ): NonNullable<UserEntitlements['plan']>['limits'] {
+    return {
+      dailyTokens: plan.dailyTokenQuota ?? null,
+      weeklyTokens: plan.weeklyTokenQuota ?? null,
+      monthlyTokens: plan.monthlyTokenQuota ?? null,
+      chatsPerDay: plan.maxChatsPerDay ?? null,
+      messagesPerDay: plan.maxMessagesPerDay ?? null,
+      workspaceConnections: plan.maxWorkspaceConnections ?? null,
+      contextPacks: plan.maxContextPacks ?? null,
+      memoryItems: plan.maxMemoryItems ?? null,
+      maxVideoSeconds: plan.maxVideoSeconds,
+      maxInstalledPlugins: plan.maxInstalledPlugins,
+      maxUserMcpServers: plan.maxUserMcpServers,
+      maxPluginCallsPerDay: plan.maxPluginCallsPerDay,
+      ...pickThreadAllowance(plan),
+      ...pickDeepResearchAllowance(plan),
     };
   }
 

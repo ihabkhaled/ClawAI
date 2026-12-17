@@ -1,5 +1,10 @@
 import { type QuotaWindowUsage } from '../../quota/types/quota.types';
-import { type FeatureAccessMap, type ModelCostClass, type Permission } from '@claw/shared-types';
+import {
+  type DeepResearchJobSize,
+  type FeatureAccessMap,
+  type ModelCostClass,
+  type Permission,
+} from '@claw/shared-types';
 import { type CreditFallbackMode, type PlanModelAccessMode } from '../../../generated/prisma';
 import { type PlanFeatureGates, type PlanModelAccessView } from '../../plans/types/plans.types';
 
@@ -35,6 +40,9 @@ export type UserEntitlements = {
       // The Thread allowance: per UTC month and for the life of the account. null = no cap, 0 = none.
       maxThreadGenerationsPerMonth: number | null;
       maxThreadGenerationsLifetime: number | null;
+      // Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job.
+      deepResearchJobsPerMonth: number | null;
+      deepResearchJobSize: DeepResearchJobSize;
     };
     featureGates: PlanFeatureGates;
   } | null;

@@ -202,6 +202,10 @@ through (ADR-242), all optional, so an older auth-service still parses. A new pl
 is added in `plan-catalog.schema.ts` and its type, or the billing cards never see it. Display only: no charge
 is derived from these.
 
+The same holds for `deepResearchJobsPerMonth`, `deepResearchJobSize` and `deepResearchOveragePriceMicroUsd` (Deep
+research, 2026-12-17). Auth omits them until its `deep_research.public` setting is on, so the schema keeps them
+optional, and an unknown size reads as absent instead of failing the catalogue.
+
 ## Commands
 
 ```bash

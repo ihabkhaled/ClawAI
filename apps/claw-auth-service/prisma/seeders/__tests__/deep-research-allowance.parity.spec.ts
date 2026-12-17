@@ -1,0 +1,79 @@
+// A fresh install (the catalogue's `deepResearch` block) and an existing one (the migration's SQL)
+// must put the same numbers on the seven system plans, and a plan with no block must be OFF.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const planCatalog = require('../plan-catalog.seeder.cjs');
+
+type Definition = { slug: string; deepResearch: { perMonth: number | null; size: string } };
+
+const catalog: Definition[] = planCatalog.PLAN_CATALOG;
+const MIGRATIONS = join(__dirname, '..', '..', 'migrations');
+const ALLOWANCE = readFileSync(
+  join(MIGRATIONS, '20261217110100_plan_deep_research_allowance', 'migration.sql'),
+  'utf8',
+);
+const FEATURE_KEY = readFileSync(
+  join(MIGRATIONS, '20261217110000_add_deep_research_feature_key', 'migration.sql'),
+  'utf8',
+);
+
+const LADDER: [string, number | null, string][] = [
+  ['free', 5, 'STANDARD'],
+  ['starter', 10, 'STANDARD'],
+  ['plus', 15, 'STANDARD'],
+  ['pro', 20, 'STANDARD'],
+  ['team', 25, 'LARGE'],
+  ['scale', 30, 'LARGE'],
+  ['unlimited', null, 'LARGE'],
+];
+
+describe('the Deep research allowance on rollout', () => {
+  it.each(LADDER)('seeds %s with %s jobs a month and size %s', (slug, jobs, size) => {
+    const plan = catalog.find((entry) => entry.slug === slug) as Definition;
+
+    expect(plan.deepResearch).toEqual({ perMonth: jobs, size });
+    expect(planCatalog.deepResearchProjection(plan.deepResearch)).toEqual({
+      deepResearchJobsPerMonth: jobs,
+      deepResearchJobSize: size,
+    });
+  });
+
+  it.each(LADDER)('moves %s in the migration to the same numbers', (slug, jobs, size) => {
+    const value = jobs === null ? 'NULL::INTEGER' : String(jobs);
+
+    expect(ALLOWANCE).toContain(`('${slug}', ${value}, '${size}')`);
+  });
+
+  it('covers exactly the seven system plans, no more', () => {
+    expect(catalog.map((plan) => plan.slug).sort()).toEqual(LADDER.map(([slug]) => slug).sort());
+    expect([...ALLOWANCE.matchAll(/^\s+\('(\w+)', /gm)]).toHaveLength(LADDER.length);
+  });
+
+  it('gives every other plan 0 jobs and STANDARD, and never null, when it has no block', () => {
+    const off = { deepResearchJobsPerMonth: 0, deepResearchJobSize: 'STANDARD' };
+
+    expect(planCatalog.deepResearchProjection(undefined)).toEqual(off);
+    expect(planCatalog.deepResearchProjection({})).toEqual(off);
+    expect(planCatalog.deepResearchProjection({ size: 'HUGE' })).toEqual(off);
+    expect(ALLOWANCE).toContain(`"deep_research_jobs_per_month" INTEGER DEFAULT 0`);
+    expect(ALLOWANCE).toContain(
+      `"deep_research_job_size" "DeepResearchJobSize" NOT NULL DEFAULT 'STANDARD'`,
+    );
+  });
+
+  it('only fills rows still on the default, so an edited number is never overwritten', () => {
+    expect(ALLOWANCE).toContain(`p."deep_research_jobs_per_month" = 0`);
+    expect(ALLOWANCE).toContain(`p."deep_research_job_size" = 'STANDARD'`);
+  });
+
+  it('adds the feature key alone, in its own migration', () => {
+    expect(FEATURE_KEY).toContain(`ADD VALUE IF NOT EXISTS 'DEEP_RESEARCH'`);
+    expect(ALLOWANCE).not.toContain('ADD VALUE');
+    expect(ALLOWANCE).not.toContain(`'DEEP_RESEARCH'`);
+  });
+
+  it('keeps the numbers out of the checksummed payload, so no boot warns', () => {
+    expect(JSON.stringify(planCatalog.payload)).not.toContain('deepResearch');
+  });
+});

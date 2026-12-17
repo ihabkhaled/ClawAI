@@ -151,6 +151,12 @@ An existing database is backfilled from its own Research, Judge and Critic rules
 before, and Threads already generated are counted. A new plan starts with no cap. A run that is released, or that
 failed on our side, is given back.
 
+### Deep research allowance (2026-12-17, not launched)
+
+Two plan columns: jobs per UTC month (`null` no cap, `0` none) and job size (`STANDARD` or `LARGE`). Seeded: Free 5,
+Starter 10, Plus 15, Pro 20 (Standard); Team 25 and Scale 30 (Large); Unlimited no cap (Large). A custom plan starts at
+0 and Standard. Shown on plan cards only once Deep research is public (`deep_research.public`).
+
 ### Whole features per plan (ADR-242)
 
 Live and Videos, Highlight Studio and Thread generation each have a plan state: `ENABLED`, `LOCKED` (off, upgrade
