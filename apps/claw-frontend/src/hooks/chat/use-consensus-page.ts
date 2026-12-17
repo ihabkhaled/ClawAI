@@ -32,7 +32,12 @@ export function useConsensusPage(): UseConsensusPageReturn {
     [],
   );
   const [prompt, setPrompt] = useState('');
-  const composer = useOrchestrationComposer(false, { value: prompt, onValueChange: setPrompt });
+  const composer = useOrchestrationComposer(
+    false,
+    { value: prompt, onValueChange: setPrompt },
+    selectedModel,
+    selectedModels,
+  );
   const { send, result, isPending, isError } = useSendConsensus();
 
   const threadId = result?.threadId ?? null;
@@ -114,15 +119,19 @@ export function useConsensusPage(): UseConsensusPageReturn {
       return;
     }
 
-    send({
-      content: trimmedPrompt,
-      models: fleet,
-      ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-      // Web research. Empty object when the mode is NONE, so "no research"
-      // reaches the DTO as an absent field, exactly like `fileIds`.
-      ...composer.sharedPayload,
+    // Deep research asks first (warnings, the price); the draft stays until the send goes out.
+    composer.guardedSend((deepResearchExtra) => {
+      send({
+        content: trimmedPrompt,
+        models: fleet,
+        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+        // Web research. Empty object when the mode is NONE, so "no research"
+        // reaches the DTO as an absent field, exactly like `fileIds`.
+        ...composer.sharedPayload,
+        ...deepResearchExtra,
+      });
+      composer.clear();
     });
-    composer.clear();
   }, [canSubmit, send, trimmedPrompt, selectedModel, selectedModels, composer]);
 
   // Resolve a user-visible error message. Mutation failures surface

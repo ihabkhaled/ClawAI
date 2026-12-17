@@ -6,9 +6,15 @@ import type {
   ComposerAttachmentChipsProps,
   ComposerAttachmentTrayProps,
 } from './composer-attachment.types';
+import type { DeepResearchGateDialogProps } from './deep-research-chat.types';
+import type { DeepResearchAcceptedFlag } from './deep-research-surface.types';
 import type { FileDeliveryEntry } from './file-delivery.types';
 import type { PluginRefPayload, UsePluginMentionSelectionReturn } from './plugin-mention.types';
-import type { ResearchOptions, ResearchProviderChoice } from './research.types';
+import type {
+  DeepResearchSurfaceFields,
+  ResearchOptions,
+  ResearchProviderChoice,
+} from './research.types';
 
 export type ParallelModelResponse = {
   provider: string;
@@ -51,7 +57,7 @@ export type ParallelJudgeConfig = {
   model: string | null;
 };
 
-export type ParallelResponse = {
+export type ParallelResponse = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
   prompt: string;
@@ -63,7 +69,7 @@ export type ParallelResponse = {
   judgeModel: string | null;
 };
 
-export type ParallelRequest = {
+export type ParallelRequest = DeepResearchSurfaceFields & {
   threadId?: string;
   content: string;
   /** The plugins this prompt @mentioned; each lane may use only their tools. */
@@ -118,6 +124,8 @@ export type UseParallelComparePageReturn = {
   setPrompt: (value: string) => void;
   handleToggleModel: (provider: string, model: string, checked: boolean) => void;
   handleSend: () => void;
+  /** The box before a Deep research send; the page renders it once. */
+  deepResearchGate: DeepResearchGateDialogProps;
   result: ParallelResponse | undefined;
   isPending: boolean;
   isError: boolean;
@@ -228,4 +236,6 @@ export type UseInThreadCompareReturn = {
   attachmentChips: ComposerAttachmentChipsProps;
   /** The `@` plugin picker's chips; sent as `pluginRefs` with the run. */
   pluginMentions: UsePluginMentionSelectionReturn;
+  /** The box before a Deep research send; the panel renders it once. */
+  deepResearchGate: DeepResearchGateDialogProps;
 };

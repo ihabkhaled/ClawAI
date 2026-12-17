@@ -13,6 +13,7 @@ import { RichPromptTextarea } from '@/components/chat/rich-prompt-textarea';
 import { VoiceVideoRecorder } from '@/components/chat/voice-video-recorder';
 import { LoadingState } from '@/components/common/loading-state';
 import { UploadProgressIndicator } from '@/components/files/upload-progress-indicator';
+import { DeepResearchGateDialogLazy } from '@/components/research/deep/chat/deep-research-gate-dialog.lazy';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -320,6 +321,10 @@ export function OrchestrationPageShell({
           </section>
         </div>
       </div>
+      {/* The box before a Deep research send, once for all nine labs (rules/59). */}
+      {composer?.deepResearchGate.open === true ? (
+        <DeepResearchGateDialogLazy {...composer.deepResearchGate} />
+      ) : null}
     </ComposerDropzone>
   );
 }

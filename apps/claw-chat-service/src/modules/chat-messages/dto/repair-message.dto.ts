@@ -7,6 +7,7 @@ import { advancedModelSelectionFields } from './advanced-model-selection-fields.
 import { attachmentFields } from './attachment-fields.dto';
 import { contextPackFields } from './context-pack-fields.dto';
 import { pluginFields } from './plugin-fields.dto';
+import { deepResearchFields } from './deep-research-fields.dto';
 import { researchFields } from './research-fields.dto';
 
 import { RepairType } from '../../../common/enums/repair-type.enum';
@@ -21,6 +22,8 @@ export const repairMessageSchema = z
     targetModel: z.string().max(255).optional(),
     ...advancedModelSelectionFields,
     ...researchFields,
+
+    ...deepResearchFields,
     ...contextPackFields,
     ...pluginFields,
     ...attachmentFields,

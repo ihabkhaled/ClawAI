@@ -16,7 +16,11 @@ export function useRolePackPage(): UseRolePackPageReturn {
   const [content, setContent] = useState('');
   const [pack, setPack] = useState<RolePack>(RolePackName.CodingTeam);
   const [selectedModel, setSelectedModel] = useState<AdvancedModuleModelSelection>(null);
-  const composer = useOrchestrationComposer(false, { value: content, onValueChange: setContent });
+  const composer = useOrchestrationComposer(
+    false,
+    { value: content, onValueChange: setContent },
+    selectedModel,
+  );
 
   const { mutate, data: sendResult, isPending, isError, error: sendError } = useSendRolePack();
 
@@ -37,16 +41,20 @@ export function useRolePackPage(): UseRolePackPageReturn {
     if (!canSubmit) {
       return;
     }
-    mutate({
-      content: content.trim(),
-      pack,
-      ...buildAdvancedModelSelectionPayload(selectedModel),
-      ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-      // Web research. Empty object when the mode is NONE, so "no research"
-      // reaches the DTO as an absent field, exactly like `fileIds`.
-      ...composer.sharedPayload,
+    // Deep research asks first (warnings, the price); the draft stays until the send goes out.
+    composer.guardedSend((deepResearchExtra) => {
+      mutate({
+        content: content.trim(),
+        pack,
+        ...buildAdvancedModelSelectionPayload(selectedModel),
+        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+        // Web research. Empty object when the mode is NONE, so "no research"
+        // reaches the DTO as an absent field, exactly like `fileIds`.
+        ...composer.sharedPayload,
+        ...deepResearchExtra,
+      });
+      composer.clear();
     });
-    composer.clear();
   }, [canSubmit, mutate, content, pack, selectedModel, composer]);
 
   const errorMessage = useMemo<string | null>(() => {

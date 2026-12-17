@@ -1114,6 +1114,16 @@ export class AccessControlService {
     }
   }
 
+  /**
+   * What the user can still spend of the tightest token window (day, week or month), or null when no window
+   * limits them. Asked before a Deep research job starts, so a report that cannot be paid for is refused before
+   * anything is spent. Throws what every plan gate throws when entitlements cannot be read.
+   */
+  async remainingTokensFor(userId: string): Promise<number | null> {
+    const headroom = resolveQuotaHeadroom((await this.resolve(userId)).quota, 0);
+    return headroom.maxOutputTokens === null ? null : (headroom.remaining ?? 0);
+  }
+
   /** The user's choice for a used-up credit model (ADR-161). Absent reads as FALLBACK. */
   async creditFallbackModeFor(userId: string): Promise<UserEntitlements['creditFallbackMode']> {
     return (await this.resolve(userId)).creditFallbackMode;

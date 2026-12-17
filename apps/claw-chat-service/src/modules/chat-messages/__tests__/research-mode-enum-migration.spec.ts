@@ -116,7 +116,7 @@ describe('Research-mode enum migration (PR1 contract)', () => {
     // it should never arrive here. It still has an explicit case rather than a
     // silent fall-through, and falls through to SEARCH_ONLY if it somehow does.
     expect(mapResearchModeToWorkflow(ResearchMode.AUTO)).toBe(ResearchWorkflow.SEARCH_ONLY);
-    // Sanity: the canonical enum has exactly five values (defensive — if a
+    // Sanity: the canonical enum has exactly six values (DEEP_RESEARCH is the user-picked job mode and never maps to a search workflow) (defensive — if a
     // refactor adds a 6th value, this test fails so the engineer adds a case
     // to the mapping table at the same time).
     const valueSet = new Set(Object.values(ResearchMode));
@@ -127,6 +127,7 @@ describe('Research-mode enum migration (PR1 contract)', () => {
         ResearchMode.SEARCH,
         ResearchMode.SEARCH_FETCH,
         ResearchMode.SEARCH_EXTRACT,
+        ResearchMode.DEEP_RESEARCH,
       ]),
     );
   });

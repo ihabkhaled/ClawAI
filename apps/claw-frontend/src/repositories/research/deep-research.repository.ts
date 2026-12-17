@@ -1,6 +1,10 @@
 import { apiClient } from '@/services/shared/api-client';
 import type { ChatMessage } from '@/types';
-import type { DeepResearchPreflight, DeepResearchWireJob } from '@/types/deep-research-chat.types';
+import type {
+  DeepResearchPreflight,
+  DeepResearchSurfacePreflight,
+  DeepResearchWireJob,
+} from '@/types/deep-research-chat.types';
 import type {
   DeepResearchJobFullDetail,
   DeepResearchJobListResult,
@@ -41,6 +45,17 @@ export const deepResearchRepository = {
       provider,
       model,
     });
+    return response.data;
+  },
+
+  /** The same check over EVERY model a surface will run: each weak one, and the sum of all runs. */
+  async surfacePreflight(
+    models: Array<{ provider: string; model: string }>,
+  ): Promise<DeepResearchSurfacePreflight> {
+    const response = await apiClient.post<DeepResearchSurfacePreflight>(
+      `${CHAT_BASE}/surfaces/preflight`,
+      { models },
+    );
     return response.data;
   },
 

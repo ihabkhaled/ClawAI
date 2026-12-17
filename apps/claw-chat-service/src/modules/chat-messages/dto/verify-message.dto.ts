@@ -7,6 +7,7 @@ import { advancedModelSelectionFields } from './advanced-model-selection-fields.
 import { attachmentFields } from './attachment-fields.dto';
 import { contextPackFields } from './context-pack-fields.dto';
 import { pluginFields } from './plugin-fields.dto';
+import { deepResearchFields } from './deep-research-fields.dto';
 import { researchFields } from './research-fields.dto';
 import { requireContentOrAttachments } from '../validators/content-or-attachments.validator';
 
@@ -18,6 +19,8 @@ export const verifyMessageSchema = z
     maxRevisions: z.number().int().min(0).max(3).default(1),
     ...advancedModelSelectionFields,
     ...researchFields,
+
+    ...deepResearchFields,
     ...contextPackFields,
     ...pluginFields,
     ...attachmentFields,

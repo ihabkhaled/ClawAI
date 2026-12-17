@@ -132,6 +132,24 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     timeoutMs: 60_000,
     maxTokens: 16_384,
   },
+  // DEEP_RESEARCH_WRITER: writes a Deep research report when the picked model fails or the chat is on Auto (ADR-307).
+  // The two best measured file writers; a report is long, so a large output budget and a long timeout per section.
+  {
+    role: AssistantModelRole.DEEP_RESEARCH_WRITER,
+    order: 1,
+    provider: RouterProvider.OLLAMA_CLOUD,
+    modelAlias: 'qwen3.5:397b',
+    timeoutMs: 180_000,
+    maxTokens: 8_192,
+  },
+  {
+    role: AssistantModelRole.DEEP_RESEARCH_WRITER,
+    order: 2,
+    provider: RouterProvider.OLLAMA_CLOUD,
+    modelAlias: 'gemma4:31b',
+    timeoutMs: 180_000,
+    maxTokens: 8_192,
+  },
   // HARNESS_COUNCIL: every member is asked at once and the votes are merged (2026-11-27, owner's choice). Large
   // Ollama Cloud models with ~1M-token windows. Measured on production (JSON mode, thinking off, one Arabic
   // research question): deepseek-v4.1-flash 0.8 s, mimo-v2.6-flash 1.7 s, minimax-m3.1-flash 2.9 s, beam 6.5 s.

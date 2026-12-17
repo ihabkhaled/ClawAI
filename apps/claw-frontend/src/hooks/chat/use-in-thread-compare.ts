@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { MAX_PARALLEL_MODELS, MIN_PARALLEL_MODELS } from '@/constants';
 import { DEFAULT_RESEARCH_OPTIONS } from '@/constants/research.constants';
@@ -8,6 +8,8 @@ import { useComposerAttachmentSurface } from '@/hooks/chat/use-composer-attachme
 import { useJudgeModelOptions } from '@/hooks/chat/use-judge-model-options';
 import { usePluginMentionSelection } from '@/hooks/chat/use-plugin-mention-selection';
 import { useComposerAttachments } from '@/hooks/files/use-composer-attachments';
+import { useDeepResearchHandover } from '@/hooks/research/use-deep-research-handover';
+import { useDeepResearchSurfaceSend } from '@/hooks/research/use-deep-research-surface-send';
 import { useResearchProviders } from '@/hooks/research/use-research-providers';
 import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
@@ -52,6 +54,15 @@ export function useInThreadCompare({
   });
   const { ingestFiles, isUploading } = attachments;
 
+  const { reportSendError } = useDeepResearchHandover();
+  // The guard checks every lane: the first one and the others.
+  const otherModels = useMemo(() => selectedModels.slice(1), [selectedModels]);
+  const { deepResearchGate, guardedSend } = useDeepResearchSurfaceSend({
+    selectedModel: selectedModels[0] ?? null,
+    moreModels: otherModels,
+    research,
+  });
+
   const mutation = useMutation({
     mutationFn: (data: ParallelRequest) => {
       logger.info({
@@ -61,7 +72,14 @@ export function useInThreadCompare({
       });
       return chatRepository.sendParallel(data);
     },
-    onSuccess: async () => {
+    onSuccess: async (answer) => {
+      // A Deep research start: the job, the user message and its card are in this thread already, and the
+      // lanes answer when the sources are ready. The composer empties only now, so a refusal kept the draft.
+      if (answer.deepResearch === true) {
+        setPrompt('');
+        pluginMentions.clear();
+        setResearch(DEFAULT_RESEARCH_OPTIONS);
+      }
       showToast.success({
         title: t('compare.title'),
         description: t('compare.modelsProcessing'),
@@ -81,7 +99,7 @@ export function useInThreadCompare({
         action: 'compare-error',
         message: error.message,
       });
-      showToast.apiError(error, t('compare.compareFailed'));
+      reportSendError(error, t('compare.compareFailed'));
     },
   });
 
@@ -127,27 +145,32 @@ export function useInThreadCompare({
       if (!canSend || !hasSendableInput(promptValue, selectedFileIds.length)) {
         return;
       }
-      mutation.mutate({
-        threadId,
-        content: promptValue.trim(),
-        models: selectedModels,
-        judgeEnabled,
-        judgeModel,
-        ...(judgeEnabled && criticEnabled ? { criticEnabled: true, criticModel } : {}),
-        ...(research.mode === ResearchMode.NONE
-          ? {}
-          : {
-              researchMode: research.mode,
-              ...(research.providerId === undefined
-                ? {}
-                : { researchProviderId: research.providerId }),
-            }),
-        ...(selectedFileIds.length > 0 ? { fileIds: selectedFileIds } : {}),
-        ...pluginMentions.payload,
+      // Deep research asks first (warnings, the price); the draft stays until the send goes out.
+      guardedSend((deepResearchExtra) => {
+        mutation.mutate({
+          threadId,
+          content: promptValue.trim(),
+          models: selectedModels,
+          judgeEnabled,
+          judgeModel,
+          ...(judgeEnabled && criticEnabled ? { criticEnabled: true, criticModel } : {}),
+          ...(research.mode === ResearchMode.NONE
+            ? {}
+            : {
+                researchMode: research.mode,
+                ...(research.providerId === undefined
+                  ? {}
+                  : { researchProviderId: research.providerId }),
+              }),
+          ...(selectedFileIds.length > 0 ? { fileIds: selectedFileIds } : {}),
+          ...pluginMentions.payload,
+          ...deepResearchExtra,
+        });
       });
     },
     [
       canSend,
+      guardedSend,
       mutation,
       threadId,
       selectedModels,
@@ -169,9 +192,12 @@ export function useInThreadCompare({
       return;
     }
     handleCompare(prompt);
-    setPrompt('');
-    pluginMentions.clear();
-  }, [canSend, prompt, handleCompare, selectedFileIds, pluginMentions]);
+    // A Deep research send empties the composer when the job is accepted (see the mutation), not now.
+    if (research.mode !== ResearchMode.DEEP) {
+      setPrompt('');
+      pluginMentions.clear();
+    }
+  }, [canSend, prompt, handleCompare, selectedFileIds, pluginMentions, research.mode]);
 
   return {
     selectedModels,
@@ -205,5 +231,6 @@ export function useInThreadCompare({
     attachmentTray,
     attachmentChips,
     pluginMentions,
+    deepResearchGate,
   };
 }

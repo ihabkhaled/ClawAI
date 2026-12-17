@@ -111,6 +111,8 @@ function renderShell(ingestFiles: (files: File[] | FileList) => void): void {
       setContextPackIds: vi.fn(),
       contextPackPayload: {},
       sharedPayload: { researchMode: ResearchMode.AUTO },
+      deepResearchGate: { gate: null, open: false, onConfirm: vi.fn(), onClose: vi.fn() },
+      guardedSend: vi.fn(),
       clear: vi.fn(),
     },
     prompt: '',

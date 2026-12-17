@@ -1,5 +1,6 @@
 import { Separator } from '@/components/ui/separator';
 import {
+  ASSISTANT_MODEL_ROLE_DEEP_RESEARCH_WRITER,
   ASSISTANT_MODEL_ROLE_FILE_WRITER,
   ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL,
   ASSISTANT_MODEL_ROLE_RESEARCH_GATE,
@@ -59,6 +60,14 @@ export function SmartRouterAssistantTab({ t }: SmartRouterAssistantTabProps): Re
         titleKey="smartRouterAdmin.assistant.fileWriterTitle"
         descriptionKey="smartRouterAdmin.assistant.fileWriterDescription"
         emptyKey="smartRouterAdmin.assistant.fileWriterEmpty"
+        t={t}
+      />
+      <Separator />
+      <SmartRouterAssistantRoleSection
+        role={ASSISTANT_MODEL_ROLE_DEEP_RESEARCH_WRITER}
+        titleKey="smartRouterAdmin.assistant.deepResearchWriterTitle"
+        descriptionKey="smartRouterAdmin.assistant.deepResearchWriterDescription"
+        emptyKey="smartRouterAdmin.assistant.deepResearchWriterEmpty"
         t={t}
       />
       <Separator />

@@ -10,6 +10,9 @@ import { toPostgresSafeJson } from '../../../common/utilities/postgres-safe-text
 import { toPostgresSafeMessage } from '../utilities/postgres-safe-message.utility';
 import { type CreateMessageData } from '../types/chat-messages.types';
 import { type QuotableMessage } from '../types/message-quote.types';
+import { DEEP_RESEARCH_SURFACE_METADATA_KEY } from '../constants/deep-research-surface.constants';
+import type { DeepResearchSurfaceScope } from '../types/deep-research-surface.types';
+import { takeUserMessageSlot } from '../utilities/deep-research-surface-scope.utility';
 import {
   isUnpublishedRuntimeStart,
   readDailyUsage,
@@ -28,6 +31,9 @@ export class ChatMessagesRepository {
   async create(unsafeData: CreateMessageData): Promise<ChatMessage> {
     const data = toPostgresSafeMessage(unsafeData);
     if (data.role !== 'USER') return this.prisma.chatMessage.create({ data });
+    // The run of a Deep research job's sources (rule 59): its first user message is the one stored at the send.
+    const slot = takeUserMessageSlot();
+    if (slot !== undefined) return this.storeInDeepResearchSlot(data, slot);
     return this.prisma.$transaction(async (transaction) => {
       const thread = await transaction.chatThread.findUnique({
         where: { id: data.threadId },
@@ -43,6 +49,36 @@ export class ChatMessagesRepository {
       }
       return transaction.chatMessage.create({ data });
     });
+  }
+
+  /**
+   * The user message of a surface run on a job's sources. At the send it was stored once (and counted once toward the
+   * day); the run updates that row in place, so its id, its place in the thread and the answers' group stay. A re-run
+   * stores a new turn that is not counted again. Either way the message keeps the marker the run is found by.
+   */
+  private async storeInDeepResearchSlot(
+    data: CreateMessageData,
+    slot: DeepResearchSurfaceScope,
+  ): Promise<ChatMessage> {
+    const base =
+      typeof data.metadata === 'object' && data.metadata !== null && !Array.isArray(data.metadata)
+        ? data.metadata
+        : {};
+    const metadata = toPostgresSafeJson({
+      ...base,
+      [DEEP_RESEARCH_SURFACE_METADATA_KEY]: { ...slot.marker },
+    });
+    const existing =
+      slot.adoptUserMessageId === undefined
+        ? null
+        : await this.prisma.chatMessage.findUnique({ where: { id: slot.adoptUserMessageId } });
+    if (existing !== null && existing.threadId === data.threadId) {
+      return this.prisma.chatMessage.update({
+        where: { id: existing.id },
+        data: { content: data.content, metadata },
+      });
+    }
+    return this.prisma.chatMessage.create({ data: { ...data, metadata } });
   }
 
   async createUserMessageWithinDailyLimit(
@@ -255,7 +291,7 @@ export class ChatMessagesRepository {
         },
       });
       const thread =
-        message !== null && message.role === 'USER' && isUnpublishedRuntimeStart(message.metadata)
+        message?.role === 'USER' && isUnpublishedRuntimeStart(message.metadata)
           ? await transaction.chatThread.findUnique({
               where: { id: message.threadId },
               select: { userId: true },
@@ -314,5 +350,30 @@ export class ChatMessagesRepository {
       where: { id },
       data: { metadata: toPostgresSafeJson(metadata) },
     });
+  }
+
+  /**
+   * Rewrites an assistant message in place (the Deep research report, a section at a time). Returns false when the
+   * message is gone, which is how the writer learns the chat or the account was deleted and stops spending tokens.
+   */
+  async updateAssistantContent(
+    id: string,
+    patch: { content: string; metadata: Prisma.InputJsonValue; provider?: string; model?: string },
+  ): Promise<boolean> {
+    const safe = toPostgresSafeMessage({
+      threadId: '',
+      role: 'ASSISTANT',
+      content: patch.content,
+    });
+    const result = await this.prisma.chatMessage.updateMany({
+      where: { id, role: 'ASSISTANT' },
+      data: {
+        content: safe.content,
+        metadata: toPostgresSafeJson(patch.metadata),
+        ...(patch.provider === undefined ? {} : { provider: patch.provider }),
+        ...(patch.model === undefined ? {} : { model: patch.model }),
+      },
+    });
+    return result.count === 1;
   }
 }

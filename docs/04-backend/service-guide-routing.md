@@ -843,3 +843,7 @@ load timestamp). Scraped as `claw-routing-settings` (`routing-service:4004`, one
 
 **Runbook.** A bad edit: `DELETE` the key (the default returns, audited). Release rollback: an older image ignores the two tables and
 reads its constants.
+
+## Assistant model role DEEP_RESEARCH_WRITER (ADR-307, 2026-12-17)
+
+Canonical home: the "Assistant model role DEEP_RESEARCH_WRITER" section of [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md). Any provider may be chosen; chat-service filters by the user's plan.

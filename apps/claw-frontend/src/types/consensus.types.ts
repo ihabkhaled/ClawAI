@@ -1,4 +1,5 @@
 import type { ConsensusConfidenceLevel, ConsensusModelStatus } from '@/enums';
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type { ModelSelection } from './component.types';
 import type { UseOrchestrationComposerReturn } from './hook.types';
@@ -42,7 +43,7 @@ export type ConsensusRequest = OrchestrationResearchPayload & {
   fileIds?: string[];
 };
 
-export type ConsensusResponse = {
+export type ConsensusResponse = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
   prompt: string;

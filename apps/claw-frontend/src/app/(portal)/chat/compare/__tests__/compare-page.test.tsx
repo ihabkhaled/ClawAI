@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import type * as NavigationModule from 'next/navigation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import ComparePage from '@/app/(portal)/chat/compare/page';
@@ -12,6 +13,12 @@ import type {
 // Compare is the one chat mode that does NOT compose OrchestrationPageShell,
 // so the recorder and the shared research control had to be wired by hand.
 // This test is about those two controls being in the composer row at all.
+// A surface that starts a Deep research job opens the thread, so its send hook needs a router.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof NavigationModule>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, string | number>) =>
@@ -28,13 +35,16 @@ vi.mock('@/components/chat/composer-plus-menu', () => ({
     canResearch,
     threadId,
     draftContextPacks,
+    deepResearch,
   }: {
     canResearch: boolean;
     threadId: string | null;
     draftContextPacks?: { selectedIds: string[] };
+    deepResearch?: boolean;
   }) => (
     <div
       data-testid="composer-plus-menu"
+      data-deep-research={String(deepResearch)}
       data-can-research={String(canResearch)}
       data-thread-id={String(threadId)}
       data-has-draft-packs={String(draftContextPacks !== undefined)}
@@ -42,8 +52,23 @@ vi.mock('@/components/chat/composer-plus-menu', () => ({
   ),
 }));
 vi.mock('@/components/chat/composer-research-chip', () => ({
-  ComposerResearchChip: ({ value }: { value: { mode: string } }) => (
-    <div data-testid="research-chip" data-mode={value.mode} />
+  ComposerResearchChip: ({
+    value,
+    deepResearch,
+  }: {
+    value: { mode: string };
+    deepResearch?: boolean;
+  }) => (
+    <div
+      data-testid="research-chip"
+      data-mode={value.mode}
+      data-deep-research={String(deepResearch)}
+    />
+  ),
+}));
+vi.mock('@/components/research/deep/chat/deep-research-gate-dialog.lazy', () => ({
+  DeepResearchGateDialogLazy: ({ open }: { open: boolean }) => (
+    <div data-testid="deep-research-gate" data-open={String(open)} />
   ),
 }));
 vi.mock('@/components/chat/composer-dropzone', () => ({
@@ -66,6 +91,7 @@ vi.mock('@/hooks/auth/use-plan-features', () => ({
 }));
 
 const setResearch = vi.fn();
+let mockGateOpen = false;
 const mockCancelUpload = vi.fn();
 let mockChips: ComposerAttachmentChip[] = [];
 let mockPendingUploads: PendingComposerUpload[] = [];
@@ -80,6 +106,7 @@ vi.mock('@/hooks/chat/use-parallel-compare-page', () => ({
     setPrompt: vi.fn(),
     handleToggleModel: vi.fn(),
     handleSend: vi.fn(),
+    deepResearchGate: { gate: null, open: mockGateOpen, onConfirm: vi.fn(), onClose: vi.fn() },
     result: undefined,
     isPending: false,
     isError: false,
@@ -154,6 +181,30 @@ describe('ComparePage — composer controls', () => {
     expect(screen.getByTestId('composer-plus-menu')).toHaveAttribute('data-can-research', 'true');
     expect(screen.getByTestId('research-chip')).toHaveAttribute('data-mode', ResearchMode.AUTO);
     expect(screen.queryByText('compare.research.label')).not.toBeInTheDocument();
+  });
+
+  it('offers Deep research in the dropdown, on the menu and on the chip', () => {
+    render(<ComparePage />);
+    expect(screen.getByTestId('composer-plus-menu')).toHaveAttribute('data-deep-research', 'true');
+    expect(screen.getByTestId('research-chip')).toHaveAttribute('data-deep-research', 'true');
+  });
+});
+
+describe('ComparePage — the box before a Deep research send', () => {
+  afterEach(() => {
+    mockGateOpen = false;
+  });
+
+  it('draws no box while nothing is being confirmed', () => {
+    render(<ComparePage />);
+    expect(screen.queryByTestId('deep-research-gate')).not.toBeInTheDocument();
+  });
+
+  it("draws the box once, with the guard's own props, while a send waits for the user", () => {
+    mockGateOpen = true;
+    render(<ComparePage />);
+    expect(screen.getAllByTestId('deep-research-gate')).toHaveLength(1);
+    expect(screen.getByTestId('deep-research-gate')).toHaveAttribute('data-open', 'true');
   });
 });
 

@@ -12,12 +12,11 @@ export type PipelineStageResult = {
 };
 
 export type PipelineTemplate =
-  | 'analyze-reason-format'
-  | 'code-debug-review'
-  | 'draft-critique-revise'
-  | 'custom';
+  'analyze-reason-format' | 'code-debug-review' | 'draft-critique-revise' | 'custom';
 
 export type PipelineResponse = {
   messageId: string;
   threadId: string;
+  /** True when the send picked Deep research: the job started, the models answer when its sources are ready. */
+  deepResearch?: boolean;
 };

@@ -83,7 +83,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/managers/fallback-executor.manager.ts": "2798f2d83c0df618e32e2c190e8814c0c9e5c0d8de27189bc1b8459d3d6c1590",
     "apps/claw-chat-service/src/modules/chat-messages/types/fallback-executor.types.ts": "04fb7a3dd82d0eade6bebc0fcc518932fe8e45a7b0f82b744f02ba11d45bf685",
     "apps/claw-chat-service/src/modules/chat-messages/types/ollama-message-shape.types.ts": "db5c04cb6b6459ba062a3e2595a995b03831338f95e3e0c9deb24a6f88a59594",
-    "apps/claw-chat-service/src/modules/chat-messages/types/pipeline.types.ts": "c07c19d440a821fe542be266d03235483ce66d043e39eb2f0a100aa20912aa06",
     "apps/claw-chat-service/src/modules/chat-messages/utilities/cost-estimator.utility.ts": "2936c03785b661311d55755a20d586ffa8c82bd58bb0a510e6d7476d6ccd93e2",
     "apps/claw-chat-service/src/modules/chat-messages/utilities/stream-progress-tracker.utility.ts": "850bce17283f739f5b3873533cba9915fd5949cacc57a2826dc769b89c551369",
     "apps/claw-chat-service/src/modules/health/controllers/health.controller.ts": "b2b82afe3cf09b7333740573b3f708fc0e034b994358976fda0e11c1a4ab31d0",

@@ -6,6 +6,7 @@ import {
 import { attachmentFields } from './attachment-fields.dto';
 import { contextPackFields } from './context-pack-fields.dto';
 import { pluginFields } from './plugin-fields.dto';
+import { deepResearchFields } from './deep-research-fields.dto';
 import { researchFields } from './research-fields.dto';
 import { requireContentOrAttachments } from '../validators/content-or-attachments.validator';
 
@@ -22,6 +23,7 @@ export const escalationChainMessageSchema = z
     // Empty is allowed when files are attached — see requireContentOrAttachments.
     content: z.string().max(MESSAGE_CONTENT_MAX_CHARS, MESSAGE_CONTENT_MAX_ERROR),
     chain: z.array(escalationStepSchema).min(2).max(5),
+    ...deepResearchFields,
     ...attachmentFields,
     ...contextPackFields,
     ...pluginFields,

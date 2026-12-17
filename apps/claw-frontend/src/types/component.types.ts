@@ -133,6 +133,7 @@ import type {
 import type { ContextSaveProposalHostProps } from './context-save.types';
 import type { CostEnsembleResult } from './cost-ensemble.types';
 import type { DashboardQuickAction, DashboardStatCard } from './dashboard.types';
+import type { DeepResearchGateDialogProps } from './deep-research-chat.types';
 import type { DocFileMetadata } from './docs.types';
 import type {
   EscalationChainStep,
@@ -2253,6 +2254,8 @@ export type InThreadComparePanelProps = {
   attachmentChips: ComposerAttachmentChipsProps;
   // The `@` plugin picker's chips; sent with the run so every lane may use the tools.
   pluginMentions?: UsePluginMentionSelectionReturn;
+  /** The box before a Deep research send; rendered once by the panel. */
+  deepResearchGate: DeepResearchGateDialogProps;
   t: TranslateFunction;
 };
 

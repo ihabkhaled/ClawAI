@@ -463,7 +463,7 @@ test('slow-client protection is set, and the multi-MB chat, Threads and upload b
       // An admin settings location takes a small JSON body on purpose (256k, like /api/v1/admin/chat).
       if (/^location\s+(?:~\s+)?\S*\/admin\//u.test(block.head)) continue;
       if (
-        !/^location\s+(?:~\s+)?\S*(?:\/chat-messages|\/chat-threads|\/threads|\/messages|\/thread-publications|\/files|\/images|\/file-generations|\/workspace|\/memor|\/context|\/research|\/live|\/plugins)/u.test(
+        !/^location\s+(?:~\s+)?\S*(?:\/chat-messages|\/deep-research|\/chat-threads|\/threads|\/messages|\/thread-publications|\/files|\/images|\/file-generations|\/workspace|\/memor|\/context|\/research|\/live|\/plugins)/u.test(
           block.head,
         )
       )
@@ -814,6 +814,28 @@ test('the llama.cpp prefix strip never forwards the internal routes, in both con
     assert.match(
       config,
       /location ~\* \^\/api\/v1\/llamacpp\/internal\(\/\|\$\) \{\s*return 404;\s*\}/,
+    );
+  }
+});
+
+test('the Deep research chat actions reach chat-service in both edges, with the send route read timeout', () => {
+  for (const [name, text] of [
+    ['locations.conf', LOCATIONS],
+    ['the template', TEMPLATE],
+  ]) {
+    const block = blocks(text).find(
+      (candidate) => candidate.head === 'location /api/v1/deep-research',
+    );
+    assert.ok(
+      block,
+      `${name}: /api/v1/deep-research has no location, so preflight, stop and summary would 404 at the edge`,
+    );
+    const body = block.lines.join('\n');
+    assert.match(body, /chat[-_a-z]*backend|origin_chat/u, `${name}: must go to chat-service`);
+    assert.doesNotMatch(
+      body,
+      /proxy_read_timeout|client_max_body_size/u,
+      `${name}: inherits the send route timeout and body cap`,
     );
   }
 });

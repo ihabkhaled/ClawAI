@@ -18,6 +18,9 @@ const GATEWAY_FILES: readonly string[] = [
   'common/utilities/research-client.utility.ts',
   'app/config/app.config.ts',
   'common/constants/research-client.constants.ts',
+  // Deep research jobs are a separate internal job API (start, evidence, write-back), not search (ADR-307).
+  'modules/chat-messages/clients/deep-research.client.ts',
+  'modules/chat-messages/constants/deep-research.constants.ts',
 ];
 
 const DIRECT_CLIENT_PATTERNS: readonly RegExp[] = [

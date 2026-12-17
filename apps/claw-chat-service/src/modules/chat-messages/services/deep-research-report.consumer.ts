@@ -1,0 +1,89 @@
+import { Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { EventPattern } from '@claw/shared-types';
+import { z } from 'zod';
+
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
+import { DeepResearchSurfaceOutcome } from '../enums/deep-research-surface-kind.enum';
+import { DeepResearchWriterOutcome } from '../enums/deep-research-writer-outcome.enum';
+import { DeepResearchReportWriterManager } from '../managers/deep-research-report-writer.manager';
+import { DeepResearchSurfaceRunManager } from '../managers/deep-research-surface-run.manager';
+import { sleep } from '../utilities/deep-research-sleep.utility';
+
+const sourcesReadySchema = z.object({
+  jobId: z.string().min(1).max(128),
+  ownerId: z.string().min(1).max(128),
+  threadId: z.string().max(255).nullable().optional(),
+  assistantMessageId: z.string().max(255).nullable().optional(),
+});
+
+/**
+ * `research.deep_job.sources_ready` (research-service to chat-service, ids only): the sources of a job are saved and its
+ * report can be written. The event is delivered at least once and to any one replica, so the writer is idempotent
+ * (lock, done marker, final-state check). A throw here (research-service unreachable) makes the broker redeliver.
+ *
+ * BUSY means another replica holds the writer lock. It is never acked as done: this waits, bounded, and asks again, so a
+ * writer killed by a deploy is taken over once its short lock ends, while a live writer's event is not spent on broker
+ * retries. Still busy after the last wait: it throws and the broker's own retry path takes over.
+ */
+@Injectable()
+export class DeepResearchReportConsumer implements OnModuleInit {
+  private readonly logger = new Logger(DeepResearchReportConsumer.name);
+
+  constructor(
+    private readonly rabbitMQ: RabbitMQService,
+    private readonly writer: DeepResearchReportWriterManager,
+    @Optional() private readonly settings?: CachedSettingsReader,
+    // Absent: every job is written as a report in its card, as normal chat does.
+    @Optional() private readonly surfaces?: DeepResearchSurfaceRunManager,
+  ) {}
+
+  async onModuleInit(): Promise<void> {
+    await this.rabbitMQ.subscribe(EventPattern.RESEARCH_DEEP_JOB_SOURCES_READY, (data: unknown) =>
+      this.onSourcesReady(data),
+    );
+  }
+
+  async onSourcesReady(data: unknown): Promise<void> {
+    const parsed = sourcesReadySchema.safeParse(data);
+    if (!parsed.success) {
+      this.logger.warn('onSourcesReady: unreadable payload, dropped');
+      return;
+    }
+    const s = chatSettingsRegistry.settings;
+    const retries = readChatSetting(this.settings, s.deepResearchBusyRetries);
+    const delayMs = readChatSetting(this.settings, s.deepResearchBusyRetryDelayMs);
+    const payload = {
+      jobId: parsed.data.jobId,
+      ownerId: parsed.data.ownerId,
+      threadId: parsed.data.threadId ?? null,
+      assistantMessageId: parsed.data.assistantMessageId ?? null,
+    };
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      // A job started from Compare, Consensus, Escalation or a lab is answered by that surface, not written as a report.
+      const surface = await this.surfaces?.handle(payload);
+      if (
+        surface !== undefined &&
+        surface !== DeepResearchSurfaceOutcome.NOT_A_SURFACE &&
+        surface !== DeepResearchSurfaceOutcome.BUSY
+      ) {
+        this.logger.log(`onSourcesReady: job ${payload.jobId} surface ${surface}`);
+        return;
+      }
+      const outcome =
+        surface === DeepResearchSurfaceOutcome.BUSY
+          ? DeepResearchWriterOutcome.BUSY
+          : await this.writer.handle(payload);
+      if (outcome !== DeepResearchWriterOutcome.BUSY) {
+        this.logger.log(`onSourcesReady: job ${payload.jobId} ${outcome}`);
+        return;
+      }
+      if (attempt < retries) {
+        await sleep(delayMs);
+      }
+    }
+    throw new Error(`deep research job ${payload.jobId} is still being written by another replica`);
+  }
+}

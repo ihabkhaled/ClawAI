@@ -239,6 +239,7 @@ describe('SmartRouterAssistantTab', () => {
       'RESEARCH_GATE',
       'RESEARCH_VALIDATION',
       'FILE_WRITER',
+      'DEEP_RESEARCH_WRITER',
       'VISION_HELPER',
       'TTS_VOICE',
     ]);

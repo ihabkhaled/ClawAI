@@ -1307,7 +1307,9 @@
       "producers": []
     },
     {
-      "consumers": [],
+      "consumers": [
+        "claw-chat-service"
+      ],
       "key": "RESEARCH_DEEP_JOB_SOURCES_READY",
       "pattern": "research.deep_job.sources_ready",
       "producers": []

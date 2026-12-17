@@ -68,6 +68,7 @@ const mockMessage = {
 
 const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> => ({
   create: vi.fn(),
+  updateAssistantContent: vi.fn().mockResolvedValue(true),
   findLatestByThreadIdAndRole: vi.fn(),
   createUserMessageWithinDailyLimit: vi.fn(),
   countUserMessagesToday: vi.fn().mockResolvedValue(0),
@@ -2927,6 +2928,189 @@ describe('ChatMessagesService', () => {
       await vi.waitFor(() => expect(turns()).toHaveLength(1));
 
       expect(prepare).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Deep research branches (ADR-307)', () => {
+    const REQUEST_ID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
+    let start: { start: Mock; replayOf: Mock };
+    let chat: { rewrite: Mock };
+    const report = {
+      ...mockMessage,
+      id: 'msg-report',
+      role: 'ASSISTANT' as const,
+      metadata: { type: 'deep_research', deepResearch: { jobId: 'job-1', state: 'WRITTEN' } },
+    };
+    const turn = { ...mockMessage, id: 'msg-turn', metadata: { researchMode: 'DEEP_RESEARCH' } };
+
+    beforeEach(() => {
+      start = {
+        start: vi.fn().mockResolvedValue({ ...mockMessage, id: 'msg-started' }),
+        replayOf: vi.fn().mockResolvedValue(null),
+      };
+      chat = { rewrite: vi.fn().mockResolvedValue(undefined) };
+      Object.assign(service as unknown as Record<string, unknown>, {
+        deepResearchStart: start,
+        deepResearchChat: chat,
+      });
+      threadsRepo.findById!.mockResolvedValue(mockThread);
+      messagesRepo.findRecentByThreadId.mockResolvedValue([]);
+    });
+
+    it('starts the job from a Deep research pick, publishes nothing to routing and answers with the stored user message', async () => {
+      const result = await service.createMessage(
+        'user-1',
+        {
+          threadId: 'thread-1',
+          content: 'How do heat pumps age?',
+          researchMode: 'DEEP_RESEARCH',
+          confirmedPaid: true,
+          confirmedPriceMicroUsd: 1_000_000,
+          clientRequestId: REQUEST_ID,
+        } as never,
+        '',
+      );
+
+      expect(result.id).toBe('msg-started');
+      expect(start.start).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: 'user-1',
+          threadId: 'thread-1',
+          topic: 'How do heat pumps age?',
+          confirmedPaid: true,
+          confirmedPriceMicroUsd: 1_000_000,
+          clientRequestId: REQUEST_ID,
+        }),
+      );
+      expect(rabbitMQ.publish).not.toHaveBeenCalledWith(
+        EventPattern.MESSAGE_CREATED,
+        expect.anything(),
+      );
+    });
+
+    it('answers a retry of the same send with the stored message and starts nothing', async () => {
+      start.replayOf.mockResolvedValue({ ...mockMessage, id: 'msg-first' });
+
+      const result = await service.createMessage(
+        'user-1',
+        {
+          threadId: 'thread-1',
+          content: 'Q',
+          researchMode: 'DEEP_RESEARCH',
+          clientRequestId: REQUEST_ID,
+        } as never,
+        '',
+      );
+
+      expect(result.id).toBe('msg-first');
+      expect(start.start).not.toHaveBeenCalled();
+    });
+
+    it('refuses a send with no written question (a voice note or attachment alone)', async () => {
+      await expect(
+        service.createMessage(
+          'user-1',
+          { threadId: 'thread-1', content: '', researchMode: 'DEEP_RESEARCH' } as never,
+          '',
+        ),
+      ).rejects.toMatchObject({ code: 'DEEP_RESEARCH_NOT_AVAILABLE_HERE' });
+      expect(start.start).not.toHaveBeenCalled();
+    });
+
+    it('refuses cleanly when the start manager is absent', async () => {
+      Object.assign(service as unknown as Record<string, unknown>, {
+        deepResearchStart: undefined,
+      });
+      await expect(
+        service.createMessage(
+          'user-1',
+          { threadId: 'thread-1', content: 'Q?', researchMode: 'DEEP_RESEARCH' } as never,
+          '',
+        ),
+      ).rejects.toMatchObject({ code: 'DEEP_RESEARCH_NOT_AVAILABLE_HERE' });
+    });
+
+    it('stops at the daily message limit before a job is started', async () => {
+      messagesRepo.countUserMessagesToday.mockResolvedValue(12);
+      await expect(
+        service.createMessage(
+          'user-1',
+          { threadId: 'thread-1', content: 'Q?', researchMode: 'DEEP_RESEARCH' } as never,
+          '',
+        ),
+      ).rejects.toMatchObject({ code: 'PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED' });
+      expect(start.start).not.toHaveBeenCalled();
+    });
+
+    it('regenerate on a finished report rewrites it from the same job: no new job, no routing event', async () => {
+      messagesRepo.findById.mockResolvedValue(report);
+      vi.spyOn(
+        service as unknown as { resolveRegenerationTarget: () => Promise<unknown> },
+        'resolveRegenerationTarget',
+      ).mockResolvedValue(turn);
+
+      const result = await service.regenerateMessage('msg-report', 'user-1');
+
+      expect(chat.rewrite).toHaveBeenCalledWith('user-1', 'msg-report');
+      expect(result).toBe(turn);
+      expect(start.start).not.toHaveBeenCalled();
+      expect(rabbitMQ.publish).not.toHaveBeenCalled();
+    });
+
+    it('regenerate on any other answer of a Deep research turn is still refused with 409', async () => {
+      messagesRepo.findById.mockResolvedValue({
+        ...mockMessage,
+        id: 'msg-sum',
+        role: 'ASSISTANT',
+        metadata: { type: 'deep_research_summary' },
+      });
+      vi.spyOn(
+        service as unknown as { resolveRegenerationTarget: () => Promise<unknown> },
+        'resolveRegenerationTarget',
+      ).mockResolvedValue(turn);
+
+      await expect(service.regenerateMessage('msg-sum', 'user-1')).rejects.toMatchObject({
+        code: 'DEEP_RESEARCH_RERUN_NOT_SUPPORTED',
+      });
+      expect(chat.rewrite).not.toHaveBeenCalled();
+    });
+
+    it('edit and resend of a Deep research question starts a new job and replaces the old text only once it started', async () => {
+      messagesRepo.findById.mockResolvedValue(turn);
+
+      await service.editAndRerunMessage('msg-turn', 'user-1', 'A better question?');
+
+      const input = start.start.mock.calls[0]?.[0] as {
+        clientRequestId: string;
+        topic: string;
+        storeUserMessage: () => Promise<unknown>;
+      };
+      expect(input.clientRequestId).toMatch(/^[0-9a-f-]{36}$/u);
+      expect(input.topic).toBe('A better question?');
+      expect(messagesRepo.replaceContent).not.toHaveBeenCalled();
+      expect(messagesRepo.deleteCreatedAfter).not.toHaveBeenCalled();
+
+      await input.storeUserMessage();
+
+      expect(messagesRepo.replaceContent.mock.calls[0]?.slice(0, 2)).toEqual([
+        'msg-turn',
+        'A better question?',
+      ]);
+      expect(messagesRepo.deleteCreatedAfter).toHaveBeenCalled();
+    });
+
+    it('edit and resend that the job start refuses loses nothing', async () => {
+      messagesRepo.findById.mockResolvedValue(turn);
+      start.start.mockRejectedValue(
+        Object.assign(new Error('no credit'), { code: 'DEEP_RESEARCH_NO_CREDIT_OR_LIMIT' }),
+      );
+
+      await expect(service.editAndRerunMessage('msg-turn', 'user-1', 'Another?')).rejects.toThrow(
+        'no credit',
+      );
+
+      expect(messagesRepo.replaceContent).not.toHaveBeenCalled();
+      expect(messagesRepo.deleteCreatedAfter).not.toHaveBeenCalled();
     });
   });
 });

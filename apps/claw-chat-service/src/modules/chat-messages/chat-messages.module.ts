@@ -126,6 +126,21 @@ import { RuntimeV2ToolCatalogStore } from './repositories/runtime-v2-tool-catalo
 import { RuntimeV2ThreadActivityController } from './controllers/runtime-v2-thread-activity.controller';
 import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-activity.service';
 
+import { DeepResearchController } from './controllers/deep-research.controller';
+import { DeepResearchSurfaceController } from './controllers/deep-research-surface.controller';
+import { DeepResearchClient } from './clients/deep-research.client';
+import { DeepResearchFallbackModelClient } from './clients/deep-research-fallback-model.client';
+import { DeepResearchModelRunnerManager } from './managers/deep-research-model-runner.manager';
+import { DeepResearchPreflightManager } from './managers/deep-research-preflight.manager';
+import { DeepResearchReportWriterManager } from './managers/deep-research-report-writer.manager';
+import { DeepResearchStartManager } from './managers/deep-research-start.manager';
+import { DeepResearchSurfacePreflightManager } from './managers/deep-research-surface-preflight.manager';
+import { DeepResearchSurfaceRunManager } from './managers/deep-research-surface-run.manager';
+import { DeepResearchSurfaceStartManager } from './managers/deep-research-surface-start.manager';
+import { DeepResearchFollowUpManager } from './managers/deep-research-follow-up.manager';
+import { DeepResearchChatService } from './services/deep-research-chat.service';
+import { DeepResearchReportConsumer } from './services/deep-research-report.consumer';
+
 @Module({
   imports: [ContextReceiptsModule, TunableSettingsModule],
   controllers: [
@@ -140,8 +155,23 @@ import { RuntimeV2ThreadActivityService } from './services/runtime-v2-thread-act
     RuntimeV2CommandController,
     RuntimeV2ToolCatalogController,
     RuntimeV2ThreadActivityController,
+    DeepResearchController,
+    DeepResearchSurfaceController,
   ],
   providers: [
+    // Deep research in chat (ADR-307): start, model check, report writer and its event consumer.
+    DeepResearchClient,
+    DeepResearchFallbackModelClient,
+    DeepResearchModelRunnerManager,
+    DeepResearchPreflightManager,
+    DeepResearchReportWriterManager,
+    DeepResearchStartManager,
+    DeepResearchSurfaceStartManager,
+    DeepResearchSurfacePreflightManager,
+    DeepResearchSurfaceRunManager,
+    DeepResearchFollowUpManager,
+    DeepResearchChatService,
+    DeepResearchReportConsumer,
     HarnessCouncilService,
     ResearchGateService,
     // @mentioned plugin tools (rule 59): the loop is reached from the callProvider chokepoint;

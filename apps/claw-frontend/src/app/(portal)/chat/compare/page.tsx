@@ -19,6 +19,7 @@ import { UpgradeCtaBanner } from '@/components/chat/upgrade-cta-banner';
 import { VoiceVideoRecorder } from '@/components/chat/voice-video-recorder';
 import { EmptyState } from '@/components/common/empty-state';
 import { PageHeader } from '@/components/common/page-header';
+import { DeepResearchGateDialogLazy } from '@/components/research/deep/chat/deep-research-gate-dialog.lazy';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,7 @@ export default function ComparePage() {
     setPrompt,
     handleToggleModel,
     handleSend,
+    deepResearchGate,
     isPending,
     canSend,
     selectionError,
@@ -277,6 +279,8 @@ export default function ComparePage() {
           description={t('compare.description')}
         />
       ) : null}
+
+      {deepResearchGate.open ? <DeepResearchGateDialogLazy {...deepResearchGate} /> : null}
     </ComposerDropzone>
   );
 }

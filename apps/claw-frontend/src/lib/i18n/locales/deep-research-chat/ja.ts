@@ -26,6 +26,7 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
       'このモデルは長いレポートには小さすぎる可能性があります（コンテキストが小さい、出力上限が小さい、または遅い）。より強いモデルのほうが充実したレポートを書きます。',
     allowanceShort:
       '残りのAI利用枠ではレポート全体をまかなえない可能性があります。短いレポートか別のモデルを選ぶか、後でもう一度お試しください。',
+    weakModelName: '短いレポートになる可能性があるモデル: {model}',
     topUp: 'クレジットを追加',
     payAndStart: '{price}を支払って開始',
     startAnyway: 'このまま開始',

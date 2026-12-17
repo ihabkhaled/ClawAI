@@ -15,7 +15,7 @@ export function useVerifyPage(): UseVerifyPageReturn {
   const [content, setContent] = useState('');
   const [maxRevisions, setMaxRevisions] = useState(VERIFIER_DEFAULT_MAX_REVISIONS);
   const [selectedModel, setSelectedModel] = useState<AdvancedModuleModelSelection>(null);
-  const composer = useOrchestrationComposer();
+  const composer = useOrchestrationComposer(false, undefined, selectedModel);
 
   const { send, result, isPending, isError } = useSendVerify();
 
@@ -46,16 +46,20 @@ export function useVerifyPage(): UseVerifyPageReturn {
     if (!canSend) {
       return;
     }
-    send({
-      content: trimmedContent,
-      maxRevisions,
-      ...buildAdvancedModelSelectionPayload(selectedModel),
-      ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-      // Web research. Empty object when the mode is NONE, so "no research"
-      // reaches the DTO as an absent field, exactly like `fileIds`.
-      ...composer.sharedPayload,
+    // Deep research asks first (warnings, the price); the draft stays until the send goes out.
+    composer.guardedSend((deepResearchExtra) => {
+      send({
+        content: trimmedContent,
+        maxRevisions,
+        ...buildAdvancedModelSelectionPayload(selectedModel),
+        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+        // Web research. Empty object when the mode is NONE, so "no research"
+        // reaches the DTO as an absent field, exactly like `fileIds`.
+        ...composer.sharedPayload,
+        ...deepResearchExtra,
+      });
+      composer.clear();
     });
-    composer.clear();
   }, [canSend, send, trimmedContent, maxRevisions, selectedModel, composer]);
 
   return {

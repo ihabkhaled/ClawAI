@@ -24,6 +24,7 @@ export const deepResearchChatZh: DeepResearchChatLocaleTranslation = {
       '此模型可能不足以撰写长报告（上下文窗口小、输出上限低或速度慢）。更强的模型会写出更完整的报告。',
     allowanceShort:
       '你剩余的 AI 额度可能不足以写完整份报告。请选择较短的报告或其他模型，或稍后再试。',
+    weakModelName: '可能只写出较短的报告：{model}',
     topUp: '充值',
     payAndStart: '支付 {price} 并开始',
     startAnyway: '仍然开始',

@@ -1,12 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { useDeepResearchHandover } from '@/hooks/research/use-deep-research-handover';
 import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import type { ConsensusRequest, ConsensusResponse, UseConsensusSendResult } from '@/types';
-import { logger, showToast } from '@/utilities';
+import { logger } from '@/utilities';
+import { withoutDeepResearchStart } from '@/utilities/deep-research-surface.utility';
 
 export function useSendConsensus(): UseConsensusSendResult {
   const { t } = useTranslation();
+  const { handOver, reportSendError } = useDeepResearchHandover();
 
   const mutation = useMutation({
     mutationFn: (data: ConsensusRequest): Promise<ConsensusResponse> => {
@@ -19,6 +22,10 @@ export function useSendConsensus(): UseConsensusSendResult {
       return chatRepository.sendConsensus(data);
     },
     onSuccess: (data) => {
+      // A Deep research start lives in the thread page: no polling here.
+      if (handOver(data)) {
+        return;
+      }
       logger.info({
         component: 'consensus',
         action: 'send-consensus-success',
@@ -32,13 +39,13 @@ export function useSendConsensus(): UseConsensusSendResult {
         action: 'send-consensus-error',
         message: error.message,
       });
-      showToast.apiError(error, t('consensus.sendFailed'));
+      reportSendError(error, t('consensus.sendFailed'));
     },
   });
 
   return {
     send: mutation.mutate,
-    result: mutation.data,
+    result: withoutDeepResearchStart(mutation.data),
     isPending: mutation.isPending,
     isError: mutation.isError,
   };

@@ -85,6 +85,7 @@ const EXPECTED_LOCATIONS = [
     burst: '40',
   },
   { head: 'location = /api/v1/research/deep/jobs', zone: 'research_deep_jobs', burst: '3' },
+  { head: 'location /api/v1/deep-research', zone: 'chat_send', burst: '20' },
 ];
 
 test('each dedicated route has its own zone and still repeats claw_general and claw_crawler', () => {
@@ -98,7 +99,10 @@ test('each dedicated route has its own zone and still repeats claw_general and c
       const body = block.lines.join('\n');
       assert.match(
         body,
-        new RegExp(String.raw`limit_req\s+zone=${expected.zone}\s+burst=${expected.burst}\s+nodelay;`, 'u'),
+        new RegExp(
+          String.raw`limit_req\s+zone=${expected.zone}\s+burst=${expected.burst}\s+nodelay;`,
+          'u',
+        ),
         `${name}: "${expected.head}" lacks its own ${expected.zone} zone`,
       );
       assert.match(

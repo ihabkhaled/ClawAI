@@ -13,10 +13,21 @@ import type {
   DeepResearchSendCallback,
   DeepResearchSendGuard,
   DeepResearchSendGuardParams,
+  DeepResearchSurfacePreflight,
 } from '@/types/deep-research-chat.types';
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
 import type { ResearchOptions } from '@/types/research.types';
 import { buildDeepResearchGate } from '@/utilities/deep-research-chat.utility';
+
+const distinctModels = (
+  models: Array<{ provider: string; model: string }>,
+): Array<{ provider: string; model: string }> => {
+  const seen = new Map<string, { provider: string; model: string }>();
+  for (const { provider, model } of models) {
+    seen.set(`${provider}\u0000${model}`, { provider, model });
+  }
+  return [...seen.values()];
+};
 
 /**
  * The box before a Deep research send: model and allowance warnings (from the server's preflight),
@@ -25,6 +36,7 @@ import { buildDeepResearchGate } from '@/utilities/deep-research-chat.utility';
  */
 export function useDeepResearchSendGuard({
   selectedModel,
+  moreModels,
 }: DeepResearchSendGuardParams): DeepResearchSendGuard {
   const { locale } = useTranslation();
   const queryClient = useQueryClient();
@@ -36,10 +48,16 @@ export function useDeepResearchSendGuard({
     async (send: DeepResearchSendCallback): Promise<void> => {
       // A check that fails must not block a send the server will judge anyway.
       const preflight: DeepResearchPreflight | null =
-        selectedModel === null
+        selectedModel === null || moreModels !== undefined
           ? null
           : await deepResearchRepository
               .preflight(selectedModel.provider, selectedModel.model)
+              .catch(() => null);
+      const surfacePreflight: DeepResearchSurfacePreflight | null =
+        selectedModel === null || moreModels === undefined
+          ? null
+          : await deepResearchRepository
+              .surfacePreflight(distinctModels([selectedModel, ...moreModels]))
               .catch(() => null);
       // Read what the dropdown already fetched; a composer that never offered the entry asks nothing.
       const eligibility = queryClient.getQueryData<DeepResearchEligibility>(
@@ -48,6 +66,7 @@ export function useDeepResearchSendGuard({
       const view = buildDeepResearchGate({
         eligibleAllowance: eligibility?.allowance ?? null,
         preflight,
+        surfacePreflight,
         locale,
       });
       if (view.kind === DeepResearchGateKind.NONE) {
@@ -57,7 +76,7 @@ export function useDeepResearchSendGuard({
       pending.current = { send, priceMicroUsd: view.priceMicroUsd };
       setGate(view);
     },
-    [queryClient, selectedModel, locale],
+    [queryClient, selectedModel, moreModels, locale],
   );
 
   const intercept = useCallback(

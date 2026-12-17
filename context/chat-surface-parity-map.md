@@ -145,6 +145,43 @@ manager), `orchestration-page-shell-recorder.test.tsx`, `compare-page.test.tsx`,
 `in-thread-compare-panel.test.tsx`, `chat-surface-layout-contract.test.ts` (frontend). Skill:
 [propagate-a-chat-change-to-every-mode](../skills/propagate-a-chat-change-to-every-mode.md).
 
+## Deep research on every surface (ADR-307, 2026-12-17)
+
+The research dropdown's Deep research entry works on every surface that has the dropdown. ONE research job per send,
+never one per compared model; every model of the surface is given the same packed sources, writes its own answer, and the
+surface then does what it always does. Consent, the monthly count, the one-dollar charge, `clientRequestId`, Stop and
+cancel are normal chat's own (`DeepResearchStartManager`). A model, tool or helper never starts a job: outside the run of a
+job's sources the enricher answers Deep research with nothing.
+
+| Surface                          | What Deep research means there                                                                                           |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Compare (incl. judge and critic) | One job; every lane answers from the shared sources; the judge and critic score those answers as always.                 |
+| In-thread Compare                | Same as Compare, on the open thread.                                                                                     |
+| Consensus                        | One job; each model answers from the shared sources, then the merge runs as always.                                      |
+| Escalation chain                 | One job (the first step that asks for research names it); each rung answers from the shared sources, climbing as always. |
+| Repair                           | One job on the text being repaired; the repair rewrites it from the shared sources.                                      |
+| Decompose                        | One job on the task; the plan and its sub-answers use the shared sources.                                                |
+| Best of N                        | One job; the N candidates and the picker use the same sources.                                                           |
+| Verifier                         | One job; the answer and its verifier use the same sources.                                                               |
+| Cost ensemble                    | One job; every cost tier answers from the same sources.                                                                  |
+| Role pack                        | One job; every role answers from the same sources.                                                                       |
+| Pipeline                         | One job (any stage that asks); every stage sees the same sources.                                                        |
+
+Before the job starts, EVERY model the surface will run is checked (`DeepResearchSurfacePreflightManager`): usable on the plan, each weak model named in the warnings, and the estimates of all runs added up against the allowance (a chain or pipeline counts every step, a compare its judge and critic). A sum the allowance cannot cover is refused with `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL` before anything is stored or paid; `POST deep-research/surfaces/preflight` returns the same check for the interface. A later Deep research step of a chain or pipeline goes through the same full admission as a first one.
+
+How it runs: the send passes the surface's own gates, then admits ONE job (`DeepResearchSurfaceStartManager`) and stores
+the question plus the job's card, with the validated request on the card. When `research.deep_job.sources_ready` arrives,
+`DeepResearchSurfaceRunManager` packs the sources once (budget from the smallest window among the models), then calls the
+surface's own entry point again inside `runWithDeepResearchSources`. The question stored at the send is the one the run
+adopts (`ChatMessagesRepository.create` seam), so the daily count stays 1. Regenerate on any answer is a re-run from the
+same sources (no new job); editing the question of a surface run is refused (ask again for a new job).
+
+Refused by name (`DEEP_RESEARCH_NOT_AVAILABLE_HERE`): a local-only conversation (the web is off the table) and a message
+with no typed text (nothing to research). Not run: the thread-level judge on a normal chat Deep research report (the report
+writer does not go through the judge), and a standalone judge has no dropdown. Guards: `deep-research-surfaces.*.spec.ts`
+(chat-service), `deep-research-surfaces.spec.tsx` (frontend), `orchestration-parity.spec.ts` (`deepResearchFields` on all
+ten DTOs).
+
 ## Local-only privacy (2026-11-29)
 
 A local-only message or thread reaches no cloud reviewer or helper (chat-service `CLAUDE.md`, "Local-only turns").

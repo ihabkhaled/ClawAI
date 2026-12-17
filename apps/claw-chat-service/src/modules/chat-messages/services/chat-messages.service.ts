@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { HttpStatus, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
@@ -48,6 +49,43 @@ import {
 } from '../utilities/attachment-modality.utility';
 import { spokenResearchIntent } from '../utilities/spoken-research-intent.utility';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import { DeepResearchStartManager } from '../managers/deep-research-start.manager';
+import { DeepResearchChatService } from './deep-research-chat.service';
+import { DeepResearchSurfaceRunManager } from '../managers/deep-research-surface-run.manager';
+import {
+  DeepResearchSurfaceKind,
+  DeepResearchSurfaceRerunResult,
+} from '../enums/deep-research-surface-kind.enum';
+import type {
+  DeepResearchSurfaceAccepted,
+  SurfaceEntryPoint,
+} from '../types/deep-research-surface.types';
+import { currentDeepResearchScope } from '../utilities/deep-research-surface-scope.utility';
+import {
+  DEEP_RESEARCH_SURFACE_EVIDENCE_BEARER,
+  DEEP_RESEARCH_SURFACE_NOT_FINISHED_MESSAGE,
+} from '../constants/deep-research-surface.constants';
+import { readSurfaceMarker } from '../utilities/deep-research-surface-metadata.utility';
+import {
+  requestAsksDeepResearch,
+  requestPicks,
+} from '../utilities/deep-research-surface-spec.utility';
+import {
+  DEEP_RESEARCH_MESSAGE_KEYS,
+  DEEP_RESEARCH_NOT_FINISHED_CODE,
+  DEEP_RESEARCH_RERUN_REFUSED_CODE,
+  DEEP_RESEARCH_RERUN_REFUSED_MESSAGE,
+  DEEP_RESEARCH_SURFACE_REFUSED_CODE,
+  DEEP_RESEARCH_SURFACE_REFUSED_MESSAGE,
+} from '../constants/deep-research.constants';
+import { deepResearchSuggestionPart } from '../utilities/deep-research-suggestion.utility';
+import {
+  isDeepResearchMessage,
+  isDeepResearchTurn,
+} from '../utilities/deep-research-metadata.utility';
+import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
+import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { DerivedImageDescriptionStore } from './derived-image-description-store.service';
 import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { NarrationService } from './narration.service';
@@ -398,6 +436,13 @@ export class ChatMessagesService implements OnModuleInit {
     @Optional() private readonly contextGateway?: ChatContextGatewayManager,
     // Last for the same reason. Absent → a turn run again after a restart is billed again (ADR-286).
     @Optional() private readonly turnCharges?: TurnChargeRepository,
+    // Last for the same reason. Absent → a Deep research pick is refused as unavailable and AUTO never suggests it (ADR-307).
+    @Optional() private readonly deepResearchStart?: DeepResearchStartManager,
+    @Optional() private readonly tunables?: CachedSettingsReader,
+    // Last for the same reason. Absent → regenerate on a Deep research report is refused (ADR-307).
+    @Optional() private readonly deepResearchChat?: DeepResearchChatService,
+    // Last for the same reason. Absent → a Deep research pick on Compare, Consensus, Escalation or a lab is refused (ADR-307).
+    @Optional() private readonly deepSurfaceRun?: DeepResearchSurfaceRunManager,
   ) {
     this.structuredLogger = new StructuredLogger(
       this.rabbitMQService,
@@ -408,6 +453,10 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   async onModuleInit(): Promise<void> {
+    // The run of a Deep research job's sources calls the surfaces' own entry points again (rule 59).
+    this.deepSurfaceRun?.registerRunner((kind, userId, request) =>
+      this.runDeepSurface(kind, userId, request),
+    );
     await this.subscribeToEvents();
   }
 
@@ -433,6 +482,9 @@ export class ChatMessagesService implements OnModuleInit {
       routing.forcedProvider,
       routing.forcedModel,
     );
+    if (dto.researchMode === ResearchMode.DEEP_RESEARCH) {
+      return this.startDeepResearch(userId, dto, thread, routing, entitlements, zeroRetention);
+    }
     this.reportPastedLinks(userId, dto.content, dto.researchMode);
     const quotes = await this.resolveQuotes(dto.threadId, dto.quotes);
 
@@ -451,6 +503,35 @@ export class ChatMessagesService implements OnModuleInit {
       return message;
     }
 
+    this.launchResearchAfterReturn({
+      userId,
+      userToken,
+      dto,
+      message,
+      quotes,
+      routing,
+      thread,
+      entitlements,
+      publish,
+    });
+
+    return message;
+  }
+
+  /** The research turn of a send: it runs after the request returns, then the turn is published. */
+  private launchResearchAfterReturn(input: {
+    userId: string;
+    userToken: string;
+    dto: CreateMessageDto;
+    message: ChatMessage;
+    quotes: MessageQuote[] | undefined;
+    routing: ResolvedMessageRouting;
+    thread: ChatThread;
+    entitlements: UserEntitlements | null;
+    publish: () => void;
+  }): void {
+    const { userId, userToken, dto, message, quotes, routing, thread, entitlements, publish } =
+      input;
     // Research runs AFTER the request returns.
     //
     // It used to run inside this POST, which put the whole plan -> crawl ->
@@ -478,8 +559,123 @@ export class ChatMessagesService implements OnModuleInit {
             this.buildCreatedPublisher(message, userId, { ...dto, fileIds }, routing, entitlements),
         ),
     );
+  }
 
-    return message;
+  /**
+   * A Deep research pick (ADR-307). The user's own send is the only thing that gets here: the job is admitted by
+   * research-service BEFORE anything is stored or any model is called, so a refusal or a missing consent leaves no
+   * message and no charge. The turn is never published to routing: no ordinary search, no ordinary answer.
+   */
+  private async startDeepResearch(
+    userId: string,
+    dto: CreateMessageDto,
+    thread: ChatThread,
+    routing: ResolvedMessageRouting,
+    entitlements: UserEntitlements | null,
+    zeroRetention: boolean | undefined,
+  ): Promise<ChatMessage> {
+    const start = this.requireDeepResearchStart(dto, thread, routing, zeroRetention);
+    // A network retry of the same send: the first one already stored everything, so this one returns it.
+    const replay = await start.replayOf({
+      userId,
+      threadId: dto.threadId,
+      ...(dto.clientRequestId === undefined ? {} : { clientRequestId: dto.clientRequestId }),
+    });
+    if (replay !== null) {
+      return replay;
+    }
+    await this.assertDeepResearchDailyRoom(userId, entitlements);
+    const quotes = await this.resolveQuotes(dto.threadId, dto.quotes);
+    const recent = (
+      await this.chatMessagesRepository.findRecentByThreadId(dto.threadId, 6)
+    ).reverse();
+    return start.start({
+      userId,
+      threadId: dto.threadId,
+      topic: dto.content,
+      provider: routing.forcedProvider ?? thread.preferredProvider ?? undefined,
+      model: routing.forcedModel ?? thread.preferredModel ?? undefined,
+      confirmedPaid: dto.confirmedPaid === true,
+      ...(dto.clientRequestId === undefined ? {} : { clientRequestId: dto.clientRequestId }),
+      ...(dto.confirmedPriceMicroUsd === undefined
+        ? {}
+        : { confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd }),
+      recentTurns: recent,
+      storeUserMessage: (messageId) =>
+        this.storeUserMessage(
+          userId,
+          dto,
+          routing.effectiveRoutingMode,
+          quotes,
+          entitlements,
+          messageId,
+        ),
+    });
+  }
+
+  /** The start manager, or a refusal when this turn must not research. */
+  private requireDeepResearchStart(
+    dto: CreateMessageDto,
+    thread: ChatThread,
+    routing: ResolvedMessageRouting,
+    zeroRetention: boolean | undefined,
+  ): DeepResearchStartManager {
+    // A zero-retention or local-only turn must not reach the web or a cloud writer, and a purged chat would orphan the job.
+    if (
+      this.deepResearchStart === undefined ||
+      // A voice note or an attachment-only send has no written question to research.
+      isTrivialUserText(dto.content) ||
+      zeroRetention === true ||
+      isLocalOnlyMode(routing.effectiveRoutingMode) ||
+      isLocalOnlyMode(thread.routingMode)
+    ) {
+      throw new BusinessException(
+        DEEP_RESEARCH_SURFACE_REFUSED_MESSAGE,
+        DEEP_RESEARCH_SURFACE_REFUSED_CODE,
+        HttpStatus.BAD_REQUEST,
+        DEEP_RESEARCH_MESSAGE_KEYS.surface,
+      );
+    }
+    return this.deepResearchStart;
+  }
+
+  /** Checked before the job is asked for: a limit hit after the job started would leave a job with no chat message. */
+  private async assertDeepResearchDailyRoom(
+    userId: string,
+    entitlements: UserEntitlements | null,
+  ): Promise<void> {
+    const dailyLimit =
+      entitlements === null
+        ? null
+        : resolvePlanLimit(entitlements, (limits) => limits.messagesPerDay);
+    if (
+      dailyLimit !== null &&
+      (await this.chatMessagesRepository.countUserMessagesToday(userId)) >= dailyLimit
+    ) {
+      throw new BusinessException(
+        'Daily message limit exceeded',
+        'PLAN_DAILY_MESSAGE_LIMIT_EXCEEDED',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  /** A Deep research turn is neither regenerated nor edited: it would run an ordinary answer and drop the job's card. */
+  private refuseDeepResearchRerun(message: ChatMessage, target?: ChatMessage): void {
+    if (
+      isDeepResearchMessage(message.metadata) ||
+      isDeepResearchTurn(message.metadata) ||
+      // The question of a surface run is what its job researched: change it by asking again, which starts a new job.
+      readSurfaceMarker(message.metadata) !== null ||
+      (target !== undefined && isDeepResearchTurn(target.metadata))
+    ) {
+      throw new BusinessException(
+        DEEP_RESEARCH_RERUN_REFUSED_MESSAGE,
+        DEEP_RESEARCH_RERUN_REFUSED_CODE,
+        HttpStatus.CONFLICT,
+        DEEP_RESEARCH_MESSAGE_KEYS.rerun,
+      );
+    }
   }
 
   // ADR-233: only what the user typed, never quotes, files or model output. Never delays the turn.
@@ -570,10 +766,12 @@ export class ChatMessagesService implements OnModuleInit {
     routingMode: RoutingMode,
     quotes: MessageQuote[] | undefined,
     entitlements: UserEntitlements | null,
+    messageId?: string,
   ): Promise<ChatMessage> {
     const message = await this.chatMessagesRepository.createUserMessageWithinDailyLimit(
       userId,
       {
+        ...(messageId === undefined ? {} : { id: messageId }),
         threadId: dto.threadId,
         role: 'USER',
         content: dto.content,
@@ -1183,6 +1381,97 @@ export class ChatMessagesService implements OnModuleInit {
     return Object.keys(metadata).length === 0 ? undefined : metadata;
   }
 
+  /**
+   * Deep research on a surface, first half (ADR-307): ONE job for the send, whatever the number of models. Returns null
+   * when the send did not ask for it, or when this call IS the run made from the job's sources (nothing starts a second job).
+   */
+  private async startDeepSurface(
+    kind: DeepResearchSurfaceKind,
+    userId: string,
+    request: Record<string, unknown>,
+    localOnly: LocalOnlyTurn | undefined,
+  ): Promise<DeepResearchSurfaceAccepted | null> {
+    if (!requestAsksDeepResearch(request) || currentDeepResearchScope() !== undefined) {
+      return null;
+    }
+    if (this.deepSurfaceRun === undefined) {
+      throw new BusinessException(
+        DEEP_RESEARCH_SURFACE_REFUSED_MESSAGE,
+        DEEP_RESEARCH_SURFACE_REFUSED_CODE,
+        HttpStatus.BAD_REQUEST,
+        DEEP_RESEARCH_MESSAGE_KEYS.surface,
+      );
+    }
+    // Every step of a chain or pipeline is covered, not only the one the surface gated.
+    await this.accessControlService.assertResearchAccess(userId);
+    return this.deepSurfaceRun.start({
+      kind,
+      userId,
+      request,
+      topic: await this.deepSurfaceTopic(userId, request),
+      picks: requestPicks(request),
+      localOnly: localOnly !== undefined,
+    });
+  }
+
+  /** The text the job researches: what was typed, or for a Repair with none, the text of the answer being repaired. */
+  private async deepSurfaceTopic(
+    userId: string,
+    request: Record<string, unknown>,
+  ): Promise<string> {
+    const typed = typeof request['content'] === 'string' ? request['content'] : '';
+    const sourceId = request['messageId'];
+    if (typed.trim().length > 0 || typeof sourceId !== 'string') {
+      return typed;
+    }
+    const source = await this.chatMessagesRepository.findById(sourceId);
+    const thread =
+      source === null ? null : await this.chatThreadsRepository.findById(source.threadId);
+    return source !== null && thread?.userId === userId ? source.content : '';
+  }
+
+  /** What a Compare answers at the send of a Deep research job: accepted, the models answer when the sources are ready. */
+  private compareDeepResponse(
+    dto: ParallelMessageDto,
+    deep: DeepResearchSurfaceAccepted,
+  ): ParallelResponse {
+    return {
+      ...deep,
+      prompt: dto.content,
+      responses: [],
+      totalLatencyMs: 0,
+      completedCount: 0,
+      failedCount: 0,
+      judgeEnabled: dto.judgeEnabled === true,
+      judgeModel: dto.judgeModel ?? null,
+      deepResearch: true,
+    };
+  }
+
+  /** Second half: the surface's own entry point, called with the validated request while the job's sources are in scope. */
+  private runDeepSurface(
+    kind: DeepResearchSurfaceKind,
+    userId: string,
+    request: Record<string, unknown>,
+  ): Promise<unknown> {
+    const entries = new Map<DeepResearchSurfaceKind, SurfaceEntryPoint>([
+      [DeepResearchSurfaceKind.COMPARE, this.createParallelMessage],
+      [DeepResearchSurfaceKind.CONSENSUS, this.createConsensusMessage],
+      [DeepResearchSurfaceKind.ESCALATION, this.createEscalationChainMessage],
+      [DeepResearchSurfaceKind.REPAIR, this.createRepairMessage],
+      [DeepResearchSurfaceKind.DECOMPOSE, this.executeDecomposition],
+      [DeepResearchSurfaceKind.BEST_OF_N, this.executeBestOfN],
+      [DeepResearchSurfaceKind.VERIFY, this.executeVerify],
+      [DeepResearchSurfaceKind.COST_ENSEMBLE, this.executeCostEnsemble],
+      [DeepResearchSurfaceKind.ROLE_PACK, this.executeRolePack],
+      [DeepResearchSurfaceKind.PIPELINE, this.executePipeline],
+    ]);
+    const entry = entries.get(kind);
+    return entry === undefined
+      ? Promise.reject(new Error(`no entry point for ${kind}`))
+      : entry.call(this, userId, request as never, DEEP_RESEARCH_SURFACE_EVIDENCE_BEARER);
+  }
+
   async createParallelMessage(
     userId: string,
     dto: ParallelMessageDto,
@@ -1193,6 +1482,15 @@ export class ChatMessagesService implements OnModuleInit {
     const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, compareChoices(dto));
     await this.assertLabEntry(userId, entitlements, dto, compareLabTargets(dto), false);
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.COMPARE,
+      userId,
+      dto,
+      localOnly,
+    );
+    if (deep !== null) {
+      return this.compareDeepResponse(dto, deep);
+    }
     const thread = await this.resolveCompareThread(userId, dto);
     const judgeConfig: ParallelJudgeConfig = {
       enabled: dto.judgeEnabled === true,
@@ -1351,9 +1649,12 @@ export class ChatMessagesService implements OnModuleInit {
     if (request.researchMode !== undefined && request.researchMode !== ResearchMode.NONE) {
       this.reportPastedLinks(userId, request.content ?? '', request.researchMode);
     }
-    await this.assertLabDailyMessageLimit(userId, entitlements);
-    if (request.threadId === undefined || request.threadId.length === 0) {
-      await this.assertLabDailyChatLimit(userId, entitlements);
+    // The run made from a Deep research job's sources is the send that was counted when the job started.
+    if (currentDeepResearchScope() === undefined) {
+      await this.assertLabDailyMessageLimit(userId, entitlements);
+      if (request.threadId === undefined || request.threadId.length === 0) {
+        await this.assertLabDailyChatLimit(userId, entitlements);
+      }
     }
     const promptTokens = estimateTokensFromText(request.content ?? '');
     for (const target of targets) {
@@ -1422,6 +1723,15 @@ export class ChatMessagesService implements OnModuleInit {
     const researchMode = await this.gateOrchestrationResearch(userId, dto.researchMode);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.models));
     await this.assertLabEntry(userId, entitlements, dto, listedLabTargets(dto.models), false);
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.CONSENSUS,
+      userId,
+      dto,
+      localOnly,
+    );
+    if (deep !== null) {
+      return { ...deep, prompt: dto.content, deepResearch: true };
+    }
     const thread = await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
       title: orchestrationThreadTitle('Consensus', dto.content),
@@ -1466,6 +1776,15 @@ export class ChatMessagesService implements OnModuleInit {
     const localOnly = await this.checkLabPicks(userId, dto.threadId, listedChoices(dto.chain));
     const typed = { ...dto, researchMode: chainResearchMode };
     await this.assertLabEntry(userId, entitlements, typed, listedLabTargets(dto.chain), false);
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.ESCALATION,
+      userId,
+      typed,
+      localOnly,
+    );
+    if (deep !== null) {
+      return { ...deep, prompt: dto.content, deepResearch: true };
+    }
     const thread = await resolveOrchestrationThread(this.chatThreadsRepository, userId, {
       threadId: dto.threadId,
       title: orchestrationThreadTitle('Escalation', dto.content),
@@ -1508,11 +1827,19 @@ export class ChatMessagesService implements OnModuleInit {
       singlePickChoices(provider, model),
     );
     await this.assertLabEntry(userId, entitlements, dto, selectedLabTargets(provider, model));
-    return runAsLabRun(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.answerRepairManager.executeRepair(userId, request, userToken),
-      ),
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.REPAIR,
+      userId,
+      request,
+      localOnly,
     );
+    return deep !== null
+      ? { ...deep, deepResearch: true }
+      : runAsLabRun(() =>
+          runInLocalOnlyScope(localOnly, () =>
+            this.answerRepairManager.executeRepair(userId, request, userToken),
+          ),
+        );
   }
 
   async executeDecomposition(
@@ -1532,11 +1859,19 @@ export class ChatMessagesService implements OnModuleInit {
     );
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.taskDecompositionManager.executeDecomposition(userId, request, userToken),
-      ),
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.DECOMPOSE,
+      userId,
+      request,
+      localOnly,
     );
+    return deep !== null
+      ? { ...deep, deepResearch: true }
+      : runAsLabRun(() =>
+          runInLocalOnlyScope(localOnly, () =>
+            this.taskDecompositionManager.executeDecomposition(userId, request, userToken),
+          ),
+        );
   }
 
   async executeBestOfN(
@@ -1551,11 +1886,19 @@ export class ChatMessagesService implements OnModuleInit {
     const request = await this.withGatedResearch(userId, dto);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, bestOfNChoices(dto));
     await this.assertLabEntry(userId, entitlements, dto, bestOfNLabTargets(dto));
-    return runAsLabRun(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.bestOfNManager.executeBestOfN(userId, request, userToken),
-      ),
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.BEST_OF_N,
+      userId,
+      request,
+      localOnly,
     );
+    return deep !== null
+      ? { ...deep, deepResearch: true }
+      : runAsLabRun(() =>
+          runInLocalOnlyScope(localOnly, () =>
+            this.bestOfNManager.executeBestOfN(userId, request, userToken),
+          ),
+        );
   }
 
   async executeCostEnsemble(
@@ -1575,11 +1918,19 @@ export class ChatMessagesService implements OnModuleInit {
     );
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.costEnsembleManager.executeCostEnsemble(userId, request, userToken),
-      ),
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.COST_ENSEMBLE,
+      userId,
+      request,
+      localOnly,
     );
+    return deep !== null
+      ? { ...deep, deepResearch: true }
+      : runAsLabRun(() =>
+          runInLocalOnlyScope(localOnly, () =>
+            this.costEnsembleManager.executeCostEnsemble(userId, request, userToken),
+          ),
+        );
   }
 
   async executeVerify(
@@ -1604,11 +1955,19 @@ export class ChatMessagesService implements OnModuleInit {
     );
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.verifierManager.executeVerify(userId, request, userToken),
-      ),
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.VERIFY,
+      userId,
+      request,
+      localOnly,
     );
+    return deep !== null
+      ? { ...deep, deepResearch: true }
+      : runAsLabRun(() =>
+          runInLocalOnlyScope(localOnly, () =>
+            this.verifierManager.executeVerify(userId, request, userToken),
+          ),
+        );
   }
 
   async executePipeline(
@@ -1623,11 +1982,19 @@ export class ChatMessagesService implements OnModuleInit {
     const request = await this.withGatedResearch(userId, dto);
     const localOnly = await this.checkLabPicks(userId, dto.threadId, pipelineChoices(dto));
     await this.assertLabEntry(userId, entitlements, dto, pipelineLabTargets(dto));
-    return runAsLabRun(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.pipelineManager.executePipeline(userId, request, userToken),
-      ),
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.PIPELINE,
+      userId,
+      request,
+      localOnly,
     );
+    return deep !== null
+      ? { ...deep, deepResearch: true }
+      : runAsLabRun(() =>
+          runInLocalOnlyScope(localOnly, () =>
+            this.pipelineManager.executePipeline(userId, request, userToken),
+          ),
+        );
   }
 
   async executeRolePack(
@@ -1647,11 +2014,19 @@ export class ChatMessagesService implements OnModuleInit {
     );
     const targets = selectedLabTargets(dto.requestedProvider, dto.requestedModel);
     await this.assertLabEntry(userId, entitlements, dto, targets);
-    return runAsLabRun(() =>
-      runInLocalOnlyScope(localOnly, () =>
-        this.rolePackManager.executeRolePack(userId, request, userToken),
-      ),
+    const deep = await this.startDeepSurface(
+      DeepResearchSurfaceKind.ROLE_PACK,
+      userId,
+      request,
+      localOnly,
     );
+    return deep !== null
+      ? { ...deep, deepResearch: true }
+      : runAsLabRun(() =>
+          runInLocalOnlyScope(localOnly, () =>
+            this.rolePackManager.executeRolePack(userId, request, userToken),
+          ),
+        );
   }
 
   /**
@@ -1762,6 +2137,17 @@ export class ChatMessagesService implements OnModuleInit {
     return updated;
   }
 
+  /** The thread of a message the user may re-run: it exists, it is theirs, and they may review it. */
+  private async ownedThreadForReview(threadId: string, userId: string): Promise<ChatThread> {
+    const thread = await this.chatThreadsRepository.findById(threadId);
+    if (!thread) {
+      throw new EntityNotFoundException('ChatThread', threadId);
+    }
+    this.validateOwnership(thread, userId);
+    await this.assertThreadReviewAccess(userId, thread);
+    return thread;
+  }
+
   async regenerateMessage(
     id: string,
     userId: string,
@@ -1773,18 +2159,17 @@ export class ChatMessagesService implements OnModuleInit {
       throw new EntityNotFoundException('ChatMessage', id);
     }
 
-    const thread = await this.chatThreadsRepository.findById(message.threadId);
-    if (!thread) {
-      throw new EntityNotFoundException('ChatThread', message.threadId);
-    }
-    this.validateOwnership(thread, userId);
-    await this.assertThreadReviewAccess(userId, thread);
+    const thread = await this.ownedThreadForReview(message.threadId, userId);
 
     // The button lives on the ASSISTANT bubble, so `id` is an assistant row.
     // Routing must be told about the USER turn it answered: the consumer looks
     // the routed id up with `role === 'USER'` and throws when it cannot find
     // it, which used to strand the run with no answer and no error.
     const target = await this.resolveRegenerationTarget(message);
+    if (await this.rerunDeepResearch(userId, message, target)) {
+      return target;
+    }
+    this.refuseDeepResearchRerun(message, target);
 
     const routing = resolveRegenerateRouting(dto, thread, target.routingMode ?? RoutingMode.AUTO);
     const regenProvider = routing.forcedProvider;
@@ -1825,6 +2210,36 @@ export class ChatMessagesService implements OnModuleInit {
     });
 
     return message;
+  }
+
+  /**
+   * A Deep research answer is written again from the same job's evidence: no new job, ordinary token spend. A report in
+   * normal chat is rewritten by the report writer; the answers of a surface run are made again by the surface itself.
+   */
+  private async rerunDeepResearch(
+    userId: string,
+    message: ChatMessage,
+    target: ChatMessage,
+  ): Promise<boolean> {
+    if (this.deepSurfaceRun !== undefined) {
+      const result = await this.deepSurfaceRun.rerun({ userId, userMessage: target });
+      if (result === DeepResearchSurfaceRerunResult.STARTED) {
+        return true;
+      }
+      if (result !== DeepResearchSurfaceRerunResult.NOT_A_SURFACE) {
+        throw new BusinessException(
+          DEEP_RESEARCH_SURFACE_NOT_FINISHED_MESSAGE,
+          DEEP_RESEARCH_NOT_FINISHED_CODE,
+          HttpStatus.CONFLICT,
+          DEEP_RESEARCH_MESSAGE_KEYS.rerun,
+        );
+      }
+    }
+    if (!isDeepResearchMessage(message.metadata) || this.deepResearchChat === undefined) {
+      return false;
+    }
+    await this.deepResearchChat.rewrite(userId, message.id);
+    return true;
   }
 
   /**
@@ -1923,6 +2338,16 @@ export class ChatMessagesService implements OnModuleInit {
       throw new EntityNotFoundException('ChatThread', message.threadId);
     }
     this.validateOwnership(thread, userId);
+    if (isDeepResearchTurn(message.metadata) && this.deepResearchStart !== undefined) {
+      return this.editDeepResearchTurn(
+        this.deepResearchStart,
+        message,
+        thread,
+        userId,
+        content.trim(),
+      );
+    }
+    this.refuseDeepResearchRerun(message);
 
     const trimmed = content.trim();
     if (trimmed === message.content.trim()) {
@@ -1936,6 +2361,56 @@ export class ChatMessagesService implements OnModuleInit {
 
     await this.applyEditAndRerun(message, thread, userId, trimmed, contextSaveMode);
     return { ...message, content: trimmed, editedAt: new Date() };
+  }
+
+  /**
+   * Edit and resend of a Deep research question starts a NEW job with the usual checks. The old text and everything
+   * below it are replaced only after research-service has admitted the new job, so a refusal loses nothing. The old
+   * job, if still writing, keeps going into the page.
+   */
+  private async editDeepResearchTurn(
+    start: DeepResearchStartManager,
+    message: ChatMessage,
+    thread: ChatThread,
+    userId: string,
+    trimmed: string,
+  ): Promise<ChatMessage> {
+    if (trimmed === message.content.trim()) {
+      throw new BusinessException(
+        'The message is unchanged',
+        MESSAGE_EDIT_UNCHANGED_CODE,
+        HttpStatus.BAD_REQUEST,
+        MESSAGE_EDIT_UNCHANGED_MESSAGE_KEY,
+      );
+    }
+    await this.accessControlService.assertCanSendMessage(userId, {
+      provider: thread.preferredProvider ?? undefined,
+      model: thread.preferredModel ?? undefined,
+      promptTokens: estimateTokensFromText(trimmed),
+    });
+    const recent = (await this.chatMessagesRepository.findRecentByThreadId(message.threadId, 6))
+      .filter((turn) => turn.createdAt < message.createdAt)
+      .reverse();
+    return start.start({
+      userId,
+      threadId: message.threadId,
+      topic: trimmed,
+      provider: thread.preferredProvider ?? undefined,
+      model: thread.preferredModel ?? undefined,
+      confirmedPaid: false,
+      // Its own request key: the first job of this message must not be answered again.
+      clientRequestId: randomUUID(),
+      recentTurns: recent,
+      storeUserMessage: async () => {
+        await this.chatMessagesRepository.replaceContent(
+          message.id,
+          trimmed,
+          message.originalContent === null ? message.content : null,
+        );
+        await this.chatMessagesRepository.deleteCreatedAfter(message.threadId, message.createdAt);
+        return { ...message, content: trimmed, editedAt: new Date() };
+      },
+    });
   }
 
   /**
@@ -2462,6 +2937,26 @@ export class ChatMessagesService implements OnModuleInit {
   }
 
   /** Stores the answer, writes its receipt, ends the stream and publishes the completion. */
+  /** "This question suits Deep research", for the interface to show as a button. Never starts anything. */
+  private deepResearchSuggestion(
+    userMetadata: unknown,
+    turns: readonly ChatMessage[],
+  ): Record<string, unknown> {
+    const question =
+      [...turns].reverse().find((row) => row.role === MessageRole.USER)?.content ?? '';
+    return deepResearchSuggestionPart({
+      enabled: readChatSetting(
+        this.tunables,
+        chatSettingsRegistry.settings.deepResearchSuggestEnabled,
+      ),
+      researchMode:
+        typeof userMetadata === 'object' && userMetadata !== null
+          ? Reflect.get(userMetadata, 'researchMode')
+          : undefined,
+      question,
+    });
+  }
+
   private async storeAndCompleteAnswer(
     answer: ContinuedAnswer,
     turn: {
@@ -2480,6 +2975,7 @@ export class ChatMessagesService implements OnModuleInit {
       this.buildStoredContextMetadata(answer.context, llmResponse, turn.fileIds),
       answer.userMetadata,
       turn.contextSave,
+      this.deepResearchSuggestion(answer.userMetadata, turn.chronologicalMessages),
     );
     this.writeContextReceipt(
       originalPayload,

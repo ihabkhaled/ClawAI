@@ -1,3 +1,5 @@
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
+
 import type {
   AdvancedModuleModelSelection,
   AdvancedModelSelectionPayload,
@@ -36,7 +38,7 @@ export type DecomposeRequest = AdvancedModelSelectionPayload &
     fileIds?: string[];
   };
 
-export type DecomposeResponse = {
+export type DecomposeResponse = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
 };

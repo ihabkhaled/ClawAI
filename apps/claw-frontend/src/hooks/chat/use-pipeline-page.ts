@@ -38,7 +38,11 @@ export function usePipelinePage(): UsePipelinePageReturn {
   const [content, setContent] = useState('');
   const [template, setTemplate] = useState('analyze-reason-format');
   const [selectedModel, setSelectedModel] = useState<AdvancedModuleModelSelection>(null);
-  const composer = useOrchestrationComposer(false, { value: content, onValueChange: setContent });
+  const composer = useOrchestrationComposer(
+    false,
+    { value: content, onValueChange: setContent },
+    selectedModel,
+  );
 
   const { mutate, data: sendResult, isPending, isError } = useSendPipeline();
 
@@ -83,16 +87,20 @@ export function usePipelinePage(): UsePipelinePageReturn {
     if (!canSubmit) {
       return;
     }
-    mutate({
-      content: trimmedContent,
-      template,
-      ...buildAdvancedModelSelectionPayload(selectedModel),
-      ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-      // Web research. Empty object when the mode is NONE, so "no research"
-      // reaches the DTO as an absent field, exactly like `fileIds`.
-      ...composer.sharedPayload,
+    // Deep research asks first (warnings, the price); the draft stays until the send goes out.
+    composer.guardedSend((deepResearchExtra) => {
+      mutate({
+        content: trimmedContent,
+        template,
+        ...buildAdvancedModelSelectionPayload(selectedModel),
+        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+        // Web research. Empty object when the mode is NONE, so "no research"
+        // reaches the DTO as an absent field, exactly like `fileIds`.
+        ...composer.sharedPayload,
+        ...deepResearchExtra,
+      });
+      composer.clear();
     });
-    composer.clear();
   }, [canSubmit, mutate, trimmedContent, template, selectedModel, composer]);
 
   return {

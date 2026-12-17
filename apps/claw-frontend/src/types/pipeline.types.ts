@@ -1,3 +1,5 @@
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
+
 import type {
   AdvancedModuleModelSelection,
   AdvancedModelSelectionPayload,
@@ -34,7 +36,7 @@ export type SendPipelinePayload = AdvancedModelSelectionPayload &
     fileIds?: string[];
   };
 
-export type SendPipelineResult = {
+export type SendPipelineResult = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
 };

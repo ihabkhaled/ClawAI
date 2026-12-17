@@ -284,6 +284,9 @@ enum AssistantModelRole {
   /// Research source comparison (ADR-252): research-service asks the FIRST model it can dial (Gemini or Ollama Cloud)
   /// which sentences of different sources state the same or the opposite point. Empty = off.
   RESEARCH_VALIDATION
+  /// Deep research report writer (ADR-307): chat-service uses the first entry the user's plan may use when the model the
+  /// user picked fails, and when the chat is on Auto.
+  DEEP_RESEARCH_WRITER
 }
 
 enum RouterChainEntryRole {

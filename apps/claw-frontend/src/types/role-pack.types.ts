@@ -1,4 +1,5 @@
 import type { RolePackName } from '@/enums/role-pack.enum';
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type {
   AdvancedModuleModelSelection,
@@ -37,7 +38,7 @@ export type SendRolePackPayload = AdvancedModelSelectionPayload &
     fileIds?: string[];
   };
 
-export type SendRolePackResult = {
+export type SendRolePackResult = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
 };

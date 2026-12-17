@@ -26,6 +26,8 @@ export type DeepResearchChatLocaleTranslation = {
     startAnyway: string;
     smallOutput: string;
     unknownLimits: string;
+    /** Names a model that may write a short report, on a surface that runs several: `{model}`. */
+    weakModelName: string;
   };
   suggestion: {
     title: string;

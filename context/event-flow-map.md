@@ -114,3 +114,7 @@ a credit event before auth has ever subscribed, the broker discards it, the
 outbox row is marked PUBLISHED, and **no DLQ receives anything** — the money is
 taken and no credit is granted. **auth-service must be healthy before
 payment-service starts.** See `docs/11-runbooks/runbook-payg-credit.md`.
+
+### research.deep_job.sources_ready (ADR-307)
+
+Published by research-service when a Deep research job has its sources. chat-service `DeepResearchReportConsumer` writes the report with the job model (through the token chokepoint) and calls back `POST /internal/research/deep/jobs/:id/report`. One replica gets each event (per-service queue); a Redis done marker and lock make a replay or a second replica a no-op.

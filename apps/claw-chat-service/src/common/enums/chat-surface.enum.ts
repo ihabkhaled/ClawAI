@@ -27,4 +27,6 @@ export enum ChatSurface {
   JUDGE = 'JUDGE',
   /** A Runtime V2 coding-agent turn. */
   AGENT = 'AGENT',
+  /** The report writer of a Deep research job (ADR-307). */
+  DEEP_RESEARCH = 'DEEP_RESEARCH',
 }

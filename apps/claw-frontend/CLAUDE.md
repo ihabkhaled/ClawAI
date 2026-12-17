@@ -2108,3 +2108,21 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
 The research provider kinds, their labels, brands and default URLs come from research-service (`useResearchProviderKinds`, admin
 `useResearchProviderKindDetails`); there is no kind enum or label map in the frontend. A kind the server adds later shows a readable
 fallback label and no brand. Component specs get the catalogue from the global mock in `tests/setup.ts`.
+
+### Deep research on every surface (rule 59, 2026-12-17)
+
+- Compare, in-thread Compare and the nine labs all offer the entry (every row of `DEEP_RESEARCH_SURFACE_SUPPORT` is `true`). A new
+  surface with the dropdown adds its row and passes the flag; `deep-research-surfaces-entry.test.tsx` fails on a menu or chip without one.
+- One path: `useOrchestrationComposer(disabled, prompt, selectedModel)` gives `guardedSend` and `deepResearchGate`; a lab hook sends inside
+  `composer.guardedSend((extra) => send({ ...payload, ...extra }))` and `OrchestrationPageShell` draws the box once. Compare and in-thread
+  Compare use `useDeepResearchSurfaceSend` the same way. Never add a second guard or a lab-only confirmation.
+- The accepted answer may carry `deepResearch: true`: the send hook calls `useDeepResearchHandover().handOver` (opens the thread page) and
+  hides the answer with `withoutDeepResearchStart`, so no lab poll or "waiting" state starts. In-thread Compare refreshes the thread instead.
+  A `DEEP_RESEARCH_*` refusal goes through `reportSendError`/`reportRefusal` (chat's words) and the draft is kept.
+- The guard checks EVERY model the surface will run: `useOrchestrationComposer(disabled, prompt, selectedModel, moreModels)` and `useDeepResearchSurfaceSend({ selectedModel, moreModels })` pass them to one `POST deep-research/surfaces/preflight`; the box names each weak model (`gate.weakModelName`) and warns when the sum of all runs passes the allowance. Pass a memoised array.
+- Escalation fans the mode into every step as for other modes; the request id and the paid confirmation sit once on the request.
+- Notes: `docs/05-frontend/deep-research-surfaces.md`.
+
+## Deep research writer role on the Smart Router tab (2026-12-17)
+
+`DEEP_RESEARCH_WRITER` is one more section of the Assistant models tab (shared ModelPicker, Text need, any provider), with its texts in all 13 locales in `smart-router-admin-translations.ts`. The 17 `chat.deepResearch*` registry settings have their admin texts in `registry-setting-text/chat-deep-research.ts`.

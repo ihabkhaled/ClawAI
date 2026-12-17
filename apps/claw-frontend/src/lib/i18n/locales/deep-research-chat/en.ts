@@ -26,6 +26,7 @@ export const deepResearchChatEn: DeepResearchChatLocaleTranslation = {
       'This model may be too small for a long report (small context window, small output limit or slow). A stronger model writes a fuller report.',
     allowanceShort:
       'Your remaining AI allowance may not cover the whole report. Choose a smaller report or another model, or try again later.',
+    weakModelName: 'May write a short report: {model}',
     topUp: 'Add credit',
     payAndStart: 'Pay {price} and start',
     startAnyway: 'Start anyway',

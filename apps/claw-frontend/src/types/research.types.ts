@@ -14,8 +14,18 @@ export type ResearchOptions = {
   clientRequestId?: string;
 };
 
+/** What a Deep research send adds to a surface request body (next to `researchMode`). */
+export type DeepResearchSurfaceFields = {
+  /** The user saw this job's price and agreed. */
+  confirmedPaid?: boolean;
+  /** The price (micro-USD) the user saw; the server refuses the send if it changed. */
+  confirmedPriceMicroUsd?: number;
+  /** One id per press of Send, so a repeat can never start a second job. */
+  clientRequestId?: string;
+};
+
 /**
- * The two wire fields every chat and orchestration request carries when the
+ * The wire fields every chat and orchestration request carries when the
  * user asked for web research.
  *
  * Every lab DTO in chat-service already spreads `researchFields`, and every
@@ -26,7 +36,7 @@ export type ResearchOptions = {
  * EMPTY when the mode is NONE, so "no research" reaches the backend as an
  * absent field rather than as an explicit NONE, exactly like `fileIds`.
  */
-export type OrchestrationResearchPayload = {
+export type OrchestrationResearchPayload = DeepResearchSurfaceFields & {
   researchMode?: ResearchMode;
   researchProviderId?: string;
 };

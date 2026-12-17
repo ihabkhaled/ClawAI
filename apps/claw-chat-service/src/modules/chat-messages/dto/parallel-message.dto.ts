@@ -6,6 +6,7 @@ import {
 import { attachmentFields } from './attachment-fields.dto';
 import { contextPackFields } from './context-pack-fields.dto';
 import { pluginFields } from './plugin-fields.dto';
+import { deepResearchFields } from './deep-research-fields.dto';
 import { researchFields } from './research-fields.dto';
 import { requireContentOrAttachments } from '../validators/content-or-attachments.validator';
 
@@ -48,6 +49,8 @@ export const parallelMessageSchema = z
     // every lane sees the same web evidence. NONE preserves v1 behavior.
     // Distinct from the per-message ResearchWorkflow on createMessageSchema.
     ...researchFields,
+
+    ...deepResearchFields,
     researchQuery: z.string().max(500, 'Research query must be at most 500 characters').optional(),
   })
   .superRefine((value, ctx) => {

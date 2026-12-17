@@ -1978,6 +1978,26 @@
         "source": "apps/claw-chat-service/src/modules/coding-agent-chats/controllers/coding-agent-chats.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/deep-research/messages/:id/stop",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/deep-research/messages/:id/summary",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/deep-research/preflight",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/deep-research/surfaces/preflight",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/deep-research-surface.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/health",
         "source": "apps/claw-chat-service/src/modules/health/controllers/health.controller.ts"
@@ -5841,5 +5861,5 @@
     ]
   },
   "generated": true,
-  "total": 1159
+  "total": 1163
 }

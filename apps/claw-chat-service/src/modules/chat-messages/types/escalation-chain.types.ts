@@ -31,5 +31,7 @@ export type EscalationChainResult = {
 export type EscalationChainResponse = {
   messageId: string;
   threadId: string;
+  /** True when the send picked Deep research: the job started, the models answer when its sources are ready. */
+  deepResearch?: boolean;
   prompt: string;
 };

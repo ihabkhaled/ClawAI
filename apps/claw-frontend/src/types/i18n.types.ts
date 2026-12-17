@@ -7683,6 +7683,9 @@ export type SmartRouterAdminLocaleTranslation = {
     fileWriterTitle: string;
     fileWriterDescription: string;
     fileWriterEmpty: string;
+    deepResearchWriterTitle: string;
+    deepResearchWriterDescription: string;
+    deepResearchWriterEmpty: string;
     visionHelperTitle: string;
     visionHelperDescription: string;
     visionHelperEmpty: string;

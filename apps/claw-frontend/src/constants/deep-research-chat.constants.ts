@@ -61,14 +61,15 @@ export const DEEP_RESEARCH_ROUTE_KEYS: Readonly<Record<DeepResearchReadRoute, st
 };
 
 /**
- * Where the dropdown may offer Deep research. A surface is listed only after chat-service's
- * `dr-chat-mode` slice accepts the mode there; see context/chat-surface-parity-map.md.
+ * Where the dropdown may offer Deep research: every screen that has the dropdown (chat, Compare, in-thread
+ * Compare, and the nine labs through OrchestrationPageShell). chat-service answers a Deep research send on
+ * any of them with the accepted shape plus `deepResearch: true`; see context/chat-surface-parity-map.md.
  */
 export const DEEP_RESEARCH_SURFACE_SUPPORT: Readonly<Record<ResearchSurface, boolean>> = {
   [ResearchSurface.CHAT]: true,
-  [ResearchSurface.COMPARE]: false,
-  [ResearchSurface.IN_THREAD_COMPARE]: false,
-  [ResearchSurface.LAB]: false,
+  [ResearchSurface.COMPARE]: true,
+  [ResearchSurface.IN_THREAD_COMPARE]: true,
+  [ResearchSurface.LAB]: true,
 };
 
 export const DEEP_RESEARCH_GATE_TITLE_KEYS: Readonly<Record<DeepResearchGateKind, string>> = {
@@ -119,3 +120,6 @@ export const DEEP_RESEARCH_PREFLIGHT_WARNING_KEYS: Readonly<
 
 // How many messages before an AUTO suggestion are read to find the question it answered.
 export const SUGGESTION_LOOKBACK_MESSAGES = 6;
+
+/** The default "no other models" list of a surface send; one shared array keeps the guard's memo stable. */
+export const NO_MORE_DEEP_RESEARCH_MODELS: Array<{ provider: string; model: string }> = [];

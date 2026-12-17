@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import type * as NavigationModule from 'next/navigation';
 import { createElement, type PropsWithChildren, type ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +11,12 @@ import { useParallelComparePage } from '@/hooks/chat/use-parallel-compare-page';
 // Compare used to show a paperclip count and a progress bar only. It now
 // renders the SAME per-attachment tray + chips as the chat composer, through
 // the same hook; these drive the real Compare hook end to end.
+
+// A surface that starts a Deep research job opens the thread, so its send hook needs a router.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof NavigationModule>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const { mockUpload, mockFiles } = vi.hoisted(() => ({
   mockUpload: vi.fn(),

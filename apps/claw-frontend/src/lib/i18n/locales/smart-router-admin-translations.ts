@@ -71,6 +71,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       fileWriterDescription:
         'The models that write the content of a file the AI generates (PDF, DOCX, spreadsheet...). Tried in order; give them a large token budget, because a file is a whole document.',
       fileWriterEmpty: 'No file writer configured: file requests will fail until you add one.',
+      deepResearchWriterTitle: 'Deep research report writer',
+      deepResearchWriterDescription:
+        "Writes Deep research reports when the model the user picked fails, and when the chat is on Auto. The first model on the list that the user's plan may use writes the report; an empty list means Auto chats cannot start Deep research.",
+      deepResearchWriterEmpty:
+        'No model: Auto chats cannot start Deep research and a failing model is not replaced.',
       visionHelperTitle: 'Vision helper',
       visionHelperDescription:
         'The vision models that describe an attached image when the chosen model cannot see. The answer is still written by the chosen model, which is told the description came from a helper. Tried in order; each description is billed to the user as its own line.',
@@ -254,6 +259,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       fileWriterDescription:
         'النماذج التي تكتب محتوى الملف الذي يولّده الذكاء الاصطناعي (PDF وDOCX وجداول البيانات...). تُجرَّب بالترتيب؛ امنحها ميزانية رموز كبيرة لأن الملف مستند كامل.',
       fileWriterEmpty: 'لا يوجد كاتب ملفات مُعدّ: ستفشل طلبات الملفات حتى تضيف واحدًا.',
+      deepResearchWriterTitle: 'كاتب تقارير البحث المعمّق',
+      deepResearchWriterDescription:
+        'يكتب تقارير البحث المعمّق عندما يفشل النموذج الذي اختاره المستخدم، وعندما تكون المحادثة على الوضع التلقائي. أول نموذج في القائمة تسمح به خطة المستخدم يكتب التقرير؛ وقائمة فارغة تعني أن المحادثات التلقائية لا تستطيع بدء البحث المعمّق.',
+      deepResearchWriterEmpty:
+        'لا يوجد نموذج: لا تستطيع المحادثات التلقائية بدء البحث المعمّق ولا يُستبدل النموذج الفاشل.',
       visionHelperTitle: 'مساعد الرؤية',
       visionHelperDescription:
         'نماذج الرؤية التي تصف الصورة المرفقة عندما لا يستطيع النموذج المختار رؤيتها. يظل النموذج المختار هو من يكتب الإجابة، ويُبلَّغ بأن الوصف جاء من مساعد. تُجرَّب بالترتيب، ويُحتسب كل وصف على المستخدم كبند مستقل.',
@@ -432,6 +442,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Die Modelle, die den Inhalt einer von der KI erzeugten Datei schreiben (PDF, DOCX, Tabelle...). Werden der Reihe nach versucht; gib ihnen ein großes Token-Budget, denn eine Datei ist ein ganzes Dokument.',
       fileWriterEmpty:
         'Kein Dateischreiber eingerichtet: Dateianfragen schlagen fehl, bis du einen hinzufügst.',
+      deepResearchWriterTitle: 'Verfasser für Deep-Research-Berichte',
+      deepResearchWriterDescription:
+        'Schreibt Deep-Research-Berichte, wenn das vom Nutzer gewählte Modell ausfällt und wenn der Chat auf Auto steht. Das erste Modell der Liste, das der Tarif des Nutzers erlaubt, schreibt den Bericht; eine leere Liste bedeutet, dass Auto-Chats Deep Research nicht starten können.',
+      deepResearchWriterEmpty:
+        'Kein Modell: Auto-Chats können Deep Research nicht starten, und ein ausfallendes Modell wird nicht ersetzt.',
       visionHelperTitle: 'Vision-Helfer',
       visionHelperDescription:
         'Die Vision-Modelle, die ein angehängtes Bild beschreiben, wenn das gewählte Modell nicht sehen kann. Die Antwort schreibt weiterhin das gewählte Modell; es erfährt, dass die Beschreibung von einem Helfer stammt. Werden der Reihe nach versucht; jede Beschreibung wird dem Nutzer als eigener Posten berechnet.',
@@ -621,6 +636,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Los modelos que escriben el contenido de un archivo que genera la IA (PDF, DOCX, hoja de cálculo...). Se prueban en orden; dales un presupuesto de tokens amplio, porque un archivo es un documento completo.',
       fileWriterEmpty:
         'No hay ningún redactor de archivos configurado: las solicitudes de archivos fallarán hasta que añadas uno.',
+      deepResearchWriterTitle: 'Redactor de informes de investigación profunda',
+      deepResearchWriterDescription:
+        'Redacta los informes de investigación profunda cuando falla el modelo elegido por el usuario y cuando el chat está en Auto. El primer modelo de la lista que permita el plan del usuario redacta el informe; una lista vacía significa que los chats en Auto no pueden iniciar la investigación profunda.',
+      deepResearchWriterEmpty:
+        'Sin modelo: los chats en Auto no pueden iniciar la investigación profunda y un modelo que falla no se reemplaza.',
       visionHelperTitle: 'Asistente de visión',
       visionHelperDescription:
         'Los modelos de visión que describen una imagen adjunta cuando el modelo elegido no puede verla. La respuesta la sigue escribiendo el modelo elegido, al que se le indica que la descripción procede de un asistente. Se prueban en orden; cada descripción se cobra al usuario como una partida propia.',
@@ -809,6 +829,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'مدل‌هایی که محتوای فایلی را که هوش مصنوعی تولید می‌کند می‌نویسند (PDF، DOCX، صفحه‌گسترده...). به ترتیب امتحان می‌شوند؛ به آن‌ها بودجه توکن زیادی بدهید، چون فایل یک سند کامل است.',
       fileWriterEmpty:
         'هیچ نویسنده فایلی تنظیم نشده است: درخواست‌های فایل تا زمانی که یکی اضافه کنید ناموفق خواهند بود.',
+      deepResearchWriterTitle: 'نویسنده گزارش پژوهش عمیق',
+      deepResearchWriterDescription:
+        'گزارش‌های پژوهش عمیق را وقتی مدلِ انتخاب‌شده کاربر شکست بخورد و وقتی گفتگو روی خودکار است می‌نویسد. نخستین مدل فهرست که طرح کاربر اجازه‌اش را می‌دهد گزارش را می‌نویسد؛ فهرست خالی یعنی گفتگوهای خودکار نمی‌توانند پژوهش عمیق را شروع کنند.',
+      deepResearchWriterEmpty:
+        'بدون مدل: گفتگوهای خودکار نمی‌توانند پژوهش عمیق را شروع کنند و مدلِ ناموفق جایگزین نمی‌شود.',
       visionHelperTitle: 'دستیار بینایی',
       visionHelperDescription:
         'مدل‌های بینایی که وقتی مدل انتخاب‌شده نمی‌تواند تصویر پیوست را ببیند، آن را توصیف می‌کنند. پاسخ همچنان توسط مدل انتخاب‌شده نوشته می‌شود و به آن گفته می‌شود که توصیف از یک دستیار آمده است. به ترتیب امتحان می‌شوند؛ هزینهٔ هر توصیف به‌صورت یک ردیف جداگانه از کاربر کسر می‌شود.',
@@ -995,6 +1020,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         "Les modèles qui rédigent le contenu d'un fichier généré par l'IA (PDF, DOCX, tableur...). Essayés dans l'ordre ; donnez-leur un large budget de jetons, car un fichier est un document entier.",
       fileWriterEmpty:
         "Aucun rédacteur de fichiers configuré : les demandes de fichiers échoueront tant que vous n'en ajoutez pas un.",
+      deepResearchWriterTitle: 'Rédacteur des rapports de recherche approfondie',
+      deepResearchWriterDescription:
+        "Rédige les rapports de recherche approfondie lorsque le modèle choisi par l'utilisateur échoue et lorsque la conversation est en mode Auto. Le premier modèle de la liste que l'offre de l'utilisateur autorise rédige le rapport ; une liste vide signifie que les conversations en Auto ne peuvent pas lancer la recherche approfondie.",
+      deepResearchWriterEmpty:
+        "Aucun modèle : les conversations en Auto ne peuvent pas lancer la recherche approfondie et un modèle défaillant n'est pas remplacé.",
       visionHelperTitle: 'Assistant de vision',
       visionHelperDescription:
         "Les modèles de vision qui décrivent une image jointe lorsque le modèle choisi ne peut pas la voir. La réponse reste rédigée par le modèle choisi, qui est informé que la description vient d'un assistant. Essayés dans l'ordre ; chaque description est facturée à l'utilisateur sur une ligne distincte.",
@@ -1182,6 +1212,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       fileWriterDescription:
         'वे मॉडल जो AI द्वारा बनाई गई फ़ाइल (PDF, DOCX, स्प्रेडशीट...) की सामग्री लिखते हैं। क्रम से आज़माए जाते हैं; इन्हें बड़ा टोकन बजट दें, क्योंकि फ़ाइल एक पूरा दस्तावेज़ होती है।',
       fileWriterEmpty: 'कोई फ़ाइल लेखक सेट नहीं है: जब तक आप एक नहीं जोड़ते, फ़ाइल अनुरोध विफल होंगे।',
+      deepResearchWriterTitle: 'गहन शोध रिपोर्ट लेखक',
+      deepResearchWriterDescription:
+        'जब उपयोगकर्ता का चुना हुआ मॉडल विफल हो जाता है और जब चैट ऑटो पर होती है, तब यह गहन शोध रिपोर्ट लिखता है। सूची में पहला मॉडल जिसकी अनुमति उपयोगकर्ता का प्लान देता है, रिपोर्ट लिखता है; खाली सूची का अर्थ है कि ऑटो चैट गहन शोध शुरू नहीं कर सकतीं।',
+      deepResearchWriterEmpty:
+        'कोई मॉडल नहीं: ऑटो चैट गहन शोध शुरू नहीं कर सकतीं और विफल मॉडल की जगह कोई दूसरा मॉडल नहीं लिया जाता।',
       visionHelperTitle: 'विज़न सहायक',
       visionHelperDescription:
         'विज़न मॉडल जो संलग्न छवि का वर्णन करते हैं जब चुना गया मॉडल उसे देख नहीं सकता। उत्तर अब भी चुना गया मॉडल ही लिखता है, और उसे बताया जाता है कि विवरण एक सहायक से आया है। क्रम से आज़माए जाते हैं; हर विवरण उपयोगकर्ता से एक अलग मद के रूप में लिया जाता है।',
@@ -1366,6 +1401,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         "I modelli che scrivono il contenuto di un file generato dall'IA (PDF, DOCX, foglio di calcolo...). Provati in ordine; assegna loro un ampio budget di token, perché un file è un documento intero.",
       fileWriterEmpty:
         'Nessuno scrittore di file configurato: le richieste di file falliranno finché non ne aggiungi uno.',
+      deepResearchWriterTitle: 'Redattore dei report di ricerca approfondita',
+      deepResearchWriterDescription:
+        "Scrive i report di ricerca approfondita quando il modello scelto dall'utente fallisce e quando la chat è su Auto. Il primo modello dell'elenco che il piano dell'utente consente scrive il report; un elenco vuoto significa che le chat su Auto non possono avviare la ricerca approfondita.",
+      deepResearchWriterEmpty:
+        'Nessun modello: le chat su Auto non possono avviare la ricerca approfondita e un modello che fallisce non viene sostituito.',
       visionHelperTitle: 'Assistente visivo',
       visionHelperDescription:
         "I modelli di visione che descrivono un'immagine allegata quando il modello scelto non può vederla. La risposta resta scritta dal modello scelto, che viene informato che la descrizione proviene da un assistente. Provati in ordine; ogni descrizione è addebitata all'utente come voce separata.",
@@ -1553,6 +1593,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'AI が生成するファイル（PDF、DOCX、スプレッドシートなど）の内容を書くモデルです。順番に試されます。ファイルは文書全体なので、大きなトークン予算を設定してください。',
       fileWriterEmpty:
         'ファイル作成モデルが設定されていません。追加するまでファイルの依頼は失敗します。',
+      deepResearchWriterTitle: 'ディープリサーチレポート作成モデル',
+      deepResearchWriterDescription:
+        'ユーザーが選んだモデルが失敗したとき、およびチャットが自動の場合に、ディープリサーチのレポートを作成します。リストの中でユーザーのプランが利用できる最初のモデルがレポートを作成します。リストが空の場合、自動のチャットではディープリサーチを開始できません。',
+      deepResearchWriterEmpty:
+        'モデルなし：自動のチャットではディープリサーチを開始できず、失敗したモデルも置き換えられません。',
       visionHelperTitle: 'ビジョンヘルパー',
       visionHelperDescription:
         '選択したモデルが画像を見られないときに、添付画像を説明するビジョンモデル。回答は引き続き選択したモデルが書き、その説明がヘルパーによるものだと伝えられます。上から順に試され、各説明は個別の項目としてユーザーに課金されます。',
@@ -1735,6 +1780,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Os modelos que escrevem o conteúdo de um arquivo gerado pela IA (PDF, DOCX, planilha...). Tentados em ordem; dê a eles um orçamento de tokens grande, pois um arquivo é um documento inteiro.',
       fileWriterEmpty:
         'Nenhum redator de arquivos configurado: os pedidos de arquivos falharão até você adicionar um.',
+      deepResearchWriterTitle: 'Redator de relatórios de pesquisa profunda',
+      deepResearchWriterDescription:
+        'Escreve os relatórios de pesquisa profunda quando o modelo escolhido pelo usuário falha e quando o chat está no Auto. O primeiro modelo da lista que o plano do usuário permite escreve o relatório; uma lista vazia significa que os chats no Auto não podem iniciar a pesquisa profunda.',
+      deepResearchWriterEmpty:
+        'Nenhum modelo: os chats no Auto não podem iniciar a pesquisa profunda e um modelo que falha não é substituído.',
       visionHelperTitle: 'Assistente de visão',
       visionHelperDescription:
         'Os modelos de visão que descrevem uma imagem anexada quando o modelo escolhido não consegue vê-la. A resposta continua sendo escrita pelo modelo escolhido, que é informado de que a descrição veio de um assistente. Testados em ordem; cada descrição é cobrada do usuário como um item separado.',
@@ -1923,6 +1973,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Модели, которые пишут содержимое файла, создаваемого ИИ (PDF, DOCX, таблица...). Пробуются по порядку; дайте им большой лимит токенов, ведь файл — это целый документ.',
       fileWriterEmpty:
         'Автор файлов не настроен: запросы файлов будут завершаться ошибкой, пока вы его не добавите.',
+      deepResearchWriterTitle: 'Автор отчётов глубокого исследования',
+      deepResearchWriterDescription:
+        'Пишет отчёты глубокого исследования, когда выбранная пользователем модель не справляется, и когда чат работает в режиме Авто. Отчёт пишет первая модель в списке, которую разрешает тариф пользователя; пустой список означает, что чаты в режиме Авто не могут запускать глубокое исследование.',
+      deepResearchWriterEmpty:
+        'Нет модели: чаты в режиме Авто не могут запускать глубокое исследование, а сбойная модель не заменяется.',
       visionHelperTitle: 'Помощник зрения',
       visionHelperDescription:
         'Модели зрения, которые описывают прикреплённое изображение, когда выбранная модель не может его увидеть. Ответ по-прежнему пишет выбранная модель, и ей сообщается, что описание получено от помощника. Пробуются по порядку; каждое описание списывается с пользователя отдельной строкой.',
@@ -2106,6 +2161,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       fileWriterDescription:
         'โมเดลที่เขียนเนื้อหาของไฟล์ที่ AI สร้าง (PDF, DOCX, สเปรดชีต...) ลองตามลำดับ ให้งบโทเค็นจำนวนมากเพราะไฟล์คือเอกสารทั้งฉบับ',
       fileWriterEmpty: 'ยังไม่ได้ตั้งค่าผู้เขียนไฟล์: คำขอไฟล์จะล้มเหลวจนกว่าคุณจะเพิ่ม',
+      deepResearchWriterTitle: 'ผู้เขียนรายงานการวิจัยเชิงลึก',
+      deepResearchWriterDescription:
+        'เขียนรายงานการวิจัยเชิงลึกเมื่อโมเดลที่ผู้ใช้เลือกล้มเหลว และเมื่อแชตอยู่ในโหมดอัตโนมัติ โมเดลแรกในรายการที่แพ็กเกจของผู้ใช้อนุญาตจะเป็นผู้เขียนรายงาน หากรายการว่าง แชตโหมดอัตโนมัติจะเริ่มการวิจัยเชิงลึกไม่ได้',
+      deepResearchWriterEmpty:
+        'ไม่มีโมเดล: แชตโหมดอัตโนมัติเริ่มการวิจัยเชิงลึกไม่ได้ และโมเดลที่ล้มเหลวจะไม่ถูกแทนที่',
       visionHelperTitle: 'ผู้ช่วยด้านภาพ',
       visionHelperDescription:
         'โมเดลด้านภาพที่อธิบายรูปภาพที่แนบมาเมื่อโมเดลที่เลือกมองไม่เห็นรูปภาพ คำตอบยังคงเขียนโดยโมเดลที่เลือก และโมเดลจะได้รับแจ้งว่าคำอธิบายมาจากผู้ช่วย ลองตามลำดับ และแต่ละคำอธิบายจะถูกเรียกเก็บจากผู้ใช้เป็นรายการแยก',
@@ -2284,6 +2344,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       fileWriterDescription:
         '撰写 AI 生成文件（PDF、DOCX、电子表格等）内容的模型。按顺序尝试；请给它们较大的令牌预算，因为文件是一整份文档。',
       fileWriterEmpty: '尚未配置文件撰写模型：在添加之前，文件请求都会失败。',
+      deepResearchWriterTitle: '深度研究报告撰写模型',
+      deepResearchWriterDescription:
+        '当用户所选模型失败时，以及聊天处于自动模式时，负责撰写深度研究报告。列表中第一个用户套餐允许使用的模型来撰写报告；列表为空则表示自动模式的聊天无法启动深度研究。',
+      deepResearchWriterEmpty:
+        '未配置模型：自动模式的聊天无法启动深度研究，失败的模型也不会被替换。',
       visionHelperTitle: '视觉助手',
       visionHelperDescription:
         '当所选模型无法查看附加图片时，由这些视觉模型描述图片。回答仍由所选模型撰写，并会告知它描述来自助手。按顺序尝试；每次描述都会作为单独一项向用户计费。',

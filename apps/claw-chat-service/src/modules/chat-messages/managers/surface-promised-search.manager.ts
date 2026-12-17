@@ -158,6 +158,8 @@ export class SurfacePromisedSearchManager {
     return (
       currentLocalOnlyTurn() === undefined &&
       mode !== ResearchMode.NONE &&
+      // The run of a Deep research job's sources has no bearer of its own: the sources are the whole research.
+      mode !== ResearchMode.DEEP_RESEARCH &&
       run.userToken.length > 0 &&
       (await this.accessControl.hasResearchAccess(run.userId))
     );

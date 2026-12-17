@@ -10,6 +10,23 @@ import type {
 import type { ResearchMode } from '@/enums/research-mode.enum';
 import type { ChatMessage, ModelSelection, ResearchOptions } from '@/types';
 
+/** One model of a surface run (Compare, a chain, a pipeline, a lab) and what it needs. */
+export type DeepResearchSurfaceModelCheck = {
+  provider: string;
+  model: string;
+  runs: number;
+  warnings: DeepResearchPreflightWarning[];
+  estimatedTokens: number;
+};
+
+/** `POST /deep-research/surfaces/preflight`: EVERY model of the surface and the sum of all their runs. */
+export type DeepResearchSurfacePreflight = {
+  models: DeepResearchSurfaceModelCheck[];
+  estimatedTokens: number;
+  remainingTokens: number | null;
+  fits: boolean;
+};
+
 /** What a user has left this month (auth-service `DeepResearchAllowanceSnapshot`). */
 export type DeepResearchAllowance = {
   size: string;
@@ -151,6 +168,8 @@ export type DeepResearchGateInput = {
   eligibleAllowance: DeepResearchAllowance | null;
   /** Null: AUTO (no picked model), or the check failed: nothing to warn about. */
   preflight: DeepResearchPreflight | null;
+  /** Set on a surface with several models: every weak model is named, and the allowance is the sum of all runs. */
+  surfacePreflight?: DeepResearchSurfacePreflight | null;
   locale: string;
 };
 
@@ -171,6 +190,8 @@ export type DeepResearchSendCallback = (confirmedPriceMicroUsd: number | null) =
 
 export type DeepResearchSendGuardParams = {
   selectedModel: ModelSelection | null;
+  /** The other models the surface will run; with this set the check covers all of them. */
+  moreModels?: Array<{ provider: string; model: string }>;
 };
 
 export type DeepResearchGateDialogProps = {

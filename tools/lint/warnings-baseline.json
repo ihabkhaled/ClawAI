@@ -597,9 +597,6 @@
     "apps/claw-file-service/src/modules/files/repositories/__tests__/file-chunks.repository.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-frontend/src/hooks/chat/use-parallel-compare-page.ts": {
-      "react-hooks/exhaustive-deps": 1
-    },
     "apps/claw-health-service/src/modules/health/controllers/__tests__/health.controller.spec.ts": {
       "sort-imports": 1
     },

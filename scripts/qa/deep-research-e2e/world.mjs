@@ -66,8 +66,8 @@ export function makeSiteListener(state) {
         return await handleVendor(req, res, vendor, state);
       return sendJson(res, 404, { error: 'unknown host', host });
     } catch (error) {
-      if (!res.headersSent)
-        sendJson(res, 500, { error: 'fixture error', message: String(error?.message ?? error) });
+      console.error('fixture error:', error);
+      if (!res.headersSent) sendJson(res, 500, { error: 'fixture error' });
       else res.destroy();
       return undefined;
     }

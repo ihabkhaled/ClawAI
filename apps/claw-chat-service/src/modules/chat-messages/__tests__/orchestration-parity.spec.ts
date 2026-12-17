@@ -108,6 +108,7 @@ const SHARED_FRAGMENTS = [
   'attachmentFields',
   'contextPackFields',
   'pluginFields',
+  'deepResearchFields',
 ] as const;
 
 describe('orchestration parity with normal chat', () => {

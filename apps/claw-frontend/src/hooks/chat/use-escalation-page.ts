@@ -19,7 +19,12 @@ export function useEscalationPage(): UseEscalationPageReturn {
   const [selectedModel, setSelectedModel] = useState<AdvancedModuleModelSelection>(null);
   const [additionalChainModels, setAdditionalChainModels] = useState<EscalationChainStep[]>([]);
   const [prompt, setPrompt] = useState('');
-  const composer = useOrchestrationComposer(false, { value: prompt, onValueChange: setPrompt });
+  const composer = useOrchestrationComposer(
+    false,
+    { value: prompt, onValueChange: setPrompt },
+    selectedModel,
+    additionalChainModels,
+  );
   const { send, result, isPending, isError } = useSendEscalationChain();
 
   const threadId = result?.threadId ?? null;
@@ -135,17 +140,24 @@ export function useEscalationPage(): UseEscalationPageReturn {
     // and hands it to the manager, which enriches once for the whole chain.
     // Spreading an empty object when the mode is NONE keeps every step
     // exactly as it was before.
+    //
+    // Deep research is ONE job for the whole run, so it rides the same way (the mode on every step) and its
+    // request id and paid confirmation sit once on the request, never per step. It asks first (warnings, the
+    // price); the draft stays until the send goes out.
     const fullChain: EscalationChainStep[] = [
       { provider: selectedModel.provider, model: selectedModel.model },
       ...additionalChainModels,
     ].map((step) => ({ ...step, ...composer.researchPayload }));
-    send({
-      content: prompt.trim(),
-      chain: fullChain,
-      ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-      ...composer.contextPackPayload,
+    composer.guardedSend((deepResearchExtra) => {
+      send({
+        content: prompt.trim(),
+        chain: fullChain,
+        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+        ...composer.contextPackPayload,
+        ...deepResearchExtra,
+      });
+      composer.clear();
     });
-    composer.clear();
   }, [canSubmit, send, prompt, selectedModel, additionalChainModels, composer]);
 
   return {

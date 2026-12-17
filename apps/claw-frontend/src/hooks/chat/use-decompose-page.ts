@@ -16,7 +16,11 @@ export function useDecomposePage(): UseDecomposePageReturn {
   const [maxSubTasks, setMaxSubTasks] = useState(DECOMPOSE_DEFAULT_MAX_SUB_TASKS);
   const [selectedModel, setSelectedModel] = useState<AdvancedModuleModelSelection>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
-  const composer = useOrchestrationComposer(false, { value: content, onValueChange: setContent });
+  const composer = useOrchestrationComposer(
+    false,
+    { value: content, onValueChange: setContent },
+    selectedModel,
+  );
 
   const { send, result, isPending, isError } = useSendDecompose();
 
@@ -45,17 +49,21 @@ export function useDecomposePage(): UseDecomposePageReturn {
     if (!canSubmit) {
       return;
     }
-    setHasSubmitted(true);
-    send({
-      content: content.trim(),
-      maxSubTasks,
-      ...buildAdvancedModelSelectionPayload(selectedModel),
-      ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-      // Web research. Empty object when the mode is NONE, so "no research"
-      // reaches the DTO as an absent field, exactly like `fileIds`.
-      ...composer.sharedPayload,
+    // Deep research asks first (warnings, the price); the draft stays until the send goes out.
+    composer.guardedSend((deepResearchExtra) => {
+      setHasSubmitted(true);
+      send({
+        content: content.trim(),
+        maxSubTasks,
+        ...buildAdvancedModelSelectionPayload(selectedModel),
+        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+        // Web research. Empty object when the mode is NONE, so "no research"
+        // reaches the DTO as an absent field, exactly like `fileIds`.
+        ...composer.sharedPayload,
+        ...deepResearchExtra,
+      });
+      composer.clear();
     });
-    composer.clear();
   }, [canSubmit, send, content, maxSubTasks, selectedModel, composer]);
 
   const isAnyError = isError || isDecompositionError;

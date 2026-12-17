@@ -86,6 +86,14 @@ Rules:
 
 See `docs/03-architecture/universal-token-accounting.md` for the full picture.
 
+## Deep research report writer (ADR-307)
+
+`DeepResearchReportWriterManager` is a mode manager like any other: it calls models only through `ModeExecutionGatewayManager` (so the chokepoint charges the user) and never `recordUsage`. Its Stop key is `deep-research:<jobId>`. Evidence is hostile text: always `fenceEvidenceSource`, citations only by known number.
+
+## Deep research on every surface (ADR-307)
+
+Compare, consensus, escalation and every lab take `researchMode: DEEP_RESEARCH` (`deepResearchFields` on all ten DTOs, checked by `orchestration-parity.spec.ts`). The service seam is `startDeepSurface` (after the surface's own gates, before its thread and manager): it admits ONE job through `DeepResearchSurfaceRunManager.start` and returns the accepted shape plus `deepResearch: true`. `research.deep_job.sources_ready` reaches `DeepResearchSurfaceRunManager.handle` first (the consumer falls back to the report writer for a card of normal chat), which packs the sources once and calls the same entry point again under `runWithDeepResearchSources` with `DEEP_RESEARCH_SURFACE_EVIDENCE_BEARER` as the bearer. Rules: `ResearchEnricherManager` answers Deep research only from that scope (nothing outside it, so no model, tool or helper can start a job or search); `ChatMessagesRepository.create` hands the first USER message of the run to the one stored at the send (`takeUserMessageSlot`), so the daily count stays 1 and a re-run is not counted; regenerate on a surface answer is `DeepResearchSurfaceRunManager.rerun` (same sources, no new job); editing a surface run's question is refused. New surface: add a `DeepResearchSurfaceKind`, its spec in `deep-research-surface-spec.constants.ts`, the seam call and the runner entry.
+
 ## Where the split code lives (2026-12-11)
 
 Moved out of the two largest files with no behaviour change. Paths are under `src/modules/chat-messages/`.

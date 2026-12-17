@@ -26,6 +26,7 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
       'Dieses Modell ist für einen langen Bericht evtl. zu klein (kleines Kontextfenster, kleine Ausgabegrenze oder langsam). Ein stärkeres Modell schreibt einen ausführlicheren Bericht.',
     allowanceShort:
       'Dein verbleibendes KI-Kontingent reicht evtl. nicht für den ganzen Bericht. Wähle einen kürzeren Bericht oder ein anderes Modell, oder versuche es später erneut.',
+    weakModelName: 'Könnte einen kurzen Bericht schreiben: {model}',
     topUp: 'Guthaben aufladen',
     payAndStart: '{price} bezahlen und starten',
     startAnyway: 'Trotzdem starten',

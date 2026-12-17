@@ -55,6 +55,9 @@ import {
   gatewayRun,
   gatewaySearch,
 } from '../utilities/research-gateway.utility';
+import { DEEP_RESEARCH_SURFACE_NOT_HERE_WARNING } from '../constants/deep-research-surface.constants';
+import { emptyDeepResearchResult } from '../utilities/deep-research-surface-evidence.utility';
+import { currentDeepResearchScope } from '../utilities/deep-research-surface-scope.utility';
 import { fitSourcesToResearchBudget } from '../utilities/research-evidence-budget.utility';
 import { evidenceUrlKey } from '../utilities/research-request.utility';
 import type { ResearchGatewaySearchOutcome } from '../types/research-gateway.types';
@@ -107,7 +110,25 @@ export class ResearchEnricherManager {
     return verdict.needsWeb || degraded ? ResearchMode.SEARCH : ResearchMode.NONE;
   }
 
+  /**
+   * Deep research on a surface (ADR-307): the sources of the job that already ran, packed once for the run, never a
+   * search. Outside the run of a job's sources the mode finds nothing and says so: this class never starts a job, and
+   * no model, tool or helper can reach one through here.
+   */
+  private deepResearchResult(): ResearchEnrichResult {
+    return (
+      currentDeepResearchScope()?.sources.result ??
+      emptyDeepResearchResult(DEEP_RESEARCH_SURFACE_NOT_HERE_WARNING)
+    );
+  }
+
   async enrich(input: ResearchEnrichInput): Promise<ResearchEnrichResult> {
+    return input.mode === ResearchMode.DEEP_RESEARCH
+      ? this.deepResearchResult()
+      : this.enrichFromTheWeb(input);
+  }
+
+  private async enrichFromTheWeb(input: ResearchEnrichInput): Promise<ResearchEnrichResult> {
     this.logger.debug(
       `enrich: mode=${input.mode} queryPreview="${input.query.slice(0, RESEARCH_ENRICHER_QUERY_LOG_PREVIEW_CHARS)}"`,
     );
@@ -222,6 +243,31 @@ export class ResearchEnricherManager {
   // failure path returns a non-null transcript with a populated `warnings`
   // array so analytics still see the attempt.
   async enrichForOrchestration(
+    input: ResearchOrchestrationInput,
+  ): Promise<ResearchOrchestrationResult> {
+    return input.mode === ResearchMode.DEEP_RESEARCH
+      ? this.deepResearchOrchestration(input)
+      : this.orchestrateFromTheWeb(input);
+  }
+
+  /** The orchestration shape of the job's sources (ADR-307): the same packed evidence, a one-line transcript. */
+  private deepResearchOrchestration(
+    input: ResearchOrchestrationInput,
+  ): ResearchOrchestrationResult {
+    const result = this.deepResearchResult();
+    return {
+      transcript: this.buildOrchestrationTranscriptFromEnricher(
+        ResearchMode.DEEP_RESEARCH,
+        input.query,
+        undefined,
+        result,
+        1,
+      ),
+      systemPrompt: result.evidence,
+    };
+  }
+
+  private async orchestrateFromTheWeb(
     input: ResearchOrchestrationInput,
   ): Promise<ResearchOrchestrationResult> {
     if (

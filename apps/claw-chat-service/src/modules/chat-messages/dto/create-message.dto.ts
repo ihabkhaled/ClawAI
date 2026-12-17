@@ -53,6 +53,12 @@ export const createMessageSchema = z
       .optional(),
     researchMode: researchModeSchema.optional(),
     researchProviderId: z.string().max(64, 'Research provider id too long').optional(),
+    // The user saw the price of one Deep research job above their monthly count and agreed (ADR-307).
+    confirmedPaid: z.boolean().optional(),
+    // Believed only together with confirmedPaid, and only when it equals the price research-service served.
+    // A UUID the page makes once per send: a network retry carries the same one and gets the same job and messages.
+    clientRequestId: z.string().uuid().optional(),
+    confirmedPriceMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   })
   .superRefine(requireContentOrAttachments());
 

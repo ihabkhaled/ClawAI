@@ -1,12 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { useDeepResearchHandover } from '@/hooks/research/use-deep-research-handover';
 import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import type { DecomposeRequest, DecomposeResponse, UseDecomposeSendResult } from '@/types';
-import { logger, showToast } from '@/utilities';
+import { logger } from '@/utilities';
+import { withoutDeepResearchStart } from '@/utilities/deep-research-surface.utility';
 
 export function useSendDecompose(): UseDecomposeSendResult {
   const { t } = useTranslation();
+  const { handOver, reportSendError } = useDeepResearchHandover();
 
   const mutation = useMutation({
     mutationFn: (data: DecomposeRequest): Promise<DecomposeResponse> => {
@@ -19,6 +22,10 @@ export function useSendDecompose(): UseDecomposeSendResult {
       return chatRepository.decomposeTask(data);
     },
     onSuccess: (data) => {
+      // A Deep research start lives in the thread page: no polling here.
+      if (handOver(data)) {
+        return;
+      }
       logger.info({
         component: 'decompose',
         action: 'send-decompose-success',
@@ -32,13 +39,13 @@ export function useSendDecompose(): UseDecomposeSendResult {
         action: 'send-decompose-error',
         message: error.message,
       });
-      showToast.apiError(error, t('decompose.sendFailed'));
+      reportSendError(error, t('decompose.sendFailed'));
     },
   });
 
   return {
     send: mutation.mutate,
-    result: mutation.data,
+    result: withoutDeepResearchStart(mutation.data),
     isPending: mutation.isPending,
     isError: mutation.isError,
   };

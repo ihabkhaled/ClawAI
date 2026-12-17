@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import type * as NavigationModule from 'next/navigation';
 import type { PropsWithChildren, ReactElement } from 'react';
 import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,12 @@ import type * as UtilitiesModule from '@/utilities';
 // put `researchMode` on a payload. These are the tests that would have caught
 // it — they assert the field is on the wire, and that NONE omits it rather
 // than sending the string.
+
+// A surface that starts a Deep research job opens the thread, so its send hook needs a router.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof NavigationModule>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const bestOfNSendMock = vi.fn();
 const escalationSendMock = vi.fn();

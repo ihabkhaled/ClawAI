@@ -42,6 +42,26 @@ describe('chat settings registry', () => {
     ['researchRoundsBudgetMs', 60_000],
     // PROVIDER_BREAKER_OPEN_MS = 600_000
     ['providerBreakerOpenMs', 600_000],
+    // Deep research (ADR-307) seeded defaults
+    ['deepResearchSuggestEnabled', true],
+    ['deepResearchReportWords', 4000],
+    ['deepResearchSummaryWords', 300],
+    ['deepResearchEvidenceWindowPercent', 60],
+    ['deepResearchSectionOutputTokens', 6000],
+    ['deepResearchSectionRetries', 1],
+    ['deepResearchWarnSmallContextTokens', 32000],
+    ['deepResearchWarnSmallOutputTokens', 4096],
+    ['deepResearchEstimatedSections', 8],
+    ['deepResearchEstimatedEvidenceTokens', 20000],
+    ['deepResearchStartTimeoutMs', 15000],
+    ['deepResearchWriterLockTtlMs', 120000],
+    ['deepResearchBusyRetryDelayMs', 30000],
+    ['deepResearchBusyRetries', 8],
+    ['deepResearchMaxSourcesPerSection', 30],
+    ['deepResearchExcerptChars', 1500],
+    ['deepResearchFollowUpEvidenceTokens', 12000],
+    ['deepResearchDoneMarkerTtlMs', 604_800_000],
+    ['deepResearchWriterListCacheMs', 60_000],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -69,7 +89,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(15);
+    expect(chatSettingsRegistry.definitions).toHaveLength(34);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -144,6 +164,10 @@ describe('chat settings registry', () => {
   it('accepts both bounds of every key and refuses one step outside them, never clamping', () => {
     for (const definition of Object.values(settings)) {
       const { min, max } = definition;
+      // An on/off key has no bounds to test.
+      if (min === undefined || max === undefined) {
+        continue;
+      }
       const step = definition.step ?? 1;
       expect(validateValue(definition, min).ok).toBe(true);
       expect(validateValue(definition, max).ok).toBe(true);
@@ -184,6 +208,25 @@ describe('chat settings registry', () => {
 
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...chatSettingsRegistry.keys()].sort()).toEqual([
+      'chat.deepResearchBusyRetries',
+      'chat.deepResearchBusyRetryDelayMs',
+      'chat.deepResearchDoneMarkerTtlMs',
+      'chat.deepResearchEstimatedEvidenceTokens',
+      'chat.deepResearchEstimatedSections',
+      'chat.deepResearchEvidenceWindowPercent',
+      'chat.deepResearchExcerptChars',
+      'chat.deepResearchFollowUpEvidenceTokens',
+      'chat.deepResearchMaxSourcesPerSection',
+      'chat.deepResearchReportWords',
+      'chat.deepResearchSectionOutputTokens',
+      'chat.deepResearchSectionRetries',
+      'chat.deepResearchStartTimeoutMs',
+      'chat.deepResearchSuggestEnabled',
+      'chat.deepResearchSummaryWords',
+      'chat.deepResearchWarnSmallContextTokens',
+      'chat.deepResearchWarnSmallOutputTokens',
+      'chat.deepResearchWriterListCacheMs',
+      'chat.deepResearchWriterLockTtlMs',
       'chat.generationConcurrencyMaxPerUser',
       'chat.generationConcurrencySlotTtlMs',
       'chat.maxPromptTemplatesPerUser',

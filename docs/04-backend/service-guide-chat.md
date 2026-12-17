@@ -389,6 +389,18 @@ auth header on the streaming (`runExecutor`) and buffered
 (`generateOnce`, `generateOnceStream`) send them too. The Ollama-cloud tool-loop
 path does not send them yet.
 
+## Deep research mode in chat (ADR-307, 2026-12-17)
+
+`ResearchMode.DEEP_RESEARCH` is picked by the user only; AUTO, a model, a tool or a helper never produces it (AUTO may only set the `deepResearchSuggestion` metadata flag, switch `chat.deepResearchSuggestEnabled`).
+
+1. **Start.** `ChatMessagesService.createMessage` branches to `DeepResearchStartManager.start`: model required, allowance preflight (429 `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL`), then `POST /internal/research/deep/jobs` (key `chat:<userMessageId>`) BEFORE any model call. 409 `DEEP_RESEARCH_CONSENT_REQUIRED` / 402 `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT` store nothing; a retry with `confirmedPaid: true` continues. Started: the user message plus a placeholder assistant message (metadata `type: deep_research`, `deepResearch.jobId`). No search, no answer, no token spend.
+2. **Write.** `DeepResearchReportConsumer` handles `research.deep_job.sources_ready`; `DeepResearchReportWriterManager` is idempotent (Redis done marker plus a renewed lock, safe for 4 replicas), reads the evidence route, writes section by section with the model stored on the job through `ModeExecutionGatewayManager` (the token chokepoint: counts against daily and monthly limits), cleans citations to known numbers, assembles summary, sections, disagreements, unverified, source list and coverage line, stores it in the message, streams it on the stream bus and writes back (`WRITTEN` or `FAILED`, `partial`). Evidence is fenced as hostile web text. Limit exhausted or Stop keeps the finished sections and marks the report partial. Stop key is `deep-research:<jobId>`, never the thread id.
+3. **Endpoints** (`/api/v1/chat-messages/deep-research`): `POST preflight`, `POST messages/:id/stop`, `POST messages/:id/summary` (short version, ordinary chat spend).
+4. **Follow-ups** use the latest finished job in the thread: `ContextAssemblyManager.assemble` adds its fenced sources, so every surface gets them.
+5. **Other surfaces refuse it.** `researchFields` (compare, consensus, escalation, judge, labs, pipelines) rejects it with `DEEP_RESEARCH_NOT_AVAILABLE_HERE` (400); regenerate and edit-and-resend answer 409 `DEEP_RESEARCH_RERUN_NOT_SUPPORTED`; voice-note-only, attachment-only, zero-retention and local-only turns are refused. Agents have no research mode; shared chats are read-only.
+6. **Known gaps.** No router fallback model yet (`DeepResearchFallbackModelClient.resolve` returns null, so a failing model writes back FAILED); no "known slow" warning; AUTO thread with no picked model is refused (`DEEP_RESEARCH_MODEL_REQUIRED`); a deleted chat makes the writer write back FAILED, there is no cancel route; streaming is per section, not per token.
+7. **Settings:** 15 `chat.deepResearch*` keys (report words 2,000-6,000, evidence window, retries, warn thresholds, timeouts, lock TTL and more).
+
 ## Research on a voice-note-only turn (2026-12-16)
 
 A turn with no typed text and a voice note or recording still researches when a research mode other than NONE is
@@ -692,6 +704,10 @@ even with a populated `CrawlRetrievalContext` — extending it is real,
 separate scope (ADR-095's "Revisit when").
 
 ---
+
+## Deep research on Compare, Consensus, Escalation and the labs (ADR-307, 2026-12-17)
+
+One research job per send, never one per model. At the send a surface (compare, consensus, escalation, repair, decompose, best of N, verifier, cost ensemble, role pack, pipeline) passes its usual gates, then `DeepResearchSurfaceStartManager` admits ONE job exactly as normal chat does (consent `409 DEEP_RESEARCH_CONSENT_REQUIRED`, the monthly count, the one-dollar charge, idempotent `clientRequestId`) and stores the question and the job's card, which keeps the validated request. Before that, `DeepResearchSurfacePreflightManager` checks EVERY model the surface will run (each weak model named, estimates summed over all runs, every step of a chain or pipeline counted) and refuses with `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL` when the sum exceeds the allowance; `POST deep-research/surfaces/preflight` returns the same check. A local-only conversation or a message with no typed text is refused with `DEEP_RESEARCH_NOT_AVAILABLE_HERE`. When `research.deep_job.sources_ready` arrives, `DeepResearchSurfaceRunManager` (Redis lock, done marker, redelivery-safe) reads the evidence, packs it once for the smallest model window among the picked models, and calls the surface's own entry point again inside an async-local scope; every model is given the same sources and the surface then does its normal work (judge picks, consensus merges, escalation climbs). The card ends WRITTEN (sources list), PARTIAL (a plan or quota gate refused the run) or FAILED (no sources), and the result is written back to research-service. A deleted thread falls through to the normal report writer. Regenerate rewrites from the same sources with no new job; editing the question is refused. Public contract: each of the ten response types carries an optional `deepResearch: true`. See `context/chat-surface-parity-map.md`.
 
 ## Advanced Orchestration Modes
 
@@ -2237,3 +2253,15 @@ When nothing was typed, research uses the transcript of the voice or video note 
 becomes a link to open, a media link to transcribe or a crawl target. To research a page, type or paste its address.
 
 A spoken word with a dot before two or more letters, or a dotted number group, is dropped too, whatever its suffix: it can never prove an address for a fetch. Decimals and versions such as 4.1 stay.
+
+### Deep research: Auto, fallback, retries, deleted chats, regenerate (2026-12-17)
+
+1. Auto and fallback: the writer is the first usable model of the admin list `DEEP_RESEARCH_WRITER` (routing-service), filtered by plan and exposure. Used when the thread has no picked model and when the picked model fails. Empty list: `DEEP_RESEARCH_MODEL_REQUIRED`.
+2. Double submit: the send DTO takes `clientRequestId` (UUID); the job key is `chat:<userId>:<clientRequestId>` and the message ids derive from it, so a retry returns the same job and messages.
+3. A start whose messages cannot be stored calls `POST /internal/research/deep/jobs/:id/cancel`.
+4. A deleted chat does not fail the job: the report is written without a message and written back.
+5. Regenerate on a finished report rewrites it from the same job (`DeepResearchChatService.rewrite`, ordinary token spend, old report restored on failure). Edit and resend starts a new job after the usual checks.
+6. Edge: `/api/v1/deep-research` goes to chat-service in both nginx configs.
+7. Deploy safety: the writer lock lasts about 2 minutes (`chat.deepResearchWriterLockTtlMs`) and a heartbeat renews it every third of that while a section is written; a writer that finds the lock gone stops without writing back. A BUSY answer is never acked as done: `DeepResearchReportConsumer` waits (`chat.deepResearchBusyRetryDelayMs`) and asks again up to `chat.deepResearchBusyRetries` times, then throws so the broker retry path keeps the event. A repeated event for a finished job is a no-op.
+8. Start body: exactly the contract fields (the research schema is strict); the job key is `chat:<userMessageId>` and a retried send derives the same message ids from `clientRequestId`. A timeout on start says it could not confirm the start; pressing again never charges twice.
+9. Fallback continues, never rewrites: when the chosen model fails a section (after its retries) the fallback writer always keeps the finished sections (they own the sources they were written from) and re-splits only the sources they did not read, for the fallback's own window (a smaller window gives more, smaller sections, numbered after the finished ones), with the outline and a short context of the finished sections in its prompt. If the first section fails it writes everything. A failed call has no output and is not charged, so the charged calls equal the parts in the report. The message metadata names both models (`firstProvider`/`firstModel` and `provider`/`model`).

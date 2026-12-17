@@ -25,6 +25,7 @@ export const deepResearchChatAr: DeepResearchChatLocaleTranslation = {
       'قد يكون هذا النموذج صغيرًا لتقرير طويل (نافذة سياق صغيرة أو حد إخراج صغير أو بطيء). نموذج أقوى يكتب تقريرًا أكمل.',
     allowanceShort:
       'قد لا يغطي ما تبقى من حصتك في الذكاء الاصطناعي التقرير كله. اختر تقريرًا أصغر أو نموذجًا آخر أو حاول لاحقًا.',
+    weakModelName: 'قد يكتب تقريرًا قصيرًا: {model}',
     topUp: 'أضف رصيدًا',
     payAndStart: 'ادفع {price} وابدأ',
     startAnyway: 'ابدأ على أي حال',

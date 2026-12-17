@@ -6,8 +6,10 @@ import { ResearchMode } from '@/enums/research-mode.enum';
 import { useComposerAttachmentSurface } from '@/hooks/chat/use-composer-attachment-surface';
 import { usePluginMentionSelection } from '@/hooks/chat/use-plugin-mention-selection';
 import { useComposerAttachments } from '@/hooks/files/use-composer-attachments';
+import { useDeepResearchSurfaceSend } from '@/hooks/research/use-deep-research-surface-send';
 import { useResearchProviders } from '@/hooks/research/use-research-providers';
 import type { OrchestrationContextPackPayload } from '@/types/composer-context.types';
+import type { DeepResearchModelTarget } from '@/types/deep-research-surface.types';
 import type { UseOrchestrationComposerReturn } from '@/types/hook.types';
 import type { UsePluginMentionSelectionParams } from '@/types/plugin-mention.types';
 import type { OrchestrationResearchPayload, ResearchOptions } from '@/types/research.types';
@@ -43,16 +45,27 @@ import type { OrchestrationResearchPayload, ResearchOptions } from '@/types/rese
  * and setter, the chips ride in `sharedPayload` as `pluginRefs`, and a mention belongs to
  * one run, so `clear()` drops it. A page that does not pass it (Repair and Verify only
  * rewrite or grade an answer, so plugin tools have nothing to do there) gets no picker.
+ *
+ * `selectedModel` is the first model the run will use (null when the page auto-picks) and `moreModels` the others. They feed the Deep research
+ * guard: `guardedSend` runs a send now, or after the box (warnings, paid confirmation) when Deep research is
+ * picked, and `deepResearchGate` is the box the shell renders once.
  */
 export function useOrchestrationComposer(
   disabled = false,
   prompt?: UsePluginMentionSelectionParams,
+  selectedModel: DeepResearchModelTarget | null = null,
+  moreModels?: DeepResearchModelTarget[],
 ): UseOrchestrationComposerReturn {
   const [selectedFileIds, setSelectedFileIds] = useState<string[]>([]);
   const [research, setResearch] = useState<ResearchOptions>(DEFAULT_RESEARCH_OPTIONS);
   // Like research, the pack choice is a session preference: it survives clear().
   const [contextPackIds, setContextPackIds] = useState<string[]>([]);
   const providerQuery = useResearchProviders();
+  const { deepResearchGate, guardedSend } = useDeepResearchSurfaceSend({
+    selectedModel,
+    moreModels,
+    research,
+  });
   const mentions = usePluginMentionSelection({
     value: prompt?.value ?? '',
     onValueChange: prompt?.onValueChange ?? NOOP_VALUE_CHANGE,
@@ -125,6 +138,8 @@ export function useOrchestrationComposer(
     contextPackPayload,
     pluginMentions,
     sharedPayload,
+    deepResearchGate,
+    guardedSend,
     clear,
   };
 }

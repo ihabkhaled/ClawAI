@@ -1,5 +1,11 @@
 import type { OversizedFile } from '../types/oversized-file.types';
 import { randomUUID } from 'node:crypto';
+import { DeepResearchFollowUpManager } from './deep-research-follow-up.manager';
+import {
+  hasGithubRepositoryEvidence,
+  highestCitableSourceNumber,
+  injectResearchEvidenceIntoContext,
+} from '../utilities/research-prompt.utility';
 
 import { buildResearchConversation } from '../utilities/research-conversation.utility';
 import { withQuotedContext } from '../utilities/quoted-turn.utility';
@@ -59,10 +65,7 @@ import {
   RESEARCH_TEXT_MATCH_INSTRUCTION,
   WEB_SOURCE_UNTRUSTED_INSTRUCTION,
 } from '../constants/research-grounding.constants';
-import {
-  hasGithubRepositoryEvidence,
-  highestCitableSourceNumber,
-} from '../utilities/research-prompt.utility';
+
 import { fenceWebSource } from '../utilities/untrusted-fence.utility';
 import {
   APPROX_CHARS_PER_TOKEN,
@@ -188,6 +191,8 @@ export class ContextAssemblyManager {
     private readonly accessControl: AccessControlService,
     @Optional() private readonly localModelSelection?: LocalModelSelectionService,
     @Optional() private readonly narration?: NarrationService,
+    // Absent → a follow-up after a Deep research report is answered from the chat alone.
+    @Optional() private readonly deepFollowUp?: DeepResearchFollowUpManager,
   ) {}
 
   async assemble(
@@ -199,7 +204,7 @@ export class ContextAssemblyManager {
     research?: ResearchOptions,
     routingMode?: RoutingMode,
   ): Promise<AssembledContext> {
-    return this.prepareContextAssembly({
+    const assembled = await this.prepareContextAssembly({
       userId,
       // A reply that only promised a search says nothing; its answer follows it (ADR-227).
       threadMessages: threadMessages.filter((message) => !isSearchPromiseMessage(message)),
@@ -209,6 +214,12 @@ export class ContextAssemblyManager {
       research,
       routingMode,
     });
+    return this.deepFollowUp === undefined
+      ? assembled
+      : injectResearchEvidenceIntoContext(
+          assembled,
+          await this.deepFollowUp.blockFor(userId, threadMessages),
+        );
   }
 
   private async prepareContextAssembly(request: ContextAssemblyRequest): Promise<AssembledContext> {

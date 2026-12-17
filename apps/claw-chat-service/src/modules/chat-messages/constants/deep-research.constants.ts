@@ -1,0 +1,152 @@
+/**
+ * Deep research in chat (ADR-307, plan S09/S08). Numbers a person may tune are registry settings
+ * (`chat.deepResearch*`); what is here is a name, a route, a code or a shape.
+ */
+
+/** The `type` of the placeholder assistant message, next to `image_generation` and `file_generation`. */
+export const DEEP_RESEARCH_MESSAGE_TYPE = 'deep_research';
+/** The metadata key that carries the job id, the state and the writer's model. */
+export const DEEP_RESEARCH_METADATA_KEY = 'deepResearch';
+/** Set on an AUTO turn's assistant message that suits Deep research; the interface shows a button. */
+export const DEEP_RESEARCH_SUGGESTION_METADATA_KEY = 'deepResearchSuggestion';
+
+/** research-service, internal (`ServiceTokenGuard`), CONTRACTS.md section 4. */
+export const DEEP_RESEARCH_JOBS_PATH = '/api/v1/internal/research/deep/jobs';
+export const DEEP_RESEARCH_IDEMPOTENCY_PREFIX = 'chat:';
+
+/** Cheapest honest cap on what the client reads back from research-service. */
+// invariant(security): a reply from another service is parsed with a size cap, never trusted whole.
+export const DEEP_RESEARCH_MAX_EVIDENCE_SOURCES = 400;
+// invariant(abuse-bound): per-field caps on text that came from the open web.
+export const DEEP_RESEARCH_MAX_NOTE_CHARS = 4_000;
+export const DEEP_RESEARCH_MAX_EXCERPT_CHARS = 20_000;
+// invariant(security): the planner's sub-questions come back as untrusted data and are capped before they become sections.
+export const DEEP_RESEARCH_MAX_SUBQUESTIONS = 30;
+export const DEEP_RESEARCH_MAX_TOPIC_CHARS = 2_000;
+
+/** Typed codes the client keys on. */
+export const DEEP_RESEARCH_CONSENT_REQUIRED_CODE = 'DEEP_RESEARCH_CONSENT_REQUIRED';
+export const DEEP_RESEARCH_NO_CREDIT_OR_LIMIT_CODE = 'DEEP_RESEARCH_NO_CREDIT_OR_LIMIT';
+export const DEEP_RESEARCH_REFUSED_CODE = 'DEEP_RESEARCH_REFUSED';
+export const DEEP_RESEARCH_UNAVAILABLE_CODE = 'DEEP_RESEARCH_UNAVAILABLE';
+export const DEEP_RESEARCH_MODEL_REQUIRED_CODE = 'DEEP_RESEARCH_MODEL_REQUIRED';
+export const DEEP_RESEARCH_MODEL_NOT_ALLOWED_CODE = 'DEEP_RESEARCH_MODEL_NOT_ALLOWED';
+export const DEEP_RESEARCH_ALLOWANCE_TOO_SMALL_CODE = 'DEEP_RESEARCH_ALLOWANCE_TOO_SMALL';
+export const DEEP_RESEARCH_SURFACE_REFUSED_CODE = 'DEEP_RESEARCH_NOT_AVAILABLE_HERE';
+export const DEEP_RESEARCH_RERUN_REFUSED_CODE = 'DEEP_RESEARCH_RERUN_NOT_SUPPORTED';
+export const DEEP_RESEARCH_NOT_FINISHED_CODE = 'DEEP_RESEARCH_REPORT_NOT_FINISHED';
+
+export const DEEP_RESEARCH_SURFACE_REFUSED_MESSAGE =
+  'Deep research can only be started from a normal chat message.';
+export const DEEP_RESEARCH_RERUN_REFUSED_MESSAGE =
+  'A Deep research turn cannot be regenerated or edited. Send a new message instead.';
+
+/** Message keys for the interface (the `dr-chat-ui` slice owns the texts). */
+export const DEEP_RESEARCH_MESSAGE_KEYS = {
+  consent: 'deepResearch.consentRequired',
+  noCredit: 'deepResearch.noCreditOrLimit',
+  refused: 'deepResearch.refused',
+  unavailable: 'deepResearch.unavailable',
+  modelRequired: 'deepResearch.modelRequired',
+  modelNotAllowed: 'deepResearch.modelNotAllowed',
+  allowanceTooSmall: 'deepResearch.allowanceTooSmall',
+  surface: 'deepResearch.notAvailableHere',
+  rerun: 'deepResearch.rerunNotSupported',
+  notFinished: 'deepResearch.reportNotFinished',
+} as const;
+
+/** The text of the placeholder until the report replaces it; the card is drawn from the metadata. */
+export const DEEP_RESEARCH_PLACEHOLDER_TEXT = 'Deep research is running on this question.';
+export const DEEP_RESEARCH_PARTIAL_NOTE =
+  'This report is partial: your token limit ran out or a section could not be written. The sections below are complete.';
+export const DEEP_RESEARCH_FAILED_TEXT =
+  'The report could not be written. The job keeps its source list on the Deep research page.';
+
+/** Redis keys. */
+export const DEEP_RESEARCH_WRITER_LOCK_PREFIX = 'chat:deep-research:writer:';
+export const DEEP_RESEARCH_WRITER_STOP_PREFIX = 'chat:deep-research:stop:';
+
+/** A report heading per part, written into the user's language by the model; these are the English anchors. */
+export const DEEP_RESEARCH_PART_SUMMARY = 'Summary';
+export const DEEP_RESEARCH_PART_DISAGREEMENTS = 'Where sources disagree';
+export const DEEP_RESEARCH_PART_UNVERIFIED = 'What could not be verified';
+export const DEEP_RESEARCH_PART_SOURCES = 'Sources';
+
+/** Rough tokens per English word; a reasoning-free estimate, never used to bill. */
+// invariant(estimate): a unit conversion for the start check; billing always uses measured provider usage.
+export const DEEP_RESEARCH_TOKENS_PER_WORD = 1.5;
+// invariant(estimate): characters per token, the same estimator the rest of chat uses.
+export const DEEP_RESEARCH_CHARS_PER_TOKEN = 4;
+/** Smallest output a section may be asked for; below it the report is cut and marked partial. */
+// invariant(provider-limit): a section under this many tokens is a stub, not a section.
+export const DEEP_RESEARCH_MIN_SECTION_OUTPUT_TOKENS = 400;
+/** Prompt tokens kept free for the section instructions and the part list. */
+// invariant(estimate): fixed instruction overhead of one section call.
+export const DEEP_RESEARCH_PROMPT_OVERHEAD_TOKENS = 1_200;
+
+/** Redis: who is writing a job's report, and that it was written (so a redelivered event is a no-op). */
+export const DEEP_RESEARCH_DONE_PREFIX = 'chat:deep-research:done:';
+/** Take the right to write when nobody holds it. */
+export const DEEP_RESEARCH_LOCK_ACQUIRE_LUA =
+  "if redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2]) then return 1 end return 0";
+/** Renew it, only while it is still ours. */
+export const DEEP_RESEARCH_LOCK_RENEW_LUA =
+  "if redis.call('GET', KEYS[1]) == ARGV[1] then redis.call('PEXPIRE', KEYS[1], ARGV[2]) return 1 end return 0";
+/** Give it back, only while it is still ours. */
+export const DEEP_RESEARCH_LOCK_RELEASE_LUA =
+  "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) end return 0";
+
+/** The stream-run id and the stop key of one job's writer (never the thread id: the chat goes on meanwhile). */
+export const DEEP_RESEARCH_STREAM_RUN_PREFIX = 'deep-research:';
+
+/**
+ * AUTO suggests Deep research only when the person asks for exactly that kind of work: an in-depth, sourced,
+ * multi-source study. Conservative on purpose: a miss costs one click, a false suggestion costs attention.
+ * The list is matched as whole words and phrases by `containsResearchMarker` (the 13 UI languages).
+ */
+export const DEEP_RESEARCH_SUGGESTION_MARKERS: readonly string[] = [
+  'deep research',
+  'in-depth research',
+  'in depth research',
+  'research report',
+  'comprehensive report',
+  'detailed report with sources',
+  'literature review',
+  'investigate thoroughly',
+  'compare sources',
+  'compare what different sources say',
+  'recherche approfondie',
+  'rapport détaillé',
+  'investigación profunda',
+  'informe detallado',
+  'tiefenrecherche',
+  'ausführlicher bericht',
+  'pesquisa aprofundada',
+  'relatório detalhado',
+  'ricerca approfondita',
+  'rapporto dettagliato',
+  'углублённое исследование',
+  'подробный отчёт',
+  'بحث معمق',
+  'تقرير مفصل',
+  '深度研究',
+  '详细报告',
+  '詳細な調査',
+  '심층 조사',
+  'शोध रिपोर्ट',
+  'ผลวิจัยเชิงลึก',
+];
+/** A question shorter than this many characters is never suggested, whatever it says. */
+// invariant(prompt-shape): the shortest question that can describe an in-depth study; a heuristic for a button hint.
+export const DEEP_RESEARCH_SUGGESTION_MIN_CHARS = 60;
+/** The recent turns a job starts from, and how much of each (a short context summary for the planner). */
+// invariant(prompt-shape): a summary stays short; the job reads sources, not the chat.
+export const DEEP_RESEARCH_CONTEXT_TURNS = 4;
+export const DEEP_RESEARCH_CONTEXT_TURN_CHARS = 500;
+
+/** routing-service's admin-chosen writer models for Deep research reports (assistant role DEEP_RESEARCH_WRITER). */
+export const DEEP_RESEARCH_WRITER_CANDIDATES_PATH =
+  '/api/v1/internal/assistant-models/DEEP_RESEARCH_WRITER/candidates';
+
+/** One bracketed group of citation numbers; the numbers inside are checked one by one, not by the pattern. */
+export const DEEP_RESEARCH_CITATION_GROUP = /\[([\d\s,;]+)\]/gu;

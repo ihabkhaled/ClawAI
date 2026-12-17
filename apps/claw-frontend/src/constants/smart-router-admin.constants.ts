@@ -9,6 +9,7 @@ import {
   RouterProvider,
 } from '@/enums/router-configuration.enum';
 import {
+  ASSISTANT_MODEL_ROLE_DEEP_RESEARCH_WRITER,
   ASSISTANT_MODEL_ROLE_FILE_WRITER,
   ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL,
   ASSISTANT_MODEL_ROLE_RESEARCH_GATE,
@@ -172,6 +173,7 @@ export const ASSISTANT_ROLE_PICKER_RULES: Readonly<Record<string, AssistantRoleP
     providers: [RouterProvider.GEMINI, RouterProvider.OLLAMA_CLOUD],
   },
   [ASSISTANT_MODEL_ROLE_FILE_WRITER]: { need: AssistantModelNeed.Text },
+  [ASSISTANT_MODEL_ROLE_DEEP_RESEARCH_WRITER]: { need: AssistantModelNeed.Text },
   [ASSISTANT_MODEL_ROLE_VISION_HELPER]: { need: AssistantModelNeed.Vision },
   [ASSISTANT_MODEL_ROLE_TTS_VOICE]: {
     need: AssistantModelNeed.Speech,

@@ -944,6 +944,16 @@ http {
             proxy_pass $backend;
         }
 
+        # Deep research actions in a chat (ADR-307): model check, Stop, short version. Inherits the read timeout of the
+        # chat send route on purpose; the short version is one model call. Same zones as the send route (it spends tokens).
+        location /api/v1/deep-research {
+            set $backend https://$origin_chat;
+            proxy_pass $backend;
+            limit_req zone=chat_send burst=20 nodelay;
+            limit_req zone=claw_general burst=400 nodelay;
+            limit_req zone=claw_crawler burst=150 nodelay;
+        }
+
         # --- Connector Service ---
         location /api/v1/connectors {
             set $backend https://$origin_connector;

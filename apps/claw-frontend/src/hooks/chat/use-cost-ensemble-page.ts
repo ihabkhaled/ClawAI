@@ -14,7 +14,11 @@ export function useCostEnsemblePage(): UseCostEnsemblePageReturn {
   const { t } = useTranslation();
   const [content, setContent] = useState('');
   const [selectedModel, setSelectedModel] = useState<AdvancedModuleModelSelection>(null);
-  const composer = useOrchestrationComposer(false, { value: content, onValueChange: setContent });
+  const composer = useOrchestrationComposer(
+    false,
+    { value: content, onValueChange: setContent },
+    selectedModel,
+  );
 
   const { send, result, isPending, isError } = useSendCostEnsemble();
 
@@ -50,15 +54,19 @@ export function useCostEnsemblePage(): UseCostEnsemblePageReturn {
     if (!canSend) {
       return;
     }
-    send({
-      content: trimmedContent,
-      ...buildAdvancedModelSelectionPayload(selectedModel),
-      ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
-      // Web research. Empty object when the mode is NONE, so "no research"
-      // reaches the DTO as an absent field, exactly like `fileIds`.
-      ...composer.sharedPayload,
+    // Deep research asks first (warnings, the price); the draft stays until the send goes out.
+    composer.guardedSend((deepResearchExtra) => {
+      send({
+        content: trimmedContent,
+        ...buildAdvancedModelSelectionPayload(selectedModel),
+        ...(composer.selectedFileIds.length > 0 ? { fileIds: composer.selectedFileIds } : {}),
+        // Web research. Empty object when the mode is NONE, so "no research"
+        // reaches the DTO as an absent field, exactly like `fileIds`.
+        ...composer.sharedPayload,
+        ...deepResearchExtra,
+      });
+      composer.clear();
     });
-    composer.clear();
   }, [canSend, send, trimmedContent, selectedModel, composer]);
 
   return {

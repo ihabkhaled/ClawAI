@@ -1,12 +1,15 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { useDeepResearchHandover } from '@/hooks/research/use-deep-research-handover';
 import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import type { BestOfNRequest, BestOfNResponse, UseBestOfNSendResult } from '@/types';
-import { logger, showToast } from '@/utilities';
+import { logger } from '@/utilities';
+import { withoutDeepResearchStart } from '@/utilities/deep-research-surface.utility';
 
 export function useSendBestOfN(): UseBestOfNSendResult {
   const { t } = useTranslation();
+  const { handOver, reportSendError } = useDeepResearchHandover();
 
   const mutation = useMutation({
     mutationFn: (data: BestOfNRequest): Promise<BestOfNResponse> => {
@@ -19,6 +22,10 @@ export function useSendBestOfN(): UseBestOfNSendResult {
       return chatRepository.bestOfNMessage(data);
     },
     onSuccess: (data) => {
+      // A Deep research start lives in the thread page: no polling here.
+      if (handOver(data)) {
+        return;
+      }
       logger.info({
         component: 'best-of-n',
         action: 'send-best-of-n-success',
@@ -32,13 +39,13 @@ export function useSendBestOfN(): UseBestOfNSendResult {
         action: 'send-best-of-n-error',
         message: error.message,
       });
-      showToast.apiError(error, t('bestOfN.sendFailed'));
+      reportSendError(error, t('bestOfN.sendFailed'));
     },
   });
 
   return {
     send: mutation.mutate,
-    result: mutation.data,
+    result: withoutDeepResearchStart(mutation.data),
     isPending: mutation.isPending,
     isError: mutation.isError,
   };

@@ -1,4 +1,5 @@
 import type { CostTier } from '@/enums';
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 
 import type {
   AdvancedModuleModelSelection,
@@ -43,7 +44,7 @@ export type SendCostEnsemblePayload = AdvancedModelSelectionPayload &
     fileIds?: string[];
   };
 
-export type SendCostEnsembleResult = {
+export type SendCostEnsembleResult = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
 };

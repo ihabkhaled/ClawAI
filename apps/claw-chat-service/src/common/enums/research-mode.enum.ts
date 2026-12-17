@@ -19,4 +19,7 @@ export enum ResearchMode {
   SEARCH = 'SEARCH',
   SEARCH_FETCH = 'SEARCH_FETCH',
   SEARCH_EXTRACT = 'SEARCH_EXTRACT',
+  /// A Deep research job started by the user's own pick (ADR-307). Never produced by AUTO, a model, a tool
+  /// call or a helper: only createMessage's own send path starts one, and every other surface refuses it.
+  DEEP_RESEARCH = 'DEEP_RESEARCH',
 }

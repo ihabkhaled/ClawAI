@@ -1,11 +1,18 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import type * as NavigationModule from 'next/navigation';
 import type { PropsWithChildren, ReactElement } from 'react';
 import { createElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useParallelComparePage } from '@/hooks/chat/use-parallel-compare-page';
 import type { ParallelRequest } from '@/types';
+
+// A surface that starts a Deep research job opens the thread, so its send hook needs a router.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof NavigationModule>()),
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 const sendParallelMock = vi.fn();
 

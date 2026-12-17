@@ -1,3 +1,5 @@
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
+
 import type {
   AdvancedModuleModelSelection,
   AdvancedModelSelectionPayload,
@@ -45,7 +47,7 @@ export type BestOfNRequest = AdvancedModelSelectionPayload &
     fileIds?: string[];
   };
 
-export type BestOfNResponse = {
+export type BestOfNResponse = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
 };

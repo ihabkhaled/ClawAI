@@ -337,8 +337,8 @@ export function createModelServer() {
   };
   return http.createServer((req, res) => {
     listener(req, res).catch((error) => {
-      if (!res.headersSent)
-        sendJson(res, 500, { error: { message: String(error?.message ?? error) } });
+      console.error('fake model error:', error);
+      if (!res.headersSent) sendJson(res, 500, { error: { message: 'fake model failure' } });
       else res.destroy();
     });
   });

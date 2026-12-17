@@ -41,7 +41,7 @@ Selected mappings from the manifest:
 | Prefix                                                                           | Service:port     |
 | -------------------------------------------------------------------------------- | ---------------- |
 | `/api/v1/auth`, `/api/v1/users`, `/api/v1/admin`                                 | auth:4001        |
-| `/api/v1/chat-threads`, `/api/v1/chat-messages`                                  | chat:4002        |
+| `/api/v1/chat-threads`, `/api/v1/chat-messages`, `/api/v1/deep-research`         | chat:4002        |
 | `/api/v1/connectors`, `/api/v1/models`                                           | connector:4003   |
 | `/api/v1/routing`                                                                | routing:4004     |
 | `/api/v1/memories`, `/api/v1/context-packs`, `/api/v1/context`, `/api/v1/memory` | memory:4005      |

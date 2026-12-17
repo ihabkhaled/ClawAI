@@ -117,6 +117,13 @@ location /api/v1/chat-messages/stream {
     proxy_cache off;
 }
 
+# Deep research actions in a chat (model check, Stop, short version), same zones and timeout as the send route
+location /api/v1/deep-research {
+    set $chat_backend http://chat-service:4002;
+    proxy_pass $chat_backend;
+    limit_req zone=chat_send burst=20 nodelay;
+}
+
 # Generic chat messages
 location /api/v1/chat-messages {
     set $chat_backend http://chat-service:4002;

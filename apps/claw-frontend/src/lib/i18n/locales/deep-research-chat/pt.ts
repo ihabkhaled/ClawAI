@@ -26,6 +26,7 @@ export const deepResearchChatPt: DeepResearchChatLocaleTranslation = {
       'Este modelo pode ser pequeno para um relatório longo (janela de contexto pequena, limite de saída pequeno ou lento). Um modelo mais forte escreve um relatório mais completo.',
     allowanceShort:
       'Sua cota de IA restante pode não cobrir o relatório inteiro. Escolha um relatório menor ou outro modelo, ou tente mais tarde.',
+    weakModelName: 'Pode escrever um relatório curto: {model}',
     topUp: 'Adicionar crédito',
     payAndStart: 'Pagar {price} e começar',
     startAnyway: 'Começar mesmo assim',

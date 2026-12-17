@@ -1,0 +1,15 @@
+import { z } from 'zod';
+
+/**
+ * What a send that picked Deep research carries beyond `researchMode` (ADR-307). Spread by EVERY chat DTO next to
+ * `researchFields`, so the box before a paid job reaches every surface the same way (rule 59; the parity spec fails
+ * when one is missed). Normal chat's `createMessageSchema` declares the same three fields itself.
+ */
+export const deepResearchFields = {
+  // The user saw the price of one Deep research job above their monthly count and agreed.
+  confirmedPaid: z.boolean().optional(),
+  // Believed only together with confirmedPaid, and only when it equals the price research-service served.
+  confirmedPriceMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  // A UUID the page makes once per press of Send: a network retry carries the same one and gets the same job.
+  clientRequestId: z.string().uuid().optional(),
+};

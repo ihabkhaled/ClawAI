@@ -7,6 +7,7 @@ import { advancedModelSelectionFields } from './advanced-model-selection-fields.
 import { attachmentFields } from './attachment-fields.dto';
 import { contextPackFields } from './context-pack-fields.dto';
 import { pluginFields } from './plugin-fields.dto';
+import { deepResearchFields } from './deep-research-fields.dto';
 import { researchFields } from './research-fields.dto';
 import { requireContentOrAttachments } from '../validators/content-or-attachments.validator';
 
@@ -19,6 +20,8 @@ export const bestOfNMessageSchema = z
     models: z.array(z.string().max(255)).max(5).optional(),
     ...advancedModelSelectionFields,
     ...researchFields,
+
+    ...deepResearchFields,
     ...contextPackFields,
     ...pluginFields,
     ...attachmentFields,

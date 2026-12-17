@@ -1,9 +1,13 @@
 import type { EscalationChainStatus } from '@/enums';
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 import type { UseOrchestrationComposerReturn } from '@/types/hook.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 import type { NarrationEntry } from '@/types/narration.types';
 import type { OrchestrationStage } from '@/types/orchestration.types';
-import type { OrchestrationResearchPayload } from '@/types/research.types';
+import type {
+  DeepResearchSurfaceFields,
+  OrchestrationResearchPayload,
+} from '@/types/research.types';
 
 import type { AdvancedModuleModelSelection } from './advanced-model-selection.types';
 
@@ -49,14 +53,14 @@ export type EscalationChainSynthesisState = {
   metadata: EscalationChainMetadata;
 };
 
-export type EscalationChainRequest = {
+export type EscalationChainRequest = DeepResearchSurfaceFields & {
   threadId?: string;
   content: string;
   chain: EscalationChainStep[];
   fileIds?: string[];
 };
 
-export type EscalationChainResponse = {
+export type EscalationChainResponse = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
   prompt: string;

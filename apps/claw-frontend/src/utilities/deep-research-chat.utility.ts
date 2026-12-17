@@ -88,9 +88,24 @@ export function buildDeepResearchEntry(
   return { selectable: true, captionKey: line.key, captionParams: line.params };
 }
 
+/** The weak-model lines: one model's warnings, or on a surface every weak model named with its own warnings. */
+function preflightNotices(input: DeepResearchGateInput): DeepResearchGateNotice[] {
+  if (input.surfacePreflight === undefined || input.surfacePreflight === null) {
+    return (input.preflight?.warnings ?? []).map((warning) => ({
+      key: DEEP_RESEARCH_PREFLIGHT_WARNING_KEYS[warning],
+    }));
+  }
+  return input.surfacePreflight.models
+    .filter((check) => check.warnings.length > 0)
+    .flatMap((check) => [
+      { key: 'deepResearchChat.gate.weakModelName', params: { model: check.model } },
+      ...check.warnings.map((warning) => ({ key: DEEP_RESEARCH_PREFLIGHT_WARNING_KEYS[warning] })),
+    ]);
+}
+
 /** What the box before sending must say, from the latest answers. `NONE` means send at once. */
 export function buildDeepResearchGate(input: DeepResearchGateInput): DeepResearchGateView {
-  const { eligibleAllowance: allowance, preflight, locale } = input;
+  const { eligibleAllowance: allowance, surfacePreflight, preflight, locale } = input;
   if (allowance === null) {
     return { kind: DeepResearchGateKind.NONE, notices: [], price: null, priceMicroUsd: null };
   }
@@ -106,10 +121,8 @@ export function buildDeepResearchGate(input: DeepResearchGateInput): DeepResearc
       priceMicroUsd: null,
     };
   }
-  const notices: DeepResearchGateNotice[] = (preflight?.warnings ?? []).map((warning) => ({
-    key: DEEP_RESEARCH_PREFLIGHT_WARNING_KEYS[warning],
-  }));
-  if (preflight !== null && !preflight.fits) {
+  const notices = preflightNotices(input);
+  if (!(surfacePreflight?.fits ?? preflight?.fits ?? true)) {
     notices.push({ key: 'deepResearchChat.gate.allowanceShort' });
   }
   const isPaid = !allowance.exempt && allowance.limit !== null && (allowance.remaining ?? 0) <= 0;

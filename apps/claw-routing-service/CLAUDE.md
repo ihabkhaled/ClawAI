@@ -632,3 +632,7 @@ A failure throws (broker retries, then dead letter); a second run finds nothing 
   audited admin publish (ADR-299). `npm run tunables:check` freezes the rest.
 - **Metrics:** `GET /api/v1/metrics` (`modules/metrics`, internal only, no nginx route), series `claw_routing_settings_*`, scrape job
   `claw-routing-settings`, alerts in `infra/prometheus/rules/routing-settings.rules.yml`. A value is never a label or a log field.
+
+## Assistant model role DEEP_RESEARCH_WRITER (ADR-307, 2026-12-17)
+
+The model that writes a Deep research report when the one the user picked fails, and when the chat is on Auto. Admin orders it on the Smart Router "Assistant models" tab (shared ModelPicker). Seeded once per role with two Ollama Cloud models. chat-service reads `/api/v1/internal/assistant-models/DEEP_RESEARCH_WRITER/candidates`, caches it (`chat.deepResearchWriterListCacheMs`) and keeps only what the user's plan may use. An empty list means Auto chats cannot start Deep research. Migration: `20261217120000_assistant_role_deep_research_writer` (enum value only).

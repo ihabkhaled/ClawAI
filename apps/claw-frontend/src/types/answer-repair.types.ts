@@ -3,6 +3,7 @@ import type {
   AdvancedModuleModelSelection,
   AdvancedModelSelectionPayload,
 } from '@/types/advanced-model-selection.types';
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
 import type { UseOrchestrationComposerReturn } from '@/types/hook.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 import type { NarrationEntry } from '@/types/narration.types';
@@ -20,7 +21,7 @@ export type RepairRequest = AdvancedModelSelectionPayload &
     fileIds?: string[];
   };
 
-export type RepairResponse = {
+export type RepairResponse = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
 };

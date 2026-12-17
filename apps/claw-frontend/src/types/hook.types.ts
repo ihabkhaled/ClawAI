@@ -88,6 +88,7 @@ import type {
   DeepResearchGateDialogProps,
   DeepResearchSendGuard,
 } from './deep-research-chat.types';
+import type { DeepResearchSurfaceRun } from './deep-research-surface.types';
 import type { AggregatedHealth } from './health.types';
 import type { TranslateFunction } from './i18n.types';
 import type { ImageGeneration } from './image-generation.types';
@@ -1433,6 +1434,10 @@ export type UseOrchestrationComposerReturn = {
   /** research + context packs + plugin mentions, the one spread every lab hook uses. */
   sharedPayload: OrchestrationResearchPayload &
     OrchestrationContextPackPayload & { pluginRefs?: PluginRefPayload[] };
+  /** The box before a Deep research send; the shell renders it once (rules/59). */
+  deepResearchGate: DeepResearchGateDialogProps;
+  /** Runs the send now, or after the Deep research guard; `run` gets the request id and the paid confirmation. */
+  guardedSend: (run: DeepResearchSurfaceRun) => boolean;
   /** Called after a successful send; a lab run is one question. */
   clear: () => void;
 };

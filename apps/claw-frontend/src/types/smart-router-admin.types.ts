@@ -395,6 +395,8 @@ export type UseSmartRouterSelectableDeploymentsResult = {
 export const ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL = 'HARNESS_COUNCIL';
 export const ASSISTANT_MODEL_ROLE_RESEARCH_GATE = 'RESEARCH_GATE';
 export const ASSISTANT_MODEL_ROLE_FILE_WRITER = 'FILE_WRITER';
+/** Writes Deep research reports when the picked model fails and when the chat is on Auto. */
+export const ASSISTANT_MODEL_ROLE_DEEP_RESEARCH_WRITER = 'DEEP_RESEARCH_WRITER';
 export const ASSISTANT_MODEL_ROLE_VISION_HELPER = 'VISION_HELPER';
 export const ASSISTANT_MODEL_ROLE_TTS_VOICE = 'TTS_VOICE';
 /** Compares research sources (ADR-252). research-service dials Gemini and Ollama Cloud only. */

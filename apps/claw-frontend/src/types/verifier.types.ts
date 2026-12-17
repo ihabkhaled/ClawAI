@@ -1,3 +1,5 @@
+import type { DeepResearchAcceptedFlag } from '@/types/deep-research-surface.types';
+
 import type {
   AdvancedModuleModelSelection,
   AdvancedModelSelectionPayload,
@@ -27,7 +29,7 @@ export type SendVerifyPayload = AdvancedModelSelectionPayload &
     fileIds?: string[];
   };
 
-export type SendVerifyResult = {
+export type SendVerifyResult = DeepResearchAcceptedFlag & {
   messageId: string;
   threadId: string;
 };

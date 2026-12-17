@@ -15,14 +15,17 @@ vi.mock('@/components/chat/composer-plus-menu', () => ({
     threadId,
     isUploadingAttachment,
     draftContextPacks,
+    deepResearch,
   }: {
     canResearch: boolean;
     threadId: string | null;
     isUploadingAttachment: boolean;
     draftContextPacks?: unknown;
+    deepResearch?: boolean;
   }) => (
     <div
       data-testid="composer-plus-menu"
+      data-deep-research={String(deepResearch)}
       data-can-research={String(canResearch)}
       data-thread-id={String(threadId)}
       data-uploading={String(isUploadingAttachment)}
@@ -31,8 +34,23 @@ vi.mock('@/components/chat/composer-plus-menu', () => ({
   ),
 }));
 vi.mock('@/components/chat/composer-research-chip', () => ({
-  ComposerResearchChip: ({ value }: { value: { mode: string } }) => (
-    <div data-testid="research-chip" data-mode={value.mode} />
+  ComposerResearchChip: ({
+    value,
+    deepResearch,
+  }: {
+    value: { mode: string };
+    deepResearch?: boolean;
+  }) => (
+    <div
+      data-testid="research-chip"
+      data-mode={value.mode}
+      data-deep-research={String(deepResearch)}
+    />
+  ),
+}));
+vi.mock('@/components/research/deep/chat/deep-research-gate-dialog.lazy', () => ({
+  DeepResearchGateDialogLazy: ({ open }: { open: boolean }) => (
+    <div data-testid="deep-research-gate" data-open={String(open)} />
   ),
 }));
 
@@ -102,6 +120,7 @@ const baseProps = {
   isUploading: false,
   attachmentTray: { fileIds: [], pendingUploads: [], progress: null, onRemove: vi.fn() },
   attachmentChips: { chips: [], listLabel: 'Attachments', onRemove: vi.fn() },
+  deepResearchGate: { gate: null, open: false, onConfirm: vi.fn(), onClose: vi.fn() },
   t,
 };
 
@@ -416,5 +435,36 @@ describe('InThreadComparePanel — voice/video recorder', () => {
       ),
     );
     expect(screen.getByTestId('composer-plus-menu')).toHaveAttribute('data-uploading', 'true');
+  });
+});
+
+describe('InThreadComparePanel — Deep research', () => {
+  it('offers Deep research from the "+" menu and the chip', () => {
+    render(
+      withQueryClient(<InThreadComparePanel {...baseProps} allowJudgeMode allowResearchMode />),
+    );
+    expect(screen.getByTestId('composer-plus-menu')).toHaveAttribute('data-deep-research', 'true');
+    expect(screen.getByTestId('research-chip')).toHaveAttribute('data-deep-research', 'true');
+  });
+
+  it('draws no box while nothing is being confirmed', () => {
+    render(
+      withQueryClient(<InThreadComparePanel {...baseProps} allowJudgeMode allowResearchMode />),
+    );
+    expect(screen.queryByTestId('deep-research-gate')).not.toBeInTheDocument();
+  });
+
+  it('draws the guard box once while a send waits for the user, next to the panel', () => {
+    render(
+      withQueryClient(
+        <InThreadComparePanel
+          {...baseProps}
+          allowJudgeMode
+          allowResearchMode
+          deepResearchGate={{ ...baseProps.deepResearchGate, open: true }}
+        />,
+      ),
+    );
+    expect(screen.getAllByTestId('deep-research-gate')).toHaveLength(1);
   });
 });

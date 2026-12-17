@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { useDeepResearchHandover } from '@/hooks/research/use-deep-research-handover';
 import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
 import type {
@@ -7,10 +8,12 @@ import type {
   EscalationChainResponse,
   UseEscalationSendResult,
 } from '@/types';
-import { logger, showToast } from '@/utilities';
+import { logger } from '@/utilities';
+import { withoutDeepResearchStart } from '@/utilities/deep-research-surface.utility';
 
 export function useSendEscalationChain(): UseEscalationSendResult {
   const { t } = useTranslation();
+  const { handOver, reportSendError } = useDeepResearchHandover();
 
   const mutation = useMutation({
     mutationFn: (data: EscalationChainRequest): Promise<EscalationChainResponse> => {
@@ -23,6 +26,10 @@ export function useSendEscalationChain(): UseEscalationSendResult {
       return chatRepository.sendEscalationChain(data);
     },
     onSuccess: (data) => {
+      // A Deep research start lives in the thread page: no polling here.
+      if (handOver(data)) {
+        return;
+      }
       logger.info({
         component: 'escalation',
         action: 'send-escalation-success',
@@ -36,13 +43,13 @@ export function useSendEscalationChain(): UseEscalationSendResult {
         action: 'send-escalation-error',
         message: error.message,
       });
-      showToast.apiError(error, t('escalation.sendFailed'));
+      reportSendError(error, t('escalation.sendFailed'));
     },
   });
 
   return {
     send: mutation.mutate,
-    result: mutation.data,
+    result: withoutDeepResearchStart(mutation.data),
     isPending: mutation.isPending,
     isError: mutation.isError,
   };

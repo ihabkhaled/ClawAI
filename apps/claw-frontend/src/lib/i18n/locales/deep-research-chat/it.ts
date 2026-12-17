@@ -26,6 +26,7 @@ export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
       'Questo modello potrebbe essere troppo piccolo per un rapporto lungo (finestra di contesto piccola, limite di output basso o lento). Un modello più forte scrive un rapporto più completo.',
     allowanceShort:
       'La quota di IA rimasta potrebbe non coprire l’intero rapporto. Scegli un rapporto più breve o un altro modello, o riprova più tardi.',
+    weakModelName: 'Potrebbe scrivere un rapporto breve: {model}',
     topUp: 'Aggiungi credito',
     payAndStart: 'Paga {price} e avvia',
     startAnyway: 'Avvia comunque',

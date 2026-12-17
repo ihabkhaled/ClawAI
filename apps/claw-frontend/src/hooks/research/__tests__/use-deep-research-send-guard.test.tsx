@@ -14,8 +14,9 @@ import type { DeepResearchPreflight } from '@/types/deep-research-chat.types';
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
 
 const preflightMock = vi.hoisted(() => vi.fn());
+const surfaceMock = vi.hoisted(() => vi.fn());
 vi.mock('@/repositories/research/deep-research.repository', () => ({
-  deepResearchRepository: { preflight: preflightMock },
+  deepResearchRepository: { preflight: preflightMock, surfacePreflight: surfaceMock },
 }));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({ locale: 'en', t: (key: string) => key }),
@@ -54,13 +55,19 @@ const eligibility = (remaining: number): DeepResearchEligibility => ({
 
 const model = { provider: 'p', model: 'm', displayName: 'M' };
 
-function setup(data: DeepResearchEligibility, selected: typeof model | null = model) {
+function setup(
+  data: DeepResearchEligibility,
+  selected: typeof model | null = model,
+  moreModels?: Array<{ provider: string; model: string }>,
+) {
   const client = new QueryClient();
   client.setQueryData(queryKeys.deepResearch.eligibility(), data);
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useDeepResearchSendGuard({ selectedModel: selected }), { wrapper });
+  return renderHook(() => useDeepResearchSendGuard({ selectedModel: selected, moreModels }), {
+    wrapper,
+  });
 }
 
 const deep = { mode: ResearchMode.DEEP };
@@ -69,6 +76,71 @@ describe('the Deep research send guard', () => {
   beforeEach(() => {
     preflightMock.mockReset();
     preflightMock.mockResolvedValue(clean);
+    surfaceMock.mockReset();
+  });
+
+  it('on a surface asks about EVERY model once and names each weak one', async () => {
+    surfaceMock.mockResolvedValue({
+      models: [
+        { provider: 'p', model: 'strong', runs: 1, warnings: [], estimatedTokens: 30_000 },
+        {
+          provider: 'q',
+          model: 'weak-a',
+          runs: 1,
+          warnings: [DeepResearchPreflightWarning.SMALL_CONTEXT],
+          estimatedTokens: 30_000,
+        },
+        {
+          provider: 'r',
+          model: 'weak-b',
+          runs: 1,
+          warnings: [DeepResearchPreflightWarning.UNKNOWN_LIMITS],
+          estimatedTokens: 30_000,
+        },
+      ],
+      estimatedTokens: 90_000,
+      remainingTokens: null,
+      fits: true,
+    });
+    const { result } = setup(eligibility(3), { ...model, model: 'strong' }, [
+      { provider: 'q', model: 'weak-a' },
+      { provider: 'r', model: 'weak-b' },
+      { provider: 'q', model: 'weak-a' },
+    ]);
+    act(() => {
+      result.current.intercept(deep, vi.fn());
+    });
+    await waitFor(() => expect(result.current.gate?.kind).toBe(DeepResearchGateKind.WARN));
+    expect(surfaceMock).toHaveBeenCalledWith([
+      { provider: 'p', model: 'strong' },
+      { provider: 'q', model: 'weak-a' },
+      { provider: 'r', model: 'weak-b' },
+    ]);
+    expect(preflightMock).not.toHaveBeenCalled();
+    expect(result.current.gate?.notices).toEqual([
+      { key: 'deepResearchChat.gate.weakModelName', params: { model: 'weak-a' } },
+      { key: 'deepResearchChat.gate.weakModel' },
+      { key: 'deepResearchChat.gate.weakModelName', params: { model: 'weak-b' } },
+      { key: 'deepResearchChat.gate.unknownLimits' },
+    ]);
+  });
+
+  it('on a surface warns when the sum of all runs passes the allowance', async () => {
+    surfaceMock.mockResolvedValue({
+      models: [{ provider: 'p', model: 'm', runs: 1, warnings: [], estimatedTokens: 60_000 }],
+      estimatedTokens: 120_000,
+      remainingTokens: 100_000,
+      fits: false,
+    });
+    const { result } = setup(eligibility(3), model, [{ provider: 'q', model: 'n' }]);
+    act(() => {
+      result.current.intercept(deep, vi.fn());
+    });
+    await waitFor(() =>
+      expect(result.current.gate?.notices.map((n) => n.key)).toEqual([
+        'deepResearchChat.gate.allowanceShort',
+      ]),
+    );
   });
 
   it('lets every other mode go straight through, without asking the server', () => {

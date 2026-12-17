@@ -6,6 +6,7 @@ import {
 import { attachmentFields } from './attachment-fields.dto';
 import { contextPackFields } from './context-pack-fields.dto';
 import { pluginFields } from './plugin-fields.dto';
+import { deepResearchFields } from './deep-research-fields.dto';
 import { researchFields } from './research-fields.dto';
 import { requireContentOrAttachments } from '../validators/content-or-attachments.validator';
 
@@ -25,6 +26,8 @@ export const consensusMessageSchema = z
       .max(5, 'At most 5 models are allowed'),
     ...attachmentFields,
     ...researchFields,
+
+    ...deepResearchFields,
     ...contextPackFields,
     ...pluginFields,
   })
