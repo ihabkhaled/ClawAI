@@ -592,3 +592,12 @@ Image generation routing accuracy improved significantly through iterative refin
 - **1650+ keywords** across all categories
 - **2274 lines** in `routing.constants.ts`
 - **115 models** in the catalog across 13 domains
+
+## Deep research browser lane (own build, typed fake API)
+
+Tests every Deep research screen in a headless browser with no shared stack and no real job.
+
+1. Build: `node scripts/qa/deep-research-browser/build.mjs` flips the launch constant for the build only and restores it (never commit it as launched).
+2. Start and stop: `node scripts/qa/deep-research-browser/rig.mjs start|stop` runs the fake API (3211) and the built frontend (3210).
+3. Run: `npm run slice:queue -- npm --prefix apps/claw-frontend exec -- playwright test -c apps/claw-frontend/playwright.deep-research-browser.config.ts`; English and Arabic at 360, 820 and 1440; screenshots land in `tmp/dr-browser/`.
+4. Real marketing captures come from `scripts/qa/deep-research-browser/capture-marketing.mjs` after launch; fake captures are never committed.

@@ -36,6 +36,6 @@ describe('ResearchProviderTemplateToolbar', () => {
 
     fireEvent.click(screen.getByText('researchProviderTemplates.vendorKey'));
     expect(await screen.findByText('researchProviderTemplates.vendorTitle')).toBeTruthy();
-    expect(await screen.findByText('serpent')).toBeTruthy();
+    expect(await screen.findByText('Serpent')).toBeTruthy();
   });
 });

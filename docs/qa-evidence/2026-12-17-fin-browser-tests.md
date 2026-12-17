@@ -1,0 +1,41 @@
+# QA evidence - fin-browser-tests
+
+Batch: fin-browser-tests
+Date: 2026-12-17
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
+screenshot name). NOT_RUN and NOT_APPLICABLE need a reason. Verdict DONE is allowed only when no
+lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (rules/60, rules/49).
+
+| Lane | What                                                                    | Status  | Evidence or reason                                                                                                                                                                                                                                                                                |
+| ---- | ----------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS    | vitest in apps/claw-frontend: 5 files, 57 tests passed (dashboard view, message-bubble, marketing-footer, threads-board-link, launch-off incl. the new footer live-key case)                                                                                                                      |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS    | tsc --noEmit in apps/claw-frontend exit 0; lint-linux 0 findings; precheck clean; next build ok (rig build)                                                                                                                                                                                       |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | PASS    | the typed fake API logs every call; specs read /__fake/log to prove start, cancel, delete, export and POST /chat-messages bodies (researchMode DEEP_RESEARCH, confirmedPaid true, confirmedPriceMicroUsd 1000000). Fake only, never claw-ai.co                                                    |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | PASS    | headless Playwright on own build (:3210): 522 of 522 pass on the final full run through slice:queue; shots in tmp/dr-browser/shots/<project>/ (not committed)                                                                                                                                     |
+| L05  | Automation e2e (a committed or existing spec was run)                   | PASS    | committed specs in apps/claw-frontend/tests/e2e/deep-research-browser/ (jobs, start and detail, admin screens, chat surfaces, marketing); run via npm run slice:queue -- npm --prefix apps/claw-frontend exec -- playwright test -c apps/claw-frontend/playwright.deep-research-browser.config.ts |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS    | admin, normal user and refused states: normal user refused on all 5 admin screens; switched-off state hides entry, teasers, pricing line and answers 404 in 13 locales                                                                                                                            |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | PASS    | phone-360, tablet-820, desktop-1440, English and Arabic (RTL) on every app screen, overflow check on each; phone/Arabic screenshots were NOT all viewed by me (see Open gaps)                                                                                                                     |
+| L08  | UAT (acceptance criteria walked as the user would)                      | PASS    | start form with consent dialog, no-credit refusal, all 12 refusal reasons, cancel and delete confirm dialogs, keyboard path through table, dialogs and dropdown                                                                                                                                   |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | NOT_RUN | owner product acceptance not part of this slice                                                                                                                                                                                                                                                   |
+| L10  | Business verification (money, limits, copy and claims match the code)   | PASS    | plan numbers on the marketing page and pricing line come from the fake catalogue values; switch-off shows nothing when the live key is off                                                                                                                                                        |
+| L11  | Regression (neighbouring features still work)                           | PASS    | 522 of 522 browser tests pass (jobs, start and detail, admin, chat, marketing) at 360, 820, 1440, en and ar; footer and chat message unit tests pass                                                                                                                                              |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS    | npm run security:check: 7 PASS, 0 FAIL, 0 SKIPPED; normal user refused on all admin screens (browser spec)                                                                                                                                                                                        |
+| L13  | Performance and accessibility                                           | PASS    | axe PASS on every Deep research screen (Lighthouse is NOT_RUN, see below), light and dark on marketing; Lighthouse NOT_RUN (lighthouse is not installed here, and lhci needs the launched page, which is 404 until launch, so it is not added to lighthouserc.json)                               |
+| L14  | i18n (13 locales, RTL)                                                  | PASS    | 13 locales: html lang, h1 and words differ from the English copy, RTL on ar and fa. The earlier FAIL was the rig (HOSTNAME=127.0.0.1 made Next treat its locale rewrite as external); fixed in rig.mjs                                                                                            |
+| L15  | Docs, knowledge delta and GitHub gates read                             | NOT_RUN | nothing committed or pushed in this slice (lead lands it); GitHub gates not read                                                                                                                                                                                                                  |
+
+## Findings
+
+1. Fixed: dashboard dl with div children (axe definition-list), now div.
+2. Fixed (rig, not product): marketing pages rendered English because the rig bound the server to 127.0.0.1; production binds 0.0.0.0. The rig now matches production and has a small edge proxy for /api/v1/.
+3. Fixed: chat "Show what the AI used" button failed axe label-content-name-mismatch; its long text is now the title, the visible text is the name.
+4. Fixed: deep-research-jobs.spec.ts used alertdialog; the real role is dialog.
+5. Fixed: the footer linked the page when only the code key was on (a 404); it now follows both keys (live key from the catalogue). Tested in both states.
+6. Final run: 522 of 522 pass through slice:queue. Arabic phone screenshots viewed: jobs, marketing, chat gate, providers show no overflow or broken direction. Seen and left: provider kind and status badges stay English (ACTIVE, SERPAPI, DIRECT) in Arabic (provider screens belong to fin-provider-screens).
+
+## Open gaps
+
+L13 Lighthouse NOT_RUN (not installed here; the page is 404 until launch). L09 NOT_RUN (owner acceptance), L15 NOT_RUN (nothing landed yet). Real marketing captures: run scripts/qa/deep-research-browser/capture-marketing.mjs after launch.

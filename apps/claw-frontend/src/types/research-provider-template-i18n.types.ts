@@ -83,6 +83,12 @@ export type ResearchProviderTemplateLocaleTranslation = {
   templateEditDescription: string;
   templateConfig: string;
   templateConfigHint: string;
+  /** The display name of the `custom` vendor (other vendors are product names and are not translated). */
+  vendorCustom: string;
+  /** A provider kind as an admin reads it, by kind code. */
+  kindNames: Record<string, string>;
+  /** A provider status as an admin reads it, by status code. */
+  statusNames: Record<string, string>;
   errors: {
     configInvalid: string;
     templateFields: string;

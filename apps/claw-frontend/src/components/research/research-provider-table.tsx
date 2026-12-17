@@ -9,11 +9,15 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
+import { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
 import type { ResearchProviderTableProps } from '@/types/research-provider-edit.types';
 import type { SanitizedResearchProvider } from '@/types/research.types';
 import {
   formatCallCost,
   providerIsDeepOnly,
+  researchProviderKindName,
+  researchProviderStatusName,
+  researchVendorName,
   templateOf,
 } from '@/utilities/research-provider-admin.utility';
 
@@ -35,7 +39,7 @@ export function ResearchProviderTable({
         <div className="flex flex-col gap-1">
           <span>{p.name}</span>
           <Badge variant="outline" className="w-fit">
-            {p.kind}
+            {researchProviderKindName(p.kind, t)}
           </Badge>
         </div>
       ),
@@ -43,7 +47,7 @@ export function ResearchProviderTable({
     {
       key: 'vendor',
       header: t('researchProviderTemplates.vendor'),
-      render: (p) => p.vendor ?? '—',
+      render: (p) => (p.vendor ? researchVendorName(p.vendor, t) : '—'),
     },
     {
       key: 'state',
@@ -51,6 +55,11 @@ export function ResearchProviderTable({
       render: (p) => (
         <div className="flex flex-col gap-1">
           <ResearchProviderEnableSwitch provider={p} canWrite={canWrite} />
+          {p.status === ResearchProviderStatus.INVALID ? (
+            <Badge variant="destructive" className="w-fit">
+              {researchProviderStatusName(p.status, t)}
+            </Badge>
+          ) : null}
           {(p.creditExhaustedAt ?? null) !== null ? (
             <Badge variant="destructive" className="w-fit">
               {t('researchProviderTemplates.outOfCredit')}

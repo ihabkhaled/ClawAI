@@ -48,6 +48,17 @@ describe('Deep research page while the launch key is off', () => {
     }
   });
 
+  it('is linked from no footer even when the live key is on while the code key is off', () => {
+    for (const { locale } of SUPPORTED_LOCALES) {
+      const data = buildMarketingFooterData(locale, true);
+      const linked = [...data.explorePages, ...data.featurePages].map((page) => page.canonicalPath);
+      expect(
+        linked.some((path) => path.endsWith(DEEP_RESEARCH_MARKETING_PATH)),
+        locale,
+      ).toBe(false);
+    }
+  });
+
   it(
     'is not named in llms.txt',
     async () => {

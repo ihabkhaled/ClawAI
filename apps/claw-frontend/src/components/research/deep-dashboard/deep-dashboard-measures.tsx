@@ -16,7 +16,7 @@ export function DeepDashboardMeasures({
       <h2 id="deep-dashboard-measures" className="text-base font-semibold">
         {t('deepResearchDashboard.measures.title')}
       </h2>
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <DeepDashboardStat
           label={t('deepResearchDashboard.measures.k1')}
           value={formatDashboardShare(measures.k1PageSuccess, locale)}
@@ -70,7 +70,7 @@ export function DeepDashboardMeasures({
             amount: formatEstimatedUsd(refunds.paidValueMicroUsd, locale),
           })}
         />
-      </dl>
+      </div>
     </section>
   );
 }

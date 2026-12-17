@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchProviderEditDialogProps } from '@/types/research-provider-edit.types';
+import { researchProviderKindName } from '@/utilities/research-provider-admin.utility';
 
 export function ResearchProviderEditDialog({
   open,
@@ -36,7 +37,9 @@ export function ResearchProviderEditDialog({
         <DialogHeader>
           <DialogTitle>{t('researchProviderEdit.title')}</DialogTitle>
           <DialogDescription>
-            {provider !== null ? <Badge variant="outline">{provider.kind}</Badge> : null}{' '}
+            {provider !== null ? (
+              <Badge variant="outline">{researchProviderKindName(provider.kind, t)}</Badge>
+            ) : null}{' '}
             {t('researchProviderEdit.description')}
           </DialogDescription>
         </DialogHeader>

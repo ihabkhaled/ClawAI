@@ -2239,3 +2239,5 @@ Deep research admin (2026-12-17): the switch has three states (`DeepResearchAvai
 (`useDeepResearchEntry`). `/settings` has `DeepResearchSettingsCard`. `/admin/settings/[scope]` has `RegistrySettingsScopeNav`.
 
 The Try panel shows a failed try's fixed sentence from the server's `reason` field (status and plain kind of refusal, never the vendor text); `errorMessage` is never rendered.
+
+- **Providers screens show display names (2026-12-18):** a provider kind, status and vendor are read through `researchProviderKindName`, `researchProviderStatusName` and `researchVendorName` (`utilities/research-provider-admin.utility.ts`): product names (SerpAPI, Serpent, Apify) as written, other words from `researchProviderTemplates.kindNames/statusNames/vendorCustom` in 13 languages. Never print the enum code. A new server kind or status needs its key in `RESEARCH_PROVIDER_*_TEXT_KEYS` and a text per language; `research-provider-badge-translations.test.ts` fails otherwise.

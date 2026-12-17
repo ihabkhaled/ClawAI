@@ -11,6 +11,9 @@ import {
   mergeConfig,
   NO_VENDOR_FILTER,
   parseMappingText,
+  researchProviderKindName,
+  researchProviderStatusName,
+  researchVendorName,
   vendorKeyStates,
 } from '@/utilities/research-provider-admin.utility';
 import {
@@ -176,5 +179,24 @@ describe('the template edit form', () => {
     expect(templateEditValidationKey({ ...form, configJson: '[' })).toBe(
       'researchProviderTemplates.errors.mappingJson',
     );
+  });
+});
+
+describe('display names', () => {
+  const t = (key: string): string => `[${key}]`;
+
+  it('reads a vendor, a kind and a status as words, with a readable fallback for an unknown one', () => {
+    expect(researchVendorName('serpapi', t)).toBe('SerpAPI');
+    expect(researchVendorName('custom', t)).toBe('[researchProviderTemplates.vendorCustom]');
+    expect(researchVendorName('newvendor', t)).toBe('Newvendor');
+    expect(researchProviderKindName('TAVILY', t)).toBe('Tavily');
+    expect(researchProviderKindName('GENERIC_HTTP', t)).toBe(
+      '[researchProviderTemplates.kindNames.GENERIC_HTTP]',
+    );
+    expect(researchProviderKindName('SOME_NEW_KIND', t)).toBe('Some new kind');
+    expect(researchProviderStatusName('INVALID', t)).toBe(
+      '[researchProviderTemplates.statusNames.INVALID]',
+    );
+    expect(researchProviderStatusName('ODD', t)).toBe('ODD');
   });
 });

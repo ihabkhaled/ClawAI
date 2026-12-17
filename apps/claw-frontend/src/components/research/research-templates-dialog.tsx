@@ -17,6 +17,7 @@ import { Switch } from '@/components/ui/switch';
 import { useResearchTemplatesDialog } from '@/hooks/research/use-research-templates-dialog';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchTemplatesDialogProps } from '@/types/research-provider-template.types';
+import { researchVendorName } from '@/utilities/research-provider-admin.utility';
 
 /** The vendor templates an admin may edit or switch off. A template that is off is not offered when adding a provider. */
 export function ResearchTemplatesDialog({
@@ -43,7 +44,9 @@ export function ResearchTemplatesDialog({
                 <li key={template.id} className="flex flex-wrap items-center gap-3 py-2">
                   <div className="flex min-w-0 flex-1 flex-col">
                     <span className="font-medium">{template.label}</span>
-                    <span className="text-muted-foreground text-xs">{template.vendor}</span>
+                    <span className="text-muted-foreground text-xs">
+                      {researchVendorName(template.vendor, t)}
+                    </span>
                   </div>
                   {template.isSystem ? (
                     <Badge variant="outline">{t('researchProviderTemplates.templateSystem')}</Badge>

@@ -94,6 +94,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateConfig: 'Template config (JSON)',
     templateConfigHint:
       'It holds the mapping and the engines. Never put a key in it; the server refuses one.',
+    vendorCustom: 'Custom',
+    kindNames: {
+      GENERIC_HTTP: 'Custom HTTP',
+    },
+    statusNames: {
+      ACTIVE: 'Active',
+      DISABLED: 'Disabled',
+      INVALID: 'Invalid',
+    },
     errors: {
       configInvalid:
         'The mapping is not accepted. Check its request, auth, response, paging and errors blocks, and keep keys out of it (use the Key field).',
@@ -186,6 +195,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
       'تنطبق التغييرات على المزوّدين الذين يُضافون منه لاحقًا. المزوّدون الحاليون يحتفظون بإعداداتهم.',
     templateConfig: 'إعداد القالب (JSON)',
     templateConfigHint: 'يحتوي على المطابقة والمحرّكات. لا تضع فيه مفتاحًا أبدًا؛ يرفضه الخادم.',
+    vendorCustom: 'مخصص',
+    kindNames: {
+      GENERIC_HTTP: 'HTTP مخصص',
+    },
+    statusNames: {
+      ACTIVE: 'نشط',
+      DISABLED: 'معطّل',
+      INVALID: 'غير صالح',
+    },
     errors: {
       configInvalid:
         'المطابقة غير مقبولة. راجع كتل الطلب والمصادقة والرد والتصفح والأخطاء، وأبقِ المفاتيح خارجها (استخدم حقل المفتاح).',
@@ -284,6 +302,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateConfig: 'Configuration du modèle (JSON)',
     templateConfigHint:
       'Il contient la correspondance et les moteurs. N’y mettez jamais de clé ; le serveur la refuse.',
+    vendorCustom: 'Personnalisé',
+    kindNames: {
+      GENERIC_HTTP: 'HTTP personnalisé',
+    },
+    statusNames: {
+      ACTIVE: 'Actif',
+      DISABLED: 'Désactivé',
+      INVALID: 'Invalide',
+    },
     errors: {
       configInvalid:
         'Le mappage est refusé. Vérifiez ses blocs requête, authentification, réponse, pagination et erreurs, et gardez les clés hors de celui-ci (utilisez le champ Clé).',
@@ -382,6 +409,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateConfig: 'Configurazione del modello (JSON)',
     templateConfigHint:
       'Contiene la mappatura e i motori. Non inserirvi mai una chiave: il server la rifiuta.',
+    vendorCustom: 'Personalizzato',
+    kindNames: {
+      GENERIC_HTTP: 'HTTP personalizzato',
+    },
+    statusNames: {
+      ACTIVE: 'Attivo',
+      DISABLED: 'Disattivato',
+      INVALID: 'Non valido',
+    },
     errors: {
       configInvalid:
         'La mappatura non è accettata. Controlla i blocchi richiesta, autenticazione, risposta, paginazione ed errori e tieni fuori le chiavi (usa il campo Chiave).',
@@ -480,6 +516,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateConfig: 'Vorlagen-Konfiguration (JSON)',
     templateConfigHint:
       'Enthält Zuordnung und Engines. Nie einen Schlüssel eintragen; der Server lehnt ihn ab.',
+    vendorCustom: 'Eigener',
+    kindNames: {
+      GENERIC_HTTP: 'Eigenes HTTP',
+    },
+    statusNames: {
+      ACTIVE: 'Aktiv',
+      DISABLED: 'Deaktiviert',
+      INVALID: 'Ungültig',
+    },
     errors: {
       configInvalid:
         'Die Zuordnung wird nicht akzeptiert. Prüfen Sie die Blöcke Anfrage, Auth, Antwort, Paging und Fehler und lassen Sie Schlüssel draußen (Feld „Schlüssel“ nutzen).',
@@ -578,6 +623,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateConfig: 'Configuración de la plantilla (JSON)',
     templateConfigHint:
       'Contiene la correspondencia y los motores. No pongas nunca una clave; el servidor la rechaza.',
+    vendorCustom: 'Personalizado',
+    kindNames: {
+      GENERIC_HTTP: 'HTTP personalizado',
+    },
+    statusNames: {
+      ACTIVE: 'Activo',
+      DISABLED: 'Desactivado',
+      INVALID: 'No válido',
+    },
     errors: {
       configInvalid:
         'No se acepta la correspondencia. Revisa sus bloques de solicitud, autenticación, respuesta, paginación y errores, y deja las claves fuera (usa el campo Clave).',
@@ -677,6 +731,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateConfig: 'Configuração do modelo (JSON)',
     templateConfigHint:
       'Contém o mapeamento e os motores. Nunca ponha uma chave; o servidor recusa.',
+    vendorCustom: 'Personalizado',
+    kindNames: {
+      GENERIC_HTTP: 'HTTP personalizado',
+    },
+    statusNames: {
+      ACTIVE: 'Ativo',
+      DISABLED: 'Desativado',
+      INVALID: 'Inválido',
+    },
     errors: {
       configInvalid:
         'O mapeamento não foi aceito. Verifique os blocos de pedido, autenticação, resposta, paginação e erros, e mantenha as chaves fora dele (use o campo Chave).',
@@ -774,6 +837,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateConfig: 'Конфигурация шаблона (JSON)',
     templateConfigHint:
       'Содержит сопоставление и движки. Никогда не вставляйте ключ; сервер его отклонит.',
+    vendorCustom: 'Свой',
+    kindNames: {
+      GENERIC_HTTP: 'Свой HTTP',
+    },
+    statusNames: {
+      ACTIVE: 'Активен',
+      DISABLED: 'Отключён',
+      INVALID: 'Недействителен',
+    },
     errors: {
       configInvalid:
         'Сопоставление не принято. Проверьте блоки запроса, авторизации, ответа, пагинации и ошибок и не храните в нём ключи (используйте поле «Ключ»).',
@@ -864,6 +936,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateEditDescription: '更改仅适用于之后添加的提供商。已有的提供商保持各自的设置。',
     templateConfig: '模板配置（JSON）',
     templateConfigHint: '包含映射和引擎。切勿放入密钥；服务器会拒绝。',
+    vendorCustom: '自定义',
+    kindNames: {
+      GENERIC_HTTP: '自定义 HTTP',
+    },
+    statusNames: {
+      ACTIVE: '正常',
+      DISABLED: '已停用',
+      INVALID: '无效',
+    },
     errors: {
       configInvalid:
         '映射不被接受。请检查请求、认证、响应、分页和错误各部分，并且不要在其中放入密钥（请使用“密钥”字段）。',
@@ -961,6 +1042,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateConfig: 'テンプレート設定（JSON）',
     templateConfigHint:
       'マッピングとエンジンを含みます。キーは入れないでください。サーバーが拒否します。',
+    vendorCustom: 'カスタム',
+    kindNames: {
+      GENERIC_HTTP: 'カスタム HTTP',
+    },
+    statusNames: {
+      ACTIVE: '有効',
+      DISABLED: '停止中',
+      INVALID: '無効',
+    },
     errors: {
       configInvalid:
         'マッピングが受け付けられませんでした。リクエスト、認証、レスポンス、ページング、エラーの各ブロックを確認し、キーは含めないでください（「キー」欄を使用）。',
@@ -1054,6 +1144,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
       'बदलाव बाद में जोड़े गए प्रदाताओं पर लागू होते हैं। मौजूदा प्रदाता अपनी सेटिंग रखते हैं।',
     templateConfig: 'टेम्पलेट कॉन्फ़िग (JSON)',
     templateConfigHint: 'इसमें मैपिंग और इंजन हैं। इसमें कभी कुंजी न डालें; सर्वर उसे अस्वीकार करता है।',
+    vendorCustom: 'कस्टम',
+    kindNames: {
+      GENERIC_HTTP: 'कस्टम HTTP',
+    },
+    statusNames: {
+      ACTIVE: 'सक्रिय',
+      DISABLED: 'अक्षम',
+      INVALID: 'अमान्य',
+    },
     errors: {
       configInvalid:
         'मैपिंग स्वीकार नहीं हुई। इसके रिक्वेस्ट, ऑथ, रिस्पॉन्स, पेजिंग और एरर ब्लॉक जाँचें, और कुंजी इसमें न रखें (कुंजी वाले फ़ील्ड का उपयोग करें)।',
@@ -1143,6 +1242,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     templateEditDescription: 'การเปลี่ยนแปลงใช้กับผู้ให้บริการที่เพิ่มภายหลัง ผู้ให้บริการที่มีอยู่ยังคงการตั้งค่าเดิม',
     templateConfig: 'การตั้งค่าเทมเพลต (JSON)',
     templateConfigHint: 'มีการแมปและเอนจิน ห้ามใส่คีย์ เซิร์ฟเวอร์จะปฏิเสธ',
+    vendorCustom: 'กำหนดเอง',
+    kindNames: {
+      GENERIC_HTTP: 'HTTP แบบกำหนดเอง',
+    },
+    statusNames: {
+      ACTIVE: 'ใช้งานอยู่',
+      DISABLED: 'ปิดใช้งาน',
+      INVALID: 'ไม่ถูกต้อง',
+    },
     errors: {
       configInvalid:
         'ไม่ยอมรับการแมป ตรวจสอบบล็อกคำขอ การยืนยันตัวตน การตอบกลับ การแบ่งหน้า และข้อผิดพลาด และอย่าใส่คีย์ในนั้น (ใช้ช่องคีย์)',
@@ -1239,6 +1347,15 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
       'تغییرات برای ارائه‌دهندگانی که بعدا اضافه می‌شوند اعمال می‌شود. موارد موجود تنظیمات خود را حفظ می‌کنند.',
     templateConfig: 'پیکربندی قالب (JSON)',
     templateConfigHint: 'شامل نگاشت و موتورهاست. هرگز کلید در آن نگذارید؛ سرور آن را رد می‌کند.',
+    vendorCustom: 'سفارشی',
+    kindNames: {
+      GENERIC_HTTP: 'HTTP سفارشی',
+    },
+    statusNames: {
+      ACTIVE: 'فعال',
+      DISABLED: 'غیرفعال',
+      INVALID: 'نامعتبر',
+    },
     errors: {
       configInvalid:
         'نگاشت پذیرفته نشد. بخش‌های درخواست، احراز هویت، پاسخ، صفحه‌بندی و خطاها را بررسی کنید و کلید را در آن نگذارید (از فیلد کلید استفاده کنید).',

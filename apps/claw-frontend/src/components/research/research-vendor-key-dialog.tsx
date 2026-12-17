@@ -21,6 +21,7 @@ import {
 import { useResearchVendorKeyDialog } from '@/hooks/research/use-research-vendor-key-dialog';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchProviderVendorKeyDialogProps } from '@/types/research-provider-template.types';
+import { researchVendorName } from '@/utilities/research-provider-admin.utility';
 
 /** One key fills every row of one vendor. It is typed once, sent once and never shown again. */
 export function ResearchVendorKeyDialog({
@@ -67,7 +68,7 @@ export function ResearchVendorKeyDialog({
               <SelectContent>
                 {ctrl.vendors.map((vendor) => (
                   <SelectItem key={vendor} value={vendor}>
-                    {vendor}
+                    {researchVendorName(vendor, t)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -75,7 +76,7 @@ export function ResearchVendorKeyDialog({
             {state !== undefined ? (
               <p className="text-muted-foreground text-xs">
                 {t('researchProviderTemplates.vendorKeyState', {
-                  vendor: state.vendor,
+                  vendor: researchVendorName(state.vendor, t),
                   stored: state.stored,
                   total: state.total,
                 })}

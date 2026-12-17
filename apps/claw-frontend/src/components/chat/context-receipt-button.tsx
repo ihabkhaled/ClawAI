@@ -29,8 +29,8 @@ export function ContextReceiptButton(props: ContextReceiptButtonProps): React.Re
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-          aria-label={t('receipt.openLabel')}
+          className="text-muted-foreground hover:text-foreground h-7 gap-1 px-2 text-xs"
+          title={t('receipt.openLabel')}
         >
           <Info className="h-3 w-3" />
           {t('receipt.contextUsed')}
@@ -41,11 +41,11 @@ export function ContextReceiptButton(props: ContextReceiptButtonProps): React.Re
           <DialogTitle>{t('receipt.dialogTitle')}</DialogTitle>
           <DialogDescription>{t('receipt.dialogDescription')}</DialogDescription>
         </DialogHeader>
-        {isLoading && <p className="text-sm text-muted-foreground">{t('receipt.loading')}</p>}
-        {isError && <p className="text-sm text-destructive">{t('receipt.notAvailable')}</p>}
+        {isLoading && <p className="text-muted-foreground text-sm">{t('receipt.loading')}</p>}
+        {isError && <p className="text-destructive text-sm">{t('receipt.notAvailable')}</p>}
         {receipt && (
           <div className="space-y-4 text-sm">
-            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
               <Badge variant="outline" className="text-xs">
                 {t('receipt.memoriesCount', { value: String(receipt.memories.length) })}
               </Badge>
@@ -62,7 +62,7 @@ export function ContextReceiptButton(props: ContextReceiptButtonProps): React.Re
 
             {receipt.memories.length > 0 && (
               <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h3 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
                   {t('receipt.memoriesHeading')}
                 </h3>
                 <ul className="space-y-2">
@@ -80,7 +80,7 @@ export function ContextReceiptButton(props: ContextReceiptButtonProps): React.Re
                             {m.sensitivity}
                           </Badge>
                         )}
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-muted-foreground text-xs">
                           {t('receipt.scoreLabel', { value: m.score.toFixed(2) })}
                         </span>
                       </div>
@@ -93,7 +93,7 @@ export function ContextReceiptButton(props: ContextReceiptButtonProps): React.Re
 
             {receipt.packItems.length > 0 && (
               <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h3 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
                   {t('receipt.packItemsHeading')}
                 </h3>
                 <ul className="space-y-2">
@@ -121,7 +121,7 @@ export function ContextReceiptButton(props: ContextReceiptButtonProps): React.Re
 
             {receipt.warnings.length > 0 && (
               <section>
-                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <h3 className="text-muted-foreground mb-2 text-xs font-semibold tracking-wide uppercase">
                   {t('receipt.warningsHeading')}
                 </h3>
                 <ul className="space-y-1 text-xs text-amber-600 dark:text-amber-400">

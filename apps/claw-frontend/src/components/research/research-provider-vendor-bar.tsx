@@ -15,7 +15,11 @@ import {
 import { RESEARCH_ALL_VENDORS_VALUE } from '@/constants/research-provider-template.constants';
 import { useTranslation } from '@/lib/i18n';
 import type { ResearchProviderVendorBarProps } from '@/types/research-provider-template.types';
-import { NO_VENDOR_FILTER, vendorKeyStates } from '@/utilities/research-provider-admin.utility';
+import {
+  NO_VENDOR_FILTER,
+  researchVendorName,
+  vendorKeyStates,
+} from '@/utilities/research-provider-admin.utility';
 
 /** The vendor filter and, per vendor, whether a key is stored and a button to set it. 35 rows are read by vendor. */
 export function ResearchProviderVendorBar({
@@ -52,7 +56,7 @@ export function ResearchProviderVendorBar({
             </SelectItem>
             {states.map((state) => (
               <SelectItem key={state.vendor} value={state.vendor}>
-                {state.vendor}
+                {researchVendorName(state.vendor, t)}
               </SelectItem>
             ))}
             <SelectItem value={NO_VENDOR_FILTER}>
@@ -77,13 +81,18 @@ export function ResearchProviderVendorBar({
               ) : (
                 <CircleAlert className="text-destructive size-4" aria-hidden="true" />
               )}
-              <span>{t('researchProviderTemplates.vendorKeyState', { ...state })}</span>
+              <span>
+                {t('researchProviderTemplates.vendorKeyState', {
+                  ...state,
+                  vendor: researchVendorName(state.vendor, t),
+                })}
+              </span>
               {canWrite ? (
                 <Button
                   variant="outline"
                   size="sm"
                   aria-label={t('researchProviderTemplates.vendorSetKey', {
-                    vendor: state.vendor,
+                    vendor: researchVendorName(state.vendor, t),
                   })}
                   onClick={() => setKeyFor(state.vendor)}
                 >

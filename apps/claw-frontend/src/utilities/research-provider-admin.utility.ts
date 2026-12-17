@@ -1,9 +1,17 @@
+import {
+  RESEARCH_PROVIDER_KIND_BRANDS,
+  RESEARCH_PROVIDER_KIND_TEXT_KEYS,
+  RESEARCH_PROVIDER_STATUS_TEXT_KEYS,
+  RESEARCH_VENDOR_DISPLAY_NAMES,
+} from '@/constants/research-provider-template.constants';
+import type { TranslateFunction } from '@/types/i18n.types';
 import type {
   ResearchProviderTemplate,
   ResearchProviderTemplateEngine,
   ResearchVendorKeyState,
 } from '@/types/research-provider-template.types';
 import type { SanitizedResearchProvider } from '@/types/research.types';
+import { researchProviderKindLabel } from '@/utilities/research-provider-kind.utility';
 
 const MICRO_USD_PER_USD = 1_000_000; // invariant(unit): the wire sends millionths of a dollar
 
@@ -124,4 +132,28 @@ export function filterByVendor(
   return providers.filter((provider) =>
     vendor === NO_VENDOR_FILTER ? !provider.vendor : provider.vendor === vendor,
   );
+}
+
+/** A vendor as an admin reads it: the product name as written, or the translated word for `custom`. */
+export function researchVendorName(slug: string, t: TranslateFunction): string {
+  if (slug === 'custom') {
+    return t('researchProviderTemplates.vendorCustom');
+  }
+  return RESEARCH_VENDOR_DISPLAY_NAMES[slug] ?? `${slug.charAt(0).toUpperCase()}${slug.slice(1)}`;
+}
+
+/** A provider kind as an admin reads it (a product name, or a translated word), never the upper-case code. */
+export function researchProviderKindName(kind: string, t: TranslateFunction): string {
+  const brand = RESEARCH_PROVIDER_KIND_BRANDS[kind];
+  if (brand !== undefined) {
+    return brand;
+  }
+  const key = RESEARCH_PROVIDER_KIND_TEXT_KEYS[kind];
+  return key === undefined ? researchProviderKindLabel(kind, []) : t(key);
+}
+
+/** A provider status as an admin reads it, never the upper-case code. */
+export function researchProviderStatusName(status: string, t: TranslateFunction): string {
+  const key = RESEARCH_PROVIDER_STATUS_TEXT_KEYS[status];
+  return key === undefined ? status : t(key);
 }

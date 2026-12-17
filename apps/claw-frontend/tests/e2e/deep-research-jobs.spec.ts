@@ -107,7 +107,7 @@ test('lists jobs, searches, pages, and asks before deleting', async ({ page }) =
   await expect(page).toHaveURL(/page=2/);
   await page.getByTestId('deep-job-job-1-menu').click();
   await page.getByTestId('deep-job-job-1-delete').click();
-  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page.getByRole('dialog')).toBeVisible();
 });
 
 test('says nothing matches an empty search', async ({ page }) => {

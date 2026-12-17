@@ -6,6 +6,7 @@ import { MarketingFeedbackReporter } from '@/components/marketing/marketing-feed
 import { MarketingFooter } from '@/components/marketing/marketing-footer';
 import { MarketingHeader } from '@/components/marketing/marketing-header';
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
+import { isDeepResearchPubliclyLaunched } from '@/lib/deep-research/deep-research-launch';
 import { DisplayCurrencyProvider } from '@/lib/display-currency/display-currency-context';
 import { fetchDisplayCurrencyContext } from '@/lib/display-currency/fetch-display-currency-context';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
@@ -29,7 +30,7 @@ export default async function MarketingLayout({
   // put all of that in the shared client chunk.
   const requestedLocale = requestHeaders.get(LOCALE_REQUEST_HEADER);
   const locale = isSupportedLocale(requestedLocale) ? requestedLocale : DEFAULT_LOCALE;
-  const footerData = buildMarketingFooterData(locale);
+  const footerData = buildMarketingFooterData(locale, await isDeepResearchPubliclyLaunched());
 
   return (
     <DisplayCurrencyProvider initialContext={displayCurrency}>

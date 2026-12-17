@@ -194,7 +194,6 @@
     "apps/claw-frontend/src/components/chat/__tests__/virtualized-messages-header.test.tsx": "77ffe19ed9616152da08e290e1e5fe0912d2cae10f0477f4178b3bbb79bdcf9e",
     "apps/claw-frontend/src/components/chat/best-of-n-count-selector.tsx": "167ad3b1754789f4639e98b435700a1e1086c4866add6bfda11f01886f72c188",
     "apps/claw-frontend/src/components/chat/context-pack-selector.tsx": "bcd37cd4b927b4379a2da98394b3e7c146ba474080e0bcf9f24954c14bf37eb1",
-    "apps/claw-frontend/src/components/chat/context-receipt-button.tsx": "3fdb8928fcefcad4e3b6dcea697b5d2431452b806569c85c6e00f740789d72e7",
     "apps/claw-frontend/src/components/chat/decompose-max-sub-tasks-select.tsx": "3e7ed30fc8fb66db013049686ec55066db719210dcdbe7a06b78335decaef8e4",
     "apps/claw-frontend/src/components/chat/escalation-result-card.tsx": "cc06f3ccaf9ccd8d2a64138b7033d220a38a913c2f3bffed971c98502fd4624c",
     "apps/claw-frontend/src/components/chat/file-loading-state.tsx": "eb3ab17d31b72628bcef83b0a0a60eb9c29778f71ec57d0a3dd0fe62cfbf9425",

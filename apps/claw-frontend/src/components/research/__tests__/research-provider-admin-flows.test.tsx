@@ -123,6 +123,12 @@ describe.each(LANGUAGES)('provider screen admin flows (%s)', (_name, locale) => 
     const a = rowOf('Serpent Google');
     expect(within(a).getByText(translate('research.providers.secretStored'))).toBeInTheDocument();
     expect(within(a).getByText(translate('researchProviderTemplates.stateOn'))).toBeInTheDocument();
+    // The kind and the vendor are display names, never the upper-case code or the lower-case slug.
+    expect(
+      within(a).getByText(translate('researchProviderTemplates.kindNames.GENERIC_HTTP')),
+    ).toBeInTheDocument();
+    expect(within(a).getByText('Serpent')).toBeInTheDocument();
+    expect(within(a).queryByText('GENERIC_HTTP')).toBeNull();
     expect(
       within(a).getByText(translate('researchProviderTemplates.scopeChat')),
     ).toBeInTheDocument();
@@ -188,7 +194,7 @@ describe.each(LANGUAGES)('provider screen admin flows (%s)', (_name, locale) => 
     templates.setVendorKey.mockResolvedValue({ vendor: 'serpent', updated: 2, enabled: 0 });
     await page();
     const state = translate('researchProviderTemplates.vendorKeyState', {
-      vendor: 'serpent',
+      vendor: 'Serpent',
       stored: 1,
       total: 2,
     });
@@ -196,7 +202,7 @@ describe.each(LANGUAGES)('provider screen admin flows (%s)', (_name, locale) => 
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: translate('researchProviderTemplates.vendorSetKey', { vendor: 'serpent' }),
+        name: translate('researchProviderTemplates.vendorSetKey', { vendor: 'Serpent' }),
       }),
     );
     const dialog = await screen.findByRole('dialog');
@@ -343,7 +349,7 @@ describe.each(LANGUAGES)('provider screen admin flows (%s)', (_name, locale) => 
     }
     expect(
       screen.queryByRole('button', {
-        name: translate('researchProviderTemplates.vendorSetKey', { vendor: 'serpent' }),
+        name: translate('researchProviderTemplates.vendorSetKey', { vendor: 'Serpent' }),
       }),
     ).toBeNull();
     expect(templates.listTemplates).not.toHaveBeenCalled();

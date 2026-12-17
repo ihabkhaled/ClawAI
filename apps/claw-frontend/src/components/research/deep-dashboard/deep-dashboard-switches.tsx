@@ -38,7 +38,7 @@ export function DeepDashboardSwitches({
           {t('deepResearchDashboard.switches.edit')}
         </Link>
       </div>
-      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <DeepDashboardStat
           label={t('deepResearchDashboard.switches.jobsToday')}
           value={`${String(switches.jobsToday)} / ${String(switches.platformJobsPerDay)}`}
@@ -67,7 +67,7 @@ export function DeepDashboardSwitches({
               : formatDashboardWait(queue.oldestQueuedWaitSeconds, locale)
           }
         />
-      </dl>
+      </div>
     </section>
   );
 }

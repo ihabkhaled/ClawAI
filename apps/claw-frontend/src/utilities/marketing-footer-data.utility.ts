@@ -1,3 +1,4 @@
+import { DEEP_RESEARCH_MARKETING_PATH } from '@/constants/deep-research-marketing.constants';
 import {
   MARKETING_FOOTER_COMPANY_LINKS,
   MARKETING_FOOTER_EXPLORE_PATHS,
@@ -21,10 +22,19 @@ import { buildComparisonRailItems, getComparisonContent } from './public-compari
  * NOT exported from the `@/utilities` barrel on purpose: that barrel is
  * imported by client components, and re-exporting this would put the registry
  * straight back into their graph.
+ *
+ * `deepResearchLive` is the LIVE launch key (the plan catalogue carries the Deep research fields). The registry
+ * lists the page as soon as the code key is on, but the route answers 404 until the live key is on too, so the
+ * footer links it only when both are: a footer link is never a 404.
  */
-export function buildMarketingFooterData(locale: Locale): MarketingFooterProps {
+export function buildMarketingFooterData(
+  locale: Locale,
+  deepResearchLive = false,
+): MarketingFooterProps {
   const comparisonContent = getComparisonContent(locale);
-  const publishedPages = getPublishedPagesForLocale(locale);
+  const publishedPages = getPublishedPagesForLocale(locale).filter(
+    (page) => deepResearchLive || page.canonicalPath !== DEEP_RESEARCH_MARKETING_PATH,
+  );
   const publishedPaths = new Set(publishedPages.map((page) => page.canonicalPath));
   return {
     explorePages: publishedPages
