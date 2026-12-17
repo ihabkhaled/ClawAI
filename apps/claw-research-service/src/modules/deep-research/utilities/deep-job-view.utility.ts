@@ -4,6 +4,7 @@ import {
   type ResearchJobPlanLimit,
   ResearchJobStatus,
 } from '../../../generated/prisma';
+import { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
 import type { DeepJobPlan, DeepJobSettings, DeepJobView } from '../types/deep-research.types';
 
@@ -17,6 +18,14 @@ const isoOrNull = (value: Date | null): string | null => value?.toISOString() ??
 export const isActiveStatus = (status: ResearchJobStatus): boolean =>
   status === ResearchJobStatus.QUEUED || status === ResearchJobStatus.RUNNING;
 
+/** A written report exists: the Markdown from the owner's chat model, or the older stored summary. */
+export const hasWrittenReport = (job: ResearchJob): boolean =>
+  job.reportMarkdown !== null ||
+  (typeof job.report === 'object' &&
+    job.report !== null &&
+    !Array.isArray(job.report) &&
+    job.report['status'] === DeepJobReportStatus.READY);
+
 /** What the owner sees: no lease and no query queue. */
 export function toJobView(job: ResearchJob, now: Date): DeepJobView {
   const waiting = isActiveStatus(job.status) && job.leaseToken === null && job.nextRunAt > now;
@@ -25,6 +34,13 @@ export function toJobView(job: ResearchJob, now: Date): DeepJobView {
     status: job.status,
     stopReason: job.stopReason,
     topic: job.topic,
+    title: job.title ?? job.topic,
+    origin: job.origin,
+    billing: job.billing,
+    stage: job.stage,
+    language: job.language,
+    languages: job.languages,
+    hasReport: hasWrittenReport(job),
     questions: job.questions,
     threadId: job.threadId,
     runId: job.runId,

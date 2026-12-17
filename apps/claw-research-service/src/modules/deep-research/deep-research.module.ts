@@ -22,6 +22,8 @@ import { DeepJobSliceManager } from './managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from './managers/deep-job-worker.manager';
 import { ResearchJobSettingsRepository } from './repositories/research-job-settings.repository';
 import { ResearchJobSourceRepository } from './repositories/research-job-source.repository';
+import { ResearchJobListRepository } from './repositories/research-job-list.repository';
+import { ResearchJobSourceViewRepository } from './repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from './repositories/research-job.repository';
 import { DeepResearchAdmissionService } from './services/deep-research-admission.service';
 import { DeepResearchFactsService } from './services/deep-research-facts.service';
@@ -47,6 +49,8 @@ import { DeepResearchSettingsService } from './services/deep-research-settings.s
     ResearchClaimRepository,
     ResearchEvidenceStoreService,
     ResearchJobRepository,
+    ResearchJobListRepository,
+    ResearchJobSourceViewRepository,
     ResearchJobSourceRepository,
     ResearchJobSettingsRepository,
     DeepResearchSettingsService,

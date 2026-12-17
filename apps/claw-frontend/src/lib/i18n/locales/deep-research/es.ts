@@ -12,7 +12,6 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
     questions: 'Subpreguntas (opcional)',
     questionsHint: 'Una por línea, hasta 20.',
     maxQueries: 'Búsquedas (hasta {max})',
-    consent: 'Entiendo que este trabajo usa mi cupo de búsquedas web y lectura de páginas.',
     start: 'Iniciar investigación',
     starting: 'Iniciando…',
   },
@@ -60,7 +59,6 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
     queueFull: 'Ahora mismo hay demasiados trabajos en espera. Inténtalo más tarde.',
     dailyLimit: 'La plataforma alcanzó el límite de trabajos de hoy. Inténtalo mañana.',
     tooManyStarts: 'Hoy iniciaste demasiados trabajos. Inténtalo mañana.',
-    monthlyUsed: 'Ya usaste los trabajos de este mes.',
     platformBudget:
       'Se agotó el presupuesto mensual de la plataforma para investigación en segundo plano.',
     userBudget: 'Se agotó tu presupuesto de investigación de este mes.',

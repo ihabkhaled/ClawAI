@@ -1,0 +1,49 @@
+# Deep research jobs page
+
+Slice `dr-jobs-page`. Not live-tested yet (see the [QA record](../qa-evidence/2026-12-17-dr-jobs-page.md)).
+Backend: [service guide, deep jobs](../04-backend/service-guide-research.md). The chat entry is a separate page of this
+section, written by `dr-chat-ui`.
+
+## Routes
+
+| Route                    | What it is                                                                         |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| `/deep-research`         | The start form on top and the person's jobs in a table below                       |
+| `/deep-research/[jobId]` | One job: report, sources by type and language, what could not be opened, chat link |
+
+The side menu shows "Deep research" after Highlights only when the person's role has `RESEARCH_USE` and the
+eligibility answer is not `SWITCHED_OFF`, `NOT_ON_PLAN` or `PLAN_UNREADABLE`.
+
+## The table
+
+- Shared `DataTable` and `Pagination`. Page sizes are 10, 25, 50, 100 for this table only (`pageSizeOptions`); the URL
+  carries `page`, `limit`, `q`, `sort`, `order` and the filters, so a reload or a shared link keeps the view.
+- Search is debounced (300 ms, at most 200 characters). With a search and no chosen sort the order is relevance.
+- Filters: status, where it started, billing, language, date range, has a report.
+- Polling only while a listed job is live and younger than 25 hours; a finished page is never asked again.
+- Row actions: open, cancel (working jobs), export Markdown or PDF (finished jobs with a report; the same export path
+  as the chat's "Download as" menu: Markdown in the browser, PDF through the file service), delete after a confirm box.
+- Empty, "nothing matches", loading and error states each have their own text.
+
+## The start form
+
+Report model through the shared `ModelPicker` ("my default model" is the picker's auto value, never a typed id), an
+optional focus box (300 characters), and the allowance line (how many jobs are left this month). When the monthly
+count is used up the job is paid from credit: a box shows the price the server served and asks every time; confirming
+sends `confirmedPaid` with `confirmedPriceMicroUsd` equal to that price. There is no tick box any more
+(`acknowledgeUsage` and `MONTHLY_JOBS_USED` are gone from the API). The words for the refusals are one table,
+`DEEP_RESEARCH_REFUSAL_KEYS`, shared with the chat part.
+
+## Words and layout
+
+Copy is `lib/i18n/locales/deep-research-jobs/<locale>.ts` (13 languages, type `DeepResearchJobsTranslation`), registered
+in the big locale files by one import and one key. Layout uses start/end classes, so Arabic and Persian mirror; the
+table turns into cards on a phone.
+
+## Files
+
+`app/(portal)/deep-research/`, `components/research/deep/`, `hooks/research/use-deep-research-*.ts`,
+`utilities/deep-research-jobs.utility.ts`, `utilities/deep-research-allowance.utility.ts`,
+`constants/deep-research-jobs.constants.ts`, `types/deep-research-jobs.types.ts`. Tests:
+`components/research/__tests__/`, `utilities/__tests__/deep-research-jobs.utility.test.ts`, and the committed Playwright
+spec `tests/e2e/deep-research-jobs.spec.ts` (mocked `/research/deep/**`).

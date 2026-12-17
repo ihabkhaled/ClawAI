@@ -59,6 +59,7 @@ import {
   Code2,
   Zap,
   Siren,
+  Telescope,
 } from 'lucide-react';
 
 import { OptionalService } from '@/enums/optional-service.enum';
@@ -76,6 +77,8 @@ export type SidebarItem = {
   requiredService?: OptionalService;
   disabled?: boolean;
   superAdminOnly?: boolean;
+  /** Deep research: listed only while it is on for this user (their role, the switch and their plan). */
+  deepResearch?: boolean;
   /** A product feature: listed only while the access hook lists it (ADR-242). */
   feature?: ProductFeature;
   /** Set by the visibility filter: the plan offers this feature with an upgrade. */
@@ -99,6 +102,12 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
     href: ROUTES.HIGHLIGHTS,
     icon: Clapperboard,
     feature: ProductFeature.HIGHLIGHTS,
+  },
+  {
+    labelKey: 'deepResearchJobs.nav',
+    href: ROUTES.DEEP_RESEARCH,
+    icon: Telescope,
+    deepResearch: true,
   },
   {
     labelKey: 'nav.chat',

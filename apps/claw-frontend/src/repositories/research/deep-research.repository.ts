@@ -1,5 +1,9 @@
 import { apiClient } from '@/services/shared/api-client';
 import type {
+  DeepResearchJobFullDetail,
+  DeepResearchJobListResult,
+} from '@/types/deep-research-jobs.types';
+import type {
   DeepResearchAdminView,
   DeepResearchEligibility,
   DeepResearchJob,
@@ -19,13 +23,14 @@ export const deepResearchRepository = {
     return response.data;
   },
 
-  async list(): Promise<DeepResearchJob[]> {
-    const response = await apiClient.get<DeepResearchJob[]>(`${BASE}/jobs`);
+  /** One page of the signed-in user's jobs; `params` holds only what was set. */
+  async listPage(params: Record<string, string>): Promise<DeepResearchJobListResult> {
+    const response = await apiClient.get<DeepResearchJobListResult>(`${BASE}/jobs`, params);
     return response.data;
   },
 
-  async get(jobId: string): Promise<DeepResearchJobDetail> {
-    const response = await apiClient.get<DeepResearchJobDetail>(jobPath(jobId));
+  async get(jobId: string): Promise<DeepResearchJobFullDetail> {
+    const response = await apiClient.get<DeepResearchJobFullDetail>(jobPath(jobId));
     return response.data;
   },
 
@@ -37,6 +42,11 @@ export const deepResearchRepository = {
   async cancel(jobId: string): Promise<DeepResearchJobDetail> {
     const response = await apiClient.post<DeepResearchJobDetail>(`${jobPath(jobId)}/cancel`);
     return response.data;
+  },
+
+  /** Removes the job and its texts; the server answers 404 for a job that is not the caller's. */
+  async remove(jobId: string): Promise<void> {
+    await apiClient.delete(jobPath(jobId));
   },
 
   async attachToChat(jobId: string, threadId: string): Promise<DeepResearchJobDetail> {

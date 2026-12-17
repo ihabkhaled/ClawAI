@@ -10,7 +10,6 @@ export type DeepResearchLocaleTranslation = {
     questions: string;
     questionsHint: string;
     maxQueries: string;
-    consent: string;
     start: string;
     starting: string;
   };
@@ -56,7 +55,6 @@ export type DeepResearchLocaleTranslation = {
     queueFull: string;
     dailyLimit: string;
     tooManyStarts: string;
-    monthlyUsed: string;
     platformBudget: string;
     userBudget: string;
   };

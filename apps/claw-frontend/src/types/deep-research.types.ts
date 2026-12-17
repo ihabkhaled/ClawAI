@@ -9,6 +9,11 @@ import type {
   DeepResearchStopReason,
 } from '@/enums/deep-research.enum';
 import type { ResearchEvidenceBundle } from '@/types';
+import type {
+  DeepResearchJobsAllowance,
+  UseDeepResearchJobsListReturn,
+  UseDeepResearchRowActionsReturn,
+} from '@/types/deep-research-jobs.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 
 /** The wire shapes of research-service `/research/deep` (ADR-253). */
@@ -85,11 +90,18 @@ export type DeepResearchEligibility = {
 
 export type StartDeepResearchRequest = {
   topic: string;
+  /** The model that writes the report; absent means the user's default chat model. */
+  model?: { provider: string; model: string };
+  /** What to look at most closely. */
+  focus?: string;
+  /** The user agreed to pay for this job from their credit, this time. */
+  confirmedPaid?: boolean;
+  /** The price that was shown; the server believes `confirmedPaid` only for exactly this price. */
+  confirmedPriceMicroUsd?: number;
   questions?: string[];
   maxQueries?: number;
   maxPages?: number;
   maxMinutes?: number;
-  acknowledgeUsage: true;
 };
 
 export type DeepResearchSettings = {
@@ -124,9 +136,11 @@ export type DeepResearchAdminView = {
 /** The start form as typed. */
 export type DeepResearchFormDraft = {
   topic: string;
+  focus: string;
+  /** Null: the user's default chat model. */
+  model: { provider: string; model: string } | null;
   questions: string;
   maxQueries: string;
-  consent: boolean;
 };
 
 export type DeepResearchSettingsDraft = Record<DeepResearchSettingField, string> & {
@@ -143,6 +157,11 @@ export type UseDeepResearchFormReturn = {
   canSubmit: boolean;
   isStarting: boolean;
   errorKey: string | null;
+  /** The paid-job box is open: the monthly count is used and the job costs credit. */
+  consentOpen: boolean;
+  /** The user agreed to pay, this time. */
+  confirmPaid: () => void;
+  dismissConsent: () => void;
   change: (patch: Partial<DeepResearchFormDraft>) => void;
   submit: () => void;
 };
@@ -159,30 +178,20 @@ export type UseDeepResearchPageReturn = {
   t: TranslateFunction;
   locale: string;
   eligibility: DeepResearchEligibility | null;
+  allowance: DeepResearchJobsAllowance | null;
   isLoading: boolean;
   isError: boolean;
-  jobs: DeepResearchJob[];
-  selected: DeepResearchJobDetail | null;
-  select: (jobId: string) => void;
   form: UseDeepResearchFormReturn;
-  actions: UseDeepResearchActionsReturn;
+  list: UseDeepResearchJobsListReturn;
+  rowActions: UseDeepResearchRowActionsReturn;
 };
 
 export type DeepResearchStartCardProps = {
   t: TranslateFunction;
   locale: string;
   eligibility: DeepResearchEligibility;
+  allowance: DeepResearchJobsAllowance | null;
   form: UseDeepResearchFormReturn;
-};
-
-export type DeepResearchJobRowProps = {
-  t: TranslateFunction;
-  locale: string;
-  job: DeepResearchJob;
-  isSelected: boolean;
-  isCancelling: boolean;
-  onSelect: (jobId: string) => void;
-  onCancel: (jobId: string) => void;
 };
 
 export type DeepResearchResultCardProps = {
@@ -262,9 +271,6 @@ export type DeepResearchAdminPlanRowProps = {
 
 export type DeepResearchQueriesReturn = {
   eligibility: UseQueryResult<DeepResearchEligibility>;
-  jobs: UseQueryResult<DeepResearchJob[]>;
-  detail: UseQueryResult<DeepResearchJobDetail>;
-  select: (jobId: string) => void;
 };
 
 export type UseDeepResearchComposerLinkReturn = {

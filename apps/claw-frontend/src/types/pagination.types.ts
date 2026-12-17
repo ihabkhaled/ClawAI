@@ -50,6 +50,8 @@ export type PaginationProps = {
   t: TranslateFunction;
   /** Hides the rows-per-page control where the size is fixed by the caller. */
   hidePageSize?: boolean;
+  /** Sizes the rows-per-page control offers; the shared list when omitted. */
+  pageSizeOptions?: readonly number[];
   /** Test and accessibility handle for the whole control. */
   label?: string;
 };

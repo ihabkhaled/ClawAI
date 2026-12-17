@@ -26,6 +26,7 @@ export function Pagination({
   onPageSizeChange,
   t,
   hidePageSize = false,
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
   label,
 }: PaginationProps): ReactElement {
   const current = clampPage(page, totalPages);
@@ -67,7 +68,7 @@ export function Pagination({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {PAGE_SIZE_OPTIONS.map((size) => (
+                {pageSizeOptions.map((size) => (
                   <SelectItem key={size} value={String(size)}>
                     {size}
                   </SelectItem>

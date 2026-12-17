@@ -14,6 +14,7 @@ import type {
 } from '@/types/anti-abuse-i18n.types';
 import type { ClientSurfaceLocaleTranslation } from '@/types/client-surface.types';
 import type { DeepResearchLocaleTranslation } from '@/types/deep-research-i18n.types';
+import type { DeepResearchJobsLocaleTranslation } from '@/types/deep-research-jobs-i18n.types';
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import type { HighlightPlansLocaleTranslation } from '@/types/highlight-plans-i18n.types';
 import type { CodeLabelsLocaleTranslation } from '@/types/i18n-code-labels.types';
@@ -4812,6 +4813,7 @@ export type TranslationDictionary = {
   researchPlatforms: ResearchPlatformsLocaleTranslation;
   researchProviderEdit: ResearchProviderEditLocaleTranslation;
   deepResearch: DeepResearchLocaleTranslation;
+  deepResearchJobs: DeepResearchJobsLocaleTranslation;
   researchGovernance: ResearchGovernanceLocaleTranslation;
   pickedModel: PickedModelLocaleTranslation;
   /** The words beside a model's name in every model list: "1M context · 750B params" (ADR-234). */

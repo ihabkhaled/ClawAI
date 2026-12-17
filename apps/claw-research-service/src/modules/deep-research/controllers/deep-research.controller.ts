@@ -6,12 +6,14 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
 import { RequirePermissions } from '@claw/shared-entitlements';
 import { Permission } from '@claw/shared-types';
 
+import { type ListDeepJobsDto, listDeepJobsSchema } from '../dto/deep-job-list.dto';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import {
@@ -24,7 +26,12 @@ import {
 import { DeepResearchAdmissionService } from '../services/deep-research-admission.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
-import type { DeepJobDetail, DeepJobEligibility, DeepJobView } from '../types/deep-research.types';
+import type {
+  DeepJobDetail,
+  DeepJobEligibility,
+  DeepJobListResult,
+  DeepJobView,
+} from '../types/deep-research.types';
 
 /**
  * Background research for the signed-in user. Jobs start only here, from a
@@ -33,6 +40,8 @@ import type { DeepJobDetail, DeepJobEligibility, DeepJobView } from '../types/de
 @Controller('research/deep')
 @RequirePermissions(Permission.RESEARCH_USE)
 export class DeepResearchController {
+  private readonly listQuery = new ZodValidationPipe(listDeepJobsSchema);
+
   constructor(
     private readonly admission: DeepResearchAdmissionService,
     private readonly jobs: DeepResearchJobsService,
@@ -53,9 +62,21 @@ export class DeepResearchController {
     return this.admission.start(user.id, dto);
   }
 
+  /**
+   * The owner's jobs, a page at a time. A call with no query string at all gets the
+   * older plain list, so a browser still running an earlier build keeps working.
+   */
   @Get('jobs')
-  list(@CurrentUser() user: AuthenticatedUser): Promise<DeepJobView[]> {
-    return this.jobs.list(user.id);
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ): Promise<DeepJobView[] | DeepJobListResult> {
+    return Object.keys(query).length === 0
+      ? this.jobs.list(user.id)
+      : this.jobs.listPage(
+          user.id,
+          this.listQuery.transform(query, { type: 'query' }) as ListDeepJobsDto,
+        );
   }
 
   @Get('jobs/:id')

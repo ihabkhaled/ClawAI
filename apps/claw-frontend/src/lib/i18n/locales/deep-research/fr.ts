@@ -13,8 +13,6 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     questions: 'Sous-questions (facultatif)',
     questionsHint: 'Une par ligne, 20 au maximum.',
     maxQueries: 'Recherches (jusqu’à {max})',
-    consent:
-      'Je comprends que cette tâche utilise mon quota de recherches web et de lecture de pages.',
     start: 'Lancer la recherche',
     starting: 'Démarrage…',
   },
@@ -63,7 +61,6 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     queueFull: 'Trop de tâches attendent en ce moment. Réessayez plus tard.',
     dailyLimit: 'La plateforme a atteint sa limite du jour. Réessayez demain.',
     tooManyStarts: 'Vous avez lancé trop de tâches aujourd’hui. Réessayez demain.',
-    monthlyUsed: 'Vous avez utilisé les tâches de ce mois-ci.',
     platformBudget:
       'Le budget mensuel de la plateforme pour la recherche en arrière-plan est épuisé.',
     userBudget: 'Votre budget de recherche de ce mois est épuisé.',

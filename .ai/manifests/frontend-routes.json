@@ -717,6 +717,11 @@
       "route": "/dashboard"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/deep-research/[jobId]/page.tsx",
+      "kind": "page",
+      "route": "/deep-research/[jobId]"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/deep-research/page.tsx",
       "kind": "page",
       "route": "/deep-research"

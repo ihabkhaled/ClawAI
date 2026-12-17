@@ -18,6 +18,8 @@ import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.
 import { DeepResearchAdminController } from '../controllers/deep-research-admin.controller';
 import { DeepResearchController } from '../controllers/deep-research.controller';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
+import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
+import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepResearchAdmissionService } from '../services/deep-research-admission.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
@@ -41,6 +43,8 @@ const jobs = {
   countAttached: vi.fn(),
   setThread: vi.fn(),
 };
+const lists = { listPage: vi.fn() };
+const sourceViews = { forDetail: vi.fn() };
 const runs = { findById: vi.fn() };
 const evidence = { persist: vi.fn() };
 const finalizer = { finalize: vi.fn() };
@@ -69,6 +73,8 @@ class FakeUserGuard implements CanActivate {
     { provide: DeepResearchAdmissionService, useValue: admission },
     { provide: DeepResearchSettingsService, useValue: settings },
     { provide: ResearchJobRepository, useValue: jobs },
+    { provide: ResearchJobListRepository, useValue: lists },
+    { provide: ResearchJobSourceViewRepository, useValue: sourceViews },
     { provide: ResearchRunRepository, useValue: runs },
     { provide: ResearchEvidenceStoreService, useValue: evidence },
     { provide: DeepJobFinalizeManager, useValue: finalizer },
@@ -111,6 +117,8 @@ describe('background research routes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     grant([Permission.RESEARCH_USE]);
+    sourceViews.forDetail.mockResolvedValue([]);
+    lists.listPage.mockResolvedValue({ rows: [], total: 0 });
   });
 
   const call = async (
@@ -161,6 +169,67 @@ describe('background research routes', () => {
       call('POST', '/research/deep/jobs', { topic: start.topic }),
     ).resolves.toMatchObject({ status: 400 });
     expect(admission.start).not.toHaveBeenCalled();
+  });
+
+  describe('the paginated list', () => {
+    it('answers the shared paginated shape, scoped to the signed-in user', async () => {
+      lists.listPage.mockResolvedValue({ rows: [makeJob({ userId: 'owner' })], total: 51 });
+      const result = await call(
+        'GET',
+        '/research/deep/jobs?page=2&limit=25&q=solar&status=COMPLETED',
+      );
+      expect(result.status).toBe(200);
+      expect(result.body['meta']).toEqual({ total: 51, page: 2, limit: 25, totalPages: 3 });
+      expect(result.body['data']).toHaveLength(1);
+      expect(lists.listPage).toHaveBeenCalledWith(
+        'owner',
+        expect.objectContaining({ page: 2, limit: 25, q: 'solar', status: 'COMPLETED' }),
+      );
+    });
+
+    it('keeps the older plain list for a call with no query string', async () => {
+      jobs.listOwned.mockResolvedValue([makeJob({ userId: 'owner' })]);
+      const response = await fetch(`${base}/research/deep/jobs`, {
+        headers: { authorization: 'Bearer owner:USER' },
+      });
+      expect(Array.isArray(await response.json())).toBe(true);
+      expect(lists.listPage).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a page size outside 10, 25, 50, 100', 'limit=20'],
+      ['a page size that is huge', 'limit=100000'],
+      ['page zero', 'page=0'],
+      ['a sort column that is not allowed', 'sort=userId'],
+      ['a sort that is SQL', 'sort=createdAt;DROP TABLE research_jobs'],
+      ['an unknown status', 'status=EVIL'],
+      ['a user id to look at someone else', 'userId=intruder'],
+      ['search text over the cap', `q=${'a'.repeat(201)}`],
+      ['a date that is not a date', 'from=yesterday-ish'],
+    ])('refuses %s before any query runs', async (_name, query) => {
+      await expect(call('GET', `/research/deep/jobs?${query}`)).resolves.toMatchObject({
+        status: 400,
+      });
+      expect(lists.listPage).not.toHaveBeenCalled();
+    });
+
+    it('lists with the id of whoever is signed in, whatever a filter says', async () => {
+      await call('GET', '/research/deep/jobs?page=1', undefined, 'someone-else:USER');
+      expect(lists.listPage).toHaveBeenCalledWith('someone-else', expect.anything());
+    });
+  });
+
+  it('answers 404 for a removed job on every job route, even to its owner', async () => {
+    // The repository skips a removed job (`deletedAt: null`), so the service sees nothing.
+    jobs.findOwned.mockResolvedValue(null);
+    for (const result of await Promise.all([
+      call('GET', '/research/deep/jobs/job-1'),
+      call('POST', '/research/deep/jobs/job-1/cancel'),
+      call('POST', '/research/deep/jobs/job-1/chat', { threadId: 't1' }),
+    ])) {
+      expect(result.status).toBe(404);
+    }
+    expect(jobs.requestCancel).not.toHaveBeenCalled();
   });
 
   it("answers 404 for another user's job on every job route, and changes nothing", async () => {

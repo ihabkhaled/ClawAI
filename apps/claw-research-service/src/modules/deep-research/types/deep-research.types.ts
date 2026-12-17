@@ -1,8 +1,13 @@
 import type {
   ResearchJob,
+  ResearchJobBilling,
+  ResearchJobOrigin,
   ResearchJobSource,
   ResearchJobStatus,
+  ResearchOwnershipLabel,
   ResearchPlatform,
+  ResearchReadRoute,
+  ResearchSourceType,
 } from '../../../generated/prisma';
 import type { SpendTotals, UnitCosts } from '../../governance/types/research-governance.types';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
@@ -287,6 +292,14 @@ export type DeepJobView = {
   status: ResearchJobStatus;
   stopReason: string | null;
   topic: string;
+  /** The title, or the topic when none was made. */
+  title: string;
+  origin: ResearchJobOrigin;
+  billing: ResearchJobBilling;
+  stage: string | null;
+  language: string | null;
+  languages: string[];
+  hasReport: boolean;
   questions: string[];
   threadId: string | null;
   runId: string;
@@ -308,9 +321,36 @@ export type DeepJobView = {
   finishedAt: string | null;
 };
 
+/** One source of a finished or running job, as its owner reads it. */
+export type DeepJobSourceView = {
+  id: string;
+  url: string;
+  host: string;
+  title: string | null;
+  sourceType: ResearchSourceType;
+  language: string | null;
+  readRoute: ResearchReadRoute;
+  /** Null unless the label is not UNKNOWN and has a recorded source. */
+  ownershipLabel: ResearchOwnershipLabel | null;
+  ownershipSource: string | null;
+  /** True when the page text was read; false when only a snippet or nothing was. */
+  read: boolean;
+  failureCode: string | null;
+  citationIndex: number | null;
+};
+
+export type DeepJobListMeta = { total: number; page: number; limit: number; totalPages: number };
+
+/** The shared paginated shape. */
+export type DeepJobListResult = { data: DeepJobView[]; meta: DeepJobListMeta };
+
 export type DeepJobDetail = DeepJobView & {
   bundle: EvidenceBundle | null;
   report: DeepJobReport | null;
+  /** The report the owner's chat model wrote, as Markdown. Null until one arrives. */
+  reportMarkdown: string | null;
+  reportWordCount: number | null;
+  sources: DeepJobSourceView[];
 };
 
 /** A source as it is sent to the model that writes the report. */
@@ -386,3 +426,9 @@ export type DeepJobAdminView = {
   usage: DeepJobAdminUsage;
   planDefaults: DeepJobPlanDefaults;
 };
+
+/** One row of the id-and-total query behind the jobs list. */
+export type DeepJobListRow = { id: string; total: bigint };
+
+/** A page of the caller's jobs and how many match in all. */
+export type DeepJobListPage = { rows: ResearchJob[]; total: number };

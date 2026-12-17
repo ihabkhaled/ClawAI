@@ -12,8 +12,6 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     questions: 'Unterfragen (optional)',
     questionsHint: 'Eine pro Zeile, höchstens 20.',
     maxQueries: 'Suchen (höchstens {max})',
-    consent:
-      'Mir ist klar, dass dieser Auftrag mein Kontingent für Websuchen und Seitenabrufe nutzt.',
     start: 'Recherche starten',
     starting: 'Wird gestartet…',
   },
@@ -61,7 +59,6 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     queueFull: 'Gerade warten zu viele Aufträge. Versuche es später.',
     dailyLimit: 'Das Tageslimit der Plattform ist erreicht. Versuche es morgen.',
     tooManyStarts: 'Du hast heute zu viele Aufträge gestartet. Versuche es morgen.',
-    monthlyUsed: 'Deine Aufträge für diesen Monat sind aufgebraucht.',
     platformBudget: 'Das Monatsbudget der Plattform für Hintergrundrecherche ist aufgebraucht.',
     userBudget: 'Dein Recherchebudget für diesen Monat ist aufgebraucht.',
   },

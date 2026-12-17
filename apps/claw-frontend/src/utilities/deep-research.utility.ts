@@ -1,5 +1,6 @@
 import {
   DEEP_RESEARCH_ACTIVE_STATUSES,
+  DEEP_RESEARCH_FOCUS_MAX,
   DEEP_RESEARCH_MAX_QUESTIONS,
   DEEP_RESEARCH_QUERIES_MIN,
   DEEP_RESEARCH_QUESTION_MAX,
@@ -64,15 +65,17 @@ export function startRequestOf(
   const askedValid =
     asked === null ||
     (Number.isInteger(asked) && asked >= DEEP_RESEARCH_QUERIES_MIN && asked <= maxQueriesAllowed);
-  if (!draft.consent || topic.length < DEEP_RESEARCH_TOPIC_MIN || !askedValid) {
+  if (topic.length < DEEP_RESEARCH_TOPIC_MIN || !askedValid) {
     return null;
   }
   const questions = questionsOf(draft.questions);
+  const focus = draft.focus.trim().slice(0, DEEP_RESEARCH_FOCUS_MAX);
   return {
     topic,
+    ...(draft.model === null ? {} : { model: draft.model }),
+    ...(focus === '' ? {} : { focus }),
     ...(questions.length > 0 ? { questions } : {}),
     ...(asked === null ? {} : { maxQueries: asked }),
-    acknowledgeUsage: true,
   };
 }
 
