@@ -1,7 +1,7 @@
 import { ResearchNumberField } from '@/components/research/governance/research-number-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { RESEARCH_PRICED_PROVIDER_KINDS } from '@/constants/research-governance.constants';
+import { useResearchProviderKinds } from '@/hooks/research/use-research-provider-kinds';
 import type { ResearchSettingsCardProps } from '@/types/research-governance.types';
 
 /** The admin's estimated price per call, and the one Save of the depth and price settings. */
@@ -10,6 +10,7 @@ export function ResearchPricesCard({
   controller,
 }: ResearchSettingsCardProps): React.ReactElement | null {
   const { draft } = controller;
+  const { kinds } = useResearchProviderKinds();
   if (draft === null) {
     return null;
   }
@@ -21,7 +22,7 @@ export function ResearchPricesCard({
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {RESEARCH_PRICED_PROVIDER_KINDS.map((kind) => (
+          {kinds.map(({ kind }) => (
             <ResearchNumberField
               key={kind}
               id={`research-price-${kind}`}

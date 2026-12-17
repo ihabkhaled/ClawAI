@@ -37,6 +37,7 @@
 - [[Memory-and-Context-Architecture]]
 - [[File-Support-Architecture]]
 - [[Research-and-Web-Crawling]]
+- [[Search-Providers]]
 
 **Runtime & Ops**
 

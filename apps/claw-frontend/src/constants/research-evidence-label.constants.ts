@@ -1,18 +1,6 @@
 /** Translated words for the codes research-service stores on a run, its evidence and its trace. */
 const N = 'researchNotice';
 
-/** A search provider's brand name by kind; brand names are the same in every language. */
-export const RESEARCH_PROVIDER_KIND_BRANDS: ReadonlyMap<string, string> = new Map([
-  ['OLLAMA_WEB', 'Ollama'],
-  ['TAVILY', 'Tavily'],
-  ['SEARXNG', 'SearXNG'],
-  ['EXA', 'Exa'],
-  ['FIRECRAWL', 'Firecrawl'],
-  ['BRAVE', 'Brave'],
-  ['SERPAPI', 'SerpApi'],
-  ['GENERIC_HTTP', 'HTTP'],
-]);
-
 /** research-service `PLATFORM_PROVIDER_KIND_PREFIX`: a research platform's evidence. */
 export const RESEARCH_PLATFORM_KIND_PREFIX = 'PLATFORM:';
 

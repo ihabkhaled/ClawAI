@@ -11,6 +11,9 @@ export const RESEARCH_PROVIDER_DOMAIN_MAX_CHARS = 256; // invariant(wire): the u
 export const RESEARCH_PROVIDER_API_KEY_MAX = 4096; // invariant(wire): the update route rejects values outside this bound
 export const RESEARCH_PROVIDER_API_KEY_FIELD = 'apiKey';
 
+/** The server's code when the address moves to another host and no new key came with it. */
+export const RESEARCH_PROVIDER_KEY_REQUIRED_CODE = 'SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST';
+
 export const RESEARCH_PROVIDER_STATUS_BAD_REQUEST = 400;
 export const RESEARCH_PROVIDER_STATUS_NOT_FOUND = 404;
 export const RESEARCH_PROVIDER_STATUS_CONFLICT = 409;
@@ -27,5 +30,6 @@ export const RESEARCH_PROVIDER_ERROR_KEYS = {
   nameTaken: 'researchProviderEdit.errors.nameTaken',
   gone: 'researchProviderEdit.errors.gone',
   saveFailed: 'researchProviderEdit.errors.saveFailed',
+  keyForNewHost: 'researchProviderTemplates.errors.keyForNewHost',
 } as const;
 export const RESEARCH_PROVIDER_STORED_KEY_MASK = '••••••••';

@@ -3,7 +3,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ResearchProvidersPage from '@/app/(portal)/research/providers/page';
-import { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
 import { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
 import { researchRepository } from '@/repositories/research/research.repository';
 import type { SanitizedResearchProvider } from '@/types';
@@ -38,7 +37,7 @@ function row(
 ): SanitizedResearchProvider {
   return {
     id: `p${String(index)}`,
-    kind: ResearchProviderKind.TAVILY,
+    kind: 'TAVILY',
     name: `Provider ${String(index)}`,
     description: null,
     baseUrl: `https://api${String(index)}.example.com`,

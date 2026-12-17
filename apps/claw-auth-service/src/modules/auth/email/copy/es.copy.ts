@@ -381,5 +381,20 @@ export const ES_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Recibes este mensaje porque iniciaste una investigación a fondo en ClawAI. Puedes desactivar estos correos en los ajustes de notificaciones.',
     },
+    [AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: {
+      subject: 'Un proveedor de búsqueda se quedó sin crédito',
+      preheader: 'Abre la pantalla de proveedores para quitar la marca.',
+      heading: 'Un proveedor de búsqueda se quedó sin crédito',
+      intro:
+        'Un proveedor de búsqueda informó de que su crédito se agotó, así que ClawAI dejó de consultarlo.',
+      bodyLines: [
+        'Los demás proveedores siguen respondiendo. Recarga la cuenta con el proveedor y luego quita la marca de crédito agotado en la pantalla de proveedores.',
+      ],
+      actionLabel: 'Abrir proveedores de búsqueda',
+      fallbackNote: 'Si el botón no funciona, copia la dirección de abajo en tu navegador:',
+      expiryNote: null,
+      securityNote:
+        'Recibes esto porque eres administrador en ClawAI. Puedes desactivar estos correos en tus ajustes de notificaciones.',
+    },
   },
 };

@@ -12,6 +12,8 @@ export type SearchProviderOutcome = {
   latencyMs: number;
   resultCount: number;
   errorCode: ResearchErrorCode | null;
+  /** True for the Google provider (a SERPAPI row on the Google engine); absent on older outcomes, then the kind decides. */
+  google?: boolean;
 };
 
 export type SearchExecutionResult = {

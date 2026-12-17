@@ -1,4 +1,4 @@
-import { UserNotificationKind } from '@claw/shared-types';
+import { UserNotificationAudience, UserNotificationKind } from '@claw/shared-types';
 import { z } from 'zod';
 
 import {
@@ -22,14 +22,16 @@ import { isAllowedPushEndpoint } from '../utilities/push-endpoint.utility';
 export const userNotificationRequestedSchema = z
   .object({
     dedupeKey: z.string().min(1).max(NOTIFICATION_DEDUPE_KEY_MAX_LENGTH),
-    userId: z.string().min(1).max(64),
+    userId: z.string().max(64),
+    audience: z.nativeEnum(UserNotificationAudience).optional(),
     kind: z.nativeEnum(UserNotificationKind),
     link: z.string().max(NOTIFICATION_LINK_MAX_LENGTH).regex(NOTIFICATION_LINK_PATTERN),
     params: z
       .record(z.string(), z.string().max(NOTIFICATION_PARAM_VALUE_MAX_LENGTH))
       .refine((record) => Object.keys(record).length <= NOTIFICATION_MAX_PARAMS),
   })
-  .strict();
+  .strict()
+  .refine((request) => request.audience !== undefined || request.userId.length > 0);
 export type UserNotificationRequestedDto = z.infer<typeof userNotificationRequestedSchema>;
 
 /** Cursor paging, like the credit ledger: an opaque row id, never an offset. */

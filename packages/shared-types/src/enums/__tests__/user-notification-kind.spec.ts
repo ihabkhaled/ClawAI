@@ -29,7 +29,13 @@ describe('UserNotificationKind', () => {
     }
   });
 
-  it('has exactly nineteen kinds, so a new one cannot slip in without a test and copy', () => {
-    expect(Object.values(UserNotificationKind)).toHaveLength(19);
+  it('adds the admin out-of-credit kind for search providers', () => {
+    expect(UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT).toBe(
+      'SEARCH_PROVIDER_OUT_OF_CREDIT',
+    );
+  });
+
+  it('has exactly twenty kinds, so a new one cannot slip in without a test and copy', () => {
+    expect(Object.values(UserNotificationKind)).toHaveLength(20);
   });
 });

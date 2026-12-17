@@ -7,11 +7,13 @@ import {
   COMPOSER_PLUS_ITEM_ATTRIBUTE,
   COMPOSER_PLUS_OPTION_CLASS,
 } from '@/constants/composer-plus-menu.constants';
-import { RESEARCH_MODES, RESEARCH_PROVIDER_LABELS } from '@/constants/research.constants';
+import { RESEARCH_MODES } from '@/constants/research.constants';
 import { ResearchMode } from '@/enums/research-mode.enum';
+import { useResearchProviderKinds } from '@/hooks/research/use-research-provider-kinds';
 import { useTranslation } from '@/lib/i18n';
 import type { ComposerResearchPanelProps } from '@/types/composer-plus-menu.types';
 import { getProviderPlaceholder } from '@/utilities';
+import { researchProviderKindLabel } from '@/utilities/research-provider-kind.utility';
 
 /**
  * Research mode and search provider as two radio lists. Shared by the toolbar chip's
@@ -27,6 +29,7 @@ export function ComposerResearchPanel({
   deepResearch = false,
 }: ComposerResearchPanelProps): React.ReactElement {
   const { t } = useTranslation();
+  const { kinds } = useResearchProviderKinds();
   const selectable = providers.filter((provider) => provider.enabled);
   const providerValue = value.providerId ?? 'auto';
   const providerDisabled = disabled || selectable.length === 0;
@@ -118,7 +121,7 @@ export function ComposerResearchPanel({
               {...{ [COMPOSER_PLUS_ITEM_ATTRIBUTE]: '' }}
             >
               <span className="min-w-0 flex-1 text-sm font-medium">
-                {provider.name} ({RESEARCH_PROVIDER_LABELS[provider.kind] ?? provider.kind})
+                {provider.name} ({researchProviderKindLabel(provider.kind, kinds)})
               </span>
               {providerValue === provider.id ? (
                 <Check className="text-primary size-4 shrink-0" aria-hidden="true" />

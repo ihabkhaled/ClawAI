@@ -377,5 +377,21 @@ export const JA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'このメールは、ClawAI で詳細リサーチを開始したためお送りしています。通知設定でこのメールを停止できます。',
     },
+    [AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: {
+      subject: '検索プロバイダーのクレジットが尽きました',
+      preheader: 'プロバイダー画面を開いて印を解除してください。',
+      heading: '検索プロバイダーのクレジットが尽きました',
+      intro:
+        '検索プロバイダーからクレジット切れの報告があったため、ClawAI は問い合わせを止めました。',
+      bodyLines: [
+        'ほかのプロバイダーは引き続き応答します。提供元でチャージし、プロバイダー画面でクレジット切れの印を解除してください。',
+      ],
+      actionLabel: '検索プロバイダーを開く',
+      fallbackNote:
+        'ボタンが機能しない場合は、下記のアドレスをコピーしてブラウザーに貼り付けてください。',
+      expiryNote: null,
+      securityNote:
+        'このメールは、あなたが ClawAI の管理者であるため送信されています。通知設定でこのメールをオフにできます。',
+    },
   },
 };

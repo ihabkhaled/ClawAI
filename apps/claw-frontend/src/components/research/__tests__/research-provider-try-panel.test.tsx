@@ -1,0 +1,59 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { ResearchProviderTryPanel } from '@/components/research/research-provider-try-panel';
+
+vi.mock('@/lib/i18n', () => ({
+  useTranslation: () => ({
+    t: (key: string, params?: Record<string, string | number>) =>
+      params === undefined ? key : `${key}|${Object.values(params).join(',')}`,
+  }),
+}));
+
+describe('ResearchProviderTryPanel', () => {
+  it('says it is trying while pending and nothing when there is no result', () => {
+    const { rerender, container } = render(<ResearchProviderTryPanel result={null} isPending />);
+    expect(screen.getByRole('status').textContent).toBe('researchProviderTemplates.trying');
+    rerender(<ResearchProviderTryPanel result={null} isPending={false} />);
+    expect(container.textContent).toBe('');
+  });
+
+  it('shows a fixed failure sentence, not the vendor text', () => {
+    render(
+      <ResearchProviderTryPanel
+        isPending={false}
+        result={{
+          ok: false,
+          latencyMs: 5,
+          query: 'q',
+          results: [],
+          errorMessage: 'raw vendor text',
+        }}
+      />,
+    );
+    expect(screen.getByRole('alert').textContent).toBe('researchProviderTemplates.tryFail');
+    expect(screen.queryByText('raw vendor text')).toBeNull();
+  });
+
+  it('says so when a good try returned no rows, and shows a snippet when there is one', () => {
+    const { rerender } = render(
+      <ResearchProviderTryPanel
+        isPending={false}
+        result={{ ok: true, latencyMs: 5, query: 'q', results: [] }}
+      />,
+    );
+    expect(screen.getByText('researchProviderTemplates.tryEmpty')).toBeTruthy();
+    rerender(
+      <ResearchProviderTryPanel
+        isPending={false}
+        result={{
+          ok: true,
+          latencyMs: 5,
+          query: 'q',
+          results: [{ title: 'T', url: 'https://t.example', snippet: 'Snippet text' }],
+        }}
+      />,
+    );
+    expect(screen.getByText('Snippet text')).toBeTruthy();
+  });
+});

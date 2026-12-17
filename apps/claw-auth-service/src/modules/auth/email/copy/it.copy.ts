@@ -360,5 +360,20 @@ export const IT_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'Ricevi questo messaggio perché hai avviato una ricerca approfondita su ClawAI. Puoi disattivare queste e-mail nelle impostazioni delle notifiche.',
     },
+    [AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: {
+      subject: 'Un provider di ricerca ha esaurito il credito',
+      preheader: 'Apri la schermata dei provider per rimuovere il segno.',
+      heading: 'Un provider di ricerca ha esaurito il credito',
+      intro:
+        'Un provider di ricerca ha segnalato che il suo credito è esaurito, quindi ClawAI ha smesso di interrogarlo.',
+      bodyLines: [
+        'Gli altri provider continuano a rispondere. Ricarica l’account presso il fornitore, poi rimuovi il segno di credito esaurito nella schermata dei provider.',
+      ],
+      actionLabel: 'Apri i provider di ricerca',
+      fallbackNote: 'Se il pulsante non funziona, copia il seguente indirizzo nel tuo browser:',
+      expiryNote: null,
+      securityNote:
+        'Ricevi questo messaggio perché sei un amministratore su ClawAI. Puoi disattivare queste e-mail nelle impostazioni delle notifiche.',
+    },
   },
 };

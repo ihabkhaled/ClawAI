@@ -68,7 +68,7 @@ export function useResearchProviderEdit(
     if (editing === null || inFlight.current || isGone) {
       return;
     }
-    const invalid = researchProviderEditValidationKey(form);
+    const invalid = researchProviderEditValidationKey(form, editing);
     if (invalid !== null) {
       setErrorKey(invalid);
       return;

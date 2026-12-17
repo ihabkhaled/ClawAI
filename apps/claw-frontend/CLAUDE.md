@@ -2090,3 +2090,15 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
   the tab is hidden, when the job ends and past the age bound. Lazy-load new dialogs and cards here.
 - Copy lives in `lib/i18n/locales/deep-research-chat/` (13 languages). Never name a provider or an internal target in it.
 - Full notes: `docs/05-frontend/deep-research.md`.
+
+## Search providers: choices and out-of-credit notice (2026-12-17)
+
+- The chat composer reads `GET /research/search-providers/choices` (`useResearchProviders`, type `ResearchProviderChoice`: id, kind, name, enabled). The full provider list is admin only (`useResearchProviderAdminList`). The bell shows `SEARCH_PROVIDER_OUT_OF_CREDIT` (13 locales in `notifications-translations.ts`).
+
+- **Add-from-template screens (2026-12-17):** `ResearchProviderTemplateToolbar` (add from a template, set a vendor key), `ResearchProviderRowActions` (needs-key and out-of-credit badges, Try, Duplicate, clear out-of-credit; the table's Delete asks first through `ResearchProviderDeleteConfirm`, which names what else uses the provider (`GET :id/usage`) and archives on the server). Simple mode is template, name, key; the rest sits under a folded "Advanced". The key is a `PasswordInput`, cleared from the form the moment it is sent, never shown again. Words: `researchProviderTemplates.*` (13 locales, `research-provider-template-translations.ts`); failures map to fixed sentences, never server text. The page mounts the toolbar in its header actions and the row actions in each table row (`<ResearchProviderTemplateToolbar />`, `<ResearchProviderRowActions provider canWrite />`). The edit dialog asks for a new key when the address moves to another host (`needsKeyForNewHost`; server code `SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST` shows the same fixed sentence).
+
+## Provider kinds are served, not listed (2026-12-17)
+
+The research provider kinds, their labels, brands and default URLs come from research-service (`useResearchProviderKinds`, admin
+`useResearchProviderKindDetails`); there is no kind enum or label map in the frontend. A kind the server adds later shows a readable
+fallback label and no brand. Component specs get the catalogue from the global mock in `tests/setup.ts`.

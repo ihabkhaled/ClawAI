@@ -1,5 +1,3 @@
-import { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
-
 /** Mirrors research-service's bounds; the service is the one that enforces them. */
 export const RESEARCH_DEPTH_LEVELS: readonly number[] = [0, 1, 2, 3, 4, 5];
 export const RESEARCH_PLAN_DEPTHS: readonly number[] = [1, 2, 3, 4, 5];
@@ -21,9 +19,6 @@ export const RESEARCH_NEW_PLAN_LIMIT = {
   monthlyBudgetMicroUsd: null,
   monthlyMediaMinutes: 0,
 } as const;
-
-export const RESEARCH_PRICED_PROVIDER_KINDS: readonly ResearchProviderKind[] =
-  Object.values(ResearchProviderKind);
 
 export const RESEARCH_COST_WINDOWS: readonly number[] = [1, 7, 30, 90, 365];
 export const RESEARCH_COST_DEFAULT_DAYS = 30;

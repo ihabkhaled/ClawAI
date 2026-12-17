@@ -7,7 +7,7 @@ import type {
   UseComposerContextPacksReturn,
 } from '@/types/composer-context.types';
 import type { PromptLibraryDialogProps } from '@/types/prompt-library.types';
-import type { ResearchOptions, SanitizedResearchProvider } from '@/types/research.types';
+import type { ResearchOptions, ResearchProviderChoice } from '@/types/research.types';
 
 /** What the "+" menu needs from the toolbar; each field mirrors the ComposerToolbarProps one. */
 export type ComposerPlusMenuProps = {
@@ -19,7 +19,7 @@ export type ComposerPlusMenuProps = {
   canResearch: boolean;
   research: ResearchOptions;
   onResearchChange: (value: ResearchOptions) => void;
-  researchProviders: SanitizedResearchProvider[];
+  researchProviders: ResearchProviderChoice[];
   isResearchProvidersLoading: boolean;
   /** Offer Deep research here: only on a surface whose backend takes the mode. */
   deepResearch?: boolean;
@@ -118,7 +118,7 @@ export type ComposerPlusSubPanelProps = {
 
 export type ComposerResearchPanelProps = {
   value: ResearchOptions;
-  providers: SanitizedResearchProvider[];
+  providers: ResearchProviderChoice[];
   isProvidersLoading: boolean;
   onChange: (value: ResearchOptions) => void;
   disabled: boolean;

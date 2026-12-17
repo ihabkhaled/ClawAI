@@ -9,6 +9,7 @@ import {
 } from '@/constants/code-label.constants';
 import { providerDisplayName } from '@/constants/connector.constants';
 import { useToggle } from '@/hooks/common/use-toggle';
+import { useResearchProviderKinds } from '@/hooks/research/use-research-provider-kinds';
 import { useTranslation } from '@/lib/i18n';
 import type { MessageProvenanceProps } from '@/types';
 import type { ResearchRoadmapSummary } from '@/types/research-notice.types';
@@ -18,6 +19,7 @@ import { researchRoadmapLine } from '@/utilities/research-evidence-label.utility
 
 export function MessageProvenance({ message }: MessageProvenanceProps) {
   const { t, locale } = useTranslation();
+  const { kinds } = useResearchProviderKinds();
   const { isOpen: isExpanded, toggle: toggleExpanded } = useToggle(false);
   const metadata = message.metadata as Record<string, unknown> | null;
   const routeRoadmap = metadata?.['routeRoadmap'] as
@@ -134,7 +136,7 @@ export function MessageProvenance({ message }: MessageProvenanceProps) {
                 <span className="text-muted-foreground">
                   {t('researchNotice.provenance.label')}:{' '}
                 </span>
-                <span>{researchRoadmapLine(researchSummary, t, locale)}</span>
+                <span>{researchRoadmapLine(researchSummary, t, locale, kinds)}</span>
               </div>
             ) : null}
 

@@ -367,7 +367,9 @@
       "consumers": [],
       "key": "AUDIT_EVENT",
       "pattern": "audit.event",
-      "producers": []
+      "producers": [
+        "claw-research-service"
+      ]
     },
     {
       "consumers": [

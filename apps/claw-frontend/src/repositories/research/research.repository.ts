@@ -4,6 +4,7 @@ import type {
   FetchStrategyStatus,
   ProviderHealthResult,
   ResearchRun,
+  ResearchProviderChoice,
   SanitizedResearchProvider,
 } from '@/types';
 import type { UpdateResearchProviderRequest } from '@/types/research-provider-edit.types';
@@ -11,6 +12,15 @@ import type { UpdateResearchProviderRequest } from '@/types/research-provider-ed
 const BASE = '/research';
 
 export const researchRepository = {
+  /** The picker's choices: any research user may read them (id, name, kind only). */
+  async listProviderChoices(): Promise<ResearchProviderChoice[]> {
+    const response = await apiClient.get<ResearchProviderChoice[]>(
+      `${BASE}/search-providers/choices`,
+    );
+    return response.data;
+  },
+
+  /** The full list: administrators only. */
   async listProviders(): Promise<SanitizedResearchProvider[]> {
     const response = await apiClient.get<SanitizedResearchProvider[]>(`${BASE}/search-providers`);
     return response.data;

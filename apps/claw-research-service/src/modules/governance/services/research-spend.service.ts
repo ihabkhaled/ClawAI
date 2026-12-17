@@ -47,11 +47,18 @@ export class ResearchSpendService {
     kind: ResearchSpendKind,
     units: number,
     providerKind: string | null = null,
+    /** What one call of this row costs, when the row sets a price: used instead of the kind's platform-wide price. */
+    costMicroUsdPerCall: number | null = null,
   ): void {
     if (units <= 0) {
       return;
     }
-    this.add(userId, { kind, units, providerKind });
+    this.add(userId, {
+      kind,
+      units,
+      providerKind,
+      ...(costMicroUsdPerCall === null ? {} : { costMicroUsd: units * costMicroUsdPerCall }),
+    });
   }
 
   /** One speech-to-text job: the seconds read and what the provider billed the platform. */

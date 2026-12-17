@@ -353,5 +353,19 @@ export const EN_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
       securityNote:
         'You are getting this because you started a deep research job on ClawAI. You can turn these emails off in your notification settings.',
     },
+    [AuthEmailKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: {
+      subject: 'A search provider is out of credit',
+      preheader: 'Open the search providers screen to clear it.',
+      heading: 'A search provider is out of credit',
+      intro: 'A search provider reported that its credit is used up, so ClawAI stopped asking it.',
+      bodyLines: [
+        'Other providers keep answering. Top up the account with the vendor, then clear the out-of-credit mark on the providers screen.',
+      ],
+      actionLabel: 'Open search providers',
+      fallbackNote: 'If the button does not work, copy the address below into your browser:',
+      expiryNote: null,
+      securityNote:
+        'You are getting this because you are an administrator on ClawAI. You can turn these emails off in your notification settings.',
+    },
   },
 };

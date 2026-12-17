@@ -109,4 +109,8 @@ export const NOTIFICATION_TEXT_KEYS: Readonly<Record<UserNotificationKind, Notif
       titleKey: 'notifications.kinds.DEEP_RESEARCH_FAILED.title',
       bodyKey: 'notifications.kinds.DEEP_RESEARCH_FAILED.body',
     },
+    [UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT]: {
+      titleKey: 'notifications.kinds.SEARCH_PROVIDER_OUT_OF_CREDIT.title',
+      bodyKey: 'notifications.kinds.SEARCH_PROVIDER_OUT_OF_CREDIT.body',
+    },
   };

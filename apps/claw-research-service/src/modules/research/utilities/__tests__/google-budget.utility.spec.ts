@@ -264,6 +264,21 @@ describe('googleCountsOf', () => {
     expect(counts).toEqual({ queries: 2, pages: 4, results: 36 });
   });
 
+  it('a SERPAPI outcome of another engine is an ordinary provider, not Google', () => {
+    const other = {
+      name: 'P-yandex',
+      kind: google,
+      status: ok,
+      latencyMs: 1,
+      resultCount: 6,
+      errorCode: null,
+      google: false,
+    };
+    const result = { providers: [other] } as unknown as SearchExecutionResult;
+
+    expect(googleCountsOf([result], [result])).toEqual({ queries: 0, pages: 0, results: 0 });
+  });
+
   it('nothing from Google is all zeros', () => {
     expect(googleCountsOf([answer([[SearchProviderKind.EXA, ok, 3]])], [])).toEqual({
       queries: 0,

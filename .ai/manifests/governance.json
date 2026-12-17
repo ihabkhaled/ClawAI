@@ -416,7 +416,7 @@
   ],
   "skills": [
     {
-      "bytes": 43518,
+      "bytes": 43840,
       "file": "skills/00-index.md"
     },
     {
@@ -502,6 +502,10 @@
     {
       "bytes": 2839,
       "file": "skills/add-a-product-tour.md"
+    },
+    {
+      "bytes": 2106,
+      "file": "skills/add-a-search-provider-from-a-template.md"
     },
     {
       "bytes": 5277,

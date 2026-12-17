@@ -1,6 +1,6 @@
 import type { ResearchCostGroupBy, ResearchThreadRefKind } from '@/enums/research-governance.enum';
-import type { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
 import type { TranslateFunction } from '@/types/i18n.types';
+import type { ResearchProviderKind } from '@/types/research-provider-kind.types';
 
 /** The wire shapes of research-service `/research/governance`. */
 export type ResearchLevelBudget = {

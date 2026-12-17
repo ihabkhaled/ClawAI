@@ -41,6 +41,35 @@ if (typeof Element.prototype.releasePointerCapture === 'undefined') {
   Element.prototype.releasePointerCapture = (): void => {};
 }
 
+// The served provider kinds (GET /research/search-providers/kinds) need a QueryClient and a server. Every
+// component that names a provider reads them through these hooks, so specs get the catalogue as research-service
+// serves it today; the hooks' own spec loads the real module with vi.importActual.
+vi.mock('@/hooks/research/use-research-provider-kinds', () => {
+  const served = [
+    ['EXA', 'Exa', 'Exa', 'https://api.exa.ai', 'REQUIRED'],
+    ['FIRECRAWL', 'Firecrawl', 'Firecrawl', 'https://api.firecrawl.dev', 'REQUIRED'],
+    ['BRAVE', 'Brave', 'Brave', 'https://api.search.brave.com', 'REQUIRED'],
+    ['SERPAPI', 'Google / SerpAPI', 'SerpApi', 'https://serpapi.com', 'REQUIRED'],
+    ['TAVILY', 'Tavily', 'Tavily', 'https://api.tavily.com', 'REQUIRED'],
+    ['OLLAMA_WEB', 'Ollama Web', 'Ollama', 'https://ollama.com', 'OPTIONAL'],
+    ['SEARXNG', 'SearXNG', 'SearXNG', 'https://searx.example.com', 'OPTIONAL'],
+    ['GENERIC_HTTP', 'Generic HTTP', 'HTTP', '', 'OPTIONAL'],
+  ].map(([kind, label, brand, defaultBaseUrl, key]) => ({
+    kind,
+    label,
+    brand,
+    purpose: 'SEARCH',
+    defaultBaseUrl,
+    key,
+    fields: [],
+    engines: [],
+  }));
+  return {
+    useResearchProviderKinds: () => ({ kinds: served, isLoading: false }),
+    useResearchProviderKindDetails: () => ({ kinds: served, isLoading: false }),
+  };
+});
+
 // jsdom has no layout, so the real Virtuoso measures a 0px viewport and renders
 // nothing. Default to a stand-in that renders EVERY item through itemContent,
 // which is what the picker and list tests assert against. A test that needs the

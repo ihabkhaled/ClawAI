@@ -36,6 +36,7 @@ import type { ResearchGovernanceLocaleTranslation } from '@/types/research-gover
 import type { ResearchNoticeLocaleTranslation } from '@/types/research-notice-i18n.types';
 import type { ResearchPlatformsLocaleTranslation } from '@/types/research-platforms-i18n.types';
 import type { ResearchProviderEditLocaleTranslation } from '@/types/research-provider-edit-i18n.types';
+import type { ResearchProviderTemplateLocaleTranslation } from '@/types/research-provider-template-i18n.types';
 import type { AdminWatchdogTranslation } from '@/types/security-watchdog-i18n.types';
 import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
 
@@ -4809,6 +4810,7 @@ export type TranslationDictionary = {
     success: string;
     failed: string;
   };
+  researchProviderTemplates: ResearchProviderTemplateLocaleTranslation;
   routerTrace: RouterTraceLocaleTranslation;
   narration: NarrationLocaleTranslation;
   researchPlatforms: ResearchPlatformsLocaleTranslation;
@@ -8118,6 +8120,7 @@ export type NotificationsLocaleTranslation = {
     YOUTUBE_REAUTH_REQUIRED: NotificationKindTranslation;
     DEEP_RESEARCH_READY: NotificationKindTranslation;
     DEEP_RESEARCH_FAILED: NotificationKindTranslation;
+    SEARCH_PROVIDER_OUT_OF_CREDIT: NotificationKindTranslation;
   };
   preferences: {
     title: string;

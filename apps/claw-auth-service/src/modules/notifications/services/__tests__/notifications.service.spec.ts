@@ -34,6 +34,7 @@ function build(overrides?: {
   settings?: CachedSettingsReader;
 }) {
   const repository = {
+    findActiveAdminIds: vi.fn().mockResolvedValue(['admin-1', 'admin-2']),
     findRecipient: vi
       .fn()
       .mockResolvedValue(overrides?.recipient === undefined ? recipient : overrides.recipient),
@@ -123,6 +124,29 @@ describe('NotificationsService.receive', () => {
       expect(email.sendThreadNotification.mock.calls[0]?.[4]).toBeNull();
     },
   );
+
+  it('tells every active admin once each when the request is for the admin audience', async () => {
+    const { service, repository } = build();
+    await service.receive({
+      dedupeKey: 'sp-credit:serpent:t1',
+      userId: '',
+      audience: 'ADMINS',
+      kind: UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT,
+      link: '/research/providers',
+      params: {},
+    });
+    expect(repository.findRecipient.mock.calls.map((call) => call[0])).toEqual([
+      'admin-1',
+      'admin-2',
+    ]);
+    expect(repository.createIfAbsent).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops a request that names no user and no audience', async () => {
+    const { service, repository } = build();
+    await service.receive({ ...request, userId: '' });
+    expect(repository.findRecipient).not.toHaveBeenCalled();
+  });
 
   it('does not email again for a redelivered event', async () => {
     const { service, email } = build({ created: false });

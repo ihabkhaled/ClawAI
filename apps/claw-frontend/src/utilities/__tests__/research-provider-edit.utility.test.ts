@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { RESEARCH_PROVIDER_ERROR_KEYS } from '@/constants/research-provider-edit.constants';
-import { ResearchProviderKind } from '@/enums/research-provider-kind.enum';
 import { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
 import { ApiClientError } from '@/services/shared/api-client';
 import type { SanitizedResearchProvider } from '@/types';
 import {
   buildResearchProviderUpdate,
   filterResearchProviders,
+  needsKeyForNewHost,
   parseDomainList,
   researchProviderEditValidationKey,
   researchProviderSaveErrorKey,
@@ -16,7 +16,7 @@ import {
 
 const provider: SanitizedResearchProvider = {
   id: 'p1',
-  kind: ResearchProviderKind.TAVILY,
+  kind: 'TAVILY',
   name: 'Tavily Main',
   description: null,
   baseUrl: 'https://api.example.com',
@@ -142,8 +142,32 @@ describe('researchProviderSaveErrorKey', () => {
   });
 });
 
+describe('key for a new host', () => {
+  const form = toResearchProviderEditForm(provider);
+
+  it('asks for a key only when the host changes, a key is stored and none was typed', () => {
+    const moved = { ...form, baseUrl: 'https://other.example.org' };
+    expect(needsKeyForNewHost(provider, form)).toBe(false);
+    expect(needsKeyForNewHost(provider, moved)).toBe(true);
+    expect(needsKeyForNewHost(provider, { ...moved, apiKey: 'fake-credential-1' })).toBe(false);
+    expect(needsKeyForNewHost({ ...provider, hasSecret: false }, moved)).toBe(false);
+    expect(researchProviderEditValidationKey(moved, provider)).toBe(
+      RESEARCH_PROVIDER_ERROR_KEYS.keyForNewHost,
+    );
+  });
+
+  it('shows the same fixed sentence when the server answers with the key-required code', () => {
+    const error = new ApiClientError({
+      message: 'raw',
+      status: 400,
+      code: 'SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST',
+    });
+    expect(researchProviderSaveErrorKey(error)).toBe(RESEARCH_PROVIDER_ERROR_KEYS.keyForNewHost);
+  });
+});
+
 describe('filterResearchProviders', () => {
-  const other = { ...provider, id: 'p2', name: 'Brave', kind: ResearchProviderKind.BRAVE };
+  const other = { ...provider, id: 'p2', name: 'Brave', kind: 'BRAVE' };
 
   it('matches name, kind and address, ignoring case; blank keeps all', () => {
     expect(filterResearchProviders([provider, other], 'BRAVE')).toEqual([other]);

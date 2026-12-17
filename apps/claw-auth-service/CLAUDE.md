@@ -1101,3 +1101,7 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
    The stale time, wait and poll are settings (`auth.deepResearchClaim*`). Settle answers `refundPending` when the refund cannot move yet.
 7. **A RELEASE of an unknown request leaves a tombstone** (`tombstone` column): a late admit with that key answers 409
    `DEEP_RESEARCH_REQUEST_RELEASED`; a CONSUME of an unknown key is 404 `DEEP_RESEARCH_REQUEST_UNKNOWN` (code in the body).
+
+## Admin audience for a notification (search providers, 2026-12-17)
+
+- `user.notification_requested` may carry `audience: 'ADMINS'` (and an empty `userId`): `NotificationsService.receive` then delivers it to every active admin (`findActiveAdminIds`), each with the same dedupe key, so one outage tells each admin once. A request with neither a `userId` nor an audience is dropped. First use: `SEARCH_PROVIDER_OUT_OF_CREDIT`, sent by research-service when a vendor says it is out of credit (fixed copy, no params, 13 email copies, link `/research/providers`).

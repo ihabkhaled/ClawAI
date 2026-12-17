@@ -1024,6 +1024,7 @@ export type {
 export type {
   ResearchOptions,
   OrchestrationResearchPayload,
+  ResearchProviderChoice,
   SanitizedResearchProvider,
   ResearchEvidenceItem,
   FetchStrategyStatus,

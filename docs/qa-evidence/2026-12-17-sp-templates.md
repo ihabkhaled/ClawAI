@@ -1,0 +1,36 @@
+# QA evidence - sp-templates
+
+Batch: sp-templates
+Date: 2026-12-17
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
+screenshot name). NOT_RUN and NOT_APPLICABLE need a reason. Verdict DONE is allowed only when no
+lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (rules/60, rules/49).
+
+| Lane | What                                                                    | Status  | Evidence or reason                                                                                                                                                                                                                                                                                   |
+| ---- | ----------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS    | research-service search+governance 40 files / 548 tests plus the new try spec (459 in search); auth notifications+email 14 files / 1352 tests; shared-types enums 7 files / 53 tests; frontend template utility, hooks and row actions tests passed (run with the sp-generic-adapter files present). |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS    | tsc --noEmit research-service and frontend: exit 0 (sp-generic-adapter files present). Type-aware lint: runs in the lead Linux hook run. Plain oxlint (lint-changed.sh): zero warnings in my files.                                                                                                  |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN | No live call and no running stack on Windows; routes run over a real HTTP Nest app in search-provider-routes.spec.ts.                                                                                                                                                                                |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_RUN | The form is mounted on the providers page (after sp-edit-screen); no browser run on Windows.                                                                                                                                                                                                         |
+| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN | No e2e spec for this slice yet.                                                                                                                                                                                                                                                                      |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | PASS    | search-provider-routes.spec.ts: non-admin 403 on every admin route, no user refused, choices open to a research user.                                                                                                                                                                                |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_RUN | Dialogs use the shared Dialog and responsive grid, RTL via logical classes; not run in a browser.                                                                                                                                                                                                    |
+| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN | Component tests walk Archive, clear credit, Try, create and vendor key; no UAT in a real browser.                                                                                                                                                                                                    |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | NOT_RUN | Backend only; the owner-facing form is open.                                                                                                                                                                                                                                                         |
+| L10  | Business verification (money, limits, copy and claims match the code)   | PASS    | costMicroUsdPerCall feeds the cost ledger: governance/**tests**/search-row-price.spec.ts (3 tests).                                                                                                                                                                                                  |
+| L11  | Regression (neighbouring features still work)                           | PASS    | Selection before and after the seed is identical (search-provider-seed.service.spec.ts); existing search specs pass.                                                                                                                                                                                 |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS    | npm run security:check: 6 PASS, 0 FAIL, 1 SKIPPED (OSV-Scanner could not run on Windows). Key-leak checks on every reply and log in the routes spec.                                                                                                                                                 |
+| L13  | Performance and accessibility                                           | NOT_RUN | No UI, no load test.                                                                                                                                                                                                                                                                                 |
+| L14  | i18n (13 locales, RTL)                                                  | PASS    | research-provider-template-translations.test.ts: 13 locales, placeholders kept, no empty text; notifications-translations covers SEARCH_PROVIDER_OUT_OF_CREDIT in 13 locales (src/lib/i18n: 59 files, 2378 tests passed). RTL not eyeballed.                                                         |
+| L15  | Docs, knowledge delta and GitHub gates read                             | PASS    | Docs updated: service guide, research CLAUDE.md, skill, skills index, wiki page. npm run tunables:check OK.                                                                                                                                                                                          |
+
+## Findings
+
+Serpent news date field is publishedTime and videos list is results.videos (checked against the vendor docs). DataForSEO not seeded: needs an array JSON body the generic adapter cannot express.
+
+## Open gaps
+
+The form is mounted on the page; browser, device and e2e lanes (L04, L07, L08, L09) are for the lead on Linux.

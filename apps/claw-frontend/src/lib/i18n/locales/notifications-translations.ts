@@ -100,6 +100,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Your deep research did not finish',
         body: 'Open Deep research to see what happened.',
       },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'A search provider is out of credit',
+        body: 'It is skipped until you top it up and clear the flag.',
+      },
     },
     preferences: {
       title: 'Notifications',
@@ -206,6 +210,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'لم يكتمل بحثك المتعمق',
         body: 'افتح البحث المتعمق لمعرفة ما حدث.',
       },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'نفد رصيد أحد مزوّدي البحث',
+        body: 'يتم تخطيه حتى تشحن الرصيد وتزيل العلامة.',
+      },
     },
     preferences: {
       title: 'الإشعارات',
@@ -311,6 +319,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_FAILED: {
         title: 'Votre recherche approfondie n’a pas abouti',
         body: 'Ouvrez Recherche approfondie pour voir ce qui s’est passé.',
+      },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'Un fournisseur de recherche n’a plus de crédit',
+        body: 'Il est ignoré jusqu’à ce que vous le rechargiez et retiriez la marque.',
       },
     },
     preferences: {
@@ -420,6 +432,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'La tua ricerca approfondita non è terminata',
         body: 'Apri Ricerca approfondita per vedere cosa è successo.',
       },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'Un provider di ricerca ha esaurito il credito',
+        body: 'Viene saltato finché non lo ricarichi e rimuovi il segno.',
+      },
     },
     preferences: {
       title: 'Notifiche',
@@ -527,6 +543,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_FAILED: {
         title: 'Ihre Tiefenrecherche wurde nicht fertig',
         body: 'Öffnen Sie die Tiefenrecherche, um zu sehen, was passiert ist.',
+      },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'Bei einem Suchanbieter ist das Guthaben aufgebraucht',
+        body: 'Er wird übersprungen, bis Sie aufladen und die Markierung entfernen.',
       },
     },
     preferences: {
@@ -637,6 +657,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Tu investigación a fondo no terminó',
         body: 'Abre Investigación a fondo para ver qué pasó.',
       },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'Un proveedor de búsqueda se quedó sin crédito',
+        body: 'Se omite hasta que lo recargues y quites la marca.',
+      },
     },
     preferences: {
       title: 'Notificaciones',
@@ -743,6 +767,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_FAILED: {
         title: 'A sua pesquisa aprofundada não terminou',
         body: 'Abra a Pesquisa aprofundada para ver o que aconteceu.',
+      },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'Um provedor de pesquisa ficou sem crédito',
+        body: 'É ignorado até você recarregar e remover a marca.',
       },
     },
     preferences: {
@@ -852,6 +880,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'Глубокое исследование не завершено',
         body: 'Откройте «Глубокое исследование», чтобы узнать, что произошло.',
       },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'У поискового провайдера закончился кредит',
+        body: 'Он пропускается, пока вы не пополните счёт и не снимете отметку.',
+      },
     },
     preferences: {
       title: 'Уведомления',
@@ -957,6 +989,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_FAILED: {
         title: '你的深度研究未能完成',
         body: '打开“深度研究”查看原因。',
+      },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: '某个搜索提供商的额度已用完',
+        body: '在你充值并清除标记之前，它会被跳过。',
       },
     },
     preferences: {
@@ -1064,6 +1100,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: '詳細リサーチは完了しませんでした',
         body: '詳細リサーチを開いて状況を確認してください。',
       },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: '検索プロバイダーのクレジットが尽きました',
+        body: 'チャージして印を解除するまでスキップされます。',
+      },
     },
     preferences: {
       title: '通知',
@@ -1170,6 +1210,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         title: 'आपका गहन शोध पूरा नहीं हुआ',
         body: 'क्या हुआ यह देखने के लिए गहन शोध खोलें।',
       },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'एक सर्च प्रोवाइडर का क्रेडिट खत्म हो गया',
+        body: 'रीचार्ज करके निशान हटाने तक इसे छोड़ दिया जाएगा।',
+      },
     },
     preferences: {
       title: 'सूचनाएँ',
@@ -1274,6 +1318,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_FAILED: {
         title: 'การค้นคว้าเชิงลึกของคุณไม่เสร็จสมบูรณ์',
         body: 'เปิดการค้นคว้าเชิงลึกเพื่อดูว่าเกิดอะไรขึ้น',
+      },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'ผู้ให้บริการค้นหารายหนึ่งเครดิตหมด',
+        body: 'ระบบจะข้ามไปจนกว่าคุณจะเติมเครดิตและล้างเครื่องหมาย',
       },
     },
     preferences: {
@@ -1380,6 +1428,10 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
       DEEP_RESEARCH_FAILED: {
         title: 'پژوهش عمیق شما کامل نشد',
         body: 'برای دیدن آنچه رخ داده، پژوهش عمیق را باز کنید.',
+      },
+      SEARCH_PROVIDER_OUT_OF_CREDIT: {
+        title: 'اعتبار یکی از ارائه‌دهندگان جستجو تمام شد',
+        body: 'تا زمانی که شارژ نکنید و نشانه را پاک نکنید، رد می‌شود.',
       },
     },
     preferences: {

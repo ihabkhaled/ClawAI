@@ -1,4 +1,4 @@
-import type { UserNotificationKind } from '@claw/shared-types';
+import { UserNotificationAudience, type UserNotificationKind } from '@claw/shared-types';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
@@ -13,6 +13,7 @@ import {
   type NotificationListQueryDto,
   type NotificationPreferencesDto,
   type PushSubscriptionDto,
+  type UserNotificationRequestedDto,
   userNotificationRequestedSchema,
 } from '../dto/notifications.dto';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
@@ -55,6 +56,16 @@ export class NotificationsService {
       return;
     }
     const request = parsed.data;
+    if (request.audience === UserNotificationAudience.ADMINS) {
+      for (const adminId of await this.notifications.findActiveAdminIds()) {
+        await this.deliver({ ...request, userId: adminId });
+      }
+      return;
+    }
+    await this.deliver(request);
+  }
+
+  private async deliver(request: UserNotificationRequestedDto): Promise<void> {
     const recipient = await this.notifications.findRecipient(request.userId);
     if (recipient?.isActive !== true) {
       this.logger.warn('Dropped a notification request for a missing or inactive account');

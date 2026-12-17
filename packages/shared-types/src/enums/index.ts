@@ -29,6 +29,7 @@ export { ThreadHealingStrategy } from './thread-healing-strategy.enum';
 export { ThreadHealingResult } from './thread-healing-result.enum';
 export { ThreadFailureRemedy } from './thread-failure-remedy.enum';
 export { ThreadArticleLength } from './thread-article-length.enum';
+export { UserNotificationAudience } from './user-notification-audience.enum';
 export { UserNotificationKind } from './user-notification-kind.enum';
 export { UserAppearancePreference } from './user-appearance-preference.enum';
 export { LogLevel } from './log-level.enum';
