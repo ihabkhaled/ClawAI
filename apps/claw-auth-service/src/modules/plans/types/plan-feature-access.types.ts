@@ -1,4 +1,4 @@
-import { type FeatureAccessMap } from '@claw/shared-types';
+import { type DeepResearchJobSize, type FeatureAccessMap } from '@claw/shared-types';
 import { type Plan } from '../../../generated/prisma';
 
 export type PlanFeatureAccessColumns = Partial<
@@ -9,4 +9,6 @@ export type PlanFeatureAccessSnapshot = {
   featureAccess: FeatureAccessMap;
   maxThreadGenerationsPerMonth: number | null;
   maxThreadGenerationsLifetime: number | null;
+  deepResearchJobsPerMonth: number | null;
+  deepResearchJobSize: DeepResearchJobSize;
 };

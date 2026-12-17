@@ -4,6 +4,8 @@ import { PlanCatalogService } from '../plan-catalog.service';
 import { PlanIntervalPricingService } from '../plan-interval-pricing.service';
 import type { PlanBillingRepository } from '../../repositories/plan-billing.repository';
 import type { PlansRepository } from '../../repositories/plans.repository';
+import type { SystemSettingService } from '../../../system-settings/services/system-setting.service';
+import { DEEP_RESEARCH_PUBLIC_SETTING_KEY } from '../../constants/plan-deep-research.constants';
 
 type PlanRow = Record<string, unknown>;
 
@@ -91,6 +93,7 @@ describe('PlanCatalogService', () => {
       | 'publishPriceSet'
     >
   >;
+  let settings: { isEnabled: ReturnType<typeof vi.fn> };
   let service: PlanCatalogService;
 
   beforeEach(() => {
@@ -104,6 +107,7 @@ describe('PlanCatalogService', () => {
       publishNewPrice: vi.fn(),
       publishPriceSet: vi.fn(),
     } as never;
+    settings = { isEnabled: vi.fn().mockResolvedValue(false) };
     service = new PlanCatalogService(
       plans as unknown as PlansRepository,
       billing as unknown as PlanBillingRepository,
@@ -111,10 +115,53 @@ describe('PlanCatalogService', () => {
         plans as unknown as PlansRepository,
         billing as unknown as PlanBillingRepository,
       ),
+      settings as unknown as SystemSettingService,
     );
   });
 
   describe('listCatalog', () => {
+    describe('Deep research fields', () => {
+      const plan = (overrides: PlanRow): PlanRow =>
+        makePlan({ deepResearchJobsPerMonth: 5, deepResearchJobSize: 'LARGE', ...overrides });
+
+      beforeEach(() => {
+        billing.listActivePrices.mockResolvedValue([] as never);
+        billing.listFeatureRules.mockResolvedValue([] as never);
+      });
+
+      it('leaves them out until the feature has launched', async () => {
+        plans.findAll.mockResolvedValue([plan({})] as never);
+
+        const [entry] = await service.listCatalog();
+
+        expect(settings.isEnabled).toHaveBeenCalledWith(DEEP_RESEARCH_PUBLIC_SETTING_KEY, false);
+        expect(entry).not.toHaveProperty('deepResearchJobsPerMonth');
+        expect(entry).not.toHaveProperty('deepResearchJobSize');
+      });
+
+      it('publishes them once the switch is on, keeping 0 and null apart', async () => {
+        settings.isEnabled.mockResolvedValue(true);
+        plans.findAll.mockResolvedValue([
+          plan({ id: 'a', slug: 'a' }),
+          plan({
+            id: 'b',
+            slug: 'b',
+            deepResearchJobsPerMonth: 0,
+            deepResearchJobSize: 'STANDARD',
+          }),
+          plan({ id: 'c', slug: 'c', deepResearchJobsPerMonth: null }),
+        ] as never);
+
+        const entries = await service.listCatalog();
+
+        expect(entries.map((e) => [e.deepResearchJobsPerMonth, e.deepResearchJobSize])).toEqual([
+          [5, 'LARGE'],
+          [0, 'STANDARD'],
+          [null, 'LARGE'],
+        ]);
+      });
+    });
+
     it('never leaks the provider cost ceiling', async () => {
       // This field is how much provider spend a plan may burn before it stops
       // being profitable. Publishing it would hand competitors our margins and

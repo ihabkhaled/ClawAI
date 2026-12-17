@@ -41,12 +41,18 @@ export function toFeatureRuleView(rule: PlanFeatureRule): PlanFeatureRuleView {
  * `paygCreditPercentBps` IS published, deliberately. It is a ratio the customer
  * is promised, not a cost we absorb: the pricing page has to be able to say
  * "30% of what you pay becomes connector credit", and it cannot without it.
+ *
+ * The two Deep research fields are published only when `deepResearchPublic` is true (the
+ * `deep_research.public` setting): until the feature launches no plan card may mention it.
  */
 export function toCatalogEntry(
   plan: Plan,
   prices: PlanPriceVersionView[],
   features: PlanFeatureRuleView[],
+  deepResearchPublic = false,
 ): PlanCatalogEntry {
+  const { deepResearchJobsPerMonth, deepResearchJobSize, ...featureFields } =
+    toPlanFeatureFields(plan);
   return {
     id: plan.id,
     slug: plan.slug,
@@ -74,7 +80,8 @@ export function toCatalogEntry(
     maxInstalledPlugins: plan.maxInstalledPlugins,
     maxUserMcpServers: plan.maxUserMcpServers,
     maxPluginCallsPerDay: plan.maxPluginCallsPerDay,
-    ...toPlanFeatureFields(plan),
+    ...featureFields,
+    ...(deepResearchPublic ? { deepResearchJobsPerMonth, deepResearchJobSize } : {}),
     creditConnectorFreeRequestsPerMonth: plan.creditConnectorFreeRequestsPerMonth,
     featureGates: {
       allowCompareMode: plan.allowCompareMode,

@@ -1,4 +1,4 @@
-import { FeatureAccessState } from '@claw/shared-types';
+import { DeepResearchJobSize, FeatureAccessState } from '@claw/shared-types';
 import { type UserEntitlements } from '../types/entitlements.types';
 
 /** Administrators are always allowed; each service's platform switch still applies. */
@@ -37,6 +37,8 @@ export const ADMIN_ENTITLEMENT_PLAN: NonNullable<UserEntitlements['plan']> = {
     maxPluginCallsPerDay: null,
     maxThreadGenerationsPerMonth: null,
     maxThreadGenerationsLifetime: null,
+    deepResearchJobsPerMonth: null,
+    deepResearchJobSize: DeepResearchJobSize.LARGE,
   },
   featureGates: {
     allowCompareMode: true,

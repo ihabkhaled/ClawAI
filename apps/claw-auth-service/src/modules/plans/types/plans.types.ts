@@ -1,4 +1,4 @@
-import { type FeatureAccessMap } from '@claw/shared-types';
+import { type DeepResearchJobSize, type FeatureAccessMap } from '@claw/shared-types';
 import {
   type EntitlementGrantType,
   type Plan,
@@ -86,6 +86,9 @@ export type PlanView = {
   maxThreadGenerationsPerMonth: number | null;
   /** Thread generations for the life of the account. Null = no such cap, 0 = none. */
   maxThreadGenerationsLifetime: number | null;
+  /** Deep research jobs per UTC month (null = no cap, 0 = none) and how much work one job may do. */
+  deepResearchJobsPerMonth: number | null;
+  deepResearchJobSize: DeepResearchJobSize;
   /** Free requests per credit connector per UTC month (ADR-142). Null = unlimited, 0 = none. */
   creditConnectorFreeRequestsPerMonth: number | null;
   creditConnectorFreeBudgetMicroUsd: number | null;
@@ -151,6 +154,8 @@ export type CreatePlanData = {
   featureAccess?: Partial<FeatureAccessMap>;
   maxThreadGenerationsPerMonth?: number | null;
   maxThreadGenerationsLifetime?: number | null;
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: DeepResearchJobSize;
   creditConnectorFreeRequestsPerMonth?: number | null;
   creditConnectorFreeBudgetMicroUsd?: number | null;
   creditConnectorFreeMaxModelOutputMicroUsd?: number | null;

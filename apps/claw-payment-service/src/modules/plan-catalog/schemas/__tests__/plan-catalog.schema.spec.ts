@@ -128,6 +128,44 @@ describe('planCatalogResponseSchema', () => {
       expect(parsed.success && parsed.data[0]?.maxThreadGenerationsPerMonth).toBeUndefined();
     });
 
+    it('keeps the Deep research allowance and the price when auth sends them', () => {
+      const parsed = parseOne({
+        deepResearchJobsPerMonth: 5,
+        deepResearchJobSize: 'LARGE',
+        deepResearchOveragePriceMicroUsd: 1_000_000,
+      });
+
+      expect(parsed.success && parsed.data[0]).toMatchObject({
+        deepResearchJobsPerMonth: 5,
+        deepResearchJobSize: 'LARGE',
+        deepResearchOveragePriceMicroUsd: 1_000_000,
+      });
+    });
+
+    it('keeps null (no cap) and 0 (none) apart', () => {
+      expect(parseOne({ deepResearchJobsPerMonth: null }).success).toBe(true);
+      const none = parseOne({ deepResearchJobsPerMonth: 0 });
+      expect(none.success && none.data[0]?.deepResearchJobsPerMonth).toBe(0);
+    });
+
+    it('leaves Deep research out for an auth service that sends none', () => {
+      const parsed = parseOne({});
+
+      expect(parsed.success && parsed.data[0]?.deepResearchJobsPerMonth).toBeUndefined();
+      expect(parsed.success && parsed.data[0]?.deepResearchJobSize).toBeUndefined();
+    });
+
+    it('reads an unknown job size as absent without failing the catalogue', () => {
+      const parsed = parseOne({ deepResearchJobsPerMonth: 5, deepResearchJobSize: 'HUGE' });
+
+      expect(parsed.success && parsed.data[0]?.deepResearchJobSize).toBeUndefined();
+      expect(parsed.success && parsed.data[0]?.deepResearchJobsPerMonth).toBe(5);
+    });
+
+    it('refuses a negative Deep research count', () => {
+      expect(parseOne({ deepResearchJobsPerMonth: -1 }).success).toBe(false);
+    });
+
     it('refuses an unknown state or a negative allowance', () => {
       expect(parseOne({ featureAccess: { HIGHLIGHTS: 'MAYBE' } }).success).toBe(false);
       expect(parseOne({ maxThreadGenerationsPerMonth: -1 }).success).toBe(false);

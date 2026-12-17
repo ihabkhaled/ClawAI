@@ -1,4 +1,4 @@
-import { type FeatureAccessMap } from '@claw/shared-types';
+import { type DeepResearchJobSize, type FeatureAccessMap } from '@claw/shared-types';
 import { type BillingIntervalKind, type PlanFeatureKey } from '../../../generated/prisma';
 
 /**
@@ -110,6 +110,12 @@ export type PlanCatalogEntry = {
   /** The Thread allowance: per UTC month and for the life of the account. Null = no cap, 0 = none. */
   maxThreadGenerationsPerMonth: number | null;
   maxThreadGenerationsLifetime: number | null;
+  /**
+   * Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Left out
+   * of the catalogue until the `deep_research.public` setting says the feature has launched.
+   */
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: DeepResearchJobSize;
   /** Free requests per credit connector per UTC month. Null = unlimited, 0 = none. */
   creditConnectorFreeRequestsPerMonth: number | null;
   featureGates: PlanFeatureGatesView;

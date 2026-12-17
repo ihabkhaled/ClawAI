@@ -51,9 +51,15 @@ on the local stack with throw-away accounts, with axe checks. How to run them:
 - Plan cards (`/plan`, pricing): one line per feature the plan does not hide, plus the Thread allowance
   (`maxThreadGenerationsPerMonth`, `maxThreadGenerationsLifetime`). `/usage` shows the three meters.
 
+- Deep research line (`PlanDeepResearchLine`, `deepResearchPlan.line.*`): billing plan cards and the public pricing card
+  draw "jobs a month: N", "N, then $X each" (price only when the catalogue serves `deepResearchOveragePriceMicroUsd`)
+  or "Unlimited deep research"; nothing for 0 or when the catalogue omits the count, which auth does until the
+  `deep_research.public` setting is on. Never a literal number.
+
 ## Admin
 
-- `/admin/plans` editor: the three states and both Thread allowances.
+- `/admin/plans` editor: the three states, both Thread allowances, and the Deep research jobs a month and job size
+  (`PlanDeepResearchFields`; a new plan starts at 0 and Standard).
 - `/admin/live` and `/admin/highlights`: "Access by plan" (saves one plan through `PATCH /admin/plans/:id`
   `featureAccess`; needs `ADMIN_PLANS_MANAGE`), read-only "Access by role" (needs `ADMIN_PERMISSIONS_MANAGE`) and
   a per-user usage lookup. Without those permissions the section explains instead of failing.

@@ -111,3 +111,21 @@ export type PlanFeatureRowsProps = {
   rows: PlanFeatureRow[];
   t: TranslateFunction;
 };
+
+export type DeepResearchPlanLineInput = {
+  /** Jobs a month from the catalogue: null = no cap, 0 = none, undefined = not served. */
+  jobsPerMonth: number | null | undefined;
+  /** Price of one job past the count, micro-USD, when the catalogue serves it. */
+  overagePriceMicroUsd?: number | null;
+  formatPrice: (microUsd: number) => string;
+};
+
+export type DeepResearchPlanLine = {
+  key: string;
+  params?: Record<string, string | number>;
+};
+
+export type PlanDeepResearchLineProps = {
+  jobsPerMonth: number | null | undefined;
+  overagePriceMicroUsd?: number | null;
+};

@@ -37,6 +37,7 @@ import type { ResearchProviderEditLocaleTranslation } from '@/types/research-pro
 import type { AdminWatchdogTranslation } from '@/types/security-watchdog-i18n.types';
 import type { SpeechCostsLocaleTranslation } from '@/types/speech-cost-i18n.types';
 
+import type { DeepResearchPlanTranslation } from './deep-research-plan-i18n.types';
 import type { FeatureAccessTranslation } from './feature-access-i18n.types';
 
 export type TranslationDictionary = {
@@ -81,6 +82,7 @@ export type TranslationDictionary = {
    * here is a change everywhere — see `components/ui/pagination.tsx`.
    */
   featureAccess: FeatureAccessTranslation;
+  deepResearchPlan: DeepResearchPlanTranslation;
   platformModels: PlatformModelsTranslation;
   workspace: { ai_action: { token_quota_exceeded: string } };
   pagination: {

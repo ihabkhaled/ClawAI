@@ -1,3 +1,4 @@
+import { type DeepResearchJobSize } from '@claw/shared-types';
 import { type ThreadAllowanceLimits } from '../../quota/types/quota.types';
 import { type PlanWithAccess } from '../../plans/types/plans.types';
 
@@ -17,6 +18,17 @@ export function resolveFreeCreditCeiling(
 ): number | null {
   const ceiling = plan?.creditConnectorFreeMaxModelOutputMicroUsd;
   return isAdmin || ceiling === null || ceiling === undefined ? null : Number(ceiling);
+}
+
+/** The Deep research allowance as the payload carries it. */
+export function pickDeepResearchAllowance(plan: {
+  deepResearchJobsPerMonth: number | null;
+  deepResearchJobSize: string;
+}): { deepResearchJobsPerMonth: number | null; deepResearchJobSize: DeepResearchJobSize } {
+  return {
+    deepResearchJobsPerMonth: plan.deepResearchJobsPerMonth,
+    deepResearchJobSize: plan.deepResearchJobSize as DeepResearchJobSize,
+  };
 }
 
 /** The two Thread caps as the payload carries them (ADR-242). */

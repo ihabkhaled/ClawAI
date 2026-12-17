@@ -79,6 +79,14 @@ declare module '*/plan-catalog.seeder.cjs' {
     creditConnectorFreeMaxModelOutputMicroUsd?: number | null;
   }): PlanCreditAllowanceColumn;
 
+  /** The Plan columns a `deepResearch` block projects to; a missing block is 0 jobs and STANDARD. */
+  export function deepResearchProjection(
+    block: { perMonth?: number | null; size?: string } | undefined,
+  ): {
+    deepResearchJobsPerMonth: number | null;
+    deepResearchJobSize: 'STANDARD' | 'LARGE';
+  };
+
   /** The Plan columns a `threads` block projects to (ADR-242). */
   export function threadAllowanceProjection(
     threads: { perMonth?: number | null; lifetime?: number | null } | undefined,

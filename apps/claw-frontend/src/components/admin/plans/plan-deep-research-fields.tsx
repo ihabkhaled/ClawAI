@@ -1,0 +1,75 @@
+import { DeepResearchJobSize } from '@claw/shared-types';
+import type { ReactElement } from 'react';
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { PLAN_DEEP_RESEARCH_JOBS_LIMIT } from '@/constants/plan.constants';
+import type { PlanDeepResearchFieldsProps } from '@/types/plan.types';
+import { toDeepResearchJobSize } from '@/utilities/deep-research-plan-line.utility';
+
+import { PlanNullableLimitField } from './plan-nullable-limit-field';
+
+/** Per plan: how many Deep research jobs a month it includes, and how much work one job may do. */
+export function PlanDeepResearchFields({
+  state,
+  fieldErrors,
+  setField,
+  t,
+}: PlanDeepResearchFieldsProps): ReactElement {
+  const error = fieldErrors.deepResearchJobsPerMonth;
+  return (
+    <fieldset
+      className="border-border grid grid-cols-1 gap-3 rounded-lg border p-3"
+      data-testid="plan-deep-research"
+    >
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <PlanNullableLimitField
+          id="plan-deep-research-jobs-month"
+          label={t('deepResearchPlan.admin.jobsPerMonth')}
+          value={state.deepResearchJobsPerMonth}
+          max={PLAN_DEEP_RESEARCH_JOBS_LIMIT}
+          onChange={(next) => setField('deepResearchJobsPerMonth', next)}
+          unlimitedLabel={t('featureAccess.admin.noCap')}
+          placeholder={t('adminPlans.form.unlimitedPlaceholder')}
+        />
+        <div className="grid grid-cols-1 gap-2">
+          <label htmlFor="plan-deep-research-size" className="text-sm font-medium">
+            {t('deepResearchPlan.admin.jobSize')}
+          </label>
+          <Select
+            value={state.deepResearchJobSize}
+            onValueChange={(next) =>
+              setField(
+                'deepResearchJobSize',
+                toDeepResearchJobSize(next, state.deepResearchJobSize),
+              )
+            }
+          >
+            <SelectTrigger id="plan-deep-research-size" className="touch:min-h-11">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={DeepResearchJobSize.STANDARD}>
+                {t('deepResearchPlan.admin.sizeStandard')}
+              </SelectItem>
+              <SelectItem value={DeepResearchJobSize.LARGE}>
+                {t('deepResearchPlan.admin.sizeLarge')}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <p className="text-muted-foreground text-xs">{t('deepResearchPlan.admin.help')}</p>
+      {error === undefined ? null : (
+        <p className="text-destructive text-xs" role="alert">
+          {t(error)}
+        </p>
+      )}
+    </fieldset>
+  );
+}

@@ -3,7 +3,7 @@
 // auth-service, and the Zod schema alongside this type is what turns the
 // response into trusted state.
 
-import { type FeatureAccessMap } from '@claw/shared-types';
+import { type DeepResearchJobSize, type FeatureAccessMap } from '@claw/shared-types';
 
 export type PlanPriceVersionView = {
   id: string;
@@ -61,6 +61,10 @@ export type PlanCatalogEntry = {
   featureAccess?: Partial<FeatureAccessMap>;
   maxThreadGenerationsPerMonth?: number | null;
   maxThreadGenerationsLifetime?: number | null;
+  /** Deep research jobs a month (null = no cap, 0 = none), the size of one job and the price of one past the count. Absent until the feature launches. */
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: DeepResearchJobSize;
+  deepResearchOveragePriceMicroUsd?: number | null;
   featureGates: PlanFeatureGatesView;
   // Connector-credit rate in basis points. 0 means the plan grants none.
   paygCreditPercentBps: number;

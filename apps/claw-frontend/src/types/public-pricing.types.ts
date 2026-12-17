@@ -1,4 +1,8 @@
-import type { FeatureAccessMap, HighlightPlanLimitsView } from '@claw/shared-types';
+import type {
+  DeepResearchJobSize,
+  FeatureAccessMap,
+  HighlightPlanLimitsView,
+} from '@claw/shared-types';
 
 import type { BillingInterval } from '@/enums/billing.enum';
 import type { EntitlementFeatureGates } from '@/types/plan.types';
@@ -81,6 +85,13 @@ type PublicPlanCoreFields = {
   /** Thread creations per month and for the life of the account. null = no cap, 0 = none. */
   maxThreadGenerationsPerMonth?: number | null;
   maxThreadGenerationsLifetime?: number | null;
+  /**
+   * Deep research jobs per month (null = no cap, 0 = none), the size of one job and the price of one past the count in micro-USD.
+   * Served only once Deep research has launched; an older service, or one before launch, sends none.
+   */
+  deepResearchJobsPerMonth?: number | null;
+  deepResearchJobSize?: DeepResearchJobSize;
+  deepResearchOveragePriceMicroUsd?: number | null;
   prices: readonly PublicPlanPrice[];
   features: readonly PublicPlanFeature[];
 };

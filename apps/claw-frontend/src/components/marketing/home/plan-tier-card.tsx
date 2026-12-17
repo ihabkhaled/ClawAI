@@ -5,6 +5,7 @@ import Link from 'next/link';
 
 import { PlanFeatureGates } from '@/components/account/plan-feature-gates';
 import { ScrollRegion } from '@/components/common/scroll-region';
+import { PlanDeepResearchLine } from '@/components/feature-access/plan-deep-research-line';
 import { PlanFeatureRowList } from '@/components/feature-access/plan-feature-rows';
 import { PlanHighlightLine } from '@/components/marketing/home/plan-highlight-line';
 import { buttonVariants } from '@/components/ui/button';
@@ -205,6 +206,10 @@ export function PlanTierCard({
             maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
           })}
           t={t}
+        />
+        <PlanDeepResearchLine
+          jobsPerMonth={plan.deepResearchJobsPerMonth}
+          overagePriceMicroUsd={plan.deepResearchOveragePriceMicroUsd}
         />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
       </div>

@@ -3,6 +3,8 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { BillingIntervalKind } from '../../../generated/prisma';
 import { PLAN_INTERVAL_PRICE_DERIVED } from '../constants/plan-interval-pricing.constants';
+import { SystemSettingService } from '../../system-settings/services/system-setting.service';
+import { DEEP_RESEARCH_PUBLIC_SETTING_KEY } from '../constants/plan-deep-research.constants';
 import { PlanIntervalPricingService } from './plan-interval-pricing.service';
 import { PlanBillingRepository } from '../repositories/plan-billing.repository';
 import { PlansRepository } from '../repositories/plans.repository';
@@ -33,6 +35,7 @@ export class PlanCatalogService {
     private readonly plans: PlansRepository,
     private readonly billing: PlanBillingRepository,
     private readonly intervalPricing: PlanIntervalPricingService,
+    private readonly settings: SystemSettingService,
   ) {}
 
   async listCatalog(): Promise<PlanCatalogEntry[]> {
@@ -45,6 +48,11 @@ export class PlanCatalogService {
     // Only plans a customer may actually buy. An inactive or private plan can
     // still back an existing subscription, but it must never be offered.
     const purchasable = plans.filter((plan) => plan.isActive && plan.isPublic);
+    // Deep research is dark until launch: the catalogue names it only once the switch is on.
+    const deepResearchPublic = await this.settings.isEnabled(
+      DEEP_RESEARCH_PUBLIC_SETTING_KEY,
+      false,
+    );
 
     const entries = await Promise.all(
       purchasable.map(async (plan) => {
@@ -53,6 +61,7 @@ export class PlanCatalogService {
           plan,
           prices.filter((price) => price.planId === plan.id).map(toPriceVersionView),
           rules.map(toFeatureRuleView),
+          deepResearchPublic,
         );
       }),
     );
