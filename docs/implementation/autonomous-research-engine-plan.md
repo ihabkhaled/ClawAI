@@ -244,6 +244,14 @@ resumable leases, cancel, progress, paced free-provider searches (never SerpAPI)
 run and evidence bundle, usable in a new chat through that chat's research memory. See
 [ADR-253](../13-adr/adr-253-very-large-research-is-a-bounded-background-job.md).
 
+**Update 2026-12-17 (decided, not built):** the Deep research programme replaces part of this: a dropdown mode that a
+person starts from chat or the page, Free allowed with a monthly count then a paid job, a model-planned query set, search
+sources as data, a worker container, and a long report written by the user's chosen chat model. See
+[ADR-307](../13-adr/adr-307-deep-research-is-a-research-mode-and-a-paid-job.md),
+[ADR-308](../13-adr/adr-308-search-providers-are-data.md) and
+[ADR-309](../13-adr/adr-309-research-may-ask-a-paid-vendor-for-public-content.md); ADR-253 sections 1, 2, 9, 10 and its
+cost section are superseded. Nothing in that programme is built yet; the "Done" text above is still what runs.
+
 Not done: model-written query plans and a written report, official platform APIs and captions inside jobs, attaching
 a whole bundle to a chat message or a Thread job, a finish notification, media-minute budgets. The public page for
 the research flagship (rule 66) is due in the change that switches jobs on for a plan.

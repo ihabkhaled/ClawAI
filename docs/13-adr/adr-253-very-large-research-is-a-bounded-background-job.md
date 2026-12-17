@@ -1,6 +1,10 @@
 # ADR-253: Very large research is a bounded background job a person starts
 
 - Status: Accepted (2026-12-01). Built and checked on the local stack; not deployed.
+- **Partly superseded by [ADR-307](adr-307-deep-research-is-a-research-mode-and-a-paid-job.md)** (decided 2026-12-17, not
+  built): decision items 1 (only the page starts a job), 2 (Free never), 9 (providers; Google never asked) and 10 (no model
+  writes queries) and the "Cost per job and who pays" section. The engine (leases, slices, cancel, stop rules, pages
+  through `FetchService`) is unchanged. Search sources are now data ([ADR-308](adr-308-search-providers-are-data.md)).
 - Plan: [research engine](../implementation/autonomous-research-engine-plan.md), L4-L5; the "not built" list of
   [ADR-248](adr-248-research-bounds-are-enforced-where-the-run-happens.md).
 - QA: [deep-research-jobs](../qa-evidence/2026-12-01-deep-research-jobs.md).

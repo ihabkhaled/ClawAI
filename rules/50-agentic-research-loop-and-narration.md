@@ -5,6 +5,7 @@
 the frontend `NarrationLog`.
 
 **Related**: [ADR-098](../docs/13-adr/adr-098-auto-research-is-an-ai-driven-narrated-loop.md) ·
+[ADR-307](../docs/13-adr/adr-307-deep-research-is-a-research-mode-and-a-paid-job.md) · [ADR-309](../docs/13-adr/adr-309-research-may-ask-a-paid-vendor-for-public-content.md) ·
 [rules/41](41-web-evidence-truthfulness.md) · [rules/49](49-qa-team-discipline-and-test-evidence.md) ·
 [skills/verify-the-research-loop-live.md](../skills/verify-the-research-loop-live.md)
 
@@ -167,6 +168,19 @@ Wayback copy (`archived`), then a search snippet (`snippet`), else `blocked`. Up
     (`ResearchEnricherManager.resolveMode`), and the platform's own site is read only after a model confirms the question
     is about this app (`confirmsPlatformQuestion`). Word and phrase lists decide only when no model answers.
 
+14. **Deep research is a mode a person starts, never a model** ([ADR-307](../docs/13-adr/adr-307-deep-research-is-a-research-mode-and-a-paid-job.md),
+    decided 2026-12-17, not built). It replaces ADR-253's "only the page starts a job": the page, or a chat message sent
+    with Deep research picked, starts one; AUTO may show a button the user must click; no model, tool call or Threads
+    generator starts one. A model plans from the user's topic only and code vets every query (item 8g's rules for model
+    queries apply); the report is written by the user's chosen chat model through the token chokepoint, citations owned by
+    code, hostile page text fenced. The job's count and price are admitted and settled by auth-service (reserve, consume at
+    the first search, release on failure).
+15. **A paid vendor may collect public content for research, after our own server** ([ADR-309](../docs/13-adr/adr-309-research-may-ask-a-paid-vendor-for-public-content.md),
+    [ADR-308](../docs/13-adr/adr-308-search-providers-are-data.md), decided 2026-12-17, not built). This changes the
+    wording of items 3, 8d and 8f, not their bans: still no login, cookie, session token, private profile, captcha solving,
+    paywall bypass or proxy of our own. The vendor gets only search words or a public link, never a user id or private text;
+    each platform has an off switch and a money cap; a vendor reply is hostile text and a scanned byte path (rule 73).
+
 ## Prohibited
 
 - Fetching a URL because a model wrote it.
@@ -183,6 +197,9 @@ Wayback copy (`archived`), then a search snippet (`snippet`), else `blocked`. Up
   but a JS interstitial on a URL the robots gate let through.
 - Sending a private, token-bearing or signed-in-only URL to a third-party
   reader or archive.
+- A model, a tool call, AUTO or the Threads generator starting a Deep research job on its own.
+- Sending a vendor anything but search words or a public link, or asking a vendor to log in, use a cookie or session, or
+  solve a check.
 
 ## Enforcement
 

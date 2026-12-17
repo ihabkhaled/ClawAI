@@ -12,6 +12,10 @@
   [rule 73](../../rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md) (entry-point row 21d in
   [`context/upload-entry-points.md`](../../context/upload-entry-points.md)).
 - Skill: [`skills/add-a-platform-adapter.md`](../../skills/add-a-platform-adapter.md).
+- **Policy changed in one way by [ADR-309](adr-309-research-may-ask-a-paid-vendor-for-public-content.md)** (decided
+  2026-12-17, not built): decision 2 still bans login, cookie, captcha solving, paywall bypass, proxy and PO token, but a
+  paid collecting vendor may read public content for research after our own read was refused, behind a per-platform
+  switch. Nothing in this ADR's built code changes until that is built.
 
 ## Context
 
