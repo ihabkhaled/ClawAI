@@ -170,6 +170,7 @@ export function ComposerPlusMenuView(props: ComposerPlusMenuViewProps): React.Re
               isProvidersLoading={props.isResearchProvidersLoading}
               onChange={props.onResearchChange}
               disabled={disabled}
+              deepResearch={props.deepResearch}
             />
           </ComposerPlusSubPanel>
         ) : null}

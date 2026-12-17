@@ -24,7 +24,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ORCHESTRATION_PROMPT_MAX_ROWS, ORCHESTRATION_PROMPT_MIN_ROWS } from '@/constants';
+import { DEEP_RESEARCH_SURFACE_SUPPORT } from '@/constants/deep-research-chat.constants';
 import { AlertVariant, PlanFeature, ResearchMode } from '@/enums';
+import { ResearchSurface } from '@/enums/research-surface.enum';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useModelMediaCapabilities } from '@/hooks/chat/use-model-media-capabilities';
 import { useParallelComparePage } from '@/hooks/chat/use-parallel-compare-page';
@@ -175,6 +177,7 @@ export default function ComparePage() {
                     onResearchChange={setResearch}
                     researchProviders={researchProviders}
                     isResearchProvidersLoading={isResearchProvidersLoading}
+                    deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.COMPARE]}
                     threadId={null}
                     draft={prompt}
                     onInsertPrompt={(text: string) => setPrompt(appendToDraft(prompt, text))}
@@ -196,6 +199,7 @@ export default function ComparePage() {
                       isProvidersLoading={isResearchProvidersLoading}
                       onChange={setResearch}
                       disabled={isPending || isPolling}
+                      deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.COMPARE]}
                     />
                   ) : null}
                 </div>

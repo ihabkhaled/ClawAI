@@ -6,6 +6,12 @@ import type { ResearchProviderStatus } from '@/enums/research-provider-status.en
 export type ResearchOptions = {
   mode: ResearchMode;
   providerId?: string;
+  /** Deep research only: the user saw this job's price and agreed. Never kept between sends. */
+  confirmedPaid?: boolean;
+  /** The price (micro-USD) the user saw; sent only together with confirmedPaid. */
+  confirmedPriceMicroUsd?: number;
+  /** One id per press of Send, kept for its retries and for the consent retry. */
+  clientRequestId?: string;
 };
 
 /**

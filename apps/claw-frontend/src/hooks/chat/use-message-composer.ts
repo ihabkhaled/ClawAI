@@ -125,6 +125,12 @@ export function useMessageComposer(props: MessageComposerProps): UseMessageCompo
       onApplied: state.maskEdit.applyMask,
     },
     pluginMentions: state.pluginMentions,
+    deepResearchGate: {
+      gate: state.deepResearchGuard.gate,
+      open: state.deepResearchGuard.isOpen,
+      onConfirm: state.deepResearchGuard.confirm,
+      onClose: state.deepResearchGuard.close,
+    },
     toolbarProps: {
       selectedModel: props.selectedModel,
       onModelChange: props.onModelChange,

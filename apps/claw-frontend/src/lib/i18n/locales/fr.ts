@@ -10,6 +10,7 @@ import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
 import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchFr } from './deep-research/fr';
+import { deepResearchChatFr } from './deep-research-chat/fr';
 import { deepResearchJobsFr } from './deep-research-jobs/fr';
 import { deepResearchPlanFr } from './deep-research-plan/fr';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -5202,6 +5203,7 @@ export const fr: TranslationDictionary = {
   researchProviderEdit: RESEARCH_PROVIDER_EDIT_TRANSLATIONS.fr,
   deepResearch: deepResearchFr,
   deepResearchJobs: deepResearchJobsFr,
+  deepResearchChat: deepResearchChatFr,
   researchGovernance: researchGovernanceFr,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.fr,
   pickedModel: PICKED_MODEL_TRANSLATIONS.fr,

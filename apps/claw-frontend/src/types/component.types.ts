@@ -1261,6 +1261,8 @@ export type ResearchToggleProps = {
   isProvidersLoading?: boolean;
   onChange: (value: ResearchOptions) => void;
   disabled?: boolean;
+  /** Offer the Deep research entry (surfaces whose backend takes the mode). */
+  deepResearch?: boolean;
 };
 
 export type EvidenceViewerProps = {

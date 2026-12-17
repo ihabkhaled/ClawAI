@@ -13,7 +13,9 @@ import { VoiceVideoRecorder } from '@/components/chat/voice-video-recorder';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DEEP_RESEARCH_SURFACE_SUPPORT } from '@/constants/deep-research-chat.constants';
 import { ResearchMode } from '@/enums/research-mode.enum';
+import { ResearchSurface } from '@/enums/research-surface.enum';
 import { useModelMediaCapabilities } from '@/hooks/chat/use-model-media-capabilities';
 import type { InThreadComparePanelProps } from '@/types';
 import { appendToDraft } from '@/utilities/prompt-template.utility';
@@ -131,6 +133,7 @@ export function InThreadComparePanel({
                 onResearchChange={onResearchChange}
                 researchProviders={researchProviders}
                 isResearchProvidersLoading={isResearchProvidersLoading}
+                deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.IN_THREAD_COMPARE]}
                 threadId={threadId}
                 draft={prompt}
                 onInsertPrompt={(text: string) => onPromptChange(appendToDraft(prompt, text))}
@@ -151,6 +154,7 @@ export function InThreadComparePanel({
                   isProvidersLoading={isResearchProvidersLoading}
                   onChange={onResearchChange}
                   disabled={isPending}
+                  deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.IN_THREAD_COMPARE]}
                 />
               ) : null}
             </div>

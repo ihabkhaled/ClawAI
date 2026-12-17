@@ -43,6 +43,13 @@ vi.mock('@/hooks/ui/use-media-query', () => ({
 }));
 
 const composerStateMock = {
+  deepResearchGuard: {
+    gate: null,
+    isOpen: false,
+    intercept: (): boolean => false,
+    confirm: vi.fn(),
+    close: vi.fn(),
+  },
   content: '',
   setContent: vi.fn(),
   validationError: null as string | null,

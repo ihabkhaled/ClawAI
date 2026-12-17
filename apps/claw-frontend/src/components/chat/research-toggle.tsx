@@ -2,6 +2,7 @@
 
 import { Globe } from 'lucide-react';
 
+import { DeepResearchSelectItem } from '@/components/research/deep/chat/deep-research-mode-item';
 import {
   Select,
   SelectContent,
@@ -21,6 +22,7 @@ export function ResearchToggle({
   isProvidersLoading = false,
   onChange,
   disabled,
+  deepResearch = false,
 }: ResearchToggleProps): React.ReactElement {
   const { t } = useTranslation();
   const selectableProviders = providers.filter((provider) => provider.enabled);
@@ -76,6 +78,7 @@ export function ResearchToggle({
               {t(option.labelKey)}
             </SelectItem>
           ))}
+          {deepResearch ? <DeepResearchSelectItem enabled /> : null}
         </SelectContent>
       </Select>
       {/* The provider picker only matters once research is actually on — hiding
@@ -87,7 +90,7 @@ export function ResearchToggle({
           409px, pushed the preview button onto a second row and wrapped inside
           a 36px control. Nothing is hidden by trimming: the menu that opens on
           click lists every provider in full. */}
-      {value.mode !== ResearchMode.NONE ? (
+      {value.mode !== ResearchMode.NONE && value.mode !== ResearchMode.DEEP ? (
         <Select
           value={providerValue}
           onValueChange={(next) =>

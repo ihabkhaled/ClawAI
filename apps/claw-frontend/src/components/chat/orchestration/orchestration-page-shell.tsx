@@ -18,10 +18,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { ORCHESTRATION_PROMPT_MAX_ROWS, ORCHESTRATION_PROMPT_MIN_ROWS } from '@/constants';
 import { NOOP_FILE_INGEST } from '@/constants/composer-attachment.constants';
+import { DEEP_RESEARCH_SURFACE_SUPPORT } from '@/constants/deep-research-chat.constants';
 import { AlertVariant } from '@/enums/alert-variant.enum';
 import { LoadingStateVariant } from '@/enums/loading-state.enum';
 import { PlanFeature } from '@/enums/plan-feature.enum';
 import { ResearchMode } from '@/enums/research-mode.enum';
+import { ResearchSurface } from '@/enums/research-surface.enum';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useModelMediaCapabilities } from '@/hooks/chat/use-model-media-capabilities';
 import { cn } from '@/lib/utils';
@@ -196,6 +198,7 @@ export function OrchestrationPageShell({
                       onResearchChange={composer.setResearch}
                       researchProviders={composer.researchProviders}
                       isResearchProvidersLoading={composer.isResearchProvidersLoading}
+                      deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.LAB]}
                       threadId={null}
                       draft={prompt}
                       onInsertPrompt={(text: string) => onPromptChange(appendToDraft(prompt, text))}
@@ -222,6 +225,7 @@ export function OrchestrationPageShell({
                         isProvidersLoading={composer.isResearchProvidersLoading}
                         onChange={composer.setResearch}
                         disabled={isPending}
+                        deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[ResearchSurface.LAB]}
                       />
                     ) : null}
                   </div>

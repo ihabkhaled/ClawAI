@@ -3,6 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useComposerAttachments = vi.fn();
 
+vi.mock('@/hooks/research/use-deep-research-send-guard', () => ({
+  useDeepResearchSendGuard: () => ({
+    gate: null,
+    isOpen: false,
+    intercept: () => false,
+    confirm: vi.fn(),
+    close: vi.fn(),
+  }),
+}));
 vi.mock('@/hooks/files/use-composer-attachments', () => ({
   useComposerAttachments: (...args: unknown[]) => useComposerAttachments(...args),
 }));

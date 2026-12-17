@@ -8,6 +8,7 @@ import { ComposerToolbar } from '@/components/chat/composer-toolbar';
 import { MaskEditDialog } from '@/components/chat/mask-edit-dialog';
 import { RichPromptTextarea } from '@/components/chat/rich-prompt-textarea';
 import { UploadProgressIndicator } from '@/components/files/upload-progress-indicator';
+import { DeepResearchGateDialogLazy } from '@/components/research/deep/chat/deep-research-gate-dialog.lazy';
 import { Button } from '@/components/ui/button';
 import { CHAT_COMPOSER_INPUT_ID } from '@/constants/context-save.constants';
 import { useMessageComposer } from '@/hooks/chat/use-message-composer';
@@ -111,6 +112,9 @@ export function MessageComposer(props: MessageComposerProps): React.ReactElement
         ) : null}
       </form>
       <MaskEditDialog {...composer.maskEditDialog} />
+      {composer.deepResearchGate.open ? (
+        <DeepResearchGateDialogLazy {...composer.deepResearchGate} />
+      ) : null}
     </ComposerDropzone>
   );
 }

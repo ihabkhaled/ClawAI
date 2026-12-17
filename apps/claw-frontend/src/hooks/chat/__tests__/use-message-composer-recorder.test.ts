@@ -27,6 +27,13 @@ vi.mock('@/hooks/chat/use-model-media-capabilities', () => ({
 }));
 vi.mock('@/hooks/chat/use-message-composer-state', () => ({
   useMessageComposerState: () => ({
+    deepResearchGuard: {
+      gate: null,
+      isOpen: false,
+      intercept: () => false,
+      confirm: vi.fn(),
+      close: vi.fn(),
+    },
     content: '',
     validationError: null,
     selectedFileIds: [],

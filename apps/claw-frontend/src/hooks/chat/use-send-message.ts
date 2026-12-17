@@ -10,6 +10,7 @@ import { resolveApiErrorMessage } from '@/utilities/api-error-message.utility';
 import { resolveChatLimitNotice } from '@/utilities/chat-limit-notice.utility';
 import { writeComposerDraft } from '@/utilities/composer-draft.utility';
 import { readContextSaveMode } from '@/utilities/context-save-mode.utility';
+import { readDeepResearchApiCode } from '@/utilities/deep-research-chat.utility';
 
 export function useSendMessage(
   threadId: string,
@@ -68,6 +69,10 @@ export function useSendMessage(
       });
       const message = resolveApiErrorMessage(error, t, t('chat.messageSendFailed'));
       onMessageError?.();
+      // A Deep research refusal means the count, credit or plan changed: the dropdown reads it again.
+      if (readDeepResearchApiCode(error) !== null) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.deepResearch.eligibility() });
+      }
       // The composer cleared optimistically on send, so a refusal — a spent
       // quota above all — used to destroy what the user had just typed. The
       // draft is put back so the text survives to be retried tomorrow, or on a

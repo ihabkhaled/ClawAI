@@ -16,4 +16,6 @@ export enum ResearchMode {
   SEARCH = 'SEARCH',
   SEARCH_FETCH = 'SEARCH_FETCH',
   SEARCH_EXTRACT = 'SEARCH_EXTRACT',
+  /// Deep research (ADR-307): a long background job; the sixth and last entry of the dropdown.
+  DEEP = 'DEEP_RESEARCH',
 }

@@ -209,4 +209,24 @@ describe('useSendMessage context save mode (ADR-168)', () => {
     await waitFor(() => expect(mockCreateMessage).toHaveBeenCalledOnce());
     expect(mockCreateMessage.mock.calls[0]?.[0]).toMatchObject({ contextSaveMode: 'ASK' });
   });
+  it('reads the Deep research allowance again when the server refuses a Deep research send', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    mockCreateMessage.mockRejectedValue(
+      new ApiClientError({
+        message: 'No credit',
+        status: 402,
+        code: 'DEEP_RESEARCH_NO_CREDIT_OR_LIMIT',
+      }),
+    );
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useSendMessage('thread-1'), { wrapper });
+
+    act(() => result.current.sendMessage({ threadId: 'thread-1', content: 'hello' }));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: queryKeys.deepResearch.eligibility() });
+  });
 });

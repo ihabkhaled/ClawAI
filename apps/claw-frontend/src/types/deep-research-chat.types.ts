@@ -1,0 +1,268 @@
+import type {
+  DeepResearchPreflightWarning,
+  DeepResearchBlockReason,
+  DeepResearchChatStatus,
+  DeepResearchGateKind,
+  DeepResearchReadRoute,
+  DeepResearchSourceOwnership,
+  DeepResearchStage,
+} from '@/enums/deep-research-chat.enum';
+import type { ResearchMode } from '@/enums/research-mode.enum';
+import type { ChatMessage, ModelSelection, ResearchOptions } from '@/types';
+
+/** What a user has left this month (auth-service `DeepResearchAllowanceSnapshot`). */
+export type DeepResearchAllowance = {
+  size: string;
+  /** Null: no cap. */
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  priceMicroUsd: number;
+  creditAvailableMicroUsd: number;
+  /** Administrators are never counted or charged. */
+  exempt: boolean;
+  blockedBy: DeepResearchBlockReason | null;
+};
+
+/** What a model needs to write a report; absent means the server sent no limits. */
+/** `POST /deep-research/preflight`: can this model write a report, and does the allowance cover it. */
+export type DeepResearchPreflight = {
+  provider: string;
+  model: string;
+  contextWindowTokens: number | null;
+  maxOutputTokens: number | null;
+  warnings: DeepResearchPreflightWarning[];
+  estimatedTokens: number;
+  /** Null: the plan has no token cap. */
+  remainingTokens: number | null;
+  fits: boolean;
+};
+
+export type DeepResearchChatSource = {
+  index: number;
+  url: string;
+  host: string;
+  title: string | null;
+  sourceType: string;
+  language: string | null;
+  ownershipLabel: DeepResearchSourceOwnership;
+  readRoute: DeepResearchReadRoute;
+};
+
+export type DeepResearchChatCoverage = {
+  searches: number;
+  linksSeen: number;
+  pagesRead: number;
+  pagesNotOpened: number;
+  languages: string[];
+};
+
+/** What polling needs of a job, so the raw and the card's view both fit. */
+export interface DeepResearchJobProgress {
+  status: DeepResearchChatStatus;
+  createdAt: string;
+  finishedAt: string | null;
+}
+
+/** One source as research-service `DeepJobSourceView` sends it. */
+export type DeepResearchWireSource = {
+  id: string;
+  url: string;
+  host: string;
+  title: string | null;
+  sourceType: string;
+  language: string | null;
+  readRoute: DeepResearchReadRoute;
+  /** Null unless the label is known and has a recorded source. */
+  ownershipLabel: DeepResearchSourceOwnership | null;
+  ownershipSource: string | null;
+  /** True when the page text was read; false when only a snippet or nothing was. */
+  read: boolean;
+  failureCode: string | null;
+  citationIndex: number | null;
+};
+
+/**
+ * `GET /research/deep/jobs/:id` as research-service sends it (`DeepJobDetail`, the fields the chat
+ * card reads). `queuePosition` is from the admission slice, `sources`, `languages` and `hasReport`
+ * from the jobs-page slice; there is no coverage object, the card builds it from the counters.
+ */
+export type DeepResearchWireJob = {
+  id: string;
+  status: DeepResearchChatStatus;
+  /** A free-form stage name; unknown names show as the first stage. */
+  stage: string | null;
+  /** 1 = next to run; null once the job is not waiting for a slot. */
+  queuePosition: number | null;
+  languages?: string[];
+  hasReport?: boolean;
+  queriesUsed: number;
+  pagesRead: number;
+  sourcesFound: number;
+  createdAt: string;
+  finishedAt: string | null;
+  threadId: string | null;
+  sources?: DeepResearchWireSource[];
+};
+
+/** `GET /research/deep/jobs/:id`, the fields the chat card reads. */
+export type DeepResearchChatJob = {
+  id: string;
+  status: DeepResearchChatStatus;
+  stage: DeepResearchStage | null;
+  queuePosition: number | null;
+  queriesUsed: number;
+  pagesRead: number;
+  sourcesFound: number;
+  createdAt: string;
+  finishedAt: string | null;
+  threadId: string | null;
+  sources?: DeepResearchChatSource[];
+  coverage?: DeepResearchChatCoverage;
+};
+
+/** How the "Deep research" entry reads in the dropdown. */
+export type DeepResearchModeEntry = {
+  selectable: boolean;
+  captionKey: string;
+  captionParams: Record<string, string | number>;
+};
+
+export type DeepResearchOfferView = {
+  /** Null while the feature is off, unreadable or still loading: no entry at all. */
+  entry: DeepResearchModeEntry | null;
+};
+
+export type DeepResearchGateNotice = {
+  key: string;
+  params?: Record<string, string | number>;
+};
+
+export type DeepResearchGateView = {
+  kind: DeepResearchGateKind;
+  notices: DeepResearchGateNotice[];
+  /** Formatted price, when the job costs credit. */
+  price: string | null;
+  /** The served price in micro-USD the user is shown; sent back with the consent. */
+  priceMicroUsd: number | null;
+};
+
+export type DeepResearchGateInput = {
+  eligibleAllowance: DeepResearchAllowance | null;
+  /** Null: AUTO (no picked model), or the check failed: nothing to warn about. */
+  preflight: DeepResearchPreflight | null;
+  locale: string;
+};
+
+export type DeepResearchSendGuard = {
+  gate: DeepResearchGateView | null;
+  isOpen: boolean;
+  /**
+   * Returns true when it took over a Deep research send (it asks the server, then opens the box or
+   * calls `send`); false: not Deep research, send now.
+   */
+  intercept: (research: ResearchOptions, send: DeepResearchSendCallback) => boolean;
+  confirm: () => void;
+  close: () => void;
+};
+
+/** Called to send; the number is the price the user agreed to pay, null when nothing is charged. */
+export type DeepResearchSendCallback = (confirmedPriceMicroUsd: number | null) => void;
+
+export type DeepResearchSendGuardParams = {
+  selectedModel: ModelSelection | null;
+};
+
+export type DeepResearchGateDialogProps = {
+  gate: DeepResearchGateView | null;
+  open: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+};
+
+export type DeepResearchBubbleProps = {
+  jobId: string;
+  message: ChatMessage;
+  hasReport: boolean;
+};
+
+export type DeepResearchProgressCardProps = {
+  job: DeepResearchChatJob | null;
+  isLoading: boolean;
+  isError: boolean;
+  onCancel: () => void;
+  cancelOpen: boolean;
+  onCancelOpenChange: (open: boolean) => void;
+  isCancelling: boolean;
+  onStop: () => void;
+  isStopping: boolean;
+};
+
+export type DeepResearchReportCardProps = {
+  job: DeepResearchChatJob | null;
+  onSummarize: () => void;
+  isSummarizing: boolean;
+};
+
+export type UseDeepResearchJobReturn = {
+  job: DeepResearchChatJob | null;
+  isLoading: boolean;
+  isError: boolean;
+  isRunning: boolean;
+};
+
+/** AUTO's flag on its answer; the question is the user message just before it. */
+export type DeepResearchSuggestion = {
+  suggested: true;
+};
+
+export type DeepResearchSuggestionCardProps = {
+  message: ChatMessage;
+  suggestion: DeepResearchSuggestion;
+};
+
+export type UseDeepResearchCancelReturn = {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  cancel: () => void;
+  isCancelling: boolean;
+};
+
+export type UseDeepResearchSuggestionReturn = {
+  run: () => void;
+  isBusy: boolean;
+  guard: DeepResearchSendGuard;
+  caption: DeepResearchModeEntry | null;
+};
+
+export type UseDeepResearchStopReturn = {
+  stop: () => void;
+  isStopping: boolean;
+};
+
+export type UseDeepResearchBubbleReturn = UseDeepResearchJobReturn & {
+  cancel: UseDeepResearchCancelReturn;
+  stop: UseDeepResearchStopReturn;
+  summary: UseDeepResearchSummarizeReturn;
+};
+
+export type UseDeepResearchSummarizeReturn = {
+  summarize: () => void;
+  isSummarizing: boolean;
+};
+
+export type DeepResearchPanelOptionProps = {
+  enabled: boolean;
+  selected: boolean;
+  disabled: boolean;
+  onPick: (mode: ResearchMode) => void;
+};
+
+export type DeepResearchSelectItemProps = { enabled: boolean };
+
+export type DeepResearchSourceRowProps = { source: DeepResearchChatSource };
+
+export type DeepResearchPendingSend = {
+  send: DeepResearchSendCallback;
+  priceMicroUsd: number | null;
+};

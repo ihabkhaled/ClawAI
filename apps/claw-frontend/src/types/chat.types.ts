@@ -192,6 +192,12 @@ export type CreateMessageRequest = {
   maskFileId?: string;
   researchMode?: ResearchMode;
   researchProviderId?: string;
+  /** Deep research: the user saw the price of this one job and agreed. */
+  confirmedPaid?: boolean;
+  /** The price (micro-USD) the user saw; the server refuses the send if it changed. */
+  confirmedPriceMicroUsd?: number;
+  /** Idempotency key made once per press of Send. */
+  clientRequestId?: string;
   /** Selections from earlier messages this turn replies to (Batch 2). */
   quotes?: MessageQuoteRequest[];
   /** ASK (default) proposes a save first; AUTO saves at once like ADR-134 (ADR-168). */
