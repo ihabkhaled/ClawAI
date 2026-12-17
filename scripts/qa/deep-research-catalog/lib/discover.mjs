@@ -154,8 +154,9 @@ export function detectHints(ctx, homePage) {
   const generator = (extractMeta(body).generator ?? '').toLowerCase();
   if (
     generator.includes('wordpress') ||
-    extractLinkTags(body).some((link) => link.rel.includes('api.w.org')) ||
-    ctx.site.domain.endsWith('wordpress.com')
+    extractLinkTags(body).some((link) => link.rel.split(/\s+/u).includes('https://api.w.org/')) ||
+    ctx.site.domain === 'wordpress.com' ||
+    ctx.site.domain.endsWith('.wordpress.com')
   ) {
     ctx.found.hints.add('wordpress');
   }

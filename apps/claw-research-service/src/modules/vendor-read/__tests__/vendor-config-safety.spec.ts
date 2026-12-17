@@ -123,6 +123,13 @@ describe('placeholder injection', () => {
     expect(template).toEqual({ a: ['{{query}}'] });
   });
 
+  it('answers a text made of opening braces at once (CodeQL js/polynomial-redos)', () => {
+    const started = performance.now();
+    expect(actorInputError({ q: '{'.repeat(200_000) })).toContain('too long');
+    expect(actorInputError({ q: `${'{'.repeat(200_000)}}}` })).toContain('placeholder');
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('refuses a placeholder inside longer text and any other placeholder', () => {
     expect(actorInputError({ q: 'from:{{query}}' })).toMatch(/whole value/u);
     expect(actorInputError({ q: '{{user}}' })).toMatch(/whole value/u);
@@ -146,6 +153,9 @@ describe('what a vendor may be given (privacy)', () => {
   });
   it('never passes an email address or a key-shaped word', () => {
     expect(vendorQueryOf('contact someone@example.org about it')).toBeNull();
+    expect(vendorQueryOf('x a@@b.co')).toBeNull();
+    expect(vendorQueryOf('what did @user.name post')).toBe('what did @user.name post');
+    expect(vendorQueryOf('price @ 5.50 today')).toBe('price @ 5.50 today');
     expect(vendorQueryOf('use abcdef0123456789abcdef0123456789ab now')).toBeNull();
     expect(vendorQueryOf('   ')).toBeNull();
   });

@@ -3,7 +3,6 @@ import {
   ACTOR_INPUT_MAX_DEPTH,
   ACTOR_INPUT_MAX_KEYS,
   ACTOR_INPUT_MAX_STRING_CHARS,
-  ACTOR_PLACEHOLDER_ANY,
   ACTOR_PLACEHOLDER_LIMIT,
   ACTOR_PLACEHOLDER_QUERY,
 } from '../constants/vendor-read.constants';
@@ -26,6 +25,12 @@ export function actorInputError(input: unknown): string | null {
   return walk(input, '', 0, counter);
 }
 
+/** Any `{{...}}` inside a text. Two searches, not a pattern: `{{{{{{...` made the pattern slow (CodeQL js/polynomial-redos). */
+function holdsPlaceholder(value: string): boolean {
+  const open = value.indexOf('{{');
+  return open !== -1 && value.includes('}}', open + 2);
+}
+
 function walk(
   value: unknown,
   path: string,
@@ -39,7 +44,7 @@ function walk(
     if (value === ACTOR_PLACEHOLDER_QUERY || value === ACTOR_PLACEHOLDER_LIMIT) {
       return null;
     }
-    if (ACTOR_PLACEHOLDER_ANY.test(value)) {
+    if (holdsPlaceholder(value)) {
       return `${path} uses a placeholder inside other text. Only a whole value of {{query}} or {{limit}} is allowed.`;
     }
     return value.length > ACTOR_INPUT_MAX_STRING_CHARS ? `${path} is too long.` : null;

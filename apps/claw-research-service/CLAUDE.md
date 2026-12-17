@@ -849,3 +849,4 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - Config on save: `vendorReadConfigError(kind, publicConfig)` refuses cookie, session, token, password and login style keys (`FORBIDDEN_CREDENTIAL_KEY_PATTERN`). Placeholders are `{{query}}` and `{{limit}}` only, whole-value.
 - Money is micro-USD in Redis counters (`VendorSpendService`): reserve, give back, settle. Keys `research.vendor*`; platform switches default off. A new vendor platform needs an enum value, a switch key, a template and the spec pin of the key count.
 - Replies are untrusted bytes: keep the caps in `vendor-read.constants.ts` and the rows in `context/upload-entry-points.md`.
+- Look for a marker such as `{{...}}` or an email in typed text with `indexOf` or `includes`, not an unanchored pattern like `/\{\{[^}]*\}\}/`: it rescans from every start and the CI CodeQL step fails on it (`js/polynomial-redos`).

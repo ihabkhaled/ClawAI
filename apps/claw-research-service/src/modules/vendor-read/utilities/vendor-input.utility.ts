@@ -3,10 +3,15 @@ import { cleanVendorText } from './vendor-items.utility';
 
 /** invariant(privacy): the longest search words handed to a vendor. */
 const VENDOR_QUERY_MAX_CHARS = 200;
-const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/u;
 /** invariant(privacy): a link parameter that carries a login or a one-time grant; such a link is not public content. */
 const PRIVATE_LINK_PARAM =
   /^(?:token|access_token|auth|key|api_key|apikey|sig|signature|session|sid|password|code)$/iu;
+
+/** An `@` with something before it and a dot after it. Plain searches, so a long hostile word costs one pass. */
+function looksLikeEmail(word: string): boolean {
+  const at = word.indexOf('@', 1);
+  return at !== -1 && word.includes('.', at + 2);
+}
 
 /**
  * The search words a vendor may receive, or null when they must not go out. A vendor gets only search words or a
@@ -15,7 +20,7 @@ const PRIVATE_LINK_PARAM =
  */
 export function vendorQueryOf(query: string): string | null {
   const collapsed = cleanVendorText(query.replaceAll(/\s+/gu, ' '), 10 * VENDOR_QUERY_MAX_CHARS);
-  if (collapsed === undefined || EMAIL.test(collapsed)) {
+  if (collapsed === undefined || collapsed.split(' ').some(looksLikeEmail)) {
     return null;
   }
   if (

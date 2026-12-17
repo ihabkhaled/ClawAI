@@ -14,6 +14,8 @@ export const articlePage = (title, chars = 600, head = '') =>
 
 /** routes: { '/path?query' | '/path': spec | (req, res) => void }. spec: { status, type, body, headers, gzip }. */
 export async function startSite(routes = {}) {
+  // A map, so a request path can only reach a route the test wrote, never a property every object has.
+  const routeOf = new Map(Object.entries(routes));
   const hits = [];
   const live = { inFlight: 0, maxInFlight: 0 };
   const server = http.createServer((req, res) => {
@@ -29,7 +31,7 @@ export async function startSite(routes = {}) {
     res.on('close', () => {
       live.inFlight -= 1;
     });
-    const route = routes[url.pathname + url.search] ?? routes[url.pathname];
+    const route = routeOf.get(url.pathname + url.search) ?? routeOf.get(url.pathname);
     if (typeof route === 'function') {
       route(req, res, hits);
       return;

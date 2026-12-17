@@ -64,7 +64,6 @@ export const ACTOR_ID_PATTERN =
 /** invariant(security): the two placeholders an actor input may hold, each as a whole JSON value and nothing else. */
 export const ACTOR_PLACEHOLDER_QUERY = '{{query}}';
 export const ACTOR_PLACEHOLDER_LIMIT = '{{limit}}';
-export const ACTOR_PLACEHOLDER_ANY = /\{\{[^}]*\}\}/u;
 
 /**
  * invariant(security): a property of an actor input, a request parameter or a field path named like this would carry
