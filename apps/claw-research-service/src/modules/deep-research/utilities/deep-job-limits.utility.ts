@@ -57,14 +57,14 @@ function exhaustionOf(
   now: number,
   bounds: DeepJobBounds,
 ): DeepJobStopReason | null {
-  if (now >= job.expiresAt.getTime() || job.activeMs >= job.maxMinutes * MS_PER_MINUTE) {
+  if (now >= job.expiresAt.getTime() || job.activeMs >= bounds.maxMinutes * MS_PER_MINUTE) {
     return DeepJobStopReason.TIME_CAP;
   }
   const left = moneyLeft(job, bounds);
   if (left !== null && left <= 0 && job.costMicroUsd > 0n) {
     return DeepJobStopReason.COST_CAP;
   }
-  if (job.queriesUsed >= job.maxQueries) {
+  if (job.queriesUsed >= bounds.maxQueries) {
     return DeepJobStopReason.QUERY_CAP;
   }
   if (job.pagesUsed >= bounds.maxPages) {
@@ -110,7 +110,7 @@ export function sliceQueryRoom(
   queryCostMicroUsd: number,
   bounds: DeepJobBounds = ownBoundsOf(job),
 ): number {
-  const byCount = Math.min(DEEP_JOB_SLICE_QUERIES, job.maxQueries - job.queriesUsed);
+  const byCount = Math.min(DEEP_JOB_SLICE_QUERIES, bounds.maxQueries - job.queriesUsed);
   const left = moneyLeft(job, bounds);
   const room =
     left === null || queryCostMicroUsd === 0
@@ -146,7 +146,7 @@ export function slicePageRoom(
   if (pagesLeft <= 0) {
     return 0;
   }
-  const queriesLeft = draining ? 0 : Math.max(0, job.maxQueries - job.queriesUsed);
+  const queriesLeft = draining ? 0 : Math.max(0, bounds.maxQueries - job.queriesUsed);
   const slicesLeft = 1 + Math.ceil(queriesLeft / DEEP_JOB_SLICE_QUERIES);
   const share = Math.max(1, Math.ceil(pagesLeft / slicesLeft));
   const left = moneyLeft(job, bounds);
@@ -165,6 +165,11 @@ export function backoffDelayMs(
 }
 
 /** True when the job's own time runs out during the current slice. */
-export function sliceTimeIsUp(job: ResearchJob, sliceStartedAt: number, now: number): boolean {
-  return job.activeMs + (now - sliceStartedAt) >= job.maxMinutes * MS_PER_MINUTE;
+export function sliceTimeIsUp(
+  job: ResearchJob,
+  sliceStartedAt: number,
+  now: number,
+  bounds: Pick<DeepJobBounds, 'maxMinutes'> = ownBoundsOf(job),
+): boolean {
+  return job.activeMs + (now - sliceStartedAt) >= bounds.maxMinutes * MS_PER_MINUTE;
 }

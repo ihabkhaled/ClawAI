@@ -204,4 +204,104 @@ describe('CatalogReaderManager', () => {
     expect(run.oembedUrl).toBe('https://news.example.com/oembed?u=1');
     expect(asked).toEqual(['https://news.example.com/']);
   });
+  describe('the oEmbed reader (seventh protocol)', () => {
+    const OEMBED_HOME = page(
+      '<html><head><link rel="alternate" type="application/json+oembed" href="/oembed?u=1"></head></html>',
+    );
+    const OEMBED_BODY = JSON.stringify({
+      version: '1.0',
+      type: 'rich',
+      title: 'The home page',
+      author_name: 'The Editor',
+      html: '<p>Words of the page</p><script>alert(1)</script>',
+    });
+
+    it('fetches the advertised endpoint after the feed readers failed and keeps title, author and words', async () => {
+      const { fetcher, asked } = fakeFetcher({
+        'https://news.example.com/': OEMBED_HOME,
+        'https://news.example.com/oembed?u=1': page(OEMBED_BODY),
+      });
+      const run = await manager.read(TARGET, fetcher, { ...LIMITS, maxAttempts: 30 });
+      expect(run.result?.protocol).toBe(CatalogProtocol.OEMBED);
+      expect(run.result?.route).toBe(ResearchReadRoute.API);
+      expect(run.result?.feedUrl).toBe('https://news.example.com/oembed?u=1');
+      expect(run.result?.items).toEqual([
+        {
+          url: 'https://news.example.com/',
+          title: 'The home page',
+          publishedAt: null,
+          summary: 'The Editor · Words of the page',
+        },
+      ]);
+      expect(JSON.stringify(run.result)).not.toContain('alert');
+      expect(asked).toContain('https://news.example.com/oembed?u=1');
+    });
+
+    it('never fetches an endpoint on another site, a lookalike host or a non-http scheme', async () => {
+      for (const href of [
+        'https://evil.example/oembed',
+        'https://news.example.com.evil.example/oembed',
+        'https://evilnews.example.com.evil/x',
+        'javascript:alert(1)',
+        'http://169.254.169.254/latest',
+      ]) {
+        const { fetcher, asked } = fakeFetcher({
+          'https://news.example.com/': page(
+            `<link rel="alternate" type="application/json+oembed" href="${href}">`,
+          ),
+        });
+        const run = await manager.read(TARGET, fetcher, { ...LIMITS, maxAttempts: 30 });
+        expect(run.result?.protocol).not.toBe(CatalogProtocol.OEMBED);
+        expect(asked.some((url) => url.includes('evil.example') || url.includes('169.254'))).toBe(
+          false,
+        );
+      }
+    });
+
+    it('a sub-domain endpoint of the source is allowed', async () => {
+      const { fetcher } = fakeFetcher({
+        'https://news.example.com/': page(
+          '<link rel="alternate" type="application/json+oembed" href="https://oembed.news.example.com/o">',
+        ),
+        'https://oembed.news.example.com/o': page(OEMBED_BODY),
+      });
+      const run = await manager.read(TARGET, fetcher, { ...LIMITS, maxAttempts: 30 });
+      expect(run.result?.protocol).toBe(CatalogProtocol.OEMBED);
+    });
+
+    it('an answer that is not an oEmbed document, or is over the size limit, is a failed attempt and the run goes on', async () => {
+      for (const body of [
+        '<html>404</html>',
+        JSON.stringify({ version: '1.0', type: 'x' }),
+        'x'.repeat(200_000),
+      ]) {
+        const { fetcher } = fakeFetcher({
+          'https://news.example.com/': OEMBED_HOME,
+          'https://news.example.com/oembed?u=1': page(body),
+        });
+        const run = await manager.read(TARGET, fetcher, { ...LIMITS, maxAttempts: 30 });
+        expect(run.result).toBeNull();
+        const attempt = run.attempts.find((entry) => entry.protocol === CatalogProtocol.OEMBED);
+        expect(attempt?.ok).toBe(false);
+        expect(attempt?.reason).not.toBeNull();
+      }
+    });
+
+    it('a refused or failed endpoint fetch (robots, SSRF, size) leaves the result empty, never an error', async () => {
+      const { fetcher } = fakeFetcher({ 'https://news.example.com/': OEMBED_HOME });
+      const run = await manager.read(TARGET, fetcher, { ...LIMITS, maxAttempts: 30 });
+      expect(run.result).toBeNull();
+      expect(run.oembedUrl).toBe('https://news.example.com/oembed?u=1');
+    });
+
+    it('costs one attempt of the budget and never goes past it', async () => {
+      const { fetcher, asked } = fakeFetcher({
+        'https://news.example.com/': OEMBED_HOME,
+        'https://news.example.com/oembed?u=1': page(OEMBED_BODY),
+      });
+      const run = await manager.read(TARGET, fetcher, { ...LIMITS, maxAttempts: 2 });
+      expect(run.attempts.length).toBeLessThanOrEqual(2);
+      expect(asked.length).toBeLessThanOrEqual(2);
+    });
+  });
 });

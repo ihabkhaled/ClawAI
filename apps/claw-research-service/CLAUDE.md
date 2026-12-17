@@ -192,7 +192,7 @@ Plan: `docs/implementation/autonomous-research-engine-plan.md` §4 B1/B2.
   thin shell = `THIN`), `discoveredVia` = `ResearchSourceDiscovery`. Retention: rows older than
   `research.sourceRetentionDays` (30 by default, raise-only to 90) deleted at boot and hourly by `ResearchSourceRetentionService` (unref'd timer, cleared on
   destroy, logs `research.sources.swept deleted=<n>`).
-- **Worker health and browser share.** The worker's heartbeat file is touched only while `DeepJobWorkerManager.isTicking()` (last tick ended without error, within three tick intervals), so a dead job loop turns the container unhealthy. `research.deepWorker.headlessPageSharePercent` starts at 25 (the headless browser is the dearest way to read; 100 = unlimited).
+- **Worker health and browser share.** The worker's heartbeat file is touched only while `DeepJobWorkerManager.isTicking()` (last tick ended without error, within three tick intervals), so a dead job loop turns the container unhealthy. `research.deepWorker.headlessPageSharePercent` starts at 10 (the headless browser is the dearest way to read; 100 = unlimited). Back-pressure slows, never fails: `loadPausePercent` (host load, like the memory pause), `bandwidthKbPerSecPerJob`, `perSiteConcurrency` and `perSiteDelayMs` (`DeepWorkerHostGate`).
 - **Fetch tables stay bounded.** `FetchRetentionService` (api/all role only, self-rescheduling unref'd timer) deletes `page_cache`
   rows that expired more than `research.pageCacheRetentionDays` ago (7) and `fetch_jobs` rows started more than
   `research.fetchJobRetentionDays` ago (30, 7 to 90), in batches of `research.fetchRetentionBatchSize` (500), at most
@@ -268,8 +268,8 @@ Plan: `docs/implementation/autonomous-research-engine-plan.md` §4 B3. Module `s
   COMMERCE), `accessMethod` (`SITE_SEARCH` | `OFFICIAL_API`), `apiKind` (`PlatformApiKind`, required for
   OFFICIAL_API, null for SITE_SEARCH), `domains`, `languages` (empty = any), `enabled`, `priority`
   (lower first), `maxResults` (5), `timeoutMs` (8000), `notes`. No secret in any row.
-- **Seed** (`PLATFORM_SEED`, 36 rows): 9 official APIs (OpenAlex, Semantic Scholar, arXiv, PubMed, Crossref,
-  Stack Overflow, GitHub, Hacker News, Wikipedia) + 27 site searches (Reddit, Quora, X, LinkedIn, Medium,
+- **Seed** (`PLATFORM_SEED`, 45 rows): 17 official APIs (OpenAlex, Semantic Scholar, arXiv, PubMed, Crossref,
+  Stack Overflow, GitHub, Hacker News, Wikipedia, Bluesky, 3 Mastodon instances, 4 Lemmy instances) + 28 site searches (Telegram, Reddit, Quora, X, LinkedIn, Medium,
   Facebook, Instagram, YouTube, TikTok, Reuters, AP, BBC, Guardian, Al Jazeera, Bloomberg, Nature,
   ScienceDirect, MDN, dev.to, npm, PyPI, WHO, CDC, GOV.UK, europa.eu, Amazon, Product Hunt).
   `ResearchPlatformBootstrapService` creates missing slugs only (`createMany skipDuplicates`): an
@@ -312,6 +312,14 @@ ClawAI-ResearchBot/1.0`, no key, no contact email. Parsers are pure (`parse`), s
   policy). Add a site platform by adding a row (admin or seed); a new API = an adapter + a
   `PlatformApiKind` value + its host on `PLATFORM_API_FIXED_HOSTS`.
 
+- **Open social search (2026-12-18).** `BLUESKY_SEARCH` (`api.bsky.app` searchPosts; `public.api.bsky.app` answers 403 to it),
+  `MASTODON_TAG` (public hashtag timeline: free-text status search needs a token) and `LEMMY_SEARCH` (`/api/v3/search`, public).
+  Each Mastodon and Lemmy instance is a ROW: the first domain is the instance, `platformApiGet` gets it as `instanceHost` (bare
+  public domain, https, no port, redirects stay on it, SSRF guard and DNS pin still apply); never a fixed-list entry. Telegram is a
+  `telegram` SITE_SEARCH row (`site:t.me`); no login and no Bot API. Existing rows are never rewritten; the seeder inserts the new
+  slugs. Limits are the row's `maxResults` and `timeoutMs`; the `enabled` flag is the admin switch; a failed call is `ok:false`.
+  The rows are JOB-ONLY: `PlatformSearchService.loadEnabled` (chat run's read) filters `isJobOnlyPlatform`; a job's academic round adds `openSocialPlatformsOf` (max 4, typed SOCIAL/FORUM). Lemmy post reader: `platform-content/adapters/social-lemmy.adapters.ts`. Detail and measured limits: service guide update 2026-12-18.
+
 ## Keyword queries (ADR-225)
 
 - GitHub and Stack Overflow match every word, so their adapters send `toKeywordQuery(query)` (first 4 keywords,
@@ -334,7 +342,7 @@ Module `src/modules/catalog/`. Skill: `skills/add-a-source-to-the-research-catal
   `catalog-seed-additions.constants.ts` (confirmed only; doubtful ones are not seeded).
 - **Readers** (`CatalogReaderManager`) go only through `CatalogFetcherService` -> `FetchService` (robots, SSRF, size cap):
   saved feed, page feed discovery, WordPress REST, Discourse JSON, news and plain sitemaps, guessed feed paths, JSON-LD,
-  ActivityPub, AT Protocol. XML passes `isXmlSafeToRead` first (no entity or DOCTYPE subset, depth limit).
+  oEmbed (the page's own endpoint, same site only, title/author/text, never the html), ActivityPub, AT Protocol. XML passes `isXmlSafeToRead` first (no entity or DOCTYPE subset, depth limit).
 - **Admin** `research/catalog/sources` (list, get, probes, create, import, patch, delete, `:id/probe`): admin role plus
   `RESEARCH_PROVIDERS_MANAGE`; audit lines carry field names only. Import takes JSON, but the content is cleared by file-service's scan before it is read (rule 73; 422 not clean, 503 scanner down, 413 over 15 MB).
 - **Internal API for other slices** (service token): `GET internal/research/catalog/sources?countries=&languages=&types=` and
@@ -705,7 +713,8 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 - Job searches and page reads run inside `runOnJobBudget`; `ResearchUsageService.reserve` is a no-op there. Chat research
   is unchanged.
 - WRITING is an active status; only RUNNABLE statuses (QUEUED, RUNNING) are claimed. Delete finished jobs only.
-- Sizes and the daily start limit are `research.deepAdmission.*` registry settings, never constants.
+- Sizes and the daily start limit are `research.deepAdmission.*` registry settings, never constants. A size has ONE number per limit: pages read are `research.deepDiscovery.standardMaxPages` / `largeMaxPages` (500 / 1,500; the admission page keys were removed), minutes 30 / 90, searches 300 / 600, money $0.75 / $1.25, pages studied 160 / 300, sources cited `research.deepHandover.evidenceSources` 120. The worker enforces `deepJobBoundsOf` = the LOWER of the caps saved on the job and the size's registry number now; the job view shows the same bounds. The platform `ResearchJobConfig` caps and new plan rows default to the code ceilings and an unsaved config row (`updatedBy` null) reads as the ceilings, so untouched defaults never clamp below a size.
+- A job's end is one `audit.event` line (`finish`) plus the K3 count, both in `DeepJobEndManager.ended(jobId, first)`; there is no `research.deep_job.finished` event. A late report passes `first = false`.
 
 ## What a finished background job adds (ADR-281, 2026-12-11)
 
@@ -856,6 +865,7 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
   never add a second picker. Keep only the capped excerpt of a page.
 - Every number is a `research.deepDiscovery.*` setting; the hard ceilings in `deep-discovery.constants.ts` are invariants.
 - The planner supplies queries through `job.researchPlan.queries` only (`plannedQueriesOf`); social search comes through `DeepJobSocialSearchPort`.
+- Free discovery sources (GDELT, Marginalia, Common Crawl index, Wayback CDX) live in `modules/free-discovery`; the job calls them only through `DeepJobFreeSourcesManager`, never from chat. Every reply is hostile input (exact host list, pinned fetch, no redirect, size cap, schema, vetted links), every source has a `research.deepFree.*Enabled` switch, and none may ever stop a job. A new source is a new adapter plus a row in `context/upload-entry-points.md`. Marginalia needs `MARGINALIA_API_KEY`.
 - K1/K2/K3 (`claw_research_deep_*`) are admin-only counts; never put them in a user reply. Coverage: `context/deep-research-coverage.md`.
 
 ## Vendor reads (ACTOR_RUN, PLATFORM_READ, 2026-12-17)
@@ -883,6 +893,7 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
   never add a second picker. Keep only the capped excerpt of a page.
 - Every number is a `research.deepDiscovery.*` setting; the hard ceilings in `deep-discovery.constants.ts` are invariants.
 - The planner supplies queries through `job.researchPlan.queries` only (`plannedQueriesOf`); social search comes through `DeepJobSocialSearchPort`.
+- Free discovery sources (GDELT, Marginalia, Common Crawl index, Wayback CDX) live in `modules/free-discovery`; the job calls them only through `DeepJobFreeSourcesManager`, never from chat. Every reply is hostile input (exact host list, pinned fetch, no redirect, size cap, schema, vetted links), every source has a `research.deepFree.*Enabled` switch, and none may ever stop a job. A new source is a new adapter plus a row in `context/upload-entry-points.md`. Marginalia needs `MARGINALIA_API_KEY`.
 - K1/K2/K3 (`claw_research_deep_*`) are admin-only counts; never put them in a user reply. Coverage: `context/deep-research-coverage.md`.
 
 ## Vendor reads (ACTOR_RUN, PLATFORM_READ, 2026-12-17)
@@ -901,6 +912,7 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
   never add a second picker. Keep only the capped excerpt of a page.
 - Every number is a `research.deepDiscovery.*` setting; the hard ceilings in `deep-discovery.constants.ts` are invariants.
 - The planner supplies queries through `job.researchPlan.queries` only (`plannedQueriesOf`); social search comes through `DeepJobSocialSearchPort`.
+- Free discovery sources (GDELT, Marginalia, Common Crawl index, Wayback CDX) live in `modules/free-discovery`; the job calls them only through `DeepJobFreeSourcesManager`, never from chat. Every reply is hostile input (exact host list, pinned fetch, no redirect, size cap, schema, vetted links), every source has a `research.deepFree.*Enabled` switch, and none may ever stop a job. A new source is a new adapter plus a row in `context/upload-entry-points.md`. Marginalia needs `MARGINALIA_API_KEY`.
 - K1/K2/K3 (`claw_research_deep_*`) are admin-only counts; never put them in a user reply. Coverage: `context/deep-research-coverage.md`.
 
 ## Platform links inside a job (slice dr-platform-links, 2026-12-17)

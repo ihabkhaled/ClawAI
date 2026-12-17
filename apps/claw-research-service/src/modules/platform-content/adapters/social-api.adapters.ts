@@ -2,6 +2,7 @@ import type { PlatformContentAdapter } from '../types/platform-content.types';
 import { BILIBILI_ADAPTER } from './social-bilibili.adapters';
 import { BLUESKY_ADAPTER } from './social-bluesky.adapters';
 import { KICK_ADAPTER } from './social-kick.adapters';
+import { LEMMY_ADAPTER } from './social-lemmy.adapters';
 import { MASTODON_ADAPTER } from './social-mastodon.adapters';
 import {
   FACEBOOK_ADAPTER,
@@ -17,6 +18,7 @@ import { TELEGRAM_ADAPTER } from './social-telegram.adapters';
 export const SOCIAL_API_ADAPTERS: readonly PlatformContentAdapter[] = [
   BLUESKY_ADAPTER,
   MASTODON_ADAPTER,
+  LEMMY_ADAPTER,
   TELEGRAM_ADAPTER,
   REDDIT_ADAPTER,
   THREADS_ADAPTER,

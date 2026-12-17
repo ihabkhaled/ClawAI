@@ -170,14 +170,66 @@ describe('who may start a job', () => {
     };
     expect(effectiveCaps(wide, large, null, {})).toEqual({
       maxQueries: 600,
-      maxPages: 1000,
-      maxMinutes: 120,
+      maxPages: 1500,
+      maxMinutes: 90,
       maxCostMicroUsd: null,
     });
     expect(effectiveCaps(wide, DEFAULT_DEEP_ADMISSION_LIMITS.standard, null, {}).maxPages).toBe(
-      300,
+      500,
     );
-    expect(effectiveCaps(settings, large, null, {}).maxPages).toBe(settings.maxPagesPerJob);
+    // An admin's lower platform cap really lowers the job.
+    const lowered = { ...settings, maxPagesPerJob: 120, maxMinutesPerJob: 10 };
+    expect(effectiveCaps(lowered, large, null, {})).toMatchObject({
+      maxPages: 120,
+      maxMinutes: 10,
+    });
+  });
+
+  it('never clamps below a size when the platform numbers were never edited', () => {
+    expect(DEEP_JOB_DEFAULT_SETTINGS.maxPagesPerJob).toBeGreaterThanOrEqual(
+      DEFAULT_DEEP_ADMISSION_LIMITS.large.maxPages,
+    );
+    expect(DEEP_JOB_DEFAULT_SETTINGS.maxMinutesPerJob).toBeGreaterThanOrEqual(
+      DEFAULT_DEEP_ADMISSION_LIMITS.large.maxMinutes,
+    );
+    expect(DEEP_JOB_DEFAULT_SETTINGS.maxQueriesPerJob).toBeGreaterThanOrEqual(
+      DEFAULT_DEEP_ADMISSION_LIMITS.large.maxQueries,
+    );
+    const untouched = { ...DEEP_JOB_DEFAULT_SETTINGS };
+    expect(effectiveCaps(untouched, DEFAULT_DEEP_ADMISSION_LIMITS.large, null, {})).toMatchObject({
+      maxQueries: 600,
+      maxPages: 1500,
+      maxMinutes: 90,
+    });
+  });
+
+  it('reads a config row nobody saved as the ceilings, and keeps what an admin saved', () => {
+    const row = {
+      id: 'default',
+      enabled: true,
+      maxConcurrentJobs: 1,
+      maxQueuedJobs: 10,
+      maxActiveJobsPerUser: 1,
+      platformJobsPerDay: 10,
+      platformMonthlyBudgetMicroUsd: null,
+      maxQueriesPerJob: 300,
+      maxPagesPerJob: 100,
+      maxMinutesPerJob: 60,
+      searchIntervalMs: 2000,
+      adminPreview: false,
+      workerSeenAt: null,
+      updatedBy: null,
+      updatedAt: new Date('2026-12-01T00:00:00Z'),
+    };
+    expect(toDeepSettings(row)).toMatchObject({
+      maxPagesPerJob: DEEP_JOB_DEFAULT_SETTINGS.maxPagesPerJob,
+      maxMinutesPerJob: DEEP_JOB_DEFAULT_SETTINGS.maxMinutesPerJob,
+    });
+    expect(toDeepSettings({ ...row, updatedBy: 'admin-1' })).toMatchObject({
+      maxPagesPerJob: 100,
+      maxMinutesPerJob: 60,
+      maxQueriesPerJob: 300,
+    });
   });
 
   it('holds the upper estimate, or the plan money cap when lower', () => {

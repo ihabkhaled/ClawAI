@@ -32,6 +32,9 @@ export const RESEARCH_PLATFORM_API_KINDS: readonly ResearchPlatformApiKind[] = [
   ResearchPlatformApiKind.HN_ALGOLIA,
   ResearchPlatformApiKind.GITHUB,
   ResearchPlatformApiKind.WIKIPEDIA,
+  ResearchPlatformApiKind.BLUESKY_SEARCH,
+  ResearchPlatformApiKind.MASTODON_TAG,
+  ResearchPlatformApiKind.LEMMY_SEARCH,
 ];
 
 export const RESEARCH_PLATFORM_CATEGORY_KEYS: Record<ResearchPlatformCategory, string> = {
@@ -62,6 +65,9 @@ export const RESEARCH_PLATFORM_API_KIND_LABELS: Record<ResearchPlatformApiKind, 
   [ResearchPlatformApiKind.HN_ALGOLIA]: 'Hacker News (Algolia)',
   [ResearchPlatformApiKind.GITHUB]: 'GitHub',
   [ResearchPlatformApiKind.WIKIPEDIA]: 'Wikipedia',
+  [ResearchPlatformApiKind.BLUESKY_SEARCH]: 'Bluesky (search)',
+  [ResearchPlatformApiKind.MASTODON_TAG]: 'Mastodon (hashtag timeline)',
+  [ResearchPlatformApiKind.LEMMY_SEARCH]: 'Lemmy (post search)',
 };
 
 /**
@@ -80,6 +86,15 @@ export const RESEARCH_PLATFORM_DISPLAY_NAMES: Readonly<Record<string, string>> =
   hackernews: 'Hacker News',
   github: 'GitHub',
   wikipedia: 'Wikipedia',
+  bluesky: 'Bluesky',
+  'mastodon-social': 'Mastodon (mastodon.social)',
+  'mastodon-online': 'Mastodon (mastodon.online)',
+  fosstodon: 'Mastodon (fosstodon.org)',
+  'lemmy-world': 'Lemmy (lemmy.world)',
+  'lemmy-ml': 'Lemmy (lemmy.ml)',
+  'programming-dev': 'Lemmy (programming.dev)',
+  'feddit-org': 'Lemmy (feddit.org)',
+  telegram: 'Telegram',
   reddit: 'Reddit',
   youtube: 'YouTube',
   x: 'X',

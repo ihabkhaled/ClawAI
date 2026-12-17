@@ -298,6 +298,7 @@ describe('research allowance enforcement', () => {
       name: 'OpenAlex',
       apiKind: PlatformApiKind.OPENALEX,
       category: 'ACADEMIC',
+      domains: ['openalex.org'],
       maxResults: 3,
       timeoutMs: 2000,
     };

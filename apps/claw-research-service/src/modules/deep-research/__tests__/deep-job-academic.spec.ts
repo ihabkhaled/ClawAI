@@ -2,9 +2,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   PlatformAccessMethod,
+  PlatformApiKind,
   PlatformCategory,
   ResearchJobStatus,
+  ResearchSourceType,
 } from '../../../generated/prisma';
+import {
+  openSocialPlatformsOf,
+  sourceTypeOfPlatform,
+} from '../utilities/deep-job-academic.utility';
 import { planStateOf } from '../utilities/deep-job-plan-state.utility';
 import { type DeepHarness, makeHarness, makeJob } from './deep-research-harness';
 
@@ -91,5 +97,71 @@ describe('academic sources of a background research job', () => {
 
     expect(harness.runApiPlatforms).toHaveBeenCalledOnce();
     expect(harness.store.job().queriesUsed).toBeLessThanOrEqual(12);
+  });
+  describe('open social networks in the same round', () => {
+    const social = (slug: string, apiKind: PlatformApiKind, category: PlatformCategory) => ({
+      ...platform(slug, category),
+      apiKind,
+    });
+    const rows = (): Array<Record<string, unknown>> => [
+      social('mastodon-social', PlatformApiKind.MASTODON_TAG, PlatformCategory.SOCIAL),
+      social('mastodon-online', PlatformApiKind.MASTODON_TAG, PlatformCategory.SOCIAL),
+      social('fosstodon', PlatformApiKind.MASTODON_TAG, PlatformCategory.SOCIAL),
+      social('lemmy-world', PlatformApiKind.LEMMY_SEARCH, PlatformCategory.FORUM),
+      social('bluesky', PlatformApiKind.BLUESKY_SEARCH, PlatformCategory.SOCIAL),
+    ];
+
+    it('asks one row of each network first and at most four rows, never more', () => {
+      const picked = openSocialPlatformsOf(rows() as never).map((row) => row.slug);
+      expect(picked).toEqual(['mastodon-social', 'lemmy-world', 'bluesky', 'mastodon-online']);
+      expect(openSocialPlatformsOf([platform('openalex')] as never)).toEqual([]);
+    });
+
+    it('counts a Lemmy result as a forum and Bluesky or Mastodon as social, academic stays academic', () => {
+      const [mastodon, , , lemmy, bluesky] = rows();
+      expect(sourceTypeOfPlatform(mastodon as never)).toBe(ResearchSourceType.SOCIAL);
+      expect(sourceTypeOfPlatform(lemmy as never)).toBe(ResearchSourceType.FORUM);
+      expect(sourceTypeOfPlatform(bluesky as never)).toBe(ResearchSourceType.SOCIAL);
+      expect(sourceTypeOfPlatform({ apiKind: PlatformApiKind.ARXIV })).toBe(
+        ResearchSourceType.ACADEMIC,
+      );
+      expect(sourceTypeOfPlatform(undefined)).toBe(ResearchSourceType.ACADEMIC);
+    });
+
+    it('a job asks the academic and the open social rows in its one round and keeps their sources typed', async () => {
+      harness.state.platforms = [...harness.state.platforms, ...rows()];
+      harness.store.add(makeJob({ maxQueries: 12, maxPages: 20 }));
+
+      await harness.worker.processNext();
+
+      expect(harness.runApiPlatforms).toHaveBeenCalledOnce();
+      const asked = (harness.runApiPlatforms.mock.calls[0]?.[1] as Array<{ slug: string }>).map(
+        (row) => row.slug,
+      );
+      expect(asked).toEqual([
+        'openalex',
+        'arxiv',
+        'mastodon-social',
+        'lemmy-world',
+        'bluesky',
+        'mastodon-online',
+      ]);
+      const typeOf = (host: string): string | undefined =>
+        harness.store.sources.get('job-1')?.find((row) => row.host.includes(host))?.sourceType;
+      expect(typeOf('lemmy-world.example')).toBe(ResearchSourceType.FORUM);
+      expect(typeOf('bluesky.example')).toBe(ResearchSourceType.SOCIAL);
+      expect(typeOf('mastodon-social.example')).toBe(ResearchSourceType.SOCIAL);
+      expect(typeOf('openalex.example')).toBe(ResearchSourceType.ACADEMIC);
+    });
+
+    it('a failing round never stops the job', async () => {
+      harness.state.platforms = [...harness.state.platforms, ...rows()];
+      harness.runApiPlatforms.mockRejectedValueOnce(new Error('network down'));
+      harness.store.add(makeJob({ maxQueries: 12, maxPages: 20 }));
+
+      await harness.worker.processNext();
+
+      expect(harness.store.job().status).toBe(ResearchJobStatus.COMPLETED);
+    });
   });
 });

@@ -4,5 +4,9 @@
  * it is a class so it can be a Nest token. A job that is not told is still settled by the settlement loop.
  */
 export abstract class DeepJobEnder {
-  abstract ended(jobId: string): Promise<void>;
+  /**
+   * `first` is false for a late report on a job whose end was already announced: it is settled again (idempotent)
+   * but the audit line and the K3 count are not repeated.
+   */
+  abstract ended(jobId: string, first?: boolean): Promise<void>;
 }

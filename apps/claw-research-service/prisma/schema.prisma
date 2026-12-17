@@ -374,6 +374,12 @@ enum PlatformApiKind {
   HN_ALGOLIA
   GITHUB
   WIKIPEDIA
+  /// Bluesky keyword search, unsigned (api.bsky.app).
+  BLUESKY_SEARCH
+  /// Mastodon public hashtag timeline of the instance named by the row's first domain.
+  MASTODON_TAG
+  /// Lemmy post search of the instance named by the row's first domain.
+  LEMMY_SEARCH
 }
 
 /// One research platform: a free official API (`OFFICIAL_API` + `apiKind`) or a
@@ -616,9 +622,10 @@ model ResearchJobConfig {
   platformJobsPerDay            Int      @default(10)
   /// Estimated spend all jobs together may reach in a UTC month. Null = no money cap.
   platformMonthlyBudgetMicroUsd BigInt?
-  maxQueriesPerJob              Int      @default(300)
-  maxPagesPerJob                Int      @default(100)
-  maxMinutesPerJob              Int      @default(60)
+  /// Platform-wide per-job caps. The defaults are the code ceilings, so an untouched row never clamps a job size.
+  maxQueriesPerJob              Int      @default(1000)
+  maxPagesPerJob                Int      @default(5000)
+  maxMinutesPerJob              Int      @default(180)
   /// Least time between two job searches started by one process (provider rate limits).
   searchIntervalMs              Int      @default(2000)
   /// Admins only: with `enabled` false, administrators may still use Deep research (everyone else sees it off).
@@ -636,9 +643,9 @@ model ResearchJobConfig {
 model ResearchJobPlanLimit {
   planSlug        String   @id
   monthlyJobs     Int      @default(0)
-  maxQueries      Int      @default(100)
-  maxPages        Int      @default(40)
-  maxMinutes      Int      @default(30)
+  maxQueries      Int      @default(1000)
+  maxPages        Int      @default(5000)
+  maxMinutes      Int      @default(180)
   /// Estimated spend one job may reach. Null = no money cap.
   maxCostMicroUsd BigInt?
   updatedBy       String?

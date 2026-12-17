@@ -13,12 +13,12 @@ export function readDeepAdmissionLimits(
   return {
     standard: {
       maxQueries: readResearchSetting(reader, settings.standardMaxQueries),
-      maxPages: readResearchSetting(reader, settings.standardMaxPages),
+      maxPages: readResearchSetting(reader, settings.discoveryStandardMaxPages),
       maxMinutes: readResearchSetting(reader, settings.standardMaxMinutes),
     },
     large: {
       maxQueries: readResearchSetting(reader, settings.largeMaxQueries),
-      maxPages: readResearchSetting(reader, settings.largeMaxPages),
+      maxPages: readResearchSetting(reader, settings.discoveryLargeMaxPages),
       maxMinutes: readResearchSetting(reader, settings.largeMaxMinutes),
     },
     startsPerUserPerDay: readResearchSetting(reader, settings.startsPerUserPerDay),

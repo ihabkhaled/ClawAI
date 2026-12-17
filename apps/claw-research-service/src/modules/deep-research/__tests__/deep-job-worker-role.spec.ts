@@ -8,7 +8,7 @@ import type { DeepWorkerLimits } from '../types/deep-research.types';
 type Fixture = ReturnType<typeof build>;
 
 /** A worker over fakes: what matters here is when it claims, waits and lets go, not what a job does. */
-function build(overrides: Partial<DeepWorkerLimits> = {}, pressed = false) {
+function build(overrides: Partial<DeepWorkerLimits> = {}, pressed = false, loaded = false) {
   const limits: DeepWorkerLimits = { ...DEFAULT_DEEP_WORKER_LIMITS, ...overrides };
   let next = 0;
   const jobs = {
@@ -23,6 +23,7 @@ function build(overrides: Partial<DeepWorkerLimits> = {}, pressed = false) {
   const limitsService = {
     current: () => limits,
     underMemoryPressure: vi.fn(() => pressed),
+    underLoadPressure: vi.fn(() => loaded),
   };
   const worker = new DeepJobWorkerManager(
     jobs as never,
@@ -147,6 +148,26 @@ describe('the deep job worker and its role', () => {
     const [jobId, , nextRunAt, failed] = fixture.jobs.release.mock.calls[0] ?? [];
     expect(jobId).toBe('job-1');
     expect((nextRunAt as Date).getTime() - Date.now()).toBe(7000);
+    expect(failed).toBe(false);
+  });
+
+  it('claims nothing while the host is too busy', async () => {
+    const fixture = build({ jobsAtOnce: 2 }, false, true);
+
+    await fixture.worker.tick();
+
+    expect(fixture.jobs.claimNext).not.toHaveBeenCalled();
+  });
+
+  it('gives a job back to wait, never as a failure, when the host load is high', async () => {
+    const fixture = build({ loadWaitMs: 9000 }, false, true);
+
+    await fixture.worker.processNext();
+
+    expect(fixture.run).not.toHaveBeenCalled();
+    const [jobId, , nextRunAt, failed] = fixture.jobs.release.mock.calls[0] ?? [];
+    expect(jobId).toBe('job-1');
+    expect((nextRunAt as Date).getTime() - Date.now()).toBe(9000);
     expect(failed).toBe(false);
   });
 

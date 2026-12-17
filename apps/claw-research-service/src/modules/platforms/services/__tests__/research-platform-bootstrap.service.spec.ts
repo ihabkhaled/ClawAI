@@ -21,8 +21,8 @@ const build = (existingSlugs: string[]) => {
 };
 
 describe('PLATFORM_SEED', () => {
-  it('has ~36 platforms with unique valid slugs, valid domains and a usable shape', () => {
-    expect(PLATFORM_SEED.length).toBe(36);
+  it('has 45 platforms with unique valid slugs, valid domains and a usable shape', () => {
+    expect(PLATFORM_SEED.length).toBe(45);
     const slugs = PLATFORM_SEED.map((seed) => seed.slug);
     expect(new Set(slugs).size).toBe(slugs.length);
     for (const seed of PLATFORM_SEED) {
@@ -35,11 +35,37 @@ describe('PLATFORM_SEED', () => {
     }
   });
 
-  it('seeds one official API per PlatformApiKind, every one free and keyless', () => {
+  it('seeds every PlatformApiKind at least once, each one free and keyless', () => {
     const apis = PLATFORM_SEED.filter(
       (seed) => seed.accessMethod === PlatformAccessMethod.OFFICIAL_API,
     );
-    expect(apis.map((seed) => seed.apiKind).sort()).toEqual(Object.values(PlatformApiKind).sort());
+    expect([...new Set(apis.map((seed) => seed.apiKind))].sort()).toEqual(
+      Object.values(PlatformApiKind).sort(),
+    );
+  });
+
+  it('seeds the open social networks as data: one row per Mastodon and Lemmy instance, Telegram as a site search', () => {
+    const bySlug = new Map(PLATFORM_SEED.map((seed) => [seed.slug, seed]));
+    expect(bySlug.get('bluesky')?.apiKind).toBe(PlatformApiKind.BLUESKY_SEARCH);
+    const mastodon = PLATFORM_SEED.filter((seed) => seed.apiKind === PlatformApiKind.MASTODON_TAG);
+    const lemmy = PLATFORM_SEED.filter((seed) => seed.apiKind === PlatformApiKind.LEMMY_SEARCH);
+    expect(mastodon.map((seed) => seed.domains)).toEqual([
+      ['mastodon.social'],
+      ['mastodon.online'],
+      ['fosstodon.org'],
+    ]);
+    expect(lemmy.map((seed) => seed.domains[0])).toEqual([
+      'lemmy.world',
+      'lemmy.ml',
+      'programming.dev',
+      'feddit.org',
+    ]);
+    expect(bySlug.get('telegram')).toMatchObject({
+      accessMethod: PlatformAccessMethod.SITE_SEARCH,
+      apiKind: null,
+      domains: ['t.me'],
+      category: PlatformCategory.SOCIAL,
+    });
   });
 
   it('puts the platforms in the right category', () => {

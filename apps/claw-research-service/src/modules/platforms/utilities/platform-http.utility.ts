@@ -15,6 +15,7 @@ import {
 import { PlatformHostRefusedError } from '../errors/platform-host-refused.error';
 import type { PlatformHttpOptions } from '../types/platform.types';
 import { isSingleLabelSubdomain } from './platform-host-rule.utility';
+import { isPlatformDomain } from './platform-shape.utility';
 
 /** Whether a host may be called by a platform adapter: the fixed list or a Wikipedia edition. */
 export function isPlatformApiHost(host: string): boolean {
@@ -29,16 +30,25 @@ export function isPlatformApiHost(host: string): boolean {
 /**
  * Throws `PlatformHostRefusedError` unless the URL is https, on an allow-listed
  * host, and passes the shared SSRF guard (no credentials, no private or
- * metadata address). Returns the allowed host set for the chokepoint check.
+ * metadata address). Returns the allowed host set for the chokepoint check. `instanceHost` is the one extra host of a
+ * federated platform row (a Mastodon or Lemmy instance an admin named); the fixed list is never widened by it.
  */
-export function assertPlatformApiUrl(url: string): ReadonlySet<string> {
+export function assertPlatformApiUrl(url: string, instanceHost?: string): ReadonlySet<string> {
   let parsed: URL;
   try {
     parsed = new URL(url);
   } catch {
     throw new PlatformHostRefusedError('(unparseable)');
   }
-  if (parsed.protocol !== 'https:' || parsed.port !== '' || !isPlatformApiHost(parsed.hostname)) {
+  const onInstance =
+    instanceHost !== undefined &&
+    isPlatformDomain(instanceHost) &&
+    parsed.hostname.toLowerCase() === instanceHost;
+  if (
+    parsed.protocol !== 'https:' ||
+    parsed.port !== '' ||
+    !(onInstance || isPlatformApiHost(parsed.hostname))
+  ) {
     throw new PlatformHostRefusedError(parsed.host);
   }
   const allowed = new Set([parsed.hostname.toLowerCase()]);
@@ -61,12 +71,12 @@ export function assertPlatformApiUrl(url: string): ReadonlySet<string> {
  * Only a 2xx answer is a result.
  */
 export async function platformApiGet(url: string, options: PlatformHttpOptions): Promise<string> {
-  assertPlatformApiUrl(url);
+  assertPlatformApiUrl(url, options.instanceHost);
   await options.onNetworkCall?.();
   const { response } = await followRedirectsSafely(
     url,
     async (hopUrl, pin) => {
-      assertSafeRequestUrl(hopUrl, assertPlatformApiUrl(hopUrl));
+      assertSafeRequestUrl(hopUrl, assertPlatformApiUrl(hopUrl, options.instanceHost));
       const hop = await pinnedFetch(hopUrl, pin, {
         signal: options.signal,
         headers: { 'User-Agent': RESEARCH_BOT_USER_AGENT, Accept: options.accept },

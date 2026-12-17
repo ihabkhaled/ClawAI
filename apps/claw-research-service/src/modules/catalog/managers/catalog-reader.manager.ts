@@ -29,6 +29,8 @@ import {
   nodeinfoSoftware,
   wordpressItems,
 } from '../utilities/json-readers.utility';
+import { oembedItems } from '../utilities/oembed-items.utility';
+import { isOnSourceSite } from '../utilities/same-site.utility';
 import { readNewsSitemap } from '../utilities/news-sitemap.utility';
 import { readPageSignals } from '../utilities/page-signals.utility';
 import { isXmlSafeToRead } from '../utilities/xml-safety.utility';
@@ -71,6 +73,7 @@ export class CatalogReaderManager {
       (await this.fromSitemaps(session, origin)) ??
       (await this.fromGuessedFeeds(session, origin)) ??
       this.fromJsonLd(home, target.homeUrl, limits) ??
+      (await this.fromOembed(session, target.domain, signals.oembedUrl, home?.finalUrl ?? null)) ??
       (await this.fromFediverse(session, target, origin));
     return { result, attempts: session.attempts, oembedUrl: signals.oembedUrl };
   }
@@ -261,6 +264,36 @@ export class CatalogReaderManager {
           homeUrl,
           jsonLdItems(home.jsonLd, home.finalUrl, limits.maxItems),
         );
+  }
+
+  /**
+   * The page's own oEmbed answer (ADR-307, the seventh protocol): fetched only when the home page advertised it and the
+   * endpoint is on the source's own site (its domain or a sub-domain), through the same fetcher as every other reader.
+   * Title, author and the words of the snippet only; the markup is never kept.
+   */
+  private async fromOembed(
+    session: CatalogReadSession,
+    domain: string,
+    oembedUrl: string | null,
+    pageUrl: string | null,
+  ): Promise<CatalogReadResult | null> {
+    if (oembedUrl === null || pageUrl === null || !isOnSourceSite(oembedUrl, domain)) {
+      return null;
+    }
+    const fetched = await this.load(session, oembedUrl, CatalogProtocol.OEMBED);
+    if (fetched === null) {
+      return null;
+    }
+    const found = this.done(
+      CatalogProtocol.OEMBED,
+      ResearchReadRoute.API,
+      oembedUrl,
+      oembedItems(fetched.body, pageUrl, 1),
+    );
+    if (found === null) {
+      this.markEmpty(session, 'no oEmbed text');
+    }
+    return found;
   }
 
   private async fromFediverse(

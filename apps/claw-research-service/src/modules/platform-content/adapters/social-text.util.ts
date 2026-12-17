@@ -1,3 +1,4 @@
+import { stripFragmentTags } from './html-fragment.util';
 import { SOCIAL_MAX_COUNT_PARTS } from './social-adapter.constants';
 
 const ENTITY = /&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/giu;
@@ -35,11 +36,7 @@ export function decodeEntities(value: string): string {
 
 /** An HTML fragment as plain text: paragraphs and line breaks kept, markup gone, entities decoded once. */
 export function fragmentToText(html: string, maxInput = 100_000): string {
-  const text = html
-    .slice(0, maxInput)
-    .replaceAll(/<(script|style)[\s\S]*?<\/\1>/giu, ' ')
-    .replaceAll(/<br\s*\/?>|<\/p>|<\/div>|<\/li>/giu, '\n')
-    .replaceAll(/<[^>]*>/gu, ' ');
+  const text = stripFragmentTags(html.slice(0, maxInput));
   return decodeEntities(text)
     .split('\n')
     .map((line) => line.replaceAll(/\s+/gu, ' ').trim())

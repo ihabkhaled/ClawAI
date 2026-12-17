@@ -774,6 +774,18 @@ const UNDISCOVERED = new Map([
         'paid read of a public link in the platform-content chain (after our own server was refused, Deep research jobs only): the link is vetted public (no login or key-like part) before a vendor sees it, the answer is a text excerpt labelled as a vendor copy, then clamped and fence-proofed by normalizeRecord like every platform record; no bytes of the user are relayed and none are stored',
     },
   ],
+  [
+    'apps/claw-research-service/src/modules/free-discovery/utilities/free-source-http.utility.ts',
+    {
+      textOnly: true,
+      cap: {
+        file: 'apps/claw-research-service/src/modules/free-discovery/utilities/free-source-http.utility.ts',
+        needle: 'readLimitedBody',
+      },
+      reason:
+        'free public discovery sources (GDELT, Marginalia, Common Crawl index, Wayback CDX; Deep research jobs only): JSON text from one fixed https host each, on an exact host list, DNS-pinned, never redirected, read through readLimitedBody (the maxReplyBytes setting), parsed against a schema, then cut, stripped of markup and vetted (web address, no login, no private host, no duplicates) before the link joins the job; the sources are sent only search words and the host names of earlier results, never user bytes, and every page behind a link is read later through FetchService with its robots, SSRF and scan checks',
+    },
+  ],
 ]);
 const ALL_ENTRIES = new Map([...ALLOW_LIST, ...UNDISCOVERED]);
 

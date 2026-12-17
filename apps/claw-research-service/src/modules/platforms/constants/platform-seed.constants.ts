@@ -95,6 +95,81 @@ export const PLATFORM_SEED: readonly PlatformSeed[] = [
     10,
     'Searched once per requested language (max 3).',
   ),
+  // ── Open social networks, keyword search without a sign-in (Deep research, 2026-12-18) ──
+  // Each Mastodon and Lemmy instance is its own row: the instance is the row's first domain (data, not code).
+  api(
+    'bluesky',
+    'Bluesky',
+    PlatformCategory.SOCIAL,
+    PlatformApiKind.BLUESKY_SEARCH,
+    ['bsky.app'],
+    60,
+    'Post keyword search, no sign-in, through api.bsky.app (public.api.bsky.app answers 403 to it). Not under our control: Bluesky may close it.',
+  ),
+  api(
+    'mastodon-social',
+    'Mastodon (mastodon.social)',
+    PlatformCategory.SOCIAL,
+    PlatformApiKind.MASTODON_TAG,
+    ['mastodon.social'],
+    70,
+    'Public hashtag timeline only: free-text status search needs a token. The query becomes up to 2 hashtags.',
+  ),
+  api(
+    'mastodon-online',
+    'Mastodon (mastodon.online)',
+    PlatformCategory.SOCIAL,
+    PlatformApiKind.MASTODON_TAG,
+    ['mastodon.online'],
+    80,
+    'Public hashtag timeline only: free-text status search needs a token. The query becomes up to 2 hashtags.',
+  ),
+  api(
+    'fosstodon',
+    'Mastodon (fosstodon.org)',
+    PlatformCategory.SOCIAL,
+    PlatformApiKind.MASTODON_TAG,
+    ['fosstodon.org'],
+    90,
+    'Public hashtag timeline only; software and open-source community. The query becomes up to 2 hashtags.',
+  ),
+  api(
+    'lemmy-world',
+    'Lemmy (lemmy.world)',
+    PlatformCategory.FORUM,
+    PlatformApiKind.LEMMY_SEARCH,
+    ['lemmy.world'],
+    30,
+    'Post search of this instance (public API, no sign-in); a post from another instance shows through this instance.',
+  ),
+  api(
+    'lemmy-ml',
+    'Lemmy (lemmy.ml)',
+    PlatformCategory.FORUM,
+    PlatformApiKind.LEMMY_SEARCH,
+    ['lemmy.ml'],
+    40,
+    'Post search of this instance (public API, no sign-in).',
+  ),
+  api(
+    'programming-dev',
+    'Lemmy (programming.dev)',
+    PlatformCategory.TECHNICAL,
+    PlatformApiKind.LEMMY_SEARCH,
+    ['programming.dev'],
+    80,
+    'Post search of this instance (public API, no sign-in); programming community.',
+  ),
+  apiIn(
+    'feddit-org',
+    'Lemmy (feddit.org)',
+    PlatformCategory.FORUM,
+    PlatformApiKind.LEMMY_SEARCH,
+    ['feddit.org'],
+    50,
+    'Post search of this instance (public API, no sign-in); mostly German.',
+    ['de'],
+  ),
   // ── Site search through the search engines ─────────────────────────────
   site('nature', 'Nature', PlatformCategory.ACADEMIC, ['nature.com'], 60),
   site('sciencedirect', 'ScienceDirect', PlatformCategory.ACADEMIC, ['sciencedirect.com'], 70),
@@ -109,6 +184,9 @@ export const PLATFORM_SEED: readonly PlatformSeed[] = [
   site('medium', 'Medium', PlatformCategory.SOCIAL, ['medium.com'], 30),
   site('facebook', 'Facebook', PlatformCategory.SOCIAL, ['facebook.com'], 40),
   site('instagram', 'Instagram', PlatformCategory.SOCIAL, ['instagram.com'], 50),
+  // Telegram: no search API without an account, so public channel posts are found with `site:t.me <query>` and read
+  // afterwards by the Telegram page reader of the chat link reader (t.me/<channel>/<id>).
+  site('telegram', 'Telegram (public channels)', PlatformCategory.SOCIAL, ['t.me'], 55),
   site('youtube', 'YouTube', PlatformCategory.VIDEO, ['youtube.com', 'youtu.be'], 10),
   site('tiktok', 'TikTok', PlatformCategory.VIDEO, ['tiktok.com'], 20),
   site('reuters', 'Reuters', PlatformCategory.NEWS, ['reuters.com'], 10),
@@ -145,6 +223,19 @@ function api(
     priority,
     notes,
   };
+}
+
+function apiIn(
+  slug: string,
+  name: string,
+  category: PlatformCategory,
+  apiKind: PlatformApiKind,
+  domains: string[],
+  priority: number,
+  notes: string,
+  languages: string[],
+): PlatformSeed {
+  return { ...api(slug, name, category, apiKind, domains, priority, notes), languages };
 }
 
 function site(

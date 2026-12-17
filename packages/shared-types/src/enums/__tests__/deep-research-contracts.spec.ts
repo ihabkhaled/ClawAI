@@ -10,9 +10,9 @@ import {
 
 // Four services read these words from JSON and from the database, so a rename is a breaking change.
 describe('Deep research shared contracts', () => {
-  it('names its two events', () => {
+  it('names its one event (the end of a job is an audit line, not an event of its own)', () => {
     expect(EventPattern.RESEARCH_DEEP_JOB_SOURCES_READY).toBe('research.deep_job.sources_ready');
-    expect(EventPattern.RESEARCH_DEEP_JOB_FINISHED).toBe('research.deep_job.finished');
+    expect(Object.keys(EventPattern)).not.toContain('RESEARCH_DEEP_JOB_FINISHED');
   });
 
   it('answers an admission with one of five outcomes, each refusal named', () => {

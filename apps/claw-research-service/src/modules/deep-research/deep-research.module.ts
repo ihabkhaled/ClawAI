@@ -7,6 +7,7 @@ import { ResearchRunRepository } from '../research/repositories/research-run.rep
 import { ResearchSourceRepository } from '../research/repositories/research-source.repository';
 import { ResearchEvidenceStoreService } from '../research/services/research-evidence-store.service';
 import { SearchModule } from '../search/search.module';
+import { FreeDiscoveryModule } from '../free-discovery/free-discovery.module';
 import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ClaimModelClient } from '../validation/clients/claim-model.client';
 import { ClaimModelLedgerRepository } from '../validation/repositories/claim-model-ledger.repository';
@@ -35,6 +36,7 @@ import { DeepJobSearchManager } from './managers/deep-job-search.manager';
 import { VendorCoreModule } from '../vendor-read/vendor-core.module';
 import { PlatformContentModule } from '../platform-content/platform-content.module';
 import { VendorReadModule } from '../vendor-read/vendor-read.module';
+import { DeepJobFreeSourcesManager } from './managers/deep-job-free-sources.manager';
 import { DeepJobSocialManager } from './managers/deep-job-social.manager';
 import { DeepJobSliceManager } from './managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from './managers/deep-job-worker.manager';
@@ -63,6 +65,7 @@ import { DeepResearchJobsService } from './services/deep-research-jobs.service';
 import { DeepResearchPacerService } from './services/deep-research-pacer.service';
 import { DeepResearchSettingsService } from './services/deep-research-settings.service';
 import { DeepWorkerFetchGate } from './services/deep-worker-fetch-gate.service';
+import { DeepWorkerHostGate } from './services/deep-worker-host-gate.service';
 import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
 
 /**
@@ -77,6 +80,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     FetchModule,
     PlatformsModule,
     TunableSettingsModule,
+    FreeDiscoveryModule,
     VendorReadModule,
     VendorCoreModule,
     PlatformContentModule,
@@ -102,6 +106,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepResearchSettingsService,
     DeepWorkerLimitsService,
     DeepWorkerFetchGate,
+    DeepWorkerHostGate,
     DeepAdmissionLimitsService,
     DeepAllowanceClient,
     DeepJobEventsService,
@@ -124,6 +129,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepJobSearchManager,
     DeepJobAcademicManager,
     DeepJobSocialManager,
+    DeepJobFreeSourcesManager,
     DeepJobPagesManager,
     DeepJobSliceManager,
     ClaimModelClient,

@@ -442,9 +442,9 @@ export function makeHarness(options: HarnessOptions = {}): DeepHarness {
   };
   const tuning: Record<string, number> = {
     'research.deepDiscovery.pagesPerQuery': 1,
-    // The size numbers sit below the plan's own caps, so a test's `maxPages` is the page cap.
-    'research.deepDiscovery.standardMaxPages': 1,
-    'research.deepDiscovery.largeMaxPages': 1,
+    // The size numbers sit above a test job's own caps, so the job's `maxPages` is the page cap (the lower wins).
+    'research.deepDiscovery.standardMaxPages': 5000,
+    'research.deepDiscovery.largeMaxPages': 5000,
     'research.deepDiscovery.readRetryBackoffMs': 0,
   };
   const reader = {

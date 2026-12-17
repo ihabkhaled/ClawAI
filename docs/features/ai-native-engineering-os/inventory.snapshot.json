@@ -7291,6 +7291,11 @@
       {
         "confidence": "verified",
         "source": ".env.example",
+        "value": "MARGINALIA_API_KEY"
+      },
+      {
+        "confidence": "verified",
+        "source": ".env.example",
         "value": "MEMORY_AUTO_APPROVE_DEFAULT"
       },
       {
@@ -9348,11 +9353,6 @@
       {
         "key": "PLUGIN_UNINSTALLED",
         "pattern": "plugin.uninstalled",
-        "source": "packages/shared-types/src/events/event-patterns.ts"
-      },
-      {
-        "key": "RESEARCH_DEEP_JOB_FINISHED",
-        "pattern": "research.deep_job.finished",
         "source": "packages/shared-types/src/events/event-patterns.ts"
       },
       {
@@ -14880,7 +14880,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1441
+        "testFiles": 1442
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14916,7 +14916,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 320
+        "testFiles": 331
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15893,8 +15893,8 @@
     "contradictionCount": 0,
     "dockerServiceCount": 70,
     "endpointCount": 1182,
-    "envVarCount": 432,
-    "eventCount": 201,
+    "envVarCount": 433,
+    "eventCount": 200,
     "frontendRouteCount": 225,
     "localeCount": 13,
     "nginxRouteCount": 91,
@@ -15904,7 +15904,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4773,
+    "totalTestFiles": 4785,
     "workspaceCount": 32
   }
 }

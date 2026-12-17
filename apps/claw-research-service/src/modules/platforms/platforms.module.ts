@@ -2,9 +2,12 @@ import { Module } from '@nestjs/common';
 
 import { SearchModule } from '../search/search.module';
 import { ArxivAdapter } from './adapters/arxiv.adapter';
+import { BlueskySearchAdapter } from './adapters/bluesky-search.adapter';
 import { CrossrefAdapter } from './adapters/crossref.adapter';
 import { GithubAdapter } from './adapters/github.adapter';
 import { HnAlgoliaAdapter } from './adapters/hn-algolia.adapter';
+import { LemmySearchAdapter } from './adapters/lemmy-search.adapter';
+import { MastodonTagAdapter } from './adapters/mastodon-tag.adapter';
 import { OpenAlexAdapter } from './adapters/openalex.adapter';
 import { PlatformApiAdapterFactory } from './adapters/platform-api-adapter.factory';
 import { PubMedAdapter } from './adapters/pubmed.adapter';
@@ -36,6 +39,9 @@ import { ResearchPlatformService } from './services/research-platform.service';
     HnAlgoliaAdapter,
     GithubAdapter,
     WikipediaAdapter,
+    BlueskySearchAdapter,
+    MastodonTagAdapter,
+    LemmySearchAdapter,
   ],
   exports: [PlatformSearchService],
 })

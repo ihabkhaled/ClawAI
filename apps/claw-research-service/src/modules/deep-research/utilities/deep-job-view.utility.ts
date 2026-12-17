@@ -12,6 +12,8 @@ import {
 } from '../../../generated/prisma';
 import { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
+import { deepJobBoundsOf } from './deep-job-bounds.utility';
+import type { DeepDiscoveryTunables } from '../types/deep-discovery.types';
 import type { DeepJobPlan, DeepJobSettings, DeepJobView } from '../types/deep-research.types';
 
 const MS_PER_SECOND = 1000;
@@ -41,11 +43,37 @@ export function queuePositionOf(queuedInOrder: readonly string[], jobId: string)
   return index < 0 ? null : index + 1;
 }
 
+/**
+ * The caps the job REALLY runs under: with the registry numbers at hand, the lower of what was saved on the job and
+ * what its size allows now (the very bound the worker enforces); without them, what was saved on the job.
+ */
+function capsOf(
+  job: ResearchJob,
+  tunables: DeepDiscoveryTunables | undefined,
+): DeepJobView['caps'] {
+  if (tunables === undefined) {
+    return {
+      maxQueries: job.maxQueries,
+      maxPages: job.maxPages,
+      maxMinutes: job.maxMinutes,
+      maxCostMicroUsd: numberOrNull(job.maxCostMicroUsd),
+    };
+  }
+  const bounds = deepJobBoundsOf(job, tunables);
+  return {
+    maxQueries: bounds.maxQueries,
+    maxPages: bounds.maxPages,
+    maxMinutes: bounds.maxMinutes,
+    maxCostMicroUsd: bounds.maxCostMicroUsd,
+  };
+}
+
 /** What the owner sees: no lease and no query queue. `queuePosition` is 1 for the next job to run. */
 export function toJobView(
   job: ResearchJob,
   now: Date,
   queuePosition: number | null = null,
+  tunables?: DeepDiscoveryTunables,
 ): DeepJobView {
   const waiting = isActiveStatus(job.status) && job.leaseToken === null && job.nextRunAt > now;
   return {
@@ -60,15 +88,14 @@ export function toJobView(
     threadId: job.threadId,
     runId: job.runId,
     cancelRequested: job.cancelRequested,
-    caps: {
-      maxQueries: job.maxQueries,
-      maxPages: job.maxPages,
-      maxMinutes: job.maxMinutes,
-      maxCostMicroUsd: numberOrNull(job.maxCostMicroUsd),
-    },
+    caps: capsOf(job, tunables),
     queriesUsed: job.queriesUsed,
     pagesUsed: job.pagesUsed,
+    pagesAttempted: job.pagesAttempted,
     pagesRead: job.pagesRead,
+    pagesReplaced: job.pagesReplaced,
+    pagesBlocked: job.pagesBlocked,
+    pagesFailed: Math.max(0, job.pagesAttempted - job.pagesRead),
     sourcesFound: job.sourcesFound,
     failedQueries: job.failedQueries,
     searchCalls: job.searchCalls,
@@ -98,6 +125,9 @@ export function toDeepSettings(row: ResearchJobConfig | null): DeepJobSettings {
   if (row === null) {
     return { ...DEEP_JOB_DEFAULT_SETTINGS };
   }
+  // A row nobody has saved (no admin id) still holds the old column defaults: it reads as the ceilings, so it never
+  // clamps below a size. A row an admin saved keeps exactly what they saved.
+  const untouched = row.updatedBy === null;
   return {
     enabled: row.enabled,
     adminPreview: row.adminPreview,
@@ -106,9 +136,9 @@ export function toDeepSettings(row: ResearchJobConfig | null): DeepJobSettings {
     maxActiveJobsPerUser: row.maxActiveJobsPerUser,
     platformJobsPerDay: row.platformJobsPerDay,
     platformMonthlyBudgetMicroUsd: numberOrNull(row.platformMonthlyBudgetMicroUsd),
-    maxQueriesPerJob: row.maxQueriesPerJob,
-    maxPagesPerJob: row.maxPagesPerJob,
-    maxMinutesPerJob: row.maxMinutesPerJob,
+    maxQueriesPerJob: untouched ? DEEP_JOB_DEFAULT_SETTINGS.maxQueriesPerJob : row.maxQueriesPerJob,
+    maxPagesPerJob: untouched ? DEEP_JOB_DEFAULT_SETTINGS.maxPagesPerJob : row.maxPagesPerJob,
+    maxMinutesPerJob: untouched ? DEEP_JOB_DEFAULT_SETTINGS.maxMinutesPerJob : row.maxMinutesPerJob,
     searchIntervalMs: row.searchIntervalMs,
     updatedBy: row.updatedBy,
     updatedAt: row.updatedAt.toISOString(),

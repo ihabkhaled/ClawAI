@@ -1507,6 +1507,8 @@ reload. No new UI string. Test: `use-thread-detail.test.tsx` "keeps waiting whil
 
 ## File names and file cards (owner report 2026-11-28)
 
+The API-kind list also offers `BLUESKY_SEARCH`, `MASTODON_TAG` and `LEMMY_SEARCH` (2026-12-18): for the two federated kinds the row's first domain is the instance. API names are product names, so their labels are not translated; those rows are used by Deep research jobs only.
+
 - A file name in a tile or card uses `FileNameLabel` (`components/chat/file-name-label.tsx`): one line, clipped with
   `truncate-fixed`. Plain `truncate` wraps anywhere on touch screens (globals.css) and broke a long name into one
   syllable per line inside a fixed-height tile, overflowing the composer tray.
@@ -2145,7 +2147,7 @@ fallback label and no brand. Component specs get the catalogue from the global m
 
 `DEEP_RESEARCH_WRITER` is one more section of the Assistant models tab (shared ModelPicker, Text need, any provider), with its texts in all 13 locales in `smart-router-admin-translations.ts`. The 17 `chat.deepResearch*` registry settings have their admin texts in `registry-setting-text/chat-deep-research.ts`.
 
-- Registry setting text for research-service Deep research admission keys (`research.deepAdmission.*`) lives in `src/lib/i18n/locales/registry-setting-text/research-admission.ts` (13 locales, guarded by `registry-setting-text-guard.test.ts`).
+- Registry setting text for research-service Deep research admission keys (`research.deepAdmission.*`) lives in `src/lib/i18n/locales/registry-setting-text/research-admission.ts` (13 locales, guarded by `registry-setting-text-guard.test.ts`). The page-count keys of both sizes are the discovery keys (`research.deepDiscovery.standardMaxPages` / `largeMaxPages`); the two admission page keys were removed (2026-12-17). The worker back-pressure keys (`research.deepWorker.loadPausePercent`, `loadWaitMs`, `bandwidthKbPerSecPerJob`, `perSiteConcurrency`, `perSiteDelayMs`) have their text in `research-worker.ts`, and the `KB/s` unit has its row in `registry-setting-unit-translations.ts`.
 
 ## The source catalogue section (2026-12-17)
 

@@ -78,7 +78,7 @@ export class DeepJobReportWritebackService {
       if (job !== null && result === DeepReportSaveResult.APPLIED) {
         this.notices?.notifyInBackground(job, job.status, stopReasonOf(job.stopReason));
       }
-      await this.ender?.ended(jobId);
+      await this.ender?.ended(jobId, result === DeepReportSaveResult.APPLIED);
     }
     return this.answer(jobId, job?.status ?? 'COMPLETED', applied);
   }

@@ -71,7 +71,7 @@ export const deepWorkerSettings = {
   }),
   headlessPageSharePercent: workerSetting({
     key: 'research.deepWorker.headlessPageSharePercent',
-    default: 25,
+    default: 10,
     min: 0,
     max: 100,
     unit: '%',
@@ -86,6 +86,51 @@ export const deepWorkerSettings = {
     unit: 'MB',
     description:
       'Memory (resident size of the worker process) above which the worker starts no new job and gives a job back to wait instead of starting its next slice. Set it below the container limit (2 GB) so a busy worker slows down instead of being killed. Lower waits sooner.',
+  }),
+  loadPausePercent: workerSetting({
+    key: 'research.deepWorker.loadPausePercent',
+    default: 150,
+    min: 50,
+    max: 1000,
+    unit: '%',
+    description:
+      'Host load (the one-minute load average, as a percent of the CPU cores the worker can see: 100 = every core busy) above which the worker starts no new job and gives a job back to wait instead of starting its next slice. A busy host slows deep research down; nothing fails. 1000 turns the pause off in practice.',
+  }),
+  loadWaitMs: workerSetting({
+    key: 'research.deepWorker.loadWaitMs',
+    default: 15_000,
+    min: 1000,
+    max: 300_000,
+    unit: 'ms',
+    description:
+      'How long a job waits before it is tried again after the worker paused it because the host was too busy.',
+  }),
+  bandwidthKbPerSecPerJob: workerSetting({
+    key: 'research.deepWorker.bandwidthKbPerSecPerJob',
+    default: 4096,
+    min: 0,
+    max: 1_000_000,
+    unit: 'KB/s',
+    description:
+      'The most page data one deep research job may download per second, on average. After a batch of pages that came in faster, the job waits the difference before the next batch, so the job slows down and never fails. 0 means no limit.',
+  }),
+  perSiteConcurrency: workerSetting({
+    key: 'research.deepWorker.perSiteConcurrency',
+    default: 2,
+    min: 1,
+    max: 6,
+    unit: 'pages',
+    description:
+      'How many pages of the SAME website the worker may be reading at the same moment, over all its jobs. Lower is kinder to small sites; higher finishes a slice sooner when many pages come from one site.',
+  }),
+  perSiteDelayMs: workerSetting({
+    key: 'research.deepWorker.perSiteDelayMs',
+    default: 500,
+    min: 0,
+    max: 30_000,
+    unit: 'ms',
+    description:
+      'The least time between the starts of two page reads on the SAME website, over all the worker’s jobs. A page that has to wait is only delayed, never dropped. 0 turns the delay off.',
   }),
   memoryWaitMs: workerSetting({
     key: 'research.deepWorker.memoryWaitMs',

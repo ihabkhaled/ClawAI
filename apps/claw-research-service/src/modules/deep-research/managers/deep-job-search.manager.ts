@@ -83,7 +83,8 @@ export class DeepJobSearchManager {
       phase.moneyCapped = true;
       return false;
     }
-    if (sliceTimeIsUp(context.job, context.startedAt, Date.now())) {
+    const timeBound = input.maxMinutes === undefined ? undefined : { maxMinutes: input.maxMinutes };
+    if (sliceTimeIsUp(context.job, context.startedAt, Date.now(), timeBound)) {
       return false;
     }
     await this.pacer.wait(context.settings.searchIntervalMs);

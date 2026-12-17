@@ -4,9 +4,12 @@ import { ResearchErrorCode } from '../../../common/enums/research-error-code.enu
 import { BusinessException } from '../../../common/errors/business.exception';
 import { PlatformApiKind } from '../../../generated/prisma';
 import { ArxivAdapter } from './arxiv.adapter';
+import { BlueskySearchAdapter } from './bluesky-search.adapter';
 import { CrossrefAdapter } from './crossref.adapter';
 import { GithubAdapter } from './github.adapter';
 import { HnAlgoliaAdapter } from './hn-algolia.adapter';
+import { LemmySearchAdapter } from './lemmy-search.adapter';
+import { MastodonTagAdapter } from './mastodon-tag.adapter';
 import { OpenAlexAdapter } from './openalex.adapter';
 import { PubMedAdapter } from './pubmed.adapter';
 import { SemanticScholarAdapter } from './semantic-scholar.adapter';
@@ -27,6 +30,9 @@ export class PlatformApiAdapterFactory {
     private readonly hnAlgolia: HnAlgoliaAdapter,
     private readonly github: GithubAdapter,
     private readonly wikipedia: WikipediaAdapter,
+    private readonly blueskySearch: BlueskySearchAdapter,
+    private readonly mastodonTag: MastodonTagAdapter,
+    private readonly lemmySearch: LemmySearchAdapter,
   ) {}
 
   getAdapter(kind: PlatformApiKind): PlatformApiAdapter {
@@ -49,6 +55,12 @@ export class PlatformApiAdapterFactory {
         return this.github;
       case PlatformApiKind.WIKIPEDIA:
         return this.wikipedia;
+      case PlatformApiKind.BLUESKY_SEARCH:
+        return this.blueskySearch;
+      case PlatformApiKind.MASTODON_TAG:
+        return this.mastodonTag;
+      case PlatformApiKind.LEMMY_SEARCH:
+        return this.lemmySearch;
       default:
         throw new BusinessException(
           'research.platform.unsupported_api_kind',

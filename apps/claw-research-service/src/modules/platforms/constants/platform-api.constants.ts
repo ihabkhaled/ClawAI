@@ -1,3 +1,5 @@
+import { PlatformApiKind } from '../../../generated/prisma';
+
 /**
  * Official-API platform adapters (research engine B3). Every request goes to a
  * host on this fixed list, checked before the request is sent and again on
@@ -10,6 +12,9 @@ export const PLATFORM_API_FIXED_HOSTS: ReadonlySet<string> = new Set([
   'api.crossref.org',
   'export.arxiv.org',
   'api.stackexchange.com',
+  // Open social search (Deep research): Bluesky's AppView host that answers keyword search without a sign-in. The
+  // other host, public.api.bsky.app, answers 403 to searchPosts and is used only for reading one thread.
+  'api.bsky.app',
   'hn.algolia.com',
   'api.github.com',
   // Platform content adapters (ADR-271): documented public oEmbed endpoints and the Wayback lookup.
@@ -73,6 +78,15 @@ export const PLATFORM_API_FIXED_HOSTS: ReadonlySet<string> = new Set([
   'www.threads.com',
   'www.threads.net',
   'www.twitch.tv',
+  // Lemmy post reader: the named instances whose public API answered without a sign-in (2026-12-17). Instances are
+  // reached for SEARCH through the platform rows' own domains (data), never through this list.
+  'beehaw.org',
+  'feddit.org',
+  'lemmy.ca',
+  'lemmy.ml',
+  'lemmy.world',
+  'programming.dev',
+  'sh.itjust.works',
   // Published caption files (ADR-288).
   'captions.vimeo.com',
   'pic.rtbcdn.ru',
@@ -134,6 +148,41 @@ export const GITHUB_ACCEPT = 'application/vnd.github+json';
 /** `https://{lang}.wikipedia.org` — `{lang}` is validated before it is used. */
 export const WIKIPEDIA_API_PATH = '/w/api.php';
 export const WIKIPEDIA_ARTICLE_PATH = '/wiki/';
+
+/**
+ * Rows only a Deep research JOB may use (2026-12-18). A normal chat research run must not change when these rows are
+ * deployed, so `PlatformSearchService.loadEnabled` (the chat run's registry read) leaves them out; a job reads the
+ * registry directly. By API kind (an admin's own Mastodon or Lemmy instance row is job-only too) and by slug.
+ */
+export const PLATFORM_JOB_ONLY_API_KINDS: ReadonlySet<PlatformApiKind> = new Set([
+  PlatformApiKind.BLUESKY_SEARCH,
+  PlatformApiKind.MASTODON_TAG,
+  PlatformApiKind.LEMMY_SEARCH,
+]);
+export const PLATFORM_JOB_ONLY_SLUGS: ReadonlySet<string> = new Set(['telegram']);
+
+/** Bluesky `app.bsky.feed.searchPosts` (no sign-in on this host, 2026-12-17; a closed door here is a failed call). */
+export const BLUESKY_SEARCH_URL = 'https://api.bsky.app/xrpc/app.bsky.feed.searchPosts';
+export const BLUESKY_POST_URL = 'https://bsky.app/profile/';
+/** A Bluesky handle as the API sends it (a domain name) or a DID; anything else is skipped, never put in a link. */
+export const BLUESKY_HANDLE_PATTERN =
+  /^(?:did:(?:plc|web):[a-z0-9._:%-]{1,200}|[a-z0-9][a-z0-9.-]{0,252})$/iu;
+export const BLUESKY_RKEY_PATTERN = /^[a-z0-9]{8,20}$/iu;
+export const BLUESKY_AT_URI_PATTERN =
+  /^at:\/\/[^/\s]{1,260}\/app\.bsky\.feed\.post\/([a-z0-9]{8,20})$/iu;
+/** Mastodon public hashtag timeline, on the instance a row names. `/api/v2/search` answers no statuses without a token. */
+export const MASTODON_TAG_TIMELINE_PATH = '/api/v1/timelines/tag/';
+/** A hashtag the adapter will send: letters, digits and marks only (Mastodon's own rule), cut to this length. */
+export const MASTODON_TAG_MAX_LENGTH = 50;
+/** invariant(security): at most this many tag requests per call; one platform row must stay one cheap, bounded call. */
+export const MASTODON_MAX_TAGS_PER_CALL = 2;
+/** Characters of a post's own text that open its title (a post has no title field). */
+export const PLATFORM_SOCIAL_TITLE_MAX_CHARS = 110;
+/** Everything but letters, digits, marks and underscore leaves a hashtag. */
+export const MASTODON_NOT_TAG_CHAR = /[^\p{L}\p{N}\p{M}_]/gu;
+/** Lemmy `GET /api/v3/search` (post search, public on the instance a row names). */
+export const LEMMY_SEARCH_PATH = '/api/v3/search';
+export const LEMMY_POST_PATH_PREFIX = '/post/';
 
 export const PLATFORM_ACCEPT_JSON = 'application/json';
 export const PLATFORM_ACCEPT_ATOM = 'application/atom+xml';

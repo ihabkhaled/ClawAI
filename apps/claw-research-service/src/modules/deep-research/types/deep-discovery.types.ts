@@ -22,6 +22,10 @@ export type DeepDiscoveryTunables = {
   readRetryBackoffMs: number;
   standardMaxPages: number;
   largeMaxPages: number;
+  standardMaxQueries: number;
+  largeMaxQueries: number;
+  standardMaxMinutes: number;
+  largeMaxMinutes: number;
   standardMaxCostMicroUsd: number;
   largeMaxCostMicroUsd: number;
   maxLinksPerJob: number;
@@ -45,6 +49,8 @@ export type DeepJobQueryMeta = Pick<DeepJobQuerySpec, 'language' | 'country' | '
 
 /** The bounds of one job after its size, the registry and the hard code ceilings were applied. */
 export type DeepJobBounds = {
+  maxQueries: number;
+  maxMinutes: number;
   maxPages: number;
   maxLinks: number;
   /** Null = no money cap. */
@@ -175,6 +181,8 @@ export type DeepJobSearchInput = {
   knownKeys: Set<string>;
   engines: readonly DeepJobEngine[];
   tunables: DeepDiscoveryTunables;
+  /** The job's time bound now (its own cap or its size's, the lower); the slice stops searching when it is used. */
+  maxMinutes?: number;
   /** Money still free under the job's cap, counting what this slice has already spent; null = no cap. */
   moneyLeft: () => number | null;
 };

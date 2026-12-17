@@ -19,10 +19,12 @@ import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
 import { DeepWorkerFetchGate } from '../services/deep-worker-fetch-gate.service';
+import { DeepWorkerHostGate } from '../services/deep-worker-host-gate.service';
+import { hostKeyOf } from '../utilities/deep-job-host.utility';
 import { sliceLeaseUntil, slicePageRoom } from '../utilities/deep-job-limits.utility';
 import { readCandidate } from '../utilities/deep-job-read-retry.utility';
 import { selectPages, takeReplacement } from '../utilities/deep-job-selector.utility';
-import { headlessPageAllowance } from '../utilities/deep-worker-limits.utility';
+import { bandwidthPauseMs, headlessPageAllowance } from '../utilities/deep-worker-limits.utility';
 import type { SpendScope, SpendTotals } from '../../governance/types/research-governance.types';
 import type {
   BudgetShares,
@@ -58,6 +60,7 @@ export class DeepJobPagesManager {
     @Optional() private readonly metrics?: ResearchMetricsService,
     @Optional() private readonly sleep: (ms: number) => Promise<void> = sleepFor,
     @Optional() private readonly platformLinks?: PlatformContentService,
+    @Optional() private readonly hosts: DeepWorkerHostGate = new DeepWorkerHostGate(),
   ) {}
 
   async run(context: DeepJobSliceContext, input: DeepJobPagesInput): Promise<DeepJobPhaseResult> {
@@ -126,10 +129,12 @@ export class DeepJobPagesManager {
           return;
         }
         job = charged;
-        const { outcomes, linkCostMicroUsd } = await this.readWave(context, input, wave, {
+        const waveStartedAt = Date.now();
+        const { outcomes, linkCostMicroUsd, bytes } = await this.readWave(context, input, wave, {
           headlessAllowed,
           moneyLeft: () => this.moneyLeft(input, charged, scope, context),
         });
+        await this.keepUnderBandwidth(context, bytes, Date.now() - waveStartedAt);
         const totals = totalsOf(scope.tally, context.prices);
         const next = this.replacementsFor(wave, outcomes, selection.reserve, job, input, {
           spent: totals,
@@ -169,10 +174,15 @@ export class DeepJobPagesManager {
     input: DeepJobPagesInput,
     wave: readonly DeepJobCandidate[],
     gates: { headlessAllowed: () => boolean; moneyLeft: () => number | null },
-  ): Promise<{ outcomes: DeepJobReadOutcome[]; linkCostMicroUsd: number }> {
+  ): Promise<{ outcomes: DeepJobReadOutcome[]; linkCostMicroUsd: number; bytes: number }> {
     const { userId } = context.job;
     const { headlessAllowed } = gates;
     let linkCostMicroUsd = 0;
+    let bytes = 0;
+    const siteRule = {
+      concurrency: context.limits.perSiteConcurrency,
+      delayMs: context.limits.perSiteDelayMs,
+    };
     const budgets = shareOfBudget(
       wave.filter((target) => this.platformLinks?.supports(target.url) === true).length,
       gates.moneyLeft,
@@ -187,10 +197,18 @@ export class DeepJobPagesManager {
           readCandidate(target.id, {
             fetch: () => {
               const excludeKinds = headlessAllowed() ? [] : [FetchStrategyKind.HEADLESS_BROWSER];
-              // The worker-wide gate holds the pages of every job this container runs under one total.
-              return this.gate.run(context.limits.fetchesTotal, () =>
-                this.fetch.fetchPage(userId, { url: target.url }, FetchPurpose.PAGE, {
-                  excludeKinds,
+              // One website is read gently (pages at once, time between starts), then the worker-wide gate holds the
+              // pages of every job this container runs under one total.
+              return this.hosts.run(hostKeyOf(target.url), siteRule, () =>
+                this.gate.run(context.limits.fetchesTotal, async () => {
+                  const page = await this.fetch.fetchPage(
+                    userId,
+                    { url: target.url },
+                    FetchPurpose.PAGE,
+                    { excludeKinds },
+                  );
+                  bytes += page.cacheHit ? 0 : page.byteSize;
+                  return page;
                 }),
               );
             },
@@ -209,7 +227,22 @@ export class DeepJobPagesManager {
         ? outcome.value
         : { kind: 'FAILED', id, failure: DeepJobReadFailure.TIMEOUT, attempts: 1 };
     });
-    return { outcomes, linkCostMicroUsd };
+    return { outcomes, linkCostMicroUsd, bytes };
+  }
+
+  /**
+   * A job downloads at most its bandwidth setting on average: after a wave that came in faster, it waits the
+   * difference (never longer than a quarter of the lease, so the job keeps its lease). It slows down, never fails.
+   */
+  private async keepUnderBandwidth(
+    context: DeepJobSliceContext,
+    bytes: number,
+    elapsedMs: number,
+  ): Promise<void> {
+    const pause = bandwidthPauseMs(bytes, elapsedMs, context.limits.bandwidthKbPerSecPerJob);
+    if (pause > 0) {
+      await this.sleep(Math.min(pause, Math.floor(context.limits.leaseMs / 4)));
+    }
   }
 
   private async readAsPlatformLink(

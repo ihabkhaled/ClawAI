@@ -289,12 +289,26 @@ export type DeepJobStepResult =
   | { step: DeepJobStep.BACKOFF; job: ResearchJob; delayMs: number }
   | { step: DeepJobStep.LOST };
 
+/** What one website allows: pages at once, and the least time between two starts (registry `deepWorker.perSite*`). */
+export type DeepHostRule = { concurrency: number; delayMs: number };
+
+/** What the worker's host gate tracks for one website. */
+export type DeepHostState = { active: number; nextStartAt: number; waiting: Array<() => void> };
+
 /** The worker container's limits (registry keys `research.deepWorker.*`), read once per slice. */
 export type DeepWorkerLimits = {
   jobsAtOnce: number;
   fetchesPerJob: number;
   fetchesTotal: number;
   headlessPageSharePercent: number;
+  /** Host load (one-minute average, percent of the CPU cores) above which the worker starts no new work. */
+  loadPausePercent: number;
+  loadWaitMs: number;
+  /** KB per second one job may download on average; 0 = no limit. */
+  bandwidthKbPerSecPerJob: number;
+  /** Pages of one website the worker reads at once, and the least time between two starts on it. */
+  perSiteConcurrency: number;
+  perSiteDelayMs: number;
   memoryPauseMb: number;
   memoryWaitMs: number;
   tickMs: number;
@@ -359,6 +373,8 @@ export type DeepJobSearchStage =
       academic: ResearchPlatform[];
       /** True once per job: the topic also goes to the social vendor rows. */
       social: boolean;
+      /** Sites ranked best so far (best first), for the free address-index sources; empty on a job's first slice. */
+      seedHosts: string[];
     };
 
 export type DeepJobView = {
@@ -377,7 +393,15 @@ export type DeepJobView = {
   caps: DeepJobCaps;
   queriesUsed: number;
   pagesUsed: number;
+  /** Pages tried (robots and policy refusals were never tried, so they are not counted here). */
+  pagesAttempted: number;
   pagesRead: number;
+  /** Pages that failed and were replaced by another page of the same kind. */
+  pagesReplaced: number;
+  /** Pages never tried because robots.txt or the domain policy refuses them. */
+  pagesBlocked: number;
+  /** Pages tried and not read (a replaced page is one of them). */
+  pagesFailed: number;
   sourcesFound: number;
   failedQueries: number;
   searchCalls: number;

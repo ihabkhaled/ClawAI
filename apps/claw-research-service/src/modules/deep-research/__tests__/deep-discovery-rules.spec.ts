@@ -61,35 +61,61 @@ const row = (overrides: Partial<SearchProvider> = {}): SearchProvider =>
   }) as SearchProvider;
 
 describe('job size bounds', () => {
-  it('turns the size into registry numbers and never passes the hard ceilings', () => {
-    const standard = deepJobBoundsOf(
-      { size: ResearchJobSize.STANDARD, maxPages: 40, maxCostMicroUsd: null },
-      tunables,
-    );
-    const large = deepJobBoundsOf(
-      { size: ResearchJobSize.LARGE, maxPages: 40, maxCostMicroUsd: null },
-      tunables,
-    );
-    expect(standard).toEqual({ maxPages: 500, maxLinks: 3000, maxCostMicroUsd: 750_000 });
+  const standardJob = {
+    size: ResearchJobSize.STANDARD,
+    maxQueries: 300,
+    maxPages: 500,
+    maxMinutes: 30,
+    maxCostMicroUsd: null,
+  };
+  const largeJob = {
+    ...standardJob,
+    size: ResearchJobSize.LARGE,
+    maxQueries: 600,
+    maxPages: 1500,
+    maxMinutes: 90,
+  };
+
+  it('turns the size into the plan numbers and never passes the hard ceilings', () => {
+    expect(deepJobBoundsOf(standardJob, tunables)).toEqual({
+      maxQueries: 300,
+      maxMinutes: 30,
+      maxPages: 500,
+      maxLinks: 3000,
+      maxCostMicroUsd: 750_000,
+    });
+    const large = deepJobBoundsOf(largeJob, tunables);
     expect(large.maxPages).toBe(1500);
+    expect(large.maxMinutes).toBe(90);
     expect(large.maxCostMicroUsd).toBe(1_250_000);
     const wild = deepJobBoundsOf(
-      { size: ResearchJobSize.LARGE, maxPages: 90_000, maxCostMicroUsd: null },
-      { ...tunables, maxLinksPerJob: 1_000_000 },
+      { ...largeJob, maxPages: 90_000 },
+      { ...tunables, largeMaxPages: 90_000, maxLinksPerJob: 1_000_000 },
     );
     expect(wild.maxPages).toBe(DEEP_JOB_HARD_PAGES);
     expect(wild.maxLinks).toBe(DEEP_JOB_HARD_LINKS);
   });
 
+  it('never reads more than the cap saved on the job, even when the size allows more', () => {
+    expect(deepJobBoundsOf({ ...standardJob, maxPages: 120 }, tunables).maxPages).toBe(120);
+    expect(deepJobBoundsOf({ ...standardJob, maxMinutes: 10 }, tunables).maxMinutes).toBe(10);
+    expect(deepJobBoundsOf({ ...standardJob, maxQueries: 40 }, tunables).maxQueries).toBe(40);
+  });
+
+  it("stops a running job when an admin lowers its size's number afterwards", () => {
+    const lowered = {
+      ...tunables,
+      standardMaxPages: 200,
+      standardMaxMinutes: 5,
+      standardMaxQueries: 25,
+    };
+    const bounds = deepJobBoundsOf(standardJob, lowered);
+    expect([bounds.maxPages, bounds.maxMinutes, bounds.maxQueries]).toEqual([200, 5, 25]);
+  });
+
   it("lets a plan's own money cap lower the money bound, never raise it", () => {
-    const lower = deepJobBoundsOf(
-      { size: ResearchJobSize.STANDARD, maxPages: 40, maxCostMicroUsd: 100_000n },
-      tunables,
-    );
-    const higher = deepJobBoundsOf(
-      { size: ResearchJobSize.STANDARD, maxPages: 40, maxCostMicroUsd: 9_000_000n },
-      tunables,
-    );
+    const lower = deepJobBoundsOf({ ...standardJob, maxCostMicroUsd: 100_000n }, tunables);
+    const higher = deepJobBoundsOf({ ...standardJob, maxCostMicroUsd: 9_000_000n }, tunables);
     expect(lower.maxCostMicroUsd).toBe(100_000);
     expect(higher.maxCostMicroUsd).toBe(750_000);
   });

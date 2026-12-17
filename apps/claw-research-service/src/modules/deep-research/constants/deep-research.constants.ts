@@ -10,8 +10,8 @@ export const DEEP_JOB_LOCK_KEY = 'claw:research:deep-jobs';
 export const DEEP_JOB_QUERIES_MIN = 5;
 export const DEEP_JOB_QUERIES_CEILING = 1000;
 export const DEEP_JOB_PAGES_MIN = 1;
-// invariant(capacity): the most pages any job may open, whatever its size or an admin setting says.
-export const DEEP_JOB_PAGES_CEILING = 2000;
+// invariant(capacity): the most pages any job may open, whatever its size or an admin setting says (plan 5.3 hard ceiling).
+export const DEEP_JOB_PAGES_CEILING = 5000;
 export const DEEP_JOB_MINUTES_MIN = 1;
 export const DEEP_JOB_MINUTES_CEILING = 180;
 // invariant(capacity): what one 2 GB worker container can hold; the admin job limit and `research.deepWorker.jobsAtOnce` stay under it.
@@ -33,20 +33,29 @@ export const DEEP_JOB_DEFAULT_SETTINGS: Readonly<DeepJobSettings> = {
   maxActiveJobsPerUser: 1,
   platformJobsPerDay: 10,
   platformMonthlyBudgetMicroUsd: null,
-  maxQueriesPerJob: 300,
-  maxPagesPerJob: 100,
-  maxMinutesPerJob: 60,
+  // invariant(security): the platform-wide per-job numbers start at the code ceilings, so untouched they never clamp a size's own registry numbers.
+  maxQueriesPerJob: DEEP_JOB_QUERIES_CEILING,
+  // invariant(security): the same code ceiling bounds this number too.
+  maxPagesPerJob: DEEP_JOB_PAGES_CEILING,
+  // invariant(security): the same code ceiling bounds this number too.
+  maxMinutesPerJob: DEEP_JOB_MINUTES_CEILING,
   searchIntervalMs: 2000,
   updatedBy: null,
   updatedAt: null,
 };
 
-/** What the admin screen fills a new plan row with. `monthlyJobs` 0 keeps it off. */
+/**
+ * What the admin screen fills a new plan row with. `monthlyJobs` 0 keeps it off. The three job numbers start at the
+ * ceilings so a new row only lowers a size's numbers when an admin chooses to.
+ */
 export const DEEP_JOB_PLAN_DEFAULTS: Readonly<DeepJobPlanDefaults> = {
   monthlyJobs: 0,
-  maxQueries: 100,
-  maxPages: 40,
-  maxMinutes: 30,
+  // invariant(security): a new plan row starts at the code ceilings; a size's registry numbers decide until an admin lowers it.
+  maxQueries: DEEP_JOB_QUERIES_CEILING,
+  // invariant(security): the same code ceiling bounds this number too.
+  maxPages: DEEP_JOB_PAGES_CEILING,
+  // invariant(security): the same code ceiling bounds this number too.
+  maxMinutes: DEEP_JOB_MINUTES_CEILING,
   maxCostMicroUsd: null,
 };
 

@@ -9,9 +9,12 @@ import {
   platformApiGet,
 } from '../../utilities/platform-http.utility';
 import { ArxivAdapter } from '../arxiv.adapter';
+import { BlueskySearchAdapter } from '../bluesky-search.adapter';
 import { CrossrefAdapter } from '../crossref.adapter';
 import { GithubAdapter } from '../github.adapter';
 import { HnAlgoliaAdapter } from '../hn-algolia.adapter';
+import { LemmySearchAdapter } from '../lemmy-search.adapter';
+import { MastodonTagAdapter } from '../mastodon-tag.adapter';
 import { OpenAlexAdapter } from '../openalex.adapter';
 import { PlatformApiAdapterFactory } from '../platform-api-adapter.factory';
 import { PubMedAdapter } from '../pubmed.adapter';
@@ -624,6 +627,9 @@ describe('PlatformApiAdapterFactory', () => {
     new HnAlgoliaAdapter(),
     new GithubAdapter(),
     new WikipediaAdapter(),
+    new BlueskySearchAdapter(),
+    new MastodonTagAdapter(),
+    new LemmySearchAdapter(),
   ] as const;
   const factory = new PlatformApiAdapterFactory(...adapters);
 

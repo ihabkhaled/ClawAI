@@ -31,13 +31,33 @@ describe('the admission numbers are registry settings', () => {
     );
   });
 
+  it('has ONE number per size: the plan targets, and the pages are the discovery keys', () => {
+    expect(DEFAULT_DEEP_ADMISSION_LIMITS.standard).toEqual({
+      maxQueries: 300,
+      maxPages: 500,
+      maxMinutes: 30,
+    });
+    expect(DEFAULT_DEEP_ADMISSION_LIMITS.large).toEqual({
+      maxQueries: 600,
+      maxPages: 1500,
+      maxMinutes: 90,
+    });
+    expect(DEFAULT_DEEP_ADMISSION_LIMITS.standard.maxPages).toBe(
+      settings.discoveryStandardMaxPages.default,
+    );
+    expect(Object.keys(settings)).not.toContain('standardMaxPages');
+    expect(Object.keys(settings)).not.toContain('largeMaxPages');
+    expect(settings.notesPagesStandard.default).toBe(160);
+    expect(settings.notesPagesLarge.default).toBe(300);
+    expect(settings.evidenceMaxSources.default).toBeLessThanOrEqual(120);
+    expect(settings.evidenceMaxSources.default).toBeGreaterThanOrEqual(40);
+  });
+
   it('keeps every default inside its own bounds and describes itself in plain words', () => {
     for (const definition of Object.values({
       a: settings.standardMaxQueries,
-      b: settings.standardMaxPages,
       c: settings.standardMaxMinutes,
       d: settings.largeMaxQueries,
-      e: settings.largeMaxPages,
       f: settings.largeMaxMinutes,
       g: settings.startsPerUserPerDay,
       h: settings.retentionDays,
@@ -163,20 +183,19 @@ describe('what a job writes to the bus', () => {
     finishedAt: new Date(0),
   });
 
-  it('sends ids and counters in the finished event, never the topic or the questions', () => {
+  it('writes the end as one audit line with ids and counters, never the topic or the questions', () => {
     events.finished(job);
 
     const [pattern, payload] = publishConfirmed.mock.calls[0] as unknown as [
       string,
       Record<string, unknown>,
     ];
-    expect(pattern).toBe('research.deep_job.finished');
+    expect(pattern).toBe('audit.event');
     expect(payload).toMatchObject({
-      jobId: 'job-1',
-      ownerId: 'user-1',
-      status: 'COMPLETED',
-      pagesRead: 9,
-      sources: 12,
+      resourceId: 'job-1',
+      userId: 'user-1',
+      resource: 'deep_research_job',
+      details: { event: 'finish', status: 'COMPLETED', pagesRead: 9, sources: 12 },
     });
     expect(JSON.stringify(payload)).not.toContain('private topic');
   });

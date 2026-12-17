@@ -189,21 +189,21 @@ research-service serves `GET /api/v1/metrics` (internal only, no nginx route), s
 `infra/grafana/dashboards/claw-research.json` ("ClawAI — Research"). Labels are bounded enums; per-user and
 per-Thread cost is on the app's `/research/governance` page, never in a metric.
 
-| Metric (`claw_research_` prefix)  | Type      | Labels                          |
-| --------------------------------- | --------- | ------------------------------- |
-| `search_provider_calls_total`     | counter   | `provider`, `outcome`           |
-| `search_provider_latency_seconds` | histogram | `provider`                      |
-| `platform_calls_total`            | counter   | `api`, `outcome`                |
-| `page_fetches_total`              | counter   | `outcome`, `strategy`           |
-| `page_fetch_duration_seconds`     | histogram | `strategy`                      |
-| `runs_total`                      | counter   | `workflow`, `outcome`, `depth`  |
-| `run_duration_seconds`            | histogram | `depth`                         |
-| `deep_pages_total`                | counter   | `outcome` (ok, failed): K1      |
-| `deep_searches_total`             | counter   | `outcome` (ok, failed): K2      |
-| `deep_jobs_total`                 | counter   | `outcome`: K3                   |
-| `depth_limited_total`             | counter   | `reason`                        |
-| `units_total`                     | counter   | `kind` (delivered calls)        |
-| `estimated_cost_micro_usd_total`  | counter   | `kind` (0 until prices are set) |
+| Metric (`claw_research_` prefix)  | Type      | Labels                                                                                           |
+| --------------------------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `search_provider_calls_total`     | counter   | `provider`, `outcome`                                                                            |
+| `search_provider_latency_seconds` | histogram | `provider`                                                                                       |
+| `platform_calls_total`            | counter   | `api`, `outcome`                                                                                 |
+| `page_fetches_total`              | counter   | `outcome`, `strategy`                                                                            |
+| `page_fetch_duration_seconds`     | histogram | `strategy`                                                                                       |
+| `runs_total`                      | counter   | `workflow`, `outcome`, `depth`                                                                   |
+| `run_duration_seconds`            | histogram | `depth`                                                                                          |
+| `deep_pages_total`                | counter   | `outcome` (ok, failed): K1                                                                       |
+| `deep_searches_total`             | counter   | `outcome` (ok, failed): K2                                                                       |
+| `deep_jobs_total`                 | counter   | `outcome`: K3 (counted once per ended job in `DeepJobEndManager.ended`, whichever path ended it) |
+| `depth_limited_total`             | counter   | `reason`                                                                                         |
+| `units_total`                     | counter   | `kind` (delivered calls)                                                                         |
+| `estimated_cost_micro_usd_total`  | counter   | `kind` (0 until prices are set)                                                                  |
 
 `prometheus.yml` changed, so recreate `prometheus` on deploy (`scripts/deploy-prod.sh` already does for that
 directory).
@@ -291,6 +291,12 @@ Names are declared in `apps/claw-research-service/src/modules/deep-research/cons
 | `claw_research_search_providers_out_of_credit`                                                                                         | Provider rows a vendor reported out of credit                               |
 | `claw_research_database_size_bytes`                                                                                                    | Size of the research database                                               |
 | `claw_research_deep_k1_page_success_ratio_7d`, `_k2_search_`, `_k3_job_`; `_pages_attempted_7d`, `_searches_sent_7d`, `_jobs_ended_7d` | K1-K3 over 7 days and the volumes behind them                               |
+
+K3 (jobs that delivered a report over jobs that ended; a cancel is the user's act and is left out) is proved two ways that must agree: the
+`claw_research_deep_k3_job_success_ratio_7d` gauge counts the saved job rows (`endedShares`, `deep-dashboard.utility.ts`), and the
+`deep_jobs_total{outcome}` counter is incremented once per ended job in `DeepJobEndManager.ended`, which every end path calls (before
+2026-12-17 it was incremented only by the direct finalize path, so a job that went through the report hand-over was never counted).
+Tests: `deep-job-back-pressure.spec.ts` (K3 counts once, a late report is not recounted), `deep-gauges.spec.ts`.
 
 Rules: `infra/prometheus/rules/deep-research.rules.yml`, nine alerts (K1 below 85%, K2 below 90%, K3 below 99%, worker not ticking, queue backlog,
 settlement stuck 15 min, vendor out of credit, database growth over 1 GiB a day, gauges failing). Every alert has a promtool test that fires it on these real

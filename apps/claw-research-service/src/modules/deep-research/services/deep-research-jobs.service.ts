@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 
 import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
@@ -22,6 +23,7 @@ import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
+import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.utility';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
 import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
@@ -47,6 +49,7 @@ export class DeepResearchJobsService {
     private readonly ends: DeepJobEndManager,
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
     @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
+    @Optional() private readonly reader?: CachedSettingsReader,
   ) {}
 
   private freeWaitMinutes(): number {
@@ -57,12 +60,13 @@ export class DeepResearchJobsService {
   /** One page of the owner's jobs: filtered, searched and sorted by the database. */
   async listPage(userId: string, query: ListDeepJobsDto): Promise<DeepJobListResult> {
     const now = new Date();
+    const tunables = readDeepDiscoveryTunables(this.reader);
     const { rows, total } = await this.lists.listPage(userId, query);
     const queued = rows.some((job) => job.status === ResearchJobStatus.QUEUED)
       ? await this.jobs.queuedOrder(this.freeWaitMinutes())
       : [];
     return {
-      data: rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id))),
+      data: rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id), tunables)),
       meta: {
         total,
         page: query.page,
@@ -79,7 +83,8 @@ export class DeepResearchJobsService {
       this.jobs.listOwned(userId, DEEP_JOB_LIST_LIMIT),
       this.jobs.queuedOrder(this.freeWaitMinutes()),
     ]);
-    return rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id)));
+    const tunables = readDeepDiscoveryTunables(this.reader);
+    return rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id), tunables));
   }
 
   async get(userId: string, id: string): Promise<DeepJobDetail> {
@@ -92,7 +97,7 @@ export class DeepResearchJobsService {
         ? queuePositionOf(await this.jobs.queuedOrder(this.freeWaitMinutes()), id)
         : null;
     return {
-      ...toJobView(job, now, position),
+      ...toJobView(job, now, position, readDeepDiscoveryTunables(this.reader)),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
       reportMarkdown: job.reportMarkdown,

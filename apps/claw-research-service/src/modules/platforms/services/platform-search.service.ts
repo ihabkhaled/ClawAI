@@ -15,6 +15,7 @@ import {
   PLATFORM_PROVIDER_KIND_PREFIX,
 } from '../constants/platform-api.constants';
 import { ResearchPlatformRepository } from '../repositories/research-platform.repository';
+import { isJobOnlyPlatform } from '../utilities/platform-matching.utility';
 import { classifyPlatformError } from '../utilities/classify-platform-error.utility';
 import type {
   PlatformApiHit,
@@ -44,9 +45,13 @@ export class PlatformSearchService {
     @Optional() private readonly metrics?: ResearchMetricsService,
   ) {}
 
-  /** Every enabled platform, priority order: one query per platform run. */
-  loadEnabled(): Promise<ResearchPlatform[]> {
-    return this.repository.findEnabled();
+  /**
+   * Every enabled platform a chat research run may use, priority order: one query per platform run. Job-only rows
+   * (`isJobOnlyPlatform`) are left out, so deploying them changes nothing for chat; a Deep research job reads the
+   * repository itself.
+   */
+  async loadEnabled(): Promise<ResearchPlatform[]> {
+    return (await this.repository.findEnabled()).filter((platform) => !isJobOnlyPlatform(platform));
   }
 
   /**
@@ -120,7 +125,7 @@ export class PlatformSearchService {
       const hits = await this.factory
         .getAdapter(platform.apiKind)
         .search(
-          { ...request, maxResults },
+          { ...request, maxResults, host: platform.domains.at(0) ?? null },
           { signal: AbortSignal.timeout(platform.timeoutMs), onNetworkCall },
         );
       const results = this.toResults(platform, hits.slice(0, maxResults));

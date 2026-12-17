@@ -19,7 +19,11 @@ import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
 import { DeepResearchFactsService } from '../services/deep-research-facts.service';
-import { academicPlatformsOf, withAcademicHits } from '../utilities/deep-job-academic.utility';
+import {
+  academicPlatformsOf,
+  openSocialPlatformsOf,
+  withAcademicHits,
+} from '../utilities/deep-job-academic.utility';
 import { deepJobBoundsOf } from '../utilities/deep-job-bounds.utility';
 import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.utility';
 import { queryCostOf } from '../utilities/deep-job-engines.utility';
@@ -38,6 +42,7 @@ import { sitePlatformsOf } from '../utilities/deep-job-sites.utility';
 import { checkpointAfterSearch } from '../utilities/deep-job-search-checkpoint.utility';
 import { DeepJobAcademicManager } from './deep-job-academic.manager';
 import { DeepJobEnginesManager } from './deep-job-engines.manager';
+import { DeepJobFreeSourcesManager } from './deep-job-free-sources.manager';
 import { DeepJobSocialManager } from './deep-job-social.manager';
 import { DeepJobGapsManager } from './deep-job-gaps.manager';
 import { DeepJobNotesManager } from './deep-job-notes.manager';
@@ -80,6 +85,7 @@ export class DeepJobSliceManager {
     private readonly plannerLimits: DeepPlannerLimitsService,
     @Optional() private readonly reader?: CachedSettingsReader,
     @Optional() private readonly metrics?: ResearchMetricsService,
+    @Optional() private readonly freeSources?: DeepJobFreeSourcesManager,
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
@@ -262,7 +268,9 @@ export class DeepJobSliceManager {
         { queries: room - 1, queryCostMicroUsd: discovery.queryCost },
         rules.bounds,
       );
-    const academic = due ? academicPlatformsOf(platforms) : [];
+    const academic = due
+      ? [...academicPlatformsOf(platforms), ...openSocialPlatformsOf(platforms)]
+      : [];
     const rounds = academic.length > 0 ? 1 : 0;
     const { state, taken } = takeQueries(refilled, room - rounds);
     if (taken.length === 0) {
@@ -289,6 +297,7 @@ export class DeepJobSliceManager {
           knownKeys: new Set(briefs.map((brief) => brief.canonicalKey)),
           academic,
           social: !state.socialAsked,
+          seedHosts: [...new Set(briefs.map((brief) => brief.host))],
         };
   }
 
@@ -307,23 +316,29 @@ export class DeepJobSliceManager {
         : rules.bounds.maxCostMicroUsd -
           Number(context.job.costMicroUsd) -
           totalsOf(scope.tally, context.prices).costMicroUsd;
-    const [phase, found, social] = await this.spend.runInScope(scope, async () => {
+    const [phase, found, social, freeHits] = await this.spend.runInScope(scope, async () => {
       // Vendor spend counts inside the job's cap, so the social round runs first and the searches see what it cost.
       const vendor: DeepJobAcademicFound = stage.social
         ? await this.social.run(context.job, moneyLeft())
         : { hits: [], providersUsed: [] };
-      const [searched, academic] = await Promise.all([
+      const [searched, academic, freeFound] = await Promise.all([
         this.searches.run(context, {
           queries: stage.taken,
           meta: planState.meta ?? {},
           knownKeys: stage.knownKeys,
           engines,
           tunables: rules.tunables,
+          maxMinutes: rules.bounds.maxMinutes,
           moneyLeft,
         }),
         this.academic.run(context.job, stage.academic),
+        this.freeSources?.run({
+          queries: stage.taken,
+          meta: planState.meta ?? {},
+          seedHosts: stage.seedHosts,
+        }) ?? { hits: [], providersUsed: [] },
       ]);
-      return [searched, academic, vendor] as const;
+      return [searched, academic, vendor, freeFound] as const;
     });
     scope.closed = true;
     if (phase.lost) {
@@ -333,7 +348,7 @@ export class DeepJobSliceManager {
     const job = await this.jobs.checkpoint(
       checkpointAfterSearch(
         context,
-        withAcademicHits(withAcademicHits(phase, found), social),
+        withAcademicHits(withAcademicHits(withAcademicHits(phase, found), social), freeHits),
         totals,
         rules.bounds.maxLinks,
         social.vendorCostMicroUsd ?? 0,

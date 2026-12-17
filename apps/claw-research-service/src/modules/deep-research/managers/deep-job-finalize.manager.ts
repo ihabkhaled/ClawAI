@@ -4,9 +4,7 @@ import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-ki
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import { ResearchEvidenceStoreService } from '../../research/services/research-evidence-store.service';
-import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 import { DEEP_JOB_CANCEL_REASONS } from '../constants/deep-research.constants';
-import { outcomeOf } from '../utilities/deep-job-outcome.utility';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
 import { DeepJobNoticeService } from '../services/deep-job-notice.service';
@@ -34,7 +32,6 @@ export class DeepJobFinalizeManager {
     private readonly handover: DeepJobHandoverManager,
     private readonly notices: DeepJobNoticeService,
     @Optional() private readonly ends?: DeepJobEndManager,
-    @Optional() private readonly metrics?: ResearchMetricsService,
   ) {}
 
   async finalize(
@@ -69,7 +66,6 @@ export class DeepJobFinalizeManager {
     this.notices.notifyInBackground(job, status, reason);
     // The row is saved: the finished event goes out and the count and price are settled (one function).
     await this.ends?.ended(job.id);
-    this.metrics?.recordDeepJob(outcomeOf(status));
     this.logger.log(
       `research.deep finished job=${job.id} status=${status} reason=${reason} ` +
         `queries=${String(job.queriesUsed)} pagesRead=${String(job.pagesRead)} ` +

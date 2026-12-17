@@ -40,6 +40,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
   private tickTimer: NodeJS.Timeout | null = null;
   private sweepTimer: NodeJS.Timeout | null = null;
   private pausedForMemory = false;
+  private pausedForLoad = false;
   private claiming = false;
   private stopping = false;
   private lastTickOkAt: number | null = null;
@@ -120,6 +121,20 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     this.sweepTimer.unref();
   }
 
+  /** True while the host is too busy to start more work (logged once per episode). */
+  private underLoadPressure(limits: DeepWorkerLimits): boolean {
+    const pressed = this.workerLimits?.underLoadPressure(limits) ?? false;
+    if (pressed !== this.pausedForLoad) {
+      this.pausedForLoad = pressed;
+      this.logger.warn(
+        pressed
+          ? `research.deep load pause above=${String(limits.loadPausePercent)}%: no new work`
+          : 'research.deep load pause over',
+      );
+    }
+    return pressed;
+  }
+
   /** True while the worker holds too much memory to start more work (logged once per episode). */
   private underMemoryPressure(limits: DeepWorkerLimits): boolean {
     const pressed = this.workerLimits?.underMemoryPressure(limits) ?? false;
@@ -145,7 +160,11 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       // Jobs waiting for their report: window, resend (throttled inside; never throws).
       await this.handover.sweep();
       // Memory first: a job claimed now would only be given back, and would count as a resume.
-      while (this.held.size < limits.jobsAtOnce && !this.underMemoryPressure(limits)) {
+      while (
+        this.held.size < limits.jobsAtOnce &&
+        !this.underMemoryPressure(limits) &&
+        !this.underLoadPressure(limits)
+      ) {
         const claimed = await this.claim();
         if (claimed === null) {
           break;
@@ -238,6 +257,11 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       if (this.underMemoryPressure(limits)) {
         // Wait instead of starting a slice that could push the container over its limit.
         await this.giveBack(job.id, leaseToken, limits.memoryWaitMs, false);
+        return;
+      }
+      if (this.underLoadPressure(limits)) {
+        // A busy host slows the job down: it waits and is tried again, it never fails.
+        await this.giveBack(job.id, leaseToken, limits.loadWaitMs, false);
         return;
       }
       const [{ settings }, governance] = await Promise.all([

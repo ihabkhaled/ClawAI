@@ -1,5 +1,9 @@
 import { clampSearchQuery } from '../../../common/utilities/search-query.utility';
 import type { ResearchPlatform } from '../../../generated/prisma';
+import {
+  PLATFORM_JOB_ONLY_API_KINDS,
+  PLATFORM_JOB_ONLY_SLUGS,
+} from '../constants/platform-api.constants';
 
 /** Lower-case hostname without a leading `www.`; null when the URL does not parse. */
 export function normalizedHostOf(url: string): string | null {
@@ -45,4 +49,12 @@ export function platformForUrl<T extends Pick<ResearchPlatform, 'domains'>>(
 export function siteQueryOf(platform: Pick<ResearchPlatform, 'domains'>, query: string): string {
   const domain = platform.domains[0] ?? '';
   return clampSearchQuery(`site:${domain} ${query}`).query;
+}
+
+/** Whether only a Deep research job may use the row: the open social search kinds and the Telegram site row. */
+export function isJobOnlyPlatform(platform: Pick<ResearchPlatform, 'slug' | 'apiKind'>): boolean {
+  return (
+    PLATFORM_JOB_ONLY_SLUGS.has(platform.slug) ||
+    (platform.apiKind !== null && PLATFORM_JOB_ONLY_API_KINDS.has(platform.apiKind))
+  );
 }

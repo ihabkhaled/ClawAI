@@ -1302,14 +1302,6 @@
     },
     {
       "consumers": [
-        "claw-research-service"
-      ],
-      "key": "RESEARCH_DEEP_JOB_FINISHED",
-      "pattern": "research.deep_job.finished",
-      "producers": []
-    },
-    {
-      "consumers": [
         "claw-chat-service"
       ],
       "key": "RESEARCH_DEEP_JOB_SOURCES_READY",

@@ -50,18 +50,9 @@ export const deepAdmissionSettings = {
     description:
       'The most searches one STANDARD-size Deep research job may send. The platform per-job cap and a plan row can lower it, never raise it. Which plans get STANDARD is a plan setting in auth-service.',
   }),
-  standardMaxPages: admissionSetting({
-    key: 'research.deepAdmission.standardMaxPages',
-    default: 300,
-    min: 1,
-    max: 2000,
-    unit: 'pages',
-    description:
-      'The most pages one STANDARD-size Deep research job may open. The platform per-job cap and a plan row can lower it, never raise it. Every page is a request to someone else’s server.',
-  }),
   standardMaxMinutes: admissionSetting({
     key: 'research.deepAdmission.standardMaxMinutes',
-    default: 60,
+    default: 30,
     min: 1,
     max: 180,
     unit: 'minutes',
@@ -77,18 +68,9 @@ export const deepAdmissionSettings = {
     description:
       'The most searches one LARGE-size Deep research job may send. The platform per-job cap and a plan row can lower it, never raise it.',
   }),
-  largeMaxPages: admissionSetting({
-    key: 'research.deepAdmission.largeMaxPages',
-    default: 1000,
-    min: 1,
-    max: 2000,
-    unit: 'pages',
-    description:
-      'The most pages one LARGE-size Deep research job may open. The platform per-job cap and a plan row can lower it, never raise it. Raise the platform per-job page cap too, or it stays the smaller number.',
-  }),
   largeMaxMinutes: admissionSetting({
     key: 'research.deepAdmission.largeMaxMinutes',
-    default: 120,
+    default: 90,
     min: 1,
     max: 180,
     unit: 'minutes',

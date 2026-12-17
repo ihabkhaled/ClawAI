@@ -58,9 +58,9 @@ describe('starting a job asks auth-service first', () => {
     t.store.end(standard.id, { status: ResearchJobStatus.CANCELLED });
     const large = await t.service.start(startRequest());
 
-    expect(standard.caps).toMatchObject({ maxQueries: 300, maxPages: 300, maxMinutes: 60 });
+    expect(standard.caps).toMatchObject({ maxQueries: 300, maxPages: 500, maxMinutes: 30 });
     expect(large.size).toBe('LARGE');
-    expect(large.caps).toMatchObject({ maxQueries: 600, maxPages: 1000, maxMinutes: 120 });
+    expect(large.caps).toMatchObject({ maxQueries: 600, maxPages: 1500, maxMinutes: 90 });
   });
 
   it('never lets a caller raise the bound, only lower it', async () => {
@@ -68,7 +68,7 @@ describe('starting a job asks auth-service first', () => {
       startRequest({ requested: { maxQueries: 20, maxPages: 5000 } }),
     );
     expect(view.caps.maxQueries).toBe(20);
-    expect(view.caps.maxPages).toBeLessThanOrEqual(300);
+    expect(view.caps.maxPages).toBeLessThanOrEqual(500);
   });
 
   it('admits an administrator as exempt, with no price', async () => {

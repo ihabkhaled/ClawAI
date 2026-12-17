@@ -99,10 +99,9 @@ packages) are not built yet. Ids, status and counts only: never a URL, title, tr
 
 ## Deep research jobs (research-service, ADR-307)
 
-| What                                       | Producer → Consumer      | Notes                                                                                                                                                                         |
-| ------------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `research.deep_job.finished`               | research → (chat, audit) | Once per job at a terminal state, published after the row is saved (`publishConfirmed`, never waited for). Ids, status and counters only: never the topic, the text or a URL. |
-| `audit.event` resource `deep_research_job` | research → audit         | Three lines per job: start (CREATE), charge and refund (UPDATE). Ids, billing kind, size, origin and a price only.                                                            |
+| What                                       | Producer → Consumer | Notes                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------ | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `audit.event` resource `deep_research_job` | research → audit    | Up to four lines per job: start (CREATE), then charge or refund, and finish (UPDATE; status, stop reason, pages read and sources, once per job, not repeated by a late report). Ids, codes, counters and a price only. There is no separate finished event (removed 2026-12-17: it had no consumer). |
 
 The hold and the charge are HTTP calls to auth-service (`admit`, `settle`), not events: a bus message can be lost, and
 money must not be.

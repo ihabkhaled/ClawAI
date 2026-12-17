@@ -11,6 +11,7 @@ import {
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
 import { deepAdmissionSettings } from './deep-admission.settings';
 import { deepDiscoverySettings } from './deep-discovery.settings';
+import { deepFreeSettings } from './deep-free.settings';
 import { deepPlannerSettings } from './deep-planner.settings';
 import { deepWorkerSettings } from './deep-worker.settings';
 import { vendorReadSettingDefinitions } from './vendor-read.settings';
@@ -578,6 +579,8 @@ export const researchSettingsRegistry = defineRegistry(
 
     // ---- Deep research discovery (2026-12-17): engines, pages, fair selection, job size.
     ...deepDiscoverySettings,
+    // Free public discovery sources (GDELT, Marginalia, Common Crawl, Wayback).
+    ...deepFreeSettings,
     // Paid vendor reads of public content (ADR-309), kept in their own file.
     ...vendorReadSettingDefinitions,
     // ---- Deep research admission and settlement (2026-12-17): job-size bounds, start limit, retention.

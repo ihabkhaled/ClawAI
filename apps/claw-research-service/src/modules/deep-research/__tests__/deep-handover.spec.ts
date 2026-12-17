@@ -150,7 +150,7 @@ describe('the report coming back', () => {
       reportWordCount: 5,
     });
     expect(stored?.finishedAt).not.toBeNull();
-    expect(ended).toHaveBeenCalledWith('job-1');
+    expect(ended).toHaveBeenCalledWith('job-1', true);
     expect(notify).toHaveBeenCalledTimes(1);
   });
 

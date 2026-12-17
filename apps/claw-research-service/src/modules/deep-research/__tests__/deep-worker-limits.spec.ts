@@ -19,7 +19,12 @@ describe('deep worker settings', () => {
       jobsAtOnce: 1,
       fetchesPerJob: 6, // EVIDENCE_FETCH_CONCURRENCY
       fetchesTotal: 6,
-      headlessPageSharePercent: 25,
+      headlessPageSharePercent: 10,
+      loadPausePercent: 150,
+      loadWaitMs: 15_000,
+      bandwidthKbPerSecPerJob: 4096,
+      perSiteConcurrency: 2,
+      perSiteDelayMs: 500,
       memoryPauseMb: 1536,
       memoryWaitMs: 15_000,
       tickMs: 5000, // DEEP_JOB_TICK_MS

@@ -313,9 +313,9 @@ export const deepPlannerSettings = {
   }),
   evidenceMaxSources: plannerSetting({
     key: 'research.deepHandover.evidenceSources',
-    default: 150,
-    min: 10,
-    max: 600,
+    default: 120,
+    min: 40,
+    max: 300,
     unit: 'sources',
     description:
       'Most sources numbered and given to the report writer: first those with a note, then the best pages read, then the best search hits.',

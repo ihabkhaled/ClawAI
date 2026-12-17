@@ -918,8 +918,11 @@ crash between the hold and the insert:
    "try again shortly". Pressing Start again is a NEW request key; the old pending start is invisible to the user and
    released by the sweep within `admissionStaleSeconds`, after which the count shows it back.
 
-`DeepJobEndManager.ended(jobId)` runs from every end path (finalize, cancel, the report write-back): it publishes
-`research.deep_job.finished`, then calls `DeepJobSettlementService.settle`. **The count and the dollar go back unless the
+`DeepJobEndManager.ended(jobId)` runs from every end path (finalize, cancel, the report write-back): it writes ONE
+`audit.event` line (resource `deep_research_job`, event `finish`: status, stop reason, pages read, sources; ids and counters
+only), counts the end for K3 (`deep_jobs_total`), then calls `DeepJobSettlementService.settle`. A late report calls it with
+`first = false`: settled again (idempotent), never audited or counted twice. There is no `research.deep_job.finished` event any
+more (2026-12-17): it had a publisher and no consumer, and audit-service already consumes `audit.event`. **The count and the dollar go back unless the
 owner got a REPORT.** Settlement is a pure function of the saved row: CONSUME when the job ended COMPLETED or
 COMPLETED_PARTIAL with `reportMarkdown` set (a partial report counts, a list of sources does not) or was cancelled after
 a search was ANSWERED (`searchCalls` or sources; a search charged and lost in a crash does not count); RELEASE for a
@@ -947,8 +950,23 @@ started returns the job. The page start requires `model` (the report writer); ch
 `ResearchUsageService.reserve` returns null for the owner, so the user's normal web-search and page-read allowance is
 neither held nor used. Per-job caps, the platform daily cap, the monthly money cap and the kill switch still apply.
 
-**Settings** (registry, `research.deepAdmission.*`, rule 76): STANDARD and LARGE job-size bounds (queries, pages,
-minutes), `startsPerUserPerDay` (20), `retentionDays` (90; only finished, settled jobs), `allowanceTimeoutMs`,
+**One source of truth for a job's size (2026-12-17).** For each size one number per limit, all registry settings:
+STANDARD 300 searches / 500 pages read (`research.deepDiscovery.standardMaxPages`) / 160 pages studied
+(`research.deepNotes.pagesStandard`) / 30 minutes / $0.75; LARGE 600 / 1,500 / 300 / 90 minutes / $1.25; sources cited
+`research.deepHandover.evidenceSources` 120 (40 to 300). The admission page keys `research.deepAdmission.standardMaxPages` and
+`largeMaxPages` were removed (they disagreed with the discovery keys); admission reads the discovery ones. A job saves its caps
+at the start (`effectiveCaps`: the lowest of the code ceiling, the size, the platform row, the plan row and the request) and
+the worker enforces the LOWER of the saved cap and the size's number as it is NOW (`deepJobBoundsOf`), so an admin who lowers a
+size stops running jobs at their next slice, and a job never reads more than the cap its own view shows (the view reads the same
+bounds). The platform-wide `ResearchJobConfig` numbers (`maxQueriesPerJob`, `maxPagesPerJob`, `maxMinutesPerJob`) and new plan
+rows default to the code ceilings (1,000 / 5,000 / 180): untouched they never clamp below a size. A config row nobody saved
+(`updatedBy` null) is read as the ceilings; a value an admin saved is kept as saved (the migration changes column defaults
+only). The time limit assumes one job at a time on the worker: 500 pages are about 13 waves of 40 pages at 6 in flight, and the
+search pacing (2 s per search) is the other long part; these are estimates, not a measured run. A job at any limit (time,
+pages, searches, money) still goes to NOTES and is handed over to the report writer as COMPLETED_PARTIAL.
+
+**Settings** (registry, `research.deepAdmission.*`, rule 76): STANDARD and LARGE job-size bounds (queries,
+minutes; pages are the discovery keys above), `startsPerUserPerDay` (20), `retentionDays` (90; only finished, settled jobs), `allowanceTimeoutMs`,
 `settlementRetrySeconds`, `settlementBatch`, `admissionStaleSeconds`. A job is active while QUEUED, RUNNING or WRITING.
 
 **How a job runs:** `DeepJobWorkerManager` ticks every 5 s, claims a due job under one advisory lock (platform
@@ -1302,7 +1320,11 @@ encrypted column. No code change, no enum value, no migration is needed for a ne
   only; Windows cannot deliver it).
 - **Limits are registry settings** (`research.deepWorker.*`, `modules/tunable-settings/settings/deep-worker.settings.ts`): jobs at once
   (1), fetches in flight per job (6) and in total (6, `DeepWorkerFetchGate`), share of a slice's pages that may try the headless
-  browser (100 %, passed to `FetchService.fetchPage` as `excludeKinds`), a memory pause (1536 MB resident: no new claim, and a job is
+  browser (10 %, passed to `FetchService.fetchPage` as `excludeKinds`), a host-load pause (`loadPausePercent` 150 % of the cores,
+  `loadWaitMs`: no new claim, a job is given back to wait, never failed, same as memory), a download cap per job
+  (`bandwidthKbPerSecPerJob` 4096, 0 = off; after a wave that came in faster the job waits the difference, at most a quarter of
+  the lease), per-site politeness over all jobs (`perSiteConcurrency` 2 pages of one host at once, `perSiteDelayMs` 500 between
+  starts; `DeepWorkerHostGate` delays a page, never drops it), a memory pause (1536 MB resident: no new claim, and a job is
   given back to wait `memoryWaitMs` instead of starting its next slice), tick (5 s), lease (120 s), sweep (1 h), back-off (30 s to 10 min).
   Each default equals the old constant. `DEEP_JOB_CONCURRENCY_CEILING` stays only as the admin screen's upper bound (invariant). The
   slice context carries one reading (`context.limits`) so a slice never sees two values of a key.
@@ -1350,6 +1372,17 @@ safe XML gate. Other slices read it through `CatalogQueryService` or the interna
   reading what it found (drain). New stop reason `PAGE_CAP`.
 - **Social round.** Once per job the topic goes to `DeepJobSocialSearchPort` (optional; the vendor-read module binds it) with the
   job id; results become `SOCIAL` links. No binding, or a failure, gives nothing and never stops the job.
+- **Free discovery sources (2026-12-17).** Beside the engine rows, each slice of a job also asks four free public sources through
+  `FreeDiscoveryService` (module `free-discovery`, called only by `DeepJobFreeSourcesManager`; chat never calls it): GDELT news search
+  (the planner's language and country of each query become `sourcelang:`/`sourcecountry:`; one request per 5 seconds is the published limit),
+  Marginalia small-web search (needs `MARGINALIA_API_KEY`; skipped quietly without one; free keys are non-commercial only, so a commercial
+  key is needed), and the Common Crawl and Wayback CDX indexes (they list addresses, not text, so they are asked about the best sites
+  already found, filtered by distinctive topic words in the address). Every reply is hostile input: exact https host list, DNS-pinned
+  connection, no redirect, `maxReplyBytes` cap, zod schema, then vetted links (no login, no private host, deduplicated, text stripped)
+  marked `FREE:<SOURCE>` (news = NEWS, small web = BLOG, the rest typed by host) so the fair selector, its new-site quota and the coverage
+  note see them. Each source has an on/off `research.deepFree.*Enabled` setting and its own minimum gap; a failing, limited (429 sets
+  that source aside for `rateLimitBackoffMs`), off or keyless source is skipped and never stops a job. Row 21j of
+  `context/upload-entry-points.md`.
 - **Redirects and robots.** `FetchService` now checks the landing host's robots.txt when a redirect ends on another origin
   (a user-supplied link keeps its exception); the page is neither stored nor served, the unit is released.
 
@@ -1551,3 +1584,37 @@ Every kind now recognises its own vendor's out-of-credit answer (SerpAPI 429 "ru
 - The dashboard `switches` carry `availability`. Eligibility returns `availability` to admins only.
 
 API reference: the research routes are listed in the table above (`GET/PATCH /research/deep/admin`, `availability`, `worker`); the auth setting audit is in `docs/12-reference/api-reference-auth.md`.
+
+## Update 2026-12-18 - keyword search on open social networks, the Lemmy reader and the oEmbed reader (slice `fin-social-search`)
+
+What each route can and cannot do without a sign-in, measured from one PC on 2026-12-17 (fixtures in the `__tests__` folders):
+
+- **Bluesky** `BLUESKY_SEARCH`: `app.bsky.feed.searchPosts` on `api.bsky.app` answers 200 with no sign-in. The documented public host
+  `public.api.bsky.app` answers 403 to the same call, so it is not used for search. Bluesky may close this door; then the row fails and the job goes on.
+- **Mastodon** `MASTODON_TAG`: free-text status search (`/api/v2/search`) returns no statuses without a token (documented by Mastodon; measured: an empty list).
+  Only the public hashtag timeline is open, and only on instances that allow it (mastodon.social, mastodon.online and fosstodon.org answered; hachyderm.io,
+  infosec.exchange and mstdn.social answered 422). A query becomes at most two hashtags (all keywords joined, then the first keyword), so a search for an
+  idea nobody tagged finds nothing. Honest limit, not a bug.
+- **Lemmy** `LEMMY_SEARCH`: `/api/v3/search?type_=Posts` is public on lemmy.world, lemmy.ml, programming.dev, feddit.org, sh.itjust.works, beehaw.org and lemmy.ca.
+  lemm.ee answered 301. A post from another instance shows through the instance asked.
+- **Instances are data.** Each Mastodon and Lemmy instance is one `research_platforms` row (the first domain is the instance), with its own `enabled` switch,
+  `maxResults` and `timeoutMs`. The call may reach that one host only (`instanceHost` of `platformApiGet`: a bare public domain name, https, no port, every
+  redirect hop on the same host, still behind the SSRF guard and DNS pin). An admin adds an instance by adding a row; no code change. The boot seeder inserts
+  the new rows (`bluesky`, `mastodon-social`, `mastodon-online`, `fosstodon`, `lemmy-world`, `lemmy-ml`, `programming-dev`, `feddit-org`, `telegram`) when their slug
+  is missing and never touches an existing row. The migration `20261218090000_platform_social_search_kinds` only adds three enum values.
+- **Telegram** has no keyword search without an account (the Bot API needs one). A new `telegram` SITE_SEARCH row sends `site:t.me <query>` to the search engines, like
+  every site row, and the page reader of the chat link reader reads the `t.me/<channel>/<id>` links that come back. The `t.me` domain is already in the
+  source catalogue; one catalogue row cannot name single channels (a row is a domain). Searching inside one channel (`t.me/s/<channel>?q=`) is public but not built.
+- **Lemmy post reader** (`social-lemmy.adapters.ts`): `https://<named instance>/post/<id>` becomes a record (title, body, community, link, counts, top 20 comments)
+  through `/api/v3/post` and `/api/v3/comment/list`. Removed and deleted posts and comments are dropped. Seven instances are named (`social-lemmy.constants.ts`).
+- **oEmbed reader** (`catalog/utilities/oembed-items.utility.ts`, protocol `OEMBED`): the seventh protocol. When a source's home page advertises an oEmbed
+  endpoint and no cheaper reader worked, the endpoint is fetched through the same fetch chain (robots, SSRF, size cap) only if it is on the source's own site. JSON or
+  XML, version 1.0, one of the four spec types; title, author, provider and the words of the `html` snippet are kept (scripts, styles, frames, objects dropped with
+  their content, the rest of the markup stripped). The `html`, `url` and thumbnail addresses are never kept. One item, one attempt of the read budget.
+- **Jobs only.** The new rows (the three API kinds, and the `telegram` site row) are job-only: `PlatformSearchService.loadEnabled`, the registry read of a chat research
+  run, leaves them out (`isJobOnlyPlatform`), so deploying them changes nothing for chat; a job reads the repository directly. An admin's own Mastodon or Lemmy row is job-only too.
+- **In a job.** The one academic round (`DeepJobSliceManager.charge`) now asks the academic rows plus `openSocialPlatformsOf` (at most 4 open-social rows, one of each network first),
+  inside the same affordability gate, the same lease and metering, and a round that fails gives nothing and never stops the job. Hits are typed FORUM (Lemmy) or SOCIAL
+  (Bluesky, Mastodon) so the fair selection counts them there, not as academic.
+- **Linear tag stripping.** `fragmentToText` (post and comment text of every social reader) now strips tags in one pass (`html-fragment.util.ts`); a 400 KB run of `<` took 2.8 s before.
+- The admin screen's API-kind list (`apps/claw-frontend/src/enums/research-platform-api-kind.enum.ts`, its constants) lists the three new kinds; labels are product names, the same in every language.

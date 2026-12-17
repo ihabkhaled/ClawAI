@@ -26,6 +26,11 @@ export type PlatformApiRequest = {
   maxResults: number;
   /** ISO 639 code; only the Wikipedia adapter uses it (its language edition). */
   language: string | null;
+  /**
+   * The instance host of a federated platform (Mastodon, Lemmy): the row's first domain, set by the service, never by
+   * a caller. Absent for every other API.
+   */
+  host?: string | null;
 };
 
 /** Per-call context: one deadline for the whole call, and the metering hook. */
@@ -52,6 +57,11 @@ export type PlatformHttpOptions = {
   accept: string;
   signal: AbortSignal;
   onNetworkCall?: () => Promise<void>;
+  /**
+   * One extra host the call may reach: the instance an admin named in a platform row. Must be a bare public domain
+   * name (`isPlatformDomain`); it still passes the SSRF guard and every redirect hop must stay on it.
+   */
+  instanceHost?: string;
 };
 
 /**

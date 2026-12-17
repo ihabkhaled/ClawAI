@@ -9,6 +9,7 @@ import { RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/
 import { RESEARCH_ADMISSION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-admission';
 import { RESEARCH_CATALOG_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-catalog';
 import { RESEARCH_DEEP_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep';
+import { RESEARCH_DEEP_FREE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-free';
 import { RESEARCH_DEEP_NOTES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-notes';
 import { RESEARCH_DEEP_PLANNER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-planner';
 import { RESEARCH_VENDOR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-vendor';
@@ -37,6 +38,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...RESEARCH_SETTING_TEXT,
   ...RESEARCH_WORKER_SETTING_TEXT,
   ...RESEARCH_DEEP_SETTING_TEXT,
+  ...RESEARCH_DEEP_FREE_SETTING_TEXT,
   ...RESEARCH_VENDOR_SETTING_TEXT,
   ...RESEARCH_ADMISSION_SETTING_TEXT,
   ...RESEARCH_DEEP_PLANNER_SETTING_TEXT,

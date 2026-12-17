@@ -79,6 +79,15 @@ const appConfigObjectSchema = z.object({
       const trimmed = value?.trim() ?? '';
       return trimmed.length > 0 ? trimmed : undefined;
     }),
+  // Key for the Marginalia small-web search API (header API-Key). A secret, so env (rule 15). Blank means unset:
+  // the source is then skipped quietly. Free keys are non-commercial only; a commercial service needs a commercial one.
+  MARGINALIA_API_KEY: z
+    .string()
+    .optional()
+    .transform((value) => {
+      const trimmed = value?.trim() ?? '';
+      return trimmed.length > 0 ? trimmed : undefined;
+    }),
 });
 
 const appConfigSchema = appConfigObjectSchema.transform((config, ctx) => {
