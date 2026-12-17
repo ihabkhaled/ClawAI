@@ -71,6 +71,14 @@ export type SanitizedResearchProvider = {
   validationError: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Admin list only: what the template era added. Rows made before templates have none of these. */
+  templateId?: string | null;
+  vendor?: string | null;
+  needsKey?: boolean;
+  deepResearchOnly?: boolean;
+  /** Millionths of a dollar one call costs; null means the platform-wide price. */
+  costMicroUsdPerCall?: number | null;
+  creditExhaustedAt?: string | null;
 };
 
 /** One page-reading tier as the admin API reports it (`GET /research/fetch-strategies`). */

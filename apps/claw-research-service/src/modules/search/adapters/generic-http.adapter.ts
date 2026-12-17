@@ -18,6 +18,7 @@ import {
 } from '../errors/generic-http-search.error';
 import { buildGenericCall, planGenericCalls } from '../utilities/generic-http-request.utility';
 import { genericBaseUrlError, parseGenericMapping } from '../utilities/generic-http-config.utility';
+import { readGenericPath } from '../utilities/generic-http-path.utility';
 import { genericItems, genericRows } from '../utilities/generic-http-rows.utility';
 import { readReplyBody, unreadableReply } from '../utilities/provider-reply.utility';
 import type { SearchAdapter } from './search-adapter.interface';
@@ -63,7 +64,9 @@ export class GenericHttpAdapter implements SearchAdapter {
         path: mapping.health?.path,
       });
       const response = await this.send(call, mapping, HEALTH_CHECK_TIMEOUT_MS);
-      const readable = (await readReplyBody(response)) !== null;
+      const replyBody = await readReplyBody(response);
+      this.assertBodyCode(replyBody, mapping);
+      const readable = replyBody !== null;
       return readable
         ? { healthy: true, latencyMs: Date.now() - start }
         : {
@@ -201,11 +204,34 @@ export class GenericHttpAdapter implements SearchAdapter {
   }
 
   private async rowsOf(response: Response, mapping: GenericHttpMapping): Promise<GenericRow[]> {
-    const items = genericItems(await readReplyBody(response), mapping);
+    const body = await readReplyBody(response);
+    this.assertBodyCode(body, mapping);
+    const items = genericItems(body, mapping);
     if (items === null) {
       throw unreadableReply(GENERIC_PROVIDER_NAME);
     }
     return genericRows(items, mapping);
+  }
+
+  /**
+   * A vendor that answers 200 and says the outcome in a number of the reply (the mapping names where): out of credit and
+   * rate limited become the same typed errors a status would. Any other value, or a missing one, changes nothing.
+   */
+  private assertBodyCode(body: unknown, mapping: GenericHttpMapping): void {
+    const rule = mapping.errors?.bodyCode;
+    if (rule === undefined) {
+      return;
+    }
+    const code = readGenericPath(body, rule.path);
+    if (typeof code !== 'number') {
+      return;
+    }
+    if (rule.outOfCredit?.includes(code) === true) {
+      throw genericStatusError(GenericHttpFailure.OUT_OF_CREDIT, code);
+    }
+    if (rule.rateLimited?.includes(code) === true) {
+      throw genericStatusError(GenericHttpFailure.RATE_LIMITED, code);
+    }
   }
 
   /** The status the mapping classed as out of credit, rate limited or retryable, else a plain HTTP failure. */

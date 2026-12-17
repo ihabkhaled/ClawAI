@@ -2,6 +2,7 @@ import {
   RESEARCH_PROVIDER_API_KEY_FIELD,
   RESEARCH_PROVIDER_API_KEY_MAX,
   RESEARCH_PROVIDER_BASE_URL_MAX,
+  RESEARCH_PROVIDER_CONFIG_INVALID_CODE,
   RESEARCH_PROVIDER_DOMAIN_MAX_CHARS,
   RESEARCH_PROVIDER_DOMAINS_MAX,
   RESEARCH_PROVIDER_ERROR_KEYS,
@@ -21,7 +22,14 @@ import type {
   ResearchProviderEditForm,
   UpdateResearchProviderRequest,
 } from '@/types/research-provider-edit.types';
+import type { ResearchProviderTemplateEngine } from '@/types/research-provider-template.types';
 import type { SanitizedResearchProvider } from '@/types/research.types';
+import {
+  applyEngine,
+  currentEngineId,
+  mappingText,
+  parseMappingText,
+} from '@/utilities/research-provider-admin.utility';
 
 /** One domain per line (commas also split), trimmed, empty lines dropped, repeats dropped. */
 export function parseDomainList(text: string): string[] {
@@ -38,6 +46,7 @@ export function parseDomainList(text: string): string[] {
 /** The form a provider opens with. The key is never read back: the field starts empty. */
 export function toResearchProviderEditForm(
   provider: SanitizedResearchProvider,
+  engines: readonly ResearchProviderTemplateEngine[] = [],
 ): ResearchProviderEditForm {
   return {
     name: provider.name,
@@ -48,6 +57,8 @@ export function toResearchProviderEditForm(
     timeoutMs: String(provider.timeoutMs),
     allowlistDomains: provider.allowlistDomains.join('\n'),
     blocklistDomains: provider.blocklistDomains.join('\n'),
+    engineId: currentEngineId(provider.publicConfig, engines),
+    mappingJson: mappingText(provider.publicConfig),
   };
 }
 
@@ -77,6 +88,7 @@ function isHttpUrl(text: string): boolean {
 export function buildResearchProviderUpdate(
   original: SanitizedResearchProvider,
   form: ResearchProviderEditForm,
+  engines: readonly ResearchProviderTemplateEngine[] = [],
 ): UpdateResearchProviderRequest {
   const body: UpdateResearchProviderRequest = {};
   const name = form.name.trim();
@@ -110,7 +122,33 @@ export function buildResearchProviderUpdate(
   if (!sameList(block, original.blocklistDomains)) {
     body.blocklistDomains = block;
   }
+  const publicConfig = nextPublicConfig(original, form, engines);
+  if (JSON.stringify(publicConfig) !== JSON.stringify(original.publicConfig)) {
+    body.publicConfig = publicConfig;
+  }
   return body;
+}
+
+/** The row's public config after the edit: the typed mapping, then the chosen engine's overlay. Unchanged fields change nothing. */
+function nextPublicConfig(
+  original: SanitizedResearchProvider,
+  form: ResearchProviderEditForm,
+  engines: readonly ResearchProviderTemplateEngine[],
+): Record<string, unknown> {
+  let next: Record<string, unknown> = original.publicConfig;
+  if (form.mappingJson.trim() !== mappingText(original.publicConfig).trim()) {
+    const mapping = parseMappingText(form.mappingJson);
+    next = mapping === undefined ? withoutMapping(next) : { ...next, mapping: mapping ?? {} };
+  }
+  if (form.engineId !== '' && form.engineId !== currentEngineId(original.publicConfig, engines)) {
+    next = applyEngine(next, engines, form.engineId);
+  }
+  return next;
+}
+
+function withoutMapping(config: Record<string, unknown>): Record<string, unknown> {
+  const { mapping: _dropped, ...rest } = config;
+  return rest;
 }
 
 function between(value: number | null, min: number, max: number): boolean {
@@ -185,6 +223,9 @@ export function researchProviderEditValidationKey(
   if (!domainsValid(form.allowlistDomains) || !domainsValid(form.blocklistDomains)) {
     return RESEARCH_PROVIDER_ERROR_KEYS.domains;
   }
+  if (parseMappingText(form.mappingJson) === null) {
+    return RESEARCH_PROVIDER_ERROR_KEYS.mappingJson;
+  }
   return null;
 }
 
@@ -196,6 +237,9 @@ export function researchProviderSaveErrorKey(error: unknown): string {
     }
     if (error.status === RESEARCH_PROVIDER_STATUS_CONFLICT) {
       return RESEARCH_PROVIDER_ERROR_KEYS.nameTaken;
+    }
+    if (error.code === RESEARCH_PROVIDER_CONFIG_INVALID_CODE) {
+      return RESEARCH_PROVIDER_ERROR_KEYS.configInvalid;
     }
     if (error.status === RESEARCH_PROVIDER_STATUS_BAD_REQUEST) {
       return RESEARCH_PROVIDER_ERROR_KEYS.invalid;

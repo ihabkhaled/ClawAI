@@ -5,7 +5,7 @@ import { researchSettingsRegistry } from '../../tunable-settings/settings/resear
 import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { vendorSwitchOf } from '../constants/vendor-platform-switch.constants';
 import type { VendorPlatform } from '../enums/platform-read-kind.enum';
-import type { VendorCallSettings, VendorCaps } from '../types/vendor-read.types';
+import type { VendorCallSettings, VendorCaps, VendorTryLimits } from '../types/vendor-read.types';
 
 /** The one reader of the vendor-read registry keys. A reader that is missing or fails serves the (off, capped) defaults. */
 @Injectable()
@@ -23,6 +23,15 @@ export class VendorReadSettingsService {
       dayMicroUsd: readResearchSetting(this.reader, settings.vendorDayCapMicroUsd),
       facebookJobMicroUsd: readResearchSetting(this.reader, settings.vendorFacebookJobCapMicroUsd),
       facebookDayMicroUsd: readResearchSetting(this.reader, settings.vendorFacebookDayCapMicroUsd),
+    };
+  }
+
+  /** The own, tiny cap of an admin Try or Test of a paid vendor row. */
+  tryLimits(): VendorTryLimits {
+    const { settings } = researchSettingsRegistry;
+    return {
+      maxChargeMicroUsd: readResearchSetting(this.reader, settings.vendorTryMaxChargeMicroUsd),
+      maxItems: readResearchSetting(this.reader, settings.vendorTryMaxItems),
     };
   }
 

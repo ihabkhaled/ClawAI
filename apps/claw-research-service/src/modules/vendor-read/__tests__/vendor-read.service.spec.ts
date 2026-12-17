@@ -162,6 +162,25 @@ describe('VendorReadService', () => {
     );
   });
 
+  it('tells the admins once (through the credit service) before it switches an empty row off', async () => {
+    const h = await harnessOf([X], [VendorPlatform.X]);
+    h.actors.run.mockRejectedValue(new VendorReadError(VendorReadFailure.OUT_OF_CREDIT, 'x'));
+    const [entry] = await h.service.rowsFor(VendorPlatform.X, PlatformReadMode.SEARCH);
+    await h.service.call(entry!, 'job', 'q');
+    expect(h.credit.markExhausted).toHaveBeenCalledTimes(1);
+    expect(h.credit.markExhausted).toHaveBeenCalledWith(entry!.provider);
+    const marked = h.credit.markExhausted.mock.invocationCallOrder[0] ?? 0;
+    expect(marked).toBeLessThan(h.repository.update.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('does not tell the admins for a failure that is not out of credit', async () => {
+    const h = await harnessOf([X], [VendorPlatform.X]);
+    h.actors.run.mockRejectedValue(new VendorReadError(VendorReadFailure.UNREACHABLE, 'x'));
+    const [entry] = await h.service.rowsFor(VendorPlatform.X, PlatformReadMode.SEARCH);
+    await h.service.call(entry!, 'job', 'q');
+    expect(h.credit.markExhausted).not.toHaveBeenCalled();
+  });
+
   it('skips a row that returns an unreadable reply', async () => {
     const h = await harnessOf([X], [VendorPlatform.X]);
     h.actors.run.mockResolvedValue({ items: 'not a list', costMicroUsd: 1_000 });

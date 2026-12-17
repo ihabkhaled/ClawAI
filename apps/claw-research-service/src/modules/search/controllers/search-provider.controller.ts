@@ -34,8 +34,7 @@ import type {
   ProviderKindSummary,
 } from '../types/provider-kind-catalogue.types';
 import type { SanitizedSearchProvider } from '../types/sanitized-search-provider.types';
-import type { ProviderTryResult, SearchProviderChoice } from '../types/search-provider-admin.types';
-import type { ProviderHealthResult } from '../types/search.types';
+import type { SearchProviderChoice } from '../types/search-provider-admin.types';
 
 @Controller('research/search-providers')
 export class SearchProviderController {
@@ -44,16 +43,14 @@ export class SearchProviderController {
     private readonly lifecycle: SearchProviderLifecycleService,
   ) {}
 
-  // The full list and one provider's config are for ADMINS (Q6): they carry base URLs, mappings, status and
-  // out-of-credit state. A research user calling the list (a browser tab or cached bundle from before this
-  // change) gets the reduced row only: id, name, kind, enabled, the four fields the chat composer reads. The
-  // composer itself now reads `choices`. `choices` is declared before `:id` so the path is never taken for an id.
+  // The full list and one provider's config are for ADMINS only (Q6): they carry base URLs, mappings, status and
+  // out-of-credit state. Nothing but the admin screen reads them; the chat pickers read `choices`, which any research
+  // user may. `choices` is declared before `:id` so the path is never taken for an id.
   @Get()
-  @RequirePermissions(Permission.RESEARCH_USE)
-  list(
-    @CurrentUser() user: AuthenticatedUser,
-  ): Promise<SanitizedSearchProvider[] | SearchProviderChoice[]> {
-    return user.role === String(UserRole.ADMIN) ? this.service.list() : this.service.choices();
+  @Roles(UserRole.ADMIN)
+  @RequirePermissions(Permission.ADMIN_SYSTEM_VIEW)
+  list(): Promise<SanitizedSearchProvider[]> {
+    return this.service.list();
   }
 
   @Get('choices')
@@ -115,21 +112,5 @@ export class SearchProviderController {
   async remove(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<void> {
     // Delete is archive: the run history stays and the name is freed.
     await this.lifecycle.archive(id, user.id);
-  }
-
-  @Post(':id/try')
-  @Roles(UserRole.ADMIN)
-  @RequirePermissions(Permission.ADMIN_SYSTEM_VIEW)
-  @HttpCode(HttpStatus.OK)
-  tryOut(@Param('id') id: string): Promise<ProviderTryResult> {
-    return this.service.tryOut(id);
-  }
-
-  @Post(':id/test')
-  @Roles(UserRole.ADMIN)
-  @RequirePermissions(Permission.ADMIN_SYSTEM_VIEW)
-  @HttpCode(HttpStatus.OK)
-  test(@Param('id') id: string): Promise<ProviderHealthResult> {
-    return this.service.testConnection(id);
   }
 }

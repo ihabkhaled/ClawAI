@@ -75,7 +75,7 @@ Every adapter returns the same normalized `SearchResult` shape (`id`, `title`, `
 All under `/api/v1/research/…`:
 
 - `search-providers` CRUD + `:id/test`; the list and `:id` are admin-only; `search-providers/choices` serves the chat picker (id, name, kind only).
-- Admin, audited: `search-provider-templates`, `search-providers/from-template`, `vendor-key`, `:id/duplicate`, `:id/usage`, `:id/archive`, `:id/clear-credit` (skill `add-a-search-provider-from-a-template.md`). A 402-style "out of credit" reply sets `creditExhaustedAt`, skips the row and raises one audit event. `costMicroUsdPerCall` feeds the research cost ledger.
+- Admin, audited: `search-provider-templates` (list, `:id` read, `PATCH :id` edit or switch off; audited), `search-providers/from-template`, `vendor-key`, `:id/duplicate`, `:id/usage`, `:id/archive`, `:id/clear-credit` (skill `add-a-search-provider-from-a-template.md`). A 402-style "out of credit" reply sets `creditExhaustedAt`, skips the row and raises one audit event. `costMicroUsdPerCall` feeds the research cost ledger.
 - `search` (POST) to execute.
 - `search/runs` (GET list, GET one) for the caller's history.
 
@@ -1529,3 +1529,13 @@ A job source that is a post, video, reel or thread of a supported platform is no
 read of the public link happens only inside that budget and the per-platform, per-job and per-day caps. The cost of every answer (OK or blocked after a charge) is booked
 once per link into the job tally and its `vendorCostMicroUsd`. A link that cannot be read is one failed page; the source keeps the search snippet it already holds.
 Plain pages are untouched (`FetchService`). No login, cookie or proxy is used. Platform text is size-capped and cleaned before it is kept.
+
+## Update 2026-12-17 - admin Try and Test of a vendor row (slice `fin-try-button`)
+
+`POST /research/search-providers/:id/try` (admin, optional body `{ sample }`, at most 300 characters) and `POST .../:id/test` now prove a paid vendor row the way a Deep research job would use it. Each kind of read has a safe public sample (a famous account, video, post or topic); an admin may type another in the Try panel, and it is checked like a job's input (400 when not allowed). A mapped row is read through the same code path as a job, under its own small cap (registry settings `research.vendorTryMaxChargeMicroUsd`, default 20000 micro-USD, and `research.vendorTryMaxItems`, default 3) that is counted in the daily vendor spend; an actor row can be Tried (the vendor is told the small cap) while its Test stays the free key check. The platform switch is not needed to Try, and chat research still cannot reach a vendor row. Answers are fixed sentences plus at most three excerpts.
+
+Rows production already holds are fixed by a small corrections table applied after the seed (`search/seeds/search-provider-corrections.ts`): only a template-made row whose fields still equal the old seeded value exactly is changed (Serpent web timeout, Serpent News list path, Serpent Instagram post date). Edited rows and the old providers are never touched.
+
+### Out of credit for every provider kind, and DataForSEO (2026-12-17)
+
+Every kind now recognises its own vendor's out-of-credit answer (SerpAPI 429 "run out of searches", Brave 429 `QUOTA_LIMITED`, Tavily 432 and 433, Exa, Firecrawl and Ollama web 402, a mapped row's status or body code), marks the row, tells the admins once, and search falls to the next provider. A vendor read that finds its account empty does the same through the same service. A marked row comes back by itself: every `research.search.creditRecheckMinutes` (default 360 minutes, 0 = never) one test call checks it, and a healthy answer clears the mark; the clear-credit button still works at any time. The seeded set gains DataForSEO (POST with an array body, Basic auth, outcome in the task code) and the SerpAPI Pinterest engine; Serpent News reads `results.articles`. Apify TikTok and Apify Reddit were dropped after the 2026-12-13 trials (Apify TikTok refuses runs capped under 0.50 USD, the Reddit actor refused the input) and are not built: Serpent covers both.

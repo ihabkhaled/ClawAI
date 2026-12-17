@@ -83,6 +83,16 @@ export class SearchProviderRepository {
     return this.prisma.searchProvider.findMany({ where: { name: { in: names } } });
   }
 
+  /** Rows made from one of the given templates, with that template's slug; hand-made and archived rows are never returned. */
+  async findTemplateMadeBySlugs(
+    slugs: string[],
+  ): Promise<Array<SearchProvider & { template: { slug: string } | null }>> {
+    return this.prisma.searchProvider.findMany({
+      where: { archivedAt: null, template: { slug: { in: slugs } } },
+      include: { template: { select: { slug: true } } },
+    });
+  }
+
   async findActiveByVendor(vendor: string): Promise<SearchProvider[]> {
     return this.prisma.searchProvider.findMany({ where: { vendor, archivedAt: null } });
   }
@@ -98,6 +108,28 @@ export class SearchProviderRepository {
       data: { creditExhaustedAt: at },
     });
     return result.count === 1;
+  }
+
+  /**
+   * Takes the rows whose out-of-credit mark is older than `cutoff` for one recheck: each is re-stamped with `now` only if
+   * nobody re-stamped it first, so with several processes exactly one of them rechecks a row per interval. The new stamp
+   * is also the wait before the next recheck of a row that is still empty.
+   */
+  async claimCreditRechecks(cutoff: Date, now: Date): Promise<SearchProvider[]> {
+    const stale = await this.prisma.searchProvider.findMany({
+      where: { archivedAt: null, creditExhaustedAt: { not: null, lte: cutoff } },
+    });
+    const claimed: SearchProvider[] = [];
+    for (const row of stale) {
+      const result = await this.prisma.searchProvider.updateMany({
+        where: { id: row.id, creditExhaustedAt: row.creditExhaustedAt },
+        data: { creditExhaustedAt: now },
+      });
+      if (result.count === 1) {
+        claimed.push(row);
+      }
+    }
+    return claimed;
   }
 
   /** Several rows changed together: all or none. */

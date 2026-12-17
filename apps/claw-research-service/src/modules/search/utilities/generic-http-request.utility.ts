@@ -118,7 +118,9 @@ export function buildGenericCall(
   const entries = parametersOf(mapping, input.request, input.query, input.count, input.pageValue);
   if (mapping.request.method === 'POST') {
     headers['Content-Type'] = 'application/json';
-    return { method: 'POST', url, headers, body: JSON.stringify(Object.fromEntries(entries)) };
+    const payload = Object.fromEntries(entries);
+    const body = mapping.request.bodyShape === 'ARRAY' ? [payload] : payload;
+    return { method: 'POST', url, headers, body: JSON.stringify(body) };
   }
   for (const [name, value] of entries) {
     url.searchParams.set(name, String(value));

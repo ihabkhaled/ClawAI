@@ -44,11 +44,11 @@ describe('ResearchProviderRowActions', () => {
     vi.clearAllMocks();
   });
 
-  it('shows the needs-key and out-of-credit badges to everyone, and no buttons to a reader', () => {
+  it('gives a reader no buttons (the badges live in the table columns)', () => {
     renderActions(false);
-    expect(screen.getByText('researchProviderTemplates.needsKey')).toBeTruthy();
-    expect(screen.getByText('researchProviderTemplates.outOfCredit')).toBeTruthy();
     expect(screen.queryByText('researchProviderTemplates.duplicate')).toBeNull();
+    expect(screen.queryByText('research.providers.test')).toBeNull();
+    expect(screen.queryByText('researchProviderTemplates.clearCredit')).toBeNull();
   });
 
   it('clears out-of-credit and shows the fixed sentence plus the first results of a try', async () => {
@@ -63,10 +63,32 @@ describe('ResearchProviderRowActions', () => {
 
     fireEvent.click(screen.getByText('researchProviderTemplates.clearCredit'));
     await waitFor(() => expect(repo.clearCredit).toHaveBeenCalledWith('p1'));
-    fireEvent.click(screen.getByText('researchProviderTemplates.tryButton'));
+    fireEvent.click(screen.getByText('research.providers.test'));
 
     expect(await screen.findByText('One')).toBeTruthy();
     expect(screen.getByText('https://one.example')).toBeTruthy();
+  });
+
+  it('tries with the safe default first, then with the sample the admin typed in the panel', async () => {
+    repo.tryProvider.mockResolvedValue({
+      ok: true,
+      latencyMs: 9,
+      query: 'nasa',
+      results: [{ title: 'One', url: 'https://one.example', snippet: null }],
+    });
+    renderActions();
+
+    fireEvent.click(screen.getByText('research.providers.test'));
+    await screen.findByText('One');
+    expect(repo.tryProvider).toHaveBeenLastCalledWith('p1');
+
+    const box = screen.getByLabelText(
+      'researchProviderTemplates.trySampleLabel',
+    ) as HTMLInputElement;
+    expect(box.placeholder).toBe('nasa');
+    fireEvent.change(box, { target: { value: '  @spacex ' } });
+    fireEvent.click(screen.getByText('researchProviderTemplates.tryButton'));
+    await waitFor(() => expect(repo.tryProvider).toHaveBeenLastCalledWith('p1', '@spacex'));
   });
 
   it('duplicates under a new name and closes the dialog', async () => {
@@ -101,7 +123,7 @@ describe('ResearchProviderRowActions', () => {
   it('shows a fixed sentence when a try fails to reach the server', async () => {
     repo.tryProvider.mockRejectedValue(new Error('raw network text'));
     renderActions();
-    fireEvent.click(screen.getByText('researchProviderTemplates.tryButton'));
+    fireEvent.click(screen.getByText('research.providers.test'));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).not.toContain('raw network text');
   });

@@ -22,6 +22,8 @@ import { SearchRunRepository } from './repositories/search-run.repository';
 import { SearchExecutionService } from './services/search-execution.service';
 import { SearchProviderAuditService } from './services/search-provider-audit.service';
 import { SearchProviderBootstrapService } from './services/search-provider-bootstrap.service';
+import { SearchProviderCorrectionService } from './services/search-provider-correction.service';
+import { SearchProviderCreditRecheckService } from './services/search-provider-credit-recheck.service';
 import { SearchProviderCreditService } from './services/search-provider-credit.service';
 import { SearchProviderHealthService } from './services/search-provider-health.service';
 import { SearchProviderLifecycleService } from './services/search-provider-lifecycle.service';
@@ -39,7 +41,9 @@ import { SearchResultCacheService } from './services/search-result-cache.service
     SearchProviderBootstrapService,
     SearchProviderTemplateRepository,
     SearchProviderAuditService,
+    SearchProviderCorrectionService,
     SearchProviderCreditService,
+    SearchProviderCreditRecheckService,
     SearchProviderLifecycleService,
     SearchProviderSeedService,
     SearchProviderTemplateService,
@@ -64,6 +68,7 @@ import { SearchResultCacheService } from './services/search-result-cache.service
     SearchExecutionService,
     SearchProviderRepository,
     SearchProviderHealthService,
+    SearchProviderCreditService,
   ],
 })
 export class SearchModule {}

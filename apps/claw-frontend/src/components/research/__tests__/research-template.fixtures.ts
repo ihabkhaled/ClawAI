@@ -11,7 +11,19 @@ export const TEMPLATES: ResearchProviderTemplate[] = [
     description: 'Plain web results',
     kind: 'GENERIC_HTTP',
     baseUrl: 'https://vendor.example',
-    engines: [{ id: 'google', label: 'Google' }],
+    engines: [
+      {
+        id: 'google',
+        label: 'Google',
+        overlay: { mapping: { request: { fixed: { engine: 'google' } } } },
+      },
+      {
+        id: 'bing',
+        label: 'Bing',
+        overlay: { mapping: { request: { fixed: { engine: 'bing' } } } },
+      },
+    ],
+    enabled: true,
     needsKey: true,
     blank: false,
     isSystem: true,

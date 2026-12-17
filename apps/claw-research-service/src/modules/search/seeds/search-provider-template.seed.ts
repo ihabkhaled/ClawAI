@@ -108,7 +108,8 @@ export const SEARCH_PROVIDER_TEMPLATE_SEEDS: readonly SearchProviderTemplateSeed
     baseUrl: SERPENT_BASE,
     config: {
       publicConfig: {
-        mapping: serpentMapping('/api/news', 'articles', 'snippet', 'publishedTime'),
+        // The live reply is { results: { articles: [...] } } (recorded 2026-12-13); the first template read `articles`.
+        mapping: serpentMapping('/api/news', 'results.articles', 'snippet', 'publishedTime'),
       },
     },
     costMicroUsdPerCall: 200,
@@ -136,7 +137,7 @@ export const SEARCH_PROVIDER_TEMPLATE_SEEDS: readonly SearchProviderTemplateSeed
     vendor: 'serpapi',
     label: 'SerpAPI engines',
     description:
-      'Google, Bing, Yandex, Naver, Baidu, Google Scholar or YouTube through SerpAPI. Pick the engine. Best for the engines no cheaper vendor has.',
+      'Google, Bing, Yandex, Naver, Baidu, Google Scholar, YouTube or Pinterest through SerpAPI. Pick the engine. Best for the engines no cheaper vendor has.',
     kind: 'SERPAPI',
     baseUrl: 'https://serpapi.com',
     config: {
@@ -149,6 +150,7 @@ export const SEARCH_PROVIDER_TEMPLATE_SEEDS: readonly SearchProviderTemplateSeed
         serpApiEngine('baidu', 'Baidu', 'q'),
         serpApiEngine('google_scholar', 'Google Scholar', 'q'),
         serpApiEngine('youtube', 'YouTube', 'search_query'),
+        serpApiEngine('pinterest', 'Pinterest', 'q'),
       ],
     },
     costMicroUsdPerCall: null,
@@ -235,6 +237,48 @@ export const SEARCH_PROVIDER_TEMPLATE_SEEDS: readonly SearchProviderTemplateSeed
     },
     costMicroUsdPerCall: null,
     sortOrder: 50,
+  },
+  {
+    ...base,
+    slug: 'dataforseo',
+    vendor: 'dataforseo',
+    label: 'DataForSEO (Google results)',
+    description: `Google organic results through DataForSEO's live endpoint. It signs in with HTTP Basic: paste the Base64 text of "login:password" as the key. The country is fixed to the United States (location 2840) until you change it in the mapping. Unverified live: the reply path comes from the public documentation; press Test before relying on it.${VERIFY_NOTE}`,
+    kind: 'GENERIC_HTTP',
+    baseUrl: 'https://api.dataforseo.com',
+    config: {
+      publicConfig: {
+        mapping: {
+          version: 1,
+          request: {
+            method: 'POST',
+            path: '/v3/serp/google/organic/live/regular',
+            queryParam: 'keyword',
+            countParam: 'depth',
+            countMax: 100,
+            languageParam: 'language_code',
+            bodyShape: 'ARRAY',
+            fixed: { location_code: 2840 },
+          },
+          auth: { in: 'HEADER', name: 'Authorization', scheme: 'Basic' },
+          response: {
+            itemsPath: 'tasks.0.result.0.items',
+            fields: { title: 'title', url: 'url', snippet: 'description' },
+          },
+          paging: { style: 'NONE', perPage: 10, maxPages: 1 },
+          // The answer is HTTP 200 and the outcome is the task's own number: 40200 payment required, 40202 rate limit.
+          errors: {
+            outOfCredit: [402],
+            rateLimited: [429],
+            retryable: [502, 503, 504],
+            bodyCode: { path: 'tasks.0.status_code', outOfCredit: [40200], rateLimited: [40202] },
+          },
+          health: { query: 'test' },
+        },
+      },
+    },
+    costMicroUsdPerCall: null,
+    sortOrder: 60,
   },
   {
     ...base,

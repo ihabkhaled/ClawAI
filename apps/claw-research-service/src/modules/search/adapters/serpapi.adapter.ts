@@ -22,6 +22,7 @@ import {
 import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
 import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -82,7 +83,7 @@ export class SerpApiAdapter implements SearchAdapter {
       redirect: 'error',
     });
     if (!response.ok) {
-      throw new Error(`SerpApi search failed: HTTP ${response.status}`);
+      throw await failedSearchError(SearchProviderKind.SERPAPI, 'SerpApi', response);
     }
 
     const body = await readReplyBody(response);

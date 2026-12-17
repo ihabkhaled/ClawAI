@@ -11,6 +11,7 @@ import { sha1Short } from '../../../common/utilities/hash.utility';
 import { tavilyReplySchema, tavilyRowSchema } from '../schemas/provider-reply.schema';
 import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -82,7 +83,7 @@ export class TavilyAdapter implements SearchAdapter {
       redirect: 'error',
     });
     if (!response.ok) {
-      throw new Error(`Tavily search failed: HTTP ${response.status}`);
+      throw await failedSearchError(SearchProviderKind.TAVILY, 'Tavily', response);
     }
     const rows = await readProviderRows('Tavily', response, tavilyReplySchema, tavilyRowSchema);
     const results: SearchResult[] = rows.map((item, index) => ({

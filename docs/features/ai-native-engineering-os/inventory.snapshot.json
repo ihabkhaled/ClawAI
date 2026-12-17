@@ -4567,6 +4567,16 @@
         },
         {
           "method": "GET",
+          "route": "/research/search-provider-templates/:id",
+          "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+        },
+        {
+          "method": "PATCH",
+          "route": "/research/search-provider-templates/:id",
+          "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/research/search-providers",
           "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
         },
@@ -4608,12 +4618,12 @@
         {
           "method": "POST",
           "route": "/research/search-providers/:id/test",
-          "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+          "source": "apps/claw-research-service/src/modules/vendor-read/controllers/search-provider-try.controller.ts"
         },
         {
           "method": "POST",
           "route": "/research/search-providers/:id/try",
-          "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+          "source": "apps/claw-research-service/src/modules/vendor-read/controllers/search-provider-try.controller.ts"
         },
         {
           "method": "GET",
@@ -11312,7 +11322,7 @@
           "file": "skills/add-a-search-provider-from-a-template.md"
         },
         {
-          "bytes": 7335,
+          "bytes": 9178,
           "file": "skills/add-a-search-provider.md"
         },
         {
@@ -14865,7 +14875,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1433
+        "testFiles": 1436
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14901,7 +14911,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 309
+        "testFiles": 319
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15877,7 +15887,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1180,
+    "endpointCount": 1182,
     "envVarCount": 432,
     "eventCount": 201,
     "frontendRouteCount": 224,
@@ -15889,7 +15899,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4752,
+    "totalTestFiles": 4765,
     "workspaceCount": 32
   }
 }

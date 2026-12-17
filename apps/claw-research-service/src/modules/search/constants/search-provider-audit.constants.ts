@@ -12,6 +12,7 @@ export const SEARCH_PROVIDER_AUDIT_ACTIONS: ReadonlyMap<SearchProviderAuditEvent
     [SearchProviderAuditEvent.ARCHIVED, AuditAction.DELETE],
     [SearchProviderAuditEvent.CREDIT_CLEARED, AuditAction.SETTINGS_CHANGE],
     [SearchProviderAuditEvent.CREDIT_EXHAUSTED, AuditAction.SETTINGS_CHANGE],
+    [SearchProviderAuditEvent.TEMPLATE_UPDATED, AuditAction.UPDATE],
   ]);
 
 /** invariant(unit): the fixed, harmless sentence the admin Try button sends, so a try never sends anything of a user's. */
@@ -28,3 +29,16 @@ export const CREDIT_NOTICE_LINK = '/research/providers';
 
 /** invariant(audit): the actor of an event the system itself raised (a vendor said it is out of credit), not a person. */
 export const SEARCH_PROVIDER_SYSTEM_ACTOR = 'system';
+
+/**
+ * invariant(unit): the stored sentence of a vendor row that was switched off for being out of credit. The recheck switches
+ * back on only a row that still carries exactly this sentence, so a row an admin turned off for another reason stays off.
+ */
+export const CREDIT_OUT_VALIDATION_ERROR =
+  'The vendor account is out of credit. Top it up, then switch this row on.';
+
+/** invariant(unit): how often the recheck looks for marks that are due (the wait itself is the credit recheck setting). */
+export const CREDIT_RECHECK_TICK_MS = 300_000;
+
+/** invariant(unit): the recheck setting is in minutes. */
+export const CREDIT_RECHECK_MS_PER_MINUTE = 60_000;

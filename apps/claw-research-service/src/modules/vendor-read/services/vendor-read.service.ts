@@ -1,6 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 
+import { Injectable, Logger, Optional } from '@nestjs/common';
+
+import { CREDIT_OUT_VALIDATION_ERROR } from '../../search/constants/search-provider-audit.constants';
 import { SearchProviderRepository } from '../../search/repositories/search-provider.repository';
+import { SearchProviderCreditService } from '../../search/services/search-provider-credit.service';
 import { SearchProviderService } from '../../search/services/search-provider.service';
 import { ActorRunClient } from '../clients/actor-run.client';
 import { MappedReadClient } from '../clients/mapped-read.client';
@@ -13,9 +17,13 @@ import { VendorReadError, VendorReadFailure } from '../types/vendor-read-error';
 import {
   type VendorCallOutcome,
   type VendorCallResult,
+  type VendorRow,
   type VendorRowEntry,
   VendorSkipReason,
+  type VendorTryOutcome,
 } from '../types/vendor-read.types';
+import { VENDOR_TRY_JOB_PREFIX } from '../constants/vendor-try-samples.constants';
+import { limitedForTry } from '../utilities/try-limits.utility';
 import { redditPostParts } from '../utilities/reddit-post-link.utility';
 import { extractVendorItems } from '../utilities/vendor-items.utility';
 import { toVendorRow } from '../utilities/vendor-row.utility';
@@ -39,6 +47,7 @@ export class VendorReadService {
     private readonly spend: VendorSpendService,
     private readonly actors: ActorRunClient,
     private readonly mapped: MappedReadClient,
+    @Optional() private readonly credit?: SearchProviderCreditService,
   ) {}
 
   /** The usable vendor rows for a platform and mode, in priority order; none when the platform is switched off. */
@@ -66,28 +75,91 @@ export class VendorReadService {
     input: string,
     signal?: AbortSignal,
   ): Promise<VendorCallOutcome> {
-    const { row } = entry;
-    if (!this.settings.platformEnabled(row.platform)) {
-      return { skipped: VendorSkipReason.PLATFORM_OFF, result: null, costMicroUsd: 0 };
+    return (await this.callChecked(entry, jobId, input, signal, false)).outcome;
+  }
+
+  /**
+   * One admin Try or Test of a vendor row: the very same call a job makes (same checks, same money hold, same
+   * request, same reading of the reply), with three differences. The row is cut to its own tiny cap and item count
+   * (registry settings), the money is counted against a fresh one-off id so the day counter and the platform caps
+   * still see it, and the platform switch is not asked: an admin proves a row before turning its platform on.
+   * Chat research never reaches this: only the admin routes call it.
+   */
+  async tryCall(
+    entry: VendorRowEntry,
+    input: string,
+    signal?: AbortSignal,
+  ): Promise<VendorTryOutcome> {
+    const limited = limitedForTry(entry, this.settings.tryLimits());
+    if (limited === null) {
+      return {
+        outcome: { skipped: VendorSkipReason.JOB_CAP, result: null, costMicroUsd: 0 },
+        failure: null,
+      };
     }
-    if (row.what === PlatformReadKind.REDDIT_POST && redditPostParts(input) === null) {
-      return { skipped: VendorSkipReason.NOT_PUBLIC, result: null, costMicroUsd: 0 };
+    return this.callChecked(
+      limited,
+      `${VENDOR_TRY_JOB_PREFIX}${randomUUID()}`,
+      input,
+      signal,
+      true,
+    );
+  }
+
+  private async callChecked(
+    entry: VendorRowEntry,
+    jobId: string,
+    input: string,
+    signal: AbortSignal | undefined,
+    skipPlatformSwitch: boolean,
+  ): Promise<VendorTryOutcome> {
+    const { row } = entry;
+    const refusal = this.refusalOf(row, input, skipPlatformSwitch);
+    if (refusal !== null) {
+      return {
+        outcome: { skipped: refusal, result: null, costMicroUsd: 0 },
+        failure: null,
+      };
     }
     const held = await this.spend.reserve(jobId, row.platform, row.reserveMicroUsd);
     if (typeof held === 'string') {
-      return { skipped: held, result: null, costMicroUsd: 0 };
+      return { outcome: { skipped: held, result: null, costMicroUsd: 0 }, failure: null };
     }
     try {
       const result = await this.fetchItems(entry, input, signal);
       await this.spend.settle(held, result.costMicroUsd);
-      return { skipped: null, result, costMicroUsd: result.costMicroUsd };
+      return {
+        outcome: { skipped: null, result, costMicroUsd: result.costMicroUsd },
+        failure: null,
+      };
     } catch (error) {
       const failure = error instanceof VendorReadError ? error : null;
       // A run that was started may still have been charged: book what the vendor reports, else give the hold back.
       const booked = failure?.costMicroUsd ?? 0;
       await this.spend.settle(held, booked);
-      return { skipped: await this.skipOf(entry, failure), result: null, costMicroUsd: booked };
+      return {
+        outcome: {
+          skipped: await this.skipOf(entry, failure),
+          result: null,
+          costMicroUsd: booked,
+        },
+        failure: failure?.failure ?? null,
+      };
     }
+  }
+
+  /** Why a call is not made before any money is held, or null. */
+  private refusalOf(
+    row: VendorRow,
+    input: string,
+    skipPlatformSwitch: boolean,
+  ): VendorSkipReason | null {
+    if (!skipPlatformSwitch && !this.settings.platformEnabled(row.platform)) {
+      return VendorSkipReason.PLATFORM_OFF;
+    }
+    return row.what === PlatformReadKind.REDDIT_POST && redditPostParts(input) === null
+      ? VendorSkipReason.NOT_PUBLIC
+      : null;
   }
 
   /** The vendor request and the reading of its reply. Throws a `VendorReadError` carrying any charge already incurred. */
@@ -215,11 +287,13 @@ export class VendorReadService {
     this.logger.error(
       `ADMIN NOTICE: vendor row "${entry.row.name}" is out of credit and was switched off`,
     );
+    // The mark, the audit line and the one admin notice per vendor outage (never throws), before the row is switched off.
+    await this.credit?.markExhausted(entry.provider);
     try {
       await this.repository.update(entry.provider.id, {
         enabled: false,
         creditExhaustedAt: new Date(),
-        validationError: 'The vendor account is out of credit. Top it up, then switch this row on.',
+        validationError: CREDIT_OUT_VALIDATION_ERROR,
       });
     } catch {
       this.logger.warn('vendor row could not be switched off');

@@ -25,6 +25,13 @@ export class SearchProviderTemplateRepository {
     return this.prisma.searchProviderTemplate.findMany({ where: { slug: { in: slugs } } });
   }
 
+  async update(
+    id: string,
+    data: Prisma.SearchProviderTemplateUpdateInput,
+  ): Promise<SearchProviderTemplate> {
+    return this.prisma.searchProviderTemplate.update({ where: { id }, data });
+  }
+
   async create(data: Prisma.SearchProviderTemplateCreateInput): Promise<SearchProviderTemplate> {
     return this.prisma.searchProviderTemplate.create({ data });
   }

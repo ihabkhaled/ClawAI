@@ -200,7 +200,8 @@ export const SERPENT_REPLIES: Record<string, unknown> = {
         shortcode: 'xyz',
         permalink: 'https://www.instagram.com/p/xyz/',
         caption: 'A post',
-        date: '2026-12-05T00:00:00Z',
+        timestamp: '2026-12-05T00:00:00Z',
+        takenAt: 1_764_892_800,
       },
     ],
   },
@@ -215,6 +216,8 @@ export const SERPENT_REPLIES: Record<string, unknown> = {
           text: 'A post',
           created_at: '2026-12-05T00:00:00Z',
         },
+        // The vendor sends no date for some posts: that is a post with no date, never a failure.
+        { id: '8', url: 'https://x.com/u/status/8', text: 'An older post', created_at: null },
       ],
     },
   },

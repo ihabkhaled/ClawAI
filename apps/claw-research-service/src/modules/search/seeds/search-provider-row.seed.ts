@@ -90,6 +90,13 @@ export const SEARCH_PROVIDER_ROW_SEEDS: readonly SearchProviderSeedRow[] = [
     description: 'YouTube search through SerpAPI.',
   },
   {
+    name: 'SerpAPI Pinterest',
+    templateSlug: 'serpapi',
+    engineId: 'pinterest',
+    defaultOn: false,
+    description: 'Pinterest pins through SerpAPI.',
+  },
+  {
     name: 'Brave Search API',
     templateSlug: 'brave-search-api',
     defaultOn: false,
@@ -106,6 +113,12 @@ export const SEARCH_PROVIDER_ROW_SEEDS: readonly SearchProviderSeedRow[] = [
     templateSlug: 'mojeek',
     defaultOn: false,
     description: 'Mojeek independent index.',
+  },
+  {
+    name: 'DataForSEO Google',
+    templateSlug: 'dataforseo',
+    defaultOn: false,
+    description: 'Google results through DataForSEO.',
   },
 ];
 

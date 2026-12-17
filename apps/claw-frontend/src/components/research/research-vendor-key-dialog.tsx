@@ -27,9 +27,12 @@ export function ResearchVendorKeyDialog({
   open,
   onOpenChange,
   templates,
+  initialVendor,
+  states = [],
 }: ResearchProviderVendorKeyDialogProps): React.ReactElement {
   const { t } = useTranslation();
-  const ctrl = useResearchVendorKeyDialog(templates);
+  const ctrl = useResearchVendorKeyDialog(templates, initialVendor);
+  const state = states.find((candidate) => candidate.vendor === ctrl.vendor);
   const close = (next: boolean): void => {
     if (ctrl.isSaving) {
       return;
@@ -69,6 +72,15 @@ export function ResearchVendorKeyDialog({
                 ))}
               </SelectContent>
             </Select>
+            {state !== undefined ? (
+              <p className="text-muted-foreground text-xs">
+                {t('researchProviderTemplates.vendorKeyState', {
+                  vendor: state.vendor,
+                  stored: state.stored,
+                  total: state.total,
+                })}
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="rpv-key" className="text-sm font-medium">

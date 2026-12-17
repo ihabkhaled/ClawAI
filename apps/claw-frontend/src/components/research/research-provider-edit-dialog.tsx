@@ -1,5 +1,6 @@
 'use client';
 
+import { ResearchProviderAdvancedFields } from '@/components/research/research-provider-advanced-fields';
 import { ResearchProviderConnectionFields } from '@/components/research/research-provider-connection-fields';
 import { ResearchProviderLimitsFields } from '@/components/research/research-provider-limits-fields';
 import { Badge } from '@/components/ui/badge';
@@ -25,6 +26,7 @@ export function ResearchProviderEditDialog({
   isSaving,
   errorKey,
   isGone,
+  engines,
 }: ResearchProviderEditDialogProps): React.ReactElement {
   const { t } = useTranslation();
   const locked = isSaving || isGone;
@@ -58,6 +60,14 @@ export function ResearchProviderEditDialog({
             t={t}
             hasStoredKey={provider?.hasSecret === true}
             disabled={locked}
+          />
+          <ResearchProviderAdvancedFields
+            form={form}
+            onSetField={onSetField}
+            t={t}
+            hasStoredKey={provider?.hasSecret === true}
+            disabled={locked}
+            engines={engines}
           />
           {errorKey !== null ? (
             <p

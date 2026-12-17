@@ -14,9 +14,10 @@ import { useSetVendorKey } from './use-research-provider-templates';
 /** One key for every row of a vendor. The key is cleared the moment it is sent. */
 export function useResearchVendorKeyDialog(
   templates: readonly ResearchProviderTemplate[],
+  initialVendor = '',
 ): UseResearchVendorKeyDialogReturn {
   const setVendorKey = useSetVendorKey();
-  const [vendor, setVendor] = useState('');
+  const [vendor, setVendor] = useState(initialVendor);
   const [apiKey, setApiKey] = useState('');
   const [enableDefaults, setEnableDefaults] = useState(false);
   const [updated, setUpdated] = useState<number | null>(null);

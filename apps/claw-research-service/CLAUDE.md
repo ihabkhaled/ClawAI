@@ -25,7 +25,7 @@ Controller → Service → Repository (data access)
 ## Owned Tables
 
 - `SearchProvider` — DB-backed provider definition (Tavily, SearXNG, Ollama Web, …). A row is askable only if not archived, not out of credit, and (a template row or generic kind) it has a key or needs none. Archive renames the row and drops its key; DELETE archives. Every admin action is audited (ids and names only, never a key).
-- `SearchProviderTemplate` — vendor templates seeded by slug at boot (insert only; an admin-changed system template is never overwritten). Seed rows start off with no key ("needs key"); the seed never touches an existing name.
+- `SearchProviderTemplate` — vendor templates seeded by slug at boot (insert only; an admin-changed system template is never overwritten). An admin edits one with `PATCH /research/search-provider-templates/:id` (label, address, timeout, priority, price, config, `enabled`; address must be public https, config must hold no key-shaped value and keep a readable mapping; audited as `search_provider.template_updated`). `enabled=false` hides it from "add from a template" and refuses a new row from it; rows already made keep working. Seed rows start off with no key ("needs key"); the seed never touches an existing name.
 - `SearchRun` — one search execution with its normalized results.
 - `FetchJob`, `PageCache` — `FetchService`'s job ledger (incl. `servedBy`,
   `archivedAt`) and 15-minute page cache.
@@ -365,9 +365,11 @@ docker rmi claw-research-service
 
 | Method | Path                                                 | Notes                                                          |
 | ------ | ---------------------------------------------------- | -------------------------------------------------------------- |
-| GET    | `/api/v1/research/search-providers`                  | Admin-only. List configured providers                          |
+| GET    | `/api/v1/research/search-providers`                  | Admin-only (Q6). List configured providers                     |
 | GET    | `/api/v1/research/search-providers/choices`          | Research users: id, name, kind of askable rows                 |
-| GET    | `/api/v1/research/search-provider-templates`         | Admin-only. Vendor templates                                   |
+| GET    | `/api/v1/research/search-provider-templates`         | Admin-only. Vendor templates (with `enabled`, engine overlays) |
+| GET    | `/api/v1/research/search-provider-templates/:id`     | Admin-only. One template with its config                       |
+| PATCH  | `/api/v1/research/search-provider-templates/:id`     | Admin-only, audited. Edit or switch a template off or on       |
 | POST   | `/api/v1/research/search-providers/from-template`    | Admin-only. Create from a template, 409 on a name clash        |
 | POST   | `/api/v1/research/search-providers/vendor-key`       | Admin-only. One key for every row of a vendor, replies a count |
 | POST   | `/api/v1/research/search-providers/:id/duplicate`    | Admin-only. Server copies the key                              |
@@ -843,7 +845,8 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - **The seven coded adapters are unchanged**: `search-adapters-request-pin.spec.ts` pins their request bytes; change one on purpose
   and edit its line there in the same commit.
 
-- `POST /research/search-providers/:id/try` (admin): runs one fixed sentence through the row and returns the first 3 results (title, address, snippet) or a fixed failure sentence. Records nothing, never echoes the adapter's raw error.
+- `POST /research/search-providers/:id/try` (admin, body `{ sample? }`, served by `vendor-read/controllers/search-provider-try.controller.ts`): a search row runs the fixed sentence (or the admin's vetted search words) and returns the first 3 results (title, address, snippet) or a fixed failure sentence. A paid vendor row is read with a safe sample for its `PlatformReadKind` (`VENDOR_TRY_SAMPLES`; a typed `sample` passes `trySampleFor`, the same checks a job's input passes, else 400) through the very read path a job uses. Records nothing, never echoes the adapter's raw error. See "Admin Try and Test of a vendor row" below.
+- `POST /research/search-providers/:id/test` (admin, same controller): a mapped vendor row is proved by the same sample read (counted, flat price of a few thousandths of a cent to a cent); an actor row keeps the free key check, because a run is never started to test.
 
 ## Deep research discovery (2026-12-17)
 
@@ -916,3 +919,21 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - Config on save: `vendorReadConfigError(kind, publicConfig)` refuses cookie, session, token, password and login style keys (`FORBIDDEN_CREDENTIAL_KEY_PATTERN`). Placeholders are `{{query}}` and `{{limit}}` only, whole-value.
 - Money is micro-USD in Redis counters (`VendorSpendService`): reserve, give back, settle. Keys `research.vendor*`; platform switches default off. A new vendor platform needs an enum value, a switch key, a template and the spec pin of the key count.
 - Replies are untrusted bytes: keep the caps in `vendor-read.constants.ts` and the rows in `context/upload-entry-points.md`.
+
+## Admin Try and Test of a vendor row (2026-12-17, slice `fin-try-button`)
+
+- `ProviderTryService` (`vendor-read/services`) owns Try and Test; `SearchProviderService.tryOut(id, words?)` stays the search-row path and `testConnection(id, probe?)` takes an optional probe. The routes moved to `SearchProviderTryController` (same paths) because the vendor read needs `VendorReadService`, which needs the search module.
+- One safe sample per `PlatformReadKind` (`vendor-try-samples.constants.ts`: public, stable, famous account, video, post or topic; a Reddit post link that `redditPostParts` accepts; one hashtag for Instagram). Text typed by an admin is length capped (300) and vetted by `trySampleFor` like a job input (public link on the row's own platform, plain handle, search words with no email or key); otherwise 400 `research.search_provider.try_sample_invalid`.
+- `VendorReadService.tryCall` is the only caller path: same checks, money hold, request and reading as `call`, with the row cut by `limitedForTry` to the registry settings `research.vendorTryMaxChargeMicroUsd` (default 20000, 0 = off; an actor is told the smaller cap and items, a flat-price mapped row dearer than the cap is refused) and `research.vendorTryMaxItems` (default 3). The money is held under a one-off id `admin-try:<uuid>` so the day counter and the platform caps still see it; the platform switch is not asked (an admin proves a row before turning its platform on). Chat research never reaches it: `vendor-read-isolation.spec.ts` pins one caller of `tryCall`, admin-only roles, and the unchanged job-only filters and `ActorRunAdapter` refusal.
+- Failures are fixed sentences chosen from the skip reason and failure kind (`VENDOR_TRY_MESSAGES`), never a word of the vendor's reply.
+- Reply fields proved live 2026-12-17: Instagram profile post date is `timestamp` (also `takenAt`); X profile `recent_posts[].created_at` can be null, which is a post with no date, never a failure.
+- **Corrections table** (`search/seeds/search-provider-corrections.ts`, applied by `SearchProviderCorrectionService` after the seed): the seeder never touches an existing row, so a fix to rows production already holds is one entry naming a template slug and the exact old value of each field (config path and/or `timeoutMs`). It is applied only to a non-archived row made from that template whose fields all still equal the old value; an edited row, a hand-made row and the old providers are never touched; each entry is one write and is idempotent. Today: Serpent web timeout 15000 to 30000, Serpent News list path `articles` to `results.articles`, Serpent Instagram post date `date` to `timestamp`. Add an entry for the next seed mistake; never edit or remove an old one.
+
+## Out of credit, every kind (2026-12-17)
+
+- One typed signal for every kind: an adapter turns its own vendor's out-of-credit answer into `GenericHttpSearchError(OUT_OF_CREDIT)` reported as `HTTP 402` through `failedSearchError` (`search/utilities/provider-out-of-credit.utility.ts`). The table there is each vendor's documented answer: SerpAPI 429 with "run out of searches" (a plain 429 is the hourly limit), Brave 429 with `QUOTA_LIMITED` or 402, Tavily 432 and 433, Exa and Firecrawl 402, Ollama web 402 (not documented by Ollama; 429 stays a rate limit and falls back). A new coded kind adds its row there, not its own check. A speed limit and any other failure keep their old message.
+- `SearchProviderCreditService.markExhausted(row)` is the one place that marks, audits and tells the admins once (per vendor outage). Search calls it through `onSearchFailure`; `VendorReadService.switchOff` calls it for vendor reads before it switches the row off.
+- Recovery: `SearchProviderCreditRecheckService` (API role) looks every 5 minutes for marks older than `research.search.creditRecheckMinutes` (default 360, 0 = off). The claim re-stamps the mark, so one process tests a row per interval; one `healthCheck` call decides: healthy clears the mark (and re-enables a vendor row that still carries `CREDIT_OUT_VALIDATION_ERROR`), anything else leaves it, no new notice. The clear-credit button still works. SerpAPI's check is one real search when the quota is back; while empty it is a free 429.
+- DataForSEO needed two mapping fields: `request.bodyShape: 'ARRAY'` (the one task object inside a JSON array) and `errors.bodyCode` (a number of the reply, read at a plain dotted path, for vendors that answer HTTP 200 with the real outcome inside: task code 40200 is out of credit, 40202 rate limited). Its key is the Base64 of `login:password`, sent as `Authorization: Basic`.
+- Serpent News replies `{ results: { articles: [...] } }`; its links are news.google.com redirects that `DeepJobSearchManager.withArticleAddresses` resolves before anything is ranked or read (`seeds/__tests__/news-links.spec.ts`). A seeded template is created once and never overwritten: a correction to a template already in the database is a data fix.
+- Every seeded template (Serpent, SerpAPI per engine, Brave, DataForSEO, the platform reads) has a recorded-shape fixture and a test that maps it (`seeds/__tests__/search-template-fixtures.spec.ts` guards the list).

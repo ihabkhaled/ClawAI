@@ -29,6 +29,7 @@ import {
   BING_RSS_TITLE_OPEN_RE,
 } from '../constants/bing-rss.constants';
 import { duckDuckGoResults } from '../utilities/duckduckgo-html.utility';
+import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -167,7 +168,7 @@ export class OllamaWebSearchAdapter implements SearchAdapter {
       return this.resolveLowRelevanceFallback(request, context, start, []);
     }
 
-    throw new Error(`Ollama web search failed: HTTP ${response.status}`);
+    throw await failedSearchError(SearchProviderKind.OLLAMA_WEB, 'Ollama web', response);
   }
 
   private buildUrl(baseUrl: string): URL {

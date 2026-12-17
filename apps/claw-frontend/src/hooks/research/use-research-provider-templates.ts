@@ -6,9 +6,11 @@ import { queryKeys } from '@/repositories/shared/query-keys';
 import type {
   CreateFromTemplateRequest,
   ResearchProviderTemplate,
+  ResearchProviderTemplateDetail,
   ResearchProviderTryResult,
   ResearchProviderUsage,
   ResearchProviderVendorKeyResult,
+  UpdateResearchTemplateRequest,
 } from '@/types/research-provider-template.types';
 import type { SanitizedResearchProvider } from '@/types/research.types';
 
@@ -63,11 +65,18 @@ export function useSetVendorKey(): {
 }
 
 export function useDuplicateProvider(): {
-  mutateAsync: (v: { id: string; name: string }) => Promise<SanitizedResearchProvider>;
+  mutateAsync: (v: {
+    id: string;
+    name: string;
+    engineId?: string;
+  }) => Promise<SanitizedResearchProvider>;
   isPending: boolean;
 } {
-  return useRefreshingMutation((v: { id: string; name: string }) =>
-    researchTemplateRepository.duplicate(v.id, { name: v.name }),
+  return useRefreshingMutation((v: { id: string; name: string; engineId?: string }) =>
+    researchTemplateRepository.duplicate(v.id, {
+      name: v.name,
+      ...(v.engineId === undefined ? {} : { engineId: v.engineId }),
+    }),
   );
 }
 
@@ -79,11 +88,51 @@ export function useClearProviderCredit(): {
 }
 
 export function useTryProvider(): {
-  mutateAsync: (id: string) => Promise<ResearchProviderTryResult>;
+  mutateAsync: (id: string, sample?: string) => Promise<ResearchProviderTryResult>;
   isPending: boolean;
 } {
-  const m = useMutation({ mutationFn: (id: string) => researchTemplateRepository.tryProvider(id) });
+  const m = useMutation({
+    mutationFn: (input: { id: string; sample?: string }) =>
+      input.sample === undefined
+        ? researchTemplateRepository.tryProvider(input.id)
+        : researchTemplateRepository.tryProvider(input.id, input.sample),
+  });
+  return {
+    mutateAsync: (id, sample) => m.mutateAsync(sample === undefined ? { id } : { id, sample }),
+    isPending: m.isPending,
+  };
+}
+
+/** Edit or switch off a template. The template list and the provider lists refresh after it. */
+export function useUpdateTemplate(): {
+  mutateAsync: (v: {
+    id: string;
+    body: UpdateResearchTemplateRequest;
+  }) => Promise<ResearchProviderTemplate>;
+  isPending: boolean;
+} {
+  const qc = useQueryClient();
+  const m = useMutation({
+    mutationFn: (v: { id: string; body: UpdateResearchTemplateRequest }) =>
+      researchTemplateRepository.updateTemplate(v.id, v.body),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.researchProviders.all });
+    },
+  });
   return { mutateAsync: m.mutateAsync, isPending: m.isPending };
+}
+
+/** One template with its config, read when its edit dialog opens. */
+export function useTemplateDetail(
+  id: string,
+  enabled: boolean,
+): { detail: ResearchProviderTemplateDetail | undefined; isLoading: boolean } {
+  const query = useQuery({
+    queryKey: [...queryKeys.researchProviders.templates(), id],
+    queryFn: () => researchTemplateRepository.getTemplate(id),
+    enabled,
+  });
+  return { detail: query.data, isLoading: query.isLoading };
 }
 
 /** What else uses a provider, read when the Delete (archive) confirmation opens. */

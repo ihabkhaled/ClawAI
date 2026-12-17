@@ -14,6 +14,9 @@ export const RESEARCH_PROVIDER_API_KEY_FIELD = 'apiKey';
 /** The server's code when the address moves to another host and no new key came with it. */
 export const RESEARCH_PROVIDER_KEY_REQUIRED_CODE = 'SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST';
 
+/** The server's code when the mapping or config is refused (a broken mapping, or a value shaped like a key). */
+export const RESEARCH_PROVIDER_CONFIG_INVALID_CODE = 'CONFIG_INVALID';
+
 export const RESEARCH_PROVIDER_STATUS_BAD_REQUEST = 400;
 export const RESEARCH_PROVIDER_STATUS_NOT_FOUND = 404;
 export const RESEARCH_PROVIDER_STATUS_CONFLICT = 409;
@@ -31,5 +34,7 @@ export const RESEARCH_PROVIDER_ERROR_KEYS = {
   gone: 'researchProviderEdit.errors.gone',
   saveFailed: 'researchProviderEdit.errors.saveFailed',
   keyForNewHost: 'researchProviderTemplates.errors.keyForNewHost',
+  configInvalid: 'researchProviderTemplates.errors.configInvalid',
+  mappingJson: 'researchProviderTemplates.errors.mappingJson',
 } as const;
 export const RESEARCH_PROVIDER_STORED_KEY_MASK = '••••••••';

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import ResearchProvidersPage from '@/app/(portal)/research/providers/page';
 import { ResearchProviderStatus } from '@/enums/research-provider-status.enum';
+import { researchTemplateRepository } from '@/repositories/research/research-template.repository';
 import { researchRepository } from '@/repositories/research/research.repository';
 import type { SanitizedResearchProvider } from '@/types';
 
@@ -29,7 +30,16 @@ vi.mock('@/repositories/research/research.repository', () => ({
   },
 }));
 
+vi.mock('@/repositories/research/research-template.repository', () => ({
+  researchTemplateRepository: {
+    listTemplates: vi.fn(),
+    tryProvider: vi.fn(),
+    usage: vi.fn(),
+  },
+}));
+
 const repo = vi.mocked(researchRepository);
+const templates = vi.mocked(researchTemplateRepository);
 
 function row(
   index: number,
@@ -69,9 +79,10 @@ function renderPage(): void {
 
 beforeEach(() => {
   auth.isAdmin = true;
-  for (const fn of Object.values(repo)) {
+  for (const fn of [...Object.values(repo), ...Object.values(templates)]) {
     fn.mockReset();
   }
+  templates.listTemplates.mockResolvedValue([]);
 });
 
 describe('research providers page', () => {
@@ -133,17 +144,19 @@ describe('research providers page', () => {
     expect(screen.queryByText(/Unique constraint/)).toBeNull();
   });
 
-  it('shows a fixed sentence for a test and never the provider reply', async () => {
+  it('Test shows a fixed sentence and never the provider reply', async () => {
     repo.listProviders.mockResolvedValue([row(1)]);
-    repo.testProvider.mockResolvedValue({
-      healthy: false,
+    templates.tryProvider.mockResolvedValue({
+      ok: false,
       latencyMs: 12,
+      query: 'fixed sentence',
+      results: [],
       errorMessage: 'upstream said: key sk-live-123 rejected',
     });
     renderPage();
     const [testButton] = await screen.findAllByText('research.providers.test');
     fireEvent.click(testButton as HTMLElement);
-    expect(await screen.findByRole('status')).toHaveTextContent('researchProviderEdit.testFail');
+    expect(await screen.findByRole('alert')).toHaveTextContent('researchProviderTemplates.tryFail');
     expect(screen.queryByText(/upstream said/)).toBeNull();
   });
 

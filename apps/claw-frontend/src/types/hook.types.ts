@@ -109,6 +109,7 @@ import type {
   ResearchProviderKind,
   ResearchProviderKindDetail,
 } from './research-provider-kind.types';
+import type { ResearchProviderTemplate } from './research-provider-template.types';
 import type {
   OrchestrationResearchPayload,
   ResearchOptions,
@@ -1234,13 +1235,11 @@ export type UseResearchProvidersPageReturn = {
   cancelDelete: () => void;
   confirmDelete: () => Promise<void>;
   isDeletePending: boolean;
-  isTestPending: boolean;
-  /** A fixed translated sentence about the last test, never the provider's reply. */
-  lastTestMessage: string | null;
+  /** The vendor templates (admin only): the engines of a row come from here. */
+  templates: ResearchProviderTemplate[];
   /** A fixed translated sentence about the last failed delete, or null. */
   actionError: string | null;
   handleSubmit: () => Promise<void>;
-  handleTest: (id: string) => void;
 };
 
 // ─── Virtualized messages controller / streaming follow ─────────────────────

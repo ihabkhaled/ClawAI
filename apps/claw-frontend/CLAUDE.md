@@ -2215,3 +2215,19 @@ language, a test checks the same keys everywhere). Add or change a text in all 1
 repository `research-catalog.repository.ts` on `/research/catalog/sources`). It is closed by default and fetches nothing until opened.
 Its texts are NOT in the 13 big locale files: they live in `lib/i18n/locales/research-catalog/<locale>.ts` (one typed object per
 language, a test checks the same keys everywhere). Add or change a text in all 13 files. Domains and codes are shown `dir="ltr"`.
+
+The admin provider row's Try (`research-provider-try-panel.tsx`, hook `use-research-provider-row-actions.ts`) shows a "Try with" box once a try has run: empty means the server's safe sample for the row, typed text (a link, handle or search words, 300 characters at most) is sent as `{ sample }` to `POST .../try`. Texts `trySampleLabel` and `trySampleHint` in `research-provider-template-translations.ts`; the two new registry settings' texts are in `registry-setting-text/research-vendor.ts`. A result with no link (a transcript) shows no address line.
+
+The admin settings page reads its per-setting text from `lib/i18n/locales/registry-setting-text/*.ts` (13 languages per key, `en` equal to the server's text); the research search key `research.search.creditRecheckMinutes` (how long an out-of-credit provider waits before one test call) is in `research.ts`.
+
+- **Providers screen, finishing round (2026-12-18, slice `fin-provider-screens`):** the table shows per row: key stored or "needs a key",
+  on/off (one-click `ResearchProviderEnableSwitch`, saves `{enabled}` at once; a row with no key cannot be switched on), out of credit,
+  "Deep research only" or "Chat and Deep research", and cost per call (`formatCallCost`). `ResearchProviderVendorBar` filters by vendor and
+  shows per vendor "key stored on X of Y" with a Set-key button (opens `ResearchVendorKeyDialog` on that vendor). The edit dialog has an
+  **engine** select (only when the row's template has engines; the choice merges the engine's overlay into `publicConfig`, client side, see
+  `applyEngine`) and the **mapping** as JSON under a folded Advanced; the save sends `publicConfig` only when it changed, and a refusal
+  (`CONFIG_INVALID`) shows the fixed sentence `researchProviderTemplates.errors.configInvalid`. Duplicate asks for the engine and sends
+  `engineId`. The old health "Test" button is gone: **Test** is the Try call (one fixed search, the sentence and the first three results;
+  it does not update the row's validated status). `ResearchTemplatesDialog` (toolbar "Templates") lists templates, switches one off or on and
+  edits it (`ResearchTemplateEditDialog`, config JSON folded); a template that is off is not offered in "Add from a template".
+  The full list route is admin only (Q6); nothing but this screen reads it.

@@ -1,5 +1,11 @@
+/* oxlint-disable security/detect-non-literal-fs-filename -- the test reads this service's own source files, never user input */
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { vi } from 'vitest';
 
+import { SearchProviderController } from '../../search/controllers/search-provider.controller';
+import { SearchProviderTryController } from '../controllers/search-provider-try.controller';
 import { SearchProviderRepository } from '../../search/repositories/search-provider.repository';
 import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
 import {
@@ -74,5 +80,36 @@ describe('vendor read settings (rule 76)', () => {
     expect(settings.vendorFacebookDayCapMicroUsd.default).toBeLessThan(
       settings.vendorDayCapMicroUsd.default,
     );
+  });
+});
+
+describe('the admin Try of a paid row never opens chat research to it', () => {
+  it('has exactly one caller of the capped Try call: the admin Try service', () => {
+    const root = join(__dirname, '..', '..');
+    const callers: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name !== '__tests__' && entry.name !== 'generated') {
+            walk(path);
+          }
+        } else if (/\.ts$/u.test(entry.name) && /\.tryCall\(/u.test(readFileSync(path, 'utf8'))) {
+          callers.push(path.slice(root.length + 1).replaceAll('\\', '/'));
+        }
+      }
+    };
+    walk(root);
+    expect(callers).toEqual(['vendor-read/services/provider-try.service.ts']);
+  });
+
+  it('serves the Try and Test routes to admins only, from the vendor module, not the chat-facing controller', () => {
+    const roles = Reflect.getMetadata('roles', SearchProviderTryController.prototype.tryOut) as
+      string[] | undefined;
+    expect(roles).toEqual(['ADMIN']);
+    expect(Reflect.getMetadata('roles', SearchProviderTryController.prototype.test)).toEqual([
+      'ADMIN',
+    ]);
+    expect('tryOut' in SearchProviderController.prototype).toBe(false);
   });
 });

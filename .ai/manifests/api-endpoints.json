@@ -4540,6 +4540,16 @@
       },
       {
         "method": "GET",
+        "route": "/research/search-provider-templates/:id",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+      },
+      {
+        "method": "PATCH",
+        "route": "/research/search-provider-templates/:id",
+        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider-admin.controller.ts"
+      },
+      {
+        "method": "GET",
         "route": "/research/search-providers",
         "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
       },
@@ -4581,12 +4591,12 @@
       {
         "method": "POST",
         "route": "/research/search-providers/:id/test",
-        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+        "source": "apps/claw-research-service/src/modules/vendor-read/controllers/search-provider-try.controller.ts"
       },
       {
         "method": "POST",
         "route": "/research/search-providers/:id/try",
-        "source": "apps/claw-research-service/src/modules/search/controllers/search-provider.controller.ts"
+        "source": "apps/claw-research-service/src/modules/vendor-read/controllers/search-provider-try.controller.ts"
       },
       {
         "method": "GET",
@@ -5946,5 +5956,5 @@
     ]
   },
   "generated": true,
-  "total": 1180
+  "total": 1182
 }

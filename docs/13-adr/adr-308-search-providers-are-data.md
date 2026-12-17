@@ -109,3 +109,10 @@ for a small form that adds a provider with no code, with the old providers behav
 - The platform cost of a search source becomes visible per row in the cost ledger.
 - The coded adapters are not removed; "fewer static names in code" is reached by deleting the duplicated lists, not the
   adapters.
+
+## Note 2026-12-17: out of credit for every kind, DataForSEO, and what was dropped
+
+- Every provider kind marks its row when its own vendor says it is out of credit (the vendor's documented answer, one table), tells the admins once and falls to the next provider; a marked row is rechecked by itself after `research.search.creditRecheckMinutes` (default 6 hours) and cleared by a healthy test call. The clear-credit button stays.
+- The mapping gained two optional fields so DataForSEO could be seeded without code per vendor: `request.bodyShape` (`ARRAY`) and `errors.bodyCode`. Nothing else of a reply is trusted for them; a mapping without them behaves exactly as before.
+- Seeded: DataForSEO Google, SerpAPI Pinterest. Fixed: Serpent News reads `results.articles`.
+- **Dropped, on purpose:** Apify TikTok (the actor refuses a run whose money cap is under 0.50 USD) and Apify Reddit (the actor refused the trial input). Serpent already reads both; they are not built and not in the seed.

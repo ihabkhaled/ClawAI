@@ -11,6 +11,7 @@ import { ResearchProviderEditDialog } from '@/components/research/research-provi
 import { ResearchProviderForm } from '@/components/research/research-provider-form';
 import { ResearchProviderTable } from '@/components/research/research-provider-table';
 import { ResearchProviderTemplateToolbar } from '@/components/research/research-provider-template-toolbar';
+import { ResearchProviderVendorBar } from '@/components/research/research-provider-vendor-bar';
 import { Button } from '@/components/ui/button';
 import { useResearchProvidersPage } from '@/hooks/research/use-research-providers-page';
 
@@ -57,6 +58,7 @@ export default function ResearchProvidersPage(): React.ReactElement {
             isSaving={ctrl.edit.isSaving}
             errorKey={ctrl.edit.errorKey}
             isGone={ctrl.edit.isGone}
+            engines={ctrl.edit.engines}
           />
           <ResearchProviderDeleteConfirm
             provider={ctrl.pendingDelete}
@@ -69,11 +71,6 @@ export default function ResearchProvidersPage(): React.ReactElement {
 
       <FetchStrategiesCard />
 
-      {ctrl.lastTestMessage !== null ? (
-        <div role="status" className="border-muted bg-muted/50 rounded border p-3 text-sm">
-          {ctrl.lastTestMessage}
-        </div>
-      ) : null}
       {ctrl.actionError !== null ? (
         <div
           role="alert"
@@ -100,13 +97,21 @@ export default function ResearchProvidersPage(): React.ReactElement {
         />
       ) : null}
       {!ctrl.isLoading && ctrl.providers.length > 0 ? (
+        <ResearchProviderVendorBar
+          providers={ctrl.providers}
+          templates={ctrl.templates}
+          vendor={ctrl.view.vendor}
+          onVendorChange={ctrl.view.setVendor}
+          canWrite={ctrl.canWrite}
+        />
+      ) : null}
+      {!ctrl.isLoading && ctrl.providers.length > 0 ? (
         <ResearchProviderTable
           t={ctrl.t}
           view={ctrl.view}
           canWrite={ctrl.canWrite}
-          isTestPending={ctrl.isTestPending}
           isDeletePending={ctrl.isDeletePending}
-          onTest={ctrl.handleTest}
+          templates={ctrl.templates}
           onEdit={ctrl.edit.openEdit}
           onDelete={ctrl.requestDelete}
         />

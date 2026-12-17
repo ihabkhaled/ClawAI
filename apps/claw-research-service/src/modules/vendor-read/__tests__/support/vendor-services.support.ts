@@ -38,6 +38,7 @@ export type Harness = {
   redis: FakeRedis;
   spend: VendorSpendService;
   repository: { findEnabledVendorRows: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  credit: { markExhausted: Mock };
   actors: {
     run: Mock<
       (
@@ -95,6 +96,7 @@ export async function harnessOf(
       return SERPENT_REPLIES[slug ?? ''] ?? {};
     }),
   };
+  const credit = { markExhausted: vi.fn(async () => {}) };
   const service = new VendorReadService(
     repository as never,
     providers as never,
@@ -102,6 +104,7 @@ export async function harnessOf(
     spend,
     actors as never,
     mapped as never,
+    credit as never,
   );
-  return { service, redis, spend, repository, actors, mapped };
+  return { service, redis, spend, repository, actors, mapped, credit };
 }

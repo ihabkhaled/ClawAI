@@ -1,8 +1,9 @@
 'use client';
 
-import { Pencil, ShieldCheck, Trash2 } from 'lucide-react';
+import { Pencil, Trash2 } from 'lucide-react';
 
 import { DataTable, type DataTableColumn } from '@/components/common/data-table';
+import { ResearchProviderEnableSwitch } from '@/components/research/research-provider-enable-switch';
 import { ResearchProviderRowActions } from '@/components/research/research-provider-row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -10,40 +11,81 @@ import { Input } from '@/components/ui/input';
 import { Pagination } from '@/components/ui/pagination';
 import type { ResearchProviderTableProps } from '@/types/research-provider-edit.types';
 import type { SanitizedResearchProvider } from '@/types/research.types';
+import {
+  formatCallCost,
+  providerIsDeepOnly,
+  templateOf,
+} from '@/utilities/research-provider-admin.utility';
 
 /** The provider list: search box, the shared responsive table, the shared pager. */
 export function ResearchProviderTable({
   t,
   view,
   canWrite,
-  isTestPending,
   isDeletePending,
-  onTest,
+  templates,
   onEdit,
   onDelete,
 }: ResearchProviderTableProps): React.ReactElement {
   const columns: DataTableColumn<SanitizedResearchProvider>[] = [
-    { key: 'name', header: t('research.providers.col.name'), render: (p) => p.name },
     {
-      key: 'kind',
-      header: t('research.providers.col.kind'),
-      render: (p) => <Badge variant="outline">{p.kind}</Badge>,
+      key: 'name',
+      header: t('research.providers.col.name'),
+      render: (p) => (
+        <div className="flex flex-col gap-1">
+          <span>{p.name}</span>
+          <Badge variant="outline" className="w-fit">
+            {p.kind}
+          </Badge>
+        </div>
+      ),
     },
     {
-      key: 'baseUrl',
-      header: t('research.providers.col.baseUrl'),
-      className: 'break-all',
-      render: (p) => <span dir="ltr">{p.baseUrl}</span>,
+      key: 'vendor',
+      header: t('researchProviderTemplates.vendor'),
+      render: (p) => p.vendor ?? '—',
     },
     {
-      key: 'status',
-      header: t('research.providers.col.status'),
-      render: (p) => <Badge variant={p.enabled ? 'default' : 'secondary'}>{p.status}</Badge>,
+      key: 'state',
+      header: t('researchProviderTemplates.colState'),
+      render: (p) => (
+        <div className="flex flex-col gap-1">
+          <ResearchProviderEnableSwitch provider={p} canWrite={canWrite} />
+          {(p.creditExhaustedAt ?? null) !== null ? (
+            <Badge variant="destructive" className="w-fit">
+              {t('researchProviderTemplates.outOfCredit')}
+            </Badge>
+          ) : null}
+        </div>
+      ),
     },
     {
       key: 'secret',
-      header: t('research.providers.col.secret'),
-      render: (p) => (p.hasSecret ? t('research.providers.secretStored') : '—'),
+      header: t('researchProviderTemplates.colKey'),
+      render: (p) => {
+        if (p.hasSecret) {
+          return <Badge variant="outline">{t('research.providers.secretStored')}</Badge>;
+        }
+        if (p.needsKey === true) {
+          return <Badge variant="secondary">{t('researchProviderTemplates.needsKey')}</Badge>;
+        }
+        return '—';
+      },
+    },
+    {
+      key: 'scope',
+      header: t('researchProviderTemplates.colScope'),
+      render: (p) =>
+        t(
+          providerIsDeepOnly(p)
+            ? 'researchProviderTemplates.scopeDeep'
+            : 'researchProviderTemplates.scopeChat',
+        ),
+    },
+    {
+      key: 'cost',
+      header: t('researchProviderTemplates.colCost'),
+      render: (p) => <span dir="ltr">{formatCallCost(p.costMicroUsdPerCall)}</span>,
     },
     ...(canWrite
       ? [
@@ -52,15 +94,6 @@ export function ResearchProviderTable({
             header: t('research.providers.col.actions'),
             render: (p: SanitizedResearchProvider) => (
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={isTestPending}
-                  onClick={() => onTest(p.id)}
-                >
-                  <ShieldCheck className="size-4" />
-                  {t('research.providers.test')}
-                </Button>
                 <Button variant="outline" size="sm" onClick={() => onEdit(p)}>
                   <Pencil className="size-4" />
                   {t('researchProviderEdit.edit')}
@@ -74,7 +107,11 @@ export function ResearchProviderTable({
                 >
                   <Trash2 className="size-4" />
                 </Button>
-                <ResearchProviderRowActions provider={p} canWrite={canWrite} />
+                <ResearchProviderRowActions
+                  provider={p}
+                  canWrite={canWrite}
+                  engines={templateOf(p, templates)?.engines ?? []}
+                />
               </div>
             ),
           },

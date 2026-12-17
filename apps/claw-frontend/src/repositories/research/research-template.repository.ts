@@ -2,9 +2,11 @@ import { apiClient } from '@/services/shared/api-client';
 import type {
   CreateFromTemplateRequest,
   ResearchProviderTemplate,
+  ResearchProviderTemplateDetail,
   ResearchProviderTryResult,
   ResearchProviderUsage,
   ResearchProviderVendorKeyResult,
+  UpdateResearchTemplateRequest,
 } from '@/types/research-provider-template.types';
 import type { SanitizedResearchProvider } from '@/types/research.types';
 
@@ -15,6 +17,24 @@ export const researchTemplateRepository = {
   async listTemplates(): Promise<ResearchProviderTemplate[]> {
     const response = await apiClient.get<ResearchProviderTemplate[]>(
       `${BASE}/search-provider-templates`,
+    );
+    return response.data;
+  },
+
+  async getTemplate(id: string): Promise<ResearchProviderTemplateDetail> {
+    const response = await apiClient.get<ResearchProviderTemplateDetail>(
+      `${BASE}/search-provider-templates/${id}`,
+    );
+    return response.data;
+  },
+
+  async updateTemplate(
+    id: string,
+    body: UpdateResearchTemplateRequest,
+  ): Promise<ResearchProviderTemplate> {
+    const response = await apiClient.patch<ResearchProviderTemplate>(
+      `${BASE}/search-provider-templates/${id}`,
+      body,
     );
     return response.data;
   },
@@ -39,7 +59,10 @@ export const researchTemplateRepository = {
     return response.data;
   },
 
-  async duplicate(id: string, body: { name: string }): Promise<SanitizedResearchProvider> {
+  async duplicate(
+    id: string,
+    body: { name: string; engineId?: string },
+  ): Promise<SanitizedResearchProvider> {
     const response = await apiClient.post<SanitizedResearchProvider>(
       `${BASE}/search-providers/${id}/duplicate`,
       body,
@@ -58,10 +81,11 @@ export const researchTemplateRepository = {
     await apiClient.post(`${BASE}/search-providers/${id}/clear-credit`, {});
   },
 
-  async tryProvider(id: string): Promise<ResearchProviderTryResult> {
+  /** `sample` is the admin's own text (a link, a handle or search words); none means the safe default for the row. */
+  async tryProvider(id: string, sample?: string): Promise<ResearchProviderTryResult> {
     const response = await apiClient.post<ResearchProviderTryResult>(
       `${BASE}/search-providers/${id}/try`,
-      {},
+      sample === undefined ? {} : { sample },
     );
     return response.data;
   },

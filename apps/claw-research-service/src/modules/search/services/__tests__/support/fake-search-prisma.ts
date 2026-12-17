@@ -139,6 +139,7 @@ const templateDefaults = (): Row => {
     timeoutMs: 15_000,
     defaultPriority: 100,
     isSystem: false,
+    enabled: true,
     sortOrder: 0,
     createdAt: now,
     updatedAt: now,

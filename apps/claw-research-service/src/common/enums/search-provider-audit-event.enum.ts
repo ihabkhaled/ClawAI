@@ -7,4 +7,5 @@ export enum SearchProviderAuditEvent {
   ARCHIVED = 'search_provider.archived',
   CREDIT_CLEARED = 'search_provider.credit_cleared',
   CREDIT_EXHAUSTED = 'search_provider.credit_exhausted',
+  TEMPLATE_UPDATED = 'search_provider.template_updated',
 }

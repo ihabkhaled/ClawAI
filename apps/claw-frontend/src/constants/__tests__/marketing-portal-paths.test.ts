@@ -20,19 +20,19 @@ const pages = new Set(
   ),
 );
 
-describe('marketing links into the app', () => {
-  it('open a page that exists', async () => {
-    const files = globSync('constants/*.constants.ts', { cwd: SRC }).map(normalise);
-    const links: [string, string][] = [];
-    for (const file of files.filter((name) => name.includes('marketing'))) {
-      const constants = (await import(resolve(SRC, file))) as Record<string, unknown>;
-      for (const [name, value] of Object.entries(constants)) {
-        if (name.endsWith('_PORTAL_PATH') && typeof value === 'string') {
-          links.push([name, value]);
-        }
-      }
+// Loaded while the file is collected, not inside the test: on a busy machine these imports outlast one test's time limit.
+const links: [string, string][] = [];
+for (const file of globSync('constants/*marketing*.constants.ts', { cwd: SRC }).map(normalise)) {
+  const constants = (await import(resolve(SRC, file))) as Record<string, unknown>;
+  for (const [name, value] of Object.entries(constants)) {
+    if (name.endsWith('_PORTAL_PATH') && typeof value === 'string') {
+      links.push([name, value]);
     }
+  }
+}
 
+describe('marketing links into the app', () => {
+  it('open a page that exists', () => {
     expect(links.length).toBeGreaterThanOrEqual(2);
     expect(links.filter(([, path]) => !pages.has(path.split(/[?#]/u)[0] ?? ''))).toEqual([]);
   });

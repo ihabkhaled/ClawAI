@@ -6,6 +6,7 @@ import type {
   PlatformReadMode,
   VendorPlatform,
 } from '../enums/platform-read-kind.enum';
+import type { VendorReadFailure } from './vendor-read-error';
 import type { ActorConfig, VendorFields } from '../schemas/vendor-read-config.schema';
 
 /** One thing a vendor returned, after the checks: text cut to a size, an http(s) link without a login. */
@@ -98,12 +99,21 @@ export type VendorCallOutcome = { costMicroUsd: number } & (
   { skipped: null; result: VendorCallResult } | { skipped: VendorSkipReason; result: null }
 );
 
+/** A call's outcome with what it failed with, for the admin Try (a fixed sentence is chosen from it, never the vendor's text). */
+export type VendorTryOutcome = { outcome: VendorCallOutcome; failure: VendorReadFailure | null };
+
 /** The money caps of paid vendor reads, in micro-USD. */
 export type VendorCaps = {
   jobMicroUsd: number;
   dayMicroUsd: number;
   facebookJobMicroUsd: number;
   facebookDayMicroUsd: number;
+};
+
+/** What one admin Try or Test of a paid vendor row may spend and ask for. */
+export type VendorTryLimits = {
+  maxChargeMicroUsd: number;
+  maxItems: number;
 };
 
 /** The numbers one vendor call needs. Read per call, so an admin edit applies at once. */

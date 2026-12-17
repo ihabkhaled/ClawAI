@@ -56,4 +56,40 @@ describe('ResearchProviderTryPanel', () => {
     );
     expect(screen.getByText('Snippet text')).toBeTruthy();
   });
+
+  it('shows the sample box only when a change handler is given, and caps its length', () => {
+    const result = { ok: true, latencyMs: 5, query: 'q', results: [] };
+    const onChange = vi.fn();
+    const { rerender } = render(<ResearchProviderTryPanel isPending={false} result={result} />);
+    expect(screen.queryByLabelText('researchProviderTemplates.trySampleLabel')).toBeNull();
+    rerender(
+      <ResearchProviderTryPanel
+        isPending={false}
+        result={result}
+        sample="abc"
+        onSampleChange={onChange}
+      />,
+    );
+    const box = screen.getByLabelText(
+      'researchProviderTemplates.trySampleLabel',
+    ) as HTMLInputElement;
+    expect(box.value).toBe('abc');
+    expect(box.maxLength).toBe(300);
+  });
+
+  it('shows an item with no link (a transcript) without an empty address line', () => {
+    render(
+      <ResearchProviderTryPanel
+        isPending={false}
+        result={{
+          ok: true,
+          latencyMs: 5,
+          query: 'q',
+          results: [{ title: 'Transcript', url: '', snippet: 'Full text' }],
+        }}
+      />,
+    );
+    expect(screen.getByText('Transcript')).toBeTruthy();
+    expect(document.querySelector('[dir="ltr"]')).toBeNull();
+  });
 });

@@ -1,4 +1,8 @@
 import type { TranslateFunction } from '@/types/i18n.types';
+import type {
+  ResearchProviderTemplate,
+  ResearchProviderTemplateEngine,
+} from '@/types/research-provider-template.types';
 import type { SanitizedResearchProvider } from '@/types/research.types';
 
 /** What research-service's update route accepts from this screen (`PATCH /research/search-providers/:id`). */
@@ -11,6 +15,7 @@ export type UpdateResearchProviderRequest = {
   timeoutMs?: number;
   allowlistDomains?: string[];
   blocklistDomains?: string[];
+  publicConfig?: Record<string, unknown>;
 };
 
 export type UpdateResearchProviderVariables = { id: string; body: UpdateResearchProviderRequest };
@@ -27,6 +32,10 @@ export type ResearchProviderEditForm = {
   /** One domain per line. */
   allowlistDomains: string;
   blocklistDomains: string;
+  /** The engine of the row's template; '' when the row has none. */
+  engineId: string;
+  /** The mapping as JSON text; '' when the row has none. */
+  mappingJson: string;
 };
 
 export type SetResearchProviderEditField = <K extends keyof ResearchProviderEditForm>(
@@ -40,6 +49,8 @@ export type ResearchProviderEditFieldsProps = {
   t: TranslateFunction;
   hasStoredKey: boolean;
   disabled: boolean;
+  /** The engines the row's template offers; empty hides the engine choice. */
+  engines?: readonly ResearchProviderTemplateEngine[];
 };
 
 export type ResearchProviderEditDialogProps = {
@@ -54,6 +65,7 @@ export type ResearchProviderEditDialogProps = {
   errorKey: string | null;
   /** The provider was deleted by someone else: saving is pointless. */
   isGone: boolean;
+  engines?: readonly ResearchProviderTemplateEngine[];
 };
 
 export type UseResearchProviderEditReturn = {
@@ -66,11 +78,16 @@ export type UseResearchProviderEditReturn = {
   isSaving: boolean;
   errorKey: string | null;
   isGone: boolean;
+  /** The engines of the template the edited row was made from. */
+  engines: readonly ResearchProviderTemplateEngine[];
 };
 
 export type ResearchProviderListView = {
   query: string;
   setQuery: (query: string) => void;
+  /** '' = every vendor. */
+  vendor: string;
+  setVendor: (vendor: string) => void;
   rows: SanitizedResearchProvider[];
   total: number;
   page: number;
@@ -84,9 +101,8 @@ export type ResearchProviderTableProps = {
   t: TranslateFunction;
   view: ResearchProviderListView;
   canWrite: boolean;
-  isTestPending: boolean;
   isDeletePending: boolean;
-  onTest: (id: string) => void;
+  templates: readonly ResearchProviderTemplate[];
   onEdit: (provider: SanitizedResearchProvider) => void;
   onDelete: (provider: SanitizedResearchProvider) => void;
 };

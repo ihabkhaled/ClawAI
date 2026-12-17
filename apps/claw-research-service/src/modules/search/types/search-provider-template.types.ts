@@ -54,13 +54,22 @@ export type SearchProviderTemplateView = {
   description: string | null;
   kind: string;
   baseUrl: string;
-  engines: Array<{ id: string; label: string }>;
+  /** The overlay is what choosing the engine merges into a row's public config (no key, no secret). */
+  engines: Array<{ id: string; label: string; overlay: Record<string, unknown> }>;
   needsKey: boolean;
   blank: boolean;
   isSystem: boolean;
+  /** False when an administrator switched the template off: it is not offered when adding a provider. */
+  enabled: boolean;
   timeoutMs: number;
   defaultPriority: number;
   costMicroUsdPerCall: number | null;
+};
+
+/** One template with its config, for the template edit dialog. The config holds no key and a save refuses one. */
+export type SearchProviderTemplateDetail = SearchProviderTemplateView & {
+  config: TemplateConfig;
+  deepResearchOnly: boolean;
 };
 
 /** A Serpent request mapping as the seed builds it (sections are plain objects). */

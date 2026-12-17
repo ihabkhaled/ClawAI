@@ -1,8 +1,9 @@
-import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
 
 import { SearchProviderStatus } from '../../../common/enums/search-provider-status.enum';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
+import { SearchProviderCorrectionService } from './search-provider-correction.service';
 import { SearchProviderTemplateRepository } from '../repositories/search-provider-template.repository';
 import { SEEDED_PROVIDER_ROWS } from '../seeds/search-provider-row.seed';
 import { SEEDED_PROVIDER_TEMPLATES } from '../seeds/search-provider-template.seed';
@@ -14,7 +15,8 @@ import type { Prisma } from '../../../generated/prisma';
  * Seeds the vendor templates and one switched-off provider row per ready set-up (ADR-308). It only ever adds what is
  * missing, by slug for a template and by name for a row: a template an administrator changed is not overwritten, and a
  * row that exists (any row, any key, any setting) is never touched. A seeded row has no key and is OFF, so search asks
- * exactly the rows it asked before until an administrator pastes a key and switches rows on.
+ * exactly the rows it asked before until an administrator pastes a key and switches rows on. After the seed it runs
+ * the corrections table (`search-provider-corrections.ts`): the one safe way an older seed's mistake is fixed.
  */
 @Injectable()
 export class SearchProviderSeedService implements OnModuleInit {
@@ -23,6 +25,7 @@ export class SearchProviderSeedService implements OnModuleInit {
   constructor(
     private readonly templates: SearchProviderTemplateRepository,
     private readonly providers: SearchProviderRepository,
+    @Optional() private readonly corrections?: SearchProviderCorrectionService,
   ) {}
 
   /** A seed that fails must never stop the service from starting. */
@@ -35,7 +38,10 @@ export class SearchProviderSeedService implements OnModuleInit {
   }
 
   async seed(): Promise<{ templates: number; rows: number }> {
-    return { templates: await this.seedTemplates(), rows: await this.seedRows() };
+    const added = { templates: await this.seedTemplates(), rows: await this.seedRows() };
+    // Then the table of fixes for rows an older seed made (only those still holding the old value exactly).
+    await this.corrections?.apply();
+    return added;
   }
 
   private async seedTemplates(): Promise<number> {

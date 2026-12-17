@@ -134,6 +134,8 @@ model SearchProviderTemplate {
   defaultPriority     Int                   @default(100)
   /// Seeded by the product; an administrator's own template is false.
   isSystem            Boolean               @default(false)
+  /// Switched off by an administrator: not offered when adding a provider. Rows already made from it keep working.
+  enabled             Boolean               @default(true)
   sortOrder           Int                   @default(0)
   createdAt           DateTime              @default(now())
   updatedAt           DateTime              @updatedAt

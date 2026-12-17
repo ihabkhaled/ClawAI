@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { CurrentUser, Roles } from '@claw/shared-auth';
 import { Permission, UserRole } from '@claw/shared-types';
 import { RequirePermissions } from '@claw/shared-entitlements';
@@ -9,6 +9,8 @@ import {
   createProviderFromTemplateSchema,
   type DuplicateProviderDto,
   duplicateProviderSchema,
+  type UpdateProviderTemplateDto,
+  updateProviderTemplateSchema,
   type VendorKeyDto,
   vendorKeySchema,
 } from '../dto/search-provider-template.dto';
@@ -21,7 +23,10 @@ import type {
   ProviderUsage,
   VendorKeyResult,
 } from '../types/search-provider-admin.types';
-import type { SearchProviderTemplateView } from '../types/search-provider-template.types';
+import type {
+  SearchProviderTemplateDetail,
+  SearchProviderTemplateView,
+} from '../types/search-provider-template.types';
 
 /**
  * Templates and the provider actions that need more than a field edit. Every route is administrator only (the roles
@@ -40,6 +45,21 @@ export class SearchProviderAdminController {
   @Get('search-provider-templates')
   listTemplates(): Promise<SearchProviderTemplateView[]> {
     return this.templates.list();
+  }
+
+  @Get('search-provider-templates/:id')
+  templateDetail(@Param('id') id: string): Promise<SearchProviderTemplateDetail> {
+    return this.templates.detail(id);
+  }
+
+  /** Edit a template or switch it off or on. Audited; the seed never overwrites an edited template. */
+  @Patch('search-provider-templates/:id')
+  updateTemplate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateProviderTemplateSchema)) dto: UpdateProviderTemplateDto,
+  ): Promise<SearchProviderTemplateView> {
+    return this.templates.update(id, dto, user.id);
   }
 
   @Post('search-providers/from-template')

@@ -11,7 +11,7 @@ import { genericItems, genericRows } from '../../utilities/generic-http-rows.uti
 import { publicConfigFor } from '../../utilities/provider-from-template.utility';
 import { SEARCH_PROVIDER_ROW_SEEDS } from '../search-provider-row.seed';
 import { SEARCH_PROVIDER_TEMPLATE_SEEDS } from '../search-provider-template.seed';
-import { VENDOR_REPLIES } from './vendor-reply.fixtures';
+import { EXPECTED_ROW_URLS, VENDOR_REPLIES } from './vendor-reply.fixtures';
 
 const FAKE_KEY = 'fake-credential-1';
 const generic = SEARCH_PROVIDER_TEMPLATE_SEEDS.filter((seed) => seed.kind === 'GENERIC_HTTP');
@@ -45,6 +45,7 @@ describe('seeded templates', () => {
         'brave-search-api',
         'serper',
         'mojeek',
+        'dataforseo',
         'custom-blank',
       ]),
     );
@@ -65,6 +66,7 @@ describe('seeded templates', () => {
       'baidu',
       'google_scholar',
       'youtube',
+      'pinterest',
     ]);
   });
 
@@ -87,10 +89,9 @@ describe('seeded templates', () => {
       expect(items).toHaveLength(3);
       const rows = genericRows(items ?? [], mapping);
       // The script address is dropped; the two real rows keep their title, address and snippet.
-      expect(rows.map((row) => row.url)).toEqual([
-        'https://one.example/a',
-        'https://two.example/b',
-      ]);
+      expect(rows.map((row) => row.url)).toEqual(
+        EXPECTED_ROW_URLS[seed.slug] ?? ['https://one.example/a', 'https://two.example/b'],
+      );
       expect(rows[0]?.title).toBe('First page');
       expect(rows[0]?.snippet).toBe('About the first page.');
     },
@@ -130,6 +131,7 @@ describe('seeded templates', () => {
     expect(named['naver']).toEqual({ engine: 'naver', queryParam: 'query' });
     expect(named['youtube']).toEqual({ engine: 'youtube', queryParam: 'search_query' });
     expect(named['google']).toEqual({ engine: 'google', queryParam: 'q' });
+    expect(named['pinterest']).toEqual({ engine: 'pinterest', queryParam: 'q' });
   });
 });
 

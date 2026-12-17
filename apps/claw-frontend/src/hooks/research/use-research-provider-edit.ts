@@ -6,7 +6,9 @@ import type {
   SetResearchProviderEditField,
   UseResearchProviderEditReturn,
 } from '@/types/research-provider-edit.types';
+import type { ResearchProviderTemplate } from '@/types/research-provider-template.types';
 import type { SanitizedResearchProvider } from '@/types/research.types';
+import { templateOf } from '@/utilities/research-provider-admin.utility';
 import {
   buildResearchProviderUpdate,
   researchProviderEditValidationKey,
@@ -25,6 +27,8 @@ const EMPTY_FORM: ResearchProviderEditForm = {
   timeoutMs: '',
   allowlistDomains: '',
   blocklistDomains: '',
+  engineId: '',
+  mappingJson: '',
 };
 
 /**
@@ -35,6 +39,7 @@ const EMPTY_FORM: ResearchProviderEditForm = {
 export function useResearchProviderEdit(
   providers: readonly SanitizedResearchProvider[],
   isListLoaded: boolean,
+  templates: readonly ResearchProviderTemplate[] = [],
 ): UseResearchProviderEditReturn {
   const update = useUpdateResearchProvider();
   const [editing, setEditing] = useState<SanitizedResearchProvider | null>(null);
@@ -46,13 +51,14 @@ export function useResearchProviderEdit(
   const vanished =
     editing !== null && isListLoaded && !providers.some((provider) => provider.id === editing.id);
   const isGone = wasGone || vanished;
+  const engines = editing === null ? [] : (templateOf(editing, templates)?.engines ?? []);
 
   const setField: SetResearchProviderEditField = (key, value) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   const openEdit = (provider: SanitizedResearchProvider): void => {
     setEditing(provider);
-    setForm(toResearchProviderEditForm(provider));
+    setForm(toResearchProviderEditForm(provider, templateOf(provider, templates)?.engines ?? []));
     setErrorKey(null);
     setWasGone(false);
   };
@@ -73,7 +79,7 @@ export function useResearchProviderEdit(
       setErrorKey(invalid);
       return;
     }
-    const body = buildResearchProviderUpdate(editing, form);
+    const body = buildResearchProviderUpdate(editing, form, engines);
     if (Object.keys(body).length === 0) {
       setErrorKey(RESEARCH_PROVIDER_ERROR_KEYS.nothingChanged);
       return;
@@ -102,5 +108,6 @@ export function useResearchProviderEdit(
     isSaving: update.isPending,
     errorKey: isGone ? RESEARCH_PROVIDER_ERROR_KEYS.gone : errorKey,
     isGone,
+    engines,
   };
 }

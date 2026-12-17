@@ -13,8 +13,8 @@ import type { VendorFields } from '../schemas/vendor-read-config.schema';
  * deploy). Each carries its recorded reply as a test fixture (`__tests__/fixtures`).
  *
  * Status: the Serpent parameters and reply fields are the ones recorded in the 2026-12-13 paid trials, with the
- * vendor's public documentation where a trial did not reach (Reddit post, TikTok, Instagram posts). Not recorded
- * live: the Instagram post field names, and the actors' author and date sub-fields. A row's Test button proves a row
+ * vendor's public documentation where a trial did not reach (Reddit post, TikTok). Instagram's post date was proved on
+ * 2026-12-17 to be `timestamp`. Not recorded live: the actors' author and date sub-fields. A row's Test button proves a row
  * with its key; a wrong path shows there as a fixed error, never as a wrong answer.
  *
  * Public content only: no template carries a login, cookie, session, token or private-profile option, and none may
@@ -284,13 +284,13 @@ export const PLATFORM_READ_TEMPLATE_SEEDS: readonly SearchProviderTemplateSeed[]
     slug: 'serpent-instagram-profile',
     label: 'Serpent Instagram profile',
     description:
-      'The latest public posts of an Instagram account (by handle), with their captions. The post field names are from the vendor documentation, not a recorded call: check with Test.',
+      'The latest public posts of an Instagram account (by handle), with their captions. The post date is the vendor field timestamp (also takenAt).',
     platform: VendorPlatform.INSTAGRAM,
     what: PlatformReadKind.INSTAGRAM_PROFILE,
     path: '/api/social/instagram/profile',
     inputParam: 'username',
     itemsPath: 'recentPosts',
-    fields: { url: 'permalink', text: 'caption', publishedAt: 'date' },
+    fields: { url: 'permalink', text: 'caption', publishedAt: 'timestamp' },
     extras: { fixed: { include_post_details: true } },
     costMicroUsdPerCall: 4_000,
     sortOrder: 150,

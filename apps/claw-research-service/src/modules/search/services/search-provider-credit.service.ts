@@ -45,6 +45,14 @@ export class SearchProviderCreditService {
     if (!SearchProviderCreditService.isOutOfCredit(error)) {
       return;
     }
+    await this.markExhausted(provider);
+  }
+
+  /**
+   * The one place a row is marked out of credit, whatever kind it is and whoever saw it (a search, a vendor read): sets
+   * the mark, audits it and tells the admins once. Never throws.
+   */
+  async markExhausted(provider: SearchProvider): Promise<void> {
     try {
       const at = new Date();
       const first = await this.providers.markCreditExhausted(provider.id, at);

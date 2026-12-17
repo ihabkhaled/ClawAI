@@ -15,6 +15,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { GlobalExceptionFilter } from '../../../../app/filters/global-exception.filter';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { SearchAdapterFactory } from '../../adapters/search-adapter.factory';
+import { SearchProviderTryController } from '../../../vendor-read/controllers/search-provider-try.controller';
+import { ProviderTryService } from '../../../vendor-read/services/provider-try.service';
+import { VendorReadService } from '../../../vendor-read/services/vendor-read.service';
 import { OllamaConnectorKeyClient } from '../../clients/ollama-connector-key.client';
 import { SearchProviderRepository } from '../../repositories/search-provider.repository';
 import { SearchProviderTemplateRepository } from '../../repositories/search-provider-template.repository';
@@ -62,7 +65,11 @@ class FakeUserGuard implements CanActivate {
 const holder: { prisma?: FakeSearchPrisma } = {};
 
 @Module({
-  controllers: [SearchProviderController, SearchProviderAdminController],
+  controllers: [
+    SearchProviderController,
+    SearchProviderAdminController,
+    SearchProviderTryController,
+  ],
   providers: [
     { provide: PrismaService, useFactory: () => holder.prisma },
     SearchProviderRepository,
@@ -72,6 +79,8 @@ const holder: { prisma?: FakeSearchPrisma } = {};
     SearchProviderLifecycleService,
     SearchProviderSeedService,
     SearchProviderService,
+    ProviderTryService,
+    { provide: VendorReadService, useValue: { tryCall: vi.fn() } },
     { provide: SearchAdapterFactory, useValue: adapters },
     { provide: OllamaConnectorKeyClient, useValue: { getCloudApiKey: vi.fn() } },
     { provide: SearchProviderHealthService, useValue: { reset: vi.fn() } },
@@ -161,7 +170,14 @@ describe('search provider routes', () => {
     { method: 'DELETE', path: `/research/search-providers/${idOf('Serpent Video')}` },
     { method: 'POST', path: `/research/search-providers/${idOf('Mojeek')}/test`, body: {} },
     { method: 'POST', path: `/research/search-providers/${idOf('Mojeek')}/try`, body: {} },
+    { method: 'GET', path: '/research/search-providers' },
     { method: 'GET', path: '/research/search-provider-templates' },
+    { method: 'GET', path: `/research/search-provider-templates/${templateIdOf('serper')}` },
+    {
+      method: 'PATCH',
+      path: `/research/search-provider-templates/${templateIdOf('serper')}`,
+      body: { enabled: false },
+    },
     {
       method: 'POST',
       path: '/research/search-providers/from-template',
@@ -213,7 +229,7 @@ describe('search provider routes', () => {
     expect(snapshot()).toBe(before);
   });
 
-  it('the list gives a research user the reduced row, never config or key state; choices does the same', async () => {
+  it('the list is admin only (Q6): a research user is refused it and reads the reduced choices instead', async () => {
     adapter.getEntitlements.mockResolvedValue(entitlements([Permission.RESEARCH_USE]));
     Object.assign(prisma.providers.rows.find((row) => row['name'] === 'Mojeek') ?? {}, {
       enabled: true,
@@ -224,14 +240,8 @@ describe('search provider routes', () => {
     const list = await call('GET', '/research/search-providers', 'USER');
     const choices = await call('GET', '/research/search-providers/choices', 'USER');
 
-    // The old list route still answers a research user, with the reduced row only.
-    expect(list.status).toBe(200);
-    expect(await list.clone().json()).toEqual(await choices.clone().json());
-    const oldBody = (await list.json()) as Array<Record<string, unknown>>;
-    expect(Object.keys(oldBody[0] ?? {}).sort()).toEqual(['enabled', 'id', 'kind', 'name']);
-    expect(JSON.stringify(oldBody)).not.toMatch(
-      /baseUrl|publicConfig|hasSecret|needsKey|status|sealed/,
-    );
+    expect(list.status).toBe(403);
+    expect(await list.text()).not.toMatch(/baseUrl|publicConfig|sealed/);
     expect(choices.status).toBe(200);
     const body = (await choices.json()) as Array<Record<string, unknown>>;
     expect(body).toEqual([
@@ -417,5 +427,63 @@ describe('search provider routes', () => {
     expect(
       (await call('PATCH', `/research/search-providers/${id}`, 'ADMIN', { name: 'Mojeek' })).status,
     ).toBe(200);
+  });
+
+  describe('templates', () => {
+    const patch = (slug: string, body: unknown, role = 'ADMIN') =>
+      call('PATCH', `/research/search-provider-templates/${templateIdOf(slug)}`, role, body);
+
+    it('an admin edits a template and it is audited (the seed spec proves a seed never writes an edited one back)', async () => {
+      const response = await patch('mojeek', { label: 'Our Mojeek', timeoutMs: 9_000 });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ label: 'Our Mojeek', timeoutMs: 9_000 });
+      expect(logged.some((line) => line.includes('search_provider.template_updated'))).toBe(true);
+      const detail = await call(
+        'GET',
+        `/research/search-provider-templates/${templateIdOf('mojeek')}`,
+        'ADMIN',
+      );
+      expect(((await detail.json()) as { config: unknown }).config).toBeDefined();
+
+      const row = prisma.templates.rows.find((candidate) => candidate['slug'] === 'mojeek');
+      expect(row?.['label']).toBe('Our Mojeek');
+    });
+
+    it('switching a template off keeps it listed with enabled false and refuses a new row from it', async () => {
+      expect((await patch('serper', { enabled: false })).status).toBe(200);
+
+      const list = (await (
+        await call('GET', '/research/search-provider-templates', 'ADMIN')
+      ).json()) as Array<{ slug: string; enabled: boolean }>;
+      expect(list.find((template) => template.slug === 'serper')?.enabled).toBe(false);
+      const made = await call('POST', '/research/search-providers/from-template', 'ADMIN', {
+        templateId: templateIdOf('serper'),
+        name: 'Serper from an off template',
+      });
+      expect(made.status).toBe(400);
+      expect((await patch('serper', { enabled: true })).status).toBe(200);
+    });
+
+    it('refuses an address that is not public https, a config that holds a key, and an unreadable mapping, and changes nothing', async () => {
+      const before = JSON.stringify(prisma.templates.rows);
+
+      expect((await patch('mojeek', { baseUrl: 'http://api.example.com' })).status).toBe(400);
+      expect((await patch('mojeek', { baseUrl: 'https://127.0.0.1' })).status).toBe(400);
+      expect(
+        (
+          await patch('mojeek', {
+            config: { publicConfig: { mapping: {}, auth: { token: 'fake-credential-9' } } },
+          })
+        ).status,
+      ).toBe(400);
+      expect(
+        (await patch('mojeek', { config: { publicConfig: { mapping: 'nope' } } })).status,
+      ).toBe(400);
+      expect((await patch('mojeek', { unknownField: 1 })).status).toBe(400);
+      expect((await patch('mojeek', { label: 'x' })).status).toBe(400);
+
+      expect(JSON.stringify(prisma.templates.rows)).toBe(before);
+    });
   });
 });

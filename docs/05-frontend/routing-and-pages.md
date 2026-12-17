@@ -322,3 +322,10 @@ dollars, parsed to integer micro-USD by `parseCreditAdjustment`). The page rende
 `AdminCreditWalletCard`. Copy: `adminCredit.*` in all 13 locales (`admin-credit-translations.ts`). The user is found by
 pasting an id from the Users page; there is no user picker and no package management on this page yet. Spec:
 `tests/e2e/admin-credit.spec.ts`.
+
+## `/research/providers` (admin)
+
+The search providers screen. Table: key state, one-click on/off, out of credit, chat or Deep research only, cost per call; a vendor bar
+filters by vendor and sets a vendor key; edit has the engine and the folded mapping; Duplicate picks the engine; Test shows the fixed
+sentence and the first three results; Templates edits or switches off a template. Only administrators read the full list
+(`GET /research/search-providers`); chat pickers read `/choices`. Words: `researchProviderEdit.*` and `researchProviderTemplates.*` (13 languages).

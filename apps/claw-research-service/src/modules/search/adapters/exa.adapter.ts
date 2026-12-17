@@ -15,6 +15,7 @@ import { researchSettingsRegistry } from '../../tunable-settings/settings/resear
 import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -84,7 +85,7 @@ export class ExaAdapter implements SearchAdapter {
       redirect: 'error',
     });
     if (!response.ok) {
-      throw new Error(`Exa search failed: HTTP ${response.status}`);
+      throw await failedSearchError(SearchProviderKind.EXA, 'Exa', response);
     }
 
     const rows = await readProviderRows('Exa', response, exaReplySchema, exaRowSchema);

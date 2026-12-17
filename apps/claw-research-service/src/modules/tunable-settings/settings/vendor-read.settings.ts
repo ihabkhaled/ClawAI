@@ -106,6 +106,22 @@ export const vendorReadSettingDefinitions = {
     description:
       'The most all jobs together may spend on Facebook vendor reads in one UTC day, in micro-USD. 0 turns Facebook reads off.',
   }),
+  vendorTryMaxChargeMicroUsd: moneySetting({
+    key: 'research.vendorTryMaxChargeMicroUsd',
+    default: 20_000,
+    max: 500_000,
+    description:
+      'The most one admin Try or Test of a paid vendor row may spend, in micro-USD. A run that could cost more is told this as its own cap (a flat-price row dearer than this is refused). It is counted in the same daily vendor spend as jobs, and the platform day cap still applies. 0 turns Try and Test of paid vendor rows off.',
+  }),
+  vendorTryMaxItems: countSetting({
+    key: 'research.vendorTryMaxItems',
+    default: 3,
+    min: 1,
+    max: 10,
+    unit: 'results',
+    description:
+      'How many results one admin Try or Test of a paid vendor row asks for and shows. Kept small so a check costs as little as possible.',
+  }),
   vendorResultsPerPlatform: countSetting({
     key: 'research.vendorResultsPerPlatform',
     default: 20,

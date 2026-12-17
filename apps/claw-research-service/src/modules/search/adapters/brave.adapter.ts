@@ -14,6 +14,7 @@ import { sha1Short } from '../../../common/utilities/hash.utility';
 import { braveReplySchema, braveRowSchema } from '../schemas/provider-reply.schema';
 import { readProviderRows } from '../utilities/provider-reply.utility';
 import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
+import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -67,7 +68,7 @@ export class BraveAdapter implements SearchAdapter {
       },
     );
     if (!response.ok) {
-      throw new Error(`Brave search failed: HTTP ${response.status}`);
+      throw await failedSearchError(SearchProviderKind.BRAVE, 'Brave', response);
     }
 
     const rows = await readProviderRows('Brave', response, braveReplySchema, braveRowSchema);

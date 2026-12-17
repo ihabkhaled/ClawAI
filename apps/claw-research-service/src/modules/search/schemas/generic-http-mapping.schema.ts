@@ -70,6 +70,8 @@ const requestSchema = z.strictObject({
   countryParam: paramName.optional(),
   languageParam: paramName.optional(),
   freshnessParam: paramName.optional(),
+  /** POST only: `ARRAY` sends the parameters as the one object of a JSON array (DataForSEO's task list). Default: the object. */
+  bodyShape: z.enum(['OBJECT', 'ARRAY']).optional(),
   fixed: z
     .record(
       paramName,
@@ -152,10 +154,27 @@ const healthSchema = z.strictObject({
   query: z.string().min(1).max(GENERIC_FIXED_VALUE_MAX_CHARS),
 });
 
+/**
+ * Some vendors answer HTTP 200 and put the real outcome in a number inside the reply (DataForSEO's task `status_code`).
+ * The number is read at a plain dotted path and compared with these lists; nothing else of the reply is trusted or kept.
+ */
+const bodyCodeSchema = z.strictObject({
+  path: fieldPath,
+  outOfCredit: z
+    .array(z.number().int().min(0).max(999_999))
+    .max(GENERIC_STATUS_LIST_MAX)
+    .optional(),
+  rateLimited: z
+    .array(z.number().int().min(0).max(999_999))
+    .max(GENERIC_STATUS_LIST_MAX)
+    .optional(),
+});
+
 const errorsSchema = z.strictObject({
   outOfCredit: statuses,
   rateLimited: statuses,
   retryable: statuses,
+  bodyCode: bodyCodeSchema.optional(),
 });
 
 const mappingObject = z

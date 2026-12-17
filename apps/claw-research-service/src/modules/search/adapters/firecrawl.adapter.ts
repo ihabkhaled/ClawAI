@@ -13,6 +13,7 @@ import { trimTrailing } from '../../../common/utilities/trim-trailing.utility';
 import { firecrawlRowSchema } from '../schemas/provider-reply.schema';
 import { firecrawlRows } from '../utilities/firecrawl-rows.utility';
 import { readReplyBody, unreadableReply, usableRows } from '../utilities/provider-reply.utility';
+import { failedSearchError } from '../utilities/provider-out-of-credit.utility';
 import type { SearchAdapter } from './search-adapter.interface';
 import type {
   ProviderHealthResult,
@@ -71,7 +72,7 @@ export class FirecrawlAdapter implements SearchAdapter {
       redirect: 'error',
     });
     if (!response.ok) {
-      throw new Error(`Firecrawl search failed: HTTP ${response.status}`);
+      throw await failedSearchError(SearchProviderKind.FIRECRAWL, 'Firecrawl', response);
     }
 
     const rows = firecrawlRows(await readReplyBody(response));

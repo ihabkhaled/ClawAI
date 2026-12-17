@@ -286,3 +286,32 @@ describe('genericHttpMappingSchema', () => {
     });
   });
 });
+
+describe('the body shape and the body code (DataForSEO)', () => {
+  it('accepts an array body and a status number read from the reply', () => {
+    expect(valid(withBlock('request', { method: 'POST', bodyShape: 'ARRAY' }))).toBe(true);
+    expect(
+      valid(
+        mappingOf({
+          errors: {
+            bodyCode: { path: 'tasks.0.status_code', outOfCredit: [40200], rateLimited: [40202] },
+          },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it('refuses another body shape, an unknown key, an expression path or a huge code', () => {
+    expect(valid(withBlock('request', { bodyShape: 'XML' }))).toBe(false);
+    expect(
+      valid(mappingOf({ errors: { bodyCode: { path: 'a', outOfCredit: [1], extra: 1 } } })),
+    ).toBe(false);
+    expect(valid(mappingOf({ errors: { bodyCode: { path: 'a[0]', outOfCredit: [1] } } }))).toBe(
+      false,
+    );
+    expect(
+      valid(mappingOf({ errors: { bodyCode: { path: 'a', outOfCredit: [10_000_000] } } })),
+    ).toBe(false);
+    expect(valid(mappingOf({ errors: { bodyCode: { path: '__proto__.x' } } }))).toBe(false);
+  });
+});

@@ -32,6 +32,8 @@ export type ResearchProviderTemplateLocaleTranslation = {
   tryOk: string;
   tryFail: string;
   tryEmpty: string;
+  trySampleLabel: string;
+  trySampleHint: string;
   vendorTitle: string;
   vendorDescription: string;
   vendor: string;
@@ -51,7 +53,41 @@ export type ResearchProviderTemplateLocaleTranslation = {
   clearCredit: string;
   outOfCredit: string;
   needsKey: string;
+  colState: string;
+  colKey: string;
+  colScope: string;
+  colCost: string;
+  stateOn: string;
+  stateOff: string;
+  /** `{name}` */
+  switchOn: string;
+  /** `{name}` */
+  switchOff: string;
+  scopeChat: string;
+  scopeDeep: string;
+  vendorFilter: string;
+  vendorAll: string;
+  vendorNone: string;
+  vendorsHeading: string;
+  /** `{vendor}`, `{stored}`, `{total}` */
+  vendorKeyState: string;
+  /** `{vendor}` */
+  vendorSetKey: string;
+  mappingEditHint: string;
+  description: string;
+  templatesButton: string;
+  templatesTitle: string;
+  templatesDescription: string;
+  templateSystem: string;
+  templateEditTitle: string;
+  templateEditDescription: string;
+  templateConfig: string;
+  templateConfigHint: string;
   errors: {
+    configInvalid: string;
+    templateFields: string;
+    templateGone: string;
+    nothingChanged: string;
     nameTaken: string;
     invalid: string;
     failed: string;

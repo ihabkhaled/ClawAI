@@ -76,8 +76,21 @@ the header or query the mapping names and in no error, log or answer, out of cre
 the search execution and the breaker already use (one provider out of credit never fails a search), and a strict mapping that
 refuses unknown keys and the names that reach the prototype chain.
 
+## Prove a vendor row with Try and Test
+
+- Add a safe public sample for a new `PlatformReadKind` in `vendor-read/constants/vendor-try-samples.constants.ts` (a famous account, video, post or topic; a link for a link read). The spec `try-sample.spec.ts` fails until every kind has one that passes the job-input checks.
+- Try and Test go through the job's own read path under the admin cap (`research.vendorTryMaxChargeMicroUsd`, `research.vendorTryMaxItems`); an admin can type another sample in the Try panel.
+- A mistake in an already seeded row is fixed by one entry in `search/seeds/search-provider-corrections.ts` (template slug, exact old value, new value), never by editing the seeder: the seeder never touches an existing row.
+
 ## Check before you finish
 
 - `npx vitest run --root apps/claw-research-service src/modules/search` and the typecheck of the workspace.
 - The pin spec still passes for the coded adapters.
 - Nothing key-shaped in the mapping, the tests, the docs or the commit message.
+
+## Out of credit, recovery and the vendor's own words (2026-12-17)
+
+- A coded kind: add the vendor's documented out-of-credit answer (status, and a body word when the status is shared with a speed limit) to `OUT_OF_CREDIT_RULES` in `provider-out-of-credit.utility.ts`, throw `failedSearchError(kind, label, response)` for a non-2xx answer, and add the case to `search-adapters-out-of-credit.spec.ts`. Quote the page you read.
+- A mapped row: the `errors` block lists the statuses; a vendor that answers 200 and says it inside the reply uses `errors.bodyCode` (path, `outOfCredit`, `rateLimited`). A POST that wants its parameters inside a JSON array uses `request.bodyShape: 'ARRAY'`.
+- Every template ships a recorded-shape fixture and a mapping test (`seeds/__tests__/vendor-reply.fixtures.ts`, `search-template-fixtures.spec.ts`); a guard fails when a seeded template has none. Take the shape from a real reply, and check the list path (Serpent News is under `results.articles`).
+- A row marked out of credit is rechecked by itself every `research.search.creditRecheckMinutes`; do not add a second timer.

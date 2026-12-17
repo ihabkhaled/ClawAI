@@ -237,6 +237,17 @@ export const researchSettingsRegistry = defineRegistry(
         'How many extra rows of a Google answer are read as evidence on top of the organic results: the answer box (at most one) and the "people also ask" questions. They come in the same paid call, so they cost nothing more. 0 reads only the organic results, as before.',
       appliesAt: SettingAppliesAt.Live,
     }),
+    creditRecheckMinutes: intSetting({
+      key: 'research.search.creditRecheckMinutes',
+      default: 360,
+      min: 0,
+      max: 43200,
+      unit: 'minutes',
+      group: 'Search',
+      description:
+        'How long a search provider that said it is out of credit stays left out before one test call checks it again. A monthly quota (SerpAPI, Brave) then comes back by itself on its first working call; the test of a provider that is still empty costs nothing. 0 never rechecks: only the "clear out of credit" button brings the row back.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
     useProviderContent: defineSetting({
       key: 'research.useProviderContent',
       type: SettingType.Bool,

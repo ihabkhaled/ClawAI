@@ -1,5 +1,12 @@
 import type { SanitizedResearchProvider } from '@/types/research.types';
 
+/** One engine of a template. The overlay is what choosing it merges into a row's public config (never a key). */
+export type ResearchProviderTemplateEngine = {
+  id: string;
+  label: string;
+  overlay?: Record<string, unknown>;
+};
+
 /** A vendor template as the admin screen shows it. No key, no mapping internals. */
 export type ResearchProviderTemplate = {
   id: string;
@@ -9,10 +16,12 @@ export type ResearchProviderTemplate = {
   description: string | null;
   kind: string;
   baseUrl: string;
-  engines: Array<{ id: string; label: string }>;
+  engines: ResearchProviderTemplateEngine[];
   needsKey: boolean;
   blank: boolean;
   isSystem: boolean;
+  /** False when an admin switched the template off; missing means on. */
+  enabled?: boolean;
   timeoutMs: number;
   defaultPriority: number;
   costMicroUsdPerCall: number | null;
@@ -38,6 +47,40 @@ export type ResearchProviderTemplateForm = {
   blocklistDomains: string;
   mappingJson: string;
 };
+
+/** One template with its config, for the template edit dialog. */
+export type ResearchProviderTemplateDetail = ResearchProviderTemplate & {
+  config: Record<string, unknown>;
+  deepResearchOnly: boolean;
+};
+
+/** What the template edit sends (`PATCH /research/search-provider-templates/:id`): only what changed. */
+export type UpdateResearchTemplateRequest = {
+  label?: string;
+  description?: string | null;
+  baseUrl?: string;
+  timeoutMs?: number;
+  defaultPriority?: number;
+  costMicroUsdPerCall?: number | null;
+  deepResearchOnly?: boolean;
+  enabled?: boolean;
+  config?: Record<string, unknown>;
+};
+
+/** The template edit form as typed. */
+export type ResearchTemplateEditForm = {
+  label: string;
+  description: string;
+  baseUrl: string;
+  timeoutMs: string;
+  defaultPriority: string;
+  costMicroUsdPerCall: string;
+  deepResearchOnly: boolean;
+  configJson: string;
+};
+
+/** Per vendor: how many of its rows hold a key. */
+export type ResearchVendorKeyState = { vendor: string; stored: number; total: number };
 
 export type CreateFromTemplateRequest = {
   templateId: string;
@@ -85,11 +128,20 @@ export type ResearchProviderVendorKeyDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   templates: readonly ResearchProviderTemplate[];
+  /** Opens with this vendor chosen. */
+  initialVendor?: string;
+  /** Whether a key is stored, per vendor, shown under the vendor choice. */
+  states?: readonly ResearchVendorKeyState[];
 };
 
 export type ResearchProviderTryPanelProps = {
   result: ResearchProviderTryResult | null;
   isPending: boolean;
+  /** The admin's own sample text; the box is shown only when a change handler is given. */
+  sample?: string;
+  onSampleChange?: (sample: string) => void;
+  /** Runs the Try again with the typed sample. */
+  onTry?: () => void;
 };
 
 export type ResearchProviderDeleteConfirmProps = {
@@ -100,6 +152,22 @@ export type ResearchProviderDeleteConfirmProps = {
 };
 
 export type ResearchProviderRowActionsProps = {
+  provider: ResearchProviderAdminRow;
+  canWrite: boolean;
+  /** The engines of the row's template, for the Duplicate choice. */
+  engines?: readonly ResearchProviderTemplateEngine[];
+};
+
+export type ResearchProviderVendorBarProps = {
+  providers: readonly SanitizedResearchProvider[];
+  templates: readonly ResearchProviderTemplate[];
+  /** '' = every vendor. */
+  vendor: string;
+  onVendorChange: (vendor: string) => void;
+  canWrite: boolean;
+};
+
+export type ResearchProviderEnableSwitchProps = {
   provider: ResearchProviderAdminRow;
   canWrite: boolean;
 };
@@ -136,6 +204,8 @@ export type UseResearchVendorKeyDialogReturn = {
 
 export type UseResearchProviderRowActionsReturn = {
   isDuplicateOpen: boolean;
+  duplicateEngineId: string;
+  setDuplicateEngineId: (id: string) => void;
   openDuplicate: () => void;
   closeDuplicate: () => void;
   copyName: string;
@@ -147,5 +217,43 @@ export type UseResearchProviderRowActionsReturn = {
   runTry: () => Promise<void>;
   isTrying: boolean;
   tryResult: ResearchProviderTryResult | null;
+  /** The admin's own sample text for the Try; empty means the safe default for the row. */
+  sample: string;
+  setSample: (sample: string) => void;
   errorKey: string | null;
+};
+
+export type ResearchTemplatesDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  templates: readonly ResearchProviderTemplate[];
+};
+
+export type ResearchTemplateEditDialogProps = {
+  /** The template being edited; '' keeps the dialog closed. */
+  templateId: string;
+  onClose: () => void;
+};
+
+export type UseResearchTemplateEditReturn = {
+  form: ResearchTemplateEditForm;
+  setField: <K extends keyof ResearchTemplateEditForm>(
+    key: K,
+    value: ResearchTemplateEditForm[K],
+  ) => void;
+  isLoading: boolean;
+  isSaving: boolean;
+  /** The template could not be read (gone, or its config is unreadable): saving a config replaces it. */
+  loadFailed: boolean;
+  errorKey: string | null;
+  submit: () => Promise<boolean>;
+};
+
+export type ResearchTemplateTextFieldProps = {
+  id: string;
+  label: string;
+  value: string;
+  disabled: boolean;
+  ltr?: boolean;
+  onChange: (value: string) => void;
 };

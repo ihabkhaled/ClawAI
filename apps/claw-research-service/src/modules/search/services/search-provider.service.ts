@@ -157,11 +157,18 @@ export class SearchProviderService {
   }
 
   /** The adapter's error is raw (driver, network, URL) text: only a fixed sentence leaves here. */
-  async testConnection(id: string): Promise<ProviderHealthResult> {
+  async testConnection(
+    id: string,
+    probe?: (provider: SearchProvider) => Promise<ProviderHealthResult>,
+  ): Promise<ProviderHealthResult> {
     const provider = await this.loadOrThrow(id);
-    const adapter = this.adapterFactory.getAdapter(provider.kind);
-    const context = await this.buildContext(provider);
-    const result = await adapter.healthCheck(context);
+    // A paid vendor row is proved by the same sample read a job makes (`probe`, from the vendor-read module).
+    const result =
+      probe === undefined
+        ? await this.adapterFactory
+            .getAdapter(provider.kind)
+            .healthCheck(await this.buildContext(provider))
+        : await probe(provider);
     const errorMessage = safeProviderValidationError(result.errorMessage);
     await this.repository.update(id, {
       lastValidatedAt: new Date(),
@@ -220,21 +227,23 @@ export class SearchProviderService {
     );
   }
 
-  /** Runs one fixed sentence through the row and shows the first results. Records nothing; never throws the adapter's error. */
-  async tryOut(id: string): Promise<ProviderTryResult> {
+  /**
+   * Runs one sentence through the row and shows the first results. Records nothing; never throws the adapter's error.
+   * The sentence is the fixed one unless the admin typed search words (already vetted by the caller). A paid vendor
+   * row never comes here: it is tried through its own read path (`ProviderTryService`).
+   */
+  async tryOut(id: string, words?: string): Promise<ProviderTryResult> {
+    const query = words ?? PROVIDER_TRY_QUERY;
     const provider = await this.loadOrThrow(id);
     const adapter = this.adapterFactory.getAdapter(provider.kind);
     const started = Date.now();
     try {
       const context = await this.buildContext(provider);
-      const response = await adapter.search(
-        { query: PROVIDER_TRY_QUERY, maxResults: PROVIDER_TRY_RESULTS },
-        context,
-      );
+      const response = await adapter.search({ query, maxResults: PROVIDER_TRY_RESULTS }, context);
       return {
         ok: true,
         latencyMs: response.latencyMs,
-        query: PROVIDER_TRY_QUERY,
+        query,
         results: response.results
           .slice(0, PROVIDER_TRY_RESULTS)
           .map(({ title, url, snippet }) => ({ title, url, snippet })),
@@ -243,7 +252,7 @@ export class SearchProviderService {
       return {
         ok: false,
         latencyMs: Date.now() - started,
-        query: PROVIDER_TRY_QUERY,
+        query,
         results: [],
         errorMessage:
           safeProviderValidationError(error instanceof Error ? error.message : undefined) ??
@@ -274,7 +283,8 @@ export class SearchProviderService {
     return apiKey === undefined ? stored : { ...stored, apiKey };
   }
 
-  private async loadOrThrow(id: string): Promise<SearchProvider> {
+  /** The row of an id, or a not-found error for a missing or archived one. */
+  async loadOrThrow(id: string): Promise<SearchProvider> {
     const provider = await this.repository.findById(id);
     if (provider === null || (provider.archivedAt ?? null) !== null) {
       throw new EntityNotFoundException('SearchProvider', id);
