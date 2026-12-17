@@ -79,6 +79,7 @@ export const ROUTES = {
   RESEARCH_GOVERNANCE: '/research/governance',
   RESEARCH_RUNS: '/research/runs',
   RESEARCH_DEEP_DASHBOARD: '/research/deep-dashboard',
+  RESEARCH_DEEP_SETTINGS: '/research/deep-settings',
   DEEP_RESEARCH: '/deep-research',
   WORKSPACE: '/workspace',
   WORKSPACE_ACTIONS: '/workspace/actions',

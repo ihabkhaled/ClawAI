@@ -141,6 +141,11 @@ export const SIDEBAR_NAV_ITEMS: SidebarItem[] = [
         href: ROUTES.RESEARCH_DEEP_DASHBOARD,
         icon: LayoutGrid,
       },
+      {
+        labelKey: 'deepResearchHub.nav',
+        href: ROUTES.RESEARCH_DEEP_SETTINGS,
+        icon: SlidersHorizontal,
+      },
     ],
   },
   {

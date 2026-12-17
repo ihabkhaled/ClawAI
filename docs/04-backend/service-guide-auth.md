@@ -1476,3 +1476,5 @@ columns); admit, settle and allowance do not read it. All money here is BigInt m
 Tests use an in-memory stand-in for the database that keeps the unique key and the conditional updates
 (`__tests__/deep-research-allowance.fixture.ts`); `deep-research-allowance.postgres.spec.ts` runs the races against a real
 Postgres when `DEEP_RESEARCH_PG_URL` names a throwaway database (skipped otherwise).
+
+Update 2026-12-17: `PUT /admin/settings/:key` records the actor through `SystemSettingAuditService` (action `system-setting.changed`; `security.*` values never logged). `deep_research.public` is switched from the Deep research hub.

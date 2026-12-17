@@ -1,5 +1,6 @@
 import { type Prisma, ResearchJobStatus } from '../../../generated/prisma';
 import { DEEP_DASHBOARD_MS_PER_SECOND } from '../constants/deep-dashboard.constants';
+import { availabilityOf } from './deep-research-availability.utility';
 import type {
   DeepAdminJobRow,
   DeepDashboardOverview,
@@ -115,6 +116,7 @@ export function buildOverview(
     generatedAt: now.toISOString(),
     switches: {
       enabled: data.settings.enabled,
+      availability: availabilityOf(data.settings),
       platformJobsPerDay: data.settings.platformJobsPerDay,
       jobsToday: data.usage.jobsToday,
       platformMonthlyBudgetMicroUsd: data.settings.platformMonthlyBudgetMicroUsd,

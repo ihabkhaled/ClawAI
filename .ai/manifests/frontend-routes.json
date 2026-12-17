@@ -897,6 +897,11 @@
       "route": "/research/deep-dashboard"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/research/deep-settings/page.tsx",
+      "kind": "page",
+      "route": "/research/deep-settings"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/research/governance/page.tsx",
       "kind": "page",
       "route": "/research/governance"

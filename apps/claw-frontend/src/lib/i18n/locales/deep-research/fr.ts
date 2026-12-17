@@ -102,12 +102,9 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Recherche en arrière-plan',
     description:
-      'De longues tâches de recherche lancées par les utilisateurs eux-mêmes. Désactivées pour toutes les offres tant que vous n’ajoutez pas une offre avec au moins une tâche par mois. L’offre Free ne peut jamais en avoir. La plateforme paie les moteurs ; chaque recherche compte aussi dans le quota de l’utilisateur.',
+      'Limites des tâches Deep research : combien tournent en même temps, la taille maximale de chacune et le budget mensuel. Le nombre de tâches par mois et le prix par offre se règlent dans Admin, Offres.',
     usage:
       'En cours : {active}. En attente : {queued}. Lancées aujourd’hui : {today}. Coût estimé ce mois-ci : {cost}.',
-    enabled: 'Autoriser la recherche en arrière-plan',
-    enabledHint:
-      'La désactiver arrête les tâches à leur prochaine étape ; elles gardent leurs résultats.',
     concurrent: 'Tâches simultanées (plateforme)',
     queued: 'Tâches en attente au maximum',
     perUser: 'Tâches actives par utilisateur',
@@ -120,10 +117,10 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     budgetHint:
       'Les budgets utilisent vos prix estimés ci-dessous. Vide signifie sans plafond. Les recherches vont uniquement aux moteurs d’expansion ; SerpAPI n’est jamais utilisé.',
     plans: 'Offres',
-    plansHint: 'Une offre sans ligne n’a pas de recherche en arrière-plan.',
+    plansHint:
+      'Limites de taille facultatives pour une offre. Une offre sans ligne utilise les limites de la plateforme ci-dessus.',
     addPlan: 'Ajouter une offre',
     removePlan: 'Retirer {plan}',
-    monthlyJobs: 'Tâches par utilisateur et par mois',
     maxCost: 'Dépense par tâche en USD (facultatif)',
     saved: 'Enregistré.',
     saveFailed: 'Impossible d’enregistrer la modification. Réessayez.',

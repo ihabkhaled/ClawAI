@@ -95,8 +95,6 @@ export type DeepResearchLocaleTranslation = {
     title: string;
     description: string;
     usage: string;
-    enabled: string;
-    enabledHint: string;
     concurrent: string;
     queued: string;
     perUser: string;
@@ -111,7 +109,6 @@ export type DeepResearchLocaleTranslation = {
     plansHint: string;
     addPlan: string;
     removePlan: string;
-    monthlyJobs: string;
     maxCost: string;
     saved: string;
     saveFailed: string;

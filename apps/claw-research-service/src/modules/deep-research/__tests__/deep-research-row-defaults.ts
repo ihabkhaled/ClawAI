@@ -14,6 +14,7 @@ export const JOB_COLUMN_DEFAULTS = {
   origin: ResearchJobOrigin.PAGE,
   size: ResearchJobSize.STANDARD,
   billing: ResearchJobBilling.INCLUDED,
+  startedByAdmin: false,
   requestKey: null,
   priceMicroUsd: 0n,
   settledAt: null,

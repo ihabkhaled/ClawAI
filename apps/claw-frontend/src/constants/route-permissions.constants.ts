@@ -100,6 +100,8 @@ export const ROUTE_PERMISSIONS: ReadonlyArray<RoutePermission> = [
   { prefix: ROUTES.RESEARCH_GOVERNANCE, permission: Permission.RESEARCH_PROVIDERS_MANAGE },
   // The Deep research dashboard: research-service guards /research/deep/admin with the same switch.
   { prefix: ROUTES.RESEARCH_DEEP_DASHBOARD, permission: Permission.RESEARCH_PROVIDERS_MANAGE },
+  // The Deep research settings hub: the same admin switch (it also reads and writes /research/deep/admin).
+  { prefix: ROUTES.RESEARCH_DEEP_SETTINGS, permission: Permission.RESEARCH_PROVIDERS_MANAGE },
   { prefix: ROUTES.RESEARCH_RUNS, permission: Permission.RESEARCH_RUNS_VIEW },
 
   // routing sub-pages, each its own switch. Longest-prefix-first, so these

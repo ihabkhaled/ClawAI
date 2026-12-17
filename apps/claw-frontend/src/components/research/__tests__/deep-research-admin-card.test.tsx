@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DeepResearchAdminCard } from '@/components/research/deep/deep-research-admin-card';
+import { DeepResearchAvailability } from '@/enums/deep-research.enum';
 import type { DeepResearchAdminView } from '@/types/deep-research.types';
 
 const repository = vi.hoisted(() => ({
@@ -29,6 +30,8 @@ vi.mock('@/lib/i18n', () => ({
 }));
 
 const view: DeepResearchAdminView = {
+  availability: DeepResearchAvailability.OFF,
+  worker: { seenAt: null, alive: false },
   settings: {
     enabled: false,
     maxConcurrentJobs: 1,
@@ -44,7 +47,6 @@ const view: DeepResearchAdminView = {
   plans: [
     {
       planSlug: 'pro',
-      monthlyJobs: 2,
       maxQueries: 100,
       maxPages: 40,
       maxMinutes: 30,
@@ -53,7 +55,6 @@ const view: DeepResearchAdminView = {
   ],
   usage: { activeJobs: 0, queuedJobs: 0, jobsToday: 0, monthCostMicroUsd: 0 },
   planDefaults: {
-    monthlyJobs: 0,
     maxQueries: 100,
     maxPages: 40,
     maxMinutes: 30,
@@ -77,35 +78,66 @@ describe('background research admin card', () => {
     repository.savePlan.mockResolvedValue(view);
   });
 
-  it('names its switch and saves the switch and bounds together', async () => {
+  it('offers the three states, starting from the stored one, and saves the choice with the bounds', async () => {
     renderCard();
-    const toggle = await screen.findByRole('switch', { name: 'deepResearch.admin.enabled' });
-    expect(toggle.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(toggle);
+    const off = await screen.findByTestId('deep-availability-OFF');
+    expect((off as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByTestId('deep-availability-ADMINS') as HTMLInputElement).checked).toBe(
+      false,
+    );
+    fireEvent.click(screen.getByTestId('deep-availability-ADMINS'));
     fireEvent.click(screen.getByTestId('deep-settings-save'));
     await waitFor(() =>
       expect(repository.updateSettings).toHaveBeenCalledWith({
         ...view.settings,
-        enabled: true,
+        enabled: false,
+        availability: DeepResearchAvailability.ADMINS,
       }),
     );
   });
 
-  it('saves an edited plan row in micro-USD and refuses an unreadable number', async () => {
+  it('sends enabled true only for Everyone, so an older reader fails closed', async () => {
+    renderCard();
+    fireEvent.click(await screen.findByTestId('deep-availability-EVERYONE'));
+    fireEvent.click(screen.getByTestId('deep-settings-save'));
+    await waitFor(() =>
+      expect(repository.updateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: true, availability: DeepResearchAvailability.EVERYONE }),
+      ),
+    );
+  });
+
+  it('reads an older server that sends only the on/off flag', async () => {
+    repository.adminView.mockResolvedValue({
+      ...view,
+      settings: { ...view.settings, enabled: true },
+    });
+    renderCard();
+    const everyone = await screen.findByTestId('deep-availability-EVERYONE');
+    await waitFor(() => expect((everyone as HTMLInputElement).checked).toBe(true));
+  });
+
+  it('has no monthly jobs field per plan any more', async () => {
     renderCard();
     await screen.findByTestId('deep-plan-row-pro');
-    const jobs = screen.getByTestId('deep-plan-pro-monthlyJobs');
-    fireEvent.change(jobs, { target: { value: '' } });
+    expect(screen.queryByTestId('deep-plan-pro-monthlyJobs')).toBeNull();
+    expect(screen.getByTestId('deep-plan-pro-maxQueries')).toBeTruthy();
+  });
+
+  it('saves an edited plan row in micro-USD without the retired count, and refuses an unreadable number', async () => {
+    renderCard();
+    await screen.findByTestId('deep-plan-row-pro');
+    const queries = screen.getByTestId('deep-plan-pro-maxQueries');
+    fireEvent.change(queries, { target: { value: '' } });
     fireEvent.click(screen.getByTestId('deep-plan-pro-save'));
     expect(await screen.findByTestId('deep-admin-error')).toBeTruthy();
     expect(repository.savePlan).not.toHaveBeenCalled();
-    fireEvent.change(jobs, { target: { value: '5' } });
+    fireEvent.change(queries, { target: { value: '50' } });
     fireEvent.change(screen.getByTestId('deep-plan-pro-cost'), { target: { value: '0.25' } });
     fireEvent.click(screen.getByTestId('deep-plan-pro-save'));
     await waitFor(() =>
       expect(repository.savePlan).toHaveBeenCalledWith('pro', {
-        monthlyJobs: 5,
-        maxQueries: 100,
+        maxQueries: 50,
         maxPages: 40,
         maxMinutes: 30,
         maxCostMicroUsd: 250_000,

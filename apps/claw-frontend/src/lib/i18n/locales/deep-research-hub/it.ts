@@ -1,0 +1,91 @@
+import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
+
+export const deepResearchHubIt: DeepResearchHubLocaleTranslation = {
+  title: 'Impostazioni di Deep research',
+  description:
+    'L’interruttore, i limiti dei lavori e la checklist di lancio di Deep research, in un unico posto.',
+  nav: 'Impostazioni di Deep research',
+  sidebarOff: 'Spento',
+  state: {
+    off: 'Spento',
+    admins: 'Solo admin',
+    everyone: 'Tutti',
+  },
+  availability: {
+    title: 'Chi può usare Deep research',
+    current: 'Ora: {state}',
+    off: 'Spento',
+    offHint:
+      'Nessuno può avviare un lavoro. Gli admin vedono ancora la voce di menu, segnata come Spento.',
+    admins: 'Solo admin',
+    adminsHint: 'Gli admin vedono e usano tutto. Gli altri non vedono nulla, come quando è spento.',
+    everyone: 'Tutti',
+    everyoneHint: 'Ogni utente il cui piano lo consente.',
+    lowerHint:
+      'Abbassare questa impostazione ferma i lavori in corso degli altri al passo successivo. Conservano ciò che hanno trovato.',
+  },
+  readiness: {
+    title: 'Pronto al lancio?',
+    ready: 'Tutto il necessario è a posto.',
+    notReady: 'Manca ancora qualcosa.',
+    ok: 'Fatto',
+    todo: 'Manca',
+    unknown: 'Verifica in corso',
+    keys: 'Chiavi dei fornitori salvate: {stored} su {total} fornitori',
+    models: 'Modelli impostati: {set} su {total} (pianificatore, note, autore del report)',
+    worker: 'Il worker dei lavori è in funzione',
+    workerNever: 'Il worker dei lavori non si è ancora segnalato',
+    workerDown: 'Il worker dei lavori è muto da {time}',
+    switch: 'Interruttore principale: {state}',
+  },
+  links: {
+    title: 'Dove si trova ogni cosa',
+    open: 'Apri',
+    price: 'Prezzo di un lavoro extra',
+    priceValue: '{price} per lavoro oltre il piano',
+    researchSettings: 'Impostazioni del registro di ricerca',
+    researchSettingsValue: '{count} impostazioni, {changed} diverse dal valore predefinito',
+    models: 'Modelli di pianificatore, note e report',
+    modelsValue: '{set} su {total} impostati (Smart router, Modelli assistente)',
+    keys: 'Chiavi API dei fornitori',
+    keysValue: 'Chiavi salvate: {stored} su {total} fornitori',
+    catalogue: 'Catalogo delle fonti',
+    catalogueValue: 'Le piattaforme e le fonti che la ricerca può leggere',
+    dashboard: 'Dashboard di Deep research',
+    dashboardValue: 'Coda, copertura, spesa e ogni lavoro',
+    plans: 'Numeri dei piani',
+    plansValue: 'Lavori mensili e prezzi per piano (Admin, Piani)',
+  },
+  publicSwitch: {
+    title: 'Mostra Deep research su piani e prezzi',
+    hint: 'Se attivo, le pagine di fatturazione e prezzi mostrano la riga Deep research di ogni piano. Lascialo spento fino al lancio.',
+    label: 'Mostra su piani e prezzi',
+    saved: 'Salvato.',
+    saveFailed: 'Impossibile salvare questa modifica.',
+    readOnly: 'Vedi questo interruttore ma non puoi cambiarlo.',
+    loadFailed: 'Impossibile leggere questa impostazione.',
+  },
+  movedCard: {
+    title: 'Le impostazioni di Deep research si sono spostate',
+    body: 'L’interruttore, i limiti dei lavori e la checklist di lancio sono ora in un’unica pagina.',
+    open: 'Apri le impostazioni di Deep research',
+  },
+  offNotice: {
+    title: 'Deep research è spento',
+    body: 'Finché è spento, solo gli admin vedono questa pagina. Accendilo nelle impostazioni di Deep research.',
+    open: 'Apri l’interruttore',
+  },
+  previewNotice: {
+    title: 'Solo admin',
+    body: 'Al momento solo gli admin possono vedere e usare Deep research. Gli altri utenti non vedono nulla.',
+    open: 'Apri le impostazioni di Deep research',
+  },
+  settingsCard: {
+    title: 'Ricerca approfondita',
+    description: 'Ricerca lunga con un report scritto e le sue fonti.',
+    open: 'Apri Deep research',
+  },
+  scopes: {
+    label: 'Area delle impostazioni',
+  },
+};

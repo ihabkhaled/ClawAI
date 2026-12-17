@@ -937,3 +937,9 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - DataForSEO needed two mapping fields: `request.bodyShape: 'ARRAY'` (the one task object inside a JSON array) and `errors.bodyCode` (a number of the reply, read at a plain dotted path, for vendors that answer HTTP 200 with the real outcome inside: task code 40200 is out of credit, 40202 rate limited). Its key is the Base64 of `login:password`, sent as `Authorization: Basic`.
 - Serpent News replies `{ results: { articles: [...] } }`; its links are news.google.com redirects that `DeepJobSearchManager.withArticleAddresses` resolves before anything is ranked or read (`seeds/__tests__/news-links.spec.ts`). A seeded template is created once and never overwritten: a correction to a template already in the database is a data fix.
 - Every seeded template (Serpent, SerpAPI per engine, Brave, DataForSEO, the platform reads) has a recorded-shape fixture and a test that maps it (`seeds/__tests__/search-template-fixtures.spec.ts` guards the list).
+
+## Deep research switch has three states (2026-12-17)
+
+- Off / Admins only / Everyone = `enabled`, `adminPreview` (only with `enabled` false), `startedByAdmin` on the job. Use `mayUseWhileSwitch` in
+  `deep-research-availability.utility.ts`; never read `enabled` alone for access. `availability` goes to admins only (eligibility).
+- `workerSeenAt` is written by raw SQL so `updatedAt` stays. `monthlyJobs` per plan is retired (optional in the DTO, kept when omitted).

@@ -352,3 +352,7 @@ did TO it (failed sign-ins, a guessed token): only for what its own token did.
   temporary suspension. `bannedUntil` is always set for one. The reason is never on the wire.
 - `403 SIGNUP_UNAVAILABLE` on `POST /auth/register`: the device belongs to a permanently banned account. Generic on
   purpose: no reason, no retry hint.
+
+### Update 2026-12-17: `PUT /admin/settings/:key` is audited
+
+Each change writes one `system-setting.changed` log line (actor id, key; the value except for `security.*` keys). Read needs `ADMIN_SYSTEM_VIEW`, write `ADMIN_CREDIT_MANAGE`. The Deep research hub uses it for `deep_research.public`.

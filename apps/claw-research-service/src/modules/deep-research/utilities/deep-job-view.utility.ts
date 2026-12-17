@@ -100,6 +100,7 @@ export function toDeepSettings(row: ResearchJobConfig | null): DeepJobSettings {
   }
   return {
     enabled: row.enabled,
+    adminPreview: row.adminPreview,
     maxConcurrentJobs: row.maxConcurrentJobs,
     maxQueuedJobs: row.maxQueuedJobs,
     maxActiveJobsPerUser: row.maxActiveJobsPerUser,

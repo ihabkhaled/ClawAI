@@ -117,7 +117,7 @@ describe('DeepDashboardView', () => {
     renderView();
     expect(await screen.findByText('Deep research is off (kill switch)')).toBeTruthy();
     expect(screen.getByTestId('deep-switch-edit').getAttribute('href')).toBe(
-      '/research/governance',
+      '/research/deep-settings',
     );
     expect(screen.getByText('4 / 10')).toBeTruthy();
     expect(screen.getByText('Daily cap not available')).toBeTruthy();

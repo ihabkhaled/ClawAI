@@ -869,18 +869,18 @@ limits and the rule for adding a new awaited call have one home:
 
 **Routes** (nginx `/api/v1/research`; the internal route is for chat-service only):
 
-| Method     | Path                                      | Who                                                                                                                                   |
-| ---------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| GET        | `/research/deep/eligibility`              | `RESEARCH_USE`; price, used, limit, queue length and running count                                                                    |
-| POST       | `/research/deep/jobs`                     | `RESEARCH_USE`; 202; any plan, auth-service decides                                                                                   |
-| POST       | `/internal/research/deep/jobs`            | `ServiceTokenGuard`; chat-service; key `chat:<userMessageId>`; 202                                                                    |
-| POST       | `/internal/research/deep/jobs/:id/cancel` | `ServiceTokenGuard`; body `{userId}`; the user's cancel rules: another user's job 404, free before the first search, a repeat is safe |
-| GET        | `/research/deep/jobs[/:id]`               | owner; the list is paginated, see below (another user or a removed job = 404)                                                         |
-| POST       | `/research/deep/jobs/:id/cancel`          | owner; a WRITING job can be cancelled too                                                                                             |
-| DELETE     | `/research/deep/jobs/:id`                 | owner; finished jobs only (texts wiped, counters kept); 409 if active                                                                 |
-| POST       | `/research/deep/jobs/:id/chat`            | owner; body `{threadId}`; 409 when there is no result                                                                                 |
-| GET/PATCH  | `/research/deep/admin`                    | admin + `RESEARCH_PROVIDERS_MANAGE`                                                                                                   |
-| PUT/DELETE | `/research/deep/admin/plans/:slug`        | admin; the table keeps only the job-size bounds                                                                                       |
+| Method     | Path                                      | Who                                                                                                                                     |
+| ---------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| GET        | `/research/deep/eligibility`              | `RESEARCH_USE`; price, used, limit, queue length and running count                                                                      |
+| POST       | `/research/deep/jobs`                     | `RESEARCH_USE`; 202; any plan, auth-service decides                                                                                     |
+| POST       | `/internal/research/deep/jobs`            | `ServiceTokenGuard`; chat-service; key `chat:<userMessageId>`; 202                                                                      |
+| POST       | `/internal/research/deep/jobs/:id/cancel` | `ServiceTokenGuard`; body `{userId}`; the user's cancel rules: another user's job 404, free before the first search, a repeat is safe   |
+| GET        | `/research/deep/jobs[/:id]`               | owner; the list is paginated, see below (another user or a removed job = 404)                                                           |
+| POST       | `/research/deep/jobs/:id/cancel`          | owner; a WRITING job can be cancelled too                                                                                               |
+| DELETE     | `/research/deep/jobs/:id`                 | owner; finished jobs only (texts wiped, counters kept); 409 if active                                                                   |
+| POST       | `/research/deep/jobs/:id/chat`            | owner; body `{threadId}`; 409 when there is no result                                                                                   |
+| GET/PATCH  | `/research/deep/admin`                    | admin + `RESEARCH_PROVIDERS_MANAGE`; `availability` OFF/ADMINS/EVERYONE (wins over `enabled`) and `worker` `{alive,seenAt}` in the view |
+| PUT/DELETE | `/research/deep/admin/plans/:slug`        | admin; the table keeps only the job-size bounds                                                                                         |
 
 **The list** (`ResearchJobListRepository`, reusable by an admin table): `page`, `limit` (10, 25, 50 or 100 only), `sort`
 (`createdAt`, `status`, `title`, `duration`, `sources`, `billing`, `origin`, `relevance`), `order`, `q` (200 characters), `status`,
@@ -1539,3 +1539,15 @@ Rows production already holds are fixed by a small corrections table applied aft
 ### Out of credit for every provider kind, and DataForSEO (2026-12-17)
 
 Every kind now recognises its own vendor's out-of-credit answer (SerpAPI 429 "run out of searches", Brave 429 `QUOTA_LIMITED`, Tavily 432 and 433, Exa, Firecrawl and Ollama web 402, a mapped row's status or body code), marks the row, tells the admins once, and search falls to the next provider. A vendor read that finds its account empty does the same through the same service. A marked row comes back by itself: every `research.search.creditRecheckMinutes` (default 360 minutes, 0 = never) one test call checks it, and a healthy answer clears the mark; the clear-credit button still works at any time. The seeded set gains DataForSEO (POST with an array body, Basic auth, outcome in the task code) and the SerpAPI Pinterest engine; Serpent News reads `results.articles`. Apify TikTok and Apify Reddit were dropped after the 2026-12-13 trials (Apify TikTok refuses runs capped under 0.50 USD, the Reddit actor refused the input) and are not built: Serpent covers both.
+
+## Update 2026-12-17 - Admins only switch and the hub (slice fin-admin-preview)
+
+- `ResearchJobConfig` gains `adminPreview` and `workerSeenAt`; `ResearchJob` gains `startedByAdmin` (migration `20261218090000_deep_research_admin_preview`, additive).
+  Off = both flags false, Admins only = `adminPreview` true with `enabled` false, Everyone = `enabled` true. An old reader that knows only `enabled` fails closed.
+- `accessRefusalOf` allows a start when `enabled` or (`adminPreview` and the caller is an admin). chat-service has no check of its own: its internal route runs the same admission, so a non-admin is refused there too.
+- Lowering the state stops running jobs of non-admins with `FEATURE_SWITCHED_OFF`; a job with `startedByAdmin` continues in Admins only.
+- `PATCH /research/deep/admin` takes `availability` (wins over `enabled`; `enabled` alone maps to Everyone or Off). The view returns `availability` and `worker`
+  (`workerSeenAt` is written by the worker every heartbeat; alive = seen within 6 heartbeats). `monthlyJobs` on a plan is optional and the stored value is kept when omitted.
+- The dashboard `switches` carry `availability`. Eligibility returns `availability` to admins only.
+
+API reference: the research routes are listed in the table above (`GET/PATCH /research/deep/admin`, `availability`, `worker`); the auth setting audit is in `docs/12-reference/api-reference-auth.md`.

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import {
   MONTHLY_BUDGET_MICRO_USD_MAX,
   PLAN_SLUG_PATTERN,
@@ -27,7 +28,9 @@ const money = z.number().int().min(0).max(MONTHLY_BUDGET_MICRO_USD_MAX).nullable
 /** `PATCH /research/deep/admin`: any subset, every number inside its code ceiling. */
 export const updateDeepSettingsSchema = z
   .object({
+    /** The old on/off flag: true = Everyone, false = Off. Ignored when `availability` is sent. */
     enabled: z.boolean(),
+    availability: z.nativeEnum(DeepResearchAvailability),
     maxConcurrentJobs: bounded(1, DEEP_JOB_CONCURRENCY_CEILING),
     maxQueuedJobs: bounded(1, DEEP_JOB_QUEUE_CEILING),
     maxActiveJobsPerUser: bounded(1, DEEP_JOB_PER_USER_CEILING),
@@ -49,8 +52,8 @@ export const deepPlanSlugSchema = z.string().regex(PLAN_SLUG_PATTERN);
 
 export const upsertDeepPlanSchema = z
   .object({
-    /** Retired: kept so the stored value and the admin screen stay valid; nothing reads it. */
-    monthlyJobs: bounded(0, DEEP_JOB_MONTHLY_PER_PLAN_CEILING),
+    /** Retired and no longer on the screen: accepted so an old client still works, and the stored value is kept when it is left out. */
+    monthlyJobs: bounded(0, DEEP_JOB_MONTHLY_PER_PLAN_CEILING).optional(),
     maxQueries: bounded(DEEP_JOB_QUERIES_MIN, DEEP_JOB_QUERIES_CEILING),
     maxPages: bounded(DEEP_JOB_PAGES_MIN, DEEP_JOB_PAGES_CEILING),
     maxMinutes: bounded(DEEP_JOB_MINUTES_MIN, DEEP_JOB_MINUTES_CEILING),

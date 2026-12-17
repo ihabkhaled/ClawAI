@@ -23,6 +23,17 @@ export class ResearchJobSettingsRepository {
     });
   }
 
+  /**
+   * The job worker reports itself alive. Raw on purpose: an upsert would move `updatedAt`, which the admin screen shows
+   * as the time the settings last changed. Creates the row (every other column at its default, so still off) when none exists.
+   */
+  async markWorkerSeen(at: Date): Promise<void> {
+    await this.prisma.$executeRaw`
+      INSERT INTO research_job_configs (id, "workerSeenAt", "updatedAt")
+      VALUES (${DEEP_JOB_CONFIG_ID}, ${at}, ${at})
+      ON CONFLICT (id) DO UPDATE SET "workerSeenAt" = EXCLUDED."workerSeenAt"`;
+  }
+
   async listPlans(): Promise<ResearchJobPlanLimit[]> {
     return this.prisma.researchJobPlanLimit.findMany({ orderBy: { planSlug: 'asc' } });
   }

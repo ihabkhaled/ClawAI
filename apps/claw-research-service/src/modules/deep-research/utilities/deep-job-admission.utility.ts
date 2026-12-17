@@ -7,6 +7,7 @@ import {
   DEEP_JOB_QUERIES_CEILING,
 } from '../constants/deep-research.constants';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { DeepSizeBounds } from '../types/deep-admission.types';
 import type {
@@ -30,12 +31,15 @@ export function planRowOf(
   return slug === null ? null : (plans.find((candidate) => candidate.planSlug === slug) ?? null);
 }
 
-/** Why this user may not use background research at all, whatever the plan: the switch and an unreadable plan. */
+/**
+ * Why this user may not use background research at all, whatever the plan: the switch (Off, Admins only, Everyone)
+ * and an unreadable plan. In "Admins only" an administrator passes and everyone else is refused as if it were off.
+ */
 export function accessRefusalOf(
   settings: DeepJobSettings,
   facts: DeepJobUserFacts,
 ): DeepJobRefusal | null {
-  if (!settings.enabled) {
+  if (!mayUseWhileSwitch(settings, facts.isAdmin)) {
     return DeepJobRefusal.SWITCHED_OFF;
   }
   return facts.readable ? null : DeepJobRefusal.PLAN_UNREADABLE;

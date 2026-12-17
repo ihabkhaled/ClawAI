@@ -1,11 +1,13 @@
 import { ResearchNumberField } from '@/components/research/governance/research-number-field';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import { DEEP_RESEARCH_SETTING_LABEL_KEYS } from '@/constants/deep-research.constants';
+import {
+  DEEP_RESEARCH_AVAILABILITY_CHOICES,
+  DEEP_RESEARCH_SETTING_LABEL_KEYS,
+} from '@/constants/deep-research.constants';
 import { DeepResearchSettingField } from '@/enums/deep-research.enum';
 import type { DeepResearchAdminSettingsProps } from '@/types/deep-research.types';
 
-/** The switch and the platform-wide bounds of background research. */
+/** The three-state switch and the platform-wide bounds of background research. */
 export function DeepResearchAdminSettings({
   controller,
   draft,
@@ -13,18 +15,35 @@ export function DeepResearchAdminSettings({
   const { t } = controller;
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{t('deepResearch.admin.enabled')}</p>
-          <p className="text-muted-foreground text-xs">{t('deepResearch.admin.enabledHint')}</p>
-        </div>
-        {/* The shared Switch passes on `aria-label` only: no test id, no labelledby. */}
-        <Switch
-          aria-label={t('deepResearch.admin.enabled')}
-          checked={draft.enabled}
-          onCheckedChange={(enabled) => controller.changeSettings({ enabled })}
-        />
-      </div>
+      <fieldset className="flex flex-col gap-2" data-testid="deep-availability">
+        <legend className="text-sm font-medium">{t('deepResearchHub.availability.title')}</legend>
+        {DEEP_RESEARCH_AVAILABILITY_CHOICES.map((choice) => (
+          <label
+            key={choice.value}
+            htmlFor={`deep-availability-${choice.value}`}
+            aria-label={t(choice.labelKey)}
+            className="has-[:checked]:border-primary flex cursor-pointer items-start gap-3 rounded border p-3"
+          >
+            <input
+              id={`deep-availability-${choice.value}`}
+              type="radio"
+              name="deep-availability"
+              className="mt-1 size-4 shrink-0"
+              value={choice.value}
+              checked={draft.availability === choice.value}
+              data-testid={`deep-availability-${choice.value}`}
+              onChange={() => controller.changeSettings({ availability: choice.value })}
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium">{t(choice.labelKey)}</span>
+              <span className="text-muted-foreground block text-xs">{t(choice.hintKey)}</span>
+            </span>
+          </label>
+        ))}
+        <p className="text-muted-foreground text-xs">
+          {t('deepResearchHub.availability.lowerHint')}
+        </p>
+      </fieldset>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {Object.values(DeepResearchSettingField).map((field) => (
           <ResearchNumberField

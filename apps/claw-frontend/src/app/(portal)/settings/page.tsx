@@ -6,6 +6,7 @@ import { PasswordInput } from '@/components/common/password-input';
 import { ChangePasswordCard } from '@/components/settings/change-password-card';
 import { CreditFallbackModeCard } from '@/components/settings/credit-fallback-mode-card';
 import { CurrencyPreferenceCard } from '@/components/settings/currency-preference-card';
+import { DeepResearchSettingsCard } from '@/components/settings/deep-research-settings-card';
 import { EmailChangeCard } from '@/components/settings/email-change-card';
 import { NotificationPreferencesCard } from '@/components/settings/notification-preferences-card';
 import { TtsVoicePreferenceCard } from '@/components/settings/tts-voice-preference-card';
@@ -204,6 +205,8 @@ export default function SettingsPage() {
         />
 
         <Separator />
+
+        <DeepResearchSettingsCard />
 
         <NotificationPreferencesCard />
       </div>

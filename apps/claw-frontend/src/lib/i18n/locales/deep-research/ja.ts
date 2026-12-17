@@ -98,10 +98,8 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
   admin: {
     title: 'バックグラウンド調査',
     description:
-      '利用者が自分で開始する長い調査ジョブです。月1件以上のプラン行を追加するまで、全プランで無効です。Free プランには付けられません。検索料金はプラットフォームが支払い、各検索は利用者の利用枠にも数えられます。',
+      'Deep research ジョブの上限: 同時に動かす数、1件あたりの大きさ、月間予算。プランごとの月間ジョブ数と価格は「管理」の「プラン」で設定します。',
     usage: '実行中：{active}。待機中：{queued}。本日開始：{today}。今月の推定費用：{cost}。',
-    enabled: 'バックグラウンド調査を許可',
-    enabledHint: '無効にすると実行中のジョブは次の段階で停止し、見つけた内容は残ります。',
     concurrent: '同時実行数（全体）',
     queued: '待機ジョブの上限',
     perUser: '利用者ごとの実行中ジョブ',
@@ -114,10 +112,10 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     budgetHint:
       '予算は下の推定単価で計算します。空欄は金額の上限なしです。検索は拡張用の検索サービスだけに送られ、SerpAPI は使いません。',
     plans: 'プラン',
-    plansHint: '行のないプランではバックグラウンド調査を使えません。',
+    plansHint:
+      'プランごとの任意のサイズ上限です。行のないプランは上のプラットフォーム上限を使います。',
     addPlan: 'プランを追加',
     removePlan: '{plan}を削除',
-    monthlyJobs: '利用者ごとの月間ジョブ数',
     maxCost: 'ジョブごとの費用上限（USD・任意）',
     saved: '保存しました。',
     saveFailed: '変更を保存できませんでした。もう一度お試しください。',

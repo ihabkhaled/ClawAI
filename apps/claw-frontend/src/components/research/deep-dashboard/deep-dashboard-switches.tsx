@@ -5,9 +5,10 @@ import { Badge } from '@/components/ui/badge';
 import { ROUTES } from '@/constants/routes.constants';
 import type { DeepDashboardSectionProps } from '@/types/deep-research-dashboard.types';
 import { formatDashboardWait } from '@/utilities/deep-research-dashboard.utility';
+import { DEEP_RESEARCH_STATE_KEYS } from '@/utilities/deep-research-hub.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
-/** The kill switch and the daily cap, read here and edited on the Research budgets page (one place stores them). */
+/** The main switch and the daily cap, read here and edited on the Deep research settings page (one place stores them). */
 export function DeepDashboardSwitches({
   overview,
   t,
@@ -21,12 +22,16 @@ export function DeepDashboardSwitches({
           {t('deepResearchDashboard.switches.title')}
         </h2>
         <Badge variant={switches.enabled ? 'success' : 'destructive'} data-testid="deep-switch">
-          {switches.enabled
-            ? t('deepResearchDashboard.switches.on')
-            : t('deepResearchDashboard.switches.off')}
+          {switches.availability === undefined
+            ? t(
+                switches.enabled
+                  ? 'deepResearchDashboard.switches.on'
+                  : 'deepResearchDashboard.switches.off',
+              )
+            : t(DEEP_RESEARCH_STATE_KEYS[switches.availability])}
         </Badge>
         <Link
-          href={ROUTES.RESEARCH_GOVERNANCE}
+          href={ROUTES.RESEARCH_DEEP_SETTINGS}
           className="text-primary text-sm underline"
           data-testid="deep-switch-edit"
         >

@@ -9,11 +9,20 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useDeepResearchAdmin } from '@/hooks/research/use-deep-research-admin';
+import type { UseDeepResearchAdminReturn } from '@/types/deep-research.types';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
-/** Background research on the research budgets page. Off until an admin switches it on. */
+/** The switch, the job limits and the per-plan size limits, on the Deep research settings page. */
 export function DeepResearchAdminCard(): React.ReactElement {
-  const ctrl = useDeepResearchAdmin();
+  return <DeepResearchAdminCardView controller={useDeepResearchAdmin()} />;
+}
+
+/** The same card for a page that already holds the controller (the settings hub reads the same data). */
+export function DeepResearchAdminCardView({
+  controller: ctrl,
+}: {
+  controller: UseDeepResearchAdminReturn;
+}): React.ReactElement {
   const { t, view } = ctrl;
   return (
     <Card data-testid="deep-research-admin-card">

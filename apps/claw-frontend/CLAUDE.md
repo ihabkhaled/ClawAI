@@ -2231,3 +2231,7 @@ The admin settings page reads its per-setting text from `lib/i18n/locales/regist
   it does not update the row's validated status). `ResearchTemplatesDialog` (toolbar "Templates") lists templates, switches one off or on and
   edits it (`ResearchTemplateEditDialog`, config JSON folded); a template that is off is not offered in "Add from a template".
   The full list route is admin only (Q6); nothing but this screen reads it.
+
+Deep research admin (2026-12-17): the switch has three states (`DeepResearchAvailability`); the hub is `/research/deep-settings`
+(`components/research/deep/deep-research-admin-hub.tsx`, texts in `locales/deep-research-hub/`, all 13 files). An admin keeps the sidebar entry while Off
+(`useDeepResearchEntry`). `/settings` has `DeepResearchSettingsCard`. `/admin/settings/[scope]` has `RegistrySettingsScopeNav`.

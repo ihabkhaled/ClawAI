@@ -5,8 +5,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import DeepResearchPage from '@/app/(portal)/deep-research/page';
 import { DeepResearchComposerLink } from '@/components/research/deep/deep-research-composer-link';
-import { DeepResearchJobStatus, DeepResearchRefusal } from '@/enums/deep-research.enum';
+import {
+  DeepResearchAvailability,
+  DeepResearchJobStatus,
+  DeepResearchRefusal,
+} from '@/enums/deep-research.enum';
 import { deepResearchEn } from '@/lib/i18n/locales/deep-research/en';
+import { deepResearchHubEn } from '@/lib/i18n/locales/deep-research-hub/en';
 import { deepResearchJobsEn } from '@/lib/i18n/locales/deep-research-jobs/en';
 import { ApiClientError } from '@/services/shared/api-client';
 import type { DeepResearchEligibility, DeepResearchJob } from '@/types/deep-research.types';
@@ -53,7 +58,11 @@ vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     locale: 'en',
     t: (key: string, params?: Record<string, unknown>) => {
-      const dictionary = key.startsWith('deepResearchJobs.') ? deepResearchJobsEn : deepResearchEn;
+      const dictionaries: Record<string, unknown> = {
+        deepResearchJobs: deepResearchJobsEn,
+        deepResearchHub: deepResearchHubEn,
+      };
+      const dictionary = dictionaries[key.split('.')[0] ?? ''] ?? deepResearchEn;
       const value = key
         .split('.')
         .slice(1)
@@ -62,7 +71,9 @@ vi.mock('@/lib/i18n', () => ({
           dictionary,
         );
       const text =
-        (key.startsWith('deepResearch.') || key.startsWith('deepResearchJobs.')) &&
+        (key.startsWith('deepResearch.') ||
+          key.startsWith('deepResearchJobs.') ||
+          key.startsWith('deepResearchHub.')) &&
         typeof value === 'string'
           ? value
           : key;
@@ -436,5 +447,56 @@ describe('the start request', () => {
     expect(startRequestOf(draft, 100)?.questions).toEqual(['cost?']);
     expect(startRequestOf({ ...draft, maxQueries: '500' }, 100)).toBeNull();
     expect(startRequestOf({ ...draft, maxQueries: '2' }, 100)).toBeNull();
+  });
+});
+
+describe('deep research page for an administrator while it is not on for everyone', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    search.value = '';
+    canOpen.mockReturnValue(true);
+    repository.listPage.mockResolvedValue({
+      data: [],
+      meta: { total: 0, page: 1, limit: 25, totalPages: 1 },
+    });
+  });
+
+  it('opens with a short notice and a link to the switch while it is off, instead of the plain refusal', async () => {
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      available: false,
+      reason: DeepResearchRefusal.SWITCHED_OFF,
+      caps: null,
+      availability: DeepResearchAvailability.OFF,
+    });
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByTestId('deep-admin-off-notice')).toBeTruthy();
+    expect(screen.getByTestId('deep-admin-notice-link').getAttribute('href')).toBe(
+      '/research/deep-settings',
+    );
+    expect(screen.queryByTestId('deep-unavailable')).toBeNull();
+  });
+
+  it('shows the start form and an Admins only notice in the preview state', async () => {
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      availability: DeepResearchAvailability.ADMINS,
+    });
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByTestId('deep-admin-preview-notice')).toBeTruthy();
+    expect(screen.queryByTestId('deep-admin-off-notice')).toBeNull();
+  });
+
+  it('shows no notice to a person who was not told the state', async () => {
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      available: false,
+      reason: DeepResearchRefusal.SWITCHED_OFF,
+      caps: null,
+    });
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByTestId('deep-unavailable')).toBeTruthy();
+    expect(screen.queryByTestId('deep-admin-off-notice')).toBeNull();
+    expect(screen.queryByTestId('deep-admin-notice-link')).toBeNull();
   });
 });

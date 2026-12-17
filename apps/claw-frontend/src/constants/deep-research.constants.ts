@@ -1,4 +1,5 @@
 import {
+  DeepResearchAvailability,
   DeepResearchJobStatus,
   DeepResearchPlanField,
   DeepResearchRefusal,
@@ -102,8 +103,30 @@ export const DEEP_RESEARCH_SETTING_LABEL_KEYS: Readonly<Record<DeepResearchSetti
   };
 
 export const DEEP_RESEARCH_PLAN_LABEL_KEYS: Readonly<Record<DeepResearchPlanField, string>> = {
-  [DeepResearchPlanField.MONTHLY_JOBS]: 'deepResearch.admin.monthlyJobs',
   [DeepResearchPlanField.MAX_QUERIES]: 'deepResearch.admin.maxQueries',
   [DeepResearchPlanField.MAX_PAGES]: 'deepResearch.admin.maxPages',
   [DeepResearchPlanField.MAX_MINUTES]: 'deepResearch.admin.maxMinutes',
 };
+
+/** The three states of the main switch, in the order the admin reads them. */
+export const DEEP_RESEARCH_AVAILABILITY_CHOICES: ReadonlyArray<{
+  value: DeepResearchAvailability;
+  labelKey: string;
+  hintKey: string;
+}> = [
+  {
+    value: DeepResearchAvailability.OFF,
+    labelKey: 'deepResearchHub.availability.off',
+    hintKey: 'deepResearchHub.availability.offHint',
+  },
+  {
+    value: DeepResearchAvailability.ADMINS,
+    labelKey: 'deepResearchHub.availability.admins',
+    hintKey: 'deepResearchHub.availability.adminsHint',
+  },
+  {
+    value: DeepResearchAvailability.EVERYONE,
+    labelKey: 'deepResearchHub.availability.everyone',
+    hintKey: 'deepResearchHub.availability.everyoneHint',
+  },
+];

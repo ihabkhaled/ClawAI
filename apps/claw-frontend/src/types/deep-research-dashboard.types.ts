@@ -1,4 +1,5 @@
 import type { DeepDashboardJobStatus } from '@/enums/deep-research-dashboard.enum';
+import type { DeepResearchAvailability } from '@/enums/deep-research.enum';
 import type { TranslateFunction } from '@/types/i18n.types';
 
 export type DeepDashboardRatio = number | null;
@@ -10,6 +11,8 @@ export type DeepDashboardOverview = {
   generatedAt: string;
   switches: {
     enabled: boolean;
+    /** Off, Admins only or Everyone. Absent from an older server: `enabled` is then all there is. */
+    availability?: DeepResearchAvailability;
     platformJobsPerDay: number;
     jobsToday: number;
     platformMonthlyBudgetMicroUsd: number | null;

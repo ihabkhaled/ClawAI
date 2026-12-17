@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { Logger } from 'nestjs-pino';
 
 import { RESEARCH_WORKER_HEARTBEAT_MS } from '../common/constants/research-worker.constants';
+import { DeepResearchSettingsService } from '../modules/deep-research/services/deep-research-settings.service';
 import { DeepJobWorkerManager } from '../modules/deep-research/managers/deep-job-worker.manager';
 import { AppModule } from './app.module';
 
@@ -32,11 +33,15 @@ export async function bootstrapResearchWorker(): Promise<void> {
   // closes the connections and ends the process with the signal.
   app.enableShutdownHooks(['SIGTERM', 'SIGINT']);
   const worker = app.get(DeepJobWorkerManager);
+  const settings = app.get(DeepResearchSettingsService);
   touchHeartbeat();
+  void settings.markWorkerSeen();
   // Not unref'd: it also keeps the event loop alive for the job timers, which are.
   setInterval(() => {
     if (worker.isTicking()) {
       touchHeartbeat();
+      // The admin readiness list reads this; it never throws and never moves the settings' `updatedAt`.
+      void settings.markWorkerSeen();
     }
   }, RESEARCH_WORKER_HEARTBEAT_MS);
 }

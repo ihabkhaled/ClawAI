@@ -7,7 +7,7 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
 
 1. **Dropdown entry.** "Deep research" is the sixth and last entry of the research dropdown (`ComposerResearchPanel`, and
    `ResearchToggle` when a surface uses the select). Beside it: "3 of 5 left this month", "$1.00 each" once the count is used,
-   or why it is not available. Switched off, unreadable or on an old server: no entry and no request. Which surfaces offer it
+   or why it is not available. Switched off, unreadable or on an old server: no entry and no request (an admin still sees the page entry, see "Admin preview" below). Which surfaces offer it
    is one table, `DEEP_RESEARCH_SURFACE_SUPPORT`; see `context/chat-surface-parity-map.md`.
 2. **The box before sending** (`DeepResearchGateDialog`, lazy). On Send the guard asks `POST /deep-research/preflight` for the
    picked model (AUTO has no picked model: no call; a failed call never blocks) and builds the box with `buildDeepResearchGate`:
@@ -57,3 +57,17 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
   `composer-research-panel-deep.test.tsx`, `use-deep-research-send-guard.test.tsx` (preflight, double press), `deep-research-chat-translations.test.ts`.
 - Playwright with the network mocked: `apps/claw-frontend/tests/e2e/deep-research-chat.spec.ts` (send, consent, refusal, progress,
   finish, partial, cancel, phone layout). Needs a local stack (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+
+## Admin preview, the hub and the user's line (slice fin-admin-preview, 2026-12-17)
+
+1. **Three states.** The main switch is Off, Admins only or Everyone (`DeepResearchAvailability`). Admins only: an admin sees and uses
+   the sidebar entry, chat dropdown entry, page and jobs; everyone else gets today's hidden and refused behaviour. The server decides
+   (`accessRefusalOf`); eligibility sends `availability` to admins only, so a non-admin never learns the state.
+2. **An admin always finds it.** `useDeepResearchEntry()` keeps the sidebar entry for an admin while Off, with an "Off" mark
+   (Admins only shows an "Admins" mark), and the page opens with `DeepResearchAdminNotice` and a link to the switch.
+3. **The hub** `/research/deep-settings` (Research > Deep research settings, `RESEARCH_PROVIDERS_MANAGE`): the switch, job limits, the
+   `deep_research.public` switch, a readiness list (keys stored, models set, worker alive, switch) and links with their state to the
+   $1 price, research registry settings, the three model roles, vendor keys, source catalogue, dashboard and plans. Texts: `deepResearchHub` locale files.
+4. **Registry scopes.** `/admin/settings/[scope]` shows `RegistrySettingsScopeNav`, so every scope the user may open is one click away.
+5. **The user's own line.** `/settings` shows `DeepResearchSettingsCard` (jobs left and a link), only when the feature is offered.
+6. The per-plan "Jobs per user each month" field is gone from the admin card; the API still accepts and ignores it.

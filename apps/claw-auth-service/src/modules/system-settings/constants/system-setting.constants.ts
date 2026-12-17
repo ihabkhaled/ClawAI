@@ -29,3 +29,7 @@ export const SYSTEM_SETTING_KEY_PATTERN = /^(?:security\.[a-zA-Z0-9._-]+|[a-z0-9
 export const SYSTEM_SETTING_VALUE_REQUIRED_CODE = 'SYSTEM_SETTING_VALUE_REQUIRED';
 export const SYSTEM_SETTING_VALUE_REQUIRED_MESSAGE =
   'A value is required; only security.* settings can be cleared';
+
+// The audit line of a platform-setting write (server-logs pipeline), beside the registry's `settings.changed`.
+export const SYSTEM_SETTING_AUDIT_ACTION = 'system-setting.changed';
+export const SYSTEM_SETTING_AUDIT_SERVICE_NAME = 'auth-service';

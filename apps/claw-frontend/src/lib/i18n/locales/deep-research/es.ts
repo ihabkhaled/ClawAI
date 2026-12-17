@@ -100,12 +100,9 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Investigación en segundo plano',
     description:
-      'Trabajos largos que inician los propios usuarios. Desactivados en todos los planes hasta que añadas un plan con al menos un trabajo al mes. El plan Free nunca puede tenerlos. La plataforma paga a los proveedores y cada búsqueda cuenta además en el cupo del usuario.',
+      'Límites de los trabajos de Deep research: cuántos corren a la vez, qué tamaño puede tener cada uno y el presupuesto mensual. El número de trabajos al mes y el precio por plan se fijan en Admin, Planes.',
     usage:
       'En curso: {active}. En espera: {queued}. Iniciados hoy: {today}. Coste estimado este mes: {cost}.',
-    enabled: 'Permitir investigación en segundo plano',
-    enabledHint:
-      'Al desactivarlo, los trabajos en curso paran en su siguiente paso y conservan lo encontrado.',
     concurrent: 'Trabajos simultáneos (plataforma)',
     queued: 'Máximo de trabajos en espera',
     perUser: 'Trabajos activos por usuario',
@@ -118,10 +115,10 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
     budgetHint:
       'Los presupuestos usan tus precios estimados de abajo. Vacío significa sin tope de dinero. Las búsquedas van solo a proveedores de expansión; nunca se usa SerpAPI.',
     plans: 'Planes',
-    plansHint: 'Un plan sin fila no tiene investigación en segundo plano.',
+    plansHint:
+      'Límites de tamaño opcionales para un plan. Un plan sin fila usa los límites de la plataforma de arriba.',
     addPlan: 'Añadir un plan',
     removePlan: 'Quitar {plan}',
-    monthlyJobs: 'Trabajos por usuario al mes',
     maxCost: 'Gasto por trabajo en USD (opcional)',
     saved: 'Guardado.',
     saveFailed: 'No se pudo guardar el cambio. Inténtalo de nuevo.',

@@ -6,6 +6,9 @@ import { UserAppearancePreference, UserLanguagePreference } from '@/enums';
 
 const mockSettingsPage = vi.fn();
 
+vi.mock('@/components/settings/deep-research-settings-card', () => ({
+  DeepResearchSettingsCard: () => null,
+}));
 vi.mock('@/components/settings/notification-preferences-card', () => ({
   NotificationPreferencesCard: () => <div />,
 }));

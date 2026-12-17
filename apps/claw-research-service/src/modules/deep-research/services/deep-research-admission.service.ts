@@ -47,6 +47,8 @@ import {
   reserveFor,
 } from '../utilities/deep-job-admission.utility';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
+import { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
+import { availabilityOf } from '../utilities/deep-research-availability.utility';
 import { refusalStatusOf } from '../utilities/deep-job-refusal.utility';
 import { isPendingStage } from '../utilities/deep-job-queries.utility';
 import { toJobView } from '../utilities/deep-job-view.utility';
@@ -98,6 +100,11 @@ export class DeepResearchAdmissionService {
     private readonly events: DeepJobEventsService,
   ) {}
 
+  /** Only an administrator is told the state of the switch. */
+  private availabilityShown(context: DeepJobAdmissionContext): DeepResearchAvailability | null {
+    return context.facts.isAdmin ? availabilityOf(context.settings) : null;
+  }
+
   /** What the start page shows. Reads only; an unreachable auth-service shows as "not available". */
   async eligibility(userId: string, now: Date = new Date()): Promise<DeepJobEligibility> {
     const limits = this.limits.current();
@@ -130,6 +137,7 @@ export class DeepResearchAdmissionService {
       allowance: snapshot,
       queueLength: queued.length,
       running,
+      availability: this.availabilityShown(context),
     };
   }
 
@@ -345,6 +353,7 @@ export class DeepResearchAdmissionService {
       chatUserMessageId: request.chatUserMessageId,
       chatAssistantMessageId: request.chatAssistantMessageId,
       planSlug: context.facts.planSlug,
+      startedByAdmin: context.facts.isAdmin,
       caps,
       reserveMicroUsd: reserveFor(caps, context.prices),
       planState: initialPlanState({ topic: request.topic, questions: request.questions }),

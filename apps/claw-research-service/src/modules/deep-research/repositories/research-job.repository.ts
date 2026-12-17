@@ -598,6 +598,7 @@ export class ResearchJobRepository {
       chatUserMessageId: input.chatUserMessageId,
       chatAssistantMessageId: input.chatAssistantMessageId,
       planSlug: input.planSlug,
+      startedByAdmin: input.startedByAdmin,
       maxQueries: caps.maxQueries,
       maxPages: caps.maxPages,
       maxMinutes: caps.maxMinutes,

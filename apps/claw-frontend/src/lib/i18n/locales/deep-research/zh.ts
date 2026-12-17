@@ -96,10 +96,8 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
   admin: {
     title: '后台研究',
     description:
-      '由用户自己发起的长时间研究任务。在你添加每月至少 1 个任务的套餐行之前，所有套餐都关闭。Free 套餐永远无法开启。搜索费用由平台支付，每次搜索同时计入用户额度。',
+      'Deep research 任务的上限：同时运行多少个、每个最大多大，以及每月预算。每月任务数和各套餐价格在“管理”的“套餐”中设置。',
     usage: '运行中：{active}。等待中：{queued}。今日开始：{today}。本月预估成本：{cost}。',
-    enabled: '允许后台研究',
-    enabledHint: '关闭后，运行中的任务会在下一步停止，并保留已找到的内容。',
     concurrent: '同时运行的任务（平台）',
     queued: '最多排队任务数',
     perUser: '每位用户的活动任务数',
@@ -112,10 +110,9 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     budgetHint:
       '预算按下方的预估单价计算。留空表示不设金额上限。搜索只发送给扩展搜索服务，绝不使用 SerpAPI。',
     plans: '套餐',
-    plansHint: '没有对应行的套餐无法使用后台研究。',
+    plansHint: '某个套餐的可选大小上限。没有对应行的套餐使用上面的平台上限。',
     addPlan: '添加套餐',
     removePlan: '移除 {plan}',
-    monthlyJobs: '每位用户每月任务数',
     maxCost: '每个任务的花费（美元，可选）',
     saved: '已保存。',
     saveFailed: '无法保存更改，请重试。',

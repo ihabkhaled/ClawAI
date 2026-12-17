@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RESEARCH_WORKER_HEARTBEAT_MS } from '../../common/constants/research-worker.constants';
+import { DeepResearchSettingsService } from '../../modules/deep-research/services/deep-research-settings.service';
 import { DeepJobWorkerManager } from '../../modules/deep-research/managers/deep-job-worker.manager';
 import { bootstrapResearchApi } from '../research-api.bootstrap';
 import { bootstrapResearchWorker } from '../research-worker.bootstrap';
@@ -96,14 +97,18 @@ describe('bootstrapResearchApi', () => {
 
 describe('bootstrapResearchWorker', () => {
   const worker = { isTicking: vi.fn(() => true) };
+  const settings = { markWorkerSeen: vi.fn(async () => {}) };
 
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     worker.isTicking.mockReturnValue(true);
-    mocks.app.get.mockImplementation((token: unknown) =>
-      token === DeepJobWorkerManager ? worker : {},
-    );
+    mocks.app.get.mockImplementation((token: unknown) => {
+      if (token === DeepJobWorkerManager) {
+        return worker;
+      }
+      return token === DeepResearchSettingsService ? settings : {};
+    });
   });
 
   afterEach(() => {
@@ -121,6 +126,8 @@ describe('bootstrapResearchWorker', () => {
 
     vi.advanceTimersByTime(RESEARCH_WORKER_HEARTBEAT_MS * 2);
     expect(mocks.fs.utimesSync).toHaveBeenCalledTimes(3);
+    // The database heartbeat for the admin readiness list beats with the file.
+    expect(settings.markWorkerSeen).toHaveBeenCalledTimes(3);
     vi.clearAllTimers();
   });
 
@@ -133,6 +140,7 @@ describe('bootstrapResearchWorker', () => {
     worker.isTicking.mockReturnValue(true);
     vi.advanceTimersByTime(RESEARCH_WORKER_HEARTBEAT_MS);
     expect(mocks.fs.utimesSync).toHaveBeenCalledTimes(2);
+    expect(settings.markWorkerSeen).toHaveBeenCalledTimes(2);
     vi.clearAllTimers();
   });
 

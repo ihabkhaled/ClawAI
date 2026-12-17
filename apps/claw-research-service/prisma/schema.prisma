@@ -621,6 +621,11 @@ model ResearchJobConfig {
   maxMinutesPerJob              Int      @default(60)
   /// Least time between two job searches started by one process (provider rate limits).
   searchIntervalMs              Int      @default(2000)
+  /// Admins only: with `enabled` false, administrators may still use Deep research (everyone else sees it off).
+  /// `enabled` true means everyone, so a reader that knows only `enabled` fails closed.
+  adminPreview                  Boolean  @default(false)
+  /// The last time the job worker reported itself alive (the admin readiness list). Null = never.
+  workerSeenAt                  DateTime?
   updatedBy                     String?
   updatedAt                     DateTime @updatedAt
 
@@ -717,6 +722,8 @@ model ResearchJob {
   /// Full-text over title, topic and focus. Written by the database, never by the application.
   searchDocument         Unsupported("tsvector")?
   cancelRequested        Boolean                  @default(false)
+  /// The owner was an administrator when it started: it may keep running while the feature is "Admins only".
+  startedByAdmin         Boolean                  @default(false)
   leaseToken             String?
   leaseUntil             DateTime?
   nextRunAt              DateTime                 @default(now())

@@ -11,6 +11,7 @@ import {
   DEEP_RESEARCH_TOPIC_MIN,
 } from '@/constants/deep-research.constants';
 import {
+  DeepResearchAvailability,
   DeepResearchJobStatus,
   DeepResearchPlanField,
   DeepResearchReportStatus,
@@ -129,10 +130,15 @@ const numbersOf = <F extends string>(
     : null;
 };
 
+/** The switch's state from a stored settings row: the new field when present, else the old on/off flag. */
+const availabilityOfSettings = (settings: DeepResearchSettings): DeepResearchAvailability =>
+  settings.availability ??
+  (settings.enabled ? DeepResearchAvailability.EVERYONE : DeepResearchAvailability.OFF);
+
 export function settingsDraftOf(settings: DeepResearchSettings): DeepResearchSettingsDraft {
   return {
     ...textsOf(Object.values(DeepResearchSettingField), settings),
-    enabled: settings.enabled,
+    availability: availabilityOfSettings(settings),
     budgetUsd: usdText(settings.platformMonthlyBudgetMicroUsd),
   };
 }
@@ -142,13 +148,17 @@ export function settingsRequestOf(draft: DeepResearchSettingsDraft): DeepResearc
   const budget = microUsdOf(draft.budgetUsd);
   return numbers === null || budget === undefined
     ? null
-    : { ...numbers, enabled: draft.enabled, platformMonthlyBudgetMicroUsd: budget };
+    : {
+        ...numbers,
+        enabled: draft.availability === DeepResearchAvailability.EVERYONE,
+        availability: draft.availability,
+        platformMonthlyBudgetMicroUsd: budget,
+      };
 }
 
 export function planDraftOf(plan: DeepResearchPlanLimit): DeepResearchPlanDraft {
   return {
     ...textsOf(Object.values(DeepResearchPlanField), {
-      monthlyJobs: plan.monthlyJobs,
       maxQueries: plan.maxQueries,
       maxPages: plan.maxPages,
       maxMinutes: plan.maxMinutes,

@@ -12,6 +12,7 @@ import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchHi } from './deep-research/hi';
 import { deepResearchChatHi } from './deep-research-chat/hi';
 import { deepResearchDashboardHi } from './deep-research-dashboard/hi';
+import { deepResearchHubHi } from './deep-research-hub/hi';
 import { deepResearchJobsHi } from './deep-research-jobs/hi';
 import { deepResearchPlanHi } from './deep-research-plan/hi';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -4986,6 +4987,7 @@ export const hi: TranslationDictionary = {
   deepResearchJobs: deepResearchJobsHi,
   deepResearchChat: deepResearchChatHi,
   deepResearchDashboard: deepResearchDashboardHi,
+  deepResearchHub: deepResearchHubHi,
   researchGovernance: researchGovernanceHi,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.hi,
   pickedModel: PICKED_MODEL_TRANSLATIONS.hi,

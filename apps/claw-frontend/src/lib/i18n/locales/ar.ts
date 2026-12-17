@@ -12,6 +12,7 @@ import { CREDIT_FALLBACK_TRANSLATIONS } from './credit-fallback-translations';
 import { deepResearchAr } from './deep-research/ar';
 import { deepResearchChatAr } from './deep-research-chat/ar';
 import { deepResearchDashboardAr } from './deep-research-dashboard/ar';
+import { deepResearchHubAr } from './deep-research-hub/ar';
 import { deepResearchJobsAr } from './deep-research-jobs/ar';
 import { deepResearchPlanAr } from './deep-research-plan/ar';
 import { DEPLOYMENT_TRANSLATIONS } from './deployment-translations';
@@ -4986,6 +4987,7 @@ export const ar: TranslationDictionary = {
   deepResearchJobs: deepResearchJobsAr,
   deepResearchChat: deepResearchChatAr,
   deepResearchDashboard: deepResearchDashboardAr,
+  deepResearchHub: deepResearchHubAr,
   researchGovernance: researchGovernanceAr,
   threadTranslation: THREAD_TRANSLATION_TRANSLATIONS.ar,
   pickedModel: PICKED_MODEL_TRANSLATIONS.ar,

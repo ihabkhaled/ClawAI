@@ -13,3 +13,5 @@ server checks it again). Read only.
 - **States**: skeleton while loading, an error line with Retry (the table still works when the overview fails), an empty table message.
 - **Texts**: `lib/i18n/locales/deep-research-dashboard/<locale>.ts`, all 13 languages, with a test that every key and placeholder exists in each. Numbers are in `<bdi>`,
   pager arrows mirror with `rtl:rotate-180`, colours use theme tokens (dark mode).
+
+Update 2026-12-17: the switches card shows the three-state `availability` and its edit link goes to the hub `/research/deep-settings`.

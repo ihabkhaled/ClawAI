@@ -8,6 +8,7 @@ import {
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DEFAULT_DEEP_WORKER_LIMITS } from './deep-worker-limits.utility';
 import { ownBoundsOf } from './deep-job-bounds.utility';
+import { mayUseWhileSwitch } from './deep-research-availability.utility';
 import { planStateOf } from './deep-job-plan-state.utility';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
@@ -39,7 +40,7 @@ function interruptionOf(job: ResearchJob, settings: DeepJobSettings): DeepJobSto
   if (job.cancelRequested) {
     return DeepJobStopReason.CANCELLED_BY_USER;
   }
-  if (!settings.enabled) {
+  if (!mayUseWhileSwitch(settings, job.startedByAdmin)) {
     return DeepJobStopReason.FEATURE_SWITCHED_OFF;
   }
   return job.resumeCount > DEEP_JOB_MAX_RESUMES ? DeepJobStopReason.TOO_MANY_RESTARTS : null;

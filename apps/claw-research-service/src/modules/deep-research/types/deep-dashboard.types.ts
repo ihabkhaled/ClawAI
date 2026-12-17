@@ -1,13 +1,16 @@
 import type { Prisma, ResearchJobStatus } from '../../../generated/prisma';
 import type { adminJobSelect } from '../utilities/deep-dashboard-query.utility';
+import type { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import type { DeepVendorSpendSource } from '../enums/deep-vendor-spend-source.enum';
 
 /** A ratio from 0 to 1, or null while there is nothing to divide by. */
 export type DeepRatio = number | null;
 
 export type DeepDashboardSwitches = {
-  /** The kill switch: false means no job starts and a running one stops at its next slice. */
+  /** On for everyone. False means no job starts for a non-admin and a running one stops at its next slice. */
   enabled: boolean;
+  /** Off, Admins only or Everyone. */
+  availability: DeepResearchAvailability;
   platformJobsPerDay: number;
   jobsToday: number;
   platformMonthlyBudgetMicroUsd: number | null;
@@ -154,6 +157,7 @@ export type DeepOverviewInputs = {
 
 export type DeepDashboardSwitchesInput = {
   enabled: boolean;
+  adminPreview: boolean;
   platformJobsPerDay: number;
   platformMonthlyBudgetMicroUsd: number | null;
 };

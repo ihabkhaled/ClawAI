@@ -44,6 +44,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     chatUserMessageId: null,
     chatAssistantMessageId: null,
     planSlug: 'pro',
+    startedByAdmin: false,
     caps: CAPS,
     reserveMicroUsd: 0,
     planState: initialPlanState({

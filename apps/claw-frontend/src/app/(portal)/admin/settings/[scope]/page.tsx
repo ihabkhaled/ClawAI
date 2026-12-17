@@ -7,6 +7,7 @@ import { RegistrySettingEditDialog } from '@/components/admin/registry-settings/
 import { RegistrySettingHistorySheet } from '@/components/admin/registry-settings/registry-setting-history-sheet';
 import { RegistrySettingResetDialog } from '@/components/admin/registry-settings/registry-setting-reset-dialog';
 import { RegistrySettingsGroupCard } from '@/components/admin/registry-settings/registry-settings-group-card';
+import { RegistrySettingsScopeNav } from '@/components/admin/registry-settings/registry-settings-scope-nav';
 import { EmptyState } from '@/components/common/empty-state';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
@@ -68,6 +69,7 @@ export default function AdminRegistrySettingsPage(): ReactElement {
         title={t('registrySettings.title', { scope: page.scope })}
         description={t('registrySettings.description')}
       />
+      <RegistrySettingsScopeNav scope={page.scope} t={t} />
       {content}
       {page.editing === null ? null : (
         <RegistrySettingEditDialog

@@ -27,6 +27,7 @@ export const DEEP_JOB_SEARCH_INTERVAL_MAX_MS = 60_000;
 /** Used until an admin saves a row. OFF. */
 export const DEEP_JOB_DEFAULT_SETTINGS: Readonly<DeepJobSettings> = {
   enabled: false,
+  adminPreview: false,
   maxConcurrentJobs: 1,
   maxQueuedJobs: 10,
   maxActiveJobsPerUser: 1,
@@ -169,3 +170,7 @@ export const DEEP_JOB_BIGINT_COUNTERS: ReadonlySet<string> = new Set([
   'costMicroUsd',
   'vendorCostMicroUsd',
 ]);
+
+/** The health check lets a worker miss 6 beats; the readiness list says the same. */
+// invariant(math): the same allowance as the container health check (research-worker.constants), not a business number.
+export const WORKER_BEATS_TOLERATED = 6;

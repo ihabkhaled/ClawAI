@@ -5,11 +5,13 @@ import { useMemo } from 'react';
 
 import type { SidebarItem } from '@/constants';
 import { SIDEBAR_NAV_ITEMS } from '@/constants';
+import { DeepResearchAvailability } from '@/enums/deep-research.enum';
 import { usePermissions } from '@/hooks/auth/use-permissions';
 import { usePlanFeatures } from '@/hooks/auth/use-plan-features';
 import { useFeatureAccess } from '@/hooks/feature-access/use-feature-access';
 import { useServiceAvailability } from '@/hooks/health/use-service-availability';
-import { useDeepResearchOffered } from '@/hooks/research/use-deep-research-offered';
+import { useDeepResearchEntry } from '@/hooks/research/use-deep-research-offered';
+import { useTranslation } from '@/lib/i18n';
 import type { UseSidebarVisibleItemsReturn } from '@/types';
 import { applyServiceAvailability } from '@/utilities/service-availability.utility';
 import { applyFeatureAccess, filterSidebarItems } from '@/utilities/sidebar-visibility.utility';
@@ -25,17 +27,28 @@ export function useSidebarVisibleItems(): UseSidebarVisibleItemsReturn {
   const { health, isLoading } = useServiceAvailability();
   const live = useFeatureAccess(ProductFeature.LIVE_VIDEOS);
   const highlights = useFeatureAccess(ProductFeature.HIGHLIGHTS);
-  const deepResearch = useDeepResearchOffered();
+  const { t } = useTranslation();
+  const { offered: deepResearch, availability } = useDeepResearchEntry();
+  // Only an administrator is ever told the state: the entry says Off or Admins only, so they always find it.
+  const deepMarks: Partial<Record<DeepResearchAvailability, string>> = {
+    [DeepResearchAvailability.OFF]: t('deepResearchHub.sidebarOff'),
+    [DeepResearchAvailability.ADMINS]: t('deepResearchHub.state.admins'),
+  };
+  const deepMark = availability === null ? undefined : deepMarks[availability];
 
   const items = useMemo<SidebarItem[]>(() => {
     const visible = applyFeatureAccess(
-      filterSidebarItems(SIDEBAR_NAV_ITEMS, can, has, isSuperAdmin).filter(
-        (item) => item.deepResearch !== true || deepResearch,
-      ),
+      filterSidebarItems(SIDEBAR_NAV_ITEMS, can, has, isSuperAdmin)
+        .filter((item) => item.deepResearch !== true || deepResearch)
+        .map((item) =>
+          item.deepResearch === true && deepMark !== undefined
+            ? { ...item, badge: deepMark }
+            : item,
+        ),
       { [ProductFeature.LIVE_VIDEOS]: live, [ProductFeature.HIGHLIGHTS]: highlights },
     );
     return isLoading ? visible : applyServiceAvailability(visible, health);
-  }, [can, has, live, highlights, deepResearch, health, isLoading, isSuperAdmin]);
+  }, [can, has, live, highlights, deepResearch, deepMark, health, isLoading, isSuperAdmin]);
 
   return { items };
 }

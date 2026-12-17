@@ -119,6 +119,7 @@ export class FakeAdmissionStore {
       runId: `run-${String(this.counter)}`,
       userId: input.userId,
       origin: input.origin,
+      startedByAdmin: input.startedByAdmin,
       requestKey,
       topic: input.topic,
       questions: input.questions,

@@ -62,10 +62,39 @@ export enum DeepResearchSettingField {
   SEARCH_INTERVAL_MS = 'searchIntervalMs',
 }
 
+/** Who may use Deep research: the main switch has three states (research-service `availability`). */
+export enum DeepResearchAvailability {
+  OFF = 'OFF',
+  ADMINS = 'ADMINS',
+  EVERYONE = 'EVERYONE',
+}
+
 /** The number fields of one plan's row. */
 export enum DeepResearchPlanField {
-  MONTHLY_JOBS = 'monthlyJobs',
   MAX_QUERIES = 'maxQueries',
   MAX_PAGES = 'maxPages',
   MAX_MINUTES = 'maxMinutes',
+}
+
+export enum DeepResearchHubCheckState {
+  OK = 'ok',
+  TODO = 'todo',
+  UNKNOWN = 'unknown',
+}
+
+export enum DeepResearchHubCheckId {
+  KEYS = 'keys',
+  MODELS = 'models',
+  WORKER = 'worker',
+  SWITCH = 'switch',
+}
+
+export enum DeepResearchHubLinkId {
+  PRICE = 'price',
+  RESEARCH_SETTINGS = 'researchSettings',
+  MODELS = 'models',
+  KEYS = 'keys',
+  CATALOGUE = 'catalogue',
+  DASHBOARD = 'dashboard',
+  PLANS = 'plans',
 }

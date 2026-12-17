@@ -99,12 +99,9 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Hintergrundrecherche',
     description:
-      'Lange Rechercheaufträge, die Nutzer selbst starten. Für alle Tarife aus, bis du einen Tarif mit mindestens einem Auftrag pro Monat hinzufügst. Free bekommt nie einen. Die Plattform bezahlt die Anbieter; jede Suche zählt auch auf das Kontingent des Nutzers.',
+      'Grenzen für Deep-research-Aufträge: wie viele gleichzeitig laufen, wie groß jeder sein darf und das Monatsbudget. Die monatliche Auftragszahl und der Preis je Tarif stehen unter Admin, Tarife.',
     usage:
       'Laufend: {active}. Wartend: {queued}. Heute gestartet: {today}. Geschätzte Kosten diesen Monat: {cost}.',
-    enabled: 'Hintergrundrecherche erlauben',
-    enabledHint:
-      'Beim Abschalten stoppen laufende Aufträge beim nächsten Schritt und behalten ihre Funde.',
     concurrent: 'Gleichzeitige Aufträge (Plattform)',
     queued: 'Höchstzahl wartender Aufträge',
     perUser: 'Aktive Aufträge pro Nutzer',
@@ -117,10 +114,10 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     budgetHint:
       'Budgets nutzen deine geschätzten Preise unten. Leer heißt ohne Geldlimit. Suchen gehen nur an Erweiterungsanbieter; SerpAPI wird nie genutzt.',
     plans: 'Tarife',
-    plansHint: 'Ein Tarif ohne Zeile hat keine Hintergrundrecherche.',
+    plansHint:
+      'Optionale Größengrenzen für einen Tarif. Ein Tarif ohne Zeile nutzt die Plattformgrenzen oben.',
     addPlan: 'Tarif hinzufügen',
     removePlan: '{plan} entfernen',
-    monthlyJobs: 'Aufträge pro Nutzer und Monat',
     maxCost: 'Ausgaben pro Auftrag in USD (optional)',
     saved: 'Gespeichert.',
     saveFailed: 'Die Änderung konnte nicht gespeichert werden. Versuche es erneut.',

@@ -98,12 +98,9 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Ricerca in background',
     description:
-      'Lunghi lavori di ricerca avviati dagli utenti. Disattivati per tutti i piani finché non aggiungi un piano con almeno un lavoro al mese. Il piano Free non può mai averne. La piattaforma paga i motori; ogni ricerca conta anche nella quota dell’utente.',
+      'Limiti dei lavori Deep research: quanti girano insieme, quanto può essere grande ciascuno e il budget mensile. Il numero di lavori al mese e il prezzo per piano si impostano in Admin, Piani.',
     usage:
       'In corso: {active}. In attesa: {queued}. Avviati oggi: {today}. Costo stimato questo mese: {cost}.',
-    enabled: 'Consenti la ricerca in background',
-    enabledHint:
-      'Disattivandola, i lavori in corso si fermano al passo successivo e conservano quanto trovato.',
     concurrent: 'Lavori simultanei (piattaforma)',
     queued: 'Massimo lavori in attesa',
     perUser: 'Lavori attivi per utente',
@@ -116,10 +113,10 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
     budgetHint:
       'I budget usano i tuoi prezzi stimati qui sotto. Vuoto significa nessun tetto. Le ricerche vanno solo ai motori di espansione; SerpAPI non viene mai usato.',
     plans: 'Piani',
-    plansHint: 'Un piano senza riga non ha ricerca in background.',
+    plansHint:
+      'Limiti di dimensione facoltativi per un piano. Un piano senza riga usa i limiti della piattaforma qui sopra.',
     addPlan: 'Aggiungi un piano',
     removePlan: 'Rimuovi {plan}',
-    monthlyJobs: 'Lavori per utente al mese',
     maxCost: 'Spesa per lavoro in USD (facoltativa)',
     saved: 'Salvato.',
     saveFailed: 'Impossibile salvare la modifica. Riprova.',

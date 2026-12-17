@@ -1,6 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import type {
+  DeepResearchAvailability,
   DeepResearchJobStatus,
   DeepResearchPlanField,
   DeepResearchRefusal,
@@ -92,6 +93,8 @@ export type DeepResearchEligibility = {
   allowance?: DeepResearchAllowance | null;
   queueLength?: number;
   running?: number;
+  /** The switch's state, sent to administrators only; null or absent for everyone else. */
+  availability?: DeepResearchAvailability | null;
 };
 
 export type StartDeepResearchRequest = {
@@ -111,7 +114,10 @@ export type StartDeepResearchRequest = {
 };
 
 export type DeepResearchSettings = {
+  /** On for everyone: the old on/off flag, still sent and read. */
   enabled: boolean;
+  /** The three-state switch; wins over `enabled` when sent. */
+  availability?: DeepResearchAvailability;
   maxConcurrentJobs: number;
   maxQueuedJobs: number;
   maxActiveJobsPerUser: number;
@@ -123,12 +129,17 @@ export type DeepResearchSettings = {
   searchIntervalMs: number;
 };
 
-export type DeepResearchPlanLimit = DeepResearchCaps & { monthlyJobs: number };
+/** The retired monthly count is no longer shown or sent; the server keeps what it stored. */
+export type DeepResearchPlanLimit = DeepResearchCaps & { monthlyJobs?: number };
 
 export type DeepResearchPlan = DeepResearchPlanLimit & { planSlug: string };
 
+export type DeepResearchWorkerState = { seenAt: string | null; alive: boolean };
+
 export type DeepResearchAdminView = {
   settings: DeepResearchSettings;
+  availability: DeepResearchAvailability;
+  worker: DeepResearchWorkerState;
   plans: DeepResearchPlan[];
   usage: {
     activeJobs: number;
@@ -150,7 +161,7 @@ export type DeepResearchFormDraft = {
 };
 
 export type DeepResearchSettingsDraft = Record<DeepResearchSettingField, string> & {
-  enabled: boolean;
+  availability: DeepResearchAvailability;
   budgetUsd: string;
 };
 

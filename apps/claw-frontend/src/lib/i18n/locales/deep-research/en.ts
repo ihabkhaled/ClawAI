@@ -98,12 +98,9 @@ export const deepResearchEn: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Background research',
     description:
-      'Long research jobs users start themselves. Off for every plan until you add a plan with at least one job a month. Free can never have one. The platform pays the providers; every search also counts against the user’s allowance.',
+      'Limits for Deep research jobs: how many run at once, how large each may be and the monthly budget. The monthly job count and the price per plan are set under Admin, Plans.',
     usage:
       'Running: {active}. Waiting: {queued}. Started today: {today}. Estimated cost this month: {cost}.',
-    enabled: 'Allow background research',
-    enabledHint:
-      'Turning this off stops running jobs at their next step; they keep what they found.',
     concurrent: 'Jobs running at once (platform)',
     queued: 'Jobs waiting at most',
     perUser: 'Active jobs per user',
@@ -116,10 +113,10 @@ export const deepResearchEn: DeepResearchLocaleTranslation = {
     budgetHint:
       'Budgets use your estimated prices below. Empty means no money cap. Searches go only to expansion providers; SerpAPI is never used.',
     plans: 'Plans',
-    plansHint: 'A plan with no row has no background research.',
+    plansHint:
+      'Optional size limits for one plan. A plan with no row uses the platform limits above.',
     addPlan: 'Add a plan',
     removePlan: 'Remove {plan}',
-    monthlyJobs: 'Jobs per user each month',
     maxCost: 'Spend per job in USD (optional)',
     saved: 'Saved.',
     saveFailed: 'Could not save that change. Try again.',

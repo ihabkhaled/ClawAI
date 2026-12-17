@@ -2,9 +2,11 @@
 
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { PageHeader } from '@/components/common/page-header';
+import { DeepResearchAdminNotice } from '@/components/research/deep/deep-research-admin-notice';
 import { DeepResearchJobsTable } from '@/components/research/deep/deep-research-jobs-table';
 import { DeepResearchStartCard } from '@/components/research/deep/deep-research-start-card';
 import { DEEP_RESEARCH_REFUSAL_KEYS } from '@/constants/deep-research.constants';
+import { DeepResearchAvailability } from '@/enums/deep-research.enum';
 import { useDeepResearchPage } from '@/hooks/research/use-deep-research-page';
 
 export default function DeepResearchPage(): React.ReactElement {
@@ -20,7 +22,10 @@ export default function DeepResearchPage(): React.ReactElement {
           {t('deepResearch.errors.load')}
         </p>
       ) : null}
-      {eligibility === null || eligibility.reason === null ? null : (
+      <DeepResearchAdminNotice t={t} availability={eligibility?.availability} />
+      {eligibility === null ||
+      eligibility.reason === null ||
+      eligibility.availability === DeepResearchAvailability.OFF ? null : (
         <p role="status" className="rounded border p-3 text-sm" data-testid="deep-unavailable">
           {t(DEEP_RESEARCH_REFUSAL_KEYS[eligibility.reason])}
         </p>

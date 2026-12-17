@@ -16,12 +16,16 @@ import type { UnitCosts } from '../../governance/types/research-governance.types
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
 import type { DeepJobCandidate, DeepJobQueryMeta } from './deep-discovery.types';
 import type { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+import type { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import type { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import type { DeepJobStep } from '../enums/deep-job-step.enum';
 import type { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 
 export type DeepJobSettings = {
+  /** On for everyone. False with `adminPreview` true = administrators only; both false = off. */
   enabled: boolean;
+  /** Administrators may use it while `enabled` is false. */
+  adminPreview: boolean;
   maxConcurrentJobs: number;
   maxQueuedJobs: number;
   maxActiveJobsPerUser: number;
@@ -235,6 +239,8 @@ export type DeepJobOpenInput = {
   chatUserMessageId: string | null;
   chatAssistantMessageId: string | null;
   planSlug: string | null;
+  /** The owner is an administrator (a job of an admin may run while the feature is "Admins only"). */
+  startedByAdmin: boolean;
   caps: DeepJobCaps;
   reserveMicroUsd: number;
   planState: DeepJobPlanState;
@@ -476,6 +482,8 @@ export type DeepJobEligibility = {
   queueLength: number;
   /** Jobs running now, platform-wide. */
   running: number;
+  /** The switch's state, told to administrators only so a non-admin never learns it (null for everyone else). */
+  availability: DeepResearchAvailability | null;
 };
 
 export type DeepJobAdminUsage = {
@@ -485,8 +493,14 @@ export type DeepJobAdminUsage = {
   monthCostMicroUsd: number;
 };
 
+/** The job worker's last sign of life, for the readiness list. */
+export type DeepJobWorkerState = { seenAt: string | null; alive: boolean };
+
 export type DeepJobAdminView = {
   settings: DeepJobSettings;
+  /** The switch's three-state reading of `enabled` and `adminPreview`. */
+  availability: DeepResearchAvailability;
+  worker: DeepJobWorkerState;
   plans: DeepJobPlan[];
   usage: DeepJobAdminUsage;
   planDefaults: DeepJobPlanDefaults;
