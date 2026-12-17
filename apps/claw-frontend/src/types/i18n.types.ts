@@ -7692,6 +7692,12 @@ export type SmartRouterAdminLocaleTranslation = {
     researchValidationTitle: string;
     researchValidationDescription: string;
     researchValidationEmpty: string;
+    researchPlannerTitle: string;
+    researchPlannerDescription: string;
+    researchPlannerEmpty: string;
+    researchNotesTitle: string;
+    researchNotesDescription: string;
+    researchNotesEmpty: string;
     ttsVoiceTitle: string;
     ttsVoiceDescription: string;
     ttsVoiceEmpty: string;

@@ -38,3 +38,7 @@ has, and its owner had to keep the page open to learn that it ended.
   it as unavailable after 5 minutes.
 - Auth-service must be deployed before research-service, or it refuses the two new notification kinds.
 - Migration `20261211090000_deep_research_report` adds two columns.
+
+## Addendum (2026-12-17)
+
+The one-call report (items 3 to 6) was removed by [ADR-307](adr-307-deep-research-is-a-research-mode-and-a-paid-job.md): research-service now plans, writes notes and hands over evidence; chat-service writes the report. The academic round and the owner notice stay.

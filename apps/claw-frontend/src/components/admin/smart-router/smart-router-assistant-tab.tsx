@@ -4,6 +4,8 @@ import {
   ASSISTANT_MODEL_ROLE_FILE_WRITER,
   ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL,
   ASSISTANT_MODEL_ROLE_RESEARCH_GATE,
+  ASSISTANT_MODEL_ROLE_RESEARCH_NOTES,
+  ASSISTANT_MODEL_ROLE_RESEARCH_PLANNER,
   ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION,
   ASSISTANT_MODEL_ROLE_TTS_VOICE,
   ASSISTANT_MODEL_ROLE_VISION_HELPER,
@@ -20,6 +22,8 @@ import { SmartRouterAssistantRoleSection } from './smart-router-assistant-role-s
  * - Research gate: decides whether and how a turn uses the web.
  * - Source comparison: finds sources that state the same or the opposite point,
  *   in any language (ADR-252). Empty means only sources with figures are checked.
+ * - Deep research planner and notes: plan the searches and write a note per
+ *   studied page. Empty means the code plans and pages stay plain sources.
  * - File writer: writes the content of an AI-generated file (F0, 2026-09-19;
  *   they were hard-coded and failed whenever the admin had not exposed them).
  * - Vision helper: describes an attached image when the chosen model cannot
@@ -52,6 +56,22 @@ export function SmartRouterAssistantTab({ t }: SmartRouterAssistantTabProps): Re
         titleKey="smartRouterAdmin.assistant.researchValidationTitle"
         descriptionKey="smartRouterAdmin.assistant.researchValidationDescription"
         emptyKey="smartRouterAdmin.assistant.researchValidationEmpty"
+        t={t}
+      />
+      <Separator />
+      <SmartRouterAssistantRoleSection
+        role={ASSISTANT_MODEL_ROLE_RESEARCH_PLANNER}
+        titleKey="smartRouterAdmin.assistant.researchPlannerTitle"
+        descriptionKey="smartRouterAdmin.assistant.researchPlannerDescription"
+        emptyKey="smartRouterAdmin.assistant.researchPlannerEmpty"
+        t={t}
+      />
+      <Separator />
+      <SmartRouterAssistantRoleSection
+        role={ASSISTANT_MODEL_ROLE_RESEARCH_NOTES}
+        titleKey="smartRouterAdmin.assistant.researchNotesTitle"
+        descriptionKey="smartRouterAdmin.assistant.researchNotesDescription"
+        emptyKey="smartRouterAdmin.assistant.researchNotesEmpty"
         t={t}
       />
       <Separator />

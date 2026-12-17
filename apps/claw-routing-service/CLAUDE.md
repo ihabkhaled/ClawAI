@@ -506,6 +506,15 @@ the opposite point. **Not seeded: empty = off.** `replaceRole` refuses providers
 (`ASSISTANT_ROLE_DIALABLE_PROVIDERS`: Gemini and Ollama Cloud) with 400 `ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`.
 Migration `20261201180000_assistant_role_research_validation`; deploy before research-service.
 
+## Assistant model roles RESEARCH_PLANNER and RESEARCH_NOTES (Deep research, 2026-12-17)
+
+Two admin-picked roles for Deep research, stored and shown exactly like RESEARCH_VALIDATION. **Seeded once, only into an empty role**
+(`gemini-3.1-flash-lite`, then `gemini-2.5-flash`, both priced, so the money cap can be checked; an admin's own rows are kept, but a role left empty is filled again at the next boot, so to stop a step use the research settings `research.deepPlanner.enabled` / `research.deepNotes.enabled`) (planner: the code writes the queries itself; notes: pages stay plain sources). The planner reads
+only the topic and focus and returns queries, languages and countries; the notes model writes a short note per
+studied page (page text is untrusted). research-service uses the first dialable model; both dial Gemini and Ollama
+Cloud only (`ASSISTANT_ROLE_DIALABLE_PROVIDERS`). Cost falls on the platform inside the job's money cap.
+Migration `20261217120000_assistant_roles_research_planner_notes`; deploy before research-service.
+
 ## Audio input rate (cost seed v19, 2026-11-29)
 
 `ModelCostVersion.audioInputPerMillionMicroUsd` (migration `20261129140000_add_audio_input_rate`, NULL = the

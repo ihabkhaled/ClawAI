@@ -50,7 +50,8 @@ export const CLAIM_MODEL_DAILY_CAP_MAX_MICRO_USD = 100_000_000;
 /** The advisory lock that serialises the daily platform limit. */
 export const CLAIM_MODEL_BUDGET_LOCK_KEY = 'research-claim-model-budget';
 
-export const CLAIM_MODEL_CANDIDATES_PATH = `/api/v1/internal/assistant-models/${CLAIM_MODEL_ROLE}/candidates`;
+export const claimModelCandidatesPath = (role: string): string =>
+  `/api/v1/internal/assistant-models/${encodeURIComponent(role)}/candidates`;
 export const CLAIM_MODEL_RATE_PATH = '/api/v1/internal/router-models/costs';
 export const CLAIM_MODEL_CONNECTOR_CONFIG_PATH = '/api/v1/internal/connectors/config';
 /** routing-service's provider name to the connector that holds its key. Others cannot be dialled. */

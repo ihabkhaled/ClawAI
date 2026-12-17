@@ -6,6 +6,9 @@ import { DEEP_RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-
 import { FILE_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/file';
 import { PAYMENT_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/payment';
 import { RESEARCH_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research';
+import { RESEARCH_ADMISSION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-admission';
+import { RESEARCH_DEEP_NOTES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-notes';
+import { RESEARCH_DEEP_PLANNER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-planner';
 import { RESEARCH_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-worker';
 import { ROUTING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing';
 import { THREAD_GENERATION_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/thread-generation';
@@ -30,4 +33,7 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...FILE_SETTING_TEXT,
   ...RESEARCH_SETTING_TEXT,
   ...RESEARCH_WORKER_SETTING_TEXT,
+  ...RESEARCH_ADMISSION_SETTING_TEXT,
+  ...RESEARCH_DEEP_PLANNER_SETTING_TEXT,
+  ...RESEARCH_DEEP_NOTES_SETTING_TEXT,
 };

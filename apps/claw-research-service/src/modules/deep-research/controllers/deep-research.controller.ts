@@ -1,13 +1,13 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   Post,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
 import { RequirePermissions } from '@claw/shared-entitlements';
@@ -15,7 +15,6 @@ import { Permission } from '@claw/shared-types';
 
 import { type ListDeepJobsDto, listDeepJobsSchema } from '../dto/deep-job-list.dto';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
-import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import {
   type AttachDeepJobDto,
   attachDeepJobSchema,
@@ -23,6 +22,7 @@ import {
   type StartDeepJobDto,
   startDeepJobSchema,
 } from '../dto/deep-job.dto';
+import { pageStartRequestOf } from '../utilities/deep-job-start-request.utility';
 import { DeepResearchAdmissionService } from '../services/deep-research-admission.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
 import type { AuthenticatedUser } from '../../../common/types/auth.types';
@@ -34,8 +34,9 @@ import type {
 } from '../types/deep-research.types';
 
 /**
- * Background research for the signed-in user. Jobs start only here, from a
- * person: there is deliberately no internal or service-token route.
+ * Deep research jobs for the signed-in user. A job starts here (the page) or from chat-service on a person's
+ * click (`internal/research/deep/jobs`); no model and no tool call can start one. auth-service decides the
+ * plan, the monthly count and the price, so this route needs no plan feature of its own (ADR-307).
  */
 @Controller('research/deep')
 @RequirePermissions(Permission.RESEARCH_USE)
@@ -54,12 +55,11 @@ export class DeepResearchController {
 
   @Post('jobs')
   @HttpCode(HttpStatus.ACCEPTED)
-  @UseGuards(ResearchAccessGuard)
   start(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(startDeepJobSchema)) dto: StartDeepJobDto,
   ): Promise<DeepJobView> {
-    return this.admission.start(user.id, dto);
+    return this.admission.start(pageStartRequestOf(user.id, dto));
   }
 
   /**
@@ -94,6 +94,15 @@ export class DeepResearchController {
     @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
   ): Promise<DeepJobDetail> {
     return this.jobs.cancel(user.id, id);
+  }
+
+  @Delete('jobs/:id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  remove(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', new ZodValidationPipe(deepJobIdSchema)) id: string,
+  ): Promise<void> {
+    return this.jobs.remove(user.id, id);
   }
 
   @Post('jobs/:id/chat')

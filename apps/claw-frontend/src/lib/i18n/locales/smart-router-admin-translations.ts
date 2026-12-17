@@ -86,6 +86,14 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Compares what different sources say during research, also across languages and without numbers. The first model is used. It costs the platform, within the daily limit on Research budgets.',
       researchValidationEmpty:
         'No model: only claims with figures are checked, and sources in different languages are not compared.',
+      researchPlannerTitle: 'Deep research planner',
+      researchPlannerDescription:
+        "Reads only the user's topic and focus, never page text, and returns search queries, languages and countries for a Deep research job. The first model that can be dialled is used. It costs the platform, inside the job's money cap.",
+      researchPlannerEmpty: 'No model: Deep research uses the queries the code writes itself.',
+      researchNotesTitle: 'Deep research notes',
+      researchNotesDescription:
+        "Writes a short note per studied page, several pages per call. Page text is treated as untrusted. It costs the platform, inside the job's money cap.",
+      researchNotesEmpty: 'No model: pages stay plain sources without a note.',
       ttsVoiceTitle: 'Read-aloud voice',
       ttsVoiceDescription:
         'The voice models that read an assistant reply aloud when a user presses Read aloud. Tried in order. Gemini TTS models (names ending in -tts) and OpenAI tts-1 / tts-1-hd are supported; any other model is skipped.',
@@ -274,6 +282,15 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'تقارن ما تقوله المصادر المختلفة أثناء البحث، حتى بين اللغات ومن دون أرقام. يُستخدم النموذج الأول. تتحمّل المنصة التكلفة ضمن الحد اليومي في ميزانيات البحث.',
       researchValidationEmpty:
         'لا يوجد نموذج: يتم فحص الادعاءات التي تحتوي على أرقام فقط، ولا تُقارن المصادر بلغات مختلفة.',
+      researchPlannerTitle: 'مخطط البحث المعمّق',
+      researchPlannerDescription:
+        'يقرأ موضوع المستخدم وتركيزه فقط، ولا يقرأ نص الصفحات أبدًا، ويعيد استعلامات البحث واللغات والدول لمهمة البحث المعمّق. يُستخدم أول نموذج يمكن الاتصال به. تتحمل المنصة تكلفته ضمن سقف المال للمهمة.',
+      researchPlannerEmpty:
+        'لا يوجد نموذج: يستخدم البحث المعمّق الاستعلامات التي يكتبها الكود بنفسه.',
+      researchNotesTitle: 'ملاحظات البحث المعمّق',
+      researchNotesDescription:
+        'يكتب ملاحظة قصيرة لكل صفحة تمت دراستها، عدة صفحات في كل استدعاء. يُعامل نص الصفحة على أنه غير موثوق. تتحمل المنصة تكلفته ضمن سقف المال للمهمة.',
+      researchNotesEmpty: 'لا يوجد نموذج: تبقى الصفحات مصادر عادية بلا ملاحظة.',
       ttsVoiceTitle: 'صوت القراءة بصوت عالٍ',
       ttsVoiceDescription:
         'نماذج الصوت التي تقرأ رد المساعد بصوت عالٍ عندما يضغط المستخدم على «القراءة بصوت عالٍ». تُجرَّب بالترتيب. نماذج Gemini TTS (التي تنتهي أسماؤها بـ ‎-tts) ونموذجا OpenAI tts-1 وtts-1-hd مدعومة؛ ويُتخطّى أي نموذج آخر.',
@@ -457,6 +474,15 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Vergleicht bei der Recherche, was verschiedene Quellen sagen, auch über Sprachen hinweg und ohne Zahlen. Das erste Modell wird genutzt. Die Plattform trägt die Kosten, innerhalb des Tageslimits unter Recherchebudgets.',
       researchValidationEmpty:
         'Kein Modell: Nur Aussagen mit Zahlen werden geprüft, und Quellen in verschiedenen Sprachen werden nicht verglichen.',
+      researchPlannerTitle: 'Planer für die Tiefenrecherche',
+      researchPlannerDescription:
+        'Liest nur Thema und Schwerpunkt der Nutzerin oder des Nutzers, nie den Seitentext, und liefert Suchanfragen, Sprachen und Länder für einen Auftrag der Tiefenrecherche. Es wird das erste Modell verwendet, das erreichbar ist. Die Kosten trägt die Plattform innerhalb des Geldlimits des Auftrags.',
+      researchPlannerEmpty:
+        'Kein Modell: Die Tiefenrecherche nutzt die Suchanfragen, die der Code selbst schreibt.',
+      researchNotesTitle: 'Notizen der Tiefenrecherche',
+      researchNotesDescription:
+        'Schreibt je untersuchter Seite eine kurze Notiz, mehrere Seiten pro Aufruf. Seitentext gilt als nicht vertrauenswürdig. Die Kosten trägt die Plattform innerhalb des Geldlimits des Auftrags.',
+      researchNotesEmpty: 'Kein Modell: Seiten bleiben einfache Quellen ohne Notiz.',
       ttsVoiceTitle: 'Vorlesestimme',
       ttsVoiceDescription:
         'Die Sprachmodelle, die eine Assistentenantwort vorlesen, wenn jemand auf „Vorlesen“ drückt. Werden der Reihe nach versucht. Unterstützt werden Gemini-TTS-Modelle (Namen, die auf -tts enden) sowie OpenAI tts-1 / tts-1-hd; jedes andere Modell wird übersprungen.',
@@ -651,6 +677,15 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Compara lo que dicen distintas fuentes durante la investigación, también entre idiomas y sin cifras. Se usa el primer modelo. El coste lo asume la plataforma, dentro del límite diario de Presupuestos de investigación.',
       researchValidationEmpty:
         'Sin modelo: solo se comprueban las afirmaciones con cifras y no se comparan fuentes en idiomas distintos.',
+      researchPlannerTitle: 'Planificador de la investigación profunda',
+      researchPlannerDescription:
+        'Lee solo el tema y el enfoque del usuario, nunca el texto de las páginas, y devuelve consultas de búsqueda, idiomas y países para un trabajo de investigación profunda. Se usa el primer modelo al que se puede llamar. Lo paga la plataforma, dentro del tope de dinero del trabajo.',
+      researchPlannerEmpty:
+        'Sin modelo: la investigación profunda usa las consultas que escribe el propio código.',
+      researchNotesTitle: 'Notas de la investigación profunda',
+      researchNotesDescription:
+        'Escribe una nota breve por cada página estudiada, varias páginas por llamada. El texto de la página se trata como no confiable. Lo paga la plataforma, dentro del tope de dinero del trabajo.',
+      researchNotesEmpty: 'Sin modelo: las páginas quedan como fuentes simples sin nota.',
       ttsVoiceTitle: 'Voz de lectura en voz alta',
       ttsVoiceDescription:
         'Los modelos de voz que leen en voz alta una respuesta del asistente cuando el usuario pulsa «Leer en voz alta». Se prueban en orden. Se admiten los modelos TTS de Gemini (nombres que terminan en -tts) y OpenAI tts-1 / tts-1-hd; cualquier otro modelo se omite.',
@@ -844,6 +879,15 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'هنگام پژوهش، گفته‌های منابع مختلف را حتی میان زبان‌ها و بدون عدد مقایسه می‌کند. نخستین مدل استفاده می‌شود. هزینه با پلتفرم است و در سقف روزانه بودجه‌های پژوهش می‌ماند.',
       researchValidationEmpty:
         'مدلی نیست: فقط ادعاهای دارای عدد بررسی می‌شوند و منابع به زبان‌های مختلف مقایسه نمی‌شوند.',
+      researchPlannerTitle: 'برنامه‌ریز پژوهش عمیق',
+      researchPlannerDescription:
+        'فقط موضوع و تمرکز کاربر را می‌خواند، هرگز متن صفحه‌ها را نمی‌خواند، و برای یک کار پژوهش عمیق عبارت‌های جست‌وجو، زبان‌ها و کشورها را برمی‌گرداند. اولین مدلی که بتوان به آن وصل شد استفاده می‌شود. هزینه آن را پلتفرم می‌پردازد، در سقف پول کار.',
+      researchPlannerEmpty:
+        'مدلی نیست: پژوهش عمیق از عبارت‌هایی استفاده می‌کند که خود کد می‌نویسد.',
+      researchNotesTitle: 'یادداشت‌های پژوهش عمیق',
+      researchNotesDescription:
+        'برای هر صفحه‌ی بررسی‌شده یک یادداشت کوتاه می‌نویسد، چند صفحه در هر فراخوانی. متن صفحه نامطمئن در نظر گرفته می‌شود. هزینه آن را پلتفرم می‌پردازد، در سقف پول کار.',
+      researchNotesEmpty: 'مدلی نیست: صفحه‌ها بدون یادداشت، منبع ساده می‌مانند.',
       ttsVoiceTitle: 'صدای بلندخوانی',
       ttsVoiceDescription:
         'مدل‌های صوتی که وقتی کاربر «بلندخوانی» را می‌زند، پاسخ دستیار را با صدای بلند می‌خوانند. به ترتیب امتحان می‌شوند. مدل‌های Gemini TTS (نام‌هایی که به ‎-tts ختم می‌شوند) و OpenAI tts-1 / tts-1-hd پشتیبانی می‌شوند؛ هر مدل دیگری نادیده گرفته می‌شود.',
@@ -1035,6 +1079,15 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Compare ce que disent les différentes sources pendant une recherche, aussi entre langues et sans chiffres. Le premier modèle est utilisé. Le coût est à la charge de la plateforme, dans la limite quotidienne des budgets de recherche.',
       researchValidationEmpty:
         'Aucun modèle : seules les affirmations chiffrées sont vérifiées et les sources en langues différentes ne sont pas comparées.',
+      researchPlannerTitle: 'Planificateur de la recherche approfondie',
+      researchPlannerDescription:
+        "Lit uniquement le sujet et l'angle de l'utilisateur, jamais le texte des pages, et renvoie des requêtes de recherche, des langues et des pays pour une tâche de recherche approfondie. Le premier modèle joignable est utilisé. Le coût est supporté par la plateforme, dans le plafond d'argent de la tâche.",
+      researchPlannerEmpty:
+        'Aucun modèle : la recherche approfondie utilise les requêtes que le code écrit lui-même.',
+      researchNotesTitle: 'Notes de la recherche approfondie',
+      researchNotesDescription:
+        "Écrit une courte note par page étudiée, plusieurs pages par appel. Le texte des pages est considéré comme non fiable. Le coût est supporté par la plateforme, dans le plafond d'argent de la tâche.",
+      researchNotesEmpty: 'Aucun modèle : les pages restent de simples sources sans note.',
       ttsVoiceTitle: 'Voix de lecture à voix haute',
       ttsVoiceDescription:
         "Les modèles vocaux qui lisent à voix haute une réponse de l'assistant lorsqu'un utilisateur appuie sur « Lire à voix haute ». Essayés dans l'ordre. Les modèles Gemini TTS (noms se terminant par -tts) et OpenAI tts-1 / tts-1-hd sont pris en charge ; tout autre modèle est ignoré.",
@@ -1227,6 +1280,14 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'शोध के दौरान अलग-अलग स्रोत क्या कहते हैं, इसकी तुलना करता है, अलग भाषाओं के बीच और बिना आंकड़ों के भी। पहला मॉडल इस्तेमाल होता है। लागत प्लेटफ़ॉर्म की है, शोध बजट की दैनिक सीमा के भीतर।',
       researchValidationEmpty:
         'कोई मॉडल नहीं: केवल आंकड़ों वाले दावे जांचे जाते हैं और अलग भाषाओं के स्रोतों की तुलना नहीं होती।',
+      researchPlannerTitle: 'डीप रिसर्च प्लानर',
+      researchPlannerDescription:
+        'यह केवल उपयोगकर्ता का विषय और फ़ोकस पढ़ता है, पेज का टेक्स्ट कभी नहीं, और डीप रिसर्च जॉब के लिए खोज क्वेरी, भाषाएँ और देश लौटाता है। पहला ऐसा मॉडल इस्तेमाल होता है जिससे संपर्क हो सके। इसका खर्च प्लेटफ़ॉर्म उठाता है, जॉब की पैसों की सीमा के भीतर।',
+      researchPlannerEmpty: 'कोई मॉडल नहीं: डीप रिसर्च वही क्वेरी इस्तेमाल करता है जो कोड खुद लिखता है।',
+      researchNotesTitle: 'डीप रिसर्च नोट्स',
+      researchNotesDescription:
+        'हर पढ़े गए पेज के लिए एक छोटा नोट लिखता है, हर कॉल में कई पेज। पेज का टेक्स्ट अविश्वसनीय माना जाता है। इसका खर्च प्लेटफ़ॉर्म उठाता है, जॉब की पैसों की सीमा के भीतर।',
+      researchNotesEmpty: 'कोई मॉडल नहीं: पेज बिना नोट के सामान्य स्रोत ही रहते हैं।',
       ttsVoiceTitle: 'पढ़कर सुनाने की आवाज़',
       ttsVoiceDescription:
         'वे वॉइस मॉडल जो उपयोगकर्ता के "पढ़कर सुनाएँ" दबाने पर सहायक का उत्तर पढ़कर सुनाते हैं। क्रम से आज़माए जाते हैं। Gemini TTS मॉडल (जिनके नाम -tts पर ख़त्म होते हैं) और OpenAI tts-1 / tts-1-hd समर्थित हैं; कोई भी अन्य मॉडल छोड़ दिया जाता है।',
@@ -1416,6 +1477,15 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Confronta ciò che dicono le diverse fonti durante la ricerca, anche tra lingue diverse e senza numeri. Si usa il primo modello. Il costo è a carico della piattaforma, entro il limite giornaliero dei budget di ricerca.',
       researchValidationEmpty:
         'Nessun modello: si controllano solo le affermazioni con cifre e le fonti in lingue diverse non vengono confrontate.',
+      researchPlannerTitle: 'Pianificatore della ricerca approfondita',
+      researchPlannerDescription:
+        "Legge solo l'argomento e il focus dell'utente, mai il testo delle pagine, e restituisce query di ricerca, lingue e paesi per un lavoro di ricerca approfondita. Si usa il primo modello raggiungibile. Il costo è a carico della piattaforma, entro il tetto di denaro del lavoro.",
+      researchPlannerEmpty:
+        'Nessun modello: la ricerca approfondita usa le query che scrive il codice stesso.',
+      researchNotesTitle: 'Note della ricerca approfondita',
+      researchNotesDescription:
+        'Scrive una breve nota per ogni pagina studiata, più pagine per chiamata. Il testo della pagina è trattato come non attendibile. Il costo è a carico della piattaforma, entro il tetto di denaro del lavoro.',
+      researchNotesEmpty: 'Nessun modello: le pagine restano semplici fonti senza nota.',
       ttsVoiceTitle: 'Voce per la lettura ad alta voce',
       ttsVoiceDescription:
         "I modelli vocali che leggono ad alta voce una risposta dell'assistente quando l'utente preme «Leggi ad alta voce». Provati in ordine. Sono supportati i modelli Gemini TTS (nomi che terminano in -tts) e OpenAI tts-1 / tts-1-hd; qualsiasi altro modello viene saltato.",
@@ -1608,6 +1678,14 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'リサーチ中に複数の情報源の内容を、言語が違っても数値がなくても比較します。先頭のモデルを使います。費用はプラットフォーム負担で、リサーチ予算の1日の上限内です。',
       researchValidationEmpty:
         'モデルなし：数値を含む主張だけを確認し、言語の異なる情報源は比較しません。',
+      researchPlannerTitle: 'ディープリサーチのプランナー',
+      researchPlannerDescription:
+        'ユーザーのテーマと重点だけを読み、ページ本文は一切読まず、ディープリサーチのジョブ用に検索クエリ、言語、国を返します。接続できる最初のモデルが使われます。費用はプラットフォームが負担し、ジョブの金額上限の範囲内です。',
+      researchPlannerEmpty: 'モデルなし：ディープリサーチはコードが自分で作るクエリを使います。',
+      researchNotesTitle: 'ディープリサーチのノート',
+      researchNotesDescription:
+        '調べたページごとに短いノートを書きます。1回の呼び出しで複数ページを扱います。ページ本文は信頼できないものとして扱います。費用はプラットフォームが負担し、ジョブの金額上限の範囲内です。',
+      researchNotesEmpty: 'モデルなし：ページはノートなしの単なる情報源のままです。',
       ttsVoiceTitle: '読み上げ音声',
       ttsVoiceDescription:
         'ユーザーが「読み上げ」を押したときにアシスタントの回答を読み上げる音声モデルです。上から順に試されます。Gemini TTS モデル（名前が -tts で終わるもの）と OpenAI の tts-1 / tts-1-hd に対応しており、それ以外のモデルはスキップされます。',
@@ -1795,6 +1873,15 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Compara o que as diferentes fontes dizem durante a pesquisa, também entre idiomas e sem números. O primeiro modelo é usado. O custo é da plataforma, dentro do limite diário em Orçamentos de pesquisa.',
       researchValidationEmpty:
         'Sem modelo: só as afirmações com números são verificadas e fontes em idiomas diferentes não são comparadas.',
+      researchPlannerTitle: 'Planejador da pesquisa profunda',
+      researchPlannerDescription:
+        'Lê apenas o tema e o foco do usuário, nunca o texto das páginas, e devolve consultas de busca, idiomas e países para um trabalho de pesquisa profunda. Usa-se o primeiro modelo que puder ser chamado. O custo é da plataforma, dentro do teto de dinheiro do trabalho.',
+      researchPlannerEmpty:
+        'Sem modelo: a pesquisa profunda usa as consultas que o próprio código escreve.',
+      researchNotesTitle: 'Notas da pesquisa profunda',
+      researchNotesDescription:
+        'Escreve uma nota curta por página estudada, várias páginas por chamada. O texto da página é tratado como não confiável. O custo é da plataforma, dentro do teto de dinheiro do trabalho.',
+      researchNotesEmpty: 'Sem modelo: as páginas continuam como fontes simples, sem nota.',
       ttsVoiceTitle: 'Voz de leitura em voz alta',
       ttsVoiceDescription:
         'Os modelos de voz que leem em voz alta uma resposta do assistente quando o usuário pressiona "Ler em voz alta". Testados em ordem. São compatíveis os modelos Gemini TTS (nomes terminados em -tts) e OpenAI tts-1 / tts-1-hd; qualquer outro modelo é ignorado.',
@@ -1988,6 +2075,15 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Во время исследования сравнивает, что говорят разные источники, в том числе на разных языках и без чисел. Используется первая модель. Расходы несёт платформа в пределах дневного лимита в разделе бюджетов исследований.',
       researchValidationEmpty:
         'Модели нет: проверяются только утверждения с числами, а источники на разных языках не сравниваются.',
+      researchPlannerTitle: 'Планировщик глубокого исследования',
+      researchPlannerDescription:
+        'Читает только тему и фокус пользователя, никогда текст страниц, и возвращает поисковые запросы, языки и страны для задачи глубокого исследования. Используется первая доступная модель. Расходы несёт платформа в пределах денежного лимита задачи.',
+      researchPlannerEmpty:
+        'Модели нет: глубокое исследование использует запросы, которые код пишет сам.',
+      researchNotesTitle: 'Заметки глубокого исследования',
+      researchNotesDescription:
+        'Пишет короткую заметку для каждой изученной страницы, несколько страниц за вызов. Текст страницы считается недоверенным. Расходы несёт платформа в пределах денежного лимита задачи.',
+      researchNotesEmpty: 'Модели нет: страницы остаются обычными источниками без заметок.',
       ttsVoiceTitle: 'Голос для чтения вслух',
       ttsVoiceDescription:
         'Голосовые модели, которые читают ответ ассистента вслух, когда пользователь нажимает «Прочитать вслух». Пробуются по порядку. Поддерживаются модели Gemini TTS (имена, оканчивающиеся на -tts) и OpenAI tts-1 / tts-1-hd; любая другая модель пропускается.',
@@ -2175,6 +2271,14 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchValidationDescription:
         'เปรียบเทียบสิ่งที่แหล่งข้อมูลต่างๆ ระบุระหว่างการวิจัย ทั้งต่างภาษาและไม่มีตัวเลข ใช้โมเดลแรกในรายการ แพลตฟอร์มเป็นผู้รับค่าใช้จ่าย ภายในขีดจำกัดรายวันในหน้างบประมาณการวิจัย',
       researchValidationEmpty: 'ไม่มีโมเดล: ตรวจเฉพาะข้อความที่มีตัวเลข และไม่เปรียบเทียบแหล่งข้อมูลต่างภาษา',
+      researchPlannerTitle: 'ตัววางแผนการวิจัยเชิงลึก',
+      researchPlannerDescription:
+        'อ่านเฉพาะหัวข้อและประเด็นของผู้ใช้ ไม่อ่านข้อความในหน้าเว็บเลย และคืนคำค้น ภาษา และประเทศสำหรับงานวิจัยเชิงลึก ระบบใช้โมเดลแรกที่เรียกใช้ได้ แพลตฟอร์มเป็นผู้รับค่าใช้จ่ายภายในวงเงินของงาน',
+      researchPlannerEmpty: 'ไม่มีโมเดล: การวิจัยเชิงลึกใช้คำค้นที่โค้ดเขียนเอง',
+      researchNotesTitle: 'บันทึกการวิจัยเชิงลึก',
+      researchNotesDescription:
+        'เขียนบันทึกสั้นๆ ต่อหนึ่งหน้าที่ศึกษา หลายหน้าต่อหนึ่งการเรียก ข้อความในหน้าเว็บถือว่าเชื่อถือไม่ได้ แพลตฟอร์มเป็นผู้รับค่าใช้จ่ายภายในวงเงินของงาน',
+      researchNotesEmpty: 'ไม่มีโมเดล: หน้าเว็บยังเป็นแหล่งข้อมูลธรรมดาที่ไม่มีบันทึก',
       ttsVoiceTitle: 'เสียงอ่านออกเสียง',
       ttsVoiceDescription:
         'โมเดลเสียงที่อ่านคำตอบของผู้ช่วยออกเสียงเมื่อผู้ใช้กด "อ่านออกเสียง" ลองตามลำดับ รองรับโมเดล Gemini TTS (ชื่อที่ลงท้ายด้วย -tts) และ OpenAI tts-1 / tts-1-hd ส่วนโมเดลอื่นจะถูกข้าม',
@@ -2358,6 +2462,14 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
       researchValidationDescription:
         '在研究过程中比对不同来源的说法，支持跨语言以及不含数字的内容。使用列表中的第一个模型。费用由平台承担，不超过研究预算页面的每日上限。',
       researchValidationEmpty: '未选择模型：只检查含数字的说法，不同语言的来源不做比对。',
+      researchPlannerTitle: '深度研究规划器',
+      researchPlannerDescription:
+        '只读取用户的主题和关注点，从不读取页面文本，并为深度研究任务返回搜索查询、语言和国家。使用第一个可以调用的模型。费用由平台承担，在任务的金额上限之内。',
+      researchPlannerEmpty: '未选择模型：深度研究使用代码自己编写的查询。',
+      researchNotesTitle: '深度研究笔记',
+      researchNotesDescription:
+        '为每个研究过的页面写一条简短笔记，每次调用处理多个页面。页面文本被视为不可信。费用由平台承担，在任务的金额上限之内。',
+      researchNotesEmpty: '未选择模型：页面仅作为普通来源，没有笔记。',
       ttsVoiceTitle: '朗读语音',
       ttsVoiceDescription:
         '用户点击“朗读”时，用于朗读助手回复的语音模型。按顺序尝试。支持 Gemini TTS 模型（名称以 -tts 结尾）以及 OpenAI 的 tts-1 / tts-1-hd；其他模型会被跳过。',

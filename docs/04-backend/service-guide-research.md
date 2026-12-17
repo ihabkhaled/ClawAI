@@ -867,18 +867,20 @@ limits and the rule for adding a new awaited call have one home:
 [ADR-253](../13-adr/adr-253-very-large-research-is-a-bounded-background-job.md). Module `modules/deep-research/`.
 **Off by default**; nothing runs until an admin switches it on and adds a plan row.
 
-**Routes** (nginx `/api/v1/research`; there is no internal route on purpose):
+**Routes** (nginx `/api/v1/research`; the internal route is for chat-service only):
 
-| Method     | Path                               | Who                                                   |
-| ---------- | ---------------------------------- | ----------------------------------------------------- |
-| GET        | `/research/deep/eligibility`       | `RESEARCH_USE`                                        |
-| POST       | `/research/deep/jobs`              | `RESEARCH_USE` + the plan's research unlock; 202      |
-| GET        | `/research/deep/jobs`              | owner; paginated list, see below                      |
-| GET        | `/research/deep/jobs/:id`          | owner (another user or a removed job = 404)           |
-| POST       | `/research/deep/jobs/:id/cancel`   | owner                                                 |
-| POST       | `/research/deep/jobs/:id/chat`     | owner; body `{threadId}`; 409 when there is no result |
-| GET/PATCH  | `/research/deep/admin`             | admin + `RESEARCH_PROVIDERS_MANAGE`                   |
-| PUT/DELETE | `/research/deep/admin/plans/:slug` | admin; `free` is refused                              |
+| Method     | Path                                      | Who                                                                                                                                   |
+| ---------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| GET        | `/research/deep/eligibility`              | `RESEARCH_USE`; price, used, limit, queue length and running count                                                                    |
+| POST       | `/research/deep/jobs`                     | `RESEARCH_USE`; 202; any plan, auth-service decides                                                                                   |
+| POST       | `/internal/research/deep/jobs`            | `ServiceTokenGuard`; chat-service; key `chat:<userMessageId>`; 202                                                                    |
+| POST       | `/internal/research/deep/jobs/:id/cancel` | `ServiceTokenGuard`; body `{userId}`; the user's cancel rules: another user's job 404, free before the first search, a repeat is safe |
+| GET        | `/research/deep/jobs[/:id]`               | owner; the list is paginated, see below (another user or a removed job = 404)                                                         |
+| POST       | `/research/deep/jobs/:id/cancel`          | owner; a WRITING job can be cancelled too                                                                                             |
+| DELETE     | `/research/deep/jobs/:id`                 | owner; finished jobs only (texts wiped, counters kept); 409 if active                                                                 |
+| POST       | `/research/deep/jobs/:id/chat`            | owner; body `{threadId}`; 409 when there is no result                                                                                 |
+| GET/PATCH  | `/research/deep/admin`                    | admin + `RESEARCH_PROVIDERS_MANAGE`                                                                                                   |
+| PUT/DELETE | `/research/deep/admin/plans/:slug`        | admin; the table keeps only the job-size bounds                                                                                       |
 
 **The list** (`ResearchJobListRepository`, reusable by an admin table): `page`, `limit` (10, 25, 50 or 100 only), `sort`
 (`createdAt`, `status`, `title`, `duration`, `sources`, `billing`, `origin`, `relevance`), `order`, `q` (200 characters), `status`,
@@ -891,8 +893,63 @@ it has a source, how it was read, why it could not be opened). Measured on 50,00
 search by one owner; an unscoped query was 189 ms, so the later admin table needs its own plan.
 
 A refusal's `code` is `DEEP_RESEARCH_<reason>` (`SWITCHED_OFF`, `NOT_ON_PLAN`, `PLAN_UNREADABLE` 503,
-`ALREADY_RUNNING`, `QUEUE_FULL`, `PLATFORM_DAILY_LIMIT`, `TOO_MANY_STARTS` (20 a day per user),
-`MONTHLY_JOBS_USED`, `PLATFORM_BUDGET`, `USER_BUDGET` 429).
+`ALREADY_RUNNING`, `QUEUE_FULL`, `PLATFORM_DAILY_LIMIT`, `TOO_MANY_STARTS`, `NO_CREDIT_OR_LIMIT` 402,
+`EMAIL_NOT_VERIFIED`, `ACCOUNT_TOO_NEW`, `PLATFORM_BUDGET`, `USER_BUDGET` 429). A start that needs the user to agree to a
+price answers 409 `DEEP_RESEARCH_CONSENT_REQUIRED` with `priceMicroUsd`, `used` and `limit`; `confirmedPaid` is believed
+only together with `confirmedPriceMicroUsd` equal to the price auth-service shows (checked before and after `admit`).
+The retired `MONTHLY_JOBS_USED` and the code-level Free block are gone: the monthly count and the plan are auth-service's.
+
+**Admission and settlement (ADR-307, slice dr-admission).** One `requestKey` is one job and one hold, under races and a
+crash between the hold and the insert:
+
+1. A repeat of a key returns the job it made (a key of another user is a 409, never their job).
+2. Under the advisory lock a PENDING row is written (`stage ADMITTING`, `nextRunAt` far in the future, unique `requestKey`),
+   so the daily start limit and the queue limit see it. Nothing is held yet.
+3. `admit` is asked of auth-service outside the lock (idempotent on user and key). YES: the row is activated with a
+   conditional update (one winner). Consent needed or refused: the row is deleted, so a refused start never counts.
+4. No answer from auth-service: the start fails 503 and the row stays. **Decision: the hold is released, never re-used.**
+   While a row of that key is pending, auth-service is never asked again (a racing or retried start gets 503); the
+   settlement loop RELEASES the hold after `research.deepAdmission.admissionStaleSeconds` (default 300) and deletes the
+   row, and a release that is too early (409) is simply sent again. The retry after that starts afresh, so a paid start
+   needs the user's consent again. A key whose job exists (finished or refunded) returns that job and never re-admits.
+   `CONSUME` of a request auth-service does not know (404) is logged as an alert and not retried; `RELEASE` of an unknown
+   request is success; a settle answer with `refundPending: true` keeps the RELEASE owed and it is sent again. The 503 code
+   is `DEEP_RESEARCH_ADMISSION_UNAVAILABLE` (message key `research.deep.admission_unavailable`): the page text must say
+   "try again shortly". Pressing Start again is a NEW request key; the old pending start is invisible to the user and
+   released by the sweep within `admissionStaleSeconds`, after which the count shows it back.
+
+`DeepJobEndManager.ended(jobId)` runs from every end path (finalize, cancel, the report write-back): it publishes
+`research.deep_job.finished`, then calls `DeepJobSettlementService.settle`. **The count and the dollar go back unless the
+owner got a REPORT.** Settlement is a pure function of the saved row: CONSUME when the job ended COMPLETED or
+COMPLETED_PARTIAL with `reportMarkdown` set (a partial report counts, a list of sources does not) or was cancelled after
+a search was ANSWERED (`searchCalls` or sources; a search charged and lost in a crash does not count); RELEASE for a
+failed job, a job that found nothing, COMPLETED_PARTIAL without a report, and a cancel before the first answered search.
+A second `ended` is a no-op once settled; before that it recomputes (a late report turns an owed RELEASE into CONSUME;
+after a settled RELEASE a late report is not charged, auth-service refuses a CONSUME after a RELEASE). `settledAt` is
+written only after auth-service answers. The retry round goes past a job auth-service refuses for itself (it is stamped in
+`leaseUntil`, which an ended job does not use, so it moves behind the jobs not tried yet, and logged at error level
+`settle keeps failing`) and stops only on an outage (network, timeout, 401/403/404/408/429/502/503/504). An "unknown
+request" counts only with auth-service's own answer (404 with code `DEEP_RESEARCH_REQUEST_UNKNOWN`
+any other 404 (an old build without the route) leaves the settlement owed. The gauge
+`claw_research_deep_oldest_unsettled_age_seconds` (next to the other metrics) is the age of the oldest owed job. Jobs billed
+EXEMPT or without a key owe nothing.
+
+auth-service is called at `/api/v1/internal/deep-research/{admit,settle,allowance/:userId}` (its global prefix plus its controller; `deep-allowance-paths.spec.ts` compares them with auth's source). An admit answered 409 `DEEP_RESEARCH_REQUEST_RELEASED` means that id was released before: the start ends 503 with nothing held, and the next start has a new key. The 409 consent and 402 refusal carry exactly `priceMicroUsd`, `used`, `limit` (null = no cap) and `creditAvailableMicroUsd` on the body (the filter allow-list).
+
+Queue places: `research.deepAdmission.queuePlacesReservedForPaid` (default 3 of the 10 places, always held below the queue cap) are kept for paid plans: a start on the Free plan (or an unknown plan) is refused `QUEUE_FULL` at cap minus reserved, a paid plan or an admin may fill every place. The plan facts are the ones read at the start.
+
+`stage` is shared with the planner (SEARCHING, GAPS, WRITING, DONE): admission owns only the two pending values
+`ADMITTING` and `RELEASING`, and a job is admitted when its stage is anything else, so a replay of the key after the worker
+started returns the job. The page start requires `model` (the report writer); chat-service sends `idempotencyKey`
+(`chat:<userId>:<clientRequestId>`) in the body, which becomes the request key (else `chat:<userMessageId>`).
+
+**The job's own budget.** The searches and page reads of a job run inside `runOnJobBudget(userId, ...)`; inside it
+`ResearchUsageService.reserve` returns null for the owner, so the user's normal web-search and page-read allowance is
+neither held nor used. Per-job caps, the platform daily cap, the monthly money cap and the kill switch still apply.
+
+**Settings** (registry, `research.deepAdmission.*`, rule 76): STANDARD and LARGE job-size bounds (queries, pages,
+minutes), `startsPerUserPerDay` (20), `retentionDays` (90; only finished, settled jobs), `allowanceTimeoutMs`,
+`settlementRetrySeconds`, `settlementBatch`, `admissionStaleSeconds`. A job is active while QUEUED, RUNNING or WRITING.
 
 **How a job runs:** `DeepJobWorkerManager` ticks every 5 s, claims a due job under one advisory lock (platform
 concurrency), then runs slices (`DeepJobSliceManager`): check bounds and plan, charge up to 5 queries, search them
@@ -903,16 +960,48 @@ paced, checkpoint, charge pages, fetch them, checkpoint. `DeepJobFinalizeManager
 
 - Once per job the enabled academic platform APIs (at most 5) are asked with the head of the topic. It counts as one
   query and each request is a metered platform call.
-- A `COMPLETED` job with at least 2 usable sources gets a report from the `RESEARCH_VALIDATION` role model, held and
-  booked under the claim-check daily cap, at most $0.10. Empty role or cap 0 = no report. `GET /research/deep/jobs/:id`
-  returns `report`: `null`, `WRITING`, `UNAVAILABLE` or `READY` with sections whose paragraphs cite numbered sources.
-  Logs: `research.deep report ...` (ids and counts only).
+- **The one-call report was removed (2026-12-17).** A job no longer writes a report here; chat-service does, from the
+  evidence this service hands over (below). Jobs that finished earlier still show their stored `report`.
 - The owner gets `DEEP_RESEARCH_READY` or `DEEP_RESEARCH_FAILED` through auth-service (deploy auth first). Not for
   their own cancel.
 
+**Planner, notes, gaps and hand-over (ADR-307, slice dr-planner-notes, 2026-12-17):**
+
+- **PLANNING.** Once per job, before the first search, the `RESEARCH_PLANNER` role model reads only the topic and focus
+  and returns strict JSON (sub-questions, queries with language/country/source type, countries, report language). Code
+  vets every query: length, no address, no operator it did not add, count caps, allowed languages and countries
+  (`utilities/deep-plan-vetting.utility.ts`). Anything invalid, slow or failed falls back to the code-written queries.
+  Rows of `research_catalog_sources` for the countries involved add `site:` queries (independent outlets first).
+  The plan is kept in `research_jobs.researchPlan`: `queries` is the seam search reads (`plannedQueriesOf` /
+  `withPlannerQueries`; language, country and source type per query), `reserve` holds queries kept for gap rounds. The
+  planner never writes the search queue itself; an empty `queries` leaves the code-written queries alone.
+- **NOTES.** A free relevance filter (no model) picks pages (`research.deepNotes.pagesStandard` / `pagesLarge`); the
+  `RESEARCH_NOTES` role model writes one short note per page, several pages per call, page text fenced by random
+  markers as hostile input. A page that addresses a model keeps no note and sends no text to the writer. Notes are
+  stored on `research_job_sources.note`.
+- **GAPS.** Sub-questions with weak evidence get a bounded number of vetted queries, at most
+  `research.deepGaps.maxRounds` rounds. Skipped when the money cap is spent.
+- Both roles are picked in admin (Smart Router, Assistant models) with the shared `ModelPicker`. A role with no rows is
+  filled with the default models at every boot (the shared seeding). **Off switches:** `research.deepPlanner.enabled` (the
+  planner and the gap-step planner call) and `research.deepNotes.enabled` (notes), both default on, read before any lookup
+  or paid call; off means the code-written queries and plain sources. A step with no model skips, never fails. Every call is held on the research cost ledger first, booked after, and kept inside the
+  job's money cap (`DeepModelCallService`). All numbers are registry settings (`deep-planner.settings.ts`).
+- **Hand-over.** When notes are done the job goes to `WRITING`, `reportRequestedAt` is set, citation numbers are fixed in
+  code (notes first, then read pages, then hits) and `research.deep_job.sources_ready` is published after the save. The
+  sweep (inside the worker tick, every `sweepSeconds`) sends the message again every retry time while no report has come back, at
+  most `research.deepHandover.publishMax` sends (a writer that took it and died is tried again; a repeat is harmless), and ends a job with no report inside
+  `research.deepHandover.windowMinutes` as `COMPLETED_PARTIAL` with the source list and notes.
+  **`research.deepHandover.enabled` defaults to ON** (chat-service writes the report): switched off, a finished job ends `COMPLETED`
+  with its sources and notes and no report, so it is released, not charged. Switch it off only if the writer breaks.
+- **Internal routes** (`ServiceTokenGuard`, owner check, another user's job = 404): `GET /api/v1/internal/research/deep/jobs/:id/evidence?userId=`
+  and `POST /api/v1/internal/research/deep/jobs/:id/report` (`{userId, outcome: WRITTEN|FAILED, markdown, provider, model, partial}`).
+  The first `WRITTEN` wins and is the only thing that fills `reportMarkdown` (settlement reads it: a job that ended without one is released); a late one after the fallback replaces the source-list-only result once; citations of
+  sources that do not exist are removed; `FAILED` ends the job partial at once. A job that ends calls
+  `DeepJobEnder.ended` (bound to `DeepJobEndManager` by dr-admission).
+
 **Tables:** `research_job_configs` (singleton), `research_job_plan_limits`, `research_jobs`, `research_job_sources`.
 Migrations `20261201150000_research_background_jobs` and
-`20261211090000_deep_research_report` are additive. Jobs are deleted 30 days after they end.
+`20261211090000_deep_research_report` are additive. Finished, settled jobs are wiped (texts removed, counters kept) after `research.deepAdmission.retentionDays` (default 90).
 
 **Database shape prepared for Deep research as a paid job (2026-12-17).** Migrations `20261217100000_research_enums` and
 `20261217100100_deep_research_and_providers` are additive and change no behaviour: nothing reads or writes the new columns

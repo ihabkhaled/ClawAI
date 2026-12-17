@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 
 import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-kind.enum';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
@@ -11,15 +11,16 @@ import {
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
 import { DeepJobNoticeService } from '../services/deep-job-notice.service';
+import { DeepJobEndManager } from './deep-job-end.manager';
 import { buildJobBundle, stopTextOf } from '../utilities/deep-job-bundle.utility';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
 import type { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
-import { DeepJobReportManager } from './deep-job-report.manager';
+import { DeepJobHandoverManager } from './deep-job-handover.manager';
 
 /**
  * Ends a job: builds its evidence bundle, writes it onto the job's research run
  * (the shape every consumer of research already reads), stores its sources,
- * starts the written report of a completed job and tells the owner it ended. What
+ * hands a completed job to the report writer (or ends it) and tells the owner it ended. What
  * was found before a cancel or a limit is kept.
  */
 @Injectable()
@@ -30,8 +31,9 @@ export class DeepJobFinalizeManager {
     private readonly jobs: ResearchJobRepository,
     private readonly sources: ResearchJobSourceRepository,
     private readonly evidence: ResearchEvidenceStoreService,
-    private readonly reports: DeepJobReportManager,
+    private readonly handover: DeepJobHandoverManager,
     private readonly notices: DeepJobNoticeService,
+    @Optional() private readonly ends?: DeepJobEndManager,
   ) {}
 
   async finalize(
@@ -42,6 +44,12 @@ export class DeepJobFinalizeManager {
     const bundle = await this.bundleOf(job, reason);
     const status = this.statusOf(reason, bundle);
     const now = new Date();
+    // A job that ends partial (it stopped early, or some pages failed) still has sources and notes worth a report.
+    const wroteSomething =
+      status === ResearchJobStatus.COMPLETED || status === ResearchJobStatus.COMPLETED_PARTIAL;
+    if (bundle !== null && wroteSomething && this.handover.enabled()) {
+      return this.handOver(job, leaseToken, reason, bundle, now);
+    }
     const written = await this.jobs.finalize({
       job,
       leaseToken,
@@ -57,16 +65,38 @@ export class DeepJobFinalizeManager {
     if (bundle !== null) {
       this.storeSources(job, bundle, now);
     }
-    if (bundle !== null && status === ResearchJobStatus.COMPLETED) {
-      this.reports.writeInBackground(job, bundle);
-    }
     this.notices.notifyInBackground(job, status, reason);
+    // The row is saved: the finished event goes out and the count and price are settled (one function).
+    await this.ends?.ended(job.id);
     this.logger.log(
       `research.deep finished job=${job.id} status=${status} reason=${reason} ` +
         `queries=${String(job.queriesUsed)} pagesRead=${String(job.pagesRead)} ` +
         `sources=${String(job.sourcesFound)} items=${String(bundle?.items.length ?? 0)} ` +
         `searchCalls=${String(job.searchCalls)} pageFetches=${String(job.pageFetches)} ` +
         `costMicroUsd=${String(job.costMicroUsd)}`,
+    );
+    return true;
+  }
+
+  /**
+   * The job is done searching and noting: it goes to WRITING, its sources are numbered and chat-service is told AFTER
+   * the save. The owner is told when the report is in (or the window ends), not now.
+   */
+  private async handOver(
+    job: ResearchJob,
+    leaseToken: string,
+    reason: DeepJobStopReason,
+    bundle: EvidenceBundle,
+    now: Date,
+  ): Promise<boolean> {
+    if (!(await this.handover.handOver(job, leaseToken, reason, bundle))) {
+      return false;
+    }
+    this.storeSources(job, bundle, now);
+    await this.handover.publish(job.id);
+    this.logger.log(
+      `research.deep handed over job=${job.id} reason=${reason} pagesRead=${String(job.pagesRead)} ` +
+        `sources=${String(job.sourcesFound)} notes=${String(job.notesWritten)}`,
     );
     return true;
   }

@@ -41,6 +41,22 @@ describe('AssistantModelService.replaceRole', () => {
     expect(repository.replaceRole).toHaveBeenCalledTimes(2);
   });
 
+  it.each([AssistantModelRole.RESEARCH_PLANNER, AssistantModelRole.RESEARCH_NOTES])(
+    'takes Gemini and Ollama Cloud for %s and refuses the rest',
+    async (role) => {
+      const { repository, subject } = service();
+
+      await subject.replaceRole(role, [
+        entry(RouterProvider.GEMINI),
+        entry(RouterProvider.OLLAMA_CLOUD),
+      ]);
+      await expect(subject.replaceRole(role, [entry(RouterProvider.OPENAI)])).rejects.toMatchObject(
+        { code: 'ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED', status: 400 },
+      );
+      expect(repository.replaceRole).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it.each([
     [AssistantModelRole.HARNESS_COUNCIL, RouterProvider.OPENAI],
     [AssistantModelRole.RESEARCH_GATE, RouterProvider.GEMINI],

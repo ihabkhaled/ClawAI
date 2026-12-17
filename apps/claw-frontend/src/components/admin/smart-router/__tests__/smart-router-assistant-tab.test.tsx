@@ -231,6 +231,10 @@ describe('SmartRouterAssistantTab', () => {
     render(<SmartRouterAssistantTab t={t} />);
 
     expect(useAssistantModels).toHaveBeenCalledWith('RESEARCH_VALIDATION');
+    expect(useAssistantModels).toHaveBeenCalledWith('RESEARCH_PLANNER');
+    expect(useAssistantModels).toHaveBeenCalledWith('RESEARCH_NOTES');
+    expect(screen.getByText('smartRouterAdmin.assistant.researchPlannerEmpty')).toBeInTheDocument();
+    expect(screen.getByText('smartRouterAdmin.assistant.researchNotesEmpty')).toBeInTheDocument();
     expect(
       screen.getByText('smartRouterAdmin.assistant.researchValidationEmpty'),
     ).toBeInTheDocument();
@@ -238,6 +242,8 @@ describe('SmartRouterAssistantTab', () => {
       'HARNESS_COUNCIL',
       'RESEARCH_GATE',
       'RESEARCH_VALIDATION',
+      'RESEARCH_PLANNER',
+      'RESEARCH_NOTES',
       'FILE_WRITER',
       'DEEP_RESEARCH_WRITER',
       'VISION_HELPER',

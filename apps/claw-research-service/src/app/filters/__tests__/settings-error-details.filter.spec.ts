@@ -53,4 +53,41 @@ describe('GlobalExceptionFilter: registry-setting refusals (rule 76)', () => {
     expect(sent.body).not.toHaveProperty('max');
     expect(sent.body).not.toHaveProperty('currentVersion');
   });
+
+  it('carries exactly the four Deep research figures of a consent or refusal, and nothing else', () => {
+    const sent = send(
+      new BusinessException('k', 'DEEP_RESEARCH_CONSENT_REQUIRED', HttpStatus.CONFLICT, {
+        priceMicroUsd: 1_500_000,
+        used: 5,
+        limit: 5,
+        creditAvailableMicroUsd: 9_000_000,
+        remaining: 0,
+        userId: 'u-1',
+      }),
+    );
+
+    expect(sent.status).toBe(409);
+    expect(sent.body).toMatchObject({
+      priceMicroUsd: 1_500_000,
+      used: 5,
+      limit: 5,
+      creditAvailableMicroUsd: 9_000_000,
+    });
+    expect(sent.body).not.toHaveProperty('remaining');
+    expect(sent.body).not.toHaveProperty('userId');
+  });
+
+  it('keeps a null limit (no cap) on the body', () => {
+    const sent = send(
+      new BusinessException('k', 'DEEP_RESEARCH_NO_CREDIT_OR_LIMIT', HttpStatus.PAYMENT_REQUIRED, {
+        priceMicroUsd: 0,
+        used: 0,
+        limit: null,
+        creditAvailableMicroUsd: 0,
+      }),
+    );
+
+    expect(sent.body['limit']).toBeNull();
+    expect(sent.body).not.toHaveProperty('min');
+  });
 });

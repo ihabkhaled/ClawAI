@@ -1,7 +1,11 @@
 import type {
+  DeepResearchAllowanceSnapshot,
+  DeepResearchBillingKind,
+  DeepResearchJobOrigin,
+  DeepResearchJobSize,
+} from '@claw/shared-types';
+import type {
   ResearchJob,
-  ResearchJobBilling,
-  ResearchJobOrigin,
   ResearchJobSource,
   ResearchJobStatus,
   ResearchOwnershipLabel,
@@ -11,10 +15,6 @@ import type {
 } from '../../../generated/prisma';
 import type { SpendTotals, UnitCosts } from '../../governance/types/research-governance.types';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
-import type {
-  ClaimModelChoice,
-  ClaimModelConnection,
-} from '../../validation/types/claim-model.types';
 import type { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import type { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 import type { DeepJobStep } from '../enums/deep-job-step.enum';
@@ -42,6 +42,10 @@ export type DeepJobCaps = {
   maxCostMicroUsd: number | null;
 };
 
+/**
+ * `monthlyJobs` is retired: auth-service counts the month now (ADR-307). The column stays so no row is
+ * rewritten, and the admin screen keeps showing it, but nothing reads it for a decision.
+ */
 export type DeepJobPlanDefaults = DeepJobCaps & { monthlyJobs: number };
 
 export type DeepJobPlan = DeepJobPlanDefaults & { planSlug: string };
@@ -68,7 +72,6 @@ export type DeepJobUsage = {
   userActive: number;
   queued: number;
   jobsToday: number;
-  userMonthJobs: number;
   /** Every job this user created today, whether or not it ran. */
   userStartsToday: number;
   /** This month's job spend plus what active jobs may still spend. */
@@ -86,8 +89,11 @@ export type DeepJobUsageWindow = {
 export type DeepJobAdmissionInput = {
   settings: DeepJobSettings;
   facts: DeepJobUserFacts;
-  plan: DeepJobPlan | null;
   usage: DeepJobUsage;
+  /** Starts one user may make in a UTC day (registry). */
+  startsPerUserPerDay: number;
+  /** Queue places kept for paid plans (registry). */
+  queuePlacesReservedForPaid: number;
   /** The money this job would hold. */
   reserveMicroUsd: number;
   /** The plan's monthly research money budget per user (research governance); null = none. */
@@ -199,9 +205,17 @@ export type DeepJobCheckpoint = {
 
 export type DeepJobOpenInput = {
   userId: string;
+  origin: DeepResearchJobOrigin;
+  requestKey: string;
   topic: string;
   questions: string[];
   threadId: string | null;
+  focus: string | null;
+  language: string | null;
+  reportProvider: string | null;
+  reportModel: string | null;
+  chatUserMessageId: string | null;
+  chatAssistantMessageId: string | null;
   planSlug: string | null;
   caps: DeepJobCaps;
   reserveMicroUsd: number;
@@ -213,8 +227,26 @@ export type DeepJobOpenInput = {
 export type DeepJobOpenDecision =
   { refusal: DeepJobRefusal } | { refusal: null; input: DeepJobOpenInput };
 
+/**
+ * `existing` is true when a row with the same request key was already there (a replay or a race): nothing
+ * was created and the caller decides from the row's own stage.
+ */
 export type DeepJobOpenResult =
-  { refusal: DeepJobRefusal; job: null } | { refusal: null; job: ResearchJob };
+  | { refusal: DeepJobRefusal; job: null; existing: false }
+  | { refusal: null; job: ResearchJob; existing: boolean };
+
+/** What the activation of a pending start writes once auth-service has said yes. */
+export type DeepJobActivation = {
+  jobId: string;
+  billing: DeepResearchBillingKind;
+  size: DeepResearchJobSize;
+  priceMicroUsd: number;
+  caps: DeepJobCaps;
+  reserveMicroUsd: number;
+  planSlug: string | null;
+  now: Date;
+  expiresAt: Date;
+};
 
 export type DeepJobFinal = {
   job: ResearchJob;
@@ -311,10 +343,6 @@ export type DeepJobView = {
   topic: string;
   /** The title, or the topic when none was made. */
   title: string;
-  origin: ResearchJobOrigin;
-  billing: ResearchJobBilling;
-  stage: string | null;
-  language: string | null;
   languages: string[];
   hasReport: boolean;
   questions: string[];
@@ -333,6 +361,17 @@ export type DeepJobView = {
   activeSeconds: number;
   /** Set while the job waits for the search providers to answer again. */
   waitingUntil: string | null;
+  origin: DeepResearchJobOrigin;
+  size: DeepResearchJobSize;
+  billing: DeepResearchBillingKind;
+  priceMicroUsd: number;
+  stage: string | null;
+  language: string | null;
+  focus: string | null;
+  /** The chat model that writes the report, as the owner picked it. */
+  reportModel: { provider: string; model: string } | null;
+  /** 1 = next to run; null once the job is not waiting for a slot. */
+  queuePosition: number | null;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -370,14 +409,6 @@ export type DeepJobDetail = DeepJobView & {
   sources: DeepJobSourceView[];
 };
 
-/** A source as it is sent to the model that writes the report. */
-export type DeepJobReportMaterial = {
-  index: number;
-  url: string;
-  title: string;
-  excerpt: string;
-};
-
 export type DeepJobReportParagraph = {
   text: string;
   /** `index` values of the report's sources; never empty. */
@@ -410,14 +441,6 @@ export type DeepJobReport =
       generatedAt: string;
     } & DeepJobReportContent);
 
-/** A model with its worst case held on the job's ledger row. */
-export type DeepJobReportSession = {
-  choice: ClaimModelChoice;
-  connection: ClaimModelConnection;
-  ledgerKey: string;
-  heldMicroUsd: number;
-};
-
 export type DeepJobEligibility = {
   available: boolean;
   reason: DeepJobRefusal | null;
@@ -428,6 +451,12 @@ export type DeepJobEligibility = {
   estimatedMaxCostMicroUsd: number;
   /** False when no unit price is set, so every estimate is 0. */
   pricesSet: boolean;
+  /** What auth-service says the user has left; null when it could not be asked. */
+  allowance: DeepResearchAllowanceSnapshot | null;
+  /** Jobs waiting for a slot, platform-wide. */
+  queueLength: number;
+  /** Jobs running now, platform-wide. */
+  running: number;
 };
 
 export type DeepJobAdminUsage = {

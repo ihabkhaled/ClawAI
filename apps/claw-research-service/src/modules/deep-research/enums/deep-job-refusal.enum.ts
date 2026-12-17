@@ -8,7 +8,10 @@ export enum DeepJobRefusal {
   PLATFORM_DAILY_LIMIT = 'PLATFORM_DAILY_LIMIT',
   /** Too many starts by this user today, cancelled ones included. */
   TOO_MANY_STARTS = 'TOO_MANY_STARTS',
-  MONTHLY_JOBS_USED = 'MONTHLY_JOBS_USED',
+  /** The monthly count is used and the credit does not cover one job (402). */
+  NO_CREDIT_OR_LIMIT = 'NO_CREDIT_OR_LIMIT',
+  EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED',
+  ACCOUNT_TOO_NEW = 'ACCOUNT_TOO_NEW',
   PLATFORM_BUDGET = 'PLATFORM_BUDGET',
   USER_BUDGET = 'USER_BUDGET',
 }

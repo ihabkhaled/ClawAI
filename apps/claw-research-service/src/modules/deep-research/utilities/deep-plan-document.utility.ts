@@ -1,0 +1,55 @@
+import { z } from 'zod';
+
+import type { DeepPlanDraft, DeepResearchPlanDocument } from '../types/deep-planner.types';
+
+const queryShape = z.object({
+  query: z.string(),
+  language: z.string().nullable(),
+  country: z.string().nullable(),
+  sourceType: z.string().nullable(),
+  subQuestion: z.number().int().nullable(),
+  origin: z.enum(['MODEL', 'CODE', 'CATALOG', 'GAP']),
+});
+
+const documentShape = z.object({
+  version: z.literal(1),
+  source: z.enum(['MODEL', 'CODE']),
+  language: z.string(),
+  subQuestions: z.array(z.string()),
+  queries: z.array(queryShape),
+  reserve: z.array(queryShape).default([]),
+  languages: z.array(z.string()),
+  countries: z.array(z.string()),
+  catalogSites: z.array(
+    z.object({
+      domain: z.string(),
+      country: z.string().nullable(),
+      feedUrl: z.string().nullable(),
+      ownershipLabel: z.string(),
+    }),
+  ),
+  scheduled: z.number().int().min(0),
+  gapRounds: z.number().int().min(0),
+  handover: z
+    .object({
+      requestedAt: z.string(),
+      publishAttempts: z.number().int().min(0),
+      lastPublishAttemptAt: z.string().nullable(),
+      publishedAt: z.string().nullable(),
+    })
+    .nullable(),
+});
+
+/** The stored `researchPlan` as a document; null when the column is empty or unreadable. */
+export function planDocumentOf(stored: unknown): DeepResearchPlanDocument | null {
+  const parsed = documentShape.safeParse(stored);
+  return parsed.success ? (parsed.data as DeepResearchPlanDocument) : null;
+}
+
+/** A vetted draft as the first stored document. */
+export function documentFromDraft(
+  draft: DeepPlanDraft,
+  extra: Pick<DeepResearchPlanDocument, 'catalogSites' | 'scheduled' | 'queries' | 'reserve'>,
+): DeepResearchPlanDocument {
+  return { ...draft, ...extra, gapRounds: 0, handover: null };
+}

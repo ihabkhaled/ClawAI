@@ -4282,6 +4282,26 @@
         },
         {
           "method": "POST",
+          "route": "/internal/research/deep/jobs",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/cancel",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/internal/research/deep/jobs/:id/evidence",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/internal/research/deep/jobs/:id/report",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research-evidence.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/research/fetch",
           "source": "apps/claw-research-service/src/modules/fetch/controllers/fetch-internal.controller.ts"
         },
@@ -4348,6 +4368,11 @@
         {
           "method": "POST",
           "route": "/research/deep/jobs",
+          "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/research/deep/jobs/:id",
           "source": "apps/claw-research-service/src/modules/deep-research/controllers/deep-research.controller.ts"
         },
         {
@@ -14793,7 +14818,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 239
+        "testFiles": 257
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15769,7 +15794,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1163,
+    "endpointCount": 1168,
     "envVarCount": 432,
     "eventCount": 201,
     "frontendRouteCount": 221,
@@ -15781,7 +15806,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4667,
+    "totalTestFiles": 4685,
     "workspaceCount": 32
   }
 }

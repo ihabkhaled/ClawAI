@@ -9,7 +9,9 @@ import {
 } from '@claw/shared-settings';
 
 import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants';
+import { deepAdmissionSettings } from './deep-admission.settings';
 import { deepWorkerSettings } from './deep-worker.settings';
+import { deepPlannerSettings } from './deep-planner.settings';
 
 /**
  * Every admin-tunable number research-service owns (rule 76, ADR-295, ADR-300). A default here is the value the
@@ -502,6 +504,10 @@ export const researchSettingsRegistry = defineRegistry(
 
     // ---- Deep research worker container (2026-12-17): limits of the `research-worker` process.
     ...deepWorkerSettings,
+    // ---- Deep research admission and settlement (2026-12-17): job-size bounds, start limit, retention.
+    ...deepAdmissionSettings,
+    // ---- Deep research planner, notes, gaps and report hand-over (2026-12-17).
+    ...deepPlannerSettings,
   },
   {
     relations: [

@@ -11,6 +11,7 @@ import { BusinessException } from '../errors/business.exception';
 import { featureReservationSchema } from '../schemas/feature-reservation.schema';
 import type { ReservedResearchFeature } from '../types/research-usage.types';
 import { researchAllowanceRefusal } from '../utilities/research-allowance.utility';
+import { isOnJobBudget } from '../utilities/deep-job-budget-scope.utility';
 import { waitAtMost } from '../utilities/wait-at-most.utility';
 
 @Injectable()
@@ -31,6 +32,10 @@ export class ResearchUsageService {
     feature: ReservedResearchFeature,
     requestId: string,
   ): Promise<string | null> {
+    if (isOnJobBudget(userId)) {
+      // A Deep research job spends its own budget (ADR-307): nothing is held, so nothing is settled.
+      return null;
+    }
     let answer: unknown;
     try {
       answer = await this.entitlements.reserveFeatureUsage({ userId, feature, requestId });

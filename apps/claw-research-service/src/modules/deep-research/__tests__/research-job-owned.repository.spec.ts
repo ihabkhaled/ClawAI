@@ -8,7 +8,12 @@ describe('ResearchJobRepository.findOwned', () => {
     const repository = new ResearchJobRepository({ researchJob: { findFirst } } as never);
     await repository.findOwned('job-1', 'user-1');
     expect(findFirst).toHaveBeenCalledWith({
-      where: { id: 'job-1', userId: 'user-1', deletedAt: null },
+      where: {
+        id: 'job-1',
+        userId: 'user-1',
+        deletedAt: null,
+        OR: [{ stage: null }, { stage: { notIn: expect.any(Array) } }],
+      },
     });
   });
 });

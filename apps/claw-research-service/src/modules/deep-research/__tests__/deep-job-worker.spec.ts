@@ -309,14 +309,15 @@ describe('background research jobs', () => {
     expect(harness.executeExpansion).not.toHaveBeenCalled();
   });
 
-  it('stops when the plan no longer allows it', async () => {
+  it('keeps running an admitted job when the plan changes, because the hold was made at the start', async () => {
     harness.store.add(makeJob());
     harness.state.plans = [];
+    harness.state.facts.researchAllowed = false;
 
     await harness.worker.processNext();
 
-    expect(harness.store.job().stopReason).toBe(DeepJobStopReason.PLAN_NO_LONGER_ALLOWS);
-    expect(harness.executeExpansion).not.toHaveBeenCalled();
+    expect(harness.store.job().stopReason).not.toBe(DeepJobStopReason.PLAN_NO_LONGER_ALLOWS);
+    expect(harness.executeExpansion).toHaveBeenCalled();
   });
 
   it('waits, spending nothing, while the plan cannot be read', async () => {

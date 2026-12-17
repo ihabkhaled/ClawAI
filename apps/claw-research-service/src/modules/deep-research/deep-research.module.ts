@@ -6,7 +6,6 @@ import { ResearchPlatformRepository } from '../platforms/repositories/research-p
 import { ResearchRunRepository } from '../research/repositories/research-run.repository';
 import { ResearchSourceRepository } from '../research/repositories/research-source.repository';
 import { ResearchEvidenceStoreService } from '../research/services/research-evidence-store.service';
-import { ResearchAccessGuard } from '../runtime-crawl/guards/research-access.guard';
 import { SearchModule } from '../search/search.module';
 import { TunableSettingsModule } from '../tunable-settings/tunable-settings.module';
 import { ClaimModelClient } from '../validation/clients/claim-model.client';
@@ -14,18 +13,36 @@ import { ClaimModelLedgerRepository } from '../validation/repositories/claim-mod
 import { ResearchClaimRepository } from '../validation/repositories/research-claim.repository';
 import { DeepResearchAdminController } from './controllers/deep-research-admin.controller';
 import { DeepResearchController } from './controllers/deep-research.controller';
+import { DeepResearchInternalController } from './controllers/deep-research-internal.controller';
+import { DeepAllowanceClient } from './clients/deep-allowance.client';
+import { DeepJobEndManager } from './managers/deep-job-end.manager';
+import { DeepJobEnder } from './services/deep-job-ender';
+import { DeepAdmissionLimitsService } from './services/deep-admission-limits.service';
+import { DeepJobEventsService } from './services/deep-job-events.service';
+import { DeepJobSettlementService } from './services/deep-job-settlement.service';
+import { DeepJobSettlementLoopService } from './services/deep-job-settlement-loop.service';
+import { DeepResearchEvidenceController } from './controllers/deep-research-evidence.controller';
 import { DeepJobAcademicManager } from './managers/deep-job-academic.manager';
 import { DeepJobFinalizeManager } from './managers/deep-job-finalize.manager';
+import { DeepJobGapsManager } from './managers/deep-job-gaps.manager';
+import { DeepJobHandoverManager } from './managers/deep-job-handover.manager';
+import { DeepJobNotesManager } from './managers/deep-job-notes.manager';
 import { DeepJobPagesManager } from './managers/deep-job-pages.manager';
-import { DeepJobReportManager } from './managers/deep-job-report.manager';
+import { DeepJobPlannerManager } from './managers/deep-job-planner.manager';
 import { DeepJobSearchManager } from './managers/deep-job-search.manager';
 import { DeepJobSliceManager } from './managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from './managers/deep-job-worker.manager';
+import { ResearchJobEvidenceRepository } from './repositories/research-job-evidence.repository';
 import { ResearchJobSettingsRepository } from './repositories/research-job-settings.repository';
 import { ResearchJobSourceRepository } from './repositories/research-job-source.repository';
 import { ResearchJobListRepository } from './repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from './repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from './repositories/research-job.repository';
+import { DeepJobEvidenceService } from './services/deep-job-evidence.service';
+import { DeepJobReportWritebackService } from './services/deep-job-report-writeback.service';
+import { DeepJobSourcesReadyService } from './services/deep-job-sources-ready.service';
+import { DeepModelCallService } from './services/deep-model-call.service';
+import { DeepPlannerLimitsService } from './services/deep-planner-limits.service';
 import { DeepResearchAdmissionService } from './services/deep-research-admission.service';
 import { DeepResearchFactsService } from './services/deep-research-facts.service';
 import { DeepJobNoticeService } from './services/deep-job-notice.service';
@@ -43,9 +60,13 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
  */
 @Module({
   imports: [SearchModule, FetchModule, PlatformsModule, TunableSettingsModule],
-  controllers: [DeepResearchController, DeepResearchAdminController],
+  controllers: [
+    DeepResearchController,
+    DeepResearchInternalController,
+    DeepResearchAdminController,
+    DeepResearchEvidenceController,
+  ],
   providers: [
-    ResearchAccessGuard,
     ResearchPlatformRepository,
     ResearchRunRepository,
     ResearchSourceRepository,
@@ -59,6 +80,14 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepResearchSettingsService,
     DeepWorkerLimitsService,
     DeepWorkerFetchGate,
+    DeepAdmissionLimitsService,
+    DeepAllowanceClient,
+    DeepJobEventsService,
+    DeepJobSettlementService,
+    DeepJobSettlementLoopService,
+    DeepJobEndManager,
+    // The hand-over sweep and the report write-back end a job through the one end manager (settlement included).
+    { provide: DeepJobEnder, useExisting: DeepJobEndManager },
     DeepResearchFactsService,
     DeepResearchAdmissionService,
     DeepResearchJobsService,
@@ -69,7 +98,16 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepJobSliceManager,
     ClaimModelClient,
     ClaimModelLedgerRepository,
-    DeepJobReportManager,
+    ResearchJobEvidenceRepository,
+    DeepPlannerLimitsService,
+    DeepModelCallService,
+    DeepJobPlannerManager,
+    DeepJobNotesManager,
+    DeepJobGapsManager,
+    DeepJobSourcesReadyService,
+    DeepJobHandoverManager,
+    DeepJobEvidenceService,
+    DeepJobReportWritebackService,
     DeepJobNoticeService,
     DeepJobFinalizeManager,
     DeepJobWorkerManager,

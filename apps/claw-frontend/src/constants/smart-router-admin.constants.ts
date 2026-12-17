@@ -13,6 +13,8 @@ import {
   ASSISTANT_MODEL_ROLE_FILE_WRITER,
   ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL,
   ASSISTANT_MODEL_ROLE_RESEARCH_GATE,
+  ASSISTANT_MODEL_ROLE_RESEARCH_NOTES,
+  ASSISTANT_MODEL_ROLE_RESEARCH_PLANNER,
   ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION,
   ASSISTANT_MODEL_ROLE_TTS_VOICE,
   ASSISTANT_MODEL_ROLE_VISION_HELPER,
@@ -169,6 +171,14 @@ export const ASSISTANT_ROLE_PICKER_RULES: Readonly<Record<string, AssistantRoleP
   [ASSISTANT_MODEL_ROLE_HARNESS_COUNCIL]: { need: AssistantModelNeed.Text, providers: OLLAMA_ONLY },
   [ASSISTANT_MODEL_ROLE_RESEARCH_GATE]: { need: AssistantModelNeed.Text, providers: OLLAMA_ONLY },
   [ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION]: {
+    need: AssistantModelNeed.Text,
+    providers: [RouterProvider.GEMINI, RouterProvider.OLLAMA_CLOUD],
+  },
+  [ASSISTANT_MODEL_ROLE_RESEARCH_PLANNER]: {
+    need: AssistantModelNeed.Text,
+    providers: [RouterProvider.GEMINI, RouterProvider.OLLAMA_CLOUD],
+  },
+  [ASSISTANT_MODEL_ROLE_RESEARCH_NOTES]: {
     need: AssistantModelNeed.Text,
     providers: [RouterProvider.GEMINI, RouterProvider.OLLAMA_CLOUD],
   },

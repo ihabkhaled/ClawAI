@@ -14,9 +14,9 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { GlobalExceptionFilter } from '../../../app/filters/global-exception.filter';
 import { ResearchRunRepository } from '../../research/repositories/research-run.repository';
 import { ResearchEvidenceStoreService } from '../../research/services/research-evidence-store.service';
-import { ResearchAccessGuard } from '../../runtime-crawl/guards/research-access.guard';
 import { DeepResearchAdminController } from '../controllers/deep-research-admin.controller';
 import { DeepResearchController } from '../controllers/deep-research.controller';
+import { DeepJobEndManager } from '../managers/deep-job-end.manager';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
@@ -42,12 +42,16 @@ const jobs = {
   claimById: vi.fn(),
   countAttached: vi.fn(),
   setThread: vi.fn(),
+  queuedOrder: vi.fn(async () => []),
+  softDelete: vi.fn(),
+  cancelWriting: vi.fn(),
 };
 const lists = { listPage: vi.fn() };
 const sourceViews = { forDetail: vi.fn() };
 const runs = { findById: vi.fn() };
 const evidence = { persist: vi.fn() };
 const finalizer = { finalize: vi.fn() };
+const ends = { ended: vi.fn() };
 
 /** Stands in for the JWT guard: `Bearer <user id>:<role>`. */
 class FakeUserGuard implements CanActivate {
@@ -69,7 +73,6 @@ class FakeUserGuard implements CanActivate {
   controllers: [DeepResearchController, DeepResearchAdminController],
   providers: [
     DeepResearchJobsService,
-    ResearchAccessGuard,
     { provide: DeepResearchAdmissionService, useValue: admission },
     { provide: DeepResearchSettingsService, useValue: settings },
     { provide: ResearchJobRepository, useValue: jobs },
@@ -78,6 +81,7 @@ class FakeUserGuard implements CanActivate {
     { provide: ResearchRunRepository, useValue: runs },
     { provide: ResearchEvidenceStoreService, useValue: evidence },
     { provide: DeepJobFinalizeManager, useValue: finalizer },
+    { provide: DeepJobEndManager, useValue: ends },
     { provide: ENTITLEMENTS_ADAPTER, useValue: adapter },
     Reflector,
     { provide: APP_GUARD, useClass: FakeUserGuard },
@@ -139,22 +143,61 @@ describe('background research routes', () => {
     };
   };
 
-  const start = { topic: 'solar panel recycling', acknowledgeUsage: true };
+  const start = {
+    topic: 'solar panel recycling',
+    acknowledgeUsage: true,
+    model: { provider: 'gemini', model: 'gemini-pro' },
+  };
 
   it('starts a job only for a user with research on the plan', async () => {
     admission.start.mockResolvedValue({ id: 'job-1' });
     await expect(call('POST', '/research/deep/jobs', start)).resolves.toMatchObject({
       status: 202,
     });
-    expect(admission.start).toHaveBeenCalledWith('owner', start);
+    expect(admission.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: 'owner',
+        topic: start.topic,
+        origin: 'PAGE',
+        confirmedPaid: false,
+      }),
+    );
   });
 
-  it('refuses a plan without research before the body is read', async () => {
+  it('leaves the plan decision to auth-service: a plan without the research feature still reaches admission', async () => {
     grant([Permission.RESEARCH_USE], false);
-    await expect(call('POST', '/research/deep/jobs', { junk: 1 })).resolves.toMatchObject({
-      status: 403,
-      body: { code: 'PLAN_FEATURE_DISABLED' },
+    admission.start.mockResolvedValue({ id: 'job-1' });
+    await expect(call('POST', '/research/deep/jobs', start)).resolves.toMatchObject({
+      status: 202,
     });
+    expect(admission.start).toHaveBeenCalledOnce();
+  });
+
+  it('scopes a client request key to the user and never trusts another field', async () => {
+    admission.start.mockResolvedValue({ id: 'job-1' });
+    await call('POST', '/research/deep/jobs', { ...start, requestKey: 'abcdefgh12345' });
+    await call(
+      'POST',
+      '/research/deep/jobs',
+      { ...start, requestKey: 'abcdefgh12345' },
+      'other:USER',
+    );
+    const [first, second] = admission.start.mock.calls.map((args) => args[0].requestKey);
+    expect(first).toBe('page:owner:abcdefgh12345');
+    expect(second).toBe('page:other:abcdefgh12345');
+    expect((await call('POST', '/research/deep/jobs', { ...start, userId: 'victim' })).status).toBe(
+      400,
+    );
+  });
+
+  it('refuses a malformed model, key or price before admission', async () => {
+    for (const bad of [
+      { model: { provider: 'x', model: 'has space' } },
+      { requestKey: 'short' },
+      { confirmedPriceMicroUsd: -1 },
+    ]) {
+      expect((await call('POST', '/research/deep/jobs', { ...start, ...bad })).status).toBe(400);
+    }
     expect(admission.start).not.toHaveBeenCalled();
   });
 
@@ -238,6 +281,7 @@ describe('background research routes', () => {
       call('GET', '/research/deep/jobs/job-1', undefined, 'intruder:USER'),
       call('POST', '/research/deep/jobs/job-1/cancel', undefined, 'intruder:USER'),
       call('POST', '/research/deep/jobs/job-1/chat', { threadId: 't1' }, 'intruder:USER'),
+      call('DELETE', '/research/deep/jobs/job-1', undefined, 'intruder:USER'),
     ];
     for (const result of await Promise.all(attempts)) {
       expect(result.status).toBe(404);
@@ -245,6 +289,39 @@ describe('background research routes', () => {
     expect(jobs.findOwned).toHaveBeenCalledWith('job-1', 'intruder');
     expect(jobs.requestCancel).not.toHaveBeenCalled();
     expect(evidence.persist).not.toHaveBeenCalled();
+    expect(finalizer.finalize).not.toHaveBeenCalled();
+    expect(jobs.softDelete).not.toHaveBeenCalled();
+  });
+
+  it('deletes only a finished job of its owner, and answers 409 for one that is not over', async () => {
+    jobs.softDelete.mockResolvedValue(true);
+    jobs.findOwned.mockResolvedValue(makeJob({ userId: 'owner', status: 'COMPLETED' }));
+    await expect(call('DELETE', '/research/deep/jobs/job-1')).resolves.toMatchObject({
+      status: 204,
+    });
+    expect(jobs.softDelete).toHaveBeenCalledWith('job-1', 'owner', expect.any(Date));
+    jobs.softDelete.mockClear();
+    for (const status of ['QUEUED', 'RUNNING', 'WRITING'] as const) {
+      jobs.findOwned.mockResolvedValue(makeJob({ userId: 'owner', status }));
+      await expect(call('DELETE', '/research/deep/jobs/job-1')).resolves.toMatchObject({
+        status: 409,
+        body: { code: 'DEEP_RESEARCH_STILL_ACTIVE' },
+      });
+    }
+    expect(jobs.softDelete).not.toHaveBeenCalled();
+  });
+
+  it('ends a WRITING job cancelled by its owner and settles it', async () => {
+    jobs.findOwned.mockResolvedValue(makeJob({ userId: 'owner', status: 'WRITING' }));
+    jobs.cancelWriting.mockResolvedValue(true);
+    await call('POST', '/research/deep/jobs/job-1/cancel');
+    expect(jobs.cancelWriting).toHaveBeenCalledWith(
+      'job-1',
+      'owner',
+      'CANCELLED_BY_USER',
+      expect.any(Date),
+    );
+    expect(ends.ended).toHaveBeenCalledWith('job-1');
     expect(finalizer.finalize).not.toHaveBeenCalled();
   });
 
@@ -310,7 +387,7 @@ describe('background research routes', () => {
     expect(settings.removePlan).not.toHaveBeenCalled();
   });
 
-  it('lets an admin with the permission change settings, never a Free row', async () => {
+  it('lets an admin with the permission change settings, a Free bounds row included', async () => {
     grant([Permission.RESEARCH_PROVIDERS_MANAGE]);
     settings.update.mockResolvedValue({});
     await expect(
@@ -323,7 +400,7 @@ describe('background research routes', () => {
         { monthlyJobs: 9, maxQueries: 10, maxPages: 5, maxMinutes: 5, maxCostMicroUsd: null },
         'boss:ADMIN',
       ),
-    ).resolves.toMatchObject({ status: 400 });
-    expect(settings.savePlan).not.toHaveBeenCalled();
+    ).resolves.toMatchObject({ status: 200 });
+    expect(settings.savePlan).toHaveBeenCalledOnce();
   });
 });

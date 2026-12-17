@@ -10,7 +10,8 @@ export const DEEP_JOB_LOCK_KEY = 'claw:research:deep-jobs';
 export const DEEP_JOB_QUERIES_MIN = 5;
 export const DEEP_JOB_QUERIES_CEILING = 1000;
 export const DEEP_JOB_PAGES_MIN = 1;
-export const DEEP_JOB_PAGES_CEILING = 300;
+// invariant(capacity): the most pages any job may open, whatever its size or an admin setting says.
+export const DEEP_JOB_PAGES_CEILING = 2000;
 export const DEEP_JOB_MINUTES_MIN = 1;
 export const DEEP_JOB_MINUTES_CEILING = 180;
 // invariant(capacity): what one 2 GB worker container can hold; the admin job limit and `research.deepWorker.jobsAtOnce` stay under it.
@@ -18,14 +19,10 @@ export const DEEP_JOB_CONCURRENCY_CEILING = 5;
 export const DEEP_JOB_PER_USER_CEILING = 3;
 export const DEEP_JOB_QUEUE_CEILING = 100;
 export const DEEP_JOB_DAILY_CEILING = 500;
-/** Starts of one user in a UTC day, the never-ran ones included: start-and-cancel is not free. */
-export const DEEP_JOB_STARTS_PER_USER_PER_DAY = 20;
+// invariant(protocol): the retired `monthlyJobs` column keeps the range it always had, so no stored row turns invalid.
 export const DEEP_JOB_MONTHLY_PER_PLAN_CEILING = 1000;
 export const DEEP_JOB_SEARCH_INTERVAL_MIN_MS = 500;
 export const DEEP_JOB_SEARCH_INTERVAL_MAX_MS = 60_000;
-
-/** Plans that never get background research, whatever a row says (owner: Free is off). */
-export const DEEP_JOB_BLOCKED_PLANS: ReadonlySet<string> = new Set(['free']);
 
 /** Used until an admin saves a row. OFF. */
 export const DEEP_JOB_DEFAULT_SETTINGS: Readonly<DeepJobSettings> = {
@@ -114,7 +111,6 @@ export const DEEP_JOB_RATE_LIMIT_PENALTY_MS = 30_000;
 
 /** A job not finished this long after its owner started it ends with what it has. */
 export const DEEP_JOB_TTL_MS = 24 * 60 * 60 * 1000;
-export const DEEP_JOB_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const DEEP_JOB_TX_MAX_WAIT_MS = 5000;
 export const DEEP_JOB_TX_TIMEOUT_MS = 20_000;
 
@@ -134,7 +130,6 @@ export const DEEP_JOB_BUSY_REFUSALS: ReadonlySet<DeepJobRefusal> = new Set([
   DeepJobRefusal.QUEUE_FULL,
   DeepJobRefusal.PLATFORM_DAILY_LIMIT,
   DeepJobRefusal.TOO_MANY_STARTS,
-  DeepJobRefusal.MONTHLY_JOBS_USED,
   DeepJobRefusal.PLATFORM_BUDGET,
   DeepJobRefusal.USER_BUDGET,
 ]);
@@ -167,4 +162,5 @@ export const DEEP_JOB_STOP_TEXT: Readonly<Record<DeepJobStopReason, string>> = {
   [DeepJobStopReason.PLAN_NO_LONGER_ALLOWS]: 'the plan no longer allows background research',
   [DeepJobStopReason.TOO_MANY_RESTARTS]: 'it was interrupted too many times',
   [DeepJobStopReason.INTERNAL_ERROR]: 'an internal error stopped it',
+  [DeepJobStopReason.REPORT_NOT_WRITTEN]: 'the report could not be written in time',
 };

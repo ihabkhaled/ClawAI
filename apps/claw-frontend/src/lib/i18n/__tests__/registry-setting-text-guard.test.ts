@@ -36,7 +36,12 @@ const SCOPES = [
   {
     scope: 'research',
     service: 'claw-research-service',
-    files: ['research.settings.ts', 'deep-worker.settings.ts'],
+    files: [
+      'research.settings.ts',
+      'deep-worker.settings.ts',
+      'deep-admission.settings.ts',
+      'deep-planner.settings.ts',
+    ],
   },
 ] as const;
 const LOCALES = Object.values(Locale);
@@ -87,10 +92,17 @@ const SAME_AS_ENGLISH = new Set([
   'unit:MB:zh',
   'unit:links:it',
   'unit:links:pt',
+  'unit:questions:fr',
+  'unit:notes:fr',
+  'unit:minutes:fr',
+  'unit:sources:fr',
+  'unit:tokens:es',
+  'unit:tokens:pt',
   'unit:micro-USD:es',
   'unit:micro-USD:fr',
   'unit:micro-USD:it',
   'unit:micro-USD:pt',
+  'unit:minutes:fr',
   'unit:pages:fr',
   'unit:bytes:es',
   'unit:bytes:pt',

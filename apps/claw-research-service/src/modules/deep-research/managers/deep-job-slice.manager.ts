@@ -4,16 +4,19 @@ import { ResearchSpendService } from '../../governance/services/research-spend.s
 import { totalsOf } from '../../governance/utilities/spend-cost.utility';
 import { ResearchPlatformRepository } from '../../platforms/repositories/research-platform.repository';
 import {
+  DEEP_JOB_CANCEL_REASONS,
+  DEEP_JOB_FAILURE_REASONS,
   DEEP_JOB_FAILURES_BEFORE_BACKOFF,
   DEEP_JOB_PLAN_RETRY_MS,
 } from '../constants/deep-research.constants';
+import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
+import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
+import { planDocumentOf } from '../utilities/deep-plan-document.utility';
 import { DeepJobStep } from '../enums/deep-job-step.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { ResearchJobSourceRepository } from '../repositories/research-job-source.repository';
 import { DeepResearchFactsService } from '../services/deep-research-facts.service';
-import { DeepResearchSettingsService } from '../services/deep-research-settings.service';
-import { allowingPlanOf } from '../utilities/deep-job-admission.utility';
 import { academicPlatformsOf, withAcademicHits } from '../utilities/deep-job-academic.utility';
 import {
   academicRoundIsAffordable,
@@ -27,7 +30,10 @@ import { refillPlanState } from '../utilities/deep-job-query-planner.utility';
 import { sitePlatformsOf } from '../utilities/deep-job-sites.utility';
 import { checkpointAfterSearch } from '../utilities/deep-job-search-checkpoint.utility';
 import { DeepJobAcademicManager } from './deep-job-academic.manager';
+import { DeepJobGapsManager } from './deep-job-gaps.manager';
+import { DeepJobNotesManager } from './deep-job-notes.manager';
 import { DeepJobPagesManager } from './deep-job-pages.manager';
+import { DeepJobPlannerManager } from './deep-job-planner.manager';
 import { DeepJobSearchManager } from './deep-job-search.manager';
 import type { ResearchJob } from '../../../generated/prisma';
 import type { SpendScope } from '../../governance/types/research-governance.types';
@@ -49,15 +55,24 @@ export class DeepJobSliceManager {
     private readonly jobs: ResearchJobRepository,
     private readonly sources: ResearchJobSourceRepository,
     private readonly platforms: ResearchPlatformRepository,
-    private readonly settings: DeepResearchSettingsService,
     private readonly facts: DeepResearchFactsService,
     private readonly searches: DeepJobSearchManager,
     private readonly pages: DeepJobPagesManager,
     private readonly spend: ResearchSpendService,
     private readonly academic: DeepJobAcademicManager,
+    private readonly planner: DeepJobPlannerManager,
+    private readonly notes: DeepJobNotesManager,
+    private readonly gaps: DeepJobGapsManager,
+    private readonly evidence: ResearchJobEvidenceRepository,
+    private readonly plannerLimits: DeepPlannerLimitsService,
   ) {}
 
   async run(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
+    const result = await this.step(context);
+    return result.step === DeepJobStep.STOP ? this.conclude(context, result) : result;
+  }
+
+  private async step(context: DeepJobSliceContext): Promise<DeepJobStepResult> {
     const { job } = context;
     const bound = stopReasonBeforeSlice(job, context.settings, Date.now());
     if (bound !== null) {
@@ -67,25 +82,74 @@ export class DeepJobSliceManager {
     if (gate !== null) {
       return gate;
     }
-    const room = sliceQueryRoom(job, context.prices);
+    // Stage PLANNING: once per job, before its first search.
+    const planned = await this.planner.ensure(context);
+    if (planned === null) {
+      return { step: DeepJobStep.LOST };
+    }
+    const plannedContext = { ...context, job: planned };
+    const room = sliceQueryRoom(planned, context.prices);
     return room === 0
-      ? { step: DeepJobStep.STOP, job, reason: DeepJobStopReason.COST_CAP }
-      : this.searchThenRead(context, room);
+      ? { step: DeepJobStep.STOP, job: planned, reason: DeepJobStopReason.COST_CAP }
+      : this.searchThenRead(plannedContext, room);
   }
 
-  /** The owner's plan is asked again: a downgrade or a removed row ends the job. */
+  /**
+   * A job that ends on its own terms (not cancelled, not failed) studies its pages first (stage NOTES) and, when its
+   * searches simply ran out, looks for sub-questions with weak evidence (stage GAPS) and searches again, a bounded
+   * number of rounds. Every step skips itself on an empty model role, a spent budget or a failure; none can fail the job.
+   */
+  private async conclude(
+    context: DeepJobSliceContext,
+    stop: Extract<DeepJobStepResult, { step: DeepJobStep.STOP }>,
+  ): Promise<DeepJobStepResult> {
+    const { reason } = stop;
+    if (DEEP_JOB_CANCEL_REASONS.has(reason) || DEEP_JOB_FAILURE_REASONS.has(reason)) {
+      return stop;
+    }
+    const limits = this.plannerLimits.current();
+    const { leaseToken } = context;
+    const job = (await this.jobs.findById(stop.job.id)) ?? stop.job;
+    const plan = planDocumentOf(job.researchPlan);
+    let cancelled = false;
+    const keepLease = async (): Promise<boolean> => {
+      const held = await this.jobs.heartbeat(job.id, leaseToken, sliceLeaseUntil(context));
+      cancelled = held?.cancelRequested === true;
+      return held !== null && !cancelled;
+    };
+    await this.evidence.saveStage(job.id, leaseToken, 'NOTES');
+    const notes = await this.notes.run(
+      job,
+      leaseToken,
+      plan?.subQuestions ?? job.questions,
+      limits,
+      keepLease,
+    );
+    if (cancelled) {
+      return { step: DeepJobStep.STOP, job, reason: DeepJobStopReason.CANCELLED_BY_USER };
+    }
+    if (notes.lost) {
+      return { step: DeepJobStep.LOST };
+    }
+    const fresh = (await this.jobs.findById(job.id)) ?? job;
+    const searchedOut =
+      reason === DeepJobStopReason.NO_NEW_QUERIES || reason === DeepJobStopReason.SATURATED;
+    const gapped =
+      searchedOut && plan !== null ? await this.gaps.round(fresh, leaseToken, plan, limits) : null;
+    return gapped === null
+      ? { step: DeepJobStep.STOP, job: fresh, reason }
+      : { step: DeepJobStep.CONTINUE, job: gapped };
+  }
+
+  /**
+   * The owner's plan must still be readable. A job that was admitted keeps running whatever the plan says
+   * now: auth-service already held its count and price at the start (ADR-307), so a downgrade cannot strand it.
+   */
   private async planGate(job: ResearchJob): Promise<DeepJobStepResult | null> {
     const facts = await this.facts.of(job.userId);
-    if (!facts.readable) {
-      return { step: DeepJobStep.BACKOFF, job, delayMs: DEEP_JOB_PLAN_RETRY_MS };
-    }
-    if (facts.isAdmin) {
-      return null;
-    }
-    const { plans } = await this.settings.current();
-    return facts.researchAllowed && allowingPlanOf(facts, plans) !== null
+    return facts.readable
       ? null
-      : { step: DeepJobStep.STOP, job, reason: DeepJobStopReason.PLAN_NO_LONGER_ALLOWS };
+      : { step: DeepJobStep.BACKOFF, job, delayMs: DEEP_JOB_PLAN_RETRY_MS };
   }
 
   private async searchThenRead(

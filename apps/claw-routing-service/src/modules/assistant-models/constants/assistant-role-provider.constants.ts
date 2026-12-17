@@ -6,9 +6,15 @@ const OLLAMA_PROVIDERS: ReadonlySet<RouterProvider> = new Set([
   RouterProvider.OLLAMA,
 ]);
 
+/** research-service dials Gemini and Ollama Cloud, nothing else. */
+const RESEARCH_PROVIDERS: ReadonlySet<RouterProvider> = new Set([
+  RouterProvider.GEMINI,
+  RouterProvider.OLLAMA_CLOUD,
+]);
+
 /**
  * Roles whose caller can dial only some providers (rules/71: offer only what can run).
- * research-service dials Gemini and Ollama Cloud for RESEARCH_VALIDATION; chat-service speaks
+ * research-service dials Gemini and Ollama Cloud for RESEARCH_VALIDATION, RESEARCH_PLANNER and RESEARCH_NOTES; chat-service speaks
  * through Gemini and OpenAI for TTS_VOICE. A role not listed takes any provider.
  */
 export const ASSISTANT_ROLE_DIALABLE_PROVIDERS: ReadonlyMap<
@@ -17,10 +23,9 @@ export const ASSISTANT_ROLE_DIALABLE_PROVIDERS: ReadonlyMap<
 > = new Map([
   [AssistantModelRole.HARNESS_COUNCIL, OLLAMA_PROVIDERS],
   [AssistantModelRole.RESEARCH_GATE, OLLAMA_PROVIDERS],
-  [
-    AssistantModelRole.RESEARCH_VALIDATION,
-    new Set<RouterProvider>([RouterProvider.GEMINI, RouterProvider.OLLAMA_CLOUD]),
-  ],
+  [AssistantModelRole.RESEARCH_VALIDATION, RESEARCH_PROVIDERS],
+  [AssistantModelRole.RESEARCH_PLANNER, RESEARCH_PROVIDERS],
+  [AssistantModelRole.RESEARCH_NOTES, RESEARCH_PROVIDERS],
   [
     AssistantModelRole.TTS_VOICE,
     new Set<RouterProvider>([RouterProvider.GEMINI, RouterProvider.OPENAI]),

@@ -1,14 +1,14 @@
+import { PLAN_SLUG_FREE } from '@claw/shared-constants';
 import {
   DEEP_JOB_ACADEMIC_CALLS,
-  DEEP_JOB_BLOCKED_PLANS,
   DEEP_JOB_CALLS_PER_QUERY,
   DEEP_JOB_MINUTES_CEILING,
   DEEP_JOB_PAGES_CEILING,
   DEEP_JOB_QUERIES_CEILING,
-  DEEP_JOB_STARTS_PER_USER_PER_DAY,
 } from '../constants/deep-research.constants';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
+import type { DeepSizeBounds } from '../types/deep-admission.types';
 import type {
   DeepJobAdmissionInput,
   DeepJobCaps,
@@ -18,64 +18,60 @@ import type {
   DeepJobUserFacts,
 } from '../types/deep-research.types';
 
-/** The plan row that allows this user a job; null when none does. */
-export function allowingPlanOf(
+/**
+ * The plan's optional bounds row. It no longer decides whether a user may start (auth-service does, ADR-307):
+ * a plan with no row, and the Free plan, simply have no extra bounds.
+ */
+export function planRowOf(
   facts: DeepJobUserFacts,
   plans: readonly DeepJobPlan[],
 ): DeepJobPlan | null {
   const slug = facts.planSlug;
-  if (slug === null || DEEP_JOB_BLOCKED_PLANS.has(slug)) {
-    return null;
-  }
-  const plan = plans.find((candidate) => candidate.planSlug === slug);
-  return plan !== undefined && plan.monthlyJobs > 0 ? plan : null;
+  return slug === null ? null : (plans.find((candidate) => candidate.planSlug === slug) ?? null);
 }
 
-/** Why this user may not use background research at all, whatever the platform's load. */
+/** Why this user may not use background research at all, whatever the plan: the switch and an unreadable plan. */
 export function accessRefusalOf(
   settings: DeepJobSettings,
   facts: DeepJobUserFacts,
-  plan: DeepJobPlan | null,
 ): DeepJobRefusal | null {
   if (!settings.enabled) {
     return DeepJobRefusal.SWITCHED_OFF;
   }
-  if (!facts.readable) {
-    return DeepJobRefusal.PLAN_UNREADABLE;
-  }
-  if (facts.isAdmin) {
-    return null;
-  }
-  return !facts.researchAllowed || plan === null ? DeepJobRefusal.NOT_ON_PLAN : null;
+  return facts.readable ? null : DeepJobRefusal.PLAN_UNREADABLE;
 }
 
 const lowest = (first: number, ...rest: Array<number | undefined>): number =>
   Math.min(first, ...rest.filter((value): value is number => value !== undefined));
 
 /**
- * The caps one job runs under: the lowest of the code ceiling, the platform's
- * per-job setting, the plan row (none for an admin) and what the caller asked.
+ * The caps one job runs under: the lowest of the code ceiling, the job size's bound (registry), the
+ * platform's per-job setting, the plan row (none for an admin) and what the caller asked.
  */
 export function effectiveCaps(
   settings: DeepJobSettings,
+  size: DeepSizeBounds,
   plan: DeepJobPlan | null,
   requested: DeepJobRequestedCaps,
 ): DeepJobCaps {
   return {
     maxQueries: lowest(
       DEEP_JOB_QUERIES_CEILING,
+      size.maxQueries,
       settings.maxQueriesPerJob,
       plan?.maxQueries,
       requested.maxQueries,
     ),
     maxPages: lowest(
       DEEP_JOB_PAGES_CEILING,
+      size.maxPages,
       settings.maxPagesPerJob,
       plan?.maxPages,
       requested.maxPages,
     ),
     maxMinutes: lowest(
       DEEP_JOB_MINUTES_CEILING,
+      size.maxMinutes,
       settings.maxMinutesPerJob,
       plan?.maxMinutes,
       requested.maxMinutes,
@@ -121,19 +117,27 @@ function moneyRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | null {
     : null;
 }
 
+/** A paid plan (or an admin) may fill every queue place; Free and trial starts stop short of the reserved ones. */
+export function queuePlacesOpenTo(input: DeepJobAdmissionInput): number {
+  const { settings, facts } = input;
+  const paid = facts.isAdmin || (facts.planSlug !== null && facts.planSlug !== PLAN_SLUG_FREE);
+  const reserved = Math.min(
+    input.queuePlacesReservedForPaid,
+    Math.max(0, settings.maxQueuedJobs - 1),
+  );
+  return paid ? settings.maxQueuedJobs : settings.maxQueuedJobs - reserved;
+}
+
 /** The load and money bounds, decided under the admission lock. Null = the job may start. */
 export function loadRefusalOf(input: DeepJobAdmissionInput): DeepJobRefusal | null {
-  const { settings, facts, plan, usage } = input;
+  const { settings, usage } = input;
   if (usage.userActive >= settings.maxActiveJobsPerUser) {
     return DeepJobRefusal.ALREADY_RUNNING;
   }
-  if (usage.userStartsToday >= DEEP_JOB_STARTS_PER_USER_PER_DAY) {
+  if (usage.userStartsToday >= input.startsPerUserPerDay) {
     return DeepJobRefusal.TOO_MANY_STARTS;
   }
-  if (!facts.isAdmin && plan !== null && usage.userMonthJobs >= plan.monthlyJobs) {
-    return DeepJobRefusal.MONTHLY_JOBS_USED;
-  }
-  if (usage.queued >= settings.maxQueuedJobs) {
+  if (usage.queued >= queuePlacesOpenTo(input)) {
     return DeepJobRefusal.QUEUE_FULL;
   }
   if (usage.jobsToday >= settings.platformJobsPerDay) {

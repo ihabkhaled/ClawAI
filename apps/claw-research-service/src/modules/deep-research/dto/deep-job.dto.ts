@@ -2,6 +2,13 @@ import { z } from 'zod';
 
 import { RESEARCH_THREAD_ID_MAX_LENGTH } from '../../../common/constants/research-engine.constants';
 import {
+  DEEP_CONTEXT_SUMMARY_MAX_CHARS,
+  DEEP_FOCUS_MAX_CHARS,
+  DEEP_LANGUAGE_TAG_MAX_CHARS,
+  DEEP_REQUEST_KEY_MAX_CHARS,
+  DEEP_REQUEST_KEY_PATTERN,
+} from '../constants/deep-admission.constants';
+import {
   DEEP_JOB_MAX_QUESTIONS,
   DEEP_JOB_MINUTES_CEILING,
   DEEP_JOB_MINUTES_MIN,
@@ -14,27 +21,116 @@ import {
   DEEP_JOB_TOPIC_MAX_CHARS,
   DEEP_JOB_TOPIC_MIN_CHARS,
 } from '../constants/deep-research.constants';
+import { isLanguageTag } from '../utilities/deep-language-tag.utility';
 
 const threadIdSchema = z.string().min(1).max(RESEARCH_THREAD_ID_MAX_LENGTH);
+
+const topicSchema = z.string().trim().min(DEEP_JOB_TOPIC_MIN_CHARS).max(DEEP_JOB_TOPIC_MAX_CHARS);
+const questionsSchema = z
+  .array(z.string().trim().min(DEEP_JOB_QUESTION_MIN_CHARS).max(DEEP_JOB_QUESTION_MAX_CHARS))
+  .max(DEEP_JOB_MAX_QUESTIONS);
+const focusSchema = z.string().trim().min(1).max(DEEP_FOCUS_MAX_CHARS);
+const languageSchema = z
+  .string()
+  .trim()
+  .max(DEEP_LANGUAGE_TAG_MAX_CHARS)
+  .regex(/^[A-Za-z0-9-]+$/u)
+  .refine((tag) => isLanguageTag(tag));
+const priceSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+
+/**
+ * The chat model that writes the report, as the picker produced it. The server checks the SHAPE here; whether
+ * the model exists and the user may use it is checked by chat-service when it writes, through its own gate,
+ * and a model it cannot use falls back to the router's fallback (rule 71 item 5).
+ */
+export const deepJobModelSchema = z
+  .object({
+    provider: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[A-Za-z0-9_.-]+$/u),
+    model: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .regex(/^[A-Za-z0-9_.:/@+-]+$/u),
+  })
+  .strict();
+
+/** The key of one start. The page may send its own (a retried request is then the same job); else none. */
+export const requestKeySchema = z
+  .string()
+  .min(8)
+  .max(DEEP_REQUEST_KEY_MAX_CHARS)
+  .regex(DEEP_REQUEST_KEY_PATTERN);
 
 /** `POST /research/deep/jobs`. The caller may only lower its caps, and must accept the usage. */
 export const startDeepJobSchema = z
   .object({
-    topic: z.string().trim().min(DEEP_JOB_TOPIC_MIN_CHARS).max(DEEP_JOB_TOPIC_MAX_CHARS),
-    questions: z
-      .array(z.string().trim().min(DEEP_JOB_QUESTION_MIN_CHARS).max(DEEP_JOB_QUESTION_MAX_CHARS))
-      .max(DEEP_JOB_MAX_QUESTIONS)
-      .optional(),
+    topic: topicSchema,
+    questions: questionsSchema.optional(),
+    focus: focusSchema.optional(),
+    language: languageSchema.optional(),
+    /** Required: the model that writes the report. A job without a writer could never deliver a report. */
+    model: deepJobModelSchema,
+    requestKey: requestKeySchema.optional(),
+    /** The person saw that this job costs a price from their credit, and agreed. */
+    confirmedPaid: z.boolean().optional(),
+    /** The price that was shown. `confirmedPaid` counts only for exactly this price. */
+    confirmedPriceMicroUsd: priceSchema.optional(),
     maxQueries: z.number().int().min(DEEP_JOB_QUERIES_MIN).max(DEEP_JOB_QUERIES_CEILING).optional(),
     maxPages: z.number().int().min(DEEP_JOB_PAGES_MIN).max(DEEP_JOB_PAGES_CEILING).optional(),
     maxMinutes: z.number().int().min(DEEP_JOB_MINUTES_MIN).max(DEEP_JOB_MINUTES_CEILING).optional(),
     threadId: threadIdSchema.optional(),
-    /** The user saw that the job uses their web search and page read allowance. */
-    acknowledgeUsage: z.literal(true),
+    /** Retired (a job no longer spends the person's search and read allowance). Accepted and ignored. */
+    acknowledgeUsage: z.boolean().optional(),
   })
   .strict();
 
 export type StartDeepJobDto = z.infer<typeof startDeepJobSchema>;
+
+/** `POST internal/research/deep/jobs` from chat-service (CONTRACTS section 4). */
+export const internalStartDeepJobSchema = z
+  .object({
+    userId: z.string().min(1).max(64),
+    threadId: threadIdSchema,
+    userMessageId: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[A-Za-z0-9_-]+$/u),
+    assistantMessageId: z
+      .string()
+      .min(1)
+      .max(64)
+      .regex(/^[A-Za-z0-9_-]+$/u)
+      .nullable()
+      .optional(),
+    /**
+     * The request key chat-service builds (`chat:<userId>:<clientRequestId>`, or `chat:<userMessageId>`); it
+     * also sends it as the Idempotency-Key header. When absent the key is `chat:<userMessageId>`.
+     */
+    idempotencyKey: requestKeySchema.regex(/^chat:/u).optional(),
+    topic: topicSchema,
+    /** Accepted for the planner; no column holds it yet, so it is not stored by admission. */
+    contextSummary: z.string().max(DEEP_CONTEXT_SUMMARY_MAX_CHARS).optional(),
+    language: languageSchema.optional(),
+    model: deepJobModelSchema,
+    confirmedPaid: z.boolean().default(false),
+    confirmedPriceMicroUsd: priceSchema.optional(),
+  })
+  .strict();
+
+/** chat-service cancels a job it started but could not store the messages of (CONTRACTS section 4). */
+export const internalCancelDeepJobSchema = z
+  .object({ userId: z.string().min(1).max(128) })
+  .strict();
+export type InternalCancelDeepJobDto = z.infer<typeof internalCancelDeepJobSchema>;
+
+export type InternalStartDeepJobDto = z.infer<typeof internalStartDeepJobSchema>;
 
 export const attachDeepJobSchema = z.object({ threadId: threadIdSchema }).strict();
 

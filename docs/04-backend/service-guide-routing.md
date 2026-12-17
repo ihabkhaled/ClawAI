@@ -549,6 +549,10 @@ Turns without attachments skip it entirely.
 
 Canonical home: the "Assistant model role RESEARCH_VALIDATION" section of [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md).
 
+## Assistant model roles RESEARCH_PLANNER and RESEARCH_NOTES (Deep research, 2026-12-17)
+
+Canonical home: the "Assistant model roles RESEARCH_PLANNER and RESEARCH_NOTES" section of [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md).
+
 ## Assistant model role TTS_VOICE (multimodal batch 9, 2026-09-25)
 
 Canonical home: the "Assistant model role TTS_VOICE (multimodal batch 9, 2026-09-25)" section of [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md).
@@ -558,12 +562,12 @@ Canonical home: the "Assistant model role TTS_VOICE (multimodal batch 9, 2026-09
 `ASSISTANT_ROLE_DIALABLE_PROVIDERS` lists what the consumer can really call; saving anything else answers
 `400 ASSISTANT_MODEL_PROVIDER_NOT_SUPPORTED`.
 
-| Role                               | Providers accepted       |
-| ---------------------------------- | ------------------------ |
-| `HARNESS_COUNCIL`, `RESEARCH_GATE` | `OLLAMA_CLOUD`, `OLLAMA` |
-| `RESEARCH_VALIDATION`              | `GEMINI`, `OLLAMA_CLOUD` |
-| `TTS_VOICE`                        | `GEMINI`, `OPENAI`       |
-| Every other role                   | any                      |
+| Role                                                        | Providers accepted       |
+| ----------------------------------------------------------- | ------------------------ |
+| `HARNESS_COUNCIL`, `RESEARCH_GATE`                          | `OLLAMA_CLOUD`, `OLLAMA` |
+| `RESEARCH_VALIDATION`, `RESEARCH_PLANNER`, `RESEARCH_NOTES` | `GEMINI`, `OLLAMA_CLOUD` |
+| `TTS_VOICE`                                                 | `GEMINI`, `OPENAI`       |
+| Every other role                                            | any                      |
 
 The Smart router page picks these, and chain entries, with the chat's own model dropdown, showing only models that can
 do the job (rules in the frontend's `ASSISTANT_ROLE_PICKER_RULES`). Chain entries hide image, speech, embedding and

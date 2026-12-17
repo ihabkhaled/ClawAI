@@ -127,4 +127,28 @@ describe('assistant model seed', () => {
     );
     expect(sql).toContain(`ALTER TYPE "AssistantModelRole" ADD VALUE IF NOT EXISTS 'TTS_VOICE'`);
   });
+
+  // Deep research roles: only models whose price the catalog holds, Gemini only (the roles dial Gemini and Ollama Cloud).
+  it('seeds cheap priced Gemini models for the research planner and notes', () => {
+    for (const role of [AssistantModelRole.RESEARCH_PLANNER, AssistantModelRole.RESEARCH_NOTES]) {
+      const rows = ASSISTANT_MODEL_SEED_ENTRIES.filter((candidate) => candidate.role === role);
+      expect(rows.map((entry) => [entry.order, entry.provider, entry.modelAlias])).toEqual([
+        [1, RouterProvider.GEMINI, 'gemini-3.1-flash-lite'],
+        [2, RouterProvider.GEMINI, 'gemini-2.5-flash'],
+      ]);
+      for (const entry of rows) {
+        expect(entry.maxTokens).toBeLessThanOrEqual(2_048);
+        expect(entry.timeoutMs).toBeLessThanOrEqual(60_000);
+      }
+    }
+  });
+
+  it('ships the migration that adds the planner and notes roles', () => {
+    const sql = readFileSync(
+      'prisma/migrations/20261217120000_assistant_roles_research_planner_notes/migration.sql',
+      'utf8',
+    );
+    expect(sql).toContain(`ADD VALUE IF NOT EXISTS 'RESEARCH_PLANNER'`);
+    expect(sql).toContain(`ADD VALUE IF NOT EXISTS 'RESEARCH_NOTES'`);
+  });
 });

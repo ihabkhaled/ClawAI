@@ -401,6 +401,10 @@ export const ASSISTANT_MODEL_ROLE_VISION_HELPER = 'VISION_HELPER';
 export const ASSISTANT_MODEL_ROLE_TTS_VOICE = 'TTS_VOICE';
 /** Compares research sources (ADR-252). research-service dials Gemini and Ollama Cloud only. */
 export const ASSISTANT_MODEL_ROLE_RESEARCH_VALIDATION = 'RESEARCH_VALIDATION';
+/** Plans Deep research queries, languages and countries. research-service dials Gemini and Ollama Cloud only. */
+export const ASSISTANT_MODEL_ROLE_RESEARCH_PLANNER = 'RESEARCH_PLANNER';
+/** Writes a short note per studied page in Deep research. Gemini and Ollama Cloud only. */
+export const ASSISTANT_MODEL_ROLE_RESEARCH_NOTES = 'RESEARCH_NOTES';
 
 /** One configured candidate for an assistant model role. */
 export type AssistantModelRecord = {

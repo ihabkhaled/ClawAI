@@ -34,7 +34,7 @@ export class DeepJobNoticeService {
       dedupeKey: `${DEEP_JOB_NOTICE_KEY_PREFIX}${job.id}:finished`,
       userId: job.userId,
       kind:
-        status === ResearchJobStatus.COMPLETED
+        status === ResearchJobStatus.COMPLETED || status === ResearchJobStatus.COMPLETED_PARTIAL
           ? UserNotificationKind.DEEP_RESEARCH_READY
           : UserNotificationKind.DEEP_RESEARCH_FAILED,
       link: DEEP_JOB_NOTICE_LINK,

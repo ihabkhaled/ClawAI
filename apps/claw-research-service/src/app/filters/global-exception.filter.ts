@@ -10,8 +10,15 @@ import { pickPasswordChangeRefusalCode } from '@claw/shared-auth';
 import { isClientHttpError } from '@claw/shared-utilities';
 import { type Response } from 'express';
 import { BusinessException } from '../../common/errors/business.exception';
-import type { ErrorResponseBody, SettingsErrorDetails } from './types/error-response-body.type';
-import { pickSettingsErrorDetails } from './utilities/settings-error-details.utility';
+import type {
+  DeepRefusalDetails,
+  ErrorResponseBody,
+  SettingsErrorDetails,
+} from './types/error-response-body.type';
+import {
+  pickDeepRefusalDetails,
+  pickSettingsErrorDetails,
+} from './utilities/settings-error-details.utility';
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
@@ -29,7 +36,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     let message = 'Internal server error';
     let code: string | undefined;
     let errors: unknown[] | undefined;
-    let settingsDetails: SettingsErrorDetails | undefined;
+    let settingsDetails: (SettingsErrorDetails & DeepRefusalDetails) | undefined;
 
     if (exception instanceof BusinessException) {
       status = exception.getStatus();
@@ -38,7 +45,10 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         const responseObj = exResponse as Record<string, unknown>;
         message = (responseObj['messageKey'] as string | undefined) ?? message;
         code = responseObj['code'] as string | undefined;
-        settingsDetails = pickSettingsErrorDetails(responseObj['details']);
+        settingsDetails = {
+          ...pickSettingsErrorDetails(responseObj['details']),
+          ...pickDeepRefusalDetails(responseObj['details']),
+        };
       }
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();

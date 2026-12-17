@@ -8,10 +8,19 @@ export type SettingsErrorDetails = {
   currentVersion?: number;
 };
 
-export type ErrorResponseBody = SettingsErrorDetails & {
-  statusCode: number;
-  message: string;
-  code?: string;
-  errors?: unknown[];
-  timestamp: string;
+/** The four figures a Deep research consent (409) or refusal (402) carries so the page can show the price. */
+export type DeepRefusalDetails = {
+  priceMicroUsd?: number;
+  used?: number;
+  limit?: number | null;
+  creditAvailableMicroUsd?: number;
 };
+
+export type ErrorResponseBody = SettingsErrorDetails &
+  DeepRefusalDetails & {
+    statusCode: number;
+    message: string;
+    code?: string;
+    errors?: unknown[];
+    timestamp: string;
+  };

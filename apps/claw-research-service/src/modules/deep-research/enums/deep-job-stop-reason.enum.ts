@@ -15,4 +15,6 @@ export enum DeepJobStopReason {
   PLAN_NO_LONGER_ALLOWS = 'PLAN_NO_LONGER_ALLOWS',
   TOO_MANY_RESTARTS = 'TOO_MANY_RESTARTS',
   INTERNAL_ERROR = 'INTERNAL_ERROR',
+  /** The report writer sent nothing in time, or said it failed: the job ends with its source list and notes. */
+  REPORT_NOT_WRITTEN = 'REPORT_NOT_WRITTEN',
 }

@@ -524,6 +524,15 @@ The general rule for this `<head>`: a component rendered there must produce the
 `AdSenseHead` both return `null` when unconfigured, which is safe — the count
 matches on both sides. A strategy that renders on only one side is not.
 
+## Smart Router → Assistant models: Deep research planner and notes (2026-12-17)
+
+Two more sections on the Assistant models tab, `RESEARCH_PLANNER` and `RESEARCH_NOTES`, rendered like `RESEARCH_VALIDATION`:
+the model is picked with the shared `ModelPicker` (rule 71; rules in `ASSISTANT_ROLE_PICKER_RULES`, Gemini and Ollama Cloud only),
+a role with no rows is filled with the default models again at the next boot, so to stop a step use the research settings `research.deepPlanner.enabled` / `research.deepNotes.enabled`. Texts: `researchPlanner*` and `researchNotes*` in `smart-router-admin-translations.ts`
+(13 locales). The 30 `research.deep*` registry settings get their admin text in
+`lib/i18n/locales/registry-setting-text/research-deep-planner.ts` and `research-deep-notes.ts`, and the guard
+`registry-setting-text-guard.test.ts` reads `deep-planner.settings.ts`.
+
 ## Smart Router → Assistant models: the harness council (ADR-223, 2026-11-27)
 
 The Assistant models tab renders one `smart-router-assistant-role-section.tsx` per role. `HARNESS_COUNCIL` comes first
@@ -2126,3 +2135,5 @@ fallback label and no brand. Component specs get the catalogue from the global m
 ## Deep research writer role on the Smart Router tab (2026-12-17)
 
 `DEEP_RESEARCH_WRITER` is one more section of the Assistant models tab (shared ModelPicker, Text need, any provider), with its texts in all 13 locales in `smart-router-admin-translations.ts`. The 17 `chat.deepResearch*` registry settings have their admin texts in `registry-setting-text/chat-deep-research.ts`.
+
+- Registry setting text for research-service Deep research admission keys (`research.deepAdmission.*`) lives in `src/lib/i18n/locales/registry-setting-text/research-admission.ts` (13 locales, guarded by `registry-setting-text-guard.test.ts`).

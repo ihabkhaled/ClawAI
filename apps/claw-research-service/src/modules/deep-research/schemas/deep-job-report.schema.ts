@@ -2,17 +2,7 @@ import { z } from 'zod';
 
 import { DeepJobReportStatus } from '../enums/deep-job-report-status.enum';
 
-/** The model's reply, read leniently: one bad part is dropped, not the whole report. */
-export const reportReplySchema = z.object({ sections: z.array(z.unknown()) });
-export const reportReplySectionSchema = z.object({
-  heading: z.string(),
-  paragraphs: z.array(z.unknown()),
-});
-export const reportReplyParagraphSchema = z.object({
-  text: z.string(),
-  sources: z.array(z.unknown()),
-});
-
+/** A report stored on a job before reports were written by chat-service; read only. */
 const storedParagraphSchema = z.object({ text: z.string(), sources: z.array(z.number()) });
 
 export const storedReportSchema = z.discriminatedUnion('status', [

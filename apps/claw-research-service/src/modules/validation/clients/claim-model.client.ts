@@ -4,13 +4,14 @@ import { declaredHost, httpRequest } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../app/config/app.config';
 import {
-  CLAIM_MODEL_CANDIDATES_PATH,
   CLAIM_MODEL_CANDIDATES_TTL_MS,
   CLAIM_MODEL_CONNECTOR_BY_PROVIDER,
   CLAIM_MODEL_CONNECTOR_CONFIG_PATH,
   CLAIM_MODEL_DEFAULT_BASE_URLS,
   CLAIM_MODEL_MAX_OUTPUT_TOKENS,
   CLAIM_MODEL_RATE_PATH,
+  CLAIM_MODEL_ROLE,
+  claimModelCandidatesPath,
 } from '../constants/claim-model.constants';
 import {
   claimModelCandidatesSchema,
@@ -38,17 +39,27 @@ import type {
 @Injectable()
 export class ClaimModelClient {
   private readonly logger = new Logger(ClaimModelClient.name);
-  private cached: { candidate: ClaimModelCandidate | null; until: number } | null = null;
+  private readonly cached = new Map<
+    string,
+    { candidate: ClaimModelCandidate | null; until: number }
+  >();
 
-  /** The first model of the role this service can dial; null = the check is off. */
-  async candidate(timeoutMs: number): Promise<ClaimModelCandidate | null> {
-    if (this.cached !== null && this.cached.until > Date.now()) {
-      return this.cached.candidate;
+  /**
+   * The first model of an assistant role this service can dial; null = the step of that role is off. The
+   * claim comparison's role is the default; Deep research asks for its planner and notes roles the same way.
+   */
+  async candidate(
+    timeoutMs: number,
+    role: string = CLAIM_MODEL_ROLE,
+  ): Promise<ClaimModelCandidate | null> {
+    const kept = this.cached.get(role);
+    if (kept !== undefined && kept.until > Date.now()) {
+      return kept.candidate;
     }
     const listed = claimModelCandidatesSchema.safeParse(
       await this.internal(
         AppConfig.get().ROUTING_SERVICE_URL,
-        CLAIM_MODEL_CANDIDATES_PATH,
+        claimModelCandidatesPath(role),
         timeoutMs,
       ),
     );
@@ -57,7 +68,7 @@ export class ClaimModelClient {
     }
     const candidate =
       listed.data.find((entry) => CLAIM_MODEL_CONNECTOR_BY_PROVIDER.has(entry.provider)) ?? null;
-    this.cached = { candidate, until: Date.now() + CLAIM_MODEL_CANDIDATES_TTL_MS };
+    this.cached.set(role, { candidate, until: Date.now() + CLAIM_MODEL_CANDIDATES_TTL_MS });
     return candidate;
   }
 

@@ -632,8 +632,10 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 
 `modules/deep-research/`. [Guide](../../docs/04-backend/service-guide-research.md#background-deep-research-jobs-adr-253).
 
-- **A person starts a job, nothing else.** Never add an internal, service-token, chat or Thread route that starts one.
-- Off by default (DB switch + per-plan rows, no seed, no env var). **Free can never have a row.**
+- **Who starts a job (ADR-307):** a person on the page, or chat-service through the one internal route
+  (`ServiceTokenGuard`). Nothing else starts one. Every start asks auth-service `admit` first.
+- Off by default (DB switch + per-plan rows, no seed, no env var). Free is allowed: auth-service decides the plan and the
+  monthly count; `research_job_plan_limits` keeps only the size bounds. No `DEEP_JOB_BLOCKED_PLANS`.
 - **Charge before the call:** `queriesUsed` / `pagesUsed` go up in a checkpoint before anything is sent. Every write
   of a running job goes through `ResearchJobRepository.checkpoint`/`finalize`, fenced by `leaseToken`. A new write
   that is not fenced lets a dead worker overwrite a live one.
@@ -657,12 +659,36 @@ waits on another service, because chat-service drops the whole run at 60 s. SITE
 - A worker container change touches `docker/docker-compose.{dev,prod}.services.yml`, the egress and known-service lists of the
   watchdog and `tools/__tests__/deploy-prod-research-worker.test.mjs`.
 
+## Admission and settlement (ADR-307, dr-admission)
+
+- One `requestKey` is one job and one hold: PENDING row first (`stage ADMITTING`), `admit` outside the lock, conditional
+  activate. While a key's row is pending auth-service is never asked again: a crash between hold and insert is released by the stale sweep (a 409 release is retried), and the next start of that key starts afresh with a new consent. A CONSUME of an unknown request is an alert, never a loop.
+- Settlement: the count and dollar go back unless a REPORT (`reportMarkdown`) was delivered; a per-job refusal never blocks the round (only an outage does); only auth-service's own `DEEP_RESEARCH_REQUEST_UNKNOWN` 404 means unknown request. `stage` is shared with the planner: test the two pending values with `isPendingStage`, never `stage === null`.
+- Every end path calls `DeepJobEndManager.ended(jobId)` (a new path must too). Settlement is `settlementOf` (pure) and
+  `settledAt` is written only after auth-service answers; the loop retries. Never settle from anywhere else.
+- Job searches and page reads run inside `runOnJobBudget`; `ResearchUsageService.reserve` is a no-op there. Chat research
+  is unchanged.
+- WRITING is an active status; only RUNNABLE statuses (QUEUED, RUNNING) are claimed. Delete finished jobs only.
+- Sizes and the daily start limit are `research.deepAdmission.*` registry settings, never constants.
+
 ## What a finished background job adds (ADR-281, 2026-12-11)
 
 - One metered academic round per job, topic text only, at most 5 academic APIs.
-- The report uses the `RESEARCH_VALIDATION` role model and shares its daily cap; cost is held before the call; a
-  citation that names no collected source is dropped; a failed report leaves the result as it was.
+- The one-call report was removed in dr-planner-notes: chat-service writes the report from the evidence route (below).
 - Ready and did-not-finish notices go through auth-service; a cancel sends none. Deploy auth-service first.
+
+## Planner, notes, gaps and hand-over (ADR-307, 2026-12-17)
+
+- **Model output and page text are hostile.** The planner sees only the topic and focus. A query reaches the queue
+  only through `vetQuery` (no address, no operator, length, count). Page text is fenced between random markers; a page
+  that addresses a model keeps no note and sends no text. Citation numbers are fixed in code at hand-over.
+- **Off switches:** `research.deepPlanner.enabled` and `research.deepNotes.enabled` (default on) are read before any lookup or paid call. Emptying a role is NOT an off switch: routing's seeding refills it at the next boot.
+- **One model mechanism:** `DeepModelCallService` (hold on the cost ledger, call, book, inside the job's money cap).
+  Roles `RESEARCH_PLANNER` and `RESEARCH_NOTES` live in routing-service; an empty role skips the step.
+- Every planner/notes/gap/hand-over write of a running job is fenced by `leaseToken`; write-back writes are fenced by job state.
+- **`research.deepHandover.enabled` is ON by default** (chat-service writes the report, ADR-307). A job in `WRITING` waits for
+  chat-service, which consumes `research.deep_job.sources_ready`; switch it off if the writer breaks and no job waits for it.
+- A job that ends (write-back, sweep) calls `DeepJobEnder.ended(jobId)`. A new tunable goes in `deep-planner.settings.ts`.
 
 ## The runs list sends cut snippets (2026-12-03)
 

@@ -284,6 +284,11 @@ enum AssistantModelRole {
   /// Research source comparison (ADR-252): research-service asks the FIRST model it can dial (Gemini or Ollama Cloud)
   /// which sentences of different sources state the same or the opposite point. Empty = off.
   RESEARCH_VALIDATION
+  /// Deep research planner: reads only the topic and focus, returns search queries, languages and countries.
+  /// research-service asks the FIRST model it can dial (Gemini or Ollama Cloud). Empty = the code writes the queries.
+  RESEARCH_PLANNER
+  /// Deep research notes: writes a short note per studied page (untrusted text). Empty = plain sources, no note.
+  RESEARCH_NOTES
   /// Deep research report writer (ADR-307): chat-service uses the first entry the user's plan may use when the model the
   /// user picked fails, and when the chat is on Auto.
   DEEP_RESEARCH_WRITER

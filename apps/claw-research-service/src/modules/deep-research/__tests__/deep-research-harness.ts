@@ -9,11 +9,14 @@ import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.en
 import { NO_UNIT_COSTS } from '../../governance/constants/research-governance.constants';
 import { DEEP_JOB_DEFAULT_SETTINGS } from '../constants/deep-research.constants';
 import { DeepJobAcademicManager } from '../managers/deep-job-academic.manager';
+import { DeepJobEndManager } from '../managers/deep-job-end.manager';
+import { DeepJobSettlementService } from '../services/deep-job-settlement.service';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
 import { DeepJobPagesManager } from '../managers/deep-job-pages.manager';
 import { DeepJobSearchManager } from '../managers/deep-job-search.manager';
 import { DeepJobSliceManager } from '../managers/deep-job-slice.manager';
 import { DeepJobWorkerManager } from '../managers/deep-job-worker.manager';
+import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
 import { ResearchSpendService } from '../../governance/services/research-spend.service';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
@@ -262,6 +265,34 @@ export class FakeJobStore {
     return true;
   };
 
+  markSettled = async (id: string, now: Date): Promise<boolean> => {
+    const job = this.job(id);
+    if (job.settledAt !== null) {
+      return false;
+    }
+    this.patch(id, { settledAt: now });
+    return true;
+  };
+
+  unsettled = async (take: number): Promise<ResearchJob[]> =>
+    [...this.jobs.values()]
+      .filter(
+        (job) =>
+          !isActive(job) && job.status !== ResearchJobStatus.WRITING && job.settledAt === null,
+      )
+      .sort(
+        (a, b) =>
+          (a.leaseUntil?.getTime() ?? -1) - (b.leaseUntil?.getTime() ?? -1) ||
+          (a.finishedAt?.getTime() ?? 0) - (b.finishedAt?.getTime() ?? 0),
+      )
+      .slice(0, take);
+
+  noteSettleTry = async (id: string, now: Date): Promise<void> => {
+    this.patch(id, { leaseUntil: now });
+  };
+
+  oldestUnsettledSince = async (): Promise<Date | null> => null;
+
   briefs = async (jobId: string): Promise<DeepJobSourceBrief[]> =>
     [...(this.sources.get(jobId) ?? [])].sort((a, b) => b.score - a.score);
 
@@ -340,8 +371,10 @@ export type DeepHarness = {
   fetchPage: Mock;
   runApiPlatforms: Mock;
   persist: Mock;
-  writeReport: Mock;
+  handOver: Mock;
+  planEnsure: Mock;
   notify: Mock;
+  events: { audit: Mock; finished: Mock };
   state: {
     settings: DeepJobSettings;
     plans: DeepJobPlan[];
@@ -351,7 +384,12 @@ export type DeepHarness = {
   };
 };
 
-export function makeHarness(): DeepHarness {
+export type HarnessOptions = {
+  /** When given, every end path settles through it (the real end manager and settlement service). */
+  allowance?: { settle: Mock };
+};
+
+export function makeHarness(options: HarnessOptions = {}): DeepHarness {
   const store = new FakeJobStore();
   const state = {
     settings: { ...ENABLED },
@@ -383,7 +421,9 @@ export function makeHarness(): DeepHarness {
     return { content: `Full text of ${url}. Recycling reached 85 percent.`, title: null };
   });
   const persist = vi.fn();
-  const writeReport = vi.fn();
+  // Deep research steps that need a platform model: off in these tests (an empty role), with their own specs.
+  const handOver = vi.fn(async () => true);
+  const planEnsure = vi.fn(async (context: { job: ResearchJob }) => context.job);
   const notify = vi.fn();
   const runApiPlatforms = vi.fn(
     async (userId: string, platforms: ReadonlyArray<{ slug: string; name: string }>) => {
@@ -405,24 +445,38 @@ export function makeHarness(): DeepHarness {
       }));
     },
   );
+  const events = { audit: vi.fn(), finished: vi.fn() };
+  const ends =
+    options.allowance === undefined
+      ? undefined
+      : new DeepJobEndManager(
+          store as never,
+          new DeepJobSettlementService(store as never, options.allowance as never, events as never),
+          events as never,
+        );
   const finalizer = new DeepJobFinalizeManager(
     store as never,
     store as never,
     { persistInBackground: persist } as never,
-    { writeInBackground: writeReport } as never,
+    { enabled: () => false, handOver, publish: vi.fn(async () => true) } as never,
     { notifyInBackground: notify } as never,
+    ends,
   );
   const pacer = { wait: vi.fn(async () => {}), penalize: vi.fn() };
   const slices = new DeepJobSliceManager(
     store as never,
     store as never,
     { findEnabled: async () => state.platforms } as never,
-    settings as never,
     { of: async () => state.facts } as never,
     new DeepJobSearchManager({ executeExpansion } as never, store as never, pacer as never),
     new DeepJobPagesManager({ fetchPage } as never, store as never, store as never, spend),
     spend,
     new DeepJobAcademicManager({ runApiPlatforms } as never),
+    { ensure: planEnsure } as never,
+    { run: vi.fn(async () => ({ lost: false, written: 0 })) } as never,
+    { round: vi.fn(async () => null) } as never,
+    { saveStage: vi.fn(async () => true) } as never,
+    new DeepPlannerLimitsService(),
   );
   const worker = new DeepJobWorkerManager(
     store as never,
@@ -430,6 +484,7 @@ export function makeHarness(): DeepHarness {
     governance as never,
     slices,
     finalizer,
+    { sweep: vi.fn(async () => {}) } as never,
   );
   return {
     store,
@@ -440,8 +495,10 @@ export function makeHarness(): DeepHarness {
     fetchPage,
     runApiPlatforms,
     persist,
-    writeReport,
+    handOver,
+    planEnsure,
     notify,
+    events,
     state,
   };
 }

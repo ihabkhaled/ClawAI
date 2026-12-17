@@ -132,6 +132,29 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     timeoutMs: 60_000,
     maxTokens: 16_384,
   },
+  // RESEARCH_PLANNER and RESEARCH_NOTES (Deep research): cheap and good, and only models whose price the catalog holds, so the
+  // job's money cap can be checked before a call (an unpriced model skips the step). Gemini because it is the connector a
+  // typical install has; `gemini-3.1-flash-lite` first ($0.25 in, $1.50 out per million), `gemini-2.5-flash` as the second.
+  // Seeded only into a role with no rows, so an admin's own choice is kept. A role emptied on purpose is filled again at the
+  // next boot (the shared seeding does that for every role): switch the step off with research.deepPlanner.enabled or
+  // research.deepNotes.enabled instead.
+  // The planner returns a small JSON plan; notes write about 420 characters per page, several pages per call.
+  ...(['gemini-3.1-flash-lite', 'gemini-2.5-flash'] as const).map((modelAlias, index) => ({
+    role: AssistantModelRole.RESEARCH_PLANNER,
+    order: index + 1,
+    provider: RouterProvider.GEMINI,
+    modelAlias,
+    timeoutMs: 30_000,
+    maxTokens: 2_000,
+  })),
+  ...(['gemini-3.1-flash-lite', 'gemini-2.5-flash'] as const).map((modelAlias, index) => ({
+    role: AssistantModelRole.RESEARCH_NOTES,
+    order: index + 1,
+    provider: RouterProvider.GEMINI,
+    modelAlias,
+    timeoutMs: 45_000,
+    maxTokens: 1_800,
+  })),
   // DEEP_RESEARCH_WRITER: writes a Deep research report when the picked model fails or the chat is on Auto (ADR-307).
   // The two best measured file writers; a report is long, so a large output budget and a long timeout per section.
   {

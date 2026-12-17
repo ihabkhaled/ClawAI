@@ -19,6 +19,7 @@ function build(overrides: Partial<DeepWorkerLimits> = {}, pressed = false) {
     findById: vi.fn(async () => null),
   };
   const run = vi.fn(() => new Promise<never>(() => {}));
+  const handover = { sweep: vi.fn(async () => {}) };
   const limitsService = {
     current: () => limits,
     underMemoryPressure: vi.fn(() => pressed),
@@ -31,9 +32,10 @@ function build(overrides: Partial<DeepWorkerLimits> = {}, pressed = false) {
     { current: async () => ({ settings: { unitCosts: {} }, plans: [] }) } as never,
     { run } as never,
     { finalize: vi.fn() } as never,
+    handover as never,
     limitsService as never,
   );
-  return { worker, jobs, run, limitsService, limits };
+  return { worker, jobs, run, limitsService, limits, handover };
 }
 
 describe('the deep job worker and its role', () => {
@@ -60,6 +62,33 @@ describe('the deep job worker and its role', () => {
 
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  // The slice manager is the only caller of the planner, the notes and the gap step, and only the worker's tick calls it.
+  it('never reaches the slice manager (planner, notes, gaps) or the hand-over sweep in the api role', async () => {
+    process.env['RESEARCH_ROLE'] = 'api';
+    const { worker, run, handover, jobs } = build();
+
+    worker.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(10 * DEFAULT_DEEP_WORKER_LIMITS.tickMs);
+
+    expect(jobs.claimNext).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+    expect(handover.sweep).not.toHaveBeenCalled();
+  });
+
+  it.each(['worker', 'all'])(
+    'runs the slice manager and the hand-over sweep in the %s role',
+    async (role) => {
+      process.env['RESEARCH_ROLE'] = role;
+      const { worker, run, handover } = build();
+
+      worker.onApplicationBootstrap();
+      await vi.advanceTimersByTimeAsync(DEFAULT_DEEP_WORKER_LIMITS.tickMs + 1);
+
+      expect(handover.sweep).toHaveBeenCalled();
+      expect(run).toHaveBeenCalled();
+    },
+  );
 
   it.each(['worker', 'all'])('starts the claim loop and the sweep in the %s role', (role) => {
     process.env['RESEARCH_ROLE'] = role;
@@ -193,6 +222,7 @@ describe('the deep job worker timers and limits', () => {
       { current: async () => ({ settings: { unitCosts: {} }, plans: [] }) } as never,
       {} as never,
       {} as never,
+      { sweep: async () => {} } as never,
     );
     worker.onApplicationBootstrap();
     await vi.advanceTimersByTimeAsync(DEFAULT_DEEP_WORKER_LIMITS.tickMs + 1);

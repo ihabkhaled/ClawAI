@@ -12,9 +12,9 @@ import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import {
   accessRefusalOf,
-  allowingPlanOf,
   effectiveCaps,
   loadRefusalOf,
+  planRowOf,
   reserveFor,
 } from '../utilities/deep-job-admission.utility';
 import { buildJobBundle } from '../utilities/deep-job-bundle.utility';
@@ -40,9 +40,11 @@ import type {
   DeepJobPlan,
   DeepJobUserFacts,
 } from '../types/deep-research.types';
+import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
 import { SOURCE_COLUMN_DEFAULTS } from './deep-research-row-defaults';
 
 const settings = { ...DEEP_JOB_DEFAULT_SETTINGS, enabled: true };
+const SIZE = { maxQueries: 1000, maxPages: 1000, maxMinutes: 180 };
 const plan: DeepJobPlan = {
   planSlug: 'pro',
   monthlyJobs: 3,
@@ -61,7 +63,6 @@ const usage = {
   userActive: 0,
   queued: 0,
   jobsToday: 0,
-  userMonthJobs: 0,
   userStartsToday: 0,
   platformCommittedMicroUsd: 0,
   userMonthSpentMicroUsd: 0,
@@ -69,8 +70,9 @@ const usage = {
 const admission = (over: Partial<DeepJobAdmissionInput> = {}): DeepJobAdmissionInput => ({
   settings,
   facts,
-  plan,
   usage,
+  startsPerUserPerDay: 20,
+  queuePlacesReservedForPaid: 3,
   reserveMicroUsd: 0,
   userBudgetMicroUsd: null,
   ...over,
@@ -79,23 +81,21 @@ const admission = (over: Partial<DeepJobAdmissionInput> = {}): DeepJobAdmissionI
 describe('who may start a job', () => {
   it('is off until an admin switches it on', () => {
     expect(toDeepSettings(null).enabled).toBe(false);
-    expect(accessRefusalOf(toDeepSettings(null), facts, plan)).toBe(DeepJobRefusal.SWITCHED_OFF);
+    expect(accessRefusalOf(toDeepSettings(null), facts)).toBe(DeepJobRefusal.SWITCHED_OFF);
   });
 
-  it('is off for a plan with no row, a row of 0 jobs, and always for Free', () => {
-    expect(allowingPlanOf(facts, [])).toBeNull();
-    expect(allowingPlanOf(facts, [{ ...plan, monthlyJobs: 0 }])).toBeNull();
-    const free = { ...facts, planSlug: 'free' };
-    expect(allowingPlanOf(free, [{ ...plan, planSlug: 'free' }])).toBeNull();
-    expect(accessRefusalOf(settings, free, null)).toBe(DeepJobRefusal.NOT_ON_PLAN);
+  it('no longer reads the plan row or the plan name to decide (auth-service does), Free included', () => {
+    expect(planRowOf(facts, [])).toBeNull();
+    expect(planRowOf(facts, [plan])).toEqual(plan);
+    const free = { ...facts, planSlug: 'free', researchAllowed: false };
+    expect(planRowOf(free, [plan])).toBeNull();
+    expect(accessRefusalOf(settings, free)).toBeNull();
+    expect(accessRefusalOf(settings, { ...facts, isAdmin: true })).toBeNull();
   });
 
-  it('refuses an unreadable plan and a plan without research', () => {
-    expect(accessRefusalOf(settings, { ...facts, readable: false }, plan)).toBe(
+  it('refuses only an unreadable plan here', () => {
+    expect(accessRefusalOf(settings, { ...facts, readable: false })).toBe(
       DeepJobRefusal.PLAN_UNREADABLE,
-    );
-    expect(accessRefusalOf(settings, { ...facts, researchAllowed: false }, plan)).toBe(
-      DeepJobRefusal.NOT_ON_PLAN,
     );
   });
 
@@ -103,11 +103,34 @@ describe('who may start a job', () => {
     [{ userActive: 1 }, DeepJobRefusal.ALREADY_RUNNING],
     // Jobs cancelled before their first search count here, or start-and-cancel is free.
     [{ userStartsToday: 20 }, DeepJobRefusal.TOO_MANY_STARTS],
-    [{ userMonthJobs: 3 }, DeepJobRefusal.MONTHLY_JOBS_USED],
     [{ queued: 10 }, DeepJobRefusal.QUEUE_FULL],
     [{ jobsToday: 10 }, DeepJobRefusal.PLATFORM_DAILY_LIMIT],
   ])('refuses under load %o', (load, refusal) => {
     expect(loadRefusalOf(admission({ usage: { ...usage, ...load } }))).toBe(refusal);
+  });
+
+  it('keeps queue places for paid plans: ten Free starts cannot fill the queue', () => {
+    const free = { ...facts, planSlug: 'free' };
+    const at = (queued: number, who: typeof facts) =>
+      loadRefusalOf(admission({ facts: who, usage: { ...usage, queued } }));
+
+    expect(at(6, free)).toBeNull();
+    expect(at(7, free)).toBe(DeepJobRefusal.QUEUE_FULL);
+    expect(at(7, { ...facts, planSlug: 'pro' })).toBeNull();
+    expect(at(9, { ...facts, planSlug: 'pro' })).toBeNull();
+    expect(at(10, { ...facts, planSlug: 'pro' })).toBe(DeepJobRefusal.QUEUE_FULL);
+    expect(at(9, { ...facts, planSlug: 'free', isAdmin: true })).toBeNull();
+    expect(at(7, { ...facts, planSlug: null })).toBe(DeepJobRefusal.QUEUE_FULL);
+  });
+
+  it('never reserves the whole queue: the reserve stays below the cap', () => {
+    const free = { ...facts, planSlug: 'free' };
+    const all = admission({ facts: free, queuePlacesReservedForPaid: 50 });
+
+    expect(loadRefusalOf({ ...all, usage: { ...usage, queued: 0 } })).toBeNull();
+    expect(loadRefusalOf({ ...all, usage: { ...usage, queued: 1 } })).toBe(
+      DeepJobRefusal.QUEUE_FULL,
+    );
   });
 
   it('holds the platform and the user money budgets', () => {
@@ -127,14 +150,34 @@ describe('who may start a job', () => {
   });
 
   it('lets a caller only lower the caps, never past the platform or code ceilings', () => {
-    expect(effectiveCaps(settings, plan, { maxQueries: 900, maxPages: 5 })).toEqual({
+    expect(effectiveCaps(settings, SIZE, plan, { maxQueries: 900, maxPages: 5 })).toEqual({
       maxQueries: 200,
       maxPages: 5,
       maxMinutes: 45,
       maxCostMicroUsd: null,
     });
     const wide = { ...settings, maxQueriesPerJob: 5000 };
-    expect(effectiveCaps(wide, null, {}).maxQueries).toBe(1000);
+    expect(effectiveCaps(wide, { ...SIZE, maxQueries: 5000 }, null, {}).maxQueries).toBe(1000);
+  });
+
+  it('takes the lowest of the job size bound and the platform cap', () => {
+    const large = DEFAULT_DEEP_ADMISSION_LIMITS.large;
+    const wide = {
+      ...settings,
+      maxPagesPerJob: 2000,
+      maxQueriesPerJob: 1000,
+      maxMinutesPerJob: 180,
+    };
+    expect(effectiveCaps(wide, large, null, {})).toEqual({
+      maxQueries: 600,
+      maxPages: 1000,
+      maxMinutes: 120,
+      maxCostMicroUsd: null,
+    });
+    expect(effectiveCaps(wide, DEFAULT_DEEP_ADMISSION_LIMITS.standard, null, {}).maxPages).toBe(
+      300,
+    );
+    expect(effectiveCaps(settings, large, null, {}).maxPages).toBe(settings.maxPagesPerJob);
   });
 
   it('holds the upper estimate, or the plan money cap when lower', () => {
@@ -161,18 +204,20 @@ describe('the lease', () => {
 });
 
 describe('request shapes', () => {
-  const body = { topic: 'solar panel recycling', acknowledgeUsage: true };
+  const model = { provider: 'gemini', model: 'gemini-pro' };
+  const body = { topic: 'solar panel recycling', acknowledgeUsage: true, model };
 
-  it('needs the usage to be acknowledged and refuses unknown fields', () => {
+  it('no longer needs the allowance acknowledgement, and refuses unknown fields', () => {
     expect(startDeepJobSchema.safeParse(body).success).toBe(true);
+    expect(startDeepJobSchema.safeParse({ topic: body.topic, model }).success).toBe(true);
     expect(startDeepJobSchema.safeParse({ topic: body.topic }).success).toBe(false);
     expect(startDeepJobSchema.safeParse({ ...body, userId: 'x' }).success).toBe(false);
     expect(startDeepJobSchema.safeParse({ ...body, maxQueries: 1001 }).success).toBe(false);
     expect(startDeepJobSchema.safeParse({ ...body, topic: 'x'.repeat(501) }).success).toBe(false);
   });
 
-  it('never lets an admin give Free a row or pass a ceiling', () => {
-    expect(deepPlanSlugSchema.safeParse('free').success).toBe(false);
+  it('lets any plan, Free included, have a bounds row, and never passes a ceiling', () => {
+    expect(deepPlanSlugSchema.safeParse('free').success).toBe(true);
     expect(deepPlanSlugSchema.safeParse('pro').success).toBe(true);
     expect(updateDeepSettingsSchema.safeParse({ maxConcurrentJobs: 6 }).success).toBe(false);
     expect(updateDeepSettingsSchema.safeParse({ searchIntervalMs: 0 }).success).toBe(false);

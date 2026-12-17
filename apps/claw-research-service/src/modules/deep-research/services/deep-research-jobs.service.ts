@@ -8,23 +8,30 @@ import { EntityNotFoundException } from '../../../common/errors/entity-not-found
 import { ResearchRunRepository } from '../../research/repositories/research-run.repository';
 import { ResearchEvidenceStoreService } from '../../research/services/research-evidence-store.service';
 import {
+  DEEP_NOT_DELETABLE_CODE,
+  DEEP_NOT_DELETABLE_MESSAGE_KEY,
+} from '../constants/deep-admission.constants';
+import {
   DEEP_JOB_LIST_LIMIT,
   DEEP_JOB_NOT_READY_CODE,
   DEEP_JOB_NOT_READY_MESSAGE_KEY,
 } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
+import { DeepJobEndManager } from '../managers/deep-job-end.manager';
 import { DeepJobFinalizeManager } from '../managers/deep-job-finalize.manager';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
+import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
+import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
 import { DeepWorkerLimitsService } from './deep-worker-limits.service';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
 import { storedBundleOf } from '../utilities/deep-job-stored-bundle.utility';
 import { storedReportOf } from '../utilities/deep-job-stored-report.utility';
-import { isActiveStatus, toJobView } from '../utilities/deep-job-view.utility';
-import type { ResearchJob } from '../../../generated/prisma';
+import { isActiveStatus, queuePositionOf, toJobView } from '../utilities/deep-job-view.utility';
+import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import type { DeepJobDetail, DeepJobListResult, DeepJobView } from '../types/deep-research.types';
 
 /** An owner's jobs: list, read, cancel and use the result in a chat. Another user's job is a 404. */
@@ -37,15 +44,25 @@ export class DeepResearchJobsService {
     private readonly runs: ResearchRunRepository,
     private readonly finalizer: DeepJobFinalizeManager,
     private readonly evidence: ResearchEvidenceStoreService,
+    private readonly ends: DeepJobEndManager,
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
+    @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
   ) {}
+
+  private freeWaitMinutes(): number {
+    return (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
+      .freeJobPriorityAfterMinutes;
+  }
 
   /** One page of the owner's jobs: filtered, searched and sorted by the database. */
   async listPage(userId: string, query: ListDeepJobsDto): Promise<DeepJobListResult> {
     const now = new Date();
     const { rows, total } = await this.lists.listPage(userId, query);
+    const queued = rows.some((job) => job.status === ResearchJobStatus.QUEUED)
+      ? await this.jobs.queuedOrder(this.freeWaitMinutes())
+      : [];
     return {
-      data: rows.map((job) => toJobView(job, now)),
+      data: rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id))),
       meta: {
         total,
         page: query.page,
@@ -58,8 +75,11 @@ export class DeepResearchJobsService {
   /** The older answer (the newest few, no paging) for a client that sends no list options. */
   async list(userId: string): Promise<DeepJobView[]> {
     const now = new Date();
-    const rows = await this.jobs.listOwned(userId, DEEP_JOB_LIST_LIMIT);
-    return rows.map((job) => toJobView(job, now));
+    const [rows, queued] = await Promise.all([
+      this.jobs.listOwned(userId, DEEP_JOB_LIST_LIMIT),
+      this.jobs.queuedOrder(this.freeWaitMinutes()),
+    ]);
+    return rows.map((job) => toJobView(job, now, queuePositionOf(queued, job.id)));
   }
 
   async get(userId: string, id: string): Promise<DeepJobDetail> {
@@ -67,8 +87,12 @@ export class DeepResearchJobsService {
     const run = isActiveStatus(job.status) ? null : await this.runs.findById(job.runId, userId);
     const sources = await this.sourceViews.forDetail(job.id);
     const now = new Date();
+    const position =
+      job.status === ResearchJobStatus.QUEUED
+        ? queuePositionOf(await this.jobs.queuedOrder(this.freeWaitMinutes()), id)
+        : null;
     return {
-      ...toJobView(job, now),
+      ...toJobView(job, now, position),
       bundle: storedBundleOf(run?.bundle),
       report: storedReportOf(job.report, job.finishedAt, now),
       reportMarkdown: job.reportMarkdown,
@@ -82,7 +106,17 @@ export class DeepResearchJobsService {
    * a running one stops before its next search and keeps what it found.
    */
   async cancel(userId: string, id: string): Promise<DeepJobDetail> {
-    await this.owned(userId, id);
+    const job = await this.owned(userId, id);
+    if (job.status === ResearchJobStatus.WRITING) {
+      // No worker holds a WRITING job (its report is being written elsewhere): it ends here, and counts
+      // like any job cancelled after its first search.
+      if (
+        await this.jobs.cancelWriting(id, userId, DeepJobStopReason.CANCELLED_BY_USER, new Date())
+      ) {
+        await this.ends.ended(id);
+      }
+      return this.get(userId, id);
+    }
     await this.jobs.requestCancel(id, userId);
     const leaseToken = randomUUID();
     const now = new Date();
@@ -98,6 +132,24 @@ export class DeepResearchJobsService {
       await this.finalizer.finalize(free, leaseToken, DeepJobStopReason.CANCELLED_BY_USER);
     }
     return this.get(userId, id);
+  }
+
+  /**
+   * The owner removes a FINISHED job: its texts are wiped, its counters stay (they feed the daily start
+   * limit). A job that is not over is a 409; another user's, or an unknown, or an already deleted one is a 404.
+   */
+  async remove(userId: string, id: string): Promise<void> {
+    const job = await this.owned(userId, id);
+    if (isActiveStatus(job.status)) {
+      throw new BusinessException(
+        DEEP_NOT_DELETABLE_MESSAGE_KEY,
+        DEEP_NOT_DELETABLE_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (!(await this.jobs.softDelete(id, userId, new Date()))) {
+      throw new EntityNotFoundException('ResearchJob', id);
+    }
   }
 
   /**

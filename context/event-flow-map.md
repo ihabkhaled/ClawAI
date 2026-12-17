@@ -97,6 +97,22 @@ packages) are not built yet. Ids, status and counts only: never a URL, title, tr
 | `user.notification_requested` kinds `HIGHLIGHTS_READY`, `HIGHLIGHTS_FAILED`, `YOUTUBE_REAUTH_REQUIRED` | live → auth (in-app, email, push) | `params` is `{ readyCount }`, plus `availableUntil` (ISO) on `HIGHLIGHTS_READY` (ADR-249); never a title or link. `HIGHLIGHTS_FAILED` only for a job that ended FAILED (never cancel or delete). Dedupe keys `hl:<jobId>:finished` and `hl-yt-reauth:<accountId>:<tokenVersion>`.                                                              |
 | `user.deleted`                                                                                         | auth → live                       | One subscriber (`AccountDeletionConsumer`): Live deletes its data, then calls the optional `HighlightUserPurgePort`. A failing purge fails the event and the broker retries (3 retries, then the DLQ). Never add a second subscriber for this pattern in live-service: both would share one queue and each would see about half of the events. |
 
+## Deep research jobs (research-service, ADR-307)
+
+| What                                       | Producer → Consumer      | Notes                                                                                                                                                                         |
+| ------------------------------------------ | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `research.deep_job.finished`               | research → (chat, audit) | Once per job at a terminal state, published after the row is saved (`publishConfirmed`, never waited for). Ids, status and counters only: never the topic, the text or a URL. |
+| `audit.event` resource `deep_research_job` | research → audit         | Three lines per job: start (CREATE), charge and refund (UPDATE). Ids, billing kind, size, origin and a price only.                                                            |
+
+The hold and the charge are HTTP calls to auth-service (`admit`, `settle`), not events: a bus message can be lost, and
+money must not be.
+
+## Deep research hand-over (ADR-307, 2026-12-17)
+
+| What                              | Producer → Consumer | Notes                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `research.deep_job.sources_ready` | research → chat     | Ids and counters only, published after the job is saved as `WRITING`; the worker sweep re-sends it until the broker confirms, so a consumer sees repeats (idempotent). On by default (`research.deepHandover.enabled`). Chat reads `GET /api/v1/internal/research/deep/jobs/:id/evidence` and answers `POST .../report` with `outcome` `WRITTEN` or `FAILED`; the first `WRITTEN` wins. |
+
 ## PAYG connector credit (ADR-078)
 
 | Pattern                          | Producer → Consumer | Why it exists                                                                                                                  |

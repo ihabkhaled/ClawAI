@@ -1,0 +1,87 @@
+import { HttpStatus } from '@nestjs/common';
+import { DeepResearchAdmissionReason } from '@claw/shared-types';
+
+import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+
+/** Routes of auth-service the research side calls (CONTRACTS section 3). Internal, service token. */
+export const DEEP_ALLOWANCE_ADMIT_PATH = '/api/v1/internal/deep-research/admit';
+export const DEEP_ALLOWANCE_SETTLE_PATH = '/api/v1/internal/deep-research/settle';
+export const DEEP_ALLOWANCE_SNAPSHOT_PATH = '/api/v1/internal/deep-research/allowance';
+
+/** Error codes the user, and chat-service, see. The frontend maps them to its 13-language text. */
+export const DEEP_CONSENT_REQUIRED_CODE = 'DEEP_RESEARCH_CONSENT_REQUIRED';
+export const DEEP_CONSENT_REQUIRED_MESSAGE_KEY = 'research.deep.consent_required';
+/** Its code is `DEEP_RESEARCH_NO_CREDIT_OR_LIMIT` (the refusal prefix plus the reason). */
+export const DEEP_NO_CREDIT_OR_LIMIT_MESSAGE_KEY = 'research.deep.no_credit_or_limit';
+export const DEEP_ADMISSION_UNAVAILABLE_CODE = 'DEEP_RESEARCH_ADMISSION_UNAVAILABLE';
+export const DEEP_ADMISSION_UNAVAILABLE_MESSAGE_KEY = 'research.deep.admission_unavailable';
+export const DEEP_REQUEST_KEY_TAKEN_CODE = 'DEEP_RESEARCH_REQUEST_KEY_TAKEN';
+export const DEEP_REQUEST_KEY_TAKEN_MESSAGE_KEY = 'research.deep.request_key_taken';
+export const DEEP_NOT_DELETABLE_CODE = 'DEEP_RESEARCH_STILL_ACTIVE';
+export const DEEP_NOT_DELETABLE_MESSAGE_KEY = 'research.deep.still_active';
+
+/** Idempotency key of a start from chat: the user message id (CONTRACTS section 4). */
+export const DEEP_CHAT_REQUEST_KEY_PREFIX = 'chat:';
+export const DEEP_PAGE_REQUEST_KEY_PREFIX = 'page:';
+
+/** Marks a job row that was written down but not yet admitted by auth-service. Never shown, never run. */
+export const DEEP_JOB_ADMITTING_STAGE = 'ADMITTING';
+/** The sweep took a stale, unanswered start to release its hold; a late retry of the same request must wait. */
+export const DEEP_JOB_RELEASING_STAGE = 'RELEASING';
+/** Until admitted, a job is due never. */
+// invariant(protocol): a far-future instant that no clock reaches; the admitted job sets its real start.
+export const DEEP_JOB_NOT_YET_DUE = new Date('2999-12-31T00:00:00.000Z');
+
+/** Audit resource name of a job, and the audit event kinds. */
+export const DEEP_JOB_AUDIT_RESOURCE = 'deep_research_job';
+
+// invariant(protocol): a hold id, a user id and a key are short opaque text; anything longer is not ours.
+export const DEEP_REQUEST_KEY_MAX_CHARS = 120;
+export const DEEP_REQUEST_KEY_PATTERN = /^[A-Za-z0-9_:.-]+$/u;
+
+// invariant(protocol): auth-service answers are small JSON; a reply larger than this is not read.
+export const DEEP_CONTEXT_SUMMARY_MAX_CHARS = 2000;
+export const DEEP_FOCUS_MAX_CHARS = 500;
+
+/** invariant(protocol): milliseconds in a second, to turn a seconds setting into a timer. */
+export const DEEP_MS_PER_SECOND = 1000;
+
+/** invariant(unit): seconds in a minute, to turn a minutes setting into milliseconds. */
+export const DEEP_SECONDS_PER_MINUTE = 60;
+
+/** Which refusal each answer of auth-service's admit becomes. */
+export const DEEP_ADMISSION_REASON_REFUSALS: ReadonlyMap<
+  DeepResearchAdmissionReason,
+  DeepJobRefusal
+> = new Map([
+  [DeepResearchAdmissionReason.PLAN_OFF, DeepJobRefusal.NOT_ON_PLAN],
+  [DeepResearchAdmissionReason.NO_CREDIT_OR_LIMIT, DeepJobRefusal.NO_CREDIT_OR_LIMIT],
+  [DeepResearchAdmissionReason.EMAIL_NOT_VERIFIED, DeepJobRefusal.EMAIL_NOT_VERIFIED],
+  [DeepResearchAdmissionReason.ACCOUNT_TOO_NEW, DeepJobRefusal.ACCOUNT_TOO_NEW],
+  [DeepResearchAdmissionReason.PLAN_UNREADABLE, DeepJobRefusal.PLAN_UNREADABLE],
+]);
+
+/** invariant(protocol): the longest language tag we accept (a language and up to three subtags). */
+export const DEEP_LANGUAGE_TAG_MAX_CHARS = 35;
+
+/** auth-service's own answer for a request id it never admitted: code and the entity its message starts with. */
+export const DEEP_ALLOWANCE_UNKNOWN_REQUEST_CODE = 'DEEP_RESEARCH_REQUEST_UNKNOWN';
+export const DEEP_ALLOWANCE_RELEASED_REQUEST_CODE = 'DEEP_RESEARCH_REQUEST_RELEASED';
+
+/**
+ * Statuses that say auth-service as a whole is out of reach (gateway errors, throttling, a refused token, a
+ * route that is not there on an old build): a retry round stops. Any other refusal belongs to one job only.
+ */
+export const DEEP_ALLOWANCE_OUTAGE_STATUSES: ReadonlySet<number> = new Set([
+  HttpStatus.UNAUTHORIZED,
+  HttpStatus.FORBIDDEN,
+  HttpStatus.NOT_FOUND,
+  HttpStatus.REQUEST_TIMEOUT,
+  HttpStatus.TOO_MANY_REQUESTS,
+  HttpStatus.BAD_GATEWAY,
+  HttpStatus.SERVICE_UNAVAILABLE,
+  HttpStatus.GATEWAY_TIMEOUT,
+]);
+
+/** The gauge the dashboard alert reads: how long the oldest finished job has waited for its settlement. */
+export const DEEP_OLDEST_OWED_METRIC = 'claw_research_deep_oldest_unsettled_age_seconds';

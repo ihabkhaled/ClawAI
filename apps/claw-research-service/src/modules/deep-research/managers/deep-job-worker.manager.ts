@@ -10,8 +10,11 @@ import {
 
 import { currentRoleRunsJobWorker } from '../../../common/utilities/research-role.utility';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
+import { MS_PER_DAY } from '../../governance/constants/research-governance.constants';
 import { ResearchGovernanceSettingsService } from '../../governance/services/research-governance-settings.service';
-import { DEEP_JOB_RETENTION_MS } from '../constants/deep-research.constants';
+import { runOnJobBudget } from '../../../common/utilities/deep-job-budget-scope.utility';
+import { DeepAdmissionLimitsService } from '../services/deep-admission-limits.service';
+import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
 import { DeepJobStep } from '../enums/deep-job-step.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
@@ -20,9 +23,10 @@ import { leaseUntilFor } from '../utilities/deep-job-limits.utility';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
 import { DeepWorkerLimitsService } from '../services/deep-worker-limits.service';
 import { DeepJobFinalizeManager } from './deep-job-finalize.manager';
+import { DeepJobHandoverManager } from './deep-job-handover.manager';
 import { DeepJobSliceManager } from './deep-job-slice.manager';
 import type { ResearchJob } from '../../../generated/prisma';
-import type { DeepWorkerLimits } from '../types/deep-research.types';
+import type { DeepJobSliceContext, DeepWorkerLimits } from '../types/deep-research.types';
 
 /**
  * Runs due jobs in this process. A job belongs to the worker holding its lease;
@@ -45,7 +49,9 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     private readonly governance: ResearchGovernanceSettingsService,
     private readonly slices: DeepJobSliceManager,
     private readonly finalizer: DeepJobFinalizeManager,
+    private readonly handover: DeepJobHandoverManager,
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
+    @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -121,6 +127,8 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     this.claiming = true;
     try {
       const limits = this.limits();
+      // Jobs waiting for their report: window, resend (throttled inside; never throws).
+      await this.handover.sweep();
       // Memory first: a job claimed now would only be given back, and would count as a resume.
       while (this.held.size < limits.jobsAtOnce && !this.underMemoryPressure(limits)) {
         const claimed = await this.claim();
@@ -148,8 +156,10 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
 
   async sweep(): Promise<void> {
     try {
+      const retentionDays = (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
+        .retentionDays;
       const removed = await this.jobs.deleteFinishedBefore(
-        new Date(Date.now() - DEEP_JOB_RETENTION_MS),
+        new Date(Date.now() - retentionDays * MS_PER_DAY),
       );
       if (removed > 0) {
         this.logger.log(`research.deep swept jobs=${String(removed)}`);
@@ -168,6 +178,8 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
       now,
       leaseUntilFor(settings.searchIntervalMs, now, this.limits()),
       settings.maxConcurrentJobs,
+      (this.admissionLimits?.current() ?? DEFAULT_DEEP_ADMISSION_LIMITS)
+        .freeJobPriorityAfterMinutes,
     );
     if (job === null) {
       return null;
@@ -190,6 +202,18 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     }
   }
 
+  private runOneSlice(
+    job: ResearchJob,
+    leaseToken: string,
+    settings: DeepJobSliceContext['settings'],
+    limits: DeepWorkerLimits,
+    prices: DeepJobSliceContext['prices'],
+  ): ReturnType<DeepJobSliceManager['run']> {
+    return runOnJobBudget(job.userId, () =>
+      this.slices.run({ job, leaseToken, settings, limits, prices, startedAt: Date.now() }),
+    );
+  }
+
   /** Every slice reads the settings again, so a switch-off or new price applies to a running job. */
   private async runSlices(first: ResearchJob, leaseToken: string): Promise<void> {
     let job = first;
@@ -204,14 +228,14 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
         this.settings.current(),
         this.governance.current(),
       ]);
-      const result = await this.slices.run({
+      // The job's searches and page reads run on its own budget, not the owner's allowance (ADR-307).
+      const result = await this.runOneSlice(
         job,
         leaseToken,
         settings,
         limits,
-        prices: governance.settings.unitCosts,
-        startedAt: Date.now(),
-      });
+        governance.settings.unitCosts,
+      );
       if (result.step === DeepJobStep.LOST) {
         return;
       }

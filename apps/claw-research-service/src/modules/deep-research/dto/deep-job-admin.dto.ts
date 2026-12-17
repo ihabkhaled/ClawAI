@@ -5,7 +5,6 @@ import {
   PLAN_SLUG_PATTERN,
 } from '../../governance/constants/research-governance.constants';
 import {
-  DEEP_JOB_BLOCKED_PLANS,
   DEEP_JOB_CONCURRENCY_CEILING,
   DEEP_JOB_DAILY_CEILING,
   DEEP_JOB_MINUTES_CEILING,
@@ -45,16 +44,12 @@ export const updateDeepSettingsSchema = z
 
 export type UpdateDeepSettingsDto = z.infer<typeof updateDeepSettingsSchema>;
 
-/** Free can never have a row (owner: background research is off for Free). */
-export const deepPlanSlugSchema = z
-  .string()
-  .regex(PLAN_SLUG_PATTERN)
-  .refine((slug) => !DEEP_JOB_BLOCKED_PLANS.has(slug), {
-    message: 'Background research is not available on this plan',
-  });
+/** Any plan may have a bounds row, Free included: auth-service decides who may start (ADR-307). */
+export const deepPlanSlugSchema = z.string().regex(PLAN_SLUG_PATTERN);
 
 export const upsertDeepPlanSchema = z
   .object({
+    /** Retired: kept so the stored value and the admin screen stay valid; nothing reads it. */
     monthlyJobs: bounded(0, DEEP_JOB_MONTHLY_PER_PLAN_CEILING),
     maxQueries: bounded(DEEP_JOB_QUERIES_MIN, DEEP_JOB_QUERIES_CEILING),
     maxPages: bounded(DEEP_JOB_PAGES_MIN, DEEP_JOB_PAGES_CEILING),

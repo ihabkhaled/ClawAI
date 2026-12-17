@@ -1,32 +1,64 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  DeepResearchAdmissionOutcome,
+  DeepResearchAdmissionReason,
+  type DeepResearchAdmissionResult,
+  type DeepResearchAllowanceSnapshot,
+  DeepResearchBillingKind,
+  DeepResearchJobSize,
+  DeepResearchSettlement,
+} from '@claw/shared-types';
 
 import { BusinessException } from '../../../common/errors/business.exception';
+import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { ResearchGovernanceSettingsService } from '../../governance/services/research-governance-settings.service';
 import {
   hasAnyPrice,
   utcDayStart,
   utcMonthStart,
 } from '../../governance/utilities/spend-cost.utility';
+import { DeepAllowanceClient } from '../clients/deep-allowance.client';
+import {
+  DEEP_ADMISSION_REASON_REFUSALS,
+  DEEP_ADMISSION_UNAVAILABLE_CODE,
+  DEEP_ADMISSION_UNAVAILABLE_MESSAGE_KEY,
+  DEEP_CONSENT_REQUIRED_CODE,
+  DEEP_CONSENT_REQUIRED_MESSAGE_KEY,
+  DEEP_NO_CREDIT_OR_LIMIT_MESSAGE_KEY,
+  DEEP_REQUEST_KEY_TAKEN_CODE,
+  DEEP_REQUEST_KEY_TAKEN_MESSAGE_KEY,
+} from '../constants/deep-admission.constants';
 import {
   DEEP_JOB_REFUSAL_CODE_PREFIX,
   DEEP_JOB_REFUSAL_MESSAGE_KEY,
   DEEP_JOB_TTL_MS,
 } from '../constants/deep-research.constants';
+import { DeepJobAuditEvent } from '../enums/deep-job-audit-event.enum';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
+import { DeepAllowanceRequestReleasedError } from '../errors/deep-allowance-request-released.error';
+import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
+import { DeepJobEventsService } from './deep-job-events.service';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import {
   accessRefusalOf,
-  allowingPlanOf,
   effectiveCaps,
   loadRefusalOf,
+  planRowOf,
   reserveFor,
 } from '../utilities/deep-job-admission.utility';
-import { refusalStatusOf } from '../utilities/deep-job-refusal.utility';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
+import { refusalStatusOf } from '../utilities/deep-job-refusal.utility';
+import { isPendingStage } from '../utilities/deep-job-queries.utility';
 import { toJobView } from '../utilities/deep-job-view.utility';
+import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
 import { DeepResearchFactsService } from './deep-research-facts.service';
 import { DeepResearchSettingsService } from './deep-research-settings.service';
-import type { StartDeepJobDto } from '../dto/deep-job.dto';
+import type { ResearchJob } from '../../../generated/prisma';
+import type {
+  DeepAdmissionLimits,
+  DeepJobAdmitted,
+  DeepJobStartRequest,
+} from '../types/deep-admission.types';
 import type {
   DeepJobAdmissionContext,
   DeepJobAdmissionInput,
@@ -37,7 +69,21 @@ import type {
   DeepJobView,
 } from '../types/deep-research.types';
 
-/** Whether a user may start a background research job, and starting it. */
+/**
+ * Whether a user may start a Deep research job, and starting it (ADR-307).
+ *
+ * auth-service decides the plan, the monthly count, the price and the credit (`admit`). This service owns the
+ * rest: the platform's load and money caps, the daily start limit, the job's size bounds and the order of
+ * writes that keeps one request key to one job and one hold, even when two requests race or the process dies:
+ *
+ *   1. a start with a known key returns that job (replay), never a second one;
+ *   2. under the platform lock the start is WRITTEN DOWN as a pending row (unique request key; never shown,
+ *      never run); nothing is held yet, so a refusal here costs nothing;
+ *   3. auth-service is asked once per attempt (never again while that row is pending);
+ *   4. yes: the one request that still finds the row pending turns it into a queued job; no: the row is
+ *      removed. No answer: the row stays and the sweep releases the hold after `admissionStaleSeconds`;
+ *      the next start of that key is a fresh attempt.
+ */
 @Injectable()
 export class DeepResearchAdmissionService {
   private readonly logger = new Logger(DeepResearchAdmissionService.name);
@@ -47,69 +93,261 @@ export class DeepResearchAdmissionService {
     private readonly facts: DeepResearchFactsService,
     private readonly governance: ResearchGovernanceSettingsService,
     private readonly jobs: ResearchJobRepository,
+    private readonly allowance: DeepAllowanceClient,
+    private readonly limits: DeepAdmissionLimitsService,
+    private readonly events: DeepJobEventsService,
   ) {}
 
-  /** What the start page shows. Reads only. */
+  /** What the start page shows. Reads only; an unreachable auth-service shows as "not available". */
   async eligibility(userId: string, now: Date = new Date()): Promise<DeepJobEligibility> {
+    const limits = this.limits.current();
     const context = await this.contextOf(userId);
-    const caps = effectiveCaps(context.settings, context.facts.isAdmin ? null : context.plan, {});
-    const usage = await this.jobs.usage(this.windowOf(userId, now));
+    const [snapshot, usage, queued, running] = await Promise.all([
+      this.allowance.allowance(userId).catch(() => null),
+      this.jobs.usage(this.windowOf(userId, now)),
+      this.jobs.queuedOrder(limits.freeJobPriorityAfterMinutes),
+      this.jobs.runningCount(),
+    ]);
+    const size = this.snapshotBounds(limits, snapshot);
+    const caps = effectiveCaps(
+      context.settings,
+      size,
+      context.facts.isAdmin ? null : context.plan,
+      {},
+    );
     const reserve = reserveFor(caps, context.prices);
+    const access = accessRefusalOf(context.settings, context.facts);
     const reason =
-      accessRefusalOf(context.settings, context.facts, context.plan) ??
-      loadRefusalOf(this.admissionOf(context, usage, reserve));
-    const visible = accessRefusalOf(context.settings, context.facts, context.plan) === null;
+      access ?? this.blockedReason(snapshot, this.admissionOf(context, usage, reserve, limits));
     return {
       available: reason === null,
       reason,
-      caps: visible ? caps : null,
-      monthlyJobs: context.facts.isAdmin ? null : (context.plan?.monthlyJobs ?? 0),
-      jobsUsedThisMonth: usage.userMonthJobs,
-      estimatedMaxCostMicroUsd: visible ? reserve : 0,
+      caps: access === null ? caps : null,
+      monthlyJobs: snapshot?.limit ?? null,
+      jobsUsedThisMonth: snapshot?.used ?? 0,
+      estimatedMaxCostMicroUsd: access === null ? reserve : 0,
       pricesSet: hasAnyPrice(context.prices),
+      allowance: snapshot,
+      queueLength: queued.length,
+      running,
     };
   }
 
-  /** Only a person asking starts a job: there is no internal or model-callable route. */
-  async start(userId: string, dto: StartDeepJobDto, now: Date = new Date()): Promise<DeepJobView> {
-    const context = await this.contextOf(userId);
-    const refused = accessRefusalOf(context.settings, context.facts, context.plan);
+  /**
+   * Starts a job for a person (page) or for chat-service on their behalf. Safe to repeat with the same
+   * request key: the same job comes back.
+   */
+  async start(request: DeepJobStartRequest, now: Date = new Date()): Promise<DeepJobView> {
+    const limits = this.limits.current();
+    const context = await this.contextOf(request.userId);
+    const refused = accessRefusalOf(context.settings, context.facts);
     if (refused !== null) {
       throw this.refusal(refused);
     }
-    const input = this.openInput(userId, dto, context, now);
-    const result = await this.jobs.openLocked(this.windowOf(userId, now), (usage) => {
-      const busy = loadRefusalOf(this.admissionOf(context, usage, input.reserveMicroUsd));
-      return busy === null ? { refusal: null, input } : { refusal: busy };
-    });
-    if (result.job === null) {
-      throw this.refusal(result.refusal);
+    const known = await this.jobs.findByRequestKey(request.requestKey);
+    if (known !== null) {
+      return this.resolveKnown(known, request, now);
     }
-    this.logger.log(
-      `research.deep started job=${result.job.id} plan=${input.planSlug ?? 'none'} ` +
-        `maxQueries=${String(input.caps.maxQueries)} maxPages=${String(input.caps.maxPages)} ` +
-        `maxMinutes=${String(input.caps.maxMinutes)} reserveMicroUsd=${String(input.reserveMicroUsd)}`,
+    const input = this.openInput(request, context, limits, now);
+    const opened = await this.jobs.openPending(
+      this.windowOf(request.userId, now),
+      request.requestKey,
+      (usage) => {
+        const busy = loadRefusalOf(this.admissionOf(context, usage, input.reserveMicroUsd, limits));
+        return busy === null ? { refusal: null, input } : { refusal: busy };
+      },
     );
-    return toJobView(result.job, now);
+    if (opened.job === null) {
+      throw this.refusal(opened.refusal);
+    }
+    return opened.existing
+      ? this.resolveKnown(opened.job, request, now)
+      : this.admitAndActivate(opened.job, request, context, limits, now);
   }
 
-  private openInput(
-    userId: string,
-    dto: StartDeepJobDto,
+  /** A row with this key already exists: another request's finished job, its own pending row, or a stranger's. */
+  private resolveKnown(job: ResearchJob, request: DeepJobStartRequest, now: Date): DeepJobView {
+    if (job.userId !== request.userId) {
+      throw new BusinessException(
+        DEEP_REQUEST_KEY_TAKEN_MESSAGE_KEY,
+        DEEP_REQUEST_KEY_TAKEN_CODE,
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (!isPendingStage(job.stage)) {
+      return toJobView(job, now);
+    }
+    // An attempt for this key is still pending: auth-service is never asked again for it. The sweep releases
+    // it when it is stale, and the retry after that starts afresh with a new consent.
+    throw this.unavailable();
+  }
+
+  private async admitAndActivate(
+    job: ResearchJob,
+    request: DeepJobStartRequest,
     context: DeepJobAdmissionContext,
+    limits: DeepAdmissionLimits,
+    now: Date,
+  ): Promise<DeepJobView> {
+    const admitted = await this.askAuth(job, request);
+    const caps = effectiveCaps(
+      context.settings,
+      this.boundsOf(limits, admitted.size),
+      context.facts.isAdmin ? null : context.plan,
+      request.requested,
+    );
+    const won = await this.jobs.activate({
+      jobId: job.id,
+      billing: admitted.billing,
+      size: admitted.size,
+      priceMicroUsd: admitted.priceMicroUsd,
+      caps,
+      reserveMicroUsd: reserveFor(caps, context.prices),
+      planSlug: context.facts.planSlug,
+      now,
+      expiresAt: new Date(now.getTime() + DEEP_JOB_TTL_MS),
+    });
+    const current = await this.jobs.findById(job.id);
+    if (current === null || isPendingStage(current.stage)) {
+      // The sweep took the row first (the answer came after the stale limit). Its release may have passed
+      // before this hold was made, so give the hold back here too: a release is idempotent, and a hold
+      // without a job must never stay (auth-service also refuses an admit for an id it already released).
+      await this.giveBack(job, request);
+      throw this.unavailable();
+    }
+    if (won) {
+      this.events.audit(current, DeepJobAuditEvent.START);
+      this.logger.log(
+        `research.deep started job=${current.id} size=${current.size} billing=${current.billing} ` +
+          `maxQueries=${String(caps.maxQueries)} maxPages=${String(caps.maxPages)} maxMinutes=${String(caps.maxMinutes)}`,
+      );
+    }
+    return toJobView(current, now);
+  }
+
+  /**
+   * Asks auth-service and settles what the answer means for the pending row. Returns only on a yes. A
+   * `confirmedPaid` is believed only for the exact price the person saw, checked before the ask (snapshot)
+   * and after it (the answer): a price that moved in between releases the hold and asks again.
+   */
+  private async askAuth(job: ResearchJob, request: DeepJobStartRequest): Promise<DeepJobAdmitted> {
+    let result: DeepResearchAdmissionResult;
+    try {
+      result = await this.allowance.admit({
+        userId: request.userId,
+        requestId: request.requestKey,
+        confirmedPaid: await this.believedConfirmation(request),
+      });
+    } catch (error) {
+      if (error instanceof DeepAllowanceRequestReleasedError) {
+        // The id was released before: nothing held, nothing charged. End the start; a new start has a new key.
+        await this.jobs.discardPending(job.id);
+        throw this.unavailable();
+      }
+      // Unknown whether a hold was made: the pending row stays, and the sweep (or a retry) settles it.
+      this.logger.warn(
+        `research.deep admit unanswered job=${job.id}: ${describeErrorForLog(error)}`,
+      );
+      throw this.unavailable();
+    }
+    if (result.outcome === DeepResearchAdmissionOutcome.REFUSED) {
+      await this.jobs.discardPending(job.id);
+      throw this.refusalOfReason(result);
+    }
+    if (result.outcome === DeepResearchAdmissionOutcome.NEEDS_CONSENT) {
+      await this.jobs.discardPending(job.id);
+      throw this.consentRequired(result);
+    }
+    if (
+      result.outcome === DeepResearchAdmissionOutcome.PAID &&
+      !(request.confirmedPaid && request.confirmedPriceMicroUsd === result.priceMicroUsd)
+    ) {
+      await this.giveBack(job, request);
+      throw this.consentRequired(result);
+    }
+    return {
+      billing: this.billingOf(result.outcome),
+      size: result.size,
+      priceMicroUsd:
+        result.outcome === DeepResearchAdmissionOutcome.PAID ? result.priceMicroUsd : 0,
+    };
+  }
+
+  private async believedConfirmation(request: DeepJobStartRequest): Promise<boolean> {
+    if (!request.confirmedPaid || request.confirmedPriceMicroUsd === null) {
+      return false;
+    }
+    try {
+      const snapshot = await this.allowance.allowance(request.userId);
+      return snapshot.priceMicroUsd === request.confirmedPriceMicroUsd;
+    } catch {
+      throw new DeepAllowanceUnavailableError('price unreadable');
+    }
+  }
+
+  /** A hold exists for a price the person did not agree to: give it back and discard the start. */
+  private async giveBack(job: ResearchJob, request: DeepJobStartRequest): Promise<void> {
+    try {
+      await this.allowance.settle({
+        userId: request.userId,
+        requestId: request.requestKey,
+        settlement: DeepResearchSettlement.RELEASE,
+      });
+      await this.jobs.discardPending(job.id);
+    } catch (error) {
+      // The row stays pending; the sweep releases and removes it.
+      this.logger.warn(
+        `research.deep release deferred job=${job.id}: ${describeErrorForLog(error)}`,
+      );
+    }
+  }
+
+  private billingOf(outcome: DeepResearchAdmissionOutcome): DeepResearchBillingKind {
+    if (outcome === DeepResearchAdmissionOutcome.PAID) {
+      return DeepResearchBillingKind.PAID;
+    }
+    return outcome === DeepResearchAdmissionOutcome.EXEMPT
+      ? DeepResearchBillingKind.EXEMPT
+      : DeepResearchBillingKind.INCLUDED;
+  }
+
+  private boundsOf(
+    limits: DeepAdmissionLimits,
+    size: DeepJobAdmitted['size'],
+  ): DeepAdmissionLimits['standard'] {
+    return size === DeepResearchJobSize.LARGE ? limits.large : limits.standard;
+  }
+
+  /** The upper bound is reserved first (a LARGE job); the real size is applied when auth-service has answered. */
+  private openInput(
+    request: DeepJobStartRequest,
+    context: DeepJobAdmissionContext,
+    limits: DeepAdmissionLimits,
     now: Date,
   ): DeepJobOpenInput {
-    const caps = effectiveCaps(context.settings, context.facts.isAdmin ? null : context.plan, dto);
-    const questions = dto.questions ?? [];
+    const caps = effectiveCaps(
+      context.settings,
+      limits.large,
+      context.facts.isAdmin ? null : context.plan,
+      request.requested,
+    );
     return {
-      userId,
-      topic: dto.topic,
-      questions,
-      threadId: dto.threadId ?? null,
+      userId: request.userId,
+      origin: request.origin,
+      requestKey: request.requestKey,
+      topic: request.topic,
+      questions: request.questions,
+      threadId: request.threadId,
+      focus: request.focus,
+      language: request.language,
+      reportProvider: request.model?.provider ?? null,
+      reportModel: request.model?.model ?? null,
+      chatUserMessageId: request.chatUserMessageId,
+      chatAssistantMessageId: request.chatAssistantMessageId,
       planSlug: context.facts.planSlug,
       caps,
       reserveMicroUsd: reserveFor(caps, context.prices),
-      planState: initialPlanState({ topic: dto.topic, questions }),
+      planState: initialPlanState({ topic: request.topic, questions: request.questions }),
       now,
       expiresAt: new Date(now.getTime() + DEEP_JOB_TTL_MS),
     };
@@ -125,7 +363,7 @@ export class DeepResearchAdmissionService {
     return {
       settings,
       facts,
-      plan: allowingPlanOf(facts, plans),
+      plan: planRowOf(facts, plans),
       prices: governance.settings.unitCosts,
       userBudgetMicroUsd: research?.monthlyBudgetMicroUsd ?? null,
     };
@@ -135,13 +373,86 @@ export class DeepResearchAdmissionService {
     context: DeepJobAdmissionContext,
     usage: DeepJobUsage,
     reserveMicroUsd: number,
+    limits: DeepAdmissionLimits,
   ): DeepJobAdmissionInput {
-    const { settings, facts, plan, userBudgetMicroUsd } = context;
-    return { settings, facts, plan, usage, reserveMicroUsd, userBudgetMicroUsd };
+    const { settings, facts, userBudgetMicroUsd } = context;
+    return {
+      settings,
+      facts,
+      usage,
+      reserveMicroUsd,
+      userBudgetMicroUsd,
+      startsPerUserPerDay: limits.startsPerUserPerDay,
+      queuePlacesReservedForPaid: limits.queuePlacesReservedForPaid,
+    };
   }
 
   private windowOf(userId: string, now: Date): DeepJobUsageWindow {
     return { userId, dayStart: utcDayStart(now), monthStart: utcMonthStart(now) };
+  }
+
+  private snapshotBounds(
+    limits: DeepAdmissionLimits,
+    snapshot: DeepResearchAllowanceSnapshot | null,
+  ): DeepAdmissionLimits['standard'] {
+    return snapshot === null ? limits.standard : this.boundsOf(limits, snapshot.size);
+  }
+
+  private blockedReason(
+    snapshot: DeepResearchAllowanceSnapshot | null,
+    admission: DeepJobAdmissionInput,
+  ): DeepJobRefusal | null {
+    const fromAuth =
+      snapshot === null
+        ? DeepJobRefusal.PLAN_UNREADABLE
+        : this.snapshotRefusalOf(snapshot.blockedBy);
+    return fromAuth ?? loadRefusalOf(admission);
+  }
+
+  private snapshotRefusalOf(reason: DeepResearchAdmissionReason | null): DeepJobRefusal | null {
+    return reason === null
+      ? null
+      : (DEEP_ADMISSION_REASON_REFUSALS.get(reason) ?? DeepJobRefusal.PLAN_UNREADABLE);
+  }
+
+  private refusalOfReason(result: DeepResearchAdmissionResult): BusinessException {
+    const refusal = this.snapshotRefusalOf(result.reason) ?? DeepJobRefusal.PLAN_UNREADABLE;
+    return new BusinessException(
+      refusal === DeepJobRefusal.NO_CREDIT_OR_LIMIT
+        ? DEEP_NO_CREDIT_OR_LIMIT_MESSAGE_KEY
+        : DEEP_JOB_REFUSAL_MESSAGE_KEY,
+      `${DEEP_JOB_REFUSAL_CODE_PREFIX}${refusal}`,
+      refusalStatusOf(refusal),
+      {
+        used: result.used,
+        limit: result.limit,
+        priceMicroUsd: result.priceMicroUsd,
+        creditAvailableMicroUsd: result.creditAvailableMicroUsd,
+      },
+    );
+  }
+
+  /** 409: the monthly count is used and credit covers one more. The person must see the price and agree. */
+  private consentRequired(result: DeepResearchAdmissionResult): BusinessException {
+    return new BusinessException(
+      DEEP_CONSENT_REQUIRED_MESSAGE_KEY,
+      DEEP_CONSENT_REQUIRED_CODE,
+      HttpStatus.CONFLICT,
+      {
+        priceMicroUsd: result.priceMicroUsd,
+        used: result.used,
+        limit: result.limit,
+        creditAvailableMicroUsd: result.creditAvailableMicroUsd,
+      },
+    );
+  }
+
+  private unavailable(): BusinessException {
+    return new BusinessException(
+      DEEP_ADMISSION_UNAVAILABLE_MESSAGE_KEY,
+      DEEP_ADMISSION_UNAVAILABLE_CODE,
+      HttpStatus.SERVICE_UNAVAILABLE,
+    );
   }
 
   private refusal(reason: DeepJobRefusal): BusinessException {
