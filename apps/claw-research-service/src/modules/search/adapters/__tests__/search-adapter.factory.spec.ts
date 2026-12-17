@@ -3,6 +3,7 @@ import { BusinessException } from '../../../../common/errors/business.exception'
 import { BraveAdapter } from '../brave.adapter';
 import { ExaAdapter } from '../exa.adapter';
 import { FirecrawlAdapter } from '../firecrawl.adapter';
+import { GenericHttpAdapter } from '../generic-http.adapter';
 import { OllamaWebSearchAdapter } from '../ollama-web.adapter';
 import { SearxngAdapter } from '../searxng.adapter';
 import { SerpApiAdapter } from '../serpapi.adapter';
@@ -17,7 +18,17 @@ describe('SearchAdapterFactory', () => {
   const firecrawl = new FirecrawlAdapter();
   const brave = new BraveAdapter();
   const serpApi = new SerpApiAdapter();
-  const factory = new SearchAdapterFactory(tavily, ollama, searxng, exa, firecrawl, brave, serpApi);
+  const genericHttp = new GenericHttpAdapter();
+  const factory = new SearchAdapterFactory(
+    tavily,
+    ollama,
+    searxng,
+    exa,
+    firecrawl,
+    brave,
+    serpApi,
+    genericHttp,
+  );
 
   it.each([
     [SearchProviderKind.TAVILY, tavily],
@@ -27,18 +38,9 @@ describe('SearchAdapterFactory', () => {
     [SearchProviderKind.FIRECRAWL, firecrawl],
     [SearchProviderKind.BRAVE, brave],
     [SearchProviderKind.SERPAPI, serpApi],
+    [SearchProviderKind.GENERIC_HTTP, genericHttp],
   ])('returns the correct adapter for kind %s', (kind, expected) => {
     expect(factory.getAdapter(kind)).toBe(expected);
-  });
-
-  it('throws ADAPTER_NOT_IMPLEMENTED for GENERIC_HTTP', () => {
-    expect.assertions(2);
-    try {
-      factory.getAdapter(SearchProviderKind.GENERIC_HTTP);
-    } catch (error) {
-      expect(error).toBeInstanceOf(BusinessException);
-      expect((error as BusinessException).code).toBe('ADAPTER_NOT_IMPLEMENTED');
-    }
   });
 
   it('throws UNSUPPORTED_PROVIDER for unknown kinds', () => {

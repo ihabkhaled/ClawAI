@@ -6,6 +6,7 @@ import { SearchProviderKind } from '../../../common/enums/search-provider-kind.e
 import { BraveAdapter } from './brave.adapter';
 import { ExaAdapter } from './exa.adapter';
 import { FirecrawlAdapter } from './firecrawl.adapter';
+import { GenericHttpAdapter } from './generic-http.adapter';
 import { OllamaWebSearchAdapter } from './ollama-web.adapter';
 import { SearxngAdapter } from './searxng.adapter';
 import { SerpApiAdapter } from './serpapi.adapter';
@@ -22,6 +23,7 @@ export class SearchAdapterFactory {
     private readonly firecrawl: FirecrawlAdapter,
     private readonly brave: BraveAdapter,
     private readonly serpApi: SerpApiAdapter,
+    private readonly genericHttp: GenericHttpAdapter,
   ) {}
 
   getAdapter(kind: SearchProviderKind | string): SearchAdapter {
@@ -41,12 +43,7 @@ export class SearchAdapterFactory {
       case SearchProviderKind.SERPAPI:
         return this.serpApi;
       case SearchProviderKind.GENERIC_HTTP:
-        throw new BusinessException(
-          'research.search_provider.generic_http_not_implemented',
-          ResearchErrorCode.ADAPTER_NOT_IMPLEMENTED,
-          HttpStatus.NOT_IMPLEMENTED,
-          { kind },
-        );
+        return this.genericHttp;
       default:
         throw new BusinessException(
           'research.search_provider.unsupported_kind',

@@ -192,6 +192,7 @@ export const RESEARCH_CODE_KEYS: ReadonlyMap<string, string> = new Map(
         'UNSUPPORTED_PROVIDER',
         'NAME_TAKEN',
         'CONFIG_INVALID',
+        'SEARCH_PROVIDER_KEY_REQUIRED_FOR_NEW_HOST',
       ],
       rateLimited: ['PROVIDER_RATE_LIMITED'],
       repository: ['CLONE_FAILED', 'CLONE_UNSUPPORTED_HOST'],
