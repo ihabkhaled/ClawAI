@@ -79,7 +79,7 @@ Adding a new microservice to the ClawAI platform.
    - `src/modules/<domain>/` — domain module with controller, service, repository
    - `package.json` — with workspace scripts (dev, build, lint, test, typecheck)
    - `tsconfig.json`, `tsconfig.build.json` — TypeScript config
-   - `eslint.config.mjs` — ESLint flat config (copy from existing service)
+   - `oxlint.config.mts` — thin Oxlint config extending `tools/lint/oxlint/backend.config.mjs` (copy from existing service)
    - `Dockerfile.dev` — development Dockerfile
    - `docker-entrypoint.dev.sh` — if using Prisma
 

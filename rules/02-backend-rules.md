@@ -151,7 +151,7 @@ Services/controllers NEVER import from `node_modules` directly. They import from
 5. DLQ + 3 retries configured in RabbitMQModule
 ```
 
-## ESLint Rules Summary
+## Lint Rules Summary
 
 ```
 no-explicit-any           → ERROR
@@ -219,7 +219,7 @@ NEVER log: secrets, tokens, passwords, refresh tokens, API keys, full request/re
 
 ## Method-Size Discipline (added 2026-04-26)
 
-Hard ceilings (ESLint enforced as warning today, hard error in Phase U):
+Hard ceilings (Oxlint enforced as warning today, hard error in Phase U):
 
 | Layer                    |        Max lines        | Max complexity |
 | ------------------------ | :---------------------: | :------------: |
@@ -239,7 +239,7 @@ A method or file exceeding its ceiling MUST be split. See `rules/09-refactor-rul
 
 ## Banned Patterns (added 2026-04-26)
 
-Banned in every backend logic file (ESLint `no-restricted-syntax`):
+Banned in every backend logic file (Oxlint `no-restricted-syntax`):
 
 - `as unknown as X` (use real types or refactor)
 - `console.log` / `console.debug` / `console.info` / `console.trace` (use NestJS `Logger`)
@@ -265,7 +265,7 @@ Cross-service ownership table:
 
 ## Enforcement
 
-- **ESLint** — layering and import-boundary rules in the flat config
+- **Oxlint** — layering and import-boundary rules in the shared backend config
   (`no-restricted-syntax`, `no-restricted-imports`).
 - **Architecture test** — `npm run architecture:check`.
 - **TS config** — `npm run affected:typecheck` (TypeScript 7, `--noEmit`).

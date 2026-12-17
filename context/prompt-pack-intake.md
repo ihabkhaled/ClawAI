@@ -33,7 +33,7 @@ deliverable is the **remainder**, not the whole. Two checks matter:
 The alternative is discovering a constraint after the code is written and reshaping
 working code around it. The surface to know up front:
 
-- ESLint flat config per touched workspace — banned syntax, inline-declaration
+- Oxlint config per touched workspace — banned syntax, inline-declaration
   bans, size ceilings, import order, per-file-type restrictions
 - TypeScript strict — no `any`, no `!`, no `as unknown as`, explicit returns
 - Prettier — authoritative; never hand-format around it

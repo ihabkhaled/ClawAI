@@ -53,7 +53,7 @@ Known _before_ writing code, so the code is shaped by it rather than retrofitted
 
 | Surface                                                                                        | Where it lives                                        |
 | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Banned syntax, inline-declaration bans, size ceilings, import order                            | `eslint.config.mjs` per workspace                     |
+| Banned syntax, inline-declaration bans, size ceilings, import order                            | `oxlint.config.mts` per workspace                     |
 | TypeScript strict — no `any`/`!`/`as unknown as`, explicit returns                             | `tsconfig*.json` + rule 12                            |
 | Formatting                                                                                     | Prettier — authoritative, never hand-formatted around |
 | Coverage floors and required test kinds                                                        | `vitest.config.ts`, rule 22                           |

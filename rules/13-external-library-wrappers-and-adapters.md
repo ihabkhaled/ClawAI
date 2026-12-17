@@ -79,7 +79,7 @@ packages/shared-utilities/src/http-client/…                                   
 
 ## Enforcement
 
-- **ESLint** (`import-x`, `no-restricted-syntax`) — flags direct `node_modules`
+- **Oxlint** (`import-x`, `no-restricted-syntax`) — flags direct `node_modules`
   imports outside wrapper files.
 - **Architecture test** — business layers import wrappers/adapters, not SDKs.
 - **Unit test** — adapter normalization covered per provider (mock at the boundary).

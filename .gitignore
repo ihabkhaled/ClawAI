@@ -129,7 +129,7 @@ apps/claw-frontend/scripts/*
 !apps/claw-frontend/scripts/lighthouse-pricing-fixture.mjs
 # Written per job by tools/lighthouse/shard-config.mjs.
 apps/claw-frontend/lighthouserc.shard.json
-# ESLint cache
+# Old ESLint cache files (ESLint was removed 2026-12-17)
 .eslintcache
 
 # Local runtime probe dumps (operator diagnostics; never committed).
@@ -164,5 +164,5 @@ __pycache__/
 **/pentest-findings-*
 **/pentest-report*
 
-# Throwaway folders of tools/lint/parity.mjs corpus runs
-.lint-corpus-*
+# Throwaway folders of tools/lint/rule-fixtures.mjs
+.lint-corpus/

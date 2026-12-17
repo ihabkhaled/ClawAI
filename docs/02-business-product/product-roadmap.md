@@ -14,7 +14,7 @@ ClawAI is a fully functional local-first AI orchestration platform with <!-- cou
 - Next.js 16 frontend with React 19, TanStack Query, Zustand
 - Nginx reverse proxy with 20+ route mappings
 - Docker Compose deployment (~22 containers)
-- Pre-commit quality gates (Prettier + ESLint + TypeScript + Build + Test)
+- Pre-commit quality gates (Prettier + Oxlint + TypeScript + Build + Test)
 - GitHub Actions CI/CD (lint -> typecheck -> test -> build)
 
 ### Chat & Messaging (GA)

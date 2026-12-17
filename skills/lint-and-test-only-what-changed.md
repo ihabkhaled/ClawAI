@@ -13,7 +13,7 @@ git status --porcelain | awk '{print $2}'
 ## 2. Lint exactly those
 
 ```bash
-npx eslint <file> <file> --fix
+node tools/lint/lint-files.mjs --fix <file> <file>
 ```
 
 Not `npm run lint`. That lints the whole workspace to report on your three
@@ -50,9 +50,9 @@ are pushing, plus commits that already passed their own.
 
 ## Anti-patterns
 
-| Don't                                                                                | Do                                 |
-| ------------------------------------------------------------------------------------ | ---------------------------------- |
-| `npm run lint` at the root                                                           | `npx eslint <changed files> --fix` |
-| `npm run lint` in a workspace to check one file                                      | same as above                      |
-| Running every workspace's tests                                                      | the touched workspace, once        |
-| Running the gates, then letting the hooks run them again, then re-running on failure | run once, let the hooks confirm    |
+| Don't                                                                                | Do                                                     |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `npm run lint` at the root                                                           | `node tools/lint/lint-files.mjs --fix <changed files>` |
+| `npm run lint` in a workspace to check one file                                      | same as above                                          |
+| Running every workspace's tests                                                      | the touched workspace, once                            |
+| Running the gates, then letting the hooks run them again, then re-running on failure | run once, let the hooks confirm                        |

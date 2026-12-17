@@ -45,7 +45,7 @@ Recover stale claims, retry failed publishing, tolerate duplicate events, and en
 
 ## Validation commands
 
-Run changed specs, changed-file ESLint, and touched workspace typecheck. Validate migrations and generated knowledge artifacts.
+Run changed specs, changed-file lint (`node tools/lint/lint-files.mjs <files>`), and touched workspace typecheck. Validate migrations and generated knowledge artifacts.
 
 ## Documentation updates
 

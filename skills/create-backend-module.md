@@ -74,7 +74,7 @@ A NestJS feature module lives under `apps/claw-<service>-service/src/modules/<do
 ## Failure modes
 
 - Module created but not imported into `AppModule` → routes 404.
-- Inline `type`/`enum`/`const` in logic files → ESLint `no-restricted-syntax` failure.
+- Inline `type`/`enum`/`const` in logic files → lint `no-restricted-syntax` failure.
 - Repository throwing instead of returning null → violates repository rule.
 
 ## Validation commands

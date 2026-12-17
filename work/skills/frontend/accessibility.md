@@ -46,10 +46,10 @@ A11y isn't a polish pass. Every feature MUST be usable by keyboard, screen reade
 
 ## Quality gate
 
-| Check                        | Blocker? | Evidence     |
-| ---------------------------- | -------- | ------------ |
-| ESLint `jsx-a11y` rules pass | yes      | CI           |
-| Keyboard test passes         | yes      | Manual check |
+| Check                      | Blocker? | Evidence     |
+| -------------------------- | -------- | ------------ |
+| Lint `jsx-a11y` rules pass | yes      | CI           |
+| Keyboard test passes       | yes      | Manual check |
 
 ## Definition of done
 
@@ -59,4 +59,4 @@ A11y isn't a polish pass. Every feature MUST be usable by keyboard, screen reade
 
 ## References
 
-- ESLint `jsx-a11y` plugin rules
+- `jsx-a11y` rules (run through Oxlint)

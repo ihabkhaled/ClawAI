@@ -51,7 +51,7 @@ so services stay ≤30-line coordinators and orchestration stays testable in iso
 
 ## Enforcement
 
-- **ESLint** (manager-file restrictions) — method-length/complexity ceilings,
+- **Oxlint** (manager-file restrictions) — method-length/complexity ceilings,
   no inline declarations.
 - **Unit test** — every `catch` branch and the fire-and-forget error path covered.
 - **Review checklist** — orchestration boundary (manager vs service) confirmed.

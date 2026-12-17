@@ -46,10 +46,10 @@ Controller → Service → Repository/Manager is the law. No exceptions.
 
 ## Quality gate
 
-| Check                                      | Blocker? | Evidence  |
-| ------------------------------------------ | -------- | --------- |
-| ESLint `max-lines-per-function` = 0 errors | yes      | CI        |
-| Reviewer confirms boundaries               | yes      | PR review |
+| Check                                    | Blocker? | Evidence  |
+| ---------------------------------------- | -------- | --------- |
+| Lint `max-lines-per-function` = 0 errors | yes      | CI        |
+| Reviewer confirms boundaries             | yes      | PR review |
 
 ## Definition of done
 

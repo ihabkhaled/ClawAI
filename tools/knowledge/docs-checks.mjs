@@ -26,7 +26,8 @@ export function listDocs() {
 }
 
 function classify(rel) {
-  if (rel.startsWith('.ai/') || (rel.endsWith('/AGENTS.md') && rel !== 'AGENTS.md')) return 'generated';
+  if (rel.startsWith('.ai/') || (rel.endsWith('/AGENTS.md') && rel !== 'AGENTS.md'))
+    return 'generated';
   const first = (readText(repoPath(rel)) ?? '').split('\n', 1)[0];
   if (GENERATED_MARKER.test(first)) return 'generated';
   return isHistorical(rel) ? 'historical' : 'living';
@@ -71,10 +72,13 @@ export function scanMarkdown(text) {
     }
     // One level of balanced parentheses inside the target: Next.js route
     // groups put `(auth)` and `(portal)` in real paths.
-    for (const match of line.matchAll(/!?\[[^\]]*\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)/gu)) {
+    for (const match of line.matchAll(
+      /!?\[[^\]]*\]\(\s*<?((?:[^()\s>]|\([^()\s]*\))+)>?(?:\s+"[^"]*")?\s*\)/gu,
+    )) {
       out.links.push({ target: match[1], line: lineNo });
     }
-    for (const match of line.matchAll(/`([^`]+)`/gu)) out.code.push({ text: match[1], line: lineNo, fenced: false });
+    for (const match of line.matchAll(/`([^`]+)`/gu))
+      out.code.push({ text: match[1], line: lineNo, fenced: false });
     out.prose.push({ text: line.replace(/`[^`]*`/gu, ' '), line: lineNo });
   }
   return out;
@@ -83,7 +87,7 @@ export function scanMarkdown(text) {
 // ── References ──────────────────────────────────────────────────────────────
 
 const PATH_ROOTS =
-  'apps|packages|tools|rules|skills|context|docs|scripts|infra|docker|eslint|testing|agents|wiki|\\.github|\\.husky|\\.ai';
+  'apps|packages|tools|rules|skills|context|docs|scripts|infra|docker|testing|agents|wiki|\\.github|\\.husky|\\.ai';
 const PATH_TOKEN = new RegExp(`(?:^|[\\s'"(=])((?:${PATH_ROOTS})/[A-Za-z0-9@._()/-]+)`, 'gu');
 // A token followed by a placeholder or glob character (`apps/claw-<svc>`,
 // `rules/*`, `npm run affected:*`) is a pattern, not a name, and is not checked.
@@ -135,7 +139,10 @@ function existsExact(rel) {
 }
 
 function repoRefExists(rel) {
-  const clean = rel.replace(/[.,;:)]+$/u, '').replace(/:\d+(?::\d+)?$/u, '').replace(/#.*$/u, '');
+  const clean = rel
+    .replace(/[.,;:)]+$/u, '')
+    .replace(/:\d+(?::\d+)?$/u, '')
+    .replace(/#.*$/u, '');
   if (clean === '' || UNCHECKABLE_PATH.test(clean)) return true;
   if (existsExact(clean)) return true;
   // Shorthand the docs use on purpose: `rules/60` for rules/60-*.md, a skill
@@ -144,7 +151,9 @@ function repoRefExists(rel) {
   const slash = clean.lastIndexOf('/');
   const dir = clean.slice(0, slash);
   const stem = clean.slice(slash + 1);
-  return /^\d{2}$/u.test(stem) && listFiles(repoPath(dir)).some((file) => file.startsWith(`${stem}-`));
+  return (
+    /^\d{2}$/u.test(stem) && listFiles(repoPath(dir)).some((file) => file.startsWith(`${stem}-`))
+  );
 }
 
 let cachedScripts = null;
@@ -186,7 +195,8 @@ function linkProblem(target, fromRel) {
   return repoRefExists(rel) ? null : `broken link → ${target}`;
 }
 
-const NPX_COMMAND = /\bnpx\s+(?:(?:-y|--yes|--no|-p\s+\S+|--package(?:=|\s+)\S+)\s+)*([@\w][\w./@-]*)/gu;
+const NPX_COMMAND =
+  /\bnpx\s+(?:(?:-y|--yes|--no|-p\s+\S+|--package(?:=|\s+)\S+)\s+)*([@\w][\w./@-]*)/gu;
 
 function lineText(text, line) {
   return text.split(/\r?\n/u)[line - 1] ?? '';
@@ -213,7 +223,10 @@ export function referenceProblems(rel, text) {
     for (const command of concreteMatches(snippet, NPX_COMMAND)) {
       const bin = command.replace(/(?<=.)@[\w.^~-]+$/u, '');
       if (!knownBins().has(bin)) {
-        problems.push({ line, problem: `npx command "${bin}" is not installed (not in package-lock.json)` });
+        problems.push({
+          line,
+          problem: `npx command "${bin}" is not installed (not in package-lock.json)`,
+        });
       }
     }
   }
@@ -238,7 +251,10 @@ export function countProblems(text) {
     const outsideFragments = prose.replace(COUNT_FRAGMENT, ' ');
     for (const pattern of COUNT_CLAIMS) {
       for (const match of outsideFragments.matchAll(pattern)) {
-        problems.push({ line, problem: `hand-written count "${match[0].trim()}" — use a <!-- count:… --> fragment or drop the number` });
+        problems.push({
+          line,
+          problem: `hand-written count "${match[0].trim()}" — use a <!-- count:… --> fragment or drop the number`,
+        });
       }
     }
   }
@@ -264,7 +280,9 @@ export function duplicateSections(docs) {
     const lines = contentLines(text);
     for (let i = 0; i + DUPLICATE_WINDOW <= lines.length; i += 1) {
       const window = lines.slice(i, i + DUPLICATE_WINDOW);
-      const key = createHash('sha1').update(window.map((l) => l.text).join('\n')).digest('hex');
+      const key = createHash('sha1')
+        .update(window.map((l) => l.text).join('\n'))
+        .digest('hex');
       const first = seen.get(key);
       if (!first) {
         seen.set(key, { rel, line: window[0].line });
@@ -272,11 +290,21 @@ export function duplicateSections(docs) {
       }
       if (first.rel === rel) continue;
       const pairKey = `${first.rel}\0${rel}`;
-      if (!pairs.has(pairKey)) pairs.set(pairKey, { a: first.rel, aLine: first.line, b: rel, bLine: window[0].line, windows: 0 });
+      if (!pairs.has(pairKey))
+        pairs.set(pairKey, {
+          a: first.rel,
+          aLine: first.line,
+          b: rel,
+          bLine: window[0].line,
+          windows: 0,
+        });
       pairs.get(pairKey).windows += 1;
     }
   }
-  return [...pairs.values()].map((pair) => ({ ...pair, lines: pair.windows + DUPLICATE_WINDOW - 1 }));
+  return [...pairs.values()].map((pair) => ({
+    ...pair,
+    lines: pair.windows + DUPLICATE_WINDOW - 1,
+  }));
 }
 
 // ── Runner ──────────────────────────────────────────────────────────────────
@@ -289,7 +317,8 @@ export function runDocsChecks({ checks = ['refs', 'counts', 'duplication'], file
   for (const { rel } of targets) {
     const text = readFileSync(repoPath(rel), 'utf8');
     if (checks.includes('refs')) {
-      for (const { line, problem } of referenceProblems(rel, text)) errors.push(`${rel}:${line} ${problem}`);
+      for (const { line, problem } of referenceProblems(rel, text))
+        errors.push(`${rel}:${line} ${problem}`);
     }
     if (checks.includes('counts')) {
       for (const { line, problem } of countProblems(text)) errors.push(`${rel}:${line} ${problem}`);
@@ -298,7 +327,9 @@ export function runDocsChecks({ checks = ['refs', 'counts', 'duplication'], file
   if (checks.includes('duplication') && !files) {
     const docs = living.map(({ rel }) => ({ rel, text: readFileSync(repoPath(rel), 'utf8') }));
     for (const dup of duplicateSections(docs)) {
-      errors.push(`${dup.b}:${dup.bLine} copies ~${dup.lines} lines of ${dup.a}:${dup.aLine} — link to one home instead`);
+      errors.push(
+        `${dup.b}:${dup.bLine} copies ~${dup.lines} lines of ${dup.a}:${dup.aLine} — link to one home instead`,
+      );
     }
   }
   return errors;
@@ -307,7 +338,11 @@ export function runDocsChecks({ checks = ['refs', 'counts', 'duplication'], file
 function main() {
   const args = process.argv.slice(2);
   const which = args.find((a) => !a.startsWith('--')) ?? 'all';
-  const files = args.find((a) => a.startsWith('--files='))?.slice(8).split(',').filter(Boolean);
+  const files = args
+    .find((a) => a.startsWith('--files='))
+    ?.slice(8)
+    .split(',')
+    .filter(Boolean);
   const checks = which === 'all' ? ['refs', 'counts', 'duplication'] : [which];
   const errors = runDocsChecks({ checks, files });
   if (errors.length > 0) {

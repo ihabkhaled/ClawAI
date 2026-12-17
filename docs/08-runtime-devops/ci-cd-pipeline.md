@@ -72,8 +72,8 @@ Matrix jobs do not install or build anything themselves: the local
 [`prepare`](../../.github/actions/prepare/action.yml) action restores
 `node_modules` from the setup job's cache (falling back to `npm ci` on a miss) and
 downloads the `build-outputs` artifact (`packages/*/dist`, `apps/*/src/generated`).
-Lint runs on Oxlint, which keeps no cache. The few warnings only
-Oxlint reports are reviewed in `tools/lint/parity-allowlist.json`; `node tools/lint/parity.mjs diff` compares it with ESLint.
+Lint runs on Oxlint, the only linter (ADR-310), which keeps no cache. The few warnings only
+Oxlint reports are reviewed in `tools/lint/reviewed-warnings.json`; `npm run lint:fixtures` (also in `tooling-tests`) proves every enabled rule fires.
 
 A root-invariant change (lockfile, root config, CI, tooling) or an unavailable
 comparison base selects every workspace.
@@ -102,7 +102,7 @@ script is a warning ([rule 69](../../rules/69-security-pass-on-every-change.md))
 | `qa-evidence`         | every feat/fix/perf product commit has a valid `docs/qa-evidence/` record (rules/60)                                      |
 | `tooling-tests`       | `npm run knowledge:test:fast` — every tooling test except the deploy rehearsal                                            |
 | `deploy-rehearsal`    | only when deploy paths changed: the end-to-end deploy rehearsal (`knowledge:test:rehearsal`)                              |
-| `architecture-rules`  | the architecture ESLint plugin's rule tests                                                                               |
+| `architecture-rules`  | the architecture lint rules' tests (`tools/lint/architecture`)                                                            |
 
 Deploy build guards (`scripts/deploy-prod.sh`): `CLAW_DEPLOY_BUILD_TIMEOUT` (10800 s
 whole-build cap) and `CLAW_DEPLOY_BUILD_STALL_SECONDS` (600 s without build output

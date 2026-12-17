@@ -177,7 +177,7 @@ set it to nginx's egress IPs there.
 
 - **CI job** — CodeQL (GitHub default setup) reports as the `Analyze` checks on
   every pull request.
-- **ESLint** — the security and redaction rules in the flat config.
+- **Oxlint** — the security and redaction rules in the shared config.
 - **Unit test** — the per-service security and sanitizer suites.
 - **Review checklist** — every change touching auth, permissions, file handling
   or user-supplied content gets an explicit security read.

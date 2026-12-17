@@ -18,7 +18,6 @@
 | `docker`                 | 15            |
 | `.github`                | 14            |
 | `memory`                 | 13            |
-| `eslint`                 | 8             |
 | `infra`                  | 7             |
 | `qa`                     | 7             |
 | `.husky`                 | 4             |
@@ -48,7 +47,6 @@
 | `STREAMING_AUDIT.md`     | 1             |
 | `commitlint.config.cjs`  | 1             |
 | `cursor.md`              | 1             |
-| `eslint.config.mjs`      | 1             |
 | `package-lock.json`      | 1             |
 | `package.json`           | 1             |
 

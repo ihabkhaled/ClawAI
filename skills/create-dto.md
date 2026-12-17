@@ -70,7 +70,7 @@ DTOs are Zod schemas that validate every input at the HTTP and RabbitMQ boundari
 
 ## Failure modes
 
-- Missing `.max()` → ESLint/security-review blocker and unbounded input.
+- Missing `.max()` → lint/security-review blocker and unbounded input.
 - String-literal union instead of enum → banned pattern.
 - Exporting only the type or only the schema → consumers can't validate or type consistently.
 

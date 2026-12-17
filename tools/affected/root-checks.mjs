@@ -8,12 +8,11 @@ import { npmInvocation } from '../lib/npm.mjs';
 
 const LOCKFILE =
   /^(?:package-lock\.json|(?:apps|packages)\/[^/]+\/package\.json|package\.json|\.npmrc)$/u;
-// The ESLint configs stay in the tree as the parity reference, so they still count; the Oxlint configs and
-// the shared Oxlint code (tools/lint/oxlint/, the hook wrapper) are what lints now.
+// The Oxlint configs (root and per workspace), the shared Oxlint code and the architecture rules.
 const LINT_CONFIG =
-  /^(?:eslint\.config\.(?:mjs|cjs|js)|eslint\/|\.lintstagedrc\.cjs$|oxlint\.config\.(?:ts|mjs|js)|\.oxlintrc\.jsonc?$|tools\/lint\/(?:oxlint\/|lint-files\.mjs$))/u;
+  /^(?:\.lintstagedrc\.cjs$|(?:(?:apps|packages)\/[^/]+\/)?(?:oxlint\.config\.(?:mts|ts|mjs|js)|\.oxlintrc\.jsonc?|oxlint-[^/]+\.mjs)$|tools\/lint\/(?:oxlint\/|architecture\/|lint-files\.mjs$))/u;
 const ROOT_TSCONFIG = /^tsconfig[^/]*\.json$/u;
-const TOOLING = /^(?:tools\/|scripts\/|eslint\/|\.husky\/)/u;
+const TOOLING = /^(?:tools\/|scripts\/|\.husky\/)/u;
 
 /** Paths under these trees are lintable by the workspaces' Oxlint configs. */
 const LINTABLE = /^(?:apps|packages)\/[^/]+\/src\/.*\.(?:ts|tsx)$/u;
@@ -86,15 +85,11 @@ export function planRootChecks(files, workspaces, { includeTooling = false } = {
   }
 
   if (includeTooling && files.some((f) => TOOLING.test(f))) {
-    reasons.push(
-      'tools/scripts/eslint/hooks changed → tooling tests (deploy rehearsal runs in CI)',
-    );
+    reasons.push('tools/scripts/hooks changed → tooling tests (deploy rehearsal runs in CI)');
     npmTask('tooling-tests', ['run', 'knowledge:test:fast']);
-    if (files.some((f) => /^eslint\//u.test(f)))
-      npmTask('architecture-check', ['run', 'architecture:check']);
   }
 
-  // Two classes can schedule architecture:check; run it once.
+  // Two classes can schedule the same check; run it once.
   const unique = [];
   for (const task of tasks) {
     if (!unique.some((existing) => existing.name === task.name)) unique.push(task);

@@ -94,7 +94,7 @@ That verdict, not the pack's section list, is the work list.
 Know what will reject the code before writing it:
 
 ```bash
-cat apps/<workspace>/eslint.config.mjs        # banned syntax, size ceilings, per-file rules
+cat apps/<workspace>/oxlint.config.mts        # banned syntax, size ceilings, per-file rules
 cat apps/<workspace>/CLAUDE.md                # service-local constraints
 grep -n "thresholds" apps/<workspace>/vitest.config.ts   # test.coverage.thresholds
 ```

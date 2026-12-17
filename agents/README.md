@@ -73,7 +73,7 @@ Evidence: <commands run / files cited>
 | [backend-architect](backend-architect.md)                           | NestJS layering & module design                             |
 | [frontend-architect](frontend-architect.md)                         | Next.js page→hook→repository architecture                   |
 | [microservice-boundary-reviewer](microservice-boundary-reviewer.md) | Service ownership, no cross-DB, HTTP/RabbitMQ seams         |
-| [backend-code-reviewer](backend-code-reviewer.md)                   | Backend code quality, ESLint, method size, extraction       |
+| [backend-code-reviewer](backend-code-reviewer.md)                   | Backend code quality, Oxlint, method size, extraction       |
 | [frontend-code-reviewer](frontend-code-reviewer.md)                 | TSX render-only, shadcn/ui, hook rules                      |
 | [security-reviewer](security-reviewer.md)                           | Secrets, encryption, input validation, OWASP                |
 | [authentication-reviewer](authentication-reviewer.md)               | JWT, refresh rotation, argon2, sessions                     |

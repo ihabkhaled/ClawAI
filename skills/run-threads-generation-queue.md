@@ -68,8 +68,8 @@ npm run typecheck
 npm run build
 ```
 
-For a code change, lint only touched TypeScript paths using the repository ESLint
-configuration. Do not run the full monorepo test or lint suite for this service.
+For a code change, lint only touched TypeScript paths with
+`node tools/lint/lint-files.mjs <files>` (Oxlint, same config as `npm run lint`). Do not run the full monorepo test or lint suite for this service.
 
 ## Recovery limits
 

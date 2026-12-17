@@ -62,7 +62,7 @@ state, and never defines inline sub-components. All form controls come from shad
 
 ## Security considerations
 
-- Never render raw HTML from untrusted strings (`no-danger` is an ESLint error).
+- Never render raw HTML from untrusted strings (`no-danger` is a lint error).
 - Do not surface secret fields even if present on a prop object; render only intended fields.
 
 ## Failure modes

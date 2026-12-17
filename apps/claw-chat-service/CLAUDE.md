@@ -58,7 +58,7 @@ still carried a CommonJS-era `tsconfig-paths` register from the tsgo migration.
   `npm run build`). There is nothing to resolve at runtime, and `tsconfig-paths`
   only hooks CommonJS `require`, so a runtime register is dead code at best.
 - **Need a directory?** Use `import.meta.dirname` / `import.meta.filename`.
-  `eslint.config.mjs` bans `__dirname` and `__filename` via
+  the Oxlint backend config (`tools/lint/oxlint/backend.config.mjs`) bans `__dirname` and `__filename` via
   `no-restricted-globals`; `src/__tests__/main-esm-bootstrap.spec.ts` pins the
   entrypoint.
 - **Why only this service broke:** it was the only one that registered

@@ -65,7 +65,7 @@
 | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | [Services Index](04-backend/services-index.md)                                      | All <!-- count:services -->22<!-- /count --> services: ports, DBs, controllers, events, dependencies                   |
 | [Controllers Reference](04-backend/controllers-reference.md)                        | Every route across all services                                                                                        |
-| [Backend Coding Standards](04-backend/coding-standards.md)                          | Layer rules, ESLint, extraction, error handling                                                                        |
+| [Backend Coding Standards](04-backend/coding-standards.md)                          | Layer rules, Oxlint, extraction, error handling                                                                        |
 | [Shared Packages](04-backend/shared-packages.md)                                    | shared-types, shared-constants, shared-rabbitmq, shared-auth                                                           |
 | [Workspace Service Guide](04-backend/service-guide-workspace.md)                    | Workspace sync, search, actions, OAuth                                                                                 |
 | [Agent Service Guide](04-backend/service-guide-agent.md)                            | Local agent sessions, approvals, repos, file events                                                                    |

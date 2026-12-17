@@ -8,7 +8,7 @@
 // one Oxlint run with that workspace as the working directory, exactly like `npm run lint` there.
 //
 // Exit code: 1 when any group has an error, or more warnings than --max-warnings. A file an ignore
-// pattern covers is skipped without a warning (ESLint's --no-warn-ignored). A workspace with no
+// pattern covers is skipped without a warning. A workspace with no
 // Oxlint config fails loudly: a hook that cannot find its linter must not pass.
 import { spawnSync } from 'node:child_process';
 import { relative, sep } from 'node:path';
@@ -66,7 +66,7 @@ function main() {
     const config = findOxlintConfig(cwd);
     if (!config) {
       console.error(
-        `✖ no Oxlint config for ${group.dir}: add oxlint.config.ts there (or at the repo root)`,
+        `✖ no Oxlint config for ${group.dir}: add oxlint.config.mts there (or at the repo root)`,
       );
       failed = true;
       continue;

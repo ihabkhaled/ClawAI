@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Pre-commit code gates (step 3 of .husky/pre-commit), judged on the STAGED
 // set only:
-//   - root-invariant checks for a lockfile, ESLint-config or tsconfig change
+//   - root-invariant checks for a lockfile, lint-config or tsconfig change
 //   - typecheck of every workspace the staged change affects, after rebuilding
 //     any stale shared package
 // Each is skipped only when a receipt for the exact staged tree proves it ran

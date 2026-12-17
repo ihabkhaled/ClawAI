@@ -18,7 +18,7 @@ Before extracting anything, classify it:
    an event/permission contract. **Extract to a shared package** (see
    [package-boundaries.md](package-boundaries.md)).
 
-The ESLint "no inline declarations" rule targets **module-level** declarations in
+The lint "no inline declarations" rule targets **module-level** declarations in
 logic files — not locals inside functions. The goal is a single home for each
 reusable/contract declaration, not the elimination of local variables.
 

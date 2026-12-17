@@ -13,7 +13,7 @@ required_context: [codebase-navigation]
 affected_workspaces: [apps/claw-frontend]
 required_tests: [tours-content-completeness, tour route, position and storage utilities]
 required_docs: [../docs/13-adr/adr-163-product-tours-are-data-driven-and-never-act-for-the-user.md]
-validation_lane: frontend typecheck, eslint on touched files, vitest for the tour files, Playwright walk of the new tour
+validation_lane: frontend typecheck, lint on touched files, vitest for the tour files, Playwright walk of the new tour
 ---
 
 # Skill: Add a Product Tour

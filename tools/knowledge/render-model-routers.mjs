@@ -9,7 +9,7 @@ export const MODEL_ROUTERS = {
     model: 'Codex',
     emphasis: [
       'Prefer **small, scoped diffs** over broad rewrites: the gates are per workspace, and a diff spanning six workspaces forfeits that.',
-      "The repository is strict by configuration, not by convention. Read the touched workspace's ESLint config before writing — banned syntax, inline-declaration bans and size ceilings are enforced.",
+      "The repository is strict by configuration, not by convention. Read the touched workspace's Oxlint config before writing — banned syntax, inline-declaration bans and size ceilings are enforced.",
       'Extend the existing seam rather than adding a parallel one (auth pipeline, event bus, SSE progress, repository pattern).',
     ],
   },

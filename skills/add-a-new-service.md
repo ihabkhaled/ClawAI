@@ -84,7 +84,7 @@ Second reference for a service whose only database and secret are not special: r
 
 - [ ] `apps/claw-<name>-service` with `package.json` (name `claw-<name>-service`, scripts `lint`,
       `lint:strict`, `typecheck`, `test`, `build`, `migrate`), `tsconfig*.json`, `nest-cli.json`,
-      `eslint.config.mjs`, `vitest.config.ts` (`nodePreset` from `tools/vitest/node-preset.mjs`, with `coverage.thresholds`), `prisma/` + `prisma.config.ts`,
+      `oxlint.config.mts` (a thin file that calls `backendConfig` from `tools/lint/oxlint/backend.config.mjs`), `vitest.config.ts` (`nodePreset` from `tools/vitest/node-preset.mjs`, with `coverage.thresholds`), `prisma/` + `prisma.config.ts`,
       `Dockerfile`, `Dockerfile.dev`, `docker-entrypoint.dev.sh`.
 - [ ] Layering per rules/02: controller 3 lines, service, manager, repository; Zod-validated config
       (never raw `process.env`); `GET /api/v1/health`; HTTPS via `resolveHttpsOptions()`; ESM (no

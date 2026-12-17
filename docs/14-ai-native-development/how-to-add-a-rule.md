@@ -3,7 +3,7 @@
 1. Create `rules/NN-<name>.md` using the standard sections (Purpose, Applies to,
    Mandatory rules, Prohibited patterns, Correct pattern, Enforcement, Related
    skills, Related context, Definition of done). See [rules/README.md](../../rules/README.md).
-2. Name its **enforcement** mechanism (ESLint / TS / unit test / architecture
+2. Name its **enforcement** mechanism (Oxlint / TS / unit test / architecture
    test / knowledge check / CI / hook / review). A rule with no enforcement must
    be marked review-gated.
 3. Cross-link related rules/skills/context with relative links.

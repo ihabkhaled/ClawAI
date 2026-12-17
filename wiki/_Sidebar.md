@@ -67,7 +67,7 @@
 - [[Engineering-Memory]]
 - [[Tooling-and-Automation]]
 - [[Scripts-and-Operations]]
-- [[ESLint-and-Architecture-Enforcement]]
+- [[Lint and Architecture Enforcement (Oxlint)|ESLint-and-Architecture-Enforcement]]
 - [[Extended-Work-Skills]]
 
 **Agents**

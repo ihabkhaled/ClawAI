@@ -160,7 +160,7 @@ Any log entry containing these field names will have the value replaced with `[R
 
 ### Frontend Security
 
-- **No `console.log`** -- ESLint enforced; only `console.warn` and `console.error`
+- **No `console.log`** -- Oxlint enforced; only `console.warn` and `console.error`
 - **No secrets in browser storage** -- no tokens either: the refresh token is an HttpOnly cookie, the access token is in memory (ADR-279)
 - **No NEXT_PUBLIC\_ secrets** -- only non-sensitive config uses NEXT_PUBLIC_ prefix
 - **X-Request-ID** -- uses random UUIDs, no sensitive data

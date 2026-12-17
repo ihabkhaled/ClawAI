@@ -12,7 +12,7 @@
 // For the checked-out tree it runs, skipping only what a matching receipt
 // proves already ran (rules/34):
 //   1. knowledge integrity  (knowledge:verify + audit:check)
-//   2. root-invariant checks (lockfile, ESLint config, tsconfig, tooling tests)
+//   2. root-invariant checks (lockfile, lint config, tsconfig, tooling tests)
 //   3. typecheck of workspaces that depend on a changed shared package
 //   4. tests of directly changed workspaces (`vitest related` where possible)
 //   5. build of directly changed workspaces

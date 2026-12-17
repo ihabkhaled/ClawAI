@@ -55,7 +55,7 @@ Flat catalog of every skill in `work/skills/`.
 
 - [code-self-review](coding-quality/code-self-review.md)
 - [commitlint-quality](coding-quality/commitlint-quality.md)
-- [eslint-compliance](coding-quality/eslint-compliance.md)
+- [lint compliance (Oxlint)](coding-quality/eslint-compliance.md)
 - [typescript-strictness](coding-quality/typescript-strictness.md)
 
 ## Security

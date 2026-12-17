@@ -87,7 +87,7 @@ verdict is the plan's input; the pack's own section list is not.
 
 Before writing code, know what will reject it:
 
-- **ESLint** — the flat config for each touched workspace: banned syntax
+- **Oxlint** — the Oxlint config for each touched workspace (`oxlint.config.mts`, frontend `.oxlintrc.json`): banned syntax
   (`no-restricted-syntax`), inline-declaration bans, file/method size ceilings,
   import ordering, per-file-type restrictions.
 - **TypeScript** — strict; no `any`, no `!`, no `as unknown as`, explicit return
@@ -161,7 +161,7 @@ read pack end-to-end
   → npm run knowledge:context
   → read governing docs for the domain (authority order)
   → audit each deliverable: done / partial / missing
-  → review constraint surface (eslint, ts, tests, security, i18n, infra, gates)
+  → review constraint surface (lint, ts, tests, security, i18n, infra, gates)
   → write plan: work, seams, gates, commits, stated deviations
   → implement, gate, commit, push, repeat
 ```
@@ -197,7 +197,7 @@ read pack end-to-end
       touched domains.
 - [ ] Every pack deliverable has an explicit done / partial / missing verdict
       derived from the code.
-- [ ] Constraint surface reviewed: eslint, TypeScript, formatting, tests,
+- [ ] Constraint surface reviewed: lint, TypeScript, formatting, tests,
       security, i18n, infra checklist, and every gate the change can trip.
 - [ ] Written plan exists, with deviations from the pack stated explicitly.
 - [ ] Implementation followed the plan, not the pack's section order.

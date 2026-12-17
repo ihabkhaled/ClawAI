@@ -1,15 +1,16 @@
-// Oxlint JS plugin `frontend`: the upstream ESLint rules this workspace enables that Oxlint has no
+// Oxlint JS plugin `frontend`: the upstream rules this workspace enables that Oxlint has no
 // (or a different) native version of and that ../../tools/lint/oxlint/claw-plugin.mjs does not carry,
 // plus faster versions of two import-x rules. Nothing is re-implemented: every rule loads the real
 // upstream file and hands Oxlint its `create`. The only additions are cheap guards that return an
-// empty visitor for a file the rule provably cannot report on, so findings are identical to ESLint.
+// empty visitor for a file the rule provably cannot report on, so findings are identical to upstream. The rule
+// packages (and `eslint`, whose helpers they import) are root dev dependencies; ESLint itself never runs.
 //
 //   frontend/react-prop-types        eslint-plugin-react   react/prop-types (in the "recommended" preset)
 //   frontend/react-no-deprecated     eslint-plugin-react   react/no-deprecated (same preset)
 //   frontend/jsx-no-constructed-context-values   eslint-plugin-react; Oxlint's native rule also reports
-//                                    calls and test callbacks, which ESLint does not
+//                                    calls and test callbacks, which upstream does not
 //   frontend/role-has-required-aria-props        eslint-plugin-jsx-a11y; the native rule also checks
-//                                    custom components, which ESLint does not
+//                                    custom components, which upstream does not
 //   frontend/filename-case           eslint-plugin-unicorn; the native rule never checks directory names
 //   frontend/no-for-each             eslint-plugin-unicorn unicorn/no-for-each
 //   frontend/no-return-await         ESLint core (deprecated but still enabled here)
@@ -62,8 +63,7 @@ const withSettings = (key, context, extra) => {
   return Object.create(context, { settings: { value: mergedSettings.get(key) } });
 };
 
-// eslint-plugin-react reads `settings.react.version`. Oxlint's settings cannot say "detect" (what the
-// old config used), so the installed React version is detected here.
+// eslint-plugin-react reads `settings.react.version`. Oxlint's settings cannot say "detect", so the installed React version is detected here.
 const reactSettings = (context) =>
   withSettings('react', context, () => ({
     react: { ...context.settings?.react, version: require('react/package.json').version },

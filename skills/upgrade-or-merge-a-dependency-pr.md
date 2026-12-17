@@ -152,16 +152,16 @@ npm run build -w @claw/shared-constants  # first, shared-types imports it; then 
 npm run prisma:generate --workspaces --if-present
 # for EVERY workspace, one at a time:
 npm run typecheck -w <ws> -- --incremental false
-npm run lint -w <ws>                     # after deleting <ws>/node_modules/.cache/eslint, see below
+npm run lint -w <ws>
 npm run test -w <ws> -- --coverage $(node tools/coverage/thresholds.mjs flags <package name>)
 npm run build -w <ws>
 npm run security:check
 npm run knowledge:test:fast
 ```
 
-- A plugin upgrade must not be judged from the old ESLint cache. Delete each
-  `node_modules/.cache/eslint` folder first: `--no-cache` cannot be added to the lint scripts, because
-  ESLint rejects it next to `--cache-strategy`.
+- There is no lint cache any more (Oxlint is fast enough), so a lint result is never stale. After a
+  rule-library bump (the root `eslint-plugin-*` packages), the check is `npm run lint:fixtures` plus
+  `npm run lint:ratchet`.
 - CI enforces the floors in `tools/coverage/thresholds.json`, not the numbers in each Vitest config.
   Without the flags a green suite can exit 1 on coverage.
 - CI also runs `npm install --no-save vite` before the frontend tests. Check that the hoisted layout
@@ -200,7 +200,7 @@ the owner asks for it). Check `gh pr list` and name any PR that stayed open, wit
   old version before changing the test, and leave the assertion stricter.
 - Stopping at `npm ci --dry-run`: it passed a lockfile that was below its own manifest.
 - Testing only the workspaces whose manifests changed.
-- A green suite from a stale `dist`, ESLint cache or `.tsbuildinfo`.
+- A green suite from a stale `dist` or `.tsbuildinfo`.
 
 ## Definition of done
 

@@ -185,7 +185,7 @@ live rollback. 6–9 are the transparency and control surfaces. 10–12 are the 
 - **Sizes:** service methods ≤ 30 lines, managers ≤ 80, controllers 3 lines, files ≤ 500.
 - **Tests:** Jest `*.spec.ts` co-located (backend), Vitest `*.test.ts(x)` (frontend). Target 92/95 on new code; enforced floor 70/70/70/70 (routing, chat) and 60 (frontend). CI does not measure coverage — prove locally with `test:cov`.
 - **i18n:** every user-facing string via `t()`, 13 locales + `i18n.types.ts` in the same commit. Prefer the one-file `deployment-translations.ts` pattern. `t()` is **not** type-safe — the guard is a regex test that only sees literal keys.
-- **Watch out:** routing-service's local ESLint config is _weaker_ than root (omits `as unknown as`, `console.log`, module-scope `let`). Green routing lint ≠ policy-clean.
+- **Watch out:** routing-service's local lint config was _weaker_ than root at the time of this plan (since replaced by the shared Oxlint backend config, ADR-310) (omits `as unknown as`, `console.log`, module-scope `let`). Green routing lint ≠ policy-clean.
 - **Watch out:** touching `docker/`, `infra/`, `.github/`, `tools/`, `rules/`, `.env*`, root configs sets `rootInvariant` → CI runs **every workspace**. Batch such edits together.
 - **Generated artifacts** (`.ai/**`, workspace `AGENTS.md`, inventory snapshot) are a hard gate; the pre-commit hook regenerates and stages them.
 

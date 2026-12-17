@@ -53,17 +53,17 @@ npm run typecheck
 
 **Blocked by this gate:** Merge. No PR with TypeScript errors is merged.
 
-#### A2: ESLint
+#### A2: Lint (Oxlint)
 
 ```bash
 npm run lint
 ```
 
-**Pass criteria:** Zero ESLint errors. Pre-existing warnings are acceptable if they are not new (count must not increase).
+**Pass criteria:** Zero lint errors. Pre-existing warnings are acceptable if they are not new (count must not increase).
 
-**What a failure here means:** Code violates an architectural rule. `any` type was used. An inline type or enum was defined in a service file. A console.log was left in. A non-null assertion was used. An ESLint disable comment was added.
+**What a failure here means:** Code violates an architectural rule. `any` type was used. An inline type or enum was defined in a service file. A console.log was left in. A non-null assertion was used. An `eslint-disable` comment was added.
 
-**Blocked by this gate:** Merge. No PR with ESLint errors is merged.
+**Blocked by this gate:** Merge. No PR with lint errors is merged.
 
 #### A3: Production Build
 
@@ -268,7 +268,7 @@ Required for all client-facing features (see Product Framing Standard Section 6.
 ### HIGH BLOCKER Examples
 
 - TypeScript errors in any workspace.
-- ESLint errors in any workspace.
+- Lint (Oxlint) errors in any workspace.
 - Any test failure in `npm run test`.
 - New endpoint returns 404 when called through Nginx (missing location block).
 - Frontend page shows white screen on error instead of error state.
@@ -473,7 +473,7 @@ Even in emergency situations, these gates are non-negotiable:
 
 1. **Root cause confirmed** — the fix addresses the cause, not just the symptom.
 2. **TypeScript: 0 errors** — `npm run typecheck` exits 0.
-3. **ESLint: 0 errors** — `npm run lint` exits 0.
+3. **Lint (Oxlint): 0 errors** — `npm run lint` exits 0.
 4. **Affected unit tests pass** — the specific test(s) covering the fixed code pass.
 5. **API test confirms fix** — a curl test shows the broken behavior is resolved.
 6. **One reviewer** — at least one other person reviewed the fix (or AI agent self-reviewed).

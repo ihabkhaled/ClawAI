@@ -44,7 +44,7 @@ import { httpClient } from '@claw/shared-utilities';
 
 ## Enforcement
 
-- **ESLint** (`import-x/no-useless-path-segments`, no-relative-parent into apps) + **TS config** (path aliases only resolve to own workspace + `@claw/*`).
+- **Oxlint** (`import-x/no-useless-path-segments`, no-relative-parent into apps) + **TS config** (path aliases only resolve to own workspace + `@claw/*`).
 - **Knowledge check** — `.ai/manifests/workspace-dependency-graph.json` /
   `workspaces.json` describe the legal dependency edges.
 - **CI job** — per-workspace matrix builds each workspace in isolation.

@@ -16,7 +16,7 @@ View (TSX) -> Controller (Hook) -> Service -> Repository/API
 ## Absolute Rules
 
 1. **NEVER** use `any` — use `unknown`, generics, or proper types.
-2. **NEVER** disable ESLint rules — no `eslint-disable`, `@ts-ignore`, or `@ts-expect-error`.
+2. **NEVER** disable lint rules — no `eslint-disable`, `@ts-ignore`, or `@ts-expect-error`.
 3. **NEVER** use `console.log` — only `console.warn` and `console.error` are permitted.
 4. **NEVER** use `!` non-null assertion operator.
 5. **NEVER** use `==` or `!=` — always use `===` and `!==`.
@@ -267,9 +267,9 @@ src/
 | ---------------------- | ------------------------------------------- |
 | `npm run dev`          | Development server on port 3000             |
 | `npm run build`        | Production build                            |
-| `npm run lint`         | ESLint check                                |
-| `npm run lint:strict`  | ESLint check with zero warnings             |
-| `npm run lint:fix`     | ESLint auto-fix                             |
+| `npm run lint`         | Oxlint check                                |
+| `npm run lint:strict`  | Oxlint check with zero warnings             |
+| `npm run lint:fix`     | Oxlint auto-fix                             |
 | `npm run format`       | Prettier format all source files            |
 | `npm run format:check` | Check formatting without writing            |
 | `npm run typecheck`    | TypeScript type checking                    |

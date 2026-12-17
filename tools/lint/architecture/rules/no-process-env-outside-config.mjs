@@ -1,14 +1,17 @@
-import { CONFIG_FILE_PATTERNS } from '../../architecture.config.mjs';
+import { CONFIG_FILE_PATTERNS } from '../architecture.config.mjs';
 
 // process.env may only be read in the config layer (AppConfig / main.ts). Every
 // other file must read Zod-validated config, never raw env.
 export default {
   meta: {
     type: 'problem',
-    docs: { description: 'Read config via AppConfig; process.env is only allowed in the config layer.' },
+    docs: {
+      description: 'Read config via AppConfig; process.env is only allowed in the config layer.',
+    },
     schema: [],
     messages: {
-      noProcessEnv: 'Do not read process.env here — use the Zod-validated AppConfig. Raw env is config-layer only.',
+      noProcessEnv:
+        'Do not read process.env here — use the Zod-validated AppConfig. Raw env is config-layer only.',
     },
   },
   create(context) {

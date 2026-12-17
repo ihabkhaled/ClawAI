@@ -39,8 +39,8 @@ This checklist covers security measures enforced across all 13 ClawAI backend se
 | Input validation                | Zod schemas on all DTOs                               | Enforced |
 | String length limits            | `.max()` on all `z.string()` fields                   | Enforced |
 | Array size limits               | `.max()` on all `z.array()` fields                    | Enforced |
-| No raw SQL/NoSQL queries        | ESLint rule + Prisma-only data access in repositories | Enforced |
-| No `eval()` or `new Function()` | ESLint `no-eval`, `no-implied-eval`, `no-new-func`    | Enforced |
+| No raw SQL/NoSQL queries        | Oxlint rule + Prisma-only data access in repositories | Enforced |
+| No `eval()` or `new Function()` | Oxlint `no-eval`, `no-implied-eval`, `no-new-func`    | Enforced |
 
 ### A04: Insecure Design
 
@@ -85,7 +85,7 @@ This checklist covers security measures enforced across all 13 ClawAI backend se
 
 | Control                  | Implementation                                      | Status   |
 | ------------------------ | --------------------------------------------------- | -------- |
-| Pre-commit quality gates | Prettier + ESLint + TypeScript + Build + Test       | Enforced |
+| Pre-commit quality gates | Prettier + Oxlint + TypeScript + Build + Test       | Enforced |
 | CI/CD pipeline           | GitHub Actions (lint -> typecheck -> test -> build) | Enforced |
 | Signed commits           | Available but not enforced                          | Optional |
 | Dependency integrity     | package-lock.json checksum verification             | Enforced |

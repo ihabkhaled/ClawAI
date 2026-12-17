@@ -11,7 +11,7 @@ ClawAI enforces quality at two levels:
 | Gate           | When            | Tool       | Threshold | Blocks      |
 | -------------- | --------------- | ---------- | --------- | ----------- |
 | Formatting     | Pre-commit      | Prettier   | Auto-fix  | Commit      |
-| Linting        | Pre-commit + CI | ESLint 9   | 0 errors  | Commit + PR |
+| Linting        | Pre-commit + CI | Oxlint     | 0 errors  | Commit + PR |
 | Type checking  | Pre-commit + CI | TypeScript | 0 errors  | Commit + PR |
 | Build          | Pre-commit + CI | tsc / Next | 0 errors  | Commit + PR |
 | Tests          | Pre-commit + CI | Vitest     | All pass  | Commit + PR |
@@ -31,13 +31,13 @@ Automatically formats all staged files according to project Prettier configurati
 
 **What it catches**: Inconsistent formatting, missing semicolons, line length violations.
 
-### Step 2: ESLint
+### Step 2: Oxlint
 
 ```bash
 npm run lint
 ```
 
-Runs ESLint across ALL workspaces (every backend service + frontend + shared packages).
+Runs Oxlint across ALL workspaces (every backend service + frontend + shared packages).
 
 **What it catches**:
 
@@ -106,7 +106,7 @@ Runs the full test suite (Vitest in every workspace).
 ```
 Push/PR to main or develop
     |
-    +-- Job 1: Lint (ESLint)
+    +-- Job 1: Lint (Oxlint)
     |
     +-- Job 2: Typecheck (TypeScript)
     |
@@ -202,7 +202,7 @@ test(memory): add unit tests for memory extraction
 
 A PR cannot be merged unless ALL of the following pass in CI:
 
-1. **Lint job**: 0 ESLint errors across all workspaces
+1. **Lint job**: 0 Oxlint errors across all workspaces
 2. **Typecheck job**: 0 TypeScript errors with strict mode
 3. **Test job**: All Vitest tests pass
 4. **Build job**: Production build succeeds for all services and frontend
@@ -219,7 +219,7 @@ Before pushing, replicate the full CI pipeline:
 npm run lint && npm run typecheck && npm run test && npm run build
 
 # Individual checks
-npm run lint               # ESLint all workspaces
+npm run lint               # Oxlint all workspaces
 npm run typecheck          # TypeScript strict all workspaces
 npm run test               # All tests
 npm run build              # Production build
@@ -244,9 +244,9 @@ npm run test --workspace=apps/claw-auth-service
 
 | Failure                         | Fix                                         |
 | ------------------------------- | ------------------------------------------- |
-| ESLint: `no-explicit-any`       | Replace `any` with `unknown` or proper type |
-| ESLint: `no-console`            | Replace `console.log` with logger utility   |
-| ESLint: inline type declaration | Extract to `src/types/` or `src/enums/`     |
+| Lint: `no-explicit-any`         | Replace `any` with `unknown` or proper type |
+| Lint: `no-console`              | Replace `console.log` with logger utility   |
+| Lint: inline type declaration   | Extract to `src/types/` or `src/enums/`     |
 | TypeScript: missing return type | Add explicit return type annotation         |
 | TypeScript: null safety         | Add null check or use optional chaining     |
 | Build: module not found         | Check imports, rebuild shared packages      |
@@ -258,14 +258,14 @@ npm run test --workspace=apps/claw-auth-service
 
 The CI pipeline provides implicit quality metrics:
 
-| Metric            | Where to Check                    |
-| ----------------- | --------------------------------- |
-| ESLint violations | CI Lint job output                |
-| Type errors       | CI Typecheck job output           |
-| Test pass rate    | CI Test job output                |
-| Build success     | CI Build job output               |
-| Test coverage     | `npm run test -- --coverage`      |
-| Bundle size       | `npm run build` output (frontend) |
+| Metric          | Where to Check                    |
+| --------------- | --------------------------------- |
+| Lint violations | CI Lint job output                |
+| Type errors     | CI Typecheck job output           |
+| Test pass rate  | CI Test job output                |
+| Build success   | CI Build job output               |
+| Test coverage   | `npm run test -- --coverage`      |
+| Bundle size     | `npm run build` output (frontend) |
 
 ---
 

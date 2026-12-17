@@ -1,5 +1,0 @@
-// corpus: unicorn/no-array-push-push
-export function f(a: number[]): void {
-  a.push(1);
-  a.push(2);
-}

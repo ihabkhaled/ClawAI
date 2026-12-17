@@ -48,7 +48,7 @@ export default function RoutingReplayPage(): React.ReactElement {
 
 ## Enforcement
 
-- **ESLint** (frontend flat config) — restricts hooks/types/consts inside `.tsx`,
+- **Oxlint** (frontend `.oxlintrc.json`) — restricts hooks/types/consts inside `.tsx`,
   bans raw form elements and `dangerouslySetInnerHTML`, requires explicit return types.
 - **TS config** — `npm run typecheck` (TypeScript 7) enforces the return type.
 - **Unit test** (Vitest) — loading/empty/error/success states asserted.

@@ -20,14 +20,11 @@
     "ioredis": "^6.1.1"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.4",
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.6.3",
     "@swc/core": "^1.16.22",
     "@types/express": "^5.0.6",
     "babel-plugin-transform-import-meta": "^3.1.0",
-    "eslint": "^10.16.0",
-    "eslint-plugin-unicorn": "80.0.0",
     "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",
     "unplugin-swc": "^2.0.0",

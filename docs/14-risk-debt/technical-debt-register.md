@@ -35,7 +35,7 @@ Last updated: 2026-09-10
 - **Severity**: High
 - **Effort**: Medium
 - **Location**: `apps/claw-chat-service/src/modules/chat-messages/managers/chat-execution.manager.ts`
-- **Detail**: Cyclomatic complexity of 17 (ESLint manager limit is 15). The execution method handles provider selection, fallback logic, streaming, error handling, and metric recording in a single flow.
+- **Detail**: Cyclomatic complexity of 17 (lint manager limit is 15, now Oxlint, ADR-310). The execution method handles provider selection, fallback logic, streaming, error handling, and metric recording in a single flow.
 - **Impact**: Difficult to test individual paths; high regression risk.
 - **Remediation**: Extract provider-specific execution into strategy classes. Separate fallback chain logic into a dedicated `FallbackExecutor` utility. Break metric recording into a post-execution hook.
 
@@ -44,7 +44,7 @@ Last updated: 2026-09-10
 - **Severity**: Medium
 - **Effort**: Low
 - **Location**: `apps/claw-chat-service/src/modules/chat-messages/` (RabbitMQ consumer)
-- **Detail**: 51 lines (ESLint service limit is 30 lines per method).
+- **Detail**: 51 lines (lint service limit is 30 lines per method, now Oxlint, ADR-310).
 - **Impact**: Too many responsibilities in one method.
 - **Remediation**: Split into `assembleContext()`, `executeCompletion()`, `storeResponse()`, and `publishCompletion()` private methods.
 
@@ -57,7 +57,7 @@ Last updated: 2026-09-10
 - **Impact**: Extremely fragile; nearly untestable.
 - **Remediation**: Extract pattern definitions to constants. Convert to rule-based pattern matcher. Each rule independently testable.
 
-### TD-004: Pre-existing ESLint Warnings
+### TD-004: Pre-existing ESLint Warnings (now Oxlint, ADR-310)
 
 - **Severity**: Low
 - **Effort**: Low

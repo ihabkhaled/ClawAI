@@ -47,7 +47,7 @@ async findById(id: string): Promise<ConnectorWithProviderDefinition | null> {
 
 ## Enforcement
 
-- **ESLint** (repository-file restrictions) — bans `throw`, inline declarations.
+- **Oxlint** (repository-file restrictions) — bans `throw`, inline declarations.
 - **Architecture test** — repositories are the only files importing the DB client;
   no raw-SQL calls.
 - **CI job** — Prisma generate/migrate step validates schema + migration presence.

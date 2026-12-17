@@ -46,7 +46,7 @@ npm run typecheck
 - Shared package type changed but dependent services not updated.
 - New environment variable added but `AppConfig` Zod schema not updated.
 
-### A2: ESLint
+### A2: Lint (Oxlint)
 
 ```bash
 npm run lint

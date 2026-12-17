@@ -3,7 +3,7 @@
 # real problem in something you staged. What each step proves, and what CI adds
 # on top, is the gate matrix in rules/23-git-commits-hooks-and-release-gates.md.
 
-echo "pre-commit 1/5: lint-staged (eslint --fix --max-warnings 0 + prettier on staged files)"
+echo "pre-commit 1/5: lint-staged (oxlint --fix --max-warnings 0 + prettier on staged files)"
 npx lint-staged || exit 1
 
 # gitleaks over the staged diff with the committed .gitleaks.toml. Without the
@@ -55,7 +55,7 @@ node tools/affected/index.mjs knowledge --record || { echo "→ knowledge layer 
 restore_stash
 trap - EXIT INT TERM
 
-# Root-invariant checks (lockfile, ESLint config, tsconfig) and typecheck of the
+# Root-invariant checks (lockfile, lint config, tsconfig) and typecheck of the
 # workspaces the STAGED change affects, after rebuilding any stale shared
 # package. Skipped only where a receipt for this exact staged tree proves it.
 echo "pre-commit 5/5: root checks + typecheck of affected (staged) workspaces"

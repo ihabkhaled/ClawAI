@@ -110,7 +110,7 @@ release time, by every agent and every tool.
 | actionlint (with shellcheck)                     | CI `policy`                                                                               | workflow mistakes, unquoted shell                                        |
 | pinned-action check                              | pre-push, `security:check`                                                                | an action pinned to a tag or branch (supply chain)                       |
 | Dependabot alerts and updates, secret scanning   | GitHub                                                                                    | vulnerable dependencies, secrets at push time                            |
-| eslint-plugin-security, typescript-eslint strict | `npm run lint`, lint-staged                                                               | unsafe code patterns                                                     |
+| Oxlint security and strict typescript rules      | `npm run lint`, lint-staged                                                               | unsafe code patterns                                                     |
 
 ## Failure modes
 

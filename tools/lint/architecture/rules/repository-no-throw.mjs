@@ -3,10 +3,13 @@
 export default {
   meta: {
     type: 'problem',
-    docs: { description: 'Repositories must not throw — return data or null; services decide what to do.' },
+    docs: {
+      description: 'Repositories must not throw — return data or null; services decide what to do.',
+    },
     schema: [],
     messages: {
-      noThrow: 'Repository must not throw. Return data or null and let the service decide the error behaviour.',
+      noThrow:
+        'Repository must not throw. Return data or null and let the service decide the error behaviour.',
     },
   },
   create(context) {

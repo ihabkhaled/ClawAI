@@ -6,7 +6,7 @@ Contribution is governed by explicit repository gates rather than convention alo
 
 - Husky pre-commit and pre-push hooks.
 - Commitlint / conventional commit rules.
-- Strict ESLint + TypeScript.
+- Strict Oxlint + TypeScript.
 - Unit/integration/E2E testing standards.
 - Affected-workspace validation.
 - Generated knowledge freshness checks.

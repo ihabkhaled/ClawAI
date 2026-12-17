@@ -282,7 +282,7 @@ Last updated: 2026-04-11
 | F-220 | Docker Compose Deployment | GA     | Single-command startup for the 33-container dev stack    |
 | F-221 | Nginx Reverse Proxy       | GA     | Route mappings for all backend services with SSE support |
 | F-222 | Hot Reload Development    | GA     | Node --watch for source, auto-migration for Prisma       |
-| F-223 | Pre-Commit Quality Gates  | GA     | Prettier + ESLint + TypeScript + Build + Test            |
+| F-223 | Pre-Commit Quality Gates  | GA     | Prettier + Oxlint + TypeScript + Build + Test            |
 | F-224 | CI/CD Pipeline            | GA     | GitHub Actions: lint -> typecheck -> test -> build       |
 
 ---

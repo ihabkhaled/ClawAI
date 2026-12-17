@@ -39,7 +39,7 @@ Two TypeScript versions coexist on purpose:
 
 ```jsonc
 // root package.json devDependencies
-"typescript": "6.0.3",                  // the JS API, for typescript-eslint and other tooling
+"typescript": "6.0.3",                  // the JS API, for the typescript-eslint rule library (loaded by Oxlint plugins) and other tooling
 "typescript7": "npm:typescript@7.0.2",  // the compiler every build and typecheck runs
 ```
 
@@ -48,7 +48,7 @@ Two TypeScript versions coexist on purpose:
   given, so a workspace script reads
   `node ../../tools/typescript/run-ts7.mjs -p tsconfig.build.json`.
 - **`typescript` 6.x** stays for tools that import the TypeScript JS API
-  (`typescript-eslint`, editors). Each workspace also pins it as a
+  (the typescript-eslint rule library loaded by Oxlint plugins, editors; its peer range caps at <6.1). Each workspace also pins it as a
   devDependency next to `tsc-alias`.
 - CI's setup job checks the compiler with
   `node tools/typescript/run-ts7.mjs --version` before anything else runs.
@@ -213,7 +213,7 @@ the base image is older than the fixed Node versions of the 2026-10-21 security 
 | `SyntaxError: The requested module '<lib>' does not provide an export named 'default'` at boot    | The package is pure ESM with named exports only, so `import x from '<lib>'` fails at link time. web-push 4.0.0 (Dependabot batch) did this and auth-service crash-looped the v1.239.0 deploy, 2026-11-23. Use `import * as x from '<lib>'` or named imports. A spec that mocks `{ default: … }` hides it; `tools/__tests__/esm-namespace-import-bindings.test.mjs` catches it.                                                                                                                                                                                                                                                                 |
 | `ReferenceError: Cannot access 'X' before initialization` at boot                                 | A circular import. CommonJS tolerated it (a partially filled `exports` object); ESM leaves the binding in a temporal dead zone. `forwardRef(() => X)` is a lazy closure and is NOT the cause — the eager read is the `design:paramtypes` metadata for a constructor parameter typed as the class. Type that parameter with an interface from `types/` so the metadata emits `Object`. See rule 13 §8. file-service, 2026-09-02.                                                                                                                                                                                                                |
 | `ERR_MODULE_NOT_FOUND …/packages/shared-<x>/dist/<file>` (no `.js`) in a **dev** container only   | The image copied the host's stale `packages/shared-<x>/dist` (emitted before `tsc-alias -f` added `.js` extensions) because that service's `Dockerfile.dev` never builds `shared-<x>`. Add the `RUN cd packages/shared-<x> && npm run build` line to BOTH Dockerfiles; `tools/__tests__/dockerfile-shared-package-completeness.test.mjs` enforces it. See [docker-guide.md](docker-guide.md#err_module_not_found-for-packagesshared-distfile-no-js-extension).                                                                                                                                                                                 |
-| `ReferenceError: __dirname is not defined in ES module scope` at boot                             | Every service `package.json` is `"type": "module"` (since the NestJS 12 upgrade), so `dist/*.js` is ESM and CommonJS globals (`__dirname`, `__filename`, `require`) do not exist. Use `import.meta.dirname` / `import.meta.filename`. Do **not** register `tsconfig-paths` at runtime — aliases are already rewritten by `tsc-alias -f` at build time, and `tsconfig-paths` only hooks CommonJS `require` anyway. chat-service crash-looped the 2026-09-02 prod rollout on exactly this; its ESLint config now bans both globals via `no-restricted-globals`.                                                                                  |
+| `ReferenceError: __dirname is not defined in ES module scope` at boot                             | Every service `package.json` is `"type": "module"` (since the NestJS 12 upgrade), so `dist/*.js` is ESM and CommonJS globals (`__dirname`, `__filename`, `require`) do not exist. Use `import.meta.dirname` / `import.meta.filename`. Do **not** register `tsconfig-paths` at runtime — aliases are already rewritten by `tsc-alias -f` at build time, and `tsconfig-paths` only hooks CommonJS `require` anyway. chat-service crash-looped the 2026-09-02 prod rollout on exactly this; its Oxlint config now bans both globals via `no-restricted-globals`.                                                                                  |
 
 ---
 

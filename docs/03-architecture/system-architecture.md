@@ -338,4 +338,4 @@ RabbitMQ supports clustering and federation. Consumer groups allow multiple inst
 | Containerization   | Docker, Docker Compose                                       | 24+, 2.24+                |
 | Package Management | npm workspaces                                               | 10+                       |
 | Testing            | Vitest (all workspaces), Playwright (E2E)                    | latest                    |
-| Linting            | ESLint 9 (flat config), Prettier                             | 9, 3.8                    |
+| Linting            | Oxlint, Prettier                                             | 3.8                       |

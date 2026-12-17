@@ -18,7 +18,7 @@ Complete navigation map for the generated ClawAI Wiki.
 - [[Deployment|Deployment]]
 - [[Development Workflow|Development-Workflow]]
 - [[Docker and Containers|Docker-and-Containers]]
-- [[ESLint and Architecture Enforcement|ESLint-and-Architecture-Enforcement]]
+- [[Lint and Architecture Enforcement (Oxlint)|ESLint-and-Architecture-Enforcement]]
 - [[Engineering Memory|Engineering-Memory]]
 - [[File Processing|File-Processing]]
 - [[Frontend Architecture|Frontend-Architecture]]

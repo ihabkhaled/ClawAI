@@ -232,7 +232,7 @@ ORPHAN_GUARD_PID=""
 # `COPY package.json`, `COPY .npmrc` and `COPY packages/`, and the build context
 # is the repo root filtered by .dockerignore — so a change to any of these can
 # alter every image regardless of which workspace it sits next to.
-# Deliberately NOT here: eslint config (never runs inside an image) and
+# Deliberately NOT here: lint config (never runs inside an image) and
 # docs/ rules/ tools/ .github/ .ai/ (never copied into an image).
 # A container built from a published image reads its behaviour out of a
 # bind-mounted config file, and nothing else in the tree associates that file

@@ -45,16 +45,19 @@ test('internal @claw/* dependency pins match the root version', () => {
       }
     }
   }
-  assert.deepEqual(stale, [], `internal pins out of step with ${rootVersion}:\n  ${stale.join('\n  ')}`);
+  assert.deepEqual(
+    stale,
+    [],
+    `internal pins out of step with ${rootVersion}:\n  ${stale.join('\n  ')}`,
+  );
 });
 
 test('no source file hardcodes a version string of its own', () => {
-  // The three that did: the sidebar badge, llamacpp's /health SERVICE_VERSION,
-  // and the architecture ESLint plugin's meta. All now read package.json.
+  // The two that did: the sidebar badge and llamacpp's /health SERVICE_VERSION.
+  // Both now read package.json.
   const offenders = [
     'apps/claw-frontend/src/components/layout/sidebar.tsx',
     'apps/claw-llamacpp-service/src/modules/health/constants/service-version.constants.ts',
-    'eslint/architecture-plugin/index.mjs',
   ].filter((file) => {
     // Comments are stripped first: these files explain WHY they no longer hardcode
     // a version, and those explanations quote the old value. Matching prose would
@@ -68,5 +71,9 @@ test('no source file hardcodes a version string of its own', () => {
     return /['"`]\d+\.\d+\.\d+['"`]/u.test(source);
   });
 
-  assert.deepEqual(offenders, [], `hardcoded version literal found in:\n  ${offenders.join('\n  ')}`);
+  assert.deepEqual(
+    offenders,
+    [],
+    `hardcoded version literal found in:\n  ${offenders.join('\n  ')}`,
+  );
 });

@@ -318,7 +318,7 @@ src/lib/<library>.ts                (for framework utilities)
 
 Never import npm packages directly in .tsx or hook files.
 
-## ESLint Additions (Frontend)
+## Lint Additions (Frontend)
 
 ```
 react/jsx-no-target-blank         → ERROR
@@ -374,7 +374,7 @@ export const sendMessage = async (dto: SendMessageDto): Promise<ChatMessage> => 
 
 ## Enforcement
 
-- **ESLint** — `npm run lint:frontend`, including the TSX restrictions that
+- **Oxlint** — `npm run lint:frontend`, including the TSX restrictions that
   keep hooks, types and constants out of component files.
 - **Unit test** — Vitest, via `npm run affected:test`.
 - **CI job** — the frontend lane of the CI matrix, plus Lighthouse budgets

@@ -1,0 +1,44 @@
+{
+  "entries": [
+    {
+      "file": "apps/claw-chat-service/src/modules/chat-messages/repositories/chat-messages.repository.ts",
+      "rule": "@typescript-eslint/prefer-optional-chain",
+      "reason": "The check `a !== null && a.b === x` is deliberate. No option of the rule tells it apart, and it is a warning only."
+    },
+    {
+      "file": "apps/claw-chat-service/src/modules/chat-messages/utilities/long-input.utility.ts",
+      "rule": "@typescript-eslint/prefer-optional-chain",
+      "reason": "The check `a !== null && a.b === x` is deliberate. No option of the rule tells it apart, and it is a warning only."
+    },
+    {
+      "file": "apps/claw-chat-service/src/modules/chat-messages/utilities/turn-charge.utility.ts",
+      "rule": "@typescript-eslint/prefer-optional-chain",
+      "reason": "The check `a !== null && a.b === x` is deliberate. No option of the rule tells it apart, and it is a warning only."
+    },
+    {
+      "file": "apps/claw-live-service/src/modules/highlights/media/utilities/highlight-source-url.utility.ts",
+      "rule": "@typescript-eslint/prefer-optional-chain",
+      "reason": "The check `a !== null && a.b === x` is deliberate. No option of the rule tells it apart, and it is a warning only."
+    },
+    {
+      "file": "apps/claw-research-service/src/modules/platform-content/adapters/forum-hashnode.adapters.ts",
+      "rule": "@typescript-eslint/prefer-optional-chain",
+      "reason": "The check `a !== null && a.b === x` is deliberate. No option of the rule tells it apart, and it is a warning only."
+    },
+    {
+      "file": "apps/claw-security-watchdog/src/ai-analysis/pipeline.ts",
+      "rule": "@typescript-eslint/prefer-optional-chain",
+      "reason": "The check `a !== null && a.b === x` is deliberate. No option of the rule tells it apart, and it is a warning only."
+    },
+    {
+      "file": "packages/shared-settings/src/store/apply-setting-update.utility.ts",
+      "rule": "@typescript-eslint/prefer-optional-chain",
+      "reason": "The check `a !== null && a.b === x` is deliberate. No option of the rule tells it apart, and it is a warning only."
+    },
+    {
+      "file": "packages/shared-utilities/src/generation-request/generation-request.utility.ts",
+      "rule": "@typescript-eslint/prefer-optional-chain",
+      "reason": "The check `a !== null && a.b === x` is deliberate. No option of the rule tells it apart, and it is a warning only."
+    }
+  ]
+}

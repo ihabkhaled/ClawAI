@@ -19,7 +19,6 @@ Complete root-level tracked-file index: **29 files**.
 - [commitlint.config.cjs](https://github.com/ihabkhaled/ClawAI/blob/main/commitlint.config.cjs)
 - [cursor.md](https://github.com/ihabkhaled/ClawAI/blob/main/cursor.md)
 - [DEEPSEEK.md](https://github.com/ihabkhaled/ClawAI/blob/main/DEEPSEEK.md)
-- [eslint.config.mjs](https://github.com/ihabkhaled/ClawAI/blob/main/eslint.config.mjs)
 - [GEMINI.md](https://github.com/ihabkhaled/ClawAI/blob/main/GEMINI.md)
 - [GLM.md](https://github.com/ihabkhaled/ClawAI/blob/main/GLM.md)
 - [KIMI.md](https://github.com/ihabkhaled/ClawAI/blob/main/KIMI.md)

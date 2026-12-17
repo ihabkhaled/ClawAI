@@ -6,7 +6,7 @@ This is [`AGENTS.md`](AGENTS.md), the canonical router, with a short Codex empha
 ## Codex emphasis
 
 - Prefer **small, scoped diffs** over broad rewrites: the gates are per workspace, and a diff spanning six workspaces forfeits that.
-- The repository is strict by configuration, not by convention. Read the touched workspace's ESLint config before writing — banned syntax, inline-declaration bans and size ceilings are enforced.
+- The repository is strict by configuration, not by convention. Read the touched workspace's Oxlint config before writing — banned syntax, inline-declaration bans and size ceilings are enforced.
 - Extend the existing seam rather than adding a parallel one (auth pipeline, event bus, SSE progress, repository pattern).
 - Delegated runs follow [rule 64](rules/64-subagent-model-selection.md): the smallest fast model only for read-only audit and context, the strong model for code and QA, never a flagship or max effort, and ask the owner when unsure which model to use.
 

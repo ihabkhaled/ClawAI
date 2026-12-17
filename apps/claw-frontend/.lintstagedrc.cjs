@@ -54,7 +54,7 @@ function buildChunkedCommands(fileNames, prefix) {
 }
 
 // Same contract as the root config: a staged file must lint with zero warnings
-// (an unused disable comment counts as a warning, as it did under ESLint) and
+// (an unused disable comment counts as a warning) and
 // lint-staged stages whatever the tasks modify itself. Oxlint needs no cache: it
 // lints a commit's files in well under a second. A staged file the config ignores
 // (next.config.mjs, public/sw.js, ...) is skipped without an error.

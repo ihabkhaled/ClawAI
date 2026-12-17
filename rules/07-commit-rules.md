@@ -141,7 +141,7 @@ Commit 7: docs (CLAUDE.md, docs/ files)
 
 ## What the hooks run
 
-pre-commit: lint-staged (ESLint `--max-warnings 0`, Prettier) → secret scan →
+pre-commit: lint-staged (Oxlint `--max-warnings 0` via `tools/lint/lint-files.mjs`, Prettier) → secret scan →
 knowledge layer regenerate + verify (including the docs checks) → root checks +
 typecheck of the staged-affected workspaces. commit-msg: commitlint and the
 `Docs:` trailer check. pre-push: every pushed ref's tree — knowledge, root
@@ -195,7 +195,7 @@ The canonical PR template is [`.github/pull_request_template.md`](../.github/pul
 ## What Never Goes in a Commit
 
 - TypeScript errors
-- ESLint errors
+- Lint errors
 - Commented-out code blocks
 - `console.log` statements
 - `eslint-disable` comments

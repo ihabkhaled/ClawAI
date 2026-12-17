@@ -82,7 +82,7 @@
 These are NEVER acceptable. They block delivery unconditionally:
 
 1. **TypeScript error** — `npm run typecheck` must exit 0
-2. **ESLint error** — `npm run lint` must exit 0
+2. **Lint error** — `npm run lint` must exit 0
 3. **Failing test** — `npm run test` must exit 0
 4. **QA script not run** — every feature needs `qa/test-<feature>.sh` passing 0 failures
 5. **Docs missing** — every new service/feature needs docs in `docs/`
@@ -109,7 +109,7 @@ A feature is NOT done because:
 
 A feature IS done when:
 
-- ✅ All TypeScript, ESLint, test, build checks pass
+- ✅ All TypeScript, Oxlint, test, build checks pass
 - ✅ QA script run with 0 failures
 - ✅ DB writes verified via `psql` or mongo shell
 - ✅ Docker logs clean (no UnhandledPromiseRejection, no FATAL)
@@ -163,7 +163,7 @@ instead of what this repo needs** (a second engine where a seam exists), and
 **rebuilding what already shipped** — packs are usually handed over mid-flight, so
 the deliverable is the remainder. Hence the non-negotiable middle steps: audit every
 deliverable **against the code** (done / partial / missing — and _present is not
-wired_), and review the constraint surface (ESLint, TypeScript, Prettier, coverage,
+wired_), and review the constraint surface (Oxlint, TypeScript, Prettier, coverage,
 security, i18n × 13, the delivery checklist, and every gate including pre-commit,
 pre-push and CI) **before** writing code rather than after.
 

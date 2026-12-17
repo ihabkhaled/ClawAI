@@ -49,7 +49,7 @@ Vitest here runs without decorator metadata (Smart App Control blocks swc), so a
 ## Traps
 
 - **`URL` hides things.** It silently deletes tabs and newlines and folds `0x7f.1`, `2130706433`, full-width digits and `。` into `127.0.0.1`. The guard refuses control characters first and judges the parsed host, which is also the host the connection uses. A backslash (`https://ok.example.com\@127.0.0.1/`) makes the parser's host `ok.example.com`; that is consistent, and `ssrf-pentest.spec.ts` pins it.
-- **A literal NUL or invisible character in a spec** is easy to create by accident. Build such strings with `String.fromCodePoint`, never a pasted character, or ESLint's `no-irregular-whitespace` and your editor will disagree.
+- **A literal NUL or invisible character in a spec** is easy to create by accident. Build such strings with `String.fromCodePoint`, never a pasted character, or the `no-irregular-whitespace` lint rule and your editor will disagree.
 - **Mapped, NAT64 and 6to4 IPv6** carry an IPv4 address. A guard that only checks `::1` and `fc00::/7` lets `::ffff:169.254.169.254` through. `isPublicIpv6` judges the carried address.
 - **Credentials**: sealed with AAD `userId:serverId` (servers) or `userId:installId` (installs). `CredentialCryptoManager.open` returns `null`, not an exception, for a moved or tampered row. Never log a header map; the headers object holds the key.
 - **Consent has two homes.** A catalog install stores a grant in `plugin_tool_consents`; a user server stores `consent_granted` on the tool row. Both only ever hold a WRITE grant; DESTRUCTIVE is asked on every call.
@@ -60,4 +60,4 @@ Vitest here runs without decorator metadata (Smart App Control blocks swc), so a
 
 ## Done means
 
-`ssrf-pentest.spec.ts` green and not weakened; `eslint --max-warnings 0` on every touched file; the live network proof recorded; the DI wiring proof recorded; the QA evidence record filled for all 15 lanes with honest `NOT_RUN`s; ADR-179 and the service guide updated if behaviour changed.
+`ssrf-pentest.spec.ts` green and not weakened; `node tools/lint/lint-files.mjs --max-warnings 0 <touched files>`; the live network proof recorded; the DI wiring proof recorded; the QA evidence record filled for all 15 lanes with honest `NOT_RUN`s; ADR-179 and the service guide updated if behaviour changed.

@@ -20,12 +20,12 @@ import { discoverWorkspaces, isMain, readJson, repoPath } from '../lib/repo.mjs'
 import { findOxlintConfig, runOxlint, runOxlintSync } from './oxlint/run.mjs';
 
 const BASELINE_REL = 'tools/lint/warnings-baseline.json';
-const ALLOWLIST_REL = 'tools/lint/parity-allowlist.json';
+const REVIEWED_REL = 'tools/lint/reviewed-warnings.json';
 const DEFAULT_JOBS = 3;
 
 /**
  * `{ errors: [...], warnings: { file -> { rule -> count } } }` for one workspace.
- * Rule ids are ESLint's (the baseline speaks them): oxlint/rule-ids.mjs maps Oxlint's back.
+ * Rule ids are the upstream ones (the baseline speaks them): see oxlint/rule-ids.mjs.
  */
 export function lintWorkspace(workspace) {
   const cwd = repoPath(workspace.dir);
@@ -55,25 +55,23 @@ async function lintWorkspaces(workspaces, jobs) {
   return results;
 }
 
-/** Oxlint findings in the shape of ESLint's JSON results, so one `summarise` serves both. */
+/** Findings grouped per file. */
 function toResults(findings) {
   const byFile = new Map();
   for (const f of findings) {
     if (!byFile.has(f.file)) byFile.set(f.file, { filePath: repoPath(f.file), messages: [] });
-    byFile
-      .get(f.file)
-      .messages.push({
-        ruleId: f.rule === '(parse)' ? null : f.rule,
-        severity: f.severity,
-        line: f.line,
-        column: f.column,
-        message: f.message,
-      });
+    byFile.get(f.file).messages.push({
+      ruleId: f.rule === '(parse)' ? null : f.rule,
+      severity: f.severity,
+      line: f.line,
+      column: f.column,
+      message: f.message,
+    });
   }
   return [...byFile.values()];
 }
 
-/** Reduce lint results (ESLint's JSON shape) to errors and per-file, per-rule warning counts. */
+/** Reduce grouped lint results to errors and per-file, per-rule warning counts. */
 export function summarise(results) {
   const errors = [];
   const warnings = {};
@@ -109,22 +107,21 @@ function readBaseline() {
 }
 
 /**
- * Warnings only Oxlint's engine reports (ESLint never did), reviewed one by one in the parity
- * allow-list. They are kept apart from the baseline on purpose: the baseline may only shrink.
+ * Warnings that appeared when Oxlint took over, reviewed one by one in reviewed-warnings.json. They are
+ * kept apart from the baseline on purpose: the baseline may only shrink.
  * `{ file -> { rule -> count } }`
  */
-export function engineDifferences(entries) {
+export function reviewedWarnings(entries) {
   const known = {};
-  for (const { kind, file, rule } of entries) {
-    if (kind !== 'oxlint-only') continue;
+  for (const { file, rule } of entries) {
     known[file] ??= {};
     known[file][rule] = (known[file][rule] ?? 0) + 1;
   }
   return known;
 }
 
-/** Warning counts without the reviewed engine differences. */
-export function withoutEngineDifferences(warnings, known) {
+/** Warning counts without the reviewed ones. */
+export function withoutReviewed(warnings, known) {
   const kept = {};
   for (const [file, rules] of Object.entries(warnings)) {
     for (const [rule, count] of Object.entries(rules)) {
@@ -137,8 +134,8 @@ export function withoutEngineDifferences(warnings, known) {
   return kept;
 }
 
-function readEngineDifferences() {
-  return engineDifferences(readJson(repoPath(ALLOWLIST_REL))?.entries ?? []);
+function readReviewedWarnings() {
+  return reviewedWarnings(readJson(repoPath(REVIEWED_REL))?.entries ?? []);
 }
 
 function writeBaseline(warnings) {
@@ -164,7 +161,7 @@ function selectedWorkspaces() {
 
 async function check() {
   const baseline = readBaseline();
-  const known = readEngineDifferences();
+  const known = readReviewedWarnings();
   let failed = false;
   const workspaces = selectedWorkspaces();
   // One Oxlint run cannot span workspaces (each is its own type-aware root), so a whole-repo check
@@ -173,21 +170,18 @@ async function check() {
   const linted = await lintWorkspaces(workspaces, jobs);
   for (const [index, workspace] of workspaces.entries()) {
     const { errors, warnings: reported } = linted[index];
-    const warnings = withoutEngineDifferences(reported, known);
+    const warnings = withoutReviewed(reported, known);
     const excess = excessWarnings(warnings, baseline);
     const sum = (counts) =>
       Object.values(counts)
         .flatMap(Object.values)
         .reduce((n, c) => n + c, 0);
     const total = sum(warnings);
-    const differences = sum(reported) - total;
+    const reviewed = sum(reported) - total;
     console.log(
       `${workspace.name}: ${errors.length} error(s), ${total} warning(s) within baseline`,
     );
-    if (differences > 0)
-      console.log(
-        `  ℹ ${differences} warning(s) only Oxlint reports, reviewed in ${ALLOWLIST_REL}`,
-      );
+    if (reviewed > 0) console.log(`  ℹ ${reviewed} more warning(s), reviewed in ${REVIEWED_REL}`);
     for (const error of errors) console.error(`  ✖ ${error}`);
     for (const line of excess) console.error(`  ✖ new warning above baseline — ${line}`);
     // Baseline entries the workspace no longer needs: the backlog shrank.
@@ -235,10 +229,7 @@ function baseline(bootstrap) {
   let refused = 0;
   for (const workspace of selectedWorkspaces()) {
     for (const file of workspaceFiles(workspace, existing)) delete next[file];
-    const warnings = withoutEngineDifferences(
-      lintWorkspace(workspace).warnings,
-      readEngineDifferences(),
-    );
+    const warnings = withoutReviewed(lintWorkspace(workspace).warnings, readReviewedWarnings());
     for (const [file, rules] of Object.entries(warnings)) {
       for (const [rule, count] of Object.entries(rules)) {
         const allowed = existing[file]?.[rule];

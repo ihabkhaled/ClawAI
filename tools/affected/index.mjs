@@ -75,7 +75,7 @@ function reverseDeps(workspaces) {
 }
 
 const ROOT_INVARIANT =
-  /^(package\.json|package-lock\.json|\.npmrc|\.lintstagedrc\.cjs|[^/]+\.config\.(?:js|mjs|cjs|ts)|eslint|tsconfig|\.github\/|\.husky\/|docker\/|infra\/|tools\/|scripts\/|rules\/|skills\/|context\/|\.env)/u;
+  /^(package\.json|package-lock\.json|\.npmrc|\.lintstagedrc\.cjs|[^/]+\.config\.(?:js|mjs|cjs|ts|mts)|\.oxlintrc|tsconfig|\.github\/|\.husky\/|docker\/|infra\/|tools\/|scripts\/|rules\/|skills\/|context\/|\.env)/u;
 
 /**
  * Markdown never feeds a compiler, a test or a bundle, so a documentation edit
@@ -330,7 +330,7 @@ export function planGate(
   const scoped = entries.filter((entry) => has(entry.name, script));
 
   const tasks = scoped.map((entry) => {
-    // CI's static job runs the lint RATCHET (no error, no warning above the baseline), not a bare eslint.
+    // CI's static job runs the lint RATCHET (no error, no warning above the baseline), not a bare oxlint.
     if (script === 'lint')
       return {
         name: `${entry.name} (lint ratchet)`,

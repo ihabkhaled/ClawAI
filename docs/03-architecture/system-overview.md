@@ -192,7 +192,7 @@ Used for real-time streaming:
 | Containers        | Docker, Docker Compose                                       | 24+, 2.24+        |
 | CI/CD             | GitHub Actions                                               | --                |
 | Testing           | Vitest (all workspaces), Playwright (E2E)                    | --                |
-| Linting           | ESLint 9, Prettier                                           | 9, 3.8            |
+| Linting           | Oxlint, Prettier                                             | 3.8               |
 
 ---
 

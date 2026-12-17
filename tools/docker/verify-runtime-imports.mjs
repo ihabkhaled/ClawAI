@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT_FILE = /\.(?:js|mjs|cjs)$/u;
 const SKIPPED_DIRECTORIES = new Set(['node_modules', '__tests__', 'src', 'coverage']);
-const SKIPPED_FILES = /(?:\.(?:spec|test)\.[cm]?js$|(?:^|[\\/])(?:eslint|vitest)\.config\.)/u;
+const SKIPPED_FILES = /(?:\.(?:spec|test)\.[cm]?js$|(?:^|[\\/])(?:oxlint|vitest)\.config\.)/u;
 const COMMENT_LINE = /^\s*(?:\/\/|\/\*|\*)/u;
 const SPECIFIERS = [
   /^\s*(?:import|export)\s[^'"`;]*?\sfrom\s*['"]([^'"]+)['"]/gu,

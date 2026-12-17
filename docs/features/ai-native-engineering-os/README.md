@@ -34,7 +34,7 @@ repo, guessing architecture, inventing facts, or bypassing gates.
 | `npm run knowledge:verify` / `docs:check`         | `tools/knowledge/verify.mjs`  | freshness + links + hook-bypass + contradictions                             |
 | `npm run knowledge:test`                          | `tools/__tests__/`            | tooling unit tests (determinism, extraction, resolver)                       |
 | `npm run affected:list/lint/typecheck/test/build` | `tools/affected/`             | dependency-aware impact + scoped gates                                       |
-| `npm run architecture:check`                      | `eslint/architecture-plugin/` | custom architecture rule tests                                               |
+| `npm run architecture:check`                      | `tools/lint/architecture/`    | custom architecture rule tests                                               |
 | `npm run release:preflight`                       | `tools/release/`              | full release gate in dependency order                                        |
 
 Determinism: every generated file is byte-identical across runs (locale-
@@ -43,7 +43,7 @@ independent sorting, stable JSON). `knowledge:check` fails if source changed and
 
 ## Enforcement, not aspiration
 
-Each rule names how it is enforced (ESLint / TS config / unit test / architecture
+Each rule names how it is enforced (Oxlint / TS config / unit test / architecture
 test / knowledge check / CI job / git hook / review checklist). The
 `.github/workflows/ai-native-os.yml` CI job runs the SAME scripts developers run
 locally. Git hooks (`.husky/`) run scoped, affected-aware checks and are never
@@ -53,7 +53,7 @@ bypassed — `knowledge:verify` fails on any `--no-verify` recommendation in pol
 
 See [`00-current-state-audit.md` §10](00-current-state-audit.md). Delivered: the
 full tooling layer, the generated `.ai` layer, rules/skills/agents/context/memory,
-compact routers, the split-ESLint architecture module + tested plugin, hooks, CI,
+compact routers, the split-ESLint architecture module + tested plugin (since replaced by Oxlint, ADR-310), hooks, CI,
 SDLC/ADR/exceptions scaffolding. Tracked for later slices: the long tail of
 manifests/graphs, optional semantic retrieval, repo-wide coverage ratcheting to
 ≥95%, and the visual/load test suites (need the running stack).

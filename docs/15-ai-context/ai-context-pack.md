@@ -83,7 +83,7 @@ Controllers never contain try/catch or throw statements. Repositories never thro
 
 ---
 
-## Critical Rules (Enforced by ESLint + Pre-Commit)
+## Critical Rules (Enforced by Oxlint + Pre-Commit)
 
 1. **No `any`** -- use `unknown`, generics, or proper types. Tests are exempt.
 2. **No `console.log`** -- use NestJS `Logger` (backend) or logger utility (frontend). Only `console.warn`/`console.error` allowed.
@@ -190,7 +190,7 @@ Controllers never contain try/catch or throw statements. Repositories never thro
 
 ## What Not to Break
 
-1. **Pre-commit hook** -- 5 steps (Prettier, ESLint, TypeScript, build, tests). All must pass. Do not add `eslint-disable` comments.
+1. **Pre-commit hook** -- 5 steps (Prettier, Oxlint, TypeScript, build, tests). All must pass. Do not add `eslint-disable` comments (Oxlint still honours that syntax; never use it).
 2. **Event contracts** -- Changing RabbitMQ event shapes without updating all consumers causes silent failures.
 3. **Prisma migrations** -- Never delete or modify existing migration files. Always create new ones.
 4. **Auth flow** -- JWT + refresh token rotation is security-critical. Test thoroughly after any auth changes.

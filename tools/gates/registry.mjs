@@ -27,7 +27,7 @@ const OS = 'ai-native-os.yml';
 export const GATES = [
   {
     id: 'lint-staged-format-lint',
-    what: 'ESLint (--max-warnings 0) then Prettier on every staged file, strictly in sequence (one lint-staged glob)',
+    what: 'Oxlint (--max-warnings 0) then Prettier on every staged file, strictly in sequence (one lint-staged glob)',
     ci: [{ workflow: CI, job: 'lint' }],
     local: { point: 'pre-commit', via: '.husky/pre-commit', invokes: 'lint-staged' },
     failable: 'yes-fixed-automatically',
@@ -50,7 +50,7 @@ export const GATES = [
   },
   {
     id: 'lint-ratchet',
-    what: 'the ESLint ratchet of every workspace the change touches: no error, no warning above the baseline',
+    what: 'the lint ratchet of every workspace the change touches: no error, no warning above the baseline',
     ci: [{ workflow: CI, job: 'lint', step: 'Lint (no error; no warning above the baseline)' }],
     local: {
       point: 'pre-push',
@@ -165,7 +165,7 @@ export const GATES = [
   },
   {
     id: 'lint-warning-baseline',
-    what: 'the ESLint warning baseline only shrinks',
+    what: 'the lint warning baseline only shrinks',
     ci: [{ workflow: CI, job: 'policy', step: 'Lint warning baseline only shrinks' }],
     advisory: true,
     local: { point: 'pre-commit', via: 'tools/gates/autosync.mjs', invokes: 'syncLintBaseline' },
@@ -386,7 +386,7 @@ export const GATES = [
   },
   {
     id: 'architecture-rules',
-    what: 'ESLint architecture rule tests',
+    what: 'architecture lint rule tests',
     ci: [{ workflow: OS, job: 'architecture-rules' }],
     local: { point: 'pre-push', via: 'tools/gates/pre-push.mjs', invokes: 'runRootChecks' },
     failable: 'yes-needs-judgment',

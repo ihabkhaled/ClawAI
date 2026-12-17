@@ -13,7 +13,7 @@
 | Backend  | NestJS **12.1**, Prisma **7.10** (Postgres) / Mongoose (Mongo), Zod **4.6**                                                                                                                     |
 | Frontend | Next.js **16.4**, React and React DOM **19.3.1**, TanStack Query, Zustand, Tailwind, shadcn/ui                                                                                                  |
 | Language | TypeScript compiled by **TypeScript 7** (the Go-native compiler: the `typescript7` alias, run through `tools/typescript/run-ts7.mjs`) + **tsc-alias** for path rewriting — **NOT `nest build`** |
-| Lint     | ESLint **9** flat config, Prettier **3.8**                                                                                                                                                      |
+| Lint     | **Oxlint** (+ oxlint-tsgolint), Prettier **3.8**                                                                                                                                                |
 | Tests    | **vitest** (every workspace, backend via `unplugin-swc`), **playwright** (E2E) — ADR-099                                                                                                        |
 | Packages | npm workspaces (`packages/*`, `apps/*`)                                                                                                                                                         |
 
@@ -24,7 +24,7 @@ denial-of-service advisory; verify with `node tools/security/npm-audit.mjs`.
 Two TypeScript versions coexist on purpose: `typescript7` (`npm:typescript@7.x`,
 a root devDependency) is the compiler every build and typecheck runs, through
 `tools/typescript/run-ts7.mjs`; `typescript` 6.x stays for tools that import the
-TypeScript JS API (typescript-eslint, editors). CI's setup job checks the
+TypeScript JS API (the typescript-eslint rule library the Oxlint plugins load, editors). CI's setup job checks the
 compiler with `node tools/typescript/run-ts7.mjs --version`. Full reference:
 [docs/08-runtime-devops/build-system.md](../docs/08-runtime-devops/build-system.md).
 
@@ -37,7 +37,7 @@ Every backend service and shared package compiles with **TypeScript 7**
 
 ```bash
 npm run typecheck   # node ../../tools/typescript/run-ts7.mjs --noEmit --incremental …
-npm run lint        # eslint src/ --concurrency=4 --cache   (lint:strict adds --max-warnings 0)
+npm run lint        # oxlint --type-aware src/   (lint:strict adds --max-warnings 0)
 npm run build       # run-ts7.mjs -p tsconfig.build.json [&& copy-generated-prisma.mjs] && tsc-alias -p tsconfig.build.json -f
 npm test            # vitest run — an empty suite fails   (test:cov = vitest run --coverage)
 npm run dev         # nodemon + tools/dev/serve-dev.mjs: on every src/ change, build, then serve in one process
@@ -52,7 +52,7 @@ Shared packages (`packages/shared-*`) build with
 
 ```bash
 npm run typecheck   # apps/claw-frontend/scripts/typecheck-ts7.mjs --noEmit … (TypeScript 7)
-npm run lint        # eslint src/ --concurrency=4 --cache   (lint:strict adds `next lint`)
+npm run lint        # oxlint -c .oxlintrc.json src/   (lint:strict adds --max-warnings 0)
 npm run build       # clears `.next` except its compiler cache, then `next build --webpack`
 npm test            # vitest run   (test:cov adds --coverage)
 npm run test:e2e    # playwright test

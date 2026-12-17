@@ -13,7 +13,7 @@
 - A utility lives identically in two or more services
 - Test coverage in a service is below 92 %
 - A method has zero log statements
-- An ESLint warning surfaces a `complexity > 10/15` or `max-lines-per-function`
+- A lint warning surfaces a `complexity > 10/15` or `max-lines-per-function`
 
 ## Per-Service Refactor Recipe
 

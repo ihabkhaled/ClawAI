@@ -49,13 +49,11 @@
     "@nestjs/testing": "^12.6.3",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
-    "eslint": "^10.16.0",
     "nodemon": "^3.1.14",
     "prettier": "^3.10.2",
     "prisma": "^7.10.1",
     "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",
-    "typescript-eslint": "^8.74.0",
     "unplugin-swc": "^2.0.0",
     "vitest": "5.1.2"
   },

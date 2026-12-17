@@ -6,11 +6,21 @@ const MAX_STATEMENTS = 3;
 export default {
   meta: {
     type: 'problem',
-    docs: { description: 'Controllers must delegate: no try/catch, no throw, and short method bodies.' },
-    schema: [{ type: 'object', properties: { maxStatements: { type: 'number' } }, additionalProperties: false }],
+    docs: {
+      description: 'Controllers must delegate: no try/catch, no throw, and short method bodies.',
+    },
+    schema: [
+      {
+        type: 'object',
+        properties: { maxStatements: { type: 'number' } },
+        additionalProperties: false,
+      },
+    ],
     messages: {
-      noTry: 'Controllers must not contain try/catch — let the GlobalExceptionFilter handle errors.',
-      noThrow: 'Controllers must not throw — delegate to the service and let the exception filter map errors.',
+      noTry:
+        'Controllers must not contain try/catch — let the GlobalExceptionFilter handle errors.',
+      noThrow:
+        'Controllers must not throw — delegate to the service and let the exception filter map errors.',
       tooLong:
         'Controller method "{{name}}" has {{count}} statements (max {{max}}). Extract params, call ONE service method, return.',
     },

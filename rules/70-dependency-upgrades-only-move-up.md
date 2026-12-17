@@ -41,8 +41,10 @@ a Dependabot alert, an `npm audit` finding and a hand-made upgrade.
    its cause. A root `overrides` entry for a package the root also depends on directly is written
    `"$<name>"`, or the next upgrade fails with `EOVERRIDE`.
 6. **A framework family has one version.** All `@nestjs/*` core packages, the Vitest packages,
-   `typescript-eslint` and `@typescript-eslint/*`, React with its types, and Prisma with its adapters
-   declare the same version in every workspace, shared packages and `overrides` included. Raise a package no
+   React with its types, and Prisma with its adapters
+   declare the same version in every workspace, shared packages and `overrides` included. The
+   `typescript-eslint` and `@typescript-eslint/*` family has one version, at the repo root only (the rule
+   library the Oxlint plugins load, ADR-310); workspaces do not list it. Raise a package no
    PR names when a peer requirement needs it, upward only.
 7. **Check the lockfile, not only the manifests.** Run `npm run deps:check -- --lockfile` and
    `npm ls --all`. Every listed transitive drop is fixed, or explained with evidence that npm requires it

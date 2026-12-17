@@ -31,7 +31,7 @@ const STATIC_AREAS = [
   },
   {
     name: 'coverage, lint and security ratchets',
-    code: /^tools\/(?:coverage|lint|security)\/.+\.mjs$|^\.gitleaks\.toml$|^eslint\.config\.mjs$/u,
+    code: /^tools\/(?:coverage|lint|security)\/.+\.mjs$|^\.gitleaks\.toml$|(?:^|\/)(?:oxlint\.config\.mts|\.oxlintrc\.json)$/u,
     docs: /^(?:rules\/(?:22|23)-|testing\/coverage-policy\.md$|docs\/08-runtime-devops\/ci-cd-pipeline\.md$)/u,
   },
   {
@@ -57,7 +57,10 @@ const STATIC_AREAS = [
 ];
 
 function serviceGuide(dir) {
-  const base = dir.replace(/^(apps|packages)\//u, '').replace(/^claw-/u, '').replace(/-service$/u, '');
+  const base = dir
+    .replace(/^(apps|packages)\//u, '')
+    .replace(/^claw-/u, '')
+    .replace(/-service$/u, '');
   return base === 'file-generation' ? 'filegen' : base;
 }
 
@@ -120,11 +123,17 @@ function trailerProblems(trailers, docsChanged) {
   const problems = [];
   for (const trailer of trailers) {
     if (trailer.kind === 'bare-none') {
-      problems.push('`Docs: none` needs a specific reason: `Docs: none — <why no doc describes this change>`');
+      problems.push(
+        '`Docs: none` needs a specific reason: `Docs: none — <why no doc describes this change>`',
+      );
     } else if (trailer.kind === 'invalid') {
-      problems.push(`\`Docs: ${trailer.value}\` is not a valid trailer — use \`updated <what>\` or \`none — <reason>\``);
+      problems.push(
+        `\`Docs: ${trailer.value}\` is not a valid trailer — use \`updated <what>\` or \`none — <reason>\``,
+      );
     } else if (trailer.kind === 'none' && trailer.reason.split(/\s+/u).length < 3) {
-      problems.push(`\`Docs: none — ${trailer.reason}\` is too vague; say why no doc describes this change`);
+      problems.push(
+        `\`Docs: none — ${trailer.reason}\` is too vague; say why no doc describes this change`,
+      );
     } else if (trailer.kind === 'updated' && docsChanged.length === 0) {
       problems.push('`Docs: updated …` but the commit changes no hand-written .md file');
     }
@@ -139,7 +148,8 @@ export function impactProblems(message, files, areas = impactAreas()) {
   const docsChanged = files.filter((f) => DOC.test(f) && !isGeneratedDoc(f));
   const problems = trailerProblems(trailers, docsChanged);
   // A reasoned `none` covers every area the commit's docs do not.
-  if (trailers.some((t) => t.kind === 'none' && t.reason.split(/\s+/u).length >= 3)) return problems;
+  if (trailers.some((t) => t.kind === 'none' && t.reason.split(/\s+/u).length >= 3))
+    return problems;
 
   for (const area of areas) {
     const touched = files.filter((f) => area.code.test(f));

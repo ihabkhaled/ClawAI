@@ -1,4 +1,4 @@
-// How the repo's tools run Oxlint and read its answer. One place, so the ratchet, the parity tool
+// How the repo's tools run Oxlint and read its answer. One place, so the ratchet, the rule fixtures
 // and the root checks cannot drift apart. Oxlint is started as `node <bin>` (never an npm shim), the
 // same rule the lint-staged config follows.
 import { execFileSync, spawn } from 'node:child_process';
@@ -7,7 +7,7 @@ import { join, relative, sep } from 'node:path';
 
 import { repoPath } from '../../lib/repo.mjs';
 
-import { oxlintCodeToEslintRule } from './rule-ids.mjs';
+import { ruleIdOf } from './rule-ids.mjs';
 
 export const OXLINT_BIN = repoPath('node_modules', 'oxlint', 'bin', 'oxlint');
 
@@ -33,7 +33,7 @@ export function findOxlintConfig(absDir) {
 /**
  * Oxlint reads its type-aware setting only from a root config, and a workspace is run as its own root
  * with the flag on the command line. The workspace's own `lint` script says whether it wants it
- * (`oxlint --type-aware src/`), so the ratchet, the hooks and the parity tool follow that script.
+ * (`oxlint --type-aware src/`), so the ratchet, the hooks and the rule fixtures follow that script.
  */
 export function usesTypeAware(absDir) {
   try {
@@ -77,7 +77,7 @@ export function parseOxlintJson(stdout) {
 }
 
 /**
- * Run Oxlint in `cwd` over `targets` and return its diagnostics with ESLint rule ids.
+ * Run Oxlint in `cwd` over `targets` and return its diagnostics with upstream rule ids.
  * Exit code 1 only means "it found errors"; anything that left no JSON is a real failure.
  * `args` go before the targets (for example `['--fix']`); the config is found by Oxlint itself
  * unless `config` is given.
@@ -155,7 +155,7 @@ export function toFinding(diagnostic, cwd) {
     file: diagnostic.filename ? relative(repoPath(), absolute).split(sep).join('/') : '(unknown)',
     line: span?.line ?? 0,
     column: span?.column ?? 0,
-    rule: oxlintCodeToEslintRule(diagnostic.code),
+    rule: ruleIdOf(diagnostic.code),
     severity: diagnostic.severity === 'error' ? 2 : 1,
     message: diagnostic.message,
     code: diagnostic.code ?? null,

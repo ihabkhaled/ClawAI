@@ -265,7 +265,7 @@ The full code standards are documented in [CLAUDE.md](../CLAUDE.md). Key rules:
 ### TypeScript
 
 - Never use `any` -- use proper types or `unknown`
-- Never disable ESLint rules -- fix the underlying issue
+- Never disable lint rules (no `eslint-disable`) -- fix the underlying issue
 - Use `type` over `interface` unless declaration merging is needed
 - All functions must have explicit return types
 - Use enums for domain constants, never string literal unions

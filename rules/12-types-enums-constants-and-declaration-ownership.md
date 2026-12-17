@@ -4,7 +4,7 @@
 
 Every declaration has exactly one home. Extracting types, enums, constants, and
 functions out of logic files keeps those files focused, makes declarations
-reusable, and lets ESLint mechanically enforce the "no god-file" discipline.
+reusable, and lets Oxlint mechanically enforce the "no god-file" discipline.
 
 ## Applies to
 
@@ -49,7 +49,7 @@ apps/claw-routing-service/src/modules/routing/constants/routing.constants.ts
 
 ## Enforcement
 
-- **ESLint** (`no-restricted-syntax`) — flags inline interface/type/enum/const/
+- **Oxlint** (`no-restricted-syntax`) — flags inline interface/type/enum/const/
   function declarations and string-literal unions in logic files.
 - **TS config** — extracted enums/types resolve via path aliases.
 

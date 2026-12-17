@@ -8,8 +8,8 @@ with the repo instead of with the change is a gate people start bypassing.
 
 ## What the hooks already do for you
 
-- **pre-commit** lints and formats only the staged files (ESLint with a content
-  cache and `--max-warnings 0`), and typechecks only the workspaces the staged
+- **pre-commit** lints and formats only the staged files (Oxlint, no cache, with
+  `--max-warnings 0`), and typechecks only the workspaces the staged
   change affects — after rebuilding any shared package whose `dist` is stale.
 - **pre-push** runs `vitest related` for the directly changed workspaces (the
   whole suite only when a config, `package.json` or test setup changed),
@@ -19,7 +19,7 @@ with the repo instead of with the change is a gate people start bypassing.
 
 ## The rules
 
-1. **Lint changed files only.** Run npx eslint on changed files; use --fix only
+1. **Lint changed files only.** Run `node tools/lint/lint-files.mjs <files>` on changed files; use --fix only
    when formatting is intended. Never lint a whole workspace for a file edit.
 2. **Run only matching tests.** For a changed TypeScript implementation, run
    its matching spec; when a spec is created or changed, run that spec. Never
@@ -42,7 +42,7 @@ with the repo instead of with the change is a gate people start bypassing.
 
 ## What this costs when ignored
 
-A one-file change ran the full ESLint pass for a workspace (tens of seconds to
+A one-file change ran the full lint pass for a workspace (tens of seconds to
 minutes), then the full test suite, then the hooks ran their own scoped versions
 of both — three times the work for one edit, most of it on files nobody touched.
 
@@ -50,7 +50,7 @@ of both — three times the work for one edit, most of it on files nobody touche
 
 ```bash
 # after editing
-npx eslint path/to/changed.ts path/to/other.ts
+node tools/lint/lint-files.mjs path/to/changed.ts path/to/other.ts
 npx vitest run path/to/changed.spec.ts
 
 # typecheck the touched workspace when required by its validation lane
@@ -69,10 +69,10 @@ running the new compiler alongside tooling that has not caught up.
 - **Build and typecheck use 7.0.2**, through `tools/typescript/run-ts7.mjs`,
   which resolves the `typescript7` alias. This is what `npm run build` and
   `npm run typecheck` actually execute.
-- **ESLint uses the 6.x API.** `typescript-eslint` does not support TS 7.0
-  (typescript-eslint#10940). Bumping the plain `typescript` dependency to 7.0.2
-  breaks `npx eslint` **repo-wide** with "typescript-eslint does not support TS
-  7.0" — including the `lint-staged` step in pre-commit, so nobody can commit.
+- **The typescript-eslint rule library uses the 6.x API.** Oxlint itself does not need TypeScript, but the
+  `@typescript-eslint/eslint-plugin` rules its plugins load (a root dev dependency, ADR-310) do not support TS 7.0
+  (typescript-eslint#10940). Bumping the plain `typescript` dependency to 7.0.2 breaks those rules **repo-wide**
+  — including the `lint-staged` step in pre-commit, so nobody can commit.
 
 If you need to raise the compiler, raise the `typescript7` alias. Leave
 `typescript` on 6.x until typescript-eslint ships TS 7 support.

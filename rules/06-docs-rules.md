@@ -90,7 +90,7 @@ Update root `CLAUDE.md` when:
 - New event added → event bus table
 - New routing behavior → routing modes table
 - New architectural pattern introduced → relevant section
-- New ESLint rule enforced → ESLint rules section
+- New lint rule enforced → lint rules section
 - New engineering mindset added → mindset section
 - New hard rule that all AI agents must follow → golden rules section
 

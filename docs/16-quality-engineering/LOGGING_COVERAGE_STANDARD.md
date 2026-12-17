@@ -113,7 +113,7 @@ async fetchFromProviderAdapter(query: string): Promise<ProviderResponse> {
 
 ## Banned Logging Practices
 
-- **`console.log` / `console.debug` / `console.info` / `console.trace`** — use NestJS `Logger`. Banned by ESLint.
+- **`console.log` / `console.debug` / `console.info` / `console.trace`** — use NestJS `Logger`. Banned by Oxlint.
 - **Logging full request/response bodies** without redaction — they may contain credentials.
 - **Logging tokens, passwords, refresh tokens, API keys, authorization headers** — Pino redaction must catch these. If a new sensitive field is added, extend the redaction config.
 - **Logging at the wrong severity** — every catch block uses `error` (not `warn`); side-effecting operations use `info` (not `debug`); pure entry inspections use `debug` (not `info`).
@@ -166,9 +166,9 @@ After implementing or modifying any service/manager/adapter/utility/repository f
 - [ ] Pino redaction config covers any new sensitive field
 - [ ] Manual sanity check: tail Docker logs and trigger the new code path; verify the expected log lines appear
 
-## ESLint Enforcement
+## Lint Enforcement (Oxlint)
 
-The root `eslint.config.mjs` and per-service configs ban `console.log/debug/info/trace` via `no-restricted-syntax` (rule promoted to error in Phase U of the codebase-wide refactor).
+The shared backend Oxlint config (`tools/lint/oxlint/backend.config.mjs`, loaded by each service's `oxlint.config.mts`) bans `console.log/debug/info/trace` via `no-restricted-syntax` (rule promoted to error in Phase U of the codebase-wide refactor).
 
 A future enhancement (tracked) is a custom AST rule `@claw/local/require-method-logging` that flags public methods missing `logger.debug` entry or `logger.error` in catch blocks. Until that lands, this is enforced by code review and the per-service refactor recipe (`rules/09-refactor-rules.md` R7).
 

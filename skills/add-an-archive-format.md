@@ -57,7 +57,7 @@ In `archive-extraction.utility.spec.ts`, through the real engine:
 ## 4. Gates
 
 ```bash
-cd apps/claw-file-service && npm run typecheck && npx eslint <changed files> && npx vitest run && npm run build
+cd apps/claw-file-service && npm run typecheck && npm run lint && npx vitest run && npm run build
 cd apps/claw-chat-service && npx vitest run src/common/utilities/__tests__/file-delivery.utility.spec.ts
 ```
 

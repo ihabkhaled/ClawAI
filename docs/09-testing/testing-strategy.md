@@ -28,17 +28,17 @@
 
 ## 2. Test Framework Matrix
 
-| Aspect              | Backend (Vitest)                | Frontend (Vitest)               |
-| ------------------- | ------------------------------- | ------------------------------- |
-| Framework           | Vitest                          | Vitest                          |
-| File extension      | `*.spec.ts`                     | `*.test.ts` / `*.test.tsx`      |
-| Location            | `__tests__/` adjacent to source | `__tests__/` adjacent to source |
-| Environment         | Node.js                         | jsdom                           |
-| Mocking             | `vi.fn()`, `vi.mock()`          | `vi.fn()`, `vi.mock()`          |
-| Coverage tool       | `vitest run --coverage`         | `vitest --coverage`             |
-| Watch mode          | `vitest` (watch)                | `vitest` (watch by default)     |
-| Config file         | `vitest.config.ts` per service  | `vitest.config.ts` in frontend  |
-| ESLint restrictions | All OFF in test files           | All OFF in test files           |
+| Aspect            | Backend (Vitest)                | Frontend (Vitest)               |
+| ----------------- | ------------------------------- | ------------------------------- |
+| Framework         | Vitest                          | Vitest                          |
+| File extension    | `*.spec.ts`                     | `*.test.ts` / `*.test.tsx`      |
+| Location          | `__tests__/` adjacent to source | `__tests__/` adjacent to source |
+| Environment       | Node.js                         | jsdom                           |
+| Mocking           | `vi.fn()`, `vi.mock()`          | `vi.fn()`, `vi.mock()`          |
+| Coverage tool     | `vitest run --coverage`         | `vitest --coverage`             |
+| Watch mode        | `vitest` (watch)                | `vitest` (watch by default)     |
+| Config file       | `vitest.config.ts` per service  | `vitest.config.ts` in frontend  |
+| Lint restrictions | All OFF in test files           | All OFF in test files           |
 
 ---
 
@@ -194,9 +194,9 @@ Every new feature or bug fix must include tests:
 
 ---
 
-## 8. ESLint Relaxation in Tests
+## 8. Lint Relaxation in Tests
 
-Test files (`*.spec.ts`, `*.test.ts`, `*.test.tsx`) have ALL ESLint restrictions turned off:
+Test files (`*.spec.ts`, `*.test.ts`, `*.test.tsx`) have ALL lint restrictions turned off:
 
 - `any` type is allowed
 - Inline types are permitted

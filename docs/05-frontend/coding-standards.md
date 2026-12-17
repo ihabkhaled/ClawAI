@@ -11,7 +11,7 @@ These rules apply to ALL frontend code without exception:
 | #   | Rule                                                                                           | Rationale                                                    |
 | --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | 1   | NEVER use `any` -- use `unknown`, generics, or proper types                                    | Type safety across the entire codebase                       |
-| 2   | NEVER disable ESLint rules (`eslint-disable`) -- fix the underlying issue                      | Prevents rule erosion                                        |
+| 2   | NEVER disable lint rules (`eslint-disable`) -- fix the underlying issue                        | Prevents rule erosion                                        |
 | 3   | NEVER use string literal unions (`'a' \| 'b'`) -- use enums from `src/enums/`                  | Single source of truth for domain values                     |
 | 4   | NEVER compare domain values with raw strings -- use enum comparisons                           | Refactoring safety                                           |
 | 5   | NEVER log secrets, tokens, API keys, passwords                                                 | Security requirement                                         |
@@ -79,7 +79,7 @@ function DashboardPage(): ReactElement {
 - shadcn/ui files in `src/components/ui/` are auto-generated. **Do not edit them manually.**
 - Custom components compose shadcn/ui primitives, they do not replace them.
 
-### JSX Rules (ESLint enforced)
+### JSX Rules (lint enforced)
 
 | Rule                                | Setting                                                        |
 | ----------------------------------- | -------------------------------------------------------------- |
@@ -285,7 +285,7 @@ Every piece of code has a designated location. Nothing lives inline.
 
 ---
 
-## 7. File-Specific ESLint Restrictions
+## 7. File-Specific Lint Restrictions
 
 ### TSX Component Files
 
@@ -323,9 +323,11 @@ Every piece of code has a designated location. Nothing lives inline.
 
 ---
 
-## 8. ESLint Plugin Summary
+## 8. Lint Plugin Summary
 
 ### Plugins Active
+
+All rules run through Oxlint (`apps/claw-frontend/.oxlintrc.json`); the upstream rule libraries are loaded by the Oxlint plugins (ADR-310).
 
 | Plugin                       | Purpose                         |
 | ---------------------------- | ------------------------------- |
@@ -334,7 +336,7 @@ Every piece of code has a designated location. Nothing lives inline.
 | `eslint-plugin-unicorn`      | Modern JS patterns              |
 | `eslint-plugin-import-x`     | Import organization             |
 | `eslint-plugin-react`        | React-specific rules            |
-| `eslint-plugin-react-hooks`  | Rules of hooks, exhaustive deps |
+| Oxlint native react hooks    | Rules of hooks, exhaustive deps |
 | `eslint-plugin-jsx-a11y`     | Accessibility                   |
 
 ### Import Order (enforced)
@@ -384,7 +386,7 @@ Before submitting any frontend change, verify:
 - [ ] No `dark:` prefixes (using CSS variables)
 - [ ] Tests written for new hooks and utilities
 - [ ] TypeScript strict mode passes with 0 errors
-- [ ] ESLint passes with 0 errors
+- [ ] Oxlint passes with 0 errors
 - [ ] Prettier formatting applied
 
 ---

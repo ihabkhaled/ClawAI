@@ -61,7 +61,7 @@ export function deadLintEntries(warnings, { staged, inIndex, lintStagedCovers })
     .sort();
 }
 
-/** Mirrors .lintstagedrc.cjs: which files its ESLint step lints. */
+/** Mirrors .lintstagedrc.cjs: which files its Oxlint step lints. */
 export function lintStagedCovers(file) {
   return (
     LINTED.test(file) &&

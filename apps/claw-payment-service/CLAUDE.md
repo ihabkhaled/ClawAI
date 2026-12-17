@@ -35,7 +35,7 @@ planPriceVersionId) are stored as validated opaque strings with no FK.
 1. Every amount is an **integer minor unit** (`$5.00` → `500`). Never a float.
 2. Provider cost is **integer micro-USD**. Never a float.
 3. Arithmetic goes through `@claw/shared-utilities` (`money`, `proration`, `fx`).
-   ESLint bans `Math.round` and `parseFloat` in service/manager/adapter/
+   Oxlint bans `Math.round` and `parseFloat` in service/manager/adapter/
    repository/controller files — `Math.round(-0.5) === 0` but
    `Math.round(0.5) === 1`, so a credit and the charge it offsets would round
    asymmetrically. Use `roundHalfUpDivide`.
@@ -212,7 +212,7 @@ optional, and an unknown size reads as absent instead of failing the catalogue.
 npm run dev              # tsgo --watch + tsc-alias --watch + nodemon
 npm run build            # production build
 npm run typecheck        # tsgo --noEmit
-npm run lint             # ESLint
+npm run lint             # Oxlint
 npm run test             # vitest run
 npm run test:cov         # vitest run --coverage (92% floor enforced)
 npm run migrate          # prisma migrate deploy

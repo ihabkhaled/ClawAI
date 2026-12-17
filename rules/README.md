@@ -74,7 +74,7 @@ explicitly and falls back to review. The mechanism vocabulary:
 
 | Mechanism             | What it means                                                             |
 | --------------------- | ------------------------------------------------------------------------- |
-| **ESLint**            | Flat-config rule (`eslint.config.*`), often `no-restricted-syntax`.       |
+| **Oxlint**            | Oxlint rule in `oxlint.config.mts` / `.oxlintrc.json`.                    |
 | **TS config**         | `tsconfig` strictness / TypeScript 7 typecheck (`npm run typecheck`).     |
 | **Unit test**         | Vitest assertion (every workspace).                                       |
 | **Architecture test** | A test that asserts structure (layering, boundaries, no cross-DB import). |

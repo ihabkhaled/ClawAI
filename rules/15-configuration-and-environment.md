@@ -56,7 +56,7 @@ const model = this.config.memoryExtractionModel; // Zod-validated at boot
 
 ## Enforcement
 
-- **ESLint** (`no-restricted-syntax`) — bans `process.env` outside the config module.
+- **Oxlint** (`no-restricted-syntax`) — bans `process.env` outside the config module.
 - **Knowledge check** — `.ai/manifests/{environment-variables,docker-services,ports}.json`
   are verified by `knowledge:check` for drift.
 - **CI job** — test env-var lists must include new vars for affected services.

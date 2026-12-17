@@ -81,7 +81,7 @@ export type ParallelMessageDto = z.infer<typeof parallelMessageSchema>;
 
 ## Enforcement
 
-- **ESLint** — bans inline type/schema declarations in logic files.
+- **Oxlint** — bans inline type/schema declarations in logic files.
 - **Unit test** — DTO fuzz tests (valid + boundary + null/empty/overflow + invalid enum).
 - **TS config** — the exported inferred type keeps FE/BE in sync at typecheck.
 

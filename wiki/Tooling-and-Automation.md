@@ -32,7 +32,7 @@ Every root `npm run` script, from the root `package.json`:
 | `npm run ai:check`                 | `node tools/ai/run.mjs --`                                                                                                                                |
 | `npm run ai:context`               | `node tools/knowledge/context.mjs`                                                                                                                        |
 | `npm run ai:doctor`                | `node tools/knowledge/doctor.mjs`                                                                                                                         |
-| `npm run architecture:check`       | `node --test "eslint/architecture-plugin/__tests__/*.test.mjs"`                                                                                           |
+| `npm run architecture:check`       | `node --test "tools/lint/architecture/__tests__/*.test.mjs"`                                                                                              |
 | `npm run audit`                    | `node tools/audit/index.mjs`                                                                                                                              |
 | `npm run audit:check`              | `node tools/audit/index.mjs --check`                                                                                                                      |
 | `npm run build`                    | `node tools/affected/ci-run.mjs build --all`                                                                                                              |

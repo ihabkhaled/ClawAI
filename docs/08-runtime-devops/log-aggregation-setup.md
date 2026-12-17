@@ -133,7 +133,7 @@ logger.error({ component: 'chat', action: 'error', message: error.message });
 
 ### Rules
 
-- **No `console.log`** -- only `console.warn` and `console.error` are allowed (ESLint enforced)
+- **No `console.log`** -- only `console.warn` and `console.error` are allowed (Oxlint enforced)
 - Use the `logger` utility for all frontend logging
 - Logs are batched and sent via `POST /api/v1/client-logs`
 

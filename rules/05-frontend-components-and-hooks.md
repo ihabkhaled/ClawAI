@@ -46,7 +46,7 @@ src/types/chat.types.ts                     # extracted types
 
 ## Enforcement
 
-- **ESLint** (frontend) — bans inline hooks/types/consts/sub-components in `.tsx`,
+- **Oxlint** (frontend) — bans inline hooks/types/consts/sub-components in `.tsx`,
   raw form elements, `dark:` prefixes, hook length; `exhaustive-deps` warns.
 - **TS config** — field-name mismatches with BE types surface at typecheck when
   the shared/generated type is imported.

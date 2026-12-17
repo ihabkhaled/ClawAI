@@ -191,14 +191,16 @@ test('a lockfile-only change runs a lockfile consistency check locally', () => {
 });
 
 test('a lint config change runs architecture:check and lints real files', () => {
-  const onlyConfig = planRootChecks(['eslint.config.mjs'], fake);
+  const onlyConfig = planRootChecks(['oxlint.config.mts'], fake);
   assert.ok(
     onlyConfig.tasks[1].args.includes('tools/lint/lint-files.mjs'),
     'the hook wrapper lints, not a bare linter',
   );
   for (const config of [
-    'oxlint.config.ts',
-    '.oxlintrc.json',
+    'apps/claw-chat-service/oxlint.config.mts',
+    'apps/claw-frontend/.oxlintrc.json',
+    'apps/claw-frontend/oxlint-frontend-plugin.mjs',
+    'tools/lint/architecture/rules/repository-no-throw.mjs',
     'tools/lint/oxlint/backend.config.mjs',
     'tools/lint/lint-files.mjs',
   ]) {
@@ -222,7 +224,7 @@ test('a lint config change runs architecture:check and lints real files', () => 
 
 test('a large lint-config change lints in batches so the command line stays short', () => {
   const many = Array.from({ length: 170 }, (_, i) => `apps/claw-chat-service/src/f${i}.ts`);
-  const { tasks } = planRootChecks(['eslint.config.mjs', ...many], fake);
+  const { tasks } = planRootChecks(['oxlint.config.mts', ...many], fake);
   const lint = tasks.filter((t) => t.name.startsWith('lint-config-loads'));
   assert.deepEqual(
     lint.map((t) => t.name),
@@ -318,7 +320,7 @@ test('a shared change tests only the package locally; dependents are typechecked
   ]);
 });
 
-test("the lint gate runs CI's lint ratchet for each direct workspace, never a bare eslint", () => {
+test("the lint gate runs CI's lint ratchet for each direct workspace, never a bare oxlint", () => {
   const result = computeAffectedFromFiles(['apps/claw-chat-service/src/x.ts'], fake);
   const { scope, tasks } = planGate('lint', result, fake);
   assert.deepEqual(scope, ['claw-chat-service']);

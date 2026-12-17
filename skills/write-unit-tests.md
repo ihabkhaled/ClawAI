@@ -29,7 +29,7 @@ validation_lane: the hooks (git commit, then git push) gate this change for its 
 
 # Skill: Write Unit Tests
 
-Unit tests exercise a single unit — a utility, a Zod DTO, a pure function — in isolation with zero I/O. They are the TDD floor: write the failing test BEFORE the implementation. Every workspace uses Vitest (ADR-099): backend `*.spec.ts` in `__tests__/` (swc transform for decorator metadata), frontend `*.test.ts`/`*.spec.ts`. Test files have all ESLint restrictions OFF and `any` is allowed.
+Unit tests exercise a single unit — a utility, a Zod DTO, a pure function — in isolation with zero I/O. They are the TDD floor: write the failing test BEFORE the implementation. Every workspace uses Vitest (ADR-099): backend `*.spec.ts` in `__tests__/` (swc transform for decorator metadata), frontend `*.test.ts`/`*.spec.ts`. Test files have all lint restrictions OFF and `any` is allowed.
 
 ## When to use
 

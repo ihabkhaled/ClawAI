@@ -29,7 +29,7 @@ cross-workspace chains, and final QA certification — not greenfield work.
 | **09 Confluence + Figma**                                  | 🔴 MOSTLY MISSING     | Figma webhook receiver, sync stub. CREATE_JIRA_FROM_FIGMA action exists                                                                                                                                                                                                             | Confluence page sync, page edit write action, Figma design analysis pipeline, design-to-story prompt template                                                                                                       |
 | **10 Unified inbox + Digest dashboard**                    | ✅ DONE               | `inbox/` module (semantic search), `digest/` module (orchestrator + builder + action-item-extractor), `/workspace/inbox/page.tsx`, `/workspace/digest/`, `qa/test-stream-30-inbox-search.sh`, `qa/test-stream-31-digest-dashboard.sh`                                               | Per-provider filter UX polish, digest download (.md/.pdf), priority ranking heuristic tuning                                                                                                                        |
 | **11 Cross-workspace automation chains**                   | 🔴 MISSING            | Recipe runner (agent-service) exists for desktop agent, NOT for workspace events                                                                                                                                                                                                    | Workspace-side chain primitives, DAG executor for Gmail→Slack→Jira flows, per-step model selection, approval checkpoints, rollback                                                                                  |
-| **12 Security / governance / policy**                      | 🟡 PARTIAL            | AES-256-GCM token encryption, 13 system policies seeded, ESLint security plugin, ClamAV file-upload scan, helmet headers                                                                                                                                                            | Workspace-scoped RBAC (per-connector), per-user rate limits (currently per-process), policy-change audit log, IP allowlist, data-retention CRON                                                                     |
+| **12 Security / governance / policy**                      | 🟡 PARTIAL            | AES-256-GCM token encryption, 13 system policies seeded, Oxlint security plugin, ClamAV file-upload scan, helmet headers                                                                                                                                                            | Workspace-scoped RBAC (per-connector), per-user rate limits (currently per-process), policy-change audit log, IP allowlist, data-retention CRON                                                                     |
 | **13 Business/pricing/roadmap**                            | 🟡 EXISTS PARTIAL     | `docs/02-business-product/desktop-agent-vision.md`, `desktop-agent-feature-catalog.md`                                                                                                                                                                                              | Workspace-flagship pricing tier doc (Free/Pro/Team/Enterprise), connector/sync/model limits per tier, success-metric dashboard plan                                                                                 |
 | **14 QA / UAT / release certification**                    | 🟡 PARTIAL            | 17 `qa/test-*workspace*.sh` and `test-stream-*.sh` scripts. `test-workspace-automation-full.sh` master harness                                                                                                                                                                      | Multi-round regression matrix, Playwright E2E for the unified inbox + approval queue + digest, "client simulation" persona walkthrough, release-readiness gate doc                                                  |
 
@@ -639,6 +639,7 @@ instead of a generic `Error`, so `GlobalExceptionFilter` returns 403
 with a clean payload.
 
 Live smoke (5/5 PASS):
+
 - GET grants on a non-existent connector → 403
 - POST grant with valid body but not-owner → 403
 - POST grant missing accessLevel → 400 with field-level Zod error
@@ -687,7 +688,7 @@ on a screenshot in the diff).
   migration `20260512300000`).
 - New `GitLabWriteActionsHelper.addMrImageComment()` posts to
   `/projects/:id/merge_requests/:iid/discussions` with `position_type:
-  'image'` and `x`, `y`, `width`, `height` (vs. `new_line`/`old_line`
+'image'` and `x`, `y`, `width`, `height` (vs. `new_line`/`old_line`
   for the text variant).
 - 5 unit tests: happy path with x/y/width/height, rejection on missing
   coords, rejection on empty body, rename support via `oldPath`, GitLab
@@ -700,15 +701,15 @@ orchestrator (round 3) + markdown bundle (round 5).
 
 ### Validation evidence (round 6)
 
-| Check | Result |
-|---|---|
-| workspace-service unit tests | **530 / 530** (was 521; +9 new) |
-| workspace-service typecheck | 0 errors |
-| workspace-service lint | 0 errors |
-| `qa/test-stream-10-approval-engine.sh` | **21 / 21 PASS** (no regression from access-service wiring) |
-| Live `/workspace/connectors/:id/grants` smoke | 5/5 PASS (403/403/400/400/401) |
-| Container health | workspace + audit + auth + agent all healthy |
-| Docker logs | 0 `UnhandledPromiseRejection` / `FATAL` |
+| Check                                         | Result                                                      |
+| --------------------------------------------- | ----------------------------------------------------------- |
+| workspace-service unit tests                  | **530 / 530** (was 521; +9 new)                             |
+| workspace-service typecheck                   | 0 errors                                                    |
+| workspace-service lint                        | 0 errors                                                    |
+| `qa/test-stream-10-approval-engine.sh`        | **21 / 21 PASS** (no regression from access-service wiring) |
+| Live `/workspace/connectors/:id/grants` smoke | 5/5 PASS (403/403/400/400/401)                              |
+| Container health                              | workspace + audit + auth + agent all healthy                |
+| Docker logs                                   | 0 `UnhandledPromiseRejection` / `FATAL`                     |
 
 **Cumulative for this multi-round session (rounds 1-6): 17 v3 gaps closed,
 97 new unit tests, ~119 live API/DB checks, 0 regressions.**

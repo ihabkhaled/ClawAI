@@ -529,7 +529,7 @@ Still open, on purpose:
 
 - **Severity**: High
 - **Location**: `apps/claw-chat-service/src/modules/chat-messages/managers/chat-execution.manager.ts`
-- **Detail**: Cyclomatic complexity of 17 (ESLint manager limit is 15). The execution method handles provider selection, fallback logic, streaming, error handling, and metric recording in a single flow.
+- **Detail**: Cyclomatic complexity of 17 (lint manager limit is 15, now Oxlint, ADR-310). The execution method handles provider selection, fallback logic, streaming, error handling, and metric recording in a single flow.
 - **Impact**: Difficult to test individual paths; high risk of regression when modifying execution logic.
 - **Recommendation**: Extract provider-specific execution into strategy classes. Separate fallback chain logic into a dedicated `FallbackExecutor` utility. Break metric recording into a post-execution hook.
 
@@ -537,7 +537,7 @@ Still open, on purpose:
 
 - **Severity**: Medium
 - **Location**: `apps/claw-chat-service/src/modules/chat-messages/` (RabbitMQ consumer)
-- **Detail**: 51 lines (ESLint service limit is 30 lines per method). This method handles the `message.routed` event, performing context assembly, execution, response storage, and event publishing.
+- **Detail**: 51 lines (lint service limit is 30 lines per method, now Oxlint, ADR-310). This method handles the `message.routed` event, performing context assembly, execution, response storage, and event publishing.
 - **Impact**: Hard to reason about; too many responsibilities in one method.
 - **Recommendation**: Split into `assembleContext()`, `executeCompletion()`, `storeResponse()`, and `publishCompletion()` private methods. The consumer handler should orchestrate these four calls.
 
@@ -549,7 +549,7 @@ Still open, on purpose:
 - **Impact**: Extremely fragile; nearly untestable at current complexity. Pattern matching logic is embedded rather than configurable.
 - **Recommendation**: Extract pattern definitions to a constants file. Convert nested conditionals to a rule-based pattern matcher. Each rule should be independently testable.
 
-### TD-004: Pre-existing ESLint Warnings
+### TD-004: Pre-existing ESLint Warnings (now Oxlint, ADR-310)
 
 - **Severity**: Low
 - **Location**: Various services
@@ -611,7 +611,7 @@ Still open, on purpose:
 
 - **Severity**: Medium
 - **Location**: All services
-- **Detail**: While ESLint flags CSRF detection, there is no active CSRF token implementation. The current architecture relies on JWT in Authorization headers (not cookies), which mitigates CSRF. However, if TD-008 is implemented (moving to cookies), CSRF protection becomes critical.
+- **Detail**: While the linter (now Oxlint, ADR-310) flags CSRF detection, there is no active CSRF token implementation. The current architecture relies on JWT in Authorization headers (not cookies), which mitigates CSRF. However, if TD-008 is implemented (moving to cookies), CSRF protection becomes critical.
 - **Impact**: Low risk currently; high risk if token storage changes to cookies.
 - **Recommendation**: If migrating to cookies, implement CSRF tokens (double-submit cookie pattern or synchronizer token pattern) simultaneously.
 

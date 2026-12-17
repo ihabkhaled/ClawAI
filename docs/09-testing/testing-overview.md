@@ -145,7 +145,7 @@ Document evidence in `.claude/Integrations/<feature>__QA_output.md`:
 ## Delivery Blockers (Never Ship With These)
 
 1. TypeScript errors (`npm run typecheck` must return 0)
-2. ESLint errors (`npm run lint` must return 0)
+2. Lint errors (`npm run lint` must return 0)
 3. Failing unit or integration tests
 4. QA script not written or not run
 5. QA script producing failures (must be 0)
@@ -364,7 +364,7 @@ The pre-commit hook runs 5 steps in order (all must pass):
 
 ```bash
 1. prettier --write        # Format staged files
-2. npm run lint            # ESLint all workspaces (0 errors required)
+2. npm run lint            # Oxlint all workspaces (0 errors required)
 3. npm run typecheck       # TypeScript strict (0 errors required)
 4. npm run build           # Production build all workspaces
 5. npm run test            # All tests pass
@@ -460,7 +460,7 @@ Both runbooks are in
 
 ## Test only what changed (2026-10)
 
-`git diff --name-only HEAD` -> `npx eslint <files>` and `npx vitest related <files>`;
+`git diff --name-only HEAD` -> `node tools/lint/lint-files.mjs <files>` and `npx vitest related <files>`;
 typecheck only in touched workspaces; one workspace suite at the end if `related` is not
 enough. Live-model e2e specs (for example `tests/e2e/chat-streaming-scroll.spec.ts`) assert
 relative properties because answer length varies, and simulate the reader with real input

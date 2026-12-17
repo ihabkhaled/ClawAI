@@ -1,29 +1,29 @@
 ---
 id: eslint-compliance
-title: ESLint compliance
+title: Lint compliance (Oxlint)
 category: coding-quality
 level: mandatory
 applies_to:
   - all
 status: active
-version: 1.0.0
-last_reviewed: 2026-04-19
+version: 1.1.0
+last_reviewed: 2026-12-17
 owners:
   - platform-team
 ---
 
-# ESLint compliance
+# Lint compliance (Oxlint)
 
 ## Purpose
 
-ESLint in ClawAI is strict by design. Zero errors, zero suppressions, fix root causes.
+Lint in ClawAI is strict by design. Oxlint is the only linter (ADR-310). Zero errors, zero suppressions, fix root causes.
 
 ## Strict rules
 
 - **MUST** `npm run lint` → 0 errors. **BLOCKER**.
-- **MUST NOT** add `eslint-disable` comments. Fix the code instead.
+- **MUST NOT** add `eslint-disable` comments (the comment syntax keeps that name; Oxlint still honours it). Fix the code instead.
 - **MUST NOT** bypass lint with `--no-verify`.
-- **MUST** run `npm run lint` locally before committing.
+- **MUST** run `npm run lint` locally before committing. For changed files only: `node tools/lint/lint-files.mjs <files>`.
 
 ## Anti-patterns
 
@@ -50,4 +50,4 @@ ESLint in ClawAI is strict by design. Zero errors, zero suppressions, fix root c
 
 ## References
 
-- `CLAUDE.md` — ESLint Rules (Enforced Across All Services)
+- `CLAUDE.md` — lint rules (Oxlint, enforced across all services)

@@ -96,8 +96,10 @@ test('no root override repeats a direct dependency with a spec of its own', () =
   // job failed (run 46406340027, 2026-11-30). `$name` follows the direct spec.
   const root = JSON.parse(readFileSync(repoPath('package.json'), 'utf8'));
   const direct = { ...root.dependencies, ...root.devDependencies };
+  // An object only overrides what the package depends on, unless it has a "." of its own.
+  const ownSpec = (spec) => (typeof spec === 'object' ? spec['.'] : spec);
   const repeated = Object.entries(root.overrides ?? {})
-    .filter(([name, spec]) => name in direct && spec !== `$${name}`)
+    .filter(([name, spec]) => name in direct && ![undefined, `$${name}`].includes(ownSpec(spec)))
     .map(([name]) => name);
   assert.deepEqual(repeated, [], 'write these overrides as "$<name>"');
 });

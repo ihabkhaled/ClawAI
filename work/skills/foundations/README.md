@@ -6,7 +6,7 @@
 
 1. [repo-understanding](repo-understanding.md) — what ClawAI is made of
 2. [architecture-awareness](architecture-awareness.md) — layer boundaries
-3. [coding-standards-awareness](coding-standards-awareness.md) — ESLint, enums, file layout
+3. [coding-standards-awareness](coding-standards-awareness.md) — lint rules, enums, file layout
 4. [testing-baseline](testing-baseline.md) — TDD-first, coverage
 5. [security-baseline](security-baseline.md) — OWASP floor
 6. [documentation-baseline](documentation-baseline.md) — docs as deliverable

@@ -332,7 +332,7 @@ Every PR that introduces new functionality must update these files if affected. 
 ### Hard Requirements (all must pass)
 
 1. **TypeScript:** `npm run typecheck` reports 0 errors
-2. **ESLint:** `npm run lint` reports 0 errors (warnings are acceptable if pre-existing)
+2. **Lint (Oxlint):** `npm run lint` reports 0 errors (warnings are acceptable if pre-existing)
 3. **Tests:** `npm run test` reports all tests passing
 4. **Build:** `npm run build` succeeds for all workspaces
 5. **Review:** All checklist sections (1-9) reviewed and verified

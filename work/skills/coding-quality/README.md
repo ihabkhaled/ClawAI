@@ -2,7 +2,7 @@
 
 Discipline around style, lint, commits, and self-review.
 
-- [eslint-compliance](eslint-compliance.md)
+- [lint compliance (Oxlint)](eslint-compliance.md)
 - [typescript-strictness](typescript-strictness.md)
 - [naming-conventions](naming-conventions.md)
 - [file-organization](file-organization.md)

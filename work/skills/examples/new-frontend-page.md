@@ -21,7 +21,7 @@ Reference case: `/models/discovery` (shipped 2026-04-19, commit `05fa888`).
 ## Critical lessons
 
 1. **Nested i18n keys** — the translations resolver was 2-levels only; nested keys like `discovery.candidates.empty.title` silently failed. Fixed in `translations.ts` to walk arbitrary depth.
-2. **Extract types aggressively** — `no-restricted-syntax` ESLint rule bans inline types in hook/component files. Prop types, query-result types, mutation-result types all live in `types/discovery.types.ts`.
+2. **Extract types aggressively** — `no-restricted-syntax` lint rule bans inline types in hook/component files. Prop types, query-result types, mutation-result types all live in `types/discovery.types.ts`.
 3. **One controller hook per page** — `useDiscoveryPage()` wraps 9 sub-hooks. Page is pure render.
 4. **shadcn/ui only** — raw `<select>` / `<input>` are lint-banned.
 5. **Enum for filter values** — `CandidateStatusFilter` enum covers the "ALL" option rather than a string union.

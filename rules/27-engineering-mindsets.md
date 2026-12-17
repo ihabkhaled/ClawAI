@@ -227,7 +227,7 @@ GLM, Qwen, DeepSeek, Mistral, or any other).
   - inline `const` (top-level, non-Logger) → `src/common/constants/<name>.constants.ts` or `src/modules/<domain>/constants/<name>.constants.ts`
   - standalone `function` declarations → `src/common/utilities/<name>.utility.ts`
   - string-literal-union types (`'a' | 'b' | 'c'`) → enum in `src/common/enums/`
-  - `as unknown as X` casts → real types or refactor (banned by ESLint `no-restricted-syntax`)
+  - `as unknown as X` casts → real types or refactor (banned by Oxlint `no-restricted-syntax`)
 - Only exception: `private readonly logger = new Logger(MyClass.name)` inside NestJS classes (the standard NestJS pattern).
 - Index files (`src/types/index.ts`, `src/enums/index.ts`, `src/constants/index.ts`, `src/utilities/index.ts`, etc.) re-export everything for ergonomic imports.
 

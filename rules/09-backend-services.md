@@ -12,7 +12,7 @@ while staying small enough to read at a glance.
 
 ## Mandatory rules
 
-1. **Method ceiling: ≤ 30 lines (hard ESLint warn at 50 / complexity 10).** Each
+1. **Method ceiling: ≤ 30 lines (hard lint warn at 50 / complexity 10).** Each
    public method does ONE thing; longer logic splits into private helpers or a Manager.
 2. **Ownership and permission checks live here** — not in the controller, not in
    the repository. Verify the acting user owns/may act on the entity before mutating.
@@ -52,7 +52,7 @@ async deleteMemory(id: string, userId: string, confirmForget: boolean): Promise<
 
 ## Enforcement
 
-- **ESLint** (service-file restrictions) — method size/complexity, no inline
+- **Oxlint** (service-file restrictions) — method size/complexity, no inline
   declarations, no direct DB import.
 - **Architecture test** — services import repositories, not the DB client.
 - **Unit test** — ownership checks, error branches, and event publishing asserted.

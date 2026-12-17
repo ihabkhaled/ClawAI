@@ -14,7 +14,7 @@ Mandatory coding rules, patterns, and quality requirements for all 13 ClawAI Nes
 6. [Error Handling](#error-handling)
 7. [DTO and Validation](#dto-and-validation)
 8. [File Organization and Extraction Rules](#file-organization-and-extraction-rules)
-9. [ESLint Rules Summary](#eslint-rules-summary)
+9. [Lint Rules Summary](#lint-rules-summary)
 10. [Library Wrapping Rule](#library-wrapping-rule)
 11. [Absolute Code Rules](#absolute-code-rules)
 12. [Testing Requirements](#testing-requirements)
@@ -98,7 +98,7 @@ Services contain business logic and orchestrate data access through repositories
 3. **Each public method does ONE thing**
 4. **Validate ownership/permissions** here (not in controller or repository)
 5. **Publish events** here (not in controller)
-6. **Max complexity of 10** (ESLint `complexity` rule)
+6. **Max complexity of 10** (`complexity` lint rule)
 
 ### Refactoring Strategy for Long Methods
 
@@ -368,9 +368,9 @@ enum Status {
 
 ---
 
-## ESLint Rules Summary
+## Lint Rules Summary
 
-Every backend service shares an identical ESLint configuration. ESLint 9 flat config with 4 plugin groups.
+Every backend service shares an identical lint configuration (`tools/lint/oxlint/backend.config.mjs`). Oxlint with the `claw`/`security` JS plugins (ADR-310) and 4 plugin groups.
 
 ### TypeScript Rules (Errors -- Build Fails)
 
@@ -491,7 +491,7 @@ These rules apply to ALL files in ALL backend services. Zero tolerance for viola
 | #   | Rule                                                 | Rationale                                             |
 | --- | ---------------------------------------------------- | ----------------------------------------------------- |
 | 1   | NEVER use `any`                                      | Use `unknown`, generics, or proper types              |
-| 2   | NEVER disable ESLint rules                           | Fix the underlying issue                              |
+| 2   | NEVER disable lint rules                             | Fix the underlying issue                              |
 | 3   | NEVER use string literal unions                      | Use enums from `src/enums/` or `src/common/enums/`    |
 | 4   | NEVER compare domain values with raw strings         | Use enum comparisons                                  |
 | 5   | NEVER log secrets, tokens, API keys, passwords       | Security violation                                    |
@@ -519,7 +519,7 @@ These rules apply to ALL files in ALL backend services. Zero tolerance for viola
 
 1. Every new function requires a corresponding test
 2. Tests go in `*.spec.ts` files co-located with the source or in a `__tests__/` directory
-3. All ESLint restrictions are OFF in test files -- `any` is allowed
+3. All lint restrictions are OFF in test files -- `any` is allowed
 4. Use Vitest as the testing framework for all backend services (`vitest run`; ADR-099). `Mocked<T>` and `vi` come from `vitest`
 
 ### Test Structure

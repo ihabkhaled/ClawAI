@@ -198,7 +198,7 @@ export function useThreads() {
 | **Unit test** | `src/hooks/chat/__tests__/use-virtualized-messages.test.tsx` — the awaiting-response poll fetches the newest page only, with no cursor (never every loaded page), does not run while idle, folds into `isFetching`, dedupes a message id reaching two pages, and requests the next older page using the previous page's `nextBefore` cursor. |
 | **Unit test** | `apps/claw-chat-service/src/modules/chat-messages/__tests__/chat-messages.service.spec.ts` — `getMessages` forwards `before` unchanged, sets `nextBefore` to the oldest returned message's id only on a full page, and returns `null` on a short one.                                                                                        |
 
-- **ESLint** (frontend) — restricts `useQuery`/`useMutation` outside hooks and
+- **Oxlint** (frontend) — restricts `useQuery`/`useMutation` outside hooks and
   bans inline constants (query keys) in hook files.
 - **TS config** — strict FE filter types catch superset keys at typecheck.
 - **Unit test** (Vitest) — invalidation and error handling asserted.

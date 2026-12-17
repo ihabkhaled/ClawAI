@@ -109,13 +109,12 @@ export type CreateUserDto = z.infer<typeof createUserSchema>;
 | `typescript`                 | ^5.6.0           | TypeScript compiler                     |
 | `vitest`                     | 5.1.2            | Test runner (ADR-099)                   |
 | `unplugin-swc` + `@swc/core` | ^1.6.0 / ^1.16.2 | Decorator-metadata transform for Vitest |
-| `eslint`                     | ^9.11.0          | Linter                                  |
+| `oxlint`                     | 1.98.0           | Linter (the only linter, ADR-310)       |
+| `oxlint-tsgolint`            | 7.0.2009         | Type-aware lint rules for Oxlint        |
 | `prettier`                   | ^3.3.0           | Code formatter                          |
-| `typescript-eslint`          | ^8.74.0          | TypeScript ESLint integration           |
-| `eslint-plugin-security`     | ^3.0.1           | Security-focused lint rules             |
-| `eslint-plugin-unicorn`      | ^56.0.0          | Miscellaneous best practices            |
-| `eslint-plugin-import-x`     | ^4.3.0           | Import ordering and validation          |
 | `@types/node`                | ^26.6.11         | Node.js type definitions                |
 | `@types/express`             | ^4.17.21         | Express type definitions                |
 | `@types/amqplib`             | ^2.2.1           | AMQP type definitions                   |
 | `@types/jsonwebtoken`        | ^9.0.7           | JWT type definitions                    |
+
+ESLint packages exist only at the repo root as a rule library for the Oxlint plugins (ADR-310); no workspace lists one.

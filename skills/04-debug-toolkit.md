@@ -165,7 +165,7 @@ const name = user.profile?.name ?? 'Unknown';
 
 Never use `!` (non-null assertion) — it hides the real problem.
 
-### "ESLint error: Unexpected inline type declaration"
+### "Lint error: Unexpected inline type declaration"
 
 **Cause**: A `type`, `interface`, or `enum` was defined inside a service/hook/component file.
 

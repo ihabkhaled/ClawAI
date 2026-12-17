@@ -1,26 +1,29 @@
-// Oxlint JS plugin `claw`: the real upstream ESLint rules that Oxlint has no native version of,
-// plus ClawAI's own architecture rules. Nothing here is re-implemented: every rule loads the
-// upstream file and hands Oxlint its `create`, so findings match ESLint's.
+// Oxlint JS plugin `claw`: rules Oxlint has no native version of (or one that disagrees on this codebase),
+// plus ClawAI's own architecture rules. Nothing here is re-implemented: every rule loads the upstream
+// file and hands Oxlint its `create`.
+//
+// `eslint` and the rule packages are root dev dependencies for this file only, as a library of rules.
+// ESLint itself never runs. The packages import `eslint` helpers, so it cannot be dropped while they stay.
 //
 // Rule names are stable (other lint configs refer to them):
 //   claw/no-restricted-syntax       ESLint core
 //   claw/no-unsafe-optional-chaining ESLint core
 //   claw/no-for-each                eslint-plugin-unicorn  (unicorn/no-for-each)
-//   claw/no-array-push-push         eslint-plugin-unicorn  (deprecated upstream: a no-op, kept for parity)
-//   claw/prefer-single-call         eslint-plugin-unicorn  (the rule that replaced no-array-push-push)
 //   claw/<other unicorn rule>       eslint-plugin-unicorn  (see UNICORN_RULES)
 //   claw/no-useless-path-segments   eslint-plugin-import-x
 //   claw/no-duplicates              eslint-plugin-import-x
 //   claw/no-unused-private-class-members ESLint core
 //   claw/import-order               eslint-plugin-import-x (import-x/order)
 //   claw/consistent-type-imports    typescript-eslint, with the tsconfig decorator flags it reads from the parser
-//   claw/architecture-*             eslint/architecture-plugin (4 rules)
+//   claw/architecture-*             tools/lint/architecture (4 rules)
 //
-// Every rule also honours `// eslint-disable...` comments that name its old ESLint rule (see withEslintName),
+// Every rule also honours `// eslint-disable...` comments that name its upstream rule (see withUpstreamName),
 // so the disable comments already in the code keep working.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+
+import { parseJsonc } from './jsonc.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -58,9 +61,7 @@ const loadUnicorn = (name) =>
   });
 const loadArchitecture = (name) =>
   once(`arch:${name}`, () => {
-    const mod = require(
-      path.resolve(import.meta.dirname, '../../../eslint/architecture-plugin/rules', `${name}.mjs`),
-    );
+    const mod = require(path.resolve(import.meta.dirname, '../architecture/rules', `${name}.mjs`));
     return mod.default ?? mod;
   });
 
@@ -70,28 +71,8 @@ const loadArchitecture = (name) =>
 // is a runtime value there). Oxlint has no parser services, so the flags are read from the nearest
 // tsconfig.json and handed to the real rule.
 const tsconfigFlags = new Map();
-// tsconfig.json is JSON with comments and trailing commas; strip them without touching strings.
-const readJsonc = (file) => {
-  const text = fs.readFileSync(file, 'utf8');
-  let out = '';
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"') {
-      let j = i + 1;
-      while (j < text.length && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
-      out += text.slice(i, j + 1);
-      i = j;
-    } else if (c === '/' && text[i + 1] === '/') {
-      while (i < text.length && text[i] !== '\n') i++;
-      out += '\n';
-    } else if (c === '/' && text[i + 1] === '*') {
-      i = text.indexOf('*/', i + 2) + 1;
-    } else out += c;
-  }
-  return JSON.parse(out.replace(/,(\s*[}\]])/g, '$1'));
-};
 const compilerFlagsOf = (file, depth = 0) => {
-  const json = readJsonc(file);
+  const json = parseJsonc(fs.readFileSync(file, 'utf8'));
   const own = json.compilerOptions ?? {};
   if (typeof json.extends !== 'string' || !json.extends.startsWith('.') || depth > 5) return own;
   const parent = path.resolve(
@@ -160,7 +141,7 @@ const withParserServices = (load, makeServices) => ({
     return load().create(forward(context, { sourceCode }));
   },
 });
-// ESLint ran with type information, and some unicorn rules change what they report when a program
+// Upstream these rules run with type information, and some unicorn rules change what they report when a program
 // exists (prefer-ternary skips an untyped `let x = a; if (c) x = b;`). Without a type checker here, a
 // program whose every type question throws gives the same answer: those rules catch the error and fall
 // back to what they do with a program but no type.
@@ -284,11 +265,9 @@ const lazyRule = (load) => ({
 
 // Real eslint-plugin-unicorn rules. Oxlint has native versions of most of them, but a native rule can
 // differ from unicorn 80 (it reports more, or less); the config uses the real one wherever the two
-// disagreed on this codebase. `no-for-each` and `no-array-push-push` have no native version at all.
+// disagreed on this codebase. `no-for-each` has no native version at all.
 const UNICORN_RULES = [
   'no-for-each',
-  'no-array-push-push',
-  'prefer-single-call',
   'prefer-ternary',
   'no-useless-undefined',
   'no-nested-ternary',
@@ -304,20 +283,20 @@ const UNICORN_RULES = [
   'prefer-node-protocol',
 ];
 
-// ESLint core rules whose Oxlint version disagrees with ESLint on this codebase.
-// no-unsafe-optional-chaining: Oxlint also reports `const { a } = b?.c as T`; ESLint does not.
-// no-unused-private-class-members: Oxlint also reports TypeScript `private` members; ESLint only checks `#private`.
+// Core rules whose native Oxlint version reports code this repository accepts.
+// no-unsafe-optional-chaining: Oxlint also reports `const { a } = b?.c as T`; upstream does not.
+// no-unused-private-class-members: Oxlint also reports TypeScript `private` members; upstream only checks `#private`.
 const CORE_RULES = [
   'no-restricted-syntax',
   'no-unsafe-optional-chaining',
   'no-unused-private-class-members',
 ];
 
-// Existing `// eslint-disable-next-line unicorn/prefer-ternary` style comments name the ESLint rule, but
+// Existing `// eslint-disable-next-line unicorn/prefer-ternary` style comments name the upstream rule, but
 // these rules run as `claw/<name>`, which Oxlint does not match to that comment. This wrapper keeps the
-// comments working: a report on a line disabled under the ESLint name is dropped. It reads the comments
+// comments working: a report on a line disabled under the upstream name is dropped. It reads the comments
 // only in a file that mentions `eslint-disable`, so most files pay nothing.
-const disabledLines = (sourceCode, eslintId) => {
+const disabledLines = (sourceCode, upstreamId) => {
   const ranges = [];
   let blockStart = null;
   for (const comment of sourceCode.getAllComments()) {
@@ -330,7 +309,7 @@ const disabledLines = (sourceCode, eslintId) => {
       .split(',')
       .map((id) => id.trim())
       .filter(Boolean);
-    if (!ids.includes(eslintId)) continue;
+    if (!ids.includes(upstreamId)) continue;
     const { start, end } = comment.loc;
     if (match[1] === 'disable-next-line') ranges.push([end.line + 1, end.line + 1]);
     else if (match[1] === 'disable-line') ranges.push([start.line, start.line]);
@@ -345,14 +324,14 @@ const disabledLines = (sourceCode, eslintId) => {
 };
 const reportLine = (descriptor) =>
   (descriptor.loc?.start ?? descriptor.loc ?? descriptor.node?.loc?.start)?.line;
-const withEslintName = (eslintId, rule) => ({
+const withUpstreamName = (upstreamId, rule) => ({
   get meta() {
     return rule.meta;
   },
   create(context) {
     const { sourceCode } = context;
     if (!sourceCode.text.includes('eslint-disable')) return rule.create(context);
-    const ranges = disabledLines(sourceCode, eslintId);
+    const ranges = disabledLines(sourceCode, upstreamId);
     if (ranges.length === 0) return rule.create(context);
     const report = (descriptor) => {
       const line = reportLine(descriptor);
@@ -372,8 +351,8 @@ const withEslintName = (eslintId, rule) => ({
   },
 });
 
-// The ESLint name each rule had before, which is what the disable comments in the code say.
-const ESLINT_NAMES = {
+// The upstream name of each rule, which is what the disable comments in the code say.
+const UPSTREAM_NAMES = {
   'consistent-type-imports': '@typescript-eslint/consistent-type-imports',
   'no-duplicates': 'import-x/no-duplicates',
   'no-useless-path-segments': 'import-x/no-useless-path-segments',
@@ -405,7 +384,7 @@ export default {
   rules: Object.fromEntries(
     Object.entries(rules).map(([name, rule]) => [
       name,
-      ESLINT_NAMES[name] ? withEslintName(ESLINT_NAMES[name], rule) : rule,
+      UPSTREAM_NAMES[name] ? withUpstreamName(UPSTREAM_NAMES[name], rule) : rule,
     ]),
   ),
 };

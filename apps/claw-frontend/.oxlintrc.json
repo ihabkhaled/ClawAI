@@ -1,8 +1,7 @@
 {
-  // Oxlint replaces ESLint in this workspace, with the same rules, options, severities and file scope as the
-  // former eslint.config.mjs. Rules Oxlint has no (or a different) native version of run as JS plugins that
-  // load the real upstream ESLint rule code:
-  //   frontend/*  ./oxlint-frontend-plugin.mjs   react, jsx-a11y, unicorn and import-x rules, ESLint core
+  // The lint rules of this workspace. Rules Oxlint has no (or a different) native version of run as JS
+  // plugins that load the real upstream rule code:
+  //   frontend/*  ./oxlint-frontend-plugin.mjs   react, jsx-a11y, unicorn and import-x rules, one core rule
   //   security/*  ./oxlint-security-plugin.mjs   the five eslint-plugin-security rules, ids unchanged
   //   claw/*      ../../tools/lint/oxlint/claw-plugin.mjs   no-restricted-syntax
   // Disable comments for those rules use these ids (// eslint-disable-next-line claw/no-restricted-syntax).
@@ -14,7 +13,7 @@
     "../../tools/lint/oxlint/claw-plugin.mjs",
     "./oxlint-frontend-plugin.mjs"
   ],
-  // Only the rules listed below run (the old config never enabled a whole category).
+  // Only the rules listed below run; no whole category is on.
   "categories": { "correctness": "off" },
   "env": { "builtin": true },
   "ignorePatterns": [
@@ -169,7 +168,7 @@
           { "tags": [], "roles": ["tabpanel"], "allowExpressionValues": true }
         ],
         "jsx-a11y/no-redundant-roles": "error",
-        // Severity-only in the old config, so the recommended preset's options still applied.
+        // The options are the recommended preset's.
         "jsx-a11y/no-static-element-interactions": [
           "warn",
           {
@@ -236,7 +235,7 @@
         "security/detect-no-csrf-before-method-override": "error",
         "security/detect-possible-timing-attacks": "warn",
 
-        // Unicorn. The old comment: the rule also checks directory names; the ignore list covers names the
+        // Unicorn. filename-case also checks directory names; the ignore list covers names the
         // framework dictates and we cannot rename: __tests__ and __mocks__, Next.js dynamic segments
         // ([threadId], [...slug]) and route groups ((portal)). Oxlint's native rule does not check directories,
         // so the upstream rule runs (frontend/filename-case).

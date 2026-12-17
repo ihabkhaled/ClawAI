@@ -9,7 +9,7 @@ CLAUDE.md's manual-UI-testing mindset demands.
 **Inputs** — The diff for `apps/claw-frontend/src/` components and pages; new
 interactive elements, forms, dialogs, and icons.
 
-**Canonical files** — `CLAUDE.md` (Frontend ESLint — jsx-a11y rules; "Manual UI
+**Canonical files** — `CLAUDE.md` (Frontend Oxlint — jsx-a11y rules; "Manual UI
 testing mindset" #8: dark mode, RTL, mobile, tab order, focus, aria),
 `rules/03-frontend-rules.md`, shadcn/ui + Radix primitives.
 

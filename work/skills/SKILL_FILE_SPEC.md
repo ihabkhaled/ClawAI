@@ -84,7 +84,7 @@ Concrete bad examples from our codebase or widely recognized mistakes. Each anti
 Markdown checkbox list the agent walks before commit. Each item is either true or false — no ambiguity.
 
 ```markdown
-- [ ] ESLint passes with 0 errors
+- [ ] Lint (Oxlint) passes with 0 errors
 - [ ] Typecheck passes with 0 errors
 - [ ] All new endpoints respond with documented shape
 - [ ] ...
@@ -97,7 +97,7 @@ A `gate` table describing what's a blocker and what proves the gate passed.
 ```markdown
 | Check                     | Blocker?                 | Evidence                      |
 | ------------------------- | ------------------------ | ----------------------------- |
-| 0 ESLint errors           | yes                      | `npm run lint` output         |
+| 0 lint errors             | yes                      | `npm run lint` output         |
 | 98%+ coverage on new code | yes (for critical paths) | `npm run test:cov` summary    |
 | QA script passes          | yes                      | `qa/test-<feature>.sh` output |
 ```

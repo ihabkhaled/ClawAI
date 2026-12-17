@@ -76,7 +76,7 @@ return { id, name, provider, status, baseUrl }; // no encryptedConfig field
 
 ## Enforcement
 
-- **ESLint** (`eslint-plugin-security`, `no-restricted-syntax`, redaction config) +
+- **Oxlint** (`security/*` rules, `no-restricted-syntax`, redaction config) +
   **TS config**.
 - **Unit test / QA script** — responses asserted free of sensitive fields; 401/403
   and 422 paths covered (see [22](22-testing-and-coverage.md)).

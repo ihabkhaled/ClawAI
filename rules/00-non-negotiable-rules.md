@@ -144,11 +144,11 @@ git push     # hooks: related tests, build; then CI
 - 1, 5 → **Git hooks** (`.husky/*`, `tools/gates/*`) + **CI** (`CI success`).
 - 2 → **Unit test** + **CI job** (coverage floor, changed-lines coverage, rules/22).
 - 3 → **Knowledge check** (`.ai/manifests/i18n.json`) + **Unit test** (i18n audit).
-- 4, 6, 8, 10, 11 → **ESLint** (`no-restricted-syntax`, `no-console`, `eqeqeq`).
-- 7 → **ESLint** + **Review checklist**.
+- 4, 6, 8, 10, 11 → **Oxlint** (`no-restricted-syntax`, `no-console`, `eqeqeq`).
+- 7 → **Oxlint** + **Review checklist**.
 - 9 → **Architecture test** + **Review checklist**.
-- 12 → **ESLint** (Pino redaction config) + **Review checklist**.
-- Prohibited casts/unions → **ESLint** + **TS config** (`npm run typecheck`).
+- 12 → **Oxlint** (Pino redaction config) + **Review checklist**.
+- Prohibited casts/unions → **Oxlint** + **TS config** (`npm run typecheck`).
 - 13 → **Knowledge check** (`npm run knowledge:coverage`, CI + unit suite — kept
   out of the hooks so the commit path stays fast) + **Review checklist**.
 - 14 → **CI job** (`qa-evidence`, rules/60) + **Review checklist**.

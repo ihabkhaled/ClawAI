@@ -75,7 +75,7 @@ A Manager owns complex orchestration the service is too thin for: multiple repos
 ## Failure modes
 
 - Swallowing a provider failure without storing an error record → frontend "AI is thinking…" spins forever.
-- Method over 80 lines / complexity 15 → ESLint failure; split it.
+- Method over 80 lines / complexity 15 → lint failure; split it.
 - Emitting the error record before the SSE event → frontend reacts late.
 
 ## Validation commands

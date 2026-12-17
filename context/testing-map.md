@@ -55,7 +55,7 @@ before merging.
 - DTO fuzz tests for every Zod schema (valid + boundary + invalid + null/empty/
   overflow).
 - Manager error-path tests required (every `catch` covered).
-- Test files have all ESLint restrictions OFF; `any` allowed.
+- Test files have all lint restrictions OFF; `any` allowed.
 - Billing repository tests assert the exact serialized frontend request body;
   owner-token lock tests cover lost ownership; money assertions use integer
   minor units or microUSD; constraints and cross-service contracts are tested

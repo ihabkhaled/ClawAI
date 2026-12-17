@@ -406,7 +406,7 @@ Chat responses use Server-Sent Events for real-time streaming:
 ### Pre-Commit (all must pass)
 
 1. Prettier formatting
-2. ESLint (0 errors)
+2. Oxlint (0 errors)
 3. TypeScript strict type checking (0 errors)
 4. Production build
 5. All tests pass
@@ -415,7 +415,7 @@ Chat responses use Server-Sent Events for real-time streaming:
 
 - **Unit tests:** Vitest for hooks, utilities, and components
 - **E2E tests:** Playwright for critical user flows
-- Test files: `*.test.ts` / `*.test.tsx` (all ESLint restrictions OFF in test files)
+- Test files: `*.test.ts` / `*.test.tsx` (all lint restrictions OFF in test files)
 
 ### Commands
 

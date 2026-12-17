@@ -292,7 +292,7 @@ The fix must not introduce new issues:
 
 - All existing tests still pass (`npm run test`).
 - TypeScript compilation succeeds (`npm run typecheck`).
-- ESLint passes (`npm run lint`).
+- Lint (Oxlint) passes (`npm run lint`).
 - Production build succeeds (`npm run build`).
 - Adjacent features still work (manual spot check).
 

@@ -1,6 +1,6 @@
 # ADR-059: Split ESLint architecture + custom architecture plugin
 
-**Status**: Accepted (plugin) / Proposed (full root-config split)
+**Status**: Accepted (plugin) / Proposed (full root-config split). **Superseded 2026-12-17 by [ADR-310](adr-310-oxlint-is-the-only-linter.md)**: ESLint is removed and the paths below (`eslint/`, `eslint.config.mjs`) no longer exist; the rules now live in `tools/lint/architecture/`.
 **Date**: 2026-07-24
 **Deciders**: ClawAI core team
 **Slice**: AI-native engineering OS, Slice 1

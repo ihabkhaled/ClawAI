@@ -85,7 +85,7 @@ try {
 
 ## Enforcement
 
-- **ESLint** — no-empty catch, no-floating-promises, controller no-try/catch.
+- **Oxlint** — no-empty catch, no-floating-promises, controller no-try/catch.
 - **Unit test** — every catch branch + the store-error path covered.
 - **Review checklist** — bounded retries/polling and terminal-error detection verified.
 

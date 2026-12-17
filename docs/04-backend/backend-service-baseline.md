@@ -18,14 +18,14 @@ Run from the service folder (`apps/claw-<service>`):
 npm run dev              # Start with hot reload
 npm run build            # Production build
 npm run typecheck        # Type check
-npm run lint             # ESLint
+npm run lint             # Oxlint
 npm run test             # Unit tests
 ```
 
 ## Absolute rules
 
 1. **NEVER use `any`** — use `unknown`, generics, or proper types.
-2. **NEVER disable ESLint rules** — no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`.
+2. **NEVER disable lint rules** — no `eslint-disable`, `@ts-ignore`, `@ts-expect-error`.
 3. **NEVER use `console.log`** — use the NestJS `Logger`.
 4. **NEVER use a `!` non-null assertion** — handle nullability explicitly.
 5. **NEVER use `process.env` directly** — use `AppConfig` (Zod-validated, `src/app/config/app.config.ts`).

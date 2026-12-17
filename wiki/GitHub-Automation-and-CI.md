@@ -22,6 +22,6 @@ The AI-native workflow verifies:
 - knowledge integrity;
 - knowledge coverage;
 - tooling tests;
-- architecture ESLint rule tests.
+- architecture lint rule tests (Oxlint RuleTester).
 
 See [[CI-CD-Pipeline]], [[Quality-Gates]], and [[AI-Native-Engineering-OS]].

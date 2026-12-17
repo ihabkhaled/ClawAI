@@ -825,7 +825,7 @@ finalize input and the chunk cost. Not confirmed against a live Gemini bill.
   length), never the raw name: policy refusals, the listing parser, `resolveSafeOutputPath`,
   `collectedSkipStatus` and the OOXML size errors all do. `extractionError` is handed to the model by chat,
   so a 200,000-character name must not reach it. `seven-zip-extraction.utility.ts` joined
-  `archive-policy.utility.ts` in the `security/detect-non-literal-fs-filename` waiver (eslint.config.mjs): its
+  `archive-policy.utility.ts` in the `security/detect-non-literal-fs-filename` waiver (`oxlint.config.mts`): its
   paths are the stored temp archive or `resolveSafeOutputPath`-confined staging paths.
 
 ## What a stored file may do after the scan: SVG, names, Office packages (2026-12-03, ADR-262 addendum)

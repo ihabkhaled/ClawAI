@@ -10762,7 +10762,7 @@
       "looseDocs": 23,
       "rules": [
         {
-          "bytes": 31115,
+          "bytes": 31113,
           "file": "rules/00-master-rules.md"
         },
         {
@@ -10778,7 +10778,7 @@
           "file": "rules/01-task-intake-and-planning.md"
         },
         {
-          "bytes": 10011,
+          "bytes": 10019,
           "file": "rules/02-backend-rules.md"
         },
         {
@@ -10786,7 +10786,7 @@
           "file": "rules/02-monorepo-and-workspace-ownership.md"
         },
         {
-          "bytes": 18043,
+          "bytes": 18041,
           "file": "rules/03-frontend-rules.md"
         },
         {
@@ -10794,7 +10794,7 @@
           "file": "rules/03-microservice-boundaries.md"
         },
         {
-          "bytes": 2843,
+          "bytes": 2848,
           "file": "rules/04-nextjs-app-router.md"
         },
         {
@@ -10810,7 +10810,7 @@
           "file": "rules/05-infra-rules.md"
         },
         {
-          "bytes": 4946,
+          "bytes": 4942,
           "file": "rules/06-docs-rules.md"
         },
         {
@@ -10822,7 +10822,7 @@
           "file": "rules/07-backend-controllers-and-transport.md"
         },
         {
-          "bytes": 8263,
+          "bytes": 8293,
           "file": "rules/07-commit-rules.md"
         },
         {
@@ -10830,11 +10830,11 @@
           "file": "rules/08-backend-managers-and-use-cases.md"
         },
         {
-          "bytes": 9504,
+          "bytes": 9506,
           "file": "rules/08-security-rules.md"
         },
         {
-          "bytes": 3257,
+          "bytes": 3255,
           "file": "rules/09-backend-services.md"
         },
         {
@@ -10886,7 +10886,7 @@
           "file": "rules/20-i18n-and-user-facing-messages.md"
         },
         {
-          "bytes": 6274,
+          "bytes": 6268,
           "file": "rules/21-security-and-secrets.md"
         },
         {
@@ -10894,7 +10894,7 @@
           "file": "rules/22-testing-and-coverage.md"
         },
         {
-          "bytes": 18114,
+          "bytes": 18120,
           "file": "rules/23-git-commits-hooks-and-release-gates.md"
         },
         {
@@ -10906,7 +10906,7 @@
           "file": "rules/25-exceptions-and-waivers.md"
         },
         {
-          "bytes": 11455,
+          "bytes": 11502,
           "file": "rules/26-prompt-pack-intake-protocol.md"
         },
         {
@@ -10994,7 +10994,7 @@
           "file": "rules/47-client-bundle-weight-and-barrel-boundaries.md"
         },
         {
-          "bytes": 7267,
+          "bytes": 7401,
           "file": "rules/48-lint-and-test-only-what-changed.md"
         },
         {
@@ -11082,7 +11082,7 @@
           "file": "rules/69-security-pass-on-every-change.md"
         },
         {
-          "bytes": 9002,
+          "bytes": 9137,
           "file": "rules/70-dependency-upgrades-only-move-up.md"
         },
         {
@@ -11136,7 +11136,7 @@
           "file": "skills/03-feature-scaffold.md"
         },
         {
-          "bytes": 7150,
+          "bytes": 7148,
           "file": "skills/04-debug-toolkit.md"
         },
         {
@@ -11156,7 +11156,7 @@
           "file": "skills/08-event-bus-toolkit.md"
         },
         {
-          "bytes": 9671,
+          "bytes": 9668,
           "file": "skills/09-refactor-toolkit.md"
         },
         {
@@ -11192,7 +11192,7 @@
           "file": "skills/add-a-media-generation-provider.md"
         },
         {
-          "bytes": 24719,
+          "bytes": 24804,
           "file": "skills/add-a-new-service.md"
         },
         {
@@ -11204,7 +11204,7 @@
           "file": "skills/add-a-platform-adapter.md"
         },
         {
-          "bytes": 2839,
+          "bytes": 2837,
           "file": "skills/add-a-product-tour.md"
         },
         {
@@ -11236,7 +11236,7 @@
           "file": "skills/add-an-answer-export-format.md"
         },
         {
-          "bytes": 6424,
+          "bytes": 6410,
           "file": "skills/add-an-archive-format.md"
         },
         {
@@ -11324,7 +11324,7 @@
           "file": "skills/choose-the-subagent-model.md"
         },
         {
-          "bytes": 7654,
+          "bytes": 7680,
           "file": "skills/commit-and-push-each-change.md"
         },
         {
@@ -11336,7 +11336,7 @@
           "file": "skills/convert-a-constant-to-a-setting.md"
         },
         {
-          "bytes": 4871,
+          "bytes": 4869,
           "file": "skills/create-backend-module.md"
         },
         {
@@ -11348,7 +11348,7 @@
           "file": "skills/create-controller.md"
         },
         {
-          "bytes": 3954,
+          "bytes": 3952,
           "file": "skills/create-dto.md"
         },
         {
@@ -11356,7 +11356,7 @@
           "file": "skills/create-frontend-module.md"
         },
         {
-          "bytes": 4328,
+          "bytes": 4326,
           "file": "skills/create-manager-or-use-case.md"
         },
         {
@@ -11364,7 +11364,7 @@
           "file": "skills/create-microservice.md"
         },
         {
-          "bytes": 3758,
+          "bytes": 3755,
           "file": "skills/create-presentational-component.md"
         },
         {
@@ -11464,7 +11464,7 @@
           "file": "skills/keep-an-agent-honest.md"
         },
         {
-          "bytes": 2167,
+          "bytes": 2307,
           "file": "skills/lint-and-test-only-what-changed.md"
         },
         {
@@ -11496,7 +11496,7 @@
           "file": "skills/propagate-a-chat-change-to-every-mode.md"
         },
         {
-          "bytes": 2587,
+          "bytes": 2628,
           "file": "skills/propagate-account-deletion.md"
         },
         {
@@ -11516,7 +11516,7 @@
           "file": "skills/reconcile-billing-state.md"
         },
         {
-          "bytes": 7862,
+          "bytes": 7885,
           "file": "skills/register-an-mcp-server-safely.md"
         },
         {
@@ -11532,7 +11532,7 @@
           "file": "skills/run-coding-agent-release-rounds.md"
         },
         {
-          "bytes": 5539,
+          "bytes": 5579,
           "file": "skills/run-gates-once-and-land.md"
         },
         {
@@ -11552,7 +11552,7 @@
           "file": "skills/run-the-qa-team.md"
         },
         {
-          "bytes": 4213,
+          "bytes": 4257,
           "file": "skills/run-threads-generation-queue.md"
         },
         {
@@ -11580,7 +11580,7 @@
           "file": "skills/trace-request-end-to-end.md"
         },
         {
-          "bytes": 9925,
+          "bytes": 9830,
           "file": "skills/upgrade-or-merge-a-dependency-pr.md"
         },
         {
@@ -11636,7 +11636,7 @@
           "file": "skills/write-service-tests.md"
         },
         {
-          "bytes": 5191,
+          "bytes": 5189,
           "file": "skills/write-unit-tests.md"
         }
       ]

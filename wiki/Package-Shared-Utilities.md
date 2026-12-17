@@ -20,8 +20,8 @@ Owner rules: `rules/14-shared-packages.md` and `context/package-boundaries.md`. 
 | `typecheck`  | `node ../../tools/typescript/run-ts7.mjs --noEmit`                                                      |
 | `build`      | `node ../../tools/typescript/run-ts7.mjs -p tsconfig.build.json && tsc-alias -p tsconfig.build.json -f` |
 | `test`       | `vitest run` (an empty suite fails)                                                                     |
-| `lint`       | `eslint src/ --concurrency=1`                                                                           |
-| `lint:fix`   | `eslint src/ --fix`                                                                                     |
+| `lint`       | `oxlint --type-aware src/`                                                                              |
+| `lint:fix`   | `oxlint --type-aware src/ --fix`                                                                        |
 | `test:watch` | `vitest`                                                                                                |
 
 ## Workspace inventory

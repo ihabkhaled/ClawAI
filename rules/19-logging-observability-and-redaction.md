@@ -119,7 +119,7 @@ Background: [ADR-089](../docs/13-adr/adr-089-client-telemetry-batch-endpoint.md)
 
 ## Enforcement
 
-- **ESLint** (`no-console`, `no-restricted-syntax`) — bans console methods.
+- **Oxlint** (`no-console`, `no-restricted-syntax`) — bans console methods.
 - **Unit test / review checklist** — presence of entry+catch logging on public methods.
 - **CI job** — logs flow to `claw_server_logs` (TTL 30d) via the existing pipeline.
 - **Unit test** — `apps/claw-health-service/src/modules/health/utilities/__tests__/prometheus-text.utility.spec.ts`

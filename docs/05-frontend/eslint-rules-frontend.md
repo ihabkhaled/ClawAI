@@ -1,12 +1,12 @@
-# ESLint Rules -- Frontend
+# Lint Rules -- Frontend (Oxlint)
 
-> All ESLint rules, no-restricted-syntax selectors, and file-specific restrictions for the frontend.
+> All lint rules (Oxlint), no-restricted-syntax selectors, and file-specific restrictions for the frontend.
 
 ---
 
-## 1. ESLint Configuration
+## 1. Lint Configuration
 
-**File**: `apps/claw-frontend/eslint.config.mjs` (flat config, ESLint 9)
+**Files**: `apps/claw-frontend/.oxlintrc.json` plus the JS plugins `apps/claw-frontend/oxlint-frontend-plugin.mjs`, `apps/claw-frontend/oxlint-security-plugin.mjs` and `tools/lint/oxlint/claw-plugin.mjs`. Oxlint is the only linter; the plugins load the real upstream rule code, so rule ids are unchanged (ADR-310).
 
 ### Active Plugins
 
@@ -17,7 +17,7 @@
 | `eslint-plugin-unicorn`      | Modern JavaScript patterns       |
 | `eslint-plugin-import-x`     | Import organization and ordering |
 | `eslint-plugin-react`        | React-specific rules             |
-| `eslint-plugin-react-hooks`  | Rules of hooks, exhaustive deps  |
+| Oxlint native react hooks    | Rules of hooks, exhaustive deps  |
 | `eslint-plugin-jsx-a11y`     | Accessibility (a11y) rules       |
 
 ---
@@ -231,7 +231,7 @@ These AST selectors are banned in `.tsx` files:
 
 ---
 
-## 9. Running ESLint
+## 9. Running the Linter
 
 ```bash
 # Lint all workspaces

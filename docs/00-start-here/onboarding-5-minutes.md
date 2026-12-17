@@ -110,7 +110,7 @@ Password: $ADMIN_PASSWORD (from your local .env)
 
 | Command             | What It Does                                  |
 | ------------------- | --------------------------------------------- |
-| `npm run lint`      | ESLint across all workspaces                  |
+| `npm run lint`      | Oxlint across all workspaces                  |
 | `npm run typecheck` | TypeScript strict check across all workspaces |
 | `npm run build`     | Production build all workspaces               |
 | `npm run test`      | Run all tests (Vitest, every workspace)       |

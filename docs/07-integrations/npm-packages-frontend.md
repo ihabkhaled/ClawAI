@@ -116,9 +116,7 @@ Used for chat message lists to handle threads with thousands of messages efficie
 | `postcss`                     | 8.5.34   | CSS processing pipeline      |
 | `autoprefixer`                | ^10.4.20 | CSS vendor prefix automation |
 | `prettier-plugin-tailwindcss` | ^0.6.9   | Tailwind class sorting       |
-| `eslint`                      | ^9.17.0  | Linter                       |
-| `eslint-config-next`          | ^16.2.3  | Next.js ESLint rules         |
-| `eslint-plugin-import-x`      | ^4.5.0   | Import validation            |
-| `eslint-plugin-react-hooks`   | ^5.2.0   | React hooks rules            |
-| `eslint-plugin-security`      | ^3.0.1   | Security lint rules          |
-| `eslint-plugin-unicorn`       | ^56.0.1  | Best practice rules          |
+| `oxlint`                      | 1.98.0   | Linter (the only linter)     |
+| `oxlint-tsgolint`             | 7.0.2009 | Type-aware lint rules        |
+
+ESLint packages exist only at the repo root as a rule library for the Oxlint plugins (ADR-310); no workspace lists one.

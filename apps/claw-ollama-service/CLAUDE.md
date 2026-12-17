@@ -149,7 +149,7 @@ Baseline rules for every backend service (commands, absolute rules, declarations
 npm run dev              # Start with hot reload
 npm run build            # Production build
 npm run typecheck        # Type check
-npm run lint             # ESLint
+npm run lint             # Oxlint
 npm run test             # Unit tests
 npx prisma migrate dev   # Run migrations
 npx prisma generate      # Regenerate Prisma client

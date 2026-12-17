@@ -29,4 +29,4 @@
 - Docker Compose including GPU/local-runtime overlays
 - Ollama and llama.cpp local inference services
 - Vitest + Playwright
-- strict ESLint/TypeScript plus custom architecture rules
+- strict Oxlint/TypeScript plus custom architecture rules

@@ -6,7 +6,7 @@ not assumed.
 
 ## What the linter already enforces
 
-`eslint-plugin-jsx-a11y` runs as part of the frontend gate:
+The `jsx-a11y` rules (upstream `eslint-plugin-jsx-a11y` code, loaded by Oxlint) run as part of the frontend gate:
 
 - **Errors:** `alt-text`, `anchor-is-valid`, `jsx-no-target-blank`.
 - **Warnings:** `click-events-have-key-events`, `no-static-element-interactions`,
@@ -48,4 +48,4 @@ inaccessible control is a defect, not a polish item.
 ## Related
 
 - [Frontend E2E](frontend-e2e-standard.md) · [Visual testing](visual-testing-standard.md) ·
-  `CLAUDE.md` → Frontend ESLint accessibility rules
+  `CLAUDE.md` → Frontend lint accessibility rules

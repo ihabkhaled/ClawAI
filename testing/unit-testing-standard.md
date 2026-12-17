@@ -11,7 +11,7 @@ helper, a DTO schema, a mapper, a utility, a hook, or a component — with its b
 
 - **Mock at boundaries only.** Never mock the unit under test.
 - **No network, no real DB, no real broker** in a unit test.
-- Test files have all ESLint restrictions off and may use `any` — but assert real
+- Test files have all lint restrictions off and may use `any` — but assert real
   behavior, not existence.
 
 ## What to assert

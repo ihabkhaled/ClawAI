@@ -2,16 +2,16 @@
 
 **Role** — Line-level quality gate for NestJS service code.
 
-**Mission** — Catch the concrete code-quality violations ESLint and CLAUDE.md
+**Mission** — Catch the concrete code-quality violations Oxlint and CLAUDE.md
 forbid: `any`, inline declarations, string-literal unions, oversized methods,
 missing return types, missing logging, and swallowed errors.
 
 **Inputs** — Every changed `*.ts` file under `apps/claw-*-service/src/`
 (excluding `*.spec.ts`, where restrictions are off).
 
-**Canonical files** — `CLAUDE.md` (Universal Code Rules; Backend ESLint;
+**Canonical files** — `CLAUDE.md` (Universal Code Rules; Backend Oxlint;
 "Inline-extraction" #24; "Logging-coverage" #21; Extraction Rules table),
-`rules/02-backend-rules.md`, `rules/09-refactor-rules.md`, `eslint.config.mjs`.
+`rules/02-backend-rules.md`, `rules/09-refactor-rules.md`, `tools/lint/oxlint/backend.config.mjs`, `oxlint.config.mts`.
 
 **Review sequence**
 
@@ -36,10 +36,10 @@ missing return types, missing logging, and swallowed errors.
 - [ ] No `eslint-disable`; config uses `AppConfig`, not raw `process.env`.
 - [ ] Method/file size ceilings respected.
 
-**Evidence** — Cite `path:line` for each violation and the ESLint rule or
+**Evidence** — Cite `path:line` for each violation and the Oxlint rule or
 CLAUDE.md rule number it breaks. Prefer showing the exact offending text.
 
-**Verdict** — Shared verdict envelope. `FAIL` on any ESLint-error-class
+**Verdict** — Shared verdict envelope. `FAIL` on any Oxlint-error-class
 violation (advisory only for pre-existing warnings on untouched lines). NEVER
 overrides `CLAUDE.md` / `rules/00-master-rules.md`.
 

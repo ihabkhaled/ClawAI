@@ -2,14 +2,14 @@
 
 **Role** — Line-level quality gate for Next.js/React code.
 
-**Mission** — Enforce the frontend ESLint contract and the "TSX = render only"
+**Mission** — Enforce the frontend Oxlint contract and the "TSX = render only"
 discipline: no logic, hooks, inline types, or raw HTML form controls in
 components; shadcn/ui everywhere; strict import order and typed imports.
 
 **Inputs** — Every changed file under `apps/claw-frontend/src/` (excluding
 `src/components/ui/` shadcn files and test files, where restrictions are off).
 
-**Canonical files** — `CLAUDE.md` (Frontend ESLint; Frontend File-Specific
+**Canonical files** — `CLAUDE.md` (Frontend Oxlint; Frontend File-Specific
 Restrictions; "TSX = Components Only"; Extraction Rules — Frontend),
 `rules/03-frontend-rules.md`, project memory `feedback_tsx_components_only`.
 

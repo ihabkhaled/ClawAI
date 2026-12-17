@@ -106,17 +106,18 @@ Last updated: 2026-04-11
 
 ## Linting & Formatting
 
-| Package                   | Version | License    | Used By          | Purpose                     |
-| ------------------------- | ------- | ---------- | ---------------- | --------------------------- |
-| eslint                    | 9.x     | MIT        | All packages     | Code linting                |
-| prettier                  | 3.8.x   | MIT        | All packages     | Code formatting             |
-| typescript-eslint         | Latest  | MIT        | All packages     | TypeScript ESLint rules     |
-| eslint-plugin-security    | Latest  | Apache-2.0 | Backend services | Security-focused lint rules |
-| eslint-plugin-unicorn     | Latest  | MIT        | Backend services | Best practice rules         |
-| eslint-plugin-import-x    | Latest  | MIT        | All packages     | Import ordering             |
-| eslint-plugin-react       | Latest  | MIT        | Frontend         | React lint rules            |
-| eslint-plugin-react-hooks | Latest  | MIT        | Frontend         | Hook lint rules             |
-| eslint-plugin-jsx-a11y    | Latest  | MIT        | Frontend         | Accessibility rules         |
+| Package                | Version  | License    | Used By      | Purpose                                 |
+| ---------------------- | -------- | ---------- | ------------ | --------------------------------------- |
+| oxlint                 | 1.98.0   | MIT        | All packages | Code linting (the only linter, ADR-310) |
+| oxlint-tsgolint        | 7.0.2009 | MIT        | All packages | Type-aware lint rules                   |
+| prettier               | 3.8.x    | MIT        | All packages | Code formatting                         |
+| eslint (root only)     | 10.x     | MIT        | Root         | Rule library the Oxlint plugins load    |
+| typescript-eslint      | Latest   | MIT        | Root         | TypeScript rule library (root only)     |
+| eslint-plugin-security | Latest   | Apache-2.0 | Root         | Security-focused lint rules (root only) |
+| eslint-plugin-unicorn  | Latest   | MIT        | Root         | Best practice rules (root only)         |
+| eslint-plugin-import-x | Latest   | MIT        | Root         | Import ordering (root only)             |
+| eslint-plugin-react    | Latest   | MIT        | Root         | React lint rules (root only)            |
+| eslint-plugin-jsx-a11y | Latest   | MIT        | Root         | Accessibility rules (root only)         |
 
 ---
 

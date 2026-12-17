@@ -5,8 +5,8 @@ import { runPreflight } from '../release/preflight.mjs';
 import { runWorkspaceGate } from '../release/workspace-gate.mjs';
 
 const WORKSPACES = [
-  { name: '@claw/shared-constants', pkg: { scripts: { lint: 'eslint src/' } } },
-  { name: 'claw-auth-service', pkg: { scripts: { lint: 'eslint src/' } } },
+  { name: '@claw/shared-constants', pkg: { scripts: { lint: 'oxlint src/' } } },
+  { name: 'claw-auth-service', pkg: { scripts: { lint: 'oxlint src/' } } },
   { name: 'claw-no-lint', pkg: { scripts: { test: 'jest' } } },
 ];
 

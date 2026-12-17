@@ -1,2 +1,0 @@
-// corpus: no-octal
-export const n = 010;

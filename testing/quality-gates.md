@@ -51,7 +51,7 @@ one-file PR.
 | `affected:test`      | Behaviour is verified; coverage bar met (see coverage-policy.md)                                       |
 | `affected:build`     | Production build succeeds for touched workspaces                                                       |
 | `knowledge:verify`   | Generated `.ai/` is fresh; no broken governance links; no hook-bypass; no high-severity contradictions |
-| `architecture:check` | Custom ESLint architecture rules still pass their fixtures                                             |
+| `architecture:check` | Custom Oxlint architecture rules still pass their fixtures                                             |
 | `release:preflight`  | All of the above, repository-wide, in order                                                            |
 
 ## Definition of done

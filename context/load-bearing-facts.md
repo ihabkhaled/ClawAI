@@ -5,8 +5,8 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 
 - **TypeScript compiles with TypeScript 7** — the `typescript7` npm alias, run
   through `tools/typescript/run-ts7.mjs` — plus `tsc-alias`; not `nest build`.
-  `npm run build` / `npm run typecheck` wrap it per workspace. ESLint stays on the
-  TypeScript 6 API until typescript-eslint supports 7
+  `npm run build` / `npm run typecheck` wrap it per workspace. `typescript` stays 6.0.3
+  only because the typescript-eslint rule library (loaded by the Oxlint plugins) caps its peer below 6.1
   ([rules/48](../rules/48-lint-and-test-only-what-changed.md#typescript-runs-side-by-side-deliberately)).
 - **A connector model can be EXPOSED yet hidden from chat** when its kind is not CHAT (TOOL, EMBEDDING, ...;
   e.g. `models/gemini-decision-1`). Use the admin "Why hidden?" diagnostic; never re-expose it as a "fix"

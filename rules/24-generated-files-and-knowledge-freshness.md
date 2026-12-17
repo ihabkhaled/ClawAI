@@ -113,7 +113,7 @@ This is the mistake that actually caused a red build:
 4. `knowledge:check` passes locally (it ran before the reformat) but
    `knowledge:verify` fails in CI
 
-Generators must run **after** prettier and `eslint --fix` have settled. The
+Generators must run **after** prettier and `oxlint --fix` have settled. The
 pre-commit hook is ordered that way deliberately: lint-staged is step 1,
 regeneration is step 3.
 

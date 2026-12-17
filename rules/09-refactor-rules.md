@@ -8,7 +8,7 @@
 
 A "logic file" is any of: `*.service.ts`, `*.manager.ts`, `*.controller.ts`, `*.repository.ts`, `*.adapter.ts`, `*.utility.ts`, `*.guard.ts`, `*.filter.ts`, `*.pipe.ts`, `*.module.ts`, `*.interceptor.ts`.
 
-In a logic file, the following are BANNED (enforced by ESLint `no-restricted-syntax`):
+In a logic file, the following are BANNED (enforced by Oxlint `no-restricted-syntax`):
 
 | Banned in logic files          | Move to                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------- |

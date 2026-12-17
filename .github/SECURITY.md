@@ -246,7 +246,7 @@ Rate limiting at two levels:
 ### Frontend
 
 - React JSX automatically escapes all rendered values
-- `dangerouslySetInnerHTML` is prohibited in the codebase (ESLint rule enforced)
+- `dangerouslySetInnerHTML` is prohibited in the codebase (Oxlint rule enforced)
 - Chat message content rendered as plain text / markdown, not raw HTML
 - Content Security Policy headers restrict script sources
 

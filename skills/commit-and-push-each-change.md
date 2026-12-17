@@ -105,14 +105,14 @@ what the hooks do not run (full suites, QA record, message format), not a second
    `Docs: none — <reason>` (shared-packages and contract changes need a doc line or a reason).
 3. **Test every touched workspace, not just the new specs.** Full suite for each (swc-free config under
    Smart App Control, `--maxWorkers=3`), plus `tsc --noEmit` / the frontend typecheck (`npm run typecheck` in apps/claw-frontend)
-   and eslint on the exact changed files with `--max-warnings 0`. A flaky file that fails under load must
+   and lint on the exact changed files with `node tools/lint/lint-files.mjs --max-warnings 0 <files>`. A flaky file that fails under load must
    pass alone before you call it flaky.
 4. **No date-dependent tests.** A fixture with a fixed instant plus a real clock (or `new Date()`
    compared with a literal date) fails the day the clock passes it (the consent-wait spec did on
    2026-10-15). Fix the clock with fake timers and `shouldAdvanceTime`.
 5. **Lint traps that only fire on staged files.** A variable named `token`/`secret` compared with `===`
    trips `security/detect-possible-timing-attacks` (rename it); a rule can also warn only on a file the
-   hook sees, so run `node node_modules/eslint/bin/eslint.js --max-warnings 0 --no-warn-ignored` on the
+   hook sees, so run `node tools/lint/lint-files.mjs --max-warnings 0 <staged files>` on the
    staged files before committing.
 6. **Docs and generated files.** Run `npm run knowledge:build` after anything that changes counts,
    routes, services or docs; `knowledge:verify` rejects hand-written counts, broken paths and a path in

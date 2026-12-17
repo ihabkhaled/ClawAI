@@ -30,7 +30,7 @@ change. All-workspace runs are prohibitively expensive and false-fail on
 unchanged siblings.
 
 ```bash
-npx eslint <changed files>
+node tools/lint/lint-files.mjs <changed files>
 npx vitest run <matching spec>
 # Typecheck/build only the affected workspace when its validation lane requires it.
 npm run typecheck
@@ -110,7 +110,7 @@ Prisma-schema change earns the full stop → rm → rmi → build cycle.
 
 1. `git pull --rebase --autostash`, then rebuild shared `dist` and run `prisma generate`
    in any service that fails typecheck ([rules/48](../rules/48-lint-and-test-only-what-changed.md) item 8).
-2. `git diff --name-only HEAD` -> `npx eslint <changed files>` and `npx vitest run <matching spec>`;
+2. `git diff --name-only HEAD` -> `node tools/lint/lint-files.mjs <changed files>` and `npx vitest run <matching spec>`;
    `npm run typecheck` only in touched workspaces. No root-level gates.
 3. `npm run knowledge:build`, then stage the generated `.ai/**` and workspace `AGENTS.md`.
 4. Commit in 2-4 coherent batches with explicit paths, subjects under 100 characters.

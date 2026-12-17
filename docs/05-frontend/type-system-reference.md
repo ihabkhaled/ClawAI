@@ -89,7 +89,7 @@ import type { ReactElement } from 'react';
 import { ChatThread, ChatMessage } from '@/types';
 ```
 
-This is enforced by ESLint (`consistent-type-imports` rule) and ensures types are tree-shaken from production bundles.
+This is enforced by the `consistent-type-imports` lint rule and ensures types are tree-shaken from production bundles.
 
 ### When to Use `import type` vs `import`
 

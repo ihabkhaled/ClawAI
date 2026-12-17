@@ -67,7 +67,7 @@ Four things here are easy to break by accident:
    raises a false alarm mid-request. A spec asserts the real invariant after a
    concurrency run.
 3. **Money is `BigInt` micro-USD.** No float touches this module. `Math.round`
-   and `parseFloat` are banned in payment-service by ESLint; extending that ban
+   and `parseFloat` are banned in payment-service by Oxlint; extending that ban
    here is an open follow-up recorded in `rules/37`.
 4. **Never log a balance next to a `userId`.** Rule 19's redaction list, and
    rule 37 rule 4.
@@ -278,7 +278,7 @@ nginx). Nothing else of the profile leaves on that route.
 npm run dev              # Start with hot reload
 npm run build            # Production build
 npm run typecheck        # Type check
-npm run lint             # ESLint
+npm run lint             # Oxlint
 npm run test             # Unit tests
 npm run migrate          # Run migrations (production)
 npm run migrate:dev      # Create + run migration (dev)

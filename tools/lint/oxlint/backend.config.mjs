@@ -1,10 +1,10 @@
 // Shared Oxlint configuration for every backend workspace (23 apps and 8 packages).
 //
-// It replaces the per-workspace eslint.config.mjs files. Each workspace has a thin
-// `oxlint.config.ts` that calls `backendConfig(...)` and states only what is special about it.
+// Each workspace has a thin
+// `oxlint.config.mts` that calls `backendConfig(...)` and states only what is special about it.
 //
-// Rule ids: Oxlint names ESLint's `@typescript-eslint/x` `typescript/x` and `import-x/x` `import/x`.
-// What Oxlint has no native rule for comes from `claw-plugin.mjs` (the real upstream ESLint rules):
+// Rule ids: Oxlint names `@typescript-eslint/x` `typescript/x` and `import-x/x` `import/x`.
+// What Oxlint has no native rule for comes from `claw-plugin.mjs` (the real upstream rules):
 //   no-restricted-syntax, unicorn/no-for-each, import-x/no-useless-path-segments.
 // The security rules run from eslint-plugin-security itself, as a JS plugin.
 import { createRequire } from 'node:module';
@@ -113,7 +113,7 @@ export const utilityRestrictions = [
 ];
 
 // ── Rules for every TypeScript file ────────────────────────────────────────────────────────────
-// ESLint recommended + typescript-eslint strict, as they resolve for .ts files (typescript-eslint
+// The "recommended" core rules + typescript-eslint strict, as they resolve for .ts files (typescript-eslint
 // turns off no-undef, no-redeclare, the core no-unused-vars and friends there).
 export const baseRules = {
   'for-direction': 'error',
@@ -262,10 +262,8 @@ export const mainRules = ({
     'unicorn/prefer-includes': unicornLevel,
     'unicorn/prefer-number-properties': unicornLevel,
     'unicorn/no-lonely-if': unicornLevel,
-    // unicorn/no-array-push-push is not listed: unicorn 80 deprecated it and its `create` returns {}, so
-    // the ESLint config never reported anything for it. (Its successor, prefer-single-call, was never on.)
     'unicorn/prefer-spread': unicornLevel,
-    // Real unicorn rule: the native one also flags any regex with the g flag, which ESLint does not.
+    // Real unicorn rule: the native one also flags any regex with the g flag, which unicorn does not.
     'claw/prefer-string-replace-all': 'warn',
     'unicorn/prefer-at': unicornLevel,
     // import
@@ -404,7 +402,7 @@ export const backendConfig = ({
   ],
 });
 
-// The 8 shared packages used the repository root ESLint config: stricter unicorn and security
+// The 8 shared packages: stricter unicorn and security
 // severities and a 500-line file limit. Its file-name layer rules only covered apps/*, so a package
 // has none.
 export const packageConfig = ({ testExtra = {}, ...rest } = {}) =>
@@ -422,7 +420,7 @@ export const packageConfig = ({ testExtra = {}, ...rest } = {}) =>
   });
 
 // The repository root config: what lint-staged applies from the repo root to a file whose workspace has
-// no config of its own. It is the old root ESLint config, with its repo-root-relative file globs: the
+// no config of its own. Its file globs are relative to the repo root: the
 // layer rules for apps/*, the rest for apps/* and packages/*.
 export const rootConfig = () => ({
   // Options are only read from the root config; a workspace run passes --type-aware instead.

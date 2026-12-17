@@ -14,7 +14,7 @@ Welcome to the **ClawAI engineering and product Wiki**. This Wiki is generated f
 - **178 RabbitMQ event definitions** in the event graph.
 - **355 environment variables** in the generated environment manifest.
 - **59 Nginx routes** in the generated gateway manifest.
-- **11,289 repository tree entries** were enumerated recursively during the Wiki audit; the inventory includes `.ai`, `.github`, `agent-cli`, `agents`, `apps`, `context`, `docker`, `docs`, `eslint`, `infra`, `memory`, `packages`, `qa`, `rules`, `scripts`, `skills`, `testing`, `tools`, `wiki`, and `work`.
+- **11,289 repository tree entries** were enumerated recursively during the Wiki audit; the inventory includes `.ai`, `.github`, `agent-cli`, `agents`, `apps`, `context`, `docker`, `docs`, `infra`, `memory`, `packages`, `qa`, `rules`, `scripts`, `skills`, `testing`, `tools`, `wiki`, and `work`.
 
 ## Start here
 

@@ -68,7 +68,7 @@ async create(
 
 ## Enforcement
 
-- **ESLint** (controller-file restrictions) — bans `try/catch`, `throw`, inline
+- **Oxlint** (controller-file restrictions) — bans `try/catch`, `throw`, inline
   declarations, and enforces the ~3-line method ceiling.
 - **Architecture test** — controllers do not import repositories/Prisma.
 - **Knowledge check** — `.ai/manifests/{api-endpoints,nginx-routes}.json` must

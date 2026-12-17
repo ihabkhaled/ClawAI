@@ -58,7 +58,7 @@ never join to it.
 | Proration ratio | integer scaled by `PRORATION_RATIO_SCALE` | one rounding, at the final boundary                              |
 
 All arithmetic goes through `@claw/shared-utilities` (`money`, `proration`,
-`fx`). ESLint bans `Math.round` and `parseFloat` in this service's logic files:
+`fx`). The linter bans `Math.round` and `parseFloat` in this service's logic files:
 `Math.round(-0.5) === 0` while `Math.round(0.5) === 1`, so a credit and the
 charge it offsets would round asymmetrically. Use `roundHalfUpDivide`.
 

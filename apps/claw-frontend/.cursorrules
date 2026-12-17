@@ -6,7 +6,7 @@ Architecture: View (TSX) -> Controller (Hook) -> Service -> Repository/API
 
 Rules:
 - NEVER use `any`
-- NEVER disable ESLint
+- NEVER disable a lint rule
 - TSX = pure render composition only
 - No inline domain types/enums/constants in TSX
 - Enums in src/enums/, types in src/types/, constants in src/constants/

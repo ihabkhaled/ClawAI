@@ -18,7 +18,7 @@ owners:
 
 ## Purpose
 
-ESLint in ClawAI is strict by design. Every rule exists because we got burned without it. Learning the rules pre-empts 80% of review churn.
+Lint (Oxlint) in ClawAI is strict by design. Every rule exists because we got burned without it. Learning the rules pre-empts 80% of review churn.
 
 ## When to use
 
@@ -27,7 +27,7 @@ ESLint in ClawAI is strict by design. Every rule exists because we got burned wi
 
 ## Inputs required
 
-- `CLAUDE.md` — Universal Code Rules, ESLint Rules
+- `CLAUDE.md` — Universal Code Rules, Lint Rules
 
 ## Workflow
 
@@ -47,7 +47,7 @@ ESLint in ClawAI is strict by design. Every rule exists because we got burned wi
 
 ## Strict rules
 
-- **MUST** fix ESLint errors — never suppress with `eslint-disable`. **BLOCKER** if suppressed.
+- **MUST** fix lint errors — never suppress with `eslint-disable`. **BLOCKER** if suppressed.
 - **MUST** extract types/enums/constants to their dedicated files.
 - **MUST NOT** define types/interfaces inline in `*.service.ts`, `*.manager.ts`, `*.controller.ts`, `*.repository.ts`, `*.adapter.ts`, `*.utility.ts`, `*.guard.ts`, `*.filter.ts`, `*.interceptor.ts`, `*.pipe.ts`, `*.module.ts`.
 - **MUST** use enums from `src/common/enums/` — never string literal unions for domain values.
@@ -75,7 +75,7 @@ ESLint in ClawAI is strict by design. Every rule exists because we got burned wi
 
 | Check               | Blocker? | Evidence            |
 | ------------------- | -------- | ------------------- |
-| ESLint 0 errors     | yes      | `npm run lint`      |
+| Lint 0 errors       | yes      | `npm run lint`      |
 | Typecheck 0 errors  | yes      | `npm run typecheck` |
 | No `any` introduced | yes      | Reviewer grep       |
 
@@ -96,4 +96,4 @@ None for this skill directly — test discipline is in `testing/`.
 
 ## References
 
-- `CLAUDE.md` — Universal Code Rules, ESLint Rules, Extraction Rules
+- `CLAUDE.md` — Universal Code Rules, Lint Rules, Extraction Rules
