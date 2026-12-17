@@ -8,7 +8,7 @@ export const deepResearchChatAr: DeepResearchChatLocaleTranslation = {
   blocked: {
     planOff: 'غير متاح في خطتك',
     noCreditOrLimit: 'ليس لديك رصيد ولا حد شهري',
-    emailNotVerified: 'فعّل بريدك الإلكتروني أولًا',
+    emailNotVerified: 'أكّد بريدك الإلكتروني أولًا',
     accountTooNew: 'يتوفر بعد مرور يوم على حسابك',
     planUnreadable: 'غير متاح الآن',
   },
@@ -50,7 +50,7 @@ export const deepResearchChatAr: DeepResearchChatLocaleTranslation = {
     stopWriting: 'إيقاف الكتابة',
     stopHint: 'تبقى الأقسام المكتملة ويُعلَّم التقرير بأنه جزئي.',
     stopFailed: 'تعذّر إيقاف التقرير.',
-    sections: 'كُتب {done} من {total} أقسام',
+    sections: 'الأقسام المكتوبة: {done} من {total}',
   },
   stage: {
     planning: 'تخطيط الأسئلة',
@@ -73,7 +73,7 @@ export const deepResearchChatAr: DeepResearchChatLocaleTranslation = {
     title: 'تقرير البحث المعمّق',
     partial: 'هذا التقرير أقصر مما خُطط له. يحتفظ بالمصادر التي عُثر عليها.',
     coverage:
-      'بحث {searches} مرة، ورأى {links} رابطًا، وقرأ {pages} صفحة (تعذّر فتح {notOpened}). اللغات: {languages}.',
+      'عمليات البحث: {searches}، الروابط التي ظهرت: {links}، الصفحات المقروءة: {pages} (تعذّر فتح {notOpened}). اللغات: {languages}.',
     noLanguages: 'غير مسجّلة',
     summarize: 'لخّص',
     sources: 'المصادر ({count})',

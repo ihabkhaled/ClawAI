@@ -99,6 +99,19 @@ export class CatalogSourceRepository {
     return result.count;
   }
 
+  /**
+   * Switches off seeded rows nobody has touched: still `isSystem`, still enabled and `updatedBy` empty. Any admin edit,
+   * enable or disable sets `updatedBy`, so an edited row never matches and is never rewritten; a row that is already
+   * off, or that an administrator switched back on, does not match either. Never deletes. Returns the rows switched off.
+   */
+  async switchOffUntouchedSeeded(domains: string[]): Promise<number> {
+    const result = await this.prisma.researchCatalogSource.updateMany({
+      where: { domain: { in: domains }, isSystem: true, enabled: true, updatedBy: null },
+      data: { enabled: false },
+    });
+    return result.count;
+  }
+
   update(
     id: string,
     data: Prisma.ResearchCatalogSourceUpdateInput,

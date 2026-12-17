@@ -524,6 +524,12 @@ The general rule for this `<head>`: a component rendered there must produce the
 `AdSenseHead` both return `null` when unconfigured, which is safe — the count
 matches on both sides. A strategy that renders on only one side is not.
 
+## Deep research words in 13 languages (2026-12-17)
+
+Every Deep research, search provider and catalogue text uses the terms of
+[`context/glossary-deep-research-languages.md`](../../context/glossary-deep-research-languages.md): one word per concept per
+language, and money is always "credit", never "balance". Change the glossary and every locale file in the same commit.
+
 ## Smart Router → Assistant models: Deep research planner and notes (2026-12-17)
 
 Two more sections on the Assistant models tab, `RESEARCH_PLANNER` and `RESEARCH_NOTES`, rendered like `RESEARCH_VALIDATION`:

@@ -11,12 +11,27 @@ import { runM4 } from '../methods/m4-crawl.mjs';
 import { runM5 } from '../methods/m5-site-search.mjs';
 
 const NEWS_LIKE = new Set(['news', 'agency', 'reference']);
+// A name with no address at the apex may still answer on `www.`; a home resolver can also fail a live outlet once.
+const NO_ADDRESS_REASONS = new Set(['enotfound', 'eai_again']);
 const CONTINUE_AFTER_HOME = new Set(['READ', 'THIN', 'ROBOTS']);
 
 export async function probeSite(site, { client, options, engines = [] }) {
   const ctx = new SiteContext({ site, client, options });
-  const homeUrl = site.sampleUrls?.home ?? `${ctx.base}/`;
-  const home = await runM1(ctx, 'home', homeUrl, site.sampleUrls?.home ? 'catalogue' : 'domain');
+  let homeUrl = site.sampleUrls?.home ?? `${ctx.base}/`;
+  let home = await runM1(ctx, 'home', homeUrl, site.sampleUrls?.home ? 'catalogue' : 'domain');
+  const canTryWww =
+    site.sampleUrls?.home === undefined &&
+    site.baseUrl === undefined &&
+    !site.domain.startsWith('www.') &&
+    home.classified.outcome === 'DEAD' &&
+    NO_ADDRESS_REASONS.has(home.classified.reason ?? '');
+  if (canTryWww) {
+    // One more request, on the www name; its row replaces the apex row so the site has one home row.
+    ctx.rows.pop();
+    ctx.base = `https://www.${site.domain}`;
+    homeUrl = `${ctx.base}/`;
+    home = await runM1(ctx, 'home', homeUrl, 'domain_www');
+  }
   const homeInfo = { outcome: home.classified.outcome, reason: home.classified.reason };
   if (!CONTINUE_AFTER_HOME.has(home.classified.outcome)) {
     ctx.stop = homeInfo;

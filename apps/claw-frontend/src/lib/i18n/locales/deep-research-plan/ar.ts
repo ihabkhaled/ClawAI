@@ -9,7 +9,7 @@ export const deepResearchPlanAr: DeepResearchPlanTranslation = {
   admin: {
     jobsPerMonth: 'مهام البحث المعمّق في الشهر',
     jobSize: 'حجم مهمة البحث المعمّق',
-    sizeStandard: 'عادي',
+    sizeStandard: 'قياسي',
     sizeLarge: 'كبير',
     help: 'الفارغ يعني بلا حد، و0 يعني لا شيء. المهام الكبيرة تقرأ وتدرس صفحات أكثر.',
     jobsInvalid: 'أدخل عددًا صحيحًا من 0 إلى 100000، أو اتركه فارغًا لعدم وجود حد.',

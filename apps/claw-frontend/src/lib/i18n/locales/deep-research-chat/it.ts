@@ -13,14 +13,14 @@ export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
     planUnreadable: 'Al momento non disponibile',
   },
   gate: {
-    paidTitle: 'Questa costa {price} dal tuo credito',
+    paidTitle: 'Questo lavoro costa {price}, addebitati sul tuo credito',
     paidBody:
-      'Hai usato le ricerche approfondite del mese. Questa costa {price} dal tuo credito, e solo se parte.',
+      'Hai usato i lavori di ricerca approfondita del mese. Questo lavoro viene addebitato {price} sul tuo credito, e solo se parte.',
     warnTitle: 'Prima di iniziare',
-    warnBody: 'Questo lavoro usa una delle tue ricerche approfondite mensili.',
+    warnBody: 'Questo lavoro usa uno dei tuoi lavori di ricerca approfondita mensili.',
     noCreditTitle: 'Non hai credito né limite mensile',
     noCreditBody:
-      'Hai usato le ricerche approfondite del mese e non hai credito. Aggiungi credito per eseguirne un’altra.',
+      'Hai usato i lavori di ricerca approfondita del mese e non hai credito. Aggiungi credito per eseguirne un altro.',
     blockedTitle: 'La ricerca approfondita non è disponibile',
     weakModel:
       'Questo modello potrebbe essere troppo piccolo per un rapporto lungo (finestra di contesto piccola, limite di output basso o lento). Un modello più forte scrive un rapporto più completo.',
@@ -37,7 +37,7 @@ export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
   },
   suggestion: {
     title: 'Eseguire una ricerca approfondita su questo?',
-    usesOne: 'Usa una delle tue ricerche approfondite mensili.',
+    usesOne: 'Usa uno dei tuoi lavori di ricerca approfondita mensili.',
     run: 'Esegui ricerca approfondita',
   },
   card: {

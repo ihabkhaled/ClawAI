@@ -58,7 +58,7 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     snippet: '検索スニペットのみ',
   },
   ownership: {
-    state: '国家系',
+    state: '国営',
     mainstream: '主要メディア',
     independent: '独立系',
   },
@@ -125,16 +125,17 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     focusHint: 'レポートで特に注目してほしい点です。',
   },
   allowance: {
-    left: '今月の含まれるジョブは残り {remaining} / {limit} 件です。',
+    left: '今月プランに含まれるジョブは残り {remaining} / {limit} 件です。',
     noneLeft:
-      '今月の含まれるジョブは残っていません。このジョブはクレジットから {price} かかります。',
+      '今月プランに含まれるジョブは残っていません。このジョブはクレジットから {price} かかります。',
     unlimited: 'お使いのプランにはディープリサーチの月間上限がありません。',
     exempt: 'このジョブはカウントも課金もされません。',
   },
   consent: {
     title: 'このジョブの料金を支払いますか？',
-    body: '今月の含まれるジョブを使い切りました。このジョブはクレジットから {price} かかります。',
-    bodyNoPrice: '今月の含まれるジョブを使い切りました。このジョブはクレジットで支払われます。',
+    body: '今月プランに含まれるジョブを使い切りました。このジョブはクレジットから {price} かかります。',
+    bodyNoPrice:
+      '今月プランに含まれるジョブを使い切りました。このジョブはクレジットで支払われます。',
     confirm: '{price} を支払って開始',
     confirmNoPrice: '支払って開始',
   },

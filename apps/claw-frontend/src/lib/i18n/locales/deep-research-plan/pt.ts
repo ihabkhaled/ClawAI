@@ -2,16 +2,16 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanPt: DeepResearchPlanTranslation = {
   line: {
-    limited: 'Pesquisas profundas por mês: {count}',
-    limitedWithPrice: 'Pesquisas profundas por mês: {count}, depois {price} cada',
-    unlimited: 'Pesquisa profunda ilimitada',
+    limited: 'Trabalhos de pesquisa aprofundada por mês: {count}',
+    limitedWithPrice: 'Trabalhos de pesquisa aprofundada por mês: {count}, depois {price} cada',
+    unlimited: 'Pesquisa aprofundada ilimitada',
   },
   admin: {
-    jobsPerMonth: 'Pesquisas profundas por mês',
-    jobSize: 'Tamanho de uma pesquisa profunda',
+    jobsPerMonth: 'Trabalhos de pesquisa aprofundada por mês',
+    jobSize: 'Tamanho de um trabalho de pesquisa aprofundada',
     sizeStandard: 'Padrão',
     sizeLarge: 'Grande',
-    help: 'Vazio significa sem limite; 0 significa nenhuma. As grandes leem e estudam mais páginas.',
+    help: 'Vazio significa sem limite; 0 significa nenhum. Os trabalhos grandes leem e estudam mais páginas.',
     jobsInvalid: 'Digite um número inteiro de 0 a 100000, ou deixe vazio para não ter limite.',
   },
 };

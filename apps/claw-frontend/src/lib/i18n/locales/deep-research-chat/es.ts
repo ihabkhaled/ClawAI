@@ -13,9 +13,9 @@ export const deepResearchChatEs: DeepResearchChatLocaleTranslation = {
     planUnreadable: 'No disponible ahora',
   },
   gate: {
-    paidTitle: 'Esta cuesta {price} de tu crédito',
+    paidTitle: 'Este trabajo cuesta {price} de tu crédito',
     paidBody:
-      'Has usado tus trabajos de investigación profunda del mes. Este se cobra {price} de tu crédito, y solo si empieza.',
+      'Has usado tus trabajos de investigación profunda del mes. Este trabajo se cobra {price} de tu crédito, y solo si empieza.',
     warnTitle: 'Antes de empezar',
     warnBody: 'Este trabajo usa uno de tus trabajos de investigación profunda mensuales.',
     noCreditTitle: 'No tienes crédito ni límite mensual',

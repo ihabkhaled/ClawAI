@@ -1,13 +1,13 @@
 import type { DeepResearchJobsLocaleTranslation } from '@/types/deep-research-jobs-i18n.types';
 
 export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
-  nav: 'วิจัยเชิงลึก',
-  title: 'งานวิจัยเชิงลึกของคุณ',
+  nav: 'การค้นคว้าเชิงลึก',
+  title: 'งานการค้นคว้าเชิงลึกของคุณ',
   emptyTitle: 'ยังไม่มีงาน',
   emptyDescription: 'งานที่คุณเริ่มที่นี่หรือในแชทจะแสดงในตารางนี้',
   noMatchTitle: 'ไม่พบงานที่ตรงกัน',
   noMatchDescription: 'ลองใช้คำอื่นหรือล้างตัวกรอง',
-  caption: 'งานวิจัยเชิงลึก',
+  caption: 'งานการค้นคว้าเชิงลึก',
   sourcesCell: 'อ่านแล้ว {read} จาก {found} ที่พบ',
   columns: {
     title: 'ชื่อเรื่อง',
@@ -58,7 +58,7 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
     snippet: 'เฉพาะข้อความตัวอย่างจากการค้นหา',
   },
   ownership: {
-    state: 'เกี่ยวข้องกับรัฐ',
+    state: 'ของรัฐ',
     mainstream: 'สื่อกระแสหลัก',
     independent: 'อิสระ',
   },
@@ -127,7 +127,7 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
   allowance: {
     left: 'เดือนนี้เหลืองานที่รวมในแพ็กเกจ {remaining} จาก {limit} งาน',
     noneLeft: 'เดือนนี้ไม่เหลืองานที่รวมในแพ็กเกจแล้ว งานนี้หักจากเครดิตของคุณ {price}',
-    unlimited: 'แพ็กเกจของคุณไม่จำกัดจำนวนวิจัยเชิงลึกต่อเดือน',
+    unlimited: 'แพ็กเกจของคุณไม่จำกัดจำนวนงานการค้นคว้าเชิงลึกต่อเดือน',
     exempt: 'งานนี้ไม่นับและไม่เรียกเก็บเงิน',
   },
   consent: {
@@ -138,9 +138,9 @@ export const deepResearchJobsTh: DeepResearchJobsLocaleTranslation = {
     confirmNoPrice: 'จ่ายและเริ่ม',
   },
   refusal: {
-    noCreditOrLimit: 'คุณไม่มีเครดิตหรือโควตารายเดือนเหลือสำหรับวิจัยเชิงลึก เติมเครดิตเพื่อเริ่มงาน',
+    noCreditOrLimit: 'คุณไม่มีเครดิตหรือโควตารายเดือนเหลือสำหรับการค้นคว้าเชิงลึก เติมเครดิตเพื่อเริ่มงาน',
     emailNotVerified: 'โปรดยืนยันอีเมลเพื่อเริ่มงาน',
-    accountTooNew: 'บัญชีของคุณใหม่เกินไปสำหรับวิจัยเชิงลึก โปรดลองใหม่ภายหลัง',
+    accountTooNew: 'บัญชีของคุณใหม่เกินไปสำหรับการค้นคว้าเชิงลึก โปรดลองใหม่ภายหลัง',
   },
   detail: {
     back: 'งานทั้งหมด',

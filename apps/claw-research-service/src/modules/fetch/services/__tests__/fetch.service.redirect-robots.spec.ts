@@ -44,9 +44,8 @@ describe('FetchService - a redirect to another host', () => {
       RESEARCH_HEADLESS_RENDER_ENABLED: true,
     });
     evaluate = vi.fn(async (url: string) => ({
-      outcome: url.startsWith('https://other.example')
-        ? RobotsOutcome.DISALLOWED
-        : RobotsOutcome.ALLOWED,
+      outcome:
+        new URL(url).host === 'other.example' ? RobotsOutcome.DISALLOWED : RobotsOutcome.ALLOWED,
       robotsUrl: `${new URL(url).origin}/robots.txt`,
       crawlDelayMs: null,
     }));

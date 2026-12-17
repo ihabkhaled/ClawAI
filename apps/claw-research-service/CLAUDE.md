@@ -319,6 +319,12 @@ Module `src/modules/catalog/`. Skill: `skills/add-a-source-to-the-research-catal
 - **Seeder** `CatalogSeedBootstrapService` (boot, idempotent): inserts the domains of `CATALOG_SEED_LINES` that are missing,
   `isSystem: true`, no verdict, label UNKNOWN. It never updates a row. A failure only warns. A seeded row is disabled, never
   deleted. Seed data is unverified beyond DNS; probes give the verdicts.
+  **Switch-off** (`CATALOG_SEED_SWITCHED_OFF`, 36 domains: 13 hijacked, parked, gambling or for sale, 23 with no address, found by the
+  2026-12-17 home-page scan; a name is dead only when apex and `www.` are NXDOMAIN at two independent DNS services): at boot
+  `switchOffUntouchedSeeded` runs one `updateMany` on `isSystem = true AND enabled = true AND updatedBy IS NULL`. Every admin edit,
+  enable or disable sets `updatedBy`, so an edited row, a row an admin switched back on and an admin's own row never match; nothing is
+  deleted or rewritten besides `enabled`. The second boot matches nothing. Countries added after a home-page check live in
+  `catalog-seed-additions.constants.ts` (confirmed only; doubtful ones are not seeded).
 - **Readers** (`CatalogReaderManager`) go only through `CatalogFetcherService` -> `FetchService` (robots, SSRF, size cap):
   saved feed, page feed discovery, WordPress REST, Discourse JSON, news and plain sitemaps, guessed feed paths, JSON-LD,
   ActivityPub, AT Protocol. XML passes `isXmlSafeToRead` first (no entity or DOCTYPE subset, depth limit).

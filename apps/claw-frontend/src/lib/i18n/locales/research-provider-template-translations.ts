@@ -252,7 +252,7 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     vendorKey: 'Anbieterschlüssel setzen',
     dialogTitle: 'Suchanbieter hinzufügen',
     dialogDescription:
-      'Wählen Sie eine Vorlage, geben Sie einen Namen ein und fügen Sie den Schlüssel ein. Alles andere kann bleiben.',
+      'Wähle eine Vorlage, gib einen Namen ein und füge den Schlüssel ein. Alles andere kann bleiben.',
     template: 'Vorlage',
     templatePlaceholder: 'Vorlage wählen',
     name: 'Name',
@@ -278,7 +278,7 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     trying: 'Test läuft…',
     tryTitle: 'Wir haben nach „{query}“ gesucht',
     tryOk: 'Es funktioniert ({ms} ms).',
-    tryFail: 'Keine Antwort. Prüfen Sie den Schlüssel und versuchen Sie es erneut.',
+    tryFail: 'Keine Antwort. Prüfe den Schlüssel und versuche es erneut.',
     tryEmpty: 'Antwort ohne Ergebnisse.',
     vendorTitle: 'Anbieterschlüssel setzen',
     vendorDescription:
@@ -290,7 +290,7 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     duplicate: 'Duplizieren',
     duplicateTitle: '{name} duplizieren',
     duplicateName: 'Name der Kopie',
-    duplicateHint: 'Die Kopie behält denselben Schlüssel. Sie sehen ihn nie.',
+    duplicateHint: 'Die Kopie behält denselben Schlüssel. Du siehst ihn nie.',
     archiveDescription:
       'Er wird nicht mehr gefragt, sein Schlüssel wird entfernt. Frühere Suchen bleiben. Der Name wird wieder frei.',
     archiveShared: 'Auch vom selben Hersteller: {names}.',
@@ -299,12 +299,12 @@ export const RESEARCH_PROVIDER_TEMPLATE_TRANSLATIONS: Record<
     outOfCredit: 'Guthaben aufgebraucht',
     needsKey: 'Schlüssel nötig',
     errors: {
-      nameTaken: 'Dieser Name ist schon vergeben. Wählen Sie einen anderen.',
-      invalid: 'Einige Werte werden nicht akzeptiert. Prüfen Sie die Felder.',
-      failed: 'Speichern nicht möglich. Versuchen Sie es erneut.',
+      nameTaken: 'Dieser Name ist schon vergeben. Wähle einen anderen.',
+      invalid: 'Einige Werte werden nicht akzeptiert. Prüfe die Felder.',
+      failed: 'Speichern nicht möglich. Versuche es erneut.',
       mappingJson: 'Die Zuordnung ist kein gültiges JSON.',
       keyForNewHost:
-        'Sie haben die Adresse auf einen anderen Host geändert. Geben Sie den Schlüssel erneut ein, damit der alte nie dorthin gesendet wird.',
+        'Du hast die Adresse auf einen anderen Host geändert. Gib den Schlüssel erneut ein, damit der alte nie dorthin gesendet wird.',
     },
   },
   [Locale.ES]: {

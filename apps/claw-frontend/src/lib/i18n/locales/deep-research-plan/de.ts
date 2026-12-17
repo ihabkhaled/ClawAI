@@ -2,13 +2,13 @@ import type { DeepResearchPlanTranslation } from '@/types/deep-research-plan-i18
 
 export const deepResearchPlanDe: DeepResearchPlanTranslation = {
   line: {
-    limited: 'Deep-Research-Aufträge pro Monat: {count}',
-    limitedWithPrice: 'Deep-Research-Aufträge pro Monat: {count}, danach je {price}',
-    unlimited: 'Unbegrenzt Deep Research',
+    limited: 'Tiefenrecherche-Aufträge pro Monat: {count}',
+    limitedWithPrice: 'Tiefenrecherche-Aufträge pro Monat: {count}, danach je {price}',
+    unlimited: 'Unbegrenzte Tiefenrecherche',
   },
   admin: {
-    jobsPerMonth: 'Deep-Research-Aufträge pro Monat',
-    jobSize: 'Größe eines Deep-Research-Auftrags',
+    jobsPerMonth: 'Tiefenrecherche-Aufträge pro Monat',
+    jobSize: 'Größe eines Tiefenrecherche-Auftrags',
     sizeStandard: 'Standard',
     sizeLarge: 'Groß',
     help: 'Leer bedeutet kein Limit, 0 bedeutet keine. Große Aufträge lesen und prüfen mehr Seiten.',

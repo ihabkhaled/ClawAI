@@ -3,6 +3,7 @@ import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { CATALOG_SEED_INSERT_BATCH } from '../constants/catalog.constants';
 import { CATALOG_SEED_LINES } from '../constants/catalog-seed.constants';
+import { CATALOG_SEED_SWITCHED_OFF } from '../constants/catalog-seed-switched-off.constants';
 import { CatalogAuditAction } from '../enums/catalog-audit-action.enum';
 import { CatalogSourceRepository } from '../repositories/catalog-source.repository';
 import { catalogHomeUrl } from '../utilities/catalog-domain.utility';
@@ -27,6 +28,7 @@ export class CatalogSeedBootstrapService implements OnModuleInit {
   async onModuleInit(): Promise<void> {
     try {
       await this.seed(parseCatalogSeedLines(CATALOG_SEED_LINES));
+      await this.switchOff(CATALOG_SEED_SWITCHED_OFF.map((entry) => entry.domain));
     } catch (error) {
       this.logger.warn(`research.catalog.seed_failed: ${describeErrorForLog(error)}`);
     }
@@ -57,5 +59,21 @@ export class CatalogSeedBootstrapService implements OnModuleInit {
       this.audit.record(CatalogAuditAction.SEED, null, 'Source catalogue seeded', { created });
     }
     return created;
+  }
+
+  /**
+   * Switches off seeded rows whose home page was found hijacked, parked, for sale or gone. It acts only on a row that
+   * is still seeded, enabled and never edited (`updatedBy` empty); an administrator's edit, or a row they switched back
+   * on, is left alone, and a row is never deleted. Runs on every boot, so the second run switches off nothing.
+   */
+  async switchOff(domains: readonly string[]): Promise<number> {
+    const count = await this.sources.switchOffUntouchedSeeded([...domains]);
+    if (count > 0) {
+      this.logger.log(`research.catalog.switched_off count=${String(count)}`);
+      this.audit.record(CatalogAuditAction.SEED, null, 'Source catalogue seed switched rows off', {
+        switchedOff: count,
+      });
+    }
+    return count;
   }
 }

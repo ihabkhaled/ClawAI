@@ -4,7 +4,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
   nav: 'پژوهش عمیق',
   title: 'کارهای پژوهش عمیق شما',
   emptyTitle: 'هنوز کاری وجود ندارد',
-  emptyDescription: 'کارهایی که اینجا یا در گفتگو شروع می‌کنید در این جدول نمایش داده می‌شوند.',
+  emptyDescription: 'کارهایی که اینجا یا در چت شروع می‌کنید در این جدول نمایش داده می‌شوند.',
   noMatchTitle: 'کاری مطابقت ندارد',
   noMatchDescription: 'کلمات دیگری را امتحان کنید یا فیلترها را پاک کنید.',
   caption: 'کارهای پژوهش عمیق',
@@ -16,7 +16,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     duration: 'مدت',
     sources: 'منابع',
     origin: 'شروع از',
-    billing: 'صورتحساب',
+    billing: 'پرداخت',
     actions: 'عملیات',
   },
   status: {
@@ -30,10 +30,10 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
   },
   origin: {
     page: 'این صفحه',
-    chat: 'یک گفتگو',
+    chat: 'یک چت',
   },
   billing: {
-    included: 'جزو بسته',
+    included: 'جزو طرح',
     paid: 'پرداخت از اعتبار',
     exempt: 'بدون هزینه',
   },
@@ -58,8 +58,8 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     snippet: 'فقط خلاصه نتیجه جست‌وجو',
   },
   ownership: {
-    state: 'وابسته به دولت',
-    mainstream: 'رسانه جریان اصلی',
+    state: 'دولتی',
+    mainstream: 'رسانه اصلی',
     independent: 'مستقل',
   },
   search: {
@@ -71,7 +71,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     statusAll: 'هر وضعیتی',
     origin: 'شروع از',
     originAll: 'هر جا',
-    billing: 'صورتحساب',
+    billing: 'پرداخت',
     billingAll: 'هر نوع',
     language: 'زبان',
     languageAll: 'هر زبانی',
@@ -92,7 +92,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     duration: 'مدت',
     sources: 'منابع خوانده‌شده',
     origin: 'شروع از',
-    billing: 'صورتحساب',
+    billing: 'پرداخت',
     ascending: 'صعودی. برای ترتیب نزولی فشار دهید.',
     descending: 'نزولی. برای ترتیب صعودی فشار دهید.',
   },
@@ -126,17 +126,16 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
     focusHint: 'گزارش بیشتر روی چه چیزی تمرکز کند.',
   },
   allowance: {
-    left: 'در این ماه {remaining} از {limit} کار جزو بسته باقی مانده است.',
-    noneLeft:
-      'در این ماه کار جزو بسته‌ای باقی نمانده است. این کار {price} از اعتبار شما کم می‌کند.',
-    unlimited: 'بسته شما سقف ماهانه‌ای برای پژوهش عمیق ندارد.',
+    left: 'در این ماه {remaining} از {limit} کار جزو طرح باقی مانده است.',
+    noneLeft: 'در این ماه کار جزو طرح‌ای باقی نمانده است. این کار {price} از اعتبار شما کم می‌کند.',
+    unlimited: 'طرح شما سقف ماهانه‌ای برای پژوهش عمیق ندارد.',
     exempt: 'این کار شمرده نمی‌شود و هزینه‌ای ندارد.',
   },
   consent: {
     title: 'هزینه این کار پرداخت شود؟',
-    body: 'کارهای جزو بسته این ماه را مصرف کرده‌اید. این کار {price} از اعتبار شما کم می‌کند.',
+    body: 'کارهای جزو طرح این ماه را مصرف کرده‌اید. این کار {price} از اعتبار شما کم می‌کند.',
     bodyNoPrice:
-      'کارهای جزو بسته این ماه را مصرف کرده‌اید. هزینه این کار از اعتبار شما پرداخت می‌شود.',
+      'کارهای جزو طرح این ماه را مصرف کرده‌اید. هزینه این کار از اعتبار شما پرداخت می‌شود.',
     confirm: 'پرداخت {price} و شروع',
     confirmNoPrice: 'پرداخت و شروع',
   },
@@ -148,7 +147,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
   },
   detail: {
     back: 'همه کارها',
-    openChat: 'باز کردن گفتگو',
+    openChat: 'باز کردن چت',
     report: 'گزارش',
     reportNote: 'توسط هوش مصنوعی از روی منابع زیر نوشته شده است. واقعیت‌های مهم را بررسی کنید.',
     writing: 'گزارش در حال نوشتن است.',

@@ -33,6 +33,8 @@ Run from the development machine. The same 20 sites were probed twice; the secon
 
 ## Per site
 
+Note: aljazeera.net is live; the home resolver gave `enotfound`, and two DNS-over-HTTPS services answer for it. A name is dead only when apex and `www.` are NXDOMAIN at two independent DNS services.
+
 | Site                 | Verdict       | Reason                  | Routes                               | URLs read (home, article, search) |
 | -------------------- | ------------- | ----------------------- | ------------------------------------ | --------------------------------- |
 | aljazeera.net        | DEAD          | enotfound               |                                      | no, no, no                        |

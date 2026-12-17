@@ -2,9 +2,9 @@ import type { DeepResearchJobsLocaleTranslation } from '@/types/deep-research-jo
 
 export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
   nav: '深度研究',
-  title: '您的深度研究任务',
+  title: '你的深度研究任务',
   emptyTitle: '还没有任务',
-  emptyDescription: '您在此处或聊天中发起的任务会显示在此表中。',
+  emptyDescription: '你在此处或聊天中发起的任务会显示在此表中。',
   noMatchTitle: '没有匹配的任务',
   noMatchDescription: '请尝试其他词语或清除筛选。',
   caption: '深度研究任务',
@@ -63,7 +63,7 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
     independent: '独立媒体',
   },
   search: {
-    label: '搜索您的任务',
+    label: '搜索你的任务',
     placeholder: '按标题或主题搜索',
   },
   filters: {
@@ -119,28 +119,28 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
   form: {
     model: '报告模型',
     modelDefault: '我的默认模型',
-    modelHint: '此模型根据来源撰写最终报告，并使用您平时的 AI 额度。',
+    modelHint: '此模型根据来源撰写最终报告，并使用你平时的 AI 额度。',
     focus: '重点（可选）',
     focusPlaceholder: '例如：2023 年以后的价格，或仅限欧洲来源',
     focusHint: '报告应重点关注的内容。',
   },
   allowance: {
     left: '本月包含的任务还剩 {remaining} / {limit} 个。',
-    noneLeft: '本月包含的任务已用完。此任务将从您的余额中扣除 {price}。',
-    unlimited: '您的套餐没有深度研究的月度上限。',
+    noneLeft: '本月包含的任务已用完。此任务将从你的余额中扣除 {price}。',
+    unlimited: '你的套餐没有深度研究的月度上限。',
     exempt: '此任务不计数也不收费。',
   },
   consent: {
     title: '为此任务付费？',
-    body: '您已用完本月包含的任务。此任务将从您的余额中扣除 {price}。',
-    bodyNoPrice: '您已用完本月包含的任务。此任务将从您的余额中支付。',
+    body: '你已用完本月包含的任务。此任务将从你的余额中扣除 {price}。',
+    bodyNoPrice: '你已用完本月包含的任务。此任务将从你的余额中支付。',
     confirm: '支付 {price} 并开始',
     confirmNoPrice: '支付并开始',
   },
   refusal: {
-    noCreditOrLimit: '您没有可用于深度研究的余额或月度额度。请充值后再发起任务。',
+    noCreditOrLimit: '你没有可用于深度研究的余额或月度额度。请充值后再发起任务。',
     emailNotVerified: '请先验证邮箱地址，再发起任务。',
-    accountTooNew: '您的账号注册时间过短，暂时无法使用深度研究。请稍后再试。',
+    accountTooNew: '你的账户注册时间过短，暂时无法使用深度研究。请稍后再试。',
   },
   detail: {
     back: '所有任务',

@@ -260,7 +260,7 @@ export const REGISTRY_SETTING_GROUP_TRANSLATIONS: RegistrySettingLabelDictionary
   ),
   'Deep research worker': row(
     'Deep research worker',
-    'عامل البحث العميق',
+    'عامل البحث المعمّق',
     'Worker für Tiefenrecherche',
     'Procesador de investigación profunda',
     'کارگر پژوهش عمیق',

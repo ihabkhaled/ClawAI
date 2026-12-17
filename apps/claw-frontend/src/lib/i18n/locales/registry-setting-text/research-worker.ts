@@ -5,7 +5,7 @@ export const RESEARCH_WORKER_SETTING_TEXT: RegistrySettingTextDictionary = {
   'research.deepWorker.jobsAtOnce': {
     title: {
       en: 'Deep research jobs per worker',
-      ar: 'عدد مهام البحث العميق لكل عامل',
+      ar: 'عدد مهام البحث المعمّق لكل عامل',
       de: 'Tiefenrecherche-Aufträge pro Worker',
       es: 'Trabajos de investigación profunda por worker',
       fa: 'تعداد کارهای پژوهش عمیق در هر کارگر',
@@ -20,7 +20,7 @@ export const RESEARCH_WORKER_SETTING_TEXT: RegistrySettingTextDictionary = {
     },
     description: {
       en: 'How many deep research jobs one worker container runs at the same time. The container has 1 CPU and 2 GB, so 1 is the safe start; every extra job shares that CPU and memory and slows the others. The platform-wide limit on the research jobs settings screen still applies on top (the lower of the two wins). Applies at the next tick (5 seconds).',
-      ar: 'عدد مهام البحث العميق التي تشغّلها حاوية عامل واحدة في الوقت نفسه. تملك الحاوية 1 CPU و2 GB، لذا فالقيمة 1 هي البداية الآمنة؛ فكل مهمة إضافية تشارك المعالج والذاكرة نفسيهما وتبطئ المهام الأخرى. ويظل الحد العام للمنصة في شاشة إعدادات مهام البحث سارياً فوق ذلك (تُعتمد القيمة الأدنى من الاثنين). يسري عند الدورة التالية (5 s).',
+      ar: 'عدد مهام البحث المعمّق التي تشغّلها حاوية عامل واحدة في الوقت نفسه. تملك الحاوية 1 CPU و2 GB، لذا فالقيمة 1 هي البداية الآمنة؛ فكل مهمة إضافية تشارك المعالج والذاكرة نفسيهما وتبطئ المهام الأخرى. ويظل الحد العام للمنصة في شاشة إعدادات مهام البحث سارياً فوق ذلك (تُعتمد القيمة الأدنى من الاثنين). يسري عند الدورة التالية (5 s).',
       de: 'Wie viele Tiefenrecherche-Aufträge ein Worker-Container gleichzeitig ausführt. Der Container hat 1 CPU und 2 GB, daher ist 1 der sichere Start; jeder zusätzliche Job teilt sich diese CPU und den Speicher und bremst die anderen. Das plattformweite Limit auf dem Einstellungsbildschirm für Research-Jobs gilt weiterhin zusätzlich (der niedrigere Wert gewinnt). Gilt ab dem nächsten Tick (5 s).',
       es: 'Cuántos trabajos de investigación profunda ejecuta a la vez un contenedor worker. El contenedor tiene 1 CPU y 2 GB, así que 1 es el inicio seguro; cada trabajo adicional comparte esa CPU y memoria y ralentiza a los demás. El límite de toda la plataforma en la pantalla de ajustes de trabajos de investigación sigue aplicándose además (gana el más bajo de los dos). Se aplica en el siguiente ciclo (5 s).',
       fa: 'تعداد کارهای پژوهش عمیق که یک کانتینر کارگر هم‌زمان اجرا می‌کند. کانتینر 1 CPU و 2 GB دارد، پس 1 شروع امن است؛ هر کار اضافی همان CPU و حافظه را سهم می‌برد و بقیه را کند می‌کند. محدودیت سراسری پلتفرم در صفحهٔ تنظیمات کارهای پژوهش همچنان علاوه بر این اعمال می‌شود (مقدار کمتر از این دو برنده است). در تیک بعدی اعمال می‌شود (5 s).',

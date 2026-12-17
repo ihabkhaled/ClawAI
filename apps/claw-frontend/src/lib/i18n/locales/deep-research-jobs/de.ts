@@ -59,7 +59,7 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
     snippet: 'Nur Suchauszug',
   },
   ownership: {
-    state: 'Staatsnah',
+    state: 'Staatlich',
     mainstream: 'Etablierte Medien',
     independent: 'Unabhängig',
   },

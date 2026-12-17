@@ -20,7 +20,13 @@ country is thin. Code: `apps/claw-research-service/src/modules/catalog/`. Admin 
    `CC[,CC]|lang[,lang]|TYPE|domain[,domain]`. One row per domain; several country codes for a multi-country site.
 2. Only real, public sites you have confirmed (open the site, or a search shows it). Never invent a domain. A thin
    country stays thin; list it in the slice report. Exclude only illegal or harmful sites.
-3. The boot seeder inserts what is missing by domain and never overwrites a row an admin edited. A seeded row is
+3. To retire a seeded domain that was found hijacked, parked, for sale or gone, add it to `catalog-seed-switched-off.constants.ts`
+   with a reason; the seeder switches it off only while an admin has not touched the row, and never deletes it. Doubtful (blocked,
+   timeout) domains are never listed there. **A name is dead only when the apex AND the `www.` name are NXDOMAIN at two
+   independent DNS services** (for example Cloudflare and Google DNS-over-HTTPS); a home resolver that fails once, or a name
+   where only `www.` has an address, is alive. A page "under construction" is not parked. The probe tries `www.` once when the
+   apex has no address. `catalog-seed-switch-off.constants.spec.ts` pins live outlets that were once wrongly listed.
+   The boot seeder inserts what is missing by domain and never overwrites a row an admin edited. A seeded row is
    switched off by the admin, never deleted (it would return at the next boot). Rows start with no verdict.
 4. `constants/__tests__/catalog-seed.constants.spec.ts` checks the format, unique domains and that every UN member
    code has rows.

@@ -58,7 +58,7 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     snippet: 'Somente trecho da busca',
   },
   ownership: {
-    state: 'Ligado ao Estado',
+    state: 'Estatal',
     mainstream: 'Mídia tradicional',
     independent: 'Independente',
   },

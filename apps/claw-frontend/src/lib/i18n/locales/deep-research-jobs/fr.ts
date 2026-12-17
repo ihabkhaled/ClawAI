@@ -2,7 +2,7 @@ import type { DeepResearchJobsLocaleTranslation } from '@/types/deep-research-jo
 
 export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
   nav: 'Recherche approfondie',
-  title: 'Vos recherches approfondies',
+  title: 'Vos tâches de recherche approfondie',
   emptyTitle: 'Aucune tâche pour l’instant',
   emptyDescription: 'Les tâches lancées ici ou dans un chat apparaissent dans ce tableau.',
   noMatchTitle: 'Aucune tâche ne correspond',
@@ -58,7 +58,7 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     snippet: 'Extrait de recherche seulement',
   },
   ownership: {
-    state: 'Lié à l’État',
+    state: 'D’État',
     mainstream: 'Médias traditionnels',
     independent: 'Indépendant',
   },
@@ -126,14 +126,15 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     focusHint: 'Ce sur quoi le rapport doit se concentrer.',
   },
   allowance: {
-    left: 'Il reste {remaining} tâches incluses sur {limit} ce mois-ci.',
-    noneLeft: 'Plus de tâche incluse ce mois-ci. Cette tâche coûte {price} sur votre crédit.',
+    left: 'Tâches incluses restantes ce mois-ci : {remaining} sur {limit}.',
+    noneLeft:
+      'Plus de tâche incluse ce mois-ci. Cette tâche coûte {price}, prélevés sur votre crédit.',
     unlimited: 'Votre forfait n’a pas de limite mensuelle pour la recherche approfondie.',
     exempt: 'Cette tâche n’est ni comptée ni facturée.',
   },
   consent: {
     title: 'Payer cette tâche ?',
-    body: 'Vous avez utilisé les tâches incluses de ce mois. Cette tâche coûte {price} sur votre crédit.',
+    body: 'Vous avez utilisé les tâches incluses de ce mois. Cette tâche coûte {price}, prélevés sur votre crédit.',
     bodyNoPrice:
       'Vous avez utilisé les tâches incluses de ce mois. Cette tâche est payée avec votre crédit.',
     confirm: 'Payer {price} et lancer',

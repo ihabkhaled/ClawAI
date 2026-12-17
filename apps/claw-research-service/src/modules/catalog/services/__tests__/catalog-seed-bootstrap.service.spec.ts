@@ -36,6 +36,18 @@ function fakeTable(initial: Record<string, Record<string, unknown>> = {}) {
       }
       return Promise.resolve(count);
     }),
+    // Same rule as the database filter: seeded, enabled and never edited by an administrator.
+    switchOffUntouchedSeeded: vi.fn((domains: string[]) => {
+      let count = 0;
+      for (const domain of domains) {
+        const row = table.get(domain);
+        if (row?.isSystem === true && row.enabled === true && !row.updatedBy) {
+          row.enabled = false;
+          count += 1;
+        }
+      }
+      return Promise.resolve(count);
+    }),
   };
   return { table, repo: repo as unknown as CatalogSourceRepository, raw: repo };
 }
@@ -93,5 +105,59 @@ describe('CatalogSeedBootstrapService', () => {
     const { repo, table } = fakeTable();
     await new CatalogSeedBootstrapService(repo, audit).onModuleInit();
     expect(table.size).toBeGreaterThan(3000);
+  });
+
+  describe('switching off seeded rows that were found hijacked, parked or gone', () => {
+    const seeded = (extra: Record<string, unknown> = {}) => ({
+      isSystem: true,
+      enabled: true,
+      updatedBy: null,
+      ...extra,
+    });
+
+    it('switches off an untouched seeded row and never deletes it', async () => {
+      const { repo, table } = fakeTable({ 'dead.example.com': seeded() });
+      const count = await new CatalogSeedBootstrapService(repo, audit).switchOff([
+        'dead.example.com',
+      ]);
+      expect(count).toBe(1);
+      expect(table.get('dead.example.com')).toMatchObject({ enabled: false, isSystem: true });
+      expect(table.size).toBe(1);
+    });
+
+    it('leaves a row an administrator edited, enabled again or added themselves exactly as it was', async () => {
+      const edited = seeded({ updatedBy: 'admin-1', name: 'Kept name' });
+      const reEnabled = seeded({ updatedBy: 'admin-2' });
+      const own = { isSystem: false, enabled: true, updatedBy: 'admin-3' };
+      const { repo, table } = fakeTable({
+        'edited.example.com': edited,
+        'reenabled.example.com': reEnabled,
+        'own.example.com': own,
+      });
+      const count = await new CatalogSeedBootstrapService(repo, audit).switchOff([
+        'edited.example.com',
+        'reenabled.example.com',
+        'own.example.com',
+      ]);
+      expect(count).toBe(0);
+      expect(table.get('edited.example.com')).toMatchObject({ enabled: true, name: 'Kept name' });
+      expect(table.get('reenabled.example.com')).toMatchObject({ enabled: true });
+      expect(table.get('own.example.com')).toMatchObject({ enabled: true });
+    });
+
+    it('is idempotent: the second run switches off nothing', async () => {
+      const { repo } = fakeTable({ 'dead.example.com': seeded() });
+      const service = new CatalogSeedBootstrapService(repo, audit);
+      await service.switchOff(['dead.example.com']);
+      expect(await service.switchOff(['dead.example.com'])).toBe(0);
+    });
+
+    it('does nothing for a domain that is not in the table', async () => {
+      const { repo, table } = fakeTable();
+      expect(
+        await new CatalogSeedBootstrapService(repo, audit).switchOff(['gone.example.com']),
+      ).toBe(0);
+      expect(table.size).toBe(0);
+    });
   });
 });

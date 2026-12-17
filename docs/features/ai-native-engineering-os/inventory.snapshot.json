@@ -11299,7 +11299,7 @@
           "file": "skills/add-a-shared-package-to-a-service.md"
         },
         {
-          "bytes": 3112,
+          "bytes": 3863,
           "file": "skills/add-a-source-to-the-research-catalog.md"
         },
         {
@@ -14876,7 +14876,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 288
+        "testFiles": 290
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15864,7 +15864,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4718,
+    "totalTestFiles": 4720,
     "workspaceCount": 32
   }
 }

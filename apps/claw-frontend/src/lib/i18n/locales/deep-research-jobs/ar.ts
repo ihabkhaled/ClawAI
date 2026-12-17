@@ -1,13 +1,13 @@
 import type { DeepResearchJobsLocaleTranslation } from '@/types/deep-research-jobs-i18n.types';
 
 export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
-  nav: 'البحث العميق',
-  title: 'مهام البحث العميق الخاصة بك',
+  nav: 'البحث المعمّق',
+  title: 'مهام البحث المعمّق الخاصة بك',
   emptyTitle: 'لا توجد مهام بعد',
   emptyDescription: 'المهام التي تبدأها هنا أو في محادثة تظهر في هذا الجدول.',
   noMatchTitle: 'لا توجد مهمة مطابقة',
   noMatchDescription: 'جرّب كلمات أخرى أو امسح عوامل التصفية.',
-  caption: 'مهام البحث العميق',
+  caption: 'مهام البحث المعمّق',
   sourcesCell: 'تمت قراءة {read} من {found}',
   columns: {
     title: 'العنوان',
@@ -33,7 +33,7 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     chat: 'محادثة',
   },
   billing: {
-    included: 'ضمن الباقة',
+    included: 'ضمن الخطة',
     paid: 'مدفوعة من الرصيد',
     exempt: 'بلا رسوم',
   },
@@ -58,7 +58,7 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     snippet: 'مقتطف البحث فقط',
   },
   ownership: {
-    state: 'مرتبط بالدولة',
+    state: 'حكومي',
     mainstream: 'إعلام رئيسي',
     independent: 'مستقل',
   },
@@ -126,9 +126,9 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     focusHint: 'ما الذي يجب أن يركّز عليه التقرير أكثر.',
   },
   allowance: {
-    left: 'تبقّى {remaining} من {limit} مهام مشمولة هذا الشهر.',
+    left: 'المهام المشمولة المتبقية هذا الشهر: {remaining} من {limit}.',
     noneLeft: 'لا توجد مهام مشمولة متبقية هذا الشهر. تكلّف هذه المهمة {price} من رصيدك.',
-    unlimited: 'باقتك بلا حد شهري للبحث العميق.',
+    unlimited: 'خطتك بلا حد شهري للبحث المعمّق.',
     exempt: 'لا تُحتسب هذه المهمة ولا تُحاسَب.',
   },
   consent: {
@@ -139,9 +139,9 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     confirmNoPrice: 'ادفع وابدأ',
   },
   refusal: {
-    noCreditOrLimit: 'لا يوجد لديك رصيد أو حد شهري متبقٍ للبحث العميق. أضف رصيدًا لبدء مهمة.',
-    emailNotVerified: 'أكّد بريدك الإلكتروني لبدء مهمة بحث عميق.',
-    accountTooNew: 'حسابك جديد جدًا على البحث العميق. حاول لاحقًا.',
+    noCreditOrLimit: 'لا يوجد لديك رصيد أو حد شهري متبقٍ للبحث المعمّق. أضف رصيدًا لبدء مهمة.',
+    emailNotVerified: 'أكّد بريدك الإلكتروني لبدء مهمة بحث معمّق.',
+    accountTooNew: 'حسابك جديد جدًا على البحث المعمّق. حاول لاحقًا.',
   },
   detail: {
     back: 'كل المهام',
@@ -155,7 +155,8 @@ export const deepResearchJobsAr: DeepResearchJobsLocaleTranslation = {
     languageUnknown: 'اللغة غير معروفة',
     notOpened: 'تعذّر فتحها',
     notOpenedHint: 'عُثر على هذه الصفحات لكن تعذّرت قراءة نصها، لذلك لا يعتمد التقرير عليها.',
-    counters: '{searches} عمليات بحث · {read} صفحات مقروءة · {found} مصادر · {duration}',
+    counters:
+      'عمليات البحث: {searches} · الصفحات المقروءة: {read} · المصادر التي عُثر عليها: {found} · {duration}',
     notFoundTitle: 'المهمة غير موجودة',
     notFoundDescription: 'ربما حُذفت.',
   },
