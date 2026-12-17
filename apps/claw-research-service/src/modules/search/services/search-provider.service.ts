@@ -10,6 +10,7 @@ import { safeProviderValidationError } from '../../../common/utilities/stored-fa
 import { SearchAdapterFactory } from '../adapters/search-adapter.factory';
 import { OllamaConnectorKeyClient } from '../clients/ollama-connector-key.client';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
+import { assertSerpApiEngineConfig } from '../utilities/serpapi-engine-config-guard.utility';
 import { isOllamaCloudBaseUrl } from '../utilities/ollama-cloud-url.utility';
 import { sanitizeProvider, sanitizeProviders } from '../utilities/provider-sanitizer.utility';
 import { SearchProviderHealthService } from './search-provider-health.service';
@@ -43,6 +44,7 @@ export class SearchProviderService {
   }
 
   async create(dto: CreateSearchProviderDto): Promise<SanitizedSearchProvider> {
+    assertSerpApiEngineConfig(dto.kind, dto.publicConfig);
     const existing = await this.repository.findByName(dto.name);
     if (existing !== null) {
       throw new BusinessException(
@@ -72,6 +74,7 @@ export class SearchProviderService {
 
   async update(id: string, dto: UpdateSearchProviderDto): Promise<SanitizedSearchProvider> {
     const existing = await this.loadOrThrow(id);
+    assertSerpApiEngineConfig(existing.kind, dto.publicConfig);
     const data: Prisma.SearchProviderUpdateInput = {
       name: dto.name,
       description: dto.description,

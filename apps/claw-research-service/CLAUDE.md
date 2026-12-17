@@ -217,6 +217,9 @@ results may only be shown unchanged to the asking user and may not be cached, an
   shallow turn never gets dearer). Invalid values are ignored at run time and refused by the provider DTO
   (`searchProviderPublicConfigSchema`). `0` queries = Google off for engine runs (an explicit pick of the Google provider
   still runs its primary). `publicConfig.expansion` no longer applies to SERPAPI in research runs: the budget is its one control.
+- **Engines per row:** `publicConfig.engine` (allow-list `SERPAPI_ENGINES`, default `google`) and `publicConfig.queryParam`; a new
+  engine is one entry there with its documented parameters, never Google's by default. Save-time check:
+  `assertSerpApiEngineConfig`. A row without them must keep sending the exact old request (characterization spec).
   Set it with `PATCH /research/search-providers/:id` (the admin UI has no field for it); a PATCH replaces `publicConfig` whole,
   so send the keys it already has too.
 - **Round 1:** the primary on every provider (ADR-210; SerpAPI answers page 1), the best expansion queries up to the budget

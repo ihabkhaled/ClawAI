@@ -645,6 +645,20 @@ Decision: [ADR-211](../13-adr/adr-211-research-fetches-and-crawls-in-parallel-ba
   The provider create/update DTOs refuse out-of-range values; the run ignores them. Set it with
   `PATCH /research/search-providers/:id` (a PATCH replaces `publicConfig` whole: send the keys it already has too).
   `publicConfig.expansion` no longer applies to SERPAPI in research runs.
+- **Other SerpApi engines (slice sp-serpapi-engine, 2026-12-17).** A SERPAPI row's `publicConfig` takes two optional keys:
+  `engine` (default `google`) and `queryParam` (default: the engine's own name for it). Allowed engines and their query
+  parameter, paging, country and language parameters and reply list live in `SERPAPI_ENGINES`
+  (`common/constants/serpapi-engines.constants.ts`): `google`, `google_scholar` (`q`, `start`/`num` max 20, `hl`), `bing`
+  (`q`, `first`, `cc`, no language), `yandex` (`text`, page `p` from 0, no country or language sent), `naver` (`query`, page
+  from 1, list `web_results`), `baidu` (`q`, `pn`/`rn` max 50), `youtube` (`search_query`, `video_results`, no paging, `gl`/`hl`),
+  `pinterest` (`q`, `pins`, no paging). An engine is sent only the parameters it documents (never Google's `num`, `hl`, `gl`,
+  `start` unless it lists them); a page past page 1 of an engine with no paging returns nothing and makes no call. An unknown engine
+  or a `queryParam` that is not a plain name (or is one the adapter owns) is refused on create/update
+  (`assertSerpApiEngineConfig`, `CONFIG_INVALID`) and again at use. A row without the keys sends the same request as
+  before (pinned by `serpapi.adapter.characterization.spec.ts`). Every engine call still goes through `onNetworkCall`, so the
+  SerpApi usage count covers all engines. Answer box and related questions are Google only. The non-Google engines are proven
+  only against SerpApi's documented reply shapes (the account had no searches left, no live call was made). Known gap: the
+  Google budget and `findGoogleProvider` still pick by kind `SERPAPI`, not by engine.
 - A page that fails is one bundle warning, a skipped or empty page is silent, and none fails the run. A URL on several
   pages counts once in the fusion. An open breaker skips Google like any provider.
 - Log: `google: queries= pages= results= depth= round=` once per search run (counts only).
