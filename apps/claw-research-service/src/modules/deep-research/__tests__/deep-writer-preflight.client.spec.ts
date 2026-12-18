@@ -71,6 +71,24 @@ describe('the report preflight of a page start', () => {
     expect(error.details).toEqual({ estimatedTokens: 30_000, remainingTokens: 0 });
   });
 
+  it('passes the used-up writer allowance on with its own code and key', async () => {
+    http.mockResolvedValue({
+      ok: false,
+      status: 429,
+      data: {
+        code: 'DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED',
+        messageKey: 'deepResearch.writerAllowanceExhausted',
+        details: { reason: 'PAYG_FREE_ALLOWANCE_EXHAUSTED' },
+      },
+    } as never);
+
+    const error = await failure(client.assertCanWrite('u1', MODEL));
+
+    expect(error.getStatus()).toBe(429);
+    expect(error.code).toBe('DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED');
+    expect(error.messageKey).toBe('deepResearch.writerAllowanceExhausted');
+  });
+
   it('never reads no answer, or a server error, as a yes', async () => {
     http.mockRejectedValueOnce(new Error('connect ECONNREFUSED'));
     expect((await failure(client.assertCanWrite('u1', MODEL))).getStatus()).toBe(503);

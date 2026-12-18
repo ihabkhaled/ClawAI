@@ -12,6 +12,8 @@ export const DEEP_RESEARCH_SUGGESTION_METADATA_KEY = 'deepResearchSuggestion';
 
 /** research-service, internal (`ServiceTokenGuard`), CONTRACTS.md section 4. */
 export const DEEP_RESEARCH_JOBS_PATH = '/api/v1/internal/research/deep/jobs';
+/** auth-service, internal (`ServiceTokenGuard`): the user's wallet and free credit-model requests; a read that moves nothing. */
+export const DEEP_RESEARCH_WALLET_PATH = '/api/v1/internal/credit/wallet';
 export const DEEP_RESEARCH_IDEMPOTENCY_PREFIX = 'chat:';
 
 /** Cheapest honest cap on what the client reads back from research-service. */
@@ -32,6 +34,8 @@ export const DEEP_RESEARCH_UNAVAILABLE_CODE = 'DEEP_RESEARCH_UNAVAILABLE';
 export const DEEP_RESEARCH_MODEL_REQUIRED_CODE = 'DEEP_RESEARCH_MODEL_REQUIRED';
 export const DEEP_RESEARCH_MODEL_NOT_ALLOWED_CODE = 'DEEP_RESEARCH_MODEL_NOT_ALLOWED';
 export const DEEP_RESEARCH_ALLOWANCE_TOO_SMALL_CODE = 'DEEP_RESEARCH_ALLOWANCE_TOO_SMALL';
+export const DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED_CODE =
+  'DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED';
 export const DEEP_RESEARCH_SURFACE_REFUSED_CODE = 'DEEP_RESEARCH_NOT_AVAILABLE_HERE';
 export const DEEP_RESEARCH_RERUN_REFUSED_CODE = 'DEEP_RESEARCH_RERUN_NOT_SUPPORTED';
 export const DEEP_RESEARCH_NOT_FINISHED_CODE = 'DEEP_RESEARCH_REPORT_NOT_FINISHED';
@@ -50,6 +54,7 @@ export const DEEP_RESEARCH_MESSAGE_KEYS = {
   modelRequired: 'deepResearch.modelRequired',
   modelNotAllowed: 'deepResearch.modelNotAllowed',
   allowanceTooSmall: 'deepResearch.allowanceTooSmall',
+  writerAllowanceExhausted: 'deepResearch.writerAllowanceExhausted',
   surface: 'deepResearch.notAvailableHere',
   rerun: 'deepResearch.rerunNotSupported',
   notFinished: 'deepResearch.reportNotFinished',

@@ -22,6 +22,7 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
    `options.otherModels` as one-click choices (the send then carries that model). Other models are not offered on Compare and
    the labs, whose models are the surface's own. Open: the 429 `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL` carries the same fields,
    but the screen still shows only its text; it does not reopen the box from the refusal. The no-credit refusal links to `/plan?topup=open`, which opens the top-up dialog.
+   **Writer allowance used up (2026-12-18):** a start whose writer model has no free credit-model requests or credit left is refused with `DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED` before any search; the page start dialog (`deepResearchRefusalKey` now also reads the chat error table) and the chat both show `deepResearchChat.errors.writerAllowanceExhausted` in all 13 languages. Nothing is spent and no job is counted.
    **Focus:** once Deep research is picked, the panel shows the optional focus box (same words and 300-character cap as the
    page form, `deepFocusOf` trims it); the send carries `focus`. chat-service (slice fin-report-fallback) takes `focus` and `smallerReport` on every send.
    **The card** reads `metadata.deepResearch`: `narration` (a `deepResearch.stage.*` key with optional `done` and `total`, mapped

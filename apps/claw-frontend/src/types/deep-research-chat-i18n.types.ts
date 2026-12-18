@@ -105,6 +105,7 @@ export type DeepResearchChatLocaleTranslation = {
     modelRequired: string;
     modelNotAllowed: string;
     allowanceTooSmall: string;
+    writerAllowanceExhausted: string;
     notAvailableHere: string;
     rerunNotSupported: string;
     reportNotFinished: string;

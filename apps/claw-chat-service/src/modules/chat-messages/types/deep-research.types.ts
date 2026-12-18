@@ -4,6 +4,8 @@ import type {
   DeepResearchEvidenceSource,
   DeepResearchJobSize,
   DeepResearchReportWriteback,
+  PaygFreeAllowanceView,
+  PaygWalletSnapshot,
 } from '@claw/shared-types';
 
 import type { ChatMessage } from '../../../generated/prisma';
@@ -231,4 +233,15 @@ export type DeepResearchStoredIds = {
   jobId: string;
   language: string | undefined;
   reportWords: number | undefined;
+};
+
+/** The figures of the user's credit wallet the writer check reads (the rest of auth's snapshot is left out). */
+export type DeepResearchWalletFacts = Pick<
+  PaygWalletSnapshot,
+  'availableMicroUsd' | 'purchasedMicroUsd' | 'adminBypass' | 'meteringEnabled'
+> & {
+  freeAllowance?: Pick<
+    PaygFreeAllowanceView,
+    'limit' | 'used' | 'remaining' | 'meterUsedPercent'
+  > | null;
 };

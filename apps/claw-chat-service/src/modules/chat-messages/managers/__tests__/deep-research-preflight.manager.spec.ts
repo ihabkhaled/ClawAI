@@ -1,7 +1,10 @@
 import { DeepResearchJobSize } from '@claw/shared-types';
 import { vi } from 'vitest';
 
-import { DEEP_RESEARCH_ALLOWANCE_TOO_SMALL_CODE } from '../../constants/deep-research.constants';
+import {
+  DEEP_RESEARCH_ALLOWANCE_TOO_SMALL_CODE,
+  DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED_CODE,
+} from '../../constants/deep-research.constants';
 import { DeepResearchReportLength } from '../../enums/deep-research-report-length.enum';
 import { DeepResearchModelWarning } from '../../enums/deep-research-state.enum';
 import { DeepResearchPreflightManager } from '../deep-research-preflight.manager';
@@ -121,5 +124,75 @@ describe('a report that does not fit the remaining allowance (N1)', () => {
 
     expect(refusal).toMatchObject({ code: DEEP_RESEARCH_ALLOWANCE_TOO_SMALL_CODE });
     expect(JSON.stringify(refusal)).toContain('smallerReport');
+  });
+});
+
+describe('the writer allowance before the first search', () => {
+  const spent = { limit: 10, used: 10, remaining: 0, meterUsedPercent: 100 };
+  const walletOf = (over: Record<string, unknown> = {}) => ({
+    availableMicroUsd: 0,
+    purchasedMicroUsd: 0,
+    adminBypass: false,
+    meteringEnabled: true,
+    freeAllowance: spent,
+    ...over,
+  });
+
+  function withWallet(read: () => Promise<unknown>) {
+    const t = build();
+    const wallet = { read: vi.fn(read) };
+    const manager = new DeepResearchPreflightManager(
+      { findContextWindowTokens: vi.fn().mockResolvedValue(200_000) } as never,
+      { find: vi.fn().mockResolvedValue(16_000) } as never,
+      t.accessControl as never,
+      undefined,
+      undefined,
+      undefined,
+      wallet as never,
+    );
+    (manager as unknown as { exposure: { isExposed: () => Promise<boolean> } }).exposure = {
+      isExposed: () => Promise.resolve(true),
+    };
+    return { manager, wallet, accessControl: t.accessControl };
+  }
+
+  it('refuses a credit model whose free requests are used up, before any token estimate', async () => {
+    const t = withWallet(() => Promise.resolve(walletOf()));
+
+    const refusal = await t.manager.assertCanWrite('u', 'GEMINI', 'big').catch((e: unknown) => e);
+
+    expect(refusal).toMatchObject({
+      code: DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED_CODE,
+      messageKey: 'deepResearch.writerAllowanceExhausted',
+    });
+    expect(t.accessControl.remainingTokensFor).not.toHaveBeenCalled();
+  });
+
+  it('starts when the allowance is open', async () => {
+    const t = withWallet(() =>
+      Promise.resolve(
+        walletOf({ freeAllowance: { limit: 10, used: 1, remaining: 9, meterUsedPercent: 10 } }),
+      ),
+    );
+
+    await expect(t.manager.assertCanWrite('u', 'GEMINI', 'big')).resolves.toMatchObject({
+      fits: true,
+    });
+  });
+
+  it('starts when the wallet cannot be read (a blip never blocks every job)', async () => {
+    const t = withWallet(() => Promise.resolve(null));
+
+    await expect(t.manager.assertCanWrite('u', 'GEMINI', 'big')).resolves.toMatchObject({
+      fits: true,
+    });
+  });
+
+  it('never refuses an administrator or an included model', async () => {
+    const admin = withWallet(() => Promise.resolve(walletOf({ adminBypass: true })));
+    await expect(admin.manager.assertCanWrite('a', 'GEMINI', 'big')).resolves.toBeDefined();
+
+    const included = withWallet(() => Promise.resolve(walletOf()));
+    await expect(included.manager.assertCanWrite('u', 'OLLAMA', 'free')).resolves.toBeDefined();
   });
 });

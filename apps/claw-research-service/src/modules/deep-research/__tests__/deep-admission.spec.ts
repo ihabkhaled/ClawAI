@@ -390,6 +390,24 @@ describe('when the process or auth-service dies in the middle', () => {
     expect(t.store.all()).toHaveLength(0);
   });
 
+  // Production 2026-12-18: the search ran and the report was refused for a used-up free allowance.
+  it('refuses a page start whose writer model has no free requests left, with no job row and no count', async () => {
+    const model = { provider: 'GEMINI', model: 'gemini-2.5-flash' };
+    t.writerPreflight.assertCanWrite.mockRejectedValueOnce(
+      new BusinessException(
+        'deepResearch.writerAllowanceExhausted',
+        'DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED',
+        429,
+      ),
+    );
+
+    const error = await failure(t.service.start(startRequest({ model })));
+
+    expect(error.code).toBe('DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED');
+    expect(t.allowance.admitCalls).toHaveLength(0);
+    expect(t.store.all()).toHaveLength(0);
+  });
+
   it('starts a page job when the allowance covers the report, and trusts chat for its own starts', async () => {
     const model = { provider: 'GEMINI', model: 'gemini-2.5-flash' };
 

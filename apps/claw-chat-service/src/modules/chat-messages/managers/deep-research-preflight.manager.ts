@@ -6,6 +6,7 @@ import { BusinessException } from '../../../common/errors';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import { DeepResearchFallbackModelClient } from '../clients/deep-research-fallback-model.client';
+import { DeepResearchWalletClient } from '../clients/deep-research-wallet.client';
 import { ModelSpeedManager } from './model-speed.manager';
 import { ModelExposureClient } from '../clients/model-exposure.client';
 import { ModelContextWindowClient } from '../clients/model-context-window.client';
@@ -14,6 +15,7 @@ import {
   DEEP_RESEARCH_ALLOWANCE_TOO_SMALL_CODE,
   DEEP_RESEARCH_MESSAGE_KEYS,
   DEEP_RESEARCH_MODEL_NOT_ALLOWED_CODE,
+  DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED_CODE,
 } from '../constants/deep-research.constants';
 import { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import { AccessControlService } from '../services/access-control.service';
@@ -23,6 +25,7 @@ import type {
   PreflightFacts,
   PreflightNumbers,
 } from '../types/deep-research.types';
+import { writerCreditRefusal } from '../utilities/deep-research-writer-credit.utility';
 import {
   estimateReportTokens,
   modelWarnings,
@@ -50,6 +53,8 @@ export class DeepResearchPreflightManager {
     @Optional() private readonly writers?: DeepResearchFallbackModelClient,
     // Absent: no speed is known, so no slow-streaming warning is ever shown.
     @Optional() private readonly speed?: ModelSpeedManager,
+    // Absent: the credit allowance is not read here, and the reservation at the write step stays the gate.
+    @Optional() private readonly wallet?: DeepResearchWalletClient,
   ) {}
 
   async check(
@@ -93,6 +98,7 @@ export class DeepResearchPreflightManager {
     reportLength: DeepResearchReportLength = DeepResearchReportLength.FULL,
   ): Promise<DeepResearchPreflight> {
     await this.assertModelUsable(userId, provider, model);
+    await this.assertAllowanceOpen(userId, provider, model);
     const preflight = await this.check(userId, provider, model, reportLength);
     if (!preflight.fits) {
       this.logger.warn(
@@ -115,6 +121,34 @@ export class DeepResearchPreflightManager {
       );
     }
     return preflight;
+  }
+
+  /**
+   * A job whose writer would be refused for the user's credit or free credit-model requests is never started: the
+   * search is paid by the platform and the report would not be written (production, 2026-12-18). Only a definite
+   * refusal stops the start; an unreadable wallet lets it through and the write step's reservation stays the gate.
+   * Reads the wallet, holds and counts nothing.
+   */
+  private async assertAllowanceOpen(
+    userId: string,
+    provider: string,
+    model: string,
+  ): Promise<void> {
+    const wallet = (await this.wallet?.read(userId)) ?? null;
+    const refusal = wallet === null ? null : writerCreditRefusal(provider, wallet);
+    if (refusal === null) {
+      return;
+    }
+    this.logger.warn(
+      `assertCanWrite: user=${userId} ${provider}/${model} would be refused at the write step (${refusal})`,
+    );
+    throw new BusinessException(
+      'Your AI allowance for this model is used up, so the report could not be written. Choose an included model, add credit or upgrade your plan, or wait for your limit to reset.',
+      DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED_CODE,
+      HttpStatus.TOO_MANY_REQUESTS,
+      DEEP_RESEARCH_MESSAGE_KEYS.writerAllowanceExhausted,
+      { reason: refusal },
+    );
   }
 
   /** The chosen model must still be offered and be on the user's plan; research-service does not check it. */

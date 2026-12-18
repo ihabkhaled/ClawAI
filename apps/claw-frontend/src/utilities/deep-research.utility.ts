@@ -1,3 +1,4 @@
+import { DEEP_RESEARCH_ERROR_KEYS } from '@/constants/deep-research-chat.constants';
 import {
   DEEP_RESEARCH_ACTIVE_STATUSES,
   DEEP_RESEARCH_FOCUS_MAX,
@@ -80,7 +81,10 @@ export function startRequestOf(
   };
 }
 
-/** The translation of a start refusal; null for any other failure. */
+/**
+ * The translation of a start refusal; null for any other failure. A refusal chat-service raises before the job is
+ * opened (the model, the token allowance, the writer's credit) is read from the same table the chat uses.
+ */
 export function deepResearchRefusalKey(error: unknown): string | null {
   if (!(error instanceof ApiClientError) || error.code === undefined) {
     return null;
@@ -88,7 +92,11 @@ export function deepResearchRefusalKey(error: unknown): string | null {
   const reason = error.code.startsWith(DEEP_RESEARCH_REFUSAL_PREFIX)
     ? error.code.slice(DEEP_RESEARCH_REFUSAL_PREFIX.length)
     : '';
-  return Object.entries(DEEP_RESEARCH_REFUSAL_KEYS).find(([key]) => key === reason)?.[1] ?? null;
+  return (
+    Object.entries(DEEP_RESEARCH_REFUSAL_KEYS).find(([key]) => key === reason)?.[1] ??
+    DEEP_RESEARCH_ERROR_KEYS.find(([code]) => code === error.code)?.[1] ??
+    null
+  );
 }
 
 /** A whole number of 0 or more; null for anything else, so nothing wrong is ever saved. */

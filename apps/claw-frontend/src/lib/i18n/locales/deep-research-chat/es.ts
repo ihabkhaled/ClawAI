@@ -118,6 +118,8 @@ export const deepResearchChatEs: DeepResearchChatLocaleTranslation = {
     modelNotAllowed: 'Este modelo no está disponible para ti en la investigación profunda.',
     allowanceTooSmall:
       'Tu cupo de IA restante es demasiado pequeño para escribir un informe. Elige otro modelo o inténtalo más tarde.',
+    writerAllowanceExhausted:
+      'Tu cupo de IA para este modelo se ha agotado, así que no se podría escribir el informe. Elige un modelo incluido, añade crédito o espera a que se reinicie el límite.',
     notAvailableHere:
       'La investigación profunda solo se puede iniciar desde un mensaje de chat normal.',
     rerunNotSupported:

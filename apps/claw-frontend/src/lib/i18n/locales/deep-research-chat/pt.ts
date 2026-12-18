@@ -116,6 +116,8 @@ export const deepResearchChatPt: DeepResearchChatLocaleTranslation = {
     modelNotAllowed: 'Este modelo não está disponível para você na pesquisa aprofundada.',
     allowanceTooSmall:
       'Sua cota de IA restante é pequena demais para escrever um relatório. Escolha outro modelo ou tente mais tarde.',
+    writerAllowanceExhausted:
+      'Sua cota de IA para este modelo acabou, então o relatório não poderia ser escrito. Escolha um modelo incluído, adicione crédito ou espere o limite ser redefinido.',
     notAvailableHere:
       'A pesquisa aprofundada só pode ser iniciada a partir de uma mensagem de chat normal.',
     rerunNotSupported:

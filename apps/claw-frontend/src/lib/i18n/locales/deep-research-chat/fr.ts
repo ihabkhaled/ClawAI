@@ -116,6 +116,8 @@ export const deepResearchChatFr: DeepResearchChatLocaleTranslation = {
     modelNotAllowed: 'Ce modèle n’est pas disponible pour vous en recherche approfondie.',
     allowanceTooSmall:
       'Votre quota d’IA restant est trop petit pour rédiger un rapport. Choisissez un autre modèle ou réessayez plus tard.',
+    writerAllowanceExhausted:
+      'Votre quota d’IA pour ce modèle est épuisé, le rapport ne pourrait donc pas être rédigé. Choisissez un modèle inclus, ajoutez du crédit ou attendez la réinitialisation de votre limite.',
     notAvailableHere:
       'La recherche approfondie ne peut être lancée que depuis un message de chat normal.',
     rerunNotSupported:

@@ -115,6 +115,8 @@ export const deepResearchChatEn: DeepResearchChatLocaleTranslation = {
     modelNotAllowed: 'This model is not available to you for Deep research.',
     allowanceTooSmall:
       'Your remaining AI allowance is too small to write a report. Choose another model or try later.',
+    writerAllowanceExhausted:
+      'Your AI allowance for this model is used up, so the report could not be written. Choose an included model, add credit or wait for your limit to reset. Nothing was spent.',
     notAvailableHere: 'Deep research can only be started from a normal chat message.',
     rerunNotSupported:
       'A Deep research message cannot be regenerated or edited. Send a new message instead.',

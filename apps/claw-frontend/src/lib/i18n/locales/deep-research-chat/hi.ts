@@ -114,6 +114,8 @@ export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
     modelNotAllowed: 'यह मॉडल गहन शोध के लिए आपके पास उपलब्ध नहीं है।',
     allowanceTooSmall:
       'आपका बचा हुआ AI कोटा रिपोर्ट लिखने के लिए बहुत कम है। दूसरा मॉडल चुनें या बाद में कोशिश करें।',
+    writerAllowanceExhausted:
+      'इस मॉडल के लिए आपका AI कोटा खत्म हो चुका है, इसलिए रिपोर्ट नहीं लिखी जा सकेगी। प्लान में शामिल मॉडल चुनें, क्रेडिट जोड़ें या सीमा रीसेट होने तक रुकें।',
     notAvailableHere: 'गहन शोध केवल सामान्य चैट संदेश से शुरू हो सकता है।',
     rerunNotSupported: 'गहन शोध का संदेश दोबारा नहीं बनाया या बदला जा सकता। इसके बजाय नया संदेश भेजें।',
     reportNotFinished: 'रिपोर्ट अभी पूरी नहीं हुई है।',

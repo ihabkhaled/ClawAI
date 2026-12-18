@@ -115,6 +115,8 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
     modelNotAllowed: 'このモデルはディープリサーチでは利用できません。',
     allowanceTooSmall:
       '残りのAI利用枠ではレポートを書けません。別のモデルを選ぶか、後でお試しください。',
+    writerAllowanceExhausted:
+      'このモデルのAI利用枠を使い切ったため、レポートを書けません。プランに含まれるモデルを選ぶか、クレジットを追加するか、上限のリセットをお待ちください。',
     notAvailableHere: 'ディープリサーチは通常のチャットメッセージからのみ開始できます。',
     rerunNotSupported:
       'ディープリサーチのメッセージは再生成も編集もできません。新しいメッセージを送ってください。',

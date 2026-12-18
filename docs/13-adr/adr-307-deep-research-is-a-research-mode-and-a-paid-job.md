@@ -223,4 +223,5 @@ because it edits reports their owners wrote.
 - When the chosen model and the fallback both fail, the chat message gets the organised source list (PARTIAL, `sources-only`); the job is released because `settlementOf` consumes only a written `reportMarkdown`.
 - The report language is the user's message language; an explicit request wins; the card language beats the planner's.
 - Report length follows the plan size (settings, 2,000 to 6,000 words). When the allowance cannot fit it, the preflight offers a smaller report and other models (`smallerReport`, `options`), chosen by the user before the start.
+- Update 2026-12-18: the start also refuses (429 `DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED`) when the writer model's free credit-model requests or credit are already used up, before any search; a job counts once its first search is sent, so a refusal here counts nothing. An unreadable wallet does not block the start.
 - Narration uses stage keys, never model text. `DeepResearchEvidence` gained `size`.

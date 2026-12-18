@@ -122,6 +122,10 @@ export const DEEP_RESEARCH_ERROR_KEYS: ReadonlyArray<readonly [string, string]> 
   [DeepResearchApiCode.MODEL_REQUIRED, 'deepResearchChat.errors.modelRequired'],
   [DeepResearchApiCode.MODEL_NOT_ALLOWED, 'deepResearchChat.errors.modelNotAllowed'],
   [DeepResearchApiCode.ALLOWANCE_TOO_SMALL, 'deepResearchChat.errors.allowanceTooSmall'],
+  [
+    DeepResearchApiCode.WRITER_ALLOWANCE_EXHAUSTED,
+    'deepResearchChat.errors.writerAllowanceExhausted',
+  ],
   [DeepResearchApiCode.NOT_AVAILABLE_HERE, 'deepResearchChat.errors.notAvailableHere'],
   [DeepResearchApiCode.RERUN_NOT_SUPPORTED, 'deepResearchChat.errors.rerunNotSupported'],
   [DeepResearchApiCode.REPORT_NOT_FINISHED, 'deepResearchChat.errors.reportNotFinished'],

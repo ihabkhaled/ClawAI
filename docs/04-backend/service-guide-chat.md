@@ -2288,3 +2288,12 @@ Research-service checks the report allowance for page and API starts through the
 ## Update 2026-12-18 - budget on the Deep research send (ADR-311)
 
 `budgetMicroUsd` is forwarded on every Deep research surface; the CONSENT answer returns the budget terms for the picker. See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).
+
+## Update 2026-12-18 - The writer's credit allowance is checked before any search
+
+Production job (Free plan): the search ran (153 sources, vendor money spent) and the report was then refused with `PAYG_FREE_ALLOWANCE_EXHAUSTED` because the free credit-model requests were used up. The writer is the user's chosen model and counts against the user's own limits (owner decisions 5 and 7), so the start now refuses what the write would refuse.
+
+- `DeepResearchPreflightManager.assertCanWrite` (chat starts, surface starts and the research-service page and API start all run it) calls `assertAllowanceOpen` after the model and plan check and before the token estimate. It reads the user's wallet from auth-service (`GET /api/v1/internal/credit/wallet/:userId`, service token, `DeepResearchWalletClient`) and asks `writerCreditRefusal` (a pure rule that mirrors auth's reservation order, ADR-142: a capped plan with no purchased credit is counted first, otherwise the wallet and then the free requests). The read holds, counts and deducts nothing; the token chokepoint is untouched.
+- A definite refusal is 429 `DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED` (message key `deepResearch.writerAllowanceExhausted`, `details.reason` the billing code, `PAYG_FREE_ALLOWANCE_EXHAUSTED` or `PAYG_CREDIT_EXHAUSTED`). It comes before research-service is asked, so no job row, no count and no search spend.
+- Never refused: an included (exempt) model, an administrator, a plan with no credit metering and no cap. A wallet that cannot be read (auth-service down, odd reply) is logged and the start goes through: the reservation at the write step stays the one gate, and its refusal still ends the report as before. Known limit: the check needs at least one free request or some credit, not enough for a whole report, and it uses chat's list of credit connectors (`isCreditSpendingProvider`) rather than auth's live connector policy.
+- No new setting: the wallet read reuses `chat.deepResearchStartTimeoutMs`.

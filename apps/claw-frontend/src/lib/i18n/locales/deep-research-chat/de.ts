@@ -117,6 +117,8 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
     modelNotAllowed: 'Dieses Modell steht dir für die Tiefenrecherche nicht zur Verfügung.',
     allowanceTooSmall:
       'Dein verbleibendes KI-Kontingent ist zu klein für einen Bericht. Wähle ein anderes Modell oder versuche es später.',
+    writerAllowanceExhausted:
+      'Dein KI-Kontingent für dieses Modell ist aufgebraucht, daher kann der Bericht nicht geschrieben werden. Wähle ein enthaltenes Modell, lade Guthaben auf oder warte auf das Zurücksetzen.',
     notAvailableHere:
       'Die Tiefenrecherche lässt sich nur aus einer normalen Chat-Nachricht starten.',
     rerunNotSupported:
