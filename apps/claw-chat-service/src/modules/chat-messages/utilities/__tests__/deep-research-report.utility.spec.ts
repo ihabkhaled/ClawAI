@@ -191,6 +191,17 @@ describe('the fixed text of a report in the report language', () => {
     ).toContain('(adresse supprimée)');
   });
 
+  it('says the job was not counted and refunded on the sources-only notice and the refused card, in all 13 languages', () => {
+    const english = reportTextFor('en').notCounted;
+    for (const [tag, text] of DEEP_RESEARCH_REPORT_TEXT) {
+      expect(text.notice.endsWith(text.notCounted), tag).toBe(true);
+      expect(text.cardRunRefused.endsWith(text.notCounted), tag).toBe(true);
+      if (tag !== 'en') {
+        expect(text.notCounted, tag).not.toBe(english);
+      }
+    }
+  });
+
   it('holds every key, filled, in all 13 languages', () => {
     const tags = ['en', 'ar', 'fr', 'it', 'de', 'es', 'ru', 'pt', 'hi', 'ja', 'th', 'fa', 'zh'];
     expect([...DEEP_RESEARCH_REPORT_TEXT.keys()].sort()).toEqual([...tags].sort());

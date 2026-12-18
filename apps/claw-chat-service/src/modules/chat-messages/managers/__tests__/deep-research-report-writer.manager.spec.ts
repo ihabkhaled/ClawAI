@@ -250,6 +250,37 @@ describe('DeepResearchReportWriterManager', () => {
     expect(final.metadata.deepResearch.state).toBe(DeepResearchMessageState.PARTIAL);
   });
 
+  it('counts the job when the free allowance runs out after sections were written (a real partial report)', async () => {
+    const spent = new BusinessException(
+      'allowance',
+      'PAYG_FREE_ALLOWANCE_EXHAUSTED',
+      HttpStatus.PAYMENT_REQUIRED,
+    );
+    const t = build({ modelCalls: ['First section [1].', 'Second section [2].', spent] });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.PARTIAL);
+
+    const back = lastWriteBack(t.client);
+    expect(back['outcome']).toBe(DeepResearchReportOutcome.WRITTEN);
+    expect(back['partial']).toBe(true);
+    expect(back['markdown'] as string).toContain('First section [1].');
+  });
+
+  it('refunds the job when the free allowance is already spent before the first section: FAILED, never a digest as a report', async () => {
+    const spent = new BusinessException(
+      'allowance',
+      'PAYG_FREE_ALLOWANCE_EXHAUSTED',
+      HttpStatus.PAYMENT_REQUIRED,
+    );
+    const t = build({ modelCalls: [spent] });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.SOURCES_ONLY);
+
+    const back = lastWriteBack(t.client);
+    expect(back['outcome']).toBe(DeepResearchReportOutcome.FAILED);
+    expect(back['markdown']).toBeUndefined();
+  });
+
   it('keeps the finished sections when the user presses Stop', async () => {
     const t = build({ modelCalls: ['One [2].', new DeepResearchModelCallError('stopped', true)] });
 
@@ -298,6 +329,7 @@ describe('DeepResearchReportWriterManager', () => {
     expect(final.metadata.deepResearch.state).toBe(DeepResearchMessageState.PARTIAL);
     expect(final.metadata.deepResearch.partialReason).toBe('sources-only');
     expect(final.content).toContain('## News');
+    expect(final.content).toContain('was not counted against your allowance');
     expect(final.content).toContain('- [1] Source 1 - s1.example.test (mainstream; read live)');
     expect(final.content).toContain('Note: note');
     expect(final.content).toContain('Coverage: 4 searches');

@@ -1467,7 +1467,7 @@ minutes (`PAYG_RESERVATION_TTL_MS`), so a held dollar would come back mid-job an
 hold for this surface (needs a surface-aware sweeper cutoff and a longer Redis counter lifetime, which weakens the over-hold guard
 for every user) or settle at start and refund on failure. Chosen: `DeepResearchCreditService.charge` reserves and finalizes the fixed
 price in one call and RELEASE refunds it through `CreditJobRefundService`, which returns each hold once. If the refund cannot move
-yet, `refundedMicroUsd` stays null on the row and a repeated RELEASE completes it. A charge the ledger already shows (a crash after
+yet, `refundedMicroUsd` stays null on the row and a repeated RELEASE completes it. A sources-only outcome (the writer's source list, or a Compare or lab card that could not ask its models) reaches here as the same RELEASE as a job with no report: the count and any paid dollar go back once (2026-12-18). A charge the ledger already shows (a crash after
 the money moved) is not repeated. Metering off (the kill switch) means no credit exists: the count used then answers
 `NO_CREDIT_OR_LIMIT`.
 

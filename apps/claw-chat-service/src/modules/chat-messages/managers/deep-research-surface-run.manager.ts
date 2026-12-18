@@ -12,6 +12,7 @@ import { ModelContextWindowClient } from '../clients/model-context-window.client
 import {
   DEEP_RESEARCH_LOCK_ACQUIRE_LUA,
   DEEP_RESEARCH_LOCK_RELEASE_LUA,
+  DEEP_RESEARCH_SOURCES_ONLY_REASON,
 } from '../constants/deep-research.constants';
 import {
   DEEP_RESEARCH_SURFACE_DONE_PREFIX,
@@ -282,8 +283,9 @@ export class DeepResearchSurfaceRunManager {
       ? words.cardNoSources
       : `${refused ? words.cardRunRefused : words.cardIntro}\n\n${sourcesList}`;
     const state = this.cardStateOf(outcome);
-    await this.setState(found, state, markdown);
-    await this.writeBack(payload, found, state, markdown);
+    const partialReason = refused ? DEEP_RESEARCH_SOURCES_ONLY_REASON : undefined;
+    await this.setState(found, state, markdown, partialReason);
+    await this.writeBack(payload, found, state, markdown, partialReason);
   }
 
   /** No sources fails the card, a refused run leaves it partial, anything else is written. */
@@ -302,12 +304,17 @@ export class DeepResearchSurfaceRunManager {
     found: DeepResearchSurfaceCard,
     state: DeepResearchMessageState,
     markdown: string,
+    partialReason: string | undefined,
   ): Promise<void> {
     const timeoutMs = readChatSetting(
       this.settings,
       chatSettingsRegistry.settings.deepResearchStartTimeoutMs,
     );
-    const failed = state === DeepResearchMessageState.FAILED;
+    // A card that only kept the sources (no model was asked) is no result: the job is told FAILED, so its count and its
+    // price go back exactly like a job with no report. A card with a real result is a written report and counts.
+    const failed =
+      state === DeepResearchMessageState.FAILED ||
+      partialReason === DEEP_RESEARCH_SOURCES_ONLY_REASON;
     await this.client.writeBack(
       found.jobId,
       payload.ownerId,
@@ -342,7 +349,7 @@ export class DeepResearchSurfaceRunManager {
     payload: DeepResearchSourcesReady,
     found: DeepResearchSurfaceCard,
   ): Promise<void> {
-    await this.writeBack(payload, found, found.state, found.card.content);
+    await this.writeBack(payload, found, found.state, found.card.content, found.partialReason);
   }
 
   /** Stores the card's state (and its text, when given) and tells the chat to reload. */
@@ -350,6 +357,7 @@ export class DeepResearchSurfaceRunManager {
     found: DeepResearchSurfaceCard,
     state: DeepResearchMessageState,
     markdown: string | null,
+    partialReason?: string,
   ): Promise<void> {
     const stored = await this.messages.updateAssistantContent(found.card.id, {
       content: markdown ?? found.card.content,
@@ -358,6 +366,7 @@ export class DeepResearchSurfaceRunManager {
       metadata: deepResearchMetadata({
         jobId: found.jobId,
         state,
+        ...(partialReason === undefined ? {} : { partialReason }),
         ...(found.provider === undefined ? {} : { provider: found.provider }),
         ...(found.model === undefined ? {} : { model: found.model }),
         ...(markdown === null ? {} : { wordCount: countWords(markdown) }),
@@ -397,6 +406,7 @@ export class DeepResearchSurfaceRunManager {
       card,
       jobId: meta.jobId,
       state: meta.state,
+      partialReason: meta.partialReason,
       plan,
       provider: meta.provider ?? card.provider ?? undefined,
       model: meta.model ?? card.model ?? undefined,

@@ -28,6 +28,7 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
    by `DEEP_RESEARCH_NARRATION_KEYS`) is the progress line; `partialReason: 'sources-only'` shows "No model could write the
    report ... not counted and you were not charged" and no Summarize; "could not be opened" uses the job's `pagesFailed` when
    the server sends it.
+   A Compare or lab card whose models could not be asked is stored the same way (`partialReason: 'sources-only'`), so it shows the same "not counted" line and its job is refunded (2026-12-18).
 3. **AUTO's suggestion** (`DeepResearchSuggestionCard`, lazy): "Run Deep research on this?", how many are left and that it uses
    one. Nothing starts without the click. The message carries only `{ suggested: true }`, so the click reads the user message
    just before it (`GET /chat-messages/thread/:id?before=<id>`) and sends that as the question through the same box.

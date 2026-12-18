@@ -274,6 +274,11 @@ choice, never refused). A failed quota record is only logged, as in chat.
 - **Attack:** call the internal routes without the service token, or settle another user's request id. **Control:**
   `ServiceTokenGuard` on all three routes; a request id is looked up under the named user, so another user's id is a 404.
   **Residual:** the routes trust the caller's `userId` (service-to-service), like every internal route.
+- **Attack / gap (2026-12-18):** a job that ends with only the sources digest keeps the user's monthly count (and a paid dollar)
+  without a written report, for example a Compare or lab card whose run a gate refused after the job searched.
+  **Control:** every sources-only outcome is written back as `FAILED`, so `settlementOf` RELEASES it; auth-service refunds the
+  slot and the paid dollar once, idempotent on the request key, so a redelivered event or a repeated RELEASE cannot refund
+  twice. A partial report with written sections is still CONSUMED. Tests: surface-run, report-writer and settlement specs.
 
 #### Deep research money matrix and the Free account's worst month (2026-12-17, real Postgres and Redis, not run live)
 

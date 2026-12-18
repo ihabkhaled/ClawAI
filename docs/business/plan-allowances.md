@@ -350,6 +350,11 @@ is on and the main switch is Everyone); the allowance service enforces the count
 calls temporary and may change. Production was changed through the audited admin APIs; the seeds and column defaults now
 match, and no migration rewrites an edited row.
 
+**When a job counts (owner decision 2026-12-13, enforced 2026-12-18):** a job counts once its first search is sent. With no
+report, the count and the dollar come back. A partial report (some sections written) counts. A list of sources with no
+written report, whether the writer's source list or a Compare or lab card whose models could not be asked, is not a
+report: the count returns, and a job paid over the cap or bought is refunded once. The user is told in 13 languages.
+
 **Price per plan.** A plan may set its own price for a job past the included count (an admin field on the plan form; empty =
 the one price from the settings, today USD 1.00). The customer sees the price in their display currency; the charge stays in USD.
 Worst case for a Free account is about USD 4.05 a month (see the billing threat model).

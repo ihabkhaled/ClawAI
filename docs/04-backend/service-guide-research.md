@@ -926,7 +926,7 @@ more (2026-12-17): it had a publisher and no consumer, and audit-service already
 owner got a REPORT.** Settlement is a pure function of the saved row: CONSUME when the job ended COMPLETED or
 COMPLETED_PARTIAL with `reportMarkdown` set (a partial report counts, a list of sources does not) or was cancelled after
 a search was ANSWERED (`searchCalls` or sources; a search charged and lost in a crash does not count); RELEASE for a
-failed job, a job that found nothing, COMPLETED_PARTIAL without a report, and a cancel before the first answered search.
+failed job, a job that found nothing, COMPLETED_PARTIAL without a report, and a cancel before the first answered search. Every sources-only outcome reaches this rule as a `FAILED` write-back (the report writer and a refused Compare or lab card, fixed 2026-12-18), never as markdown.
 A second `ended` is a no-op once settled; before that it recomputes (a late report turns an owed RELEASE into CONSUME;
 after a settled RELEASE a late report is not charged, auth-service refuses a CONSUME after a RELEASE). `settledAt` is
 written only after auth-service answers. The retry round goes past a job auth-service refuses for itself (it is stamped in

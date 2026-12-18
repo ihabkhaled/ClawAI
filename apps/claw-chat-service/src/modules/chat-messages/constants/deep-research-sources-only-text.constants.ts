@@ -32,6 +32,8 @@ export type DeepResearchReportText = {
   partial: string;
   addressRemoved: string;
   failed: string;
+  /** Said after the sources-only notice and the refused card: the job was not counted and any payment went back. */
+  notCounted: string;
   /** The Compare and lab card: done (intro), no sources found, models could not be asked. */
   cardIntro: string;
   cardNoSources: string;
@@ -59,6 +61,7 @@ type Words = {
   partial: string;
   addressRemoved: string;
   failed: string;
+  notCounted: string;
   /** Card intro, no sources found, run refused. */
   card: readonly [string, string, string];
   /** Read live, from its feed, through its API, through a reader service, archived copy, search snippet only. */
@@ -72,7 +75,7 @@ const mapOf = (keys: readonly string[], values: readonly string[]): ReadonlyMap<
 
 function textOf(words: Words): DeepResearchReportText {
   return {
-    notice: words.notice,
+    notice: `${words.notice} ${words.notCounted}`,
     noteLabel: words.noteLabel,
     headings: mapOf(KINDS, words.headings),
     summary: words.parts[0],
@@ -84,9 +87,10 @@ function textOf(words: Words): DeepResearchReportText {
     partial: words.partial,
     addressRemoved: words.addressRemoved,
     failed: words.failed,
+    notCounted: words.notCounted,
     cardIntro: words.card[0],
     cardNoSources: words.card[1],
-    cardRunRefused: words.card[2],
+    cardRunRefused: `${words.card[2]} ${words.notCounted}`,
     readHow: mapOf(READ_ROUTES, words.readHow),
     ownership: mapOf(OWNERSHIP, words.ownership),
   };
@@ -107,6 +111,8 @@ const ENGLISH = textOf({
   coverageLanguages: ' Languages: {languages}.',
   partial: DEEP_RESEARCH_PARTIAL_NOTE,
   addressRemoved: '(address removed)',
+  notCounted:
+    'This job was not counted against your allowance, and any payment for it was refunded.',
   failed: DEEP_RESEARCH_FAILED_TEXT,
   card: [
     DEEP_RESEARCH_SURFACE_CARD_INTRO,
@@ -154,6 +160,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverageLanguages: ' اللغات: {languages}.',
       partial: 'هذا التقرير جزئي: نفدت حصة الرموز لديك أو تعذّرت كتابة قسم. الأقسام أدناه مكتملة.',
       addressRemoved: '(تم حذف العنوان)',
+      notCounted: 'لم تُحتسب هذه المهمة من حصتك، وأُعيد إليك أي مبلغ دُفع عنها.',
       failed: 'تعذّرت كتابة التقرير. تحتفظ المهمة بقائمة مصادرها في صفحة البحث العميق.',
       readHow: [
         'قُرئ مباشرة',
@@ -196,6 +203,8 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         "Ce rapport est partiel : votre limite de jetons est épuisée ou une section n'a pas pu être rédigée. Les sections ci-dessous sont complètes.",
       addressRemoved: '(adresse supprimée)',
+      notCounted:
+        'Cette tâche n’a pas été décomptée de votre quota et tout paiement a été remboursé.',
       failed:
         "Le rapport n'a pas pu être rédigé. La tâche garde sa liste de sources sur la page Recherche approfondie.",
       readHow: [
@@ -244,6 +253,8 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         'Questo rapporto è parziale: il tuo limite di token è esaurito o una sezione non ha potuto essere scritta. Le sezioni qui sotto sono complete.',
       addressRemoved: '(indirizzo rimosso)',
+      notCounted:
+        'Questo lavoro non è stato conteggiato nella tua quota e ogni pagamento è stato rimborsato.',
       failed:
         'Non è stato possibile scrivere il rapporto. Il lavoro conserva il suo elenco di fonti nella pagina Ricerca approfondita.',
       readHow: [
@@ -292,6 +303,8 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         'Dieser Bericht ist unvollständig: Ihr Token-Limit ist aufgebraucht oder ein Abschnitt konnte nicht geschrieben werden. Die Abschnitte unten sind vollständig.',
       addressRemoved: '(Adresse entfernt)',
+      notCounted:
+        'Dieser Auftrag wurde nicht auf Ihr Kontingent angerechnet, und jede Zahlung dafür wurde erstattet.',
       failed:
         'Der Bericht konnte nicht geschrieben werden. Der Auftrag behält seine Quellenliste auf der Seite Tiefenrecherche.',
       readHow: [
@@ -335,6 +348,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         'Este informe es parcial: se agotó tu límite de tokens o no se pudo redactar una sección. Las secciones de abajo están completas.',
       addressRemoved: '(dirección eliminada)',
+      notCounted: 'Este trabajo no se contó en tu límite y se reembolsó cualquier pago por él.',
       failed:
         'No se pudo redactar el informe. La tarea conserva su lista de fuentes en la página de Investigación profunda.',
       readHow: [
@@ -378,6 +392,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         'Этот отчёт неполный: исчерпан лимит токенов или не удалось написать раздел. Разделы ниже завершены.',
       addressRemoved: '(адрес удалён)',
+      notCounted: 'Эта задача не засчитана в ваш лимит, а любая оплата за неё возвращена.',
       failed:
         'Отчёт написать не удалось. Задание сохраняет список источников на странице глубокого исследования.',
       readHow: [
@@ -421,6 +436,8 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         'Este relatório é parcial: seu limite de tokens acabou ou uma seção não pôde ser escrita. As seções abaixo estão completas.',
       addressRemoved: '(endereço removido)',
+      notCounted:
+        'Este trabalho não foi contado no seu limite e qualquer pagamento por ele foi reembolsado.',
       failed:
         'Não foi possível escrever o relatório. A tarefa mantém sua lista de fontes na página de Pesquisa profunda.',
       readHow: [
@@ -463,6 +480,8 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         'यह रिपोर्ट आंशिक है: आपकी टोकन सीमा समाप्त हो गई या कोई खंड नहीं लिखा जा सका। नीचे के खंड पूर्ण हैं।',
       addressRemoved: '(पता हटाया गया)',
+      notCounted:
+        'यह जॉब आपकी सीमा में नहीं गिना गया, और इसके लिए दिया गया कोई भी भुगतान लौटा दिया गया।',
       failed: 'रिपोर्ट लिखी नहीं जा सकी। कार्य अपनी स्रोत सूची गहन शोध पृष्ठ पर रखता है।',
       readHow: [
         'सीधे पढ़ा गया',
@@ -505,6 +524,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         'このレポートは一部のみです。トークン上限に達したか、セクションを作成できませんでした。以下のセクションは完成しています。',
       addressRemoved: '(アドレスを削除)',
+      notCounted: 'このジョブは利用枠に数えられず、支払いがあった場合は返金されました。',
       failed:
         'レポートを作成できませんでした。ジョブは情報源の一覧をディープリサーチのページに保持しています。',
       readHow: [
@@ -547,6 +567,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverageLanguages: ' ภาษา: {languages}',
       partial: 'รายงานนี้ไม่สมบูรณ์: โควตาโทเคนของคุณหมดหรือเขียนบางส่วนไม่ได้ ส่วนด้านล่างเสร็จสมบูรณ์แล้ว',
       addressRemoved: '(ลบที่อยู่แล้ว)',
+      notCounted: 'งานนี้ไม่ถูกนับในโควตาของคุณ และเงินที่จ่ายไปแล้วถูกคืนให้',
       failed: 'ไม่สามารถเขียนรายงานได้ งานยังเก็บรายการแหล่งข้อมูลไว้ในหน้าการวิจัยเชิงลึก',
       readHow: [
         'อ่านสด',
@@ -589,6 +610,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       partial:
         'این گزارش ناقص است: سقف توکن شما تمام شد یا نوشتن یک بخش ممکن نشد. بخش‌های زیر کامل‌اند.',
       addressRemoved: '(نشانی حذف شد)',
+      notCounted: 'این کار در سهمیهٔ شما شمرده نشد و هر پرداختی برای آن بازگردانده شد.',
       failed: 'نوشتن گزارش ممکن نشد. کار فهرست منابعش را در صفحهٔ پژوهش عمیق نگه می‌دارد.',
       readHow: [
         'به‌صورت زنده خوانده شد',
@@ -630,6 +652,7 @@ export const DEEP_RESEARCH_REPORT_TEXT: ReadonlyMap<string, DeepResearchReportTe
       coverageLanguages: ' 语言：{languages}。',
       partial: '此报告不完整：您的令牌额度已用完，或某一部分无法撰写。以下各部分是完整的。',
       addressRemoved: '（已移除地址）',
+      notCounted: '此任务未计入您的额度，已付款项均已退还。',
       failed: '无法撰写报告。任务会在深度研究页面保留其来源列表。',
       readHow: [
         '实时阅读',

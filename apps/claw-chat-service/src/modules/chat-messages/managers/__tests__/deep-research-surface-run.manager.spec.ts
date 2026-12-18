@@ -163,14 +163,53 @@ describe('DeepResearchSurfaceRunManager', () => {
     );
   });
 
-  it('keeps the sources and writes a partial result back when a gate refuses the run', async () => {
+  it('keeps the sources and tells the job it FAILED when a gate refuses the run: the count and the price go back', async () => {
     runner.mockRejectedValue(new Error('plan limit'));
 
     expect(await manager.handle(payload)).toBe(DeepResearchSurfaceOutcome.RUN_REFUSED);
+    expect(client.writeBack).toHaveBeenCalledTimes(1);
     expect(client.writeBack).toHaveBeenCalledWith(
       'job-1',
       'u1',
-      expect.objectContaining({ outcome: DeepResearchReportOutcome.WRITTEN, partial: true }),
+      { outcome: DeepResearchReportOutcome.FAILED },
+      expect.anything(),
+    );
+    const last = messages.updateAssistantContent.mock.calls.at(-1)?.[1] as {
+      content: string;
+      metadata: { deepResearch: { state: string; partialReason?: string } };
+    };
+    expect(last.metadata.deepResearch).toMatchObject({
+      state: 'PARTIAL',
+      partialReason: 'sources-only',
+    });
+    expect(last.content).toContain(reportTextFor('en').notCounted);
+  });
+
+  it('sends a redelivered refused card as FAILED again, once per delivery, never as a written report', async () => {
+    messages.findById.mockImplementation(async (id: string) =>
+      id === 'card-1'
+        ? {
+            ...cardWith('PARTIAL'),
+            metadata: {
+              type: 'deep_research',
+              deepResearch: {
+                jobId: 'job-1',
+                state: 'PARTIAL',
+                partialReason: 'sources-only',
+                surface: plan,
+              },
+            },
+          }
+        : { id: 'user-1', threadId: 't1', content: 'Q', metadata: null },
+    );
+
+    expect(await manager.handle(payload)).toBe(DeepResearchSurfaceOutcome.ALREADY_DONE);
+    expect(runner).not.toHaveBeenCalled();
+    expect(client.writeBack).toHaveBeenCalledTimes(1);
+    expect(client.writeBack).toHaveBeenCalledWith(
+      'job-1',
+      'u1',
+      { outcome: DeepResearchReportOutcome.FAILED },
       expect.anything(),
     );
   });

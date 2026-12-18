@@ -113,6 +113,8 @@ export type DeepResearchSurfaceCard = {
   card: ChatMessage;
   jobId: string;
   state: DeepResearchMessageState;
+  /** `sources-only` on a card that kept the sources because no model was asked: no result, so the job is refunded. */
+  partialReason: string | undefined;
   plan: DeepResearchSurfacePlan;
   provider: string | undefined;
   model: string | undefined;
