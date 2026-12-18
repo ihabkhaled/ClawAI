@@ -1,9 +1,9 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardHi: DeepResearchDashboardLocaleTranslation = {
-  title: 'Deep research डैशबोर्ड',
-  description: 'सभी Deep research कार्य एक नज़र में: कतार, कवरेज, खर्च, रिफ़ंड और सभी कार्यों की तालिका।',
-  nav: 'Deep research डैशबोर्ड',
+  title: 'गहन शोध डैशबोर्ड',
+  description: 'सभी गहन शोध कार्य एक नज़र में: कतार, कवरेज, खर्च, रिफ़ंड और सभी कार्यों की तालिका।',
+  nav: 'गहन शोध डैशबोर्ड',
   loading: 'लोड हो रहा है…',
   loadFailed: 'डैशबोर्ड लोड नहीं हो सका।',
   windowLabel: 'समय अवधि',
@@ -12,8 +12,8 @@ export const deepResearchDashboardHi: DeepResearchDashboardLocaleTranslation = {
     'यहाँ केवल कार्य का विवरण दिखता है। किसी दूसरे उपयोगकर्ता का प्रश्न, रिपोर्ट और स्रोत कभी नहीं दिखाए जाते।',
   switches: {
     title: 'स्विच और दैनिक सीमा',
-    on: 'Deep research चालू है',
-    off: 'Deep research बंद है (आपातकालीन स्विच)',
+    on: 'गहन शोध चालू है',
+    off: 'गहन शोध बंद है (आपातकालीन स्विच)',
     edit: 'इन्हें शोध बजट पृष्ठ पर बदलें',
     jobsToday: 'आज के कार्य / दैनिक सीमा',
     monthSpend: 'इस माह का खर्च',
@@ -77,7 +77,7 @@ export const deepResearchDashboardHi: DeepResearchDashboardLocaleTranslation = {
     capLine: '{cap} की दैनिक सीमा में से',
     capUnknown: 'दैनिक सीमा उपलब्ध नहीं',
     windowCost: 'इस अवधि की अनुमानित लागत',
-    windowVendorCost: 'जिसमें प्रदाता से पढ़ना: {amount}',
+    windowVendorCost: 'इसमें प्रदाताओं से पढ़ने की लागत: {amount}',
   },
   refunds: {
     title: 'रिफ़ंड किए गए कार्य',
@@ -105,7 +105,7 @@ export const deepResearchDashboardHi: DeepResearchDashboardLocaleTranslation = {
       user: 'उपयोगकर्ता',
       status: 'स्थिति',
       plan: 'प्लान',
-      origin: 'स्रोत',
+      origin: 'कहाँ से शुरू',
       billing: 'बिलिंग',
       started: 'शुरू',
       duration: 'अवधि',

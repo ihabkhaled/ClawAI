@@ -1,9 +1,10 @@
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 
 export const deepResearchHubRu: DeepResearchHubLocaleTranslation = {
-  title: 'Настройки Deep research',
-  description: 'Переключатель, лимиты задач и чек-лист запуска Deep research в одном месте.',
-  nav: 'Настройки Deep research',
+  title: 'Настройки глубокого исследования',
+  description:
+    'Переключатель, лимиты задач и чек-лист запуска глубокого исследования в одном месте.',
+  nav: 'Настройки глубокого исследования',
   sidebarOff: 'Выкл.',
   state: {
     off: 'Выключено',
@@ -11,7 +12,7 @@ export const deepResearchHubRu: DeepResearchHubLocaleTranslation = {
     everyone: 'Все',
   },
   availability: {
-    title: 'Кто может использовать Deep research',
+    title: 'Кто может использовать глубокое исследование',
     current: 'Сейчас: {state}',
     off: 'Выключено',
     offHint:
@@ -21,7 +22,7 @@ export const deepResearchHubRu: DeepResearchHubLocaleTranslation = {
     everyone: 'Все',
     everyoneHint: 'Каждый пользователь, чей тариф это допускает.',
     lowerHint:
-      'Понижение останавливает выполняющиеся задачи других людей на следующем шаге. Найденное у них остаётся.',
+      'Понижение этого значения останавливает выполняющиеся задачи других людей на следующем шаге. Найденное у них остаётся.',
   },
   readiness: {
     title: 'Готовы к запуску?',
@@ -51,14 +52,14 @@ export const deepResearchHubRu: DeepResearchHubLocaleTranslation = {
     keysValue: 'Сохранено ключей: {stored} из {total} поставщиков',
     catalogue: 'Каталог источников',
     catalogueValue: 'Платформы и источники, которые исследование может читать',
-    dashboard: 'Панель Deep research',
+    dashboard: 'Панель глубокого исследования',
     dashboardValue: 'Очередь, охват, расходы и каждая задача',
     plans: 'Цифры тарифов',
     plansValue: 'Задачи в месяц и цены по тарифам (Админ, Тарифы)',
   },
   publicSwitch: {
-    title: 'Показывать Deep research в тарифах и ценах',
-    hint: 'Если включено, страницы оплаты и цен показывают строку Deep research каждого тарифа. До запуска держите выключенным.',
+    title: 'Показывать глубокое исследование в тарифах и ценах',
+    hint: 'Если включено, страницы оплаты и цен показывают строку глубокого исследования каждого тарифа. До запуска держите выключенным.',
     label: 'Показывать в тарифах и ценах',
     saved: 'Сохранено.',
     saveFailed: 'Не удалось сохранить это изменение.',
@@ -66,24 +67,24 @@ export const deepResearchHubRu: DeepResearchHubLocaleTranslation = {
     loadFailed: 'Не удалось прочитать эту настройку.',
   },
   movedCard: {
-    title: 'Настройки Deep research переехали',
+    title: 'Настройки глубокого исследования переехали',
     body: 'Переключатель, лимиты задач и чек-лист запуска теперь на одной странице.',
-    open: 'Открыть настройки Deep research',
+    open: 'Открыть настройки глубокого исследования',
   },
   offNotice: {
-    title: 'Deep research выключен',
-    body: 'Пока он выключен, эту страницу видят только админы. Включите его в настройках Deep research.',
+    title: 'Глубокое исследование выключено',
+    body: 'Пока оно выключено, эту страницу видят только админы. Включите его в настройках глубокого исследования.',
     open: 'Открыть переключатель',
   },
   previewNotice: {
     title: 'Только админы',
-    body: 'Сейчас Deep research видят и используют только админы. Остальные пользователи ничего не видят.',
-    open: 'Открыть настройки Deep research',
+    body: 'Сейчас глубокое исследование видят и используют только админы. Остальные пользователи ничего не видят.',
+    open: 'Открыть настройки глубокого исследования',
   },
   settingsCard: {
     title: 'Глубокое исследование',
     description: 'Долгое исследование с написанным отчётом и его источниками.',
-    open: 'Открыть Deep research',
+    open: 'Открыть глубокое исследование',
   },
   scopes: {
     label: 'Раздел настроек',

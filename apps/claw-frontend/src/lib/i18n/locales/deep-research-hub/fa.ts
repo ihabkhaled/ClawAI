@@ -1,9 +1,9 @@
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 
 export const deepResearchHubFa: DeepResearchHubLocaleTranslation = {
-  title: 'تنظیمات Deep research',
-  description: 'کلید اصلی، محدودیت‌های کار و فهرست بررسی راه‌اندازی Deep research در یک جا.',
-  nav: 'تنظیمات Deep research',
+  title: 'تنظیمات پژوهش عمیق',
+  description: 'کلید اصلی، محدودیت‌های کار و فهرست بررسی راه‌اندازی پژوهش عمیق در یک جا.',
+  nav: 'تنظیمات پژوهش عمیق',
   sidebarOff: 'خاموش',
   state: {
     off: 'خاموش',
@@ -11,7 +11,7 @@ export const deepResearchHubFa: DeepResearchHubLocaleTranslation = {
     everyone: 'همه',
   },
   availability: {
-    title: 'چه کسی می‌تواند از Deep research استفاده کند',
+    title: 'چه کسی می‌تواند از پژوهش عمیق استفاده کند',
     current: 'اکنون: {state}',
     off: 'خاموش',
     offHint: 'هیچ‌کس نمی‌تواند کاری شروع کند. مدیران همچنان گزینهٔ منو را با نشان «خاموش» می‌بینند.',
@@ -50,14 +50,14 @@ export const deepResearchHubFa: DeepResearchHubLocaleTranslation = {
     keysValue: 'کلیدهای ذخیره‌شده: {stored} از {total} ارائه‌دهنده',
     catalogue: 'فهرست منابع',
     catalogueValue: 'پلتفرم‌ها و منابعی که پژوهش اجازهٔ خواندنشان را دارد',
-    dashboard: 'داشبورد Deep research',
+    dashboard: 'داشبورد پژوهش عمیق',
     dashboardValue: 'صف، پوشش، هزینه و تک‌تک کارها',
     plans: 'اعداد طرح‌ها',
     plansValue: 'کارهای ماهانه و قیمت‌ها برای هر طرح (مدیریت، طرح‌ها)',
   },
   publicSwitch: {
-    title: 'نمایش Deep research در طرح‌ها و قیمت‌ها',
-    hint: 'وقتی روشن باشد، صفحه‌های صورتحساب و قیمت‌ها سطر Deep research هر طرح را نشان می‌دهند. تا زمان راه‌اندازی خاموش بماند.',
+    title: 'نمایش پژوهش عمیق در طرح‌ها و قیمت‌ها',
+    hint: 'وقتی روشن باشد، صفحه‌های صورتحساب و قیمت‌ها سطر پژوهش عمیق هر طرح را نشان می‌دهند. تا زمان راه‌اندازی خاموش بماند.',
     label: 'نمایش در طرح‌ها و قیمت‌ها',
     saved: 'ذخیره شد.',
     saveFailed: 'این تغییر ذخیره نشد.',
@@ -65,24 +65,24 @@ export const deepResearchHubFa: DeepResearchHubLocaleTranslation = {
     loadFailed: 'خواندن این تنظیم ممکن نشد.',
   },
   movedCard: {
-    title: 'تنظیمات Deep research جابه‌جا شد',
+    title: 'تنظیمات پژوهش عمیق جابه‌جا شد',
     body: 'کلید اصلی، محدودیت‌های کار و فهرست راه‌اندازی اکنون در یک صفحه‌اند.',
-    open: 'باز کردن تنظیمات Deep research',
+    open: 'باز کردن تنظیمات پژوهش عمیق',
   },
   offNotice: {
-    title: 'Deep research خاموش است',
-    body: 'تا وقتی خاموش است فقط مدیران این صفحه را می‌بینند. آن را در تنظیمات Deep research روشن کنید.',
+    title: 'پژوهش عمیق خاموش است',
+    body: 'تا وقتی خاموش است فقط مدیران این صفحه را می‌بینند. آن را در تنظیمات پژوهش عمیق روشن کنید.',
     open: 'باز کردن کلید',
   },
   previewNotice: {
     title: 'فقط مدیران',
-    body: 'در حال حاضر فقط مدیران می‌توانند Deep research را ببینند و استفاده کنند. کاربران دیگر چیزی نمی‌بینند.',
-    open: 'باز کردن تنظیمات Deep research',
+    body: 'در حال حاضر فقط مدیران می‌توانند پژوهش عمیق را ببینند و استفاده کنند. کاربران دیگر چیزی نمی‌بینند.',
+    open: 'باز کردن تنظیمات پژوهش عمیق',
   },
   settingsCard: {
     title: 'پژوهش عمیق',
     description: 'پژوهش طولانی با گزارش نوشته‌شده و منابع آن.',
-    open: 'باز کردن Deep research',
+    open: 'باز کردن پژوهش عمیق',
   },
   scopes: {
     label: 'بخش تنظیمات',

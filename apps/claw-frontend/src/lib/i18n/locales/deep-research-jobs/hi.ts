@@ -21,7 +21,7 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
   },
   status: {
     queued: 'प्रतीक्षा में',
-    running: 'रिसर्च जारी',
+    running: 'शोध जारी',
     writing: 'रिपोर्ट लिखी जा रही है',
     completed: 'पूरा हुआ',
     completedPartial: 'कमियों के साथ पूरा',
@@ -29,7 +29,7 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     failed: 'विफल',
   },
   origin: {
-    page: 'यह पेज',
+    page: 'यह पृष्ठ',
     chat: 'एक चैट',
   },
   billing: {
@@ -50,7 +50,7 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     other: 'अन्य',
   },
   readRoute: {
-    live: 'पेज खोला गया',
+    live: 'पृष्ठ खोला गया',
     feed: 'फ़ीड से पढ़ा गया',
     api: 'API से पढ़ा गया',
     vendor: 'रीडिंग सेवा से पढ़ा गया',
@@ -167,11 +167,11 @@ export const deepResearchJobsHi: DeepResearchJobsLocaleTranslation = {
     writing: 'रिपोर्ट लिखी जा रही है।',
     noReport: 'इस कार्य के लिए कोई रिपोर्ट नहीं लिखी गई। इसके स्रोत नीचे हैं।',
     sources: 'स्रोत',
-    noSources: 'कोई पेज नहीं पढ़ा गया।',
+    noSources: 'कोई पृष्ठ नहीं पढ़ा गया।',
     languageUnknown: 'भाषा अज्ञात',
     notOpened: 'खोले नहीं जा सके',
-    notOpenedHint: 'ये पेज मिले पर इनका पाठ पढ़ा नहीं जा सका, इसलिए रिपोर्ट इन पर आधारित नहीं है।',
-    counters: '{searches} खोजें · {read} पेज पढ़े · {found} मिले · {duration}',
+    notOpenedHint: 'ये पृष्ठ मिले पर इनका पाठ पढ़ा नहीं जा सका, इसलिए रिपोर्ट इन पर आधारित नहीं है।',
+    counters: '{searches} खोजें · {read} पृष्ठ पढ़े · {found} मिले · {duration}',
     notFoundTitle: 'कार्य नहीं मिला',
     notFoundDescription: 'हो सकता है इसे हटा दिया गया हो।',
   },

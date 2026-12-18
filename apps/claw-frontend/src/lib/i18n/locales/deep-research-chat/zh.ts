@@ -110,7 +110,7 @@ export const deepResearchChatZh: DeepResearchChatLocaleTranslation = {
     modelNotAllowed: '你无法在深度研究中使用此模型。',
     allowanceTooSmall: '你剩余的 AI 额度太少，无法撰写报告。请换一个模型或稍后再试。',
     writerAllowanceExhausted:
-      '你在此模型上的 AI 额度已用完，无法撰写报告。请选择套餐内含的模型、充值或等待额度重置。',
+      '你在此模型上的 AI 额度已用完，无法撰写报告。请选择套餐内含的模型、充值或等待额度重置。未产生任何费用。',
     notAvailableHere: '深度研究只能从普通聊天消息发起。',
     rerunNotSupported: '深度研究的消息不能重新生成或编辑，请发送新消息。',
     reportNotFinished: '报告尚未完成。',

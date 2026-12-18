@@ -23,7 +23,7 @@ export const deepResearchChatPt: DeepResearchChatLocaleTranslation = {
       'Você usou os trabalhos de pesquisa aprofundada do mês e não tem crédito. Adicione crédito para fazer outro.',
     blockedTitle: 'A pesquisa aprofundada não está disponível',
     weakModel:
-      'Este modelo pode ser pequeno para um relatório longo (janela de contexto pequena, limite de saída pequeno ou lento). Um modelo mais forte escreve um relatório mais completo.',
+      'Este modelo pode ser pequeno para um relatório longo (janela de contexto pequena, limite de saída baixo ou lentidão). Um modelo mais forte escreve um relatório mais completo.',
     allowanceShort:
       'Sua cota de IA restante pode não cobrir o relatório inteiro. Escolha um relatório menor ou outro modelo, ou tente mais tarde.',
     weakModelName: 'Pode escrever um relatório curto: {model}',
@@ -80,7 +80,7 @@ export const deepResearchChatPt: DeepResearchChatLocaleTranslation = {
     title: 'Relatório de pesquisa aprofundada',
     partial: 'Este relatório é mais curto que o planejado. Ele mantém as fontes encontradas.',
     coverage:
-      '{searches} buscas, {links} links vistos, {pages} páginas lidas ({notOpened} não puderam ser abertas). Idiomas: {languages}.',
+      'Foram feitas {searches} buscas, vistos {links} links e lidas {pages} páginas ({notOpened} não puderam ser abertas). Idiomas: {languages}.',
     coverageReplaced:
       '{replaced} das páginas lidas foram lidas de outra forma: um feed, uma API aberta, um serviço de leitura ou uma cópia de arquivo.',
     notOpened: 'Não foi possível abrir',
@@ -117,7 +117,7 @@ export const deepResearchChatPt: DeepResearchChatLocaleTranslation = {
     allowanceTooSmall:
       'Sua cota de IA restante é pequena demais para escrever um relatório. Escolha outro modelo ou tente mais tarde.',
     writerAllowanceExhausted:
-      'Sua cota de IA para este modelo acabou, então o relatório não poderia ser escrito. Escolha um modelo incluído, adicione crédito ou espere o limite ser redefinido.',
+      'Sua cota de IA para este modelo acabou, então não foi possível escrever o relatório. Escolha um modelo incluído, adicione crédito ou espere o seu limite ser redefinido. Nada foi gasto.',
     notAvailableHere:
       'A pesquisa aprofundada só pode ser iniciada a partir de uma mensagem de chat normal.',
     rerunNotSupported:

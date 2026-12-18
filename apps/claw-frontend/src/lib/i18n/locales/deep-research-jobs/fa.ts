@@ -4,7 +4,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
   nav: 'پژوهش عمیق',
   title: 'کارهای پژوهش عمیق شما',
   emptyTitle: 'هنوز کاری وجود ندارد',
-  emptyDescription: 'کارهایی که اینجا یا در چت شروع می‌کنید در این جدول نمایش داده می‌شوند.',
+  emptyDescription: 'کارهایی که اینجا یا در گفت‌وگو شروع می‌کنید در این جدول نمایش داده می‌شوند.',
   noMatchTitle: 'کاری مطابقت ندارد',
   noMatchDescription: 'کلمات دیگری را امتحان کنید یا فیلترها را پاک کنید.',
   caption: 'کارهای پژوهش عمیق',
@@ -30,7 +30,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
   },
   origin: {
     page: 'این صفحه',
-    chat: 'یک چت',
+    chat: 'یک گفت‌وگو',
   },
   billing: {
     included: 'جزو طرح',
@@ -127,7 +127,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
   },
   allowance: {
     left: 'در این ماه {remaining} از {limit} کار جزو طرح باقی مانده است.',
-    noneLeft: 'در این ماه کار جزو طرح‌ای باقی نمانده است. این کار {price} از اعتبار شما کم می‌کند.',
+    noneLeft: 'در این ماه کار جزو طرح باقی نمانده است. این کار {price} از اعتبار شما کم می‌کند.',
     noneLeftBudget:
       'در این ماه کار جزو طرح باقی نمانده است. می‌توانید یکی را با بودجه‌ای از {min} تا {max} از اعتبار خود بخرید.',
     unlimited: 'طرح شما سقف ماهانه‌ای برای پژوهش عمیق ندارد.',
@@ -163,7 +163,7 @@ export const deepResearchJobsFa: DeepResearchJobsLocaleTranslation = {
   },
   detail: {
     back: 'همه کارها',
-    openChat: 'باز کردن چت',
+    openChat: 'باز کردن گفت‌وگو',
     report: 'گزارش',
     reportNote: 'توسط هوش مصنوعی از روی منابع زیر نوشته شده است. واقعیت‌های مهم را بررسی کنید.',
     writing: 'گزارش در حال نوشتن است.',

@@ -16,7 +16,7 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
     starting: 'Iniciando…',
   },
   cost: {
-    who: 'A ClawAI paga os provedores de busca e nenhum dinheiro é cobrado de você. As buscas e leituras de páginas do trabalho contam na cota do seu plano, como a pesquisa no chat. Uma busca pode contar mais de uma vez.',
+    who: 'O ClawAI paga os provedores de busca e nenhum dinheiro é cobrado de você. As buscas e leituras de páginas do trabalho contam na cota de busca na web e leitura de páginas do seu plano, como a pesquisa no chat. Uma busca pode contar mais de uma vez.',
     limits:
       'Este trabalho pode fazer até {queries} buscas, abrir até {pages} páginas e durar até {minutes} minutos.',
     estimate: 'Custo estimado para a plataforma: no máximo {amount}.',
@@ -26,7 +26,8 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
   jobs: {
     title: 'Seus trabalhos',
     emptyTitle: 'Nenhum trabalho ainda',
-    emptyDescription: 'Os trabalhos que você iniciar aparecem aqui. Os resultados ficam 30 dias.',
+    emptyDescription:
+      'Os trabalhos que você iniciar aparecem aqui. Os resultados ficam guardados por 30 dias.',
   },
   status: {
     queued: 'Aguardando',
@@ -57,7 +58,7 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
     planUnreadable: 'Não foi possível verificar seu plano. Tente em instantes.',
     alreadyRunning: 'Você já tem um trabalho em andamento. Aguarde ou cancele.',
     queueFull: 'Há trabalhos demais na fila agora. Tente mais tarde.',
-    dailyLimit: 'A plataforma atingiu o limite de hoje. Tente amanhã.',
+    dailyLimit: 'A plataforma atingiu o limite de trabalhos de hoje. Tente amanhã.',
     tooManyStarts: 'Você iniciou trabalhos demais hoje. Tente amanhã.',
     platformBudget: 'O orçamento mensal da plataforma para pesquisa em segundo plano acabou.',
     userBudget: 'Seu orçamento de pesquisa deste mês acabou.',
@@ -98,7 +99,7 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Pesquisa em segundo plano',
     description:
-      'Limites dos trabalhos do Deep research: quantos rodam ao mesmo tempo, o tamanho de cada um e o orçamento mensal. O número de trabalhos por mês e o preço por plano ficam em Admin, Planos.',
+      'Limites dos trabalhos de pesquisa aprofundada: quantos rodam ao mesmo tempo, o tamanho de cada um e o orçamento mensal. O número de trabalhos por mês e o preço por plano ficam em Admin, Planos.',
     usage:
       'Em andamento: {active}. Aguardando: {queued}. Iniciados hoje: {today}. Custo estimado neste mês: {cost}.',
     concurrent: 'Trabalhos simultâneos (plataforma)',
@@ -121,6 +122,6 @@ export const deepResearchPt: DeepResearchLocaleTranslation = {
     saved: 'Salvo.',
     saveFailed: 'Não foi possível salvar a alteração. Tente de novo.',
     invalid: 'Confira os números.',
-    loadFailed: 'Não foi possível carregar as configurações.',
+    loadFailed: 'Não foi possível carregar as configurações da pesquisa em segundo plano.',
   },
 };

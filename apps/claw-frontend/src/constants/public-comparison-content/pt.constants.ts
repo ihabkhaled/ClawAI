@@ -66,7 +66,7 @@ export const PT_COMPARISON_CONTENT: ComparisonDictionary = {
       intro:
         'O ChatGPT é o assistente em que quase toda a gente pensa quando diz «IA»: polido, rápido e apoiado nos modelos de ponta da OpenAI. O ClawAI tem outra forma: um espaço de trabalho que alcança os modelos da OpenAI ao lado de outras oito famílias e envia cada mensagem para a que melhor serve.',
       theirStrength:
-        'Um único produto extremamente bem feito. Voz, geração de imagens, execução de código e pesquisa profunda vêm integradas e funcionam em conjunto, as apps móveis são excelentes e o modelo por baixo é de ponta, não um compromisso.',
+        'Um único produto extremamente bem feito. Voz, geração de imagens, execução de código e pesquisa aprofundada vêm integradas e funcionam em conjunto, as apps móveis são excelentes e o modelo por baixo é de ponta, não um compromisso.',
       ourDifference:
         'O ClawAI não tenta ser um assistente único melhor. Remove a questão do fornecedor único: uma mesma conversa pode passar entre OpenAI, Anthropic, Google e outras seis famílias, descer para um modelo local de pesos abertos quando os dados não podem sair da sua rede, e registar qual modelo respondeu.',
       chooseRival:

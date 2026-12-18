@@ -1,10 +1,10 @@
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 
 export const deepResearchHubFr: DeepResearchHubLocaleTranslation = {
-  title: 'Réglages de Deep research',
+  title: 'Réglages de la recherche approfondie',
   description:
-    'L’interrupteur, les limites des tâches et la liste de contrôle de lancement de Deep research, au même endroit.',
-  nav: 'Réglages de Deep research',
+    'L’interrupteur, les limites des tâches et la liste de contrôle de lancement de la recherche approfondie, au même endroit.',
+  nav: 'Réglages de la recherche approfondie',
   sidebarOff: 'Désactivé',
   state: {
     off: 'Désactivé',
@@ -12,7 +12,7 @@ export const deepResearchHubFr: DeepResearchHubLocaleTranslation = {
     everyone: 'Tout le monde',
   },
   availability: {
-    title: 'Qui peut utiliser Deep research',
+    title: 'Qui peut utiliser la recherche approfondie',
     current: 'Maintenant : {state}',
     off: 'Désactivé',
     offHint:
@@ -21,9 +21,9 @@ export const deepResearchHubFr: DeepResearchHubLocaleTranslation = {
     adminsHint:
       'Les admins voient et utilisent tout. Les autres ne voient rien, comme lorsque c’est désactivé.',
     everyone: 'Tout le monde',
-    everyoneHint: 'Chaque utilisateur dont l’offre le permet.',
+    everyoneHint: 'Chaque utilisateur dont le forfait le permet.',
     lowerHint:
-      'Baisser ce réglage arrête les tâches en cours des autres à leur prochaine étape. Ils gardent ce qu’ils ont trouvé.',
+      'Baisser ce réglage arrête les tâches en cours des autres à leur prochaine étape. Elles gardent ce qu’elles ont trouvé.',
   },
   readiness: {
     title: 'Prêt à lancer ?',
@@ -43,7 +43,7 @@ export const deepResearchHubFr: DeepResearchHubLocaleTranslation = {
     title: 'Où se trouve chaque chose',
     open: 'Ouvrir',
     price: 'Prix d’une tâche supplémentaire',
-    priceValue: '{price} par tâche au-delà de l’offre',
+    priceValue: '{price} par tâche au-delà du forfait',
     researchSettings: 'Réglages du registre de recherche',
     researchSettingsValue:
       '{count} réglages, {changed} modifiés par rapport à la valeur par défaut',
@@ -53,39 +53,39 @@ export const deepResearchHubFr: DeepResearchHubLocaleTranslation = {
     keysValue: 'Clés enregistrées : {stored} sur {total} fournisseurs',
     catalogue: 'Catalogue de sources',
     catalogueValue: 'Les plateformes et sources que la recherche peut lire',
-    dashboard: 'Tableau de bord Deep research',
+    dashboard: 'Tableau de bord de la recherche approfondie',
     dashboardValue: 'File d’attente, couverture, dépenses et chaque tâche',
-    plans: 'Chiffres des offres',
-    plansValue: 'Tâches mensuelles et prix par offre (Admin, Offres)',
+    plans: 'Chiffres des forfaits',
+    plansValue: 'Tâches mensuelles et prix par forfait (Admin, Forfaits)',
   },
   publicSwitch: {
-    title: 'Afficher Deep research sur les offres et les prix',
-    hint: 'Activé, les pages de facturation et de tarifs affichent la ligne Deep research de chaque offre. Laissez désactivé jusqu’au lancement.',
-    label: 'Afficher sur les offres et les prix',
+    title: 'Afficher la recherche approfondie sur les forfaits et les prix',
+    hint: 'Activé, les pages de facturation et de tarifs affichent la ligne de recherche approfondie de chaque forfait. Laissez désactivé jusqu’au lancement.',
+    label: 'Afficher sur les forfaits et les prix',
     saved: 'Enregistré.',
     saveFailed: 'Impossible d’enregistrer ce changement.',
     readOnly: 'Vous voyez cet interrupteur mais ne pouvez pas le modifier.',
     loadFailed: 'Impossible de lire ce réglage.',
   },
   movedCard: {
-    title: 'Les réglages de Deep research ont déménagé',
+    title: 'Les réglages de la recherche approfondie ont déménagé',
     body: 'L’interrupteur, les limites des tâches et la liste de lancement sont désormais sur une seule page.',
-    open: 'Ouvrir les réglages de Deep research',
+    open: 'Ouvrir les réglages de la recherche approfondie',
   },
   offNotice: {
-    title: 'Deep research est désactivé',
-    body: 'Tant qu’il est désactivé, seuls les admins voient cette page. Activez-le dans les réglages de Deep research.',
+    title: 'La recherche approfondie est désactivée',
+    body: 'Tant qu’elle est désactivée, seuls les admins voient cette page. Activez-la dans les réglages de la recherche approfondie.',
     open: 'Ouvrir l’interrupteur',
   },
   previewNotice: {
     title: 'Admins uniquement',
-    body: 'Pour l’instant, seuls les admins peuvent voir et utiliser Deep research. Les autres utilisateurs ne voient rien.',
-    open: 'Ouvrir les réglages de Deep research',
+    body: 'Pour l’instant, seuls les admins peuvent voir et utiliser la recherche approfondie. Les autres utilisateurs ne voient rien.',
+    open: 'Ouvrir les réglages de la recherche approfondie',
   },
   settingsCard: {
     title: 'Recherche approfondie',
-    description: 'Recherche approfondie avec un rapport rédigé et ses sources.',
-    open: 'Ouvrir Deep research',
+    description: 'Recherche longue avec un rapport rédigé et ses sources.',
+    open: 'Ouvrir la recherche approfondie',
   },
   scopes: {
     label: 'Zone de réglages',

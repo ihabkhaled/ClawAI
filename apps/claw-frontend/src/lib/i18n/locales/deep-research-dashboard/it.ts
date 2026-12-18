@@ -1,20 +1,20 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardIt: DeepResearchDashboardLocaleTranslation = {
-  title: 'Dashboard Deep research',
+  title: 'Dashboard della ricerca approfondita',
   description:
-    "Tutti i lavori Deep research a colpo d'occhio: coda, copertura, spesa, rimborsi e una tabella di tutti i lavori.",
-  nav: 'Dashboard Deep research',
+    "Tutti i lavori di ricerca approfondita a colpo d'occhio: coda, copertura, spesa, rimborsi e una tabella di tutti i lavori.",
+  nav: 'Dashboard della ricerca approfondita',
   loading: 'Caricamento…',
   loadFailed: 'Impossibile caricare la dashboard.',
   windowLabel: 'Periodo',
   windowDays: 'Ultimi {days} giorni',
   privacyNote:
-    'Qui vengono mostrati solo i dettagli del lavoro. La domanda, il report e le fonti di un altro utente non vengono mai mostrati.',
+    'Qui vengono mostrati solo i dettagli del lavoro. La domanda, il rapporto e le fonti di un altro utente non vengono mai mostrati.',
   switches: {
     title: 'Interruttore e limite giornaliero',
-    on: 'Deep research è attivo',
-    off: 'Deep research è disattivato (interruttore di emergenza)',
+    on: 'La ricerca approfondita è attiva',
+    off: 'La ricerca approfondita è disattivata (interruttore di emergenza)',
     edit: 'Modificali nella pagina Budget di ricerca',
     jobsToday: 'Lavori oggi / limite giornaliero',
     monthSpend: 'Spesa di questo mese',
@@ -30,10 +30,10 @@ export const deepResearchDashboardIt: DeepResearchDashboardLocaleTranslation = {
   measures: {
     title: 'Copertura e successo',
     k1: 'Pagine lette (K1)',
-    k2: 'Ricerche risposte (K2)',
+    k2: 'Ricerche con risposta (K2)',
     k3: 'Lavori consegnati (K3)',
     pagesLine: '{read} pagine lette su {attempted}',
-    searchesLine: '{answered} ricerche risposte su {sent}',
+    searchesLine: '{answered} ricerche con risposta su {sent}',
   },
   jobs: {
     total: '{total} lavori nel periodo',
@@ -82,7 +82,7 @@ export const deepResearchDashboardIt: DeepResearchDashboardLocaleTranslation = {
   },
   refunds: {
     title: 'Lavori rimborsati',
-    paidLine: '{paid} a pagamento, restituito: {amount}',
+    paidLine: '{paid} a pagamento, rimborsato: {amount}',
   },
   table: {
     title: 'Lavori di tutti gli utenti',

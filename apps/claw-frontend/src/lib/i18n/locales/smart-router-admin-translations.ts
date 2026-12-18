@@ -1858,11 +1858,11 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Os modelos que escrevem o conteúdo de um arquivo gerado pela IA (PDF, DOCX, planilha...). Tentados em ordem; dê a eles um orçamento de tokens grande, pois um arquivo é um documento inteiro.',
       fileWriterEmpty:
         'Nenhum redator de arquivos configurado: os pedidos de arquivos falharão até você adicionar um.',
-      deepResearchWriterTitle: 'Redator de relatórios de pesquisa profunda',
+      deepResearchWriterTitle: 'Redator de relatórios de pesquisa aprofundada',
       deepResearchWriterDescription:
-        'Escreve os relatórios de pesquisa profunda quando o modelo escolhido pelo usuário falha e quando o chat está no Auto. O primeiro modelo da lista que o plano do usuário permite escreve o relatório; uma lista vazia significa que os chats no Auto não podem iniciar a pesquisa profunda.',
+        'Escreve os relatórios de pesquisa aprofundada quando o modelo escolhido pelo usuário falha e quando o chat está no Auto. O primeiro modelo da lista que o plano do usuário permite escreve o relatório; uma lista vazia significa que os chats no Auto não podem iniciar a pesquisa aprofundada.',
       deepResearchWriterEmpty:
-        'Nenhum modelo: os chats no Auto não podem iniciar a pesquisa profunda e um modelo que falha não é substituído.',
+        'Nenhum modelo: os chats no Auto não podem iniciar a pesquisa aprofundada e um modelo que falha não é substituído.',
       visionHelperTitle: 'Assistente de visão',
       visionHelperDescription:
         'Os modelos de visão que descrevem uma imagem anexada quando o modelo escolhido não consegue vê-la. A resposta continua sendo escrita pelo modelo escolhido, que é informado de que a descrição veio de um assistente. Testados em ordem; cada descrição é cobrada do usuário como um item separado.',
@@ -1873,12 +1873,12 @@ export const SMART_ROUTER_ADMIN_TRANSLATIONS: Record<Locale, SmartRouterAdminLoc
         'Compara o que as diferentes fontes dizem durante a pesquisa, também entre idiomas e sem números. O primeiro modelo é usado. O custo é da plataforma, dentro do limite diário em Orçamentos de pesquisa.',
       researchValidationEmpty:
         'Sem modelo: só as afirmações com números são verificadas e fontes em idiomas diferentes não são comparadas.',
-      researchPlannerTitle: 'Planejador da pesquisa profunda',
+      researchPlannerTitle: 'Planejador da pesquisa aprofundada',
       researchPlannerDescription:
-        'Lê apenas o tema e o foco do usuário, nunca o texto das páginas, e devolve consultas de busca, idiomas e países para um trabalho de pesquisa profunda. Usa-se o primeiro modelo que puder ser chamado. O custo é da plataforma, dentro do teto de dinheiro do trabalho.',
+        'Lê apenas o tema e o foco do usuário, nunca o texto das páginas, e devolve consultas de busca, idiomas e países para um trabalho de pesquisa aprofundada. Usa-se o primeiro modelo que puder ser chamado. O custo é da plataforma, dentro do teto de dinheiro do trabalho.',
       researchPlannerEmpty:
-        'Sem modelo: a pesquisa profunda usa as consultas que o próprio código escreve.',
-      researchNotesTitle: 'Notas da pesquisa profunda',
+        'Sem modelo: a pesquisa aprofundada usa as consultas que o próprio código escreve.',
+      researchNotesTitle: 'Notas da pesquisa aprofundada',
       researchNotesDescription:
         'Escreve uma nota curta por página estudada, várias páginas por chamada. O texto da página é tratado como não confiável. O custo é da plataforma, dentro do teto de dinheiro do trabalho.',
       researchNotesEmpty: 'Sem modelo: as páginas continuam como fontes simples, sem nota.',

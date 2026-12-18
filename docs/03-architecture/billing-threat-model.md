@@ -298,17 +298,17 @@ choice, never refused). A failed quota record is only logged, as in chat.
 - **A price per plan:** `Plan.deepResearchOveragePriceMicroUsd` (null = the global setting) is read by the allowance, stored on
   the admission quote, and published by the catalogue only while `deep_research.public` is on (the catalogue serves the
   effective price, never the raw override). A trial gets Free's price. Bounds 100,000 to 50,000,000 micro-USD, by CHECK and DTO.
-- **Free account worst month (settings as shipped in code; production rows were not read):** a Free account is included 5
-  jobs a month (the 6th is refused without credit). The per-job money cap is `research.deepDiscovery.standardMaxCostMicroUsd`
-  750,000 micro-USD (`deepJobBoundsOf`; Free is always Standard), so search and page spend is at most 5 x $0.75 = $3.75; the
-  report tokens are bounded by the Free monthly provider cost ceiling of $0.30; about **$4.05 per Free account per month** if
+- **Free account worst month (amended 2026-12-18: Free and trial are included 2 jobs a month, not 5, each capped at $1.00 by
+  `Plan.deepResearchMaxCostMicroUsdPerJob`, ADR-311; the first draft of this analysis assumed 5 jobs at $0.75):** a Free account is included 2
+  jobs a month (the 3rd is refused without credit, or bought with a budget taken from credit). Search and page spend is at most 2 x $1.00 = $2.00; the
+  report tokens are bounded by the Free monthly provider cost ceiling of $0.30; about **$2.30 per Free account per month** if
   every job spends its whole cap.
 
-  | Free accounts | Jobs asked (5 each) | Cost with no platform cap | With platform caps as shipped                                       |
+  | Free accounts | Jobs asked (2 each) | Cost with no platform cap | With platform caps as shipped                                       |
   | ------------- | ------------------- | ------------------------- | ------------------------------------------------------------------- |
-  | 1             | 5                   | $4.05                     | $4.05                                                               |
-  | 100           | 500                 | $405                      | $405 until the daily cap bites; at most 310 jobs                    |
-  | 10,000        | 50,000              | $40,500                   | at most 310 jobs: $232.50 search plus about $93 tokens = about $325 |
+  | 1             | 2                   | $2.30                     | $2.30                                                               |
+  | 100           | 200                 | $230                      | $230 until the daily cap bites; at most 310 jobs                    |
+  | 10,000        | 20,000              | $23,000                   | at most 310 jobs: the monthly platform money cap of 325 USD applies |
 
   The platform caps (all research settings): `platformJobsPerDay` 10 (ceiling 500) so at most 310 jobs in a 31-day month;
   `maxActiveJobsPerUser` 1, `maxConcurrentJobs` 1, `startsPerUserPerDay` 20; the whole feature is off until the owner turns
@@ -316,7 +316,7 @@ choice, never refused). A failed quota record is only logged, as in chat.
   defaults to null, which means no monthly money cap; the owner should set one before launch. Free also needs a verified email
   and an account older than `auth.deepResearchFreeMinAccountAgeHours`, which is what slows a sign-up farm. Evidence the
   per-job and per-day caps hold: `deep-job-rules.spec.ts`, `deep-discovery-rules.spec.ts`, `deep-job-pages-limits.spec.ts`,
-  and the matrix (a Free account is INCLUDED 5 of 5, then REFUSED without credit).
+  and the matrix (an account is INCLUDED up to its plan count, then REFUSED without credit).
 
 ---
 

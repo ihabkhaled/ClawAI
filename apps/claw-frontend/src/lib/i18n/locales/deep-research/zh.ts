@@ -15,7 +15,7 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
     starting: '正在开始…',
   },
   cost: {
-    who: '搜索服务费用由 ClawAI 支付，不会向你收费。任务中的搜索和网页读取与聊天中的研究一样，计入你套餐的额度。一次搜索可能计数不止一次。',
+    who: '搜索服务费用由 ClawAI 支付，不会向你收费。任务中的搜索和网页读取与聊天中的研究一样，计入你套餐的网页搜索和网页读取额度。一次搜索可能计数不止一次。',
     limits: '此任务最多搜索 {queries} 次、打开 {pages} 个网页，最长运行 {minutes} 分钟。',
     estimate: '平台预估成本：最多 {amount}。',
     noPrices: '尚未设置单价，因此不显示成本预估。',
@@ -96,7 +96,7 @@ export const deepResearchZh: DeepResearchLocaleTranslation = {
   admin: {
     title: '后台研究',
     description:
-      'Deep research 任务的上限：同时运行多少个、每个最大多大，以及每月预算。每月任务数和各套餐价格在“管理”的“套餐”中设置。',
+      '深度研究任务的上限：同时运行多少个、每个最大多大，以及每月预算。每月任务数和各套餐价格在“管理”的“套餐”中设置。',
     usage: '运行中：{active}。等待中：{queued}。今日开始：{today}。本月预估成本：{cost}。',
     concurrent: '同时运行的任务（平台）',
     queued: '最多排队任务数',

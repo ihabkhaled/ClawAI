@@ -16,7 +16,7 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
     starting: 'Avvio…',
   },
   cost: {
-    who: 'ClawAI paga i motori di ricerca e non ti viene addebitato denaro. Ricerche e pagine lette dal lavoro contano nella quota del tuo piano, come la ricerca in chat. Una ricerca può contare più di una volta.',
+    who: 'ClawAI paga i motori di ricerca e non ti viene addebitato denaro. Ricerche e pagine lette dal lavoro contano nella quota di ricerche web e letture di pagine del tuo piano, come la ricerca in chat. Una ricerca può contare più di una volta.',
     limits:
       'Questo lavoro può eseguire fino a {queries} ricerche, aprire fino a {pages} pagine e durare fino a {minutes} minuti.',
     estimate: 'Costo stimato per la piattaforma: al massimo {amount}.',
@@ -39,7 +39,7 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
     queryCap: 'Fermato al limite di ricerche.',
     timeCap: 'Fermato al limite di tempo.',
     costCap: 'Fermato al limite di spesa.',
-    pageCap: 'Fermata al limite di pagine.',
+    pageCap: 'Fermato al limite di pagine.',
     saturated: 'Fermato perché le nuove ricerche non trovavano nulla di nuovo.',
     noNewQueries: 'Fermato perché non c’erano nuove ricerche da provare.',
     providersUnavailable: 'Fermato perché i motori di ricerca non rispondevano più.',
@@ -98,7 +98,7 @@ export const deepResearchIt: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Ricerca in background',
     description:
-      'Limiti dei lavori Deep research: quanti girano insieme, quanto può essere grande ciascuno e il budget mensile. Il numero di lavori al mese e il prezzo per piano si impostano in Admin, Piani.',
+      'Limiti dei lavori di ricerca approfondita: quanti girano insieme, quanto può essere grande ciascuno e il budget mensile. Il numero di lavori al mese e il prezzo per piano si impostano in Admin, Piani.',
     usage:
       'In corso: {active}. In attesa: {queued}. Avviati oggi: {today}. Costo stimato questo mese: {cost}.',
     concurrent: 'Lavori simultanei (piattaforma)',

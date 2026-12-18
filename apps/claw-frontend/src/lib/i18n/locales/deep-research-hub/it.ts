@@ -1,10 +1,10 @@
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 
 export const deepResearchHubIt: DeepResearchHubLocaleTranslation = {
-  title: 'Impostazioni di Deep research',
+  title: 'Impostazioni della ricerca approfondita',
   description:
-    'L’interruttore, i limiti dei lavori e la checklist di lancio di Deep research, in un unico posto.',
-  nav: 'Impostazioni di Deep research',
+    'L’interruttore, i limiti dei lavori e la checklist di lancio della ricerca approfondita, in un unico posto.',
+  nav: 'Impostazioni della ricerca approfondita',
   sidebarOff: 'Spento',
   state: {
     off: 'Spento',
@@ -12,13 +12,13 @@ export const deepResearchHubIt: DeepResearchHubLocaleTranslation = {
     everyone: 'Tutti',
   },
   availability: {
-    title: 'Chi può usare Deep research',
+    title: 'Chi può usare la ricerca approfondita',
     current: 'Ora: {state}',
     off: 'Spento',
     offHint:
       'Nessuno può avviare un lavoro. Gli admin vedono ancora la voce di menu, segnata come Spento.',
     admins: 'Solo admin',
-    adminsHint: 'Gli admin vedono e usano tutto. Gli altri non vedono nulla, come quando è spento.',
+    adminsHint: 'Gli admin vedono e usano tutto. Gli altri non vedono nulla, come quando è spenta.',
     everyone: 'Tutti',
     everyoneHint: 'Ogni utente il cui piano lo consente.',
     lowerHint:
@@ -32,7 +32,7 @@ export const deepResearchHubIt: DeepResearchHubLocaleTranslation = {
     todo: 'Manca',
     unknown: 'Verifica in corso',
     keys: 'Chiavi dei fornitori salvate: {stored} su {total} fornitori',
-    models: 'Modelli impostati: {set} su {total} (pianificatore, note, autore del report)',
+    models: 'Modelli impostati: {set} su {total} (pianificatore, note, autore del rapporto)',
     worker: 'Il worker dei lavori è in funzione',
     workerNever: 'Il worker dei lavori non si è ancora segnalato',
     workerDown: 'Il worker dei lavori è muto da {time}',
@@ -45,20 +45,20 @@ export const deepResearchHubIt: DeepResearchHubLocaleTranslation = {
     priceValue: '{price} per lavoro oltre il piano',
     researchSettings: 'Impostazioni del registro di ricerca',
     researchSettingsValue: '{count} impostazioni, {changed} diverse dal valore predefinito',
-    models: 'Modelli di pianificatore, note e report',
+    models: 'Modelli di pianificatore, note e rapporto',
     modelsValue: '{set} su {total} impostati (Smart router, Modelli assistente)',
     keys: 'Chiavi API dei fornitori',
     keysValue: 'Chiavi salvate: {stored} su {total} fornitori',
     catalogue: 'Catalogo delle fonti',
     catalogueValue: 'Le piattaforme e le fonti che la ricerca può leggere',
-    dashboard: 'Dashboard di Deep research',
+    dashboard: 'Dashboard della ricerca approfondita',
     dashboardValue: 'Coda, copertura, spesa e ogni lavoro',
     plans: 'Numeri dei piani',
     plansValue: 'Lavori mensili e prezzi per piano (Admin, Piani)',
   },
   publicSwitch: {
-    title: 'Mostra Deep research su piani e prezzi',
-    hint: 'Se attivo, le pagine di fatturazione e prezzi mostrano la riga Deep research di ogni piano. Lascialo spento fino al lancio.',
+    title: 'Mostra la ricerca approfondita su piani e prezzi',
+    hint: 'Se attivo, le pagine di fatturazione e prezzi mostrano la riga della ricerca approfondita di ogni piano. Lascialo spento fino al lancio.',
     label: 'Mostra su piani e prezzi',
     saved: 'Salvato.',
     saveFailed: 'Impossibile salvare questa modifica.',
@@ -66,24 +66,24 @@ export const deepResearchHubIt: DeepResearchHubLocaleTranslation = {
     loadFailed: 'Impossibile leggere questa impostazione.',
   },
   movedCard: {
-    title: 'Le impostazioni di Deep research si sono spostate',
+    title: 'Le impostazioni della ricerca approfondita si sono spostate',
     body: 'L’interruttore, i limiti dei lavori e la checklist di lancio sono ora in un’unica pagina.',
-    open: 'Apri le impostazioni di Deep research',
+    open: 'Apri le impostazioni della ricerca approfondita',
   },
   offNotice: {
-    title: 'Deep research è spento',
-    body: 'Finché è spento, solo gli admin vedono questa pagina. Accendilo nelle impostazioni di Deep research.',
+    title: 'La ricerca approfondita è spenta',
+    body: 'Finché è spenta, solo gli admin vedono questa pagina. Accendila nelle impostazioni della ricerca approfondita.',
     open: 'Apri l’interruttore',
   },
   previewNotice: {
     title: 'Solo admin',
-    body: 'Al momento solo gli admin possono vedere e usare Deep research. Gli altri utenti non vedono nulla.',
-    open: 'Apri le impostazioni di Deep research',
+    body: 'Al momento solo gli admin possono vedere e usare la ricerca approfondita. Gli altri utenti non vedono nulla.',
+    open: 'Apri le impostazioni della ricerca approfondita',
   },
   settingsCard: {
     title: 'Ricerca approfondita',
-    description: 'Ricerca lunga con un report scritto e le sue fonti.',
-    open: 'Apri Deep research',
+    description: 'Ricerca lunga con un rapporto scritto e le sue fonti.',
+    open: 'Apri la ricerca approfondita',
   },
   scopes: {
     label: 'Area delle impostazioni',

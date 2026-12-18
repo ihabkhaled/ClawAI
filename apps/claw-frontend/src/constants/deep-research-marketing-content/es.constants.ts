@@ -4,7 +4,7 @@ import type { DeepResearchMarketingDictionary } from '@/types/deep-research-mark
 /** Public Deep research page copy (es). Shape and rules: `DeepResearchMarketingDictionary`. */
 export const ES_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary = {
   eyebrow: 'Investigación profunda',
-  title: 'Informes de investigación largos y con fuentes, de muchas fuentes e idiomas',
+  title: 'Informes de investigación extensos y citados, a partir de muchas fuentes e idiomas',
   intro:
     'Haz una pregunta grande y ClawAI trabaja en ella en segundo plano: busca a fondo, lee lo que puede abrir y escribe un informe largo con sus fuentes, mientras sigues con tu día. Empiézala desde un chat o desde su propia página.',
   scopeNote:

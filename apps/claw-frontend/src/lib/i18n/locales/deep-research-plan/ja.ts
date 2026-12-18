@@ -4,18 +4,18 @@ export const deepResearchPlanJa: DeepResearchPlanTranslation = {
   line: {
     limited: '月間のディープリサーチジョブ数: {count}',
     limitedWithPrice: '月間のディープリサーチジョブ数: {count}、超過分は1ジョブあたり{price}',
-    perJobCap: 'ジョブごとに最大 {amount} 分のリサーチ',
+    perJobCap: 'ジョブごとの調査費用は最大 {amount}',
     unlimited: 'ディープリサーチ無制限',
   },
   admin: {
     jobsPerMonth: '月間のディープリサーチジョブ数',
-    maxCostPerJob: '1 ジョブあたりのリサーチ予算 (USD)',
+    maxCostPerJob: '1 ジョブあたりの調査予算 (USD)',
     maxCostHelp:
-      '含まれる 1 ジョブが使える上限額 (米ドル)。ジョブはそこで止まり、報告書は作成されます。空欄はプラットフォームの既定値を使います。',
+      '含まれる 1 ジョブが使える上限額 (米ドル)。ジョブはそこで止まりますが、レポートは作成されます。空欄はプラットフォームの既定値を使います。',
     maxCostInvalid: '0.10 〜 50 ドルの金額を入力するか、空欄にしてください。',
     jobSize: 'ディープリサーチジョブの規模',
     sizeStandard: '標準',
-    sizeLarge: '大',
+    sizeLarge: '大規模',
     help: '空欄は上限なし、0 は利用不可です。大規模はより多くのページを読み込み、調べます。',
     jobsInvalid: '0〜100000 の整数を入力するか、上限なしの場合は空欄にしてください。',
     priceLabel: '月間の件数を超えたジョブの料金 (USD)',
@@ -25,6 +25,6 @@ export const deepResearchPlanJa: DeepResearchPlanTranslation = {
     priceInvalid: '0.10 から 50 の料金を入力するか、グローバル料金を使う場合は空欄にしてください。',
     sizeMeans:
       'このサイズは現在、1 ジョブにつき最大 {searches} 回の検索、{pages} ページ、{minutes} 分まで許可します。',
-    sizeMeansUnknown: '各サイズの許容範囲は、設定のリサーチ (ジョブサイズの上限) で決まります。',
+    sizeMeansUnknown: '各サイズの許容範囲は、設定の「調査」(ジョブサイズの上限) で決まります。',
   },
 };

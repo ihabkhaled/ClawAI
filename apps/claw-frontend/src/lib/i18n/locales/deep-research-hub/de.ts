@@ -1,9 +1,10 @@
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 
 export const deepResearchHubDe: DeepResearchHubLocaleTranslation = {
-  title: 'Deep-research-Einstellungen',
-  description: 'Schalter, Auftragsgrenzen und Start-Checkliste für Deep research an einem Ort.',
-  nav: 'Deep-research-Einstellungen',
+  title: 'Tiefenrecherche-Einstellungen',
+  description:
+    'Schalter, Auftragsgrenzen und Start-Checkliste für die Tiefenrecherche an einem Ort.',
+  nav: 'Tiefenrecherche-Einstellungen',
   sidebarOff: 'Aus',
   state: {
     off: 'Aus',
@@ -11,7 +12,7 @@ export const deepResearchHubDe: DeepResearchHubLocaleTranslation = {
     everyone: 'Alle',
   },
   availability: {
-    title: 'Wer Deep research nutzen darf',
+    title: 'Wer die Tiefenrecherche nutzen darf',
     current: 'Jetzt: {state}',
     off: 'Aus',
     offHint:
@@ -50,14 +51,14 @@ export const deepResearchHubDe: DeepResearchHubLocaleTranslation = {
     keysValue: 'Gespeicherte Schlüssel: {stored} von {total} Anbietern',
     catalogue: 'Quellenkatalog',
     catalogueValue: 'Die Plattformen und Quellen, die die Recherche lesen darf',
-    dashboard: 'Deep-research-Dashboard',
+    dashboard: 'Tiefenrecherche-Dashboard',
     dashboardValue: 'Warteschlange, Abdeckung, Kosten und jeder Auftrag',
     plans: 'Tarifzahlen',
     plansValue: 'Monatliche Aufträge und Preise je Tarif (Admin, Tarife)',
   },
   publicSwitch: {
-    title: 'Deep research bei Tarifen und Preisen zeigen',
-    hint: 'Wenn aktiv, zeigen Abrechnung und Preisseite die Deep-research-Zeile jedes Tarifs. Bis zum Start ausgeschaltet lassen.',
+    title: 'Tiefenrecherche bei Tarifen und Preisen zeigen',
+    hint: 'Wenn aktiv, zeigen Abrechnung und Preisseite die Tiefenrecherche-Zeile jedes Tarifs. Bis zum Start ausgeschaltet lassen.',
     label: 'Bei Tarifen und Preisen zeigen',
     saved: 'Gespeichert.',
     saveFailed: 'Diese Änderung konnte nicht gespeichert werden.',
@@ -65,24 +66,24 @@ export const deepResearchHubDe: DeepResearchHubLocaleTranslation = {
     loadFailed: 'Diese Einstellung konnte nicht gelesen werden.',
   },
   movedCard: {
-    title: 'Die Deep-research-Einstellungen sind umgezogen',
+    title: 'Die Tiefenrecherche-Einstellungen sind umgezogen',
     body: 'Schalter, Auftragsgrenzen und Start-Checkliste stehen jetzt auf einer Seite.',
-    open: 'Deep-research-Einstellungen öffnen',
+    open: 'Tiefenrecherche-Einstellungen öffnen',
   },
   offNotice: {
-    title: 'Deep research ist aus',
-    body: 'Solange es aus ist, sehen nur Admins diese Seite. Schalte es in den Deep-research-Einstellungen ein.',
+    title: 'Tiefenrecherche ist aus',
+    body: 'Solange sie aus ist, sehen nur Admins diese Seite. Schalte sie in den Tiefenrecherche-Einstellungen ein.',
     open: 'Schalter öffnen',
   },
   previewNotice: {
     title: 'Nur Admins',
-    body: 'Im Moment können nur Admins Deep research sehen und nutzen. Andere Nutzer sehen nichts.',
-    open: 'Deep-research-Einstellungen öffnen',
+    body: 'Im Moment können nur Admins die Tiefenrecherche sehen und nutzen. Andere Nutzer sehen nichts.',
+    open: 'Tiefenrecherche-Einstellungen öffnen',
   },
   settingsCard: {
     title: 'Tiefenrecherche',
     description: 'Lange Recherche mit geschriebenem Bericht und Quellen.',
-    open: 'Deep research öffnen',
+    open: 'Tiefenrecherche öffnen',
   },
   scopes: {
     label: 'Einstellungsbereich',

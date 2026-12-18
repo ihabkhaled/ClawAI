@@ -59,7 +59,7 @@ export const FR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
     },
     {
       title: 'Sources par type et par langue',
-      body: 'Chaque source est listée avec son genre et sa langue. Quand la propriété d’une source est connue grâce à un registre public cité, elle est étiquetée, par exemple d’État ou indépendante ; en cas de doute, l’étiquette est omise.',
+      body: 'Chaque source est listée avec son type et sa langue. Quand la propriété d’une source est connue grâce à un registre public cité, elle est étiquetée, par exemple d’État ou indépendante ; en cas de doute, l’étiquette est omise.',
     },
     {
       title: 'Ce qui n’a pas pu être ouvert',
@@ -104,13 +104,14 @@ export const FR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
     },
   ],
   plansTitle: 'Votre forfait et la recherche approfondie',
-  plansIntro: 'Combien de tâches chaque forfait inclut par mois, lu en direct dans nos forfaits.',
+  plansIntro:
+    'Combien de tâches chaque forfait inclut par mois, affiché en direct à partir de nos forfaits.',
   plansJobs: '{count} par mois',
   plansPerJobCap: "Jusqu'à {amount} de recherche par tâche",
   plansUnlimited: 'Pas de limite mensuelle',
   plansNone: 'Non incluse',
   plansOverage:
-    'Au-delà des tâches incluses, vous achetez une tâche de plus avec le budget de votre choix ; le prix affiché est {price} et ce qui n’est pas dépensé vous est rendu.',
+    'Au-delà des tâches incluses, vous pouvez acheter une tâche de plus avec le budget de votre choix ; le prix affiché est de {price} et ce qui n’est pas dépensé vous est rendu.',
   plansPricingCta: 'Voir les forfaits et les prix',
   faqTitle: 'Questions',
   faq: [
