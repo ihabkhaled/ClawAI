@@ -305,6 +305,8 @@ docker volume rm docker-compose-dev_pg-auth-data
 
 **Backend services** using Prisma (auth, chat, connector, routing, memory, file, ollama, image) run `docker-entrypoint.dev.sh` which executes `prisma migrate deploy` then starts the app with `node --watch`. Source file changes trigger automatic restart.
 
+**A failed migration is never swallowed in dev.** Like `scripts/docker-entrypoint.prod.sh`, every `docker-entrypoint.dev.sh` retries `prisma migrate deploy` up to 10 times, 3 seconds apart (a bootstrap invariant, not a setting), then prints `[entrypoint] migrate deploy failed after 10 attempts — exiting` and exits 1, so the container restarts visibly instead of running on a stale schema. Read `docker logs <service>` for the Prisma error. `tools/__tests__/docker-entrypoint-migrate-fails-loud.test.mjs` fails if any entrypoint swallows it with `|| echo` or `|| true`.
+
 **Backend services** without Prisma (audit, health, client-logs, server-logs) run `npm run dev` directly.
 
 **Frontend** runs `npm run dev` with Next.js Turbopack, providing instant HMR (Hot Module Replacement) for React components, styles, and pages.
