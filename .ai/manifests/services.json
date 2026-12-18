@@ -567,7 +567,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-research-service",
-      "endpointCount": 81,
+      "endpointCount": 88,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -587,7 +587,9 @@
         "FetchStrategyConfig",
         "HostStrategyMemory",
         "PageCache",
+        "ResearchBlockedDomain",
         "ResearchCatalogProbe",
+        "ResearchCatalogProbeRun",
         "ResearchCatalogSource",
         "ResearchClaim",
         "ResearchClaimEvidence",
@@ -611,7 +613,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 333,
+      "testFiles": 340,
       "testRunner": "vitest"
     },
     {

@@ -572,7 +572,6 @@
     "docs/07-integrations/gemini-integration.md": "37f9fbcf5a7df6788db143811a21be0bdee4eb4e779767e14f9198187e93ee77",
     "docs/07-integrations/ollama-integration.md": "36d92b8356b29f8897e4057d095fb5d36da95fd714d9e074c605024f191f67cd",
     "docs/07-integrations/stable-diffusion-integration.md": "348acb149c90b9175ce452925b8edcf8f66c804c2f5677882c91d639b31f73ac",
-    "docs/08-runtime-devops/docker-service-catalog.md": "2a09e719d74625ba555032c0e56a890c919c91b1be944729dba7201e4171c7db",
     "docs/10-uat-acceptance/regression-matrix.md": "9c26f44b9553eacba469ef50818df65812284686b765e844c8e68d6cc1ce1fde",
     "docs/10-uat-acceptance/workspace-automation-uat-execution-log.md": "59faf01eab743d06fca6ca8a290104008cc5ab7fba020b9732dc0c8d6bffdcb4",
     "docs/11-runbooks/runbook-activity-memory.md": "995291780c9a66b18df05f71bcdadda29f79be794b5324332d4c1dc3755ad93e",

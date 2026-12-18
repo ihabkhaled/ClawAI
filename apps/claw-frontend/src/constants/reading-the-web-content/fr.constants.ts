@@ -25,6 +25,10 @@ export const FR_READING_THE_WEB_CONTENT: ReadingTheWebDictionary = {
       title: 'Nous demander d’arrêter ou de retirer quelque chose',
       body: 'Pour nous demander de ne pas lire votre site, ajoutez des règles pour ClawAI-ResearchBot dans votre robots.txt. Pour nous demander de retirer une de vos pages ou publications des résultats de recherche conservés, écrivez-nous avec l’adresse de la page et, si possible, le site ou la personne concernés. Nous l’examinerons et y donnerons suite.',
     },
+    {
+      title: 'Demandes de retrait',
+      body: 'Pour qu’une page, une publication ou quelque chose qui vous concerne soit retiré de nos recherches, écrivez à l’adresse ci-dessous avec l’objet « Removal request ». Indiquez-nous l’adresse de la page ou du site, ce qui doit disparaître et, si cela concerne une personne, de qui il s’agit. Nous cessons de lire ce site, supprimons les copies de pages que nous en conservons et vous répondons. Une personne examine chaque demande, c’est gratuit et vous n’avez pas à donner de raison.',
+    },
   ],
   contactLabel: 'Écrire à',
   featuresCta: 'Voir ce que ClawAI sait faire',

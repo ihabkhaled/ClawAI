@@ -25,6 +25,10 @@ export const EN_READING_THE_WEB_CONTENT: ReadingTheWebDictionary = {
       title: 'Asking us to stop or to remove something',
       body: 'To ask us not to read your site, add rules for ClawAI-ResearchBot to your robots.txt. To ask us to remove a page or a post of yours from stored research results, write to us with the address of the page and, if you can, the site or person it belongs to. We will review it and act on it.',
     },
+    {
+      title: 'Removal requests',
+      body: 'To have a page, a post or something about you taken out of our research, write to the address below with the subject “Removal request”. Tell us the address of the page or the site, what should go, and, if it is about a person, who they are. We stop reading that site, delete the page copies we keep of it, and write back to you. A person reviews every request, it costs nothing, and you do not have to give a reason.',
+    },
   ],
   contactLabel: 'Write to',
   featuresCta: 'See what ClawAI can do',

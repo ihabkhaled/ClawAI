@@ -36,6 +36,27 @@ describe('deriveDependencyResults', () => {
     });
   });
 
+  // The deep research job worker has no port: research-service reports it from a Redis beat (key `deepWorker`).
+  it('probes the deep research worker through research-service, and a lapsed beat reads DOWN', () => {
+    expect(DEPENDENCY_PROBES).toContainEqual({
+      name: 'research-worker',
+      source: 'research-service',
+      key: 'deepWorker',
+    });
+    const results = deriveDependencyResults(
+      DEPENDENCY_PROBES.filter((probe) => probe.name === 'research-worker'),
+      new Map([['research-service', { status: 'degraded', services: { deepWorker: 'down' } }]]),
+    );
+    expect(results).toEqual([
+      {
+        name: 'research-worker',
+        status: ServiceStatus.DOWN,
+        responseTimeMs: null,
+        error: DEPENDENCY_DOWN_ERROR,
+      },
+    ]);
+  });
+
   it('reports clamav UP when file-service says up', () => {
     const results = deriveDependencyResults(
       DEPENDENCY_PROBES,

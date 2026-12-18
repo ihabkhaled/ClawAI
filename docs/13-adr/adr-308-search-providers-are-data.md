@@ -90,6 +90,23 @@ for a small form that adds a provider with no code, with the old providers behav
 10. **Priorities, not code, answer a vendor change.** A vendor that reprices, runs out of credit or disappears is handled
     by switching its row off or lowering its priority.
 
+## Privacy and terms (added 2026-12-18)
+
+1. **What leaves.** A search vendor receives the search words the job wrote (and, for a page read, one public link). It
+   never receives a user id, an email address, a name, an account state or the question as typed by the user beyond the
+   words of the query itself. A vendor key is write-only: never shown, logged or audited, and the form and the template
+   rows hold no key.
+2. **What comes back is hostile text.** A mapped reply is size-capped, schema-checked, and treated as page text for every
+   later step (it can name any address and say anything). It never carries an instruction.
+3. **What we keep from a reply.** Only the short excerpts and links a job needs, under ADR-307's retention. Nothing of a
+   vendor reply is kept as a raw dump.
+4. **A domain that asked to be left alone.** The admin block list (ADR-307 "Removal, built") is checked by the shared
+   domain policy, so a result on a blocked domain is dropped from a vendor's answer exactly as it is dropped from a
+   direct fetch.
+5. **Terms.** Each vendor's terms are the owner's accepted risk (ADR-309 item 7). A template row records the vendor, its
+   cost per call and its out-of-credit state; a change in a vendor's price or terms is handled by editing or archiving
+   the row, never by deleting history.
+
 ## Rejected
 
 - **A new enum value per vendor.** Each would be a migration and a code change.

@@ -41,6 +41,8 @@ export const importCatalogProbesSchema = z
     runId: z.string().trim().min(1).max(64),
     vantage: z.string().trim().min(1).max(32),
     sites: z.array(siteSchema).min(1).max(CATALOG_IMPORT_MAX_ROWS),
+    /** True = scan and check only: nothing is written. The admin screen previews before it imports. */
+    dryRun: z.boolean().optional(),
   })
   .strict();
 

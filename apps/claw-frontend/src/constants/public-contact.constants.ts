@@ -12,6 +12,13 @@ export const PUBLIC_CONTACT_EMAIL = 'admin@claw-ai.co';
 export const PUBLIC_CONTACT_EMAIL_HREF = `mailto:${PUBLIC_CONTACT_EMAIL}`;
 
 /**
+ * The removal request link on "How we read the web": the same public address (never a second mailbox), with a fixed
+ * subject so a person reads it as a removal request first. The subject is English on purpose: the one reading the
+ * mailbox must recognise it whatever language the sender used.
+ */
+export const PUBLIC_REMOVAL_REQUEST_EMAIL_HREF = `${PUBLIC_CONTACT_EMAIL_HREF}?subject=Removal%20request`;
+
+/**
  * Optional public phone number. `null` renders nothing anywhere; set an
  * international number (for example `+20 …`) to show it on every surface and in
  * the Organization ContactPoint. Never put a placeholder here.

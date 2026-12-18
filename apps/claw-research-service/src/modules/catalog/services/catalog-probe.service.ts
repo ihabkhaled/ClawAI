@@ -41,7 +41,8 @@ export class CatalogProbeService {
     private readonly audit: CatalogAuditService,
   ) {}
 
-  async probeNow(id: string, actorId: string): Promise<CatalogProbeOutcome> {
+  /** `audited` is false inside a catalogue-wide run, which writes one audit line for the whole run instead of one per site. */
+  async probeNow(id: string, actorId: string, audited = true): Promise<CatalogProbeOutcome> {
     const source = await this.admin.loadOrThrow(id);
     const started = Date.now();
     const failures = new Map<string, CatalogFetchFailure>();
@@ -62,10 +63,12 @@ export class CatalogProbeService {
       route: outcome.route,
       feedUrl: outcome.feedUrl,
     });
-    this.audit.record(CatalogAuditAction.PROBE, actorId, 'Catalogue source probed', {
-      domain: source.domain,
-      verdict,
-    });
+    if (audited) {
+      this.audit.record(CatalogAuditAction.PROBE, actorId, 'Catalogue source probed', {
+        domain: source.domain,
+        verdict,
+      });
+    }
     return outcome;
   }
 

@@ -20,6 +20,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/repositories/research/research-catalog.repository', () => ({
   researchCatalogRepository: mocks,
 }));
+vi.mock('@/repositories/research/research-catalog-tools.repository', () => ({
+  researchCatalogToolsRepository: {
+    listRuns: vi.fn().mockResolvedValue([]),
+    listBlocks: vi.fn().mockResolvedValue([]),
+    startRun: vi.fn(),
+    cancelRun: vi.fn(),
+    addBlock: vi.fn(),
+    removeBlock: vi.fn(),
+    importProbes: vi.fn(),
+  },
+}));
 vi.mock('@/lib/i18n', () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, string | number>) =>

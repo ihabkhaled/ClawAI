@@ -4249,9 +4249,29 @@
         "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-probe-run.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/reading-block.controller.ts"
+      },
+      {
         "method": "POST",
         "route": "/",
         "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-probe-run.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/reading-block.controller.ts"
       },
       {
         "method": "DELETE",
@@ -4259,14 +4279,29 @@
         "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
       },
       {
+        "method": "DELETE",
+        "route": "/:id",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/reading-block.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/:id",
         "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
       },
       {
+        "method": "GET",
+        "route": "/:id",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-probe-run.controller.ts"
+      },
+      {
         "method": "PATCH",
         "route": "/:id",
         "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+      },
+      {
+        "method": "POST",
+        "route": "/:id/cancel",
+        "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-probe-run.controller.ts"
       },
       {
         "method": "POST",
@@ -5961,5 +5996,5 @@
     ]
   },
   "generated": true,
-  "total": 1183
+  "total": 1190
 }

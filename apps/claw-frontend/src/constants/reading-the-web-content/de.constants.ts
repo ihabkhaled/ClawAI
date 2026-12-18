@@ -25,6 +25,10 @@ export const DE_READING_THE_WEB_CONTENT: ReadingTheWebDictionary = {
       title: 'Bitte um Stopp oder Entfernung',
       body: 'Wenn wir Ihre Website nicht lesen sollen, tragen Sie Regeln für ClawAI-ResearchBot in Ihre robots.txt ein. Wenn wir eine Seite oder einen Beitrag von Ihnen aus gespeicherten Rechercheergebnissen entfernen sollen, schreiben Sie uns die Adresse der Seite und, wenn möglich, die Website oder Person, zu der sie gehört. Wir prüfen es und handeln danach.',
     },
+    {
+      title: 'Löschanfragen',
+      body: 'Wenn eine Seite, ein Beitrag oder etwas über Sie aus unserer Recherche entfernt werden soll, schreiben Sie an die unten stehende Adresse mit dem Betreff „Removal request“. Nennen Sie uns die Adresse der Seite oder der Website, was entfernt werden soll und, falls es um eine Person geht, wer das ist. Wir hören auf, diese Website zu lesen, löschen die Seitenkopien, die wir davon aufbewahren, und antworten Ihnen. Ein Mensch prüft jede Anfrage, sie kostet nichts, und Sie müssen keinen Grund nennen.',
+    },
   ],
   contactLabel: 'Schreiben Sie an',
   featuresCta: 'Das kann ClawAI',

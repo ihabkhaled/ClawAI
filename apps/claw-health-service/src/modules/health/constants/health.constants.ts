@@ -48,6 +48,9 @@ export const HEALTH_CHECK_TIMEOUT_MS = 5000;
  * GETs its cheap health route (ADR-121 addendum). Same `up`/`down`/`disabled`
  * contract; a down sidecar makes research `degraded`, never down.
  *
+ * `deepWorker`: the deep research job worker container (no port). It beats a short-lived Redis key; research-service
+ * answers `up`/`down`, and leaves the key out when Redis does not answer. Down degrades Research, never takes it down.
+ *
  * A dependency reported `disabled` gets no row and no series (it is not an
  * outage), but is listed in `AggregatedHealth.disabledDependencies` so the
  * status page shows it as DISABLED instead of "unknown".
@@ -59,6 +62,8 @@ export const DEPENDENCY_PROBES: readonly DependencyProbe[] = [
   { name: 'crawl4ai', source: 'research-service', key: 'crawl4ai' },
   { name: 'flaresolverr', source: 'research-service', key: 'flaresolverr' },
   { name: 'firecrawl', source: 'research-service', key: 'firecrawl' },
+  // The deep research job worker has no port: research-service reports it from a beat the worker leaves in Redis.
+  { name: 'research-worker', source: 'research-service', key: 'deepWorker' },
 ];
 
 /** What a source service reports for a dependency it has switched off on purpose. */

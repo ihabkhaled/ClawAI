@@ -74,7 +74,7 @@ Each service exposes a `/api/v1/health` endpoint that returns basic health infor
 
 No port and no HTTP server either: its check reads `research-worker.heartbeat` in the container's temp folder, touched every
 10 s once the module graph is up; under 60 s old is healthy, four failures in a row mark it unhealthy, `start_period` 90 s. It
-starts only after `research-service` is healthy. Like the Highlight worker it is not on the status page yet. Operations:
+starts only after `research-service` is healthy. It is a `research-worker` row under the Research group on the status page and in the admin health view, driven by a short-lived Redis beat the worker writes every tick (reported by research-service as `deepWorker`; absent beat means down). Operations:
 [runbook-research-worker](../11-runbooks/runbook-research-worker.md).
 
 ### Highlight Studio worker (production `claw-highlight-worker`)

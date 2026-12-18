@@ -25,6 +25,10 @@ export const IT_READING_THE_WEB_CONTENT: ReadingTheWebDictionary = {
       title: 'Chiederci di fermarci o di rimuovere qualcosa',
       body: 'Per chiederci di non leggere il tuo sito, aggiungi regole per ClawAI-ResearchBot al tuo robots.txt. Per chiederci di rimuovere una tua pagina o un tuo post dai risultati di ricerca conservati, scrivici con l’indirizzo della pagina e, se puoi, il sito o la persona a cui appartiene. La esamineremo e agiremo di conseguenza.',
     },
+    {
+      title: 'Richieste di rimozione',
+      body: 'Per far rimuovere dalla nostra ricerca una pagina, un post o qualcosa che vi riguarda, scrivete all’indirizzo qui sotto con l’oggetto «Removal request». Indicateci l’indirizzo della pagina o del sito, che cosa deve essere tolto e, se riguarda una persona, di chi si tratta. Smettiamo di leggere quel sito, eliminiamo le copie delle pagine che ne conserviamo e vi rispondiamo. Ogni richiesta è esaminata da una persona, è gratuita e non serve indicare un motivo.',
+    },
   ],
   contactLabel: 'Scrivi a',
   featuresCta: 'Scopri cosa può fare ClawAI',

@@ -115,6 +115,8 @@ export type CatalogImportSummary = {
   updated: number;
   unknownDomains: string[];
   rejected: number;
+  /** Present and true for a preview: nothing was written. */
+  dryRun?: boolean;
 };
 
 /** What one probe saves on the source row. */
@@ -122,4 +124,46 @@ export type CatalogProbeSave = {
   verdict: ResearchProbeVerdict;
   route: ResearchReadRoute | null;
   feedUrl: string | null;
+};
+
+/** The limits of one catalogue-wide probe, from the registry (rule 76). */
+export type CatalogProbeRunLimits = {
+  concurrency: number;
+  pauseMs: number;
+  maxSources: number;
+  sourceTimeoutMs: number;
+};
+
+/** The nightly probe's switch, size and hour, from the registry. */
+export type CatalogNightlyProbeSettings = {
+  enabled: boolean;
+  sources: number;
+  hourUtc: number;
+};
+
+/** A probe run as the admin screen sees it (progress included). */
+export type CatalogProbeRunView = {
+  id: string;
+  kind: 'MANUAL' | 'NIGHTLY';
+  status: 'QUEUED' | 'RUNNING' | 'COMPLETED' | 'CANCELLED' | 'FAILED';
+  scopeCountry: string | null;
+  scopeType: string | null;
+  total: number;
+  done: number;
+  readable: number;
+  failed: number;
+  cancelRequested: boolean;
+  lastError: string | null;
+  startedAt: Date | null;
+  finishedAt: Date | null;
+  createdAt: Date;
+};
+
+export type CatalogBlockView = {
+  id: string;
+  domain: string;
+  reason: string;
+  reference: string | null;
+  createdBy: string;
+  createdAt: Date;
 };

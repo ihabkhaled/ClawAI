@@ -6,18 +6,22 @@ import { HealthController } from '../health.controller';
 import { ResearchHealthService } from '../services/research-health.service';
 
 // Contract with health-service (apps/claw-health-service DEPENDENCY_PROBES):
-// it reads `services.crawl4ai|flaresolverr|firecrawl` = 'up'|'down'|'disabled'
+// it reads `services.crawl4ai|flaresolverr|firecrawl|deepWorker` = 'up'|'down'|'disabled'
 // from this exact body. Changing a key or a value here breaks its rows.
 describe('research-service /health', () => {
   let report: Mock;
+  let getBounded: Mock;
   let controller: HealthController;
 
   beforeEach(() => {
     report = vi.fn();
-    controller = new HealthController(new ResearchHealthService({ report } as never));
+    getBounded = vi.fn().mockResolvedValue('1700000000000');
+    controller = new HealthController(
+      new ResearchHealthService({ report } as never, { getBounded } as never),
+    );
   });
 
-  it('is ok with every sidecar disabled (the seeded default)', async () => {
+  it('is ok with every sidecar disabled (the seeded default) and the worker beating', async () => {
     report.mockResolvedValue({
       crawl4ai: SidecarHealthState.DISABLED,
       flaresolverr: SidecarHealthState.DISABLED,
@@ -27,7 +31,12 @@ describe('research-service /health', () => {
     await expect(controller.check()).resolves.toEqual({
       status: 'ok',
       service: 'research-service',
-      services: { crawl4ai: 'disabled', flaresolverr: 'disabled', firecrawl: 'disabled' },
+      services: {
+        crawl4ai: 'disabled',
+        flaresolverr: 'disabled',
+        firecrawl: 'disabled',
+        deepWorker: 'up',
+      },
     });
   });
 
@@ -41,12 +50,39 @@ describe('research-service /health', () => {
     const body = await controller.check();
 
     expect(body.status).toBe(ResearchHealthStatus.DEGRADED);
-    expect(body.services).toEqual({ crawl4ai: 'up', flaresolverr: 'down', firecrawl: 'disabled' });
+    expect(body.services).toMatchObject({
+      crawl4ai: 'up',
+      flaresolverr: 'down',
+      firecrawl: 'disabled',
+    });
   });
 
-  it('is ok with no sidecar keys when the config table was unreadable', async () => {
+  it('is ok with only the worker row when the config table was unreadable', async () => {
     report.mockResolvedValue({});
 
-    await expect(controller.check()).resolves.toMatchObject({ status: 'ok', services: {} });
+    await expect(controller.check()).resolves.toMatchObject({
+      status: 'ok',
+      services: { deepWorker: 'up' },
+    });
+  });
+
+  it('reports the worker down, and the service degraded, when its beat has lapsed', async () => {
+    report.mockResolvedValue({});
+    getBounded.mockResolvedValue(null);
+
+    const body = await controller.check();
+
+    expect(body.status).toBe(ResearchHealthStatus.DEGRADED);
+    expect(body.services).toEqual({ deepWorker: 'down' });
+  });
+
+  it('leaves the worker row out, never down, when Redis does not answer', async () => {
+    report.mockResolvedValue({});
+    getBounded.mockRejectedValue(new Error('timeout'));
+
+    const body = await controller.check();
+
+    expect(body.status).toBe(ResearchHealthStatus.OK);
+    expect(body.services).toEqual({});
   });
 });

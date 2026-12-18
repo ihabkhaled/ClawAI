@@ -4,7 +4,10 @@ import { useState } from 'react';
 
 import { ResearchCatalogFilters } from '@/components/research/catalog/research-catalog-filters';
 import { ResearchCatalogFormDialog } from '@/components/research/catalog/research-catalog-form-dialog';
+import { ResearchCatalogImportPanel } from '@/components/research/catalog/research-catalog-import-panel';
+import { ResearchCatalogProbeRunPanel } from '@/components/research/catalog/research-catalog-probe-run-panel';
 import { ResearchCatalogTable } from '@/components/research/catalog/research-catalog-table';
+import { ResearchReadingBlockPanel } from '@/components/research/catalog/research-reading-block-panel';
 import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
 import { ResearchCatalogNoticeKind } from '@/enums/research-catalog-notice-kind.enum';
@@ -50,6 +53,9 @@ export function ResearchCatalogSection(): React.ReactElement {
       {isOpen ? (
         <>
           <ResearchCatalogFormDialog controller={form} />
+          <ResearchCatalogProbeRunPanel />
+          <ResearchCatalogImportPanel />
+          <ResearchReadingBlockPanel />
           <ResearchCatalogFilters filters={list.filters} onChange={list.setFilter} />
           <p className="text-muted-foreground text-xs">{text.seededNote}</p>
           {actions.notice === null ? null : (

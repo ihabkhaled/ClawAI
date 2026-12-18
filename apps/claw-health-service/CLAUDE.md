@@ -106,3 +106,5 @@ row of its own, read from that service's `/health` body with no extra request:
 A setting here that names a model is chosen in the UI with the chat dropdown (`ModelPicker`), never a text box or a
 list built by the screen, and the route that saves it checks the model against the connector catalogue, not only its
 shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pick-a-model-with-the-chat-dropdown.md).
+
+- `research-worker` is a dependency probe on research-service `services.deepWorker` and a member of the Research status group (2026-12-18).

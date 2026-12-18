@@ -38,6 +38,16 @@ posts the `dr-probe-harness` JSONL as JSON batches to the import route (only ver
 never page text); the service scans that JSON through file-service before it reads it (rule 73) and refuses when the scanner is down. It updates known domains and reports unknown ones; it never creates a site. `--dry-run` prints the
 batches. The token comes from the named environment variable and is never printed.
 
+## Import, probe job, nightly probe, block list (admin screen)
+
+- **Import:** paste or pick a JSON (`{"sites":[...]}`) or NDJSON file in the catalogue section. Preview (`dryRun`) writes and audits
+  nothing, shows errors per line, and scans the bytes first (rule 73). Max 500 rows per request.
+- **Probe job:** "Probe the catalogue" starts one run at a time (scope by country or type), runs in the worker through the
+  normal polite fetch path, shows progress, can be cancelled. Numbers: `research.catalog.probeRun.*`.
+- **Nightly probe:** `research.catalog.probeNightly.*`, off by default; probes the oldest rows once a day at the set UTC hour.
+- **Block a domain:** "Blocked from all reading" refuses the domain and subdomains in every reader, switches off its
+  catalogue rows, purges cached pages, audited. Use it for removal requests.
+
 ## A new protocol reader
 
 Add a pure function under `modules/catalog/utilities/` (function-only files), register it in

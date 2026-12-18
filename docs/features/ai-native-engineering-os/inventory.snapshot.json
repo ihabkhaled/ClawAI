@@ -4276,9 +4276,29 @@
           "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-probe-run.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/reading-block.controller.ts"
+        },
+        {
           "method": "POST",
           "route": "/",
           "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-probe-run.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/reading-block.controller.ts"
         },
         {
           "method": "DELETE",
@@ -4286,14 +4306,29 @@
           "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
         },
         {
+          "method": "DELETE",
+          "route": "/:id",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/reading-block.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/:id",
           "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
         },
         {
+          "method": "GET",
+          "route": "/:id",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-probe-run.controller.ts"
+        },
+        {
           "method": "PATCH",
           "route": "/:id",
           "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-admin.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/:id/cancel",
+          "source": "apps/claw-research-service/src/modules/catalog/controllers/catalog-probe-run.controller.ts"
         },
         {
           "method": "POST",
@@ -11344,7 +11379,7 @@
           "file": "skills/add-a-shared-package-to-a-service.md"
         },
         {
-          "bytes": 3863,
+          "bytes": 4704,
           "file": "skills/add-a-source-to-the-research-catalog.md"
         },
         {
@@ -14252,7 +14287,17 @@
           {
             "confidence": "verified",
             "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchBlockedDomain"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
             "value": "ResearchCatalogProbe"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "value": "ResearchCatalogProbeRun"
           },
           {
             "confidence": "verified",
@@ -14885,7 +14930,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1453
+        "testFiles": 1458
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14921,7 +14966,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 333
+        "testFiles": 340
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15897,7 +15942,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1183,
+    "endpointCount": 1190,
     "envVarCount": 433,
     "eventCount": 200,
     "frontendRouteCount": 225,
@@ -15909,7 +15954,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4807,
+    "totalTestFiles": 4819,
     "workspaceCount": 32
   }
 }

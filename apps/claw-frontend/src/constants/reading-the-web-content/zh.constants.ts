@@ -25,6 +25,10 @@ export const ZH_READING_THE_WEB_CONTENT: ReadingTheWebDictionary = {
       title: '要求我们停止或删除',
       body: '如果希望我们不要读取你的网站，请在 robots.txt 中添加针对 ClawAI-ResearchBot 的规则。如果希望我们把你的页面或帖子从已保存的研究结果中删除，请把页面地址告诉我们，并尽可能附上它所属的网站或人。我们会审核并处理。',
     },
+    {
+      title: '删除请求',
+      body: '如果希望把某个页面、帖子或与你有关的内容从我们的研究中移除，请写信到下方地址，邮件主题写“Removal request”。请告诉我们页面或站点的地址、需要移除的内容，如果涉及某个人，请说明是谁。我们会停止读取该站点，删除我们保存的它的页面副本，并回复你。每个请求都由人工审核，不收取任何费用，也无需说明理由。',
+    },
   ],
   contactLabel: '联系邮箱',
   featuresCta: '了解 ClawAI 能做什么',

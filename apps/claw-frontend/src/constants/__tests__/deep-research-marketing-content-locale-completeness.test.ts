@@ -152,10 +152,18 @@ describe('deep research page: honest copy', () => {
 });
 
 describe('how we read the web: facts', () => {
-  it.each(LOCALES)('%s names the reader and robots.txt, and has four sections', (locale) => {
+  it.each(LOCALES)('%s has a removal section that says what to send and what happens', (locale) => {
+    const removal = READING_THE_WEB_CONTENT_BY_LOCALE[locale].sections[4];
+    expect(removal?.title.length, locale).toBeGreaterThan(3);
+    expect(removal?.body.length, locale).toBeGreaterThan(100);
+    // The subject the mail link carries is English, so every language names it the same way.
+    expect(removal?.body, locale).toContain('Removal request');
+  });
+
+  it.each(LOCALES)('%s names the reader and robots.txt, and has five sections', (locale) => {
     const content = READING_THE_WEB_CONTENT_BY_LOCALE[locale];
     const all = Object.values(flatten(content)).join(' ');
-    expect(content.sections, locale).toHaveLength(4);
+    expect(content.sections, locale).toHaveLength(5);
     expect(all, locale).toContain(RESEARCH_BOT_NAME);
     expect(all, locale).toContain('robots.txt');
   });

@@ -35,6 +35,7 @@ Complete navigation map for the generated ClawAI Wiki.
 - [[Repository at a Glance|Repository-at-a-Glance]]
 - [[Research and Web Crawling|Research-and-Web-Crawling]]
 - [[Search Providers|Search-Providers]]
+- [[Deep Research|Deep-Research]]
 - [[Reviewer Agents|Reviewer-Agents]]
 - [[Root Files|Root-Files]]
 - [[Routing|Routing]]

@@ -640,6 +640,84 @@ export const researchSettingsRegistry = defineRegistry(
         'The most catalogue sources one planner or discovery request gets back (its feeds included). It bounds how many sites one research job can add from the catalogue in one step. Applies at once.',
       appliesAt: SettingAppliesAt.Live,
     }),
+    // ---- Source catalogue probe runs (2026-12-18): the catalogue-wide probe that runs in the worker, and the nightly one.
+    catalogProbeConcurrency: intSetting({
+      key: 'research.catalog.probeRun.concurrency',
+      default: 2,
+      min: 1,
+      max: 6,
+      unit: 'sites',
+      group: 'Source catalogue',
+      description:
+        "How many sites a catalogue-wide probe asks at the same moment. Each site is a different server, and every request still obeys robots.txt and the per-site read pacing, so a higher number finishes sooner and puts more load on the worker's CPU and network. 2 is deliberately gentle. Applies to the next batch.",
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    catalogProbePauseMs: intSetting({
+      key: 'research.catalog.probeRun.pauseMs',
+      default: 2_000,
+      min: 0,
+      max: 60_000,
+      unit: 'ms',
+      group: 'Source catalogue',
+      description:
+        'The pause between two batches of a catalogue-wide probe. It keeps a probe of thousands of sites polite and spreads the load over time. 0 removes the pause. Applies to the next batch.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    catalogProbeMaxSources: intSetting({
+      key: 'research.catalog.probeRun.maxSources',
+      default: 500,
+      min: 10,
+      max: 5_000,
+      unit: 'sources',
+      group: 'Source catalogue',
+      description:
+        'The most sources one catalogue-wide probe may visit, oldest-probed first. A bigger catalogue is probed in several runs. Bounds how long one run keeps the worker busy. Applies to the next run you start.',
+    }),
+    catalogProbeSourceTimeoutSeconds: intSetting({
+      key: 'research.catalog.probeRun.sourceTimeoutSeconds',
+      default: 60,
+      min: 10,
+      max: 300,
+      unit: 'seconds',
+      group: 'Source catalogue',
+      description:
+        'How long a catalogue-wide probe waits for one site before it records that site as not answering and moves on. A slow site can therefore never hold a run. Applies to the next site.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    catalogProbeNightlyEnabled: defineSetting({
+      key: 'research.catalog.probeNightly.enabled',
+      type: SettingType.Bool,
+      default: false,
+      unit: '',
+      description:
+        'When on, the worker probes the oldest-probed catalogue sources once a night, at the hour set below, so the verdicts do not go stale. Off by default: nothing probes until you switch it on. A night with a probe already running is skipped.',
+      group: 'Source catalogue',
+      appliesAt: SettingAppliesAt.Live,
+      danger: SettingDanger.Caution,
+      failMode: SettingFailMode.Default,
+    }),
+    catalogProbeNightlySources: intSetting({
+      key: 'research.catalog.probeNightly.sources',
+      default: 50,
+      min: 1,
+      max: 500,
+      unit: 'sources',
+      group: 'Source catalogue',
+      description:
+        'How many of the oldest-probed sources the nightly probe visits. Small on purpose: the whole catalogue is refreshed over many nights, not in one. Applies to the next night.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    catalogProbeNightlyHourUtc: intSetting({
+      key: 'research.catalog.probeNightly.hourUtc',
+      default: 3,
+      min: 0,
+      max: 23,
+      unit: 'hour (UTC)',
+      group: 'Source catalogue',
+      description:
+        'The hour of the day, in UTC, when the nightly catalogue probe starts. Pick a quiet hour for your users. Applies to the next night.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
   },
   {
     relations: [

@@ -1,5 +1,6 @@
 import { DomainPolicyOutcome } from '../enums/domain-policy-outcome.enum';
 import type { DomainPolicyResult } from '../types/domain-policy.types';
+import { adminBlockedPatterns } from './reading-block-registry.utility';
 
 /**
  * Evaluates a URL against per-provider (or global) allowlist/blocklist
@@ -9,7 +10,7 @@ import type { DomainPolicyResult } from '../types/domain-policy.types';
  *
  * Rules:
  *   - Empty allowlist AND empty blocklist → ALLOWED
- *   - Host on blocklist (exact or wildcard)  → BLOCKED (wins over allow)
+ *   - Host on blocklist (exact or wildcard), or on the admin block list → BLOCKED (wins over allow)
  *   - Allowlist non-empty AND host not on it → NOT_ALLOWED
  *   - Host on allowlist (exact or wildcard)  → ALLOWED
  *   - Invalid URL                            → INVALID_URL
@@ -34,7 +35,10 @@ export function evaluateDomainPolicy(
     return { outcome: DomainPolicyOutcome.INVALID_URL, reason: `Invalid URL: ${rawUrl}` };
   }
 
-  const onBlocklist = blocklist.some((pattern) => matchesPattern(host, pattern));
+  // The admin block list (removal requests) applies to every caller, whatever blocklist it passed.
+  const onBlocklist =
+    blocklist.some((pattern) => matchesPattern(host, pattern)) ||
+    adminBlockedPatterns().some((pattern) => matchesPattern(host, pattern));
   if (onBlocklist) {
     return {
       outcome: DomainPolicyOutcome.BLOCKED,

@@ -110,3 +110,7 @@ compares them), and `"too many comments"`, `file-service` and the product word `
 - Research fetch retention keys (`research.pageCacheRetentionDays`, `fetchJobRetentionDays`, `fetchRetentionIntervalMs`, `fetchRetentionBatchSize`, `fetchRetentionMaxRowsPerSweep`, group Retention) have text in all 13 locales in `registry-setting-text/research.ts`; machine-translated, native review pending like the rows above.
 
 - 2026-12-18: `research.deepAdmission.pendingWaitMs` (unit `ms`) has text in all 13 locales in `registry-setting-text/research-admission.ts`. The owner's Deep research job type no longer has `searchCalls`, `pageFetches` or `costMicroUsd`; those are admin-only.
+
+## Source catalogue tools (2026-12-18)
+
+The research catalogue section also holds an import panel (paste or file, dry-run preview, errors per line), a catalogue probe run panel (progress polled every 5 s for at most one hour) and a blocked-domains panel. Their texts are in `lib/i18n/locales/research-catalog-tools/` in 13 languages; the seven `research.catalog.probeRun.*` and `probeNightly.*` settings have text in `registry-setting-text/research-catalog.ts`.

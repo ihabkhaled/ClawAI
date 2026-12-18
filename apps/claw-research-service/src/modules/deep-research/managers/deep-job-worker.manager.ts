@@ -8,6 +8,13 @@ import {
   Optional,
 } from '@nestjs/common';
 
+import {
+  RESEARCH_WORKER_ALIVE_KEY,
+  RESEARCH_WORKER_ALIVE_REDIS_TIMEOUT_MS,
+  RESEARCH_WORKER_ALIVE_TTL_SECONDS,
+} from '../../../common/constants/research-worker.constants';
+import { RedisService } from '../../../infrastructure/redis/redis.service';
+import { CatalogProbeRunService } from '../../catalog/services/catalog-probe-run.service';
 import { currentRoleRunsJobWorker } from '../../../common/utilities/research-role.utility';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { MS_PER_DAY } from '../../governance/constants/research-governance.constants';
@@ -54,6 +61,8 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     private readonly handover: DeepJobHandoverManager,
     @Optional() private readonly workerLimits?: DeepWorkerLimitsService,
     @Optional() private readonly admissionLimits?: DeepAdmissionLimitsService,
+    @Optional() private readonly redis?: RedisService,
+    @Optional() private readonly catalogProbeRuns?: CatalogProbeRunService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -83,6 +92,7 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
   /** Called by Nest on SIGTERM (shutdown hooks): stop claiming and give every held job back at once. */
   async onModuleDestroy(): Promise<void> {
     this.stopping = true;
+    this.catalogProbeRuns?.stop();
     for (const timer of [this.tickTimer, this.sweepTimer]) {
       if (timer !== null) {
         clearTimeout(timer);
@@ -93,6 +103,20 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
     if (this.held.size > 0) {
       await this.jobs.releaseTokens([...this.held]);
     }
+  }
+
+  /** Tells research-service `/health` this worker is ticking (status page). A Redis blink costs one missed beat, nothing else. */
+  private markAlive(tickMs: number): void {
+    // invariant(math): milliseconds per second and the three ticks a beat must outlive.
+    const ttl = Math.max(RESEARCH_WORKER_ALIVE_TTL_SECONDS, Math.ceil((3 * tickMs) / 1000));
+    void this.redis
+      ?.setBounded(
+        RESEARCH_WORKER_ALIVE_KEY,
+        String(Date.now()),
+        ttl,
+        RESEARCH_WORKER_ALIVE_REDIS_TIMEOUT_MS,
+      )
+      .catch(() => {});
   }
 
   /** One reading of the worker limits; the seeded defaults when no registry is wired (a hand-built manager). */
@@ -172,6 +196,11 @@ export class DeepJobWorkerManager implements OnApplicationBootstrap, OnModuleDes
         void this.drive(claimed.job, claimed.leaseToken);
       }
       this.lastTickOkAt = Date.now();
+      this.markAlive(limits.tickMs);
+      // The catalogue-wide probe shares this worker but never its tick: it runs on its own and never while memory is short.
+      if (!this.pausedForMemory) {
+        void this.catalogProbeRuns?.tick();
+      }
     } catch (error) {
       this.logger.warn(`research.deep claim failed: ${describeErrorForLog(error)}`);
     } finally {

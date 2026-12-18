@@ -85,3 +85,21 @@ export const CATALOG_CANDIDATE_CONCURRENCY = 4;
 export const CATALOG_CANDIDATE_ATTEMPTS = 2;
 // invariant(contract): from this status a fetched page is an error page, not content.
 export const CATALOG_HTTP_ERROR_FLOOR = 400;
+
+/** Catalogue-wide probe runs (2026-12-18): admin routes and the fixed edges of the run. */
+export const CATALOG_PROBE_RUN_ROUTE = 'research/catalog/probe-runs';
+export const CATALOG_PROBE_RUN_HISTORY_TAKE = 10;
+export const CATALOG_PROBE_RUN_ERROR_MAX_LENGTH = 300;
+// invariant(wire): a run's lease is its worst batch (every site at its timeout) plus this margin, then another worker may take it over.
+export const CATALOG_PROBE_RUN_LEASE_MARGIN_SECONDS = 30;
+// invariant(math): milliseconds per second, for turning the timeout setting into a wait.
+export const CATALOG_PROBE_MS_PER_SECOND = 1000;
+
+/** The admin block list of domains no reader may read (removal requests). */
+export const CATALOG_BLOCK_ROUTE = 'research/reading-blocks';
+export const CATALOG_BLOCK_REASON_MAX_LENGTH = 200;
+export const CATALOG_BLOCK_REFERENCE_MAX_LENGTH = 200;
+// invariant(security): bounds the in-memory list every fetch checks, so a runaway list cannot slow every read.
+export const CATALOG_BLOCK_MAX_ROWS = 5000;
+// invariant(wire): how often every process re-reads the block list, so a block made on one container reaches the others within this time.
+export const CATALOG_BLOCK_REFRESH_MS = 30_000;

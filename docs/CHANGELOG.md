@@ -27,6 +27,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Deep research operations (not available to users; the feature stays switched off):**
+  the research worker is a row on the status page and in the admin health view; the
+  source catalogue screen can import a file or pasted text with preview and per-line
+  errors, run a polite catalogue-wide probe job in the worker, and run an optional
+  nightly probe (off by default); admins can block a domain from all reading at once;
+  the public "How we read the web" page has a removal section in 13 languages
+  ([ADR-307](13-adr/adr-307-deep-research-is-a-research-mode-and-a-paid-job.md),
+  [ADR-308](13-adr/adr-308-search-providers-are-data.md)).
+
 ### Fixed
 
 - Thread author disagreement now reaches Judge arbitration in the same round;

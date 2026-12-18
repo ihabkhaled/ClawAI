@@ -40,7 +40,9 @@ export class CatalogImportService {
    * or logged from the content.
    */
   private async assertClean(dto: ImportCatalogProbesDto): Promise<void> {
-    const bytes = Buffer.from(JSON.stringify(dto), 'utf8');
+    // invariant(security): the scanner sees exactly the bytes that would be stored, so `dryRun` is dropped from them.
+    const { dryRun: _preview, ...stored } = dto;
+    const bytes = Buffer.from(JSON.stringify(stored), 'utf8');
     if (bytes.length > CATALOG_IMPORT_SCAN_MAX_BYTES) {
       throw new BusinessException(
         'research.catalog.import_too_large',
@@ -77,6 +79,7 @@ export class CatalogImportService {
       ]),
     );
     const unknownDomains: string[] = [];
+    const dryRun = dto.dryRun === true;
     let updated = 0;
     for (const site of dto.sites) {
       const source = known.get(site.domain);
@@ -84,28 +87,21 @@ export class CatalogImportService {
         unknownDomains.push(site.domain);
         continue;
       }
-      await this.probes.createMany(
-        site.probes.map((probe) => ({
-          sourceId: source.id,
-          runId: dto.runId,
-          url: probe.url.slice(0, CATALOG_IMPORT_URL_MAX_LENGTH),
-          method: probe.method,
-          vantage: dto.vantage,
-          verdict: probe.verdict,
-          httpStatus: probe.httpStatus ?? null,
-          textChars: probe.textChars ?? null,
-          latencyMs: probe.latencyMs ?? null,
-          reason: probe.reason ?? null,
-        })),
-      );
-      await this.sources.recordProbe(source.id, {
-        verdict: site.verdict,
-        route: site.route ?? null,
-        feedUrl: site.feedUrl ?? null,
-        success: isReadVerdict(site.verdict),
-        at: site.probedAt === undefined ? new Date() : new Date(site.probedAt),
-      });
+      if (dryRun) {
+        updated += 1;
+        continue;
+      }
+      await this.storeSite(site, source.id, dto);
       updated += 1;
+    }
+    if (dryRun) {
+      return {
+        received: dto.sites.length,
+        updated,
+        unknownDomains,
+        rejected: unknownDomains.length,
+        dryRun: true,
+      };
     }
     this.audit.record(CatalogAuditAction.IMPORT, actorId, 'Catalogue probe results imported', {
       runId: dto.runId,
@@ -114,5 +110,33 @@ export class CatalogImportService {
       updated,
     });
     return { received: dto.sites.length, updated, unknownDomains, rejected: unknownDomains.length };
+  }
+
+  private async storeSite(
+    site: ImportCatalogProbesDto['sites'][number],
+    sourceId: string,
+    dto: ImportCatalogProbesDto,
+  ): Promise<void> {
+    await this.probes.createMany(
+      site.probes.map((probe) => ({
+        sourceId,
+        runId: dto.runId,
+        url: probe.url.slice(0, CATALOG_IMPORT_URL_MAX_LENGTH),
+        method: probe.method,
+        vantage: dto.vantage,
+        verdict: probe.verdict,
+        httpStatus: probe.httpStatus ?? null,
+        textChars: probe.textChars ?? null,
+        latencyMs: probe.latencyMs ?? null,
+        reason: probe.reason ?? null,
+      })),
+    );
+    await this.sources.recordProbe(sourceId, {
+      verdict: site.verdict,
+      route: site.route ?? null,
+      feedUrl: site.feedUrl ?? null,
+      success: isReadVerdict(site.verdict),
+      at: site.probedAt === undefined ? new Date() : new Date(site.probedAt),
+    });
   }
 }

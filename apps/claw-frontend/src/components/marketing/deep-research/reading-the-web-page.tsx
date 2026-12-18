@@ -11,7 +11,7 @@ import {
 import { LOCALE_REQUEST_HEADER } from '@/constants/locale-routing.constants';
 import {
   PUBLIC_CONTACT_EMAIL,
-  PUBLIC_CONTACT_EMAIL_HREF,
+  PUBLIC_REMOVAL_REQUEST_EMAIL_HREF,
 } from '@/constants/public-contact.constants';
 import { DEFAULT_LOCALE } from '@/lib/i18n/i18n.constants';
 import { getReadingTheWebContent } from '@/utilities/deep-research-marketing-content.utility';
@@ -21,7 +21,7 @@ import { isSupportedLocale, localisePath } from '@/utilities/locale.utility';
  * "How we read the web": the reader's name, robots.txt, what it reads and how a site owner or a
  * person asks us to stop. Every line is true of the research reader today (research-service
  * identifies as ClawAI-ResearchBot, reads robots.txt before a page, reads one link a user hands it).
- * The address is the company's own public contact address, never a second one.
+ * The removal section is the last one and carries the company's own public contact address with a fixed subject, never a second address.
  */
 export async function ReadingTheWebPage(): Promise<React.ReactElement> {
   const requestHeaders = await headers();
@@ -52,7 +52,10 @@ export async function ReadingTheWebPage(): Promise<React.ReactElement> {
             {index === sections.length - 1 ? (
               <p className="editorial-comparison__body">
                 {content.contactLabel}{' '}
-                <a className="editorial-comparison__card-link" href={PUBLIC_CONTACT_EMAIL_HREF}>
+                <a
+                  className="editorial-comparison__card-link"
+                  href={PUBLIC_REMOVAL_REQUEST_EMAIL_HREF}
+                >
                   <bdi>{PUBLIC_CONTACT_EMAIL}</bdi>
                 </a>
               </p>

@@ -158,6 +158,44 @@ starts a job, a consumer that writes a finished job into a chat, a Free-plan pat
 5. A public marketing page and teasers ship in the same release as the user-visible feature (rule 66), in 13
    languages, with no internal detail, no provider names and no plan numbers except from the live catalogue.
 
+## Privacy and terms (added 2026-12-18)
+
+**What we keep, and for whom.**
+
+1. A job stores the user's question and user id, the plan, short **excerpts and notes** with the link of each source, and
+   the report. Never raw pages, never a whole profile. The retention is a setting (raise-only, at most 90 days) and the
+   job, its excerpts and its notes go with the job, with the account (the `user.deleted` consumer) and at retention.
+2. Posts and pages by real people are personal data of people who are not our users. They enter a job only as short
+   excerpts with their link, because the source is the reader's way to check a claim and to see who wrote it.
+3. A vendor (ADR-308, ADR-309) receives only the search words or one public link. Never a user id, an email address or a
+   name. The mapped reply is hostile text and is size-capped and schema-checked before use.
+
+**Removal, built.** A person or a site owner writes to the company's public address with the subject "Removal request"
+(the last section of the public page "How we read the web", in all 13 languages; the same address as the general
+contact, never a second mailbox). An administrator then blocks the domain on the research platforms page (Blocked from
+all reading). That one action: refuses the domain and every subdomain in every reader at once (the shared domain policy
+every fetch, media download and search result goes through; other containers follow within 30 seconds), switches off its
+catalogue rows (never deleting them), drops the cached page text of it, and writes an audit line (who, which domain,
+how many rows and pages). Lifting a block is audited too and does not switch catalogue rows back on.
+
+**Removal, not built.** Excerpts already stored inside a finished job are not searched by domain; they leave with the job
+(retention, the owner deleting it, or account deletion). A per-domain purge of finished jobs is a decision for the owner,
+because it edits reports their owners wrote.
+
+**Terms.**
+
+1. The reader names itself **ClawAI-ResearchBot**, reads `robots.txt` before a page and does not open what it disallows.
+   The one exception is a single link a user hands over, and that is read as one page with a per-site speed limit.
+2. Public pages only: no login, no use of anyone's account, no way around a paywall or a captcha.
+3. A site's own terms and a vendor's terms bind us as a customer; the owner accepted that exposure in writing on
+   2026-12-13 (ADR-309 item 7). A vendor change of price, availability or terms is a priority or switch-off decision,
+   never a silent one.
+4. The catalogue-wide probe is polite by construction: it goes through the same fetch path (robots.txt, SSRF checks, per
+   site pacing, the block list), visits few sites at once, pauses between batches, is bounded per run and per site, and
+   runs only in the worker. All of its numbers are registry settings. The nightly probe is off by default.
+5. Nothing public says the feature is available. The public pages describe the reader and the rules, and the feature
+   stays switched off for everyone until the launch gate (this ADR, Consequences).
+
 ## Rejected
 
 - **Leave ADR-253 as it is and add a second job type.** Two jobs under one name, two engines, two switches.

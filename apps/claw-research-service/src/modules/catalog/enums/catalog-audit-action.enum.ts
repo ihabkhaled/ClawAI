@@ -6,4 +6,10 @@ export enum CatalogAuditAction {
   PROBE = 'research.catalog.source.probe',
   IMPORT = 'research.catalog.probes.import',
   SEED = 'research.catalog.seed',
+  PROBE_RUN_START = 'research.catalog.probe_run.start',
+  PROBE_RUN_END = 'research.catalog.probe_run.end',
+  PROBE_RUN_CANCEL = 'research.catalog.probe_run.cancel',
+  IMPORT_PREVIEW = 'research.catalog.probes.import_preview',
+  READING_BLOCK_ADD = 'research.reading_block.add',
+  READING_BLOCK_REMOVE = 'research.reading_block.remove',
 }

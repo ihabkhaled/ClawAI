@@ -49,6 +49,7 @@ export const READING_THE_WEB_SECTION_IDS = [
   'robots-txt',
   'what-it-reads',
   'asking-us-to-stop',
+  'removal',
 ] as const;
 
 /** The reader's name in robots.txt groups: the product token in research-service (`ROBOTS_USER_AGENT_TOKEN`). */

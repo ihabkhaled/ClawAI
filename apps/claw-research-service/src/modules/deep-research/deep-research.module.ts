@@ -35,6 +35,7 @@ import { DeepJobPagesManager } from './managers/deep-job-pages.manager';
 import { DeepJobPlannerManager } from './managers/deep-job-planner.manager';
 import { DeepJobSearchManager } from './managers/deep-job-search.manager';
 import { VendorCoreModule } from '../vendor-read/vendor-core.module';
+import { CatalogModule } from '../catalog/catalog.module';
 import { PlatformContentModule } from '../platform-content/platform-content.module';
 import { VendorReadModule } from '../vendor-read/vendor-read.module';
 import { DeepJobFreeSourcesManager } from './managers/deep-job-free-sources.manager';
@@ -85,6 +86,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     VendorReadModule,
     VendorCoreModule,
     PlatformContentModule,
+    CatalogModule,
   ],
   controllers: [
     DeepResearchController,

@@ -58,6 +58,8 @@ export enum ResearchErrorCode {
 
   // Domain policy
   DOMAIN_BLOCKED = 'DOMAIN_BLOCKED',
+  /** A catalogue-wide probe is already queued or running; only one runs at a time. */
+  PROBE_RUN_ACTIVE = 'PROBE_RUN_ACTIVE',
   DOMAIN_NOT_ALLOWED = 'DOMAIN_NOT_ALLOWED',
 
   // SSRF / URL safety

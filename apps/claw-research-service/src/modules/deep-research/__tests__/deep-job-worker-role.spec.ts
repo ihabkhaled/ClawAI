@@ -8,7 +8,12 @@ import type { DeepWorkerLimits } from '../types/deep-research.types';
 type Fixture = ReturnType<typeof build>;
 
 /** A worker over fakes: what matters here is when it claims, waits and lets go, not what a job does. */
-function build(overrides: Partial<DeepWorkerLimits> = {}, pressed = false, loaded = false) {
+function build(
+  overrides: Partial<DeepWorkerLimits> = {},
+  pressed = false,
+  loaded = false,
+  extras: { redis?: unknown; probeRuns?: unknown } = {},
+) {
   const limits: DeepWorkerLimits = { ...DEFAULT_DEEP_WORKER_LIMITS, ...overrides };
   let next = 0;
   const jobs = {
@@ -35,6 +40,9 @@ function build(overrides: Partial<DeepWorkerLimits> = {}, pressed = false, loade
     { finalize: vi.fn() } as never,
     handover as never,
     limitsService as never,
+    undefined,
+    extras.redis as never,
+    extras.probeRuns as never,
   );
   return { worker, jobs, run, limitsService, limits, handover };
 }
@@ -282,5 +290,49 @@ describe('the deep job worker heartbeat signal', () => {
     await fixture.worker.tick();
 
     expect(fixture.worker.isTicking()).toBe(false);
+  });
+});
+
+describe('the worker beat and the catalogue probe tick', () => {
+  const previous = process.env['RESEARCH_ROLE'];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    process.env['RESEARCH_ROLE'] = 'worker';
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    if (previous === undefined) {
+      delete process.env['RESEARCH_ROLE'];
+    } else {
+      process.env['RESEARCH_ROLE'] = previous;
+    }
+  });
+
+  it('writes the alive beat and ticks the probe runs after a good tick, and stops them on shutdown', async () => {
+    const redis = { setBounded: vi.fn(async () => {}) };
+    const probeRuns = { tick: vi.fn(async () => {}), stop: vi.fn() };
+    const { worker } = build({}, false, false, { redis, probeRuns });
+
+    worker.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(2 * DEFAULT_DEEP_WORKER_LIMITS.tickMs);
+
+    expect(redis.setBounded).toHaveBeenCalled();
+    expect(probeRuns.tick).toHaveBeenCalled();
+    worker.onModuleDestroy();
+    expect(probeRuns.stop).toHaveBeenCalled();
+  });
+
+  it('does not tick the probe runs while memory is short, and a Redis failure costs only the beat', async () => {
+    const redis = { setBounded: vi.fn(async () => Promise.reject(new Error('redis down'))) };
+    const probeRuns = { tick: vi.fn(async () => {}), stop: vi.fn() };
+    const { worker } = build({}, true, false, { redis, probeRuns });
+
+    worker.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(2 * DEFAULT_DEEP_WORKER_LIMITS.tickMs);
+
+    expect(probeRuns.tick).not.toHaveBeenCalled();
+    worker.onModuleDestroy();
   });
 });

@@ -6,6 +6,7 @@ import type {
   ResearchCatalogSource,
   ResearchProbeVerdict,
   ResearchReadRoute,
+  ResearchSourceType,
 } from '../../../generated/prisma';
 import type { CatalogSourceFilter } from '../types/catalog.types';
 
@@ -144,6 +145,44 @@ export class CatalogSourceRepository {
         ...(result.success
           ? { successCount: { increment: 1 } }
           : { failureCount: { increment: 1 } }),
+      },
+    });
+  }
+
+  /**
+   * The next sources a catalogue-wide probe visits: enabled, matching the run's scope, not probed since `before`
+   * (so a source the run just probed drops out), never one in `skip` (a source that failed outright this run),
+   * oldest-probed first and never-probed first of all.
+   */
+  nextForProbe(
+    scope: { country: string | null; type: ResearchSourceType | null },
+    before: Date,
+    skip: readonly string[],
+    take: number,
+  ): Promise<ResearchCatalogSource[]> {
+    return this.prisma.researchCatalogSource.findMany({
+      where: {
+        enabled: true,
+        ...(scope.country === null ? {} : { countries: { has: scope.country } }),
+        ...(scope.type === null ? {} : { sourceType: scope.type }),
+        id: { notIn: [...skip] },
+        OR: [{ lastProbedAt: null }, { lastProbedAt: { lt: before } }],
+      },
+      orderBy: [{ lastProbedAt: { sort: 'asc', nulls: 'first' } }, { domain: 'asc' }],
+      take,
+    });
+  }
+
+  /** How many enabled sources a run with this scope could visit. */
+  countProbeable(scope: {
+    country: string | null;
+    type: ResearchSourceType | null;
+  }): Promise<number> {
+    return this.prisma.researchCatalogSource.count({
+      where: {
+        enabled: true,
+        ...(scope.country === null ? {} : { countries: { has: scope.country } }),
+        ...(scope.type === null ? {} : { sourceType: scope.type }),
       },
     });
   }

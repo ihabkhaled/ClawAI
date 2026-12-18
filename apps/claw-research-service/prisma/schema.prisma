@@ -1018,3 +1018,60 @@ model ResearchCatalogProbe {
   @@index([runId])
   @@map("research_catalog_probes")
 }
+
+enum ResearchCatalogProbeRunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum ResearchCatalogProbeRunKind {
+  MANUAL
+  NIGHTLY
+}
+
+/// One catalogue-wide probe: the worker walks the oldest-probed sources, a few at a time, and counts as it goes.
+model ResearchCatalogProbeRun {
+  id              String                        @id @default(cuid())
+  kind            ResearchCatalogProbeRunKind   @default(MANUAL)
+  status          ResearchCatalogProbeRunStatus @default(QUEUED)
+  /// `YYYY-MM-DD` (UTC) of a nightly run; unique so two replicas cannot both start tonight's run. Null for manual runs.
+  dayKey          String?                       @unique
+  /// Optional narrowing: only this country's / this type's sources.
+  scopeCountry    String?
+  scopeType       ResearchSourceType?
+  /// The most sources this run probes (bounded by a setting when it was created).
+  total           Int
+  done            Int                           @default(0)
+  readable        Int                           @default(0)
+  failed          Int                           @default(0)
+  cancelRequested Boolean                       @default(false)
+  requestedBy     String?
+  leaseToken      String?
+  leaseUntil      DateTime?
+  lastError       String?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime                      @default(now())
+  updatedAt       DateTime                      @updatedAt
+
+  @@index([status, createdAt])
+  @@map("research_catalog_probe_runs")
+}
+
+/// A domain an administrator blocked from all reading (a removal request, a legal notice). The domain and every
+/// subdomain are refused by every reader in every role; no page of it is fetched again.
+model ResearchBlockedDomain {
+  id         String   @id @default(cuid())
+  domain     String   @unique
+  /// Short note: why it was blocked (for example "removal request"). Never page text.
+  reason     String
+  /// Where the request came from (a ticket or mail reference), free text, never an address of a person.
+  reference  String?
+  createdBy  String
+  createdAt  DateTime @default(now())
+
+  @@map("research_blocked_domains")
+}

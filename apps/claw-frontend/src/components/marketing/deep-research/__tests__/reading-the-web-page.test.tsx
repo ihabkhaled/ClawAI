@@ -20,17 +20,17 @@ vi.mock('next/link', () => ({
 
 describe('ReadingTheWebPage', () => {
   it.each(Object.values(Locale))(
-    '%s has one h1, four sections and the company address',
+    '%s has one h1, five sections and the removal request link to the company address',
     async (locale) => {
       requestLocale.value = locale;
       const content = READING_THE_WEB_CONTENT_BY_LOCALE[locale];
       render(await ReadingTheWebPage());
 
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(4);
+      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
       expect(screen.getByRole('link', { name: PUBLIC_CONTACT_EMAIL })).toHaveAttribute(
         'href',
-        `mailto:${PUBLIC_CONTACT_EMAIL}`,
+        `mailto:${PUBLIC_CONTACT_EMAIL}?subject=Removal%20request`,
       );
       expect(screen.getByText(content.sections[0]?.body ?? '', { exact: false })).toHaveTextContent(
         RESEARCH_BOT_NAME,

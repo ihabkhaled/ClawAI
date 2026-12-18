@@ -67,7 +67,7 @@ export type ReadingTheWebDictionary = {
   title: string;
   intro: string;
   sectionNavLabel: string;
-  /** Who we are, robots.txt, what it reads, how to ask us to stop. Four, in that order. */
+  /** Who we are, robots.txt, what it reads, how to ask us to stop, removal requests. Five, in that order. */
   sections: readonly DeepResearchMarketingItem[];
   contactLabel: string;
   featuresCta: string;

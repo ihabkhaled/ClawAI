@@ -38,6 +38,7 @@
 - [[File-Support-Architecture]]
 - [[Research-and-Web-Crawling]]
 - [[Search-Providers]]
+- [[Deep-Research]]
 
 **Runtime & Ops**
 
