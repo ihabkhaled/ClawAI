@@ -2,7 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { restoreFocusTo } from '@/utilities/focus-return.utility';
 
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 60));
+// Waits the same frame-then-macrotask the utility uses, queued after it, so the order is fixed. A fixed
+// 60 ms sleep raced the animation frame on a loaded CI runner (failed on main 2026-12-18).
+const settle = () =>
+  new Promise<void>((resolve) => {
+    window.requestAnimationFrame(() => {
+      window.setTimeout(resolve, 0);
+    });
+  });
 
 describe('restoreFocusTo', () => {
   afterEach(() => {
