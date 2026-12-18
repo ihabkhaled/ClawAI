@@ -3798,7 +3798,6 @@ export const ru: TranslationDictionary = {
     toggle: {
       modeLabel: 'Режим веб-исследования',
       providerLabel: 'Поставщик поиска',
-      placeholder: 'Исследование',
       autoProvider: 'Авто провайдер',
       noProviders: 'Провайдеры не настроены',
       tooltipAuto:

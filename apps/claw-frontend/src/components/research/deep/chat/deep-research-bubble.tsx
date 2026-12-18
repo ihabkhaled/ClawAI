@@ -3,6 +3,7 @@ import { DeepResearchReportCard } from '@/components/research/deep/chat/deep-res
 import { DeepResearchChatStatus } from '@/enums/deep-research-chat.enum';
 import { useDeepResearchBubble } from '@/hooks/research/use-deep-research-bubble';
 import type { DeepResearchBubbleProps } from '@/types/deep-research-chat.types';
+import { readDeepResearchCardMeta } from '@/utilities/deep-research-chat.utility';
 
 /**
  * The chat's Deep research message: a progress card while the job runs, then the report header above
@@ -13,14 +14,17 @@ export function DeepResearchBubble({
   message,
 }: DeepResearchBubbleProps): React.ReactElement {
   const view = useDeepResearchBubble(jobId, message.threadId, message.id);
+  const meta = readDeepResearchCardMeta(message.metadata);
   const status = view.job?.status;
   const hasReport =
     status === DeepResearchChatStatus.COMPLETED ||
-    status === DeepResearchChatStatus.COMPLETED_PARTIAL;
+    status === DeepResearchChatStatus.COMPLETED_PARTIAL ||
+    (meta.sourcesOnly && view.job !== null);
   if (hasReport) {
     return (
       <DeepResearchReportCard
         job={view.job}
+        meta={meta}
         onSummarize={view.summary.summarize}
         isSummarizing={view.summary.isSummarizing}
       />
@@ -29,6 +33,7 @@ export function DeepResearchBubble({
   return (
     <DeepResearchProgressCard
       job={view.job}
+      meta={meta}
       isLoading={view.isLoading}
       isError={view.isError}
       onCancel={view.cancel.cancel}

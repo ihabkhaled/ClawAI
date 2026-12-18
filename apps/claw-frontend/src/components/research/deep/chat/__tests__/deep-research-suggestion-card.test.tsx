@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeepResearchSuggestionCard } from '@/components/research/deep/chat/deep-research-suggestion-card';
 import { queryKeys } from '@/repositories/shared/query-keys';
 import type { ChatMessage } from '@/types';
+import type { DeepResearchSuggestion } from '@/types/deep-research-chat.types';
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
 
 const chat = vi.hoisted(() => ({ createMessage: vi.fn(), getMessagesPaginated: vi.fn() }));
@@ -55,13 +56,17 @@ const question = {
   createdAt: '2026-12-17T10:00:00.000Z',
 };
 
-function show(data: DeepResearchEligibility) {
+function show(
+  data: DeepResearchEligibility,
+  answer: Partial<ChatMessage> = message,
+  suggestion: DeepResearchSuggestion = { suggested: true },
+) {
   const client = new QueryClient();
   client.setQueryData(queryKeys.deepResearch.eligibility(), data);
   research.eligibility.mockResolvedValue(data);
   return render(
     <QueryClientProvider client={client}>
-      <DeepResearchSuggestionCard message={message} suggestion={{ suggested: true }} />
+      <DeepResearchSuggestionCard message={answer as ChatMessage} suggestion={suggestion} />
     </QueryClientProvider>,
   );
 }
@@ -95,6 +100,77 @@ describe('the AUTO suggestion card', () => {
     });
     expect(body['confirmedPaid']).toBeUndefined();
     expect(typeof body['clientRequestId']).toBe('string');
+  });
+
+  it('checks the model that wrote the answer and sends it, so the warning and the writer match', async () => {
+    research.preflight.mockResolvedValue({
+      provider: 'p',
+      model: 'tiny',
+      contextWindowTokens: 4_000,
+      maxOutputTokens: 500,
+      warnings: ['SMALL_CONTEXT'],
+      estimatedTokens: 30_000,
+      remainingTokens: null,
+      fits: true,
+    });
+    show(eligibility({}), { id: 'answer-1', threadId: 'thread-1', provider: 'p', model: 'tiny' });
+    await screen.findByText(/3 of 5 included jobs left/);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Deep research' }));
+    expect(await screen.findByText(/may be too small for a long report/)).toBeTruthy();
+    expect(research.preflight).toHaveBeenCalledWith('p', 'tiny');
+    expect(chat.createMessage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Start anyway' }));
+    await waitFor(() => expect(chat.createMessage).toHaveBeenCalledTimes(1));
+    expect(chat.createMessage.mock.calls[0]?.[0]).toMatchObject({
+      provider: 'p',
+      model: 'tiny',
+      researchMode: 'DEEP_RESEARCH',
+    });
+  });
+
+  it('uses the check the server attached, asks nothing, and sends the chosen other model', async () => {
+    show(eligibility({}), message, {
+      suggested: true,
+      preflight: {
+        provider: 'p',
+        model: 'tiny',
+        contextWindowTokens: 4_000,
+        maxOutputTokens: 500,
+        warnings: ['SLOW_STREAMING' as never],
+        estimatedTokens: 90_000,
+        remainingTokens: 10_000,
+        fits: false,
+        reportWords: 12_000,
+        options: { otherModels: [{ provider: 'p', model: 'big', estimatedTokens: 8_000 }] },
+      },
+    });
+    await screen.findByText(/3 of 5 included jobs left/);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Deep research' }));
+    expect(await screen.findByText(/streams slowly/)).toBeTruthy();
+    expect(research.preflight).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('deep-research-gate-other-model'));
+    await waitFor(() => expect(chat.createMessage).toHaveBeenCalledTimes(1));
+    expect(chat.createMessage.mock.calls[0]?.[0]).toMatchObject({ provider: 'p', model: 'big' });
+  });
+
+  it('offers the smaller report when the server says the full one does not fit', async () => {
+    research.preflight.mockResolvedValue({
+      provider: 'p',
+      model: 'm',
+      contextWindowTokens: 128_000,
+      maxOutputTokens: 16_000,
+      warnings: [],
+      estimatedTokens: 90_000,
+      remainingTokens: 10_000,
+      fits: false,
+      smallerReport: { fits: true, estimatedTokens: 8_000 },
+    });
+    show(eligibility({}), { id: 'answer-1', threadId: 'thread-1', provider: 'p', model: 'm' });
+    await screen.findByText(/3 of 5 included jobs left/);
+    fireEvent.click(screen.getByRole('button', { name: 'Run Deep research' }));
+    fireEvent.click(await screen.findByTestId('deep-research-gate-smaller'));
+    await waitFor(() => expect(chat.createMessage).toHaveBeenCalledTimes(1));
+    expect(chat.createMessage.mock.calls[0]?.[0]).toMatchObject({ smallerReport: true });
   });
 
   it('asks for the $1.00 consent first and sends nothing until the user agrees', async () => {

@@ -3,9 +3,9 @@ import { Telescope } from 'lucide-react';
 import { DeepResearchSourceRow } from '@/components/research/deep/chat/deep-research-source-row';
 import { Button } from '@/components/ui/button';
 import { DEEP_RESEARCH_SOURCES_PREVIEW } from '@/constants/deep-research-chat.constants';
-import { DeepResearchChatStatus } from '@/enums/deep-research-chat.enum';
 import { useTranslation } from '@/lib/i18n';
 import type { DeepResearchReportCardProps } from '@/types/deep-research-chat.types';
+import { reportNoticeKey } from '@/utilities/deep-research-chat.utility';
 
 /**
  * Above the report text: a partial notice, the coverage line, the Summarize button and the sources
@@ -13,6 +13,7 @@ import type { DeepResearchReportCardProps } from '@/types/deep-research-chat.typ
  */
 export function DeepResearchReportCard({
   job,
+  meta,
   onSummarize,
   isSummarizing,
 }: DeepResearchReportCardProps): React.ReactElement | null {
@@ -21,6 +22,8 @@ export function DeepResearchReportCard({
     return null;
   }
   const sources = job.sources ?? [];
+  const sourcesOnly = meta?.sourcesOnly === true;
+  const notice = reportNoticeKey(sourcesOnly, job.status);
   const coverage = job.coverage;
   const languages =
     coverage === undefined ? '' : new Intl.ListFormat(locale).format(coverage.languages);
@@ -34,11 +37,15 @@ export function DeepResearchReportCard({
         <Telescope className="size-4 shrink-0" aria-hidden="true" />
         {t('deepResearchChat.report.title')}
       </h3>
-      {job.status === DeepResearchChatStatus.COMPLETED_PARTIAL ? (
-        <p role="note" className="border-warning/40 bg-warning/10 rounded-md border p-2 text-xs">
-          {t('deepResearchChat.report.partial')}
+      {notice === null ? null : (
+        <p
+          role="note"
+          data-testid={sourcesOnly ? 'deep-research-sources-only' : 'deep-research-partial'}
+          className="border-warning/40 bg-warning/10 rounded-md border p-2 text-xs"
+        >
+          {t(notice)}
         </p>
-      ) : null}
+      )}
       {coverage === undefined ? null : (
         <p className="text-muted-foreground text-xs" data-testid="deep-research-coverage">
           {t('deepResearchChat.report.coverage', {
@@ -50,11 +57,18 @@ export function DeepResearchReportCard({
           })}
         </p>
       )}
-      <div>
-        <Button variant="outline" size="sm" onClick={onSummarize} isLoading={isSummarizing}>
-          {t('deepResearchChat.report.summarize')}
-        </Button>
-      </div>
+      {coverage?.pagesReplaced === undefined || coverage.pagesReplaced === 0 ? null : (
+        <p className="text-muted-foreground text-xs" data-testid="deep-research-replaced">
+          {t('deepResearchChat.report.coverageReplaced', { replaced: coverage.pagesReplaced })}
+        </p>
+      )}
+      {sourcesOnly ? null : (
+        <div>
+          <Button variant="outline" size="sm" onClick={onSummarize} isLoading={isSummarizing}>
+            {t('deepResearchChat.report.summarize')}
+          </Button>
+        </div>
+      )}
       {sources.length > 0 ? (
         <details className="text-sm">
           <summary className="cursor-pointer font-medium">

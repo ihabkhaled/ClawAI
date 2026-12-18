@@ -27,6 +27,11 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       'Dein verbleibendes KI-Kontingent reicht evtl. nicht für den ganzen Bericht. Wähle einen kürzeren Bericht oder ein anderes Modell, oder versuche es später erneut.',
     weakModelName: 'Könnte einen kurzen Bericht schreiben: {model}',
+    smallerReport: 'Einen kleineren Bericht schreiben',
+    slowStreaming: 'Dieses Modell streamt langsam, ein langer Bericht dauert daher lange.',
+    reportWords: 'Der Bericht wird etwa {words} Wörter lang.',
+    smallerReportWords: 'Einen kleineren Bericht schreiben (etwa {words} Wörter)',
+    useModel: 'Mit {model} schreiben',
     topUp: 'Guthaben aufladen',
     payAndStart: '{price} bezahlen und starten',
     startAnyway: 'Trotzdem starten',
@@ -77,6 +82,11 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
     partial: 'Dieser Bericht ist kürzer als geplant. Er behält die gefundenen Quellen.',
     coverage:
       '{searches} Suchen, {links} Links gesehen, {pages} Seiten gelesen ({notOpened} ließen sich nicht öffnen). Sprachen: {languages}.',
+    coverageReplaced:
+      '{replaced} der gelesenen Seiten wurden auf anderem Weg gelesen: über einen Feed, eine offene API, einen Lesedienst oder eine Archivkopie.',
+    notOpened: 'Konnte nicht geöffnet werden',
+    sourcesOnly:
+      'Kein Modell konnte den Bericht schreiben. Die gesammelten Quellen stehen unten. Dieser Auftrag wurde nicht gezählt und nichts berechnet.',
     noLanguages: 'nicht erfasst',
     summarize: 'Zusammenfassen',
     sources: 'Quellen ({count})',

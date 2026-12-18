@@ -3,11 +3,13 @@ import { useCallback, useMemo } from 'react';
 import { NO_MORE_DEEP_RESEARCH_MODELS } from '@/constants/deep-research-chat.constants';
 import { ResearchMode } from '@/enums/research-mode.enum';
 import { useDeepResearchSendGuard } from '@/hooks/research/use-deep-research-send-guard';
+import type { DeepResearchSendChoice } from '@/types/deep-research-chat.types';
 import type {
   DeepResearchSurfaceRun,
   UseDeepResearchSurfaceSendParams,
   UseDeepResearchSurfaceSendReturn,
 } from '@/types/deep-research-surface.types';
+import { deepFocusOf } from '@/utilities/deep-research-chat.utility';
 
 /**
  * The box before a Deep research send on a surface that is not normal chat (Compare, in-thread Compare, the
@@ -34,12 +36,18 @@ export function useDeepResearchSurfaceSend({
     (run: DeepResearchSurfaceRun): boolean => {
       const isDeep = research.mode === ResearchMode.DEEP;
       const clientRequestId = isDeep ? crypto.randomUUID() : null;
-      const dispatch = (confirmedPriceMicroUsd: number | null): void =>
+      const focus = isDeep ? deepFocusOf(research) : undefined;
+      const dispatch = (
+        confirmedPriceMicroUsd: number | null,
+        choice?: DeepResearchSendChoice,
+      ): void =>
         run({
           ...(clientRequestId === null ? {} : { clientRequestId }),
           ...(confirmedPriceMicroUsd === null
             ? {}
             : { confirmedPaid: true, confirmedPriceMicroUsd }),
+          ...(focus === undefined ? {} : { focus }),
+          ...(choice?.smallerReport === true ? { smallerReport: true } : {}),
         });
       if (intercept(research, dispatch)) {
         return false;

@@ -13,6 +13,7 @@ import {
   DEEP_RESEARCH_STREAM_RUN_PREFIX,
 } from '../constants/deep-research.constants';
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
+import { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import { DeepResearchRewriteResult } from '../enums/deep-research-writer-outcome.enum';
 import { DeepResearchReportWriterManager } from '../managers/deep-research-report-writer.manager';
 import { DeepResearchPreflightManager } from '../managers/deep-research-preflight.manager';
@@ -46,8 +47,14 @@ export class DeepResearchChatService {
     userId: string,
     provider: string,
     model: string,
+    smallerReport = false,
   ): Promise<DeepResearchPreflight> {
-    return this.preflight.check(userId, provider, model);
+    return this.preflight.check(
+      userId,
+      provider,
+      model,
+      smallerReport ? DeepResearchReportLength.SMALL : DeepResearchReportLength.FULL,
+    );
   }
 
   /** Stop on a report being written: the finished sections are kept and the report is marked partial. */

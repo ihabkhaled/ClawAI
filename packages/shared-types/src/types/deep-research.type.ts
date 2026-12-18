@@ -95,6 +95,8 @@ export type DeepResearchEvidence = {
   focus: string | null;
   /** BCP 47 tag of the language the report is written in. */
   language: string;
+  /** The plan's job size, which sets the report length (A8). Absent from an older research-service. */
+  size?: DeepResearchJobSize;
   subQuestions: string[];
   sources: DeepResearchEvidenceSource[];
   coverage: DeepResearchCoverage;

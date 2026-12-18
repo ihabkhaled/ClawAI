@@ -9,8 +9,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { CREDIT_TOPUP_QUERY_KEY, CREDIT_TOPUP_QUERY_VALUE } from '@/constants/credit.constants';
 import {
   DEEP_RESEARCH_GATE_BODY_KEYS,
+  DEEP_RESEARCH_OTHER_MODELS_SHOWN,
   DEEP_RESEARCH_GATE_TITLE_KEYS,
 } from '@/constants/deep-research-chat.constants';
 import { ROUTES } from '@/constants/routes.constants';
@@ -28,7 +30,7 @@ export function DeepResearchGateDialog({
   onConfirm,
   onClose,
 }: DeepResearchGateDialogProps): React.ReactElement | null {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   if (gate === null) {
     return null;
   }
@@ -46,6 +48,13 @@ export function DeepResearchGateDialog({
             </DialogDescription>
           )}
         </DialogHeader>
+        {gate.reportWords === undefined ? null : (
+          <p className="text-muted-foreground text-xs" data-testid="deep-research-gate-words">
+            {t('deepResearchChat.gate.reportWords', {
+              words: new Intl.NumberFormat(locale).format(gate.reportWords),
+            })}
+          </p>
+        )}
         {gate.notices.length > 0 ? (
           <ul className="flex flex-col gap-2 text-sm">
             {gate.notices.map((notice) => (
@@ -64,11 +73,40 @@ export function DeepResearchGateDialog({
           </Button>
           {gate.kind === DeepResearchGateKind.NO_CREDIT ? (
             <Button asChild>
-              <Link href={ROUTES.BILLING}>{t('deepResearchChat.gate.topUp')}</Link>
+              <Link href={`${ROUTES.PLAN}?${CREDIT_TOPUP_QUERY_KEY}=${CREDIT_TOPUP_QUERY_VALUE}`}>
+                {t('deepResearchChat.gate.topUp')}
+              </Link>
             </Button>
           ) : null}
+          {canStart && gate.smallerReportOffered === true ? (
+            <Button
+              variant="outline"
+              onClick={() => onConfirm({ smallerReport: true })}
+              data-testid="deep-research-gate-smaller"
+            >
+              {gate.smallerReportWords === undefined
+                ? t('deepResearchChat.gate.smallerReport')
+                : t('deepResearchChat.gate.smallerReportWords', {
+                    words: new Intl.NumberFormat(locale).format(gate.smallerReportWords),
+                  })}
+            </Button>
+          ) : null}
+          {canStart
+            ? (gate.otherModels ?? []).slice(0, DEEP_RESEARCH_OTHER_MODELS_SHOWN).map((other) => (
+                <Button
+                  key={`${other.provider}/${other.model}`}
+                  variant="outline"
+                  onClick={() =>
+                    onConfirm({ model: { provider: other.provider, model: other.model } })
+                  }
+                  data-testid="deep-research-gate-other-model"
+                >
+                  <bdi>{t('deepResearchChat.gate.useModel', { model: other.model })}</bdi>
+                </Button>
+              ))
+            : null}
           {canStart ? (
-            <Button onClick={onConfirm} data-testid="deep-research-gate-confirm">
+            <Button onClick={() => onConfirm()} data-testid="deep-research-gate-confirm">
               {isPaid
                 ? t('deepResearchChat.gate.payAndStart', { price })
                 : t('deepResearchChat.gate.startAnyway')}

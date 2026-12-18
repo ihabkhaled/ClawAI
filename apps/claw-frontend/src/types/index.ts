@@ -1035,7 +1035,6 @@ export type {
   ProviderHealthResult,
 } from './research.types';
 export type {
-  ResearchToggleProps,
   EvidenceViewerProps,
   ResearchRunDetailsProps,
   ResearchProviderFormProps,

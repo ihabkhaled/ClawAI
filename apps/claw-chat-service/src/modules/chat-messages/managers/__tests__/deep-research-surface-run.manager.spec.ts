@@ -1,6 +1,7 @@
 import { DeepResearchReportOutcome } from '@claw/shared-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { reportTextFor } from '../../constants/deep-research-sources-only-text.constants';
 import { DeepResearchMessageState } from '../../enums/deep-research-state.enum';
 import {
   DeepResearchSurfaceKind,
@@ -263,6 +264,42 @@ describe('DeepResearchSurfaceRunManager', () => {
         DeepResearchSurfaceRerunResult.SOURCES_GONE,
       );
       expect(runner).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the card text in the report language', () => {
+    const written = () =>
+      messages.updateAssistantContent.mock.calls.map(
+        (call) => (call[1] as { content?: string }).content ?? '',
+      );
+
+    it.each([
+      ['ar', 3, 'cardIntro'],
+      ['fr', 3, 'cardIntro'],
+      ['zh', 0, 'cardNoSources'],
+      ['fr', 0, 'cardNoSources'],
+      ['xx', 0, 'cardNoSources'],
+    ] as const)(
+      'says the %s card with %s sources in its own words (%s)',
+      async (language, count, key) => {
+        client.readEvidence.mockResolvedValue({ ...evidence(count), language });
+
+        await manager.handle(payload);
+
+        expect(written().some((text) => text.includes(reportTextFor(language)[key]))).toBe(true);
+      },
+    );
+
+    it('says the refused card in Arabic and in English', async () => {
+      runner.mockRejectedValue(new Error('plan limit'));
+      client.readEvidence.mockResolvedValue({ ...evidence(2), language: 'ar' });
+
+      await manager.handle(payload);
+
+      expect(written().some((text) => text.includes(reportTextFor('ar').cardRunRefused))).toBe(
+        true,
+      );
+      expect(reportTextFor('xx').cardRunRefused).toContain('could not be asked');
     });
   });
 });

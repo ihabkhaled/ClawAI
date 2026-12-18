@@ -61,8 +61,12 @@ describe('start body (mass assignment, consent, odd text)', () => {
   it('text the database cannot hold, or that is huge, is refused or cleaned before storing', () => {
     expect(startDeepJobSchema.safeParse({ topic: 'x'.repeat(5_000) }).success).toBe(false);
     expect(
-      startDeepJobSchema.safeParse({ topic: 'a'.repeat(10) + '\u0000'.repeat(5) }).success,
+      startDeepJobSchema.safeParse({
+        topic: 'a'.repeat(10) + '\u0000'.repeat(5),
+        model: { provider: 'p', model: 'm' },
+      }).success,
     ).toBe(false);
+
     expect(
       startDeepJobSchema.safeParse({
         topic,

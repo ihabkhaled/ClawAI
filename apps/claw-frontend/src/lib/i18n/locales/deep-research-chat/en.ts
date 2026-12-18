@@ -27,6 +27,11 @@ export const deepResearchChatEn: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       'Your remaining AI allowance may not cover the whole report. Choose a smaller report or another model, or try again later.',
     weakModelName: 'May write a short report: {model}',
+    smallerReport: 'Write a smaller report',
+    slowStreaming: 'This model streams slowly, so a long report will take a long time to write.',
+    reportWords: 'The report will be about {words} words.',
+    smallerReportWords: 'Write a smaller report (about {words} words)',
+    useModel: 'Write it with {model}',
     topUp: 'Add credit',
     payAndStart: 'Pay {price} and start',
     startAnyway: 'Start anyway',
@@ -75,6 +80,11 @@ export const deepResearchChatEn: DeepResearchChatLocaleTranslation = {
     partial: 'This report is shorter than planned. It keeps the sources that were found.',
     coverage:
       'Searched {searches} times, saw {links} links, read {pages} pages ({notOpened} could not be opened). Languages: {languages}.',
+    coverageReplaced:
+      '{replaced} of the pages read were read another way: a feed, an open API, a reading service or an archive copy.',
+    notOpened: 'Could not be opened',
+    sourcesOnly:
+      'No model could write the report. The sources that were collected are below. This job was not counted and you were not charged.',
     noLanguages: 'not recorded',
     summarize: 'Summarize',
     sources: 'Sources ({count})',

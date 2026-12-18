@@ -1259,16 +1259,6 @@ export type ComposerDropzoneProps = {
   children: React.ReactNode;
 };
 
-export type ResearchToggleProps = {
-  value: ResearchOptions;
-  providers: ResearchProviderChoice[];
-  isProvidersLoading?: boolean;
-  onChange: (value: ResearchOptions) => void;
-  disabled?: boolean;
-  /** Offer the Deep research entry (surfaces whose backend takes the mode). */
-  deepResearch?: boolean;
-};
-
 export type EvidenceViewerProps = {
   bundle: ResearchEvidenceBundle | null;
   t: TranslateFunction;
@@ -2229,7 +2219,7 @@ export type InThreadComparePanelProps = {
   onCriticEnabledChange: (value: boolean) => void;
   criticModel: string | null;
   onCriticModelChange: (value: string | null) => void;
-  // Research mode + provider, the shared ResearchToggle shape. Compare used
+  // Research mode + provider, the shared research panel shape. Compare used
   // to carry a mode-only control with no provider picker and a NONE default.
   research: ResearchOptions;
   onResearchChange: (value: ResearchOptions) => void;

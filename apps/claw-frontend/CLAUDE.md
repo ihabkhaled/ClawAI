@@ -716,7 +716,8 @@ its own content when space runs out: once the model trigger showed a name, the
 research select rendered as `N…` in about 90px on a 375px screen. Overflow is
 answered by the row scrolling sideways, which costs the conversation no height.
 `chat-surface-layout-contract.test.ts` reads `model-selector.tsx` and
-`research-toggle.tsx` for this, not just the toolbar file.
+`composer-research-chip.tsx` for this, not just the toolbar file. (`research-toggle.tsx`, the old select, had no
+importer and was removed on 2026-12-17; the dropdown is `composer-research-panel.tsx` everywhere.)
 
 **cmdk's `Command value` is the HIGHLIGHT, not the selection.** Setting it is
 what makes the model list scroll to the current choice — the picker opened at
@@ -2241,3 +2242,5 @@ Deep research admin (2026-12-17): the switch has three states (`DeepResearchAvai
 The Try panel shows a failed try's fixed sentence from the server's `reason` field (status and plain kind of refusal, never the vendor text); `errorMessage` is never rendered.
 
 - **Providers screens show display names (2026-12-18):** a provider kind, status and vendor are read through `researchProviderKindName`, `researchProviderStatusName` and `researchVendorName` (`utilities/research-provider-admin.utility.ts`): product names (SerpAPI, Serpent, Apify) as written, other words from `researchProviderTemplates.kindNames/statusNames/vendorCustom` in 13 languages. Never print the enum code. A new server kind or status needs its key in `RESEARCH_PROVIDER_*_TEXT_KEYS` and a text per language; `research-provider-badge-translations.test.ts` fails otherwise.
+
+- **Registry texts for the Deep research report settings.** `registry-setting-text/chat-deep-research.ts` holds all 13 languages for the plan-size words, smaller report words, slow-model speed and speed-cache settings.

@@ -21,6 +21,7 @@ import {
  */
 export function DeepResearchProgressCard({
   job,
+  meta,
   isLoading,
   isError,
   onCancel,
@@ -64,7 +65,14 @@ export function DeepResearchProgressCard({
               : t('deepResearchJobs.status.queued')}
           </p>
         ) : null}
-        {running && job.status !== DeepResearchChatStatus.QUEUED ? <p>{t(stageKey)}</p> : null}
+        {running && job.status !== DeepResearchChatStatus.QUEUED ? (
+          <p data-testid="deep-research-narration">
+            {t(meta?.narration?.key ?? stageKey)}
+            {meta?.narration?.params === undefined
+              ? ''
+              : ` - ${t('deepResearchChat.card.sections', meta.narration.params)}`}
+          </p>
+        ) : null}
         {job.status === DeepResearchChatStatus.CANCELLED ? (
           <p>{t('deepResearchChat.card.cancelled')}</p>
         ) : null}

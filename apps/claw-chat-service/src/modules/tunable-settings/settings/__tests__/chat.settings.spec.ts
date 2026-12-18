@@ -45,6 +45,11 @@ describe('chat settings registry', () => {
     // Deep research (ADR-307) seeded defaults
     ['deepResearchSuggestEnabled', true],
     ['deepResearchReportWords', 4000],
+    ['deepResearchReportWordsLarge', 6000],
+    ['deepResearchReducedReportWords', 1000],
+    ['deepResearchWarnSlowTokensPerSecond', 20],
+    ['deepResearchSpeedSamples', 30],
+    ['deepResearchSpeedCacheMs', 600_000],
     ['deepResearchSummaryWords', 300],
     ['deepResearchEvidenceWindowPercent', 60],
     ['deepResearchSectionOutputTokens', 6000],
@@ -82,6 +87,12 @@ describe('chat settings registry', () => {
     ['researchMaxRounds', 1, 5, 1, 'rounds'],
     ['researchRoundsBudgetMs', 30_000, 180_000, 5_000, 'ms'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
+    ['deepResearchReportWords', 2000, 6000, 500, 'count'],
+    ['deepResearchReportWordsLarge', 2000, 6000, 500, 'count'],
+    ['deepResearchReducedReportWords', 300, 2000, 100, 'count'],
+    ['deepResearchWarnSlowTokensPerSecond', 1, 200, 1, 'count'],
+    ['deepResearchSpeedSamples', 5, 200, 5, 'count'],
+    ['deepResearchSpeedCacheMs', 60_000, 3_600_000, 60_000, 'ms'],
   ] as const)('%s is bounded %i to %i in steps of %i (%s)', (name, min, max, step, unit) => {
     expect([settings[name].min, settings[name].max, settings[name].step]).toEqual([min, max, step]);
     expect(settings[name].unit).toBe(unit);
@@ -89,7 +100,7 @@ describe('chat settings registry', () => {
 
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(34);
+    expect(chatSettingsRegistry.definitions).toHaveLength(39);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -217,12 +228,17 @@ describe('chat settings registry', () => {
       'chat.deepResearchExcerptChars',
       'chat.deepResearchFollowUpEvidenceTokens',
       'chat.deepResearchMaxSourcesPerSection',
+      'chat.deepResearchReducedReportWords',
       'chat.deepResearchReportWords',
+      'chat.deepResearchReportWordsLarge',
       'chat.deepResearchSectionOutputTokens',
       'chat.deepResearchSectionRetries',
+      'chat.deepResearchSpeedCacheMs',
+      'chat.deepResearchSpeedSamples',
       'chat.deepResearchStartTimeoutMs',
       'chat.deepResearchSuggestEnabled',
       'chat.deepResearchSummaryWords',
+      'chat.deepResearchWarnSlowTokensPerSecond',
       'chat.deepResearchWarnSmallContextTokens',
       'chat.deepResearchWarnSmallOutputTokens',
       'chat.deepResearchWriterListCacheMs',

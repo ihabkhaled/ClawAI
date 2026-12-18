@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ComposerResearchPanel } from '@/components/chat/composer-research-panel';
@@ -108,6 +108,45 @@ describe('the research dropdown offers Deep research on every surface', () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByTestId('deep-research-option')).toBeInTheDocument();
+  });
+
+  it.each(SURFACES)(
+    '%s shows no entry when Deep research is not offered',
+    async (_name, surface) => {
+      repository.eligibility.mockResolvedValue({ ...eligible, reason: 'SWITCHED_OFF' });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <ComposerResearchPanel
+            value={{ mode: ResearchMode.AUTO }}
+            providers={[]}
+            isProvidersLoading={false}
+            onChange={vi.fn()}
+            disabled={false}
+            deepResearch={DEEP_RESEARCH_SURFACE_SUPPORT[surface]}
+          />
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(repository.eligibility).toHaveBeenCalled());
+      expect(screen.queryByTestId('deep-research-option')).toBeNull();
+    },
+  );
+
+  it('shows no entry and asks nothing when the surface does not offer it', () => {
+    repository.eligibility.mockClear();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ComposerResearchPanel
+          value={{ mode: ResearchMode.AUTO }}
+          providers={[]}
+          isProvidersLoading={false}
+          onChange={vi.fn()}
+          disabled={false}
+          deepResearch={false}
+        />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByTestId('deep-research-option')).toBeNull();
+    expect(repository.eligibility).not.toHaveBeenCalled();
   });
 
   it('is on for every surface in the support table', () => {

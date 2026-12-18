@@ -23,7 +23,6 @@ const TOOLBAR = resolve(CHAT_COMPONENTS, 'composer-toolbar.tsx');
 // contract that reads only the toolbar file cannot see a `flex-1` added here,
 // which is exactly how the research select ended up 90px wide on a phone.
 const MODEL_SELECTOR = resolve(CHAT_COMPONENTS, 'model-selector.tsx');
-const RESEARCH_TOGGLE = resolve(CHAT_COMPONENTS, 'research-toggle.tsx');
 // The toolbar's "+" menu and the research chip (rules/40 §23).
 const PLUS_MENU_VIEW = resolve(CHAT_COMPONENTS, 'composer-plus-menu-view.tsx');
 const PLUS_MENU_ITEM = resolve(CHAT_COMPONENTS, 'composer-plus-menu-item.tsx');
@@ -156,7 +155,7 @@ describe('chat surface layout contract (rules/40)', () => {
     // The CONTROL files only. The toolbar's own root element is `flex-1` on
     // purpose - it is the row, and it has to fill the space beside the send
     // button - which is asserted separately below.
-    for (const file of [MODEL_SELECTOR, RESEARCH_TOGGLE, RESEARCH_CHIP, PLUS_MENU_VIEW]) {
+    for (const file of [MODEL_SELECTOR, RESEARCH_CHIP, PLUS_MENU_VIEW]) {
       // Comments stripped first. Both files explain in prose why `flex-1`
       // was wrong here, and that explanation is worth keeping.
       expect(withoutComments(read(file))).not.toMatch(/\bflex-1\b/);

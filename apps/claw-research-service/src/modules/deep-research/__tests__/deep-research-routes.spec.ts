@@ -149,6 +149,16 @@ describe('background research routes', () => {
     model: { provider: 'gemini', model: 'gemini-pro' },
   };
 
+  it('starts a page job without a model: the writer is chosen when the report is written', async () => {
+    admission.start.mockResolvedValue({ id: 'job-1' });
+
+    await expect(
+      call('POST', '/research/deep/jobs', { topic: start.topic }),
+    ).resolves.toMatchObject({ status: 202 });
+
+    expect(admission.start).toHaveBeenCalledWith(expect.objectContaining({ model: null }));
+  });
+
   it('starts a job only for a user with research on the plan', async () => {
     admission.start.mockResolvedValue({ id: 'job-1' });
     await expect(call('POST', '/research/deep/jobs', start)).resolves.toMatchObject({
@@ -207,9 +217,12 @@ describe('background research routes', () => {
     expect(jobs.listOwned).not.toHaveBeenCalled();
   });
 
-  it('refuses a start without the usage consent', async () => {
+  it('refuses a start with a model that is not a model name', async () => {
     await expect(
-      call('POST', '/research/deep/jobs', { topic: start.topic }),
+      call('POST', '/research/deep/jobs', {
+        topic: start.topic,
+        model: { provider: 'a b', model: 'm' },
+      }),
     ).resolves.toMatchObject({ status: 400 });
     expect(admission.start).not.toHaveBeenCalled();
   });

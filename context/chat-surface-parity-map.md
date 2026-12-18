@@ -197,19 +197,21 @@ A local-only message or thread reaches no cloud reviewer or helper (chat-service
 Deep research is the sixth and last entry of the research dropdown (`ResearchMode.DEEP` = wire `DEEP_RESEARCH`). It is offered per surface from ONE
 table, `DEEP_RESEARCH_SURFACE_SUPPORT` (`apps/claw-frontend/src/constants/deep-research-chat.constants.ts`), and only when the
 eligibility answer says the feature is on (switched off: no entry, no request). A surface flips to `true` only after its
-backend accepts `researchMode: DEEP_RESEARCH`; never before (rule 59, "no entry a backend refuses").
+backend accepts `researchMode: DEEP_RESEARCH`; never before (rule 59, "no entry a backend refuses"). Since
+`dr-chat-surfaces` every surface below accepts it and every flag in the table is `true`.
 
-| Surface                                                                                         | Frontend entry                | Offers Deep research                     | Backend that takes it                                     |
-| ----------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------- | --------------------------------------------------------- |
-| Normal chat (thread and new chat)                                                               | `ComposerToolbar`             | yes (`ResearchSurface.CHAT`)             | chat-service `ChatMessagesService` (slice `dr-chat-mode`) |
-| Compare Models                                                                                  | `chat/compare/page.tsx`       | no, follow-up (slice `dr-chat-surfaces`) | answers 400 `DEEP_RESEARCH_NOT_AVAILABLE_HERE` today      |
-| In-thread Compare                                                                               | `in-thread-compare-panel.tsx` | no, follow-up (slice `dr-chat-surfaces`) | answers 400 `DEEP_RESEARCH_NOT_AVAILABLE_HERE` today      |
-| Consensus, Escalation, Repair, Decompose, Best-of-N, Verify, Pipeline, Cost-Ensemble, Role Pack | `OrchestrationPageShell`      | no, follow-up (slice `dr-chat-surfaces`) | answers 400 `DEEP_RESEARCH_NOT_AVAILABLE_HERE` today      |
-| Judge / critic                                                                                  | none (no dropdown)            | not applicable                           | not applicable                                            |
+| Surface                                                                                         | Frontend entry                | Offers Deep research                      | Backend that takes it                                        |
+| ----------------------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------- | ------------------------------------------------------------ |
+| Normal chat (thread and new chat)                                                               | `ComposerToolbar`             | yes (`ResearchSurface.CHAT`)              | chat-service `ChatMessagesService` (slice `dr-chat-mode`)    |
+| Compare Models                                                                                  | `chat/compare/page.tsx`       | yes (`ResearchSurface.COMPARE`)           | `DeepResearchSurfaceStartManager` (slice `dr-chat-surfaces`) |
+| In-thread Compare                                                                               | `in-thread-compare-panel.tsx` | yes (`ResearchSurface.IN_THREAD_COMPARE`) | `DeepResearchSurfaceStartManager` (slice `dr-chat-surfaces`) |
+| Consensus, Escalation, Repair, Decompose, Best-of-N, Verify, Pipeline, Cost-Ensemble, Role Pack | `OrchestrationPageShell`      | yes (`ResearchSurface.LAB`)               | `DeepResearchSurfaceStartManager` (slice `dr-chat-surfaces`) |
+| Judge / critic                                                                                  | none (no dropdown)            | not applicable                            | not applicable                                               |
 
-Rows marked "follow-up" are refused by chat-service today (`DEEP_RESEARCH_NOT_AVAILABLE_HERE`: compare, consensus, escalation,
-judge, labs, pipelines). When slice `dr-chat-surfaces` makes a backend accept the mode, it sets the matching entry to `true`
-(one line each), updates the table above, and walks `deep-research-chat.spec.ts` there.
+The only refusals by name left are `DEEP_RESEARCH_NOT_AVAILABLE_HERE` for a local-only conversation and a message with no typed
+text (see the table above). The entry is guarded per surface by `deep-research-surfaces-entry.test.tsx` (offered: the entry
+renders; not offered or switched off: it is absent and nothing is requested). The optional "focus" box and the "smaller report"
+choice are part of the shared panel and the shared box, so they reach every surface with no code of its own.
 
 What every surface that offers it gets for free: the caption beside the entry ("3 of 5 left this month", "$1.00 each", or
 why it is not available), the box before sending (preflight warnings, allowance warning, paid confirmation every time, the

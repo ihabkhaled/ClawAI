@@ -198,6 +198,10 @@ export type CreateMessageRequest = {
   confirmedPriceMicroUsd?: number;
   /** Idempotency key made once per press of Send. */
   clientRequestId?: string;
+  /** Deep research: what the report should look at most closely. */
+  focus?: string;
+  /** Deep research: the user chose the smaller report. */
+  smallerReport?: boolean;
   /** Selections from earlier messages this turn replies to (Batch 2). */
   quotes?: MessageQuoteRequest[];
   /** ASK (default) proposes a save first; AUTO saves at once like ADR-134 (ADR-168). */

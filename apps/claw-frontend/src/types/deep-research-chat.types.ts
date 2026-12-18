@@ -53,7 +53,20 @@ export type DeepResearchPreflight = {
   /** Null: the plan has no token cap. */
   remainingTokens: number | null;
   fits: boolean;
+  /**
+   * The smaller report the server can write when the full one does not fit. Optional: a server that does not
+   * send it simply never shows the choice (the box then offers another model or a later try).
+   */
+  smallerReport?: { reportWords?: number; fits: boolean; estimatedTokens: number } | null;
+  /** The plan's job size and the words of the report this check priced. */
+  size?: string;
+  reportWords?: number;
+  reportLength?: string;
+  /** Other writer models whose full report fits the allowance, best first. Null when the report fits. */
+  options?: { otherModels: DeepResearchOtherModel[] } | null;
 };
+
+export type DeepResearchOtherModel = { provider: string; model: string; estimatedTokens: number };
 
 export type DeepResearchChatSource = {
   index: number;
@@ -63,13 +76,19 @@ export type DeepResearchChatSource = {
   sourceType: string;
   language: string | null;
   ownershipLabel: DeepResearchSourceOwnership;
+  /** Where the label comes from, when the job recorded it. */
+  ownershipSource?: string | null;
   readRoute: DeepResearchReadRoute;
+  /** False: only a snippet or nothing of the page was read. Absent counts as read. */
+  read?: boolean;
 };
 
 export type DeepResearchChatCoverage = {
   searches: number;
   linksSeen: number;
   pagesRead: number;
+  /** Pages read through a feed, an open API, a reading service or an archive copy instead of the live page. */
+  pagesReplaced?: number;
   pagesNotOpened: number;
   languages: string[];
 };
@@ -116,6 +135,11 @@ export type DeepResearchWireJob = {
   queriesUsed: number;
   pagesRead: number;
   sourcesFound: number;
+  /** Pages that were opened, read another way, blocked or failed (research-service). Absent on an older server. */
+  pagesAttempted?: number;
+  pagesReplaced?: number;
+  pagesBlocked?: number;
+  pagesFailed?: number;
   createdAt: string;
   finishedAt: string | null;
   threadId: string | null;
@@ -162,6 +186,13 @@ export type DeepResearchGateView = {
   price: string | null;
   /** The served price in micro-USD the user is shown; sent back with the consent. */
   priceMicroUsd: number | null;
+  /** The allowance does not cover the full report but does cover the smaller one the server offered. */
+  smallerReportOffered?: boolean;
+  /** The words of the full report, and of the smaller one when it is offered. */
+  reportWords?: number;
+  smallerReportWords?: number;
+  /** One-click other writers whose full report fits; empty or absent: none to offer. */
+  otherModels?: DeepResearchOtherModel[];
 };
 
 export type DeepResearchGateInput = {
@@ -181,23 +212,35 @@ export type DeepResearchSendGuard = {
    * calls `send`); false: not Deep research, send now.
    */
   intercept: (research: ResearchOptions, send: DeepResearchSendCallback) => boolean;
-  confirm: () => void;
+  confirm: (choice?: DeepResearchSendChoice) => void;
   close: () => void;
 };
 
 /** Called to send; the number is the price the user agreed to pay, null when nothing is charged. */
-export type DeepResearchSendCallback = (confirmedPriceMicroUsd: number | null) => void;
+export type DeepResearchSendCallback = (
+  confirmedPriceMicroUsd: number | null,
+  choice?: DeepResearchSendChoice,
+) => void;
+
+/** What the user picked in the box besides paying: the smaller report. */
+export type DeepResearchSendChoice = {
+  smallerReport?: boolean;
+  /** Write the report with this model instead of the picked one. */
+  model?: { provider: string; model: string };
+};
 
 export type DeepResearchSendGuardParams = {
   selectedModel: ModelSelection | null;
   /** The other models the surface will run; with this set the check covers all of them. */
   moreModels?: Array<{ provider: string; model: string }>;
+  /** A check the server already made (AUTO's suggestion carries one): used instead of asking again. */
+  knownPreflight?: DeepResearchPreflight | null;
 };
 
 export type DeepResearchGateDialogProps = {
   gate: DeepResearchGateView | null;
   open: boolean;
-  onConfirm: () => void;
+  onConfirm: (choice?: DeepResearchSendChoice) => void;
   onClose: () => void;
 };
 
@@ -209,6 +252,7 @@ export type DeepResearchBubbleProps = {
 
 export type DeepResearchProgressCardProps = {
   job: DeepResearchChatJob | null;
+  meta?: DeepResearchCardMeta;
   isLoading: boolean;
   isError: boolean;
   onCancel: () => void;
@@ -221,6 +265,7 @@ export type DeepResearchProgressCardProps = {
 
 export type DeepResearchReportCardProps = {
   job: DeepResearchChatJob | null;
+  meta?: DeepResearchCardMeta;
   onSummarize: () => void;
   isSummarizing: boolean;
 };
@@ -235,6 +280,17 @@ export type UseDeepResearchJobReturn = {
 /** AUTO's flag on its answer; the question is the user message just before it. */
 export type DeepResearchSuggestion = {
   suggested: true;
+  /** The model check chat-service made when it answered (the model that would write, its warnings and sizes). */
+  preflight?: DeepResearchPreflight | null;
+};
+
+/** What chat-service stored on the job's message for the card: the progress line and how the report ended. */
+export type DeepResearchCardMeta = {
+  narration: { key: string; params?: { done: number; total: number } } | null;
+  /** No model could write the report; the sources are all there is. The job was not counted or charged. */
+  sourcesOnly: boolean;
+  reportWords: number | null;
+  language: string | null;
 };
 
 export type DeepResearchSuggestionCardProps = {
@@ -279,7 +335,11 @@ export type DeepResearchPanelOptionProps = {
   onPick: (mode: ResearchMode) => void;
 };
 
-export type DeepResearchSelectItemProps = { enabled: boolean };
+export type DeepResearchFocusFieldProps = {
+  value: string;
+  disabled: boolean;
+  onChange: (value: string) => void;
+};
 
 export type DeepResearchSourceRowProps = { source: DeepResearchChatSource };
 

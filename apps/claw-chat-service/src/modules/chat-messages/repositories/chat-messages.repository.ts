@@ -192,6 +192,35 @@ export class ChatMessagesRepository {
     });
   }
 
+  /**
+   * Output tokens and wall time of the model's newest long answers, across every chat: the measured streaming speed
+   * the Deep research check reads (numbers only, never text). Short answers are left out: they are mostly waiting.
+   */
+  async recentSpeedSamples(
+    provider: string,
+    model: string,
+    minOutputTokens: number,
+    take: number,
+  ): Promise<Array<{ outputTokens: number; latencyMs: number }>> {
+    const rows = await this.prisma.chatMessage.findMany({
+      where: {
+        role: 'ASSISTANT',
+        provider,
+        model,
+        outputTokens: { gte: minOutputTokens },
+        latencyMs: { gt: 0 },
+      },
+      select: { outputTokens: true, latencyMs: true },
+      orderBy: { createdAt: 'desc' },
+      take,
+    });
+    return rows.flatMap((row) =>
+      row.outputTokens === null || row.latencyMs === null
+        ? []
+        : [{ outputTokens: row.outputTokens, latencyMs: row.latencyMs }],
+    );
+  }
+
   /** The newest message of one role on a thread, or null when there is none. */
   async findLatestByThreadIdAndRole(
     threadId: string,

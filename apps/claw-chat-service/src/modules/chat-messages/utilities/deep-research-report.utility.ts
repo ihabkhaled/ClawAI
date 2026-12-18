@@ -1,40 +1,28 @@
 import type { DeepResearchEvidence, DeepResearchEvidenceSource } from '@claw/shared-types';
 
 import {
-  DEEP_RESEARCH_PART_DISAGREEMENTS,
-  DEEP_RESEARCH_PART_SOURCES,
-  DEEP_RESEARCH_PART_SUMMARY,
-  DEEP_RESEARCH_PART_UNVERIFIED,
+  DEEP_RESEARCH_SOURCE_GROUPS,
+  DEEP_RESEARCH_SOURCES_ONLY_NOTE_CHARS,
 } from '../constants/deep-research.constants';
+import { reportTextFor } from '../constants/deep-research-sources-only-text.constants';
 import type { ReportAssembly } from '../types/deep-research.types';
 import { ownershipText } from './deep-research-evidence.utility';
 
 /** `[n] Title - host (ownership; read how)`: built by code from the job's own rows, never written by a model. */
-export function sourceListMarkdown(sources: readonly DeepResearchEvidenceSource[]): string {
+export function sourceListMarkdown(
+  sources: readonly DeepResearchEvidenceSource[],
+  language?: string | null,
+): string {
+  const text = reportTextFor(language);
   return sources
     .map((source) => {
       const title = oneLine(source.title ?? source.host);
-      const label = ownershipText(source.ownershipLabel);
-      return `- [${String(source.index)}] ${title} - ${source.host} (${label}; ${readHow(source.readRoute)}) ${safeUrl(source.url)}`;
+      const label =
+        text.ownership.get(source.ownershipLabel) ?? ownershipText(source.ownershipLabel);
+      const how = text.readHow.get(source.readRoute) ?? text.readHow.get('SNIPPET');
+      return `- [${String(source.index)}] ${title} - ${source.host} (${label}; ${how ?? ''}) ${safeUrl(source.url)}`;
     })
     .join('\n');
-}
-
-function readHow(route: DeepResearchEvidenceSource['readRoute']): string {
-  switch (route) {
-    case 'LIVE':
-      return 'read live';
-    case 'FEED':
-      return 'read from its feed';
-    case 'API':
-      return 'read through its API';
-    case 'VENDOR':
-      return 'read through a reader service';
-    case 'ARCHIVE':
-      return 'archived copy';
-    default:
-      return 'search snippet only';
-  }
 }
 
 function oneLine(text: string): string {
@@ -47,39 +35,90 @@ function safeUrl(url: string): string {
 }
 
 /** One line a reader can check against the job's own counters. */
-export function coverageLine(coverage: DeepResearchEvidence['coverage']): string {
+export function coverageLine(
+  coverage: DeepResearchEvidence['coverage'],
+  language?: string | null,
+): string {
+  const text = reportTextFor(language);
   const languages =
-    coverage.languages.length > 0 ? ` Languages: ${coverage.languages.join(', ')}.` : '';
+    coverage.languages.length > 0
+      ? text.coverageLanguages.replace('{languages}', coverage.languages.join(', '))
+      : '';
   return (
-    `Coverage: ${String(coverage.searches)} searches, ${String(coverage.linksSeen)} links seen, ` +
-    `${String(coverage.pagesRead)} pages read, ${String(coverage.pagesNotOpened)} not opened.${languages}`
+    text.coverage
+      .replace('{searches}', String(coverage.searches))
+      .replace('{links}', String(coverage.linksSeen))
+      .replace('{read}', String(coverage.pagesRead))
+      .replace('{notOpened}', String(coverage.pagesNotOpened)) + languages
   );
 }
 
 /** The final markdown: summary, sections, disagreements, what could not be verified, sources, one coverage line. */
 export function assembleReport(input: ReportAssembly): string {
+  const text = reportTextFor(input.evidence.language);
   const blocks: string[] = [];
   if (input.partialNote !== null) {
     blocks.push(`> ${input.partialNote}`);
   }
   if (input.summary !== null) {
-    blocks.push(`## ${DEEP_RESEARCH_PART_SUMMARY}\n\n${input.summary.trim()}`);
+    blocks.push(`## ${text.summary}\n\n${input.summary.trim()}`);
   }
   for (const section of input.sections) {
     blocks.push(`## ${oneLine(section.title)}\n\n${section.markdown.trim()}`);
   }
   if (input.disagreements !== null) {
-    blocks.push(`## ${DEEP_RESEARCH_PART_DISAGREEMENTS}\n\n${input.disagreements.trim()}`);
+    blocks.push(`## ${text.disagreements}\n\n${input.disagreements.trim()}`);
   }
   if (input.unverified !== null) {
-    blocks.push(`## ${DEEP_RESEARCH_PART_UNVERIFIED}\n\n${input.unverified.trim()}`);
+    blocks.push(`## ${text.unverified}\n\n${input.unverified.trim()}`);
   }
-  blocks.push(`## ${DEEP_RESEARCH_PART_SOURCES}\n\n${sourceListMarkdown(input.evidence.sources)}`);
-  blocks.push(coverageLine(input.evidence.coverage));
+  blocks.push(
+    `## ${text.sources}\n\n${sourceListMarkdown(input.evidence.sources, input.evidence.language)}`,
+  );
+  blocks.push(coverageLine(input.evidence.coverage, input.evidence.language));
   return blocks.join('\n\n');
 }
 
 export function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed.length === 0 ? 0 : trimmed.split(/\s+/u).length;
+}
+
+/**
+ * A note comes from the open web (a model summarised a hostile page), so it is shown as plain text: no link syntax,
+ * no address a reader could click, no tag, one line, short. The citation number beside it is the code's, never the note's.
+ */
+function plainNote(note: string, addressRemoved: string): string {
+  return note
+    .replaceAll(/\b(?:https?:\/\/|www\.)\S+/giu, addressRemoved)
+    .replaceAll(/[<>`[\]]/gu, '')
+    .replaceAll(/\s+/gu, ' ')
+    .trim()
+    .slice(0, DEEP_RESEARCH_SOURCES_ONLY_NOTE_CHARS);
+}
+
+/**
+ * What the chat shows when no model could write the report (plan P7, last fallback): the job's own organised source
+ * list, grouped by kind, each source with its label, link and short note, then the coverage line. Built by code from
+ * the job's rows alone, so no model text and no citation of an unknown source can enter it.
+ */
+export function sourcesOnlyMarkdown(evidence: DeepResearchEvidence, language?: string): string {
+  const tag = language ?? evidence.language;
+  const text = reportTextFor(tag);
+  const blocks = [`> ${text.notice}`];
+  const known = new Set(DEEP_RESEARCH_SOURCE_GROUPS.map((group) => group.type));
+  for (const { type, heading: englishHeading } of DEEP_RESEARCH_SOURCE_GROUPS) {
+    const heading = text.headings.get(type) ?? englishHeading;
+    const lines = evidence.sources
+      .filter((source) => (known.has(source.sourceType) ? source.sourceType : 'OTHER') === type)
+      .map((source) => {
+        const note = source.note === null ? '' : plainNote(source.note, text.addressRemoved);
+        return `${sourceListMarkdown([source], tag)}${note === '' ? '' : `\n  ${text.noteLabel}: ${note}`}`;
+      });
+    if (lines.length > 0) {
+      blocks.push(`## ${heading}\n\n${lines.join('\n')}`);
+    }
+  }
+  blocks.push(coverageLine(evidence.coverage, tag));
+  return blocks.join('\n\n');
 }

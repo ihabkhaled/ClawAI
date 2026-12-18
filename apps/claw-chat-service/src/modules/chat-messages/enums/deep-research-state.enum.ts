@@ -16,4 +16,6 @@ export enum DeepResearchModelWarning {
   SMALL_CONTEXT = 'SMALL_CONTEXT',
   SMALL_OUTPUT = 'SMALL_OUTPUT',
   UNKNOWN_LIMITS = 'UNKNOWN_LIMITS',
+  /** The model's measured streaming speed is below the admin's threshold, so a long report takes it a long time. */
+  SLOW_STREAMING = 'SLOW_STREAMING',
 }

@@ -53,7 +53,7 @@ describe('DeepResearchChatService', () => {
   it('shows the model check without spending anything', async () => {
     const t = build();
     await t.service.preflightFor('user-1', 'GEMINI', 'big');
-    expect(t.preflight.check).toHaveBeenCalledWith('user-1', 'GEMINI', 'big');
+    expect(t.preflight.check).toHaveBeenCalledWith('user-1', 'GEMINI', 'big', 'FULL');
     expect(t.call).not.toHaveBeenCalled();
   });
 

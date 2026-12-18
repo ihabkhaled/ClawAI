@@ -5,8 +5,8 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
 
 ## What the user sees
 
-1. **Dropdown entry.** "Deep research" is the sixth and last entry of the research dropdown (`ComposerResearchPanel`, and
-   `ResearchToggle` when a surface uses the select). Beside it: "3 of 5 left this month", "$1.00 each" once the count is used,
+1. **Dropdown entry.** "Deep research" is the sixth and last entry of the research dropdown (`ComposerResearchPanel`, the one
+   dropdown on every surface; the old select `ResearchToggle` had no importer and was removed). Beside it: "3 of 5 left this month", "$1.00 each" once the count is used,
    or why it is not available. Switched off, unreadable or on an old server: no entry and no request (an admin still sees the page entry, see "Admin preview" below). Which surfaces offer it
    is one table, `DEEP_RESEARCH_SURFACE_SUPPORT`; see `context/chat-surface-parity-map.md`.
 2. **The box before sending** (`DeepResearchGateDialog`, lazy). On Send the guard asks `POST /deep-research/preflight` for the
@@ -14,14 +14,27 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
    warnings for a small context, a small output limit or unknown limits, a warning when the remaining AI allowance cannot cover a
    report, the paid confirmation every time the monthly count is used ("This one costs $1.00 from your credit", price from the
    server), and the refusal with the top-up link when there is no credit and no count. Nothing to say: the message goes out at
-   once. A second press while the check runs is ignored. After one Deep research send the composer returns to AUTO.
+   once. A second press while the check runs is ignored. After one Deep research send the composer returns to AUTO. AUTO's
+   suggestion carries the server's own check (`deepResearchSuggestion.preflight`, the model that would write): the box uses it
+   without asking again and sends that model. The box also says the words of the report (`reportWords`), warns for
+   `SLOW_STREAMING`, and when the full report does not fit the allowance it adds "Write a smaller report (about N words)"
+   only when `smallerReport.fits` (the send then carries `smallerReport: true`) and up to three other writer models from
+   `options.otherModels` as one-click choices (the send then carries that model). Other models are not offered on Compare and
+   the labs, whose models are the surface's own. Open: the 429 `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL` carries the same fields,
+   but the screen still shows only its text; it does not reopen the box from the refusal. The no-credit refusal links to `/plan?topup=open`, which opens the top-up dialog.
+   **Focus:** once Deep research is picked, the panel shows the optional focus box (same words and 300-character cap as the
+   page form, `deepFocusOf` trims it); the send carries `focus`. chat-service (slice fin-report-fallback) takes `focus` and `smallerReport` on every send.
+   **The card** reads `metadata.deepResearch`: `narration` (a `deepResearch.stage.*` key with optional `done` and `total`, mapped
+   by `DEEP_RESEARCH_NARRATION_KEYS`) is the progress line; `partialReason: 'sources-only'` shows "No model could write the
+   report ... not counted and you were not charged" and no Summarize; "could not be opened" uses the job's `pagesFailed` when
+   the server sends it.
 3. **AUTO's suggestion** (`DeepResearchSuggestionCard`, lazy): "Run Deep research on this?", how many are left and that it uses
    one. Nothing starts without the click. The message carries only `{ suggested: true }`, so the click reads the user message
    just before it (`GET /chat-messages/thread/:id?before=<id>`) and sends that as the question through the same box.
 4. **Progress card** (`DeepResearchProgressCard`): stage, counters, place in line while waiting, Cancel with a confirmation (before the report is written), Stop writing (while it is written: finished sections stay and the
    report is marked partial), "you can leave, we will notify you", link to the Deep research page, and the cancelled / failed end states.
 5. **Report** (`DeepResearchReportCard` above the message text, which the existing markdown renderer draws, with Copy and
-   export): partial notice, coverage line, Summarize (`POST /deep-research/messages/:id/summary`, a new message in the thread), sources with who stands behind them and how they were read. An unknown
+   export): partial notice, coverage line (searched, links seen, read, read another way, could not be opened), Summarize (`POST /deep-research/messages/:id/summary`, a new message in the thread), sources with who stands behind them and how they were read. An unknown
    owner is never shown as a claim.
 
 ## How it is wired

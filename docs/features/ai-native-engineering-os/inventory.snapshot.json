@@ -11077,7 +11077,7 @@
           "file": "rules/39-worktree-branch-completion-pr-and-release-notes.md"
         },
         {
-          "bytes": 30909,
+          "bytes": 30354,
           "file": "rules/40-chat-surface-layout-and-composer.md"
         },
         {
@@ -11769,7 +11769,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6474
+        "value": 6473
       },
       "localeCount": 13,
       "locales": [
@@ -14860,7 +14860,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 534
+        "testFiles": 539
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14880,7 +14880,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1449
+        "testFiles": 1450
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15904,7 +15904,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4793,
+    "totalTestFiles": 4799,
     "workspaceCount": 32
   }
 }

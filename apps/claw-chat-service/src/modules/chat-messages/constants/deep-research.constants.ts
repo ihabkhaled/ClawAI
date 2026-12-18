@@ -150,3 +150,44 @@ export const DEEP_RESEARCH_WRITER_CANDIDATES_PATH =
 
 /** One bracketed group of citation numbers; the numbers inside are checked one by one, not by the pattern. */
 export const DEEP_RESEARCH_CITATION_GROUP = /\[([\d\s,;]+)\]/gu;
+
+/** `partialReason` of a message that holds the organised source list because no model could write the report. */
+export const DEEP_RESEARCH_SOURCES_ONLY_REASON = 'sources-only';
+/** The first line of that message; the interface shows its own translated sentence from the same `partialReason`. */
+export const DEEP_RESEARCH_SOURCES_ONLY_NOTE =
+  'The report could not be written, so here are the sources the job collected, grouped by kind, with the short notes taken from them. This is not a written report.';
+/** Group headings of the source list, in the order they are shown; a kind not listed goes to the last group. */
+export const DEEP_RESEARCH_SOURCE_GROUPS: ReadonlyArray<{ type: string; heading: string }> = [
+  { type: 'OFFICIAL', heading: 'Official sources' },
+  { type: 'ACADEMIC', heading: 'Academic sources' },
+  { type: 'AGENCY', heading: 'News agencies' },
+  { type: 'NEWS', heading: 'News' },
+  { type: 'REFERENCE', heading: 'Reference' },
+  { type: 'BLOG', heading: 'Blogs' },
+  { type: 'FORUM', heading: 'Forums' },
+  { type: 'SOCIAL', heading: 'Social media' },
+  { type: 'VIDEO', heading: 'Video' },
+  { type: 'OTHER', heading: 'Other sources' },
+];
+// invariant(abuse-bound): a note comes from the open web; only this many characters of it reach the stored message.
+export const DEEP_RESEARCH_SOURCES_ONLY_NOTE_CHARS = 400;
+
+/**
+ * What a job is doing now, as interface message keys (never model text). The card maps the job's stage with this;
+ * chat-service also stores the key on the message while it writes. GAPS reads as more searching; DONE has no key.
+ */
+export const DEEP_RESEARCH_STAGE_KEYS: ReadonlyMap<string, string> = new Map([
+  ['PLANNING', 'deepResearch.stage.planning'],
+  ['SEARCHING', 'deepResearch.stage.searching'],
+  ['GAPS', 'deepResearch.stage.searching'],
+  ['READING', 'deepResearch.stage.reading'],
+  ['NOTES', 'deepResearch.stage.noting'],
+  ['WRITING', 'deepResearch.stage.writing'],
+]);
+
+// invariant(math): an answer shorter than this is mostly time to the first token, not streaming speed, so it is no sample.
+export const DEEP_RESEARCH_SPEED_SHORTEST_ANSWER_TOKENS = 300;
+
+/** The longest "focus" a send may carry; research-service's own limit is the wider one. */
+// invariant(wire): the interface's focus box is capped at this many characters (the contract the chat screens were built to).
+export const DEEP_RESEARCH_FOCUS_MAX_CHARS = 300;

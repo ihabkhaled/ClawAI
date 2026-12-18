@@ -10,6 +10,7 @@ const numbers: PreflightNumbers = {
   evidenceTokensPerSection: 20_000,
   warnSmallContextTokens: 32_000,
   warnSmallOutputTokens: 4_096,
+  warnSlowTokensPerSecond: 20,
 };
 
 describe('Deep research model check', () => {

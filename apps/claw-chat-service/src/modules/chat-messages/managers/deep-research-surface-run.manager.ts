@@ -14,12 +14,10 @@ import {
   DEEP_RESEARCH_LOCK_RELEASE_LUA,
 } from '../constants/deep-research.constants';
 import {
-  DEEP_RESEARCH_SURFACE_CARD_INTRO,
-  DEEP_RESEARCH_SURFACE_CARD_NO_SOURCES,
-  DEEP_RESEARCH_SURFACE_CARD_RUN_REFUSED,
   DEEP_RESEARCH_SURFACE_DONE_PREFIX,
   DEEP_RESEARCH_SURFACE_LOCK_PREFIX,
 } from '../constants/deep-research-surface.constants';
+import { reportTextFor } from '../constants/deep-research-sources-only-text.constants';
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
 import {
   DeepResearchSurfaceOutcome,
@@ -279,9 +277,10 @@ export class DeepResearchSurfaceRunManager {
     });
     const none = outcome === DeepResearchSurfaceOutcome.NO_SOURCES;
     const refused = outcome === DeepResearchSurfaceOutcome.RUN_REFUSED;
+    const words = reportTextFor(evidence.language);
     const markdown = none
-      ? DEEP_RESEARCH_SURFACE_CARD_NO_SOURCES
-      : `${refused ? DEEP_RESEARCH_SURFACE_CARD_RUN_REFUSED : DEEP_RESEARCH_SURFACE_CARD_INTRO}\n\n${sourcesList}`;
+      ? words.cardNoSources
+      : `${refused ? words.cardRunRefused : words.cardIntro}\n\n${sourcesList}`;
     const state = this.cardStateOf(outcome);
     await this.setState(found, state, markdown);
     await this.writeBack(payload, found, state, markdown);

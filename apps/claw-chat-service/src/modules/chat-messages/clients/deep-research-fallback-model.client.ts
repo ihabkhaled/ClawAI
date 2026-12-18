@@ -35,22 +35,43 @@ export class DeepResearchFallbackModelClient {
     userId: string,
     failed: DeepResearchWriterModel | null,
   ): Promise<DeepResearchWriterModel | null> {
-    for (const candidate of await this.candidates()) {
-      const pick = {
-        provider: ROUTING_TO_CHAT_PROVIDER[candidate.provider] ?? candidate.provider,
-        model: candidate.modelAlias,
-      };
-      if (failed !== null && failed.provider === pick.provider && failed.model === pick.model) {
-        continue;
-      }
-      if (await this.usable(userId, pick)) {
+    for (const pick of await this.picks(failed)) {
+      if (await this.isUsable(userId, pick)) {
         return pick;
       }
     }
     return null;
   }
 
-  private async usable(userId: string, pick: DeepResearchWriterModel): Promise<boolean> {
+  /** Every writer the admin listed that is still offered and that this user's plan may use, in the admin's order. */
+  async usableWriters(
+    userId: string,
+    except: DeepResearchWriterModel | null,
+  ): Promise<DeepResearchWriterModel[]> {
+    const usable: DeepResearchWriterModel[] = [];
+    for (const pick of await this.picks(except)) {
+      if (await this.isUsable(userId, pick)) {
+        usable.push(pick);
+      }
+    }
+    return usable;
+  }
+
+  /** The admin's list as chat's own provider and model names, without the one to skip. */
+  private async picks(except: DeepResearchWriterModel | null): Promise<DeepResearchWriterModel[]> {
+    return (await this.candidates())
+      .map((candidate) => ({
+        provider: ROUTING_TO_CHAT_PROVIDER[candidate.provider] ?? candidate.provider,
+        model: candidate.modelAlias,
+      }))
+      .filter(
+        (pick) =>
+          except === null || except.provider !== pick.provider || except.model !== pick.model,
+      );
+  }
+
+  /** True when the model is still offered and the user's plan may use it. Never throws. */
+  async isUsable(userId: string, pick: DeepResearchWriterModel): Promise<boolean> {
     try {
       if (!(await this.exposure.isExposed(pick.provider, pick.model))) {
         return false;

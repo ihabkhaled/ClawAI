@@ -12,6 +12,10 @@ export type ResearchOptions = {
   confirmedPriceMicroUsd?: number;
   /** One id per press of Send, kept for its retries and for the consent retry. */
   clientRequestId?: string;
+  /** Deep research only: what the report should look at most closely (optional, capped). */
+  focus?: string;
+  /** Deep research only: the user chose the smaller report because the allowance does not cover the full one. */
+  smallerReport?: boolean;
 };
 
 /** What a Deep research send adds to a surface request body (next to `researchMode`). */
@@ -22,6 +26,10 @@ export type DeepResearchSurfaceFields = {
   confirmedPriceMicroUsd?: number;
   /** One id per press of Send, so a repeat can never start a second job. */
   clientRequestId?: string;
+  /** What the report should look at most closely; sent as the job's `focus`. */
+  focus?: string;
+  /** The user chose the smaller report; sent only when the server offered it. */
+  smallerReport?: boolean;
 };
 
 /**

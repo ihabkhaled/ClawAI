@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { DEEP_RESEARCH_FOCUS_MAX_CHARS } from '../constants/deep-research.constants';
+
 /**
  * What a send that picked Deep research carries beyond `researchMode` (ADR-307). Spread by EVERY chat DTO next to
  * `researchFields`, so the box before a paid job reaches every surface the same way (rule 59; the parity spec fails
@@ -12,4 +14,8 @@ export const deepResearchFields = {
   confirmedPriceMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
   // A UUID the page makes once per press of Send: a network retry carries the same one and gets the same job.
   clientRequestId: z.string().uuid().optional(),
+  // The smaller report the user chose when the full one did not fit their allowance (N1).
+  smallerReport: z.boolean().optional(),
+  // The optional focus box: what the study should concentrate on.
+  focus: z.string().trim().min(1).max(DEEP_RESEARCH_FOCUS_MAX_CHARS).optional(),
 };

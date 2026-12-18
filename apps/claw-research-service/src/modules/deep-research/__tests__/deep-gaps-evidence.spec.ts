@@ -242,6 +242,7 @@ describe('the evidence the writer receives', () => {
       jobId: 'job-1',
       topic: 'Solar recycling',
       focus: 'Europe only',
+      size: job.size,
       language: 'en',
       model: { provider: 'GEMINI', model: 'm1' },
       threadId: 't1',

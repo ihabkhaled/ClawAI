@@ -11,6 +11,7 @@ import type {
   DeepResearchPendingSend,
   DeepResearchPreflight,
   DeepResearchSendCallback,
+  DeepResearchSendChoice,
   DeepResearchSendGuard,
   DeepResearchSendGuardParams,
   DeepResearchSurfacePreflight,
@@ -37,6 +38,7 @@ const distinctModels = (
 export function useDeepResearchSendGuard({
   selectedModel,
   moreModels,
+  knownPreflight,
 }: DeepResearchSendGuardParams): DeepResearchSendGuard {
   const { locale } = useTranslation();
   const queryClient = useQueryClient();
@@ -47,12 +49,13 @@ export function useDeepResearchSendGuard({
   const check = useCallback(
     async (send: DeepResearchSendCallback): Promise<void> => {
       // A check that fails must not block a send the server will judge anyway.
-      const preflight: DeepResearchPreflight | null =
-        selectedModel === null || moreModels !== undefined
+      const asked: DeepResearchPreflight | null =
+        (knownPreflight ?? null) !== null || selectedModel === null || moreModels !== undefined
           ? null
           : await deepResearchRepository
               .preflight(selectedModel.provider, selectedModel.model)
               .catch(() => null);
+      const preflight = knownPreflight ?? asked;
       const surfacePreflight: DeepResearchSurfacePreflight | null =
         selectedModel === null || moreModels === undefined
           ? null
@@ -76,7 +79,7 @@ export function useDeepResearchSendGuard({
       pending.current = { send, priceMicroUsd: view.priceMicroUsd };
       setGate(view);
     },
-    [queryClient, selectedModel, moreModels, locale],
+    [queryClient, selectedModel, moreModels, knownPreflight, locale],
   );
 
   const intercept = useCallback(
@@ -101,11 +104,15 @@ export function useDeepResearchSendGuard({
     setGate(null);
   }, []);
 
-  const confirm = useCallback((): void => {
+  const confirm = useCallback((choice?: DeepResearchSendChoice): void => {
     const held = pending.current;
     pending.current = null;
     setGate(null);
-    held?.send(held.priceMicroUsd);
+    if (held !== null && choice === undefined) {
+      held.send(held.priceMicroUsd);
+    } else {
+      held?.send(held.priceMicroUsd, choice);
+    }
   }, []);
 
   return useMemo(

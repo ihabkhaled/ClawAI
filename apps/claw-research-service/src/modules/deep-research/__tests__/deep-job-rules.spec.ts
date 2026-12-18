@@ -262,7 +262,7 @@ describe('request shapes', () => {
   it('no longer needs the allowance acknowledgement, and refuses unknown fields', () => {
     expect(startDeepJobSchema.safeParse(body).success).toBe(true);
     expect(startDeepJobSchema.safeParse({ topic: body.topic, model }).success).toBe(true);
-    expect(startDeepJobSchema.safeParse({ topic: body.topic }).success).toBe(false);
+    expect(startDeepJobSchema.safeParse({ topic: body.topic }).success).toBe(true);
     expect(startDeepJobSchema.safeParse({ ...body, userId: 'x' }).success).toBe(false);
     expect(startDeepJobSchema.safeParse({ ...body, maxQueries: 1001 }).success).toBe(false);
     expect(startDeepJobSchema.safeParse({ ...body, topic: 'x'.repeat(501) }).success).toBe(false);

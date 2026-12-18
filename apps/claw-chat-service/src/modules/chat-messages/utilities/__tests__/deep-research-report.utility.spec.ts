@@ -6,10 +6,15 @@ import {
 } from '@claw/shared-types';
 
 import {
+  DEEP_RESEARCH_REPORT_TEXT,
+  reportTextFor,
+} from '../../constants/deep-research-sources-only-text.constants';
+import {
   assembleReport,
   countWords,
   coverageLine,
   sourceListMarkdown,
+  sourcesOnlyMarkdown,
 } from '../deep-research-report.utility';
 
 const evidence: DeepResearchEvidence = {
@@ -99,5 +104,113 @@ describe('Deep research report assembly', () => {
     expect(markdown.startsWith('> Partial.')).toBe(true);
     expect(markdown).not.toContain('## Summary');
     expect(countWords('one two  three\nfour')).toBe(4);
+  });
+});
+
+describe('the sources-only message in the report language', () => {
+  const first = evidence.sources[0]!;
+  const official = {
+    ...evidence,
+    sources: [{ ...first, sourceType: DeepResearchSourceType.OFFICIAL, note: 'a short note' }],
+  };
+
+  it.each([
+    ['ar', 'ملاحظة', 'مصادر رسمية'],
+    ['fr', 'Note', 'Sources officielles'],
+    ['zh', '笔记', '官方来源'],
+    ['en', 'Note', 'Official sources'],
+  ])('writes the notice, the note label and the headings in %s', (language, label, heading) => {
+    const text = sourcesOnlyMarkdown(official, language);
+
+    expect(text).toContain(heading);
+    expect(text).toContain(`${label}: `);
+  });
+
+  it('falls back to English for a language it has no words for', () => {
+    expect(sourcesOnlyMarkdown(official, 'ko')).toContain('Official sources');
+  });
+});
+
+describe('the fixed text of a report in the report language', () => {
+  const inLanguage = (language: string | null) =>
+    ({ ...evidence, language }) as unknown as DeepResearchEvidence;
+  const assembly = (language: string | null, partial: boolean, withNote = false) => ({
+    summary: 'S',
+    sections: [{ title: 'T', markdown: 'body [1]', plan: null }] as never,
+    disagreements: 'D',
+    unverified: 'U',
+    evidence: {
+      ...inLanguage(language),
+      sources: [
+        {
+          ...evidence.sources[0]!,
+          note: withNote ? 'see https://x.example.test/a now' : null,
+        },
+      ],
+    },
+    partialNote: partial ? reportTextFor(language).partial : null,
+  });
+
+  it.each([
+    ['ar', 'الملخص', 'المصادر', 'التغطية', 'هذا التقرير جزئي'],
+    ['fr', 'Résumé', 'Sources', 'Couverture', 'Ce rapport est partiel'],
+    ['zh', '摘要', '来源', '覆盖范围', '此报告不完整'],
+    ['en', 'Summary', 'Sources', 'Coverage', 'This report is partial'],
+    ['xx', 'Summary', 'Sources', 'Coverage', 'This report is partial'],
+  ])(
+    'writes a full and a partial report in %s',
+    (language, summary, sources, coverage, partial) => {
+      const full = assembleReport(assembly(language, false));
+      const part = assembleReport(assembly(language, true));
+
+      expect(full).toContain(`## ${summary}`);
+      expect(full).toContain(`## ${sources}`);
+      expect(full).toContain(coverage);
+      expect(full).not.toContain(partial);
+      expect(part).toContain(partial);
+    },
+  );
+
+  it('counts, and keeps the unlisted language and the old behaviour for a report with no language', () => {
+    expect(coverageLine(evidence.coverage, 'fr')).toContain('12 recherches');
+    expect(coverageLine(evidence.coverage, 'pt-BR')).toContain('12 buscas');
+    expect(coverageLine(evidence.coverage)).toContain('12 searches');
+    expect(assembleReport(assembly(null, false))).toContain('## Summary');
+  });
+
+  it('writes the how-it-was-read and ownership words, and the removed address, in the language', () => {
+    const text = assembleReport(assembly('fr', false));
+
+    expect(text).toContain("d'État");
+    expect(text).toContain('copie archivée');
+    expect(
+      sourcesOnlyMarkdown(
+        { ...inLanguage('fr'), sources: assembly('fr', false, true).evidence.sources },
+        'fr',
+      ),
+    ).toContain('(adresse supprimée)');
+  });
+
+  it('holds every key, filled, in all 13 languages', () => {
+    const tags = ['en', 'ar', 'fr', 'it', 'de', 'es', 'ru', 'pt', 'hi', 'ja', 'th', 'fa', 'zh'];
+    expect([...DEEP_RESEARCH_REPORT_TEXT.keys()].sort()).toEqual([...tags].sort());
+    for (const text of DEEP_RESEARCH_REPORT_TEXT.values()) {
+      for (const [key, value] of Object.entries(text)) {
+        const values =
+          typeof value === 'string' ? [value] : [...(value as Map<string, string>).values()];
+        expect(values.length, key).toBeGreaterThan(0);
+        expect(
+          values.every((entry) => entry.trim() !== ''),
+          key,
+        ).toBe(true);
+      }
+      expect(text.headings.size).toBe(10);
+      expect(text.readHow.size).toBe(6);
+      expect(text.ownership.size).toBe(4);
+      for (const placeholder of ['{searches}', '{links}', '{read}', '{notOpened}']) {
+        expect(text.coverage).toContain(placeholder);
+      }
+      expect(text.coverageLanguages).toContain('{languages}');
+    }
   });
 });

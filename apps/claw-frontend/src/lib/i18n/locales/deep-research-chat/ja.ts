@@ -27,6 +27,11 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       '残りのAI利用枠ではレポート全体をまかなえない可能性があります。短いレポートか別のモデルを選ぶか、後でもう一度お試しください。',
     weakModelName: '短いレポートになる可能性があるモデル: {model}',
+    smallerReport: '短いレポートを作成',
+    slowStreaming: 'このモデルは出力が遅いため、長いレポートの作成には時間がかかります。',
+    reportWords: 'レポートは約 {words} 語になります。',
+    smallerReportWords: '短いレポートを作成（約 {words} 語）',
+    useModel: '{model} で作成',
     topUp: 'クレジットを追加',
     payAndStart: '{price}を支払って開始',
     startAnyway: 'このまま開始',
@@ -75,6 +80,11 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
     partial: 'このレポートは予定より短くなっています。見つかった情報源は残っています。',
     coverage:
       '検索{searches}回、リンク{links}件を確認、{pages}ページを読み込み（{notOpened}ページは開けませんでした）。言語：{languages}。',
+    coverageReplaced:
+      '読み込んだページのうち {replaced} 件は別の方法で読みました。フィード、公開 API、読み取りサービス、アーカイブの写しのいずれかです。',
+    notOpened: '開けませんでした',
+    sourcesOnly:
+      'レポートを書けるモデルがありませんでした。集めた情報源を下に示します。このジョブは数えられず、課金もされていません。',
     noLanguages: '記録なし',
     summarize: '要約',
     sources: '情報源（{count}）',

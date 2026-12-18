@@ -83,4 +83,16 @@ describe('DeepResearchFallbackModelClient', () => {
     });
     expect(http).toHaveBeenCalledTimes(1);
   });
+
+  it('lists every usable writer except the one given, and tells whether one model is usable', async () => {
+    const { client } = build((_p, m) => m !== 'two');
+
+    await expect(client.usableWriters('u', null)).resolves.toEqual([
+      { provider: 'OLLAMA', model: 'one' },
+    ]);
+    await expect(client.isUsable('u', { provider: 'GEMINI', model: 'two' })).resolves.toBe(false);
+    await expect(
+      build().client.usableWriters('u', { provider: 'OLLAMA', model: 'one' }),
+    ).resolves.toEqual([{ provider: 'GEMINI', model: 'two' }]);
+  });
 });

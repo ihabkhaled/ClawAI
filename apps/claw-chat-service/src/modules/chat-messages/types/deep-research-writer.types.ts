@@ -4,7 +4,11 @@ import type {
   DeepResearchClosingPart,
   DeepResearchLoopEnd,
 } from '../enums/deep-research-writer-outcome.enum';
-import type { DeepResearchWrittenPart, PackedPlan } from './deep-research.types';
+import type {
+  DeepResearchMessageMeta,
+  DeepResearchWrittenPart,
+  PackedPlan,
+} from './deep-research.types';
 
 /** `research.deep_job.sources_ready`, as chat reads it. Ids only; the topic and sources come from research-service. */
 export type DeepResearchSourcesReady = {
@@ -26,7 +30,12 @@ export type WriterModel = {
 };
 
 export type WriterNumbers = {
+  /** The words this report targets: the plan size's setting, or the smaller report the user chose. */
   reportWords: number;
+  /** The plan size's full length, to tell a smaller report from a full one. */
+  fullWords: number;
+  /** Sections a full report is estimated to have; a smaller one keeps the same share of them. */
+  estimatedSections: number;
   sectionOutputTokens: number;
   windowPercent: number;
   retries: number;
@@ -37,6 +46,12 @@ export type WriterNumbers = {
   excerptChars: number;
   assumedWindowTokens: number;
 };
+
+/** What the start stored on the message that the writer must keep: the language and a chosen smaller length. */
+export type WriterKept = { language?: string; reportWords?: number };
+
+/** The message a job writes into, as the writer reads it. */
+export type DeepResearchMessageTarget = { content: string; meta: DeepResearchMessageMeta };
 
 /** The closing parts that were written: a part that was not reached is absent or null. */
 export type WriterExtras = ReadonlyMap<DeepResearchClosingPart, string | null>;

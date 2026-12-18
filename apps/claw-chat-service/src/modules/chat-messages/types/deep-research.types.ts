@@ -1,6 +1,7 @@
 import type {
   DeepResearchEvidence,
   DeepResearchEvidenceSource,
+  DeepResearchJobSize,
   DeepResearchReportWriteback,
 } from '@claw/shared-types';
 
@@ -10,6 +11,7 @@ import type {
   DeepResearchModelWarning,
 } from '../enums/deep-research-state.enum';
 import type { DeepResearchStartKind } from '../enums/deep-research-start-kind.enum';
+import type { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import type { DeepResearchSurfacePlan } from './deep-research-surface.types';
 
 /** What chat asks research-service to start (CONTRACTS.md section 4, internal route). */
@@ -21,6 +23,8 @@ export type DeepResearchStartBody = {
   topic: string;
   contextSummary?: string;
   language?: string;
+  /** The optional "focus" the user typed; research-service steers the plan with it. */
+  focus?: string;
   model: { provider: string; model: string };
   confirmedPaid: boolean;
   confirmedPriceMicroUsd?: number;
@@ -50,7 +54,13 @@ export type DeepResearchWindow = {
   evidenceBudgetTokens: number;
 };
 
-/** The model check shown before a job starts. */
+/** What the interface may offer instead when the full report does not fit the user's remaining allowance (N1). */
+export type DeepResearchPreflightOptions = {
+  /** Other models that can write the full report within the allowance, best first. Empty when none can. */
+  otherModels: Array<{ provider: string; model: string; estimatedTokens: number }>;
+};
+
+/** The model check shown before a job starts (the same shape for a picked model and for the AUTO suggestion). */
 export type DeepResearchPreflight = {
   provider: string;
   model: string;
@@ -61,6 +71,18 @@ export type DeepResearchPreflight = {
   /** Null when the user's plan has no token limit. */
   remainingTokens: number | null;
   fits: boolean;
+  /** The plan's job size, which sets the length of the full report. */
+  size: DeepResearchJobSize;
+  /** The words of the report this check priced: the full length, or the smaller one when `reportLength` is SMALL. */
+  reportWords: number;
+  reportLength: DeepResearchReportLength;
+  /**
+   * The smaller report priced for this model (chosen by the user with `smallerReport: true` on the send). The screen
+   * offers it only when `fits` is true. Null when this check already priced the smaller report.
+   */
+  smallerReport: { reportWords: number; estimatedTokens: number; fits: boolean } | null;
+  /** Null when the report fits; otherwise the other writer models whose full report would. */
+  options: DeepResearchPreflightOptions | null;
 };
 
 /** One written part of the report. */
@@ -99,8 +121,14 @@ export type DeepResearchStartInput = {
   clientRequestId?: string;
   /** The price the user agreed to; sent only together with confirmedPaid. */
   confirmedPriceMicroUsd?: number;
-  /** The thread's recent turns before this one, for the planner's context summary. */
+  /** The thread's recent turns before this one, for the planner's context summary and the report's language. */
   recentTurns: ReadonlyArray<{ role: string; content: string }>;
+  /** The user's smaller-report choice (N1). Absent = the full report of the plan's size. */
+  reportLength?: DeepResearchReportLength;
+  /** The optional focus box of the send, at most 300 characters. */
+  focus?: string;
+  /** The model the user usually writes with in this chat; used when none was picked, before the admin's writer list. */
+  defaultModel?: { provider: string; model: string };
   /** Set by a surface other than normal chat: what its run is made from once the sources are ready. */
   surface?: DeepResearchSurfacePlan;
   /** Stores the user's message under the id the job was keyed with. */
@@ -113,7 +141,11 @@ export type DeepResearchReplayInput = Pick<
   'userId' | 'threadId' | 'clientRequestId'
 >;
 
-export type DeepResearchPreflightBody = { provider: string; model: string };
+export type DeepResearchPreflightBody = {
+  provider: string;
+  model: string;
+  smallerReport?: boolean;
+};
 
 export type CitationCleanResult = { text: string; removed: number; cited: number[] };
 
@@ -130,6 +162,8 @@ export type PreflightFacts = {
   contextWindowTokens: number | null;
   maxOutputTokens: number | null;
   remainingTokens: number | null;
+  /** The model's measured streaming speed, or null when it cannot be known (too few long answers). */
+  tokensPerSecond?: number | null;
 };
 
 export type PreflightNumbers = {
@@ -140,6 +174,7 @@ export type PreflightNumbers = {
   evidenceTokensPerSection: number;
   warnSmallContextTokens: number;
   warnSmallOutputTokens: number;
+  warnSlowTokensPerSecond: number;
 };
 
 export type ReportAssembly = {
@@ -150,6 +185,9 @@ export type ReportAssembly = {
   evidence: DeepResearchEvidence;
   partialNote: string | null;
 };
+
+/** One line of the card's progress, in words the interface translates: `key` is a message key, `params` are numbers. */
+export type DeepResearchNarration = { key: string; params?: { done: number; total: number } };
 
 export type DeepResearchMessageMeta = {
   jobId: string;
@@ -162,8 +200,25 @@ export type DeepResearchMessageMeta = {
   firstModel?: string;
   sectionsDone?: number;
   sectionsTotal?: number;
+  /** BCP 47 tag the report is written in: chosen from the user's message at the start; wins over the planner's. */
+  language?: string;
+  /** The words this report targets, when the user chose the smaller one (N1). Absent = the plan size's setting. */
+  reportWords?: number;
+  /** What the job is doing now, as an interface message key (never model text), with its counters. */
+  narration?: DeepResearchNarration;
   wordCount?: number;
   partialReason?: string;
   /** Only on the card of a surface other than normal chat (Compare, a lab): the plan of its run. */
   surface?: DeepResearchSurfacePlan;
+};
+
+/** What the start stores on the placeholder message once research-service admitted the job. */
+export type DeepResearchStoredIds = {
+  userMessageId: string;
+  assistantMessageId: string;
+  provider: string;
+  model: string;
+  jobId: string;
+  language: string | undefined;
+  reportWords: number | undefined;
 };

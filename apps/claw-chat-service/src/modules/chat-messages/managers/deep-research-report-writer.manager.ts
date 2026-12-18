@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
-import { type DeepResearchEvidence, DeepResearchReportOutcome } from '@claw/shared-types';
+import {
+  type DeepResearchEvidence,
+  DeepResearchJobSize,
+  DeepResearchReportModel,
+  DeepResearchReportOutcome,
+} from '@claw/shared-types';
 
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
@@ -13,17 +18,17 @@ import { ModelContextWindowClient } from '../clients/model-context-window.client
 import { ModelOutputLimitClient } from '../clients/model-output-limit.client';
 import {
   DEEP_RESEARCH_DONE_PREFIX,
-  DEEP_RESEARCH_FAILED_TEXT,
   DEEP_RESEARCH_LOCK_ACQUIRE_LUA,
   DEEP_RESEARCH_LOCK_RELEASE_LUA,
   DEEP_RESEARCH_LOCK_RENEW_LUA,
   DEEP_RESEARCH_MIN_SECTION_OUTPUT_TOKENS,
-  DEEP_RESEARCH_PARTIAL_NOTE,
   DEEP_RESEARCH_PLACEHOLDER_TEXT,
+  DEEP_RESEARCH_SOURCES_ONLY_REASON,
   DEEP_RESEARCH_STREAM_RUN_PREFIX,
   DEEP_RESEARCH_TOKENS_PER_WORD,
   DEEP_RESEARCH_WRITER_LOCK_PREFIX,
 } from '../constants/deep-research.constants';
+import { reportTextFor } from '../constants/deep-research-sources-only-text.constants';
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
 import type { Prisma } from '../../../generated/prisma';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
@@ -37,16 +42,19 @@ import {
   DeepResearchWriterOutcome,
 } from '../enums/deep-research-writer-outcome.enum';
 import type {
+  DeepResearchMessageMeta,
   DeepResearchModelCall,
   DeepResearchSectionPlan,
   DeepResearchWrittenPart,
   PackedPlan,
 } from '../types/deep-research.types';
 import type {
+  DeepResearchMessageTarget,
   DeepResearchReportResult,
   DeepResearchRewriteTarget,
   DeepResearchSourcesReady,
   WriterExtras,
+  WriterKept,
   WriterLoop,
   WriterModel,
   WriterNumbers,
@@ -75,7 +83,13 @@ import {
   summaryPrompt,
   unverifiedPrompt,
 } from '../utilities/deep-research-prompt.utility';
-import { assembleReport, countWords } from '../utilities/deep-research-report.utility';
+import { narrationPart } from '../utilities/deep-research-narration.utility';
+import { sectionsForWords } from '../utilities/deep-research-preflight.utility';
+import {
+  assembleReport,
+  countWords,
+  sourcesOnlyMarkdown,
+} from '../utilities/deep-research-report.utility';
 import {
   DeepResearchModelCallError,
   DeepResearchModelRunnerManager,
@@ -107,6 +121,30 @@ export class DeepResearchReportWriterManager {
     private readonly fallbackModel: DeepResearchFallbackModelClient,
     @Optional() private readonly settings?: CachedSettingsReader,
   ) {}
+
+  /**
+   * The model that writes: the one the job carries; for a job started without one, the model the user usually writes
+   * with in this chat (when still usable), then the admin's writer list.
+   */
+  private async writerOf(
+    payload: DeepResearchSourcesReady,
+    carried: DeepResearchReportModel | null,
+  ): Promise<DeepResearchReportModel | null> {
+    if (carried !== null) {
+      return carried;
+    }
+    const thread =
+      payload.threadId === null
+        ? null
+        : await this.threads.findById(payload.threadId).catch(() => null);
+    const usual =
+      thread?.preferredProvider && thread.preferredModel
+        ? { provider: thread.preferredProvider, model: thread.preferredModel }
+        : null;
+    const usualIsUsable =
+      usual !== null && (await this.fallbackModel.isUsable(payload.ownerId, usual));
+    return usualIsUsable ? usual : this.fallbackModel.resolve(payload.ownerId, null);
+  }
 
   async handle(payload: DeepResearchSourcesReady): Promise<DeepResearchWriterOutcome> {
     const numbers = this.numbers();
@@ -141,6 +179,7 @@ export class DeepResearchReportWriterManager {
       return DeepResearchWriterOutcome.JOB_GONE;
     }
     let messageId = evidence.assistantMessageId ?? payload.assistantMessageId;
+    let stored: DeepResearchMessageTarget | null = null;
     if (messageId !== null) {
       const target = await this.checkTarget(messageId, payload);
       if (target === DeepResearchTargetCheck.FOREIGN) {
@@ -150,12 +189,52 @@ export class DeepResearchReportWriterManager {
         // A deleted chat is no reason to fail: the job also lives on the Deep research page, so the report is written
         // and written back without a message. Only a deleted account (no evidence for the owner) stops it.
         messageId = null;
-      } else if (target !== null && payload.rewrite !== true) {
-        // Already written: only the write-back is repeated.
-        return this.resend(payload, target.content, target.state, numbers);
+      } else {
+        stored = target;
+        if (isFinalState(target.meta.state) && payload.rewrite !== true) {
+          // Already written: only the write-back is repeated.
+          return this.resend(payload, target, numbers);
+        }
       }
     }
-    return this.write({ payload, evidence, messageId, token, numbers });
+    const chosen = this.withChoices(evidence, numbers, stored?.meta ?? null);
+    return this.write({ payload, ...chosen, messageId, token });
+  }
+
+  /**
+   * What the plan size and the user's own choices make of this job: the report's words (the size's setting, or the
+   * smaller report the user chose), and the language chosen from the user's message at the start, which wins over the
+   * planner's guess. A job started from the page has no message, so it keeps the evidence's language and the size's words.
+   */
+  private withChoices(
+    evidence: DeepResearchEvidence,
+    numbers: WriterNumbers,
+    meta: DeepResearchMessageMeta | null,
+  ): { evidence: DeepResearchEvidence; numbers: WriterNumbers; keep: WriterKept } {
+    const fullWords = this.wordsFor(evidence.size);
+    const words =
+      meta?.reportWords !== undefined && meta.reportWords < fullWords
+        ? meta.reportWords
+        : fullWords;
+    const keep: WriterKept = {
+      ...(meta?.language === undefined ? {} : { language: meta.language }),
+      ...(words < fullWords ? { reportWords: words } : {}),
+    };
+    return {
+      evidence: meta?.language === undefined ? evidence : { ...evidence, language: meta.language },
+      numbers: { ...numbers, reportWords: words, fullWords },
+      keep,
+    };
+  }
+
+  private wordsFor(size: DeepResearchJobSize | undefined): number {
+    const s = chatSettingsRegistry.settings;
+    return readChatSetting(
+      this.settings,
+      size === DeepResearchJobSize.LARGE
+        ? s.deepResearchReportWordsLarge
+        : s.deepResearchReportWords,
+    );
   }
 
   /**
@@ -187,14 +266,17 @@ export class DeepResearchReportWriterManager {
       assistantMessageId: input.message.id,
       rewrite: true,
     };
+    const chosen = this.withChoices(evidence, numbers, meta);
     await this.messages.updateAssistantContent(input.message.id, {
       content: DEEP_RESEARCH_PLACEHOLDER_TEXT,
       metadata: deepResearchMetadata({
         jobId: meta.jobId,
         state: DeepResearchMessageState.WRITING,
+        ...chosen.keep,
+        ...narrationPart('WRITING'),
       }),
     });
-    void this.runRewrite({ payload, evidence, token, numbers, previous: input.message });
+    void this.runRewrite({ payload, ...chosen, token, previous: input.message });
     return DeepResearchRewriteResult.STARTED;
   }
 
@@ -203,6 +285,7 @@ export class DeepResearchReportWriterManager {
     evidence: DeepResearchEvidence;
     token: string;
     numbers: WriterNumbers;
+    keep: WriterKept;
     previous: DeepResearchRewriteTarget;
   }): Promise<void> {
     const { payload, previous } = input;
@@ -233,13 +316,11 @@ export class DeepResearchReportWriterManager {
     }
   }
 
-  /** Null = a fresh placeholder to fill; an object = the message already holds a final report. */
+  /** The message this job writes into: its content and metadata, or why it cannot be written into. */
   private async checkTarget(
     messageId: string,
     payload: DeepResearchSourcesReady,
-  ): Promise<
-    DeepResearchTargetCheck | { content: string; state: DeepResearchMessageState } | null
-  > {
+  ): Promise<DeepResearchTargetCheck | DeepResearchMessageTarget> {
     const message = await this.messages.findById(messageId);
     if (message === null) {
       return DeepResearchTargetCheck.GONE;
@@ -256,16 +337,21 @@ export class DeepResearchReportWriterManager {
       this.logger.warn(`checkTarget: job ${payload.jobId} does not own message ${messageId}`);
       return DeepResearchTargetCheck.FOREIGN;
     }
-    return isFinalState(meta.state) ? { content: message.content, state: meta.state } : null;
+    return { content: message.content, meta };
   }
 
   private async resend(
     payload: DeepResearchSourcesReady,
-    content: string,
-    state: DeepResearchMessageState,
+    target: DeepResearchMessageTarget,
     numbers: WriterNumbers,
   ): Promise<DeepResearchWriterOutcome> {
-    const failed = state === DeepResearchMessageState.FAILED;
+    const { content, meta } = target;
+    // The source list kept in the chat is no report: it is sent again as the failure it was, so the count and the price
+    // go back to the user exactly as the first time (research-service's settlement rule).
+    const sourcesOnly =
+      meta.state === DeepResearchMessageState.PARTIAL &&
+      meta.partialReason === DEEP_RESEARCH_SOURCES_ONLY_REASON;
+    const failed = meta.state === DeepResearchMessageState.FAILED || sourcesOnly;
     await this.report(
       payload,
       failed
@@ -274,10 +360,13 @@ export class DeepResearchReportWriterManager {
             outcome: DeepResearchReportOutcome.WRITTEN,
             markdown: content,
             wordCount: countWords(content),
-            partial: state === DeepResearchMessageState.PARTIAL,
+            partial: meta.state === DeepResearchMessageState.PARTIAL,
           },
       numbers,
     );
+    if (sourcesOnly) {
+      return DeepResearchWriterOutcome.SOURCES_ONLY;
+    }
     return failed ? DeepResearchWriterOutcome.FAILED : DeepResearchWriterOutcome.WRITTEN;
   }
 
@@ -287,12 +376,14 @@ export class DeepResearchReportWriterManager {
     messageId: string | null;
     token: string;
     numbers: WriterNumbers;
+    keep: WriterKept;
   }): Promise<DeepResearchWriterOutcome> {
-    const { payload, evidence } = input;
-    if (evidence.model === null) {
-      await this.finish({ ...input, parts: [], end: DeepResearchLoopEnd.FAILED, model: null });
-      return DeepResearchWriterOutcome.FAILED;
+    const { payload } = input;
+    const chosen = await this.writerOf(input.payload, input.evidence.model);
+    if (chosen === null) {
+      return this.finish({ ...input, parts: [], end: DeepResearchLoopEnd.FAILED, model: null });
     }
+    const evidence = { ...input.evidence, model: chosen };
     const controller = this.cancellation.register(
       `${DEEP_RESEARCH_STREAM_RUN_PREFIX}${payload.jobId}`,
     );
@@ -363,6 +454,7 @@ export class DeepResearchReportWriterManager {
     messageId: string | null;
     token: string;
     numbers: WriterNumbers;
+    keep: WriterKept;
     model: WriterModel;
     signal: AbortSignal;
     resume?: { parts: readonly DeepResearchWrittenPart[]; plans: readonly PackedPlan[] };
@@ -370,7 +462,8 @@ export class DeepResearchReportWriterManager {
     const { payload, evidence, numbers, model, signal } = input;
     const call = this.runner.forRun(payload.ownerId, signal);
     const window = await this.windowFor(model, numbers);
-    const packed = this.planFor(evidence, input.resume, window.budget, numbers);
+    const planned = this.planFor(evidence, input.resume, window.budget, numbers);
+    const { plans: packed, leftOut } = this.capSections(planned, numbers);
     const system = reportSystemPrompt(evidence.language);
     const known = new Set(evidence.sources.map((source) => source.index));
     const words = this.sectionWords(numbers, packed.length, window.output);
@@ -379,6 +472,10 @@ export class DeepResearchReportWriterManager {
     const retries = numbers.retries;
     const continuation =
       finished.length === 0 ? undefined : continuationNote(packed, finished, numbers.excerptChars);
+    if (finished.length === 0 && payload.rewrite !== true) {
+      // The card says "writing" from the first moment, not only after the first section is done.
+      await this.progress(input, parts, packed.length);
+    }
 
     for (const [position, plan] of packed.entries()) {
       if (position < finished.length) {
@@ -409,12 +506,27 @@ export class DeepResearchReportWriterManager {
         return { parts, end: written, plans: packed };
       }
       parts.push({ title: plan.title, markdown: cleanCitations(written.content, known).text });
-      await this.progress(input, parts, packed.length, position + 1 < packed.length);
+      await this.progress(input, parts, packed.length);
     }
     return {
-      ...(await this.closing(input, parts, call, system, known, window.output)),
+      ...(await this.closing(input, parts, call, system, known, window.output, leftOut)),
       plans: packed,
     };
+  }
+
+  /**
+   * A smaller report (N1) has fewer sections in the same share as its words, so it really costs fewer tokens. The
+   * sections cut are counted and the "what could not be verified" part says so; a full report is never cut.
+   */
+  private capSections(
+    plans: PackedPlan[],
+    numbers: WriterNumbers,
+  ): { plans: PackedPlan[]; leftOut: number } {
+    if (numbers.reportWords >= numbers.fullWords) {
+      return { plans, leftOut: 0 };
+    }
+    const cap = sectionsForWords(numbers.estimatedSections, numbers.fullWords, numbers.reportWords);
+    return { plans: plans.slice(0, cap), leftOut: Math.max(0, plans.length - cap) };
   }
 
   /** Disagreements, what could not be verified, summary: each reads the written sections, never the sources. */
@@ -430,12 +542,18 @@ export class DeepResearchReportWriterManager {
     system: string,
     known: ReadonlySet<number>,
     outputTokens: number,
+    leftOutSections: number,
   ): Promise<Omit<WriterLoop, 'plans'>> {
     const { evidence, numbers, model } = input;
     const sections = parts.map((part) => `## ${part.title}\n${part.markdown}`).join('\n\n');
     const share = Math.max(100, Math.floor(numbers.reportWords / 10));
     const notes = [
       `${String(evidence.coverage.pagesNotOpened)} pages could not be opened.`,
+      ...(leftOutSections > 0
+        ? [
+            `This report is shorter by the reader's choice: ${String(leftOutSections)} sub-questions were left out.`,
+          ]
+        : []),
       ...(evidence.sources.some((source) => source.readRoute === 'SNIPPET')
         ? ['Some sources were seen only as a search snippet.']
         : []),
@@ -539,16 +657,19 @@ export class DeepResearchReportWriterManager {
       evidence: DeepResearchEvidence;
       messageId: string | null;
       model: WriterModel;
+      keep: WriterKept;
     },
     parts: readonly DeepResearchWrittenPart[],
     total: number,
-    _more: boolean,
   ): Promise<void> {
     const { messageId, model, payload } = input;
     if (messageId === null) {
       return;
     }
-    const content = parts.map((part) => `## ${part.title}\n\n${part.markdown}`).join('\n\n');
+    const content =
+      parts.length === 0
+        ? DEEP_RESEARCH_PLACEHOLDER_TEXT
+        : parts.map((part) => `## ${part.title}\n\n${part.markdown}`).join('\n\n');
     const stored = await this.messages.updateAssistantContent(messageId, {
       content,
       provider: model.provider,
@@ -562,6 +683,8 @@ export class DeepResearchReportWriterManager {
         ...firstModelOf(model),
         sectionsDone: parts.length,
         sectionsTotal: total,
+        ...input.keep,
+        ...narrationPart('WRITING', { done: parts.length, total }),
       }),
     });
     const last = parts.at(-1);
@@ -583,6 +706,7 @@ export class DeepResearchReportWriterManager {
     evidence: DeepResearchEvidence;
     messageId: string | null;
     numbers: WriterNumbers;
+    keep: WriterKept;
     parts: DeepResearchWrittenPart[];
     end: DeepResearchLoopEnd;
     model: WriterModel | null;
@@ -593,14 +717,10 @@ export class DeepResearchReportWriterManager {
       // Another replica took the job over; it owns the write-back.
       return DeepResearchWriterOutcome.BUSY;
     }
-    const usable = parts.length > 0 && model !== null && end !== DeepResearchLoopEnd.FAILED;
-    if (!usable) {
-      if (payload.rewrite !== true) {
-        await this.failMessage(messageId, payload.jobId, model);
-      }
-      await this.report(payload, { outcome: DeepResearchReportOutcome.FAILED }, numbers);
-      return DeepResearchWriterOutcome.FAILED;
+    if (parts.length === 0 || model === null) {
+      return this.withoutReport({ ...input, model });
     }
+    // Sections written before the chosen model and the fallback both failed are a real, partial report: delivered.
     const extras: WriterExtras = input.extras ?? new Map();
     const summary = extras.get(DeepResearchClosingPart.SUMMARY) ?? null;
     const partial = end !== DeepResearchLoopEnd.COMPLETE || summary === null;
@@ -610,10 +730,19 @@ export class DeepResearchReportWriterManager {
       disagreements: extras.get(DeepResearchClosingPart.DISAGREEMENTS) ?? null,
       unverified: extras.get(DeepResearchClosingPart.UNVERIFIED) ?? null,
       evidence,
-      partialNote: partial ? DEEP_RESEARCH_PARTIAL_NOTE : null,
+      partialNote: partial ? reportTextFor(evidence.language).partial : null,
     });
     const wordCount = countWords(markdown);
-    await this.storeFinal(messageId, payload, model, markdown, wordCount, partial, end);
+    await this.storeFinal({
+      messageId,
+      payload,
+      model,
+      markdown,
+      wordCount,
+      partial,
+      end,
+      keep: input.keep,
+    });
     await this.report(
       payload,
       {
@@ -629,15 +758,65 @@ export class DeepResearchReportWriterManager {
     return partial ? DeepResearchWriterOutcome.PARTIAL : DeepResearchWriterOutcome.WRITTEN;
   }
 
-  private async storeFinal(
-    messageId: string | null,
-    payload: DeepResearchSourcesReady,
-    model: WriterModel,
-    markdown: string,
-    wordCount: number,
-    partial: boolean,
-    end: DeepResearchLoopEnd,
-  ): Promise<void> {
+  /**
+   * No section could be written (plan P7, last fallback). A rewrite keeps the first report. Otherwise the chat gets the
+   * job's organised source list with its notes, as a partial message, and research-service is told the report failed:
+   * its settlement rule releases the count and the price for a list of sources without a report, so the user is not
+   * charged for a report that never existed, and the job keeps the same list and notes on the Deep research page.
+   * A job that collected no source at all gets the plain failure text.
+   */
+  private async withoutReport(input: {
+    payload: DeepResearchSourcesReady;
+    evidence: DeepResearchEvidence;
+    messageId: string | null;
+    numbers: WriterNumbers;
+    keep: WriterKept;
+    model: WriterModel | null;
+  }): Promise<DeepResearchWriterOutcome> {
+    const { payload, evidence, messageId, numbers, model } = input;
+    if (payload.rewrite === true) {
+      return DeepResearchWriterOutcome.FAILED;
+    }
+    if (evidence.sources.length === 0) {
+      await this.failMessage(messageId, payload.jobId, model, evidence.language);
+      await this.report(payload, { outcome: DeepResearchReportOutcome.FAILED }, numbers);
+      return DeepResearchWriterOutcome.FAILED;
+    }
+    const markdown = sourcesOnlyMarkdown(evidence, input.keep.language);
+    if (messageId !== null) {
+      await this.messages.updateAssistantContent(messageId, {
+        content: markdown,
+        ...(model === null ? {} : { provider: model.provider, model: model.model }),
+        metadata: deepResearchMetadata({
+          jobId: payload.jobId,
+          state: DeepResearchMessageState.PARTIAL,
+          partialReason: DEEP_RESEARCH_SOURCES_ONLY_REASON,
+          ...(model === null
+            ? {}
+            : { provider: model.provider, model: model.model, usedFallback: model.usedFallback }),
+          wordCount: countWords(markdown),
+          ...input.keep,
+        }),
+      });
+      if (payload.threadId !== null) {
+        this.streams.emitCompletion(payload.threadId, model?.provider ?? '', model?.model ?? '');
+      }
+    }
+    await this.report(payload, { outcome: DeepResearchReportOutcome.FAILED }, numbers);
+    return DeepResearchWriterOutcome.SOURCES_ONLY;
+  }
+
+  private async storeFinal(input: {
+    messageId: string | null;
+    payload: DeepResearchSourcesReady;
+    model: WriterModel;
+    markdown: string;
+    wordCount: number;
+    partial: boolean;
+    end: DeepResearchLoopEnd;
+    keep: WriterKept;
+  }): Promise<void> {
+    const { messageId, payload, model, markdown, wordCount, partial, end } = input;
     if (messageId === null) {
       return;
     }
@@ -656,6 +835,7 @@ export class DeepResearchReportWriterManager {
         ...(partial
           ? { partialReason: end === DeepResearchLoopEnd.COMPLETE ? 'closing-parts' : end }
           : {}),
+        ...input.keep,
       }),
     });
     if (payload.threadId !== null) {
@@ -667,12 +847,13 @@ export class DeepResearchReportWriterManager {
     messageId: string | null,
     jobId: string,
     model: WriterModel | null,
+    language: string | null,
   ): Promise<void> {
     if (messageId === null) {
       return;
     }
     await this.messages.updateAssistantContent(messageId, {
-      content: DEEP_RESEARCH_FAILED_TEXT,
+      content: reportTextFor(language).failed,
       metadata: deepResearchMetadata({
         jobId,
         state: DeepResearchMessageState.FAILED,
@@ -764,6 +945,8 @@ export class DeepResearchReportWriterManager {
     const s = chatSettingsRegistry.settings;
     return {
       reportWords: readChatSetting(this.settings, s.deepResearchReportWords),
+      fullWords: readChatSetting(this.settings, s.deepResearchReportWords),
+      estimatedSections: readChatSetting(this.settings, s.deepResearchEstimatedSections),
       sectionOutputTokens: readChatSetting(this.settings, s.deepResearchSectionOutputTokens),
       windowPercent: readChatSetting(this.settings, s.deepResearchEvidenceWindowPercent),
       retries: readChatSetting(this.settings, s.deepResearchSectionRetries),

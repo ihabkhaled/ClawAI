@@ -5,6 +5,7 @@ import {
 } from '../constants/message-content.constants';
 import { RoutingMode } from '../../../generated/prisma';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
+import { DEEP_RESEARCH_FOCUS_MAX_CHARS } from '../constants/deep-research.constants';
 import { stripNulBytes } from '../../../common/utilities/postgres-safe-text.utility';
 import { attachmentFields } from './attachment-fields.dto';
 import { contextSaveFields } from './context-save-fields.dto';
@@ -59,6 +60,10 @@ export const createMessageSchema = z
     // A UUID the page makes once per send: a network retry carries the same one and gets the same job and messages.
     clientRequestId: z.string().uuid().optional(),
     confirmedPriceMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    // The smaller report the user chose, before the job started, when the full one did not fit their allowance (N1).
+    smallerReport: z.boolean().optional(),
+    // What the user wants the study to concentrate on (the optional focus box); steers the plan, never the rules.
+    focus: z.string().trim().min(1).max(DEEP_RESEARCH_FOCUS_MAX_CHARS).optional(),
   })
   .superRefine(requireContentOrAttachments());
 

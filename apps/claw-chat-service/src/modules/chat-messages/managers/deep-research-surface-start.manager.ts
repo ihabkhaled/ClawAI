@@ -13,6 +13,7 @@ import {
   DEEP_RESEARCH_SURFACE_METADATA_KEY,
   DEEP_RESEARCH_SURFACE_NEEDS_TEXT_MESSAGE,
 } from '../constants/deep-research-surface.constants';
+import { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import { DeepResearchIdPart } from '../enums/deep-research-start-kind.enum';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import type {
@@ -85,6 +86,10 @@ export class DeepResearchSurfaceStartManager {
         model: pick?.model,
         confirmedPaid: send.request['confirmedPaid'] === true,
         ...(typeof confirmedPrice === 'number' ? { confirmedPriceMicroUsd: confirmedPrice } : {}),
+        ...(typeof send.request['focus'] === 'string' ? { focus: send.request['focus'] } : {}),
+        ...(send.request['smallerReport'] === true
+          ? { reportLength: DeepResearchReportLength.SMALL }
+          : {}),
         clientRequestId,
         recentTurns: recent,
         surface: {

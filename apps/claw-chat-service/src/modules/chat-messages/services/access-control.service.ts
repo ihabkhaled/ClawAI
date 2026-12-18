@@ -29,6 +29,7 @@ import {
 } from '@claw/shared-entitlements';
 import {
   BillingErrorCode,
+  DeepResearchJobSize,
   type ModelCostClass,
   type PaygFinalizeOutcome,
   PaygSurface,
@@ -1122,6 +1123,21 @@ export class AccessControlService {
   async remainingTokensFor(userId: string): Promise<number | null> {
     const headroom = resolveQuotaHeadroom((await this.resolve(userId)).quota, 0);
     return headroom.maxOutputTokens === null ? null : (headroom.remaining ?? 0);
+  }
+
+  /**
+   * The Deep research job size of the user's plan, which sets how long its report is (plan A8). An older auth-service,
+   * a plan without the field and an administrator read as STANDARD; it never throws, because a size only picks a length.
+   */
+  async deepResearchSizeFor(userId: string): Promise<DeepResearchJobSize> {
+    try {
+      return (
+        (await this.resolve(userId)).plan?.limits.deepResearchJobSize ??
+        DeepResearchJobSize.STANDARD
+      );
+    } catch {
+      return DeepResearchJobSize.STANDARD;
+    }
   }
 
   /** The user's choice for a used-up credit model (ADR-161). Absent reads as FALLBACK. */

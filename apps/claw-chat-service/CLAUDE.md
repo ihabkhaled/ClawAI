@@ -2780,3 +2780,7 @@ Contract and table list: [service guide](../../docs/04-backend/service-guide-cha
 - **A new generation entry point still goes through the one chokepoint** (rule 59); the per-user cap is applied there, not per surface.
 - **Metrics:** `claw_chat_settings_*` are a section of `ChatMediaMetricsService` (`registerSection`) on the existing `claw-chat-media`
   scrape, per replica. A value is never a label or a log field.
+
+## Deep research: report fallback, language, length (ADR-307 addendum)
+
+Both models failing delivers a sources-only PARTIAL in the chat message and writes back `FAILED` (released, never `reportMarkdown`). The language, `focus` and `smallerReport` come from the send and reach the job and writer; the card language beats the planner's. Plan-size words and the smaller report are registry settings (`deepResearchReportWordsLarge`, `deepResearchReducedReportWords`); the slow-streaming warning uses measured speed (`ModelSpeedManager`). Narration is stage keys in metadata, never model text.

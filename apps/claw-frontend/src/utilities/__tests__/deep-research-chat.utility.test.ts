@@ -334,6 +334,7 @@ describe('reading the job research-service sends', () => {
       searches: 30,
       linksSeen: 40,
       pagesRead: 12,
+      pagesReplaced: 0,
       pagesNotOpened: 1,
       languages: ['en', 'fr'],
     });

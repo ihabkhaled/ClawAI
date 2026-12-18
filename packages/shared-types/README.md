@@ -163,3 +163,5 @@ All additive.
 ## Notification audience (2026-12-17)
 
 `UserNotificationRequestedPayload.audience` (`UserNotificationAudience.ADMINS`) tells every active admin instead of one user (send `userId: ''`). New kind `UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT`.
+
+`DeepResearchEvidence.size` (`DeepResearchJobSize`) is optional: chat-service reads it to choose the report length for the plan.

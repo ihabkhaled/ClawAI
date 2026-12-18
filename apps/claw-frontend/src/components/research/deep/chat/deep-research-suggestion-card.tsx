@@ -9,9 +9,18 @@ import type { DeepResearchSuggestionCardProps } from '@/types/deep-research-chat
 /** AUTO's offer under an answer. Nothing starts until the button is pressed. */
 export function DeepResearchSuggestionCard({
   message,
+  suggestion,
 }: DeepResearchSuggestionCardProps): React.ReactElement {
   const { t } = useTranslation();
-  const view = useDeepResearchSuggestion(message.threadId, message.id);
+  const view = useDeepResearchSuggestion(
+    message.threadId,
+    message.id,
+    {
+      provider: message.provider,
+      model: message.model,
+    },
+    suggestion.preflight ?? null,
+  );
   const caption = view.caption;
   return (
     <aside

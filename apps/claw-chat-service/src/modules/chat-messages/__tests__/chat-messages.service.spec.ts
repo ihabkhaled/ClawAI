@@ -78,6 +78,7 @@ const mockMessagesRepository = (): Record<keyof ChatMessagesRepository, Mock> =>
   findByThreadId: vi.fn(),
   searchByThreadId: vi.fn().mockResolvedValue([]),
   findRecentByThreadId: vi.fn(),
+  recentSpeedSamples: vi.fn().mockResolvedValue([]),
   hasAnswerSince: vi.fn().mockResolvedValue(false),
   findAllByThreadIdAscending: vi.fn(),
   countByThreadId: vi.fn(),
@@ -2985,6 +2986,27 @@ describe('ChatMessagesService', () => {
       expect(rabbitMQ.publish).not.toHaveBeenCalledWith(
         EventPattern.MESSAGE_CREATED,
         expect.anything(),
+      );
+    });
+
+    it('hands the focus and the smaller-report choice of the send to the job', async () => {
+      await service.createMessage(
+        'user-1',
+        {
+          threadId: 'thread-1',
+          content: 'How do heat pumps age?',
+          researchMode: 'DEEP_RESEARCH',
+          confirmedPaid: true,
+          confirmedPriceMicroUsd: 1_000_000,
+          clientRequestId: REQUEST_ID,
+          focus: 'Only cold climates',
+          smallerReport: true,
+        } as never,
+        '',
+      );
+
+      expect(start.start).toHaveBeenCalledWith(
+        expect.objectContaining({ focus: 'Only cold climates', reportLength: 'SMALL' }),
       );
     });
 

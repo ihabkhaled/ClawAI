@@ -15,6 +15,7 @@ import type {
   UseMessageComposerStateParams,
   UseMessageComposerStateReturn,
 } from '@/types';
+import type { DeepResearchSendChoice } from '@/types/deep-research-chat.types';
 import { logger } from '@/utilities';
 import {
   clearComposerDraft,
@@ -158,8 +159,16 @@ export const useMessageComposerState = ({
     });
     // One id per press of Send, kept for the consent retry, so a repeat can never start a second job.
     const clientRequestId = crypto.randomUUID();
-    const dispatch = (confirmedPriceMicroUsd: number | null): void => {
+    const dispatch = (
+      confirmedPriceMicroUsd: number | null,
+      choice?: DeepResearchSendChoice,
+    ): void => {
       const sentFileIds = selectedFileIds.length > 0 ? selectedFileIds : undefined;
+      // The box's "use this model" button replaces the picked model for this one send.
+      const sentModel =
+        choice?.model === undefined
+          ? (selectedModel ?? undefined)
+          : { ...choice.model, displayName: choice.model.model };
       const sentResearch =
         research.mode === ResearchMode.NONE
           ? undefined
@@ -169,28 +178,23 @@ export const useMessageComposerState = ({
               ...(confirmedPriceMicroUsd !== null
                 ? { confirmedPaid: true, confirmedPriceMicroUsd }
                 : {}),
+              ...(choice?.smallerReport === true ? { smallerReport: true } : {}),
             };
       const maskFileId = consumeMaskFor(sentFileIds);
       const sentPluginRefs = pluginMentions.payload.pluginRefs;
       if (sentPluginRefs !== undefined) {
         onSend(
           result.data.content,
-          selectedModel ?? undefined,
+          sentModel,
           sentFileIds,
           sentResearch,
           maskFileId,
           sentPluginRefs,
         );
       } else if (maskFileId === undefined) {
-        onSend(result.data.content, selectedModel ?? undefined, sentFileIds, sentResearch);
+        onSend(result.data.content, sentModel, sentFileIds, sentResearch);
       } else {
-        onSend(
-          result.data.content,
-          selectedModel ?? undefined,
-          sentFileIds,
-          sentResearch,
-          maskFileId,
-        );
+        onSend(result.data.content, sentModel, sentFileIds, sentResearch, maskFileId);
       }
       setContent('');
       // Cleared explicitly rather than left to the effect: the message has been

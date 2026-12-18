@@ -24,6 +24,14 @@ export function modelWarnings(
   if (facts.maxOutputTokens !== null && facts.maxOutputTokens < numbers.warnSmallOutputTokens) {
     warnings.push(DeepResearchModelWarning.SMALL_OUTPUT);
   }
+  // An unknown speed is never a warning: only a measured, slow one is.
+  if (
+    facts.tokensPerSecond !== undefined &&
+    facts.tokensPerSecond !== null &&
+    facts.tokensPerSecond < numbers.warnSlowTokensPerSecond
+  ) {
+    warnings.push(DeepResearchModelWarning.SLOW_STREAMING);
+  }
   return warnings;
 }
 
@@ -51,4 +59,35 @@ export function estimateReportTokens(facts: PreflightFacts, numbers: PreflightNu
   // The disagreements, unverified and summary parts each read the written sections once.
   const closingReads = 3 * output;
   return output + sectionReads + closingReads;
+}
+
+/**
+ * How many sections a report of `words` has, in proportion to the full length (N1): the full report keeps the
+ * estimated count, a smaller one keeps fewer so it really costs fewer tokens, never fewer than two.
+ */
+export function sectionsForWords(
+  estimatedSections: number,
+  fullWords: number,
+  words: number,
+): number {
+  return words >= fullWords
+    ? estimatedSections
+    : Math.max(2, Math.ceil((estimatedSections * words) / Math.max(1, fullWords)));
+}
+
+/** The middle output speed of the samples, in tokens per second; null for none. A sample is tokens over wall time. */
+export function medianTokensPerSecond(
+  samples: ReadonlyArray<{ outputTokens: number; latencyMs: number }>,
+): number | null {
+  const speeds = samples
+    .filter((sample) => sample.latencyMs > 0 && sample.outputTokens > 0)
+    .map((sample) => sample.outputTokens / (sample.latencyMs / 1000))
+    .sort((a, b) => a - b);
+  if (speeds.length === 0) {
+    return null;
+  }
+  const middle = Math.floor(speeds.length / 2);
+  return speeds.length % 2 === 1
+    ? (speeds.at(middle) ?? null)
+    : ((speeds.at(middle - 1) ?? 0) + (speeds.at(middle) ?? 0)) / 2;
 }

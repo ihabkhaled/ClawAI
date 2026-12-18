@@ -27,6 +27,11 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       'سهمیه باقی‌مانده هوش مصنوعی شما شاید کل گزارش را پوشش ندهد. گزارش کوتاه‌تر یا مدل دیگری انتخاب کنید، یا بعدا دوباره امتحان کنید.',
     weakModelName: 'ممکن است گزارش کوتاهی بنویسد: {model}',
+    smallerReport: 'نوشتن گزارش کوچک‌تر',
+    slowStreaming: 'این مدل کند پخش می‌کند، پس نوشتن گزارش بلند زمان زیادی می‌برد.',
+    reportWords: 'گزارش حدود {words} کلمه خواهد بود.',
+    smallerReportWords: 'نوشتن گزارش کوچک‌تر (حدود {words} کلمه)',
+    useModel: 'نوشتن با {model}',
     topUp: 'افزودن اعتبار',
     payAndStart: 'پرداخت {price} و شروع',
     startAnyway: 'به هر حال شروع کن',
@@ -75,6 +80,11 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
     partial: 'این گزارش کوتاه‌تر از برنامه است. منابع پیداشده را نگه می‌دارد.',
     coverage:
       '{searches} جستجو، {links} پیوند دیده‌شده، {pages} صفحه خوانده‌شده ({notOpened} باز نشد). زبان‌ها: {languages}.',
+    coverageReplaced:
+      '{replaced} صفحه از صفحه‌های خوانده‌شده به شکل دیگری خوانده شد: فید، API باز، سرویس خواندن یا نسخهٔ آرشیو.',
+    notOpened: 'باز نشد',
+    sourcesOnly:
+      'هیچ مدلی نتوانست گزارش را بنویسد. منبع‌های جمع‌آوری‌شده در زیر است. این کار شمرده نشد و از شما پولی کسر نشد.',
     noLanguages: 'ثبت نشده',
     summarize: 'خلاصه کن',
     sources: 'منابع ({count})',

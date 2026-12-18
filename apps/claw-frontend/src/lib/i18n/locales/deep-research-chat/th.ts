@@ -25,6 +25,11 @@ export const deepResearchChatTh: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       'โควตา AI ที่เหลืออาจไม่พอสำหรับรายงานทั้งฉบับ เลือกรายงานที่สั้นลงหรือโมเดลอื่น หรือลองใหม่ภายหลัง',
     weakModelName: 'อาจเขียนรายงานสั้น: {model}',
+    smallerReport: 'เขียนรายงานฉบับย่อ',
+    slowStreaming: 'โมเดลนี้สตรีมช้า รายงานฉบับยาวจึงใช้เวลาเขียนนาน',
+    reportWords: 'รายงานจะยาวประมาณ {words} คำ',
+    smallerReportWords: 'เขียนรายงานฉบับย่อ (ประมาณ {words} คำ)',
+    useModel: 'เขียนด้วย {model}',
     topUp: 'เติมเครดิต',
     payAndStart: 'จ่าย {price} แล้วเริ่ม',
     startAnyway: 'เริ่มต่อไป',
@@ -73,6 +78,10 @@ export const deepResearchChatTh: DeepResearchChatLocaleTranslation = {
     partial: 'รายงานนี้สั้นกว่าที่วางแผนไว้ แต่ยังเก็บแหล่งข้อมูลที่พบไว้',
     coverage:
       'ค้นหา {searches} ครั้ง เห็น {links} ลิงก์ อ่าน {pages} หน้า (เปิดไม่ได้ {notOpened} หน้า) ภาษา: {languages}',
+    coverageReplaced:
+      'หน้าที่อ่านแล้ว {replaced} หน้าอ่านด้วยวิธีอื่น: ฟีด API แบบเปิด บริการอ่านหน้าเว็บ หรือสำเนาจากที่เก็บถาวร',
+    notOpened: 'เปิดไม่ได้',
+    sourcesOnly: 'ไม่มีโมเดลใดเขียนรายงานได้ แหล่งข้อมูลที่รวบรวมไว้อยู่ด้านล่าง งานนี้ไม่ถูกนับและไม่มีการเรียกเก็บเงิน',
     noLanguages: 'ไม่ได้บันทึกไว้',
     summarize: 'สรุป',
     sources: 'แหล่งข้อมูล ({count})',

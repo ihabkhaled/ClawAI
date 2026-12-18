@@ -28,6 +28,11 @@ export const deepResearchChatFr: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       'Votre quota d’IA restant ne couvre peut-être pas tout le rapport. Choisissez un rapport plus court ou un autre modèle, ou réessayez plus tard.',
     weakModelName: 'Peut écrire un rapport court : {model}',
+    smallerReport: 'Écrire un rapport plus court',
+    slowStreaming: 'Ce modèle écrit lentement : un long rapport prendra beaucoup de temps.',
+    reportWords: 'Le rapport fera environ {words} mots.',
+    smallerReportWords: 'Écrire un rapport plus court (environ {words} mots)',
+    useModel: 'L’écrire avec {model}',
     topUp: 'Ajouter du crédit',
     payAndStart: 'Payer {price} et démarrer',
     startAnyway: 'Démarrer quand même',
@@ -76,6 +81,11 @@ export const deepResearchChatFr: DeepResearchChatLocaleTranslation = {
     partial: 'Ce rapport est plus court que prévu. Il garde les sources trouvées.',
     coverage:
       '{searches} recherches, {links} liens vus, {pages} pages lues ({notOpened} n’ont pas pu être ouvertes). Langues : {languages}.',
+    coverageReplaced:
+      '{replaced} des pages lues l’ont été autrement : par un flux, une API ouverte, un service de lecture ou une copie d’archive.',
+    notOpened: 'Impossible à ouvrir',
+    sourcesOnly:
+      'Aucun modèle n’a pu écrire le rapport. Les sources réunies sont ci-dessous. Cette tâche n’a pas été comptée et rien n’a été facturé.',
     noLanguages: 'non renseignées',
     summarize: 'Résumer',
     sources: 'Sources ({count})',

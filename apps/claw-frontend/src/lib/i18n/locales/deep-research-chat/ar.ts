@@ -26,6 +26,11 @@ export const deepResearchChatAr: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       'قد لا يغطي ما تبقى من حصتك في الذكاء الاصطناعي التقرير كله. اختر تقريرًا أصغر أو نموذجًا آخر أو حاول لاحقًا.',
     weakModelName: 'قد يكتب تقريرًا قصيرًا: {model}',
+    smallerReport: 'اكتب تقريرًا أصغر',
+    slowStreaming: 'هذا النموذج بطيء في البث، لذا سيستغرق كتابة تقرير طويل وقتًا طويلًا.',
+    reportWords: 'سيبلغ التقرير نحو {words} كلمة.',
+    smallerReportWords: 'اكتب تقريرًا أصغر (نحو {words} كلمة)',
+    useModel: 'اكتبه باستخدام {model}',
     topUp: 'أضف رصيدًا',
     payAndStart: 'ادفع {price} وابدأ',
     startAnyway: 'ابدأ على أي حال',
@@ -74,6 +79,11 @@ export const deepResearchChatAr: DeepResearchChatLocaleTranslation = {
     partial: 'هذا التقرير أقصر مما خُطط له. يحتفظ بالمصادر التي عُثر عليها.',
     coverage:
       'عمليات البحث: {searches}، الروابط التي ظهرت: {links}، الصفحات المقروءة: {pages} (تعذّر فتح {notOpened}). اللغات: {languages}.',
+    coverageReplaced:
+      'تمت قراءة {replaced} من الصفحات بطريقة أخرى: موجز، أو واجهة مفتوحة، أو خدمة قراءة، أو نسخة أرشيف.',
+    notOpened: 'تعذّر فتحها',
+    sourcesOnly:
+      'تعذّر على أي نموذج كتابة التقرير. المصادر التي جُمعت أدناه. لم تُحتسب هذه المهمة ولم يُخصم منك شيء.',
     noLanguages: 'غير مسجّلة',
     summarize: 'لخّص',
     sources: 'المصادر ({count})',

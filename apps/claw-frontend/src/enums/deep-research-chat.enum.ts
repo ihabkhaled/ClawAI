@@ -63,6 +63,7 @@ export enum DeepResearchPreflightWarning {
   SMALL_CONTEXT = 'SMALL_CONTEXT',
   SMALL_OUTPUT = 'SMALL_OUTPUT',
   UNKNOWN_LIMITS = 'UNKNOWN_LIMITS',
+  SLOW_STREAMING = 'SLOW_STREAMING',
 }
 
 /** The chat message's `deepResearch.state`. */

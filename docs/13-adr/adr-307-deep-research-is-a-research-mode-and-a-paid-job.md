@@ -179,3 +179,10 @@ starts a job, a consumer that writes a finished job into a chat, a Free-plan pat
   production spend. Until then the feature is off for everyone.
 - Reports will be uneven across user models; the notes step, the warning and the fallback chain are the mitigation.
 - The VS Code coding agent, Live, Highlight and the Threads article generator are out of scope.
+
+## Addendum 2026-12-17: report fallback, language, length, smaller report
+
+- When the chosen model and the fallback both fail, the chat message gets the organised source list (PARTIAL, `sources-only`); the job is released because `settlementOf` consumes only a written `reportMarkdown`.
+- The report language is the user's message language; an explicit request wins; the card language beats the planner's.
+- Report length follows the plan size (settings, 2,000 to 6,000 words). When the allowance cannot fit it, the preflight offers a smaller report and other models (`smallerReport`, `options`), chosen by the user before the start.
+- Narration uses stage keys, never model text. `DeepResearchEvidence` gained `size`.

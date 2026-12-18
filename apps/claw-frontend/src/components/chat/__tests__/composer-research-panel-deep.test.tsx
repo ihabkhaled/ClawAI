@@ -137,3 +137,41 @@ describe('the research dropdown with Deep research', () => {
     expect(option.hasAttribute('disabled')).toBe(true);
   });
 });
+
+describe('the optional focus box', () => {
+  beforeEach(() => repository.eligibility.mockReset().mockResolvedValue(eligible()));
+
+  const withMode = (mode: ResearchMode, deepResearch: boolean, onChange = vi.fn()) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ComposerResearchPanel
+          value={{ mode, focus: 'old' }}
+          providers={[]}
+          isProvidersLoading={false}
+          onChange={onChange}
+          disabled={false}
+          deepResearch={deepResearch}
+        />
+      </QueryClientProvider>,
+    );
+
+  it('shows under the entry once Deep research is picked and passes what is typed', () => {
+    const onChange = vi.fn();
+    withMode(ResearchMode.DEEP, true, onChange);
+    const box = screen.getByTestId('deep-research-focus');
+    fireEvent.change(box, { target: { value: 'only European sources' } });
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: ResearchMode.DEEP, focus: 'only European sources' }),
+    );
+  });
+
+  it('is absent for any other mode and on a surface that does not offer Deep research', () => {
+    withMode(ResearchMode.AUTO, true);
+    expect(screen.queryByTestId('deep-research-focus')).toBeNull();
+  });
+
+  it('is absent when the surface does not take the mode', () => {
+    withMode(ResearchMode.DEEP, false);
+    expect(screen.queryByTestId('deep-research-focus')).toBeNull();
+  });
+});

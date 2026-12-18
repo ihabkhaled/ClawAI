@@ -50,6 +50,7 @@ import {
 import { spokenResearchIntent } from '../utilities/spoken-research-intent.utility';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import { DeepResearchStartManager } from '../managers/deep-research-start.manager';
 import { DeepResearchChatService } from './deep-research-chat.service';
 import { DeepResearchSurfaceRunManager } from '../managers/deep-research-surface-run.manager';
@@ -76,6 +77,7 @@ import {
   DEEP_RESEARCH_NOT_FINISHED_CODE,
   DEEP_RESEARCH_RERUN_REFUSED_CODE,
   DEEP_RESEARCH_RERUN_REFUSED_MESSAGE,
+  DEEP_RESEARCH_SUGGESTION_METADATA_KEY,
   DEEP_RESEARCH_SURFACE_REFUSED_CODE,
   DEEP_RESEARCH_SURFACE_REFUSED_MESSAGE,
 } from '../constants/deep-research.constants';
@@ -561,6 +563,17 @@ export class ChatMessagesService implements OnModuleInit {
     );
   }
 
+  /** The report choices of the send: the smaller report and the user's focus. */
+  private reportChoicesOf(dto: CreateMessageDto): {
+    reportLength?: DeepResearchReportLength;
+    focus?: string;
+  } {
+    return {
+      ...(dto.smallerReport === true ? { reportLength: DeepResearchReportLength.SMALL } : {}),
+      ...(dto.focus === undefined ? {} : { focus: dto.focus }),
+    };
+  }
+
   /**
    * A Deep research pick (ADR-307). The user's own send is the only thing that gets here: the job is admitted by
    * research-service BEFORE anything is stored or any model is called, so a refusal or a missing consent leaves no
@@ -596,6 +609,8 @@ export class ChatMessagesService implements OnModuleInit {
       provider: routing.forcedProvider ?? thread.preferredProvider ?? undefined,
       model: routing.forcedModel ?? thread.preferredModel ?? undefined,
       confirmedPaid: dto.confirmedPaid === true,
+      ...this.reportChoicesOf(dto),
+      ...this.usualModelPart(thread),
       ...(dto.clientRequestId === undefined ? {} : { clientRequestId: dto.clientRequestId }),
       ...(dto.confirmedPriceMicroUsd === undefined
         ? {}
@@ -611,6 +626,13 @@ export class ChatMessagesService implements OnModuleInit {
           messageId,
         ),
     });
+  }
+
+  private usualModelPart(thread: ChatThread): {
+    defaultModel?: { provider: string; model: string };
+  } {
+    const usual = this.usualModelOf(thread);
+    return usual === undefined ? {} : { defaultModel: usual };
   }
 
   /** The start manager, or a refusal when this turn must not research. */
@@ -2938,13 +2960,14 @@ export class ChatMessagesService implements OnModuleInit {
 
   /** Stores the answer, writes its receipt, ends the stream and publishes the completion. */
   /** "This question suits Deep research", for the interface to show as a button. Never starts anything. */
-  private deepResearchSuggestion(
+  private async deepResearchSuggestion(
     userMetadata: unknown,
     turns: readonly ChatMessage[],
-  ): Record<string, unknown> {
+    thread: ChatThread | null,
+  ): Promise<Record<string, unknown>> {
     const question =
       [...turns].reverse().find((row) => row.role === MessageRole.USER)?.content ?? '';
-    return deepResearchSuggestionPart({
+    const part = deepResearchSuggestionPart({
       enabled: readChatSetting(
         this.tunables,
         chatSettingsRegistry.settings.deepResearchSuggestEnabled,
@@ -2955,6 +2978,43 @@ export class ChatMessagesService implements OnModuleInit {
           : undefined,
       question,
     });
+    return this.withSuggestionCheck(part, thread);
+  }
+
+  /**
+   * The same model check a picked model gets, carried on the suggestion (plan 0.2 item 8): the model that would write if
+   * the user clicks the button, with its warnings and token estimate. A suggestion whose check cannot be made is still a
+   * suggestion: the click then runs the normal start, which checks again and refuses clearly.
+   */
+  private async withSuggestionCheck(
+    part: Record<string, unknown>,
+    thread: ChatThread | null,
+  ): Promise<Record<string, unknown>> {
+    const suggestion: unknown = Reflect.get(part, DEEP_RESEARCH_SUGGESTION_METADATA_KEY);
+    if (suggestion === undefined || this.deepResearchStart === undefined || thread === null) {
+      return part;
+    }
+    try {
+      const check = await this.deepResearchStart.suggestionPreflight(
+        thread.userId,
+        this.usualModelOf(thread),
+      );
+      return check === null
+        ? part
+        : { [DEEP_RESEARCH_SUGGESTION_METADATA_KEY]: { suggested: true, preflight: check } };
+    } catch (error: unknown) {
+      this.logger.warn(
+        `withSuggestionCheck: no model check on the suggestion - ${error instanceof Error ? error.message : 'error'}`,
+      );
+      return part;
+    }
+  }
+
+  /** The model this chat last answered with, which a job started without a pick writes with while the user may use it. */
+  private usualModelOf(thread: ChatThread): { provider: string; model: string } | undefined {
+    const provider = thread.preferredProvider ?? thread.lastProvider;
+    const model = thread.preferredModel ?? thread.lastModel;
+    return provider === null || model === null ? undefined : { provider, model };
   }
 
   private async storeAndCompleteAnswer(
@@ -2975,7 +3035,7 @@ export class ChatMessagesService implements OnModuleInit {
       this.buildStoredContextMetadata(answer.context, llmResponse, turn.fileIds),
       answer.userMetadata,
       turn.contextSave,
-      this.deepResearchSuggestion(answer.userMetadata, turn.chronologicalMessages),
+      await this.deepResearchSuggestion(answer.userMetadata, turn.chronologicalMessages, thread),
     );
     this.writeContextReceipt(
       originalPayload,

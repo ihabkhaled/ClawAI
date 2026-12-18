@@ -21,6 +21,11 @@ export type DeepResearchChatLocaleTranslation = {
     blockedTitle: string;
     weakModel: string;
     allowanceShort: string;
+    smallerReport: string;
+    slowStreaming: string;
+    reportWords: string;
+    smallerReportWords: string;
+    useModel: string;
     topUp: string;
     payAndStart: string;
     startAnyway: string;
@@ -70,6 +75,9 @@ export type DeepResearchChatLocaleTranslation = {
     title: string;
     partial: string;
     coverage: string;
+    coverageReplaced: string;
+    notOpened: string;
+    sourcesOnly: string;
     noLanguages: string;
     summarize: string;
     sources: string;

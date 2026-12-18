@@ -121,7 +121,6 @@ describe('internal start for chat-service', () => {
   });
 
   it.each([
-    ['a missing model', { ...body, model: undefined }],
     ['a model with a space', { ...body, model: { provider: 'a', model: 'b c' } }],
     ['an unknown field', { ...body, plan: 'unlimited' }],
     ['no user', { ...body, userId: undefined }],

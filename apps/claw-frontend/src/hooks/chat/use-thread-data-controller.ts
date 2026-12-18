@@ -19,6 +19,7 @@ import {
   resolveChatLimitNoticeFromCode,
   resolveExhaustedQuotaNotice,
 } from '@/utilities/chat-limit-notice.utility';
+import { deepFocusOf } from '@/utilities/deep-research-chat.utility';
 
 import { useCancelStream } from './use-cancel-stream';
 import { useDeleteThread } from './use-delete-thread';
@@ -120,6 +121,12 @@ export const useThreadDataController = ({
                 : {}),
               ...(research.clientRequestId !== undefined
                 ? { clientRequestId: research.clientRequestId }
+                : {}),
+              ...(research.mode === ResearchMode.DEEP && deepFocusOf(research) !== undefined
+                ? { focus: deepFocusOf(research) }
+                : {}),
+              ...(research.mode === ResearchMode.DEEP && research.smallerReport === true
+                ? { smallerReport: true }
                 : {}),
             }
           : {}),

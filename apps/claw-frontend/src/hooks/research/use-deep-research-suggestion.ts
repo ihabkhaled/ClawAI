@@ -1,15 +1,20 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { SUGGESTION_LOOKBACK_MESSAGES } from '@/constants/deep-research-chat.constants';
+import { RoutingMode } from '@/enums';
 import { ResearchMode } from '@/enums/research-mode.enum';
 import { useSendMessage } from '@/hooks/chat/use-send-message';
 import { useDeepResearchOffer } from '@/hooks/research/use-deep-research-offer';
 import { useDeepResearchSendGuard } from '@/hooks/research/use-deep-research-send-guard';
 import { useTranslation } from '@/lib/i18n';
 import { chatRepository } from '@/repositories/chat/chat.repository';
-import type { UseDeepResearchSuggestionReturn } from '@/types/deep-research-chat.types';
+import type {
+  DeepResearchPreflight,
+  DeepResearchSendChoice,
+  UseDeepResearchSuggestionReturn,
+} from '@/types/deep-research-chat.types';
 import { showToast } from '@/utilities';
-import { pickSuggestionQuestion } from '@/utilities/deep-research-chat.utility';
+import { chosenWriter, pickSuggestionQuestion } from '@/utilities/deep-research-chat.utility';
 
 /**
  * AUTO's "Run Deep research on this?" button. Nothing starts until the click. The question is the
@@ -19,11 +24,25 @@ import { pickSuggestionQuestion } from '@/utilities/deep-research-chat.utility';
 export function useDeepResearchSuggestion(
   threadId: string,
   messageId: string,
+  answeredBy: { provider: string | null; model: string | null } = { provider: null, model: null },
+  checked: DeepResearchPreflight | null = null,
 ): UseDeepResearchSuggestionReturn {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const { sendMessage, isPending } = useSendMessage(threadId, undefined, () => setBusy(false));
-  const guard = useDeepResearchSendGuard({ selectedModel: null });
+  // AUTO picked no model for the user, so the model that wrote the answer is the one checked and the one
+  // that writes the report: the warning and the writer are always the same model. Unknown: no warning.
+  // The check chat-service attached names the model that would write: that one first, the answering one if absent.
+  const provider = checked?.provider ?? answeredBy.provider;
+  const model = checked?.model ?? answeredBy.model;
+  const writer = useMemo(
+    () =>
+      typeof provider === 'string' && typeof model === 'string'
+        ? { provider, model, displayName: model }
+        : null,
+    [provider, model],
+  );
+  const guard = useDeepResearchSendGuard({ selectedModel: writer, knownPreflight: checked });
   const offer = useDeepResearchOffer(true);
   const run = (): void => {
     if (busy || isPending) {
@@ -33,12 +52,21 @@ export function useDeepResearchSuggestion(
     const clientRequestId = crypto.randomUUID();
     const start =
       (question: string) =>
-      (confirmedPriceMicroUsd: number | null): void => {
+      (confirmedPriceMicroUsd: number | null, choice?: DeepResearchSendChoice): void => {
         sendMessage({
           threadId,
           content: question,
           researchMode: ResearchMode.DEEP,
           clientRequestId,
+          ...(chosenWriter(writer, choice) === null
+            ? {}
+            : {
+                routingMode: RoutingMode.MANUAL_MODEL,
+                provider: chosenWriter(writer, choice)?.provider,
+                model: chosenWriter(writer, choice)?.model,
+                modelDisplayName: chosenWriter(writer, choice)?.model,
+              }),
+          ...(choice?.smallerReport === true ? { smallerReport: true } : {}),
           ...(confirmedPriceMicroUsd === null
             ? {}
             : { confirmedPaid: true, confirmedPriceMicroUsd }),

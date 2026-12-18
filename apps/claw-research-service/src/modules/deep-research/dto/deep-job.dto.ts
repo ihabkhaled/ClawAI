@@ -25,11 +25,26 @@ import { isLanguageTag } from '../utilities/deep-language-tag.utility';
 
 const threadIdSchema = z.string().min(1).max(RESEARCH_THREAD_ID_MAX_LENGTH);
 
-const topicSchema = z.string().trim().min(DEEP_JOB_TOPIC_MIN_CHARS).max(DEEP_JOB_TOPIC_MAX_CHARS);
+/** A NUL byte cannot be stored in Postgres text, so text carrying one is refused here, before admission. */
+const hasNoNul = (text: string): boolean => !text.includes(String.fromCharCode(0));
+
+const topicSchema = z
+  .string()
+  .trim()
+  .min(DEEP_JOB_TOPIC_MIN_CHARS)
+  .max(DEEP_JOB_TOPIC_MAX_CHARS)
+  .refine(hasNoNul);
 const questionsSchema = z
-  .array(z.string().trim().min(DEEP_JOB_QUESTION_MIN_CHARS).max(DEEP_JOB_QUESTION_MAX_CHARS))
+  .array(
+    z
+      .string()
+      .trim()
+      .min(DEEP_JOB_QUESTION_MIN_CHARS)
+      .max(DEEP_JOB_QUESTION_MAX_CHARS)
+      .refine(hasNoNul),
+  )
   .max(DEEP_JOB_MAX_QUESTIONS);
-const focusSchema = z.string().trim().min(1).max(DEEP_FOCUS_MAX_CHARS);
+const focusSchema = z.string().trim().min(1).max(DEEP_FOCUS_MAX_CHARS).refine(hasNoNul);
 const languageSchema = z
   .string()
   .trim()
@@ -74,8 +89,8 @@ export const startDeepJobSchema = z
     questions: questionsSchema.optional(),
     focus: focusSchema.optional(),
     language: languageSchema.optional(),
-    /** Required: the model that writes the report. A job without a writer could never deliver a report. */
-    model: deepJobModelSchema,
+    /** Optional: without one chat-service writes the report with the user's default model, then the admin writer list. */
+    model: deepJobModelSchema.optional(),
     requestKey: requestKeySchema.optional(),
     /** The person saw that this job costs a price from their credit, and agreed. */
     confirmedPaid: z.boolean().optional(),
@@ -118,7 +133,7 @@ export const internalStartDeepJobSchema = z
     /** Accepted for the planner; no column holds it yet, so it is not stored by admission. */
     contextSummary: z.string().max(DEEP_CONTEXT_SUMMARY_MAX_CHARS).optional(),
     language: languageSchema.optional(),
-    model: deepJobModelSchema,
+    model: deepJobModelSchema.optional(),
     confirmedPaid: z.boolean().default(false),
     confirmedPriceMicroUsd: priceSchema.optional(),
   })

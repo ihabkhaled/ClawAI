@@ -9,6 +9,7 @@ import {
   DEEP_RESEARCH_REFUSED_CODE,
   DEEP_RESEARCH_UNAVAILABLE_CODE,
 } from '../../constants/deep-research.constants';
+import { DeepResearchReportLength } from '../../enums/deep-research-report-length.enum';
 import { DeepResearchStartKind } from '../../enums/deep-research-start-kind.enum';
 import type { DeepResearchStartInput } from '../../types/deep-research.types';
 import { DeepResearchStartManager } from '../deep-research-start.manager';
@@ -18,11 +19,17 @@ function build() {
     startJob: vi.fn().mockResolvedValue({ kind: DeepResearchStartKind.STARTED, jobId: 'job-9' }),
     cancelJob: vi.fn().mockResolvedValue(true),
   };
-  const preflight = { assertCanWrite: vi.fn().mockResolvedValue(undefined) };
+  const preflight = {
+    assertCanWrite: vi.fn().mockResolvedValue({ reportLength: 'FULL', reportWords: 4000 }),
+    check: vi.fn().mockResolvedValue({ fits: true }),
+  };
   const messages = { create: vi.fn().mockResolvedValue({}) };
   const messagesFindById = vi.fn().mockResolvedValue(null);
   const streams = { emitCompletion: vi.fn() };
-  const fallback = { resolve: vi.fn().mockResolvedValue(null) };
+  const fallback = {
+    resolve: vi.fn().mockResolvedValue(null),
+    isUsable: vi.fn().mockResolvedValue(true),
+  };
   const manager = new DeepResearchStartManager(
     client as never,
     preflight as never,
@@ -67,6 +74,143 @@ async function codeOf(promise: Promise<unknown>): Promise<{ code: string; status
   }
   throw new Error('expected a refusal');
 }
+
+const startBody = (t: ReturnType<typeof build>) =>
+  t.client.startJob.mock.calls[0]?.[0] as Record<string, unknown>;
+const storedMeta = (t: ReturnType<typeof build>) =>
+  (t.messages.create.mock.calls[0]?.[0] as { metadata: { deepResearch: Record<string, unknown> } })
+    .metadata.deepResearch;
+
+describe('the language of the report (plan A9)', () => {
+  it.each([
+    ['Arabic', 'ما هو تأثير الطاقة الشمسية على اقتصاد مصر؟', 'ar'],
+    [
+      'French',
+      'Quel est l’impact de la recherche sur les pompes à chaleur dans les pays européens ?',
+      'fr',
+    ],
+    ['English', 'What is the effect of heat pumps on the electricity grid in Europe?', 'en'],
+    ['Arabic with English words asked for', 'اكتب التقرير بالإنجليزية عن الطاقة الشمسية', 'en'],
+    ['English asking for French', 'Research solar subsidies and answer in French', 'fr'],
+    ['French asking for English', 'Fais une recherche sur le solaire et réponds en anglais', 'en'],
+  ])('sends %s as the report language and keeps it on the card', async (_name, topic, tag) => {
+    const t = build();
+
+    await t.manager.start({ ...t.input, topic });
+
+    expect(startBody(t)['language']).toBe(tag);
+    expect(storedMeta(t)['language']).toBe(tag);
+  });
+
+  it('sends no language when nothing is clear, so research-service keeps its own default', async () => {
+    const t = build();
+
+    await t.manager.start({ ...t.input, topic: '2024 2025 2026' });
+
+    expect(startBody(t)).not.toHaveProperty('language');
+  });
+
+  it("reads a message that is only a link in the language of the user's earlier turn", async () => {
+    const t = build();
+
+    await t.manager.start({
+      ...t.input,
+      topic: 'https://example.test/article',
+      recentTurns: [{ role: 'USER', content: 'ما هي أسباب ارتفاع الأسعار في الأسواق المحلية؟' }],
+    });
+
+    expect(startBody(t)['language']).toBe('ar');
+  });
+});
+
+describe('the focus, the smaller report and the default model', () => {
+  it('passes the focus text on to the job', async () => {
+    const t = build();
+
+    await t.manager.start({ ...t.input, focus: 'only European sources' });
+
+    expect(startBody(t)['focus']).toBe('only European sources');
+  });
+
+  it('prices the smaller report the user chose and remembers its words for the writer', async () => {
+    const t = build();
+    t.preflight.assertCanWrite.mockResolvedValue({
+      reportLength: DeepResearchReportLength.SMALL,
+      reportWords: 1000,
+    });
+
+    await t.manager.start({ ...t.input, reportLength: DeepResearchReportLength.SMALL });
+
+    expect(t.preflight.assertCanWrite).toHaveBeenCalledWith(
+      'user-1',
+      'GEMINI',
+      'big-model',
+      DeepResearchReportLength.SMALL,
+    );
+    expect(storedMeta(t)['reportWords']).toBe(1000);
+  });
+
+  it('does not remember words for a full report', async () => {
+    const t = build();
+
+    await t.manager.start(t.input);
+
+    expect(storedMeta(t)).not.toHaveProperty('reportWords');
+    expect(storedMeta(t)['narration']).toEqual({ key: 'deepResearch.stage.planning' });
+  });
+
+  it("writes with the chat's usual model when none was picked and the user may still use it", async () => {
+    const t = build();
+
+    await t.manager.start({
+      ...t.input,
+      provider: undefined,
+      model: undefined,
+      defaultModel: { provider: 'OPENAI', model: 'usual' },
+    });
+
+    expect(t.fallback.isUsable).toHaveBeenCalledWith('user-1', {
+      provider: 'OPENAI',
+      model: 'usual',
+    });
+    expect(startBody(t)['model']).toEqual({ provider: 'OPENAI', model: 'usual' });
+    expect(t.fallback.resolve).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the admin writer list when the usual model is no longer usable', async () => {
+    const t = build();
+    t.fallback.isUsable.mockResolvedValue(false);
+    t.fallback.resolve.mockResolvedValue({ provider: 'GEMINI', model: 'listed' });
+
+    await t.manager.start({
+      ...t.input,
+      provider: undefined,
+      model: undefined,
+      defaultModel: { provider: 'OPENAI', model: 'usual' },
+    });
+
+    expect(startBody(t)['model']).toEqual({ provider: 'GEMINI', model: 'listed' });
+  });
+
+  it('checks the AUTO suggestion with the model that would write, spending nothing', async () => {
+    const t = build();
+
+    const check = await t.manager.suggestionPreflight('user-1', {
+      provider: 'OPENAI',
+      model: 'usual',
+    });
+
+    expect(check).toEqual({ fits: true });
+    expect(t.preflight.check).toHaveBeenCalledWith('user-1', 'OPENAI', 'usual');
+    expect(t.client.startJob).not.toHaveBeenCalled();
+  });
+
+  it('gives the AUTO suggestion no check when no writer exists', async () => {
+    const t = build();
+
+    await expect(t.manager.suggestionPreflight('user-1', undefined)).resolves.toBeNull();
+  });
+});
 
 describe('DeepResearchStartManager', () => {
   it('starts the job first, then stores the user message and a placeholder that carries the job id', async () => {
@@ -224,7 +368,7 @@ describe('DeepResearchStartManager', () => {
     await t.manager.start({ ...t.input, provider: undefined, model: undefined });
 
     expect(t.fallback.resolve).toHaveBeenCalledWith('user-1', null);
-    expect(t.preflight.assertCanWrite).toHaveBeenCalledWith('user-1', 'OLLAMA', 'writer-1');
+    expect(t.preflight.assertCanWrite).toHaveBeenCalledWith('user-1', 'OLLAMA', 'writer-1', 'FULL');
     expect((t.client.startJob.mock.calls[0]?.[0] as { model: unknown }).model).toEqual({
       provider: 'OLLAMA',
       model: 'writer-1',

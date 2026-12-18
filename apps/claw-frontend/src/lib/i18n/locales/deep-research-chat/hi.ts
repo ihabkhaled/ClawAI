@@ -27,6 +27,11 @@ export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       'आपका बचा हुआ AI कोटा पूरी रिपोर्ट के लिए काफ़ी न हो। छोटी रिपोर्ट या दूसरा मॉडल चुनें, या बाद में फिर कोशिश करें।',
     weakModelName: 'छोटी रिपोर्ट लिख सकता है: {model}',
+    smallerReport: 'छोटी रिपोर्ट लिखें',
+    slowStreaming: 'यह मॉडल धीरे स्ट्रीम करता है, इसलिए लंबी रिपोर्ट लिखने में बहुत समय लगेगा।',
+    reportWords: 'रिपोर्ट लगभग {words} शब्दों की होगी।',
+    smallerReportWords: 'छोटी रिपोर्ट लिखें (लगभग {words} शब्द)',
+    useModel: '{model} से लिखें',
     topUp: 'क्रेडिट जोड़ें',
     payAndStart: '{price} चुकाएँ और शुरू करें',
     startAnyway: 'फिर भी शुरू करें',
@@ -75,6 +80,11 @@ export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
     partial: 'यह रिपोर्ट योजना से छोटी है। इसमें मिले हुए स्रोत रखे गए हैं।',
     coverage:
       '{searches} खोजें, {links} लिंक देखे, {pages} पेज पढ़े ({notOpened} खुल नहीं सके)। भाषाएँ: {languages}।',
+    coverageReplaced:
+      'पढ़े गए पृष्ठों में से {replaced} दूसरे तरीके से पढ़े गए: फ़ीड, खुली API, रीडिंग सेवा या आर्काइव प्रति।',
+    notOpened: 'खोला नहीं जा सका',
+    sourcesOnly:
+      'कोई मॉडल रिपोर्ट नहीं लिख सका। जुटाए गए स्रोत नीचे हैं। यह जॉब गिना नहीं गया और आपसे शुल्क नहीं लिया गया।',
     noLanguages: 'दर्ज नहीं',
     summarize: 'सारांश',
     sources: 'स्रोत ({count})',

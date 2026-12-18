@@ -3801,7 +3801,6 @@ export const pt: TranslationDictionary = {
     toggle: {
       modeLabel: 'Modo de pesquisa web',
       providerLabel: 'Fornecedor de pesquisa',
-      placeholder: 'Pesquisa',
       autoProvider: 'Provedor Automático',
       noProviders: 'Nenhum provedor configurado',
       tooltipAuto:

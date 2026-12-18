@@ -1,5 +1,6 @@
 import { Check } from 'lucide-react';
 
+import { DeepResearchFocusField } from '@/components/research/deep/chat/deep-research-focus-field';
 import { DeepResearchPanelOption } from '@/components/research/deep/chat/deep-research-panel-option';
 import { DeepResearchComposerLink } from '@/components/research/deep/deep-research-composer-link';
 import { Button } from '@/components/ui/button';
@@ -76,6 +77,13 @@ export function ComposerResearchPanel({
           />
         ) : null}
       </div>
+      {deepResearch && value.mode === ResearchMode.DEEP ? (
+        <DeepResearchFocusField
+          value={value.focus ?? ''}
+          disabled={disabled}
+          onChange={(focus) => onChange({ ...value, focus })}
+        />
+      ) : null}
       {value.mode === ResearchMode.NONE || value.mode === ResearchMode.DEEP ? null : (
         <div
           role="radiogroup"

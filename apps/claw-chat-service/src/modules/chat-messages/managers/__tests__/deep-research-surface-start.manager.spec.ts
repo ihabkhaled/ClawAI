@@ -52,6 +52,23 @@ describe('DeepResearchSurfaceStartManager', () => {
     );
   });
 
+  it('passes the focus and the smaller-report choice of any surface to the job', async () => {
+    await manager.start(send({}, { focus: 'Only EU rules', smallerReport: true }));
+
+    expect(starts.start.mock.calls[0]?.[0]).toMatchObject({
+      focus: 'Only EU rules',
+      reportLength: 'SMALL',
+    });
+  });
+
+  it('starts a full report with no focus when the surface sends neither', async () => {
+    await manager.start(send());
+
+    const input = starts.start.mock.calls[0]?.[0];
+    expect(input.focus).toBeUndefined();
+    expect(input.reportLength).not.toBe('SMALL');
+  });
+
   it('admits ONE job through the normal-chat admission and stores the question once', async () => {
     const accepted = await manager.start(send());
 

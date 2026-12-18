@@ -132,6 +132,7 @@ import { DeepResearchClient } from './clients/deep-research.client';
 import { DeepResearchFallbackModelClient } from './clients/deep-research-fallback-model.client';
 import { DeepResearchModelRunnerManager } from './managers/deep-research-model-runner.manager';
 import { DeepResearchPreflightManager } from './managers/deep-research-preflight.manager';
+import { ModelSpeedManager } from './managers/model-speed.manager';
 import { DeepResearchReportWriterManager } from './managers/deep-research-report-writer.manager';
 import { DeepResearchStartManager } from './managers/deep-research-start.manager';
 import { DeepResearchSurfacePreflightManager } from './managers/deep-research-surface-preflight.manager';
@@ -164,6 +165,7 @@ import { DeepResearchReportConsumer } from './services/deep-research-report.cons
     DeepResearchFallbackModelClient,
     DeepResearchModelRunnerManager,
     DeepResearchPreflightManager,
+    ModelSpeedManager,
     DeepResearchReportWriterManager,
     DeepResearchStartManager,
     DeepResearchSurfaceStartManager,

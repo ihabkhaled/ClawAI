@@ -25,6 +25,11 @@ export const deepResearchChatZh: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       '你剩余的 AI 额度可能不足以写完整份报告。请选择较短的报告或其他模型，或稍后再试。',
     weakModelName: '可能只写出较短的报告：{model}',
+    smallerReport: '撰写较短的报告',
+    slowStreaming: '该模型输出较慢，长报告需要很长时间才能写完。',
+    reportWords: '报告约 {words} 字。',
+    smallerReportWords: '撰写较短的报告（约 {words} 字）',
+    useModel: '用 {model} 撰写',
     topUp: '充值',
     payAndStart: '支付 {price} 并开始',
     startAnyway: '仍然开始',
@@ -73,6 +78,10 @@ export const deepResearchChatZh: DeepResearchChatLocaleTranslation = {
     partial: '此报告比计划的短，但保留了已找到的来源。',
     coverage:
       '已搜索 {searches} 次，查看 {links} 个链接，阅读 {pages} 个页面（{notOpened} 个无法打开）。语言：{languages}。',
+    coverageReplaced:
+      '已读取的页面中有 {replaced} 个是通过其他方式读取的：订阅源、开放 API、读取服务或存档副本。',
+    notOpened: '无法打开',
+    sourcesOnly: '没有模型能写出报告。已收集的来源在下方。此任务未计数，也未收费。',
     noLanguages: '未记录',
     summarize: '总结',
     sources: '来源（{count}）',

@@ -3652,7 +3652,6 @@ export const ar: TranslationDictionary = {
     toggle: {
       modeLabel: 'وضع البحث على الويب',
       providerLabel: 'مزود البحث',
-      placeholder: 'البحث',
       autoProvider: 'مزود تلقائي',
       noProviders: 'لا توجد مزودات مُهيَّأة',
       tooltipAuto:

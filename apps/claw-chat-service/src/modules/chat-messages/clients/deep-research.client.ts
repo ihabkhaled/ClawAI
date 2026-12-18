@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   type DeepResearchEvidence,
+  DeepResearchJobSize,
   DeepResearchOwnershipLabel,
   DeepResearchReadRoute,
   DeepResearchSourceType,
@@ -53,6 +54,8 @@ const evidenceSchema = z.object({
   topic: text(DEEP_RESEARCH_MAX_TOPIC_CHARS),
   focus: text(1_000).nullable().default(null),
   language: text(35).default('en'),
+  // Absent from an older research-service; an unknown value reads as absent, and the writer then uses the Standard length.
+  size: z.nativeEnum(DeepResearchJobSize).optional().catch(undefined),
   subQuestions: z
     .array(text(500))
     .default([])

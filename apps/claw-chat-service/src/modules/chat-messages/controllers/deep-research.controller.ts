@@ -21,7 +21,7 @@ export class DeepResearchController {
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(DEEP_RESEARCH_PREFLIGHT_SCHEMA)) dto: DeepResearchPreflightBody,
   ): Promise<DeepResearchPreflight> {
-    return this.service.preflightFor(user.id, dto.provider, dto.model);
+    return this.service.preflightFor(user.id, dto.provider, dto.model, dto.smallerReport === true);
   }
 
   @Post('messages/:id/stop')

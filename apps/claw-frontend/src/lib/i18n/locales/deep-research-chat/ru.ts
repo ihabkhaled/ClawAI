@@ -27,6 +27,11 @@ export const deepResearchChatRu: DeepResearchChatLocaleTranslation = {
     allowanceShort:
       'Оставшегося лимита ИИ может не хватить на весь отчёт. Выберите отчёт покороче или другую модель, либо повторите позже.',
     weakModelName: 'Может написать короткий отчёт: {model}',
+    smallerReport: 'Написать более короткий отчёт',
+    slowStreaming: 'Эта модель выдаёт текст медленно, поэтому длинный отчёт будет писаться долго.',
+    reportWords: 'Отчёт будет около {words} слов.',
+    smallerReportWords: 'Написать более короткий отчёт (около {words} слов)',
+    useModel: 'Написать с помощью {model}',
     topUp: 'Пополнить кредит',
     payAndStart: 'Оплатить {price} и начать',
     startAnyway: 'Всё равно начать',
@@ -75,6 +80,11 @@ export const deepResearchChatRu: DeepResearchChatLocaleTranslation = {
     partial: 'Этот отчёт короче, чем планировалось. В нём сохранены найденные источники.',
     coverage:
       'Поисков: {searches}, просмотрено ссылок: {links}, прочитано страниц: {pages} (не удалось открыть: {notOpened}). Языки: {languages}.',
+    coverageReplaced:
+      '{replaced} из прочитанных страниц прочитаны другим способом: через ленту, открытый API, сервис чтения или архивную копию.',
+    notOpened: 'Не удалось открыть',
+    sourcesOnly:
+      'Ни одна модель не смогла написать отчёт. Собранные источники ниже. Эта задача не засчитана, плата не списана.',
     noLanguages: 'не записаны',
     summarize: 'Краткая версия',
     sources: 'Источники ({count})',

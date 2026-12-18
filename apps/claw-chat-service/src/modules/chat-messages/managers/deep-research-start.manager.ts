@@ -17,16 +17,21 @@ import {
   DEEP_RESEARCH_UNAVAILABLE_CODE,
 } from '../constants/deep-research.constants';
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
+import { DeepResearchReportLength } from '../enums/deep-research-report-length.enum';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { DeepResearchIdPart, DeepResearchStartKind } from '../enums/deep-research-start-kind.enum';
 import type {
+  DeepResearchPreflight,
   DeepResearchReplayInput,
   DeepResearchStartInput,
   DeepResearchStartResult,
+  DeepResearchStoredIds,
 } from '../types/deep-research.types';
 import { derivedId } from '../utilities/deep-research-derived-id.utility';
 import { deepResearchMetadata } from '../utilities/deep-research-metadata.utility';
+import { reportLanguageOf } from '../utilities/deep-research-language.utility';
+import { narrationPart } from '../utilities/deep-research-narration.utility';
 import { contextSummaryOf } from '../utilities/deep-research-suggestion.utility';
 import { DeepResearchPreflightManager } from './deep-research-preflight.manager';
 import type { ChatMessage } from '../../../generated/prisma';
@@ -70,7 +75,14 @@ export class DeepResearchStartManager {
     }
     const picked = await this.pickModel(input);
     const { provider, model } = picked;
-    await this.preflight.assertCanWrite(input.userId, provider, model);
+    const checked = await this.preflight.assertCanWrite(
+      input.userId,
+      provider,
+      model,
+      input.reportLength ?? DeepResearchReportLength.FULL,
+    );
+    // The language the report is written in: asked for in the message, else the message's own (plan A9).
+    const language = reportLanguageOf(input.topic, input.recentTurns);
 
     // The job key is chat:<userMessageId>, so a retry that carries the same clientRequestId derives the same ids.
     const userMessageId =
@@ -86,6 +98,7 @@ export class DeepResearchStartManager {
       assistantMessageId,
       provider,
       model,
+      language,
     });
     if (result.kind === DeepResearchStartKind.CONSENT) {
       throw new BusinessException(
@@ -105,7 +118,24 @@ export class DeepResearchStartManager {
       provider,
       model,
       jobId: result.jobId,
+      language,
+      // Only a smaller report is remembered: a full one takes its words from the plan size when it is written.
+      reportWords:
+        checked.reportLength === DeepResearchReportLength.SMALL ? checked.reportWords : undefined,
     });
+  }
+
+  /**
+   * The check the AUTO suggestion carries (plan 0.2 item 8): the model that would write if the user clicks it (their
+   * usual model in this chat, else the admin's first writer they may use), with its warnings and its token estimate.
+   * Null when no writer exists; the caller then suggests without a check. Spends nothing.
+   */
+  async suggestionPreflight(
+    userId: string,
+    defaultModel: { provider: string; model: string } | undefined,
+  ): Promise<DeepResearchPreflight | null> {
+    const writer = await this.writerFor(userId, undefined, defaultModel);
+    return writer === null ? null : this.preflight.check(userId, writer.provider, writer.model);
   }
 
   private async ask(
@@ -115,6 +145,7 @@ export class DeepResearchStartManager {
       assistantMessageId: string;
       provider: string;
       model: string;
+      language: string | undefined;
     },
   ): Promise<DeepResearchStartResult> {
     const timeoutMs = this.timeoutMs();
@@ -128,6 +159,8 @@ export class DeepResearchStartManager {
           assistantMessageId: ids.assistantMessageId,
           topic: input.topic,
           ...(summary === undefined ? {} : { contextSummary: summary }),
+          ...(ids.language === undefined ? {} : { language: ids.language }),
+          ...(input.focus === undefined ? {} : { focus: input.focus }),
           model: { provider: ids.provider, model: ids.model },
           confirmedPaid: input.confirmedPaid,
           ...(input.confirmedPaid && input.confirmedPriceMicroUsd !== undefined
@@ -153,16 +186,35 @@ export class DeepResearchStartManager {
     return readChatSetting(this.settings, chatSettingsRegistry.settings.deepResearchStartTimeoutMs);
   }
 
-  /** The model the user picked, or on Auto the first writer the admin listed that the user's plan may use. */
+  /**
+   * The model that writes: the one the user picked; else the model they usually write with in this chat (the Deep
+   * research page and an AUTO suggestion pick none), when they may still use it; else the first writer the admin listed
+   * that their plan may use. Null when there is none, and the caller says so.
+   */
+  private async writerFor(
+    userId: string,
+    picked: { provider: string | undefined; model: string | undefined } | undefined,
+    defaultModel: { provider: string; model: string } | undefined,
+  ): Promise<{ provider: string; model: string } | null> {
+    if (picked?.provider !== undefined && picked.model !== undefined) {
+      return { provider: picked.provider, model: picked.model };
+    }
+    if (defaultModel !== undefined && (await this.fallbackModel.isUsable(userId, defaultModel))) {
+      return defaultModel;
+    }
+    return this.fallbackModel.resolve(userId, null);
+  }
+
   private async pickModel(
     input: DeepResearchStartInput,
   ): Promise<{ provider: string; model: string }> {
-    if (input.provider !== undefined && input.model !== undefined) {
-      return { provider: input.provider, model: input.model };
-    }
-    const auto = await this.fallbackModel.resolve(input.userId, null);
-    if (auto !== null) {
-      return auto;
+    const writer = await this.writerFor(
+      input.userId,
+      { provider: input.provider, model: input.model },
+      input.defaultModel,
+    );
+    if (writer !== null) {
+      return writer;
     }
     throw new BusinessException(
       'Pick a model from the model list to run Deep research. The model you pick writes the report.',
@@ -193,13 +245,7 @@ export class DeepResearchStartManager {
   /** The job exists: store the user's message and the placeholder that carries the job id. */
   private async store(
     input: DeepResearchStartInput,
-    ids: {
-      userMessageId: string;
-      assistantMessageId: string;
-      provider: string;
-      model: string;
-      jobId: string;
-    },
+    ids: DeepResearchStoredIds,
   ): Promise<ChatMessage> {
     try {
       return await this.storeBoth(input, ids);
@@ -212,13 +258,7 @@ export class DeepResearchStartManager {
 
   private async storeBoth(
     input: DeepResearchStartInput,
-    ids: {
-      userMessageId: string;
-      assistantMessageId: string;
-      provider: string;
-      model: string;
-      jobId: string;
-    },
+    ids: DeepResearchStoredIds,
   ): Promise<ChatMessage> {
     const userMessage = await input.storeUserMessage(ids.userMessageId);
     await this.messages.create({
@@ -233,6 +273,9 @@ export class DeepResearchStartManager {
         state: DeepResearchMessageState.RESEARCHING,
         provider: ids.provider,
         model: ids.model,
+        ...(ids.language === undefined ? {} : { language: ids.language }),
+        ...(ids.reportWords === undefined ? {} : { reportWords: ids.reportWords }),
+        ...narrationPart('PLANNING'),
         ...(input.surface === undefined ? {} : { surface: input.surface }),
       }),
     });

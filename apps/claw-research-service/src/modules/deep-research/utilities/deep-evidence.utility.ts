@@ -1,6 +1,7 @@
 import {
   type DeepResearchEvidence,
   type DeepResearchEvidenceSource,
+  type DeepResearchJobSize,
   type DeepResearchOwnershipLabel,
   type DeepResearchReadRoute,
   type DeepResearchSourceType,
@@ -84,6 +85,7 @@ export function evidenceOf(
     topic: job.topic,
     focus: job.focus,
     language: plan?.language ?? job.language ?? 'en',
+    size: job.size as DeepResearchJobSize,
     subQuestions: plan?.subQuestions ?? job.questions,
     sources: numbered.map(({ source, index }) => evidenceSourceOf(source, index, limits)),
     coverage: {

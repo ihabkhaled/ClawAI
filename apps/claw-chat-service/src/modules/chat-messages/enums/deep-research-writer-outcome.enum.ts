@@ -2,6 +2,8 @@
 export enum DeepResearchWriterOutcome {
   WRITTEN = 'written',
   PARTIAL = 'partial',
+  /** No model could write; the chat holds the organised source list and the job ended without a report (released). */
+  SOURCES_ONLY = 'sources-only',
   FAILED = 'failed',
   ALREADY_DONE = 'already-done',
   BUSY = 'busy',

@@ -956,3 +956,7 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
   `deep-research-availability.utility.ts`; never read `enabled` alone for access. `availability` goes to admins only (eligibility).
 - `workerSeenAt` is written by raw SQL so `updatedAt` stays. `monthlyJobs` per plan is retired (optional in the DTO, kept when omitted).
 - **Why a Try says what it says (2026-12-18, slice `fin-prod-try-fixes`).** A refused vendor call names its status and, when the vendor gave one, a plain kind of refusal (`error.type`, `error.code` or `code`, at most 60 characters of `[A-Za-z0-9_-]`, `vendorRefusalKind`), shown as `(HTTP 404, not_found)`; the vendor's message text and body are never kept or shown. A coded search row (SerpAPI Scholar) that answers out of credit is handled by `SearchProviderService.tryOut` like a search: `SearchProviderCreditService.onSearchFailure` marks the row and tells the admins once, and the Try says "out of credit" in words, not "HTTP 402". Samples: Substack takes the subdomain of a publication still on Substack (`lenny`; `lennysnewsletter` is a 404).
+
+- **Evidence carries the plan size.** `DeepResearchEvidence.size` (Standard or Large) lets chat-service pick the report words for the plan; set by `evidenceOf`.
+
+- **Deep research start: model optional, no NUL.** `startDeepJobSchema` and the internal start take no model; chat-service picks the writer when it writes. Topic, questions and focus with a NUL byte are refused.

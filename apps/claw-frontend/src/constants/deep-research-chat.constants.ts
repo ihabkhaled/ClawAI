@@ -36,6 +36,32 @@ export const DEEP_RESEARCH_STAGE_KEYS: Readonly<Record<DeepResearchStage, string
   [DeepResearchStage.DONE]: 'deepResearchChat.stage.done',
 };
 
+/** Routes that stand in for opening the live page: a page read this way is counted as "read another way". */
+export const DEEP_RESEARCH_REPLACED_ROUTES: ReadonlySet<DeepResearchReadRoute> = new Set([
+  DeepResearchReadRoute.FEED,
+  DeepResearchReadRoute.API,
+  DeepResearchReadRoute.VENDOR,
+  DeepResearchReadRoute.ARCHIVE,
+]);
+
+/**
+ * The words of the card's progress line. chat-service stores an interface key (`deepResearch.stage.<name>`), never
+ * model text; the five names it sends map to this screen's stage texts. A name not listed shows no line.
+ */
+export const DEEP_RESEARCH_NARRATION_KEYS: Readonly<Record<string, string>> = {
+  'deepResearch.stage.planning': 'deepResearchChat.stage.planning',
+  'deepResearch.stage.searching': 'deepResearchChat.stage.searching',
+  'deepResearch.stage.reading': 'deepResearchChat.stage.reading',
+  'deepResearch.stage.noting': 'deepResearchChat.stage.notes',
+  'deepResearch.stage.writing': 'deepResearchChat.stage.writing',
+};
+
+/** chat-service's `metadata.deepResearch.partialReason` when no model could write the report. */
+export const DEEP_RESEARCH_SOURCES_ONLY_REASON = 'sources-only';
+
+// Other writer models offered as one-click choices; the server lists them best first, so the top few are enough.
+export const DEEP_RESEARCH_OTHER_MODELS_SHOWN = 3;
+
 export const DEEP_RESEARCH_BLOCK_KEYS: Readonly<Record<DeepResearchBlockReason, string>> = {
   [DeepResearchBlockReason.PLAN_OFF]: 'deepResearchChat.blocked.planOff',
   [DeepResearchBlockReason.NO_CREDIT_OR_LIMIT]: 'deepResearchChat.blocked.noCreditOrLimit',
@@ -116,6 +142,7 @@ export const DEEP_RESEARCH_PREFLIGHT_WARNING_KEYS: Readonly<
   [DeepResearchPreflightWarning.SMALL_CONTEXT]: 'deepResearchChat.gate.weakModel',
   [DeepResearchPreflightWarning.SMALL_OUTPUT]: 'deepResearchChat.gate.smallOutput',
   [DeepResearchPreflightWarning.UNKNOWN_LIMITS]: 'deepResearchChat.gate.unknownLimits',
+  [DeepResearchPreflightWarning.SLOW_STREAMING]: 'deepResearchChat.gate.slowStreaming',
 };
 
 // How many messages before an AUTO suggestion are read to find the question it answered.

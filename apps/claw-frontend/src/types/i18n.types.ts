@@ -3790,7 +3790,6 @@ export type TranslationDictionary = {
     toggle: {
       modeLabel: string;
       providerLabel: string;
-      placeholder: string;
       autoProvider: string;
       noProviders: string;
       tooltipAuto: string;

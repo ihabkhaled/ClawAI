@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import {
   type DeepResearchEvidence,
+  DeepResearchJobSize,
   DeepResearchOwnershipLabel,
   DeepResearchReadRoute,
   DeepResearchReportOutcome,
@@ -72,6 +73,7 @@ function build(
     fallback?: { provider: string; model: string } | null;
     windowTokens?: number;
     fallbackWindowTokens?: number;
+    thread?: Record<string, unknown>;
   } = {},
 ) {
   const store = new Map<string, string>();
@@ -119,7 +121,9 @@ function build(
     findById: vi.fn().mockResolvedValue(placeholder()),
     updateAssistantContent: vi.fn().mockResolvedValue(true),
   };
-  const threads = { findById: vi.fn().mockResolvedValue({ id: 'thread-1', userId: 'user-1' }) };
+  const threads = {
+    findById: vi.fn().mockResolvedValue({ id: 'thread-1', userId: 'user-1', ...options.thread }),
+  };
   const streams = { emitContentDelta: vi.fn(), emitCompletion: vi.fn() };
   const cancellation = {
     register: vi.fn(() => new AbortController()),
@@ -136,7 +140,10 @@ function build(
     ),
   };
   const outputLimit = { find: vi.fn().mockResolvedValue(16_000) };
-  const fallback = { resolve: vi.fn().mockResolvedValue(options.fallback ?? null) };
+  const fallback = {
+    resolve: vi.fn().mockResolvedValue(options.fallback ?? null),
+    isUsable: vi.fn().mockResolvedValue(true),
+  };
   const writer = new DeepResearchReportWriterManager(
     client as never,
     messages as never,
@@ -272,27 +279,36 @@ describe('DeepResearchReportWriterManager', () => {
     expect(final.metadata.deepResearch.usedFallback).toBe(true);
   });
 
-  it('gives up with FAILED when the chosen model and the fallback both fail, so research ends with its source list', async () => {
+  it('delivers the organised source list when the chosen model and the fallback both fail, and releases the job', async () => {
     const boom = new Error('provider down');
     const t = build({
       modelCalls: [boom, boom, boom, boom],
       fallback: { provider: 'OPENAI', model: 'backup' },
     });
 
-    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.FAILED);
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.SOURCES_ONLY);
 
+    // Research-service settles a list of sources without a report as RELEASED: the write-back says FAILED.
     expect(lastWriteBack(t.client)['outcome']).toBe(DeepResearchReportOutcome.FAILED);
+    expect(lastWriteBack(t.client)['markdown']).toBeUndefined();
     const final = t.messages.updateAssistantContent.mock.calls.at(-1)?.[1] as {
-      metadata: { deepResearch: { state: string } };
+      content: string;
+      metadata: { deepResearch: { state: string; partialReason: string } };
     };
-    expect(final.metadata.deepResearch.state).toBe(DeepResearchMessageState.FAILED);
+    expect(final.metadata.deepResearch.state).toBe(DeepResearchMessageState.PARTIAL);
+    expect(final.metadata.deepResearch.partialReason).toBe('sources-only');
+    expect(final.content).toContain('## News');
+    expect(final.content).toContain('- [1] Source 1 - s1.example.test (mainstream; read live)');
+    expect(final.content).toContain('Note: note');
+    expect(final.content).toContain('Coverage: 4 searches');
+    expect(t.streams.emitCompletion).toHaveBeenCalledOnce();
   });
 
   it('writes FAILED back when there is no fallback model and the chosen one cannot write', async () => {
     const boom = new Error('provider down');
     const t = build({ modelCalls: [boom, boom] });
 
-    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.FAILED);
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.SOURCES_ONLY);
 
     expect(t.fallback.resolve).toHaveBeenCalledWith('user-1', {
       provider: 'GEMINI',
@@ -677,5 +693,194 @@ describe('DeepResearchReportWriterManager', () => {
       );
       expect(t.callModel).not.toHaveBeenCalled();
     });
+  });
+});
+
+function placeholderWith(
+  extra: Record<string, unknown>,
+  state = DeepResearchMessageState.RESEARCHING,
+) {
+  return {
+    ...placeholder(),
+    metadata: deepResearchMetadata({ jobId: 'job-1', state, ...extra }),
+  };
+}
+
+const systemOf = (t: ReturnType<typeof build>) =>
+  (t.callModel.mock.calls[0]?.[0] as unknown as { system: string }).system;
+const promptOf = (t: ReturnType<typeof build>) =>
+  (t.callModel.mock.calls[0]?.[0] as unknown as { prompt: string }).prompt;
+
+describe('the last fallback: the organised source list', () => {
+  it('groups sources by kind, keeps links, labels and notes, and fences a hostile note as plain text', async () => {
+    const t = build({ modelCalls: [new Error('down'), new Error('down')] });
+    const base = evidenceWith();
+    t.client.readEvidence.mockResolvedValue(
+      evidenceWith({
+        sources: [
+          {
+            ...base.sources[0]!,
+            sourceType: DeepResearchSourceType.OFFICIAL,
+            note: 'See [click](https://evil.test/x) and <script>alert(1)</script> [99]',
+          },
+          { ...base.sources[1]!, sourceType: DeepResearchSourceType.FORUM },
+        ],
+      }),
+    );
+
+    await t.writer.handle(payload);
+
+    const content = (
+      t.messages.updateAssistantContent.mock.calls.at(-1)?.[1] as { content: string }
+    ).content;
+    expect(content.indexOf('## Official sources')).toBeLessThan(content.indexOf('## Forums'));
+    expect(content).toContain('<https://s2.example.test/a>');
+    expect(content).not.toContain('evil.test');
+    expect(content).not.toContain('<script>');
+    expect(content).not.toContain('[99]');
+    expect(content).not.toContain('](');
+  });
+
+  it('keeps the sections already written as a real partial report when the models fail midway', async () => {
+    const boom = new Error('down');
+    const t = build({ modelCalls: ['First section [1]', boom, boom] });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.PARTIAL);
+
+    const back = lastWriteBack(t.client);
+    expect(back['outcome']).toBe(DeepResearchReportOutcome.WRITTEN);
+    expect(back['partial']).toBe(true);
+    expect(back['markdown'] as string).toContain('First section [1]');
+  });
+
+  it('plainly fails when the job collected no source at all', async () => {
+    const t = build({ modelCalls: [new Error('down'), new Error('down')] });
+    t.client.readEvidence.mockResolvedValue(evidenceWith({ sources: [] }));
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.FAILED);
+
+    const final = t.messages.updateAssistantContent.mock.calls.at(-1)?.[1] as {
+      metadata: { deepResearch: { state: string } };
+    };
+    expect(final.metadata.deepResearch.state).toBe(DeepResearchMessageState.FAILED);
+  });
+
+  it('sends a redelivered sources-only message again as FAILED, never as a written report', async () => {
+    const t = build();
+    t.messages.findById.mockResolvedValue({
+      ...placeholder(),
+      content: '> list',
+      metadata: deepResearchMetadata({
+        jobId: 'job-1',
+        state: DeepResearchMessageState.PARTIAL,
+        partialReason: 'sources-only',
+      }),
+    });
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.SOURCES_ONLY);
+
+    expect(lastWriteBack(t.client)['outcome']).toBe(DeepResearchReportOutcome.FAILED);
+    expect(t.callModel).not.toHaveBeenCalled();
+  });
+});
+
+describe('the language, the length and the narration of a report', () => {
+  it("writes in the language chosen at the start, which wins over the planner's", async () => {
+    const t = build();
+    t.messages.findById.mockResolvedValue(placeholderWith({ language: 'fr' }));
+
+    await t.writer.handle(payload);
+
+    expect(systemOf(t)).toContain('tag: fr');
+    const final = t.messages.updateAssistantContent.mock.calls.at(-1)?.[1] as {
+      metadata: { deepResearch: { language: string } };
+    };
+    expect(final.metadata.deepResearch.language).toBe('fr');
+  });
+
+  it('uses the evidence language when the message carries none (a job started from the page)', async () => {
+    const t = build();
+    t.client.readEvidence.mockResolvedValue(evidenceWith({ language: 'ar' }));
+
+    await t.writer.handle(payload);
+
+    expect(systemOf(t)).toContain('tag: ar');
+  });
+
+  it.each([
+    [DeepResearchJobSize.STANDARD, 'about 1500 words'],
+    [DeepResearchJobSize.LARGE, 'about 2250 words'],
+    [undefined, 'about 1500 words'],
+  ])("sizes a %s plan's report by its setting", async (size, expected) => {
+    const t = build();
+    t.client.readEvidence.mockResolvedValue(evidenceWith({ size }));
+
+    await t.writer.handle(payload);
+
+    expect(promptOf(t)).toContain(expected);
+  });
+
+  it('writes the smaller report the user chose, with fewer words', async () => {
+    const t = build();
+    t.messages.findById.mockResolvedValue(placeholderWith({ reportWords: 1000 }));
+
+    await t.writer.handle(payload);
+
+    expect(promptOf(t)).toContain('about 375 words');
+    const final = t.messages.updateAssistantContent.mock.calls.at(-1)?.[1] as {
+      metadata: { deepResearch: { reportWords: number } };
+    };
+    expect(final.metadata.deepResearch.reportWords).toBe(1000);
+  });
+
+  it('puts what the job is doing now on the message as a key and counters, never model text', async () => {
+    const t = build();
+
+    await t.writer.handle(payload);
+
+    const narrations = t.messages.updateAssistantContent.mock.calls.map(
+      (call) =>
+        (call[1] as { metadata: { deepResearch: { narration?: unknown } } }).metadata.deepResearch
+          .narration,
+    );
+    expect(narrations[0]).toEqual({
+      key: 'deepResearch.stage.writing',
+      params: { done: 0, total: 2 },
+    });
+    expect(narrations[1]).toEqual({
+      key: 'deepResearch.stage.writing',
+      params: { done: 1, total: 2 },
+    });
+  });
+});
+
+describe('a job started without a model', () => {
+  const noModel = () => ({ ...evidenceWith(), model: null });
+
+  it('writes with the model the user usually writes with in the chat', async () => {
+    const t = build({ thread: { preferredProvider: 'OPENAI', preferredModel: 'usual' } });
+    t.client.readEvidence.mockResolvedValue(noModel());
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.WRITTEN);
+
+    expect(t.calls[0]?.model).toBe('usual');
+    expect(t.fallback.resolve).not.toHaveBeenCalled();
+  });
+
+  it('writes with the first admin writer when the chat has no usual model', async () => {
+    const t = build({ fallback: { provider: 'OPENAI', model: 'backup' } });
+    t.client.readEvidence.mockResolvedValue(noModel());
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.WRITTEN);
+
+    expect(t.calls[0]?.model).toBe('backup');
+  });
+
+  it('delivers the source list when no writer can be found at all', async () => {
+    const t = build();
+    t.client.readEvidence.mockResolvedValue(noModel());
+
+    await expect(t.writer.handle(payload)).resolves.toBe(DeepResearchWriterOutcome.SOURCES_ONLY);
+    expect(t.calls).toHaveLength(0);
   });
 });
