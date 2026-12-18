@@ -1338,7 +1338,7 @@ A per-country catalogue of public sites (about 3,600 domains seeded, one row per
 in `research_catalog_sources`; probe runs are `research_catalog_probes`. The seed is data in the service
 (`modules/catalog/constants/catalog-seed-*.constants.ts`), inserted at boot by an idempotent seeder that never overwrites an
 admin edit. Beyond DNS the domains are not verified; verdicts come from probes (admin "Probe now", or the probe tool's JSONL
-through `scripts/qa/deep-research-catalog-import.mjs`). Readers use the existing `FetchService` (robots, SSRF, size cap) and
+through `scripts/qa/deep-research-catalog-import.mjs`). A domain that only failed from the probe tool's home connection is re-probed from the production host with the read-only `scripts/qa/deep-research-catalog/prod-host-probe.sh` (DNS at two services, robots, one home page) before anything is switched off; the 2026-12-18 pass kept 967 of 976 and switched off 9 (45 listed in all; `catalog-seed-countries-wave-4` brought every country to 10 or more domains). Readers use the existing `FetchService` (robots, SSRF, size cap) and
 cover RSS/Atom discovery, WordPress REST, Discourse, news and plain sitemaps, JSON-LD, ActivityPub and AT Protocol, with a
 safe XML gate. Other slices read it through `CatalogQueryService` or the internal routes (sources, candidates). Admin screen:
 `/research/platforms`, section "Source catalogue" (paged table, filters, add, edit, switch off, probe now; 13 languages in
@@ -1407,7 +1407,7 @@ A per-country catalogue of public sites (about 3,600 domains seeded, one row per
 in `research_catalog_sources`; probe runs are `research_catalog_probes`. The seed is data in the service
 (`modules/catalog/constants/catalog-seed-*.constants.ts`), inserted at boot by an idempotent seeder that never overwrites an
 admin edit. Beyond DNS the domains are not verified; verdicts come from probes (admin "Probe now", or the probe tool's JSONL
-through `scripts/qa/deep-research-catalog-import.mjs`). Readers use the existing `FetchService` (robots, SSRF, size cap) and
+through `scripts/qa/deep-research-catalog-import.mjs`). A domain that only failed from the probe tool's home connection is re-probed from the production host with the read-only `scripts/qa/deep-research-catalog/prod-host-probe.sh` (DNS at two services, robots, one home page) before anything is switched off; the 2026-12-18 pass kept 967 of 976 and switched off 9 (45 listed in all; `catalog-seed-countries-wave-4` brought every country to 10 or more domains). Readers use the existing `FetchService` (robots, SSRF, size cap) and
 cover RSS/Atom discovery, WordPress REST, Discourse, news and plain sitemaps, JSON-LD, ActivityPub and AT Protocol, with a
 safe XML gate. Other slices read it through `CatalogQueryService` or the internal routes (sources, candidates). Admin screen:
 `/research/platforms`, section "Source catalogue" (paged table, filters, add, edit, switch off, probe now; 13 languages in
@@ -1491,7 +1491,7 @@ A per-country catalogue of public sites (about 3,600 domains seeded, one row per
 in `research_catalog_sources`; probe runs are `research_catalog_probes`. The seed is data in the service
 (`modules/catalog/constants/catalog-seed-*.constants.ts`), inserted at boot by an idempotent seeder that never overwrites an
 admin edit. Beyond DNS the domains are not verified; verdicts come from probes (admin "Probe now", or the probe tool's JSONL
-through `scripts/qa/deep-research-catalog-import.mjs`). Readers use the existing `FetchService` (robots, SSRF, size cap) and
+through `scripts/qa/deep-research-catalog-import.mjs`). A domain that only failed from the probe tool's home connection is re-probed from the production host with the read-only `scripts/qa/deep-research-catalog/prod-host-probe.sh` (DNS at two services, robots, one home page) before anything is switched off; the 2026-12-18 pass kept 967 of 976 and switched off 9 (45 listed in all; `catalog-seed-countries-wave-4` brought every country to 10 or more domains). Readers use the existing `FetchService` (robots, SSRF, size cap) and
 cover RSS/Atom discovery, WordPress REST, Discourse, news and plain sitemaps, JSON-LD, ActivityPub and AT Protocol, with a
 safe XML gate. Other slices read it through `CatalogQueryService` or the internal routes (sources, candidates). Admin screen:
 `/research/platforms`, section "Source catalogue" (paged table, filters, add, edit, switch off, probe now; 13 languages in
@@ -1549,7 +1549,7 @@ A per-country catalogue of public sites (about 3,600 domains seeded, one row per
 in `research_catalog_sources`; probe runs are `research_catalog_probes`. The seed is data in the service
 (`modules/catalog/constants/catalog-seed-*.constants.ts`), inserted at boot by an idempotent seeder that never overwrites an
 admin edit. Beyond DNS the domains are not verified; verdicts come from probes (admin "Probe now", or the probe tool's JSONL
-through `scripts/qa/deep-research-catalog-import.mjs`). Readers use the existing `FetchService` (robots, SSRF, size cap) and
+through `scripts/qa/deep-research-catalog-import.mjs`). A domain that only failed from the probe tool's home connection is re-probed from the production host with the read-only `scripts/qa/deep-research-catalog/prod-host-probe.sh` (DNS at two services, robots, one home page) before anything is switched off; the 2026-12-18 pass kept 967 of 976 and switched off 9 (45 listed in all; `catalog-seed-countries-wave-4` brought every country to 10 or more domains). Readers use the existing `FetchService` (robots, SSRF, size cap) and
 cover RSS/Atom discovery, WordPress REST, Discourse, news and plain sitemaps, JSON-LD, ActivityPub and AT Protocol, with a
 safe XML gate. Other slices read it through `CatalogQueryService` or the internal routes (sources, candidates). Admin screen:
 `/research/platforms`, section "Source catalogue" (paged table, filters, add, edit, switch off, probe now; 13 languages in

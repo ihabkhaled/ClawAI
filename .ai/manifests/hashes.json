@@ -8,7 +8,7 @@
     ".ai/manifests/environment-variables.json": "78e374e9",
     ".ai/manifests/event-graph.json": "bdf239ab",
     ".ai/manifests/frontend-routes.json": "eb0ac816",
-    ".ai/manifests/governance.json": "41ec828b",
+    ".ai/manifests/governance.json": "89e9c721",
     ".ai/manifests/i18n.json": "3f8e5beb",
     ".ai/manifests/nginx-routes.json": "ef80e9b5",
     ".ai/manifests/packages.json": "806796cd",

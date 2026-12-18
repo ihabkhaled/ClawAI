@@ -38,12 +38,12 @@ describe('the seed switch-off list and the country additions', () => {
     }
   });
 
-  it('holds 23 names with no address at two independent DNS services and 13 pages that are hijacked, parked, gambling or for sale', () => {
+  it('holds 24 names with no address at two independent DNS services and 21 pages that are hijacked, parked, gambling or for sale', () => {
     const gone = CATALOG_SEED_SWITCHED_OFF.filter(
       (entry) => entry.reason === CatalogSwitchOffReason.NOT_RESOLVING,
     );
-    expect(gone).toHaveLength(23);
-    expect(CATALOG_SEED_SWITCHED_OFF).toHaveLength(36);
+    expect(gone).toHaveLength(24);
+    expect(CATALOG_SEED_SWITCHED_OFF).toHaveLength(45);
   });
 
   // A home resolver once failed these live outlets, and a page under construction is not a parked one.
