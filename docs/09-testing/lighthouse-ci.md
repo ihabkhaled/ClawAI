@@ -66,6 +66,12 @@ and requires the service token, like the real route. The audit step points
 test data. `tools/__tests__/lighthouse-pricing-fixture.test.mjs` fails if the
 workflow stops wiring the fixture, or if a plan loses a field the page renders.
 
+The fixture plans also carry the Deep research fields (`deepResearchJobsPerMonth`,
+`deepResearchJobSize`). Those fields are the launch signal: without them
+`/en/features/deep-research` answers 404, which is what failed the job on
+2026-12-18 when the page was first added to `lighthouserc.json`. The same test
+fails if the page is audited and a fixture plan hides Deep research.
+
 **If a page fails `errors-in-console`, find the failing request first**
 (`audits['errors-in-console'].details.items[].sourceLocation.url` in the JSON
 report). A page that depends on the backend needs a fixture here, not a

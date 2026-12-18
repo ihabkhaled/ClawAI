@@ -153,10 +153,18 @@ const plan = (id, order, name, monthlyMinor, extra = {}) => ({
   ...extra,
 });
 
+// The Deep research fields mark the feature as launched: without them /en/features/deep-research
+// answers 404 (deep-research-launch.ts), exactly as it does when auth-service hides them.
+const deepResearch = (jobsPerMonth, size) => ({
+  deepResearchJobsPerMonth: jobsPerMonth,
+  deepResearchJobSize: size,
+  deepResearchOveragePriceMicroUsd: null,
+});
+
 export const LIGHTHOUSE_PLAN_CATALOG = [
-  plan('fixture-free', 1, 'Free', 0),
-  plan('fixture-pro', 2, 'Pro', 2000),
-  plan('fixture-team', 3, 'Team', 6000),
+  plan('fixture-free', 1, 'Free', 0, deepResearch(2, 'STANDARD')),
+  plan('fixture-pro', 2, 'Pro', 2000, deepResearch(20, 'STANDARD')),
+  plan('fixture-team', 3, 'Team', 6000, deepResearch(25, 'LARGE')),
 ];
 
 export function createCatalogServer(serviceToken) {

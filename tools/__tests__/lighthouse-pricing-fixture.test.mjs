@@ -68,6 +68,20 @@ test('every fixture plan has the fields the pricing page renders', () => {
   }
 });
 
+test('the fixture catalogue carries the Deep research fields, so the launched page is audited, not a 404', () => {
+  const lighthouserc = readFileSync(
+    join(import.meta.dirname, '..', '..', 'apps', 'claw-frontend', 'lighthouserc.json'),
+    'utf8',
+  );
+  if (!lighthouserc.includes('/features/deep-research')) {
+    return;
+  }
+  for (const plan of LIGHTHOUSE_PLAN_CATALOG) {
+    assert.equal(typeof plan.deepResearchJobsPerMonth, 'number', `${plan.id} hides Deep research`);
+    assert.ok(['STANDARD', 'LARGE'].includes(plan.deepResearchJobSize), `${plan.id} job size`);
+  }
+});
+
 test('the Lighthouse workflow starts the fixture and points the frontend at it', () => {
   const workflow = readFileSync(WORKFLOW, 'utf8');
   assert.match(workflow, /scripts\/lighthouse-pricing-fixture\.mjs/u);
