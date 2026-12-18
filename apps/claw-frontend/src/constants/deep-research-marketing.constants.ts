@@ -20,7 +20,7 @@ export const DEEP_RESEARCH_REVIEW_DATE = '2026-12-17';
  * catalogue: `lib/deep-research/deep-research-launch.ts`). Both keys are needed to show the page,
  * the teasers or the pricing line; either one off and the route answers 404.
  */
-export const DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED = false;
+export const DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED = true;
 
 /** Where a signed-in user starts. Always localised with `localisePath`. */
 export const DEEP_RESEARCH_PORTAL_PATH = ROUTES.DEEP_RESEARCH;

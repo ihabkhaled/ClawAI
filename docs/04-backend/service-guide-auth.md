@@ -1166,11 +1166,14 @@ All `/admin/plans` routes need the ADMIN role and `ADMIN_PLANS_MANAGE`.
 Two columns on `plans`: `deepResearchJobsPerMonth` (`Int?`: `null` no cap, `0` none; DEFAULT 0) and
 `deepResearchJobSize` (`STANDARD` | `LARGE`; DEFAULT `STANDARD`). Migrations `20261217110000` (the
 `PlanFeatureKey.DEEP_RESEARCH` value, alone, because Postgres cannot use a new enum value in the transaction that adds
-it) and `20261217110100` (columns, then the seven system plans by slug: free 5, starter 10, plus 15, pro 20 as
+it) and `20261217110100` (columns, then the seven system plans by slug: free 5 at rollout (2 since the 2026-12-18 launch, see below), starter 10, plus 15, pro 20 as
 `STANDARD`; team 25 and scale 30 as `LARGE`; unlimited no cap as `LARGE`; table in `docs/business/plan-allowances.md`). Only a row still on the default
 is filled, so a number an administrator already set is never rewritten; custom plans stay 0 and `STANDARD`. The same
 numbers sit in `prisma/seeders/plan-catalog.json` (`deepResearch` block, not in the checksummed payload) and the parity spec
-`deep-research-allowance.parity.spec.ts` ties JSON, seeder and migration together.
+`deep-research-allowance.parity.spec.ts` ties JSON, seeder and migration together. **Public launch 2026-12-18:** Free is 2 jobs a
+month in the JSON (a fresh install); the rollout migration is history and keeps its 5 (the parity spec pins both), and
+production was changed through the audited admin API, so no migration rewrites an edited row. A trial gets Free's numbers.
+Starter 10, Plus 15, Pro 20, Team 25, Scale 30, Unlimited no cap are unchanged.
 
 - `POST/PATCH /admin/plans` take both fields (`0..100000` or `null`; size enum); `GET /admin/plans` returns them
   and an audit line `plan_feature_access_changed` records a change.

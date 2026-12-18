@@ -203,6 +203,15 @@ describe('who may start a job', () => {
     });
   });
 
+  it('starts a new config at the launch defaults: 3 jobs at once and a 325 USD monthly platform cap', () => {
+    expect(DEEP_JOB_DEFAULT_SETTINGS.maxConcurrentJobs).toBe(3);
+    expect(DEEP_JOB_DEFAULT_SETTINGS.platformMonthlyBudgetMicroUsd).toBe(325_000_000);
+    expect(toDeepSettings(null)).toMatchObject({
+      maxConcurrentJobs: 3,
+      platformMonthlyBudgetMicroUsd: 325_000_000,
+    });
+  });
+
   it('reads a config row nobody saved as the ceilings, and keeps what an admin saved', () => {
     const row = {
       id: 'default',

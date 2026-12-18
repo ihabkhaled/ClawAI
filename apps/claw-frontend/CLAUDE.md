@@ -2171,7 +2171,9 @@ repository `research-catalog.repository.ts` on `/research/catalog/sources`). It 
 Its texts are NOT in the 13 big locale files: they live in `lib/i18n/locales/research-catalog/<locale>.ts` (one typed object per
 language, a test checks the same keys everywhere). Add or change a text in all 13 files. Domains and codes are shown `dir="ltr"`.
 
-## Deep research marketing page: two launch keys (2026-12-17)
+## Deep research marketing page: two launch keys (2026-12-17; LAUNCHED 2026-12-18)
+
+**Status: launched.** Key 1 (`DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED`) is now `true` and the page is in `lighthouserc.json`; the notes below describe how the two keys behave (key 2 is still read live, so the page 404s if the catalogue omits the fields). Tests: `app/__tests__/deep-research-launch-on.test.ts`.
 
 - `/features/deep-research`, its teasers (home, features hub, pricing) and the pricing allowance line are built but
   INVISIBLE until BOTH keys are on, and they are checked per request in `lib/deep-research/deep-research-launch.ts`:

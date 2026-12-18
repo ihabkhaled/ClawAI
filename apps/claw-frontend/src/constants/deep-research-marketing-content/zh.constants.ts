@@ -125,6 +125,6 @@ export const ZH_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
 export const ZH_DEEP_RESEARCH_MARKETING_SEO: PublicPageSeoCopy = {
   title: 'ClawAI 深度研究：多语言、附来源的长篇报告',
   description:
-    '提出一个大问题，ClawAI 会在后台从众多公开来源、多种语言的新闻、论坛和博客中研究它，然后写出一份列明来源和未能打开内容的长篇报告。可从聊天或专用页面开始。',
+    '提出一个大问题，ClawAI 会在后台从众多公开来源、多种语言的新闻、论坛和博客中研究它，然后写出一份列明来源和未能打开内容的长篇报告。报告完成前您可以继续聊天或做别的事，可从聊天或专用页面开始。',
   keywords: ['深度研究', 'AI 研究报告', '带引用的研究报告', '多语言研究'],
 };

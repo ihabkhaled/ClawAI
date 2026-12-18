@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Builds a TEST-ONLY copy of the frontend for the Deep research browser lane: the code launch key
-// (deep-research-marketing.constants.ts) is flipped to true for the build and put back afterwards, so the
-// committed file never says "launched". /api/v1 is rewritten to the fake API (see fake-api.mts).
+// Builds a TEST-ONLY copy of the frontend for the Deep research browser lane. Since the public launch
+// (2026-12-18) the code launch key (deep-research-marketing.constants.ts) is committed as true; a tree
+// that still has it false is flipped for the build and put back afterwards. /api/v1 is rewritten to the
+// fake API (see fake-api.mts).
 //   node build.mjs      (heavy: run through `npm run slice:queue --`)
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,7 +16,8 @@ const OFF = 'export const DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED = false;';
 const ON = 'export const DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED = true;';
 
 const original = readFileSync(KEY_FILE, 'utf8');
-if (!original.includes(OFF)) throw new Error('launch key is not in the expected committed state');
+if (!original.includes(OFF) && !original.includes(ON))
+  throw new Error('launch key is not in the expected committed state');
 writeFileSync(KEY_FILE, original.replace(OFF, ON));
 let status = 1;
 try {

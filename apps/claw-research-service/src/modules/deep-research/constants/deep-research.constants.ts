@@ -28,11 +28,13 @@ export const DEEP_JOB_SEARCH_INTERVAL_MAX_MS = 60_000;
 export const DEEP_JOB_DEFAULT_SETTINGS: Readonly<DeepJobSettings> = {
   enabled: false,
   adminPreview: false,
-  maxConcurrentJobs: 1,
+  // invariant(db-column): mirrors the research_job_configs column default (launch defaults migration); an admin edits the saved row.
+  maxConcurrentJobs: 3,
   maxQueuedJobs: 10,
   maxActiveJobsPerUser: 1,
   platformJobsPerDay: 10,
-  platformMonthlyBudgetMicroUsd: null,
+  // invariant(db-column): mirrors the research_job_configs column default (325 USD, temporary); an admin edits the saved row.
+  platformMonthlyBudgetMicroUsd: 325_000_000,
   // invariant(security): the platform-wide per-job numbers start at the code ceilings, so untouched they never clamp a size's own registry numbers.
   maxQueriesPerJob: DEEP_JOB_QUERIES_CEILING,
   // invariant(security): the same code ceiling bounds this number too.

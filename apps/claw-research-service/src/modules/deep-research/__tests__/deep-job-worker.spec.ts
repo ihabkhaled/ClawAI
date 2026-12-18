@@ -143,6 +143,7 @@ describe('background research jobs', () => {
     );
     harness.store.add(makeJob({ id: 'waiting' }));
 
+    harness.state.settings.maxConcurrentJobs = 1;
     await expect(harness.worker.processNext()).resolves.toBe(false);
     harness.state.settings.maxConcurrentJobs = 2;
     await expect(harness.worker.processNext()).resolves.toBe(true);

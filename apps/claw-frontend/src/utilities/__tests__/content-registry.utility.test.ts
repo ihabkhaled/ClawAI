@@ -117,6 +117,7 @@ describe('content registry integrity', () => {
       '/delivery-shipping',
       '/faq',
       '/features',
+      '/features/deep-research',
       '/features/highlight-studio',
       '/features/live-intelligence',
       '/features/live-intelligence/platforms',
@@ -173,6 +174,7 @@ describe('getIndexablePages / getAdEligiblePages defense in depth', () => {
         '/coding-agent/install',
         '/faq',
         '/features',
+        '/features/deep-research',
         '/features/highlight-studio',
         '/features/live-intelligence',
         '/features/threads',
@@ -233,7 +235,9 @@ describe('localized publication boundary', () => {
       35 +
       // /features/highlight-studio (2026-11-29).
       1 +
-      // /how-we-read-the-web (2026-12-17); /features/deep-research joins when its launch key flips.
+      // /how-we-read-the-web (2026-12-17).
+      1 +
+      // /features/deep-research (launched 2026-12-18).
       1 +
       LEARN_TOPIC_ORDER.length +
       1 +

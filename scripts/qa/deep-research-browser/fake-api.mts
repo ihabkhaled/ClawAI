@@ -103,9 +103,24 @@ function defaults(): Scenario {
         maxMinutesPerJob: 45,
         searchIntervalMs: 1000,
       },
-      plans: [{ planSlug: 'pro', monthlyJobs: 5, maxQueries: 20, maxPages: 40, maxMinutes: 30, maxCostMicroUsd: null }],
+      plans: [
+        {
+          planSlug: 'pro',
+          monthlyJobs: 5,
+          maxQueries: 20,
+          maxPages: 40,
+          maxMinutes: 30,
+          maxCostMicroUsd: null,
+        },
+      ],
       usage: { activeJobs: 1, queuedJobs: 0, jobsToday: 7, monthCostMicroUsd: 3_500_000 },
-      planDefaults: { monthlyJobs: 0, maxQueries: 10, maxPages: 20, maxMinutes: 15, maxCostMicroUsd: null },
+      planDefaults: {
+        monthlyJobs: 0,
+        maxQueries: 10,
+        maxPages: 20,
+        maxMinutes: 15,
+        maxCostMicroUsd: null,
+      },
     },
     dashboard: {},
   };
@@ -149,10 +164,27 @@ function plans(launched: boolean): Json {
     maxWorkspaceConnections: null,
     maxContextPacks: null,
     maxMemoryItems: null,
-    prices: usd === 0 ? [] : [{ id: `price-${slug}`, planId: `plan-${slug}`, billingInterval: 'MONTHLY', currency: 'USD', amountMinor: usd * 100, version: 1, isActive: true }],
+    prices:
+      usd === 0
+        ? []
+        : [
+            {
+              id: `price-${slug}`,
+              planId: `plan-${slug}`,
+              billingInterval: 'MONTHLY',
+              currency: 'USD',
+              amountMinor: usd * 100,
+              version: 1,
+              isActive: true,
+            },
+          ],
     features: [],
     ...(launched
-      ? { deepResearchJobsPerMonth: jobs, deepResearchJobSize: 'STANDARD', deepResearchOveragePriceMicroUsd: 1_000_000 }
+      ? {
+          deepResearchJobsPerMonth: jobs,
+          deepResearchJobSize: 'STANDARD',
+          deepResearchOveragePriceMicroUsd: 1_000_000,
+        }
       : {}),
   });
   return [
@@ -191,10 +223,26 @@ function entitlements(): Record<string, unknown> {
   const admin = scenario.role === 'ADMIN';
   const gates = Object.fromEntries(
     [
-      'allowCompareMode', 'allowJudgeMode', 'allowResearchMode', 'allowCriticReview', 'allowWorkspaces', 'allowMemory',
-      'allowContextPacks', 'allowConsensusMode', 'allowEscalationChain', 'allowRepairLab', 'allowTaskDecomposer',
-      'allowBestOfN', 'allowVerifier', 'allowPipelineLab', 'allowCostEnsemble', 'allowRolePack', 'allowImageGeneration',
-      'allowHelperVision', 'allowTextToSpeech', 'allowPlugins',
+      'allowCompareMode',
+      'allowJudgeMode',
+      'allowResearchMode',
+      'allowCriticReview',
+      'allowWorkspaces',
+      'allowMemory',
+      'allowContextPacks',
+      'allowConsensusMode',
+      'allowEscalationChain',
+      'allowRepairLab',
+      'allowTaskDecomposer',
+      'allowBestOfN',
+      'allowVerifier',
+      'allowPipelineLab',
+      'allowCostEnsemble',
+      'allowRolePack',
+      'allowImageGeneration',
+      'allowHelperVision',
+      'allowTextToSpeech',
+      'allowPlugins',
     ].map((key) => [key, true]),
   );
   return {
@@ -211,16 +259,49 @@ function entitlements(): Record<string, unknown> {
       isTrialExpired: false,
       featureGates: gates,
       limits: {
-        dailyTokens: 500_000, weeklyTokens: null, monthlyTokens: null, chatsPerDay: null, messagesPerDay: null,
-        workspaceConnections: null, contextPacks: null, memoryItems: null,
-        deepResearchJobsPerMonth: 5, deepResearchJobSize: 'STANDARD',
+        dailyTokens: 500_000,
+        weeklyTokens: null,
+        monthlyTokens: null,
+        chatsPerDay: null,
+        messagesPerDay: null,
+        workspaceConnections: null,
+        contextPacks: null,
+        memoryItems: null,
+        deepResearchJobsPerMonth: 5,
+        deepResearchJobSize: 'STANDARD',
       },
     },
     featureAccess: {},
     allowedModels: [],
     allowedProviders: [],
-    quota: { dailyLimit: 500_000, used: 1000, remaining: 499_000, unlimited: false, adminBypass: admin },
+    quota: {
+      dailyLimit: 500_000,
+      used: 1000,
+      remaining: 499_000,
+      unlimited: false,
+      adminBypass: admin,
+    },
   };
+}
+
+/** A fixed switch, never a lookup keyed by the query, so no query value can choose the function (CodeQL js/unvalidated-dynamic-method-call). */
+function sortValueOf(sort: string): (job: FakeJob) => string | number {
+  switch (sort) {
+    case 'status':
+      return (job) => job.status;
+    case 'title':
+      return (job) => job.title.toLowerCase();
+    case 'duration':
+      return (job) => job.activeSeconds;
+    case 'sources':
+      return (job) => job.pagesRead;
+    case 'billing':
+      return (job) => job.billing;
+    case 'origin':
+      return (job) => job.origin;
+    default:
+      return (job) => job.createdAt;
+  }
 }
 
 function listJobs(query: URLSearchParams): Json {
@@ -229,7 +310,8 @@ function listJobs(query: URLSearchParams): Json {
     if (text !== '' && !job.title.toLowerCase().includes(text)) return false;
     for (const key of ['status', 'origin', 'billing', 'language'] as const) {
       const wanted = query.get(key);
-      if (wanted !== null && wanted !== '' && job[key === 'language' ? 'language' : key] !== wanted) return false;
+      if (wanted !== null && wanted !== '' && job[key === 'language' ? 'language' : key] !== wanted)
+        return false;
     }
     const report = query.get('hasReport');
     if (report === 'true' && !job.hasReport) return false;
@@ -238,24 +320,18 @@ function listJobs(query: URLSearchParams): Json {
   });
   const sort = query.get('sort') ?? 'createdAt';
   const dir = query.get('order') === 'asc' ? 1 : -1;
-  // A Map, not an object lookup: a query value can never reach a prototype method (CodeQL js/unvalidated-dynamic-method-call).
-  const sorters = new Map<string, (job: FakeJob) => string | number>([
-    ['createdAt', (job) => job.createdAt],
-    ['status', (job) => job.status],
-    ['title', (job) => job.title.toLowerCase()],
-    ['duration', (job) => job.activeSeconds],
-    ['sources', (job) => job.pagesRead],
-    ['billing', (job) => job.billing],
-    ['origin', (job) => job.origin],
-  ]);
-  const byCreatedAt = (job: FakeJob): string | number => job.createdAt;
-  const pick = sorters.get(sort) ?? byCreatedAt;
+  const pick = sortValueOf(sort);
   rows = [...rows].sort((a, b) => (pick(a) < pick(b) ? -dir : pick(a) > pick(b) ? dir : 0));
   const limit = Number(query.get('limit') ?? '25');
   const page = Math.max(1, Number(query.get('page') ?? '1'));
   return {
     data: rows.slice((page - 1) * limit, page * limit),
-    meta: { total: rows.length, page, limit, totalPages: Math.max(1, Math.ceil(rows.length / limit)) },
+    meta: {
+      total: rows.length,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(rows.length / limit)),
+    },
   };
 }
 
@@ -282,13 +358,54 @@ function detail(id: string): Json {
     finishedAt: job.hasReport ? job.createdAt : null,
     bundle: null,
     report: null,
-    reportMarkdown: job.hasReport ? `# ${job.title}\n\nPanels are recycled in three steps.\n\n## Findings\n\n- Glass is recovered first [1].\n- Silicon is the hard part [2].\n\n## Sources\n\n1. Example news\n2. Example agency\n` : null,
+    reportMarkdown: job.hasReport
+      ? `# ${job.title}\n\nPanels are recycled in three steps.\n\n## Findings\n\n- Glass is recovered first [1].\n- Silicon is the hard part [2].\n\n## Sources\n\n1. Example news\n2. Example agency\n`
+      : null,
     reportWordCount: job.hasReport ? 30 : null,
     sources: job.hasReport
       ? [
-          { id: 's1', url: 'https://news.example.test/a', host: 'news.example.test', title: 'Recycling report', sourceType: 'NEWS', language: 'en', readRoute: 'LIVE', ownershipLabel: 'MAINSTREAM', ownershipSource: null, read: true, failureCode: null, citationIndex: 1 },
-          { id: 's2', url: 'https://agency.example.test/b', host: 'agency.example.test', title: 'Agency statement', sourceType: 'AGENCY', language: 'ar', readRoute: 'FEED', ownershipLabel: 'STATE', ownershipSource: 'state-funded', read: true, failureCode: null, citationIndex: 2 },
-          { id: 's3', url: 'https://blog.example.test/c', host: 'blog.example.test', title: null, sourceType: 'BLOG', language: 'en', readRoute: 'LIVE', ownershipLabel: 'INDEPENDENT', ownershipSource: null, read: false, failureCode: 'BLOCKED', citationIndex: null },
+          {
+            id: 's1',
+            url: 'https://news.example.test/a',
+            host: 'news.example.test',
+            title: 'Recycling report',
+            sourceType: 'NEWS',
+            language: 'en',
+            readRoute: 'LIVE',
+            ownershipLabel: 'MAINSTREAM',
+            ownershipSource: null,
+            read: true,
+            failureCode: null,
+            citationIndex: 1,
+          },
+          {
+            id: 's2',
+            url: 'https://agency.example.test/b',
+            host: 'agency.example.test',
+            title: 'Agency statement',
+            sourceType: 'AGENCY',
+            language: 'ar',
+            readRoute: 'FEED',
+            ownershipLabel: 'STATE',
+            ownershipSource: 'state-funded',
+            read: true,
+            failureCode: null,
+            citationIndex: 2,
+          },
+          {
+            id: 's3',
+            url: 'https://blog.example.test/c',
+            host: 'blog.example.test',
+            title: null,
+            sourceType: 'BLOG',
+            language: 'en',
+            readRoute: 'LIVE',
+            ownershipLabel: 'INDEPENDENT',
+            ownershipSource: null,
+            read: false,
+            failureCode: 'BLOCKED',
+            citationIndex: null,
+          },
         ]
       : [],
   };
@@ -345,27 +462,41 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
 
   if (path === '/internal/plans/catalog') return send(response, 200, plans(scenario.launched));
   if (path === '/admin/plans' && method === 'GET') return send(response, 200, plans(true));
-  if (path === '/plans/public' || path === '/plans') return send(response, 200, plans(scenario.launched));
+  if (path === '/plans/public' || path === '/plans')
+    return send(response, 200, plans(scenario.launched));
   if (path === '/auth/web-session/refresh' || path === '/auth/refresh') {
     return send(response, 200, { tokens: { accessToken: 'fake-access-token' }, user: user() });
   }
   if (path === '/auth/web-session/logout') return send(response, 204);
-  if (path === '/auth/login') return send(response, 200, { tokens: { accessToken: 'fake-access-token' }, user: user() });
+  if (path === '/auth/login')
+    return send(response, 200, { tokens: { accessToken: 'fake-access-token' }, user: user() });
   if (path === '/auth/me' || path === '/users/me') return send(response, 200, user());
   if (path === '/auth/me/entitlements') return send(response, 200, entitlements());
 
   if (path === '/research/deep/eligibility') return send(response, 200, scenario.eligibility);
   if (path === '/research/deep/jobs' && method === 'GET') {
-    if (scenario.jobsDelayMs > 0) await new Promise((done) => setTimeout(done, scenario.jobsDelayMs));
-    if (scenario.jobsStatus !== 0) return send(response, scenario.jobsStatus, { message: 'fake failure' });
+    if (scenario.jobsDelayMs > 0)
+      await new Promise((done) => setTimeout(done, scenario.jobsDelayMs));
+    if (scenario.jobsStatus !== 0)
+      return send(response, scenario.jobsStatus, { message: 'fake failure' });
     return send(response, 200, listJobs(url.searchParams));
   }
   if (path === '/research/deep/jobs' && method === 'POST') {
-    if (scenario.mutationStatus !== 0) return send(response, scenario.mutationStatus, { message: 'fake refusal', code: scenario.mutationCode });
+    if (scenario.mutationStatus !== 0)
+      return send(response, scenario.mutationStatus, {
+        message: 'fake refusal',
+        code: scenario.mutationCode,
+      });
     const asked = await body(request);
     started.push(asked);
     scenario.jobs = [
-      { ...seedJobs()[0]!, id: `job-new-${scenario.jobs.length}`, title: String(asked['topic'] ?? 'New job'), status: 'QUEUED', hasReport: false },
+      {
+        ...seedJobs()[0]!,
+        id: `job-new-${scenario.jobs.length}`,
+        title: String(asked['topic'] ?? 'New job'),
+        status: 'QUEUED',
+        hasReport: false,
+      },
       ...scenario.jobs,
     ];
     return send(response, 202, detail(scenario.jobs[0]!.id));
@@ -373,20 +504,32 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
   const one = /^\/research\/deep\/jobs\/([^/]+)(\/cancel)?$/u.exec(path);
   if (one !== null) {
     const id = decodeURIComponent(one[1] ?? '');
-    if (scenario.mutationStatus !== 0 && method !== 'GET') return send(response, scenario.mutationStatus, { message: 'fake refusal', code: scenario.mutationCode });
+    if (scenario.mutationStatus !== 0 && method !== 'GET')
+      return send(response, scenario.mutationStatus, {
+        message: 'fake refusal',
+        code: scenario.mutationCode,
+      });
     if (method === 'DELETE') {
       scenario.jobs = scenario.jobs.filter((job) => job.id !== id);
       return send(response, 204);
     }
     if (one[2] !== undefined) {
-      scenario.jobs = scenario.jobs.map((job) => (job.id === id ? { ...job, status: 'CANCELLED' } : job));
+      scenario.jobs = scenario.jobs.map((job) =>
+        job.id === id ? { ...job, status: 'CANCELLED' } : job,
+      );
       return send(response, 200, detail(id));
     }
     const found = detail(id);
-    return found === null ? send(response, 404, { message: 'not found' }) : send(response, 200, found);
+    return found === null
+      ? send(response, 404, { message: 'not found' })
+      : send(response, 200, found);
   }
   if (path === '/research/deep/admin') {
-    if (method === 'PATCH') scenario.admin = { ...scenario.admin, settings: { ...(scenario.admin['settings'] as object), ...(await body(request)) } };
+    if (method === 'PATCH')
+      scenario.admin = {
+        ...scenario.admin,
+        settings: { ...(scenario.admin['settings'] as object), ...(await body(request)) },
+      };
     return send(response, 200, scenario.admin);
   }
 
@@ -398,12 +541,27 @@ async function route(request: IncomingMessage, response: ServerResponse): Promis
   if (chat !== null) return send(response, chat.status, chat.payload as Json);
 
   // Export as PDF/Word: the file service converts, the page polls, then downloads with the session.
-  if (path === '/file-generations/export') return send(response, 202, { generationId: 'gen-1', status: 'QUEUED' });
+  if (path === '/file-generations/export')
+    return send(response, 202, { generationId: 'gen-1', status: 'QUEUED' });
   if (path === '/file-generations/gen-1') {
     return send(response, 200, {
-      id: 'gen-1', status: 'COMPLETED', provider: 'fake', model: 'fake', prompt: '', format: 'PDF', filename: 'report.pdf',
+      id: 'gen-1',
+      status: 'COMPLETED',
+      provider: 'fake',
+      model: 'fake',
+      prompt: '',
+      format: 'PDF',
+      filename: 'report.pdf',
       createdAt: '2026-12-17T10:00:00.000Z',
-      assets: [{ id: 'asset-1', downloadUrl: '/api/v1/file-generations/gen-1/download', createdAt: '2026-12-17T10:00:00.000Z', expiresAt: null, expiredAt: null }],
+      assets: [
+        {
+          id: 'asset-1',
+          downloadUrl: '/api/v1/file-generations/gen-1/download',
+          createdAt: '2026-12-17T10:00:00.000Z',
+          expiresAt: null,
+          expiredAt: null,
+        },
+      ],
     });
   }
   if (path === '/file-generations/gen-1/download') {

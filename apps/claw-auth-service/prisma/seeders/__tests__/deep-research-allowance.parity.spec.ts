@@ -18,8 +18,10 @@ const FEATURE_KEY = readFileSync(
   'utf8',
 );
 
+// The catalogue is today's ladder (Free was cut from 5 to 2 jobs at the public launch). The rollout
+// migration is history and keeps the numbers it first seeded; production was changed through the audited admin API.
 const LADDER: [string, number | null, string][] = [
-  ['free', 5, 'STANDARD'],
+  ['free', 2, 'STANDARD'],
   ['starter', 10, 'STANDARD'],
   ['plus', 15, 'STANDARD'],
   ['pro', 20, 'STANDARD'],
@@ -39,11 +41,18 @@ describe('the Deep research allowance on rollout', () => {
     });
   });
 
-  it.each(LADDER)('moves %s in the migration to the same numbers', (slug, jobs, size) => {
-    const value = jobs === null ? 'NULL::INTEGER' : String(jobs);
+  const ROLLOUT_LADDER = LADDER.map(([slug, jobs, size]): [string, number | null, string] =>
+    slug === 'free' ? [slug, 5, size] : [slug, jobs, size],
+  );
 
-    expect(ALLOWANCE).toContain(`('${slug}', ${value}, '${size}')`);
-  });
+  it.each(ROLLOUT_LADDER)(
+    'moves %s in the rollout migration to its first numbers',
+    (slug, jobs, size) => {
+      const value = jobs === null ? 'NULL::INTEGER' : String(jobs);
+
+      expect(ALLOWANCE).toContain(`('${slug}', ${value}, '${size}')`);
+    },
+  );
 
   it('covers exactly the seven system plans, no more', () => {
     expect(catalog.map((plan) => plan.slug).sort()).toEqual(LADDER.map(([slug]) => slug).sort());

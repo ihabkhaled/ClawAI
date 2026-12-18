@@ -84,3 +84,7 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
 4. **Registry scopes.** `/admin/settings/[scope]` shows `RegistrySettingsScopeNav`, so every scope the user may open is one click away.
 5. **The user's own line.** `/settings` shows `DeepResearchSettingsCard` (jobs left and a link), only when the feature is offered.
 6. The per-plan "Jobs per user each month" field is gone from the admin card; the API still accepts and ignores it.
+
+## Public launch (2026-12-18)
+
+The marketing page `/features/deep-research` is public: `DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED` is true, so the page is in the sitemap, `llms.txt`, the feed, the footer and hreflang, and in `lighthouserc.json`. It still answers 404 when the plan catalogue carries no Deep research fields (live key `deep_research.public`). Plan numbers (Free is 2 a month) come from the catalogue, never from copy. The browser-lane build script no longer needs to flip the key.

@@ -328,15 +328,15 @@ The right evidence is one full billing period of `credit_ledger_entries` data:
 median and p95 monthly spend per plan, and the fraction of users who hit each wall.
 Until then these are estimates that were reviewed, not measurements.
 
-## Deep research jobs per month (2026-12-17, not launched)
+## Deep research jobs per month (launched to everyone 2026-12-18)
 
-A plan includes a number of Deep research jobs per UTC month and a job size. Owner decision 2026-12-13, an even ladder
-of +5 per tier; every number is a plan setting an administrator can edit, and it is shown on plan cards from the live
+A plan includes a number of Deep research jobs per UTC month and a job size. Owner decision 2026-12-13, a ladder of +5 per
+tier from Starter; on the public launch (2026-12-18) the owner cut Free from 5 to 2 jobs a month, and a trial gets Free's numbers. Every number is a plan setting an administrator can edit, and it is shown on plan cards from the live
 catalogue, never typed into copy.
 
 | Plan      | Jobs per month | Job size |
 | --------- | -------------- | -------- |
-| Free      | 5              | Standard |
+| Free      | 2              | Standard |
 | Starter   | 10             | Standard |
 | Plus      | 15             | Standard |
 | Pro       | 20             | Standard |
@@ -344,9 +344,11 @@ catalogue, never typed into copy.
 | Scale     | 30             | Large    |
 | Unlimited | no cap         | Large    |
 
-A custom plan starts at 0 (none) and Standard until an administrator decides. Nothing is shown to users, and no count is
-enforced by this column alone, until Deep research launches (`deep_research.public`; the allowance slice enforces the
-count and the price of a job past it).
+A custom plan starts at 0 (none) and Standard until an administrator decides. Deep research is public (`deep_research.public`
+is on and the main switch is Everyone); the allowance service enforces the count and the price of a job past it. Platform side
+(research-service config, admin editable): up to 3 jobs at once, and a monthly platform money cap of 325 USD that the owner
+calls temporary and may change. Production was changed through the audited admin APIs; the seeds and column defaults now
+match, and no migration rewrites an edited row.
 
 **Price per plan.** A plan may set its own price for a job past the included count (an admin field on the plan form; empty =
 the one price from the settings, today USD 1.00). The customer sees the price in their display currency; the charge stays in USD.

@@ -349,7 +349,9 @@ English) and a native-speaker review of the 12 translations. Retake guide:
 [marketing screenshots](../features/highlight-studio/marketing-screenshots.md). Record:
 [change](../changes/2026-11-29-highlight-marketing.md), [QA](../qa-evidence/2026-11-29-highlight-marketing.md).
 
-## 19. Deep research — NOT LAUNCHED (page built 2026-12-17, hidden until launch)
+## 19. Deep research — LAUNCHED to everyone 2026-12-18 (page built 2026-12-17)
+
+**Launch note (2026-12-18):** key 1 is on, so the page is in the sitemap, `llms.txt`, feed, footer and Lighthouse; key 2 (`deep_research.public`) is on in production. Free includes 2 jobs a month (drawn live from the catalogue, never typed in copy). The text below was written before launch and describes how the two keys work.
 
 A research mode that works in the background across many public sources and languages and writes a long, cited report
 with its sources listed and what could not be opened ([ADR-307](../13-adr/adr-307-deep-research-is-a-research-mode-and-a-paid-job.md)).

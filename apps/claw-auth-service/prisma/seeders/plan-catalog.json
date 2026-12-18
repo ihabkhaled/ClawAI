@@ -72,7 +72,7 @@
         "lifetime": 1
       },
       "deepResearch": {
-        "perMonth": 5,
+        "perMonth": 2,
         "size": "STANDARD"
       },
       "features": {
