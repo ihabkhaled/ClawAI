@@ -5,7 +5,8 @@ export const RESEARCH_FALLBACK_DEPTHS: readonly number[] = [1, 2, 3];
 export const RESEARCH_LEVEL_QUERIES_MIN = 1;
 export const RESEARCH_LEVEL_QUERIES_MAX = 14;
 export const RESEARCH_LEVEL_PAGES_MIN = 8;
-export const RESEARCH_LEVEL_PAGES_MAX = 20;
+// invariant(wire): mirrors the most pages the save route accepts for a depth row, which is the registry bound of research.depth.pages5; the service enforces it.
+export const RESEARCH_LEVEL_PAGES_MAX = 30;
 export const RESEARCH_DEEP_RUNS_MAX = 10_000;
 export const RESEARCH_MEDIA_MINUTES_MAX = 10_000;
 export const RESEARCH_UNIT_PRICE_MAX_USD = 10;

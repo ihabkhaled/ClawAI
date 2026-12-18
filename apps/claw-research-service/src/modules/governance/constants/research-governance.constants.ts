@@ -1,9 +1,7 @@
-import {
-  EVIDENCE_FETCH_TOP_N,
-  EVIDENCE_MAX_ITEMS,
-} from '../../../common/constants/evidence.constants';
+import { EVIDENCE_FETCH_TOP_N } from '../../../common/constants/evidence.constants';
 import { DIRECT_FETCH_MAX_URLS } from '../../../common/constants/url-detection.constants';
 import { ResearchDepthLimitReason } from '../enums/research-depth-limit-reason.enum';
+import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
 import type { PlanLimit, UnitCosts } from '../types/research-governance.types';
 
 export const RESEARCH_GOVERNANCE_CONFIG_ID = 'default';
@@ -26,9 +24,9 @@ export const BUDGET_SPENT_DEPTH = 1;
 /** Admin bounds of one depth row. */
 export const LEVEL_QUERIES_MIN = 1;
 export const LEVEL_QUERIES_MAX = 14;
-/** Never fewer pages than a run with no depth reads; never more than a bundle keeps. */
+/** Never fewer pages than a run with no depth reads; never more than the registry allows a depth row (a crawl-sized bundle grows to fit). */
 export const LEVEL_PAGES_MIN = EVIDENCE_FETCH_TOP_N;
-export const LEVEL_PAGES_MAX = EVIDENCE_MAX_ITEMS;
+export const LEVEL_PAGES_MAX = researchSettingsRegistry.settings.depthPages5.max;
 export const LEVEL_COUNT = 6;
 
 export const MONTHLY_DEEP_RUNS_MAX = 10_000;

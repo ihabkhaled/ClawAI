@@ -359,3 +359,7 @@ The admin's own plan never locks a model there, because the platform pays for th
 
 `narration.utility.ts` renders `INFO_MISSING` ("I don't have that, searching again"): a yes/no check that the
 conversation cannot answer. The copy is in `narration-translations.ts` (13 locales).
+
+### Research governance: depth page bound (2026-12-18)
+
+`RESEARCH_LEVEL_PAGES_MAX` is 30, the registry bound of `research.depth.pages5` that the research service now uses for its save route, so the built-in depth table (depth 5 reads 22 pages) saves unchanged. The page mirrors the service, which enforces it.

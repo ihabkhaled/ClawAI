@@ -1,4 +1,4 @@
-import { availableParallelism, loadavg } from 'node:os';
+import { cpus, loadavg } from 'node:os';
 
 import type { CachedSettingsReader } from '@claw/shared-settings';
 
@@ -52,12 +52,14 @@ const LOAD_PERCENT_PER_CORE = 100;
 
 /**
  * True when the host is busier than the pause threshold: no new job, no next slice, until it calms down. The
- * one-minute load average is read per call (cheap); on a system that has none (Windows) it is 0 and never pauses.
+ * one-minute load average is read per call (cheap). The load average is the whole host's, so it is divided by the
+ * host's cores: `availableParallelism()` would give a CPU-limited container (the 1-CPU worker) one core and pause it
+ * whenever the host load passed 1.5, however many cores the host has; on a system that has none (Windows) it is 0 and never pauses.
  */
 export function isUnderLoadPressure(
   limits: Pick<DeepWorkerLimits, 'loadPausePercent'>,
   load: number = loadavg()[0] ?? 0,
-  cores: number = availableParallelism(),
+  cores: number = cpus().length,
 ): boolean {
   return (load / Math.max(1, cores)) * LOAD_PERCENT_PER_CORE >= limits.loadPausePercent;
 }

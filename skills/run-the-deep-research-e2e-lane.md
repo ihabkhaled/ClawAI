@@ -81,3 +81,26 @@ code. Tear down: `frontend-rig.mjs stop`, `register-fake-vendor.mjs --remove`, `
 - The sign-in check of the web app needs an https origin on the gateway's host name, so the rig is `https://claw.local:3100`, not `http://127.0.0.1:3100`.
 - `@playwright/test` lives in `apps/claw-frontend/node_modules`; a config outside that app needs `NODE_PATH` set to it.
 - Starter, Pro and the others get a monthly credit grant; a "zero credit" user needs an admin adjustment down to zero (`starter-zero` does).
+
+## Chaos, load and abuse lanes (own throwaway stack)
+
+`scripts/qa/deep-research-chaos/` runs the REAL research-service code (an API process and worker processes made from one
+compiled build) against its OWN Postgres, Redis and RabbitMQ, so it needs none of the shared `claw-*` containers and never
+touches them. Every container is named `drfin-*`, on an isolated `--internal` network (`5.8.9.0/24`, public-looking to the
+address guard, same trick as above). Needs docker, the `claw-research-service:latest` dev image (its installed dependencies)
+and mkcert; without them each script prints `SKIPPED: <reason>` and exits 0. Heavy: one at a time, through `npm run slice:queue`.
+
+| Lane     | Command                                                          | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T8 chaos | `node scripts/qa/deep-research-chaos/chaos.mjs [--only=c2,c7]`   | SIGKILL and SIGTERM mid-job and a resume on another worker, one engine down, all engines down, Redis down, RabbitMQ down at the end, a writer that never answers (late report), half of the page reads failing, the model failing or unreachable, auth-service down mid-job and at the end, a replayed report and start. Each ends delivered or refunded, never charged twice, never stuck, never a second report (the fake auth-service keeps a ledger) |
+| T7 load  | `node scripts/qa/deep-research-chaos/load.mjs [--sizes=1,2,3,5]` | N jobs at once on one worker with production's limits (1 CPU, 2 GB, heap 1536 MB): wall time, CPU, memory, pages per minute, API latency while busy; writes `tmp/dr-fin/reports/load.json`                                                                                                                                                                                                                                                               |
+| T9 abuse | `node scripts/qa/deep-research-chaos/abuse.mjs [--only=a4]`      | one slot per user under 25 parallel starts, start and cancel loops, a Free-account farm against the platform daily and spend caps, another user's job on every route, non-admin on every admin route, hostile pages, hostile vendor replies, private, metadata and redirect links (bait servers on real internal addresses), endless and oversized replies, a changed price, a replayed message id                                                       |
+
+`node scripts/qa/deep-research-chaos/rig.mjs down` removes everything the lanes made (containers, networks, `tmp/dr-fin`
+build context). The ledger in `fakes.mjs` has docker-free tests: `node --test scripts/qa/deep-research-chaos/__tests__/fakes.test.mjs`.
+
+Traps found building it: a Windows bind mount made every `require` take minutes (65 s for one shared package), so the image
+COPYs the compiled code instead; the e2e world MERGES `POST /mode`, only `POST /reset?all=1` clears a vendor mode a
+previous scenario set (a stale `error` mode made later scenarios look like failures); RabbitMQ will not start if its
+container joins a second network while it is still booting (join after `await_startup`); the provider templates keep
+their vendor's host, so rows are made through the real route and pointed at the fake afterwards.

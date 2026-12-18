@@ -94,7 +94,7 @@ export const deepWorkerSettings = {
     max: 1000,
     unit: '%',
     description:
-      'Host load (the one-minute load average, as a percent of the CPU cores the worker can see: 100 = every core busy) above which the worker starts no new job and gives a job back to wait instead of starting its next slice. A busy host slows deep research down; nothing fails. 1000 turns the pause off in practice.',
+      'Host load (the one-minute load average, as a percent of the cores of the whole host, not the CPU limit of the worker container: 100 = every core busy) above which the worker starts no new job and gives a job back to wait instead of starting its next slice. A busy host slows deep research down; nothing fails. 1000 turns the pause off in practice.',
   }),
   loadWaitMs: workerSetting({
     key: 'research.deepWorker.loadWaitMs',

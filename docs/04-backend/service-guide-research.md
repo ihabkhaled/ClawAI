@@ -1320,7 +1320,7 @@ encrypted column. No code change, no enum value, no migration is needed for a ne
   only; Windows cannot deliver it).
 - **Limits are registry settings** (`research.deepWorker.*`, `modules/tunable-settings/settings/deep-worker.settings.ts`): jobs at once
   (1), fetches in flight per job (6) and in total (6, `DeepWorkerFetchGate`), share of a slice's pages that may try the headless
-  browser (10 %, passed to `FetchService.fetchPage` as `excludeKinds`), a host-load pause (`loadPausePercent` 150 % of the cores,
+  browser (10 %, passed to `FetchService.fetchPage` as `excludeKinds`), a host-load pause (`loadPausePercent` 150 % of the host's cores (the load average is the whole host's, so it is divided by the host's cores, not by the worker container's CPU limit),
   `loadWaitMs`: no new claim, a job is given back to wait, never failed, same as memory), a download cap per job
   (`bandwidthKbPerSecPerJob` 4096, 0 = off; after a wave that came in faster the job waits the difference, at most a quarter of
   the lease), per-site politeness over all jobs (`perSiteConcurrency` 2 pages of one host at once, `perSiteDelayMs` 500 between

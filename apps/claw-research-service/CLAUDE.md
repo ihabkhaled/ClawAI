@@ -637,7 +637,7 @@ Modules `src/modules/governance/` and `src/modules/metrics/`.
   per-user advisory lock: spent money budget = level 1; level 4-5 needs a monthly deep run and room for the upper
   estimate. Unreadable plan or ledger = at most 3. **Never raise a depth without a readable plan row.**
 - A lowered depth is a `Research depth was limited to level N: ...` bundle warning. A crawl has no depth.
-- The depth table an admin edits replaces `RESEARCH_DEPTH_BUDGETS` (queries 1-14, pages 8-20, never decreasing).
+- The depth table an admin edits replaces `RESEARCH_DEPTH_BUDGETS` (queries 1-14, pages 8 up to the registry bound of `research.depth.pages5` (30), never decreasing; the cap follows that registry bound, so the built-in table always saves).
 - **A new metered call reports itself:** `ResearchSpendService.record(userId, kind, delivered, providerKind?)` after
   the settle (or the `ResearchUsageLease` `onConsumed` argument). Count only what the allowance consumed. Inside a run
   it lands on the run's row (async-local scope); outside, on the user's row of the day.

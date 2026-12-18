@@ -14,6 +14,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { GlobalExceptionFilter } from '../../../app/filters/global-exception.filter';
 import { MetricsController } from '../../metrics/controllers/metrics.controller';
 import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
+import { defaultLevelBudgets } from '../utilities/governance-settings.utility';
+import { LEVEL_PAGES_MAX } from '../constants/research-governance.constants';
 import { ResearchGovernanceController } from '../controllers/research-governance.controller';
 import { ResearchCostReportService } from '../services/research-cost-report.service';
 import { ResearchGovernanceSettingsService } from '../services/research-governance-settings.service';
@@ -188,6 +190,26 @@ describe('research governance admin routes', () => {
 
     expect(response.status).toBe(400);
     expect(settings.savePlan).not.toHaveBeenCalled();
+  });
+
+  it('accepts saving the built-in depth table unchanged', async () => {
+    const response = await call('PATCH', '/research/governance', 'ADMIN', {
+      levelBudgets: defaultLevelBudgets(),
+    });
+
+    expect(response.status).toBe(200);
+    expect(settings.update).toHaveBeenCalled();
+  });
+
+  it('refuses a depth row with one page over the registry bound', async () => {
+    const rows = defaultLevelBudgets().map((row, index) =>
+      index === 5 ? { ...row, pages: LEVEL_PAGES_MAX + 1 } : row,
+    );
+
+    const response = await call('PATCH', '/research/governance', 'ADMIN', { levelBudgets: rows });
+
+    expect(response.status).toBe(400);
+    expect(settings.update).not.toHaveBeenCalled();
   });
 
   it.each(['days=0', 'days=100000', 'limit=100000', 'groupBy=email', 'extra=1'])(

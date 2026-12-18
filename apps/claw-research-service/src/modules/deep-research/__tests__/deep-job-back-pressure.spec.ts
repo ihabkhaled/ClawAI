@@ -1,3 +1,4 @@
+import { cpus } from 'node:os';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ResearchJobStatus } from '../../../generated/prisma';
@@ -29,6 +30,14 @@ describe('host load pauses new work', () => {
     expect(isUnderLoadPressure(limits, 5.9, 4)).toBe(false);
     expect(isUnderLoadPressure(limits, 0, 4)).toBe(false);
     expect(isUnderLoadPressure(limits, 3, 0)).toBe(true);
+  });
+
+  it('divides the host load by the host cores, not by the worker container CPU limit', () => {
+    const limits = { loadPausePercent: 150 };
+    const hostCores = cpus().length;
+
+    expect(isUnderLoadPressure(limits, hostCores * 1.4)).toBe(false);
+    expect(isUnderLoadPressure(limits, hostCores * 1.6)).toBe(true);
   });
 });
 

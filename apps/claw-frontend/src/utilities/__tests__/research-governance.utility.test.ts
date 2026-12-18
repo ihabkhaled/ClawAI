@@ -38,6 +38,23 @@ describe('research governance forms', () => {
     });
   });
 
+  it('saves the built-in table, whose deepest level reads 22 pages', () => {
+    const builtIn = [8, 8, 8, 14, 18, 22].map((pages, index) => ({
+      queries: [1, 2, 4, 6, 10, 14][index] ?? 1,
+      pages,
+    }));
+    const request = draftToSettingsRequest(settingsToDraft({ ...settings, levelBudgets: builtIn }));
+
+    expect(request?.levelBudgets).toEqual(builtIn);
+  });
+
+  it('refuses one page over the bound of the service', () => {
+    const draft = settingsToDraft(settings);
+    draft.levels = [...draft.levels.slice(0, 5), { queries: '14', pages: '31' }];
+
+    expect(draftToSettingsRequest(draft)).toBeNull();
+  });
+
   it('saves the source comparison daily limit in micro-USD, and leaves it alone when empty', () => {
     const stored = settingsToDraft({ ...settings, claimCheckDailyCapMicroUsd: 1_500_000 });
 
