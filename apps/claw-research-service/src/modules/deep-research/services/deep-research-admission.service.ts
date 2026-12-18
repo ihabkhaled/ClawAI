@@ -66,12 +66,15 @@ import type {
   DeepAdmissionLimits,
   DeepJobAdmitted,
   DeepJobStartRequest,
+  DeepSizeBounds,
 } from '../types/deep-admission.types';
 import type {
   DeepJobAdmissionContext,
   DeepJobAdmissionInput,
+  DeepJobCaps,
   DeepJobEligibility,
   DeepJobOpenInput,
+  DeepJobRequestedCaps,
   DeepJobUsage,
   DeepJobUsageWindow,
   DeepJobView,
@@ -113,6 +116,38 @@ export class DeepResearchAdmissionService {
     return new Date(now.getTime() + readDeepJobRunLimits(this.reader).jobTtlMs);
   }
 
+  /**
+   * The caps the page shows: the most a person may ask for (`caps`), and what a start with no choices runs
+   * under (`startCaps`: the page left as is, and chat). Both are hidden when the user may not use the feature.
+   */
+  private shownCaps(
+    context: DeepJobAdmissionContext,
+    size: DeepSizeBounds,
+    limits: DeepAdmissionLimits,
+    allowanceCapMicroUsd: number | null,
+  ): { caps: DeepJobCaps; startCaps: DeepJobCaps } {
+    const plan = context.facts.isAdmin ? null : context.plan;
+    return {
+      caps: effectiveCaps(context.settings, size, plan, {}, allowanceCapMicroUsd),
+      startCaps: effectiveCaps(
+        context.settings,
+        size,
+        plan,
+        {},
+        allowanceCapMicroUsd,
+        limits.defaults,
+      ),
+    };
+  }
+
+  /** A start that bought a budget is bounded by its money cap, not by the start defaults (ADR-311). */
+  private startDefaults(
+    request: DeepJobStartRequest,
+    limits: DeepAdmissionLimits,
+  ): DeepJobRequestedCaps {
+    return request.budgetMicroUsd === null ? limits.defaults : {};
+  }
+
   /** Only an administrator is told the state of the switch. */
   private availabilityShown(context: DeepJobAdmissionContext): DeepResearchAvailability | null {
     return context.facts.isAdmin ? availabilityOf(context.settings) : null;
@@ -129,21 +164,15 @@ export class DeepResearchAdmissionService {
       this.jobs.runningCount(),
     ]);
     const size = this.snapshotBounds(limits, snapshot);
-    const caps = effectiveCaps(
-      context.settings,
-      size,
-      context.facts.isAdmin ? null : context.plan,
-      {},
-      snapshotCapOf(snapshot),
-    );
-    const reserve = reserveFor(caps, context.prices);
+    const { caps, startCaps } = this.shownCaps(context, size, limits, snapshotCapOf(snapshot));
+    const reserve = reserveFor(startCaps, context.prices);
     const access = accessRefusalOf(context.settings, context.facts);
     const reason =
       access ?? this.blockedReason(snapshot, this.admissionOf(context, usage, reserve, limits));
     return {
       available: reason === null,
       reason,
-      caps: access === null ? caps : null,
+      ...(access === null ? { caps, startCaps } : { caps: null, startCaps: null }),
       monthlyJobs: snapshot?.limit ?? null,
       jobsUsedThisMonth: snapshot?.used ?? 0,
       estimatedMaxCostMicroUsd: access === null ? reserve : 0,
@@ -258,6 +287,7 @@ export class DeepResearchAdmissionService {
       context.facts.isAdmin ? null : context.plan,
       request.requested,
       admitted.maxCostMicroUsd,
+      this.startDefaults(request, limits),
     );
     const won = await this.jobs.activate({
       jobId: job.id,
@@ -399,6 +429,8 @@ export class DeepResearchAdmissionService {
       limits.large,
       context.facts.isAdmin ? null : context.plan,
       request.requested,
+      null,
+      this.startDefaults(request, limits),
     );
     return {
       userId: request.userId,
@@ -417,7 +449,10 @@ export class DeepResearchAdmissionService {
       startedByAdmin: context.facts.isAdmin,
       caps,
       reserveMicroUsd: reserveFor(caps, context.prices),
-      planState: initialPlanState({ topic: request.topic, questions: request.questions }),
+      planState: initialPlanState({
+        topic: request.topic,
+        questions: request.questions,
+      }),
       now,
       expiresAt: this.expiryOf(now),
     };
@@ -458,7 +493,11 @@ export class DeepResearchAdmissionService {
   }
 
   private windowOf(userId: string, now: Date): DeepJobUsageWindow {
-    return { userId, dayStart: utcDayStart(now), monthStart: utcMonthStart(now) };
+    return {
+      userId,
+      dayStart: utcDayStart(now),
+      monthStart: utcMonthStart(now),
+    };
   }
 
   private snapshotBounds(

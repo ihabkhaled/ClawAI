@@ -9,6 +9,7 @@ import {
   DEEP_JOB_CANCEL_REASONS,
   DEEP_JOB_FAILURE_REASONS,
 } from '../constants/deep-research.constants';
+import { MS_PER_MINUTE, MS_PER_SECOND } from '../constants/deep-planner.constants';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { planDocumentOf } from '../utilities/deep-plan-document.utility';
@@ -168,6 +169,8 @@ export class DeepJobSliceManager {
     const { leaseToken } = context;
     const job = (await this.jobs.findById(stop.job.id)) ?? stop.job;
     const plan = planDocumentOf(job.researchPlan);
+    const timeMs =
+      deepJobBoundsOf(job, readDeepDiscoveryTunables(this.reader)).maxMinutes * MS_PER_MINUTE;
     let cancelled = false;
     const keepLease = async (): Promise<boolean> => {
       const held = await this.jobs.heartbeat(job.id, leaseToken, sliceLeaseUntil(context));
@@ -175,13 +178,21 @@ export class DeepJobSliceManager {
       return held !== null && !cancelled;
     };
     await this.evidence.saveStage(job.id, leaseToken, 'NOTES');
+    // The notes run inside what is left of the job's time plus a small grace, never the whole stage budget after the cap.
+    const notesSeconds = Math.min(
+      limits.notesStageSeconds,
+      Math.max(0, Math.floor((timeMs - job.activeMs) / MS_PER_SECOND)) +
+        limits.notesTimeGraceSeconds,
+    );
+    const notesStartedAt = Date.now();
     const notes = await this.notes.run(
       job,
       leaseToken,
       plan?.subQuestions ?? job.questions,
-      limits,
+      { ...limits, notesStageSeconds: notesSeconds },
       keepLease,
     );
+    await this.countTime(context, job.id, notesStartedAt);
     if (cancelled) {
       return { step: DeepJobStep.STOP, job, reason: DeepJobStopReason.CANCELLED_BY_USER };
     }
@@ -191,11 +202,30 @@ export class DeepJobSliceManager {
     const fresh = (await this.jobs.findById(job.id)) ?? job;
     const searchedOut =
       reason === DeepJobStopReason.NO_NEW_QUERIES || reason === DeepJobStopReason.SATURATED;
-    const gapped =
-      searchedOut && plan !== null ? await this.gaps.round(fresh, leaseToken, plan, limits) : null;
+    // A job that has used its time never starts another gap round: the time cap holds across the whole job.
+    const mayLookForGaps = searchedOut && plan !== null && fresh.activeMs < timeMs;
+    const gapsStartedAt = Date.now();
+    const gapped = mayLookForGaps ? await this.gaps.round(fresh, leaseToken, plan, limits) : null;
+    if (mayLookForGaps) {
+      await this.countTime(context, job.id, gapsStartedAt);
+    }
     return gapped === null
       ? { step: DeepJobStep.STOP, job: fresh, reason }
       : { step: DeepJobStep.CONTINUE, job: gapped };
+  }
+
+  /** Adds the time one concluding step took to the job's working time, so notes and gaps count against its limit. */
+  private async countTime(
+    context: DeepJobSliceContext,
+    jobId: string,
+    startedAt: number,
+  ): Promise<void> {
+    await this.jobs.checkpoint({
+      jobId,
+      leaseToken: context.leaseToken,
+      leaseUntil: sliceLeaseUntil(context),
+      add: { activeMs: Math.max(0, Date.now() - startedAt) },
+    });
   }
 
   /**

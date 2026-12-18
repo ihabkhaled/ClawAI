@@ -81,6 +81,8 @@ export type DeepResearchEligibility = {
   available: boolean;
   reason: DeepResearchRefusal | null;
   caps: DeepResearchCaps | null;
+  /** What a start with the form left as is runs under (the registry defaults); absent from an older server. */
+  startCaps?: DeepResearchCaps | null;
   monthlyJobs: number | null;
   jobsUsedThisMonth: number;
   estimatedMaxCostMicroUsd: number;

@@ -231,6 +231,15 @@ export const deepPlannerSettings = {
     description:
       'Time budget of the whole notes step. When it runs out the remaining pages stay plain sources.',
   }),
+  notesTimeGraceSeconds: plannerSetting({
+    key: 'research.deepNotes.timeGraceSeconds',
+    default: 120,
+    min: 0,
+    max: 900,
+    unit: 'seconds',
+    description:
+      'How many seconds the notes step may keep running after a job has used its time limit, so a job never ends much later than its limit. The notes and gap steps are counted in the job time, and a job that has used its time does not start another gap round. 0 means notes get no time once the limit is reached.',
+  }),
   modelCallCapMicroUsd: plannerSetting({
     key: 'research.deepNotes.callCapMicroUsd',
     default: 100_000,

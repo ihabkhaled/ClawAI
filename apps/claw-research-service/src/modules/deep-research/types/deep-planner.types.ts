@@ -32,6 +32,8 @@ export type DeepPlannerLimits = {
   notesMaxOutputTokens: number;
   notesCallTimeoutMs: number;
   notesStageSeconds: number;
+  /** Seconds the notes step may run after the job used its time limit (registry). */
+  notesTimeGraceSeconds: number;
   modelCallCapMicroUsd: number;
   gapMaxRounds: number;
   gapQueriesPerRound: number;

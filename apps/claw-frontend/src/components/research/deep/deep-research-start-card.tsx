@@ -29,6 +29,7 @@ export function DeepResearchStartCard({
   const caps = eligibility.caps;
   // The billing card's pick: a starting value only, clamped to the server's range.
   const searchParams = useSearchParams();
+  const startCaps = eligibility.startCaps ?? caps;
   return (
     <Card data-testid="deep-research-start">
       <CardHeader>
@@ -83,15 +84,15 @@ export function DeepResearchStartCard({
                 className="max-w-40"
                 min={DEEP_RESEARCH_QUERIES_MIN}
                 max={caps.maxQueries}
-                placeholder={String(caps.maxQueries)}
+                placeholder={String((startCaps ?? caps).maxQueries)}
                 value={form.draft.maxQueries}
                 onChange={(event) => form.change({ maxQueries: event.target.value })}
               />
               <p className="text-muted-foreground text-xs">
                 {t('deepResearch.cost.limits', {
-                  queries: caps.maxQueries,
-                  pages: caps.maxPages,
-                  minutes: caps.maxMinutes,
+                  queries: (startCaps ?? caps).maxQueries,
+                  pages: (startCaps ?? caps).maxPages,
+                  minutes: (startCaps ?? caps).maxMinutes,
                 })}
               </p>
               <p className="text-muted-foreground text-xs">

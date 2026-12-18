@@ -160,6 +160,59 @@ describe('who may start a job', () => {
     expect(effectiveCaps(wide, { ...SIZE, maxQueries: 5000 }, null, {}).maxQueries).toBe(1000);
   });
 
+  it('starts from the registry defaults when the caller names no number, and lets a page raise it', () => {
+    const large = DEFAULT_DEEP_ADMISSION_LIMITS.large;
+    const wide = {
+      ...settings,
+      maxPagesPerJob: 2000,
+      maxQueriesPerJob: 1000,
+      maxMinutesPerJob: 180,
+    };
+    const { defaults } = DEFAULT_DEEP_ADMISSION_LIMITS;
+    // A chat start (nothing named) is never the size maximum (600 searches, 90 minutes).
+    expect(effectiveCaps(wide, large, null, {}, null, defaults)).toMatchObject(defaults);
+    expect(defaults.maxQueries).toBeLessThan(large.maxQueries);
+    expect(defaults.maxMinutes).toBeLessThan(large.maxMinutes);
+    // A person who names a higher number on the page gets it, up to the lower bounds.
+    expect(effectiveCaps(wide, large, null, { maxQueries: 400 }, null, defaults).maxQueries).toBe(
+      400,
+    );
+    expect(effectiveCaps(wide, large, null, { maxQueries: 900 }, null, defaults).maxQueries).toBe(
+      600,
+    );
+    // A person who lowers it still gets the lower number.
+    expect(effectiveCaps(wide, large, null, { maxQueries: 20 }, null, defaults).maxQueries).toBe(
+      20,
+    );
+    // A plan row lower than the default still wins.
+    expect(effectiveCaps(wide, large, plan, {}, null, defaults).maxQueries).toBeLessThanOrEqual(
+      plan.maxQueries,
+    );
+  });
+
+  it('keeps the money cap from the allowance beside the start defaults', () => {
+    const large = DEFAULT_DEEP_ADMISSION_LIMITS.large;
+    const { defaults } = DEFAULT_DEEP_ADMISSION_LIMITS;
+    const wide = {
+      ...settings,
+      maxPagesPerJob: 2000,
+      maxQueriesPerJob: 1000,
+      maxMinutesPerJob: 180,
+    };
+    const withDefaults = effectiveCaps(wide, large, null, {}, 750_000, defaults);
+    expect(withDefaults).toMatchObject({
+      ...defaults,
+      maxCostMicroUsd: 750_000,
+    });
+    // A bought budget passes no defaults: the numbers run to the size maxima, the money cap stops it.
+    expect(effectiveCaps(wide, large, null, {}, 750_000, {})).toMatchObject({
+      maxQueries: 600,
+      maxPages: 1500,
+      maxMinutes: 90,
+      maxCostMicroUsd: 750_000,
+    });
+  });
+
   it('takes the lowest of the job size bound and the platform cap', () => {
     const large = DEFAULT_DEEP_ADMISSION_LIMITS.large;
     const wide = {
@@ -242,8 +295,18 @@ describe('who may start a job', () => {
   });
 
   it('holds the upper estimate, or the plan money cap when lower', () => {
-    const prices = { search: { OLLAMA_WEB: 10 }, platformCall: 0, pageFetch: 5, pageExtract: 0 };
-    const caps = { maxQueries: 100, maxPages: 10, maxMinutes: 10, maxCostMicroUsd: null };
+    const prices = {
+      search: { OLLAMA_WEB: 10 },
+      platformCall: 0,
+      pageFetch: 5,
+      pageExtract: 0,
+    };
+    const caps = {
+      maxQueries: 100,
+      maxPages: 10,
+      maxMinutes: 10,
+      maxCostMicroUsd: null,
+    };
     expect(reserveFor(caps, prices)).toBe(100 * 3 * 10 + 50);
     expect(reserveFor({ ...caps, maxCostMicroUsd: 700 }, prices)).toBe(700);
   });
@@ -266,7 +329,11 @@ describe('the lease', () => {
 
 describe('request shapes', () => {
   const model = { provider: 'gemini', model: 'gemini-pro' };
-  const body = { topic: 'solar panel recycling', acknowledgeUsage: true, model };
+  const body = {
+    topic: 'solar panel recycling',
+    acknowledgeUsage: true,
+    model,
+  };
 
   it('no longer needs the allowance acknowledgement, and refuses unknown fields', () => {
     expect(startDeepJobSchema.safeParse(body).success).toBe(true);
@@ -287,7 +354,10 @@ describe('request shapes', () => {
 });
 
 describe('which searches a job runs', () => {
-  const seeds = { topic: 'solar panel recycling', questions: ['Who pays for recycling?'] };
+  const seeds = {
+    topic: 'solar panel recycling',
+    questions: ['Who pays for recycling?'],
+  };
 
   it('starts with the words of its owner, each once', () => {
     const state = initialPlanState({
@@ -312,7 +382,10 @@ describe('which searches a job runs', () => {
   });
 
   it('adds no variant of a word the topic already has, and drops the question mark', () => {
-    const asked = { topic: 'How is lithium recovered from used batteries?', questions: [] };
+    const asked = {
+      topic: 'How is lithium recovered from used batteries?',
+      questions: [],
+    };
     const titles = ['a.example', 'b.example'].map((host) => ({
       host,
       title: 'Battery recycling recovery hydrometallurgy',
@@ -325,7 +398,11 @@ describe('which searches a job runs', () => {
 
   it('never limits a search to a shopping site', () => {
     const platform = (domain: string, category: string): ResearchPlatform =>
-      ({ accessMethod: 'SITE_SEARCH', category, domains: [domain] }) as ResearchPlatform;
+      ({
+        accessMethod: 'SITE_SEARCH',
+        category,
+        domains: [domain],
+      }) as ResearchPlatform;
     const sites = sitePlatformsOf([
       platform('shop.example', 'COMMERCE'),
       platform('news.example', 'NEWS'),

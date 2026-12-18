@@ -51,6 +51,10 @@ const lowest = (first: number, ...rest: Array<number | undefined>): number =>
 /**
  * The caps one job runs under: the lowest of the code ceiling, the job size's bound (registry), the
  * platform's per-job setting, the plan row (none for an admin) and what the caller asked.
+ * A number the caller did not name starts from `defaults` (registry), so a start with no choices (chat, or the
+ * page left as is) is never the plan's maximum; a caller may name a higher number, which only the lower bounds
+ * above still clamp. A start that bought a budget passes no defaults (the caller decides): it may run to the size and
+ * plan maxima until the budget's money cap stops it (ADR-311).
  *
  * The money cap comes from the allowance decision (`allowanceCapMicroUsd`: the plan's per-job cap set in the plan
  * page, or for a bought budget the budget less the margin, ADR-311). The plan row's own `maxCostMicroUsd` is only
@@ -64,7 +68,9 @@ export function snapshotCapOf(
 }
 
 /** The `budgetMicroUsd` field of an admit call, present only when the person bought a budget. */
-export function budgetFieldOf(budgetMicroUsd: number | null): { budgetMicroUsd?: number } {
+export function budgetFieldOf(budgetMicroUsd: number | null): {
+  budgetMicroUsd?: number;
+} {
   return budgetMicroUsd === null ? {} : { budgetMicroUsd };
 }
 
@@ -74,6 +80,7 @@ export function effectiveCaps(
   plan: DeepJobPlan | null,
   requested: DeepJobRequestedCaps,
   allowanceCapMicroUsd: number | null = null,
+  defaults: DeepJobRequestedCaps = {},
 ): DeepJobCaps {
   return {
     maxQueries: lowest(
@@ -81,21 +88,21 @@ export function effectiveCaps(
       size.maxQueries,
       settings.maxQueriesPerJob,
       plan?.maxQueries,
-      requested.maxQueries,
+      requested.maxQueries ?? defaults.maxQueries,
     ),
     maxPages: lowest(
       DEEP_JOB_PAGES_CEILING,
       size.maxPages,
       settings.maxPagesPerJob,
       plan?.maxPages,
-      requested.maxPages,
+      requested.maxPages ?? defaults.maxPages,
     ),
     maxMinutes: lowest(
       DEEP_JOB_MINUTES_CEILING,
       size.maxMinutes,
       settings.maxMinutesPerJob,
       plan?.maxMinutes,
-      requested.maxMinutes,
+      requested.maxMinutes ?? defaults.maxMinutes,
     ),
     maxCostMicroUsd: allowanceCapMicroUsd ?? plan?.maxCostMicroUsd ?? null,
   };

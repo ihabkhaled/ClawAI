@@ -60,6 +60,10 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
 
 - `GET /research/deep/eligibility`: `allowance` (shared `DeepResearchAllowanceSnapshot`, or null when auth-service could not be asked:
   no entry then), `queueLength`, `running`.
+  It also carries `caps` (the most a person may ask for) and `startCaps` (what a start with no typed numbers runs under:
+  the registry start defaults, 150 searches, 100 pages, 30 minutes by default). The start card uses `startCaps` for the
+  field placeholders, the "this job may run" line and the cost estimate; a typed number still goes up to `caps`. A bought
+  budget ignores the start defaults (ADR-311): it runs to `caps` until its money cap stops it.
 - `GET /research/deep/jobs/:id` (`DeepJobView` + detail): `status` (incl. `WRITING`, `COMPLETED_PARTIAL`), free-form `stage`,
   `queuePosition`, the counters, `languages`, and `sources[]` (`citationIndex`, nullable `ownershipLabel`, `readRoute`, `read`).
   There is no `coverage` object: `toDeepResearchChatJob` builds the coverage line from the counters and sources.

@@ -514,6 +514,8 @@ export type DeepJobEligibility = {
   available: boolean;
   reason: DeepJobRefusal | null;
   caps: DeepJobCaps | null;
+  /** What a start with no choices runs under (the page left as is, and chat): the registry defaults, lowered by the same bounds. */
+  startCaps: DeepJobCaps | null;
   /** Null for an administrator: no monthly count. */
   monthlyJobs: number | null;
   jobsUsedThisMonth: number;

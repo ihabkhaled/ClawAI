@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { ResearchJobStatus } from '../../../generated/prisma';
 import { DEEP_JOB_ADMITTING_STAGE } from '../constants/deep-admission.constants';
+import { DEFAULT_DEEP_ADMISSION_LIMITS } from '../utilities/deep-admission-limits.utility';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { makeAdmission, startRequest } from './deep-admission-harness';
 
@@ -57,14 +58,24 @@ describe('starting a job asks auth-service first', () => {
       maxQueriesPerJob: 1000,
       maxMinutesPerJob: 180,
     };
-    const standard = await t.service.start(startRequest());
+    // The caller names the most it may ask, so the size bound (not the registry default) is what is measured.
+    const asked = { maxQueries: 1000, maxPages: 5000, maxMinutes: 180 };
+    const standard = await t.service.start(startRequest({ requested: asked }));
     t.allowance.state.size = DeepResearchJobSize.LARGE;
     t.store.end(standard.id, { status: ResearchJobStatus.CANCELLED });
-    const large = await t.service.start(startRequest());
+    const large = await t.service.start(startRequest({ requested: asked }));
 
-    expect(standard.caps).toMatchObject({ maxQueries: 300, maxPages: 500, maxMinutes: 30 });
+    expect(standard.caps).toMatchObject({
+      maxQueries: 300,
+      maxPages: 500,
+      maxMinutes: 30,
+    });
     expect(large.size).toBe('LARGE');
-    expect(large.caps).toMatchObject({ maxQueries: 600, maxPages: 1500, maxMinutes: 90 });
+    expect(large.caps).toMatchObject({
+      maxQueries: 600,
+      maxPages: 1500,
+      maxMinutes: 90,
+    });
   });
 
   it('never lets a caller raise the bound, only lower it', async () => {
@@ -84,8 +95,15 @@ describe('starting a job asks auth-service first', () => {
   });
 
   it('does not block Free any more: no plan name or monthly row decides', async () => {
-    t.state.facts = { readable: true, isAdmin: false, planSlug: 'free', researchAllowed: false };
-    await expect(t.service.start(startRequest())).resolves.toMatchObject({ status: 'QUEUED' });
+    t.state.facts = {
+      readable: true,
+      isAdmin: false,
+      planSlug: 'free',
+      researchAllowed: false,
+    };
+    await expect(t.service.start(startRequest())).resolves.toMatchObject({
+      status: 'QUEUED',
+    });
   });
 
   it('stores the model the person picked, and the chat message ids', async () => {
@@ -96,7 +114,10 @@ describe('starting a job asks auth-service first', () => {
         chatAssistantMessageId: 'm2',
       }),
     );
-    expect(view.reportModel).toEqual({ provider: 'gemini', model: 'gemini-pro' });
+    expect(view.reportModel).toEqual({
+      provider: 'gemini',
+      model: 'gemini-pro',
+    });
     expect(t.store.visible()[0]).toMatchObject({ chatUserMessageId: 'm1' });
   });
 
@@ -110,13 +131,20 @@ describe('starting a job asks auth-service first', () => {
 
       expect(error.getStatus()).toBe(409);
       expect(error.code).toBe('DEEP_RESEARCH_CONSENT_REQUIRED');
-      expect(error.details).toMatchObject({ priceMicroUsd: 1_000_000, used: 5, limit: 5 });
+      expect(error.details).toMatchObject({
+        priceMicroUsd: 1_000_000,
+        used: 5,
+        limit: 5,
+      });
       expect(t.store.all()).toHaveLength(0);
       expect(t.allowance.holds).toBe(0);
     });
 
     it('believes confirmedPaid only for the price that was shown', async () => {
-      const request = startRequest({ confirmedPaid: true, confirmedPriceMicroUsd: 1_000_000 });
+      const request = startRequest({
+        confirmedPaid: true,
+        confirmedPriceMicroUsd: 1_000_000,
+      });
       const view = await t.service.start(request);
 
       expect(view).toMatchObject({ billing: 'PAID', priceMicroUsd: 1_000_000 });
@@ -126,7 +154,12 @@ describe('starting a job asks auth-service first', () => {
     it('does not believe confirmedPaid with no price, or with another price', async () => {
       for (const price of [null, 500_000]) {
         const error = await failure(
-          t.service.start(startRequest({ confirmedPaid: true, confirmedPriceMicroUsd: price })),
+          t.service.start(
+            startRequest({
+              confirmedPaid: true,
+              confirmedPriceMicroUsd: price,
+            }),
+          ),
         );
         expect(error.code).toBe('DEEP_RESEARCH_CONSENT_REQUIRED');
       }
@@ -137,7 +170,10 @@ describe('starting a job asks auth-service first', () => {
 
     it('gives a hold back when the price moved after the person agreed', async () => {
       t.allowance.priceMovesTo = 2_000_000;
-      const request = startRequest({ confirmedPaid: true, confirmedPriceMicroUsd: 1_000_000 });
+      const request = startRequest({
+        confirmedPaid: true,
+        confirmedPriceMicroUsd: 1_000_000,
+      });
       // The snapshot said 1,000,000 (believed); the price then moved; admit holds at 2,000,000.
       const error = await failure(t.service.start(request));
 
@@ -227,12 +263,18 @@ describe('the platform load is checked before anything is held', () => {
       await failure(t.service.start(startRequest()));
     }
     t.allowance.state.refuseWith = null;
-    await expect(t.service.start(startRequest())).resolves.toMatchObject({ status: 'QUEUED' });
+    await expect(t.service.start(startRequest())).resolves.toMatchObject({
+      status: 'QUEUED',
+    });
   });
 
   it('refuses a full queue and the platform daily cap', async () => {
     t.state.settings = { ...t.state.settings, maxQueuedJobs: 1 };
-    t.store.addFinished({ userId: 'other', status: ResearchJobStatus.QUEUED, finishedAt: null });
+    t.store.addFinished({
+      userId: 'other',
+      status: ResearchJobStatus.QUEUED,
+      finishedAt: null,
+    });
     expect((await failure(t.service.start(startRequest()))).code).toBe(
       `DEEP_RESEARCH_${DeepJobRefusal.QUEUE_FULL}`,
     );
@@ -290,7 +332,9 @@ describe('one request key is one job and one hold', () => {
     await failure(t.service.start(request));
     t.allowance.state.refuseWith = null;
 
-    await expect(t.service.start(request)).resolves.toMatchObject({ status: 'QUEUED' });
+    await expect(t.service.start(request)).resolves.toMatchObject({
+      status: 'QUEUED',
+    });
     expect(t.allowance.holds).toBe(1);
   });
 });
@@ -424,6 +468,61 @@ describe('when the process or auth-service dies in the middle', () => {
 
     expect(t.writerPreflight.assertCanWrite).toHaveBeenCalledTimes(1);
     expect(t.store.all()).toHaveLength(3);
+  });
+
+  it('starts a chat job and a page job with no numbers on the registry defaults, and a page job may raise them', async () => {
+    const { defaults } = DEFAULT_DEEP_ADMISSION_LIMITS;
+    await t.service.start(
+      startRequest({
+        userId: 'user-chat',
+        origin: DeepResearchJobOrigin.CHAT,
+        chatUserMessageId: 'm9',
+        requested: {},
+      }),
+    );
+    await t.service.start(startRequest({ userId: 'user-page', requested: {} }));
+    await t.service.start(startRequest({ userId: 'user-raised', requested: { maxQueries: 200 } }));
+    const [chat, page, raised] = ['user-chat', 'user-page', 'user-raised'].map((userId) =>
+      t.store.all().find((job) => job.userId === userId),
+    );
+
+    for (const job of [chat, page]) {
+      expect(job?.maxQueries).toBeLessThanOrEqual(defaults.maxQueries);
+      expect(job?.maxMinutes).toBeLessThanOrEqual(defaults.maxMinutes);
+      expect(job?.maxPages).toBeLessThanOrEqual(defaults.maxPages);
+    }
+    expect(chat?.maxQueries).toBe(page?.maxQueries);
+    expect(raised?.maxQueries).toBeGreaterThanOrEqual(page?.maxQueries ?? 0);
+  });
+
+  it('does not limit a job that bought a budget by the start defaults, but a typed number still wins', async () => {
+    const { defaults } = DEFAULT_DEEP_ADMISSION_LIMITS;
+    t.state.settings = {
+      ...t.state.settings,
+      maxPagesPerJob: 2000,
+      maxQueriesPerJob: 1000,
+      maxMinutesPerJob: 180,
+    };
+    const budget = 5_000_000;
+    const bought = {
+      budgetMicroUsd: budget,
+      confirmedPaid: true,
+      confirmedPriceMicroUsd: budget,
+    };
+    const included = await t.service.start(startRequest({ userId: 'user-inc' }));
+    const budgeted = await t.service.start(startRequest({ userId: 'user-bud', ...bought }));
+    const typed = await t.service.start(
+      startRequest({
+        userId: 'user-typed',
+        ...bought,
+        requested: { maxQueries: 40 },
+      }),
+    );
+
+    expect(included.caps.maxQueries).toBeLessThanOrEqual(defaults.maxQueries);
+    expect(budgeted.caps.maxQueries).toBeGreaterThan(defaults.maxQueries);
+    expect(budgeted.caps.maxPages).toBeGreaterThan(defaults.maxPages);
+    expect(typed.caps.maxQueries).toBe(40);
   });
 
   it('never asks again when the process died between admit and the insert of the job', async () => {
@@ -577,7 +676,11 @@ describe('a released or finished key is never admitted again with the old consen
     const request = startRequest();
     t.store.dieOnNextActivate = true;
     await expect(
-      t.service.start({ ...request, confirmedPaid: true, confirmedPriceMicroUsd: 500_000 }),
+      t.service.start({
+        ...request,
+        confirmedPaid: true,
+        confirmedPriceMicroUsd: 500_000,
+      }),
     ).rejects.toThrow();
     await t.loop.releaseStarts(new Date(Date.now() + 10 * 60 * 1000));
     expect(t.store.all()).toHaveLength(0);
@@ -604,8 +707,16 @@ describe('a released or finished key is never admitted again with the old consen
 describe('what the page learns before it starts', () => {
   it('adds the allowance, the queue and the running count to the eligibility', async () => {
     const t = makeAdmission();
-    t.store.addFinished({ userId: 'a', status: ResearchJobStatus.QUEUED, finishedAt: null });
-    t.store.addFinished({ userId: 'b', status: ResearchJobStatus.RUNNING, finishedAt: null });
+    t.store.addFinished({
+      userId: 'a',
+      status: ResearchJobStatus.QUEUED,
+      finishedAt: null,
+    });
+    t.store.addFinished({
+      userId: 'b',
+      status: ResearchJobStatus.RUNNING,
+      finishedAt: null,
+    });
 
     const eligibility = await t.service.eligibility('user-1');
 

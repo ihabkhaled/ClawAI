@@ -28,6 +28,7 @@ export function readDeepPlannerLimits(reader?: CachedSettingsReader): DeepPlanne
     notesMaxOutputTokens: readResearchSetting(reader, s.notesMaxOutputTokens),
     notesCallTimeoutMs: readResearchSetting(reader, s.notesCallTimeoutMs),
     notesStageSeconds: readResearchSetting(reader, s.notesStageSeconds),
+    notesTimeGraceSeconds: readResearchSetting(reader, s.notesTimeGraceSeconds),
     modelCallCapMicroUsd: readResearchSetting(reader, s.modelCallCapMicroUsd),
     gapMaxRounds: readResearchSetting(reader, s.gapMaxRounds),
     gapQueriesPerRound: readResearchSetting(reader, s.gapQueriesPerRound),

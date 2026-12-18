@@ -21,6 +21,11 @@ export function readDeepAdmissionLimits(
       maxPages: readResearchSetting(reader, settings.discoveryLargeMaxPages),
       maxMinutes: readResearchSetting(reader, settings.largeMaxMinutes),
     },
+    defaults: {
+      maxQueries: readResearchSetting(reader, settings.defaultMaxQueries),
+      maxPages: readResearchSetting(reader, settings.defaultMaxPages),
+      maxMinutes: readResearchSetting(reader, settings.defaultMaxMinutes),
+    },
     startsPerUserPerDay: readResearchSetting(reader, settings.startsPerUserPerDay),
     queuePlacesReservedForPaid: readResearchSetting(reader, settings.queuePlacesReservedForPaid),
     freeJobPriorityAfterMinutes: readResearchSetting(reader, settings.freeJobPriorityAfterMinutes),

@@ -166,6 +166,20 @@ describe('deep research page', () => {
     );
   });
 
+  it('starts the form on the default numbers, and lets a person raise it up to the plan maximum', async () => {
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      startCaps: { maxQueries: 60, maxPages: 20, maxMinutes: 15, maxCostMicroUsd: null },
+    });
+    render(wrap(<DeepResearchPage />));
+    await screen.findByTestId('deep-start-submit');
+    const field = screen.getByLabelText(
+      deepResearchEn.form.maxQueries.replace('{max}', '120'),
+    ) as HTMLInputElement;
+    expect(field.placeholder).toBe('60');
+    expect(field.max).toBe('120');
+  });
+
   it('chooses the report model with the chat picker, never a text box, and sends the focus', async () => {
     render(wrap(<DeepResearchPage />));
     await screen.findByTestId('deep-start-submit');

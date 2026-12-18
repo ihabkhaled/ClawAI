@@ -77,6 +77,33 @@ export const deepAdmissionSettings = {
     description:
       'The most working time one LARGE-size Deep research job may use before it ends with what it has found.',
   }),
+  defaultMaxQueries: admissionSetting({
+    key: 'research.deepAdmission.defaultMaxQueries',
+    default: 150,
+    min: 5,
+    max: 1000,
+    unit: 'searches',
+    description:
+      'The searches a Deep research job starts with when the person did not name a number: a start from the Deep research page with the field left empty, and every start from chat. The size bound, the platform per-job cap and the plan row still lower it; a person on the page may raise it up to the plan maximum.',
+  }),
+  defaultMaxPages: admissionSetting({
+    key: 'research.deepAdmission.defaultMaxPages',
+    default: 100,
+    min: 1,
+    max: 2000,
+    unit: 'pages',
+    description:
+      'The pages a Deep research job may read when the person did not name a number (the page left as is, and every start from chat). The size bound, the platform per-job cap and the plan row still lower it.',
+  }),
+  defaultMaxMinutes: admissionSetting({
+    key: 'research.deepAdmission.defaultMaxMinutes',
+    default: 30,
+    min: 1,
+    max: 180,
+    unit: 'minutes',
+    description:
+      'The working time a Deep research job may use when the person did not name a number (the page left as is, and every start from chat). The size bound, the platform per-job cap and the plan row still lower it.',
+  }),
   startsPerUserPerDay: admissionSetting({
     key: 'research.deepAdmission.startsPerUserPerDay',
     default: 20,

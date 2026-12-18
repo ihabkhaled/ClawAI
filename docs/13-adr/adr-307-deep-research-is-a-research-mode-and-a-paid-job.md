@@ -225,3 +225,7 @@ because it edits reports their owners wrote.
 - Report length follows the plan size (settings, 2,000 to 6,000 words). When the allowance cannot fit it, the preflight offers a smaller report and other models (`smallerReport`, `options`), chosen by the user before the start.
 - Update 2026-12-18: the start also refuses (429 `DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED`) when the writer model's free credit-model requests or credit are already used up, before any search; a job counts once its first search is sent, so a refusal here counts nothing. An unreadable wallet does not block the start.
 - Narration uses stage keys, never model text. `DeepResearchEvidence` gained `size`.
+
+## Addendum 2026-12-18 - starting bounds and the time limit
+
+A job starts from the registry defaults `research.deepAdmission.defaultMaxQueries`, `defaultMaxPages` and `defaultMaxMinutes` for every number the caller did not name (all chat starts, and the page left as is); the size, platform and plan bounds still lower them and a page user may raise a number up to the plan maximum. The job time limit counts the NOTES and GAPS steps; NOTES may use at most the time left plus `research.deepNotes.timeGraceSeconds`, and a job out of time starts no new gap round. See `docs/04-backend/service-guide-research.md`, update 2026-12-18. A job that bought a budget (ADR-311) ignores the defaults and runs to the size and plan maxima until its money cap stops it.
