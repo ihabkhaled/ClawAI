@@ -1648,9 +1648,15 @@ services:
     image: unclecode/crawl4ai:0.9.4
     container_name: claw-crawl4ai
     restart: unless-stopped
-    shm_size: '1gb'
-    mem_limit: 4g
+    shm_size: '512m'
+    # 2g, not 4g: a leaking Chromium must hit this cap (and be recreated by restart) before it pushes
+    # the host into swap (prod 2026-12-18: 3.2 GB RSS, load 40). infra/crawl4ai/config.yml bounds it below this.
+    mem_limit: 2g
     pids_limit: 512
+    volumes:
+      # Read-only override of the image's /app/config.yml: browser pool recycle, idle TTL, memory gate.
+      # Recreated (never restarted) on change through CONFIG_DIR_SERVICES in scripts/deploy-prod.sh.
+      - ../infra/crawl4ai/config.yml:/app/config.yml:ro
     # No env_file on purpose: this container sees only its own settings.
     # CRAWL4AI_API_TOKEN is what makes 0.9.x bind 0.0.0.0 and require
     # `Authorization: Bearer` on every route but /health. Unset, it listens on

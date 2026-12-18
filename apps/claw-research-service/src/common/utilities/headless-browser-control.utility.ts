@@ -1,5 +1,7 @@
 import http, { type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
+import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
+
 import {
   HEADLESS_BROWSER_CONTROL_ENDPOINT,
   HEADLESS_BROWSER_CONTROL_MAX_BODY_BYTES,
@@ -92,7 +94,9 @@ export function createHeadlessBrowserControlServer(supervisor: HeadlessBrowserSu
 }
 
 async function call(path: string, init: RequestInit): Promise<unknown> {
-  const response = await fetch(`${HEADLESS_BROWSER_CONTROL_ENDPOINT}${path}`, {
+  const url = `${HEADLESS_BROWSER_CONTROL_ENDPOINT}${path}`;
+  assertSafeRequestUrl(url, declaredHost(HEADLESS_BROWSER_CONTROL_ENDPOINT));
+  const response = await fetch(url, {
     ...init,
     signal: AbortSignal.timeout(HEADLESS_BROWSER_CONTROL_TIMEOUT_MS),
   });

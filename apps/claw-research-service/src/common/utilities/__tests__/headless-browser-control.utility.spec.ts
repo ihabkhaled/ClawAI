@@ -3,7 +3,11 @@ import type { Server } from 'node:http';
 
 import { vi } from 'vitest';
 
-import { createHeadlessBrowserControlServer } from '../headless-browser-control.utility';
+import {
+  createHeadlessBrowserControlServer,
+  readHeadlessBrowserRssMb,
+  requestHeadlessBrowserRecycle,
+} from '../headless-browser-control.utility';
 import type { HeadlessBrowserSupervisor } from '../headless-browser-supervisor.utility';
 
 describe('headless browser control endpoint', () => {
@@ -48,5 +52,40 @@ describe('headless browser control endpoint', () => {
   it('answers 404 to anything else', async () => {
     expect((await fetch(`${base}/other`)).status).toBe(404);
     expect((await fetch(`${base}/recycle`)).status).toBe(404);
+  });
+});
+
+describe('headless browser control client', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reads the memory and asks for a restart at the research-browser control port', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ rssMb: 321 }))
+      .mockResolvedValueOnce(Response.json({ recycled: true, rssMb: 12 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(readHeadlessBrowserRssMb()).resolves.toBe(321);
+    await expect(requestHeadlessBrowserRecycle(900)).resolves.toEqual({
+      recycled: true,
+      rssMb: 12,
+    });
+
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('http://research-browser:3301/rss');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('http://research-browser:3301/recycle');
+    expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({
+      method: 'POST',
+      body: '{"maxRssMb":900}',
+    });
+  });
+
+  it('fails when the control endpoint answers with an error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('no', { status: 500 })));
+
+    await expect(requestHeadlessBrowserRecycle()).rejects.toThrow(
+      'research-browser control /recycle answered 500',
+    );
   });
 });

@@ -402,7 +402,7 @@ or any other internal payment contract.
 
 research-service's fetch escalation chain can use three optional sidecars,
 each behind its own compose profile in `docker-compose.{dev,prod}.services.yml`:
-`crawl4ai` (~4 GB), `flaresolverr` (~1.5 GB) and `firecrawl` (API + Playwright
+`crawl4ai` (2 GB cap), `flaresolverr` (~1.5 GB) and `firecrawl` (API + Playwright
 service + private Redis/RabbitMQ/Postgres, 8-12 GB). `CLAW_SCRAPER_PROFILES`
 in `.env` (e.g. `crawl4ai,flaresolverr`) decides which exist; `scripts/claw.sh`
 adds them to `COMPOSE_PROFILES`, and `down`/`status` always include all three.
@@ -441,6 +441,17 @@ port 3301, internal, not published, no compose change) and when it dies. researc
 `research.headless.recycleAfterPages` pages (default 40) or when Chromium's process tree passes
 `research.headless.recycleRssMb` (default 1200 MB); both are admin settings. `docker restart claw-research-browser` is the
 manual restart and loses nothing (each page has its own context).
+
+Memory bounds of `crawl4ai` (2026-12-18): on production one pooled Chromium reached about 3.2 GB after roughly 530 probes
+(host load 40, IO wait 69%) and `docker restart claw-crawl4ai` brought it back to 825 MiB. The server's own janitor only
+closes idle browsers, so a busy sidecar never trimmed. Two bounds now apply: `mem_limit: 2g` (and `shm_size: 512m`) in both
+compose files, so a leak hits the container cap before it swaps the host, and `infra/crawl4ai/config.yml`, a read-only
+bind mount over the image's `/app/config.yml` (upstream file, only the pool numbers changed: `pool.max_pages` 8,
+`pool.idle_ttl_sec` 60, `pool.max_pages_before_recycle` 30, `memory_threshold_percent` 75). The threshold is measured
+against the container cgroup (`memory.current / memory.max`), so it follows `mem_limit`, not the host; it only refuses to
+start a new browser and speeds the janitor, it never kills a running one. The infra numbers are bootstrap values for a
+third-party image (rule 76), not registry settings. `infra/crawl4ai` is in `CONFIG_DIR_SERVICES`, so a change recreates
+the container on deploy. Re-diff the file against the image's `/app/config.yml` when `crawl4ai` is upgraded.
 
 ### Video downloader (`video-downloader`, network `claw-downloader-link`)
 

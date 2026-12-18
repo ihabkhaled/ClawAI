@@ -538,6 +538,11 @@ healthcheck stays green. The same value goes to the `crawl4ai` container
 is false, so the orchestrator skips the tier and logs one warning per process
 instead of failing every fetch. The token is never logged.
 
+**Crawl4AI memory bounds (2026-12-18).** The sidecar runs with `mem_limit: 2g` and a read-only
+`infra/crawl4ai/config.yml` that shortens the browser idle TTL, recycles the pooled browser every 30 pages and caps
+concurrent pages at 8 (reason and numbers: `docs/08-runtime-devops/docker-guide.md`). The adapter is unchanged; a
+`crawl4ai` container that is OOM-killed or recreated is retried by the normal fetch escalation.
+
 ## Nginx + Health + Env
 
 - Nginx: `/api/v1/research/*` → `http://research-service:4016`.

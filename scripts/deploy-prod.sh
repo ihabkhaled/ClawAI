@@ -246,6 +246,7 @@ CONFIG_DIR_SERVICES=(
   'infra/prometheus|prometheus'
   'infra/grafana|grafana'
   'infra/clamav|highlight-clamav'
+  'infra/crawl4ai|crawl4ai'
 )
 
 BROAD_IMPACT_PATHS=(
