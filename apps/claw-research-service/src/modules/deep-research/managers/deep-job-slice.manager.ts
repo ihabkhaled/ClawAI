@@ -8,8 +8,6 @@ import { ResearchPlatformRepository } from '../../platforms/repositories/researc
 import {
   DEEP_JOB_CANCEL_REASONS,
   DEEP_JOB_FAILURE_REASONS,
-  DEEP_JOB_FAILURES_BEFORE_BACKOFF,
-  DEEP_JOB_PLAN_RETRY_MS,
 } from '../constants/deep-research.constants';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
@@ -97,11 +95,17 @@ export class DeepJobSliceManager {
     const { job } = context;
     const tunables = readDeepDiscoveryTunables(this.reader);
     const rules: DeepJobSliceRules = { tunables, bounds: deepJobBoundsOf(job, tunables) };
-    const bound = stopReasonBeforeSlice(job, context.settings, Date.now(), rules.bounds);
+    const bound = stopReasonBeforeSlice(
+      job,
+      context.settings,
+      Date.now(),
+      rules.bounds,
+      context.limits,
+    );
     if (bound !== null) {
       return this.endOrDrain(context, rules, job, bound);
     }
-    const gate = await this.planGate(job);
+    const gate = await this.planGate(job, context.limits.planRetryMs);
     if (gate !== null) {
       return gate;
     }
@@ -113,7 +117,7 @@ export class DeepJobSliceManager {
     const plannedContext = { ...context, job: planned };
     const engines = await this.engines.enginesFor(context.prices);
     const queryCost = queryCostOf(engines, tunables.pagesPerQuery);
-    const room = sliceQueryRoom(planned, queryCost, rules.bounds);
+    const room = sliceQueryRoom(planned, queryCost, rules.bounds, context.limits);
     return room === 0
       ? this.endOrDrain(plannedContext, rules, planned, DeepJobStopReason.COST_CAP)
       : this.searchThenRead(plannedContext, rules, { engines, queryCost }, room);
@@ -198,11 +202,9 @@ export class DeepJobSliceManager {
    * The owner's plan must still be readable. A job that was admitted keeps running whatever the plan says
    * now: auth-service already held its count and price at the start (ADR-307), so a downgrade cannot strand it.
    */
-  private async planGate(job: ResearchJob): Promise<DeepJobStepResult | null> {
+  private async planGate(job: ResearchJob, planRetryMs: number): Promise<DeepJobStepResult | null> {
     const facts = await this.facts.of(job.userId);
-    return facts.readable
-      ? null
-      : { step: DeepJobStep.BACKOFF, job, delayMs: DEEP_JOB_PLAN_RETRY_MS };
+    return facts.readable ? null : { step: DeepJobStep.BACKOFF, job, delayMs: planRetryMs };
   }
 
   private async searchThenRead(
@@ -257,6 +259,7 @@ export class DeepJobSliceManager {
       seeds: { topic: job.topic, questions: job.questions },
       titles: briefs,
       sites: sitePlatformsOf(platforms),
+      limits: context.limits,
     });
     // Once per job, in place of one web search, when the cap leaves room for both.
     const due =
@@ -366,7 +369,7 @@ export class DeepJobSliceManager {
     rateLimited: boolean,
     limits: DeepWorkerLimits,
   ): DeepJobStepResult {
-    const failing = job.consecutiveFailures >= DEEP_JOB_FAILURES_BEFORE_BACKOFF;
+    const failing = job.consecutiveFailures >= limits.failuresBeforeBackoff;
     return rateLimited || failing
       ? {
           step: DeepJobStep.BACKOFF,

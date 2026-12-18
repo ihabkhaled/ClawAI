@@ -159,6 +159,11 @@ export type DeepJobRefillInput = {
   seeds: DeepJobSeeds;
   titles: readonly DeepJobTitle[];
   sites: readonly DeepJobSitePlatform[];
+  /** The job-run limits of this slice; the seeded defaults when absent. */
+  limits?: Pick<
+    DeepJobRunLimits,
+    'sliceQueries' | 'derivedPerRefill' | 'sitePerRefill' | 'termMinHosts'
+  >;
 };
 
 export type DeepJobHit = {
@@ -295,8 +300,25 @@ export type DeepHostRule = { concurrency: number; delayMs: number };
 /** What the worker's host gate tracks for one website. */
 export type DeepHostState = { active: number; nextStartAt: number; waiting: Array<() => void> };
 
-/** The worker container's limits (registry keys `research.deepWorker.*`), read once per slice. */
-export type DeepWorkerLimits = {
+/** How a job paces, retries and gives up (registry keys `research.deepJob.*`). */
+export type DeepJobRunLimits = {
+  failuresBeforeBackoff: number;
+  maxConsecutiveFailures: number;
+  maxResumes: number;
+  maxDryQueries: number;
+  planRetryMs: number;
+  pagesPhaseMs: number;
+  termMinHosts: number;
+  sliceQueries: number;
+  derivedPerRefill: number;
+  sitePerRefill: number;
+  jobTtlMs: number;
+  jobListLimit: number;
+  sourcesShownLimit: number;
+};
+
+/** The worker container's limits (registry keys `research.deepWorker.*`) and the job-run limits, read once per slice. */
+export type DeepWorkerLimits = DeepJobRunLimits & {
   jobsAtOnce: number;
   fetchesPerJob: number;
   fetchesTotal: number;

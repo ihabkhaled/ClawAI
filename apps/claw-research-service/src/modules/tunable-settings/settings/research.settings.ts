@@ -12,6 +12,7 @@ import { TUNABLE_SETTINGS_SCOPE } from '../constants/tunable-settings.constants'
 import { deepAdmissionSettings } from './deep-admission.settings';
 import { deepDiscoverySettings } from './deep-discovery.settings';
 import { deepFreeSettings } from './deep-free.settings';
+import { deepJobSettings } from './deep-job.settings';
 import { deepPlannerSettings } from './deep-planner.settings';
 import { deepWorkerSettings } from './deep-worker.settings';
 import { vendorReadSettingDefinitions } from './vendor-read.settings';
@@ -576,6 +577,8 @@ export const researchSettingsRegistry = defineRegistry(
 
     // ---- Deep research worker container (2026-12-17): limits of the `research-worker` process.
     ...deepWorkerSettings,
+    // How a job paces, retries and builds follow-up searches (rule 76).
+    ...deepJobSettings,
 
     // ---- Deep research discovery (2026-12-17): engines, pages, fair selection, job size.
     ...deepDiscoverySettings,

@@ -41,6 +41,7 @@ const SCOPES = [
       'deep-worker.settings.ts',
       'deep-discovery.settings.ts',
       'deep-free.settings.ts',
+      'deep-job.settings.ts',
       'vendor-read.settings.ts',
       'deep-admission.settings.ts',
       'deep-planner.settings.ts',

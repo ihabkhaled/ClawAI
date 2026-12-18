@@ -1,18 +1,15 @@
 import { clampSearchQuery } from '../../../common/utilities/search-query.utility';
 import { significantTokens } from '../../research/utilities/thread-memory.utility';
 import {
-  DEEP_JOB_DERIVED_PER_REFILL,
   DEEP_JOB_DIGITS_ONLY_PATTERN,
   DEEP_JOB_HEAD_END_MARKS,
-  DEEP_JOB_SITE_PER_REFILL,
-  DEEP_JOB_SLICE_QUERIES,
   DEEP_JOB_TERM_MAX_CHARS,
   DEEP_JOB_TERM_MIN_CHARS,
-  DEEP_JOB_TERM_MIN_HOSTS,
   DEEP_JOB_TOPIC_HEAD_MAX_CHARS,
   DEEP_JOB_TOPIC_HEAD_WORDS,
   DEEP_JOB_VARIANT_PREFIX_CHARS,
 } from '../constants/deep-research.constants';
+import { DEFAULT_DEEP_JOB_RUN_LIMITS } from './deep-job-run-limits.utility';
 import { emptyPlanState } from './deep-job-plan-state.utility';
 import type {
   DeepJobPlanState,
@@ -100,7 +97,11 @@ const isTerm = (term: string): boolean => {
  * Terms that titles of at least two different sites share and no seed already
  * has, most widely shared first.
  */
-export function sharedTitleTerms(titles: readonly DeepJobTitle[], seeds: DeepJobSeeds): string[] {
+export function sharedTitleTerms(
+  titles: readonly DeepJobTitle[],
+  seeds: DeepJobSeeds,
+  minHosts: number = DEFAULT_DEEP_JOB_RUN_LIMITS.termMinHosts,
+): string[] {
   const known = significantTokens([seeds.topic, ...seeds.questions].join(' '));
   const hostsByTerm = new Map<string, Set<string>>();
   for (const { host, title } of titles) {
@@ -113,7 +114,7 @@ export function sharedTitleTerms(titles: readonly DeepJobTitle[], seeds: DeepJob
     }
   }
   const shared = [...hostsByTerm.entries()]
-    .filter(([, hosts]) => hosts.size >= DEEP_JOB_TERM_MIN_HOSTS)
+    .filter(([, hosts]) => hosts.size >= minHosts)
     .sort(([left, a], [right, b]) => b.size - a.size || left.localeCompare(right))
     .map(([term]) => term);
   return distinctWords(shared, known);
@@ -125,10 +126,11 @@ export function derivedQueries(
   seeds: DeepJobSeeds,
   titles: readonly DeepJobTitle[],
   limit: number,
+  minHosts: number = DEFAULT_DEEP_JOB_RUN_LIMITS.termMinHosts,
 ): string[] {
   const used = new Set(state.used);
   const head = headOf(seeds.topic);
-  return sharedTitleTerms(titles, seeds)
+  return sharedTitleTerms(titles, seeds, minHosts)
     .map((term) => `${head} ${term}`)
     .filter((query) => !used.has(queryKeyOf(query)))
     .slice(0, limit);
@@ -157,11 +159,18 @@ export function siteQueries(
 /** Tops the queue up when it can no longer fill a slice. Unchanged while it still can. */
 export function refillPlanState(input: DeepJobRefillInput): DeepJobPlanState {
   const { state, seeds, titles, sites } = input;
-  if (state.pending.length >= DEEP_JOB_SLICE_QUERIES) {
+  const limits = input.limits ?? DEFAULT_DEEP_JOB_RUN_LIMITS;
+  if (state.pending.length >= limits.sliceQueries) {
     return state;
   }
-  const derived = derivedQueries(state, seeds, titles, DEEP_JOB_DERIVED_PER_REFILL);
-  const sited = siteQueries(state.siteCursor, seeds, sites, DEEP_JOB_SITE_PER_REFILL);
+  const derived = derivedQueries(
+    state,
+    seeds,
+    titles,
+    limits.derivedPerRefill,
+    limits.termMinHosts,
+  );
+  const sited = siteQueries(state.siteCursor, seeds, sites, limits.sitePerRefill);
   return {
     ...schedule(state, [...derived, ...sited]),
     siteCursor: state.siteCursor + sited.length,

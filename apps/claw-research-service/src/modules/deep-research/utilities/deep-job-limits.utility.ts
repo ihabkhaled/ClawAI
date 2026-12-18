@@ -1,10 +1,4 @@
-import {
-  DEEP_JOB_ACADEMIC_CALLS,
-  DEEP_JOB_MAX_CONSECUTIVE_FAILURES,
-  DEEP_JOB_MAX_DRY_QUERIES,
-  DEEP_JOB_MAX_RESUMES,
-  DEEP_JOB_SLICE_QUERIES,
-} from '../constants/deep-research.constants';
+import { DEEP_JOB_ACADEMIC_CALLS } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DEFAULT_DEEP_WORKER_LIMITS } from './deep-worker-limits.utility';
 import { ownBoundsOf } from './deep-job-bounds.utility';
@@ -14,6 +8,7 @@ import type { ResearchJob } from '../../../generated/prisma';
 import type { UnitCosts } from '../../governance/types/research-governance.types';
 import type { DeepJobBounds } from '../types/deep-discovery.types';
 import type {
+  DeepJobRunLimits,
   DeepJobSettings,
   DeepJobSliceContext,
   DeepWorkerLimits,
@@ -36,14 +31,18 @@ export const sliceLeaseUntil = (context: Pick<DeepJobSliceContext, 'settings' | 
   leaseUntilFor(context.settings.searchIntervalMs, new Date(), context.limits);
 
 /** Someone, or something, ended the job from outside. */
-function interruptionOf(job: ResearchJob, settings: DeepJobSettings): DeepJobStopReason | null {
+function interruptionOf(
+  job: ResearchJob,
+  settings: DeepJobSettings,
+  limits: Pick<DeepJobRunLimits, 'maxResumes'>,
+): DeepJobStopReason | null {
   if (job.cancelRequested) {
     return DeepJobStopReason.CANCELLED_BY_USER;
   }
   if (!mayUseWhileSwitch(settings, job.startedByAdmin)) {
     return DeepJobStopReason.FEATURE_SWITCHED_OFF;
   }
-  return job.resumeCount > DEEP_JOB_MAX_RESUMES ? DeepJobStopReason.TOO_MANY_RESTARTS : null;
+  return job.resumeCount > limits.maxResumes ? DeepJobStopReason.TOO_MANY_RESTARTS : null;
 }
 
 /** Money still unspent under the job's money cap; null = no cap. */
@@ -56,6 +55,7 @@ function exhaustionOf(
   job: ResearchJob,
   now: number,
   bounds: DeepJobBounds,
+  limits: Pick<DeepJobRunLimits, 'maxConsecutiveFailures' | 'maxDryQueries'>,
 ): DeepJobStopReason | null {
   if (now >= job.expiresAt.getTime() || job.activeMs >= bounds.maxMinutes * MS_PER_MINUTE) {
     return DeepJobStopReason.TIME_CAP;
@@ -70,10 +70,10 @@ function exhaustionOf(
   if (job.pagesUsed >= bounds.maxPages) {
     return DeepJobStopReason.PAGE_CAP;
   }
-  if (job.consecutiveFailures >= DEEP_JOB_MAX_CONSECUTIVE_FAILURES) {
+  if (job.consecutiveFailures >= limits.maxConsecutiveFailures) {
     return DeepJobStopReason.PROVIDERS_UNAVAILABLE;
   }
-  return planStateOf(job.planState).dryQueries >= DEEP_JOB_MAX_DRY_QUERIES
+  return planStateOf(job.planState).dryQueries >= limits.maxDryQueries
     ? DeepJobStopReason.SATURATED
     : null;
 }
@@ -84,8 +84,12 @@ export function stopReasonBeforeSlice(
   settings: DeepJobSettings,
   now: number,
   bounds: DeepJobBounds = ownBoundsOf(job),
+  limits: Pick<
+    DeepJobRunLimits,
+    'maxResumes' | 'maxConsecutiveFailures' | 'maxDryQueries'
+  > = DEFAULT_DEEP_WORKER_LIMITS,
 ): DeepJobStopReason | null {
-  return interruptionOf(job, settings) ?? exhaustionOf(job, now, bounds);
+  return interruptionOf(job, settings, limits) ?? exhaustionOf(job, now, bounds, limits);
 }
 
 /**
@@ -109,8 +113,9 @@ export function sliceQueryRoom(
   job: ResearchJob,
   queryCostMicroUsd: number,
   bounds: DeepJobBounds = ownBoundsOf(job),
+  limits: Pick<DeepJobRunLimits, 'sliceQueries'> = DEFAULT_DEEP_WORKER_LIMITS,
 ): number {
-  const byCount = Math.min(DEEP_JOB_SLICE_QUERIES, bounds.maxQueries - job.queriesUsed);
+  const byCount = Math.min(limits.sliceQueries, bounds.maxQueries - job.queriesUsed);
   const left = moneyLeft(job, bounds);
   const room =
     left === null || queryCostMicroUsd === 0
@@ -141,13 +146,14 @@ export function slicePageRoom(
   prices: UnitCosts,
   bounds: DeepJobBounds = ownBoundsOf(job),
   draining = false,
+  limits: Pick<DeepJobRunLimits, 'sliceQueries'> = DEFAULT_DEEP_WORKER_LIMITS,
 ): number {
   const pagesLeft = bounds.maxPages - job.pagesUsed;
   if (pagesLeft <= 0) {
     return 0;
   }
   const queriesLeft = draining ? 0 : Math.max(0, bounds.maxQueries - job.queriesUsed);
-  const slicesLeft = 1 + Math.ceil(queriesLeft / DEEP_JOB_SLICE_QUERIES);
+  const slicesLeft = 1 + Math.ceil(queriesLeft / limits.sliceQueries);
   const share = Math.max(1, Math.ceil(pagesLeft / slicesLeft));
   const left = moneyLeft(job, bounds);
   const affordable =

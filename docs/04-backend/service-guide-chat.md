@@ -399,7 +399,7 @@ path does not send them yet.
 4. **Follow-ups** use the latest finished job in the thread: `ContextAssemblyManager.assemble` adds its fenced sources, so every surface gets them.
 5. **Other surfaces refuse it.** `researchFields` (compare, consensus, escalation, judge, labs, pipelines) rejects it with `DEEP_RESEARCH_NOT_AVAILABLE_HERE` (400); regenerate and edit-and-resend answer 409 `DEEP_RESEARCH_RERUN_NOT_SUPPORTED`; voice-note-only, attachment-only, zero-retention and local-only turns are refused. Agents have no research mode; shared chats are read-only.
 6. **Known gaps.** No router fallback model yet (`DeepResearchFallbackModelClient.resolve` returns null, so a failing model writes back FAILED); no "known slow" warning; AUTO thread with no picked model is refused (`DEEP_RESEARCH_MODEL_REQUIRED`); a deleted chat makes the writer write back FAILED, there is no cancel route; streaming is per section, not per token.
-7. **Settings:** 15 `chat.deepResearch*` keys (report words 2,000-6,000, evidence window, retries, warn thresholds, timeouts, lock TTL and more).
+7. **Settings:** 15 `chat.deepResearch*` keys (report words 2,000-6,000, evidence window, retries, warn thresholds, timeouts, lock TTL and more). Audited 2026-12-18 (rule 76): `chat-messages/constants/deep-research.constants.ts` holds no tunable number any more. What is left is names, codes, Redis prefixes, Lua scripts, the citation regex, marker lists and a few size caps on text that came from the open web, each with an `// invariant(...)` note; `tunables:check` is green and the chat baseline has no Deep research entry.
 
 ## Research on a voice-note-only turn (2026-12-16)
 

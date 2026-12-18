@@ -2,10 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { FetchService } from '../../fetch/services/fetch.service';
-import {
-  DEEP_JOB_FAILURES_BEFORE_BACKOFF,
-  DEEP_JOB_PRIMARY_WEIGHT,
-} from '../constants/deep-research.constants';
+import { DEEP_JOB_PRIMARY_WEIGHT } from '../constants/deep-research.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepResearchPacerService } from '../services/deep-research-pacer.service';
@@ -73,7 +70,7 @@ export class DeepJobSearchManager {
     input: DeepJobSearchInput,
   ): Promise<boolean> {
     const failing =
-      phase.rateLimited || phase.consecutiveFailures >= DEEP_JOB_FAILURES_BEFORE_BACKOFF;
+      phase.rateLimited || phase.consecutiveFailures >= context.limits.failuresBeforeBackoff;
     const retrying = failing && phase.attempted.length > 0;
     if (phase.stop !== null || retrying) {
       return false;

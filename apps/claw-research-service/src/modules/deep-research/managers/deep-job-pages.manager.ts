@@ -10,7 +10,6 @@ import { totalsOf } from '../../governance/utilities/spend-cost.utility';
 import { ResearchMetricsService } from '../../metrics/services/research-metrics.service';
 import { runFetchBatch } from '../../research/utilities/fetch-batch.utility';
 import { DEEP_PERCENT } from '../constants/deep-discovery.constants';
-import { DEEP_JOB_PAGES_PHASE_MS } from '../constants/deep-research.constants';
 import { DeepJobReadFailure } from '../enums/deep-job-read-failure.enum';
 import { shareOfBudget } from '../utilities/deep-job-budget-share.utility';
 import { readPlatformLink } from '../utilities/deep-job-platform-link.utility';
@@ -66,7 +65,7 @@ export class DeepJobPagesManager {
   async run(context: DeepJobSliceContext, input: DeepJobPagesInput): Promise<DeepJobPhaseResult> {
     const { tunables } = input;
     const room = Math.min(
-      slicePageRoom(context.job, context.prices, input.bounds, input.draining),
+      slicePageRoom(context.job, context.prices, input.bounds, input.draining, context.limits),
       tunables.readBatchSize,
     );
     const idle = { job: context.job, stop: null, rateLimited: false, idle: true };
@@ -219,7 +218,7 @@ export class DeepJobPagesManager {
         );
       },
       concurrency: context.limits.fetchesPerJob,
-      deadlineMs: DEEP_JOB_PAGES_PHASE_MS,
+      deadlineMs: context.limits.pagesPhaseMs,
     });
     const outcomes = batch.map((outcome, index): DeepJobReadOutcome => {
       const id = wave.at(index)?.id ?? '';

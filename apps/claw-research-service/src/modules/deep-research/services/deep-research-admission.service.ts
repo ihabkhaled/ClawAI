@@ -1,4 +1,5 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import {
   DeepResearchAdmissionOutcome,
   DeepResearchAdmissionReason,
@@ -34,12 +35,12 @@ import {
 import {
   DEEP_JOB_REFUSAL_CODE_PREFIX,
   DEEP_JOB_REFUSAL_MESSAGE_KEY,
-  DEEP_JOB_TTL_MS,
 } from '../constants/deep-research.constants';
 import { DeepJobAuditEvent } from '../enums/deep-job-audit-event.enum';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { DeepAllowanceRequestReleasedError } from '../errors/deep-allowance-request-released.error';
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
+import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
 import { DeepJobEventsService } from './deep-job-events.service';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import {
@@ -102,7 +103,13 @@ export class DeepResearchAdmissionService {
     private readonly limits: DeepAdmissionLimitsService,
     private readonly events: DeepJobEventsService,
     private readonly writerPreflight: DeepWriterPreflightClient,
+    @Optional() private readonly reader?: CachedSettingsReader,
   ) {}
+
+  /** When a job started now must end at the latest (registry key `research.deepJob.jobTtlHours`). */
+  private expiryOf(now: Date): Date {
+    return new Date(now.getTime() + readDeepJobRunLimits(this.reader).jobTtlMs);
+  }
 
   /** Only an administrator is told the state of the switch. */
   private availabilityShown(context: DeepJobAdmissionContext): DeepResearchAvailability | null {
@@ -257,7 +264,7 @@ export class DeepResearchAdmissionService {
       reserveMicroUsd: reserveFor(caps, context.prices),
       planSlug: context.facts.planSlug,
       now,
-      expiresAt: new Date(now.getTime() + DEEP_JOB_TTL_MS),
+      expiresAt: this.expiryOf(now),
     });
     const current = await this.jobs.findById(job.id);
     if (current === null || isPendingStage(current.stage)) {
@@ -402,7 +409,7 @@ export class DeepResearchAdmissionService {
       reserveMicroUsd: reserveFor(caps, context.prices),
       planState: initialPlanState({ topic: request.topic, questions: request.questions }),
       now,
-      expiresAt: new Date(now.getTime() + DEEP_JOB_TTL_MS),
+      expiresAt: this.expiryOf(now),
     };
   }
 

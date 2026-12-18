@@ -13,7 +13,6 @@ import {
   DEEP_NOT_DELETABLE_MESSAGE_KEY,
 } from '../constants/deep-admission.constants';
 import {
-  DEEP_JOB_LIST_LIMIT,
   DEEP_JOB_NOT_READY_CODE,
   DEEP_JOB_NOT_READY_MESSAGE_KEY,
 } from '../constants/deep-research.constants';
@@ -24,6 +23,7 @@ import { ResearchJobListRepository } from '../repositories/research-job-list.rep
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.utility';
+import { readDeepJobRunLimits } from '../utilities/deep-job-run-limits.utility';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
 import { DeepAdmissionLimitsService } from './deep-admission-limits.service';
@@ -80,7 +80,7 @@ export class DeepResearchJobsService {
   async list(userId: string): Promise<DeepJobView[]> {
     const now = new Date();
     const [rows, queued] = await Promise.all([
-      this.jobs.listOwned(userId, DEEP_JOB_LIST_LIMIT),
+      this.jobs.listOwned(userId, readDeepJobRunLimits(this.reader).jobListLimit),
       this.jobs.queuedOrder(this.freeWaitMinutes()),
     ]);
     const tunables = readDeepDiscoveryTunables(this.reader);
@@ -90,7 +90,10 @@ export class DeepResearchJobsService {
   async get(userId: string, id: string): Promise<DeepJobDetail> {
     const job = await this.owned(userId, id);
     const run = isActiveStatus(job.status) ? null : await this.runs.findById(job.runId, userId);
-    const sources = await this.sourceViews.forDetail(job.id);
+    const sources = await this.sourceViews.forDetail(
+      job.id,
+      readDeepJobRunLimits(this.reader).sourcesShownLimit,
+    );
     const now = new Date();
     const position =
       job.status === ResearchJobStatus.QUEUED

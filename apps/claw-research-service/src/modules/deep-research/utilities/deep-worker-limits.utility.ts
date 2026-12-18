@@ -4,6 +4,7 @@ import type { CachedSettingsReader } from '@claw/shared-settings';
 
 import { readResearchSetting } from '../../tunable-settings/utilities/research-tunables.utility';
 import { deepWorkerSettings } from '../../tunable-settings/settings/deep-worker.settings';
+import { readDeepJobRunLimits } from './deep-job-run-limits.utility';
 import type { DeepWorkerLimits } from '../types/deep-research.types';
 
 const BYTES_PER_MB = 1024 * 1024;
@@ -14,6 +15,7 @@ export function readDeepWorkerLimits(reader?: CachedSettingsReader): DeepWorkerL
     readResearchSetting(reader, definition);
   const backoffBaseMs = read(deepWorkerSettings.backoffBaseMs);
   return {
+    ...readDeepJobRunLimits(reader),
     jobsAtOnce: read(deepWorkerSettings.jobsAtOnce),
     fetchesPerJob: read(deepWorkerSettings.fetchesPerJob),
     fetchesTotal: read(deepWorkerSettings.fetchesTotal),

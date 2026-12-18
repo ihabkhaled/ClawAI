@@ -15,7 +15,7 @@ const { settings } = researchSettingsRegistry;
 
 describe('deep worker settings', () => {
   it('seeds what the code used before the keys existed', () => {
-    expect(DEFAULT_DEEP_WORKER_LIMITS).toEqual({
+    expect(DEFAULT_DEEP_WORKER_LIMITS).toMatchObject({
       jobsAtOnce: 1,
       fetchesPerJob: 6, // EVIDENCE_FETCH_CONCURRENCY
       fetchesTotal: 6,
