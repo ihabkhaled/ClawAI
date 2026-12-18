@@ -698,12 +698,14 @@ export class DeepResearchAllowanceService {
       emailVerified: user.emailVerifiedAt !== null,
       accountCreatedAt: user.createdAt,
     };
+    const facts = isAdmin ? null : await this.resolveFacts(userId, now);
     return {
       subject,
-      facts: isAdmin ? null : await this.resolveFacts(userId, now),
-      priceMicroUsd: BigInt(
-        this.tunables.get(authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd),
-      ),
+      facts,
+      // The plan's own price when it has one, else the one global setting. A trial gets Free's, like its count.
+      priceMicroUsd:
+        facts?.priceMicroUsd ??
+        BigInt(this.tunables.get(authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd)),
       monthKey: utcMonthKey(now),
       now,
     };

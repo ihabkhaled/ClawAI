@@ -11,4 +11,5 @@ export type PlanFeatureAccessSnapshot = {
   maxThreadGenerationsLifetime: number | null;
   deepResearchJobsPerMonth: number | null;
   deepResearchJobSize: DeepResearchJobSize;
+  deepResearchOveragePriceMicroUsd: number | null;
 };

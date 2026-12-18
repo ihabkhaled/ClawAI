@@ -115,6 +115,38 @@ describe('toCatalogEntry', () => {
     );
   });
 
+  it("publishes a plan's own price over the global one, and the global one for a plan with none", () => {
+    const own = toCatalogEntry(
+      plan({ deepResearchOveragePriceMicroUsd: 2_000_000 }),
+      [],
+      [],
+      true,
+      1_000_000,
+    );
+    const none = toCatalogEntry(
+      plan({ deepResearchOveragePriceMicroUsd: null }),
+      [],
+      [],
+      true,
+      1_000_000,
+    );
+
+    expect(own.deepResearchOveragePriceMicroUsd).toBe(2_000_000);
+    expect(none.deepResearchOveragePriceMicroUsd).toBe(1_000_000);
+  });
+
+  it('never leaks the raw per-plan override when the feature is not public', () => {
+    const entry = toCatalogEntry(
+      plan({ deepResearchOveragePriceMicroUsd: 2_345_678 }),
+      [],
+      [],
+      false,
+      1_000_000,
+    );
+
+    expect(JSON.stringify(entry)).not.toContain('2345678');
+  });
+
   it('leaves the Deep research price out while the feature is not public', () => {
     const entry = toCatalogEntry(plan(), [], [], false, 1_250_000);
 

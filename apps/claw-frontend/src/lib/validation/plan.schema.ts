@@ -5,6 +5,8 @@ import {
   PAYG_CREDIT_PERCENT_BPS_MAX,
   PLAN_CALL_TOKEN_LIMIT,
   PLAN_DEEP_RESEARCH_JOBS_LIMIT,
+  PLAN_DEEP_RESEARCH_PRICE_MAX_MICRO_USD,
+  PLAN_DEEP_RESEARCH_PRICE_MIN_MICRO_USD,
   PLAN_CREDIT_FREE_REQUESTS_LIMIT,
   PLAN_MAX_INSTALLED_PLUGINS_LIMIT,
   PLAN_MAX_PLUGIN_CALLS_PER_DAY_LIMIT,
@@ -144,6 +146,26 @@ const deepResearchJobsField = z
   })
   .transform((value): number | null => parseDeepResearchJobs(value) ?? null);
 
+const DEEP_RESEARCH_PRICE_INVALID_KEY = 'deepResearchPlan.admin.priceInvalid';
+
+/** Blank = the global price (null); dollars within the global setting's bounds; anything else invalid. */
+function parseDeepResearchPrice(value: unknown): number | null | undefined {
+  const micro = usdInputToMicroUsd(value);
+  if (micro === null || micro === undefined) {
+    return micro;
+  }
+  return micro >= PLAN_DEEP_RESEARCH_PRICE_MIN_MICRO_USD &&
+    micro <= PLAN_DEEP_RESEARCH_PRICE_MAX_MICRO_USD
+    ? micro
+    : undefined;
+}
+
+const deepResearchPriceField = z
+  .custom<unknown>((value) => parseDeepResearchPrice(value) !== undefined, {
+    message: DEEP_RESEARCH_PRICE_INVALID_KEY,
+  })
+  .transform((value): number | null => parseDeepResearchPrice(value) ?? null);
+
 const featureStateField = z.nativeEnum(FeatureAccessState);
 
 export const createPlanSchema = z.object({
@@ -158,6 +180,7 @@ export const createPlanSchema = z.object({
   maxThreadGenerationsLifetime: threadAllowanceField,
   deepResearchJobsPerMonth: deepResearchJobsField,
   deepResearchJobSize: z.nativeEnum(DeepResearchJobSize),
+  deepResearchOveragePriceMicroUsd: deepResearchPriceField,
   name: z
     .string()
     .min(1, 'Name is required')

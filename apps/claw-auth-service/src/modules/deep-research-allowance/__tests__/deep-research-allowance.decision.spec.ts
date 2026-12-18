@@ -274,6 +274,54 @@ describe('DeepResearchAllowanceService.admit: decision order', () => {
     expect((await h.service.admit(ask('b'), NOW)).priceMicroUsd).toBe(3_000_000);
   });
 
+  describe('a price set on the plan (PLAN.md B2)', () => {
+    it("quotes and charges the plan's own price, not the global one", async () => {
+      const h = buildHarness({ plan: { limit: 1, price: 2_500_000 }, creditMicroUsd: 9n * DOLLAR });
+      await h.service.admit(ask('a'), NOW);
+
+      const asked = await h.service.admit(ask('b'), NOW);
+      const paid = await h.service.admit(ask('b', true), NOW);
+
+      expect(asked).toMatchObject({ outcome: Outcome.NEEDS_CONSENT, priceMicroUsd: 2_500_000 });
+      expect(paid).toMatchObject({ outcome: Outcome.PAID, priceMicroUsd: 2_500_000 });
+      expect(h.wallet.available).toBe(9n * DOLLAR - 2_500_000n);
+    });
+
+    it('falls back to the global setting when the plan has no price, and follows a change to it', async () => {
+      const h = buildHarness({ plan: { limit: 1, price: null }, creditMicroUsd: 9n * DOLLAR });
+      await h.service.admit(ask('a'), NOW);
+      h.setSetting('auth.deepResearchOveragePriceMicroUsd', 1_750_000);
+
+      expect((await h.service.admit(ask('b'), NOW)).priceMicroUsd).toBe(1_750_000);
+    });
+
+    it('ignores a price that is not a positive whole number rather than guessing', async () => {
+      for (const price of [0, -5, 1.5]) {
+        const h = buildHarness({ plan: { limit: 1, price }, creditMicroUsd: 9n * DOLLAR });
+        await h.service.admit(ask('a'), NOW);
+
+        expect((await h.service.admit(ask('b'), NOW)).priceMicroUsd).toBe(1_000_000);
+      }
+    });
+
+    it("gives a trial Free's price, like Free's count", async () => {
+      const h = buildHarness({
+        plan: { limit: 20, isTrial: true, price: 4_000_000 },
+        freePlan: { id: 'free', limit: 1, isDefault: true, price: 1_500_000 },
+        creditMicroUsd: 9n * DOLLAR,
+      });
+      await h.service.admit(ask('a'), NOW);
+
+      expect((await h.service.admit(ask('b'), NOW)).priceMicroUsd).toBe(1_500_000);
+    });
+
+    it('shows the plan price on the usage snapshot too', async () => {
+      const h = buildHarness({ plan: { limit: 1, price: 2_500_000 }, creditMicroUsd: 9n * DOLLAR });
+
+      expect((await h.service.snapshot('u1', NOW)).priceMicroUsd).toBe(2_500_000);
+    });
+  });
+
   it("answers 404 for an unknown user and treats one user's request id as that user's own", async () => {
     const h = buildHarness({ plan: { limit: 5 } });
     await expect(h.service.admit(ask('r1', false, 'ghost'), NOW)).rejects.toMatchObject({

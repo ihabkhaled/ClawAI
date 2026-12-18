@@ -13,5 +13,11 @@ export const deepResearchPlanZh: DeepResearchPlanTranslation = {
     sizeLarge: '大型',
     help: '留空表示不设上限，0 表示没有。大型任务会阅读和研究更多页面。',
     jobsInvalid: '请输入 0 到 100000 的整数，或留空表示不设上限。',
+    priceLabel: '超出每月次数后单个任务的价格 (USD)',
+    pricePlaceholder: '与全局价格相同',
+    priceHelp: '留空则使用设置中的全局价格。这里填写的价格只适用于此套餐，用户在同意之前就能看到。',
+    priceInvalid: '请输入 0.10 到 50 之间的价格，或留空使用全局价格。',
+    sizeMeans: '目前此规模每个任务最多允许 {searches} 次搜索、{pages} 个页面和 {minutes} 分钟。',
+    sizeMeansUnknown: '各规模的允许范围在设置的“研究”（任务规模限制）中设定。',
   },
 };

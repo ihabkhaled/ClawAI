@@ -32,6 +32,7 @@ export function PlanForm({
   isSubmitting,
   isEdit,
   submitErrorMessage,
+  deepResearchSizeFacts,
   t,
 }: PlanFormProps): ReactElement {
   const handleSubmit: React.FormEventHandler<HTMLFormElement> = (event) => {
@@ -468,7 +469,13 @@ export function PlanForm({
       </div>
 
       <PlanFeatureAccessFields state={state} fieldErrors={fieldErrors} setField={setField} t={t} />
-      <PlanDeepResearchFields state={state} fieldErrors={fieldErrors} setField={setField} t={t} />
+      <PlanDeepResearchFields
+        state={state}
+        fieldErrors={fieldErrors}
+        setField={setField}
+        sizeFacts={deepResearchSizeFacts}
+        t={t}
+      />
 
       <div className="border-border grid grid-cols-1 gap-3 rounded-lg border p-4">
         <h3 className="text-sm font-semibold">{t('adminPlans.form.featureGates')}</h3>

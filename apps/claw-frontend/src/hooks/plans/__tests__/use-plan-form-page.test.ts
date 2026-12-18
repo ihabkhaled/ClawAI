@@ -24,6 +24,10 @@ vi.mock('@/repositories/admin/plans.repository', () => ({
   },
 }));
 
+vi.mock('@/hooks/plans/use-deep-research-size-facts', () => ({
+  useDeepResearchSizeFacts: () => null,
+}));
+
 vi.mock('@/hooks/auth/use-current-user', () => ({
   useCurrentUser: () => ({ user: { id: 'u1', role: 'ADMIN' }, isLoading: false, isError: false }),
 }));

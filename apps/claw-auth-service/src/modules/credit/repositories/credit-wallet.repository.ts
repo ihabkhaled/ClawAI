@@ -44,15 +44,25 @@ export class CreditWalletRepository {
     grantResetsAt: Date;
   }): Promise<UserCreditWallet> {
     this.logger.debug(`ensure: user=${params.userId} period=${params.periodKey}`);
-    return this.prisma.userCreditWallet.upsert({
-      where: { userId: params.userId },
-      update: {},
-      create: {
-        userId: params.userId,
-        periodKey: params.periodKey,
-        grantResetsAt: params.grantResetsAt,
-      },
-    });
+    try {
+      return await this.prisma.userCreditWallet.upsert({
+        where: { userId: params.userId },
+        update: {},
+        create: {
+          userId: params.userId,
+          periodKey: params.periodKey,
+          grantResetsAt: params.grantResetsAt,
+        },
+      });
+    } catch (error) {
+      // Postgres upserts are not atomic: two first calls can both try the insert and the loser gets
+      // a unique violation (P2002). The winner's row exists by then, so read it. No amount changes.
+      const winner =
+        (error as { code?: unknown } | null)?.code === 'P2002'
+          ? await this.prisma.userCreditWallet.findUnique({ where: { userId: params.userId } })
+          : null;
+      return winner ?? Promise.reject(error);
+    }
   }
 
   /**

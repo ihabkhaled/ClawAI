@@ -41,6 +41,8 @@ export const PLAN_FORM_DEFAULTS: PlanFormState = {
   // A new plan includes no Deep research until an administrator decides (the server's default).
   deepResearchJobsPerMonth: '0',
   deepResearchJobSize: DeepResearchJobSize.STANDARD,
+  // Blank = the plan uses the one global price (the server's default).
+  deepResearchOveragePriceUsd: '',
   trialDurationDays: String(PLAN_TRIAL_DURATION_DAYS),
   dailyTokenQuota: '100000',
   weeklyTokenQuota: '',
@@ -154,6 +156,15 @@ export const PLAN_THREAD_ALLOWANCE_LIMIT = 100_000;
 
 // invariant(db-column): the most Deep research jobs a plan may include in a month, matching auth's DTO bound; a field bound, never a plan's own number.
 export const PLAN_DEEP_RESEARCH_JOBS_LIMIT = 100_000;
+
+// invariant(db-column): the lowest per-plan Deep research price in micro-USD, matching auth's DTO and the global setting; a field bound, never a price.
+export const PLAN_DEEP_RESEARCH_PRICE_MIN_MICRO_USD = 100_000;
+
+// invariant(db-column): the highest per-plan Deep research price in micro-USD, matching auth's DTO and the global setting; a field bound, never a price.
+export const PLAN_DEEP_RESEARCH_PRICE_MAX_MICRO_USD = 50_000_000;
+
+/** The research scope of the generic settings API, which already serves the numbers behind each Deep research job size. */
+export const RESEARCH_SETTINGS_SCOPE = 'research';
 
 export const PLAN_MAX_VIDEO_SECONDS_LIMIT = 36_000;
 

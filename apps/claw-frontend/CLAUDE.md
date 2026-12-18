@@ -2104,6 +2104,8 @@ are built: [watchdog UI](../../docs/05-frontend/watchdog-explorer-ui.md); what t
 
 - **Deep research (ADR-307):** the Usage page row (`billing.features.DEEP_RESEARCH`) and the catalogue price appear only while the server setting `deep_research.public` is on; the five `auth.deepResearch*` registry settings have 13-language text in `lib/i18n/locales/registry-setting-text/deep-research.ts`.
 
+- **Deep research price and size on the plan form (2026-12-17):** `plan-deep-research-fields.tsx` has an optional per-plan price in USD (empty = the global price; sent as `deepResearchOveragePriceMicroUsd`, null clears it) and shows what Standard and Large mean today, read from the `research.deepAdmission.*` registry settings through `use-deep-research-size-facts.ts` (clear help text when unreadable). `plan-deep-research-line.tsx` formats the catalogue price in the display currency (rule 45); the charge stays USD.
+
 ## Deep research in chat (ADR-307, 2026-12-17)
 
 - `ResearchMode.DEEP` is the last entry of the research dropdown. Every surface with the dropdown passes `deepResearch=` from

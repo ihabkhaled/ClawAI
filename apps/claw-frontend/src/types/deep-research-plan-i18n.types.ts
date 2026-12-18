@@ -14,5 +14,14 @@ export type DeepResearchPlanTranslation = {
     sizeLarge: string;
     help: string;
     jobsInvalid: string;
+    /** The price of a job above the monthly count on this plan, in dollars. */
+    priceLabel: string;
+    pricePlaceholder: string;
+    priceHelp: string;
+    priceInvalid: string;
+    /** {searches} {pages} {minutes}: what the selected size allows today. */
+    sizeMeans: string;
+    /** Shown when the live numbers cannot be read. */
+    sizeMeansUnknown: string;
   };
 };

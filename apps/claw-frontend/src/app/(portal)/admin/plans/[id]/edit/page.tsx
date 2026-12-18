@@ -16,6 +16,7 @@ export default function EditPlanPage(): ReactElement {
     plan,
     form,
     paygCreditPreview,
+    deepResearchSizeFacts,
     isLoading,
     isError,
     error,
@@ -59,6 +60,7 @@ export default function EditPlanPage(): ReactElement {
           fieldErrors={form.fieldErrors}
           setField={form.setField}
           paygCreditPreview={paygCreditPreview}
+          deepResearchSizeFacts={deepResearchSizeFacts}
           onSubmit={onSubmit}
           onCancel={onCancel}
           isSubmitting={isSubmitting}

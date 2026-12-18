@@ -207,4 +207,29 @@ describe('PlanTierCard', () => {
     rerender(<PlanTierCard plan={PLAN} interval={BillingInterval.MONTHLY} />);
     expect(screen.queryByTestId('plan-trial-length')).not.toBeInTheDocument();
   });
+
+  describe('Deep research line (the deep_research.public switch)', () => {
+    it('shows the monthly number and the price while the catalogue serves them (switch on)', () => {
+      render(
+        <PlanTierCard
+          plan={{
+            ...PLAN,
+            deepResearchJobsPerMonth: 20,
+            deepResearchOveragePriceMicroUsd: 2_000_000,
+          }}
+          interval={BillingInterval.MONTHLY}
+        />,
+      );
+
+      expect(screen.getByTestId('plan-deep-research-line')).toHaveTextContent(
+        'deepResearchPlan.line.limitedWithPrice',
+      );
+    });
+
+    it('shows nothing while the catalogue leaves the fields out (switch off)', () => {
+      render(<PlanTierCard plan={PLAN} interval={BillingInterval.MONTHLY} />);
+
+      expect(screen.queryByTestId('plan-deep-research-line')).toBeNull();
+    });
+  });
 });

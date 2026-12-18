@@ -13,5 +13,15 @@ export const deepResearchPlanDe: DeepResearchPlanTranslation = {
     sizeLarge: 'Groß',
     help: 'Leer bedeutet kein Limit, 0 bedeutet keine. Große Aufträge lesen und prüfen mehr Seiten.',
     jobsInvalid: 'Gib eine ganze Zahl von 0 bis 100000 ein oder lass das Feld leer für kein Limit.',
+    priceLabel: 'Preis eines Auftrags über der Monatsmenge (USD)',
+    pricePlaceholder: 'Wie der globale Preis',
+    priceHelp:
+      'Leer lassen, um den globalen Preis aus den Einstellungen zu verwenden. Ein Preis hier gilt nur für diesen Tarif, und Nutzer sehen ihn, bevor sie zustimmen.',
+    priceInvalid:
+      'Gib einen Preis von 0,10 bis 50 ein oder lass das Feld leer für den globalen Preis.',
+    sizeMeans:
+      'Diese Größe erlaubt heute bis zu {searches} Suchen, {pages} Seiten und {minutes} Minuten pro Auftrag.',
+    sizeMeansUnknown:
+      'Was jede Größe erlaubt, steht unter Einstellungen, Recherche (Grenzen der Auftragsgröße).',
   },
 };

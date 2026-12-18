@@ -16,6 +16,8 @@ export type DeepResearchPlanFacts = {
   planId: string;
   limit: number | null;
   size: DeepResearchJobSize;
+  /** The plan's own price for a job above the count, micro-USD; null = the global price. */
+  priceMicroUsd: bigint | null;
   /** True when the numbers are Free's: a Free account, or a trial standing in for a paid plan. */
   appliesFreeGuards: boolean;
 };
@@ -62,6 +64,7 @@ export type DeepResearchPlanRow = {
   isTrial: boolean;
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: string;
+  deepResearchOveragePriceMicroUsd?: number | null;
 };
 
 /** Everything one admit call reads before it decides. */

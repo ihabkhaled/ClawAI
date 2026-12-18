@@ -348,6 +348,10 @@ A custom plan starts at 0 (none) and Standard until an administrator decides. No
 enforced by this column alone, until Deep research launches (`deep_research.public`; the allowance slice enforces the
 count and the price of a job past it).
 
+**Price per plan.** A plan may set its own price for a job past the included count (an admin field on the plan form; empty =
+the one price from the settings, today USD 1.00). The customer sees the price in their display currency; the charge stays in USD.
+Worst case for a Free account is about USD 4.05 a month (see the billing threat model).
+
 ## Related
 
 - [ADR-078](../13-adr/adr-078-payg-connector-credit.md) — why this is one number and not three

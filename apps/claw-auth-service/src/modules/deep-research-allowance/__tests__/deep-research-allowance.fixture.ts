@@ -41,6 +41,8 @@ export type PlanSpec = {
   id?: string;
   limit?: number | null;
   size?: string;
+  /** The plan's own price for a job above the count, micro-USD. */
+  price?: number | null;
   isDefault?: boolean;
   isTrial?: boolean;
   unreadable?: boolean;
@@ -69,6 +71,7 @@ function planRow(spec: PlanSpec): Record<string, unknown> {
       : {
           deepResearchJobsPerMonth: spec.limit === undefined ? 5 : spec.limit,
           deepResearchJobSize: spec.size ?? 'STANDARD',
+          deepResearchOveragePriceMicroUsd: spec.price ?? null,
         }),
   };
 }

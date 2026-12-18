@@ -1395,6 +1395,12 @@ without reading the ADR.
 
 ## Deep research allowance (ADR-307, 2026-12-17)
 
+Per-plan price (2026-12-17): `Plan.deepResearchOveragePriceMicroUsd` (additive migration `20261217140000_plan_deep_research_overage_price`,
+null = the global `auth.deepResearchOveragePriceMicroUsd`, bounds 100,000 to 50,000,000). Admins set it on the plan form beside the
+job size, which also shows what Standard and Large mean today from `research.deepAdmission.*`. The admission quote, the consent
+dialog and the catalogue all carry the effective price. The money matrix spec (`deep-research-money-matrix.spec.ts`) proves every
+plan and situation on a real Postgres and Redis; see the billing threat model.
+
 `modules/deep-research-allowance/` decides who may start a Deep research job and what pays for it. research-service calls three
 internal routes behind `ServiceTokenGuard`:
 

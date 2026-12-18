@@ -1,6 +1,7 @@
 import { FeatureAccessState, ProductFeature } from '@claw/shared-types';
 import { z } from 'zod';
 import { DeepResearchJobSize } from '../../../generated/prisma';
+import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
 import { PLAN_DEEP_RESEARCH_JOBS_MAX } from '../constants/plan-deep-research.constants';
 import { PLAN_THREAD_GENERATIONS_MAX } from '../constants/plan-feature-access.constants';
 
@@ -33,3 +34,11 @@ export const planDeepResearchJobsSchema = z
 
 /** How much work one Deep research job may do. */
 export const planDeepResearchSizeSchema = z.nativeEnum(DeepResearchJobSize);
+
+/** What one job above the monthly count costs on this plan, micro-USD; null = the global price. Same bounds as that setting. */
+export const planDeepResearchPriceSchema = z
+  .number()
+  .int()
+  .min(authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd.min)
+  .max(authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd.max)
+  .nullable();

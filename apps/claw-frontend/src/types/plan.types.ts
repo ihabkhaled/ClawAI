@@ -91,6 +91,8 @@ export type PlanView = {
   /** Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Absent from an older auth-service. */
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
+  /** Price of one job above the monthly count, micro-USD; null/absent = the global price. */
+  deepResearchOveragePriceMicroUsd?: number | null;
   /** Free requests per month per credit connector. null = unlimited, 0 = off. Absent from an older auth-service. */
   creditConnectorFreeRequestsPerMonth?: number | null;
   /** The free allowance's monthly money meter, micro-USD. null = no meter. Absent from an older auth-service. */
@@ -160,6 +162,8 @@ export type CreatePlanRequest = {
   /** Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Absent from an older auth-service. */
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
+  /** Price of one job above the monthly count, micro-USD; null/absent = the global price. */
+  deepResearchOveragePriceMicroUsd?: number | null;
   name: string;
   slug: string;
   description?: string;
@@ -290,6 +294,8 @@ export type EntitlementPlanLimits = {
   /** Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job. Absent from an older auth-service. */
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
+  /** Price of one job above the monthly count, micro-USD; null/absent = the global price. */
+  deepResearchOveragePriceMicroUsd?: number | null;
 };
 
 // One enforced token window. `limit: null` is unlimited, `0` is disabled —
@@ -335,6 +341,8 @@ export type PlanFormState = {
   /** Blank = no cap, 0 = none. */
   deepResearchJobsPerMonth: string;
   deepResearchJobSize: DeepResearchJobSize;
+  /** Dollars, blank = the global price. */
+  deepResearchOveragePriceUsd: string;
   name: string;
   slug: string;
   description: string;
@@ -398,6 +406,7 @@ export type PlanFormAliasFields = {
   creditConnectorFreeBudgetMicroUsd: string;
   creditConnectorFreeMaxModelOutputMicroUsd: string;
   maxCostPerCallMicroUsd: string;
+  deepResearchOveragePriceMicroUsd: string;
 };
 
 export type PlanFormFieldErrors = Partial<
@@ -473,6 +482,7 @@ export type UsePlanFormPageResult = {
   form: UsePlanFormResult;
   /** `null` until the plan has an active monthly price to derive a credit from. */
   paygCreditPreview: PlanPaygCreditPreview | null;
+  deepResearchSizeFacts: DeepResearchSizeFacts | null;
   onSubmit: () => void;
   onCancel: () => void;
   onRetry: () => void;
@@ -556,6 +566,8 @@ export type PlanFormProps = {
   isSubmitting: boolean;
   isEdit: boolean;
   submitErrorMessage: string | null;
+  /** What Standard and Large mean today (research settings); optional so a form without them still renders. */
+  deepResearchSizeFacts?: DeepResearchSizeFacts | null;
   t: TranslateFunction;
 };
 
@@ -645,4 +657,11 @@ export type AddTrialDaysResult = {
   daysRemaining: number;
 };
 
-export type PlanDeepResearchFieldsProps = PlanFeatureAccessFieldsProps;
+/** What one Deep research job size means today, read from the live research settings. Null = not readable. */
+export type DeepResearchSizeMeaning = { searches: number; pages: number; minutes: number };
+export type DeepResearchSizeFacts = Record<DeepResearchJobSize, DeepResearchSizeMeaning | null>;
+
+export type PlanDeepResearchFieldsProps = PlanFeatureAccessFieldsProps & {
+  /** The live numbers behind Standard and Large; absent or null while loading or when the admin may not read them. */
+  sizeFacts?: DeepResearchSizeFacts | null;
+};

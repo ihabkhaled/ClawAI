@@ -1101,6 +1101,11 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
    The stale time, wait and poll are settings (`auth.deepResearchClaim*`). Settle answers `refundPending` when the refund cannot move yet.
 7. **A RELEASE of an unknown request leaves a tombstone** (`tombstone` column): a late admit with that key answers 409
    `DEEP_RESEARCH_REQUEST_RELEASED`; a CONSUME of an unknown key is 404 `DEEP_RESEARCH_REQUEST_UNKNOWN` (code in the body).
+8. **A plan may carry its own price** (`Plan.deepResearchOveragePriceMicroUsd`, null = `auth.deepResearchOveragePriceMicroUsd`); the
+   catalogue publishes the effective price only while `deep_research.public` is on and never the raw override. A trial gets Free's price.
+9. **`DeepResearchCreditService.refund` re-asks once on a unique violation** (parallel RELEASEs of one paid job); one refund row only.
+   `__tests__/deep-research-money-matrix.spec.ts` runs every plan against every situation on a real Postgres and Redis
+   (`DEEP_RESEARCH_MATRIX=1` with docker, or `DEEP_RESEARCH_MATRIX_PG_URL` plus `DEEP_RESEARCH_MATRIX_REDIS_URL`; skipped otherwise). It has its own env names on purpose: sharing `DEEP_RESEARCH_PG_URL` with `deep-research-allowance.postgres.spec.ts` ran two specs on one database at once and failed both.
 
 ## Admin audience for a notification (search providers, 2026-12-17)
 

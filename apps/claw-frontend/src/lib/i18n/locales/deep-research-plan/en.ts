@@ -13,5 +13,13 @@ export const deepResearchPlanEn: DeepResearchPlanTranslation = {
     sizeLarge: 'Large',
     help: 'Empty means no cap; 0 means none. Large jobs read and study more pages.',
     jobsInvalid: 'Enter a whole number from 0 to 100000, or leave it empty for no cap.',
+    priceLabel: 'Price of a job above the monthly count (USD)',
+    pricePlaceholder: 'Same as the global price',
+    priceHelp:
+      'Leave empty to use the global price from Settings. A price here applies to this plan only, and users see it before they agree.',
+    priceInvalid: 'Enter a price from 0.10 to 50, or leave it empty for the global price.',
+    sizeMeans:
+      'Today this size allows up to {searches} searches, {pages} pages and {minutes} minutes per job.',
+    sizeMeansUnknown: 'What each size allows is set under Settings, Research (job size limits).',
   },
 };

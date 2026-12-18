@@ -9,8 +9,17 @@ import { UserRole } from '@/enums';
 import { usePlanFormPage } from '@/hooks/plans/use-plan-form-page';
 
 export default function NewPlanPage(): ReactElement {
-  const { t, user, form, paygCreditPreview, isSubmitting, submitError, onSubmit, onCancel } =
-    usePlanFormPage();
+  const {
+    t,
+    user,
+    form,
+    paygCreditPreview,
+    deepResearchSizeFacts,
+    isSubmitting,
+    submitError,
+    onSubmit,
+    onCancel,
+  } = usePlanFormPage();
 
   if (user && user.role !== UserRole.ADMIN) {
     return <AccessDenied t={t} />;
@@ -27,6 +36,7 @@ export default function NewPlanPage(): ReactElement {
         fieldErrors={form.fieldErrors}
         setField={form.setField}
         paygCreditPreview={paygCreditPreview}
+        deepResearchSizeFacts={deepResearchSizeFacts}
         onSubmit={onSubmit}
         onCancel={onCancel}
         isSubmitting={isSubmitting}

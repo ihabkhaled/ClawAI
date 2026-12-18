@@ -13,5 +13,14 @@ export const deepResearchPlanFr: DeepResearchPlanTranslation = {
     sizeLarge: 'Grande',
     help: 'Vide : aucune limite ; 0 : aucune. Les grandes tâches lisent et étudient plus de pages.',
     jobsInvalid: 'Saisissez un nombre entier de 0 à 100000, ou laissez vide pour ne pas plafonner.',
+    priceLabel: 'Prix d’une tâche au-delà du quota mensuel (USD)',
+    pricePlaceholder: 'Identique au prix global',
+    priceHelp:
+      'Laissez vide pour utiliser le prix global des Réglages. Un prix saisi ici ne vaut que pour ce forfait, et l’utilisateur le voit avant d’accepter.',
+    priceInvalid: 'Saisissez un prix de 0,10 à 50, ou laissez vide pour le prix global.',
+    sizeMeans:
+      'Aujourd’hui, cette taille autorise jusqu’à {searches} recherches, {pages} pages et {minutes} minutes par tâche.',
+    sizeMeansUnknown:
+      'Ce que chaque taille autorise se règle dans Réglages, Recherche (limites de taille des tâches).',
   },
 };

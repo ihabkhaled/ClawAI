@@ -53,6 +53,7 @@ export function toPlanFeatureFields(
     | 'maxThreadGenerationsLifetime'
     | 'deepResearchJobsPerMonth'
     | 'deepResearchJobSize'
+    | 'deepResearchOveragePriceMicroUsd'
   >,
 ): PlanFeatureAccessSnapshot {
   return {
@@ -61,6 +62,7 @@ export function toPlanFeatureFields(
     maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
     deepResearchJobsPerMonth: plan.deepResearchJobsPerMonth,
     deepResearchJobSize: plan.deepResearchJobSize as DeepResearchJobSize,
+    deepResearchOveragePriceMicroUsd: plan.deepResearchOveragePriceMicroUsd,
   };
 }
 
@@ -74,5 +76,6 @@ export function toFeatureAccessSnapshot(
     maxThreadGenerationsLifetime: plan.maxThreadGenerationsLifetime,
     deepResearchJobsPerMonth: plan.deepResearchJobsPerMonth,
     deepResearchJobSize: plan.deepResearchJobSize,
+    deepResearchOveragePriceMicroUsd: plan.deepResearchOveragePriceMicroUsd,
   };
 }

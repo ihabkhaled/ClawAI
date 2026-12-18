@@ -27,10 +27,24 @@ describe.each([
     expect(parse({ deepResearchJobSize: value }).success).toBe(false);
   });
 
+  it.each([null, 100_000, 1_000_000, 50_000_000])(
+    'takes the per-plan price %s (null = the global price)',
+    (value) => {
+      expect(parse({ deepResearchOveragePriceMicroUsd: value }).data).toMatchObject({
+        deepResearchOveragePriceMicroUsd: value,
+      });
+    },
+  );
+
+  it.each([0, 99_999, 50_000_001, 1.5, -5, '1000000'])('refuses the per-plan price %j', (value) => {
+    expect(parse({ deepResearchOveragePriceMicroUsd: value }).success).toBe(false);
+  });
+
   it('leaves both out when none is sent (the database default, 0 and STANDARD, applies)', () => {
     const parsed = parse({});
 
     expect(parsed.data).not.toHaveProperty('deepResearchJobsPerMonth');
     expect(parsed.data).not.toHaveProperty('deepResearchJobSize');
+    expect(parsed.data).not.toHaveProperty('deepResearchOveragePriceMicroUsd');
   });
 });

@@ -1,6 +1,7 @@
 import { DeepResearchJobSize } from '@claw/shared-types';
 import type { ReactElement } from 'react';
 
+import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -19,9 +20,12 @@ export function PlanDeepResearchFields({
   state,
   fieldErrors,
   setField,
+  sizeFacts = null,
   t,
 }: PlanDeepResearchFieldsProps): ReactElement {
   const error = fieldErrors.deepResearchJobsPerMonth;
+  const priceError = fieldErrors.deepResearchOveragePriceMicroUsd;
+  const meaning = sizeFacts?.[state.deepResearchJobSize] ?? null;
   return (
     <fieldset
       className="border-border grid grid-cols-1 gap-3 rounded-lg border p-3"
@@ -62,7 +66,35 @@ export function PlanDeepResearchFields({
               </SelectItem>
             </SelectContent>
           </Select>
+          <p className="text-muted-foreground text-xs" data-testid="plan-deep-research-size-means">
+            {meaning === null
+              ? t('deepResearchPlan.admin.sizeMeansUnknown')
+              : t('deepResearchPlan.admin.sizeMeans', meaning)}
+          </p>
         </div>
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:max-w-xs">
+        <label htmlFor="plan-deep-research-price" className="text-sm font-medium">
+          {t('deepResearchPlan.admin.priceLabel')}
+        </label>
+        <Input
+          id="plan-deep-research-price"
+          type="text"
+          inputMode="decimal"
+          value={state.deepResearchOveragePriceUsd}
+          placeholder={t('deepResearchPlan.admin.pricePlaceholder')}
+          onChange={(event) => setField('deepResearchOveragePriceUsd', event.target.value)}
+          aria-invalid={priceError !== undefined}
+          aria-describedby="plan-deep-research-price-help"
+        />
+        <p id="plan-deep-research-price-help" className="text-muted-foreground text-xs">
+          {t('deepResearchPlan.admin.priceHelp')}
+        </p>
+        {priceError === undefined ? null : (
+          <p className="text-destructive text-xs" role="alert">
+            {t(priceError)}
+          </p>
+        )}
       </div>
       <p className="text-muted-foreground text-xs">{t('deepResearchPlan.admin.help')}</p>
       {error === undefined ? null : (

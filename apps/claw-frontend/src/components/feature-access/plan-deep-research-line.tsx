@@ -1,21 +1,29 @@
+import { MICRO_USD_PER_MINOR_UNIT } from '@claw/shared-constants';
 import { Check } from 'lucide-react';
 import type { ReactElement } from 'react';
 
+import { CREDIT_WALLET_CURRENCY } from '@/constants/credit.constants';
+import { useMoneyFormatter } from '@/hooks/display-currency/use-money-formatter';
 import { useTranslation } from '@/lib/i18n';
 import type { PlanDeepResearchLineProps } from '@/types/feature-access.types';
-import { formatMicroUsd } from '@/utilities/credit.utility';
 import { deepResearchPlanLine } from '@/utilities/deep-research-plan-line.utility';
 
-/** The Deep research line of a plan card. Draws nothing until the catalogue serves it. */
+/**
+ * The Deep research line of a plan card. Draws nothing until the catalogue serves it. The monthly number is the
+ * plan's; the price is the plan's own price (or the global one), converted for display only.
+ */
 export function PlanDeepResearchLine({
   jobsPerMonth,
   overagePriceMicroUsd,
 }: PlanDeepResearchLineProps): ReactElement | null {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
+  const formatMoney = useMoneyFormatter();
   const line = deepResearchPlanLine({
     jobsPerMonth,
     overagePriceMicroUsd,
-    formatPrice: (microUsd) => formatMicroUsd(microUsd, locale),
+    // Shown in the visitor's display currency (rule 45); the charge itself stays USD, the wallet's currency.
+    formatPrice: (microUsd) =>
+      formatMoney(Math.round(microUsd / MICRO_USD_PER_MINOR_UNIT), CREDIT_WALLET_CURRENCY),
   });
   if (line === null) {
     return null;

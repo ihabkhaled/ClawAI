@@ -12,6 +12,7 @@ import {
   DEEP_RESEARCH_CREDIT_MODEL,
   DEEP_RESEARCH_CREDIT_PROVIDER,
 } from '../constants/deep-research-allowance.constants';
+import { isUniqueViolation } from '../utilities/deep-research-decision.utility';
 
 /**
  * The only place Deep research touches the wallet.
@@ -93,16 +94,29 @@ export class DeepResearchCreditService {
     }
   }
 
-  /** Gives the dollar back, once. `pending` means a hold is still open and nothing moved yet. */
+  /**
+   * Gives the dollar back, once. `pending` means a hold is still open and nothing moved yet.
+   *
+   * Two RELEASE calls for one job at the same moment plan the same refund row; the ledger's unique key
+   * lets one land and refuses the other. The refused one asks again: the refund path now sees the row
+   * that landed and answers the total returned, so both callers get the same truthful answer instead of
+   * one of them failing with a 500.
+   */
   async refund(input: {
     userId: string;
     creditRequestId: string;
     since: Date;
   }): Promise<{ pending: boolean; refundedMicroUsd: bigint }> {
-    const result = await this.refunds.refund({
-      userId: input.userId,
-      since: input.since,
-      requestIds: [input.creditRequestId],
+    const ask = async (): Promise<{ pending: boolean; refundedMicroUsd: number }> =>
+      this.refunds.refund({
+        userId: input.userId,
+        since: input.since,
+        requestIds: [input.creditRequestId],
+      });
+    const result = await ask().catch(async (error: unknown) => {
+      if (!isUniqueViolation(error)) throw error;
+      this.logger.warn(`refund: a parallel release landed first request=${input.creditRequestId}`);
+      return ask();
     });
     return { pending: result.pending, refundedMicroUsd: BigInt(result.refundedMicroUsd) };
   }

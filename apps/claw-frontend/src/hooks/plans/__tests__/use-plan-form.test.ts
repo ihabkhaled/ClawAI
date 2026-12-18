@@ -78,6 +78,44 @@ describe('usePlanForm', () => {
     expect(result.current.state.isTrial).toBe(true);
   });
 
+  const planOwnPrice = { ...seedPlan, deepResearchOveragePriceMicroUsd: 2_500_000 };
+  const planNoPrice = { ...seedPlan, deepResearchOveragePriceMicroUsd: null };
+
+  it("seeds the plan's own Deep research price as dollars, and blank when it uses the global one", () => {
+    const own = renderHook(() => usePlanForm(planOwnPrice));
+    const none = renderHook(() => usePlanForm(planNoPrice));
+    const older = renderHook(() => usePlanForm(seedPlan));
+
+    expect(own.result.current.state.deepResearchOveragePriceUsd).toBe('2.5');
+    expect(none.result.current.state.deepResearchOveragePriceUsd).toBe('');
+    expect(older.result.current.state.deepResearchOveragePriceUsd).toBe('');
+  });
+
+  it('sends the typed price as micro-USD, and null to go back to the global price', () => {
+    const { result } = renderHook(() => usePlanForm(seedPlan));
+    act(() => {
+      result.current.setField('deepResearchOveragePriceUsd', '2.5');
+    });
+    expect(result.current.buildUpdateRequest()?.deepResearchOveragePriceMicroUsd).toBe(2_500_000);
+    act(() => {
+      result.current.setField('deepResearchOveragePriceUsd', '');
+    });
+    expect(result.current.buildUpdateRequest()?.deepResearchOveragePriceMicroUsd).toBeNull();
+  });
+
+  it('keeps the form open and names the field when the price is out of range', () => {
+    const { result } = renderHook(() => usePlanForm(seedPlan));
+    act(() => {
+      result.current.setField('deepResearchOveragePriceUsd', '0.01');
+    });
+    act(() => {
+      expect(result.current.buildUpdateRequest()).toBeNull();
+    });
+    expect(result.current.fieldErrors.deepResearchOveragePriceMicroUsd).toBe(
+      'deepResearchPlan.admin.priceInvalid',
+    );
+  });
+
   it('maps null numeric fields to empty strings when seeding', () => {
     const sparse = {
       ...seedPlan,

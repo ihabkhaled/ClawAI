@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { trialDaysSchema } from './plan-trial.dto';
 import {
   planDeepResearchJobsSchema,
+  planDeepResearchPriceSchema,
   planDeepResearchSizeSchema,
   planFeatureAccessSchema,
   planThreadAllowanceSchema,
@@ -61,6 +62,8 @@ export const createPlanSchema = z
     // create = 0 jobs and STANDARD, so a new plan never gives research away.
     deepResearchJobsPerMonth: planDeepResearchJobsSchema.optional(),
     deepResearchJobSize: planDeepResearchSizeSchema.optional(),
+    // null = the one global price (the auth.deepResearchOveragePriceMicroUsd setting).
+    deepResearchOveragePriceMicroUsd: planDeepResearchPriceSchema.optional(),
     // null = unlimited, 0 = video disabled (ADR-122). Ten hours is the bound.
     maxVideoSeconds: z.number().int().min(0).max(36_000).nullable().optional(),
     // Free requests per credit connector per UTC month (ADR-142). null = unlimited,

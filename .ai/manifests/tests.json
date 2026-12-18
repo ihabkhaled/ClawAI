@@ -42,7 +42,7 @@
     },
     "claw-auth-service": {
       "runner": "vitest",
-      "testFiles": 333
+      "testFiles": 335
     },
     "claw-chat-service": {
       "runner": "vitest",
@@ -66,7 +66,7 @@
     },
     "claw-frontend": {
       "runner": "vitest",
-      "testFiles": 1450
+      "testFiles": 1453
     },
     "claw-health-service": {
       "runner": "vitest",
@@ -130,5 +130,5 @@
     }
   },
   "generated": true,
-  "total": 4802
+  "total": 4807
 }

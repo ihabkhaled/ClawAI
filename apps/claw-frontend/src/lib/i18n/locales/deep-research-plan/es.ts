@@ -13,5 +13,14 @@ export const deepResearchPlanEs: DeepResearchPlanTranslation = {
     sizeLarge: 'Grande',
     help: 'Vacío significa sin límite; 0 significa ninguno. Los trabajos grandes leen y estudian más páginas.',
     jobsInvalid: 'Introduce un número entero de 0 a 100000, o déjalo vacío para no poner límite.',
+    priceLabel: 'Precio de un trabajo por encima del cupo mensual (USD)',
+    pricePlaceholder: 'Igual que el precio global',
+    priceHelp:
+      'Déjalo vacío para usar el precio global de Ajustes. Un precio aquí solo vale para este plan, y los usuarios lo ven antes de aceptar.',
+    priceInvalid: 'Escribe un precio de 0,10 a 50, o déjalo vacío para el precio global.',
+    sizeMeans:
+      'Hoy este tamaño permite hasta {searches} búsquedas, {pages} páginas y {minutes} minutos por trabajo.',
+    sizeMeansUnknown:
+      'Lo que permite cada tamaño se fija en Ajustes, Investigación (límites del tamaño del trabajo).',
   },
 };

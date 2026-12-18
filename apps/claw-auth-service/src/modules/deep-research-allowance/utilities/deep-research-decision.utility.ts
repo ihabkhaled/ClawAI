@@ -33,13 +33,21 @@ export function toDeepResearchPlanFacts(
 ): DeepResearchPlanFacts | null {
   const source = effective.isTrial ? freePlan : effective;
   if (source === null) return null;
-  const { deepResearchJobsPerMonth: limit, deepResearchJobSize: size } = source;
+  const {
+    deepResearchJobsPerMonth: limit,
+    deepResearchJobSize: size,
+    deepResearchOveragePriceMicroUsd: price,
+  } = source;
   if (limit === undefined || size === undefined || !isJobSize(size)) return null;
   if (limit !== null && (!Number.isInteger(limit) || limit < 0)) return null;
+  // A price that is not a positive whole number reads as "none set": the global price applies, never a guess.
+  const ownPrice =
+    Number.isInteger(price) && (price as number) > 0 ? BigInt(price as number) : null;
   return {
     planId: source.id,
     limit,
     size,
+    priceMicroUsd: ownPrice,
     appliesFreeGuards: source.isDefault || effective.isTrial,
   };
 }
@@ -108,4 +116,11 @@ export function creditRequestIdFor(row: { id: string; attempt: number }): string
 /** The usage-record key of an attempt: the request id itself for the first, a new key for each retry. */
 export function featureRequestIdFor(requestId: string, attempt: number): string {
   return attempt === 0 ? requestId : `${requestId}#${String(attempt)}`;
+}
+
+/** True for a database unique-key refusal (Prisma P2002). Read by shape: the generated client can exist twice. */
+export function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
+  );
 }

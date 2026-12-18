@@ -48,6 +48,7 @@ const fromPlan = (plan: PlanView): PlanFormState => ({
   deepResearchJobsPerMonth:
     plan.deepResearchJobsPerMonth === undefined ? '0' : numToStr(plan.deepResearchJobsPerMonth),
   deepResearchJobSize: plan.deepResearchJobSize ?? DeepResearchJobSize.STANDARD,
+  deepResearchOveragePriceUsd: microUsdToUsdInput(plan.deepResearchOveragePriceMicroUsd),
   creditConnectorFreeRequestsPerMonth: numToStr(plan.creditConnectorFreeRequestsPerMonth ?? null),
   creditConnectorFreeBudgetUsd: microUsdToUsdInput(plan.creditConnectorFreeBudgetMicroUsd),
   creditConnectorFreeMaxModelOutputUsd: microUsdToUsdInput(
@@ -105,6 +106,8 @@ const buildPayload = (state: PlanFormState): Record<string, unknown> => ({
   maxThreadGenerationsLifetime: state.maxThreadGenerationsLifetime,
   deepResearchJobsPerMonth: state.deepResearchJobsPerMonth,
   deepResearchJobSize: state.deepResearchJobSize,
+  // Typed in dollars; the schema turns it into integer micro-USD. Blank sends null: back to the global price.
+  deepResearchOveragePriceMicroUsd: state.deepResearchOveragePriceUsd,
   creditConnectorFreeRequestsPerMonth: state.creditConnectorFreeRequestsPerMonth,
   // Typed in dollars; the schema turns them into integer micro-USD under the API's own names.
   creditConnectorFreeBudgetMicroUsd: state.creditConnectorFreeBudgetUsd,

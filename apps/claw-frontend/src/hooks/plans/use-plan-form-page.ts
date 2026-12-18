@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { ROUTES } from '@/constants/routes.constants';
 import { UserRole } from '@/enums';
 import { useCurrentUser } from '@/hooks/auth/use-current-user';
+import { useDeepResearchSizeFacts } from '@/hooks/plans/use-deep-research-size-facts';
 import { usePlanForm } from '@/hooks/plans/use-plan-form';
 import { usePlanPaygCreditPreview } from '@/hooks/plans/use-plan-payg-credit-preview';
 import { useTranslation } from '@/lib/i18n';
@@ -50,6 +51,7 @@ export function usePlanFormPage(): UsePlanFormPageResult & {
 
   const form = usePlanForm(query.data ?? null);
   const paygCreditPreview = usePlanPaygCreditPreview(planId, form.state.paygCreditPercentBps);
+  const deepResearchSizeFacts = useDeepResearchSizeFacts(isAdmin);
 
   const goBack = useCallback((): void => {
     router.push(ROUTES.ADMIN_PLANS);
@@ -132,6 +134,7 @@ export function usePlanFormPage(): UsePlanFormPageResult & {
     submitError,
     form,
     paygCreditPreview,
+    deepResearchSizeFacts,
     onSubmit,
     onCancel,
     onRetry,

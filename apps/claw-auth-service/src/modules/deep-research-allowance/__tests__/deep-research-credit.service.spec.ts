@@ -121,4 +121,35 @@ describe('DeepResearchCreditService', () => {
       requestIds: ['dr:adm-1'],
     });
   });
+
+  it('reads the refund that a parallel release landed instead of failing with the unique key', async () => {
+    const h = build();
+    h.refunds.refund
+      .mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }))
+      .mockResolvedValueOnce({ pending: false, refundedMicroUsd: 1_000_000 });
+
+    const result = await h.service.refund({
+      userId: 'u1',
+      creditRequestId: 'dr:adm-1',
+      since: new Date(),
+    });
+
+    expect(result).toEqual({ pending: false, refundedMicroUsd: 1_000_000n });
+    expect(h.refunds.refund).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets any other refund failure through, and gives up if the second read fails too', async () => {
+    const down = build();
+    down.refunds.refund.mockRejectedValue(new Error('database down'));
+    await expect(
+      down.service.refund({ userId: 'u1', creditRequestId: 'dr:adm-1', since: new Date() }),
+    ).rejects.toThrow('database down');
+    expect(down.refunds.refund).toHaveBeenCalledTimes(1);
+
+    const twice = build();
+    twice.refunds.refund.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
+    await expect(
+      twice.service.refund({ userId: 'u1', creditRequestId: 'dr:adm-1', since: new Date() }),
+    ).rejects.toThrow('unique');
+  });
 });
