@@ -61,6 +61,11 @@ describe('sidecar fetch adapters', () => {
       await new Crawl4AiFetchAdapter().fetchPage({ url: 'https://example.com/' });
 
       expect(lastRequest().headers['Authorization']).toBe(`Bearer ${CRAWL4AI_TOKEN}`);
+      // Per-renderer V8 heap cap: a request body may not set extra_args, so this is how the 512 MB flag reaches /crawl.
+      expect(lastRequest().body['browser_config']).toEqual({
+        type: 'BrowserConfig',
+        params: { headless: true, text_mode: true, memory_saving_mode: true },
+      });
     });
 
     it('reports itself unavailable, without a request, when no token is configured', async () => {

@@ -540,7 +540,7 @@ instead of failing every fetch. The token is never logged.
 
 **Crawl4AI memory bounds (2026-12-18).** The sidecar runs with `mem_limit: 2g` and a read-only
 `infra/crawl4ai/config.yml` that shortens the browser idle TTL, recycles the pooled browser every 30 pages and caps
-concurrent pages at 8 (reason and numbers: `docs/08-runtime-devops/docker-guide.md`). The adapter is unchanged; a
+concurrent pages at 8 (reason and numbers: `docs/08-runtime-devops/docker-guide.md`). Its `/crawl` body also sends `text_mode` and `memory_saving_mode` (a 512 MB V8 heap cap per renderer; a body may not set `extra_args`), and the container has no swap, so one heavy page fails that page instead of thrashing the host. A
 `crawl4ai` container that is OOM-killed or recreated is retried by the normal fetch escalation.
 
 ## Nginx + Health + Env

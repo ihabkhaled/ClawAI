@@ -123,6 +123,10 @@ crawler:
       - '--disable-dev-shm-usage'
       - '--disable-gpu'
       - '--disable-software-rasterizer'
+      # Per-renderer V8 heap cap, for browsers built from THIS file (the permanent browser and /md, /html). /crawl
+      # builds its browser from the request body, which may not set extra_args (UNTRUSTED_FORBIDDEN_FIELDS), so
+      # research-service sends memory_saving_mode, which adds the same flag (browser_manager.py).
+      - '--js-flags=--max-old-space-size=512'
       # --disable-web-security removed for security (enables cross-origin access)
       # --allow-insecure-localhost / --ignore-certificate-errors removed: they
       # disabled TLS verification for every crawl (MITM / SSRF-to-internal-TLS).

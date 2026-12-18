@@ -424,7 +424,7 @@ research-service is the one application container on those networks.
 container from the `claw-research-service` image (`node dist/browser-server.main.js`): no `env_file`, no secret,
 no published port, `cap_drop: ALL`, a `noexec` tmpfs, one variable (`HEADLESS_EGRESS_PROXY`) and one internal
 network, `research-browser-link` (`claw-research-browser-link`, 10.213.83.0/24), shared with research-service and
-`scraper-egress` only. Limits: `cpus: 1`, `mem_limit: 2g`, `pids_limit: 512` (in both compose files, pinned by
+`scraper-egress` only. Limits: `cpus: 1`, `mem_limit: 2g` with `memswap_limit: 2g` (no swap) and `oom_score_adj: 500`, `pids_limit: 512` (in both compose files, pinned by
 `egress-isolation-network.test.mjs`); the opt-in scraper sidecars (`crawl4ai`, `flaresolverr`, `firecrawl-*`) have a memory
 limit and no `cpus`, and run only when `CLAW_SCRAPER_PROFILES` names them (empty by default). Health: a TCP connect to its port 3300. Proof:
 `node --env-file=.env scripts/qa/headless-browser-isolation-proof.mjs` (dev stack up). A running
@@ -452,6 +452,18 @@ against the container cgroup (`memory.current / memory.max`), so it follows `mem
 start a new browser and speeds the janitor, it never kills a running one. The infra numbers are bootstrap values for a
 third-party image (rule 76), not registry settings. `infra/crawl4ai` is in `CONFIG_DIR_SERVICES`, so a change recreates
 the container on deploy. Re-diff the file against the image's `/app/config.yml` when `crawl4ai` is upgraded.
+
+One page cannot fill `crawl4ai` any more (2026-12-18, second fix). The first fix still left it at 1.95 of 2 GiB with host load 19:
+one 163-second-old `chrome-headless` renderer held 1.89 GB, so the problem was a single heavy page, not slow growth, and with
+swap available the cgroup thrashed at the cap instead of killing anything. Now (a) `crawl4ai` and `research-browser` have
+`memswap_limit` equal to `mem_limit` (2g, no swap) and `oom_score_adj: 500`, so the kernel kills the biggest Chromium at the cap
+at once and picks these containers before the databases; (b) research-service's `/crawl` body sets `memory_saving_mode: true`
+and `text_mode: true`, which gives each renderer a 512 MB V8 heap cap. The flag has to travel in the body because `/crawl`
+builds its browser from the request and refuses `extra_args` there, so the `extra_args` in `infra/crawl4ai/config.yml` (which
+also carries `--js-flags=--max-old-space-size=512`) only reach the permanent browser and `/md`, `/html`. Local proof with
+`--memory 2g --memory-swap 2g` and a page that allocates arrays forever: without the flag the page died in 2 s at 1.99 GiB
+(kernel OOM kill of that renderer, crawl returned `success:false`, `/health` stayed 200, the next crawl worked); with the flag
+it failed in under 1 s at a 563 MiB peak.
 
 ### Video downloader (`video-downloader`, network `claw-downloader-link`)
 

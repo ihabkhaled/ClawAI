@@ -58,7 +58,11 @@ export class Crawl4AiFetchAdapter implements FetchStrategyAdapter {
       '/crawl',
       {
         urls: [target.href],
-        browser_config: { type: 'BrowserConfig', params: { headless: true } },
+        // memory_saving_mode caps each renderer V8 heap at 512 MB (crawl4ai flag); a body may not set extra_args.
+        browser_config: {
+          type: 'BrowserConfig',
+          params: { headless: true, text_mode: true, memory_saving_mode: true },
+        },
         crawler_config: {
           type: 'CrawlerRunConfig',
           params: { cache_mode: 'bypass', page_timeout: timeoutMs },
