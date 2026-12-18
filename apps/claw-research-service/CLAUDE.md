@@ -340,7 +340,7 @@ Module `src/modules/catalog/`. Skill: `skills/add-a-source-to-the-research-catal
   `switchOffUntouchedSeeded` runs one `updateMany` on `isSystem = true AND enabled = true AND updatedBy IS NULL`. Every admin edit,
   enable or disable sets `updatedBy`, so an edited row, a row an admin switched back on and an admin's own row never match; nothing is
   deleted or rewritten besides `enabled`. The second boot matches nothing. Countries added after a home-page check live in
-  `catalog-seed-additions.constants.ts` (confirmed only; doubtful ones are not seeded).
+  `catalog-seed-additions.constants.ts` (confirmed only; doubtful ones are not seeded). Wave files of 2026-12-18 (`catalog-seed-countries-wave-2/3`, `catalog-seed-world-platforms`) came from public directories, were each resolved and answered on the real fetch path first, and were then probed (3,529 sites, report in `scripts/qa/deep-research-catalog/reports`). Counts: `context/deep-research-coverage.md`.
 - **Readers** (`CatalogReaderManager`) go only through `CatalogFetcherService` -> `FetchService` (robots, SSRF, size cap):
   saved feed, page feed discovery, WordPress REST, Discourse JSON, news and plain sitemaps, guessed feed paths, JSON-LD,
   oEmbed (the page's own endpoint, same site only, title/author/text, never the html), ActivityPub, AT Protocol. XML passes `isXmlSafeToRead` first (no entity or DOCTYPE subset, depth limit).

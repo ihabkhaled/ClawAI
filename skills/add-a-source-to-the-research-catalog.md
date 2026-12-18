@@ -18,7 +18,8 @@ country is thin. Code: `apps/claw-research-service/src/modules/catalog/`. Admin 
 
 1. Add lines to the right file in `modules/catalog/constants/catalog-seed-<region>.constants.ts`. Format:
    `CC[,CC]|lang[,lang]|TYPE|domain[,domain]`. One row per domain; several country codes for a multi-country site.
-2. Only real, public sites you have confirmed (open the site, or a search shows it). Never invent a domain. A thin
+2. Find candidates in a public directory (a country page of w3newspapers.com or world-newspapers.net, the Wikidata official-website property), never from memory, then run each one through the real fetch path (robots, SSRF guard, one home page): it must answer 200 with a page title, no parked or for-sale title, no gambling, adult, malware or extremist word, and no redirect to another site. Language comes from the page lang tag corrected by the title script. Probe the additions with the harness afterwards and report only what you ran.
+   2b. Only real, public sites you have confirmed (open the site, or a search shows it). Never invent a domain. A thin
    country stays thin; list it in the slice report. Exclude only illegal or harmful sites.
 3. To retire a seeded domain that was found hijacked, parked, for sale or gone, add it to `catalog-seed-switched-off.constants.ts`
    with a reason; the seeder switches it off only while an admin has not touched the row, and never deletes it. Doubtful (blocked,

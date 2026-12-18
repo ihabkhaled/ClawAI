@@ -32,3 +32,23 @@ What is searchable by keyword without a sign-in, as measured on 2026-12-17 (a ro
 
 Each row has the admin `enabled` switch and its own `maxResults` / `timeoutMs`. The catalogue gains the seventh protocol reader, oEmbed
 (title, author and text of a page's own endpoint). The rows are job-only (chat research never reads them): a job asks at most 4 of the API rows in its academic round and counts Lemmy as FORUM, Bluesky and Mastodon as SOCIAL.
+
+## Source catalogue coverage (counted 2026-12-18)
+
+Counted from the seed files (`modules/catalog/constants/catalog-seed-*.ts`), unique domains, one country code per row (a site of several countries counts once per country). Plan target: PLAN.md section 7.3.
+
+| Group                                                                        | Before (2026-12-17)                                | Now                                             | Target            | Distance                                                              |
+| ---------------------------------------------------------------------------- | -------------------------------------------------- | ----------------------------------------------- | ----------------- | --------------------------------------------------------------------- |
+| Unique domains                                                               | 3,924                                              | 7,116                                           | 6,000-9,000       | inside the range, 1,116 above the floor                               |
+| Countries present                                                            | 193 of 193 UN members (198 codes with territories) | same                                            | 193               | none                                                                  |
+| Countries with 35 or more domains                                            | 36                                                 | 103                                             | all 193 (35-65)   | 90 countries below 35                                                 |
+| Countries with 10 to 34                                                      | 113                                                | 79                                              | none (35-65 each) | 79 countries short by 1 to 25 domains                                 |
+| Countries with fewer than 10                                                 | 49                                                 | 16                                              | none              | 16 tiny states                                                        |
+| World platform rows (social, forum, blog, video, reference, other; not news) | 94                                                 | 156                                             | 100-120           | reached, above the top of the range                                   |
+| Domains probed with the harness (M1, M3, M4)                                 | 3,602                                              | 7,131 rows seeded; 3,602 + 3,529 = 7,131 probed | all               | the 15 rows that are duplicates of earlier domains were not re-probed |
+
+The 16 countries still under 10: GW 5, VC 5, DJ 5, KM 5, DM 6, TL 6, SZ 7, ST 7, LC 7, SM 7, AG 8, BN 8, NR 8, SC 9, GQ 9, KI 9. These are small states with few outlets online. Public directories list the few they have and the list is exhausted, so they stay small; nothing was padded. Countries stopped at 60 by this round's cap (about 70 of them) have more candidates; raising them is a later pass.
+
+What the numbers do not say: forums, blogs and local community platforms per country are thin (the directories list news outlets and media; the new rows are mostly news, TV and agencies). The 10-20 apps and 10-20 community sites per country of the plan are not met anywhere except the platform rows. Types come from the directory class (newspaper, agency, television) and are not checked by a person. Languages come from the page lang tag, corrected by the title script, and can be wrong. No ownership label was added (no named source).
+
+Probe result for the 3,529 sites added or never probed (this PC, Egypt home connection; production can differ): READ_LIVE 3,035 (86%), READ_FEED 80, READ_API 60, METADATA_ONLY 268, BLOCKED 38, DEAD 48. All 48 DEAD names still resolve at two DNS services (timeouts from here), so none was switched off. Report: `scripts/qa/deep-research-catalog/reports/2026-12-18-probe-wave-countries.md`.

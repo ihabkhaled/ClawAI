@@ -33,4 +33,30 @@ describe('the committed catalogue seed', () => {
     );
     expect(rows.some((row) => /^\d+\.\d+\.\d+\.\d+$/u.test(row.domain))).toBe(false);
   });
+
+  it('has at least 100 world platform rows (social, forum, blog, video, reference and other, not news)', () => {
+    const news = new Set(['NEWS', 'AGENCY', 'OFFICIAL', 'ACADEMIC']);
+    const platforms = rows.filter(
+      (row) => row.countries.includes('ZZ') && !news.has(row.sourceType),
+    );
+    expect(platforms.length).toBeGreaterThanOrEqual(100);
+  });
+
+  it('lists no gambling, adult, malware or extremist-looking domain name', () => {
+    const banned =
+      /(^|[^a-z])(casino|betting|gambling|poker|porn|xxx|escort|torrent|viagra|hentai|nude|jihad)([^a-z]|$)/u;
+    expect(rows.filter((row) => banned.test(row.domain)).map((row) => row.domain)).toEqual([]);
+  });
+
+  it('keeps every country at 70 domains or fewer (a thin country stays thin, a thick one is capped)', () => {
+    const count = new Map<string, number>();
+    for (const row of rows) {
+      for (const code of row.countries) {
+        count.set(code, (count.get(code) ?? 0) + 1);
+      }
+    }
+    const regional = new Set(['ZZ', 'XA', 'XE', 'XF', 'XM', 'XS', 'XO']);
+    const over = [...count].filter(([code, total]) => !regional.has(code) && total > 70);
+    expect(over).toEqual([]);
+  });
 });
