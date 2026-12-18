@@ -73,7 +73,12 @@ export function refundedJobWhere(from: Date): Prisma.ResearchJobWhereInput {
       { status: ResearchJobStatus.FAILED },
       {
         status: { in: [ResearchJobStatus.COMPLETED, ResearchJobStatus.COMPLETED_PARTIAL] },
-        OR: [{ reportMarkdown: null }, { reportMarkdown: '' }],
+        OR: [
+          { reportMarkdown: null },
+          { reportMarkdown: '' },
+          // every search it sent failed: no research happened, so the count and the dollar went back
+          { searchesAnswered: 0, failedQueries: { gt: 0 } },
+        ],
       },
       {
         status: ResearchJobStatus.CANCELLED,

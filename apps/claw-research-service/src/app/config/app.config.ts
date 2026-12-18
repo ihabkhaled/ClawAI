@@ -18,6 +18,9 @@ const appConfigObjectSchema = z.object({
   ROUTING_SERVICE_URL: z.string().min(1).default('http://routing-service:4004'),
   // file-service owns transcription; research asks it to read media the user linked (ADR-251).
   FILE_SERVICE_URL: z.string().min(1).default('https://file-service:4006'),
+  // chat-service writes the Deep research report; research asks it, before a page or API start, whether the user's
+  // allowance and plan can pay for that report (rule 46).
+  CHAT_SERVICE_URL: z.string().min(1).default('https://chat-service:4002'),
   // Shared secret for guarded `/api/v1/internal/*` endpoints on sibling
   // services. Required by EntitlementsModule.forRoot because the PAYG credit
   // routes are guarded, unlike the older @Public() internal/quota ones: a

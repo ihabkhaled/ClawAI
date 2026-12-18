@@ -57,10 +57,15 @@ const GAP_REASONS: ReadonlySet<DeepJobStopReason> = new Set([
   DeepJobStopReason.TIME_CAP,
 ]);
 
+/** Searches were sent and none was answered: no research happened, whatever the free sources still gave. */
+export const nothingWasSearched = (
+  coverage: Pick<DeepJobCoverage, 'searchesSent' | 'searchesAnswered'>,
+): boolean => coverage.searchesSent > 0 && coverage.searchesAnswered === 0;
+
 /**
  * How a job ends (plan 6.4). Cancelled stays cancelled. A job with nothing collected is FAILED (the caller releases
  * the owner's count and money). A job that collected something is COMPLETED, or COMPLETED_PARTIAL when it stopped
- * early, or pages failed for good without a replacement. An internal error with evidence in hand is a partial
+ * early, or pages failed for good without a replacement, or every search it sent failed. An internal error with evidence in hand is a partial
  * delivery, never a failure.
  */
 export function endStatusOf(
@@ -73,6 +78,9 @@ export function endStatusOf(
   }
   if (!hasBundle) {
     return ResearchJobStatus.FAILED;
+  }
+  if (nothingWasSearched(coverage)) {
+    return ResearchJobStatus.COMPLETED_PARTIAL;
   }
   return GAP_REASONS.has(reason) || unreplacedPagesOf(coverage) > 0
     ? ResearchJobStatus.COMPLETED_PARTIAL

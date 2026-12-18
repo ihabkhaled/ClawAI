@@ -23,6 +23,7 @@ export type DeepAdmissionLimits = {
   settlementRetrySeconds: number;
   settlementBatch: number;
   admissionStaleSeconds: number;
+  pendingWaitMs: number;
 };
 
 export type DeepSizeBounds = DeepAdmissionLimits['standard'];

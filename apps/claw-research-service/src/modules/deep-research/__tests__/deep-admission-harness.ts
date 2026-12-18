@@ -427,6 +427,9 @@ export type AdmissionRig = {
   ends: DeepJobEndManager;
   loop: DeepJobSettlementLoopService;
   limits: DeepAdmissionLimitsService;
+  /** How long a repeated press waits for the first one; 0 here so a spec of the 503 does not wait. */
+  wait: { ms: number };
+  writerPreflight: { assertCanWrite: Mock };
 };
 
 export function makeAdmission(): AdmissionRig {
@@ -439,6 +442,10 @@ export function makeAdmission(): AdmissionRig {
   };
   const events = { audit: vi.fn(), finished: vi.fn() };
   const limits = new DeepAdmissionLimitsService();
+  const writerPreflight = { assertCanWrite: vi.fn(async () => {}) };
+  const wait = { ms: 0 };
+  const registryLimits = limits.current.bind(limits);
+  limits.current = () => ({ ...registryLimits(), pendingWaitMs: wait.ms });
   const service = new DeepResearchAdmissionService(
     { current: async () => ({ settings: state.settings, plans: state.plans }) } as never,
     { of: async () => state.facts } as never,
@@ -449,6 +456,7 @@ export function makeAdmission(): AdmissionRig {
     allowance as never,
     limits,
     events as never,
+    writerPreflight as never,
   );
   const settlement = new DeepJobSettlementService(
     store as never,
@@ -463,5 +471,17 @@ export function makeAdmission(): AdmissionRig {
     allowance as never,
     limits,
   );
-  return { store, allowance, state, events, service, settlement, ends, loop, limits };
+  return {
+    store,
+    allowance,
+    state,
+    events,
+    service,
+    settlement,
+    ends,
+    loop,
+    limits,
+    wait,
+    writerPreflight,
+  };
 }

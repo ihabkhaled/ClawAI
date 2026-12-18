@@ -32,11 +32,33 @@ describe('what an ended job does to the count and the price', () => {
   ])(
     '%s with %i sources, %i searches charged, %i answered and %s settles %s',
     (status, sourcesFound, queriesUsed, searchCalls, reportMarkdown, expected) => {
-      expect(settlementOf({ status, sourcesFound, queriesUsed, searchCalls, reportMarkdown })).toBe(
-        expected,
-      );
+      expect(
+        settlementOf({
+          status,
+          sourcesFound,
+          queriesUsed,
+          searchCalls,
+          reportMarkdown,
+          searchesAnswered: 5,
+          failedQueries: 0,
+        }),
+      ).toBe(expected);
     },
   );
+
+  it('gives the count and the dollar back when every search failed, report or not (fin-live-jobs job 10)', () => {
+    const base = {
+      status: ResearchJobStatus.COMPLETED_PARTIAL,
+      sourcesFound: 15,
+      queriesUsed: 5,
+      searchCalls: 0,
+      reportMarkdown: 'a report from free sources',
+    };
+    expect(settlementOf({ ...base, searchesAnswered: 0, failedQueries: 10 })).toBe(RELEASE);
+    expect(settlementOf({ ...base, searchesAnswered: 1, failedQueries: 9 })).toBe(CONSUME);
+    // Nothing was sent at all (every answer came from the cache): not a failed search.
+    expect(settlementOf({ ...base, searchesAnswered: 0, failedQueries: 0 })).toBe(CONSUME);
+  });
 
   it('owes nothing for an administrator or a row from before the hold existed', () => {
     expect(owesNothing({ billing: ResearchJobBilling.EXEMPT, requestKey: 'k' })).toBe(true);

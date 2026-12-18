@@ -238,16 +238,18 @@ function listJobs(query: URLSearchParams): Json {
   });
   const sort = query.get('sort') ?? 'createdAt';
   const dir = query.get('order') === 'asc' ? 1 : -1;
-  const key: Record<string, (job: FakeJob) => string | number> = {
-    createdAt: (job) => job.createdAt,
-    status: (job) => job.status,
-    title: (job) => job.title.toLowerCase(),
-    duration: (job) => job.activeSeconds,
-    sources: (job) => job.pagesRead,
-    billing: (job) => job.billing,
-    origin: (job) => job.origin,
-  };
-  const pick = key[sort] ?? key['createdAt']!;
+  // A Map, not an object lookup: a query value can never reach a prototype method (CodeQL js/unvalidated-dynamic-method-call).
+  const sorters = new Map<string, (job: FakeJob) => string | number>([
+    ['createdAt', (job) => job.createdAt],
+    ['status', (job) => job.status],
+    ['title', (job) => job.title.toLowerCase()],
+    ['duration', (job) => job.activeSeconds],
+    ['sources', (job) => job.pagesRead],
+    ['billing', (job) => job.billing],
+    ['origin', (job) => job.origin],
+  ]);
+  const byCreatedAt = (job: FakeJob): string | number => job.createdAt;
+  const pick = sorters.get(sort) ?? byCreatedAt;
   rows = [...rows].sort((a, b) => (pick(a) < pick(b) ? -dir : pick(a) > pick(b) ? dir : 0));
   const limit = Number(query.get('limit') ?? '25');
   const page = Math.max(1, Number(query.get('page') ?? '1'));

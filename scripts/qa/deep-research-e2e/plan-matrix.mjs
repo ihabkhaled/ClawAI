@@ -36,6 +36,9 @@ import {
 import { loadUsers } from './seed-users.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// DR_E2E_LIVE=1: the stack has no fixture world or fake model (a real-vendor local run). Scenarios that only need the
+// routes and the allowance run as they are; the world calls are skipped and no job of any seeded user is deleted.
+const LIVE = process.env.DR_E2E_LIVE === '1';
 const ONE_DOLLAR = 1_000_000;
 const LADDER = { free: 5, starter: 10, plus: 15, pro: 20, team: 25, scale: 30 };
 
@@ -482,7 +485,7 @@ async function main() {
     const t = makeT();
     let restoreCap = null;
     try {
-      await resetWorld(true);
+      if (!LIVE) await resetWorld(true);
       await adminSettings({ enabled: true });
       if (scenario.capFix) {
         restoreCap = await planCap(scenario.capFix[0]);
@@ -494,10 +497,12 @@ async function main() {
     } finally {
       if (restoreCap !== null)
         await setPlanCap(scenario.capFix[0], restoreCap).catch(() => undefined);
-      await setWorld({ fixturesDown: false, vendorMode: { serpent: 'ok', serpapi: 'ok' } }).catch(
-        () => undefined,
-      );
-      await cleanup().catch(() => undefined);
+      if (!LIVE) {
+        await setWorld({ fixturesDown: false, vendorMode: { serpent: 'ok', serpapi: 'ok' } }).catch(
+          () => undefined,
+        );
+        await cleanup().catch(() => undefined);
+      }
     }
     const failed = t.checks.filter((c) => !c.ok);
     results.push({

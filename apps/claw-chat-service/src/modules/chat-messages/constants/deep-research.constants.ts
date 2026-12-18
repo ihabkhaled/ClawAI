@@ -191,3 +191,6 @@ export const DEEP_RESEARCH_SPEED_SHORTEST_ANSWER_TOKENS = 300;
 /** The longest "focus" a send may carry; research-service's own limit is the wider one. */
 // invariant(wire): the interface's focus box is capped at this many characters (the contract the chat screens were built to).
 export const DEEP_RESEARCH_FOCUS_MAX_CHARS = 300;
+
+// invariant(parse): a deliberately low characters-per-token guess (English is about 4 to 5), so the room check errs on refusing.
+export const CHARS_PER_TOKEN_ESTIMATE = 3;

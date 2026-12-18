@@ -2,8 +2,38 @@ import { readFileSync } from 'node:fs';
 
 import { AssistantModelRole, RouterProvider } from '../../../generated/prisma';
 import { ASSISTANT_MODEL_SEED_ENTRIES } from '../constants/assistant-model-seed.constants';
+import { replaceAssistantModelsSchema } from '../dto/replace-assistant-models.dto';
 
 describe('assistant model seed', () => {
+  // Found on the local stack (fin-live-jobs): DEEP_RESEARCH_WRITER seeds timeoutMs 180000 but the replace route capped it at
+  // 120000, so the admin list could not be saved unchanged. Every seeded role must pass the route's own schema.
+  it('every seeded role passes the admin replace schema unchanged', () => {
+    const roles = new Set(ASSISTANT_MODEL_SEED_ENTRIES.map((entry) => entry.role));
+    for (const role of roles) {
+      const entries = ASSISTANT_MODEL_SEED_ENTRIES.filter((entry) => entry.role === role).map(
+        ({ provider, modelAlias, timeoutMs, maxTokens }) => ({
+          provider,
+          modelAlias,
+          enabled: true,
+          timeoutMs,
+          maxTokens,
+        }),
+      );
+      const parsed = replaceAssistantModelsSchema.safeParse({ entries });
+      expect({ role, ok: parsed.success }).toEqual({ role, ok: true });
+    }
+  });
+
+  it('seeds a Deep research writer fallback that works without an Ollama Cloud key', () => {
+    const writers = ASSISTANT_MODEL_SEED_ENTRIES.filter(
+      (entry) => entry.role === AssistantModelRole.DEEP_RESEARCH_WRITER,
+    );
+    expect(writers.map((entry) => entry.order)).toEqual([1, 2, 3, 4]);
+    expect(new Set(writers.map((entry) => entry.provider))).toEqual(
+      new Set([RouterProvider.OLLAMA_CLOUD, RouterProvider.GEMINI]),
+    );
+  });
+
   it('orders the research gate candidates uniquely and contiguously from 1', () => {
     const orders = ASSISTANT_MODEL_SEED_ENTRIES.filter(
       (entry) => entry.role === AssistantModelRole.RESEARCH_GATE,

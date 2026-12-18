@@ -24,6 +24,7 @@ import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepResearchAdmissionService } from '../services/deep-research-admission.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
 import { DeepResearchSettingsService } from '../services/deep-research-settings.service';
+import { toJobView } from '../utilities/deep-job-view.utility';
 import { makeJob } from './deep-research-harness';
 
 /**
@@ -181,6 +182,33 @@ describe('background research routes', () => {
       status: 202,
     });
     expect(admission.start).toHaveBeenCalledOnce();
+  });
+
+  // fin-live-jobs: the owner's job view showed costMicroUsd, searchCalls and pageFetches; the plan keeps them admin-only.
+  it('never shows the owner what the job cost the platform, on the list, the page and the job', async () => {
+    const hidden = ['costMicroUsd', 'searchCalls', 'pageFetches'];
+    const job = makeJob({
+      userId: 'owner',
+      costMicroUsd: 65_890n,
+      searchCalls: 45,
+      pageFetches: 102,
+    });
+    jobs.listOwned.mockResolvedValue([job]);
+    lists.listPage.mockResolvedValue({ rows: [job], total: 1 });
+    jobs.findOwned.mockResolvedValue(job);
+    admission.start.mockResolvedValue(toJobView(job, new Date()));
+    const plain = (await (
+      await fetch(`${base}/research/deep/jobs`, { headers: { authorization: 'Bearer owner:USER' } })
+    ).json()) as Array<Record<string, unknown>>;
+    const paged = (await call('GET', '/research/deep/jobs?page=1')).body['data'] as Array<
+      Record<string, unknown>
+    >;
+    const one = (await call('GET', `/research/deep/jobs/${job.id}`)).body;
+    const started = (await call('POST', '/research/deep/jobs', start)).body;
+    for (const view of [plain[0] ?? {}, paged[0] ?? {}, one, started]) {
+      for (const field of hidden) expect(view).not.toHaveProperty(field);
+      expect(view).toHaveProperty('status');
+    }
   });
 
   it('scopes a client request key to the user and never trusts another field', async () => {

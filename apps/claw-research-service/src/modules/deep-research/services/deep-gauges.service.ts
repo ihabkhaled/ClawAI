@@ -81,10 +81,10 @@ export class DeepGaugesService implements OnModuleInit {
       providersOutOfCredit: providers,
       databaseSizeBytes: size,
       pagesAttempted7d: coverage.pagesAttempted,
-      searchesSent7d: coverage.searchCalls,
+      searchesSent7d: coverage.searchesSent,
       jobsEnded7d: delivered + folded.byStatus.FAILED,
       k1PageSuccess7d: ratio(coverage.pagesRead, coverage.pagesAttempted),
-      k2SearchSuccess7d: ratio(coverage.searchesAnswered, coverage.searchCalls),
+      k2SearchSuccess7d: ratio(coverage.searchesAnswered, coverage.searchesSent),
       k3JobSuccess7d: endedShares(folded.byStatus).k3,
     };
   }

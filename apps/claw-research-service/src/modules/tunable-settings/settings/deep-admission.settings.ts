@@ -153,4 +153,13 @@ export const deepAdmissionSettings = {
     description:
       'A start that was written down but never finished (the process died, or the billing service did not answer) is released at the billing service and removed after this long. Until then a repeat of the same request waits; pressing Start again makes a new request.',
   }),
+  pendingWaitMs: admissionSetting({
+    key: 'research.deepAdmission.pendingWaitMs',
+    default: 8000,
+    min: 0,
+    max: 30_000,
+    unit: 'ms',
+    description:
+      'When a start is repeated with the same request key while the first press is still being admitted, the repeat waits up to this long for the first one and then answers with the same job. After that it answers "try again". 0 answers "try again" at once.',
+  }),
 };

@@ -46,8 +46,8 @@ export class ResearchJobDashboardRepository {
         pagesRead: true,
         pagesReplaced: true,
         pagesBlocked: true,
-        searchCalls: true,
         searchesAnswered: true,
+        failedQueries: true,
         costMicroUsd: true,
         vendorCostMicroUsd: true,
       },
@@ -57,7 +57,10 @@ export class ResearchJobDashboardRepository {
       pagesRead: sum.pagesRead ?? 0,
       pagesReplaced: sum.pagesReplaced ?? 0,
       pagesBlocked: sum.pagesBlocked ?? 0,
-      searchCalls: sum.searchCalls ?? 0,
+      // K2's "sent" is answered plus failed result-page requests, the unit `searchesAnswered` counts. It used to be the
+      // vendor `searchCalls` (a different unit), so answered could pass sent (417 of 286) and K2 stayed 100% while
+      // queries failed (fin-live-jobs).
+      searchesSent: (sum.searchesAnswered ?? 0) + (sum.failedQueries ?? 0),
       searchesAnswered: sum.searchesAnswered ?? 0,
       costMicroUsd: Number(sum.costMicroUsd ?? 0n),
       vendorCostMicroUsd: Number(sum.vendorCostMicroUsd ?? 0n),

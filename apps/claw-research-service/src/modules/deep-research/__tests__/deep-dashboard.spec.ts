@@ -177,7 +177,7 @@ describe('DeepDashboardService', () => {
         pagesRead: 90,
         pagesReplaced: 5,
         pagesBlocked: 2,
-        searchCalls: 50,
+        searchesSent: 50,
         searchesAnswered: 49,
         costMicroUsd: 700,
         vendorCostMicroUsd: 300,

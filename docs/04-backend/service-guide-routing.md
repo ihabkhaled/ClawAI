@@ -851,3 +851,8 @@ reads its constants.
 ## Assistant model role DEEP_RESEARCH_WRITER (ADR-307, 2026-12-17)
 
 Canonical home: the "Assistant model role DEEP_RESEARCH_WRITER" section of [`apps/claw-routing-service/CLAUDE.md`](../../apps/claw-routing-service/CLAUDE.md). Any provider may be chosen; chat-service filters by the user's plan.
+
+## Update 2026-12-17 - Deep research writer seed
+
+- The seeded `DEEP_RESEARCH_WRITER` list now ends with two Gemini models (`gemini-2.5-flash`, `gemini-3.1-flash-lite`) after the Ollama Cloud pair, so an install with only a Gemini connector still has a fallback writer.
+- The admin replace route accepts a per-model timeout up to `ASSISTANT_MODEL_TIMEOUT_MAX_MS` (180000), so the seeded list can be saved unchanged.

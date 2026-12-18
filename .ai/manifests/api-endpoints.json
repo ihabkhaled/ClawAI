@@ -2019,6 +2019,11 @@
       },
       {
         "method": "POST",
+        "route": "/internal/chat/deep-research/preflight",
+        "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
+      },
+      {
+        "method": "POST",
         "route": "/internal/chat/generate",
         "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
       },
@@ -5956,5 +5961,5 @@
     ]
   },
   "generated": true,
-  "total": 1182
+  "total": 1183
 }

@@ -3,8 +3,12 @@ import { canonicalUrlKey } from '../../research/utilities/fetch-targets.utility'
 import { toDateOrNull } from '../../research/utilities/research-source-rows.utility';
 import { ResearchSourceType } from '../../../generated/prisma';
 import {
+  DEEP_JOB_ACADEMIC_SUFFIX,
+  DEEP_JOB_HOST_NAME_TYPES,
   DEEP_JOB_HOST_SOURCE_TYPES,
   DEEP_JOB_LABEL_MAX_CHARS,
+  DEEP_JOB_OFFICIAL_SUFFIX,
+  DEEP_JOB_TYPE_PRIORITY,
 } from '../constants/deep-discovery.constants';
 import { DEEP_JOB_RRF_K, DEEP_JOB_SNIPPET_MAX_CHARS } from '../constants/deep-research.constants';
 import type { PlatformTaggedResult } from '../../platforms/types/platform.types';
@@ -49,7 +53,7 @@ export function mergeHits(hits: readonly DeepJobHit[]): DeepJobHit[] {
       kept === undefined ? hit : { ...kept, score: kept.score + hit.score },
     );
   }
-  return [...byKey.values()];
+  return settleHostTypes([...byKey.values()]);
 }
 
 export type PageOfHits = {
@@ -65,7 +69,12 @@ export type PageOfHits = {
   meta?: DeepJobQueryMeta | undefined;
 };
 
-/** The source type of a site: a known host decides, else what the planner said the query was for, else OTHER. */
+/**
+ * The source type of a site, from what is known about it, strongest first: the host table (a known site), the public
+ * suffix (government, military, university), what the search kind said (the planner, or a News engine), a word in the
+ * host name, else OTHER. The address always beats the search kind, so a statistics office a News engine returned is
+ * OFFICIAL, never NEWS.
+ */
 export function sourceTypeOf(
   host: string,
   planned: ResearchSourceType | null | undefined,
@@ -76,7 +85,53 @@ export function sourceTypeOf(
       return type;
     }
   }
-  return planned ?? ResearchSourceType.OTHER;
+  if (DEEP_JOB_OFFICIAL_SUFFIX.test(bare)) {
+    return ResearchSourceType.OFFICIAL;
+  }
+  if (DEEP_JOB_ACADEMIC_SUFFIX.test(bare)) {
+    return ResearchSourceType.ACADEMIC;
+  }
+  if (planned !== null && planned !== undefined && planned !== ResearchSourceType.OTHER) {
+    return planned;
+  }
+  for (const [pattern, type] of DEEP_JOB_HOST_NAME_TYPES) {
+    if (pattern.test(bare)) {
+      return type;
+    }
+  }
+  return ResearchSourceType.OTHER;
+}
+
+/**
+ * One host, one type: hits of the same host that came back with different types (two queries, two search kinds) all
+ * take the most common type, a tie going to the more specific kind. A host the address already decides is untouched.
+ */
+function settleHostTypes(hits: DeepJobHit[]): DeepJobHit[] {
+  const votes = new Map<string, Map<ResearchSourceType, number>>();
+  for (const hit of hits) {
+    if (hit.sourceType === undefined) {
+      continue;
+    }
+    const tally = votes.get(hit.host) ?? new Map<ResearchSourceType, number>();
+    tally.set(hit.sourceType, (tally.get(hit.sourceType) ?? 0) + 1);
+    votes.set(hit.host, tally);
+  }
+  const winner = new Map<string, ResearchSourceType>();
+  for (const [host, tally] of votes) {
+    if (tally.size < 2) {
+      continue;
+    }
+    const decided = sourceTypeOf(host, null);
+    const best = [...tally.entries()].sort(
+      (a, b) =>
+        b[1] - a[1] || DEEP_JOB_TYPE_PRIORITY.indexOf(a[0]) - DEEP_JOB_TYPE_PRIORITY.indexOf(b[0]),
+    )[0];
+    winner.set(host, decided === ResearchSourceType.OTHER ? (best?.[0] ?? decided) : decided);
+  }
+  return hits.map((hit) => {
+    const type = winner.get(hit.host);
+    return type === undefined ? hit : { ...hit, sourceType: type };
+  });
 }
 
 /**

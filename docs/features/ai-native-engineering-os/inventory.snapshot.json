@@ -2046,6 +2046,11 @@
         },
         {
           "method": "POST",
+          "route": "/internal/chat/deep-research/preflight",
+          "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
+        },
+        {
+          "method": "POST",
           "route": "/internal/chat/generate",
           "source": "apps/claw-chat-service/src/modules/chat-messages/controllers/chat-internal.controller.ts"
         },
@@ -14860,7 +14865,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 539
+        "testFiles": 540
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14916,7 +14921,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 332
+        "testFiles": 333
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -15892,7 +15897,7 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1182,
+    "endpointCount": 1183,
     "envVarCount": 433,
     "eventCount": 200,
     "frontendRouteCount": 225,
@@ -15904,7 +15909,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4800,
+    "totalTestFiles": 4802,
     "workspaceCount": 32
   }
 }

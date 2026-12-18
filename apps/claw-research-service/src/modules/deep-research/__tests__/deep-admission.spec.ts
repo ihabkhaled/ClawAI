@@ -1,4 +1,8 @@
-import { DeepResearchAdmissionReason, DeepResearchJobSize } from '@claw/shared-types';
+import {
+  DeepResearchAdmissionReason,
+  DeepResearchJobOrigin,
+  DeepResearchJobSize,
+} from '@claw/shared-types';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { BusinessException } from '../../../common/errors/business.exception';
@@ -333,6 +337,75 @@ describe('when the process or auth-service dies in the middle', () => {
     expect(t.allowance.admitCalls).toHaveLength(asked);
     expect(t.allowance.holds).toBe(1);
     expect(t.store.all()).toHaveLength(1);
+  });
+
+  // fin-live-jobs: a double press with one request key answered 503 while the first press was still being admitted.
+  it("answers a double press with the first press's job once it is admitted, asking auth-service once", async () => {
+    const request = startRequest();
+    t.allowance.loseNextAnswer = true;
+    await failure(t.service.start(request));
+    const asked = t.allowance.admitCalls.length;
+    t.wait.ms = 2000;
+    setTimeout(() => {
+      const pending = t.store.all()[0];
+      if (pending !== undefined) pending.stage = 'PLANNING';
+    }, 300);
+
+    const view = await t.service.start(request);
+
+    expect(view.id).toBe(t.store.all()[0]?.id);
+    expect(t.allowance.admitCalls).toHaveLength(asked);
+    expect(t.store.all()).toHaveLength(1);
+  });
+
+  it('still answers 503 when the first press is not admitted within the wait', async () => {
+    const request = startRequest();
+    t.allowance.loseNextAnswer = true;
+    await failure(t.service.start(request));
+    t.wait.ms = 300;
+
+    const error = await failure(t.service.start(request));
+
+    expect(error.getStatus()).toBe(503);
+  });
+
+  // fin-live-jobs: a Free job started from the page used 36,494 tokens of a 20,000 daily limit; only chat checked the allowance.
+  it('refuses a page start whose report the allowance cannot pay for, before anything is written or held', async () => {
+    const model = { provider: 'GEMINI', model: 'gemini-2.5-flash' };
+    t.writerPreflight.assertCanWrite.mockRejectedValueOnce(
+      new BusinessException(
+        'deepResearch.allowanceTooSmall',
+        'DEEP_RESEARCH_ALLOWANCE_TOO_SMALL',
+        429,
+      ),
+    );
+
+    const error = await failure(t.service.start(startRequest({ model })));
+
+    expect(error.getStatus()).toBe(429);
+    expect(error.code).toBe('DEEP_RESEARCH_ALLOWANCE_TOO_SMALL');
+    expect(t.writerPreflight.assertCanWrite).toHaveBeenCalledWith('user-1', model);
+    expect(t.allowance.admitCalls).toHaveLength(0);
+    expect(t.allowance.holds).toBe(0);
+    expect(t.store.all()).toHaveLength(0);
+  });
+
+  it('starts a page job when the allowance covers the report, and trusts chat for its own starts', async () => {
+    const model = { provider: 'GEMINI', model: 'gemini-2.5-flash' };
+
+    await t.service.start(startRequest({ model, userId: 'user-a' }));
+    await t.service.start(
+      startRequest({
+        model,
+        userId: 'user-b',
+        origin: DeepResearchJobOrigin.CHAT,
+        chatUserMessageId: 'm1',
+      }),
+    );
+    await t.service.start(startRequest({ userId: 'user-c' }));
+
+    expect(t.writerPreflight.assertCanWrite).toHaveBeenCalledTimes(1);
+    expect(t.store.all()).toHaveLength(3);
   });
 
   it('never asks again when the process died between admit and the insert of the job', async () => {

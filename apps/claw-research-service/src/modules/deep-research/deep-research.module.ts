@@ -17,6 +17,7 @@ import { DeepResearchDashboardController } from './controllers/deep-research-das
 import { DeepResearchController } from './controllers/deep-research.controller';
 import { DeepResearchInternalController } from './controllers/deep-research-internal.controller';
 import { DeepAllowanceClient } from './clients/deep-allowance.client';
+import { DeepWriterPreflightClient } from './clients/deep-writer-preflight.client';
 import { DeepJobEndManager } from './managers/deep-job-end.manager';
 import { DeepJobEnder } from './services/deep-job-ender';
 import { DeepAdmissionLimitsService } from './services/deep-admission-limits.service';
@@ -109,6 +110,7 @@ import { DeepWorkerLimitsService } from './services/deep-worker-limits.service';
     DeepWorkerHostGate,
     DeepAdmissionLimitsService,
     DeepAllowanceClient,
+    DeepWriterPreflightClient,
     DeepJobEventsService,
     DeepJobSettlementService,
     DeepJobSettlementLoopService,

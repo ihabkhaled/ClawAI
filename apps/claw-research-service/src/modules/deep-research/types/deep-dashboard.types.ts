@@ -129,7 +129,7 @@ export type DeepCoverageTotals = {
   pagesRead: number;
   pagesReplaced: number;
   pagesBlocked: number;
-  searchCalls: number;
+  searchesSent: number;
   searchesAnswered: number;
   costMicroUsd: number;
   vendorCostMicroUsd: number;

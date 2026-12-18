@@ -41,9 +41,6 @@ export type DeepResearchJob = {
   pagesRead: number;
   sourcesFound: number;
   failedQueries: number;
-  searchCalls: number;
-  pageFetches: number;
-  costMicroUsd: number;
   activeSeconds: number;
   waitingUntil: string | null;
   createdAt: string;

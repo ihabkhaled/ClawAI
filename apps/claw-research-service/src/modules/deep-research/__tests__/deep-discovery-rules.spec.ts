@@ -37,7 +37,7 @@ import {
 } from '../utilities/deep-job-query-spec.utility';
 import { readCandidate } from '../utilities/deep-job-read-retry.utility';
 import { readFailureOf, readRouteOf } from '../utilities/deep-job-read-outcome.utility';
-import { hitsOfPage, sourceTypeOf } from '../utilities/deep-job-sources.utility';
+import { hitsOfPage, mergeHits, sourceTypeOf } from '../utilities/deep-job-sources.utility';
 import { makeJob } from './deep-research-harness';
 import type { FetchResult } from '../../fetch/types/fetch.types';
 
@@ -197,6 +197,48 @@ describe('result hits keep where they ranked', () => {
     expect(sourceTypeOf('some.example', ResearchSourceType.BLOG)).toBe(ResearchSourceType.BLOG);
     expect(sourceTypeOf('some.example', null)).toBe(ResearchSourceType.OTHER);
     expect(sourceTypeOf('ministry.gov', null)).toBe(ResearchSourceType.OFFICIAL);
+  });
+
+  // fin-live-jobs jobs 3 and 4: a statistics office a News engine returned was NEWS; 226 of 237 Arabic sources were OTHER.
+  it('lets the address beat the search kind, then names the rest from the host', () => {
+    const { NEWS, OFFICIAL, ACADEMIC, OTHER, BLOG } = ResearchSourceType;
+    expect(sourceTypeOf('www.capmas.gov.eg', NEWS)).toBe(OFFICIAL);
+    expect(sourceTypeOf('cbe.org.eg', NEWS)).toBe(OFFICIAL);
+    expect(sourceTypeOf('data.albankaldawli.org', NEWS)).toBe(OFFICIAL);
+    expect(sourceTypeOf('www.moj.go.jp', null)).toBe(OFFICIAL);
+    expect(sourceTypeOf('mit.edu', null)).toBe(ACADEMIC);
+    expect(sourceTypeOf('cam.ac.uk', OTHER)).toBe(ACADEMIC);
+    expect(sourceTypeOf('pmc.ncbi.nlm.nih.gov', null)).toBe(ACADEMIC);
+    expect(sourceTypeOf('dailynewsegypt.com', null)).toBe(NEWS);
+    expect(sourceTypeOf('foo.blogspot.com', null)).toBe(BLOG);
+    expect(sourceTypeOf('example.com', OTHER)).toBe(OTHER);
+  });
+
+  it('gives one host one type inside a merged batch', () => {
+    const hit = (url: string, host: string, sourceType: ResearchSourceType) => ({
+      url,
+      canonicalKey: url,
+      host,
+      title: 't',
+      snippet: '',
+      query: 'q',
+      score: 1,
+      providerKind: 'e',
+      publishedAt: null,
+      sourceType,
+    });
+    const merged = mergeHits([
+      hit('https://x.test/1', 'x.test', ResearchSourceType.REFERENCE),
+      hit('https://x.test/2', 'x.test', ResearchSourceType.OTHER),
+      hit('https://x.test/3', 'x.test', ResearchSourceType.REFERENCE),
+      hit('https://y.test/1', 'y.test', ResearchSourceType.NEWS),
+    ]);
+    expect(merged.filter((h) => h.host === 'x.test').map((h) => h.sourceType)).toEqual([
+      ResearchSourceType.REFERENCE,
+      ResearchSourceType.REFERENCE,
+      ResearchSourceType.REFERENCE,
+    ]);
+    expect(merged.find((h) => h.host === 'y.test')?.sourceType).toBe(ResearchSourceType.NEWS);
   });
 });
 
@@ -413,6 +455,14 @@ describe('the coverage ledger and how a job ends', () => {
     expect(endStatusOf(DeepJobStopReason.CANCELLED_BY_USER, true, ledger())).toBe(
       ResearchJobStatus.CANCELLED,
     );
+    // Every search it sent failed and the report came from free sources: no research happened (fin-live-jobs job 10).
+    expect(
+      endStatusOf(
+        DeepJobStopReason.QUERY_CAP,
+        true,
+        ledger({ searchesAnswered: 0, failedQueries: 10 }),
+      ),
+    ).toBe(ResearchJobStatus.COMPLETED_PARTIAL);
     const unreplaced = ledger({ pagesReplaced: 3 });
     expect(unreplacedPagesOf(unreplaced)).toBe(7);
     expect(endStatusOf(DeepJobStopReason.SATURATED, true, unreplaced)).toBe(

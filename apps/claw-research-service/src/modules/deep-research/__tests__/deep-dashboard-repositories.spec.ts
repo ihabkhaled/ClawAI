@@ -40,7 +40,7 @@ describe('ResearchJobDashboardRepository on an empty day', () => {
       pagesRead: 0,
       pagesReplaced: 0,
       pagesBlocked: 0,
-      searchCalls: 0,
+      searchesSent: 0,
       searchesAnswered: 0,
       costMicroUsd: 0,
       vendorCostMicroUsd: 0,
@@ -67,12 +67,22 @@ describe('ResearchJobDashboardRepository with rows', () => {
   it('sums coverage and turns bigint money into numbers', async () => {
     const prisma = prismaStub();
     prisma.researchJob.aggregate.mockResolvedValue({
-      _sum: { pagesAttempted: 10, pagesRead: 8, costMicroUsd: 500n, vendorCostMicroUsd: 120n },
+      _sum: {
+        pagesAttempted: 10,
+        pagesRead: 8,
+        searchesAnswered: 7,
+        failedQueries: 3,
+        costMicroUsd: 500n,
+        vendorCostMicroUsd: 120n,
+      },
     });
     const totals = await repoOf(prisma).coverage(FROM);
     expect(totals).toMatchObject({
       pagesAttempted: 10,
       pagesRead: 8,
+      // sent = answered + failed, whatever the vendor call count says: K2 = 7 of 10
+      searchesSent: 10,
+      searchesAnswered: 7,
       costMicroUsd: 500,
       vendorCostMicroUsd: 120,
     });

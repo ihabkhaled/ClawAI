@@ -2,6 +2,8 @@ import { DeepResearchSettlement } from '@claw/shared-types';
 
 import { type ResearchJob, ResearchJobBilling, ResearchJobStatus } from '../../../generated/prisma';
 
+import { nothingWasSearched } from './deep-job-coverage.utility';
+
 /**
  * What an ended job does to its owner's count and price: the count and the dollar go back unless the owner
  * got a REPORT. A job that ended COMPLETED or COMPLETED_PARTIAL with a written report (`reportMarkdown`, the
@@ -13,13 +15,25 @@ import { type ResearchJob, ResearchJobBilling, ResearchJobStatus } from '../../.
 export function settlementOf(
   job: Pick<
     ResearchJob,
-    'status' | 'sourcesFound' | 'queriesUsed' | 'searchCalls' | 'reportMarkdown'
+    | 'status'
+    | 'sourcesFound'
+    | 'queriesUsed'
+    | 'searchCalls'
+    | 'reportMarkdown'
+    | 'searchesAnswered'
+    | 'failedQueries'
   >,
 ): DeepResearchSettlement | null {
   switch (job.status) {
     case ResearchJobStatus.COMPLETED:
     case ResearchJobStatus.COMPLETED_PARTIAL:
-      return job.reportMarkdown !== null && job.reportMarkdown !== ''
+      // Every search it sent failed: the report came from free sources alone, so no count and no dollar are owed.
+      return job.reportMarkdown !== null &&
+        job.reportMarkdown !== '' &&
+        !nothingWasSearched({
+          searchesSent: job.searchesAnswered + job.failedQueries,
+          searchesAnswered: job.searchesAnswered,
+        })
         ? DeepResearchSettlement.CONSUME
         : DeepResearchSettlement.RELEASE;
     case ResearchJobStatus.CANCELLED:

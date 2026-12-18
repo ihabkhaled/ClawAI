@@ -7,6 +7,8 @@ import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 export const DEEP_ALLOWANCE_ADMIT_PATH = '/api/v1/internal/deep-research/admit';
 export const DEEP_ALLOWANCE_SETTLE_PATH = '/api/v1/internal/deep-research/settle';
 export const DEEP_ALLOWANCE_SNAPSHOT_PATH = '/api/v1/internal/deep-research/allowance';
+/** The route of chat-service that checks the report can be paid for before a page or API start is admitted. */
+export const DEEP_WRITER_PREFLIGHT_PATH = '/api/v1/internal/chat/deep-research/preflight';
 
 /** Error codes the user, and chat-service, see. The frontend maps them to its 13-language text. */
 export const DEEP_CONSENT_REQUIRED_CODE = 'DEEP_RESEARCH_CONSENT_REQUIRED';
@@ -85,3 +87,6 @@ export const DEEP_ALLOWANCE_OUTAGE_STATUSES: ReadonlySet<number> = new Set([
 
 /** The gauge the dashboard alert reads: how long the oldest finished job has waited for its settlement. */
 export const DEEP_OLDEST_OWED_METRIC = 'claw_research_deep_oldest_unsettled_age_seconds';
+
+// invariant(wire): how often a repeated press re-reads the first press's row while it waits (the wait itself is the setting).
+export const DEEP_PENDING_POLL_MS = 250;

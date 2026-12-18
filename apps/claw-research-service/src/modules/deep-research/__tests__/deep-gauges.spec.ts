@@ -67,7 +67,7 @@ describe('DeepGaugesService', () => {
         pagesRead: 9,
         pagesReplaced: 0,
         pagesBlocked: 0,
-        searchCalls: 4,
+        searchesSent: 4,
         searchesAnswered: 4,
         costMicroUsd: 0,
         vendorCostMicroUsd: 0,

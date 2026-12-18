@@ -1,11 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
 import { TokenLedgerContext } from '@claw/shared-types';
 
+import { BusinessException } from '../../../common/errors';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
+import {
+  CHARS_PER_TOKEN_ESTIMATE,
+  DEEP_RESEARCH_ALLOWANCE_TOO_SMALL_CODE,
+  DEEP_RESEARCH_MESSAGE_KEYS,
+} from '../constants/deep-research.constants';
 import { ModelTurnKind } from '../enums/model-turn-kind.enum';
 import type { DeepResearchModelCall } from '../types/deep-research.types';
 import { readingContext } from '../utilities/long-input.utility';
 import { classifyModelTurn } from '../utilities/model-turn.utility';
+import { AccessControlService } from '../services/access-control.service';
 import { ChatContextGatewayManager } from './chat-context-gateway.manager';
 import { ModeExecutionGatewayManager } from './mode-execution-gateway.manager';
 
@@ -33,12 +40,27 @@ export class DeepResearchModelRunnerManager {
   constructor(
     private readonly contextGateway: ChatContextGatewayManager,
     private readonly modeGateway: ModeExecutionGatewayManager,
+    private readonly access: AccessControlService,
   ) {}
 
   /** Binds one run's user and stop signal; the writer then calls it per section. */
   forRun(userId: string, signal: AbortSignal): DeepResearchModelCall {
     return async (input) => {
       signal.throwIfAborted();
+      // The token chokepoint records what a call spent but does not refuse a call: the plan's limit is asked where a
+      // message is sent. A report sends none, so a Free user (20,000 a day) wrote 36,494 tokens before anyone looked
+      // (fin-live-jobs job 11). Ask before every section; a 429 here ends the report as partial (isLimitRefusal).
+      const promptTokens = Math.ceil(
+        (input.system.length + input.prompt.length) / CHARS_PER_TOKEN_ESTIMATE,
+      );
+      if (!(await this.access.hasTokenQuotaRoom(userId, promptTokens + input.maxOutputTokens))) {
+        throw new BusinessException(
+          'Your AI allowance ran out while the report was being written.',
+          DEEP_RESEARCH_ALLOWANCE_TOO_SMALL_CODE,
+          HttpStatus.TOO_MANY_REQUESTS,
+          DEEP_RESEARCH_MESSAGE_KEYS.allowanceTooSmall,
+        );
+      }
       const bundle = await this.contextGateway.build({
         userId,
         threadId: null,

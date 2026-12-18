@@ -173,6 +173,19 @@ export const ASSISTANT_MODEL_SEED_ENTRIES: readonly AssistantModelSeedEntry[] = 
     timeoutMs: 180_000,
     maxTokens: 8_192,
   },
+  // A fallback must work on an install that has no Ollama Cloud key (fin-live-jobs: with only the two rows above, a chosen
+  // model that failed left a Deep research job with no report). Gemini is the connector a typical install has and its
+  // models are priced, so the writer's cost can be checked. The fallback client skips a row the user may not use, so an
+  // install with Ollama Cloud still starts with the two best writers. Seeded only into an empty role; an existing install
+  // adds its own providers with the model picker on the role (data, not code).
+  ...(['gemini-2.5-flash', 'gemini-3.1-flash-lite'] as const).map((modelAlias, index) => ({
+    role: AssistantModelRole.DEEP_RESEARCH_WRITER,
+    order: index + 3,
+    provider: RouterProvider.GEMINI,
+    modelAlias,
+    timeoutMs: 120_000,
+    maxTokens: 8_192,
+  })),
   // HARNESS_COUNCIL: every member is asked at once and the votes are merged (2026-11-27, owner's choice). Large
   // Ollama Cloud models with ~1M-token windows. Measured on production (JSON mode, thinking off, one Arabic
   // research question): deepseek-v4.1-flash 0.8 s, mimo-v2.6-flash 1.7 s, minimax-m3.1-flash 2.9 s, beam 6.5 s.

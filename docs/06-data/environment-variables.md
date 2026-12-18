@@ -777,3 +777,5 @@ openssl rand -hex 32
 # ADMIN_PASSWORD (strong random password)
 openssl rand -base64 24
 ```
+
+- 2026-12-18: research-service also reads `CHAT_SERVICE_URL` (default `https://chat-service:4002`, already in `.env.example` and the installer) to ask chat-service whether a page or API Deep research start can be paid for before it is admitted (`DeepWriterPreflightClient`).

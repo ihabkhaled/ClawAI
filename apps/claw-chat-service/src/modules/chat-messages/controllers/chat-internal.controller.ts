@@ -4,6 +4,12 @@ import { Public } from '@claw/shared-auth';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { ChatExecutionManager } from '../managers/chat-execution.manager';
+import { DeepResearchPreflightManager } from '../managers/deep-research-preflight.manager';
+import {
+  type InternalDeepResearchPreflightDto,
+  internalDeepResearchPreflightSchema,
+} from '../dto/internal-deep-research-preflight.dto';
+import type { DeepResearchPreflight } from '../types/deep-research.types';
 import { type InternalGenerateDto, internalGenerateSchema } from '../dto/internal-generate.dto';
 import {
   type InternalGenerateSettleDto,
@@ -28,6 +34,7 @@ export class ChatInternalController {
   constructor(
     private readonly execution: ChatExecutionManager,
     private readonly authorizationMetrics: ModelAuthorizationMetricsService,
+    private readonly deepResearchPreflight: DeepResearchPreflightManager,
   ) {}
 
   // Operator read of the model-authorization counters for this process. Kept
@@ -86,5 +93,19 @@ export class ChatInternalController {
     await respondWithGenerateStream(response, (options) =>
       this.execution.generateOnceStream(dto, options),
     );
+  }
+
+  /**
+   * Whether this user may start a Deep research report with this model: the model is offered and on their plan, and
+   * their remaining allowance covers the estimate. A refusal is the same 429 the chat start gives; nothing is spent.
+   */
+  @Public()
+  @Post('deep-research/preflight')
+  @HttpCode(HttpStatus.OK)
+  assertDeepResearchCanWrite(
+    @Body(new ZodValidationPipe(internalDeepResearchPreflightSchema))
+    dto: InternalDeepResearchPreflightDto,
+  ): Promise<DeepResearchPreflight> {
+    return this.deepResearchPreflight.assertCanWrite(dto.userId, dto.provider, dto.model);
   }
 }

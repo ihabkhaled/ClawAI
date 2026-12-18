@@ -9,6 +9,7 @@ import type { ModelAuthorizationMetricsService } from '../../services/model-auth
 import type { InternalGenerateDto } from '../../dto/internal-generate.dto';
 import type { InternalGenerateResponse, NdjsonResponse } from '../../types/internal-generate.types';
 import { ChatInternalController } from '../chat-internal.controller';
+import type { DeepResearchPreflightManager } from '../../managers/deep-research-preflight.manager';
 
 const DTO: InternalGenerateDto = {
   userId: 'user-1',
@@ -58,7 +59,12 @@ describe('ChatInternalController', () => {
   });
 
   it('does not run the guard a second time on any handler', () => {
-    for (const name of ['generate', 'generateStream', 'modelAuthorizationMetrics'] as const) {
+    for (const name of [
+      'generate',
+      'generateStream',
+      'modelAuthorizationMetrics',
+      'assertDeepResearchCanWrite',
+    ] as const) {
       const guards = Reflect.getMetadata(
         GUARDS_METADATA,
         ChatInternalController.prototype[name],
@@ -73,6 +79,7 @@ describe('ChatInternalController', () => {
     const controller = new ChatInternalController(
       { generateOnceStream } as unknown as ChatExecutionManager,
       {} as unknown as ModelAuthorizationMetricsService,
+      {} as unknown as DeepResearchPreflightManager,
     );
     const response = new FakeResponse();
 
@@ -94,9 +101,27 @@ describe('ChatInternalController', () => {
     const controller = new ChatInternalController(
       { generateOnce } as unknown as ChatExecutionManager,
       {} as unknown as ModelAuthorizationMetricsService,
+      {} as unknown as DeepResearchPreflightManager,
     );
 
     await expect(controller.generate(DTO)).resolves.toBe(RESULT);
     expect(generateOnce).toHaveBeenCalledWith(DTO);
+  });
+
+  it('asks the report preflight for the named user, model and allowance, and passes its refusal on', async () => {
+    const assertCanWrite = vi
+      .fn()
+      .mockResolvedValueOnce({ fits: true })
+      .mockRejectedValueOnce(new Error('429'));
+    const controller = new ChatInternalController(
+      {} as unknown as ChatExecutionManager,
+      {} as unknown as ModelAuthorizationMetricsService,
+      { assertCanWrite } as unknown as DeepResearchPreflightManager,
+    );
+    const body = { userId: 'u1', provider: 'GEMINI', model: 'gemini-2.5-flash' };
+
+    await expect(controller.assertDeepResearchCanWrite(body)).resolves.toEqual({ fits: true });
+    await expect(controller.assertDeepResearchCanWrite(body)).rejects.toThrow('429');
+    expect(assertCanWrite).toHaveBeenCalledWith('u1', 'GEMINI', 'gemini-2.5-flash');
   });
 });

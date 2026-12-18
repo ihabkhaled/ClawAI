@@ -137,7 +137,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-chat-service",
-      "endpointCount": 84,
+      "endpointCount": 85,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -167,7 +167,7 @@
         "TunableSettingHistory",
         "TurnCharge"
       ],
-      "testFiles": 539,
+      "testFiles": 540,
       "testRunner": "vitest"
     },
     {
@@ -611,7 +611,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 332,
+      "testFiles": 333,
       "testRunner": "vitest"
     },
     {

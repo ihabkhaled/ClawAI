@@ -1620,3 +1620,12 @@ What each route can and cannot do without a sign-in, measured from one PC on 202
 - The admin screen's API-kind list (`apps/claw-frontend/src/enums/research-platform-api-kind.enum.ts`, its constants) lists the three new kinds; labels are product names, the same in every language.
 
 Update 2026-12-18 (slice `fin-prod-try-fixes`): a failed Try now shows the status and kind of refusal the vendor named (never its text); an out-of-credit answer from a coded search row marks the row and notifies admins once, as a search does; the Try cap default is 50000 micro-USD because the Apify Facebook search actor refuses a run capped under $0.024; the Substack sample is `lenny`.
+
+## Update 2026-12-17 - what the first live jobs changed (slice `fin-live-jobs`)
+
+- A job whose every search failed (sent more than 0, answered 0) ends COMPLETED_PARTIAL and gives the count and the dollar back even though free sources wrote a report (`endStatusOf`, `settlementOf`).
+- Source type, strongest first: the host table, the public suffix (`gov`, `gov.xx`, `go.xx`, `mil`, `edu`, `ac.xx`), the search kind, a word in the host name, else OTHER; one merge gives one host one type.
+- The job view (`toJobView`) is the owner's and never carries `costMicroUsd`, `searchCalls` or `pageFetches`; the ready notice links to `/deep-research/<jobId>` and carries `jobId`.
+- Dashboard K2 divides answered requests by answered plus failed requests. The 150 citations are the setting `research.deepHandover.evidenceSources`.
+- chat-service asks the plan allowance before every report section (`DeepResearchModelRunnerManager`); a refusal ends the report as partial.
+- A page or API start with a named model first asks chat-service `POST internal/chat/deep-research/preflight` (`DeepWriterPreflightClient`, env `CHAT_SERVICE_URL`); a refusal is chat's own 429 and nothing is written or held, no answer is 503. A repeated press with the same request key waits up to `research.deepAdmission.pendingWaitMs` (default 8000) and gets the same job. Dashboard coverage totals call the sent count `searchesSent`.

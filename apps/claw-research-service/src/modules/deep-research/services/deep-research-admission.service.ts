@@ -5,6 +5,7 @@ import {
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
   DeepResearchBillingKind,
+  DeepResearchJobOrigin,
   DeepResearchJobSize,
   DeepResearchSettlement,
 } from '@claw/shared-types';
@@ -18,6 +19,7 @@ import {
   utcMonthStart,
 } from '../../governance/utilities/spend-cost.utility';
 import { DeepAllowanceClient } from '../clients/deep-allowance.client';
+import { DeepWriterPreflightClient } from '../clients/deep-writer-preflight.client';
 import {
   DEEP_ADMISSION_REASON_REFUSALS,
   DEEP_ADMISSION_UNAVAILABLE_CODE,
@@ -25,6 +27,7 @@ import {
   DEEP_CONSENT_REQUIRED_CODE,
   DEEP_CONSENT_REQUIRED_MESSAGE_KEY,
   DEEP_NO_CREDIT_OR_LIMIT_MESSAGE_KEY,
+  DEEP_PENDING_POLL_MS,
   DEEP_REQUEST_KEY_TAKEN_CODE,
   DEEP_REQUEST_KEY_TAKEN_MESSAGE_KEY,
 } from '../constants/deep-admission.constants';
@@ -98,6 +101,7 @@ export class DeepResearchAdmissionService {
     private readonly allowance: DeepAllowanceClient,
     private readonly limits: DeepAdmissionLimitsService,
     private readonly events: DeepJobEventsService,
+    private readonly writerPreflight: DeepWriterPreflightClient,
   ) {}
 
   /** Only an administrator is told the state of the switch. */
@@ -154,8 +158,9 @@ export class DeepResearchAdmissionService {
     }
     const known = await this.jobs.findByRequestKey(request.requestKey);
     if (known !== null) {
-      return this.resolveKnown(known, request, now);
+      return this.resolveKnown(known, request, now, limits);
     }
+    await this.assertReportAffordable(request);
     const input = this.openInput(request, context, limits, now);
     const opened = await this.jobs.openPending(
       this.windowOf(request.userId, now),
@@ -169,12 +174,28 @@ export class DeepResearchAdmissionService {
       throw this.refusal(opened.refusal);
     }
     return opened.existing
-      ? this.resolveKnown(opened.job, request, now)
+      ? this.resolveKnown(opened.job, request, now, limits)
       : this.admitAndActivate(opened.job, request, context, limits, now);
   }
 
+  /**
+   * A job never starts a report its owner cannot pay for (rule 46). A chat start already ran this check in chat-service;
+   * a start from the page or the API runs it here, with the model it names. Nothing is written or held on a refusal.
+   */
+  private async assertReportAffordable(request: DeepJobStartRequest): Promise<void> {
+    if (request.origin === DeepResearchJobOrigin.CHAT || request.model === null) {
+      return;
+    }
+    await this.writerPreflight.assertCanWrite(request.userId, request.model);
+  }
+
   /** A row with this key already exists: another request's finished job, its own pending row, or a stranger's. */
-  private resolveKnown(job: ResearchJob, request: DeepJobStartRequest, now: Date): DeepJobView {
+  private async resolveKnown(
+    job: ResearchJob,
+    request: DeepJobStartRequest,
+    now: Date,
+    limits: DeepAdmissionLimits,
+  ): Promise<DeepJobView> {
     if (job.userId !== request.userId) {
       throw new BusinessException(
         DEEP_REQUEST_KEY_TAKEN_MESSAGE_KEY,
@@ -185,9 +206,32 @@ export class DeepResearchAdmissionService {
     if (!isPendingStage(job.stage)) {
       return toJobView(job, now);
     }
-    // An attempt for this key is still pending: auth-service is never asked again for it. The sweep releases
-    // it when it is stale, and the retry after that starts afresh with a new consent.
+    // An attempt for this key is still pending: auth-service is never asked again for it. A double press waits for
+    // the first press to finish and gets the same job; a row still pending after the wait is stale, the sweep
+    // releases it, and the retry after that starts afresh with a new consent.
+    const settled = await this.waitForPending(job, limits.pendingWaitMs);
+    if (settled !== null) {
+      return toJobView(settled, now);
+    }
     throw this.unavailable();
+  }
+
+  /** Re-reads the row of a pending key until it is a real job, or `waitMs` has passed (null). */
+  private async waitForPending(job: ResearchJob, waitMs: number): Promise<ResearchJob | null> {
+    const deadline = Date.now() + waitMs;
+    while (Date.now() < deadline) {
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, Math.min(DEEP_PENDING_POLL_MS, deadline - Date.now()));
+      });
+      const current = await this.jobs.findById(job.id);
+      if (current === null) {
+        return null;
+      }
+      if (!isPendingStage(current.stage)) {
+        return current;
+      }
+    }
+    return null;
   }
 
   private async admitAndActivate(

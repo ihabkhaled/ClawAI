@@ -29,6 +29,7 @@ export function readDeepAdmissionLimits(
     settlementRetrySeconds: readResearchSetting(reader, settings.settlementRetrySeconds),
     settlementBatch: readResearchSetting(reader, settings.settlementBatch),
     admissionStaleSeconds: readResearchSetting(reader, settings.admissionStaleSeconds),
+    pendingWaitMs: readResearchSetting(reader, settings.pendingWaitMs),
   };
 }
 

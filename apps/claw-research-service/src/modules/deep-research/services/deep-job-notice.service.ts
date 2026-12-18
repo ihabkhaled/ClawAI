@@ -37,8 +37,9 @@ export class DeepJobNoticeService {
         status === ResearchJobStatus.COMPLETED || status === ResearchJobStatus.COMPLETED_PARTIAL
           ? UserNotificationKind.DEEP_RESEARCH_READY
           : UserNotificationKind.DEEP_RESEARCH_FAILED,
-      link: DEEP_JOB_NOTICE_LINK,
-      params: {},
+      // The job's own page, so the bell opens that job, not the list.
+      link: `${DEEP_JOB_NOTICE_LINK}/${job.id}`,
+      params: { jobId: job.id },
     };
     void this.publish(job.id, notification);
   }

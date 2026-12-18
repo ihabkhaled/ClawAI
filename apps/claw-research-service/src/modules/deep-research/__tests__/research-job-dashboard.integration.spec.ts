@@ -251,7 +251,7 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
     expect(coverage).toMatchObject({
       pagesAttempted: 80,
       pagesRead: 64,
-      searchCalls: 40,
+      searchesSent: 32,
       searchesAnswered: 32,
       costMicroUsd: 2000,
       vendorCostMicroUsd: 800,
@@ -359,6 +359,8 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
           sourcesFound: row.sources,
           queriesUsed: row.queries,
           searchCalls: row.calls,
+          searchesAnswered: 1,
+          failedQueries: 0,
           reportMarkdown: row.reportMarkdown,
         }) === DeepResearchSettlement.RELEASE,
     ).length;
@@ -376,6 +378,7 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
           sourcesFound: row.sources,
           queriesUsed: row.queries,
           searchCalls: row.calls,
+          searchesAnswered: 1,
           reportMarkdown: row.reportMarkdown,
           requestKey: `${row.id}-key`,
           createdAt: hoursAgo(1),

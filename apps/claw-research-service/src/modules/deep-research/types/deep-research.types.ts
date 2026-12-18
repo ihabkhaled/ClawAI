@@ -404,9 +404,7 @@ export type DeepJobView = {
   pagesFailed: number;
   sourcesFound: number;
   failedQueries: number;
-  searchCalls: number;
-  pageFetches: number;
-  costMicroUsd: number;
+  // No cost, search or fetch counts here: the job view is the OWNER's (plan 6.4 item 6); admin tables read the row.
   activeSeconds: number;
   /** Set while the job waits for the search providers to answer again. */
   waitingUntil: string | null;
