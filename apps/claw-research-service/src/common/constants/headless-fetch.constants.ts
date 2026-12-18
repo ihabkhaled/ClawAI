@@ -60,3 +60,23 @@ export const HEADLESS_BROWSER_CONNECT_TIMEOUT_MS = 10_000;
 
 /** Hard cap on the rendered HTML's own byte length, mirroring FETCH_MAX_BYTES. */
 export const HEADLESS_RENDER_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * The browser container's control endpoint (a leak fix, 2026-12-18): Chromium memory only comes back when the
+ * browser restarts, and a Playwright client cannot restart a launched server (the server ignores its stop and
+ * kill), so research-service asks the container to. Same fixed internal address as the browser itself, on the
+ * network only research-service and the egress proxy share; a request or a settings row can never move it.
+ */
+// invariant(wire): fixed internal port of the control endpoint, next to the browser's own 3300
+export const HEADLESS_BROWSER_CONTROL_PORT = 3301;
+export const HEADLESS_BROWSER_CONTROL_ENDPOINT = `http://research-browser:${String(HEADLESS_BROWSER_CONTROL_PORT)}`;
+/** A restart closes and starts Chromium (about a second); a control call that takes longer than this is treated as failed. */
+// invariant(security): hard bound on a call to an internal endpoint so a wedged container cannot hold a fetch for ever
+export const HEADLESS_BROWSER_CONTROL_TIMEOUT_MS = 30_000;
+/** The control endpoint takes a few bytes of JSON; anything larger is refused unread. */
+// invariant(security): request-body cap of the control endpoint
+export const HEADLESS_BROWSER_CONTROL_MAX_BODY_BYTES = 1_024;
+/** Linux `/proc/<pid>/stat` counts resident memory in pages of this size. */
+// invariant(unit): the kernel page size /proc reports resident memory in
+export const HEADLESS_PROC_PAGE_BYTES = 4_096;
+export const HEADLESS_BYTES_PER_MB = 1_048_576;

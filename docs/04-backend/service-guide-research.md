@@ -251,6 +251,37 @@ no name itself), WebRTC `disable_non_proxied_udp`, `--disable-background-network
 Behaviour: the headless tier reads public hosts on ports 80 and 443 only, a `RESEARCH_DOMAIN_ALLOWLIST` private host
 included; the built-in tiers keep the allowlist. Proof: `scripts/qa/headless-browser-isolation-proof.mjs`.
 
+**Chromium is restarted before it fills its memory (2026-12-18, leak fix).** A catalogue probe run (about 275 sites in 70
+minutes) took `research-browser` from 290 MiB to its 2 GiB cap: Chromium never hands memory back while it runs, a
+Playwright client cannot restart a launched server (the server ignores its stop and kill), and nothing restarted it.
+Now: (1) `HeadlessFetchAdapter` closes the context (so the page and every popup) in a `finally` on every path, with a
+bound (`research.headless.closeTimeoutSeconds`; a stuck close marks the browser for a restart), closes any page the site
+opens at once, and opens contexts with downloads and service workers off; (2) after `research.headless.recycleAfterPages`
+pages, or when the Chromium process tree passes `research.headless.recycleRssMb` (asked every quarter of the page count), the
+adapter lets pages in flight finish, holds new ones, disconnects and calls the browser container's control port; (3) the
+container's `HeadlessBrowserSupervisor` (`browser-server.main.ts`) closes Chromium and launches a new one on port 3300, and
+launches it again at once if it dies. Control port **3301**, internal only (`GET /rss`, `POST /recycle` with `{maxRssMb?}`),
+reachable by research-service and the egress proxy on `research-browser-link`, never published, and unreachable from page
+code (the browser sends loopback to the egress proxy, which refuses it). The container reads no settings, so research-service
+owns the three numbers (defaults 40 pages, 1200 MB, 5 s). A restart takes about a second; a page that arrives meanwhile
+waits for it. Memory is read from `/proc` (Linux); elsewhere the size trigger reads 0 and only the page count applies.
+
+**Chromium is restarted before it fills its memory (2026-12-18, leak fix).** A catalogue probe run (about 275 sites in 70
+minutes) took `research-browser` from 290 MiB to its 2 GiB cap: Chromium never hands memory back while it runs, a
+Playwright client cannot restart a launched server (the server ignores its stop and kill), and nothing restarted it.
+Now: (1) `HeadlessFetchAdapter` closes the context (and so the page and every popup) in a `finally` on every path with a
+bound (`research.headless.closeTimeoutSeconds`; a stuck close marks the browser for a restart), closes any page the site
+opens at once, and opens contexts with downloads and service workers off; (2) after `research.headless.recycleAfterPages`
+pages, or when the Chromium process tree passes `research.headless.recycleRssMb` (asked every quarter of the page count), the
+adapter lets pages in flight finish, holds new ones, disconnects and calls the browser container's control port; (3) the
+container's `HeadlessBrowserSupervisor` (`browser-server.main.ts`) closes Chromium and launches a new one on port 3300,
+and launches it again at once if it dies. Control port **3301**, internal only (`GET /rss`, `POST /recycle`
+`{maxRssMb?}`), reachable by research-service and the egress proxy on `research-browser-link`, never published, and
+unreachable from page code (the browser sends loopback to the egress proxy, which refuses it). The container reads no
+settings, so research-service owns the three numbers (defaults 40 pages, 1200 MB, 5 s). A restart takes about a second;
+a page that arrives meanwhile waits for it. Memory is read from `/proc` (Linux); elsewhere the size trigger reports 0 and
+only the page count applies.
+
 **Strategies that hand the URL to another client (2026-11-30).** The headless
 browser and the Crawl4AI, FlareSolverr and Firecrawl sidecars used to check the
 URL's text only. A name resolving inside the network was refused by the plain

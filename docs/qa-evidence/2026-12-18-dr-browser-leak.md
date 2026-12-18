@@ -1,0 +1,36 @@
+# QA evidence - dr-browser-leak
+
+Batch: dr-browser-leak
+Date: 2026-12-18
+Commits: (fill in after committing)
+Verdict: PARTIAL
+
+Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
+screenshot name). NOT_RUN and NOT_APPLICABLE need a reason. Verdict DONE is allowed only when no
+lane is NOT_RUN or FAIL. A fabricated or assumed PASS is a prohibited sentence (rules/60, rules/49).
+
+| Lane | What                                                                    | Status         | Evidence or reason                                                                                                                                                                                                                                                                       |
+| ---- | ----------------------------------------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L01  | Unit and integration tests (only the changed files)                     | PASS           | vitest run in apps/claw-research-service on src/modules/fetch/adapters, the 3 new utility specs and src/modules/tunable-settings: 19 files, 234 tests pass, exit 0 (before two small lint-only edits); frontend registry-setting-text-guard.test.ts: 441 pass; npm run tunables:check OK |
+| L02  | Typecheck, lint and build (touched workspaces)                          | PASS           | `npm run typecheck` in apps/claw-research-service exit 0; `node tools/lint/lint-files.mjs --max-warnings 0` on the 8 changed research-service files exit 0 (0 warnings, 0 errors); the Linux pre-commit hook typecheck of affected workspaces exit 0                                     |
+| L03  | Manual API test (curl) with the log line proving the branch ran         | NOT_RUN        | control endpoint covered by a real http server in headless-browser-control.utility.spec.ts; not curled against a running container (no dev stack started)                                                                                                                                |
+| L04  | Manual browser test (Playwright against the real UI) with screenshots   | NOT_APPLICABLE | no UI changed beyond admin setting text                                                                                                                                                                                                                                                  |
+| L05  | Automation e2e (a committed or existing spec was run)                   | NOT_RUN        | the compose-level egress isolation test (tools/**tests**/egress-isolation-network.test.mjs) and headless-browser-isolation-proof.mjs need the dev stack; left to CI and the lead                                                                                                         |
+| L06  | RBAC across roles and plan tiers (admin, paid, FREE)                    | NOT_APPLICABLE | no roles or plans; the three settings are admin-edited through the existing registry endpoints                                                                                                                                                                                           |
+| L07  | Device matrix (3+ widths, both orientations, RTL)                       | NOT_APPLICABLE | no layout changed                                                                                                                                                                                                                                                                        |
+| L08  | UAT (acceptance criteria walked as the user would)                      | NOT_RUN        | acceptance is "a 70-minute probe run no longer reaches the 2 GiB cap" and needs the production container; not reproduced locally                                                                                                                                                         |
+| L09  | Product verification (it does what the owner asked, edge cases decided) | PASS           | context+page closed on success, timeout, error; bounded close; popups closed; recycle at page count and at size; drain before restart; relaunch on crash; reconnect once on a dead connection; all asserted in the new specs                                                             |
+| L10  | Business verification (money, limits, copy and claims match the code)   | NOT_APPLICABLE | no money or customer claims; three operational numbers are registry settings (rule 76) with defaults 40 pages, 1200 MB, 5 s                                                                                                                                                              |
+| L11  | Regression (neighbouring features still work)                           | PASS           | existing headless-fetch.adapter.spec.ts and delegated-fetch-dns-guard.spec.ts (SSRF guard, redirect chain, route handler) still pass with the new constructor                                                                                                                            |
+| L12  | Security (authz and IDOR, secrets, injection)                           | PASS           | control server: fixed routes, body cap 1 KiB (413), size must be an integer 0..65536 (400), port internal and unpublished, unreachable from page code; popups, downloads and service workers now off; no secret added. npm run security:check not run in full (rule 77 item 14)          |
+| L13  | Performance and accessibility                                           | NOT_RUN        | local soak (220 pages, 2 at a time, synthetic heavy page, Windows Chromium 1243, headless): no recycle 279 to peak 373 MB; recycle every 40 pages 297 to peak 299 MB. The synthetic page did not reproduce the production growth (1.96 GiB), so this shows the mechanism, not the cure   |
+| L14  | i18n (13 locales, RTL)                                                  | PASS           | research-headless.ts holds title and description for the 3 keys in all 13 locales; registry-setting-text-guard.test.ts 441 pass                                                                                                                                                          |
+| L15  | Docs, knowledge delta and GitHub gates read                             | PASS           | service-guide-research.md, docker-guide.md and apps/claw-research-service/CLAUDE.md updated; GitHub gates are read by the lead after the push                                                                                                                                            |
+
+## Findings
+
+Root cause: nothing ever restarted Chromium (the server ignores client stop and kill), the adapter closed the context with an unbounded `await context.close()` in `finally` (headless-fetch.adapter.ts, old line 99) and left popups, downloads and service workers on.
+
+## Open gaps
+
+L03, L05, L08, L13 are NOT_RUN: the real proof is the production container under a probe run.

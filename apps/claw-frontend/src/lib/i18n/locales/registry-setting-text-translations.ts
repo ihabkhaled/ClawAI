@@ -13,6 +13,7 @@ import { RESEARCH_DEEP_FREE_SETTING_TEXT } from '@/lib/i18n/locales/registry-set
 import { RESEARCH_DEEP_JOB_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-job';
 import { RESEARCH_DEEP_NOTES_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-notes';
 import { RESEARCH_DEEP_PLANNER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-deep-planner';
+import { RESEARCH_HEADLESS_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-headless';
 import { RESEARCH_VENDOR_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-vendor';
 import { RESEARCH_WORKER_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/research-worker';
 import { ROUTING_SETTING_TEXT } from '@/lib/i18n/locales/registry-setting-text/routing';
@@ -46,4 +47,5 @@ export const REGISTRY_SETTING_TEXT: RegistrySettingTextDictionary = {
   ...RESEARCH_DEEP_PLANNER_SETTING_TEXT,
   ...RESEARCH_DEEP_NOTES_SETTING_TEXT,
   ...RESEARCH_CATALOG_SETTING_TEXT,
+  ...RESEARCH_HEADLESS_SETTING_TEXT,
 };

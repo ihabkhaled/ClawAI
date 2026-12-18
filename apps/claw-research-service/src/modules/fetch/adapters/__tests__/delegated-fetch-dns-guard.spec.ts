@@ -7,6 +7,11 @@ import { Crawl4AiFetchAdapter } from '../crawl4ai-fetch.adapter';
 import { FirecrawlFetchAdapter } from '../firecrawl-fetch.adapter';
 import { FlareSolverrFetchAdapter } from '../flaresolverr-fetch.adapter';
 import { HeadlessFetchAdapter } from '../headless-fetch.adapter';
+import type { CachedSettingsReader } from '@claw/shared-settings';
+
+const settings = {
+  get: (definition: { default: number }) => definition.default,
+} as unknown as CachedSettingsReader;
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: { get: vi.fn() },
@@ -120,6 +125,7 @@ describe('delegated fetch strategies check DNS', () => {
       const newContext = vi.fn().mockResolvedValue({
         newPage: vi.fn().mockResolvedValue(page),
         close: vi.fn().mockResolvedValue(undefined),
+        on: vi.fn(),
       });
       chromium.connect.mockResolvedValue({
         newContext,
@@ -132,7 +138,7 @@ describe('delegated fetch strategies check DNS', () => {
     it.each(PRIVATE_ANSWERS)('never opens a name resolving to %s', async (address) => {
       resolveByName(address);
 
-      await expect(new HeadlessFetchAdapter().fetchPage({ url: INSIDE })).rejects.toThrow(
+      await expect(new HeadlessFetchAdapter(settings).fetchPage({ url: INSIDE })).rejects.toThrow(
         /private\/loopback/u,
       );
       expect(goto).not.toHaveBeenCalled();
@@ -140,7 +146,7 @@ describe('delegated fetch strategies check DNS', () => {
 
     it('aborts an in-page request to a name resolving inside the network', async () => {
       resolveByName('10.0.0.7');
-      await new HeadlessFetchAdapter().fetchPage({ url: 'https://example.com/' });
+      await new HeadlessFetchAdapter(settings).fetchPage({ url: 'https://example.com/' });
       const abort = vi.fn().mockResolvedValue(undefined);
       const resume = vi.fn().mockResolvedValue(undefined);
 
@@ -160,7 +166,7 @@ describe('delegated fetch strategies check DNS', () => {
       goto.mockResolvedValue({ status: () => 200, request: () => ({ redirectedFrom: () => hop }) });
 
       await expect(
-        new HeadlessFetchAdapter().fetchPage({ url: 'https://example.com/' }),
+        new HeadlessFetchAdapter(settings).fetchPage({ url: 'https://example.com/' }),
       ).rejects.toThrow(/private\/loopback/u);
     });
 
@@ -169,7 +175,7 @@ describe('delegated fetch strategies check DNS', () => {
       resolveByName('10.0.0.7');
       finalUrl.mockReturnValue(INSIDE);
 
-      await expect(new HeadlessFetchAdapter().fetchPage({ url: INSIDE })).rejects.toThrow(
+      await expect(new HeadlessFetchAdapter(settings).fetchPage({ url: INSIDE })).rejects.toThrow(
         /private\/loopback/u,
       );
       expect(goto).not.toHaveBeenCalled();

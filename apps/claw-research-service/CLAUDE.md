@@ -540,6 +540,11 @@ country Brave does not serve never turns a Brave search into an error. Brave's `
 ~NOTFOUND, EXCLUDE <proxy host>`, WebRTC non-proxied UDP off). The headless tier reads public hosts on ports 80 and
   443 only; `assertDestinationAllowed` always runs with `allowPrivate: false` (an allowlisted private host reaches the
   built-in tiers only). A change to this container's networks fails `tools/__tests__/egress-isolation-network.test.mjs`.
+- **Chromium is restarted, never left to grow (2026-12-18).** `HeadlessFetchAdapter` closes context and page in a bounded
+  `finally` on every path, closes site-opened popups, and after `research.headless.recycleAfterPages` pages (or
+  `research.headless.recycleRssMb`) drains and calls the container's control port 3301; `HeadlessBrowserSupervisor` in
+  `browser-server.main.ts` restarts Chromium. The container still reads no settings: the numbers live here. Never publish
+  3301, never give it a secret, never let a page URL or a request choose what it restarts.
 - **The sidecars (Crawl4AI, FlareSolverr, Firecrawl) fetch from their own containers: nothing here can pin that.** What
   research-service does (ADR-245 amendment, 2026-12-03): the page URL is judged (syntax, every resolved answer) before
   it is handed over; the sidecar's address is the constant `SIDECAR_DEFAULT_BASE_URL`, whatever a config row says

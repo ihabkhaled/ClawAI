@@ -1,6 +1,11 @@
 import { type Mock, vi } from 'vitest';
 import { HEADLESS_BROWSER_ENDPOINT } from '../../../../common/constants/headless-fetch.constants';
 import { HeadlessFetchAdapter } from '../headless-fetch.adapter';
+import type { CachedSettingsReader } from '@claw/shared-settings';
+
+const settings = {
+  get: (definition: { default: number }) => definition.default,
+} as unknown as CachedSettingsReader;
 
 vi.mock('patchright', () => ({
   chromium: { connect: vi.fn() },
@@ -62,6 +67,7 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
     newContextMock = vi.fn().mockResolvedValue({
       newPage: vi.fn().mockResolvedValue(fakePage),
       close: closeContextMock,
+      on: vi.fn(),
     });
     closeBrowserMock = vi.fn().mockResolvedValue(undefined);
     chromium.connect.mockResolvedValue({
@@ -72,7 +78,7 @@ describe('HeadlessFetchAdapter.fetchPage', () => {
         disconnected = handler;
       }),
     });
-    adapter = new HeadlessFetchAdapter();
+    adapter = new HeadlessFetchAdapter(settings);
   });
 
   it('connects to the research-browser container, and starts no Chromium of its own (TD-047)', async () => {

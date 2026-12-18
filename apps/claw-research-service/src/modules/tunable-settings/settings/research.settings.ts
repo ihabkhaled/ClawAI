@@ -721,6 +721,40 @@ export const researchSettingsRegistry = defineRegistry(
         'The hour of the day, in UTC, when the nightly catalogue probe starts. Pick a quiet hour for your users. Applies to the next night.',
       appliesAt: SettingAppliesAt.Live,
     }),
+    // ---- Headless browser memory guard (2026-12-18): Chromium in `research-browser` is restarted before it fills its memory cap.
+    headlessRecycleAfterPages: intSetting({
+      key: 'research.headless.recycleAfterPages',
+      default: 40,
+      min: 5,
+      max: 500,
+      unit: 'pages',
+      group: 'Pages',
+      description:
+        'After this many pages rendered by the headless browser, research-service waits for the pages in flight to finish and restarts the browser, which gives all of its memory back. A lower number keeps memory flatter and costs one browser start (about a second) more often. Applies from the next page.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    headlessRecycleRssMb: intSetting({
+      key: 'research.headless.recycleRssMb',
+      default: 1_200,
+      min: 256,
+      max: 1_800,
+      unit: 'MB',
+      group: 'Pages',
+      description:
+        'The headless browser is restarted early when the memory of Chromium and all its processes passes this size, checked a few times between two scheduled restarts. Keep it under the memory limit of the research-browser container (2048 MB) with room for a busy page. Applies from the next check.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
+    headlessCloseTimeoutSeconds: intSetting({
+      key: 'research.headless.closeTimeoutSeconds',
+      default: 5,
+      min: 1,
+      max: 30,
+      unit: 'seconds',
+      group: 'Pages',
+      description:
+        'How long research-service waits for the headless browser to close the window of a finished page before it gives up on that close and carries on, so a stuck page cannot hold up the next one. Applies from the next page.',
+      appliesAt: SettingAppliesAt.Live,
+    }),
   },
   {
     relations: [

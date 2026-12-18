@@ -1,5 +1,13 @@
 import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
-import { type Browser, chromium, type Response as PageResponse, type Route } from 'patchright';
+import { CachedSettingsReader } from '@claw/shared-settings';
+import {
+  type Browser,
+  type BrowserContext,
+  chromium,
+  type Page,
+  type Response as PageResponse,
+  type Route,
+} from 'patchright';
 
 import {
   HEADLESS_BLOCKED_RESOURCE_TYPES,
@@ -14,8 +22,13 @@ import {
   FETCH_MAX_LINKS,
 } from '../../../common/constants/fetch.constants';
 import { resolvePinnedAddress } from '../../../common/utilities/dns-guard.utility';
+import {
+  readHeadlessBrowserRssMb,
+  requestHeadlessBrowserRecycle,
+} from '../../../common/utilities/headless-browser-control.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
 import { FetchStrategyKind } from '../../../generated/prisma';
+import { researchSettingsRegistry } from '../../tunable-settings/settings/research.settings';
 import { desktopChromeUserAgent } from '../utilities/browser-user-agent.utility';
 import { extractPageContent } from '../utilities/page-content.utility';
 import type { FetchStrategyAdapter } from './fetch-strategy-adapter.interface';
@@ -49,55 +62,205 @@ export class HeadlessFetchAdapter implements FetchStrategyAdapter, OnModuleDestr
   readonly kind = FetchStrategyKind.HEADLESS_BROWSER;
   private readonly logger = new Logger(HeadlessFetchAdapter.name);
   private browserPromise: Promise<Browser> | null = null;
+  private inFlight = 0;
+  private pagesSinceRecycle = 0;
+  private pagesSinceCheck = 0;
+  private recycleDue = false;
+  /** Set while the browser is being restarted: new pages wait for it. */
+  private recycleGate: Promise<void> | null = null;
+  private idleWaiters: Array<() => void> = [];
+
+  constructor(private readonly settings: CachedSettingsReader) {}
 
   async fetchPage(request: FetchRequest): Promise<FetchResult> {
     const start = Date.now();
     await this.assertDestinationAllowed(request.url);
 
-    const browser = await this.getBrowser();
-    const context = await browser.newContext({
-      userAgent: desktopChromeUserAgent(browser.version()),
-    });
+    await this.enter();
+    let context: BrowserContext | null = null;
     try {
-      const page = await context.newPage();
-      await page.route('**/*', (route) => this.guardInPageRequest(route));
-      const timeoutMs = request.timeoutMs ?? HEADLESS_RENDER_NAVIGATION_TIMEOUT_MS;
-      const response = await page.goto(request.url, { timeout: timeoutMs, waitUntil: 'load' });
-      // A page that keeps a socket open never goes "idle"; waiting a bounded
-      // moment for late XHR content is enough, and a timeout here is normal.
-      await page
-        .waitForLoadState('networkidle', { timeout: HEADLESS_IDLE_WAIT_MS })
-        .catch(() => null);
-      const finalUrl = page.url();
-      await this.assertRedirectChainSafe(response, finalUrl);
-
-      const html = await page.content();
-      if (html.length > HEADLESS_RENDER_MAX_BYTES) {
-        throw new Error(
-          `Rendered page exceeds max size (${String(HEADLESS_RENDER_MAX_BYTES)} bytes)`,
-        );
-      }
-      const extracted = extractPageContent(html, finalUrl);
-      return {
-        url: request.url,
-        finalUrl,
-        httpStatus: response?.status() ?? 200,
-        mimeType: 'text/html',
-        title: extracted.title,
-        content: extracted.content.slice(0, FETCH_MAX_CONTENT_LENGTH),
-        links: extracted.links.slice(0, FETCH_MAX_LINKS),
-        byteSize: html.length,
-        cacheHit: false,
-        latencyMs: Date.now() - start,
-        rawHtml: html,
-        metadata: extracted.metadata,
-        extraction: extracted.extraction,
-        ...(extracted.siteAdapter === undefined ? {} : { siteAdapter: extracted.siteAdapter }),
-        renderedWithHeadlessBrowser: true,
-      };
+      context = await this.openContext();
+      return await this.render(context, request, start);
     } finally {
-      await context.close();
+      await this.closeContext(context);
+      this.leave();
     }
+  }
+
+  private async render(
+    context: BrowserContext,
+    request: FetchRequest,
+    start: number,
+  ): Promise<FetchResult> {
+    const page = await context.newPage();
+    // Anything the site opens by itself (popup, window.open, target=_blank) is closed at once.
+    context.on('page', (opened: Page) => {
+      if (opened !== page) {
+        void this.closeQuietly(opened.close());
+      }
+    });
+    await page.route('**/*', (route) => this.guardInPageRequest(route));
+    const timeoutMs = request.timeoutMs ?? HEADLESS_RENDER_NAVIGATION_TIMEOUT_MS;
+    const response = await page.goto(request.url, { timeout: timeoutMs, waitUntil: 'load' });
+    // A page that keeps a socket open never goes "idle"; waiting a bounded
+    // moment for late XHR content is enough, and a timeout here is normal.
+    await page
+      .waitForLoadState('networkidle', { timeout: HEADLESS_IDLE_WAIT_MS })
+      .catch(() => null);
+    const finalUrl = page.url();
+    await this.assertRedirectChainSafe(response, finalUrl);
+
+    const html = await page.content();
+    if (html.length > HEADLESS_RENDER_MAX_BYTES) {
+      throw new Error(
+        `Rendered page exceeds max size (${String(HEADLESS_RENDER_MAX_BYTES)} bytes)`,
+      );
+    }
+    const extracted = extractPageContent(html, finalUrl);
+    return {
+      url: request.url,
+      finalUrl,
+      httpStatus: response?.status() ?? 200,
+      mimeType: 'text/html',
+      title: extracted.title,
+      content: extracted.content.slice(0, FETCH_MAX_CONTENT_LENGTH),
+      links: extracted.links.slice(0, FETCH_MAX_LINKS),
+      byteSize: html.length,
+      cacheHit: false,
+      latencyMs: Date.now() - start,
+      rawHtml: html,
+      metadata: extracted.metadata,
+      extraction: extracted.extraction,
+      ...(extracted.siteAdapter === undefined ? {} : { siteAdapter: extracted.siteAdapter }),
+      renderedWithHeadlessBrowser: true,
+    };
+  }
+
+  /** A fresh context; if the shared connection is dead, one reconnect before the fetch fails. */
+  private async openContext(): Promise<BrowserContext> {
+    for (let attempt = 0; ; attempt += 1) {
+      const browser = await this.getBrowser();
+      try {
+        return await browser.newContext({
+          userAgent: desktopChromeUserAgent(browser.version()),
+          acceptDownloads: false,
+          serviceWorkers: 'block',
+        });
+      } catch (error: unknown) {
+        this.browserPromise = null;
+        if (attempt > 0) {
+          throw error;
+        }
+      }
+    }
+  }
+
+  /** Closes a context (and with it its page and every popup) within the bound; a stuck close asks for a restart. */
+  private async closeContext(context: BrowserContext | null): Promise<void> {
+    if (context === null) {
+      return;
+    }
+    const closed = await this.closeQuietly(context.close());
+    if (!closed) {
+      this.recycleDue = true;
+    }
+  }
+
+  private async closeQuietly(closing: Promise<unknown>): Promise<boolean> {
+    const limitMs =
+      this.settings.get(researchSettingsRegistry.settings.headlessCloseTimeoutSeconds) * 1_000;
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        closing,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error('close timed out'));
+          }, limitMs);
+        }),
+      ]);
+      return true;
+    } catch (error: unknown) {
+      this.logger.warn(`Headless page close did not finish: ${String(error)}`);
+      return false;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async enter(): Promise<void> {
+    while (this.recycleGate !== null) {
+      await this.recycleGate;
+    }
+    this.inFlight += 1;
+  }
+
+  private leave(): void {
+    this.inFlight -= 1;
+    this.pagesSinceRecycle += 1;
+    this.pagesSinceCheck += 1;
+    if (this.inFlight === 0) {
+      for (const wake of this.idleWaiters.splice(0)) {
+        wake();
+      }
+    }
+    if (this.recycleGate === null && this.shouldLookAtMemory()) {
+      this.recycleGate = this.recycle().finally(() => {
+        this.recycleGate = null;
+      });
+    }
+  }
+
+  private shouldLookAtMemory(): boolean {
+    const every = this.settings.get(researchSettingsRegistry.settings.headlessRecycleAfterPages);
+    return (
+      this.recycleDue ||
+      this.pagesSinceRecycle >= every ||
+      this.pagesSinceCheck >= Math.ceil(every / 4)
+    );
+  }
+
+  /**
+   * Restarts Chromium when it is due: always at the page count (or after a stuck close), and early when its memory
+   * is over the size setting, checked every quarter of the page count. Pages in flight finish first; new ones wait.
+   */
+  private async recycle(): Promise<void> {
+    const settings = researchSettingsRegistry.settings;
+    const every = this.settings.get(settings.headlessRecycleAfterPages);
+    const maxRssMb = this.settings.get(settings.headlessRecycleRssMb);
+    const force = this.recycleDue || this.pagesSinceRecycle >= every;
+    this.pagesSinceCheck = 0;
+    try {
+      if (!force && (await readHeadlessBrowserRssMb()) < maxRssMb) {
+        return;
+      }
+      if (this.inFlight > 0) {
+        await new Promise<void>((resolve) => {
+          this.idleWaiters.push(resolve);
+        });
+      }
+      const browserPromise = this.browserPromise;
+      this.browserPromise = null;
+      await this.disconnect(browserPromise);
+      const result = await requestHeadlessBrowserRecycle(force ? undefined : maxRssMb);
+      this.logger.log(
+        `Headless browser ${result.recycled ? 'restarted' : 'kept'} at ${String(result.rssMb)} MB after ${String(this.pagesSinceRecycle)} pages`,
+      );
+      this.pagesSinceRecycle = 0;
+      this.recycleDue = false;
+    } catch (error: unknown) {
+      // A failed restart must not fail the pages waiting behind it; try again after the next quarter of pages.
+      this.logger.warn(`Headless browser restart failed: ${String(error)}`);
+      this.pagesSinceRecycle = 0;
+      this.recycleDue = false;
+    }
+  }
+
+  private async disconnect(browserPromise: Promise<Browser> | null): Promise<void> {
+    if (browserPromise === null) {
+      return;
+    }
+    await this.closeQuietly(browserPromise.then(async (browser) => browser.close()));
   }
 
   /**

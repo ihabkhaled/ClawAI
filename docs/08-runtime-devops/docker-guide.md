@@ -435,6 +435,13 @@ in `.env`: without it Crawl4AI 0.9.x binds only its own loopback, so
 research-service gets `ECONNREFUSED` while the healthcheck (which curls
 `localhost` inside the container) still reports healthy.
 
+Memory guard of `research-browser` (2026-12-18): a probe run had taken it from 290 MiB to its `mem_limit: 2g`, because
+Chromium keeps its memory while it runs. The container now runs a supervisor that restarts Chromium on request (control
+port 3301, internal, not published, no compose change) and when it dies. research-service asks after
+`research.headless.recycleAfterPages` pages (default 40) or when Chromium's process tree passes
+`research.headless.recycleRssMb` (default 1200 MB); both are admin settings. `docker restart claw-research-browser` is the
+manual restart and loses nothing (each page has its own context).
+
 ### Video downloader (`video-downloader`, network `claw-downloader-link`)
 
 yt-dlp for live-service (Live links, the Highlight probe, links pasted in chat)
