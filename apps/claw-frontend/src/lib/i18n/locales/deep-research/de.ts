@@ -16,7 +16,7 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     starting: 'Wird gestartet…',
   },
   cost: {
-    who: 'ClawAI bezahlt die Suchanbieter, dir wird kein Geld berechnet. Suchen und Seitenabrufe eines Auftrags zählen wie bei der Recherche im Chat auf das Kontingent deines Tarifs. Eine Suche kann mehrfach zählen.',
+    who: 'ClawAI bezahlt die Suchanbieter, dir wird kein Geld berechnet. Suchen und Seitenabrufe eines Auftrags zählen wie bei der Recherche im Chat auf das Kontingent deines Tarifs für Websuchen und Seitenabrufe. Eine Suche kann mehrfach zählen.',
     limits:
       'Dieser Auftrag darf bis zu {queries} Suchen ausführen, bis zu {pages} Seiten öffnen und bis zu {minutes} Minuten laufen.',
     estimate: 'Geschätzte Plattformkosten: höchstens {amount}.',
@@ -40,7 +40,7 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
     queryCap: 'Beim Suchlimit beendet.',
     timeCap: 'Beim Zeitlimit beendet.',
     costCap: 'Beim Ausgabenlimit beendet.',
-    pageCap: 'Gestoppt am Seitenlimit.',
+    pageCap: 'Beim Seitenlimit beendet.',
     saturated: 'Beendet, weil neue Suchen nichts Neues fanden.',
     noNewQueries: 'Beendet, weil es keine neuen Suchen mehr gab.',
     providersUnavailable: 'Beendet, weil die Suchanbieter nicht mehr antworteten.',
@@ -85,7 +85,7 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
   },
   report: {
     title: 'Bericht',
-    note: 'Von einer KI aus den folgenden Quellen geschrieben. Prüfen Sie Wichtiges dort nach.',
+    note: 'Von einer KI aus den folgenden Quellen geschrieben. Prüfe Wichtiges dort nach.',
     writing: 'Der Bericht wird geschrieben…',
     unavailable: 'Der Bericht konnte nicht geschrieben werden. Die Quellen stehen unten.',
     sources: 'Im Bericht verwendete Quellen',
@@ -99,7 +99,7 @@ export const deepResearchDe: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Hintergrundrecherche',
     description:
-      'Grenzen für Deep-research-Aufträge: wie viele gleichzeitig laufen, wie groß jeder sein darf und das Monatsbudget. Die monatliche Auftragszahl und der Preis je Tarif stehen unter Admin, Tarife.',
+      'Grenzen für Tiefenrecherche-Aufträge: wie viele gleichzeitig laufen, wie groß jeder sein darf und das Monatsbudget. Die monatliche Auftragszahl und der Preis je Tarif stehen unter Admin, Tarife.',
     usage:
       'Laufend: {active}. Wartend: {queued}. Heute gestartet: {today}. Geschätzte Kosten diesen Monat: {cost}.',
     concurrent: 'Gleichzeitige Aufträge (Plattform)',

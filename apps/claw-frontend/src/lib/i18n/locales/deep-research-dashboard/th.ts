@@ -1,9 +1,9 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardTh: DeepResearchDashboardLocaleTranslation = {
-  title: 'แดชบอร์ด Deep research',
-  description: 'งาน Deep research ทั้งหมดในที่เดียว: คิว ความครอบคลุม ค่าใช้จ่าย การคืนเงิน และตารางงานทั้งหมด',
-  nav: 'แดชบอร์ด Deep research',
+  title: 'แดชบอร์ดการค้นคว้าเชิงลึก',
+  description: 'งานการค้นคว้าเชิงลึกทั้งหมดในที่เดียว: คิว ความครอบคลุม ค่าใช้จ่าย การคืนเงิน และตารางงานทั้งหมด',
+  nav: 'แดชบอร์ดการค้นคว้าเชิงลึก',
   loading: 'กำลังโหลด…',
   loadFailed: 'โหลดแดชบอร์ดไม่ได้',
   windowLabel: 'ช่วงเวลา',
@@ -11,9 +11,9 @@ export const deepResearchDashboardTh: DeepResearchDashboardLocaleTranslation = {
   privacyNote: 'ที่นี่แสดงเฉพาะรายละเอียดของงาน คำถาม รายงาน และแหล่งข้อมูลของผู้ใช้อื่นจะไม่แสดงเลย',
   switches: {
     title: 'สวิตช์และเพดานรายวัน',
-    on: 'Deep research เปิดอยู่',
-    off: 'Deep research ปิดอยู่ (สวิตช์ฉุกเฉิน)',
-    edit: 'เปลี่ยนได้ที่หน้างบประมาณการวิจัย',
+    on: 'การค้นคว้าเชิงลึกเปิดอยู่',
+    off: 'การค้นคว้าเชิงลึกปิดอยู่ (สวิตช์ฉุกเฉิน)',
+    edit: 'เปลี่ยนได้ที่หน้างบประมาณการค้นคว้า',
     jobsToday: 'งานวันนี้ / เพดานรายวัน',
     monthSpend: 'ค่าใช้จ่ายเดือนนี้',
     monthCap: 'จากงบรายเดือน {cap}',
@@ -60,7 +60,7 @@ export const deepResearchDashboardTh: DeepResearchDashboardLocaleTranslation = {
     httpError: 'ข้อผิดพลาด HTTP',
     thin: 'ข้อความน้อยเกินไป',
     notReadable: 'อ่านไม่ได้',
-    allowance: 'โควต้าหมด',
+    allowance: 'โควตาหมด',
     other: 'เหตุผลอื่น',
   },
   routes: {

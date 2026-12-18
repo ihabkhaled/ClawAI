@@ -3,7 +3,7 @@ import type { DeepResearchChatLocaleTranslation } from '@/types/deep-research-ch
 export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
   mode: {
     label: 'गहन शोध',
-    tooltip: 'कई स्रोतों से एक लंबी, संदर्भ सहित रिपोर्ट। यह बैकग्राउंड में चलता है।',
+    tooltip: 'कई स्रोतों से एक लंबी, संदर्भ सहित रिपोर्ट। यह पृष्ठभूमि में चलता है।',
   },
   blocked: {
     planOff: 'आपके प्लान में नहीं',
@@ -46,8 +46,8 @@ export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
   card: {
     title: 'गहन शोध',
     queuePosition: 'कतार में: स्थान {position}',
-    counters: '{searches} खोजें, {pages} पेज पढ़े, {sources} स्रोत',
-    canLeave: 'आप यह पेज छोड़ सकते हैं। पूरा होने पर हम आपको सूचित करेंगे।',
+    counters: '{searches} खोजें, {pages} पृष्ठ पढ़े, {sources} स्रोत',
+    canLeave: 'आप यह पृष्ठ छोड़ सकते हैं। पूरा होने पर हम आपको सूचित करेंगे।',
     openPage: 'गहन शोध खोलें',
     cancelled: 'यह कार्य रद्द कर दिया गया।',
     failed: 'यह कार्य पूरा नहीं हो सका।',
@@ -61,7 +61,7 @@ export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
   stage: {
     planning: 'प्रश्नों की योजना',
     searching: 'खोज',
-    reading: 'पेज पढ़ना',
+    reading: 'पृष्ठ पढ़ना',
     notes: 'नोट्स बनाना',
     gaps: 'कमियाँ भरना',
     writing: 'रिपोर्ट लिखना',
@@ -79,12 +79,12 @@ export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
     title: 'गहन शोध रिपोर्ट',
     partial: 'यह रिपोर्ट योजना से छोटी है। इसमें मिले हुए स्रोत रखे गए हैं।',
     coverage:
-      '{searches} खोजें, {links} लिंक देखे, {pages} पेज पढ़े ({notOpened} खुल नहीं सके)। भाषाएँ: {languages}।',
+      '{searches} खोजें, {links} लिंक देखे, {pages} पृष्ठ पढ़े ({notOpened} खुल नहीं सके)। भाषाएँ: {languages}।',
     coverageReplaced:
       'पढ़े गए पृष्ठों में से {replaced} दूसरे तरीके से पढ़े गए: फ़ीड, खुली API, रीडिंग सेवा या आर्काइव प्रति।',
     notOpened: 'खोला नहीं जा सका',
     sourcesOnly:
-      'कोई मॉडल रिपोर्ट नहीं लिख सका। जुटाए गए स्रोत नीचे हैं। यह जॉब गिना नहीं गया और आपसे शुल्क नहीं लिया गया।',
+      'कोई मॉडल रिपोर्ट नहीं लिख सका। जुटाए गए स्रोत नीचे हैं। यह कार्य गिना नहीं गया और आपसे शुल्क नहीं लिया गया।',
     noLanguages: 'दर्ज नहीं',
     summarize: 'सारांश',
     sources: 'स्रोत ({count})',
@@ -115,7 +115,7 @@ export const deepResearchChatHi: DeepResearchChatLocaleTranslation = {
     allowanceTooSmall:
       'आपका बचा हुआ AI कोटा रिपोर्ट लिखने के लिए बहुत कम है। दूसरा मॉडल चुनें या बाद में कोशिश करें।',
     writerAllowanceExhausted:
-      'इस मॉडल के लिए आपका AI कोटा खत्म हो चुका है, इसलिए रिपोर्ट नहीं लिखी जा सकेगी। प्लान में शामिल मॉडल चुनें, क्रेडिट जोड़ें या सीमा रीसेट होने तक रुकें।',
+      'इस मॉडल के लिए आपका AI कोटा खत्म हो चुका है, इसलिए रिपोर्ट नहीं लिखी जा सकी। प्लान में शामिल मॉडल चुनें, क्रेडिट जोड़ें या सीमा रीसेट होने तक रुकें। कुछ भी खर्च नहीं हुआ।',
     notAvailableHere: 'गहन शोध केवल सामान्य चैट संदेश से शुरू हो सकता है।',
     rerunNotSupported: 'गहन शोध का संदेश दोबारा नहीं बनाया या बदला जा सकता। इसके बजाय नया संदेश भेजें।',
     reportNotFinished: 'रिपोर्ट अभी पूरी नहीं हुई है।',

@@ -16,7 +16,7 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     starting: '開始中…',
   },
   cost: {
-    who: '検索サービスの料金は ClawAI が支払い、あなたに金銭は請求されません。ジョブの検索とページ読み取りは、チャットでの調査と同じくプランの利用枠から差し引かれます。1回の検索が複数回として数えられることがあります。',
+    who: '検索サービスの料金は ClawAI が支払い、あなたに金銭は請求されません。ジョブの検索とページ読み取りは、チャットでの調査と同じくプランのウェブ検索とページ読み取りの利用枠から差し引かれます。1回の検索が複数回として数えられることがあります。',
     limits:
       'このジョブは最大{queries}回の検索と最大{pages}ページの読み込みを行い、最長{minutes}分動きます。',
     estimate: 'プラットフォームの推定費用：最大{amount}。',
@@ -57,7 +57,7 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
     planUnreadable: 'プランを確認できませんでした。しばらくして再試行してください。',
     alreadyRunning: '実行中のジョブがあります。完了を待つかキャンセルしてください。',
     queueFull: '現在待機中のジョブが多すぎます。後でもう一度お試しください。',
-    dailyLimit: '本日のプラットフォーム上限に達しました。明日お試しください。',
+    dailyLimit: 'プラットフォームの本日のジョブ上限に達しました。明日お試しください。',
     tooManyStarts: '本日開始したジョブが多すぎます。明日お試しください。',
     platformBudget: '今月のプラットフォームの調査予算を使い切りました。',
     userBudget: '今月のあなたの調査予算を使い切りました。',
@@ -98,7 +98,7 @@ export const deepResearchJa: DeepResearchLocaleTranslation = {
   admin: {
     title: 'バックグラウンド調査',
     description:
-      'Deep research ジョブの上限: 同時に動かす数、1件あたりの大きさ、月間予算。プランごとの月間ジョブ数と価格は「管理」の「プラン」で設定します。',
+      'ディープリサーチジョブの上限: 同時に動かす数、1件あたりの大きさ、月間予算。プランごとの月間ジョブ数と価格は「管理」の「プラン」で設定します。',
     usage: '実行中：{active}。待機中：{queued}。本日開始：{today}。今月の推定費用：{cost}。',
     concurrent: '同時実行数（全体）',
     queued: '待機ジョブの上限',

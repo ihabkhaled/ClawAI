@@ -3,7 +3,7 @@ import type { ResearchCatalogTranslation } from '@/types/research-catalog-i18n.t
 export const researchCatalogEs: ResearchCatalogTranslation = {
   title: 'Catálogo de fuentes',
   description:
-    'Los sitios por país desde los que puede partir Deep research. Un sitio nuevo no tiene veredicto hasta que se prueba. «Probar ahora» prueba un sitio por la misma vía de lectura que usa una investigación.',
+    'Los sitios por país desde los que puede partir la investigación profunda. Un sitio nuevo no tiene veredicto hasta que se prueba. «Probar ahora» prueba un sitio por la misma vía de lectura que usa una investigación.',
   open: 'Mostrar el catálogo',
   close: 'Ocultar el catálogo',
   searchLabel: 'Buscar sitios',

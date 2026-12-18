@@ -1353,11 +1353,11 @@ export const RESEARCH_NOTICE_TRANSLATIONS: Record<Locale, ResearchNoticeLocaleTr
       planCap: 'Seu plano permite pesquisar até essa profundidade.',
       levelFiveOff: 'O nível de pesquisa mais profundo está desativado.',
       planUnreadable:
-        'Não foi possível verificar seu plano, por isso a pesquisa profunda não foi usada.',
+        'Não foi possível verificar seu plano, por isso a pesquisa aprofundada não foi usada.',
       deepRunsUsed: 'As pesquisas profundas deste mês acabaram.',
       budgetUsed: 'O orçamento de pesquisa deste mês acabou.',
       ledgerUnavailable:
-        'Não foi possível verificar os orçamentos, por isso a pesquisa profunda não foi usada.',
+        'Não foi possível verificar os orçamentos, por isso a pesquisa aprofundada não foi usada.',
     },
     check: {
       copies: 'Estes sites trazem o mesmo texto; conte-os como uma única fonte.',

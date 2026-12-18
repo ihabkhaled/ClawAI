@@ -17,7 +17,7 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     starting: 'Démarrage…',
   },
   cost: {
-    who: 'ClawAI paie les moteurs de recherche et aucun argent ne vous est facturé. Les recherches et lectures de pages de la tâche sont décomptées du quota de votre offre, comme la recherche dans le chat. Une recherche peut compter plusieurs fois.',
+    who: 'ClawAI paie les moteurs de recherche et rien ne vous est facturé. Les recherches et lectures de pages de la tâche sont décomptées du quota de recherches web et de lectures de pages de votre forfait, comme la recherche dans le chat. Une recherche peut compter plusieurs fois.',
     limits:
       'Cette tâche peut lancer jusqu’à {queries} recherches, ouvrir jusqu’à {pages} pages et durer jusqu’à {minutes} minutes.',
     estimate: 'Coût estimé pour la plateforme : au plus {amount}.',
@@ -50,14 +50,14 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     allowanceUsed: 'Arrêtée car votre quota de recherches ou de lecture de pages est épuisé.',
     cancelledByUser: 'Vous l’avez annulée.',
     featureOff: 'La recherche en arrière-plan a été désactivée.',
-    planChanged: 'Votre offre ne permet plus la recherche en arrière-plan.',
+    planChanged: 'Votre forfait ne permet plus la recherche en arrière-plan.',
     tooManyRestarts: 'Elle a été interrompue trop de fois.',
     internalError: 'Arrêtée à cause d’une erreur interne.',
   },
   refusal: {
     switchedOff: 'La recherche en arrière-plan est désactivée.',
-    notOnPlan: 'Votre offre n’inclut pas la recherche en arrière-plan.',
-    planUnreadable: 'Votre offre n’a pas pu être vérifiée. Réessayez dans un instant.',
+    notOnPlan: 'Votre forfait n’inclut pas la recherche en arrière-plan.',
+    planUnreadable: 'Votre forfait n’a pas pu être vérifiée. Réessayez dans un instant.',
     alreadyRunning: 'Une tâche est déjà en cours. Attendez-la ou annulez-la.',
     queueFull: 'Trop de tâches attendent en ce moment. Réessayez plus tard.',
     dailyLimit: 'La plateforme a atteint sa limite du jour. Réessayez demain.',
@@ -102,11 +102,11 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Recherche en arrière-plan',
     description:
-      'Limites des tâches Deep research : combien tournent en même temps, la taille maximale de chacune et le budget mensuel. Le nombre de tâches par mois et le prix par offre se règlent dans Admin, Offres.',
+      'Limites des tâches de recherche approfondie : combien tournent en même temps, la taille maximale de chacune et le budget mensuel. Le nombre de tâches par mois et le prix par forfait se règlent dans Admin, Forfaits.',
     usage:
       'En cours : {active}. En attente : {queued}. Lancées aujourd’hui : {today}. Coût estimé ce mois-ci : {cost}.',
     concurrent: 'Tâches simultanées (plateforme)',
-    queued: 'Tâches en attente au maximum',
+    queued: 'Nombre maximal de tâches en attente',
     perUser: 'Tâches actives par utilisateur',
     daily: 'Tâches par jour (plateforme)',
     maxQueries: 'Recherches par tâche',
@@ -116,10 +116,10 @@ export const deepResearchFr: DeepResearchLocaleTranslation = {
     budget: 'Budget mensuel en USD (plateforme)',
     budgetHint:
       'Les budgets utilisent vos prix estimés ci-dessous. Vide signifie sans plafond. Les recherches vont uniquement aux moteurs d’expansion ; SerpAPI n’est jamais utilisé.',
-    plans: 'Offres',
+    plans: 'Forfaits',
     plansHint:
-      'Limites de taille facultatives pour une offre. Une offre sans ligne utilise les limites de la plateforme ci-dessus.',
-    addPlan: 'Ajouter une offre',
+      'Limites de taille facultatives pour un forfait. Un forfait sans ligne utilise les limites de la plateforme ci-dessus.',
+    addPlan: 'Ajouter un forfait',
     removePlan: 'Retirer {plan}',
     maxCost: 'Dépense par tâche en USD (facultatif)',
     saved: 'Enregistré.',

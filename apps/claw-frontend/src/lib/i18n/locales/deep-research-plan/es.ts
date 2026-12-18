@@ -12,7 +12,7 @@ export const deepResearchPlanEs: DeepResearchPlanTranslation = {
     maxCostPerJob: 'Presupuesto de investigación por trabajo (USD)',
     maxCostHelp:
       'Lo máximo que puede gastar un trabajo incluido, en dólares. El trabajo se detiene ahí y aun así escribe su informe. Vacío usa el valor predeterminado de la plataforma.',
-    maxCostInvalid: 'Introduzca un importe de 0,10 a 50 dólares o déjelo vacío.',
+    maxCostInvalid: 'Introduce un importe de 0,10 a 50 dólares o déjalo vacío.',
     jobSize: 'Tamaño de un trabajo de investigación profunda',
     sizeStandard: 'Estándar',
     sizeLarge: 'Grande',

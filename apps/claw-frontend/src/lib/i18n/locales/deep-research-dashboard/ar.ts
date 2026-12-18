@@ -1,19 +1,19 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardAr: DeepResearchDashboardLocaleTranslation = {
-  title: 'لوحة Deep research',
+  title: 'لوحة البحث المعمّق',
   description:
-    'كل مهام Deep research في نظرة واحدة: الطابور والتغطية والإنفاق والمبالغ المستردة وجدول بجميع المهام.',
-  nav: 'لوحة Deep research',
+    'كل مهام البحث المعمّق في نظرة واحدة: الطابور والتغطية والإنفاق والمبالغ المستردة وجدول بجميع المهام.',
+  nav: 'لوحة البحث المعمّق',
   loading: 'جارٍ التحميل…',
   loadFailed: 'تعذّر تحميل اللوحة.',
   windowLabel: 'الفترة الزمنية',
-  windowDays: 'آخر {days} أيام',
+  windowDays: 'آخر {days} يوم',
   privacyNote: 'تُعرض هنا تفاصيل المهام فقط. لا يُعرض أبدًا سؤال مستخدم آخر أو تقريره أو مصادره.',
   switches: {
     title: 'المفتاح والحد اليومي',
-    on: 'Deep research قيد التشغيل',
-    off: 'Deep research متوقف (مفتاح الطوارئ)',
+    on: 'البحث المعمّق قيد التشغيل',
+    off: 'البحث المعمّق متوقف (مفتاح الطوارئ)',
     edit: 'غيّرها من صفحة ميزانيات البحث',
     jobsToday: 'المهام اليوم / الحد اليومي',
     monthSpend: 'إنفاق هذا الشهر',
@@ -66,7 +66,7 @@ export const deepResearchDashboardAr: DeepResearchDashboardLocaleTranslation = {
   },
   routes: {
     live: 'مباشر',
-    feed: 'تغذية',
+    feed: 'خلاصة',
     api: 'API',
     vendor: 'مزوّد',
     archive: 'أرشيف',

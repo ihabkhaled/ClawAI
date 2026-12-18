@@ -8,6 +8,7 @@ import { CATALOG_SEED_WORLD } from './catalog-seed-world.constants';
 import { CATALOG_SEED_ADDITIONS } from './catalog-seed-additions.constants';
 import { CATALOG_SEED_COUNTRIES_WAVE_2 } from './catalog-seed-countries-wave-2.constants';
 import { CATALOG_SEED_COUNTRIES_WAVE_3 } from './catalog-seed-countries-wave-3.constants';
+import { CATALOG_SEED_COUNTRIES_WAVE_4 } from './catalog-seed-countries-wave-4.constants';
 import { CATALOG_SEED_WORLD_PLATFORMS } from './catalog-seed-world-platforms.constants';
 
 /** Every seed line of every region, in one list. */
@@ -22,5 +23,6 @@ export const CATALOG_SEED_LINES: readonly string[] = [
   ...CATALOG_SEED_ADDITIONS,
   ...CATALOG_SEED_COUNTRIES_WAVE_2,
   ...CATALOG_SEED_COUNTRIES_WAVE_3,
+  ...CATALOG_SEED_COUNTRIES_WAVE_4,
   ...CATALOG_SEED_WORLD_PLATFORMS,
 ];

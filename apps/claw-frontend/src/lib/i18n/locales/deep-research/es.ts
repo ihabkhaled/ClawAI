@@ -16,7 +16,7 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
     starting: 'Iniciando…',
   },
   cost: {
-    who: 'ClawAI paga a los proveedores de búsqueda y no se te cobra dinero. Las búsquedas y lecturas de páginas del trabajo cuentan en el cupo de tu plan, igual que la investigación en el chat. Una búsqueda puede contar más de una vez.',
+    who: 'ClawAI paga a los proveedores de búsqueda y no se te cobra dinero. Las búsquedas y lecturas de páginas del trabajo cuentan en el cupo de búsqueda web y lectura de páginas de tu plan, igual que la investigación en el chat. Una búsqueda puede contar más de una vez.',
     limits:
       'Este trabajo puede hacer hasta {queries} búsquedas, abrir hasta {pages} páginas y durar hasta {minutes} minutos.',
     estimate: 'Coste estimado para la plataforma: como máximo {amount}.',
@@ -39,7 +39,7 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
     queryCap: 'Se detuvo al llegar al límite de búsquedas.',
     timeCap: 'Se detuvo al llegar al límite de tiempo.',
     costCap: 'Se detuvo al llegar al límite de gasto.',
-    pageCap: 'Se detuvo en su límite de páginas.',
+    pageCap: 'Se detuvo al llegar al límite de páginas.',
     saturated: 'Se detuvo porque las nuevas búsquedas no encontraban nada nuevo.',
     noNewQueries: 'Se detuvo porque no quedaban búsquedas nuevas.',
     providersUnavailable: 'Se detuvo porque los proveedores de búsqueda dejaron de responder.',
@@ -55,7 +55,7 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
   refusal: {
     switchedOff: 'La investigación en segundo plano está desactivada.',
     notOnPlan: 'Tu plan no incluye la investigación en segundo plano.',
-    planUnreadable: 'No se pudo comprobar tu plan. Inténtalo en un momento.',
+    planUnreadable: 'No se pudo comprobar tu plan. Inténtalo de nuevo en un momento.',
     alreadyRunning: 'Ya tienes un trabajo en curso. Espera o cancélalo.',
     queueFull: 'Ahora mismo hay demasiados trabajos en espera. Inténtalo más tarde.',
     dailyLimit: 'La plataforma alcanzó el límite de trabajos de hoy. Inténtalo mañana.',
@@ -100,7 +100,7 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
   admin: {
     title: 'Investigación en segundo plano',
     description:
-      'Límites de los trabajos de Deep research: cuántos corren a la vez, qué tamaño puede tener cada uno y el presupuesto mensual. El número de trabajos al mes y el precio por plan se fijan en Admin, Planes.',
+      'Límites de los trabajos de investigación profunda: cuántos corren a la vez, qué tamaño puede tener cada uno y el presupuesto mensual. El número de trabajos al mes y el precio por plan se fijan en Admin, Planes.',
     usage:
       'En curso: {active}. En espera: {queued}. Iniciados hoy: {today}. Coste estimado este mes: {cost}.',
     concurrent: 'Trabajos simultáneos (plataforma)',
@@ -123,6 +123,6 @@ export const deepResearchEs: DeepResearchLocaleTranslation = {
     saved: 'Guardado.',
     saveFailed: 'No se pudo guardar el cambio. Inténtalo de nuevo.',
     invalid: 'Revisa los números.',
-    loadFailed: 'No se pudieron cargar los ajustes.',
+    loadFailed: 'No se pudieron cargar los ajustes de la investigación en segundo plano.',
   },
 };

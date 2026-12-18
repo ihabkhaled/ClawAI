@@ -29,9 +29,9 @@ export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
     weakModelName: 'Potrebbe scrivere un rapporto breve: {model}',
     smallerReport: 'Scrivi un rapporto più breve',
     slowStreaming:
-      'Questo modello scrive lentamente, quindi un report lungo richiederà molto tempo.',
-    reportWords: 'Il report sarà di circa {words} parole.',
-    smallerReportWords: 'Scrivi un report più breve (circa {words} parole)',
+      'Questo modello scrive lentamente, quindi un rapporto lungo richiederà molto tempo.',
+    reportWords: 'Il rapporto sarà di circa {words} parole.',
+    smallerReportWords: 'Scrivi un rapporto più breve (circa {words} parole)',
     useModel: 'Scrivilo con {model}',
     topUp: 'Aggiungi credito',
     payAndStart: 'Paga {price} e avvia',
@@ -80,14 +80,14 @@ export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
   },
   report: {
     title: 'Rapporto di ricerca approfondita',
-    partial: 'Questo rapporto è più breve del previsto. Mantiene le fonti trovate.',
+    partial: 'Questo rapporto è più breve del previsto. Include le fonti trovate.',
     coverage:
-      '{searches} ricerche, {links} link visti, {pages} pagine lette ({notOpened} non si sono aperte). Lingue: {languages}.',
+      '{searches} ricerche eseguite, {links} link visti, {pages} pagine lette ({notOpened} non aperte). Lingue: {languages}.',
     coverageReplaced:
       '{replaced} delle pagine lette sono state lette in un altro modo: un feed, un’API aperta, un servizio di lettura o una copia d’archivio.',
     notOpened: 'Impossibile aprire',
     sourcesOnly:
-      'Nessun modello ha potuto scrivere il report. Le fonti raccolte sono qui sotto. Questo lavoro non è stato conteggiato e non ti è stato addebitato nulla.',
+      'Nessun modello ha potuto scrivere il rapporto. Le fonti raccolte sono qui sotto. Questo lavoro non è stato conteggiato e non ti è stato addebitato nulla.',
     noLanguages: 'non registrate',
     summarize: 'Riassumi',
     sources: 'Fonti ({count})',
@@ -119,7 +119,7 @@ export const deepResearchChatIt: DeepResearchChatLocaleTranslation = {
     allowanceTooSmall:
       'La quota di IA rimasta è troppo piccola per scrivere un rapporto. Scegli un altro modello o riprova più tardi.',
     writerAllowanceExhausted:
-      'La tua quota di IA per questo modello è esaurita, quindi il rapporto non potrebbe essere scritto. Scegli un modello incluso, aggiungi credito o attendi il ripristino del limite.',
+      'La tua quota di IA per questo modello è esaurita, quindi non è stato possibile scrivere il rapporto. Scegli un modello incluso, aggiungi credito o attendi il ripristino del limite. Non è stato speso nulla.',
     notAvailableHere: 'La ricerca approfondita può partire solo da un normale messaggio di chat.',
     rerunNotSupported:
       'Un messaggio di ricerca approfondita non può essere rigenerato né modificato. Invia un nuovo messaggio.',

@@ -127,7 +127,7 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
   allowance: {
     left: '本月包含的任务还剩 {remaining} / {limit} 个。',
     noneLeft: '本月包含的任务已用完。此任务将从你的余额中扣除 {price}。',
-    noneLeftBudget: '本月已无包含的任务。你可以用额度中 {min} 到 {max} 的预算购买一次。',
+    noneLeftBudget: '本月已无包含的任务。你可以从余额中拿出 {min} 到 {max} 的预算购买一次。',
     unlimited: '你的套餐没有深度研究的月度上限。',
     exempt: '此任务不计数也不收费。',
   },
@@ -140,16 +140,16 @@ export const deepResearchJobsZh: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: '购买一次深度研究',
-    body: '本月包含的任务已用完。请选择预算：预算会从你的额度中冻结，任务在该金额处停止，并仍会根据已找到的内容撰写报告，未使用的部分会退还。已花费的金额需另付 {fee} 的服务费。',
+    body: '本月包含的任务已用完。请选择预算：预算会从你的余额中冻结，任务在该金额处停止，并仍会根据已找到的内容撰写报告，未使用的部分会退还。已花费的金额将另收 {fee} 的服务费。',
     label: '预算',
     range: '从 {min} 到 {max}',
-    fee: '已花费的金额含 {fee} 的服务费。',
+    fee: '已花费的金额另收 {fee} 的服务费。',
     confirm: '冻结 {price} 并开始',
     buyTitle: '购买深度研究',
     buyBody:
-      '用你选择的预算额外运行一次深度研究。任务开始时预算从额度中冻结，未使用的部分会退还。已花费的金额需另付 {fee} 的服务费。',
+      '用你选择的预算额外运行一次深度研究。任务开始时预算从余额中冻结，未使用的部分会退还。已花费的金额将另收 {fee} 的服务费。',
     buyCta: '选择主题并开始',
-    buyNoCredit: '请先充值额度再购买深度研究。',
+    buyNoCredit: '请先充值，再购买深度研究。',
   },
   refusal: {
     noCreditOrLimit: '你没有可用于深度研究的余额或月度额度。请充值后再发起任务。',

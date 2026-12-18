@@ -1,10 +1,10 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardEs: DeepResearchDashboardLocaleTranslation = {
-  title: 'Panel de Deep research',
+  title: 'Panel de investigación profunda',
   description:
-    'Todos los trabajos de Deep research de un vistazo: cola, cobertura, gasto, reembolsos y una tabla con todos los trabajos.',
-  nav: 'Panel de Deep research',
+    'Los trabajos de investigación profunda de todos los usuarios de un vistazo: cola, cobertura, gasto, reembolsos y una tabla con todos los trabajos.',
+  nav: 'Panel de investigación profunda',
   loading: 'Cargando…',
   loadFailed: 'No se pudo cargar el panel.',
   windowLabel: 'Periodo',
@@ -13,8 +13,8 @@ export const deepResearchDashboardEs: DeepResearchDashboardLocaleTranslation = {
     'Aquí solo se muestran datos del trabajo. La pregunta, el informe y las fuentes de otro usuario nunca se muestran.',
   switches: {
     title: 'Interruptor y límite diario',
-    on: 'Deep research está activado',
-    off: 'Deep research está desactivado (interruptor de emergencia)',
+    on: 'La investigación profunda está activada',
+    off: 'La investigación profunda está desactivada (interruptor de emergencia)',
     edit: 'Cámbialos en la página de presupuestos de investigación',
     jobsToday: 'Trabajos hoy / límite diario',
     monthSpend: 'Gasto de este mes',

@@ -3,7 +3,7 @@ import type { ResearchCatalogTranslation } from '@/types/research-catalog-i18n.t
 export const researchCatalogJa: ResearchCatalogTranslation = {
   title: 'ソースカタログ',
   description:
-    'Deep research の起点にできる国別のサイトです。新しいサイトは検証されるまで判定がありません。「今すぐ検証」は、リサーチジョブと同じ取得経路で 1 つのサイトを試します。',
+    'ディープリサーチの起点にできる国別のサイトです。新しいサイトは検証されるまで判定がありません。「今すぐ検証」は、リサーチジョブと同じ取得経路で 1 つのサイトを試します。',
   open: 'カタログを表示',
   close: 'カタログを隠す',
   searchLabel: 'サイトを検索',

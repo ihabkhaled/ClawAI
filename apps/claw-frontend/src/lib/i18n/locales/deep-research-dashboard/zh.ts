@@ -1,9 +1,9 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardZh: DeepResearchDashboardLocaleTranslation = {
-  title: 'Deep research 仪表板',
-  description: '一眼查看所有 Deep research 任务：队列、覆盖率、支出、退款以及全部任务表格。',
-  nav: 'Deep research 仪表板',
+  title: '深度研究仪表板',
+  description: '一眼查看所有 深度研究任务：队列、覆盖率、支出、退款以及全部任务表格。',
+  nav: '深度研究仪表板',
   loading: '加载中…',
   loadFailed: '无法加载仪表板。',
   windowLabel: '时间范围',
@@ -11,8 +11,8 @@ export const deepResearchDashboardZh: DeepResearchDashboardLocaleTranslation = {
   privacyNote: '这里只显示任务信息。其他用户的问题、报告和来源永远不会显示。',
   switches: {
     title: '开关与每日上限',
-    on: 'Deep research 已开启',
-    off: 'Deep research 已关闭（紧急开关）',
+    on: '深度研究已开启',
+    off: '深度研究已关闭（紧急开关）',
     edit: '请在研究预算页面修改',
     jobsToday: '今日任务 / 每日上限',
     monthSpend: '本月支出',
@@ -73,7 +73,7 @@ export const deepResearchDashboardZh: DeepResearchDashboardLocaleTranslation = {
   },
   spend: {
     vendorToday: '今日供应商支出',
-    capLine: '每日上限 {cap}',
+    capLine: '占每日上限 {cap}',
     capUnknown: '无法获取每日上限',
     windowCost: '时间范围内的估算成本',
     windowVendorCost: '其中供应商读取：{amount}',

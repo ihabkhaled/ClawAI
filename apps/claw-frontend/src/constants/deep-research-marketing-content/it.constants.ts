@@ -4,12 +4,12 @@ import type { DeepResearchMarketingDictionary } from '@/types/deep-research-mark
 /** Public Deep research page copy (it). Shape and rules: `DeepResearchMarketingDictionary`. */
 export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary = {
   eyebrow: 'Ricerca approfondita',
-  title: 'Lunghi report di ricerca con fonti, da molte fonti e lingue',
+  title: 'Lunghi rapporti di ricerca con fonti citate, in molte lingue',
   intro:
-    'Fai una grande domanda e ClawAI ci lavora in background: cerca ampiamente, legge ciò che riesce ad aprire e scrive un lungo report con le fonti elencate, mentre tu prosegui la giornata. Avviala da una chat o dalla sua pagina.',
+    'Fai una grande domanda e ClawAI ci lavora in background: cerca ampiamente, legge ciò che riesce ad aprire e scrive un lungo rapporto con le fonti elencate, mentre tu prosegui la giornata. Avviala da una chat o dalla sua pagina.',
   scopeNote:
-    'Legge il web pubblico: notizie in molte lingue, forum, blog e post pubblici sui social. Non può aprire pagine private, pagine dietro un accesso o un paywall, né ciò che un sito non permette di leggere, e il report indica cosa non è riuscita ad aprire.',
-  openCta: 'Apri la Ricerca approfondita',
+    'Legge il web pubblico: notizie in molte lingue, forum, blog e post pubblici sui social. Non può aprire pagine private, pagine dietro un accesso o un paywall, né ciò che un sito non permette di leggere, e il rapporto indica cosa non è riuscita ad aprire.',
+  openCta: 'Apri la ricerca approfondita',
   signUpCta: 'Crea un account gratuito',
   howWeReadCta: 'Come leggiamo il web',
   getsCta: 'Scopri cosa ottieni',
@@ -21,8 +21,8 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   getsIntro: 'Un assistente di ricerca che continua a lavorare quando guardi altrove.',
   gets: [
     {
-      title: 'Un lungo report, con le fonti',
-      body: 'Non una risposta breve: un report strutturato che passa in rassegna i risultati tema per tema. Ogni parte rimanda alle fonti da cui viene, così puoi verificare da solo.',
+      title: 'Un lungo rapporto, con le fonti',
+      body: 'Non una risposta breve: un rapporto strutturato che passa in rassegna i risultati tema per tema. Ogni parte rimanda alle fonti da cui viene, così puoi verificare da solo.',
     },
     {
       title: 'Molte fonti, molte lingue',
@@ -30,27 +30,27 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
     },
     {
       title: 'Lavora in background',
-      body: 'Una ricerca può richiedere minuti. Continui a chattare o a lavorare, ne vedi l’avanzamento e ricevi un avviso quando il report è pronto.',
+      body: 'Una ricerca può richiedere minuti. Continui a chattare o a lavorare, ne vedi l’avanzamento e ricevi un avviso quando il rapporto è pronto.',
     },
     {
       title: 'Dalla chat o dalla sua pagina',
-      body: 'Scegli la Ricerca approfondita nel menu della chat, oppure apri la sua pagina e vedi tutte le ricerche in un’unica tabella.',
+      body: 'Scegli la Ricerca approfondita nel menu della chat, oppure apri la sua pagina e vedi tutti i tuoi lavori in un’unica tabella.',
     },
     {
       title: 'Conservato, consultabile ed esportabile',
-      body: 'I report completati restano nella tua pagina di Ricerca approfondita. Cercali, filtrali, apri quello che ti serve ed esportalo.',
+      body: 'I rapporti completati restano nella tua pagina di Ricerca approfondita. Cercali, filtrali, apri quello che ti serve ed esportalo.',
     },
     {
       title: 'Scritto dal modello di chat che scegli',
-      body: 'Il report è scritto dal modello di chat che hai scelto, come scegli un modello per qualsiasi chat.',
+      body: 'Il rapporto è scritto dal modello di chat che hai scelto, come scegli un modello per qualsiasi chat.',
     },
   ],
-  anatomyTitle: 'Com’è fatto un report',
-  anatomyIntro: 'Ogni report segue la stessa struttura, così sai sempre dove guardare.',
-  anatomyLabel: 'Struttura di esempio, non un report reale',
+  anatomyTitle: 'Com’è fatto un rapporto',
+  anatomyIntro: 'Ogni rapporto segue la stessa struttura, così sai sempre dove guardare.',
+  anatomyLabel: 'Struttura di esempio, non un rapporto reale',
   anatomy: [
     {
-      title: 'Il report',
+      title: 'Il rapporto',
       body: 'Un testo lungo e suddiviso in sezioni che percorre l’argomento tema per tema, con le fonti dietro ogni parte.',
     },
     {
@@ -63,7 +63,7 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
     },
     {
       title: 'Cosa non si è potuto aprire',
-      body: 'Le pagine bloccate, private o scomparse sono elencate, così una lacuna nel report non resta mai nascosta.',
+      body: 'Le pagine bloccate, private o scomparse sono elencate, così una lacuna nel rapporto non resta mai nascosta.',
     },
   ],
   sourcesTitle: 'Dove cerca',
@@ -87,7 +87,7 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
     },
   ],
   sourcesNote:
-    'Non diciamo di leggere tutto. Alcuni siti rifiutano i lettori automatici e alcuni contenuti sono dietro un accesso. Il report elenca ciò che non si è potuto aprire.',
+    'Non diciamo di leggere tutto. Alcuni siti rifiutano i lettori automatici e alcuni contenuti sono dietro un accesso. Il rapporto elenca ciò che non si è potuto aprire.',
   honestTitle: 'Limiti onesti',
   honest: [
     {
@@ -96,52 +96,53 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
     },
     {
       title: 'Alcune pagine non si aprono',
-      body: 'Un sito può bloccare la lettura automatica o essere offline. Quelle pagine sono elencate nel report invece di essere saltate in silenzio.',
+      body: 'Un sito può bloccare la lettura automatica o essere offline. Quelle pagine sono elencate nel rapporto invece di essere saltate in silenzio.',
     },
     {
-      title: 'Un report è un punto di partenza',
+      title: 'Un rapporto è un punto di partenza',
       body: 'Può contenere errori, come ogni testo. Apri le fonti prima di fidarti di un’affermazione importante.',
     },
   ],
   plansTitle: 'Il tuo piano e la ricerca approfondita',
-  plansIntro: 'Quante ricerche include ogni piano al mese, lette in diretta dai nostri piani.',
+  plansIntro:
+    'Quanti lavori di ricerca include ogni piano al mese, letti in diretta dai nostri piani.',
   plansJobs: '{count} al mese',
   plansPerJobCap: 'Fino a {amount} di ricerca per lavoro',
   plansUnlimited: 'Nessun limite mensile',
   plansNone: 'Non inclusa',
   plansOverage:
-    'Dopo le ricerche incluse, acquisti una ricerca in più con il budget che scegli; il prezzo di listino è {price} e ciò che non viene speso ti torna indietro.',
+    'Dopo i lavori inclusi, acquisti un lavoro in più con il budget che scegli; il prezzo di listino è {price} e ciò che non viene speso ti torna indietro.',
   plansPricingCta: 'Vedi piani e prezzi',
   faqTitle: 'Domande',
   faq: [
     {
       question: 'Che cos’è la ricerca approfondita?',
       answer:
-        'Una modalità che indaga una domanda su molte fonti pubbliche, in background, e scrive un lungo report con l’elenco delle fonti.',
+        'Una modalità che indaga una domanda su molte fonti pubbliche, in background, e scrive un lungo rapporto con l’elenco delle fonti.',
     },
     {
       question: 'Quanto dura una ricerca?',
       answer:
-        'Di solito minuti, non secondi. Nel frattempo puoi continuare a usare ClawAI, e il report completato resta nella tua pagina di Ricerca approfondita.',
+        'Di solito minuti, non secondi. Nel frattempo puoi continuare a usare ClawAI, e il rapporto completato resta nella tua pagina di Ricerca approfondita.',
     },
     {
       question: 'Legge ogni sito web?',
       answer:
-        'No. Legge il web pubblico: notizie in molte lingue, forum, blog e post pubblici. I contenuti privati o dietro accesso sono fuori portata, e il report elenca ciò che non è riuscita ad aprire.',
+        'No. Legge il web pubblico: notizie in molte lingue, forum, blog e post pubblici. I contenuti privati o dietro accesso sono fuori portata, e il rapporto elenca ciò che non è riuscita ad aprire.',
     },
     {
-      question: 'Quale modello scrive il report?',
+      question: 'Quale modello scrive il rapporto?',
       answer: 'Il modello di chat che hai scelto. Lo scegli come per qualsiasi chat.',
     },
     {
-      question: 'Posso ritrovare i vecchi report?',
+      question: 'Posso ritrovare i vecchi rapporti?',
       answer:
         'Sì. Restano nella pagina di Ricerca approfondita, dove puoi cercarli, filtrarli, aprirli ed esportarli.',
     },
     {
       question: 'Quanto costa?',
       answer:
-        'Ogni piano include un numero di ricerche al mese, mostrato in diretta nella sezione piani di questa pagina e nella pagina dei prezzi. Il prezzo ti viene comunicato prima di ogni ricerca non inclusa.',
+        'Ogni piano include un numero di lavori di ricerca al mese, mostrato in diretta nella sezione piani di questa pagina e nella pagina dei prezzi. Il prezzo ti viene comunicato prima di ogni lavoro non incluso.',
     },
   ],
   closingTitle: 'Fai la domanda che richiede più di una ricerca',
@@ -150,9 +151,9 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
 };
 
 export const IT_DEEP_RESEARCH_MARKETING_SEO: PublicPageSeoCopy = {
-  title: 'Ricerca approfondita in ClawAI: lunghi report con fonti, in molte lingue',
+  title: 'Ricerca approfondita in ClawAI: lunghi rapporti con fonti, in molte lingue',
   description:
-    'Fai una grande domanda e ClawAI la indaga in background su molte fonti pubbliche e lingue, poi scrive un lungo report con le fonti e ciò che non ha potuto aprire.',
+    'Fai una grande domanda e ClawAI la indaga in background su molte fonti pubbliche e lingue, poi scrive un lungo rapporto con le fonti e ciò che non ha potuto aprire.',
   keywords: [
     'ricerca approfondita',
     'report di ricerca con IA',

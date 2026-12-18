@@ -129,15 +129,15 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
   allowance: {
     left: 'Noch {remaining} von {limit} enthaltenen Aufträgen in diesem Monat.',
     noneLeft:
-      'Keine enthaltenen Aufträge mehr in diesem Monat. Dieser Auftrag kostet {price} von deinem Guthaben.',
+      'Keine enthaltenen Aufträge mehr in diesem Monat. Dafür werden {price} von deinem Guthaben abgebucht.',
     noneLeftBudget:
-      'Diesen Monat sind keine enthaltenen Aufträge mehr übrig. Sie können einen mit einem Budget von {min} bis {max} Ihres Guthabens kaufen.',
+      'Diesen Monat sind keine enthaltenen Aufträge mehr übrig. Du kannst einen mit einem Budget von {min} bis {max} deines Guthabens kaufen.',
     unlimited: 'Dein Tarif hat kein Monatslimit für Tiefenrecherche.',
     exempt: 'Dieser Auftrag wird weder gezählt noch berechnet.',
   },
   consent: {
     title: 'Diesen Auftrag bezahlen?',
-    body: 'Du hast die enthaltenen Aufträge dieses Monats verbraucht. Dieser Auftrag kostet {price} von deinem Guthaben.',
+    body: 'Du hast die enthaltenen Aufträge dieses Monats verbraucht. Dafür werden {price} von deinem Guthaben abgebucht.',
     bodyNoPrice:
       'Du hast die enthaltenen Aufträge dieses Monats verbraucht. Dieser Auftrag wird von deinem Guthaben bezahlt.',
     confirm: '{price} zahlen und starten',
@@ -145,30 +145,30 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
   },
   budget: {
     title: 'Eine Tiefenrecherche kaufen',
-    body: 'Ihre enthaltenen Aufträge für diesen Monat sind verbraucht. Wählen Sie ein Budget: Es wird von Ihrem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und ungenutzte Teile werden erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
+    body: 'Deine enthaltenen Aufträge für diesen Monat sind verbraucht. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
     label: 'Budget',
     range: 'Von {min} bis {max}',
     fee: 'Enthält {fee} Servicegebühr auf das Ausgegebene.',
     confirm: '{price} reservieren und starten',
     buyTitle: 'Tiefenrecherche kaufen',
     buyBody:
-      'Starten Sie eine zusätzliche Tiefenrecherche mit einem Budget Ihrer Wahl. Das Budget wird beim Start vom Guthaben reserviert, der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
+      'Starte eine zusätzliche Tiefenrecherche mit einem Budget deiner Wahl. Das Budget wird beim Start vom Guthaben reserviert, der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
     buyCta: 'Thema wählen und starten',
-    buyNoCredit: 'Laden Sie Guthaben auf, um eine Tiefenrecherche zu kaufen.',
+    buyNoCredit: 'Lade Guthaben auf, um eine Tiefenrecherche zu kaufen.',
   },
   refusal: {
     noCreditOrLimit:
       'Du hast weder Guthaben noch ein Monatslimit für Tiefenrecherche übrig. Lade Guthaben auf, um einen Auftrag zu starten.',
     emailNotVerified: 'Bestätige deine E-Mail-Adresse, um einen Auftrag zu starten.',
     budgetOutOfRange:
-      'Dieses Budget liegt außerhalb des erlaubten Bereichs. Wählen Sie einen anderen Betrag.',
+      'Dieses Budget liegt außerhalb des erlaubten Bereichs. Wähle einen anderen Betrag.',
     accountTooNew: 'Dein Konto ist für Tiefenrecherche noch zu neu. Versuche es später erneut.',
   },
   detail: {
     back: 'Alle Aufträge',
     openChat: 'Chat öffnen',
     report: 'Bericht',
-    reportNote: 'Von KI aus den Quellen unten geschrieben. Prüfe wichtige Fakten.',
+    reportNote: 'Von einer KI aus den Quellen unten geschrieben. Prüfe wichtige Fakten.',
     writing: 'Der Bericht wird geschrieben.',
     noReport: 'Für diesen Auftrag wurde kein Bericht geschrieben. Die Quellen stehen unten.',
     sources: 'Quellen',

@@ -25,7 +25,7 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
     weakModel:
       'این مدل شاید برای گزارش بلند کوچک باشد (پنجره زمینه کوچک، سقف خروجی کم یا کند). مدل قوی‌تر گزارش کامل‌تری می‌نویسد.',
     allowanceShort:
-      'سهمیه باقی‌مانده هوش مصنوعی شما شاید کل گزارش را پوشش ندهد. گزارش کوتاه‌تر یا مدل دیگری انتخاب کنید، یا بعدا دوباره امتحان کنید.',
+      'سهمیه باقی‌مانده هوش مصنوعی شما شاید کل گزارش را پوشش ندهد. گزارش کوتاه‌تر یا مدل دیگری انتخاب کنید، یا بعداً دوباره امتحان کنید.',
     weakModelName: 'ممکن است گزارش کوتاهی بنویسد: {model}',
     smallerReport: 'نوشتن گزارش کوچک‌تر',
     slowStreaming: 'این مدل کند پخش می‌کند، پس نوشتن گزارش بلند زمان زیادی می‌برد.',
@@ -46,7 +46,7 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
   card: {
     title: 'پژوهش عمیق',
     queuePosition: 'در صف: نوبت {position}',
-    counters: '{searches} جستجو، {pages} صفحه خوانده‌شده، {sources} منبع',
+    counters: '{searches} جست‌وجو، {pages} صفحه خوانده‌شده، {sources} منبع',
     canLeave: 'می‌توانید این صفحه را ترک کنید. پس از پایان به شما اطلاع می‌دهیم.',
     openPage: 'باز کردن پژوهش عمیق',
     cancelled: 'این کار لغو شد.',
@@ -60,7 +60,7 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
   },
   stage: {
     planning: 'برنامه‌ریزی پرسش‌ها',
-    searching: 'جستجو',
+    searching: 'جست‌وجو',
     reading: 'خواندن صفحه‌ها',
     notes: 'یادداشت‌برداری',
     gaps: 'پر کردن شکاف‌ها',
@@ -70,7 +70,7 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
   cancel: {
     button: 'لغو',
     title: 'این کار لغو شود؟',
-    body: 'کار همین حالا متوقف می‌شود. اگر هنوز جستجو نکرده باشد، چیزی مصرف نمی‌شود.',
+    body: 'کار همین حالا متوقف می‌شود. اگر هنوز جست‌وجو نکرده باشد، چیزی مصرف نمی‌شود.',
     confirm: 'لغو کار',
     keep: 'ادامه اجرا',
     failed: 'لغو کار ممکن نشد.',
@@ -79,7 +79,7 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
     title: 'گزارش پژوهش عمیق',
     partial: 'این گزارش کوتاه‌تر از برنامه است. منابع پیداشده را نگه می‌دارد.',
     coverage:
-      '{searches} جستجو، {links} پیوند دیده‌شده، {pages} صفحه خوانده‌شده ({notOpened} باز نشد). زبان‌ها: {languages}.',
+      '{searches} جست‌وجو، {links} پیوند دیده‌شده، {pages} صفحه خوانده‌شده ({notOpened} باز نشد). زبان‌ها: {languages}.',
     coverageReplaced:
       '{replaced} صفحه از صفحه‌های خوانده‌شده به شکل دیگری خوانده شد: فید، API باز، سرویس خواندن یا نسخهٔ آرشیو.',
     notOpened: 'باز نشد',
@@ -114,10 +114,10 @@ export const deepResearchChatFa: DeepResearchChatLocaleTranslation = {
     modelRequired: 'برای نوشتن گزارش یک مدل انتخاب کنید و دوباره ارسال کنید.',
     modelNotAllowed: 'این مدل برای پژوهش عمیق در اختیار شما نیست.',
     allowanceTooSmall:
-      'سهمیه باقی‌مانده هوش مصنوعی شما برای نوشتن گزارش کم است. مدل دیگری انتخاب کنید یا بعدا امتحان کنید.',
+      'سهمیه باقی‌مانده هوش مصنوعی شما برای نوشتن گزارش کم است. مدل دیگری انتخاب کنید یا بعداً امتحان کنید.',
     writerAllowanceExhausted:
-      'سهمیه هوش مصنوعی شما برای این مدل تمام شده است و گزارش نوشته نمی‌شود. مدلی را که در طرح شما گنجانده شده انتخاب کنید، اعتبار اضافه کنید یا تا بازنشانی محدودیت صبر کنید.',
-    notAvailableHere: 'پژوهش عمیق فقط از یک پیام عادی چت شروع می‌شود.',
+      'سهمیه هوش مصنوعی شما برای این مدل تمام شده است و نوشتن گزارش ممکن نشد. مدلی را که در طرح شما گنجانده شده انتخاب کنید، اعتبار اضافه کنید یا تا بازنشانی محدودیت صبر کنید. چیزی خرج نشد.',
+    notAvailableHere: 'پژوهش عمیق فقط از یک پیام عادی گفت‌وگو شروع می‌شود.',
     rerunNotSupported:
       'پیام پژوهش عمیق را نمی‌توان دوباره تولید یا ویرایش کرد. به جای آن پیام تازه بفرستید.',
     reportNotFinished: 'گزارش هنوز تمام نشده است.',

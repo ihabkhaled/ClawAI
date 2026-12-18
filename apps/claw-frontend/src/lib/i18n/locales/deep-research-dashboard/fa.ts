@@ -1,9 +1,9 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardFa: DeepResearchDashboardLocaleTranslation = {
-  title: 'داشبورد Deep research',
-  description: 'همه کارهای Deep research یکجا: صف، پوشش، هزینه، بازپرداخت‌ها و جدولی از همه کارها.',
-  nav: 'داشبورد Deep research',
+  title: 'داشبورد پژوهش عمیق',
+  description: 'همه کارهای پژوهش عمیق یکجا: صف، پوشش، هزینه، بازپرداخت‌ها و جدولی از همه کارها.',
+  nav: 'داشبورد پژوهش عمیق',
   loading: 'در حال بارگذاری…',
   loadFailed: 'بارگذاری داشبورد ممکن نشد.',
   windowLabel: 'بازه زمانی',
@@ -12,8 +12,8 @@ export const deepResearchDashboardFa: DeepResearchDashboardLocaleTranslation = {
     'اینجا فقط جزئیات کار نمایش داده می‌شود. پرسش، گزارش و منابع کاربر دیگر هرگز نمایش داده نمی‌شود.',
   switches: {
     title: 'کلید و سقف روزانه',
-    on: 'Deep research روشن است',
-    off: 'Deep research خاموش است (کلید اضطراری)',
+    on: 'پژوهش عمیق روشن است',
+    off: 'پژوهش عمیق خاموش است (کلید اضطراری)',
     edit: 'در صفحه بودجه‌های پژوهش تغییر دهید',
     jobsToday: 'کارهای امروز / سقف روزانه',
     monthSpend: 'هزینه این ماه',
@@ -29,10 +29,10 @@ export const deepResearchDashboardFa: DeepResearchDashboardLocaleTranslation = {
   measures: {
     title: 'پوشش و موفقیت',
     k1: 'صفحه‌های خوانده‌شده (K1)',
-    k2: 'جستجوهای پاسخ‌داده‌شده (K2)',
+    k2: 'جست‌وجوهای پاسخ‌داده‌شده (K2)',
     k3: 'کارهای تحویل‌شده (K3)',
     pagesLine: '{read} از {attempted} صفحه خوانده شد',
-    searchesLine: '{answered} از {sent} جستجو پاسخ گرفت',
+    searchesLine: '{answered} از {sent} جست‌وجو پاسخ گرفت',
   },
   jobs: {
     total: '{total} کار در این بازه',
@@ -77,7 +77,7 @@ export const deepResearchDashboardFa: DeepResearchDashboardLocaleTranslation = {
     capLine: 'از سقف روزانه {cap}',
     capUnknown: 'سقف روزانه در دسترس نیست',
     windowCost: 'هزینه تخمینی در این بازه',
-    windowVendorCost: 'که خواندن‌های ارائه‌دهندگان: {amount}',
+    windowVendorCost: 'از این مبلغ، خواندن‌های ارائه‌دهندگان: {amount}',
   },
   refunds: {
     title: 'کارهای بازپرداخت‌شده',
@@ -85,7 +85,7 @@ export const deepResearchDashboardFa: DeepResearchDashboardLocaleTranslation = {
   },
   table: {
     title: 'کارهای همه کاربران',
-    search: 'جستجو با شناسه کار یا کاربر',
+    search: 'جست‌وجو با شناسه کار یا کاربر',
     searchHint: 'شناسه دقیق کار یا کاربر',
     status: 'وضعیت',
     allStatuses: 'همه وضعیت‌ها',
@@ -116,7 +116,7 @@ export const deepResearchDashboardFa: DeepResearchDashboardLocaleTranslation = {
   },
   origin: {
     page: 'صفحه',
-    chat: 'گفتگو',
+    chat: 'گفت‌وگو',
   },
   billing: {
     included: 'شامل',

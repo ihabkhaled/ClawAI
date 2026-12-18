@@ -66,3 +66,7 @@ Per site, from the plan: `READ_LIVE`, `READ_FEED`, `READ_API`, `METADATA_ONLY`, 
 - Two runs over a stable list give the same verdicts: `compare.mjs` lists any difference and exits 1 on a changed verdict.
 
 Tests: `tools/__tests__/deep-research-probe-*.test.mjs` (a real local HTTP server per fixture site).
+
+## Second vantage point: the production host
+
+`prod-host-probe.sh` re-checks a list of domains from the production host over `ssh ClawAI` (read-only: `dig` at 1.1.1.1 and 8.8.8.8, one `robots.txt` and one home-page GET per domain, the product's bot name, 4 at a time, 15 s). Use it before a DEAD, BLOCKED or doubtful domain is switched off; the usage line is in the script header and in `skills/add-a-source-to-the-research-catalog.md`. Report: `reports/2026-12-18-probe-wave-prod.md`.

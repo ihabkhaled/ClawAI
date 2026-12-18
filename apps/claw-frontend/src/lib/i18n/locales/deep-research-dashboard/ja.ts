@@ -1,20 +1,20 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardJa: DeepResearchDashboardLocaleTranslation = {
-  title: 'Deep research ダッシュボード',
+  title: 'ディープリサーチダッシュボード',
   description:
-    'すべての Deep research ジョブを一目で確認：キュー、カバレッジ、費用、返金、全ジョブの表。',
-  nav: 'Deep research ダッシュボード',
+    'すべてのディープリサーチジョブを一目で確認：キュー、カバレッジ、費用、返金、全ジョブの表。',
+  nav: 'ディープリサーチダッシュボード',
   loading: '読み込み中…',
   loadFailed: 'ダッシュボードを読み込めませんでした。',
   windowLabel: '期間',
   windowDays: '過去 {days} 日間',
   privacyNote:
-    'ここにはジョブの情報のみが表示されます。他のユーザーの質問、レポート、ソースは表示されません。',
+    'ここにはジョブの情報のみが表示されます。他のユーザーの質問、レポート、情報源は表示されません。',
   switches: {
     title: 'スイッチと1日の上限',
-    on: 'Deep research はオンです',
-    off: 'Deep research はオフです（緊急スイッチ）',
+    on: 'ディープリサーチはオンです',
+    off: 'ディープリサーチはオフです（緊急スイッチ）',
     edit: 'リサーチ予算ページで変更します',
     jobsToday: '本日のジョブ / 1日の上限',
     monthSpend: '今月の支出',

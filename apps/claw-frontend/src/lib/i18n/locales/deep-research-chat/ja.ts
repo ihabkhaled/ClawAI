@@ -54,7 +54,7 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
     loadFailed: '進行状況を読み込めませんでした。',
     missing: 'このジョブはもう利用できません。',
     stopWriting: '作成を止める',
-    stopHint: '完成したセクションは残り、レポートは一部のみと表示されます。',
+    stopHint: '完成したセクションは残り、レポートには「一部のみ」と表示されます。',
     stopFailed: 'レポートを止められませんでした。',
     sections: '{total}セクション中{done}セクションを作成済み',
   },
@@ -116,7 +116,7 @@ export const deepResearchChatJa: DeepResearchChatLocaleTranslation = {
     allowanceTooSmall:
       '残りのAI利用枠ではレポートを書けません。別のモデルを選ぶか、後でお試しください。',
     writerAllowanceExhausted:
-      'このモデルのAI利用枠を使い切ったため、レポートを書けません。プランに含まれるモデルを選ぶか、クレジットを追加するか、上限のリセットをお待ちください。',
+      'このモデルのAI利用枠を使い切ったため、レポートを書けません。プランに含まれるモデルを選ぶか、クレジットを追加するか、上限のリセットをお待ちください。料金は発生していません。',
     notAvailableHere: 'ディープリサーチは通常のチャットメッセージからのみ開始できます。',
     rerunNotSupported:
       'ディープリサーチのメッセージは再生成も編集もできません。新しいメッセージを送ってください。',

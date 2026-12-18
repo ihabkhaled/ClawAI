@@ -87,7 +87,7 @@ export const ZH_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: '你的套餐与深度研究',
   plansIntro: '每个套餐每月包含多少个任务，实时读取自我们的套餐。',
   plansJobs: '每月 {count} 次',
-  plansPerJobCap: '每个任务最多 {amount} 的研究',
+  plansPerJobCap: '每个任务的研究费用最高 {amount}',
   plansUnlimited: '每月不限次数',
   plansNone: '不包含',
   plansOverage:
@@ -127,6 +127,6 @@ export const ZH_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
 export const ZH_DEEP_RESEARCH_MARKETING_SEO: PublicPageSeoCopy = {
   title: 'ClawAI 深度研究：多语言、附来源的长篇报告',
   description:
-    '提出一个大问题，ClawAI 会在后台从众多公开来源、多种语言的新闻、论坛和博客中研究它，然后写出一份列明来源和未能打开内容的长篇报告。报告完成前您可以继续聊天或做别的事，可从聊天或专用页面开始。',
+    '提出一个大问题，ClawAI 会在后台从众多公开来源、多种语言的新闻、论坛和博客中研究它，然后写出一份列明来源和未能打开内容的长篇报告。报告完成前你可以继续聊天或做别的事，可从聊天或专用页面开始。',
   keywords: ['深度研究', 'AI 研究报告', '带引用的研究报告', '多语言研究'],
 };

@@ -3,7 +3,7 @@ import type { ResearchCatalogTranslation } from '@/types/research-catalog-i18n.t
 export const researchCatalogZh: ResearchCatalogTranslation = {
   title: '来源目录',
   description:
-    '按国家列出的、Deep research 可以作为起点的网站。新网站在探测之前没有结论。“立即探测”会通过与研究任务相同的抓取路径试读一个网站。',
+    '按国家列出的、深度研究可以作为起点的网站。新网站在探测之前没有结论。“立即探测”会通过与研究任务相同的抓取路径试读一个网站。',
   open: '显示目录',
   close: '隐藏目录',
   searchLabel: '搜索网站',

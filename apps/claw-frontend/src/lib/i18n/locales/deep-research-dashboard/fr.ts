@@ -1,10 +1,10 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardFr: DeepResearchDashboardLocaleTranslation = {
-  title: 'Tableau de bord Deep research',
+  title: 'Tableau de bord de la recherche approfondie',
   description:
-    "Toutes les tâches Deep research en un coup d'oeil : file d'attente, couverture, dépenses, remboursements et un tableau de toutes les tâches.",
-  nav: 'Tableau de bord Deep research',
+    "Toutes les tâches de recherche approfondie en un coup d'œil : file d'attente, couverture, dépenses, remboursements et un tableau de toutes les tâches.",
+  nav: 'Tableau de bord de la recherche approfondie',
   loading: 'Chargement…',
   loadFailed: "Le tableau de bord n'a pas pu être chargé.",
   windowLabel: 'Période',
@@ -13,8 +13,8 @@ export const deepResearchDashboardFr: DeepResearchDashboardLocaleTranslation = {
     "Seules les informations de tâche sont affichées ici. La question, le rapport et les sources d'un autre utilisateur ne sont jamais affichés.",
   switches: {
     title: 'Interrupteur et plafond quotidien',
-    on: 'Deep research est activé',
-    off: "Deep research est désactivé (interrupteur d'urgence)",
+    on: 'La recherche approfondie est activée',
+    off: "La recherche approfondie est désactivée (interrupteur d'urgence)",
     edit: 'À modifier sur la page Budgets de recherche',
     jobsToday: "Tâches aujourd'hui / plafond quotidien",
     monthSpend: 'Dépenses ce mois-ci',
@@ -30,18 +30,18 @@ export const deepResearchDashboardFr: DeepResearchDashboardLocaleTranslation = {
   measures: {
     title: 'Couverture et réussite',
     k1: 'Pages lues (K1)',
-    k2: 'Recherches répondues (K2)',
+    k2: 'Recherches avec réponse (K2)',
     k3: 'Tâches livrées (K3)',
     pagesLine: '{read} pages lues sur {attempted}',
-    searchesLine: '{answered} recherches répondues sur {sent}',
+    searchesLine: '{answered} recherches avec réponse sur {sent}',
   },
   jobs: {
     total: '{total} tâches sur la période',
     partialShare: 'Livrées avec des lacunes',
     failedShare: 'Échouées',
     byStatus: 'Tâches par statut',
-    byPlan: 'Tâches par offre',
-    noPlan: 'Aucune offre',
+    byPlan: 'Tâches par forfait',
+    noPlan: 'Aucun forfait',
   },
   status: {
     queued: 'En attente',
@@ -82,7 +82,7 @@ export const deepResearchDashboardFr: DeepResearchDashboardLocaleTranslation = {
   },
   refunds: {
     title: 'Tâches remboursées',
-    paidLine: '{paid} payantes, rendu : {amount}',
+    paidLine: '{paid} payantes, remboursé : {amount}',
   },
   table: {
     title: 'Tâches de tous les utilisateurs',
@@ -90,8 +90,8 @@ export const deepResearchDashboardFr: DeepResearchDashboardLocaleTranslation = {
     searchHint: "Id exact de tâche ou d'utilisateur",
     status: 'Statut',
     allStatuses: 'Tous les statuts',
-    plan: 'Offre',
-    planHint: 'Offre, p. ex. pro',
+    plan: 'Forfait',
+    planHint: 'Forfait, p. ex. pro',
     from: 'Du',
     to: 'Au',
     apply: 'Appliquer',
@@ -105,7 +105,7 @@ export const deepResearchDashboardFr: DeepResearchDashboardLocaleTranslation = {
       job: 'Tâche',
       user: 'Utilisateur',
       status: 'Statut',
-      plan: 'Offre',
+      plan: 'Forfait',
       origin: 'Origine',
       billing: 'Facturation',
       started: 'Début',

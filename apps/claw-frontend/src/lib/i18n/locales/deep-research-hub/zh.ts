@@ -1,9 +1,9 @@
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 
 export const deepResearchHubZh: DeepResearchHubLocaleTranslation = {
-  title: 'Deep research 设置',
-  description: 'Deep research 的开关、任务上限和上线检查清单，集中在一处。',
-  nav: 'Deep research 设置',
+  title: '深度研究设置',
+  description: '深度研究的开关、任务上限和上线检查清单，集中在一处。',
+  nav: '深度研究设置',
   sidebarOff: '关闭',
   state: {
     off: '关闭',
@@ -11,7 +11,7 @@ export const deepResearchHubZh: DeepResearchHubLocaleTranslation = {
     everyone: '所有人',
   },
   availability: {
-    title: '谁可以使用 Deep research',
+    title: '谁可以使用 深度研究',
     current: '当前：{state}',
     off: '关闭',
     offHint: '任何人都不能启动任务。管理员仍能看到菜单项，并带有“关闭”标记。',
@@ -48,14 +48,14 @@ export const deepResearchHubZh: DeepResearchHubLocaleTranslation = {
     keysValue: '已保存的密钥：{total} 家中的 {stored} 家',
     catalogue: '来源目录',
     catalogueValue: '研究可以读取的平台和来源',
-    dashboard: 'Deep research 仪表板',
+    dashboard: '深度研究仪表板',
     dashboardValue: '队列、覆盖率、支出和每个任务',
     plans: '套餐数值',
     plansValue: '各套餐的每月任务数和价格（管理、套餐）',
   },
   publicSwitch: {
-    title: '在套餐和价格中显示 Deep research',
-    hint: '开启后，账单和价格页面会显示每个套餐的 Deep research 一行。上线前请保持关闭。',
+    title: '在套餐和价格中显示 深度研究',
+    hint: '开启后，账单和价格页面会显示每个套餐的 深度研究一行。上线前请保持关闭。',
     label: '在套餐和价格中显示',
     saved: '已保存。',
     saveFailed: '无法保存此更改。',
@@ -63,24 +63,24 @@ export const deepResearchHubZh: DeepResearchHubLocaleTranslation = {
     loadFailed: '无法读取此设置。',
   },
   movedCard: {
-    title: 'Deep research 设置已移动',
+    title: '深度研究设置已移动',
     body: '开关、任务上限和上线检查清单现在都在一个页面上。',
-    open: '打开 Deep research 设置',
+    open: '打开 深度研究设置',
   },
   offNotice: {
-    title: 'Deep research 已关闭',
-    body: '关闭期间只有管理员能看到此页面。请在 Deep research 设置中开启。',
+    title: '深度研究已关闭',
+    body: '关闭期间只有管理员能看到此页面。请在 深度研究设置中开启。',
     open: '打开开关',
   },
   previewNotice: {
     title: '仅管理员',
-    body: '目前只有管理员能看到并使用 Deep research，其他用户什么也看不到。',
-    open: '打开 Deep research 设置',
+    body: '目前只有管理员能看到并使用 深度研究，其他用户什么也看不到。',
+    open: '打开 深度研究设置',
   },
   settingsCard: {
     title: '深度研究',
     description: '带书面报告和来源的长篇研究。',
-    open: '打开 Deep research',
+    open: '打开 深度研究',
   },
   scopes: {
     label: '设置区域',

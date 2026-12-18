@@ -23,7 +23,7 @@ export const deepResearchChatEs: DeepResearchChatLocaleTranslation = {
       'Has usado tus trabajos de investigación profunda del mes y no tienes crédito. Añade crédito para hacer otro.',
     blockedTitle: 'La investigación profunda no está disponible',
     weakModel:
-      'Este modelo puede ser pequeño para un informe largo (ventana de contexto pequeña, límite de salida pequeño o lento). Un modelo más potente escribe un informe más completo.',
+      'Este modelo puede ser pequeño para un informe largo (ventana de contexto pequeña, límite de salida bajo o lentitud). Un modelo más potente escribe un informe más completo.',
     allowanceShort:
       'Tu cupo de IA restante puede no cubrir todo el informe. Elige un informe más corto u otro modelo, o inténtalo más tarde.',
     weakModelName: 'Puede escribir un informe corto: {model}',
@@ -119,14 +119,14 @@ export const deepResearchChatEs: DeepResearchChatLocaleTranslation = {
     allowanceTooSmall:
       'Tu cupo de IA restante es demasiado pequeño para escribir un informe. Elige otro modelo o inténtalo más tarde.',
     writerAllowanceExhausted:
-      'Tu cupo de IA para este modelo se ha agotado, así que no se podría escribir el informe. Elige un modelo incluido, añade crédito o espera a que se reinicie el límite.',
+      'Tu cupo de IA para este modelo se ha agotado, así que no se pudo escribir el informe. Elige un modelo incluido, añade crédito o espera a que se reinicie tu límite. No se gastó nada.',
     notAvailableHere:
       'La investigación profunda solo se puede iniciar desde un mensaje de chat normal.',
     rerunNotSupported:
       'Un mensaje de investigación profunda no se puede regenerar ni editar. Envía un mensaje nuevo.',
     reportNotFinished: 'El informe aún no está terminado.',
     admissionUnavailable:
-      'La investigación profunda no pudo comprobar tu plan. No se cobró nada. Inténtalo en un momento.',
+      'La investigación profunda no pudo comprobar tu plan. No se cobró nada. Inténtalo de nuevo en un momento.',
     requestKeyTaken:
       'Esta solicitud ya se usó para otro trabajo. Envíala de nuevo como mensaje nuevo.',
   },

@@ -1,10 +1,10 @@
 import type { DeepResearchHubLocaleTranslation } from '@/types/deep-research-hub-i18n.types';
 
 export const deepResearchHubJa: DeepResearchHubLocaleTranslation = {
-  title: 'Deep research の設定',
+  title: 'ディープリサーチの設定',
   description:
-    'Deep research のスイッチ、ジョブの上限、公開前チェックリストを1か所にまとめました。',
-  nav: 'Deep research の設定',
+    'ディープリサーチのスイッチ、ジョブの上限、公開前チェックリストを1か所にまとめました。',
+  nav: 'ディープリサーチの設定',
   sidebarOff: 'オフ',
   state: {
     off: 'オフ',
@@ -12,7 +12,7 @@ export const deepResearchHubJa: DeepResearchHubLocaleTranslation = {
     everyone: '全員',
   },
   availability: {
-    title: 'Deep research を使える人',
+    title: 'ディープリサーチを使える人',
     current: '現在: {state}',
     off: 'オフ',
     offHint: '誰もジョブを開始できません。管理者にはメニュー項目が「オフ」の印付きで表示されます。',
@@ -42,22 +42,22 @@ export const deepResearchHubJa: DeepResearchHubLocaleTranslation = {
     open: '開く',
     price: '追加ジョブの価格',
     priceValue: 'プランを超える分は1ジョブあたり {price}',
-    researchSettings: 'リサーチ レジストリの設定',
+    researchSettings: '調査のレジストリ設定',
     researchSettingsValue: '{count} 件の設定、うち {changed} 件が既定値から変更',
     models: 'プランナー、ノート、レポートのモデル',
     modelsValue: '{total} 件中 {set} 件を設定済み（スマートルーター、アシスタントモデル）',
     keys: 'ベンダーの API キー',
     keysValue: '保存済みのキー: {total} 社中 {stored} 社',
-    catalogue: 'ソースカタログ',
-    catalogueValue: 'リサーチが読めるプラットフォームとソース',
-    dashboard: 'Deep research ダッシュボード',
+    catalogue: '情報源カタログ',
+    catalogueValue: '調査が読めるプラットフォームと情報源',
+    dashboard: 'ディープリサーチダッシュボード',
     dashboardValue: 'キュー、カバレッジ、支出、すべてのジョブ',
     plans: 'プランの数値',
     plansValue: 'プランごとの月間ジョブ数と価格（管理、プラン）',
   },
   publicSwitch: {
-    title: 'プランと料金に Deep research を表示',
-    hint: 'オンにすると、請求ページと料金ページに各プランの Deep research の行が表示されます。公開までオフのままにしてください。',
+    title: 'プランと料金にディープリサーチを表示',
+    hint: 'オンにすると、請求ページと料金ページに各プランのディープリサーチの行が表示されます。公開までオフのままにしてください。',
     label: 'プランと料金に表示',
     saved: '保存しました。',
     saveFailed: 'この変更を保存できませんでした。',
@@ -65,24 +65,24 @@ export const deepResearchHubJa: DeepResearchHubLocaleTranslation = {
     loadFailed: 'この設定を読み込めませんでした。',
   },
   movedCard: {
-    title: 'Deep research の設定は移動しました',
+    title: 'ディープリサーチの設定は移動しました',
     body: 'スイッチ、ジョブの上限、公開前チェックリストは1ページにまとまりました。',
-    open: 'Deep research の設定を開く',
+    open: 'ディープリサーチの設定を開く',
   },
   offNotice: {
-    title: 'Deep research はオフです',
-    body: 'オフの間は管理者だけがこのページを見られます。Deep research の設定でオンにしてください。',
+    title: 'ディープリサーチはオフです',
+    body: 'オフの間は管理者だけがこのページを見られます。ディープリサーチの設定でオンにしてください。',
     open: 'スイッチを開く',
   },
   previewNotice: {
     title: '管理者のみ',
-    body: '現在、Deep research を見て使えるのは管理者だけです。ほかのユーザーには何も表示されません。',
-    open: 'Deep research の設定を開く',
+    body: '現在、ディープリサーチを見て使えるのは管理者だけです。ほかのユーザーには何も表示されません。',
+    open: 'ディープリサーチの設定を開く',
   },
   settingsCard: {
     title: 'ディープリサーチ',
     description: '文章のレポートと出典付きの長いリサーチ。',
-    open: 'Deep research を開く',
+    open: 'ディープリサーチを開く',
   },
   scopes: {
     label: '設定の領域',

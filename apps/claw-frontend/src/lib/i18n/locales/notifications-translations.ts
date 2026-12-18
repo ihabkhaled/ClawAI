@@ -650,12 +650,12 @@ export const NOTIFICATIONS_TRANSLATIONS: Record<Locale, NotificationsLocaleTrans
         body: 'Las subidas están en pausa hasta que vuelvas a conectarlo.',
       },
       DEEP_RESEARCH_READY: {
-        title: 'Tu investigación a fondo está lista',
-        body: 'Abre Investigación a fondo para ver los resultados.',
+        title: 'Tu investigación profunda está lista',
+        body: 'Abre Investigación profunda para ver los resultados.',
       },
       DEEP_RESEARCH_FAILED: {
-        title: 'Tu investigación a fondo no terminó',
-        body: 'Abre Investigación a fondo para ver qué pasó.',
+        title: 'Tu investigación profunda no terminó',
+        body: 'Abre Investigación profunda para ver qué pasó.',
       },
       SEARCH_PROVIDER_OUT_OF_CREDIT: {
         title: 'Un proveedor de búsqueda se quedó sin crédito',

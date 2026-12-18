@@ -102,3 +102,7 @@ The marketing page `/features/deep-research` is public: `DEEP_RESEARCH_PUBLIC_PA
 3. **No credit** (below the smallest budget): the existing "no credit or monthly limit" refusal with the top-up link, in chat and on the page.
 4. **Plan cards and the marketing page** say "up to $X of research per job" from the catalogue; the admin plan form has the field beside jobs per month.
 5. A job that reaches its cap still delivers its report from what it found; the unused budget returns to credit when the job ends.
+
+## Text review in 12 languages (2026-12-18)
+
+Every Deep research string in ar, de, es, fa, fr, hi, it, ja, pt, ru, th and zh was read against the current English: the six `deep-research*` locale folders, the marketing page content, the plan and pricing rows, the refusal messages and the admin hub, plus the `research.deep*` and `auth.deepResearch*` setting texts in `registry-setting-text`. The feature has one name per language now, the setting `research.deepWorker.loadPausePercent` says the load is a percent of the cores of the whole host (not the worker container's CPU limit), and `DEEP_RESEARCH_WRITER_ALLOWANCE_EXHAUSTED` says nothing was spent in every language. No text states the old Free 5 jobs: Free and trial are 2 a month ([plan numbers](../business/plan-allowances.md)).

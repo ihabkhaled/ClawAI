@@ -101,7 +101,7 @@ export const AR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansUnlimited: 'بلا حد شهري',
   plansNone: 'غير متضمّن',
   plansOverage:
-    'بعد العمليات المتضمّنة، يمكنك شراء عملية إضافية بميزانية تختارها؛ السعر المعلن {price}، وما لا تستهلكه يعود إليك.',
+    'بعد المهام المتضمّنة، يمكنك شراء مهمة إضافية بميزانية تختارها؛ السعر المعلن {price}، وما لا تستهلكه يعود إليك.',
   plansPricingCta: 'اطّلع على الخطط والأسعار',
   faqTitle: 'أسئلة',
   faq: [

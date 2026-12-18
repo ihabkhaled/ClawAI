@@ -14,9 +14,9 @@ export const deepResearchChatFr: DeepResearchChatLocaleTranslation = {
     planUnreadable: 'Indisponible pour le moment',
   },
   gate: {
-    paidTitle: 'Cette tâche coûte {price} sur votre crédit',
+    paidTitle: 'Cette tâche coûte {price}, prélevés sur votre crédit',
     paidBody:
-      'Vos tâches de recherche approfondie du mois sont utilisées. Cette tâche est facturée {price} sur votre crédit, et seulement si elle démarre.',
+      'Vos tâches de recherche approfondie du mois sont utilisées. Cette tâche coûte {price}, prélevés sur votre crédit, et seulement si elle démarre.',
     warnTitle: 'Avant de commencer',
     warnBody: 'Cette tâche utilise l’une de vos tâches de recherche approfondie mensuelles.',
     noCreditTitle: 'Vous n’avez ni crédit ni limite mensuelle',
@@ -78,9 +78,9 @@ export const deepResearchChatFr: DeepResearchChatLocaleTranslation = {
   },
   report: {
     title: 'Rapport de recherche approfondie',
-    partial: 'Ce rapport est plus court que prévu. Il garde les sources trouvées.',
+    partial: 'Ce rapport est plus court que prévu. Il conserve les sources trouvées.',
     coverage:
-      '{searches} recherches, {links} liens vus, {pages} pages lues ({notOpened} n’ont pas pu être ouvertes). Langues : {languages}.',
+      '{searches} recherches effectuées, {links} liens vus, {pages} pages lues ({notOpened} n’ont pas pu être ouvertes). Langues : {languages}.',
     coverageReplaced:
       '{replaced} des pages lues l’ont été autrement : par un flux, une API ouverte, un service de lecture ou une copie d’archive.',
     notOpened: 'Impossible à ouvrir',
@@ -117,7 +117,7 @@ export const deepResearchChatFr: DeepResearchChatLocaleTranslation = {
     allowanceTooSmall:
       'Votre quota d’IA restant est trop petit pour rédiger un rapport. Choisissez un autre modèle ou réessayez plus tard.',
     writerAllowanceExhausted:
-      'Votre quota d’IA pour ce modèle est épuisé, le rapport ne pourrait donc pas être rédigé. Choisissez un modèle inclus, ajoutez du crédit ou attendez la réinitialisation de votre limite.',
+      'Votre quota d’IA pour ce modèle est épuisé, le rapport n’a donc pas pu être rédigé. Choisissez un modèle inclus, ajoutez du crédit ou attendez la réinitialisation de votre limite. Rien n’a été dépensé.',
     notAvailableHere:
       'La recherche approfondie ne peut être lancée que depuis un message de chat normal.',
     rerunNotSupported:

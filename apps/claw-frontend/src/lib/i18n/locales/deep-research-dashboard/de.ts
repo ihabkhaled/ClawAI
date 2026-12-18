@@ -1,10 +1,10 @@
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
 
 export const deepResearchDashboardDe: DeepResearchDashboardLocaleTranslation = {
-  title: 'Dashboard Deep Research',
+  title: 'Tiefenrecherche-Dashboard',
   description:
-    'Alle Deep-Research-Aufträge auf einen Blick: Warteschlange, Abdeckung, Kosten, Erstattungen und eine Tabelle aller Aufträge.',
-  nav: 'Deep-Research-Dashboard',
+    'Alle Tiefenrecherche-Aufträge auf einen Blick: Warteschlange, Abdeckung, Kosten, Erstattungen und eine Tabelle aller Aufträge.',
+  nav: 'Tiefenrecherche-Dashboard',
   loading: 'Wird geladen…',
   loadFailed: 'Das Dashboard konnte nicht geladen werden.',
   windowLabel: 'Zeitraum',
@@ -13,8 +13,8 @@ export const deepResearchDashboardDe: DeepResearchDashboardLocaleTranslation = {
     'Hier werden nur Auftragsdaten angezeigt. Frage, Bericht und Quellen anderer Nutzer werden nie angezeigt.',
   switches: {
     title: 'Schalter und Tageslimit',
-    on: 'Deep Research ist an',
-    off: 'Deep Research ist aus (Notschalter)',
+    on: 'Tiefenrecherche ist an',
+    off: 'Tiefenrecherche ist aus (Notschalter)',
     edit: 'Ändern auf der Seite Recherche-Budgets',
     jobsToday: 'Aufträge heute / Tageslimit',
     monthSpend: 'Ausgaben diesen Monat',

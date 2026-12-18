@@ -13,9 +13,9 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
     planUnreadable: 'Gerade nicht verfügbar',
   },
   gate: {
-    paidTitle: 'Dieser Auftrag kostet {price} von deinem Guthaben',
+    paidTitle: 'Dafür werden {price} von deinem Guthaben abgebucht',
     paidBody:
-      'Deine monatlichen Tiefenrecherchen sind aufgebraucht. Dieser Auftrag kostet {price} von deinem Guthaben, und nur wenn er startet.',
+      'Deine monatlichen Tiefenrecherchen sind aufgebraucht. Dafür werden {price} von deinem Guthaben abgebucht, aber nur, wenn der Auftrag startet.',
     warnTitle: 'Bevor du startest',
     warnBody: 'Dieser Auftrag verbraucht eine deiner monatlichen Tiefenrecherchen.',
     noCreditTitle: 'Du hast weder Guthaben noch ein Monatskontingent',
@@ -49,7 +49,8 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
     title: 'Tiefenrecherche',
     queuePosition: 'Warteschlange: Platz {position}',
     counters: '{searches} Suchen, {pages} Seiten gelesen, {sources} Quellen',
-    canLeave: 'Du kannst diese Seite verlassen. Wir benachrichtigen dich, wenn es fertig ist.',
+    canLeave:
+      'Du kannst diese Seite verlassen. Wir benachrichtigen dich, wenn die Recherche fertig ist.',
     openPage: 'Tiefenrecherche öffnen',
     cancelled: 'Dieser Auftrag wurde abgebrochen.',
     failed: 'Dieser Auftrag konnte nicht beendet werden.',
@@ -79,14 +80,14 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
   },
   report: {
     title: 'Bericht der Tiefenrecherche',
-    partial: 'Dieser Bericht ist kürzer als geplant. Er behält die gefundenen Quellen.',
+    partial: 'Dieser Bericht ist kürzer als geplant. Die gefundenen Quellen sind enthalten.',
     coverage:
-      '{searches} Suchen, {links} Links gesehen, {pages} Seiten gelesen ({notOpened} ließen sich nicht öffnen). Sprachen: {languages}.',
+      '{searches} Suchen ausgeführt, {links} Links gesehen, {pages} Seiten gelesen ({notOpened} ließen sich nicht öffnen). Sprachen: {languages}.',
     coverageReplaced:
       '{replaced} der gelesenen Seiten wurden auf anderem Weg gelesen: über einen Feed, eine offene API, einen Lesedienst oder eine Archivkopie.',
     notOpened: 'Konnte nicht geöffnet werden',
     sourcesOnly:
-      'Kein Modell konnte den Bericht schreiben. Die gesammelten Quellen stehen unten. Dieser Auftrag wurde nicht gezählt und nichts berechnet.',
+      'Kein Modell konnte den Bericht schreiben. Die gesammelten Quellen stehen unten. Dieser Auftrag wurde nicht gezählt und dir wurde nichts berechnet.',
     noLanguages: 'nicht erfasst',
     summarize: 'Zusammenfassen',
     sources: 'Quellen ({count})',
@@ -118,7 +119,7 @@ export const deepResearchChatDe: DeepResearchChatLocaleTranslation = {
     allowanceTooSmall:
       'Dein verbleibendes KI-Kontingent ist zu klein für einen Bericht. Wähle ein anderes Modell oder versuche es später.',
     writerAllowanceExhausted:
-      'Dein KI-Kontingent für dieses Modell ist aufgebraucht, daher kann der Bericht nicht geschrieben werden. Wähle ein enthaltenes Modell, lade Guthaben auf oder warte auf das Zurücksetzen.',
+      'Dein KI-Kontingent für dieses Modell ist aufgebraucht, daher kann der Bericht nicht geschrieben werden. Wähle ein enthaltenes Modell, lade Guthaben auf oder warte, bis dein Limit zurückgesetzt wird. Es wurde nichts verbraucht.',
     notAvailableHere:
       'Die Tiefenrecherche lässt sich nur aus einer normalen Chat-Nachricht starten.',
     rerunNotSupported:

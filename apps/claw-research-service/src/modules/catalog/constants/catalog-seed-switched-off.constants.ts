@@ -50,4 +50,13 @@ export const CATALOG_SEED_SWITCHED_OFF: readonly {
   { domain: 'mediazona.by', reason: CatalogSwitchOffReason.NOT_RESOLVING },
   { domain: 'publika.md', reason: CatalogSwitchOffReason.NOT_RESOLVING },
   { domain: 'gazeta-express.com', reason: CatalogSwitchOffReason.NOT_RESOLVING },
+  { domain: 'laindustria.pe', reason: CatalogSwitchOffReason.NOT_RESOLVING },
+  { domain: 'hornafrik.com', reason: CatalogSwitchOffReason.FOR_SALE },
+  { domain: 'theantdaily.com', reason: CatalogSwitchOffReason.FOR_SALE },
+  { domain: 'wasafi.com', reason: CatalogSwitchOffReason.FOR_SALE },
+  { domain: 'jambonews.com', reason: CatalogSwitchOffReason.FOR_SALE },
+  { domain: 'freedomnewspaper.com', reason: CatalogSwitchOffReason.HIJACKED },
+  { domain: 'tvri.co.id', reason: CatalogSwitchOffReason.HIJACKED },
+  { domain: 'nordsudjournal.com', reason: CatalogSwitchOffReason.PARKED },
+  { domain: 'kooapp.com', reason: CatalogSwitchOffReason.PARKED },
 ];
