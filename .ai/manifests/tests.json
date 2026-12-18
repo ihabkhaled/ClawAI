@@ -110,7 +110,7 @@
     },
     "claw-security-watchdog": {
       "runner": "vitest",
-      "testFiles": 204
+      "testFiles": 205
     },
     "claw-server-logs-service": {
       "runner": "vitest",
@@ -130,5 +130,5 @@
     }
   },
   "generated": true,
-  "total": 4799
+  "total": 4800
 }

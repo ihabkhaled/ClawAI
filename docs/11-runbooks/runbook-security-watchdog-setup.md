@@ -120,6 +120,13 @@ that schedule late, so it is a backstop.
 Better Stack add a monitor. Type: keyword, URL `https://claw-ai.co/api/v1/watchdog-check`, alert when the text
 `"ok":true` is missing, every 5 minutes, alert to an address that does not depend on this server.
 
+### If `db-postgres` is reported silenced
+
+Before 2026-12-18 a Postgres connect that timed out (a busy host during a deploy) never settled, so the watcher hung and
+stopped reporting until the container restarted (seen on production 2026-12-17 22:21 UTC; the uptime check went red).
+The connect now fails and the next pass reconnects. If it is silenced again, check that every `WATCHDOG_POSTGRES_URL`
+host answers on 5432 from inside the container, then `docker restart claw-security-watchdog` and report it as a new bug.
+
 ### If the hash chain is reported broken
 
 Treat it as tampering first: read `reason` above, and compare the named `seq` in `watchdog_log_chain` with the events

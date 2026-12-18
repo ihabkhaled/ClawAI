@@ -104,6 +104,8 @@ export class PgConnection {
     await new Promise<void>((resolve, reject) => {
       socket.once('connect', resolve);
       socket.once('error', reject);
+      // A connect that times out is destroyed without an 'error' event, so 'close' must settle it too.
+      socket.once('close', () => reject(this.failure ?? new Error('postgres connection closed')));
     });
     socket.setTimeout(0);
 
