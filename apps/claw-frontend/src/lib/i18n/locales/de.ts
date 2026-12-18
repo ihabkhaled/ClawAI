@@ -5885,6 +5885,7 @@ export const de: TranslationDictionary = {
         CONSUMPTION: 'Verbraucht',
         ADMIN_ADJUSTMENT: 'Manuelle Korrektur',
         PROVIDER_FAILURE_REFUND: 'Erstattet nach Anbieterfehler',
+        BUDGET_REFUND: 'Ungenutztes Recherchebudget erstattet',
         FREE_ALLOWANCE: 'Kostenlose monatliche Anfrage',
       },
       title: 'Connector-Guthaben',

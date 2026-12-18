@@ -324,7 +324,7 @@ describe('what a Deep research job costs', () => {
     expect(harness.social.search.mock.calls[0]?.[0]).toMatchObject({ budgetMicroUsd: 10_000 });
   });
 
-  it('stops searching when vendor spend reaches the cap and still ends the job complete', async () => {
+  it('stops searching and opening pages when vendor spend reaches the cap and still ends the job complete', async () => {
     const harness = makeHarness();
     harness.social.search.mockResolvedValue({
       results: [{ url: 'https://social.example/post/1', title: 'A post', platform: 'REDDIT' }],
@@ -338,7 +338,8 @@ describe('what a Deep research job costs', () => {
     expect(harness.executeExpansion).not.toHaveBeenCalled();
     expect(job.stopReason).toBe(DeepJobStopReason.COST_CAP);
     expect(job.status).toBe(ResearchJobStatus.COMPLETED);
-    expect(job.pagesRead).toBeGreaterThan(0);
+    // The cap is a hard ceiling (ADR-311): money already past it opens no further page.
+    expect(job.pagesRead).toBe(0);
   });
 
   it('skips the social round when the cap has nothing left for it', async () => {

@@ -5756,6 +5756,7 @@ export const fa: TranslationDictionary = {
         CONSUMPTION: 'مصرف‌شده',
         ADMIN_ADJUSTMENT: 'اصلاح دستی',
         PROVIDER_FAILURE_REFUND: 'بازپرداخت پس از خطای ارائه‌دهنده',
+        BUDGET_REFUND: 'بودجه استفاده‌نشده پژوهش بازگردانده شد',
         FREE_ALLOWANCE: 'درخواست ماهانه رایگان',
       },
       title: 'اعتبار رابط‌ها',

@@ -27,11 +27,13 @@ const spent: DeepResearchJobsAllowance = {
   },
 };
 
-const setup = (allowance: DeepResearchJobsAllowance | null) => {
+const setup = (allowance: DeepResearchJobsAllowance | null, buyRequested = false) => {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
   );
-  const hook = renderHook(() => useDeepResearchForm(10, allowance), { wrapper });
+  const hook = renderHook(() => useDeepResearchForm(10, allowance, buyRequested), {
+    wrapper,
+  });
   act(() => hook.result.current.change({ topic: 'A topic worth studying' }));
   return hook;
 };
@@ -47,6 +49,20 @@ describe('the Deep research start form with a budget', () => {
     act(() => result.current.submit());
     expect(result.current.consentOpen).toBe(true);
     expect(startMock).not.toHaveBeenCalled();
+  });
+
+  it('opens the budget box for a budget picked on the billing card even when included jobs are left', () => {
+    const { result } = setup({ ...spent, used: 1, remaining: 4 }, true);
+    act(() => result.current.submit());
+    expect(result.current.consentOpen).toBe(true);
+    expect(startMock).not.toHaveBeenCalled();
+  });
+
+  it('starts an included job without the box when no budget was asked for and jobs are left', async () => {
+    const { result } = setup({ ...spent, used: 1, remaining: 4 });
+    act(() => result.current.submit());
+    await waitFor(() => expect(startMock).toHaveBeenCalledTimes(1));
+    expect(result.current.consentOpen).toBe(false);
   });
 
   it('sends the picked budget as both the budget and the price agreed to', async () => {

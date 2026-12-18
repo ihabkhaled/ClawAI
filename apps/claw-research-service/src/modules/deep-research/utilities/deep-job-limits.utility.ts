@@ -156,8 +156,11 @@ export function slicePageRoom(
   const slicesLeft = 1 + Math.ceil(queriesLeft / limits.sliceQueries);
   const share = Math.max(1, Math.ceil(pagesLeft / slicesLeft));
   const left = moneyLeft(job, bounds);
-  const affordable =
-    left === null || prices.pageFetch === 0 ? share : Math.floor(left / prices.pageFetch);
+  if (left !== null && left <= 0) {
+    return 0;
+  }
+  const pagePrice = prices.pageFetch + prices.pageExtract;
+  const affordable = left === null || pagePrice === 0 ? share : Math.floor(left / pagePrice);
   return Math.max(0, Math.min(share, pagesLeft, affordable));
 }
 

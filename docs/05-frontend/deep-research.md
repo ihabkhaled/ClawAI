@@ -98,7 +98,7 @@ The marketing page `/features/deep-research` is public: `DEEP_RESEARCH_PUBLIC_PA
 ## Buying one Deep research with a budget (ADR-311, 2026-12-18)
 
 1. **The picker.** When the monthly count is used, the chat box and the page dialog show a budget picker instead of the flat price: range and start value from the server's budget terms (the plan's per-job cap is the start), the top cut at the person's credit, the fee shown. "Hold $X and start" sends the amount as the budget and as the price agreed to.
-2. **Buy Deep research card** on /billing and /plan, next to the credit card: pick a budget, then "Choose a topic and start" opens `/deep-research?budget=<micro-USD>`; the dialog there starts at that value. Hidden for administrators, an older server and when Deep research is off.
+2. **Buy Deep research card** on /billing and /plan, next to the credit card: pick a budget, then "Choose a topic and start" opens `/deep-research?budget=<micro-USD>`; the dialog there starts at that value, and a start from that page opens the box (and sends the budget) even when included jobs are left, because a budget never takes an included slot (found by the live budget QA 2026-12-18: before, the pick was dropped and an included job ran). Hidden for administrators, an older server and when Deep research is off.
 3. **No credit** (below the smallest budget): the existing "no credit or monthly limit" refusal with the top-up link, in chat and on the page.
 4. **Plan cards and the marketing page** say "up to $X of research per job" from the catalogue; the admin plan form has the field beside jobs per month.
 5. A job that reaches its cap still delivers its report from what it found; the unused budget returns to credit when the job ends.

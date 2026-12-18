@@ -113,11 +113,13 @@ describe('job size bounds', () => {
     expect([bounds.maxPages, bounds.maxMinutes, bounds.maxQueries]).toEqual([200, 5, 25]);
   });
 
-  it("lets a plan's own money cap lower the money bound, never raise it", () => {
+  it('runs to the money cap saved on the job (a plan cap or a bought budget), the size number only without one', () => {
     const lower = deepJobBoundsOf({ ...standardJob, maxCostMicroUsd: 100_000n }, tunables);
-    const higher = deepJobBoundsOf({ ...standardJob, maxCostMicroUsd: 9_000_000n }, tunables);
+    const bought = deepJobBoundsOf({ ...standardJob, maxCostMicroUsd: 18_083_182n }, tunables);
+    const none = deepJobBoundsOf({ ...standardJob, maxCostMicroUsd: null }, tunables);
     expect(lower.maxCostMicroUsd).toBe(100_000);
-    expect(higher.maxCostMicroUsd).toBe(750_000);
+    expect(bought.maxCostMicroUsd).toBe(18_083_182);
+    expect(none.maxCostMicroUsd).toBe(750_000);
   });
 });
 

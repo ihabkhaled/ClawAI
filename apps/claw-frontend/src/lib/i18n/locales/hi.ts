@@ -5641,6 +5641,7 @@ export const hi: TranslationDictionary = {
         CONSUMPTION: 'उपयोग किया',
         ADMIN_ADJUSTMENT: 'मैन्युअल समायोजन',
         PROVIDER_FAILURE_REFUND: 'प्रदाता विफलता पर वापसी',
+        BUDGET_REFUND: 'अप्रयुक्त शोध बजट लौटाया गया',
         FREE_ALLOWANCE: 'मासिक निःशुल्क अनुरोध',
       },
       title: 'कनेक्टर क्रेडिट',

@@ -145,6 +145,9 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
   budget: {
     title: 'Acheter une recherche approfondie',
     body: "Vos tâches incluses de ce mois sont utilisées. Choisissez un budget : il est retenu sur votre crédit, la tâche s'arrête à ce montant et écrit quand même son rapport à partir de ce qu'elle a trouvé, et la part non utilisée est remboursée. Des frais de service de {fee} s'appliquent à ce qui est dépensé.",
+    bodyExtra:
+      'Achetez une recherche approfondie supplémentaire avec son propre budget ; elle n’utilise pas une de vos tâches incluses. Choisissez un budget : il est retenu sur votre crédit, la tâche s’arrête à ce montant et rédige tout de même son rapport avec ce qu’elle a trouvé, et la part inutilisée est remboursée. Des frais de service de {fee} s’appliquent à ce qui est dépensé.',
+    who: 'Vous payez cette tâche avec un budget de votre choix : il est retenu sur votre crédit quand vous appuyez sur Démarrer, la tâche s’arrête à ce montant et la part inutilisée est restituée. Les recherches et lectures de pages comptent toujours dans le quota de recherche web et de lecture de pages de votre offre, comme la recherche dans le chat.',
     label: 'Budget',
     range: 'De {min} à {max}',
     fee: 'Comprend des frais de service de {fee} sur ce qui est dépensé.',

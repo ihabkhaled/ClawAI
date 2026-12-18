@@ -5517,6 +5517,7 @@ export const zh: TranslationDictionary = {
         CONSUMPTION: '已使用',
         ADMIN_ADJUSTMENT: '手动调整',
         PROVIDER_FAILURE_REFUND: '服务商故障后退回',
+        BUDGET_REFUND: '退回未使用的研究预算',
         FREE_ALLOWANCE: '每月免费请求',
       },
       title: '连接器额度',

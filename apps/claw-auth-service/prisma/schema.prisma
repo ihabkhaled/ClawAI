@@ -1271,6 +1271,8 @@ enum CreditLedgerKind {
   ADMIN_ADJUSTMENT
   /// Credit returned because the provider failed after money was already held.
   PROVIDER_FAILURE_REFUND
+  /// The unused part of a bought Deep research budget, returned when the job ends (ADR-311).
+  BUDGET_REFUND
   /// A request admitted on the plan's free allowance (ADR-142). Zero amount, no
   /// wallet movement; the reason says whether it was used or given back.
   FREE_ALLOWANCE

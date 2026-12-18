@@ -22,10 +22,15 @@ const noCreditForBudget = (allowance: DeepResearchJobsAllowance | null): boolean
   allowance.budget !== null &&
   budgetChoiceOf(allowance.budget, allowance.creditAvailableMicroUsd) === null;
 
-/** The start form. A paid job starts only after the person agrees to the shown price, every time. */
+/**
+ * The start form. A paid job starts only after the person agrees to the shown price, every time.
+ * `buyRequested` is a budget picked on the billing card (`?budget=`): it asks for a bought job even
+ * when included jobs are left, because a budget never takes an included slot (ADR-311).
+ */
 export function useDeepResearchForm(
   maxQueriesAllowed: number,
   allowance: DeepResearchJobsAllowance | null,
+  buyRequested = false,
 ): UseDeepResearchFormReturn {
   const client = useQueryClient();
   const [draft, setDraft] = useState(DEEP_RESEARCH_EMPTY_FORM);
@@ -82,7 +87,8 @@ export function useDeepResearchForm(
       }
       // Paid jobs are agreed to every time, never remembered. With no credit for even the smallest
       // budget there is nothing to agree to: the server's refusal (with the top-up link) answers.
-      if (jobNeedsPayment(allowance) && !noCreditForBudget(allowance)) {
+      const buying = buyRequested && allowance !== null && allowance.budget !== null;
+      if ((jobNeedsPayment(allowance) || buying) && !noCreditForBudget(allowance)) {
         setConsentOpen(true);
         return;
       }

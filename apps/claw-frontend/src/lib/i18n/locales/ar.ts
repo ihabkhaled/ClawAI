@@ -5640,6 +5640,7 @@ export const ar: TranslationDictionary = {
         CONSUMPTION: 'مستخدم',
         ADMIN_ADJUSTMENT: 'تعديل يدوي',
         PROVIDER_FAILURE_REFUND: 'استرداد بعد فشل المزوّد',
+        BUDGET_REFUND: 'إعادة الجزء غير المستخدم من ميزانية البحث',
 
         FREE_ALLOWANCE: 'طلب شهري مجاني',
       },

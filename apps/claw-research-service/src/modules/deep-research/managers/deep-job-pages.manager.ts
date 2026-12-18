@@ -137,7 +137,7 @@ export class DeepJobPagesManager {
         const totals = totalsOf(scope.tally, context.prices);
         const next = this.replacementsFor(wave, outcomes, selection.reserve, job, input, {
           spent: totals,
-          pagePrice: context.prices.pageFetch,
+          pagePrice: context.prices.pageFetch + context.prices.pageExtract,
         });
         refused = outcomes.some(
           (outcome) =>
@@ -186,11 +186,29 @@ export class DeepJobPagesManager {
       wave.filter((target) => this.platformLinks?.supports(target.url) === true).length,
       gates.moneyLeft,
     );
+    // The cap is checked before every page, counting pages still in flight, so a wave stops at the cap
+    // (ADR-311: a bought budget is a hard ceiling) instead of finishing all of its pages.
+    const moneyAtStart = gates.moneyLeft();
+    const pagePrice = context.prices.pageFetch + context.prices.pageExtract;
+    let inFlight = 0;
+    let finished = 0;
+    const capReached = (): boolean => {
+      const left = gates.moneyLeft();
+      if (left === null || moneyAtStart === null) {
+        return false;
+      }
+      const measured = finished > 0 ? (moneyAtStart - left) / finished : 0;
+      return left - inFlight * Math.max(pagePrice, measured) <= 0;
+    };
     const batch = await runFetchBatch(wave, {
       urlOf: (target) => target.url,
-      worker: async (target) => {
+      worker: async (target): Promise<DeepJobReadOutcome> => {
         const link = await this.readAsPlatformLink(context, target, budgets);
         linkCostMicroUsd += link.costMicroUsd;
+        if (link.outcome === null && capReached()) {
+          return { kind: 'BLOCKED', id: target.id, failure: DeepJobReadFailure.MONEY_CAP };
+        }
+        inFlight += link.outcome === null ? 1 : 0;
         return (
           link.outcome ??
           readCandidate(target.id, {
@@ -214,6 +232,9 @@ export class DeepJobPagesManager {
             retries: input.tunables.readRetries,
             backoffMs: input.tunables.readRetryBackoffMs,
             sleep: this.sleep,
+          }).finally(() => {
+            inFlight -= 1;
+            finished += 1;
           })
         );
       },

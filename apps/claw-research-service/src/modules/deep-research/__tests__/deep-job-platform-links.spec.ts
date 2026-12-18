@@ -196,7 +196,8 @@ describe('platform links inside a job page phase', () => {
 
     await manager.run(context, used);
 
-    expect(read.mock.calls[0]?.[0]).toMatchObject({ deepResearchBudgetMicroUsd: 0 });
+    // The page phase opens nothing once the cap is used (ADR-311), so no read, paid or free, starts.
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('books an answered and a blocked paid read once each, and their sum on the job', async () => {

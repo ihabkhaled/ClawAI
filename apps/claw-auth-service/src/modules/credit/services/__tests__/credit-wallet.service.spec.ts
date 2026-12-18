@@ -266,6 +266,38 @@ describe('CreditWalletService', () => {
     expectLedgerReconciles(fake);
   });
 
+  describe('applyJobRefunds kinds', () => {
+    const refund = {
+      reservationId: 'res-9',
+      sourceEventId: 'job-refund:res-9',
+      split: { grantMicroUsd: 500n, purchasedMicroUsd: 0n },
+    };
+
+    it('writes PROVIDER_FAILURE_REFUND by default and BUDGET_REFUND for an unused bought budget, same amounts', async () => {
+      await seedGrant(10_000n);
+      await service.applyJobRefunds({
+        userId: 'user-1',
+        walletId: 'wallet-1',
+        refunds: [refund],
+        reason: 'r',
+      });
+      await service.applyJobRefunds({
+        userId: 'user-1',
+        walletId: 'wallet-1',
+        refunds: [{ ...refund, reservationId: 'res-10', sourceEventId: 'job-refund:res-10' }],
+        reason: 'r',
+        kind: CreditLedgerKind.BUDGET_REFUND,
+      });
+
+      const kinds = fake.ledger.slice(-2).map((row) => row['kind']);
+      expect(kinds).toEqual([
+        CreditLedgerKind.PROVIDER_FAILURE_REFUND,
+        CreditLedgerKind.BUDGET_REFUND,
+      ]);
+      expect(fake.wallet['grantMicroUsd']).toBe(11_000n);
+    });
+  });
+
   it('returns an operator debit to PURCHASED first', async () => {
     await seedGrant(5_000n);
     await seedPurchased(5_000n);

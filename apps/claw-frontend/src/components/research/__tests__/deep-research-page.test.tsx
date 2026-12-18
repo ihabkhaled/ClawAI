@@ -510,4 +510,59 @@ describe('deep research page for an administrator while it is not on for everyon
     expect(screen.queryByTestId('deep-admin-off-notice')).toBeNull();
     expect(screen.queryByTestId('deep-admin-notice-link')).toBeNull();
   });
+  it('links to the credit top-up when no credit or monthly limit is left, and to nothing else', async () => {
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      available: false,
+      reason: DeepResearchRefusal.NO_CREDIT_OR_LIMIT,
+      caps: null,
+    });
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByTestId('deep-unavailable')).toBeTruthy();
+    expect(screen.getByTestId('deep-topup-link').getAttribute('href')).toBe('/plan?topup=open');
+  });
+
+  it('shows no top-up link for another refusal', async () => {
+    repository.eligibility.mockResolvedValue({
+      ...eligible,
+      available: false,
+      reason: DeepResearchRefusal.ALREADY_RUNNING,
+      caps: null,
+    });
+    render(wrap(<DeepResearchPage />));
+    expect(await screen.findByTestId('deep-unavailable')).toBeTruthy();
+    expect(screen.queryByTestId('deep-topup-link')).toBeNull();
+  });
+  describe('the who-pays line', () => {
+    const allowance = {
+      limit: 3,
+      used: 1,
+      remaining: 2,
+      priceMicroUsd: 1_000_000,
+      creditAvailableMicroUsd: 9_000_000,
+      exempt: false,
+      maxCostMicroUsdPerJob: 1_000_000,
+      budget: {
+        minMicroUsd: 1_000_000,
+        maxMicroUsd: 10_000_000,
+        defaultMicroUsd: 2_000_000,
+        marginBps: 1060,
+      },
+    };
+
+    it('says the job is paid from a held budget, not that no money is charged, for a bought job', async () => {
+      search.value = 'budget=2000000';
+      repository.eligibility.mockResolvedValue({ ...eligible, allowance });
+      render(wrap(<DeepResearchPage />));
+      expect(await screen.findByText(deepResearchJobsEn.budget.who)).toBeTruthy();
+      expect(screen.queryByText(deepResearchEn.cost.who)).toBeNull();
+    });
+
+    it('keeps the no-money line for an included job', async () => {
+      repository.eligibility.mockResolvedValue({ ...eligible, allowance });
+      render(wrap(<DeepResearchPage />));
+      expect(await screen.findByText(deepResearchEn.cost.who)).toBeTruthy();
+      expect(screen.queryByText(deepResearchJobsEn.budget.who)).toBeNull();
+    });
+  });
 });

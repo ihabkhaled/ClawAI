@@ -11809,7 +11809,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6473
+        "value": 6474
       },
       "localeCount": 13,
       "locales": [
@@ -14930,7 +14930,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1464
+        "testFiles": 1465
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15954,7 +15954,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4833,
+    "totalTestFiles": 4834,
     "workspaceCount": 32
   }
 }

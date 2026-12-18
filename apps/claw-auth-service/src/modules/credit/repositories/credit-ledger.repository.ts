@@ -136,7 +136,13 @@ export class CreditLedgerRepository {
       where: {
         userId,
         occurredAt: { gte: since },
-        kind: { in: [CreditLedgerKind.CONSUMPTION, CreditLedgerKind.PROVIDER_FAILURE_REFUND] },
+        kind: {
+          in: [
+            CreditLedgerKind.CONSUMPTION,
+            CreditLedgerKind.PROVIDER_FAILURE_REFUND,
+            CreditLedgerKind.BUDGET_REFUND,
+          ],
+        },
         reservationId: { in: [...reservationIds] },
       },
       select: { reservationId: true, amountMicroUsd: true },

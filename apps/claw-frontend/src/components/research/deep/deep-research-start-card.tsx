@@ -14,6 +14,7 @@ import {
   DEEP_RESEARCH_TOPIC_MAX,
 } from '@/constants/deep-research.constants';
 import type { DeepResearchStartCardProps } from '@/types/deep-research.types';
+import { jobNeedsPayment } from '@/utilities/deep-research-allowance.utility';
 import { budgetChoiceOf, budgetFromQuery } from '@/utilities/deep-research-budget.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 import { textFieldDirection } from '@/utilities/text-direction.utility';
@@ -30,11 +31,21 @@ export function DeepResearchStartCard({
   // The billing card's pick: a starting value only, clamped to the server's range.
   const searchParams = useSearchParams();
   const startCaps = eligibility.startCaps ?? caps;
+  // A job bought with a budget (the monthly jobs are used, or a budget was picked on the billing card) is paid
+  // from credit: the "you are not charged money" line is for included jobs only.
+  const pickedBudget = budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY));
+  const buying =
+    allowance !== null &&
+    allowance.budget !== null &&
+    (pickedBudget !== null || jobNeedsPayment(allowance));
+  const extraJob = buying && !jobNeedsPayment(allowance);
   return (
     <Card data-testid="deep-research-start">
       <CardHeader>
         <CardTitle>{t('deepResearch.form.title')}</CardTitle>
-        <CardDescription>{t('deepResearch.cost.who')}</CardDescription>
+        <CardDescription>
+          {t(buying ? 'deepResearchJobs.budget.who' : 'deepResearch.cost.who')}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -146,6 +157,7 @@ export function DeepResearchStartCard({
           t={t}
           locale={locale}
           open={form.consentOpen}
+          extraJob={extraJob}
           budget={
             allowance === null
               ? null

@@ -161,9 +161,9 @@ wallet.purchasedMicroUsd == SUM(purchased_delta_micro_usd)
 available                == SUM(amount_micro_usd)
 ```
 
-Nine `CreditLedgerKind` members explain every row: `PLAN_GRANT`, `GRANT_EXPIRY`,
+Eleven `CreditLedgerKind` members explain every row: `PLAN_GRANT`, `GRANT_EXPIRY`,
 `TOPUP`, `TOPUP_REVERSAL`, `RESERVATION`, `RESERVATION_RELEASE`, `CONSUMPTION`,
-`ADMIN_ADJUSTMENT`, `PROVIDER_FAILURE_REFUND`. **A correction is a new
+`ADMIN_ADJUSTMENT`, `PROVIDER_FAILURE_REFUND`, plus `FREE_ALLOWANCE` (ADR-142) and `BUDGET_REFUND` (the unused part of a bought Deep research budget, ADR-311; its own kind so the history does not say "provider failure"). **A correction is a new
 compensating row, never an edit** — the same rule
 [ADR-064](../13-adr/adr-064-refund-ledger-and-entitlement-policy.md) applies to the
 payment service's financial tables.

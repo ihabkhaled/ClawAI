@@ -5,6 +5,7 @@ import { type CreditHoldRefund, type CreditRefundableRow } from '../types/credit
 const SPEND_KINDS: ReadonlySet<CreditLedgerKind> = new Set([
   CreditLedgerKind.CONSUMPTION,
   CreditLedgerKind.PROVIDER_FAILURE_REFUND,
+  CreditLedgerKind.BUDGET_REFUND,
 ]);
 
 /**

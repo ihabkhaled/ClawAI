@@ -5599,6 +5599,7 @@ export type TranslationDictionary = {
         CONSUMPTION: string;
         ADMIN_ADJUSTMENT: string;
         PROVIDER_FAILURE_REFUND: string;
+        BUDGET_REFUND: string;
         FREE_ALLOWANCE: string;
       };
       title: string;

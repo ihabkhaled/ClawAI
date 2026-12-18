@@ -189,6 +189,15 @@ export class DeepResearchAdmissionService {
    * request key: the same job comes back.
    */
   async start(request: DeepJobStartRequest, now: Date = new Date()): Promise<DeepJobView> {
+    return this.begin(request, now, true);
+  }
+
+  /** `retryIfGone`: a first press that was refused removes its pending row; a waiting double press asks again once. */
+  private async begin(
+    request: DeepJobStartRequest,
+    now: Date,
+    retryIfGone: boolean,
+  ): Promise<DeepJobView> {
     const limits = this.limits.current();
     const context = await this.contextOf(request.userId);
     const refused = accessRefusalOf(context.settings, context.facts);
@@ -197,7 +206,7 @@ export class DeepResearchAdmissionService {
     }
     const known = await this.jobs.findByRequestKey(request.requestKey);
     if (known !== null) {
-      return this.resolveKnown(known, request, now, limits);
+      return this.resolveKnown(known, request, now, limits, retryIfGone);
     }
     await this.assertReportAffordable(request);
     const input = this.openInput(request, context, limits, now);
@@ -213,7 +222,7 @@ export class DeepResearchAdmissionService {
       throw this.refusal(opened.refusal);
     }
     return opened.existing
-      ? this.resolveKnown(opened.job, request, now, limits)
+      ? this.resolveKnown(opened.job, request, now, limits, retryIfGone)
       : this.admitAndActivate(opened.job, request, context, limits, now);
   }
 
@@ -234,6 +243,7 @@ export class DeepResearchAdmissionService {
     request: DeepJobStartRequest,
     now: Date,
     limits: DeepAdmissionLimits,
+    retryIfGone = false,
   ): Promise<DeepJobView> {
     if (job.userId !== request.userId) {
       throw new BusinessException(
@@ -251,6 +261,11 @@ export class DeepResearchAdmissionService {
     const settled = await this.waitForPending(job, limits.pendingWaitMs);
     if (settled !== null) {
       return toJobView(settled, now);
+    }
+    // The first press was refused (its pending row is gone): the same key now gets the same answer from its own ask,
+    // never a 503 for a request that was only a double press.
+    if (retryIfGone && (await this.jobs.findById(job.id)) === null) {
+      return this.begin(request, now, false);
     }
     throw this.unavailable();
   }

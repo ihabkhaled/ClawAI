@@ -5557,6 +5557,7 @@ export const th: TranslationDictionary = {
         CONSUMPTION: 'ใช้ไป',
         ADMIN_ADJUSTMENT: 'ปรับด้วยตนเอง',
         PROVIDER_FAILURE_REFUND: 'คืนเงินหลังผู้ให้บริการขัดข้อง',
+        BUDGET_REFUND: 'คืนงบวิจัยที่ไม่ได้ใช้',
         FREE_ALLOWANCE: 'คำขอฟรีรายเดือน',
       },
       title: 'เครดิตคอนเนกเตอร์',

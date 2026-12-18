@@ -5,6 +5,7 @@ import { NO_UNIT_COSTS } from '../../governance/constants/research-governance.co
 import { DeepJobPagesManager } from '../managers/deep-job-pages.manager';
 import { readDeepDiscoveryTunables } from '../utilities/deep-discovery-tunables.utility';
 import { deepJobBoundsOf } from '../utilities/deep-job-bounds.utility';
+import { ResearchSpendKind } from '../../governance/enums/research-spend-kind.enum';
 import { DeepWorkerFetchGate } from '../services/deep-worker-fetch-gate.service';
 import { DEFAULT_DEEP_WORKER_LIMITS } from '../utilities/deep-worker-limits.utility';
 import { makeJob } from './deep-research-harness';
@@ -134,5 +135,63 @@ describe('the page phase under the worker limits', () => {
     await manager.run(context, input);
 
     expect(peak).toBe(1);
+  });
+
+  it('stops opening pages once the money cap is reached, within one page of it', async () => {
+    const PAGE_COST = 1000;
+    const CAP = 4500;
+    const sources = Array.from({ length: 40 }, (_, index) => ({
+      ...SOURCES[0],
+      id: `m${String(index)}`,
+      url: `https://money${String(index)}.example/page`,
+      canonicalKey: `mk${String(index)}`,
+      host: `money${String(index)}.example`,
+    }));
+    const job = makeJob({ maxPages: 60, maxCostMicroUsd: BigInt(CAP) });
+    const scopes: Array<{ tally: unknown[] }> = [];
+    const fetchPage = vi.fn(async (_user: string, request: { url: string }) => {
+      scopes.at(0)?.tally.push({
+        kind: ResearchSpendKind.FETCH,
+        units: 1,
+        providerKind: null,
+        costMicroUsd: PAGE_COST,
+      });
+      return {
+        url: request.url,
+        title: 'Page',
+        content: 'body',
+        contentType: 'text/html',
+        status: 200,
+      };
+    });
+    const manager = new DeepJobPagesManager(
+      { fetchPage } as never,
+      { checkpoint: vi.fn(async () => job) } as never,
+      {
+        briefs: async () => sources,
+        readTotals: async () => ({ hosts: new Map(), types: new Map(), languages: new Map() }),
+      } as never,
+      {
+        runInScope: (scope: { tally: unknown[] }, work: () => unknown) => {
+          scopes.push(scope);
+          return work();
+        },
+      } as never,
+      new DeepWorkerFetchGate(),
+    );
+    const context: DeepJobSliceContext = {
+      job,
+      leaseToken: 't',
+      settings: { searchIntervalMs: 0 } as never,
+      limits: { ...DEFAULT_DEEP_WORKER_LIMITS, fetchesPerJob: 1, fetchesTotal: 1 },
+      prices: NO_UNIT_COSTS,
+      startedAt: Date.now(),
+    };
+    const input = { tunables: TUNABLES, bounds: deepJobBoundsOf(job, TUNABLES), draining: true };
+
+    await manager.run(context, input);
+
+    expect(fetchPage.mock.calls.length * PAGE_COST).toBeLessThanOrEqual(CAP + PAGE_COST);
+    expect(fetchPage.mock.calls.length).toBeGreaterThan(1);
   });
 });

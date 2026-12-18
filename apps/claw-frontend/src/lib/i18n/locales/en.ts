@@ -5727,6 +5727,7 @@ export const en: TranslationDictionary = {
         CONSUMPTION: 'Used',
         ADMIN_ADJUSTMENT: 'Manual adjustment',
         PROVIDER_FAILURE_REFUND: 'Refunded after a provider failure',
+        BUDGET_REFUND: 'Unused research budget returned',
         FREE_ALLOWANCE: 'Free monthly request',
       },
       title: 'Connector credit',

@@ -154,6 +154,8 @@ export type DeepResearchConsentDialogProps = {
   open: boolean;
   /** Set when the job is bought with a budget: the picker replaces the flat price. */
   budget: DeepResearchBudgetChoice | null;
+  /** True when included jobs are left and the person is buying an extra job with its own budget. */
+  extraJob?: boolean;
   /** The price as shown, for example "$1.00". */
   price: string;
   isStarting: boolean;

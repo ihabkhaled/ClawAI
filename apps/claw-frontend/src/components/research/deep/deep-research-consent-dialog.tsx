@@ -24,6 +24,7 @@ export function DeepResearchConsentDialog({
   locale,
   open,
   budget,
+  extraJob = false,
   price,
   isStarting,
   onConfirm,
@@ -44,7 +45,9 @@ export function DeepResearchConsentDialog({
       : t('deepResearchJobs.consent.confirm', { price });
   if (budget !== null) {
     title = t('deepResearchJobs.budget.title');
-    body = t('deepResearchJobs.budget.body', { fee: feePercentText(budget.marginBps, locale) });
+    body = t(extraJob ? 'deepResearchJobs.budget.bodyExtra' : 'deepResearchJobs.budget.body', {
+      fee: feePercentText(budget.marginBps, locale),
+    });
     confirmLabel = t('deepResearchJobs.budget.confirm', {
       price: formatEstimatedUsd(value, locale),
     });

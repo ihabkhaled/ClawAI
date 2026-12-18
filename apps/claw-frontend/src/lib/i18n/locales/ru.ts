@@ -5815,6 +5815,7 @@ export const ru: TranslationDictionary = {
         CONSUMPTION: 'Использовано',
         ADMIN_ADJUSTMENT: 'Ручная корректировка',
         PROVIDER_FAILURE_REFUND: 'Возврат после сбоя провайдера',
+        BUDGET_REFUND: 'Неиспользованный бюджет исследования возвращён',
         FREE_ALLOWANCE: 'Бесплатный ежемесячный запрос',
       },
       title: 'Кредит коннекторов',

@@ -58,6 +58,7 @@ export class CreditJobRefundService {
         walletId: wallet.id,
         refunds,
         reason: CREDIT_JOB_REFUND_REASON,
+        ...(input.kind === undefined ? {} : { kind: input.kind }),
       });
     }
     const earlier = rows.filter((row) =>

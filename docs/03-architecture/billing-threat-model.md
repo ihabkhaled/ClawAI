@@ -300,7 +300,9 @@ choice, never refused). A failed quota record is only logged, as in chat.
   effective price, never the raw override). A trial gets Free's price. Bounds 100,000 to 50,000,000 micro-USD, by CHECK and DTO.
 - **Free account worst month (amended 2026-12-18: Free and trial are included 2 jobs a month, not 5, each capped at $1.00 by
   `Plan.deepResearchMaxCostMicroUsdPerJob`, ADR-311; the first draft of this analysis assumed 5 jobs at $0.75):** a Free account is included 2
-  jobs a month (the 3rd is refused without credit, or bought with a budget taken from credit). Search and page spend is at most 2 x $1.00 = $2.00; the
+  jobs a month (the 3rd is refused without credit, or bought with a budget taken from credit). The per-job cap is the one saved on the job
+  (`deepJobBoundsOf` uses a saved cap first and `research.deepDiscovery.standardMaxCostMicroUsd` only for a job with none; found by the live
+  budget QA 2026-12-18, where a $20 budget ran under a $0.75 size cap). Search and page spend is at most 2 x $1.00 = $2.00; the
   report tokens are bounded by the Free monthly provider cost ceiling of $0.30; about **$2.30 per Free account per month** if
   every job spends its whole cap.
 

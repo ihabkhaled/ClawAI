@@ -62,6 +62,29 @@ describe('consent dialog with a budget', () => {
     expect(onConfirm).toHaveBeenCalledWith(5_000_000);
   });
 
+  it('says it is an extra job with its own budget when included jobs are left, not that they are used', () => {
+    render(
+      <DeepResearchConsentDialog
+        t={translateDeepChat}
+        locale="en"
+        open
+        budget={choice}
+        extraJob
+        price="$1.00"
+        isStarting={false}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/extra Deep research with its own budget/i)).toBeTruthy();
+    expect(screen.queryByText(/included jobs for this month are used/i)).toBeNull();
+  });
+
+  it('still says the included jobs are used when they are', () => {
+    show();
+    expect(screen.getByText(/included jobs for this month are used/i)).toBeTruthy();
+  });
+
   it('keeps the flat price and confirms without a budget when the server sent no terms', () => {
     const onConfirm = vi.fn();
     render(

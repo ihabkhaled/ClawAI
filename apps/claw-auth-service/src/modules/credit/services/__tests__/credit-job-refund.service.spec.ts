@@ -135,6 +135,18 @@ describe('CreditJobRefundService', () => {
       expect(applyJobRefunds).not.toHaveBeenCalled();
     });
 
+    it('passes the ledger kind of the refund rows on, and leaves it to the default when none is asked for', async () => {
+      await service.refund({ ...ONE, keepMicroUsd: 30n, kind: CreditLedgerKind.BUDGET_REFUND });
+      expect(applyJobRefunds).toHaveBeenLastCalledWith(
+        expect.objectContaining({ kind: CreditLedgerKind.BUDGET_REFUND }),
+      );
+
+      rows = [...settled('r1', 100n, 20n)];
+      applyJobRefunds.mockClear();
+      await service.refund({ ...ONE, keepMicroUsd: 30n });
+      expect(applyJobRefunds.mock.calls[0]?.[0]).not.toHaveProperty('kind');
+    });
+
     it('treats a negative keep as 0 and moves nothing twice', async () => {
       await service.refund({ ...ONE, keepMicroUsd: -5n });
       await expect(service.refund({ ...ONE, keepMicroUsd: 100n })).resolves.toEqual({

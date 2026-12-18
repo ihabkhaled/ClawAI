@@ -126,6 +126,24 @@ describe('starting a job asks auth-service first', () => {
       t.allowance.state.used = 5;
     });
 
+    // fin-live-jobs 2026-12-18: two parallel presses without consent answered 409 and 503 for one key.
+    it('answers a parallel double press without consent with the same 409, never a 503', async () => {
+      t.wait.ms = 2000;
+      const request = startRequest();
+
+      const [first, second] = await Promise.all([
+        failure(t.service.start(request)),
+        failure(t.service.start(request)),
+      ]);
+
+      expect([first.getStatus(), second.getStatus()]).toEqual([409, 409]);
+      expect([first.code, second.code]).toEqual([
+        'DEEP_RESEARCH_CONSENT_REQUIRED',
+        'DEEP_RESEARCH_CONSENT_REQUIRED',
+      ]);
+      expect(t.store.all()).toHaveLength(0);
+    });
+
     it('asks for consent with the price, used and limit, and leaves no job behind', async () => {
       const error = await failure(t.service.start(startRequest()));
 

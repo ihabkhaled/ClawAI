@@ -5855,6 +5855,7 @@ export const it: TranslationDictionary = {
         CONSUMPTION: 'Utilizzato',
         ADMIN_ADJUSTMENT: 'Rettifica manuale',
         PROVIDER_FAILURE_REFUND: 'Rimborsato dopo un errore del provider',
+        BUDGET_REFUND: 'Budget di ricerca non usato restituito',
         FREE_ALLOWANCE: 'Richiesta mensile gratuita',
       },
       title: 'Credito connettori',

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PAYG_ENABLED_SETTING_KEY } from '@claw/shared-constants';
 import { PaygSurface } from '@claw/shared-types';
 
+import { CreditLedgerKind } from '../../../generated/prisma';
 import { PaygRejectionException } from '../../../common/errors';
 import { CreditReservationManager } from '../../credit/managers/credit-reservation.manager';
 import { CreditDebitLookupService } from '../../credit/services/credit-debit-lookup.service';
@@ -111,6 +112,7 @@ export class DeepResearchCreditService {
         since: input.since,
         requestIds: [input.creditRequestId],
         keepMicroUsd: input.keepMicroUsd,
+        kind: CreditLedgerKind.BUDGET_REFUND,
       });
     const result = await ask().catch(async (error: unknown) => {
       if (!isUniqueViolation(error)) throw error;

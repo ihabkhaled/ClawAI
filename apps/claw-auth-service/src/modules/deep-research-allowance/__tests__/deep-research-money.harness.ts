@@ -331,6 +331,7 @@ const JOB_KINDS: ReadonlySet<CreditLedgerKind> = new Set([
   CreditLedgerKind.RESERVATION_RELEASE,
   CreditLedgerKind.CONSUMPTION,
   CreditLedgerKind.PROVIDER_FAILURE_REFUND,
+  CreditLedgerKind.BUDGET_REFUND,
 ]);
 
 /**

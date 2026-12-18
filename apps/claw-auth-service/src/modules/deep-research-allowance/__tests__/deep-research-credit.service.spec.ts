@@ -122,6 +122,28 @@ describe('DeepResearchCreditService', () => {
     });
   });
 
+  it('returns the unused part of a bought budget under its own ledger kind, and a failed job under the failure kind', async () => {
+    const h = build();
+    const since = new Date('2026-12-20T00:00:00Z');
+
+    await h.service.refundUnused({
+      userId: 'u1',
+      creditRequestId: 'dr:adm-2',
+      since,
+      keepMicroUsd: 300_000n,
+    });
+    await h.service.refund({ userId: 'u1', creditRequestId: 'dr:adm-3', since });
+
+    expect(h.refunds.refund).toHaveBeenNthCalledWith(1, {
+      userId: 'u1',
+      since,
+      requestIds: ['dr:adm-2'],
+      keepMicroUsd: 300_000n,
+      kind: 'BUDGET_REFUND',
+    });
+    expect(h.refunds.refund.mock.calls[1]?.[0]).not.toHaveProperty('kind');
+  });
+
   it('reads the refund that a parallel release landed instead of failing with the unique key', async () => {
     const h = build();
     h.refunds.refund

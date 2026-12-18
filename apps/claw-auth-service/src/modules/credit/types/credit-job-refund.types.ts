@@ -10,6 +10,8 @@ export type CreditJobRefundInput = {
    * keeps what the job used). Absent or 0 = everything is returned. Never more than the holds paid.
    */
   keepMicroUsd?: bigint;
+  /** The ledger kind of the refund rows. Default PROVIDER_FAILURE_REFUND; a bought budget's unused part is BUDGET_REFUND. */
+  kind?: CreditLedgerKind;
 };
 
 /**

@@ -5766,6 +5766,7 @@ export const ja: TranslationDictionary = {
         CONSUMPTION: '使用',
         ADMIN_ADJUSTMENT: '手動調整',
         PROVIDER_FAILURE_REFUND: 'プロバイダー障害による返却',
+        BUDGET_REFUND: '未使用のリサーチ予算を返却',
         FREE_ALLOWANCE: '毎月の無料リクエスト',
       },
       title: 'コネクタークレジット',

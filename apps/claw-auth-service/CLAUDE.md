@@ -101,7 +101,7 @@ with no cost and no lookup. Pinned by `credit-reservation.manager.spec.ts` ("fin
 **Job debit lookup (Highlight Studio, 2026-11-30).** `POST internal/credit/job-debits`
 `{ userId, since, groups: [{ key, requestIds }] }` -> `{ items: [{ key, debitedMicroUsd }] }`
 (`CreditDebitLookupService`, service token; at most 50 groups and 2,000 ids). It sums that user's `CONSUMPTION` rows
-(net of `PROVIDER_FAILURE_REFUND`) under the holds those request ids took: read only, totals only, the same debits
+(net of `PROVIDER_FAILURE_REFUND`; an unused bought Deep research budget returns as `BUDGET_REFUND`, ADR-311) under the holds those request ids took: read only, totals only, the same debits
 `credit/me/ledger` lists. Never add a rate, a priced cost or another user's rows. Deploy auth before live-service.
 Pinned by `credit-debit-lookup.service.spec.ts`.
 

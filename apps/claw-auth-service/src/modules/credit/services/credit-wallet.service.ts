@@ -383,7 +383,7 @@ export class CreditWalletService {
   }
 
   /**
-   * Returns settled spend to the buckets it came from, one PROVIDER_FAILURE_REFUND row per hold, all
+   * Returns settled spend to the buckets it came from, one PROVIDER_FAILURE_REFUND (or BUDGET_REFUND) row per hold, all
    * in one transaction. `sourceEventId` is unique, so a hold can never be returned twice: a second
    * writer is refused by the database and nothing of its batch lands.
    */
@@ -392,6 +392,8 @@ export class CreditWalletService {
     walletId: string;
     refunds: readonly CreditHoldRefund[];
     reason: string;
+    /** PROVIDER_FAILURE_REFUND (default) or BUDGET_REFUND for the unused part of a bought budget. */
+    kind?: CreditLedgerKind;
   }): Promise<UserCreditWallet> {
     this.logger.log(
       `applyJobRefunds: user=${params.userId} holds=${String(params.refunds.length)}`,
@@ -409,7 +411,7 @@ export class CreditWalletService {
           },
           ledger: {
             ...CreditWalletService.baseLedger(params.userId, params.walletId),
-            kind: CreditLedgerKind.PROVIDER_FAILURE_REFUND,
+            kind: params.kind ?? CreditLedgerKind.PROVIDER_FAILURE_REFUND,
             amountMicroUsd: total,
             grantDeltaMicroUsd: grantMicroUsd,
             purchasedDeltaMicroUsd: purchasedMicroUsd,

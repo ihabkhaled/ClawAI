@@ -54,3 +54,13 @@ part refunded. A job must also **stop at its cap and still write its report**, n
   budget, not the flat price; the marketing sentence says the listed price and that unspent budget comes back.
 - Residual: the margin applies to the spend the engine has booked when the job ends; a spend booked after the report
   (none today) would not be billed.
+- Live QA 2026-12-18: the size's money number (`research.deepDiscovery.standardMaxCostMicroUsd` $0.75, large $1.25) used to
+  clamp every job, so a $20 budget (or a plan cap above $0.75) ran under $0.75 and refunded the rest. The money cap saved on
+  the job now wins (`deepJobBoundsOf`); the size number applies only to a job with none. A page start with `?budget=` from
+  the billing card opens the budget box even when included jobs are left (before, the pick was silently dropped).
+  Follow-up the same day: the unused-budget refund has its own ledger kind `BUDGET_REFUND` ("Unused research budget returned";
+  the full release of a job that never reported stays `PROVIDER_FAILURE_REFUND`); the budget box and the start card say a bought
+  job is an extra job with its own budget (money held, unused returned), not "included jobs are used" or "you are not charged";
+  the page phase checks the money cap before every page (pages in flight counted), so a job stops at the cap, within one page
+  of it, and a page that was not opened for money is counted as blocked (`MONEY_CAP`), not attempted; a parallel double press
+  without consent gets the same 409 for both (a waiting press whose first press was refused asks again once, never a 503).

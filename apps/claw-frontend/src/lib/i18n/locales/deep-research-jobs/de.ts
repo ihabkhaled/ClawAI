@@ -146,6 +146,9 @@ export const deepResearchJobsDe: DeepResearchJobsLocaleTranslation = {
   budget: {
     title: 'Eine Tiefenrecherche kaufen',
     body: 'Deine enthaltenen Aufträge für diesen Monat sind verbraucht. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
+    bodyExtra:
+      'Kaufe eine zusätzliche Tiefenrecherche mit eigenem Budget; sie verbraucht keinen deiner enthaltenen Aufträge. Wähle ein Budget: Es wird von deinem Guthaben reserviert, der Auftrag stoppt dort und schreibt seinen Bericht trotzdem aus dem Gefundenen, und der ungenutzte Teil wird erstattet. Auf das Ausgegebene fällt eine Servicegebühr von {fee} an.',
+    who: 'Du bezahlst diesen Auftrag mit einem Budget deiner Wahl: Es wird von deinem Guthaben reserviert, sobald du auf Start drückst, der Auftrag stoppt dort und der ungenutzte Teil wird zurückgegeben. Suchen und Seitenabrufe zählen weiterhin zum Web-Such- und Seitenabruf-Kontingent deines Tarifs, wie die Recherche im Chat.',
     label: 'Budget',
     range: 'Von {min} bis {max}',
     fee: 'Enthält {fee} Servicegebühr auf das Ausgegebene.',

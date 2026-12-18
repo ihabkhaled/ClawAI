@@ -140,6 +140,10 @@ export type DeepResearchJobsLocaleTranslation = {
   budget: {
     title: string;
     body: string;
+    /** The box opened with included jobs left: an extra job with its own budget. */
+    bodyExtra: string;
+    /** The start card's line for a job bought with a budget (replaces "you are not charged money"). */
+    who: string;
     label: string;
     range: string;
     fee: string;

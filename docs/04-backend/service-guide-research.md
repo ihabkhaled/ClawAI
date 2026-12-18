@@ -1368,7 +1368,8 @@ safe XML gate. Other slices read it through `CatalogQueryService` or the interna
   `pagesRead`, `pagesReplaced`, `pagesBlocked`. `endStatusOf` gives COMPLETED, COMPLETED_PARTIAL (delivered with gaps) or FAILED
   (nothing collected). K1 (pages read / attempted), K2 (answered / sent) and K3 (job outcome) are service metrics only.
 - **Bounds.** `standardMaxPages` 500 / `largeMaxPages` 1500 (hard ceiling 5000), `standardMaxCostMicroUsd` / `largeMaxCostMicroUsd`
-  (the job's own smaller cap wins), `maxLinksPerJob` 3000 (ceiling 20000). A job at its money cap stops searching and keeps
+  (the money cap saved on the job wins, a plan's or a bought budget's, ADR-311; the size number applies only to a job with none), `maxLinksPerJob` 3000 (ceiling 20000). A job at its money cap stops searching and keeps
+  The page phase checks the money cap before every page (pages in flight counted, page price = fetch plus extract), so a job stops at its cap within one page of it; a page not opened for money is stored as blocked with code `MONEY_CAP` (ADR-311).
   reading what it found (drain). New stop reason `PAGE_CAP`.
 - **Social round.** Once per job the topic goes to `DeepJobSocialSearchPort` (optional; the vendor-read module binds it) with the
   job id; results become `SOCIAL` links. No binding, or a failure, gives nothing and never stops the job.
@@ -1463,7 +1464,7 @@ the last snapshot and starts one read when the snapshot is older than 30 s. See 
   `pagesRead`, `pagesReplaced`, `pagesBlocked`. `endStatusOf` gives COMPLETED, COMPLETED_PARTIAL (delivered with gaps) or FAILED
   (nothing collected). K1 (pages read / attempted), K2 (answered / sent) and K3 (job outcome) are service metrics only.
 - **Bounds.** `standardMaxPages` 500 / `largeMaxPages` 1500 (hard ceiling 5000), `standardMaxCostMicroUsd` / `largeMaxCostMicroUsd`
-  (the job's own smaller cap wins), `maxLinksPerJob` 3000 (ceiling 20000). A job at its money cap stops searching and keeps
+  (the money cap saved on the job wins, a plan's or a bought budget's, ADR-311; the size number applies only to a job with none), `maxLinksPerJob` 3000 (ceiling 20000). A job at its money cap stops searching and keeps
   reading what it found (drain). New stop reason `PAGE_CAP`.
 - **Social round.** Once per job the topic goes to `DeepJobSocialSearchPort` (optional; the vendor-read module binds it) with the
   job id; results become `SOCIAL` links. No binding, or a failure, gives nothing and never stops the job.
@@ -1521,7 +1522,7 @@ safe XML gate. Other slices read it through `CatalogQueryService` or the interna
   `pagesRead`, `pagesReplaced`, `pagesBlocked`. `endStatusOf` gives COMPLETED, COMPLETED_PARTIAL (delivered with gaps) or FAILED
   (nothing collected). K1 (pages read / attempted), K2 (answered / sent) and K3 (job outcome) are service metrics only.
 - **Bounds.** `standardMaxPages` 500 / `largeMaxPages` 1500 (hard ceiling 5000), `standardMaxCostMicroUsd` / `largeMaxCostMicroUsd`
-  (the job's own smaller cap wins), `maxLinksPerJob` 3000 (ceiling 20000). A job at its money cap stops searching and keeps
+  (the money cap saved on the job wins, a plan's or a bought budget's, ADR-311; the size number applies only to a job with none), `maxLinksPerJob` 3000 (ceiling 20000). A job at its money cap stops searching and keeps
   reading what it found (drain). New stop reason `PAGE_CAP`.
 - **Social round.** Once per job the topic goes to `DeepJobSocialSearchPort` (optional; the vendor-read module binds it) with the
   job id; results become `SOCIAL` links. No binding, or a failure, gives nothing and never stops the job.
