@@ -11,6 +11,8 @@ export const deepResearchAdmitSchema = z.strictObject({
   userId,
   requestId,
   confirmedPaid: z.boolean(),
+  // A bought budget, micro-USD (ADR-311). The range is a registry setting checked in the service, not here.
+  budgetMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
 });
 export type DeepResearchAdmitDto = z.infer<typeof deepResearchAdmitSchema>;
 
@@ -18,6 +20,8 @@ export const deepResearchSettleSchema = z.strictObject({
   userId,
   requestId,
   settlement: z.enum(DeepResearchSettlement),
+  // What the job cost the platform, micro-USD; a bought budget gets back what it did not use.
+  spentMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
 });
 export type DeepResearchSettleDto = z.infer<typeof deepResearchSettleSchema>;
 

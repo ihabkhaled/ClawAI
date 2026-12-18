@@ -11,6 +11,9 @@ import type { BillingPlan, CurrentSubscription } from '@/types/billing.types';
 
 const mockHook = vi.fn();
 
+// The buy card has its own tests; the page tests do not provide a query client for it.
+vi.mock('@/components/billing/deep-research-buy-card', () => ({ DeepResearchBuyCard: () => null }));
+
 vi.mock('@/hooks/billing/use-billing-page', () => ({
   useBillingPage: () => mockHook(),
 }));

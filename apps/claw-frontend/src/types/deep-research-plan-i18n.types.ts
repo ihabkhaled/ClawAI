@@ -6,9 +6,13 @@ export type DeepResearchPlanTranslation = {
     /** {count} jobs a month, then {price} each. */
     limitedWithPrice: string;
     unlimited: string;
+    perJobCap: string;
   };
   admin: {
     jobsPerMonth: string;
+    maxCostPerJob: string;
+    maxCostHelp: string;
+    maxCostInvalid: string;
     jobSize: string;
     sizeStandard: string;
     sizeLarge: string;

@@ -4,10 +4,16 @@ export const deepResearchPlanDe: DeepResearchPlanTranslation = {
   line: {
     limited: 'Tiefenrecherche-Aufträge pro Monat: {count}',
     limitedWithPrice: 'Tiefenrecherche-Aufträge pro Monat: {count}, danach je {price}',
+    perJobCap: 'Bis zu {amount} Recherche pro Auftrag',
     unlimited: 'Unbegrenzte Tiefenrecherche',
   },
   admin: {
     jobsPerMonth: 'Tiefenrecherche-Aufträge pro Monat',
+    maxCostPerJob: 'Recherchebudget pro Auftrag (USD)',
+    maxCostHelp:
+      'Das Meiste, was ein enthaltener Auftrag ausgeben darf, in US-Dollar. Der Auftrag stoppt dort und schreibt trotzdem seinen Bericht. Leer verwendet den Standard der Plattform.',
+    maxCostInvalid:
+      'Geben Sie einen Betrag von 0,10 bis 50 Dollar ein oder lassen Sie das Feld leer.',
     jobSize: 'Größe eines Tiefenrecherche-Auftrags',
     sizeStandard: 'Standard',
     sizeLarge: 'Groß',

@@ -106,7 +106,10 @@ export class DeepResearchStartManager {
         DEEP_RESEARCH_CONSENT_REQUIRED_CODE,
         HttpStatus.CONFLICT,
         DEEP_RESEARCH_MESSAGE_KEYS.consent,
-        { priceMicroUsd: result.priceMicroUsd },
+        {
+          priceMicroUsd: result.priceMicroUsd,
+          ...(result.budget === undefined ? {} : { budget: result.budget }),
+        },
       );
     }
     if (result.kind === DeepResearchStartKind.REFUSED) {
@@ -166,6 +169,7 @@ export class DeepResearchStartManager {
           ...(input.confirmedPaid && input.confirmedPriceMicroUsd !== undefined
             ? { confirmedPriceMicroUsd: input.confirmedPriceMicroUsd }
             : {}),
+          ...(input.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: input.budgetMicroUsd }),
         },
         timeoutMs,
       );

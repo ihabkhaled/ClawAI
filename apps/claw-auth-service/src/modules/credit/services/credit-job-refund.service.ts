@@ -50,7 +50,7 @@ export class CreditJobRefundService {
       ),
     );
     if (reservationIds.some((id) => !closed.has(id))) return { pending: true, refundedMicroUsd: 0 };
-    const refunds = planCreditHoldRefunds(reservationIds, rows);
+    const refunds = planCreditHoldRefunds(reservationIds, rows, input.keepMicroUsd);
     if (refunds.length > 0) {
       const wallet = await this.wallets.ensure(input.userId);
       await this.wallets.applyJobRefunds({

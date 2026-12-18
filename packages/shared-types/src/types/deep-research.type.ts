@@ -14,6 +14,24 @@ export type DeepResearchPlanLimits = {
   /** Jobs per UTC calendar month included in the plan. */
   deepResearchJobsPerMonth: number | null;
   deepResearchJobSize: DeepResearchJobSize;
+  /**
+   * The most one included job may spend on search and page reading, micro-USD. null = the plan sets none
+   * (the research-service bounds row, if any, is the fallback). An administrator is never capped.
+   */
+  deepResearchMaxCostMicroUsdPerJob: number | null;
+};
+
+/**
+ * What a user may pick when they buy one extra Deep research with a budget (ADR-311). Every number is an
+ * auth-service registry setting; the page and chat draw them from here and never hardcode a range.
+ */
+export type DeepResearchBudgetTerms = {
+  minMicroUsd: number;
+  maxMicroUsd: number;
+  /** The plan's own per-job cap, kept inside the range: the amount the picker opens on. */
+  defaultMicroUsd: number;
+  /** The platform margin on a bought budget, in basis points (1060 = 10.6%). The job spends the budget less this. */
+  marginBps: number;
 };
 
 /** What a user has left this month. `limit` and `remaining` are null when there is no cap. */
@@ -29,6 +47,10 @@ export type DeepResearchAllowanceSnapshot = {
   exempt: boolean;
   /** Why a job could not start now, when it could not. */
   blockedBy: DeepResearchAdmissionReason | null;
+  /** What one included job may spend, micro-USD; null = no cap set. Shown on the plan cards. */
+  maxCostMicroUsdPerJob?: number | null;
+  /** The range and margin of a bought budget. Absent from an older auth-service. */
+  budget?: DeepResearchBudgetTerms;
 };
 
 /** research-service to auth-service. Idempotent on `(userId, requestId)`. */
@@ -37,6 +59,12 @@ export type DeepResearchAdmissionRequest = {
   requestId: string;
   /** The user saw the price of this one job and agreed. */
   confirmedPaid: boolean;
+  /**
+   * Buy this job with a budget (micro-USD) instead of the flat price: the budget is taken from credit, the job
+   * may spend it less the margin, and what it did not use is returned when the job ends. Never counted
+   * against the monthly count. Out of the range the registry allows: refused BUDGET_OUT_OF_RANGE.
+   */
+  budgetMicroUsd?: number;
 };
 
 export type DeepResearchAdmissionResult = {
@@ -48,12 +76,26 @@ export type DeepResearchAdmissionResult = {
   used: number;
   remaining: number | null;
   creditAvailableMicroUsd: number;
+  /**
+   * The most this job may spend on search and page reading, micro-USD: the plan's per-job cap, or for a bought
+   * budget the budget less the margin. null = no cap from auth-service (an administrator, or a plan with none).
+   */
+  maxCostMicroUsd?: number | null;
+  /** The budget held for this job, when it was bought with one; null otherwise. */
+  budgetMicroUsd?: number | null;
+  /** The range a buyer may pick from; present so the consent answer can open the picker. */
+  budget?: DeepResearchBudgetTerms;
 };
 
 export type DeepResearchSettleRequest = {
   userId: string;
   requestId: string;
   settlement: DeepResearchSettlement;
+  /**
+   * What the job cost the platform, micro-USD, sent with CONSUME. A bought budget gets back what the job did
+   * not use (budget less this plus the margin). Ignored for an included job. Absent = nothing is returned.
+   */
+  spentMicroUsd?: number;
 };
 
 /** The chat model that writes a job's report. */

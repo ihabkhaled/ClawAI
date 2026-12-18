@@ -156,6 +156,8 @@ export class FakeAdmissionStore {
       maxQueries: input.caps.maxQueries,
       maxPages: input.caps.maxPages,
       maxMinutes: input.caps.maxMinutes,
+      maxCostMicroUsd:
+        input.caps.maxCostMicroUsd === null ? null : BigInt(input.caps.maxCostMicroUsd),
       nextRunAt: input.now,
     } as ResearchJob);
     return true;
@@ -245,6 +247,13 @@ export type AllowanceState = {
  * most once; `settle` is idempotent and the first settlement wins. `effects` counts what really happened, so a
  * test can prove "never two holds, never two charges" whatever the call count.
  */
+type AdmitInput = {
+  userId: string;
+  requestId: string;
+  confirmedPaid: boolean;
+  budgetMicroUsd?: number;
+};
+
 export class FakeAllowance {
   readonly state: AllowanceState = {
     limit: 5,
@@ -293,7 +302,7 @@ export class FakeAllowance {
     };
   }
 
-  admit = vi.fn(async (input: { userId: string; requestId: string; confirmedPaid: boolean }) => {
+  admit = vi.fn(async (input: AdmitInput) => {
     this.admitCalls.push(input);
     if (this.releasedIds.has(input.requestId)) {
       throw new DeepAllowanceRequestReleasedError(input.requestId);
@@ -409,6 +418,7 @@ export const startRequest = (
   chatAssistantMessageId: null,
   confirmedPaid: false,
   confirmedPriceMicroUsd: null,
+  budgetMicroUsd: null,
   requested: {},
   ...overrides,
 });

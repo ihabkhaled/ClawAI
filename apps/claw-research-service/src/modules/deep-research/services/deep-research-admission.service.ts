@@ -45,10 +45,12 @@ import { DeepJobEventsService } from './deep-job-events.service';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import {
   accessRefusalOf,
+  budgetFieldOf,
   effectiveCaps,
   loadRefusalOf,
   planRowOf,
   reserveFor,
+  snapshotCapOf,
 } from '../utilities/deep-job-admission.utility';
 import { initialPlanState } from '../utilities/deep-job-query-planner.utility';
 import { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
@@ -132,6 +134,7 @@ export class DeepResearchAdmissionService {
       size,
       context.facts.isAdmin ? null : context.plan,
       {},
+      snapshotCapOf(snapshot),
     );
     const reserve = reserveFor(caps, context.prices);
     const access = accessRefusalOf(context.settings, context.facts);
@@ -254,6 +257,7 @@ export class DeepResearchAdmissionService {
       this.boundsOf(limits, admitted.size),
       context.facts.isAdmin ? null : context.plan,
       request.requested,
+      admitted.maxCostMicroUsd,
     );
     const won = await this.jobs.activate({
       jobId: job.id,
@@ -296,6 +300,7 @@ export class DeepResearchAdmissionService {
         userId: request.userId,
         requestId: request.requestKey,
         confirmedPaid: await this.believedConfirmation(request),
+        ...budgetFieldOf(request.budgetMicroUsd),
       });
     } catch (error) {
       if (error instanceof DeepAllowanceRequestReleasedError) {
@@ -329,12 +334,17 @@ export class DeepResearchAdmissionService {
       size: result.size,
       priceMicroUsd:
         result.outcome === DeepResearchAdmissionOutcome.PAID ? result.priceMicroUsd : 0,
+      maxCostMicroUsd: result.maxCostMicroUsd ?? null,
     };
   }
 
   private async believedConfirmation(request: DeepJobStartRequest): Promise<boolean> {
     if (!request.confirmedPaid || request.confirmedPriceMicroUsd === null) {
       return false;
+    }
+    // A bought budget is the price the person chose: agreeing to exactly that amount is the whole consent.
+    if (request.budgetMicroUsd !== null) {
+      return request.confirmedPriceMicroUsd === request.budgetMicroUsd;
     }
     try {
       const snapshot = await this.allowance.allowance(request.userId);
@@ -488,6 +498,7 @@ export class DeepResearchAdmissionService {
         limit: result.limit,
         priceMicroUsd: result.priceMicroUsd,
         creditAvailableMicroUsd: result.creditAvailableMicroUsd,
+        ...(result.budget === undefined ? {} : { budget: result.budget }),
       },
     );
   }
@@ -503,6 +514,7 @@ export class DeepResearchAdmissionService {
         used: result.used,
         limit: result.limit,
         creditAvailableMicroUsd: result.creditAvailableMicroUsd,
+        ...(result.budget === undefined ? {} : { budget: result.budget }),
       },
     );
   }

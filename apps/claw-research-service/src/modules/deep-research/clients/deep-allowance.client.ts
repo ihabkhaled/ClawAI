@@ -56,6 +56,7 @@ export class DeepAllowanceClient implements DeepAllowanceClientApi {
     userId: string;
     requestId: string;
     confirmedPaid: boolean;
+    budgetMicroUsd?: number;
   }): Promise<DeepResearchAdmissionResult> {
     return this.call(HttpMethod.POST, DEEP_ALLOWANCE_ADMIT_PATH, admissionResultSchema, input);
   }

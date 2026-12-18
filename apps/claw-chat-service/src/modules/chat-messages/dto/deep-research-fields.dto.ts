@@ -12,6 +12,9 @@ export const deepResearchFields = {
   confirmedPaid: z.boolean().optional(),
   // Believed only together with confirmedPaid, and only when it equals the price research-service served.
   confirmedPriceMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  // Buy this one job with a budget (micro-USD) instead of the monthly count (ADR-311). Only the shape is checked here:
+  // the range is an auth-service registry setting, checked where the money is held, and the whole budget is held.
+  budgetMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
   // A UUID the page makes once per press of Send: a network retry carries the same one and gets the same job.
   clientRequestId: z.string().uuid().optional(),
   // The smaller report the user chose when the full one did not fit their allowance (N1).

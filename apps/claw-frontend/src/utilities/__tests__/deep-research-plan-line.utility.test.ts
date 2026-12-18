@@ -2,6 +2,7 @@ import { DeepResearchJobSize } from '@claw/shared-types';
 import { describe, expect, it } from 'vitest';
 
 import {
+  deepResearchPerJobCapLine,
   deepResearchPlanLine,
   toDeepResearchJobSize,
 } from '@/utilities/deep-research-plan-line.utility';
@@ -69,5 +70,18 @@ describe('toDeepResearchJobSize', () => {
     expect(toDeepResearchJobSize('HUGE', DeepResearchJobSize.LARGE)).toBe(
       DeepResearchJobSize.LARGE,
     );
+  });
+});
+
+describe('deepResearchPerJobCapLine', () => {
+  it('formats the served cap', () => {
+    expect(deepResearchPerJobCapLine(2_000_000, formatPrice)).toEqual({
+      key: 'deepResearchPlan.line.perJobCap',
+      params: { amount: '$2.00' },
+    });
+  });
+
+  it.each([null, undefined, 0, -1, 1.5])('draws nothing for %s', (cap) => {
+    expect(deepResearchPerJobCapLine(cap, formatPrice)).toBeNull();
   });
 });

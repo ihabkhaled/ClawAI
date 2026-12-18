@@ -85,11 +85,27 @@ const startedSchema = z
   })
   .passthrough();
 
+/** The range of a bought budget as research-service passes it on (ADR-311); anything else is dropped. */
+const budgetTermsSchema = z
+  .object({
+    minMicroUsd: z.number().int().min(0),
+    maxMicroUsd: z.number().int().min(0),
+    defaultMicroUsd: z.number().int().min(0),
+    marginBps: z.number().int().min(0),
+  })
+  .strict();
+
 const errorSchema = z
   .object({
     code: z.string().max(80).optional(),
     priceMicroUsd: z.number().optional(),
-    details: z.object({ priceMicroUsd: z.number().optional() }).passthrough().optional(),
+    details: z
+      .object({
+        priceMicroUsd: z.number().optional(),
+        budget: budgetTermsSchema.optional().catch(undefined),
+      })
+      .passthrough()
+      .optional(),
   })
   .passthrough();
 
@@ -131,7 +147,12 @@ export class DeepResearchClient {
       const price = error.success
         ? (error.data.priceMicroUsd ?? error.data.details?.priceMicroUsd)
         : undefined;
-      return { kind: DeepResearchStartKind.CONSENT, priceMicroUsd: price ?? null };
+      const budget = error.success ? error.data.details?.budget : undefined;
+      return {
+        kind: DeepResearchStartKind.CONSENT,
+        priceMicroUsd: price ?? null,
+        ...(budget === undefined ? {} : { budget }),
+      };
     }
     if (response.status >= 400 && response.status < 500) {
       return {

@@ -129,6 +129,8 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     left: 'Tâches incluses restantes ce mois-ci : {remaining} sur {limit}.',
     noneLeft:
       'Plus de tâche incluse ce mois-ci. Cette tâche coûte {price}, prélevés sur votre crédit.',
+    noneLeftBudget:
+      'Il ne reste aucune tâche incluse ce mois-ci. Vous pouvez en acheter une avec un budget de {min} à {max} de votre crédit.',
     unlimited: 'Votre forfait n’a pas de limite mensuelle pour la recherche approfondie.',
     exempt: 'Cette tâche n’est ni comptée ni facturée.',
   },
@@ -140,10 +142,24 @@ export const deepResearchJobsFr: DeepResearchJobsLocaleTranslation = {
     confirm: 'Payer {price} et lancer',
     confirmNoPrice: 'Payer et lancer',
   },
+  budget: {
+    title: 'Acheter une recherche approfondie',
+    body: "Vos tâches incluses de ce mois sont utilisées. Choisissez un budget : il est retenu sur votre crédit, la tâche s'arrête à ce montant et écrit quand même son rapport à partir de ce qu'elle a trouvé, et la part non utilisée est remboursée. Des frais de service de {fee} s'appliquent à ce qui est dépensé.",
+    label: 'Budget',
+    range: 'De {min} à {max}',
+    fee: 'Comprend des frais de service de {fee} sur ce qui est dépensé.',
+    confirm: 'Retenir {price} et démarrer',
+    buyTitle: 'Acheter une recherche approfondie',
+    buyBody:
+      "Lancez une recherche approfondie supplémentaire avec le budget de votre choix. Le budget est retenu sur votre crédit au démarrage de la tâche et la part non utilisée est remboursée. Des frais de service de {fee} s'appliquent à ce qui est dépensé.",
+    buyCta: 'Choisir un sujet et démarrer',
+    buyNoCredit: 'Ajoutez du crédit pour acheter une recherche approfondie.',
+  },
   refusal: {
     noCreditOrLimit:
       'Il ne vous reste ni crédit ni limite mensuelle pour la recherche approfondie. Ajoutez du crédit pour lancer une tâche.',
     emailNotVerified: 'Vérifiez votre adresse e-mail pour lancer une tâche.',
+    budgetOutOfRange: 'Ce budget est hors de la plage autorisée. Choisissez un autre montant.',
     accountTooNew:
       'Votre compte est trop récent pour la recherche approfondie. Réessayez plus tard.',
   },

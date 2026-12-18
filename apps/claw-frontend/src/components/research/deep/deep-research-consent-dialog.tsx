@@ -1,3 +1,6 @@
+import { useState } from 'react';
+
+import { DeepResearchBudgetPicker } from '@/components/research/deep/deep-research-budget-picker';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -8,42 +11,70 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import type { DeepResearchConsentDialogProps } from '@/types/deep-research-jobs.types';
+import { feePercentText, pickedBudgetOf } from '@/utilities/deep-research-budget.utility';
+import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
 /**
- * Asked every time a job is paid for from credit (never remembered): what it costs, then
- * "Pay and start" or "Cancel". The price comes from the server's allowance, not from this page.
+ * Asked every time a job is paid for from credit (never remembered). With the server's budget terms
+ * the person picks a budget and "Hold and start" sends exactly it; an older server shows the flat
+ * price. The numbers come from the server's allowance, not from this page.
  */
 export function DeepResearchConsentDialog({
   t,
+  locale,
   open,
+  budget,
   price,
   isStarting,
   onConfirm,
   onClose,
 }: DeepResearchConsentDialogProps): React.ReactElement {
+  // Reset to the server's start value each time the box opens.
+  const [picked, setPicked] = useState<{ start: number; value: number } | null>(null);
+  const startValue = budget?.initialMicroUsd ?? 0;
+  const value = pickedBudgetOf(picked, budget ?? undefined);
+  let title = t('deepResearchJobs.consent.title');
+  let body =
+    price === ''
+      ? t('deepResearchJobs.consent.bodyNoPrice')
+      : t('deepResearchJobs.consent.body', { price });
+  let confirmLabel =
+    price === ''
+      ? t('deepResearchJobs.consent.confirmNoPrice')
+      : t('deepResearchJobs.consent.confirm', { price });
+  if (budget !== null) {
+    title = t('deepResearchJobs.budget.title');
+    body = t('deepResearchJobs.budget.body', { fee: feePercentText(budget.marginBps, locale) });
+    confirmLabel = t('deepResearchJobs.budget.confirm', {
+      price: formatEstimatedUsd(value, locale),
+    });
+  }
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
       <DialogContent className="max-w-md" data-testid="deep-research-consent">
         <DialogHeader>
-          <DialogTitle>{t('deepResearchJobs.consent.title')}</DialogTitle>
-          <DialogDescription>
-            {price === ''
-              ? t('deepResearchJobs.consent.bodyNoPrice')
-              : t('deepResearchJobs.consent.body', { price })}
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{body}</DialogDescription>
         </DialogHeader>
+        {budget === null ? null : (
+          <DeepResearchBudgetPicker
+            t={t}
+            locale={locale}
+            choice={budget}
+            value={value}
+            onChange={(next) => setPicked({ start: startValue, value: next })}
+          />
+        )}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose} disabled={isStarting}>
             {t('common.cancel')}
           </Button>
           <Button
-            onClick={onConfirm}
+            onClick={() => onConfirm(budget === null ? undefined : value)}
             isLoading={isStarting}
             data-testid="deep-research-consent-confirm"
           >
-            {price === ''
-              ? t('deepResearchJobs.consent.confirmNoPrice')
-              : t('deepResearchJobs.consent.confirm', { price })}
+            {confirmLabel}
           </Button>
         </DialogFooter>
       </DialogContent>

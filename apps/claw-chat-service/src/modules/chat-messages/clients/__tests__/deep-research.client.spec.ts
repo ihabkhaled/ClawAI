@@ -151,6 +151,54 @@ describe('DeepResearchClient against a small research-service', () => {
     });
   });
 
+  it('sends a bought budget with the start and reads the budget range of a consent refusal (ADR-311)', async () => {
+    respond = () => ({ status: 202, body: { id: 'job-1' } });
+    await client.startJob(
+      {
+        ...startBody,
+        confirmedPaid: true,
+        confirmedPriceMicroUsd: 5_000_000,
+        budgetMicroUsd: 5_000_000,
+      },
+      3000,
+    );
+    expect(seen[0]?.body['budgetMicroUsd']).toBe(5_000_000);
+
+    const budget = {
+      minMicroUsd: 1_000_000,
+      maxMicroUsd: 20_000_000,
+      defaultMicroUsd: 2_000_000,
+      marginBps: 1060,
+    };
+    respond = () => ({
+      status: 409,
+      body: {
+        code: 'DEEP_RESEARCH_CONSENT_REQUIRED',
+        details: { priceMicroUsd: 1_000_000, budget },
+      },
+    });
+    await expect(client.startJob(startBody, 3000)).resolves.toEqual({
+      kind: DeepResearchStartKind.CONSENT,
+      priceMicroUsd: 1_000_000,
+      budget,
+    });
+  });
+
+  it('drops a budget range with an unknown shape instead of passing it to the page', async () => {
+    respond = () => ({
+      status: 409,
+      body: {
+        code: 'DEEP_RESEARCH_CONSENT_REQUIRED',
+        details: { priceMicroUsd: 1_000_000, budget: { minMicroUsd: 'x', evil: true } },
+      },
+    });
+
+    await expect(client.startJob(startBody, 3000)).resolves.toEqual({
+      kind: DeepResearchStartKind.CONSENT,
+      priceMicroUsd: 1_000_000,
+    });
+  });
+
   it('reads a no-credit refusal as a result, not an error', async () => {
     respond = () => ({ status: 402, body: { code: 'DEEP_RESEARCH_NO_CREDIT_OR_LIMIT' } });
     await expect(client.startJob(startBody, 3000)).resolves.toEqual({

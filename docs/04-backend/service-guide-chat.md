@@ -2284,3 +2284,7 @@ A spoken word with a dot before two or more letters, or a dotted number group, i
 `DeepResearchModelRunnerManager` asks `AccessControlService.hasTokenQuotaRoom` before every report writer call (prompt estimated at 3 characters per token plus the output cap). With no room it throws the 429 `DEEP_RESEARCH_ALLOWANCE_TOO_SMALL`, which the writer already turns into a partial report, so a Free job stops at its daily limit instead of passing it (rule 46).
 
 Research-service checks the report allowance for page and API starts through the service-token route `POST internal/chat/deep-research/preflight` (`ChatInternalController`, the same `DeepResearchPreflightManager.assertCanWrite` a chat start runs).
+
+## Update 2026-12-18 - budget on the Deep research send (ADR-311)
+
+`budgetMicroUsd` is forwarded on every Deep research surface; the CONSENT answer returns the budget terms for the picker. See [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).

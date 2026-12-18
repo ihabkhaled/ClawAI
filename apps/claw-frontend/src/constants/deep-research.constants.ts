@@ -21,6 +21,12 @@ export const DEEP_RESEARCH_MAX_QUESTIONS = 20;
 export const DEEP_RESEARCH_QUERIES_MIN = 5;
 /** The code the server answers a start with when the job costs credit and the user has not agreed. */
 export const DEEP_RESEARCH_CONSENT_CODE = 'DEEP_RESEARCH_CONSENT_REQUIRED';
+
+// invariant(unit): how finely the budget slider moves (10 cents); the range and the default are admin settings, the server checks every amount.
+export const DEEP_RESEARCH_BUDGET_STEP_MICRO_USD = 100_000;
+
+/** The billing card hands its pick to the Deep research page in this query parameter. */
+export const DEEP_RESEARCH_BUDGET_QUERY_KEY = 'budget';
 export const DEEP_RESEARCH_REFUSAL_PREFIX = 'DEEP_RESEARCH_';
 export const DEEP_RESEARCH_FREE_PLAN = 'free';
 export const DEEP_RESEARCH_THREAD_TITLE_MAX = 80;
@@ -88,6 +94,7 @@ export const DEEP_RESEARCH_REFUSAL_KEYS: Readonly<Record<DeepResearchRefusal, st
   [DeepResearchRefusal.NO_CREDIT_OR_LIMIT]: 'deepResearchJobs.refusal.noCreditOrLimit',
   [DeepResearchRefusal.EMAIL_NOT_VERIFIED]: 'deepResearchJobs.refusal.emailNotVerified',
   [DeepResearchRefusal.ACCOUNT_TOO_NEW]: 'deepResearchJobs.refusal.accountTooNew',
+  [DeepResearchRefusal.BUDGET_OUT_OF_RANGE]: 'deepResearchJobs.refusal.budgetOutOfRange',
 };
 
 export const DEEP_RESEARCH_SETTING_LABEL_KEYS: Readonly<Record<DeepResearchSettingField, string>> =

@@ -47,8 +47,8 @@ beforeEach(() => {
   state.launched = true;
   state.facts = {
     plans: [
-      { slug: 'free', name: 'Free', jobsPerMonth: 5 },
-      { slug: 'pro', name: 'Pro', jobsPerMonth: null },
+      { slug: 'free', name: 'Free', jobsPerMonth: 5, maxCostMicroUsdPerJob: null },
+      { slug: 'pro', name: 'Pro', jobsPerMonth: null, maxCostMicroUsdPerJob: null },
     ],
     overagePriceMicroUsd: 1_000_000,
   };
@@ -86,7 +86,9 @@ describe('DeepResearchTeaser', () => {
     expect(screen.getByText(/Free:/u)).toHaveTextContent('5 a month');
     expect(screen.getByText(/Pro:/u)).toHaveTextContent('No monthly limit');
     expect(
-      screen.getByText('After the included runs, each further run costs $1.00.'),
+      screen.getByText(
+        'After the included runs, buy a further run with a budget you choose; the listed price is $1.00, and what it does not spend comes back.',
+      ),
     ).toBeInTheDocument();
   });
 

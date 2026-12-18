@@ -99,6 +99,8 @@ export type UserEntitlements = {
       // Enforced by auth-service when a job asks to start. Optional: an older auth-service omits them.
       deepResearchJobsPerMonth?: number | null;
       deepResearchJobSize?: DeepResearchJobSize;
+      // The most one included Deep research job may spend, micro-USD; null = none set. Optional like the rest.
+      deepResearchMaxCostMicroUsdPerJob?: number | null;
     };
     featureGates: PlanFeatureGates;
   } | null;

@@ -82,6 +82,14 @@ const catalogEntrySchema = z.object({
   // the feature has launched; an unknown size reads as absent instead of failing the whole catalogue.
   deepResearchJobsPerMonth: quotaSchema.optional(),
   deepResearchJobSize: z.enum(DeepResearchJobSize).optional().catch(undefined),
+  // What one included job may spend, micro-USD; null = the plan sets none. Shown as "up to $X per job" (ADR-311).
+  deepResearchMaxCostMicroUsdPerJob: z
+    .number()
+    .int()
+    .min(0)
+    .max(1_000_000_000_000)
+    .nullable()
+    .optional(),
   deepResearchOveragePriceMicroUsd: z
     .number()
     .int()

@@ -127,5 +127,7 @@ export type DeepResearchPlanLine = {
 
 export type PlanDeepResearchLineProps = {
   jobsPerMonth: number | null | undefined;
+  /** What one included job may spend, micro-USD, from the catalogue. */
+  maxCostMicroUsdPerJob?: number | null;
   overagePriceMicroUsd?: number | null;
 };

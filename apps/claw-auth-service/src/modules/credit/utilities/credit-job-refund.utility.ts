@@ -14,7 +14,11 @@ const SPEND_KINDS: ReadonlySet<CreditLedgerKind> = new Set([
 export function planCreditHoldRefunds(
   reservationIds: readonly string[],
   rows: readonly CreditRefundableRow[],
+  keepMicroUsd = 0n,
 ): CreditHoldRefund[] {
+  // What stays paid comes off the grant bucket first (it expires), then the purchased one (it does not),
+  // so a partial refund returns the credit that is worth most to the user. Spread across holds in order.
+  let keep = keepMicroUsd > 0n ? keepMicroUsd : 0n;
   return reservationIds.flatMap((reservationId) => {
     const sourceEventId = `${CREDIT_JOB_REFUND_SOURCE_PREFIX}${reservationId}`;
     const own = rows.filter((row) => row.reservationId === reservationId);
@@ -27,10 +31,15 @@ export function planCreditHoldRefunds(
       grant -= row.grantDeltaMicroUsd;
       purchased -= row.purchasedDeltaMicroUsd;
     }
-    const split = {
-      grantMicroUsd: grant > 0n ? grant : 0n,
-      purchasedMicroUsd: purchased > 0n ? purchased : 0n,
-    };
+    let grantBack = grant > 0n ? grant : 0n;
+    let purchasedBack = purchased > 0n ? purchased : 0n;
+    const keptFromGrant = keep < grantBack ? keep : grantBack;
+    grantBack -= keptFromGrant;
+    keep -= keptFromGrant;
+    const keptFromPurchased = keep < purchasedBack ? keep : purchasedBack;
+    purchasedBack -= keptFromPurchased;
+    keep -= keptFromPurchased;
+    const split = { grantMicroUsd: grantBack, purchasedMicroUsd: purchasedBack };
     return split.grantMicroUsd + split.purchasedMicroUsd === 0n
       ? []
       : [{ reservationId, sourceEventId, split }];

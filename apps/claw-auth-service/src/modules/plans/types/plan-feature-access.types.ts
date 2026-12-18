@@ -12,4 +12,5 @@ export type PlanFeatureAccessSnapshot = {
   deepResearchJobsPerMonth: number | null;
   deepResearchJobSize: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd: number | null;
+  deepResearchMaxCostMicroUsdPerJob: number | null;
 };

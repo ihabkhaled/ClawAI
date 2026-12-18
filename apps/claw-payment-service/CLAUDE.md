@@ -324,3 +324,7 @@ service on `@claw/shared-settings`: `modules/tunable-settings/` owns the `paymen
   `PaymentMetricsService.registerSection`. Never put a setting value in a label or log.
 - **`payment.billingGracePeriodMs`** (was the env var `BILLING_GRACE_PERIOD_MS`): 3 days, 0 to 7 days, dangerous, fails to its default (refusing would withhold an entitlement after a captured payment). Read when the grace is granted; a stored `gracePeriodEndsAt` is never recomputed.
 - **Stays a constant or an env var, on purpose:** gateway retry and token numbers, lock TTLs, the erasure numbers, the paid-invoice scan bound; see ADR-297. Rollback: `DELETE` the key; an older image ignores the tables.
+
+## Plan catalogue: Deep research money cap (ADR-311, 2026-12-18)
+
+The catalogue proxy passes `deepResearchMaxCostMicroUsdPerJob` (optional integer or null) through its schema unchanged; auth-service publishes it only with the other Deep research fields.

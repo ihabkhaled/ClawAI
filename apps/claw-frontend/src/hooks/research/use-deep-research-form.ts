@@ -14,7 +14,13 @@ import type {
   UseDeepResearchFormReturn,
 } from '@/types/deep-research.types';
 import { jobNeedsPayment } from '@/utilities/deep-research-allowance.utility';
+import { budgetChoiceOf } from '@/utilities/deep-research-budget.utility';
 import { deepResearchRefusalKey, startRequestOf } from '@/utilities/deep-research.utility';
+
+const noCreditForBudget = (allowance: DeepResearchJobsAllowance | null): boolean =>
+  allowance !== null &&
+  allowance.budget !== null &&
+  budgetChoiceOf(allowance.budget, allowance.creditAvailableMicroUsd) === null;
 
 /** The start form. A paid job starts only after the person agrees to the shown price, every time. */
 export function useDeepResearchForm(
@@ -54,14 +60,17 @@ export function useDeepResearchForm(
     errorKey,
     consentOpen,
     dismissConsent: () => setConsentOpen(false),
-    confirmPaid: () => {
-      if (request !== null && allowance !== null) {
-        start.mutate({
-          ...request,
-          confirmedPaid: true,
-          confirmedPriceMicroUsd: allowance.priceMicroUsd,
-        });
+    confirmPaid: (budgetMicroUsd) => {
+      if (request === null || allowance === null) {
+        return;
       }
+      // A budget is also the price agreed to; without one (an older server) the flat price is.
+      start.mutate({
+        ...request,
+        confirmedPaid: true,
+        confirmedPriceMicroUsd: budgetMicroUsd ?? allowance.priceMicroUsd,
+        ...(budgetMicroUsd === undefined ? {} : { budgetMicroUsd }),
+      });
     },
     change: (patch) => {
       setErrorKey(null);
@@ -71,8 +80,9 @@ export function useDeepResearchForm(
       if (request === null) {
         return;
       }
-      // Paid jobs are agreed to every time, never remembered.
-      if (jobNeedsPayment(allowance)) {
+      // Paid jobs are agreed to every time, never remembered. With no credit for even the smallest
+      // budget there is nothing to agree to: the server's refusal (with the top-up link) answers.
+      if (jobNeedsPayment(allowance) && !noCreditForBudget(allowance)) {
         setConsentOpen(true);
         return;
       }

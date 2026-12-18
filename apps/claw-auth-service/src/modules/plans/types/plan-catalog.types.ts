@@ -116,6 +116,8 @@ export type PlanCatalogEntry = {
    */
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
+  /** The most one included job may spend, micro-USD (null = none set). Shown as "up to $X per job". Same switch. */
+  deepResearchMaxCostMicroUsdPerJob?: number | null;
   /** What one job costs above the monthly count, micro-USD; the plan's own price when it has one, else the one global admin setting. Same switch. */
   deepResearchOveragePriceMicroUsd?: number;
   /** Free requests per credit connector per UTC month. Null = unlimited, 0 = none. */

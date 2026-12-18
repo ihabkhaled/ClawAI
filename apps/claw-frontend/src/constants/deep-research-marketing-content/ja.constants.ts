@@ -100,9 +100,11 @@ export const JA_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'プランとディープリサーチ',
   plansIntro: '各プランに毎月含まれるジョブ数。当社のプランからリアルタイムで読み込んでいます。',
   plansJobs: '月に{count}回',
+  plansPerJobCap: 'ジョブごとに最大 {amount} 分のリサーチ',
   plansUnlimited: '月間の上限なし',
   plansNone: '含まれません',
-  plansOverage: '含まれるジョブ数を超えた分は、一ジョブにつき{price}です。',
+  plansOverage:
+    '含まれるジョブ数を超えた分は、選んだ予算で追加のジョブを購入できます。表示価格は{price}で、使われなかった分は返金されます。',
   plansPricingCta: 'プランと料金を見る',
   faqTitle: 'よくある質問',
   faq: [

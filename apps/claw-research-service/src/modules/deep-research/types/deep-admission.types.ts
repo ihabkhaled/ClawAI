@@ -47,6 +47,8 @@ export type DeepJobStartRequest = {
   confirmedPaid: boolean;
   /** The price the person saw. `confirmedPaid` is believed only for exactly this price. */
   confirmedPriceMicroUsd: number | null;
+  /** Buy this job with a budget, micro-USD (ADR-311); null = the plan's count or the flat price. Never trusted: auth-service checks the range. */
+  budgetMicroUsd: number | null;
   requested: { maxQueries?: number; maxPages?: number; maxMinutes?: number };
 };
 
@@ -55,6 +57,8 @@ export type DeepJobAdmitted = {
   billing: DeepResearchBillingKind;
   size: DeepResearchJobSize;
   priceMicroUsd: number;
+  /** The job's money cap from auth-service (the plan's, or a bought budget less the margin); null = it set none. */
+  maxCostMicroUsd: number | null;
 };
 
 export type DeepAllowanceClientApi = {
@@ -62,6 +66,7 @@ export type DeepAllowanceClientApi = {
     userId: string;
     requestId: string;
     confirmedPaid: boolean;
+    budgetMicroUsd?: number;
   }): Promise<DeepResearchAdmissionResult>;
   settle(input: DeepResearchSettleRequest): Promise<void>;
   allowance(userId: string): Promise<DeepResearchAllowanceSnapshot>;

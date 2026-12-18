@@ -106,9 +106,11 @@ export const FR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'Votre forfait et la recherche approfondie',
   plansIntro: 'Combien de tâches chaque forfait inclut par mois, lu en direct dans nos forfaits.',
   plansJobs: '{count} par mois',
+  plansPerJobCap: "Jusqu'à {amount} de recherche par tâche",
   plansUnlimited: 'Pas de limite mensuelle',
   plansNone: 'Non incluse',
-  plansOverage: 'Au-delà des tâches incluses, chaque tâche supplémentaire coûte {price}.',
+  plansOverage:
+    'Au-delà des tâches incluses, vous achetez une tâche de plus avec le budget de votre choix ; le prix affiché est {price} et ce qui n’est pas dépensé vous est rendu.',
   plansPricingCta: 'Voir les forfaits et les prix',
   faqTitle: 'Questions',
   faq: [

@@ -52,6 +52,8 @@ const languageSchema = z
   .regex(/^[A-Za-z0-9-]+$/u)
   .refine((tag) => isLanguageTag(tag));
 const priceSchema = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
+/** A bought budget, micro-USD. Only the shape is checked here; the range is an auth-service registry setting. */
+const budgetSchema = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 
 /**
  * The chat model that writes the report, as the picker produced it. The server checks the SHAPE here; whether
@@ -96,6 +98,8 @@ export const startDeepJobSchema = z
     confirmedPaid: z.boolean().optional(),
     /** The price that was shown. `confirmedPaid` counts only for exactly this price. */
     confirmedPriceMicroUsd: priceSchema.optional(),
+    /** Buy this job with a budget instead of the monthly count: held from credit, the unused part comes back. */
+    budgetMicroUsd: budgetSchema.optional(),
     maxQueries: z.number().int().min(DEEP_JOB_QUERIES_MIN).max(DEEP_JOB_QUERIES_CEILING).optional(),
     maxPages: z.number().int().min(DEEP_JOB_PAGES_MIN).max(DEEP_JOB_PAGES_CEILING).optional(),
     maxMinutes: z.number().int().min(DEEP_JOB_MINUTES_MIN).max(DEEP_JOB_MINUTES_CEILING).optional(),
@@ -136,6 +140,7 @@ export const internalStartDeepJobSchema = z
     model: deepJobModelSchema.optional(),
     confirmedPaid: z.boolean().default(false),
     confirmedPriceMicroUsd: priceSchema.optional(),
+    budgetMicroUsd: budgetSchema.optional(),
   })
   .strict();
 

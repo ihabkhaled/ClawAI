@@ -50,6 +50,8 @@ export type DeepResearchMarketingDictionary = {
   plansIntro: string;
   /** Template with `{count}`. */
   plansJobs: string;
+  /** `{amount}`: what one included job may spend, from the plan catalogue. */
+  plansPerJobCap: string;
   plansUnlimited: string;
   plansNone: string;
   /** Template with `{price}`. */

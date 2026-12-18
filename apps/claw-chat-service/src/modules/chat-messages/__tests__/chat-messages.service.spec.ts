@@ -2989,6 +2989,41 @@ describe('ChatMessagesService', () => {
       );
     });
 
+    it('hands the bought budget of the send to the job, untouched', async () => {
+      await service.createMessage(
+        'user-1',
+        {
+          threadId: 'thread-1',
+          content: 'How do heat pumps age?',
+          researchMode: 'DEEP_RESEARCH',
+          confirmedPaid: true,
+          confirmedPriceMicroUsd: 5_000_000,
+          budgetMicroUsd: 5_000_000,
+          clientRequestId: REQUEST_ID,
+        } as never,
+        '',
+      );
+
+      expect(start.start).toHaveBeenCalledWith(
+        expect.objectContaining({ confirmedPaid: true, budgetMicroUsd: 5_000_000 }),
+      );
+    });
+
+    it('sends no budget when the send has none', async () => {
+      await service.createMessage(
+        'user-1',
+        {
+          threadId: 'thread-1',
+          content: 'Q',
+          researchMode: 'DEEP_RESEARCH',
+          clientRequestId: REQUEST_ID,
+        } as never,
+        '',
+      );
+
+      expect(start.start.mock.calls[0]?.[0]).not.toHaveProperty('budgetMicroUsd');
+    });
+
     it('hands the focus and the smaller-report choice of the send to the job', async () => {
       await service.createMessage(
         'user-1',

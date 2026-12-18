@@ -92,6 +92,8 @@ type PublicPlanCoreFields = {
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd?: number | null;
+  /** What one included job may spend (micro-USD), from the plan; absent from an older server. */
+  deepResearchMaxCostMicroUsdPerJob?: number | null;
   prices: readonly PublicPlanPrice[];
   features: readonly PublicPlanFeature[];
 };

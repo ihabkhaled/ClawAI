@@ -345,3 +345,42 @@ describe('reading the job research-service sends', () => {
     expect(toDeepResearchChatJob({ ...wire, stage: 'SOMETHING_NEW' }).stage).toBeNull();
   });
 });
+
+describe('buildDeepResearchGate with budget terms', () => {
+  const terms = {
+    minMicroUsd: 1_000_000,
+    maxMicroUsd: 20_000_000,
+    defaultMicroUsd: 2_000_000,
+    marginBps: 1060,
+  };
+  const used = (over: Partial<DeepResearchAllowance> = {}): DeepResearchAllowance =>
+    allowance({ remaining: 0, used: 5, budget: terms, ...over });
+  const gate = (a: DeepResearchAllowance) =>
+    buildDeepResearchGate({ eligibleAllowance: a, preflight: null, locale: 'en' });
+
+  it('offers the picker when the monthly jobs are used and credit covers the smallest budget', () => {
+    const view = gate(used({ creditAvailableMicroUsd: 4_000_000 }));
+    expect(view.kind).toBe(DeepResearchGateKind.PAID);
+    expect(view.budget).toEqual({
+      minMicroUsd: 1_000_000,
+      maxMicroUsd: 4_000_000,
+      initialMicroUsd: 2_000_000,
+      marginBps: 1060,
+    });
+    expect(view.priceMicroUsd).toBe(2_000_000);
+  });
+
+  it('refuses with the top-up link when there is no credit', () => {
+    expect(gate(used({ creditAvailableMicroUsd: 0 })).kind).toBe(DeepResearchGateKind.NO_CREDIT);
+  });
+
+  it('asks nothing while included jobs remain', () => {
+    expect(gate(allowance({ budget: terms })).kind).toBe(DeepResearchGateKind.NONE);
+  });
+
+  it('keeps the flat price when the server sent unreadable terms', () => {
+    const view = gate(used({ budget: { ...terms, minMicroUsd: 0 } }));
+    expect(view.kind).toBe(DeepResearchGateKind.PAID);
+    expect(view.budget).toBeUndefined();
+  });
+});

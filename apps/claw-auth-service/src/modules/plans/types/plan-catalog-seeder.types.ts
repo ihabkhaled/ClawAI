@@ -81,10 +81,13 @@ declare module '*/plan-catalog.seeder.cjs' {
 
   /** The Plan columns a `deepResearch` block projects to; a missing block is 0 jobs and STANDARD. */
   export function deepResearchProjection(
-    block: { perMonth?: number | null; size?: string } | undefined,
+    block:
+      | { perMonth?: number | null; size?: string; maxCostMicroUsdPerJob?: number | null }
+      | undefined,
   ): {
     deepResearchJobsPerMonth: number | null;
     deepResearchJobSize: 'STANDARD' | 'LARGE';
+    deepResearchMaxCostMicroUsdPerJob: number | null;
   };
 
   /** The Plan columns a `threads` block projects to (ADR-242). */

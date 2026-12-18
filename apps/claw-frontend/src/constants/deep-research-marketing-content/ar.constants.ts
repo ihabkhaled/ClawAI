@@ -97,9 +97,11 @@ export const AR_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'خطتك والبحث المعمّق',
   plansIntro: 'كم مهمة تتضمنها كل خطة شهريًا، تُقرأ مباشرة من خططنا.',
   plansJobs: '{count} شهريًا',
+  plansPerJobCap: 'حتى {amount} من البحث لكل مهمة',
   plansUnlimited: 'بلا حد شهري',
   plansNone: 'غير متضمّن',
-  plansOverage: 'بعد العمليات المتضمّنة، تكلّف كل عملية إضافية {price}.',
+  plansOverage:
+    'بعد العمليات المتضمّنة، يمكنك شراء عملية إضافية بميزانية تختارها؛ السعر المعلن {price}، وما لا تستهلكه يعود إليك.',
   plansPricingCta: 'اطّلع على الخطط والأسعار',
   faqTitle: 'أسئلة',
   faq: [

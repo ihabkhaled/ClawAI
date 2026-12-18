@@ -104,6 +104,8 @@ export type StartDeepResearchRequest = {
   confirmedPaid?: boolean;
   /** The price that was shown; the server believes `confirmedPaid` only for exactly this price. */
   confirmedPriceMicroUsd?: number;
+  /** Buy this one job with a budget (micro-USD); the same number as the price agreed to. */
+  budgetMicroUsd?: number;
   questions?: string[];
   maxQueries?: number;
   maxPages?: number;
@@ -174,7 +176,7 @@ export type UseDeepResearchFormReturn = {
   /** The paid-job box is open: the monthly count is used and the job costs credit. */
   consentOpen: boolean;
   /** The user agreed to pay, this time. */
-  confirmPaid: () => void;
+  confirmPaid: (budgetMicroUsd?: number) => void;
   dismissConsent: () => void;
   change: (patch: Partial<DeepResearchFormDraft>) => void;
   submit: () => void;

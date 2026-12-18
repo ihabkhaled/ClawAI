@@ -89,9 +89,9 @@ describe('DeepResearchOverviewPage, launched', () => {
   it('draws the live allowance and the price above it from the catalogue, never from the copy', async () => {
     state.facts = {
       plans: [
-        { slug: 'free', name: 'Free', jobsPerMonth: 7 },
-        { slug: 'pro', name: 'Pro', jobsPerMonth: null },
-        { slug: 'off', name: 'Off', jobsPerMonth: 0 },
+        { slug: 'free', name: 'Free', jobsPerMonth: 7, maxCostMicroUsdPerJob: 1_500_000 },
+        { slug: 'pro', name: 'Pro', jobsPerMonth: null, maxCostMicroUsdPerJob: null },
+        { slug: 'off', name: 'Off', jobsPerMonth: 0, maxCostMicroUsdPerJob: null },
       ],
       overagePriceMicroUsd: 2_000_000,
     };
@@ -99,10 +99,14 @@ describe('DeepResearchOverviewPage, launched', () => {
 
     const cards = screen.getByTestId('deep-research-plan-limits');
     expect(cards).toHaveTextContent('7 a month');
+    expect(screen.getAllByTestId('deep-research-plan-cap')).toHaveLength(1);
+    expect(cards).toHaveTextContent('Up to $1.50 of research per job');
     expect(cards).toHaveTextContent(english.plansUnlimited);
     expect(cards).toHaveTextContent(english.plansNone);
     expect(
-      screen.getByText('After the included runs, each further run costs $2.00.'),
+      screen.getByText(
+        'After the included runs, buy a further run with a budget you choose; the listed price is $2.00, and what it does not spend comes back.',
+      ),
     ).toBeInTheDocument();
   });
 

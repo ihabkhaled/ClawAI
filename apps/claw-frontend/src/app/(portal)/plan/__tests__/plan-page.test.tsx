@@ -11,6 +11,9 @@ import type { TrialStatusBannerView } from '@/types/trial-status.types';
 
 const mockHook = vi.fn();
 
+// The buy card has its own tests; the page tests do not provide a query client for it.
+vi.mock('@/components/billing/deep-research-buy-card', () => ({ DeepResearchBuyCard: () => null }));
+
 vi.mock('@/hooks/plans/use-plan-page', () => ({
   usePlanPage: () => mockHook(),
 }));

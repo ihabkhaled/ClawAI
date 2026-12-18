@@ -106,9 +106,11 @@ export const ES_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'Tu plan y la investigación profunda',
   plansIntro: 'Cuántos trabajos incluye cada plan al mes, leído en directo de nuestros planes.',
   plansJobs: '{count} al mes',
+  plansPerJobCap: 'Hasta {amount} de investigación por trabajo',
   plansUnlimited: 'Sin límite mensual',
   plansNone: 'No incluida',
-  plansOverage: 'Tras los trabajos incluidos, cada uno adicional cuesta {price}.',
+  plansOverage:
+    'Tras los trabajos incluidos, compras uno adicional con el presupuesto que elijas; el precio listado es {price} y lo que no se gaste se devuelve.',
   plansPricingCta: 'Ver planes y precios',
   faqTitle: 'Preguntas',
   faq: [

@@ -4,10 +4,15 @@ export const deepResearchPlanPt: DeepResearchPlanTranslation = {
   line: {
     limited: 'Trabalhos de pesquisa aprofundada por mês: {count}',
     limitedWithPrice: 'Trabalhos de pesquisa aprofundada por mês: {count}, depois {price} cada',
+    perJobCap: 'Até {amount} de pesquisa por trabalho',
     unlimited: 'Pesquisa aprofundada ilimitada',
   },
   admin: {
     jobsPerMonth: 'Trabalhos de pesquisa aprofundada por mês',
+    maxCostPerJob: 'Orçamento de pesquisa por trabalho (USD)',
+    maxCostHelp:
+      'O máximo que um trabalho incluído pode gastar, em dólares. O trabalho para aí e ainda escreve o relatório. Vazio usa o padrão da plataforma.',
+    maxCostInvalid: 'Informe um valor de 0,10 a 50 dólares ou deixe em branco.',
     jobSize: 'Tamanho de um trabalho de pesquisa aprofundada',
     sizeStandard: 'Padrão',
     sizeLarge: 'Grande',

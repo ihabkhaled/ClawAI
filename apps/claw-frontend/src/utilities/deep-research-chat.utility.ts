@@ -43,6 +43,7 @@ import type {
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
 import { formatMicroUsd } from '@/utilities/credit.utility';
 import { allowanceLineOf } from '@/utilities/deep-research-allowance.utility';
+import { budgetChoiceOf, budgetTermsOf } from '@/utilities/deep-research-budget.utility';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -137,7 +138,14 @@ export function buildDeepResearchEntry(
     };
   }
   // The words come from the jobs page's allowance line: one source for both surfaces.
-  const line = allowanceLineOf(allowance, locale);
+  const line = allowanceLineOf(
+    {
+      ...allowance,
+      budget: budgetTermsOf(allowance.budget),
+      maxCostMicroUsdPerJob: allowance.maxCostMicroUsdPerJob ?? null,
+    },
+    locale,
+  );
   return { selectable: true, captionKey: line.key, captionParams: line.params };
 }
 
@@ -193,6 +201,23 @@ export function buildDeepResearchGate(input: DeepResearchGateInput): DeepResearc
     ...(otherModels.length > 0 ? { otherModels } : {}),
   };
   const isPaid = !allowance.exempt && allowance.limit !== null && (allowance.remaining ?? 0) <= 0;
+  const budgetTerms = budgetTermsOf(allowance.budget);
+  if (isPaid && budgetTerms !== null) {
+    // The monthly jobs are used: one more is bought with a budget the person picks, held from credit.
+    const budget = budgetChoiceOf(budgetTerms, allowance.creditAvailableMicroUsd);
+    if (budget === null) {
+      return { kind: DeepResearchGateKind.NO_CREDIT, notices: [], price, priceMicroUsd: null };
+    }
+    return {
+      kind: DeepResearchGateKind.PAID,
+      notices,
+      price: formatMicroUsd(budget.initialMicroUsd, locale),
+      priceMicroUsd: budget.initialMicroUsd,
+      budget,
+      smallerReportOffered,
+      ...words,
+    };
+  }
   if (isPaid) {
     if (allowance.creditAvailableMicroUsd < allowance.priceMicroUsd) {
       return { kind: DeepResearchGateKind.NO_CREDIT, notices: [], price, priceMicroUsd: null };

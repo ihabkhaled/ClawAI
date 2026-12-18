@@ -29,6 +29,7 @@ describe('Deep research shared contracts', () => {
       'EMAIL_NOT_VERIFIED',
       'ACCOUNT_TOO_NEW',
       'PLAN_UNREADABLE',
+      'BUDGET_OUT_OF_RANGE',
     ]);
   });
 

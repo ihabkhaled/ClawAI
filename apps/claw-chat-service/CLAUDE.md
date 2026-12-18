@@ -2784,3 +2784,7 @@ Contract and table list: [service guide](../../docs/04-backend/service-guide-cha
 ## Deep research: report fallback, language, length (ADR-307 addendum)
 
 Both models failing delivers a sources-only PARTIAL in the chat message and writes back `FAILED` (released, never `reportMarkdown`). The language, `focus` and `smallerReport` come from the send and reach the job and writer; the card language beats the planner's. Plan-size words and the smaller report are registry settings (`deepResearchReportWordsLarge`, `deepResearchReducedReportWords`); the slow-streaming warning uses measured speed (`ModelSpeedManager`). Narration is stage keys in metadata, never model text. A surface card (Compare, lab) whose run a gate refused keeps the sources as PARTIAL `partialReason: 'sources-only'` and also writes back `FAILED`, so the job's count and price go back; both sources-only texts say it was not counted (`notCounted`, 13 languages).
+
+## Deep research budget on the send routes (ADR-311, 2026-12-18)
+
+`budgetMicroUsd` is a send-only field on every surface that takes Deep research (`DEEP_RESEARCH_SURFACE_SPEC`, rule 59); it is forwarded to research-service untouched and the server checks it. A CONSENT answer carries the budget terms (`budget`) so the browser can draw the picker; bad terms parse to absent (`.catch(undefined)`), never to a failed send.

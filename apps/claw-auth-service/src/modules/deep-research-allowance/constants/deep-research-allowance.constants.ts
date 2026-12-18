@@ -11,6 +11,9 @@ export const DEEP_RESEARCH_REFUND_REASON = 'Refund: the Deep research job delive
 /** Matches the `request_id` column. */
 export const DEEP_RESEARCH_REQUEST_ID_MAX_LENGTH = 200;
 
+// invariant(unit): basis points in one whole (10,000 = 100%); the budget margin setting is expressed in them.
+export const DEEP_RESEARCH_BPS_PER_WHOLE = 10_000n;
+
 // invariant(unit): milliseconds in a second, to turn the claim-timing settings (seconds) into milliseconds.
 export const DEEP_RESEARCH_MS_PER_SECOND = 1000;
 

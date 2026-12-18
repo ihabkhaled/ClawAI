@@ -4,10 +4,15 @@ export const deepResearchPlanJa: DeepResearchPlanTranslation = {
   line: {
     limited: '月間のディープリサーチジョブ数: {count}',
     limitedWithPrice: '月間のディープリサーチジョブ数: {count}、超過分は1ジョブあたり{price}',
+    perJobCap: 'ジョブごとに最大 {amount} 分のリサーチ',
     unlimited: 'ディープリサーチ無制限',
   },
   admin: {
     jobsPerMonth: '月間のディープリサーチジョブ数',
+    maxCostPerJob: '1 ジョブあたりのリサーチ予算 (USD)',
+    maxCostHelp:
+      '含まれる 1 ジョブが使える上限額 (米ドル)。ジョブはそこで止まり、報告書は作成されます。空欄はプラットフォームの既定値を使います。',
+    maxCostInvalid: '0.10 〜 50 ドルの金額を入力するか、空欄にしてください。',
     jobSize: 'ディープリサーチジョブの規模',
     sizeStandard: '標準',
     sizeLarge: '大',

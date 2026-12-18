@@ -73,6 +73,7 @@ export type DeepResearchSurfaceStartInput = {
   picks: readonly DeepResearchSurfacePick[];
   confirmedPaid: boolean;
   confirmedPriceMicroUsd?: number;
+  budgetMicroUsd?: number;
   clientRequestId?: string;
   request: DeepResearchSurfaceRequest;
 };

@@ -1,5 +1,6 @@
 import type { DeepResearchJobsAllowance } from '@/types/deep-research-jobs.types';
 import type { DeepResearchEligibility } from '@/types/deep-research.types';
+import { budgetTermsOf } from '@/utilities/deep-research-budget.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -29,6 +30,8 @@ export function allowanceOf(
     priceMicroUsd: numberOr(raw['priceMicroUsd'], 0),
     creditAvailableMicroUsd: numberOr(raw['creditAvailableMicroUsd'], 0),
     exempt: raw['exempt'] === true,
+    budget: budgetTermsOf(raw['budget']),
+    maxCostMicroUsdPerJob: numberOrNull(raw['maxCostMicroUsdPerJob']),
   };
 }
 
@@ -49,6 +52,15 @@ export function allowanceLineOf(
   }
   if (allowance.limit === null) {
     return { key: 'deepResearchJobs.allowance.unlimited', params: {} };
+  }
+  if (jobNeedsPayment(allowance) && allowance.budget !== null) {
+    return {
+      key: 'deepResearchJobs.allowance.noneLeftBudget',
+      params: {
+        min: formatEstimatedUsd(allowance.budget.minMicroUsd, locale),
+        max: formatEstimatedUsd(allowance.budget.maxMicroUsd, locale),
+      },
+    };
   }
   if (jobNeedsPayment(allowance)) {
     return {

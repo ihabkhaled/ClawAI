@@ -60,6 +60,8 @@ export const createMessageSchema = z
     // A UUID the page makes once per send: a network retry carries the same one and gets the same job and messages.
     clientRequestId: z.string().uuid().optional(),
     confirmedPriceMicroUsd: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+    // Buy this one job with a budget instead of the monthly count (ADR-311); shape only, auth-service checks the range.
+    budgetMicroUsd: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional(),
     // The smaller report the user chose, before the job started, when the full one did not fit their allowance (N1).
     smallerReport: z.boolean().optional(),
     // What the user wants the study to concentrate on (the optional focus box); steers the plan, never the rules.

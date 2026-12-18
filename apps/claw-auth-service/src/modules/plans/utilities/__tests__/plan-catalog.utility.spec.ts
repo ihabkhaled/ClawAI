@@ -147,6 +147,26 @@ describe('toCatalogEntry', () => {
     expect(JSON.stringify(entry)).not.toContain('2345678');
   });
 
+  it('publishes the per-job money cap from the plan row, null when none is set, only once public', () => {
+    const capped = toCatalogEntry(
+      plan({ deepResearchMaxCostMicroUsdPerJob: 2_000_000 }),
+      [],
+      [],
+      true,
+    );
+    const none = toCatalogEntry(plan({ deepResearchMaxCostMicroUsdPerJob: null }), [], [], true);
+    const hidden = toCatalogEntry(
+      plan({ deepResearchMaxCostMicroUsdPerJob: 2_000_000 }),
+      [],
+      [],
+      false,
+    );
+
+    expect(capped.deepResearchMaxCostMicroUsdPerJob).toBe(2_000_000);
+    expect(none.deepResearchMaxCostMicroUsdPerJob).toBeNull();
+    expect('deepResearchMaxCostMicroUsdPerJob' in hidden).toBe(false);
+  });
+
   it('leaves the Deep research price out while the feature is not public', () => {
     const entry = toCatalogEntry(plan(), [], [], false, 1_250_000);
 

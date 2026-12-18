@@ -5,6 +5,11 @@ export type CreditJobRefundInput = {
   userId: string;
   since: Date;
   requestIds: readonly string[];
+  /**
+   * Micro-USD of what these holds paid that STAYS paid: only the rest is returned (a bought Deep research budget
+   * keeps what the job used). Absent or 0 = everything is returned. Never more than the holds paid.
+   */
+  keepMicroUsd?: bigint;
 };
 
 /**

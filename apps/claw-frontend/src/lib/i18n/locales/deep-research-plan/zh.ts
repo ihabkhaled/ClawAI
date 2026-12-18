@@ -4,10 +4,15 @@ export const deepResearchPlanZh: DeepResearchPlanTranslation = {
   line: {
     limited: '每月深度研究任务数：{count}',
     limitedWithPrice: '每月深度研究任务数：{count}，超出后每个 {price}',
+    perJobCap: '每个任务最多 {amount} 的研究',
     unlimited: '不限次数的深度研究',
   },
   admin: {
     jobsPerMonth: '每月深度研究任务数',
+    maxCostPerJob: '每个任务的研究预算 (USD)',
+    maxCostHelp:
+      '一个包含的任务最多可花费的金额，单位美元。任务到此停止并仍会撰写报告。留空则使用平台默认值。',
+    maxCostInvalid: '请输入 0.10 到 50 美元之间的金额，或留空。',
     jobSize: '深度研究任务规模',
     sizeStandard: '标准',
     sizeLarge: '大型',

@@ -56,6 +56,7 @@ export function toCatalogEntry(
     deepResearchJobsPerMonth,
     deepResearchJobSize,
     deepResearchOveragePriceMicroUsd: planPriceMicroUsd,
+    deepResearchMaxCostMicroUsdPerJob,
     ...featureFields
   } = toPlanFeatureFields(plan);
   return {
@@ -90,6 +91,7 @@ export function toCatalogEntry(
       ? {
           deepResearchJobsPerMonth,
           deepResearchJobSize,
+          deepResearchMaxCostMicroUsdPerJob,
           // The price this plan pays: its own when set, else the one global price.
           deepResearchOveragePriceMicroUsd: planPriceMicroUsd ?? deepResearchOveragePriceMicroUsd,
         }

@@ -70,6 +70,9 @@ export function useDeepResearchSuggestion(
           ...(confirmedPriceMicroUsd === null
             ? {}
             : { confirmedPaid: true, confirmedPriceMicroUsd }),
+          ...(choice?.budgetMicroUsd === undefined
+            ? {}
+            : { budgetMicroUsd: choice.budgetMicroUsd }),
         });
       };
     void chatRepository

@@ -128,6 +128,8 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     left: '今月プランに含まれるジョブは残り {remaining} / {limit} 件です。',
     noneLeft:
       '今月プランに含まれるジョブは残っていません。このジョブはクレジットから {price} かかります。',
+    noneLeftBudget:
+      '今月の含まれるジョブは残っていません。クレジットから {min} 〜 {max} の予算で 1 件購入できます。',
     unlimited: 'お使いのプランにはディープリサーチの月間上限がありません。',
     exempt: 'このジョブはカウントも課金もされません。',
   },
@@ -139,10 +141,24 @@ export const deepResearchJobsJa: DeepResearchJobsLocaleTranslation = {
     confirm: '{price} を支払って開始',
     confirmNoPrice: '支払って開始',
   },
+  budget: {
+    title: 'ディープリサーチを 1 件購入',
+    body: '今月の含まれるジョブを使い切りました。予算を選んでください。予算はクレジットから確保され、ジョブはその額で止まり、見つけた内容から報告書を作成します。使わなかった分は返金されます。使った額には {fee} のサービス手数料がかかります。',
+    label: '予算',
+    range: '{min} 〜 {max}',
+    fee: '使った額に {fee} のサービス手数料を含みます。',
+    confirm: '{price} を確保して開始',
+    buyTitle: 'ディープリサーチを購入',
+    buyBody:
+      '選んだ予算でディープリサーチを 1 件追加で実行します。予算はジョブ開始時にクレジットから確保され、使わなかった分は返金されます。使った額には {fee} のサービス手数料がかかります。',
+    buyCta: 'テーマを選んで開始',
+    buyNoCredit: 'ディープリサーチを購入するにはクレジットを追加してください。',
+  },
   refusal: {
     noCreditOrLimit:
       'ディープリサーチに使えるクレジットも月間上限も残っていません。ジョブを始めるにはクレジットを追加してください。',
     emailNotVerified: 'ジョブを開始するにはメールアドレスを確認してください。',
+    budgetOutOfRange: 'その予算は許可された範囲外です。別の金額を選んでください。',
     accountTooNew:
       'アカウントがディープリサーチを使うには新しすぎます。後でもう一度お試しください。',
   },

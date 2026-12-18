@@ -1,6 +1,7 @@
 import {
   type DeepResearchAdmissionOutcome,
   type DeepResearchAdmissionReason,
+  type DeepResearchBudgetTerms,
   type DeepResearchJobSize,
   type DeepResearchSettlement,
 } from '@claw/shared-types';
@@ -18,6 +19,8 @@ export type DeepResearchPlanFacts = {
   size: DeepResearchJobSize;
   /** The plan's own price for a job above the count, micro-USD; null = the global price. */
   priceMicroUsd: bigint | null;
+  /** The most one included job may spend, micro-USD; null = the plan sets none (ADR-311). */
+  maxCostMicroUsd: number | null;
   /** True when the numbers are Free's: a Free account, or a trial standing in for a paid plan. */
   appliesFreeGuards: boolean;
 };
@@ -65,6 +68,14 @@ export type DeepResearchPlanRow = {
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: string;
   deepResearchOveragePriceMicroUsd?: number | null;
+  deepResearchMaxCostMicroUsdPerJob?: number | null;
+};
+
+/** The registry numbers of a bought budget, read once per call (auth.deepResearchBudget*). */
+export type DeepResearchBudgetSettings = {
+  minMicroUsd: number;
+  maxMicroUsd: number;
+  marginBps: number;
 };
 
 /** Everything one admit call reads before it decides. */
@@ -73,6 +84,7 @@ export type DeepResearchContext = {
   /** Null for an administrator, and when the plan cannot be read. */
   facts: DeepResearchPlanFacts | null;
   priceMicroUsd: bigint;
+  budget: DeepResearchBudgetSettings;
   monthKey: string;
   now: Date;
 };
@@ -87,6 +99,13 @@ export type DeepResearchOwnedClaim = {
 export type DeepResearchClaim =
   DeepResearchOwnedClaim | { kind: 'replay'; row: DeepResearchAdmissionRow };
 
+/** What every answer carries beside the decision: the money cap, the budget held and the picker's range. */
+export type DeepResearchExtras = {
+  maxCostMicroUsd: number | null;
+  budgetMicroUsd: bigint | null;
+  terms: DeepResearchBudgetTerms;
+};
+
 export type DeepResearchResultInput = {
   outcome: DeepResearchAdmissionOutcome;
   reason: DeepResearchAdmissionReason | null;
@@ -94,4 +113,8 @@ export type DeepResearchResultInput = {
   limit: number | null;
   used: number;
   money: DeepResearchMoney;
+  /** The job's money cap, the budget held for it and the range a buyer may pick from (ADR-311). */
+  maxCostMicroUsd?: number | null;
+  budgetMicroUsd?: bigint | null;
+  terms?: DeepResearchBudgetTerms;
 };

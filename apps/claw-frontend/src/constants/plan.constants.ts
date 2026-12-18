@@ -40,6 +40,7 @@ export const PLAN_FORM_DEFAULTS: PlanFormState = {
   maxThreadGenerationsLifetime: '',
   // A new plan includes no Deep research until an administrator decides (the server's default).
   deepResearchJobsPerMonth: '0',
+  deepResearchMaxCostPerJob: '',
   deepResearchJobSize: DeepResearchJobSize.STANDARD,
   // Blank = the plan uses the one global price (the server's default).
   deepResearchOveragePriceUsd: '',
@@ -165,6 +166,10 @@ export const PLAN_DEEP_RESEARCH_PRICE_MAX_MICRO_USD = 50_000_000;
 
 /** The research scope of the generic settings API, which already serves the numbers behind each Deep research job size. */
 export const RESEARCH_SETTINGS_SCOPE = 'research';
+// invariant(db-column): the lowest and highest money cap one included Deep research job may carry, matching auth's DTO bound (micro-USD); a field bound, never a plan's own number.
+export const PLAN_DEEP_RESEARCH_COST_MIN = 100_000;
+// invariant(db-column): the upper bound of the same field bound ($50), matching auth's CHECK.
+export const PLAN_DEEP_RESEARCH_COST_MAX = 50_000_000;
 
 export const PLAN_MAX_VIDEO_SECONDS_LIMIT = 36_000;
 

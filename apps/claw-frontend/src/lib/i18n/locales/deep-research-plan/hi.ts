@@ -4,10 +4,15 @@ export const deepResearchPlanHi: DeepResearchPlanTranslation = {
   line: {
     limited: 'हर महीने गहन शोध कार्य: {count}',
     limitedWithPrice: 'हर महीने गहन शोध कार्य: {count}, फिर हर एक का {price}',
+    perJobCap: 'प्रति कार्य {amount} तक का शोध',
     unlimited: 'असीमित गहन शोध',
   },
   admin: {
     jobsPerMonth: 'हर महीने गहन शोध कार्य',
+    maxCostPerJob: 'प्रति कार्य शोध बजट (USD)',
+    maxCostHelp:
+      'एक शामिल कार्य अधिकतम कितना खर्च कर सकता है, अमेरिकी डॉलर में। कार्य वहीं रुक जाता है और फिर भी रिपोर्ट लिखता है। खाली छोड़ने पर प्लेटफ़ॉर्म का डिफ़ॉल्ट लागू होता है।',
+    maxCostInvalid: '0.10 से 50 डॉलर के बीच की राशि डालें या खाली छोड़ें।',
     jobSize: 'गहन शोध कार्य का आकार',
     sizeStandard: 'मानक',
     sizeLarge: 'बड़ा',

@@ -107,9 +107,11 @@ export const DE_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'Ihr Tarif und die Tiefenrecherche',
   plansIntro: 'Wie viele Aufträge jeder Tarif pro Monat enthält, live aus unseren Tarifen gelesen.',
   plansJobs: '{count} pro Monat',
+  plansPerJobCap: 'Bis zu {amount} Recherche pro Auftrag',
   plansUnlimited: 'Kein Monatslimit',
   plansNone: 'Nicht enthalten',
-  plansOverage: 'Nach den enthaltenen Aufträgen kostet jeder weitere Auftrag {price}.',
+  plansOverage:
+    'Nach den enthaltenen Aufträgen kaufst du einen weiteren Auftrag mit einem Budget deiner Wahl; der gelistete Preis ist {price}, was nicht verbraucht wird, kommt zurück.',
   plansPricingCta: 'Tarife und Preise ansehen',
   faqTitle: 'Fragen',
   faq: [

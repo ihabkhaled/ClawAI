@@ -129,6 +129,8 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     left: 'Restam {remaining} de {limit} trabalhos incluídos neste mês.',
     noneLeft:
       'Não restam trabalhos incluídos neste mês. Este trabalho custa {price} do seu crédito.',
+    noneLeftBudget:
+      'Não restam trabalhos incluídos este mês. Você pode comprar um com um orçamento de {min} a {max} do seu crédito.',
     unlimited: 'Seu plano não tem limite mensal de pesquisa aprofundada.',
     exempt: 'Este trabalho não é contado nem cobrado.',
   },
@@ -140,10 +142,24 @@ export const deepResearchJobsPt: DeepResearchJobsLocaleTranslation = {
     confirm: 'Pagar {price} e iniciar',
     confirmNoPrice: 'Pagar e iniciar',
   },
+  budget: {
+    title: 'Comprar uma pesquisa aprofundada',
+    body: 'Os trabalhos incluídos deste mês acabaram. Escolha um orçamento: ele é retido do seu crédito, o trabalho para nele e ainda escreve o relatório com o que encontrou, e a parte não usada é reembolsada. Uma taxa de serviço de {fee} se aplica ao que for gasto.',
+    label: 'Orçamento',
+    range: 'De {min} a {max}',
+    fee: 'Inclui uma taxa de serviço de {fee} sobre o que for gasto.',
+    confirm: 'Reter {price} e começar',
+    buyTitle: 'Comprar pesquisa aprofundada',
+    buyBody:
+      'Execute uma pesquisa aprofundada extra com o orçamento que escolher. O orçamento é retido do seu crédito quando o trabalho começa e a parte não usada é reembolsada. Uma taxa de serviço de {fee} se aplica ao que for gasto.',
+    buyCta: 'Escolher um tema e começar',
+    buyNoCredit: 'Adicione crédito para comprar uma pesquisa aprofundada.',
+  },
   refusal: {
     noCreditOrLimit:
       'Você não tem crédito nem limite mensal para a pesquisa aprofundada. Adicione crédito para iniciar um trabalho.',
     emailNotVerified: 'Verifique seu e-mail para iniciar um trabalho.',
+    budgetOutOfRange: 'Esse orçamento está fora do intervalo permitido. Escolha outro valor.',
     accountTooNew: 'Sua conta é muito recente para a pesquisa aprofundada. Tente mais tarde.',
   },
   detail: {

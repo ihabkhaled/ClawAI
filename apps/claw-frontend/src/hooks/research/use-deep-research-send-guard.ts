@@ -108,10 +108,15 @@ export function useDeepResearchSendGuard({
     const held = pending.current;
     pending.current = null;
     setGate(null);
-    if (held !== null && choice === undefined) {
-      held.send(held.priceMicroUsd);
+    if (held === null) {
+      return;
+    }
+    // A budget bought in the box is also the price agreed to: the server holds exactly that.
+    const agreed = choice?.budgetMicroUsd ?? held.priceMicroUsd;
+    if (choice === undefined) {
+      held.send(agreed);
     } else {
-      held?.send(held.priceMicroUsd, choice);
+      held.send(agreed, choice);
     }
   }, []);
 

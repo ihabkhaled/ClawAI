@@ -99,6 +99,35 @@ describe('the one settlement function', () => {
     expect(t.store.rows.get(job.id)?.settledAt).not.toBeNull();
   });
 
+  it('tells auth-service what a delivered job cost, so a bought budget gets the rest back (ADR-311)', async () => {
+    const job = ended({ billing: ResearchJobBilling.PAID, costMicroUsd: 1_234_567n });
+
+    await t.settlement.settle(job.id);
+
+    expect(t.allowance.settleCalls[0]).toEqual({
+      userId: 'user-1',
+      requestId: 'chat:m1',
+      settlement: CONSUME,
+      spentMicroUsd: 1_234_567,
+    });
+  });
+
+  it('sends no spend with a RELEASE: a job that delivered nothing gets everything back', async () => {
+    const job = ended({
+      billing: ResearchJobBilling.PAID,
+      status: ResearchJobStatus.FAILED,
+      costMicroUsd: 1_234_567n,
+    });
+
+    await t.settlement.settle(job.id);
+
+    expect(t.allowance.settleCalls[0]).toEqual({
+      userId: 'user-1',
+      requestId: 'chat:m1',
+      settlement: RELEASE,
+    });
+  });
+
   it('releases a failed job and a job that found nothing', async () => {
     const failed = ended({
       requestKey: 'chat:f',
@@ -371,7 +400,11 @@ describe('every end path settles through the same function', () => {
     await harness.worker.processNext();
 
     expect(harness.store.job().status).toBe(ResearchJobStatus.COMPLETED);
-    expect(allowance.settle).toHaveBeenCalledWith({ ...request, settlement: CONSUME });
+    expect(allowance.settle).toHaveBeenCalledWith({
+      ...request,
+      settlement: CONSUME,
+      spentMicroUsd: expect.any(Number),
+    });
     expect(harness.store.job().settledAt).not.toBeNull();
     expect(harness.events.finished).toHaveBeenCalledOnce();
     expect(harness.events.finished.mock.calls[0]?.[0]).toMatchObject({
@@ -397,7 +430,11 @@ describe('every end path settles through the same function', () => {
     await harness.worker.processNext();
 
     expect(harness.store.job().status).toBe(ResearchJobStatus.CANCELLED);
-    expect(allowance.settle).toHaveBeenCalledWith({ ...request, settlement: CONSUME });
+    expect(allowance.settle).toHaveBeenCalledWith({
+      ...request,
+      settlement: CONSUME,
+      spentMicroUsd: expect.any(Number),
+    });
   });
 
   it('releases a job that failed', async () => {

@@ -45,6 +45,8 @@ export enum DeepResearchAdmissionReason {
   EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED',
   ACCOUNT_TOO_NEW = 'ACCOUNT_TOO_NEW',
   PLAN_UNREADABLE = 'PLAN_UNREADABLE',
+  /** A bought budget outside the range the registry allows (ADR-311). */
+  BUDGET_OUT_OF_RANGE = 'BUDGET_OUT_OF_RANGE',
 }
 
 /** How an admitted job ends for the user's count and credit. */

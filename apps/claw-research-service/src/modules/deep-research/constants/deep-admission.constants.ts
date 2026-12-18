@@ -61,6 +61,7 @@ export const DEEP_ADMISSION_REASON_REFUSALS: ReadonlyMap<
   [DeepResearchAdmissionReason.EMAIL_NOT_VERIFIED, DeepJobRefusal.EMAIL_NOT_VERIFIED],
   [DeepResearchAdmissionReason.ACCOUNT_TOO_NEW, DeepJobRefusal.ACCOUNT_TOO_NEW],
   [DeepResearchAdmissionReason.PLAN_UNREADABLE, DeepJobRefusal.PLAN_UNREADABLE],
+  [DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE, DeepJobRefusal.BUDGET_OUT_OF_RANGE],
 ]);
 
 /** invariant(protocol): the longest language tag we accept (a language and up to three subtags). */

@@ -48,6 +48,8 @@ export enum DeepResearchRefusal {
   NO_CREDIT_OR_LIMIT = 'NO_CREDIT_OR_LIMIT',
   EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED',
   ACCOUNT_TOO_NEW = 'ACCOUNT_TOO_NEW',
+  /** The budget picked is outside the range the server allows. */
+  BUDGET_OUT_OF_RANGE = 'BUDGET_OUT_OF_RANGE',
 }
 
 /** The number fields of the admin's platform settings. */

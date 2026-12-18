@@ -114,7 +114,15 @@ export class DeepJobSettlementService {
       return DeepSettleTell.SENT;
     }
     try {
-      await this.allowance.settle({ userId: job.userId, requestId: job.requestKey, settlement });
+      await this.allowance.settle({
+        userId: job.userId,
+        requestId: job.requestKey,
+        settlement,
+        // What the job cost the platform: a bought budget gets back what it did not use (ADR-311). Ignored otherwise.
+        ...(settlement === DeepResearchSettlement.CONSUME
+          ? { spentMicroUsd: Number(job.costMicroUsd) }
+          : {}),
+      });
       return DeepSettleTell.SENT;
     } catch (error) {
       if (error instanceof DeepAllowanceUnknownRequestError) {

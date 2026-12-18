@@ -126,6 +126,7 @@ export type DeepResearchJobsLocaleTranslation = {
   allowance: {
     left: string;
     noneLeft: string;
+    noneLeftBudget: string;
     unlimited: string;
     exempt: string;
   };
@@ -136,10 +137,23 @@ export type DeepResearchJobsLocaleTranslation = {
     confirm: string;
     confirmNoPrice: string;
   };
+  budget: {
+    title: string;
+    body: string;
+    label: string;
+    range: string;
+    fee: string;
+    confirm: string;
+    buyTitle: string;
+    buyBody: string;
+    buyCta: string;
+    buyNoCredit: string;
+  };
   refusal: {
     noCreditOrLimit: string;
     emailNotVerified: string;
     accountTooNew: string;
+    budgetOutOfRange: string;
   };
   detail: {
     back: string;

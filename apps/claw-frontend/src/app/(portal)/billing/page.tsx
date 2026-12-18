@@ -7,6 +7,7 @@ import { BillingIntervalToggle } from '@/components/billing/billing-interval-tog
 import { BillingStatusBanner } from '@/components/billing/billing-status-banner';
 import { CreditBalanceCard } from '@/components/billing/credit-balance-card';
 import { CreditLedgerTable } from '@/components/billing/credit-ledger-table';
+import { DeepResearchBuyCard } from '@/components/billing/deep-research-buy-card';
 import { GatewayCheckoutDialog } from '@/components/billing/gateway-checkout-dialog';
 import { InvoiceTable } from '@/components/billing/invoice-table';
 import { PaymentMethodList } from '@/components/billing/payment-method-list';
@@ -102,6 +103,7 @@ export default function BillingPage(): ReactElement {
           t={t}
           locale={locale}
         />
+        <DeepResearchBuyCard />
         <CreditLedgerTable
           entries={credit.ledger.entries}
           isLoading={credit.ledger.isLoading}

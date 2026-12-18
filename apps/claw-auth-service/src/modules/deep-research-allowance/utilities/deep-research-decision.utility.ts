@@ -2,15 +2,20 @@ import {
   DeepResearchAdmissionReason,
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
+  type DeepResearchBudgetTerms,
   DeepResearchJobSize,
 } from '@claw/shared-types';
 
+import { PlanFeatureWindow } from '../../../generated/prisma';
+
 import { toSafeBalanceNumber } from '../../credit/utilities/credit-bucket.utility';
 import {
+  DEEP_RESEARCH_BPS_PER_WHOLE as BPS_PER_WHOLE,
   DEEP_RESEARCH_CREDIT_REQUEST_PREFIX,
   DEEP_RESEARCH_MS_PER_HOUR,
 } from '../constants/deep-research-allowance.constants';
 import {
+  type DeepResearchBudgetSettings,
   type DeepResearchMoney,
   type DeepResearchPlanFacts,
   type DeepResearchPlanRow,
@@ -37,6 +42,7 @@ export function toDeepResearchPlanFacts(
     deepResearchJobsPerMonth: limit,
     deepResearchJobSize: size,
     deepResearchOveragePriceMicroUsd: price,
+    deepResearchMaxCostMicroUsdPerJob: cap,
   } = source;
   if (limit === undefined || size === undefined || !isJobSize(size)) return null;
   if (limit !== null && (!Number.isInteger(limit) || limit < 0)) return null;
@@ -48,6 +54,8 @@ export function toDeepResearchPlanFacts(
     limit,
     size,
     priceMicroUsd: ownPrice,
+    // A cap that is not a positive whole number reads as "none set": the bounds row decides, never a guess.
+    maxCostMicroUsd: Number.isSafeInteger(cap) && (cap as number) > 0 ? (cap as number) : null,
     appliesFreeGuards: source.isDefault || effective.isTrial,
   };
 }
@@ -78,6 +86,12 @@ export function toAdmissionResult(input: DeepResearchResultInput): DeepResearchA
     used: input.used,
     remaining: input.limit === null ? null : Math.max(0, input.limit - input.used),
     creditAvailableMicroUsd: toSafeBalanceNumber(input.money.creditAvailableMicroUsd),
+    maxCostMicroUsd: input.maxCostMicroUsd ?? null,
+    budgetMicroUsd:
+      input.budgetMicroUsd === undefined || input.budgetMicroUsd === null
+        ? null
+        : toSafeBalanceNumber(input.budgetMicroUsd),
+    ...(input.terms === undefined ? {} : { budget: input.terms }),
   };
 }
 
@@ -88,6 +102,8 @@ export function toAllowanceSnapshot(input: {
   exempt: boolean;
   blockedBy: DeepResearchAdmissionReason | null;
   money: DeepResearchMoney;
+  maxCostMicroUsd?: number | null;
+  terms?: DeepResearchBudgetTerms;
 }): DeepResearchAllowanceSnapshot {
   return {
     size: input.size,
@@ -98,6 +114,59 @@ export function toAllowanceSnapshot(input: {
     creditAvailableMicroUsd: toSafeBalanceNumber(input.money.creditAvailableMicroUsd),
     exempt: input.exempt,
     blockedBy: input.blockedBy,
+    maxCostMicroUsdPerJob: input.exempt ? null : (input.maxCostMicroUsd ?? null),
+    ...(input.terms === undefined ? {} : { budget: input.terms }),
+  };
+}
+
+/** The monthly cap an included job must fit under (none for a plan with no monthly limit). */
+export function monthCaps(
+  facts: DeepResearchPlanFacts,
+  monthKey: string,
+): Array<{ limit: number; window: PlanFeatureWindow; where: { periodKey: string } }> {
+  return facts.limit === null
+    ? []
+    : [{ limit: facts.limit, window: PlanFeatureWindow.MONTH, where: { periodKey: monthKey } }];
+}
+
+/** True when the budget is a whole number of micro-USD inside the registry's range (and the range is sane). */
+export function budgetInRange(budget: number, terms: DeepResearchBudgetSettings): boolean {
+  return (
+    Number.isSafeInteger(budget) &&
+    terms.minMicroUsd <= terms.maxMicroUsd &&
+    budget >= terms.minMicroUsd &&
+    budget <= terms.maxMicroUsd
+  );
+}
+
+/**
+ * What a bought budget lets the job spend on searching and reading: the budget divided by one plus the margin,
+ * rounded down so the margin is never short by a micro-dollar.
+ */
+export function budgetSpendCap(budget: bigint, marginBps: number): number {
+  return Number((budget * BPS_PER_WHOLE) / (BPS_PER_WHOLE + BigInt(marginBps)));
+}
+
+/**
+ * What of a budget the user keeps paying once a job has spent `spent`: the spend plus the margin on it, rounded up
+ * and never above the budget. The rest is returned. A budget job never costs the user more than it was bought for.
+ */
+export function budgetKeep(budget: bigint, spent: bigint, marginBps: number): bigint {
+  const grown = (spent * (BPS_PER_WHOLE + BigInt(marginBps)) + BPS_PER_WHOLE - 1n) / BPS_PER_WHOLE;
+  return grown < budget ? grown : budget;
+}
+
+/** The picker's range: the registry's, opening on the plan's own per-job cap kept inside it. */
+export function toBudgetTerms(
+  settings: DeepResearchBudgetSettings,
+  planCapMicroUsd: number | null,
+): DeepResearchBudgetTerms {
+  const wanted = planCapMicroUsd ?? settings.minMicroUsd;
+  return {
+    minMicroUsd: settings.minMicroUsd,
+    maxMicroUsd: settings.maxMicroUsd,
+    defaultMicroUsd: Math.min(Math.max(wanted, settings.minMicroUsd), settings.maxMicroUsd),
+    marginBps: settings.marginBps,
   };
 }
 

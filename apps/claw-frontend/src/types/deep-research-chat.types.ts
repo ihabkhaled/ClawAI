@@ -27,6 +27,23 @@ export type DeepResearchSurfacePreflight = {
   fits: boolean;
 };
 
+/** What a user may pick when buying one Deep research with a budget (auth-service `DeepResearchBudgetTerms`). */
+export type DeepResearchBudgetTerms = {
+  minMicroUsd: number;
+  maxMicroUsd: number;
+  defaultMicroUsd: number;
+  /** The platform fee on what is spent, in basis points (1060 is 10.6%). */
+  marginBps: number;
+};
+
+/** The picker's range after the credit the person has is taken into account. */
+export type DeepResearchBudgetChoice = {
+  minMicroUsd: number;
+  maxMicroUsd: number;
+  initialMicroUsd: number;
+  marginBps: number;
+};
+
 /** What a user has left this month (auth-service `DeepResearchAllowanceSnapshot`). */
 export type DeepResearchAllowance = {
   size: string;
@@ -39,6 +56,10 @@ export type DeepResearchAllowance = {
   /** Administrators are never counted or charged. */
   exempt: boolean;
   blockedBy: DeepResearchBlockReason | null;
+  /** What one included job may spend (micro-USD), from the plan. */
+  maxCostMicroUsdPerJob?: number | null;
+  /** The budget picker's terms; absent from an older server, which keeps the flat price. */
+  budget?: DeepResearchBudgetTerms | null;
 };
 
 /** What a model needs to write a report; absent means the server sent no limits. */
@@ -186,6 +207,8 @@ export type DeepResearchGateView = {
   price: string | null;
   /** The served price in micro-USD the user is shown; sent back with the consent. */
   priceMicroUsd: number | null;
+  /** Set when the job is bought with a budget: the picker's range; `priceMicroUsd` is its start value. */
+  budget?: DeepResearchBudgetChoice;
   /** The allowance does not cover the full report but does cover the smaller one the server offered. */
   smallerReportOffered?: boolean;
   /** The words of the full report, and of the smaller one when it is offered. */
@@ -224,6 +247,8 @@ export type DeepResearchSendCallback = (
 
 /** What the user picked in the box besides paying: the smaller report. */
 export type DeepResearchSendChoice = {
+  /** The budget picked (micro-USD) when the job is bought with a budget; it is also the price agreed to. */
+  budgetMicroUsd?: number;
   smallerReport?: boolean;
   /** Write the report with this model instead of the picked one. */
   model?: { provider: string; model: string };

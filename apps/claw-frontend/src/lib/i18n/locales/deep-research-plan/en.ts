@@ -4,10 +4,15 @@ export const deepResearchPlanEn: DeepResearchPlanTranslation = {
   line: {
     limited: 'Deep research jobs a month: {count}',
     limitedWithPrice: 'Deep research jobs a month: {count}, then {price} each',
+    perJobCap: 'Up to {amount} of research per job',
     unlimited: 'Unlimited deep research',
   },
   admin: {
     jobsPerMonth: 'Deep research jobs per month',
+    maxCostPerJob: 'Research budget per job (USD)',
+    maxCostHelp:
+      'The most one included job may spend, in US dollars. The job stops there and still writes its report. Empty uses the platform default.',
+    maxCostInvalid: 'Enter an amount from 0.10 to 50 dollars, or leave it empty.',
     jobSize: 'Deep research job size',
     sizeStandard: 'Standard',
     sizeLarge: 'Large',

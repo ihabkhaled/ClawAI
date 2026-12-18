@@ -1487,3 +1487,7 @@ Tests use an in-memory stand-in for the database that keeps the unique key and t
 Postgres when `DEEP_RESEARCH_PG_URL` names a throwaway database (skipped otherwise).
 
 Update 2026-12-17: `PUT /admin/settings/:key` records the actor through `SystemSettingAuditService` (action `system-setting.changed`; `security.*` values never logged). `deep_research.public` is switched from the Deep research hub.
+
+## Deep research bought budget (ADR-311, 2026-12-18)
+
+The plan column `deepResearchMaxCostMicroUsdPerJob` (migration `20261218100000`) is each included job's money cap; the allowance decision returns it. `admit` also takes `budgetMicroUsd`: range check (three settings: min, max, margin bps, defaults $1, $20, 1060), then a charge at start, stored with the frozen margin. `settle` CONSUME takes `spentMicroUsd` and refunds `budget - keep` once (`refundUnused`), RELEASE refunds all. Plan numbers: [plan-allowances](../business/plan-allowances.md); decision: [ADR-311](../13-adr/adr-311-a-deep-research-is-bought-with-a-budget-and-stops-at-its-money-cap.md).

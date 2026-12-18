@@ -106,9 +106,11 @@ export const IT_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'Il tuo piano e la ricerca approfondita',
   plansIntro: 'Quante ricerche include ogni piano al mese, lette in diretta dai nostri piani.',
   plansJobs: '{count} al mese',
+  plansPerJobCap: 'Fino a {amount} di ricerca per lavoro',
   plansUnlimited: 'Nessun limite mensile',
   plansNone: 'Non inclusa',
-  plansOverage: 'Dopo le ricerche incluse, ogni ricerca in più costa {price}.',
+  plansOverage:
+    'Dopo le ricerche incluse, acquisti una ricerca in più con il budget che scegli; il prezzo di listino è {price} e ciò che non viene speso ti torna indietro.',
   plansPricingCta: 'Vedi piani e prezzi',
   faqTitle: 'Domande',
   faq: [

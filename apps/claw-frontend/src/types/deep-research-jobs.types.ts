@@ -9,6 +9,10 @@ import type {
 } from '@/enums/deep-research-jobs.enum';
 import type { AnswerExportOption } from '@/types/answer-export.types';
 import type { ModelPickerGroup } from '@/types/component.types';
+import type {
+  DeepResearchBudgetChoice,
+  DeepResearchBudgetTerms,
+} from '@/types/deep-research-chat.types';
 import type { DeepResearchJob, DeepResearchJobDetail } from '@/types/deep-research.types';
 import type { TranslateFunction } from '@/types/i18n.types';
 import type { SortOrder } from '@/types/observability-explorer.types';
@@ -146,12 +150,23 @@ export type DeepResearchJobRowActionsProps = {
 
 export type DeepResearchConsentDialogProps = {
   t: TranslateFunction;
+  locale: string;
   open: boolean;
+  /** Set when the job is bought with a budget: the picker replaces the flat price. */
+  budget: DeepResearchBudgetChoice | null;
   /** The price as shown, for example "$1.00". */
   price: string;
   isStarting: boolean;
-  onConfirm: () => void;
+  onConfirm: (budgetMicroUsd?: number) => void;
   onClose: () => void;
+};
+
+export type DeepResearchBudgetPickerProps = {
+  t: TranslateFunction;
+  locale: string;
+  choice: DeepResearchBudgetChoice;
+  value: number;
+  onChange: (microUsd: number) => void;
 };
 
 export type DeepResearchModelChoice = { provider: string; model: string } | null;
@@ -194,6 +209,10 @@ export type DeepResearchJobsAllowance = {
   creditAvailableMicroUsd: number;
   /** Administrators are neither counted nor charged. */
   exempt: boolean;
+  /** The budget picker's terms; null from an older server, which keeps the flat price. */
+  budget: DeepResearchBudgetTerms | null;
+  /** What one included job may spend (micro-USD), from the plan. */
+  maxCostMicroUsdPerJob: number | null;
 };
 
 export type UseDeepResearchModelChoiceReturn = {
@@ -220,4 +239,15 @@ export type DeepResearchStatusBadgeProps = {
   t: TranslateFunction;
   status: DeepResearchJob['status'];
   testId?: string;
+};
+
+/** The "Buy Deep research" card's state (billing pages). */
+export type DeepResearchBuyState = {
+  /** False hides the card: no budget terms, an administrator, or Deep research not available. */
+  offered: boolean;
+  /** Null when the credit does not reach the smallest budget. */
+  choice: DeepResearchBudgetChoice | null;
+  value: number;
+  onChange: (microUsd: number) => void;
+  hasNoCredit: boolean;
 };

@@ -48,6 +48,9 @@ export function useDeepResearchSurfaceSend({
             : { confirmedPaid: true, confirmedPriceMicroUsd }),
           ...(focus === undefined ? {} : { focus }),
           ...(choice?.smallerReport === true ? { smallerReport: true } : {}),
+          ...(choice?.budgetMicroUsd === undefined
+            ? {}
+            : { budgetMicroUsd: choice.budgetMicroUsd }),
         });
       if (intercept(research, dispatch)) {
         return false;

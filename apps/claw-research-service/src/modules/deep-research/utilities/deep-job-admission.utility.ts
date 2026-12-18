@@ -51,12 +51,29 @@ const lowest = (first: number, ...rest: Array<number | undefined>): number =>
 /**
  * The caps one job runs under: the lowest of the code ceiling, the job size's bound (registry), the
  * platform's per-job setting, the plan row (none for an admin) and what the caller asked.
+ *
+ * The money cap comes from the allowance decision (`allowanceCapMicroUsd`: the plan's per-job cap set in the plan
+ * page, or for a bought budget the budget less the margin, ADR-311). The plan row's own `maxCostMicroUsd` is only
+ * the fallback for a plan whose cap auth-service does not set, so an administrator edits the cap in one place.
  */
+/** The money cap auth reports for a person, or null for an administrator, an unreadable answer or no cap. */
+export function snapshotCapOf(
+  snapshot: { exempt?: boolean; maxCostMicroUsdPerJob?: number | null } | null | undefined,
+): number | null {
+  return snapshot?.exempt === true ? null : (snapshot?.maxCostMicroUsdPerJob ?? null);
+}
+
+/** The `budgetMicroUsd` field of an admit call, present only when the person bought a budget. */
+export function budgetFieldOf(budgetMicroUsd: number | null): { budgetMicroUsd?: number } {
+  return budgetMicroUsd === null ? {} : { budgetMicroUsd };
+}
+
 export function effectiveCaps(
   settings: DeepJobSettings,
   size: DeepSizeBounds,
   plan: DeepJobPlan | null,
   requested: DeepJobRequestedCaps,
+  allowanceCapMicroUsd: number | null = null,
 ): DeepJobCaps {
   return {
     maxQueries: lowest(
@@ -80,7 +97,7 @@ export function effectiveCaps(
       plan?.maxMinutes,
       requested.maxMinutes,
     ),
-    maxCostMicroUsd: plan?.maxCostMicroUsd ?? null,
+    maxCostMicroUsd: allowanceCapMicroUsd ?? plan?.maxCostMicroUsd ?? null,
   };
 }
 

@@ -106,9 +106,11 @@ export const FA_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'طرح شما و پژوهش عمیق',
   plansIntro: 'هر طرح چند کار در ماه دارد، زنده از طرح‌های ما خوانده می‌شود.',
   plansJobs: '{count} در ماه',
+  plansPerJobCap: 'تا {amount} پژوهش برای هر کار',
   plansUnlimited: 'بدون سقف ماهانه',
   plansNone: 'شامل نیست',
-  plansOverage: 'پس از کارهای شامل‌شده، هر کار بیشتر {price} هزینه دارد.',
+  plansOverage:
+    'پس از کارهای شامل‌شده، می‌توانید یک کار بیشتر را با بودجه‌ای که خودتان انتخاب می‌کنید بخرید؛ قیمت فهرست {price} است و آنچه خرج نشود برمی‌گردد.',
   plansPricingCta: 'دیدن طرح‌ها و قیمت‌ها',
   faqTitle: 'پرسش‌ها',
   faq: [

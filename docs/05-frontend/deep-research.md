@@ -89,3 +89,11 @@ Frontend half of ADR-307. The mode, its admission and the report writing are bac
 ## Public launch (2026-12-18)
 
 The marketing page `/features/deep-research` is public: `DEEP_RESEARCH_PUBLIC_PAGE_LAUNCHED` is true, so the page is in the sitemap, `llms.txt`, the feed, the footer and hreflang, and in `lighthouserc.json`. It still answers 404 when the plan catalogue carries no Deep research fields (live key `deep_research.public`). Plan numbers (Free is 2 a month) come from the catalogue, never from copy. The browser-lane build script no longer needs to flip the key.
+
+## Buying one Deep research with a budget (ADR-311, 2026-12-18)
+
+1. **The picker.** When the monthly count is used, the chat box and the page dialog show a budget picker instead of the flat price: range and start value from the server's budget terms (the plan's per-job cap is the start), the top cut at the person's credit, the fee shown. "Hold $X and start" sends the amount as the budget and as the price agreed to.
+2. **Buy Deep research card** on /billing and /plan, next to the credit card: pick a budget, then "Choose a topic and start" opens `/deep-research?budget=<micro-USD>`; the dialog there starts at that value. Hidden for administrators, an older server and when Deep research is off.
+3. **No credit** (below the smallest budget): the existing "no credit or monthly limit" refusal with the top-up link, in chat and on the page.
+4. **Plan cards and the marketing page** say "up to $X of research per job" from the catalogue; the admin plan form has the field beside jobs per month.
+5. A job that reaches its cap still delivers its report from what it found; the unused budget returns to credit when the job ends.

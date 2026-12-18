@@ -1,3 +1,5 @@
+import { useSearchParams } from 'next/navigation';
+
 import { DeepResearchAllowanceLine } from '@/components/research/deep/deep-research-allowance-line';
 import { DeepResearchConsentDialog } from '@/components/research/deep/deep-research-consent-dialog';
 import { DeepResearchModelField } from '@/components/research/deep/deep-research-model-field';
@@ -6,11 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
+  DEEP_RESEARCH_BUDGET_QUERY_KEY,
   DEEP_RESEARCH_FOCUS_MAX,
   DEEP_RESEARCH_QUERIES_MIN,
   DEEP_RESEARCH_TOPIC_MAX,
 } from '@/constants/deep-research.constants';
 import type { DeepResearchStartCardProps } from '@/types/deep-research.types';
+import { budgetChoiceOf, budgetFromQuery } from '@/utilities/deep-research-budget.utility';
 import { formatEstimatedUsd } from '@/utilities/research-governance.utility';
 import { textFieldDirection } from '@/utilities/text-direction.utility';
 
@@ -23,6 +27,8 @@ export function DeepResearchStartCard({
   form,
 }: DeepResearchStartCardProps): React.ReactElement {
   const caps = eligibility.caps;
+  // The billing card's pick: a starting value only, clamped to the server's range.
+  const searchParams = useSearchParams();
   return (
     <Card data-testid="deep-research-start">
       <CardHeader>
@@ -137,7 +143,17 @@ export function DeepResearchStartCard({
         </form>
         <DeepResearchConsentDialog
           t={t}
+          locale={locale}
           open={form.consentOpen}
+          budget={
+            allowance === null
+              ? null
+              : budgetChoiceOf(
+                  allowance.budget,
+                  allowance.creditAvailableMicroUsd,
+                  budgetFromQuery(searchParams.get(DEEP_RESEARCH_BUDGET_QUERY_KEY)),
+                )
+          }
           price={allowance === null ? '' : formatEstimatedUsd(allowance.priceMicroUsd, locale)}
           isStarting={form.isStarting}
           onConfirm={form.confirmPaid}

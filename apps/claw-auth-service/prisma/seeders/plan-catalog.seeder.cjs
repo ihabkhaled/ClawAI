@@ -154,6 +154,9 @@ function deepResearchProjection(block) {
   return {
     deepResearchJobsPerMonth: value.perMonth === undefined ? 0 : value.perMonth,
     deepResearchJobSize: DEEP_RESEARCH_JOB_SIZES.includes(value.size) ? value.size : 'STANDARD',
+    // The per-job money cap (ADR-311). A missing value is null (the plan sets none), never a number.
+    deepResearchMaxCostMicroUsdPerJob:
+      value.maxCostMicroUsdPerJob === undefined ? null : value.maxCostMicroUsdPerJob,
   };
 }
 

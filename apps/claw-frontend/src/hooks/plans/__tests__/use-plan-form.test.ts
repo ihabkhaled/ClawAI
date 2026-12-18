@@ -399,3 +399,29 @@ describe('usePlanForm', () => {
     expect(payload?.description).toBeUndefined();
   });
 });
+
+describe('usePlanForm Deep research money cap', () => {
+  it('sends dollars as integer micro-USD and blank as null', () => {
+    const { result } = renderHook(() => usePlanForm(null));
+    act(() => {
+      result.current.setField('name', 'Pro');
+      result.current.setField('slug', 'pro');
+      result.current.setField('deepResearchMaxCostPerJob', '2.5');
+    });
+    expect(result.current.buildCreateRequest()).toMatchObject({
+      deepResearchMaxCostMicroUsdPerJob: 2_500_000,
+    });
+    act(() => {
+      result.current.setField('deepResearchMaxCostPerJob', '');
+    });
+    expect(result.current.buildCreateRequest()).toMatchObject({
+      deepResearchMaxCostMicroUsdPerJob: null,
+    });
+  });
+
+  it("shows a plan's stored cap in dollars when editing", () => {
+    const plan = { ...(seedPlan as PlanView), deepResearchMaxCostMicroUsdPerJob: 1_500_000 };
+    const { result } = renderHook(() => usePlanForm(plan));
+    expect(result.current.state.deepResearchMaxCostPerJob).toBe('1.5');
+  });
+});

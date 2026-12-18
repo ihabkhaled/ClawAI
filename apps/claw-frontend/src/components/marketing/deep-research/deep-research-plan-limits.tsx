@@ -46,6 +46,15 @@ export function DeepResearchPlanLimits({
             <p className="editorial-comparison__body">
               <bdi>{describe(plan.jobsPerMonth)}</bdi>
             </p>
+            {plan.maxCostMicroUsdPerJob === null || plan.jobsPerMonth === 0 ? null : (
+              <p className="editorial-comparison__body" data-testid="deep-research-plan-cap">
+                <bdi>
+                  {fillTemplate(content.plansPerJobCap, {
+                    amount: formatMicroUsd(plan.maxCostMicroUsdPerJob, locale),
+                  })}
+                </bdi>
+              </p>
+            )}
           </li>
         ))}
       </ul>

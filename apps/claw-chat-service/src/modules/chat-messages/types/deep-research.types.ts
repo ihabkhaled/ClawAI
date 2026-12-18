@@ -1,4 +1,5 @@
 import type {
+  DeepResearchBudgetTerms,
   DeepResearchEvidence,
   DeepResearchEvidenceSource,
   DeepResearchJobSize,
@@ -28,11 +29,18 @@ export type DeepResearchStartBody = {
   model: { provider: string; model: string };
   confirmedPaid: boolean;
   confirmedPriceMicroUsd?: number;
+  /** Buy this job with a budget, micro-USD (ADR-311). */
+  budgetMicroUsd?: number;
 };
 
 export type DeepResearchStartResult =
   | { kind: DeepResearchStartKind.STARTED; jobId: string }
-  | { kind: DeepResearchStartKind.CONSENT; priceMicroUsd: number | null }
+  | {
+      kind: DeepResearchStartKind.CONSENT;
+      priceMicroUsd: number | null;
+      /** The range a buyer may pick from, as research-service passed it (ADR-311). */
+      budget?: DeepResearchBudgetTerms;
+    }
   | { kind: DeepResearchStartKind.REFUSED; code: string; status: number };
 
 export type DeepResearchWriteResult = Pick<
@@ -121,6 +129,8 @@ export type DeepResearchStartInput = {
   clientRequestId?: string;
   /** The price the user agreed to; sent only together with confirmedPaid. */
   confirmedPriceMicroUsd?: number;
+  /** Buy this job with a budget, micro-USD; sent with confirmedPaid and the same amount as the price (ADR-311). */
+  budgetMicroUsd?: number;
   /** The thread's recent turns before this one, for the planner's context summary and the report's language. */
   recentTurns: ReadonlyArray<{ role: string; content: string }>;
   /** The user's smaller-report choice (N1). Absent = the full report of the plan's size. */

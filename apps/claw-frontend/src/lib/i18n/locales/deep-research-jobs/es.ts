@@ -128,6 +128,8 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
   allowance: {
     left: 'Quedan {remaining} de {limit} trabajos incluidos este mes.',
     noneLeft: 'No quedan trabajos incluidos este mes. Este trabajo cuesta {price} de tu crédito.',
+    noneLeftBudget:
+      'No quedan trabajos incluidos este mes. Puede comprar uno con un presupuesto de {min} a {max} de su crédito.',
     unlimited: 'Tu plan no tiene límite mensual de investigación profunda.',
     exempt: 'Este trabajo no se cuenta ni se cobra.',
   },
@@ -139,10 +141,24 @@ export const deepResearchJobsEs: DeepResearchJobsLocaleTranslation = {
     confirm: 'Pagar {price} e iniciar',
     confirmNoPrice: 'Pagar e iniciar',
   },
+  budget: {
+    title: 'Comprar una investigación profunda',
+    body: 'Ha usado los trabajos incluidos de este mes. Elija un presupuesto: se retiene de su crédito, el trabajo se detiene ahí y aun así escribe su informe con lo que encontró, y la parte no usada se reembolsa. Sobre lo gastado se aplica una tarifa de servicio de {fee}.',
+    label: 'Presupuesto',
+    range: 'De {min} a {max}',
+    fee: 'Incluye una tarifa de servicio de {fee} sobre lo gastado.',
+    confirm: 'Retener {price} y empezar',
+    buyTitle: 'Comprar investigación profunda',
+    buyBody:
+      'Ejecute una investigación profunda adicional con el presupuesto que elija. El presupuesto se retiene de su crédito al empezar el trabajo y la parte no usada se reembolsa. Sobre lo gastado se aplica una tarifa de servicio de {fee}.',
+    buyCta: 'Elegir un tema y empezar',
+    buyNoCredit: 'Añada crédito para comprar una investigación profunda.',
+  },
   refusal: {
     noCreditOrLimit:
       'No te queda crédito ni límite mensual para la investigación profunda. Añade crédito para iniciar un trabajo.',
     emailNotVerified: 'Verifica tu correo electrónico para iniciar un trabajo.',
+    budgetOutOfRange: 'Ese presupuesto está fuera del rango permitido. Elija otro importe.',
     accountTooNew:
       'Tu cuenta es demasiado reciente para la investigación profunda. Inténtalo más tarde.',
   },

@@ -320,6 +320,18 @@ choice, never refused). A failed quota record is only logged, as in chat.
 
 ---
 
+### Deep research bought budget (2026-12-18, ADR-311; unit tests, not run live)
+
+- **Attack:** send a negative, zero, fractional, text, huge or null budget, or one outside the admin range, to take a job cheaply or crash the
+  charge. **Control:** the internal DTO accepts only a positive safe integer; the admission refuses a budget outside
+  `auth.deepResearchBudgetMinMicroUsd..MaxMicroUsd` (`BUDGET_OUT_OF_RANGE`, 400) before any claim, so nothing is held. The browser's range is a convenience only.
+- **Attack:** replay or double-click a buy to be charged twice, or to get one refund twice. **Control:** the same `(userId, requestId)` row; a replay of an ACTIVE or CONSUMED id answers the stored budget and holds nothing; the refund of the unused part is recorded
+  on the row and keyed `job-refund:<reservationId>`, so a second CONSUME returns the first refund. Concurrent settles race on the row, not on the wallet.
+- **Attack:** change the margin after the purchase to be refunded more, or charged more. **Control:** the margin in force is frozen on the row at purchase (`budgetMarginBps`); settle and replay read the row, never the live setting.
+- **Attack:** overspend the budget. **Control:** the job's cost cap is `floor(budget * 10000 / (10000 + bps))`, taken from the admission; the user never pays more than the budget (`min(budget, ceil(spent * (10000 + bps) / 10000))`).
+- **Attack:** claim a spend of 0 to get a full refund of a delivered report. **Control:** the spend comes from research-service's own cost ledger on its CONSUME (the server-to-server token only); the browser never sends it.
+- **Residual:** credit 0 is the existing refusal (no hold is attempted); a job whose report is delivered keeps the platform fee even if the report is short, as for any stopped job.
+
 ## 3. What ClawAI is _not_
 
 **Tokenization does not make this PCI compliant.** Using hosted checkout means

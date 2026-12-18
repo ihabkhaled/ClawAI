@@ -95,6 +95,34 @@ export class DeepResearchCreditService {
   }
 
   /**
+   * Gives back what a bought budget did not use (ADR-311): the charge minus `keepMicroUsd`, once. The ledger's
+   * unique key per hold makes a repeat, or two settlements at the same moment, move nothing twice: the loser
+   * of the race asks again and is answered with the total already returned.
+   */
+  async refundUnused(input: {
+    userId: string;
+    creditRequestId: string;
+    since: Date;
+    keepMicroUsd: bigint;
+  }): Promise<{ pending: boolean; refundedMicroUsd: bigint }> {
+    const ask = async (): Promise<{ pending: boolean; refundedMicroUsd: number }> =>
+      this.refunds.refund({
+        userId: input.userId,
+        since: input.since,
+        requestIds: [input.creditRequestId],
+        keepMicroUsd: input.keepMicroUsd,
+      });
+    const result = await ask().catch(async (error: unknown) => {
+      if (!isUniqueViolation(error)) throw error;
+      this.logger.warn(
+        `refundUnused: a parallel settlement landed first request=${input.creditRequestId}`,
+      );
+      return ask();
+    });
+    return { pending: result.pending, refundedMicroUsd: BigInt(result.refundedMicroUsd) };
+  }
+
+  /**
    * Gives the dollar back, once. `pending` means a hold is still open and nothing moved yet.
    *
    * Two RELEASE calls for one job at the same moment plan the same refund row; the ledger's unique key

@@ -6,6 +6,7 @@ export type {
   DeepResearchAdmissionRequest,
   DeepResearchAdmissionResult,
   DeepResearchAllowanceSnapshot,
+  DeepResearchBudgetTerms,
   DeepResearchCoverage,
   DeepResearchEvidence,
   DeepResearchEvidenceSource,

@@ -359,6 +359,27 @@ report: the count returns, and a job paid over the cap or bought is refunded onc
 the one price from the settings, today USD 1.00). The customer sees the price in their display currency; the charge stays in USD.
 Worst case for a Free account is about USD 4.05 a month (see the billing threat model).
 
+### Money cap per included job and the bought budget (2026-12-18, ADR-311)
+
+Each plan also carries the most one included Deep research job may spend (`deepResearchMaxCostMicroUsdPerJob`, shown on plan cards as
+"up to $X of research per job", always from the catalogue). Owner decision 2026-12-18; every number is editable per plan in the admin plan form.
+
+| Plan      | Jobs per month | Money cap per job |
+| --------- | -------------- | ----------------- |
+| Free      | 2              | $1.00             |
+| Starter   | 10             | $1.00             |
+| Plus      | 15             | $1.50             |
+| Pro       | 20             | $2.00             |
+| Team      | 25             | $3.00             |
+| Scale     | 30             | $5.00             |
+| Unlimited | 50             | $10.00            |
+
+A trial gets Free's numbers; administrators are open. A custom plan has no cap until an administrator sets one (the platform
+default of the research bounds then applies). After the monthly count a user can buy one more job with a **budget** of $1 to $20
+(`auth.deepResearchBudgetMinMicroUsd` and `...MaxMicroUsd`), started at their plan's cap. The budget is taken from credit, the job may spend it
+minus a 10.6% platform fee (`auth.deepResearchBudgetMarginBps` = 1060; there was no earlier markup setting to reuse), the unused part is refunded, no report is a full
+refund, and cancelling before the first search is free. Free's 2 per month is set by the marketing slice's seed change; Unlimited's 50 is set by the money-cap migration only where it was still empty.
+
 ## Related
 
 - [ADR-078](../13-adr/adr-078-payg-connector-credit.md) — why this is one number and not three

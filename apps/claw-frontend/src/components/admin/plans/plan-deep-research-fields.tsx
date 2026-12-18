@@ -26,6 +26,7 @@ export function PlanDeepResearchFields({
   const error = fieldErrors.deepResearchJobsPerMonth;
   const priceError = fieldErrors.deepResearchOveragePriceMicroUsd;
   const meaning = sizeFacts?.[state.deepResearchJobSize] ?? null;
+  const costError = fieldErrors.deepResearchMaxCostMicroUsdPerJob;
   return (
     <fieldset
       className="border-border grid grid-cols-1 gap-3 rounded-lg border p-3"
@@ -93,6 +94,27 @@ export function PlanDeepResearchFields({
         {priceError === undefined ? null : (
           <p className="text-destructive text-xs" role="alert">
             {t(priceError)}
+          </p>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:max-w-xs">
+        <label htmlFor="plan-deep-research-max-cost" className="text-sm font-medium">
+          {t('deepResearchPlan.admin.maxCostPerJob')}
+        </label>
+        <Input
+          id="plan-deep-research-max-cost"
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step="0.01"
+          dir="ltr"
+          value={state.deepResearchMaxCostPerJob}
+          onChange={(event) => setField('deepResearchMaxCostPerJob', event.target.value)}
+        />
+        <p className="text-muted-foreground text-xs">{t('deepResearchPlan.admin.maxCostHelp')}</p>
+        {costError === undefined ? null : (
+          <p className="text-destructive text-xs" role="alert">
+            {t(costError)}
           </p>
         )}
       </div>

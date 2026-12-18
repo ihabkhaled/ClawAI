@@ -210,6 +210,7 @@ export function PlanTierCard({
         <PlanDeepResearchLine
           jobsPerMonth={plan.deepResearchJobsPerMonth}
           overagePriceMicroUsd={plan.deepResearchOveragePriceMicroUsd}
+          maxCostMicroUsdPerJob={plan.deepResearchMaxCostMicroUsdPerJob}
         />
         <PlanFeatureGates featureGates={plan.featureGates} t={t} />
       </div>

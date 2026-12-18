@@ -127,6 +127,8 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
   allowance: {
     left: '{remaining} of {limit} included jobs left this month.',
     noneLeft: 'No included jobs left this month. This job costs {price} from your credit.',
+    noneLeftBudget:
+      'No included jobs left this month. You can buy one with a budget from {min} to {max} of your credit.',
     unlimited: 'Your plan has no monthly limit on Deep research.',
     exempt: 'This job is not counted or charged.',
   },
@@ -137,10 +139,24 @@ export const deepResearchJobsEn: DeepResearchJobsLocaleTranslation = {
     confirm: 'Pay {price} and start',
     confirmNoPrice: 'Pay and start',
   },
+  budget: {
+    title: 'Buy one Deep research',
+    body: 'Your included jobs for this month are used. Pick a budget: it is held from your credit, the job stops at it and still writes its report from what it found, and any unused part is refunded. A {fee} service fee applies to what is spent.',
+    label: 'Budget',
+    range: 'From {min} to {max}',
+    fee: 'Includes a {fee} service fee on what is spent.',
+    confirm: 'Hold {price} and start',
+    buyTitle: 'Buy Deep research',
+    buyBody:
+      'Run one extra Deep research with a budget you choose. The budget is held from your credit when the job starts and the unused part is refunded. A {fee} service fee applies to what is spent.',
+    buyCta: 'Choose a topic and start',
+    buyNoCredit: 'Add credit to buy a Deep research.',
+  },
   refusal: {
     noCreditOrLimit:
       'You have no credit or monthly limit left for Deep research. Add credit to start a job.',
     emailNotVerified: 'Verify your email address to start a Deep research job.',
+    budgetOutOfRange: 'That budget is outside the allowed range. Pick another amount.',
     accountTooNew: 'Your account is too new for Deep research. Try again later.',
   },
   detail: {

@@ -100,6 +100,46 @@ describe('internal/deep-research', () => {
   });
 
   it.each([
+    ['a negative budget', { ...ADMIT, budgetMicroUsd: -1 }],
+    ['a zero budget', { ...ADMIT, budgetMicroUsd: 0 }],
+    ['a fractional budget', { ...ADMIT, budgetMicroUsd: 1.5 }],
+    ['a budget as text', { ...ADMIT, budgetMicroUsd: '5000000' }],
+    ['a budget past the safe integers', { ...ADMIT, budgetMicroUsd: 1e300 }],
+    ['a null budget', { ...ADMIT, budgetMicroUsd: null }],
+  ])('refuses an admit with %s before the allowance is asked anything', async (_label, body) => {
+    const response = await call('/admit', 'POST', body, 'Service test-token');
+
+    expect(response.status).toBe(400);
+    expect(allowance.admit).not.toHaveBeenCalled();
+  });
+
+  it("passes a well-formed budget to the allowance (the range is the registry's to judge)", async () => {
+    const body = { ...ADMIT, confirmedPaid: true, budgetMicroUsd: 5_000_000 };
+
+    expect((await call('/admit', 'POST', body, 'Service test-token')).status).toBe(200);
+    expect(allowance.admit).toHaveBeenCalledWith(body);
+  });
+
+  it.each([
+    ['a negative spend', { ...SETTLE, settlement: 'CONSUME', spentMicroUsd: -1 }],
+    ['a fractional spend', { ...SETTLE, settlement: 'CONSUME', spentMicroUsd: 0.5 }],
+    ['a spend as text', { ...SETTLE, settlement: 'CONSUME', spentMicroUsd: '10' }],
+    ['a spend past the safe integers', { ...SETTLE, settlement: 'CONSUME', spentMicroUsd: 1e300 }],
+  ])('refuses a settle with %s', async (_label, body) => {
+    const response = await call('/settle', 'POST', body, 'Service test-token');
+
+    expect(response.status).toBe(400);
+    expect(allowance.settle).not.toHaveBeenCalled();
+  });
+
+  it('passes the spend of a finished job to the settlement', async () => {
+    const body = { ...SETTLE, settlement: 'CONSUME', spentMicroUsd: 1_250_000 };
+
+    expect((await call('/settle', 'POST', body, 'Service test-token')).status).toBe(200);
+    expect(allowance.settle).toHaveBeenCalledWith(body);
+  });
+
+  it.each([
     ['an unknown settlement', { ...SETTLE, settlement: 'REFUND' }],
     ['no settlement', { userId: 'u', requestId: 'r' }],
   ])('refuses a settle with %s', async (_label, body) => {

@@ -73,7 +73,8 @@
       },
       "deepResearch": {
         "perMonth": 2,
-        "size": "STANDARD"
+        "size": "STANDARD",
+        "maxCostMicroUsdPerJob": 1000000
       },
       "features": {
         "COMPARE_MODE": {
@@ -194,7 +195,8 @@
       },
       "deepResearch": {
         "perMonth": 10,
-        "size": "STANDARD"
+        "size": "STANDARD",
+        "maxCostMicroUsdPerJob": 1000000
       },
       "features": {
         "COMPARE_MODE": {
@@ -313,7 +315,8 @@
       },
       "deepResearch": {
         "perMonth": 15,
-        "size": "STANDARD"
+        "size": "STANDARD",
+        "maxCostMicroUsdPerJob": 1500000
       },
       "features": {
         "COMPARE_MODE": {
@@ -432,7 +435,8 @@
       },
       "deepResearch": {
         "perMonth": 20,
-        "size": "STANDARD"
+        "size": "STANDARD",
+        "maxCostMicroUsdPerJob": 2000000
       },
       "features": {
         "COMPARE_MODE": {
@@ -551,7 +555,8 @@
       },
       "deepResearch": {
         "perMonth": 25,
-        "size": "LARGE"
+        "size": "LARGE",
+        "maxCostMicroUsdPerJob": 3000000
       },
       "features": {
         "COMPARE_MODE": {
@@ -670,7 +675,8 @@
       },
       "deepResearch": {
         "perMonth": 30,
-        "size": "LARGE"
+        "size": "LARGE",
+        "maxCostMicroUsdPerJob": 5000000
       },
       "features": {
         "COMPARE_MODE": {
@@ -788,8 +794,9 @@
         "lifetime": null
       },
       "deepResearch": {
-        "perMonth": null,
-        "size": "LARGE"
+        "perMonth": 50,
+        "size": "LARGE",
+        "maxCostMicroUsdPerJob": 10000000
       },
       "features": {
         "COMPARE_MODE": {

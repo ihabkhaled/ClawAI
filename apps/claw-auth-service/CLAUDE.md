@@ -1110,3 +1110,10 @@ shape. Steps: [`skills/pick-a-model-with-the-chat-dropdown.md`](../../skills/pic
 ## Admin audience for a notification (search providers, 2026-12-17)
 
 - `user.notification_requested` may carry `audience: 'ADMINS'` (and an empty `userId`): `NotificationsService.receive` then delivers it to every active admin (`findActiveAdminIds`), each with the same dedupe key, so one outage tells each admin once. A request with neither a `userId` nor an audience is dropped. First use: `SEARCH_PROVIDER_OUT_OF_CREDIT`, sent by research-service when a vendor says it is out of credit (fixed copy, no params, 13 email copies, link `/research/providers`).
+
+## Deep research budget purchase (ADR-311, 2026-12-18)
+
+1. **The money cap is a plan column** (`deepResearchMaxCostMicroUsdPerJob`, CHECK 100000..50000000, migration `20261218100000`). It rides in the entitlements projection and, with the other Deep research fields, in the catalogue only when `deep_research.public`. Admit returns it as `maxCostMicroUsd` and research-service uses it as the job's cap; the research bounds row is the fallback only.
+2. **A budget is an admit with `budgetMicroUsd`.** Range-checked first (`BUDGET_OUT_OF_RANGE`), never takes an included slot, charged at start through the same reserve+finalize call, stored with the margin in force on `deep_research_admissions`. Settle CONSUME carries `spentMicroUsd`; `refundUnused` (own P2002 retry, not `refund`) gives back `budget - keep` once through `CreditJobRefundService`, whose `keepMicroUsd` takes the kept part from the grant bucket first. RELEASE refunds all.
+3. **Three settings:** `auth.deepResearchBudgetMinMicroUsd`, `...MaxMicroUsd`, `...MarginBps` (default 1060). They are the only places these numbers live; `auth.settings.spec.ts` counts them.
+4. **Never compute the cap or the keep outside `deep-research-decision.utility.ts`** (`budgetSpendCap`, `budgetKeep`): one formula for the hold, the cap and the refund.

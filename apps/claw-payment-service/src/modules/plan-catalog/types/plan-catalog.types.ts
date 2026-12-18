@@ -64,6 +64,8 @@ export type PlanCatalogEntry = {
   /** Deep research jobs a month (null = no cap, 0 = none), the size of one job and the price of one past the count. Absent until the feature launches. */
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
+  /** What one included job may spend, micro-USD (null = none set). Shown as "up to $X per job". */
+  deepResearchMaxCostMicroUsdPerJob?: number | null;
   deepResearchOveragePriceMicroUsd?: number | null;
   featureGates: PlanFeatureGatesView;
   // Connector-credit rate in basis points. 0 means the plan grants none.

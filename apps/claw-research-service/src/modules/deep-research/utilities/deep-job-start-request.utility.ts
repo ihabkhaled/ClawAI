@@ -28,6 +28,7 @@ export function pageStartRequestOf(userId: string, dto: StartDeepJobDto): DeepJo
     chatAssistantMessageId: null,
     confirmedPaid: dto.confirmedPaid ?? false,
     confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd ?? null,
+    budgetMicroUsd: dto.budgetMicroUsd ?? null,
     requested: {
       ...(dto.maxQueries === undefined ? {} : { maxQueries: dto.maxQueries }),
       ...(dto.maxPages === undefined ? {} : { maxPages: dto.maxPages }),
@@ -52,6 +53,7 @@ export function chatStartRequestOf(dto: InternalStartDeepJobDto): DeepJobStartRe
     chatAssistantMessageId: dto.assistantMessageId ?? null,
     confirmedPaid: dto.confirmedPaid,
     confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd ?? null,
+    budgetMicroUsd: dto.budgetMicroUsd ?? null,
     requested: {},
   };
 }

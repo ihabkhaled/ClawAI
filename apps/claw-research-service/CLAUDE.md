@@ -962,3 +962,9 @@ detail in the [service guide](../../docs/04-backend/service-guide-research.md)).
 - **Evidence carries the plan size.** `DeepResearchEvidence.size` (Standard or Large) lets chat-service pick the report words for the plan; set by `evidenceOf`.
 
 - **Deep research start: model optional, no NUL.** `startDeepJobSchema` and the internal start take no model; chat-service picks the writer when it writes. Topic, questions and focus with a NUL byte are refused.
+
+## Deep research money cap and bought budget (ADR-311, 2026-12-18)
+
+- The job's cost cap comes from auth's admission (`maxCostMicroUsd`), then the bounds row; `effectiveCaps` in `deep-job-admission.utility.ts` is the one place. A budget purchase is the page or internal start body field `budgetMicroUsd` (a positive integer), consent is `confirmedPriceMicroUsd === budgetMicroUsd`, and `BUDGET_OUT_OF_RANGE` maps to 400.
+- `DeepJobSettlementService` sends `spentMicroUsd: job.costMicroUsd` on CONSUME and nothing on RELEASE.
+- A job that reaches its cost cap is COMPLETED with the report written from what it found (`deep-job-cost-cap.spec.ts`); it is FAILED only when nothing was found. Do not turn COST_CAP into a failure reason.

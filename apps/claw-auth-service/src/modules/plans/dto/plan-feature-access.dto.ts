@@ -2,7 +2,11 @@ import { FeatureAccessState, ProductFeature } from '@claw/shared-types';
 import { z } from 'zod';
 import { DeepResearchJobSize } from '../../../generated/prisma';
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
-import { PLAN_DEEP_RESEARCH_JOBS_MAX } from '../constants/plan-deep-research.constants';
+import {
+  PLAN_DEEP_RESEARCH_COST_MAX,
+  PLAN_DEEP_RESEARCH_COST_MIN,
+  PLAN_DEEP_RESEARCH_JOBS_MAX,
+} from '../constants/plan-deep-research.constants';
 import { PLAN_THREAD_GENERATIONS_MAX } from '../constants/plan-feature-access.constants';
 
 const state = z.nativeEnum(FeatureAccessState).optional();
@@ -30,6 +34,14 @@ export const planDeepResearchJobsSchema = z
   .int()
   .min(0)
   .max(PLAN_DEEP_RESEARCH_JOBS_MAX)
+  .nullable();
+
+/** The most one included Deep research job may spend, micro-USD. null = the plan sets none. */
+export const planDeepResearchMaxCostSchema = z
+  .number()
+  .int()
+  .min(PLAN_DEEP_RESEARCH_COST_MIN)
+  .max(PLAN_DEEP_RESEARCH_COST_MAX)
   .nullable();
 
 /** How much work one Deep research job may do. */

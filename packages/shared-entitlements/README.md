@@ -30,3 +30,7 @@ never a refusal and never a default plan (ADR-242).
 
 `paygWallet.turnCeilingMicroUsd` is optional: the ceiling chat's AUTO credit guard compares the allowance bucket with, set in
 auth-service as `auth.freeTurnCeilingMicroUsd`. Absent, zero or not a safe integer means no guard; nobody keeps a copy of the number.
+
+## Deep research money cap per job (ADR-311, 2026-12-18)
+
+`deepResearchMaxCostMicroUsdPerJob` (optional, null for an administrator) rides beside the monthly job count in the Deep research allowance of a plan's entitlements.

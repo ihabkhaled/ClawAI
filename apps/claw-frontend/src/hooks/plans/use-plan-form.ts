@@ -47,6 +47,7 @@ const fromPlan = (plan: PlanView): PlanFormState => ({
   // An older auth-service sends neither: the form then shows the safe default, 0 jobs and STANDARD.
   deepResearchJobsPerMonth:
     plan.deepResearchJobsPerMonth === undefined ? '0' : numToStr(plan.deepResearchJobsPerMonth),
+  deepResearchMaxCostPerJob: microUsdToUsdInput(plan.deepResearchMaxCostMicroUsdPerJob),
   deepResearchJobSize: plan.deepResearchJobSize ?? DeepResearchJobSize.STANDARD,
   deepResearchOveragePriceUsd: microUsdToUsdInput(plan.deepResearchOveragePriceMicroUsd),
   creditConnectorFreeRequestsPerMonth: numToStr(plan.creditConnectorFreeRequestsPerMonth ?? null),
@@ -105,6 +106,8 @@ const buildPayload = (state: PlanFormState): Record<string, unknown> => ({
   maxThreadGenerationsPerMonth: state.maxThreadGenerationsPerMonth,
   maxThreadGenerationsLifetime: state.maxThreadGenerationsLifetime,
   deepResearchJobsPerMonth: state.deepResearchJobsPerMonth,
+  // Typed in dollars; the schema turns it into integer micro-USD under the API's own name.
+  deepResearchMaxCostMicroUsdPerJob: state.deepResearchMaxCostPerJob,
   deepResearchJobSize: state.deepResearchJobSize,
   // Typed in dollars; the schema turns it into integer micro-USD. Blank sends null: back to the global price.
   deepResearchOveragePriceMicroUsd: state.deepResearchOveragePriceUsd,

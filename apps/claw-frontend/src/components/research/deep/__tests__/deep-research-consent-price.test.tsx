@@ -13,6 +13,8 @@ function show(servedPriceMicroUsd: number): void {
   render(
     <DeepResearchConsentDialog
       t={t}
+      locale="en"
+      budget={null}
       open
       price={price}
       isStarting={false}

@@ -5,12 +5,19 @@ import { join } from 'node:path';
 
 const planCatalog = require('../plan-catalog.seeder.cjs');
 
-type Definition = { slug: string; deepResearch: { perMonth: number | null; size: string } };
+type Definition = {
+  slug: string;
+  deepResearch: { perMonth: number | null; size: string; maxCostMicroUsdPerJob?: number };
+};
 
 const catalog: Definition[] = planCatalog.PLAN_CATALOG;
 const MIGRATIONS = join(__dirname, '..', '..', 'migrations');
 const ALLOWANCE = readFileSync(
   join(MIGRATIONS, '20261217110100_plan_deep_research_allowance', 'migration.sql'),
+  'utf8',
+);
+const MONEY_CAP = readFileSync(
+  join(MIGRATIONS, '20261218100000_deep_research_job_money_cap_and_budget', 'migration.sql'),
   'utf8',
 );
 const FEATURE_KEY = readFileSync(
@@ -30,15 +37,43 @@ const LADDER: [string, number | null, string][] = [
   ['unlimited', null, 'LARGE'],
 ];
 
+// The owner's per-job money cap (2026-12-18), micro-USD, and Unlimited's 50 jobs a month (set by the money-cap migration).
+const CAPS: Record<string, number> = {
+  free: 1_000_000,
+  starter: 1_000_000,
+  plus: 1_500_000,
+  pro: 2_000_000,
+  team: 3_000_000,
+  scale: 5_000_000,
+  unlimited: 10_000_000,
+};
+const SEEDED_JOBS: Record<string, number> = { unlimited: 50 };
+
 describe('the Deep research allowance on rollout', () => {
   it.each(LADDER)('seeds %s with %s jobs a month and size %s', (slug, jobs, size) => {
     const plan = catalog.find((entry) => entry.slug === slug) as Definition;
+    const seeded = SEEDED_JOBS[slug] ?? jobs;
 
-    expect(plan.deepResearch).toEqual({ perMonth: jobs, size });
-    expect(planCatalog.deepResearchProjection(plan.deepResearch)).toEqual({
-      deepResearchJobsPerMonth: jobs,
-      deepResearchJobSize: size,
+    expect(plan.deepResearch).toEqual({
+      perMonth: seeded,
+      size,
+      maxCostMicroUsdPerJob: CAPS[slug],
     });
+    expect(planCatalog.deepResearchProjection(plan.deepResearch)).toEqual({
+      deepResearchJobsPerMonth: seeded,
+      deepResearchJobSize: size,
+      deepResearchMaxCostMicroUsdPerJob: CAPS[slug],
+    });
+  });
+
+  it.each(LADDER)('moves %s to the same money cap in the money-cap migration', (slug) => {
+    expect(MONEY_CAP).toContain(`('${slug}', ${String(CAPS[slug])})`);
+  });
+
+  it('only fills a NULL cap and a NULL job count, so an edited number is never overwritten', () => {
+    expect(MONEY_CAP).toContain(`p."deep_research_max_cost_micro_usd_per_job" IS NULL`);
+    expect(MONEY_CAP).toContain(`"deep_research_jobs_per_month" IS NULL`);
+    expect(MONEY_CAP).toContain(`"slug" = 'unlimited'`);
   });
 
   const ROLLOUT_LADDER = LADDER.map(([slug, jobs, size]): [string, number | null, string] =>
@@ -60,7 +95,11 @@ describe('the Deep research allowance on rollout', () => {
   });
 
   it('gives every other plan 0 jobs and STANDARD, and never null, when it has no block', () => {
-    const off = { deepResearchJobsPerMonth: 0, deepResearchJobSize: 'STANDARD' };
+    const off = {
+      deepResearchJobsPerMonth: 0,
+      deepResearchJobSize: 'STANDARD',
+      deepResearchMaxCostMicroUsdPerJob: null,
+    };
 
     expect(planCatalog.deepResearchProjection(undefined)).toEqual(off);
     expect(planCatalog.deepResearchProjection({})).toEqual(off);

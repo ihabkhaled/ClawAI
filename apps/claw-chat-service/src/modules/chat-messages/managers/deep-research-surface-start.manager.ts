@@ -78,6 +78,7 @@ export class DeepResearchSurfaceStartManager {
     try {
       const recent = (await this.messages.findRecentByThreadId(thread.id, 6)).reverse();
       const confirmedPrice = send.request['confirmedPriceMicroUsd'];
+      const budget = send.request['budgetMicroUsd'];
       const user = await this.starts.start({
         userId: send.userId,
         threadId: thread.id,
@@ -86,6 +87,7 @@ export class DeepResearchSurfaceStartManager {
         model: pick?.model,
         confirmedPaid: send.request['confirmedPaid'] === true,
         ...(typeof confirmedPrice === 'number' ? { confirmedPriceMicroUsd: confirmedPrice } : {}),
+        ...(typeof budget === 'number' ? { budgetMicroUsd: budget } : {}),
         ...(typeof send.request['focus'] === 'string' ? { focus: send.request['focus'] } : {}),
         ...(send.request['smallerReport'] === true
           ? { reportLength: DeepResearchReportLength.SMALL }

@@ -97,9 +97,11 @@ export const HI_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'आपका प्लान और डीप रिसर्च',
   plansIntro: 'हर प्लान महीने में कितने कार्य शामिल करता है, हमारे प्लान से लाइव पढ़ा गया।',
   plansJobs: 'महीने में {count}',
+  plansPerJobCap: 'प्रति कार्य {amount} तक का शोध',
   plansUnlimited: 'कोई मासिक सीमा नहीं',
   plansNone: 'शामिल नहीं',
-  plansOverage: 'शामिल कार्य के बाद हर अतिरिक्त कार्य की कीमत {price} है।',
+  plansOverage:
+    'शामिल कार्य के बाद आप अपनी चुनी हुई बजट राशि से एक और कार्य खरीद सकते हैं; सूची में कीमत {price} है, और जो खर्च नहीं होता वह लौट आता है।',
   plansPricingCta: 'प्लान और कीमतें देखें',
   faqTitle: 'सवाल',
   faq: [

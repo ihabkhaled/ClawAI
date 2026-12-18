@@ -467,3 +467,7 @@ The admin page is the generic one at `/admin/settings/payment` (frontend constan
 
 **Runbook.** A bad edit: `DELETE` the key (default returns, audited). A stale or invalid stored value is refused by the reader and reported
 (`ClawPaymentSettingsInvalidValue`); the last good value or the default is served. Rollback of the release: the older image ignores the two tables.
+
+## Update 2026-12-18 - catalogue passes the Deep research money cap (ADR-311)
+
+`deepResearchMaxCostMicroUsdPerJob` is an optional field of the plan-catalogue schema; payment-service validates and forwards it.

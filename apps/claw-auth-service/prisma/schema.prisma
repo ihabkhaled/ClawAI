@@ -429,6 +429,10 @@ model Plan {
   // What one job costs above the monthly count, micro-USD. NULL = the one global price (the
   // auth.deepResearchOveragePriceMicroUsd setting). Bounded 100,000 to 50,000,000 by a CHECK and the DTO.
   deepResearchOveragePriceMicroUsd    Int?                @map("deep_research_overage_price_micro_usd")
+  // The most one INCLUDED Deep research job may spend on search and page reading, micro-USD (ADR-311).
+  // NULL = the plan sets none (the research-service bounds row, if any, is the fallback). The job takes its
+  // cap from the allowance decision, so this column is the one place an administrator edits it.
+  deepResearchMaxCostMicroUsdPerJob   Int?                @map("deep_research_max_cost_micro_usd_per_job")
   // Free requests per UTC calendar month, PER credit connector, that the platform
   // absorbs when the user has no credit to cover a token-priced call (ADR-142).
   // NULL = unlimited, 0 = none. DEFAULT 0 so a plan created without the field
@@ -1590,6 +1594,10 @@ model DeepResearchAdmission {
   chargedMicroUsd     BigInt                       @default(0) @map("charged_micro_usd")
   /// Null while a refund is still owed (a released PAID job); set once it was returned.
   refundedMicroUsd    BigInt?                      @map("refunded_micro_usd")
+  /// The budget the user bought this job with (ADR-311), micro-USD; null for a flat-price, included or exempt job.
+  budgetMicroUsd      BigInt?                      @map("budget_micro_usd")
+  /// The margin (basis points) frozen at purchase, so a setting changed mid-job cannot change what the job may spend or what is returned.
+  budgetMarginBps     Int?                         @map("budget_margin_bps")
   featureUsageId      String?                      @map("feature_usage_id")
   creditRequestId     String?                      @map("credit_request_id") @db.VarChar(220)
   createdAt           DateTime                     @default(now()) @map("created_at")

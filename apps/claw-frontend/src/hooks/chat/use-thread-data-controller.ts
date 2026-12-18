@@ -117,6 +117,9 @@ export const useThreadDataController = ({
                     ...(research.confirmedPriceMicroUsd !== undefined
                       ? { confirmedPriceMicroUsd: research.confirmedPriceMicroUsd }
                       : {}),
+                    ...(research.budgetMicroUsd !== undefined
+                      ? { budgetMicroUsd: research.budgetMicroUsd }
+                      : {}),
                   }
                 : {}),
               ...(research.clientRequestId !== undefined

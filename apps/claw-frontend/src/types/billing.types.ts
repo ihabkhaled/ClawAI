@@ -51,6 +51,8 @@ export type BillingPlan = {
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd?: number | null;
+  /** What one included job may spend (micro-USD), from the plan; absent from an older server. */
+  deepResearchMaxCostMicroUsdPerJob?: number | null;
   // Connector-credit rate in basis points. Optional because an older
   // payment-service omits it; 0 and absent both mean "grants none", and the
   // card says so rather than deriving a figure from undefined.

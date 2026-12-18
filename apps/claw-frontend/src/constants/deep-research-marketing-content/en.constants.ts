@@ -106,9 +106,11 @@ export const EN_DEEP_RESEARCH_MARKETING_CONTENT: DeepResearchMarketingDictionary
   plansTitle: 'Your plan and Deep research',
   plansIntro: 'How many runs each plan includes a month, read live from our plans.',
   plansJobs: '{count} a month',
+  plansPerJobCap: 'Up to {amount} of research per job',
   plansUnlimited: 'No monthly limit',
   plansNone: 'Not included',
-  plansOverage: 'After the included runs, each further run costs {price}.',
+  plansOverage:
+    'After the included runs, buy a further run with a budget you choose; the listed price is {price}, and what it does not spend comes back.',
   plansPricingCta: 'See plans and prices',
   faqTitle: 'Questions',
   faq: [

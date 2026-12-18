@@ -196,6 +196,8 @@ export type CreateMessageRequest = {
   confirmedPaid?: boolean;
   /** The price (micro-USD) the user saw; the server refuses the send if it changed. */
   confirmedPriceMicroUsd?: number;
+  /** The budget bought for this Deep research job (micro-USD); the server holds it from credit. */
+  budgetMicroUsd?: number;
   /** Idempotency key made once per press of Send. */
   clientRequestId?: string;
   /** Deep research: what the report should look at most closely. */

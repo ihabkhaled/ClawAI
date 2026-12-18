@@ -38,6 +38,9 @@ describe('auth settings registry', () => {
     ['concurrencySlotTtlSeconds', 3_600],
     // ADR-307: Deep research (a price and a Free-plan guard).
     ['deepResearchOveragePriceMicroUsd', 1_000_000],
+    ['deepResearchBudgetMinMicroUsd', 1_000_000],
+    ['deepResearchBudgetMaxMicroUsd', 20_000_000],
+    ['deepResearchBudgetMarginBps', 1060],
     ['deepResearchFreeMinAccountAgeHours', 24],
     ['deepResearchClaimStaleSeconds', 60],
     ['deepResearchClaimWaitSeconds', 3],
@@ -58,7 +61,7 @@ describe('auth settings registry', () => {
   });
 
   it('keeps every key under the auth scope with a unit, description, group and appliesAt', () => {
-    expect(authSettingsRegistry.definitions).toHaveLength(22);
+    expect(authSettingsRegistry.definitions).toHaveLength(25);
     for (const definition of authSettingsRegistry.definitions) {
       expect(definition.key.startsWith('auth.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);

@@ -6,6 +6,7 @@ import {
   DeepResearchAdmissionReason,
   type DeepResearchAdmissionResult,
   type DeepResearchAllowanceSnapshot,
+  type DeepResearchBudgetTerms,
   DeepResearchJobSize,
   DeepResearchSettlement,
   UserRole,
@@ -34,6 +35,7 @@ import {
   type DeepResearchAdmissionRow,
   type DeepResearchClaim,
   type DeepResearchContext,
+  type DeepResearchExtras,
   type DeepResearchMoney,
   type DeepResearchOwnedClaim,
   type DeepResearchPlanFacts,
@@ -42,12 +44,17 @@ import {
   type DeepResearchSubject,
 } from '../types/deep-research-allowance.types';
 import {
+  budgetInRange,
+  budgetKeep,
+  budgetSpendCap,
   creditRequestIdFor,
   featureRequestIdFor,
   gateRefusal,
+  monthCaps,
   sleep,
   toAdmissionResult,
   toAllowanceSnapshot,
+  toBudgetTerms,
   toDeepResearchPlanFacts,
 } from '../utilities/deep-research-decision.utility';
 import { DeepResearchCreditService } from './deep-research-credit.service';
@@ -85,35 +92,67 @@ export class DeepResearchAllowanceService {
   ) {}
 
   async admit(
-    input: { userId: string; requestId: string; confirmedPaid: boolean },
+    input: { userId: string; requestId: string; confirmedPaid: boolean; budgetMicroUsd?: number },
     now: Date = new Date(),
   ): Promise<DeepResearchAdmissionResult> {
     const context = await this.resolveContext(input.userId, now);
-    const existing = await this.admissions.find(input.userId, input.requestId);
-    if (existing?.tombstone === true) throw this.requestReleased();
-    if (existing !== null && REPLAYABLE.has(existing.state)) {
-      return this.replay(existing, context);
-    }
+    const prior = await this.priorAnswer(input, context);
+    if (prior !== null) return prior;
     if (context.subject.isAdmin) {
       return this.admitExempt(input, context);
     }
     const { facts } = context;
-    if (facts === null) return this.refuse(context, DeepResearchAdmissionReason.PLAN_UNREADABLE);
-    const gate = gateRefusal(
-      context.subject,
-      facts,
-      now,
-      this.tunables.get(authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours),
-    );
-    if (gate !== null) return this.refuse(context, gate);
+    const refusal = this.refusalBeforeClaim(input.budgetMicroUsd, context, now);
+    if (refusal !== null || facts === null) {
+      return this.refuse(context, refusal ?? DeepResearchAdmissionReason.PLAN_UNREADABLE);
+    }
     const claim = await this.claim(input, context, facts);
     return claim.kind === 'replay'
       ? this.replay(claim.row, context)
       : this.decideOwned(input, context, facts, claim);
   }
 
+  /** The stored answer of a request that already has one (a replay), or null for a new request. */
+  private async priorAnswer(
+    input: { userId: string; requestId: string },
+    context: DeepResearchContext,
+  ): Promise<DeepResearchAdmissionResult | null> {
+    const existing = await this.admissions.find(input.userId, input.requestId);
+    if (existing?.tombstone === true) throw this.requestReleased();
+    return existing !== null && REPLAYABLE.has(existing.state)
+      ? this.replay(existing, context)
+      : null;
+  }
+
+  /**
+   * Why this person may not start at all, decided before anything is claimed or held: an unreadable plan,
+   * the Free guards, or a bought budget outside the registry's range (the browser's range is only a convenience).
+   */
+  private refusalBeforeClaim(
+    budgetMicroUsd: number | undefined,
+    context: DeepResearchContext,
+    now: Date,
+  ): DeepResearchAdmissionReason | null {
+    if (context.facts === null) return DeepResearchAdmissionReason.PLAN_UNREADABLE;
+    const gate = gateRefusal(
+      context.subject,
+      context.facts,
+      now,
+      this.tunables.get(authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours),
+    );
+    if (gate !== null) return gate;
+    return budgetMicroUsd !== undefined && !budgetInRange(budgetMicroUsd, context.budget)
+      ? DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE
+      : null;
+  }
+
   async settle(
-    input: { userId: string; requestId: string; settlement: DeepResearchSettlement },
+    input: {
+      userId: string;
+      requestId: string;
+      settlement: DeepResearchSettlement;
+      spentMicroUsd?: number;
+    },
     now: Date = new Date(),
   ): Promise<DeepResearchSettleResult> {
     const row = await this.admissions.find(input.userId, input.requestId);
@@ -131,7 +170,9 @@ export class DeepResearchAllowanceService {
     // The side effect runs for the winner and, to heal a crash between the state change and the
     // effect, again for a repeat of the same settlement. Each effect is idempotent by itself.
     const effect =
-      current.state === target ? await this.applySideEffect(current, input.settlement) : NO_EFFECT;
+      current.state === target
+        ? await this.applySideEffect(current, input.settlement, input.spentMicroUsd)
+        : NO_EFFECT;
     return this.settleResult(current, input.settlement, moved, effect);
   }
 
@@ -139,21 +180,8 @@ export class DeepResearchAllowanceService {
   async snapshot(userId: string, now: Date = new Date()): Promise<DeepResearchAllowanceSnapshot> {
     const context = await this.resolveContext(userId, now);
     const money = await this.peekMoney(userId, context.priceMicroUsd);
-    if (context.subject.isAdmin) {
-      const used = await this.admissions.countMonth(
-        userId,
-        context.monthKey,
-        DeepResearchAdmissionBilling.EXEMPT,
-      );
-      return toAllowanceSnapshot({
-        size: DeepResearchJobSize.LARGE,
-        limit: null,
-        used,
-        exempt: true,
-        blockedBy: null,
-        money,
-      });
-    }
+    const terms = toBudgetTerms(context.budget, context.facts?.maxCostMicroUsd ?? null);
+    if (context.subject.isAdmin) return this.adminSnapshot(userId, context, money, terms);
     const { facts } = context;
     if (facts === null) {
       return toAllowanceSnapshot({
@@ -163,6 +191,7 @@ export class DeepResearchAllowanceService {
         exempt: false,
         blockedBy: DeepResearchAdmissionReason.PLAN_UNREADABLE,
         money,
+        terms,
       });
     }
     const used = await this.includedUsed(userId, context.monthKey);
@@ -173,7 +202,9 @@ export class DeepResearchAllowanceService {
       this.tunables.get(authSettingsRegistry.settings.deepResearchFreeMinAccountAgeHours),
     );
     const full = facts.limit !== null && used >= facts.limit;
-    const broke = full && money.creditAvailableMicroUsd < money.priceMicroUsd;
+    // The cheapest way to buy one more: the flat price, or the smallest budget the registry allows.
+    const cheapest = BigInt(Math.min(Number(money.priceMicroUsd), context.budget.minMicroUsd));
+    const broke = full && money.creditAvailableMicroUsd < cheapest;
     return toAllowanceSnapshot({
       size: facts.size,
       limit: facts.limit,
@@ -181,6 +212,31 @@ export class DeepResearchAllowanceService {
       exempt: false,
       blockedBy: gate ?? (broke ? DeepResearchAdmissionReason.NO_CREDIT_OR_LIMIT : null),
       money,
+      maxCostMicroUsd: facts.maxCostMicroUsd,
+      terms,
+    });
+  }
+
+  /** Administrators are never counted against a limit or charged: they only see how many they ran. */
+  private async adminSnapshot(
+    userId: string,
+    context: DeepResearchContext,
+    money: DeepResearchMoney,
+    terms: DeepResearchBudgetTerms,
+  ): Promise<DeepResearchAllowanceSnapshot> {
+    const used = await this.admissions.countMonth(
+      userId,
+      context.monthKey,
+      DeepResearchAdmissionBilling.EXEMPT,
+    );
+    return toAllowanceSnapshot({
+      size: DeepResearchJobSize.LARGE,
+      limit: null,
+      used,
+      exempt: true,
+      blockedBy: null,
+      money,
+      terms,
     });
   }
 
@@ -225,25 +281,22 @@ export class DeepResearchAllowanceService {
       limit: null,
       used,
       money: await this.peekMoney(input.userId, context.priceMicroUsd),
+      ...this.extras(context, null, null),
     });
   }
 
   private async decideOwned(
-    input: { userId: string; requestId: string; confirmedPaid: boolean },
+    input: { userId: string; requestId: string; confirmedPaid: boolean; budgetMicroUsd?: number },
     context: DeepResearchContext,
     facts: DeepResearchPlanFacts,
     claim: DeepResearchOwnedClaim,
   ): Promise<DeepResearchAdmissionResult> {
-    const caps =
-      facts.limit === null
-        ? []
-        : [
-            {
-              limit: facts.limit,
-              window: PlanFeatureWindow.MONTH,
-              where: { periodKey: context.monthKey },
-            },
-          ];
+    // Buying a job with a budget never takes an included slot, even when slots are left: it is an extra job.
+    if (input.budgetMicroUsd !== undefined) {
+      const used = await this.includedUsed(input.userId, context.monthKey);
+      return this.decidePaid(input, context, facts, claim, used);
+    }
+    const caps = monthCaps(facts, context.monthKey);
     const held = await this.usage.reserveWithinCaps(
       {
         userId: input.userId,
@@ -272,24 +325,27 @@ export class DeepResearchAllowanceService {
         limit: facts.limit,
         used: await this.includedUsed(input.userId, context.monthKey),
         money: await this.peekMoney(input.userId, context.priceMicroUsd),
+        ...this.extras(context, facts, null),
       });
     }
     return this.decidePaid(input, context, facts, claim, held.used);
   }
 
   private async decidePaid(
-    input: { userId: string; confirmedPaid: boolean },
+    input: { userId: string; confirmedPaid: boolean; budgetMicroUsd?: number },
     context: DeepResearchContext,
     facts: DeepResearchPlanFacts,
     claim: DeepResearchOwnedClaim,
     used: number,
   ): Promise<DeepResearchAdmissionResult> {
-    const price = context.priceMicroUsd;
+    // A bought budget is the price: the whole budget is taken now and what the job did not use comes back.
+    const budget = input.budgetMicroUsd === undefined ? null : BigInt(input.budgetMicroUsd);
+    const price = budget ?? context.priceMicroUsd;
     const money: DeepResearchMoney = {
       priceMicroUsd: price,
       creditAvailableMicroUsd: await this.credit.availableMicroUsd(input.userId),
     };
-    const answer = this.answerFor(facts, used, money);
+    const answer = this.answerFor(context, facts, used, money, budget);
     if (money.creditAvailableMicroUsd < price) {
       await this.admissions.dropClaim(claim.row);
       return answer(
@@ -304,7 +360,7 @@ export class DeepResearchAllowanceService {
       if (!(await this.admissions.markQuoted(claim.row, price))) throw this.inProgress();
       return answer(DeepResearchAdmissionOutcome.NEEDS_CONSENT, null);
     }
-    return this.chargeAndActivate(input, claim, price, answer);
+    return this.chargeAndActivate(input, claim, price, budget, context.budget.marginBps, answer);
   }
 
   /** Charges the dollar, saves the answer under the claim's fence, and undoes the charge if the claim was lost. */
@@ -312,6 +368,8 @@ export class DeepResearchAllowanceService {
     input: { userId: string },
     claim: DeepResearchOwnedClaim,
     price: bigint,
+    budget: bigint | null,
+    marginBps: number,
     answer: ReturnType<DeepResearchAllowanceService['answerFor']>,
   ): Promise<DeepResearchAdmissionResult> {
     const creditRequestId = creditRequestIdFor(claim.row);
@@ -332,6 +390,7 @@ export class DeepResearchAllowanceService {
       billing: DeepResearchAdmissionBilling.PAID,
       creditRequestId,
       chargedMicroUsd: charged,
+      ...(budget === null ? {} : { budgetMicroUsd: budget, budgetMarginBps: marginBps }),
     });
     if (!active) {
       // A slow owner whose claim was taken over: give back the dollar it took itself and answer 409.
@@ -346,15 +405,29 @@ export class DeepResearchAllowanceService {
   }
 
   private answerFor(
+    context: DeepResearchContext,
     facts: DeepResearchPlanFacts,
     used: number,
     money: DeepResearchMoney,
+    budget: bigint | null,
   ): (
     outcome: DeepResearchAdmissionOutcome,
     reason: DeepResearchAdmissionReason | null,
   ) => DeepResearchAdmissionResult {
     return (outcome, reason) =>
-      toAdmissionResult({ outcome, reason, size: facts.size, limit: facts.limit, used, money });
+      toAdmissionResult({
+        outcome,
+        reason,
+        size: facts.size,
+        limit: facts.limit,
+        used,
+        money,
+        ...this.extras(
+          context,
+          facts,
+          budget === null ? null : { amount: budget, marginBps: context.budget.marginBps },
+        ),
+      });
   }
 
   /** The answer for a job already admitted: the same outcome, with the counts as they are now. */
@@ -386,6 +459,16 @@ export class DeepResearchAllowanceService {
       limit: exempt ? null : (context.facts?.limit ?? null),
       used,
       money: await this.peekMoney(row.userId, paid ? row.chargedMicroUsd : context.priceMicroUsd),
+      ...this.extras(
+        context,
+        context.facts,
+        typeof row.budgetMicroUsd === 'bigint'
+          ? {
+              amount: row.budgetMicroUsd,
+              marginBps: row.budgetMarginBps ?? context.budget.marginBps,
+            }
+          : null,
+      ),
     });
   }
 
@@ -404,7 +487,24 @@ export class DeepResearchAllowanceService {
           ? 0
           : await this.includedUsed(context.subject.userId, context.monthKey),
       money: await this.peekMoney(context.subject.userId, context.priceMicroUsd),
+      ...this.extras(context, context.facts, null),
     });
+  }
+
+  /** The job's money cap, the budget held for it and the picker's range, as every answer carries them. */
+  private extras(
+    context: DeepResearchContext,
+    facts: DeepResearchPlanFacts | null,
+    bought: { amount: bigint; marginBps: number } | null,
+  ): DeepResearchExtras {
+    return {
+      maxCostMicroUsd:
+        bought === null
+          ? (facts?.maxCostMicroUsd ?? null)
+          : budgetSpendCap(bought.amount, bought.marginBps),
+      budgetMicroUsd: bought?.amount ?? null,
+      terms: toBudgetTerms(context.budget, facts?.maxCostMicroUsd ?? null),
+    };
   }
 
   // ── claim ─────────────────────────────────────────────────────────────────
@@ -531,9 +631,21 @@ export class DeepResearchAllowanceService {
   private async applySideEffect(
     row: DeepResearchAdmissionRow,
     settlement: DeepResearchSettlement,
+    spentMicroUsd?: number,
   ): Promise<DeepResearchSideEffect> {
     const releasing = settlement === DeepResearchSettlement.RELEASE;
     if (row.billing === DeepResearchAdmissionBilling.EXEMPT) return NO_EFFECT;
+    if (!releasing && typeof row.budgetMicroUsd === 'bigint') {
+      return this.settleBudget(row, row.budgetMicroUsd, spentMicroUsd);
+    }
+    return this.settleCountOrCharge(row, releasing);
+  }
+
+  /** The slot or the flat charge of a job that is not a bought budget. */
+  private async settleCountOrCharge(
+    row: DeepResearchAdmissionRow,
+    releasing: boolean,
+  ): Promise<DeepResearchSideEffect> {
     const abandoned = row.featureUsageId === null && row.creditRequestId === null;
     if (row.billing === DeepResearchAdmissionBilling.INCLUDED || (abandoned && releasing)) {
       await this.settleSlot(row, releasing);
@@ -541,6 +653,42 @@ export class DeepResearchAllowanceService {
     const owesRefund =
       releasing && (row.billing === DeepResearchAdmissionBilling.PAID || abandoned);
     return owesRefund ? this.refundCharge(row) : NO_EFFECT;
+  }
+
+  /**
+   * A bought budget at the end of a job that delivered: keep what the job used plus the margin frozen at purchase
+   * (never above the budget) and return the rest. Once: the refunded amount is saved (0 when nothing is
+   * returned), a repeat or a parallel settlement answers the saved one, and a CONSUME that carries no spend keeps
+   * the whole budget (an older research-service never over-refunds).
+   */
+  private async settleBudget(
+    row: DeepResearchAdmissionRow,
+    budget: bigint,
+    spentMicroUsd: number | undefined,
+  ): Promise<DeepResearchSideEffect> {
+    if (row.refundedMicroUsd !== null) {
+      return { refundedMicroUsd: row.refundedMicroUsd, refundPending: false };
+    }
+    const keep =
+      spentMicroUsd === undefined
+        ? budget
+        : budgetKeep(budget, BigInt(spentMicroUsd), row.budgetMarginBps ?? 0);
+    if (keep >= budget) {
+      await this.admissions.recordRefund(row.id, 0n);
+      return NO_EFFECT;
+    }
+    const refund = await this.credit.refundUnused({
+      userId: row.userId,
+      creditRequestId: row.creditRequestId ?? creditRequestIdFor(row),
+      since: row.createdAt,
+      keepMicroUsd: keep,
+    });
+    if (refund.pending) {
+      this.logger.warn(`settle: budget refund still pending request=${row.requestId}`);
+      return { refundedMicroUsd: 0n, refundPending: true };
+    }
+    await this.admissions.recordRefund(row.id, refund.refundedMicroUsd);
+    return { refundedMicroUsd: refund.refundedMicroUsd, refundPending: false };
   }
 
   private async settleSlot(row: DeepResearchAdmissionRow, releasing: boolean): Promise<void> {
@@ -706,8 +854,19 @@ export class DeepResearchAllowanceService {
       priceMicroUsd:
         facts?.priceMicroUsd ??
         BigInt(this.tunables.get(authSettingsRegistry.settings.deepResearchOveragePriceMicroUsd)),
+      budget: this.budgetSettings(),
       monthKey: utcMonthKey(now),
       now,
+    };
+  }
+
+  /** The bought-budget range and margin, all registry settings (auth.deepResearchBudget*). */
+  private budgetSettings(): DeepResearchContext['budget'] {
+    const { settings } = authSettingsRegistry;
+    return {
+      minMicroUsd: this.tunables.get(settings.deepResearchBudgetMinMicroUsd),
+      maxMicroUsd: this.tunables.get(settings.deepResearchBudgetMaxMicroUsd),
+      marginBps: this.tunables.get(settings.deepResearchBudgetMarginBps),
     };
   }
 

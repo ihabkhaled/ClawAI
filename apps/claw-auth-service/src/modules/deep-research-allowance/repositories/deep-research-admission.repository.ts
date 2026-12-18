@@ -109,6 +109,8 @@ export class DeepResearchAdmissionRepository {
               featureUsageId: null,
               creditRequestId: null,
               chargedMicroUsd: 0n,
+              budgetMicroUsd: null,
+              budgetMarginBps: null,
               refundedMicroUsd: null,
               settledAt: null,
             }
@@ -156,6 +158,8 @@ export class DeepResearchAdmissionRepository {
       featureUsageId?: string | null;
       creditRequestId?: string | null;
       chargedMicroUsd?: bigint;
+      budgetMicroUsd?: bigint;
+      budgetMarginBps?: number;
     },
   ): Promise<boolean> {
     const moved = await this.prisma.deepResearchAdmission.updateMany({
@@ -166,6 +170,8 @@ export class DeepResearchAdmissionRepository {
         featureUsageId: data.featureUsageId ?? null,
         creditRequestId: data.creditRequestId ?? null,
         chargedMicroUsd: data.chargedMicroUsd ?? 0n,
+        budgetMicroUsd: data.budgetMicroUsd ?? null,
+        budgetMarginBps: data.budgetMarginBps ?? null,
       },
     });
     return moved.count === 1;

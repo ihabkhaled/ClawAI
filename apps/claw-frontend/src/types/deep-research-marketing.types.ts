@@ -7,6 +7,8 @@ export type DeepResearchPlanFact = {
   name: string;
   /** Runs per month. null = no monthly limit, 0 = not included. */
   jobsPerMonth: number | null;
+  /** What one included job may spend (micro-USD), when the catalogue carries it. */
+  maxCostMicroUsdPerJob: number | null;
 };
 
 /** What the catalogue says about Deep research. Null as a whole = not launched, say nothing. */

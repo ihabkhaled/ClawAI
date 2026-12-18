@@ -4,10 +4,15 @@ export const deepResearchPlanTh: DeepResearchPlanTranslation = {
   line: {
     limited: 'งานการค้นคว้าเชิงลึกต่อเดือน: {count}',
     limitedWithPrice: 'งานการค้นคว้าเชิงลึกต่อเดือน: {count} จากนั้นงานละ {price}',
+    perJobCap: 'ค้นคว้าได้สูงสุด {amount} ต่องาน',
     unlimited: 'การค้นคว้าเชิงลึกไม่จำกัด',
   },
   admin: {
     jobsPerMonth: 'งานการค้นคว้าเชิงลึกต่อเดือน',
+    maxCostPerJob: 'งบประมาณการค้นคว้าต่องาน (USD)',
+    maxCostHelp:
+      'จำนวนสูงสุดที่งานที่รวมอยู่ในแพ็กเกจหนึ่งงานใช้ได้ เป็นดอลลาร์สหรัฐ งานจะหยุดที่ยอดนั้นและยังเขียนรายงาน เว้นว่างเพื่อใช้ค่าเริ่มต้นของแพลตฟอร์ม',
+    maxCostInvalid: 'ใส่จำนวนตั้งแต่ 0.10 ถึง 50 ดอลลาร์ หรือเว้นว่างไว้',
     jobSize: 'ขนาดของงานการค้นคว้าเชิงลึก',
     sizeStandard: 'มาตรฐาน',
     sizeLarge: 'ใหญ่',

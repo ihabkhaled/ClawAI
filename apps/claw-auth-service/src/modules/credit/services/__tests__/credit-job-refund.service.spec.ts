@@ -93,6 +93,58 @@ describe('CreditJobRefundService', () => {
     expect(applyJobRefunds).toHaveBeenCalledTimes(1);
   });
 
+  describe('a refund that keeps part of the charge (a bought Deep research budget, ADR-311)', () => {
+    const ONE = { ...INPUT, requestIds: ['hl:job:analysis:0-600'] };
+
+    beforeEach(() => {
+      holds = [{ requestId: 'hl:job:analysis:0-600', reservationId: 'r1' }];
+    });
+
+    it('returns the charge less what stays paid, taking the kept part from the grant bucket first', async () => {
+      await expect(service.refund({ ...ONE, keepMicroUsd: 30n })).resolves.toEqual({
+        pending: false,
+        refundedMicroUsd: 90,
+      });
+
+      expect(applyJobRefunds).toHaveBeenCalledWith(
+        expect.objectContaining({
+          refunds: [
+            expect.objectContaining({ split: { grantMicroUsd: 70n, purchasedMicroUsd: 20n } }),
+          ],
+        }),
+      );
+    });
+
+    it('reaches into the purchased bucket only when the grant bucket is used up', async () => {
+      await service.refund({ ...ONE, keepMicroUsd: 110n });
+
+      expect(applyJobRefunds).toHaveBeenCalledWith(
+        expect.objectContaining({
+          refunds: [
+            expect.objectContaining({ split: { grantMicroUsd: 0n, purchasedMicroUsd: 10n } }),
+          ],
+        }),
+      );
+    });
+
+    it('returns nothing when everything stays paid, and never more than was paid', async () => {
+      await expect(service.refund({ ...ONE, keepMicroUsd: 120n })).resolves.toEqual({
+        pending: false,
+        refundedMicroUsd: 0,
+      });
+      expect(applyJobRefunds).not.toHaveBeenCalled();
+    });
+
+    it('treats a negative keep as 0 and moves nothing twice', async () => {
+      await service.refund({ ...ONE, keepMicroUsd: -5n });
+      await expect(service.refund({ ...ONE, keepMicroUsd: 100n })).resolves.toEqual({
+        pending: false,
+        refundedMicroUsd: 120,
+      });
+      expect(applyJobRefunds).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it('waits while any hold is still open', async () => {
     holds.push({ requestId: 'hlm:job:pick:repair', reservationId: 'r3' });
     rows.push(row('r3', CreditLedgerKind.RESERVATION));

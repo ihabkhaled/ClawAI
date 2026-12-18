@@ -165,3 +165,7 @@ All additive.
 `UserNotificationRequestedPayload.audience` (`UserNotificationAudience.ADMINS`) tells every active admin instead of one user (send `userId: ''`). New kind `UserNotificationKind.SEARCH_PROVIDER_OUT_OF_CREDIT`.
 
 `DeepResearchEvidence.size` (`DeepResearchJobSize`) is optional: chat-service reads it to choose the report length for the plan.
+
+## Deep research budget purchase (ADR-311, 2026-12-18)
+
+`DeepResearchPlanLimits` carries `deepResearchMaxCostMicroUsdPerJob`; the admission request takes `budgetMicroUsd`, the result and snapshot carry `maxCostMicroUsd` and the picker's `DeepResearchBudgetTerms`, the settle request takes `spentMicroUsd`, and `DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE` names the refusal. All new fields are optional so an older service keeps working.

@@ -43,6 +43,8 @@ export type UserEntitlements = {
       // Deep research jobs per UTC month (null = no cap, 0 = none) and the size of one job.
       deepResearchJobsPerMonth: number | null;
       deepResearchJobSize: DeepResearchJobSize;
+      // The most one included job may spend, micro-USD (null = none set). Shown as "up to $X per job".
+      deepResearchMaxCostMicroUsdPerJob: number | null;
     };
     featureGates: PlanFeatureGates;
   } | null;

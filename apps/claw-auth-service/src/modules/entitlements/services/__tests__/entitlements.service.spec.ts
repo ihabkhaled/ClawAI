@@ -233,6 +233,19 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
       expect(result.plan?.limits.deepResearchJobsPerMonth).toBe(jobs);
       expect(result.plan?.limits.deepResearchJobSize).toBe(size);
     });
+
+    it.each([2_000_000, null])('publishes the per-job money cap %s (ADR-311)', async (cap) => {
+      plansRepoMock.findEffectiveForUser.mockResolvedValue({
+        ...freePlanWithNoModelAccess,
+        deepResearchJobsPerMonth: 5,
+        deepResearchJobSize: 'STANDARD',
+        deepResearchMaxCostMicroUsdPerJob: cap,
+      } as unknown as PlanWithAccess);
+
+      const result = await service.getForUser('u1');
+
+      expect(result.plan?.limits.deepResearchMaxCostMicroUsdPerJob).toBe(cap);
+    });
   });
 
   describe('feature access and the Thread allowance (ADR-242)', () => {
@@ -653,6 +666,7 @@ describe('EntitlementsService — PlanModelAccess "empty = unrestricted" contrac
         maxThreadGenerationsLifetime: null,
         deepResearchJobsPerMonth: null,
         deepResearchJobSize: 'LARGE',
+        deepResearchMaxCostMicroUsdPerJob: null,
       },
       featureGates: {
         allowCompareMode: true,

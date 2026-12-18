@@ -54,6 +54,7 @@ export function toPlanFeatureFields(
     | 'deepResearchJobsPerMonth'
     | 'deepResearchJobSize'
     | 'deepResearchOveragePriceMicroUsd'
+    | 'deepResearchMaxCostMicroUsdPerJob'
   >,
 ): PlanFeatureAccessSnapshot {
   return {
@@ -63,6 +64,7 @@ export function toPlanFeatureFields(
     deepResearchJobsPerMonth: plan.deepResearchJobsPerMonth,
     deepResearchJobSize: plan.deepResearchJobSize as DeepResearchJobSize,
     deepResearchOveragePriceMicroUsd: plan.deepResearchOveragePriceMicroUsd,
+    deepResearchMaxCostMicroUsdPerJob: plan.deepResearchMaxCostMicroUsdPerJob,
   };
 }
 
@@ -77,5 +79,6 @@ export function toFeatureAccessSnapshot(
     deepResearchJobsPerMonth: plan.deepResearchJobsPerMonth,
     deepResearchJobSize: plan.deepResearchJobSize,
     deepResearchOveragePriceMicroUsd: plan.deepResearchOveragePriceMicroUsd,
+    deepResearchMaxCostMicroUsdPerJob: plan.deepResearchMaxCostMicroUsdPerJob,
   };
 }

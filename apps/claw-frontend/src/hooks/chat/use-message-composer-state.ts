@@ -179,6 +179,9 @@ export const useMessageComposerState = ({
                 ? { confirmedPaid: true, confirmedPriceMicroUsd }
                 : {}),
               ...(choice?.smallerReport === true ? { smallerReport: true } : {}),
+              ...(choice?.budgetMicroUsd === undefined
+                ? {}
+                : { budgetMicroUsd: choice.budgetMicroUsd }),
             };
       const maskFileId = consumeMaskFor(sentFileIds);
       const sentPluginRefs = pluginMentions.payload.pluginRefs;

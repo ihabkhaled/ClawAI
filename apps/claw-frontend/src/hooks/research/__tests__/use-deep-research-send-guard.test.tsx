@@ -249,3 +249,35 @@ describe('the Deep research send guard', () => {
     expect(result.current.isOpen).toBe(false);
   });
 });
+
+describe('confirming a bought budget', () => {
+  it('sends the budget as the price agreed to, with the choice', async () => {
+    const client = new QueryClient();
+    const terms = {
+      minMicroUsd: 1_000_000,
+      maxMicroUsd: 10_000_000,
+      defaultMicroUsd: 2_000_000,
+      marginBps: 1060,
+    };
+    const data = eligibility(0);
+    client.setQueryData(queryKeys.deepResearch.eligibility(), {
+      ...data,
+      allowance: { ...data.allowance, budget: terms },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => useDeepResearchSendGuard({ selectedModel: null, knownPreflight: null }),
+      { wrapper },
+    );
+    const send = vi.fn();
+    act(() => {
+      result.current.intercept({ mode: ResearchMode.DEEP }, send);
+    });
+    await waitFor(() => expect(result.current.gate?.budget?.initialMicroUsd).toBe(2_000_000));
+    act(() => result.current.confirm({ budgetMicroUsd: 6_000_000 }));
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith(6_000_000, { budgetMicroUsd: 6_000_000 });
+  });
+});

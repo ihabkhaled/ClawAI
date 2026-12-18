@@ -129,6 +129,8 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     left: 'Lavori inclusi rimasti questo mese: {remaining} su {limit}.',
     noneLeft:
       'Nessun lavoro incluso rimasto questo mese. Questo lavoro costa {price}, addebitati sul tuo credito.',
+    noneLeftBudget:
+      'Questo mese non restano lavori inclusi. Puoi acquistarne uno con un budget da {min} a {max} del tuo credito.',
     unlimited: 'Il tuo piano non ha un limite mensile per la ricerca approfondita.',
     exempt: 'Questo lavoro non viene conteggiato né addebitato.',
   },
@@ -140,10 +142,24 @@ export const deepResearchJobsIt: DeepResearchJobsLocaleTranslation = {
     confirm: 'Paga {price} e avvia',
     confirmNoPrice: 'Paga e avvia',
   },
+  budget: {
+    title: 'Acquista una ricerca approfondita',
+    body: 'I lavori inclusi di questo mese sono esauriti. Scegli un budget: viene trattenuto dal tuo credito, il lavoro si ferma lì e scrive comunque il rapporto con ciò che ha trovato, e la parte non usata viene rimborsata. Sulla spesa si applica una commissione di servizio del {fee}.',
+    label: 'Budget',
+    range: 'Da {min} a {max}',
+    fee: 'Include una commissione di servizio del {fee} sulla spesa.',
+    confirm: 'Trattieni {price} e avvia',
+    buyTitle: 'Acquista ricerca approfondita',
+    buyBody:
+      "Avvia una ricerca approfondita extra con un budget a tua scelta. Il budget viene trattenuto dal credito all'avvio del lavoro e la parte non usata viene rimborsata. Sulla spesa si applica una commissione di servizio del {fee}.",
+    buyCta: 'Scegli un argomento e avvia',
+    buyNoCredit: 'Aggiungi credito per acquistare una ricerca approfondita.',
+  },
   refusal: {
     noCreditOrLimit:
       'Non hai più credito né limite mensile per la ricerca approfondita. Aggiungi credito per avviare un lavoro.',
     emailNotVerified: 'Verifica il tuo indirizzo e-mail per avviare un lavoro.',
+    budgetOutOfRange: 'Questo budget è fuori dall’intervallo consentito. Scegli un altro importo.',
     accountTooNew:
       'Il tuo account è troppo recente per la ricerca approfondita. Riprova più tardi.',
   },

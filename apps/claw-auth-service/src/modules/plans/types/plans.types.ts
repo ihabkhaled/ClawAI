@@ -91,6 +91,8 @@ export type PlanView = {
   deepResearchJobSize: DeepResearchJobSize;
   /** Price of one job above the monthly count, micro-USD. Null = the global price. */
   deepResearchOveragePriceMicroUsd: number | null;
+  /** The most one included job may spend, micro-USD. Null = the plan sets none (ADR-311). */
+  deepResearchMaxCostMicroUsdPerJob: number | null;
   /** Free requests per credit connector per UTC month (ADR-142). Null = unlimited, 0 = none. */
   creditConnectorFreeRequestsPerMonth: number | null;
   creditConnectorFreeBudgetMicroUsd: number | null;
@@ -159,6 +161,7 @@ export type CreatePlanData = {
   deepResearchJobsPerMonth?: number | null;
   deepResearchJobSize?: DeepResearchJobSize;
   deepResearchOveragePriceMicroUsd?: number | null;
+  deepResearchMaxCostMicroUsdPerJob?: number | null;
   creditConnectorFreeRequestsPerMonth?: number | null;
   creditConnectorFreeBudgetMicroUsd?: number | null;
   creditConnectorFreeMaxModelOutputMicroUsd?: number | null;

@@ -10,6 +10,8 @@ export type ResearchOptions = {
   confirmedPaid?: boolean;
   /** The price (micro-USD) the user saw; sent only together with confirmedPaid. */
   confirmedPriceMicroUsd?: number;
+  /** Deep research only: the budget bought for this one job (micro-USD); equal to the price agreed to. */
+  budgetMicroUsd?: number;
   /** One id per press of Send, kept for its retries and for the consent retry. */
   clientRequestId?: string;
   /** Deep research only: what the report should look at most closely (optional, capped). */
@@ -24,6 +26,8 @@ export type DeepResearchSurfaceFields = {
   confirmedPaid?: boolean;
   /** The price (micro-USD) the user saw; the server refuses the send if it changed. */
   confirmedPriceMicroUsd?: number;
+  /** The budget bought for this job (micro-USD); the server holds it from credit. */
+  budgetMicroUsd?: number;
   /** One id per press of Send, so a repeat can never start a second job. */
   clientRequestId?: string;
   /** What the report should look at most closely; sent as the job's `focus`. */

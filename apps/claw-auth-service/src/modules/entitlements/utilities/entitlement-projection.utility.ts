@@ -24,10 +24,16 @@ export function resolveFreeCreditCeiling(
 export function pickDeepResearchAllowance(plan: {
   deepResearchJobsPerMonth: number | null;
   deepResearchJobSize: string;
-}): { deepResearchJobsPerMonth: number | null; deepResearchJobSize: DeepResearchJobSize } {
+  deepResearchMaxCostMicroUsdPerJob: number | null;
+}): {
+  deepResearchJobsPerMonth: number | null;
+  deepResearchJobSize: DeepResearchJobSize;
+  deepResearchMaxCostMicroUsdPerJob: number | null;
+} {
   return {
     deepResearchJobsPerMonth: plan.deepResearchJobsPerMonth,
     deepResearchJobSize: plan.deepResearchJobSize as DeepResearchJobSize,
+    deepResearchMaxCostMicroUsdPerJob: plan.deepResearchMaxCostMicroUsdPerJob,
   };
 }
 

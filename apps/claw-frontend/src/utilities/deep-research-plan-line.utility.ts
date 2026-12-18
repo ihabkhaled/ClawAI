@@ -31,6 +31,20 @@ export function deepResearchPlanLine(
   return { key: 'deepResearchPlan.line.limited', params: { count } };
 }
 
+/**
+ * "Up to $X of research per job": drawn only from a cap the catalogue serves (a whole number of
+ * micro-USD above zero), so an older service or a plan without one says nothing.
+ */
+export function deepResearchPerJobCapLine(
+  capMicroUsd: number | null | undefined,
+  formatPrice: (microUsd: number) => string,
+): DeepResearchPlanLine | null {
+  if (typeof capMicroUsd !== 'number' || !Number.isInteger(capMicroUsd) || capMicroUsd <= 0) {
+    return null;
+  }
+  return { key: 'deepResearchPlan.line.perJobCap', params: { amount: formatPrice(capMicroUsd) } };
+}
+
 /** A job size from a form control; anything unknown keeps the current (or the safe STANDARD). */
 export function toDeepResearchJobSize(
   value: string,

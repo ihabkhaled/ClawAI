@@ -7,6 +7,7 @@ import { PlanCard } from '@/components/account/plan-card';
 import { UsageMeter } from '@/components/account/usage-meter';
 import { CreditBalanceCard } from '@/components/billing/credit-balance-card';
 import { CreditTopupDialog } from '@/components/billing/credit-topup-dialog';
+import { DeepResearchBuyCard } from '@/components/billing/deep-research-buy-card';
 import { GatewayCheckoutDialog } from '@/components/billing/gateway-checkout-dialog';
 import { PageHeader } from '@/components/common/page-header';
 import { Button } from '@/components/ui/button';
@@ -92,6 +93,10 @@ export default function PlanPage(): ReactElement {
               t={t}
               locale={locale}
             />
+          </div>
+
+          <div className="lg:col-span-2">
+            <DeepResearchBuyCard />
           </div>
 
           <Card className="lg:col-span-2" data-tour="plan-models">

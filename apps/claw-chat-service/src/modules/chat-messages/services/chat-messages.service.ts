@@ -615,6 +615,7 @@ export class ChatMessagesService implements OnModuleInit {
       ...(dto.confirmedPriceMicroUsd === undefined
         ? {}
         : { confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd }),
+      ...(dto.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: dto.budgetMicroUsd }),
       recentTurns: recent,
       storeUserMessage: (messageId) =>
         this.storeUserMessage(

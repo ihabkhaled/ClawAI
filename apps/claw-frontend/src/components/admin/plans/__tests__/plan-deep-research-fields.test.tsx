@@ -187,3 +187,53 @@ describe('the plan form schema for Deep research', () => {
     expect(size.safeParse('HUGE').success).toBe(false);
   });
 });
+
+describe('the money cap per job', () => {
+  const cost = createPlanSchema.shape.deepResearchMaxCostMicroUsdPerJob;
+
+  it('shows the field next to the job count and reports typing', () => {
+    const setField = vi.fn();
+    render(
+      <PlanDeepResearchFields
+        {...props({
+          setField,
+          state: { ...PLAN_FORM_DEFAULTS, deepResearchMaxCostPerJob: '1.5' },
+        })}
+      />,
+    );
+
+    const field = screen.getByLabelText('deepResearchPlan.admin.maxCostPerJob');
+    expect(field).toHaveValue(1.5);
+    fireEvent.change(field, { target: { value: '2' } });
+    expect(setField).toHaveBeenCalledWith('deepResearchMaxCostPerJob', '2');
+  });
+
+  it('shows the validation message of the field', () => {
+    render(
+      <PlanDeepResearchFields
+        {...props({
+          fieldErrors: {
+            deepResearchMaxCostMicroUsdPerJob: 'deepResearchPlan.admin.maxCostInvalid',
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent('deepResearchPlan.admin.maxCostInvalid');
+  });
+
+  it.each([
+    ['1', 1_000_000],
+    ['0.10', 100_000],
+    ['50', 50_000_000],
+    ['', null],
+  ])('turns %j dollars into %s micro-USD', (typed, expected) => {
+    const parsed = cost.safeParse(typed);
+
+    expect(parsed.success && parsed.data).toBe(expected);
+  });
+
+  it.each(['0', '0.09', '50.01', '-1', 'abc', '1.1234567'])('refuses %j', (typed) => {
+    expect(cost.safeParse(typed).success).toBe(false);
+  });
+});

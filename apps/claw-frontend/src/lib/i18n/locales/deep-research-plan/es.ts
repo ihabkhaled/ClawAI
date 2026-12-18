@@ -4,10 +4,15 @@ export const deepResearchPlanEs: DeepResearchPlanTranslation = {
   line: {
     limited: 'Trabajos de investigación profunda al mes: {count}',
     limitedWithPrice: 'Trabajos de investigación profunda al mes: {count}, luego {price} cada uno',
+    perJobCap: 'Hasta {amount} de investigación por trabajo',
     unlimited: 'Investigación profunda ilimitada',
   },
   admin: {
     jobsPerMonth: 'Trabajos de investigación profunda al mes',
+    maxCostPerJob: 'Presupuesto de investigación por trabajo (USD)',
+    maxCostHelp:
+      'Lo máximo que puede gastar un trabajo incluido, en dólares. El trabajo se detiene ahí y aun así escribe su informe. Vacío usa el valor predeterminado de la plataforma.',
+    maxCostInvalid: 'Introduzca un importe de 0,10 a 50 dólares o déjelo vacío.',
     jobSize: 'Tamaño de un trabajo de investigación profunda',
     sizeStandard: 'Estándar',
     sizeLarge: 'Grande',
