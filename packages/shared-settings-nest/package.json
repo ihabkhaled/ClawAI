@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@nestjs/common": "^12.6.3",
-    "@nestjs/core": "^12.6.3",
+    "@nestjs/core": "^12.7.2",
     "@nestjs/platform-express": "^12.6.3",
     "@nestjs/testing": "^12.6.3",
     "@swc/core": "^1.16.22",
