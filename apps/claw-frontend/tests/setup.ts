@@ -101,19 +101,19 @@ vi.mock('@/lib/virtuoso', async () => {
   return { Virtuoso };
 });
 
-// jsdom implements neither of these; components that follow the newest content call them.
+// jsdom does not implement this; components that follow the newest content call it.
 if (typeof Element.prototype.scrollIntoView !== 'function') {
   Element.prototype.scrollIntoView = () => undefined;
 }
-if (typeof window.matchMedia !== 'function') {
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
-}
+// No media query matches unless a spec says otherwise. Always replaced: jsdom 31.3 answers queries itself
+// against its 1024px window, which would silently turn every spec into a desktop one.
+window.matchMedia = ((query: string) => ({
+  matches: false,
+  media: query,
+  onchange: null,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+  addListener: () => undefined,
+  removeListener: () => undefined,
+  dispatchEvent: () => false,
+})) as unknown as typeof window.matchMedia;

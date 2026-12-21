@@ -140,10 +140,10 @@
       "@napi-rs/canvas": ">=0.1.80 <2"
     },
     "multer": "^2.5.0",
-    "mysql2": "^3.24.4",
+    "mysql2": "^3.27.0",
     "@xmldom/xmldom": "^0.8.13",
     "follow-redirects": "^1.16.2",
-    "postcss": "8.5.34",
+    "postcss": "8.5.35",
     "fast-uri": "^3.1.4",
     "shell-quote": "^1.10.0",
     "sharp": "^0.35.3",
