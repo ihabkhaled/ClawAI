@@ -14,7 +14,7 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "@swc/core": "^1.16.22",
+    "@swc/core": "^1.16.31",
     "@types/express": "^5.0.6",
     "tsc-alias": "^1.9.12",
     "typescript": "6.0.3",
