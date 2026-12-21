@@ -2,7 +2,7 @@
 
 Batch: green-main-after-dependency-bumps
 Date: 2026-12-21
-Commits: (fill in after committing)
+Commits: 4d374edac
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
