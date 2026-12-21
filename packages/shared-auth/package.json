@@ -17,12 +17,12 @@
     "@claw/shared-constants": "*",
     "@claw/shared-types": "*",
     "@claw/shared-utilities": "*",
-    "ioredis": "^6.1.1"
+    "ioredis": "^6.2.0"
   },
   "devDependencies": {
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.7.2",
-    "@swc/core": "^1.16.22",
+    "@swc/core": "^1.16.31",
     "@types/express": "^5.0.6",
     "babel-plugin-transform-import-meta": "^3.1.0",
     "tsc-alias": "^1.9.12",

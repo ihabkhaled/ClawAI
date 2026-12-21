@@ -16,13 +16,13 @@
   "dependencies": {
     "@claw/shared-constants": "*",
     "@claw/shared-types": "*",
-    "amqplib": "^2.4.3",
+    "amqplib": "^2.4.4",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
     "@nestjs/common": "^12.6.3",
     "@nestjs/core": "^12.7.2",
-    "@swc/core": "^1.16.22",
+    "@swc/core": "^1.16.31",
     "@types/amqplib": "^2.2.1",
     "babel-plugin-transform-import-meta": "^3.1.0",
     "tsc-alias": "^1.9.12",
