@@ -29,6 +29,10 @@
 #                               service is retried exactly once on a fresh
 #                               BuildKit session; a second stall fails the deploy
 #                               with BUILD_STALLED. The whole-build cap above stays.
+#   CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS  the same window for the frontend only
+#                               (default 1800): `next build` is silent while it compiles.
+#   CLAW_DEPLOY_MIN_BUILD_MEMORY_MB  warn before a build when available memory plus
+#                               free swap is below this (default 4096)
 #   CLAW_DEPLOY_ORPHAN_GUARD    1 = abort as soon as the SSH session that started
 #                               this deployment disappears. The CI workflow sets
 #                               it; an operator running the script by hand, or
@@ -217,6 +221,12 @@ BUILD_STALL_SECONDS="${CLAW_DEPLOY_BUILD_STALL_SECONDS:-600}"
 BUILD_STALL_POLL_SECONDS="${CLAW_DEPLOY_BUILD_STALL_POLL:-5}"
 BUILD_STALL_STATUS=97
 BUILD_STALLED=0
+# `next build` prints nothing while it compiles (232-283 s on a healthy host), so the frontend gets a wider window.
+FRONTEND_BUILD_STALL_SECONDS="${CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS:-1800}"
+BUILD_STALL_WINDOW="$BUILD_STALL_SECONDS"
+# Read before a build: a host with no free memory does not fail a build, it thrashes and prints nothing.
+MEMINFO_FILE="${CLAW_DEPLOY_MEMINFO:-/proc/meminfo}"
+MIN_BUILD_MEMORY_MB="${CLAW_DEPLOY_MIN_BUILD_MEMORY_MB:-4096}"
 BUILD_PARALLEL_LIMIT="${COMPOSE_PARALLEL_LIMIT:-1}"
 BUILD_RETRY_DELAYS=(10 30)
 
@@ -675,8 +685,43 @@ kill_process_tree() {
   kill -KILL "${tree[@]}" 2>/dev/null || true
 }
 
+# Says how much memory and swap are free, and warns when a build is likely to thrash. Never blocks a deployment.
+report_host_memory() {
+  local figures available swap_free swap_total
+  [ -r "$MEMINFO_FILE" ] || return 0
+  figures="$(awk '/^MemAvailable:/ { a = $2 } /^SwapTotal:/ { t = $2 } /^SwapFree:/ { f = $2 }
+    END { if (a == "") exit 1; printf "%d %d %d", a / 1024, f / 1024, t / 1024 }' "$MEMINFO_FILE" 2>/dev/null)" ||
+    return 0
+  read -r available swap_free swap_total <<<"$figures"
+  log "Host memory: ${available} MB available, ${swap_free} of ${swap_total} MB swap free."
+  [ $((available + swap_free)) -lt "$MIN_BUILD_MEMORY_MB" ] || return 0
+  err "WARNING: less than ${MIN_BUILD_MEMORY_MB} MB of memory plus swap is free. A build here can thrash and go silent."
+  err "         Find the consumer: grep VmSwap /proc/[0-9]*/status | sort -k2 -rn | head"
+}
+
+# A deployment never recreates a database, so a changed definition (the mongod cache cap of 2026-12-15) stays
+# unapplied until an operator applies it. Read-only: compares compose's hash with the running container's label.
+warn_stale_databases() {
+  local definitions service wanted cid running
+  definitions="$(docker compose --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT" -f "$PROJECT_ROOT/$DB_COMPOSE_REL" config --hash '*' 2>/dev/null 200>&-)" ||
+    return 0
+  while read -r service wanted; do
+    # clamav is the one the deployment does recreate (ensure_clamav_current).
+    [ -n "$wanted" ] && [ "$service" != "$CLAMAV_SERVICE" ] || continue
+    cid="$(docker ps -q --filter "label=com.docker.compose.project=$COMPOSE_PROJECT" --filter "label=com.docker.compose.service=$service" 2>/dev/null 200>&- | head -n 1)" ||
+      continue
+    [ -n "$cid" ] || continue
+    running="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$cid" 2>/dev/null 200>&-)" ||
+      continue
+    [ "$running" != "$wanted" ] || continue
+    err "WARNING: $service still runs an older definition than $DB_COMPOSE_REL; a deployment never recreates it."
+    err "         In a quiet window: cd $PROJECT_ROOT && docker compose --env-file .env -p $COMPOSE_PROJECT -f $DB_COMPOSE_REL up -d --no-deps $service"
+  done <<<"$definitions"
+  return 0
+}
+
 # Runs one build of one service. Returns the build's status, or
-# BUILD_STALL_STATUS when it printed nothing for BUILD_STALL_SECONDS.
+# BUILD_STALL_STATUS when it printed nothing for BUILD_STALL_WINDOW seconds.
 #
 # Only the build CLIENT process tree is killed on a stall. The daemon, its cache
 # and every other image are untouched: no `docker builder prune`, no
@@ -686,6 +731,8 @@ run_build_with_stall_watchdog() {
   local remaining="$1" service="$2" output_file="$3"
   local build_pid size last_size last_change last_line status
 
+  BUILD_STALL_WINDOW="$BUILD_STALL_SECONDS"
+  [ "$service" != "frontend" ] || BUILD_STALL_WINDOW="$FRONTEND_BUILD_STALL_SECONDS"
   : >"$output_file"
   (
     set +e
@@ -709,10 +756,10 @@ run_build_with_stall_watchdog() {
       last_change="$SECONDS"
       continue
     fi
-    if [ $((SECONDS - last_change)) -ge "$BUILD_STALL_SECONDS" ] && kill -0 "$build_pid" 2>/dev/null; then
+    if [ $((SECONDS - last_change)) -ge "$BUILD_STALL_WINDOW" ] && kill -0 "$build_pid" 2>/dev/null; then
       last_line="$(tr '[\r]' '\n' <"$output_file" 2>/dev/null | grep -v '^[[:space:]]*$' | tail -n 1 || true)"
       BUILD_STALL_LAST_LINE="${last_line:-<no output>}"
-      err "no build output for ${BUILD_STALL_SECONDS}s while building $service; aborting this build."
+      err "no build output for ${BUILD_STALL_WINDOW}s while building $service; aborting this build."
       kill_process_tree "$build_pid"
       wait "$build_pid" 2>/dev/null || true
       return "$BUILD_STALL_STATUS"
@@ -758,6 +805,7 @@ build_services() {
       # A stall is retried exactly once per service, on a fresh BuildKit
       # session. It does not consume a transient-network attempt.
       if [ "$status" -eq "$BUILD_STALL_STATUS" ]; then
+        report_host_memory
         if [ "$stall_retried" -eq 0 ]; then
           stall_retried=1
           attempt=$((attempt - 1))
@@ -768,7 +816,7 @@ build_services() {
         fi
         BUILD_STALLED=1
         err "BuildKit stalled again at: ${BUILD_STALL_LAST_LINE}"
-        err "build for $service stalled twice (no output for ${BUILD_STALL_SECONDS}s each); refusing to retry."
+        err "build for $service stalled twice (no output for ${BUILD_STALL_WINDOW}s each); refusing to retry."
         return "$status"
       fi
 
@@ -2935,6 +2983,12 @@ main() {
   if [ "$BUILD_STALL_SECONDS" -lt 1 ]; then
     die "CLAW_DEPLOY_BUILD_STALL_SECONDS must be at least 1 second"
   fi
+  case "$FRONTEND_BUILD_STALL_SECONDS" in
+    '' | *[!0-9]* | 0) die "CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS must be a whole number of seconds, at least 1" ;;
+  esac
+  case "$MIN_BUILD_MEMORY_MB" in
+    '' | *[!0-9]*) die "CLAW_DEPLOY_MIN_BUILD_MEMORY_MB must be a whole number of megabytes" ;;
+  esac
   case "$BUILD_STALL_POLL_SECONDS" in
     '' | *[!0-9]*) die "CLAW_DEPLOY_BUILD_STALL_POLL must be a whole number of seconds" ;;
   esac
@@ -3184,6 +3238,8 @@ main() {
   # Bound the cache BEFORE building too: a string of failed deploys must never
   # leave this build with a full disk (236 GB of cache on 2026-09-25).
   cleanup_build_cache
+  warn_stale_databases
+  report_host_memory
   BUILD_ATTEMPTED=1
   if ! build_services; then
     err ""
@@ -3191,7 +3247,7 @@ main() {
     err "the previously deployed commit ${old_sha:-<unknown>}."
     if [ "$BUILD_STALLED" -eq 1 ]; then
       DEPLOYMENT_FAILURE_CODE="BUILD_STALLED"
-      die "docker compose build stalled twice (BuildKit wedged, no output); re-run the Release workflow"
+      die "docker compose build stalled twice (no output); check the host memory report above before re-running"
     fi
     die "docker compose build failed"
   fi

@@ -107,7 +107,10 @@ script is a warning ([rule 69](../../rules/69-security-pass-on-every-change.md))
 Deploy build guards (`scripts/deploy-prod.sh`): `CLAW_DEPLOY_BUILD_TIMEOUT` (10800 s
 whole-build cap) and `CLAW_DEPLOY_BUILD_STALL_SECONDS` (600 s without build output
 aborts that service and retries it once on a fresh BuildKit session; a second
-stall fails as `BUILD_STALLED`).
+stall fails as `BUILD_STALLED`; the frontend window is
+`CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS`, 1800 s). The deployer also prints free memory
+and swap before building and on a stall, and names database containers older than their
+compose definition (`CLAW_DEPLOY_MIN_BUILD_MEMORY_MB`, warnings only).
 
 Deploy disk clean-up (`scripts/deploy-prod.sh`, owner order 2026-12-14, production stays at about 10-20% of its disk):
 after every deployment that built, healthy or failed, once the rollout result is known and any rollback is done, the

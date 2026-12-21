@@ -29,7 +29,18 @@ both seen on 2026-09-25:
 
 ## Mongo memory is capped (2026-12-15)
 
-mongod's cache was unbounded: it grew to 5 GB during the v1.299.1 build and the kernel killed it (`dmesg | grep -i oom`). Both compose stacks now start `claw-mongodb` with `--wiredTigerCacheSizeGB 1.5` and `claw-mongo-security-watchdog` with `0.5`. A deploy that changes this recreates the container once.
+mongod's cache was unbounded: it grew to 5 GB during the v1.299.1 build and the kernel killed it (`dmesg | grep -i oom`). Both compose stacks now start `claw-mongodb` with `--wiredTigerCacheSizeGB 1.5` and `claw-mongo-security-watchdog` with `0.5`.
+
+**A deployment never recreates a database, so changing the compose file alone applies nothing.** An operator has to apply it once. Until 2026-12-21 this had not been done, and the release failed (see "BUILD_STALLED" below). Check and apply:
+
+```bash
+cd /srv/clawai
+docker inspect -f '{{json .Config.Cmd}}' claw-mongodb        # must show --wiredTigerCacheSizeGB
+docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.yml up -d --no-deps mongodb
+docker compose --env-file .env -p claw -f docker/docker-compose.prod.databases.yml up -d --no-deps mongo-security-watchdog
+```
+
+Each recreate restarts that one database (seconds of downtime, same data volume). Every deployment now prints `WARNING: <service> still runs an older definition` for any database container that is behind its compose file.
 
 ## Diagnose
 
@@ -116,9 +127,36 @@ same warm cache. A second stall fails the deploy with `docker compose build
 stalled twice` and status code `BUILD_STALLED`. Normal compile failures and
 non-transient errors are never retried by this path; the 10800 s cap still applies.
 
-**Operator.** If `BUILD_STALLED` appears, re-run the Release workflow. If it
-repeats, restart dockerd in a quiet window (`sudo systemctl restart docker`)
-before re-running.
+The frontend has its own window, `CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS`
+(default 1800): `next build` prints nothing while it compiles, 232 to 283 s on a
+healthy host.
+
+**Operator.** If `BUILD_STALLED` appears, read the `Host memory:` lines in the
+deploy log first. With free memory, re-run the Release workflow; if it repeats,
+restart dockerd in a quiet window (`sudo systemctl restart docker`). With the
+memory warning, re-running fails the same way: see the next section.
+
+## Release fails: BUILD_STALLED because the host is out of memory
+
+**Symptom.** A step that is normally silent for minutes (`Creating an optimized
+production build ...`) prints nothing past the window, twice (run 50778884483,
+2026-12-21). `sar -S -f /var/log/sysstat/sa<day>` shows swap near 100%,
+`sar -q` a load far above 8 with many blocked processes, `sar -u` high `%iowait`.
+
+**Cause on 2026-12-21.** `claw-mongodb` was still running without the cache cap
+above: about 6 GB, 4.4 GB of it in swap. Swap was 97% full before the deployment
+began, so the frontend compile thrashed instead of running. Nothing was wrong
+with BuildKit, the network, the disk or the dependency versions.
+
+**Find the consumer (read-only).**
+
+```bash
+free -h
+grep VmSwap /proc/[0-9]*/status | sort -k2 -rn | head
+docker stats --no-stream          # shows resident memory only, not swap
+```
+
+Then apply the capped definition ("Mongo memory is capped" above) and re-run.
 
 ## References
 
