@@ -46,7 +46,7 @@
   "dependencies": {
     "@claw/shared-constants": "1.323.8",
     "@claw/shared-types": "1.323.8",
-    "@nestjs/common": "^12.6.3",
+    "@nestjs/common": "^12.7.3",
     "axios": "^1.22.0",
     "jsonwebtoken": "^9.0.3",
     "nodemailer": "^10.6.3"
