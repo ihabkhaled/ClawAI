@@ -127,7 +127,7 @@
     "vitest": "5.1.2"
   },
   "dependencies": {
-    "@nestjs/common": "^12.6.3",
+    "@nestjs/common": "^12.7.3",
     "@nestjs/core": "^12.7.2",
     "@nestjs/platform-express": "^12.6.3",
     "better-sqlite3": "^13.2.0",
