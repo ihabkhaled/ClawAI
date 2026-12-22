@@ -127,4 +127,13 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_QUOTA_EXHAUSTED]: HighlightErrorMessage.YOUTUBE_LIMIT,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_REJECTED]: HighlightErrorMessage.YOUTUBE_REJECTED,
     [HighlightErrorCode.HIGHLIGHT_YOUTUBE_FAILED]: HighlightErrorMessage.YOUTUBE_REJECTED,
+    [HighlightErrorCode.HIGHLIGHT_SCHEDULE_GAP_TOO_LARGE]:
+      HighlightErrorMessage.SCHEDULE_GAP_TOO_LARGE,
+    [HighlightErrorCode.HIGHLIGHT_SCHEDULE_GAP_TOO_SMALL]:
+      HighlightErrorMessage.SCHEDULE_GAP_TOO_SMALL,
+    [HighlightErrorCode.HIGHLIGHT_SCHEDULE_IN_PAST]: HighlightErrorMessage.SCHEDULE_IN_PAST,
+    [HighlightErrorCode.HIGHLIGHT_SCHEDULE_TOO_FAR]: HighlightErrorMessage.SCHEDULE_TOO_FAR,
+    [HighlightErrorCode.HIGHLIGHT_SCHEDULE_NEEDS_PUBLIC]:
+      HighlightErrorMessage.SCHEDULE_NEEDS_PUBLIC,
+    [HighlightErrorCode.HIGHLIGHT_SCHEDULE_TIME_TAKEN]: HighlightErrorMessage.SCHEDULE_TIME_TAKEN,
   };

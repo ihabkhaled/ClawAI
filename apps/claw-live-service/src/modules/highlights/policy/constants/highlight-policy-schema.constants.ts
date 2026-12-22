@@ -36,6 +36,13 @@ export const HIGHLIGHT_PARTIAL_UPLOAD_HOURS_CEILING = 72;
 export const HIGHLIGHT_UPLOADS_PER_DAY_FLOOR_CEILING = 100;
 export const HIGHLIGHT_YOUTUBE_ACCOUNTS_CEILING = 20;
 export const HIGHLIGHT_OPEN_PUBLICATIONS_CEILING = 500;
+/** The owner's rule: never more than one hour between two scheduled publications (ADR-313). */
+// invariant(unit): one hour in minutes, the owner's hard rule; the setting may only be lowered.
+export const HIGHLIGHT_SCHEDULE_GAP_MINUTES_CEILING = 60;
+// invariant(unit): one day in minutes, the widest lead the schedule settings accept.
+export const HIGHLIGHT_SCHEDULE_LEAD_MINUTES_CEILING = 1440;
+// invariant(unit): half a year in days, the range end of youtubeScheduleMaxDaysAhead.
+export const HIGHLIGHT_SCHEDULE_DAYS_AHEAD_CEILING = 180;
 export const HIGHLIGHT_SEARCHES_PER_JOB_CEILING = 100;
 
 export const HIGHLIGHT_CONNECTOR_PATTERN = /^[A-Za-z0-9_-]{1,64}$/u;

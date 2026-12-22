@@ -15,6 +15,7 @@ import type {
 import type { HighlightDeclarationAnswer, HighlightPublishBlocker } from '@/enums/highlight.enum';
 import type { TranslateFunction } from '@/types';
 import type { FeatureAccessView } from '@/types/feature-access.types';
+import type { UseHighlightPublishScheduleResult } from '@/types/highlight-schedule.types';
 import type {
   HighlightPublishDialogInput,
   HighlightPublishForm,
@@ -80,6 +81,13 @@ export type HighlightUploadFieldsProps = {
   form: HighlightPublishForm;
   patch: (patch: Partial<HighlightPublishForm>) => void;
   accounts: ReadonlyArray<{ id: string; channelTitle: string }>;
+  t: TranslateFunction;
+  /** Set when the visibility cannot be chosen: the id of the sentence that says why. */
+  visibilityLockNoteId?: string;
+};
+
+export type HighlightScheduleFieldsProps = {
+  schedule: UseHighlightPublishScheduleResult;
   t: TranslateFunction;
 };
 

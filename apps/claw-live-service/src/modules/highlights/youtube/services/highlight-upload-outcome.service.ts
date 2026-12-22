@@ -3,6 +3,7 @@ import { HighlightErrorCode } from '@claw/shared-types';
 
 import { HighlightPublicationStatus } from '../../../../generated/prisma';
 import { highlightQuotaDay } from '../../contracts/utilities/highlight-quota-day.utility';
+import { highlightActivePublishAt } from '../../shared/utilities/highlight-active-publish-at.utility';
 import {
   HIGHLIGHT_APP_HOLD_MS,
   HIGHLIGHT_CHANNEL_HOLD_MS,
@@ -25,6 +26,7 @@ import {
   highlightUploadedPatch,
   isHighlightFinalDispatched,
 } from '../utilities/highlight-publication-state.utility';
+import { highlightKeptVisibility } from '../utilities/highlight-publish-schedule.utility';
 import { highlightFailureEnd } from '../utilities/highlight-upload-failure.utility';
 import {
   highlightNextQuotaReset,
@@ -146,7 +148,11 @@ export class HighlightUploadOutcomeService {
       highlightUploadedPatch({
         videoId: video.id,
         verdict,
-        visibility: highlightRemoteVisibility(video.privacyStatus),
+        visibility: highlightKeptVisibility(
+          highlightActivePublishAt(run.row),
+          highlightRemoteVisibility(video.privacyStatus),
+          now,
+        ),
         totalBytes: run.row.totalBytes ?? 0n,
         nextPollAt: new Date(now.getTime() + HIGHLIGHT_PROCESSING_FIRST_POLL_MS),
         now,

@@ -103,6 +103,23 @@ export enum HighlightPublishBlocker {
   NO_DECLARATIONS = 'needsDeclarations',
 }
 
+/** Whether an upload made by hand is public at once or at a set time. */
+export enum HighlightPublishTiming {
+  NOW = 'NOW',
+  SCHEDULE = 'SCHEDULE',
+}
+
+/** What the schedule form refuses before the server is asked. */
+export enum HighlightScheduleProblem {
+  NO_START = 'NO_START',
+  GAP_INVALID = 'GAP_INVALID',
+  GAP_TOO_LARGE = 'GAP_TOO_LARGE',
+  GAP_TOO_SMALL = 'GAP_TOO_SMALL',
+  NO_TIME = 'NO_TIME',
+  IN_PAST = 'IN_PAST',
+  TOO_FAR = 'TOO_FAR',
+}
+
 export enum HighlightOauthCallbackState {
   WORKING = 'WORKING',
   CONNECTED = 'CONNECTED',
@@ -181,6 +198,12 @@ export enum HighlightErrorMessage {
   YOUTUBE_OUTCOME_UNKNOWN = 'youtubeOutcomeUnknown',
   YOUTUBE_LIMIT = 'youtubeLimit',
   YOUTUBE_REJECTED = 'youtubeRejected',
+  SCHEDULE_GAP_TOO_LARGE = 'scheduleGapTooLarge',
+  SCHEDULE_GAP_TOO_SMALL = 'scheduleGapTooSmall',
+  SCHEDULE_IN_PAST = 'scheduleInPast',
+  SCHEDULE_TOO_FAR = 'scheduleTooFar',
+  SCHEDULE_NEEDS_PUBLIC = 'scheduleNeedsPublic',
+  SCHEDULE_TIME_TAKEN = 'scheduleTimeTaken',
   FILE_SOURCE_DISABLED = 'fileSourceDisabled',
   YOUTUBE_DOWNLOAD_DISABLED = 'youtubeDownloadDisabled',
   DAILY_UPLOAD_LIMIT = 'dailyUploadLimit',

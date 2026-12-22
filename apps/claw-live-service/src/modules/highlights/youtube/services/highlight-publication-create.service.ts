@@ -27,13 +27,15 @@ import {
 import { isHighlightYoutubeText } from '../utilities/highlight-youtube-content.utility';
 import { HighlightPublicationAdmissionService } from './highlight-publication-admission.service';
 import { HighlightPublicationEventService } from './highlight-publication-event.service';
+import { HighlightPublicationScheduleService } from './highlight-publication-schedule.service';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 
 /**
  * "Upload to my YouTube", for one clip or a job's clips. A repeated Idempotency-Key returns the
  * first uploads before anything else is checked; another request under it is a conflict. The clip
- * text is frozen into the upload exactly as it stands.
+ * text is frozen into the upload exactly as it stands, and so are its publish time and the
+ * fingerprint of the requested schedule (ADR-313).
  */
 @Injectable()
 export class HighlightPublicationCreateService {
@@ -44,6 +46,7 @@ export class HighlightPublicationCreateService {
     private readonly publications: HighlightPublicationRepository,
     private readonly events: HighlightPublicationEventService,
     private readonly access: HighlightAccessService,
+    private readonly schedule: HighlightPublicationScheduleService,
   ) {}
 
   async forClip(command: HighlightClipPublishCommand): Promise<HighlightPublicationListResponse> {
@@ -57,7 +60,7 @@ export class HighlightPublicationCreateService {
     if (clip === null) throw new HighlightError(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
     await this.admission.requireSource(command.userId, clip.jobId, clip.job, choice.accountId);
     const target = this.targetOf(clip, choice);
-    return this.insert(choice, [await this.checked(choice, target)]);
+    return this.insert(choice, await this.rows(choice, [target]));
   }
 
   async forJob(command: HighlightJobPublishCommand): Promise<HighlightPublicationListResponse> {
@@ -79,9 +82,7 @@ export class HighlightPublicationCreateService {
     }
     await this.admission.requireSource(command.userId, command.jobId, sample.job, choice.accountId);
     const targets = await this.jobTargets(clips, choice, wanted !== null);
-    const rows: HighlightNewPublication[] = [];
-    for (const target of targets) rows.push(await this.checked(choice, target));
-    return this.insert(choice, rows);
+    return this.insert(choice, await this.rows(choice, targets));
   }
 
   private async choice(
@@ -104,6 +105,7 @@ export class HighlightPublicationCreateService {
       visibility: body.visibility,
       notifySubscribers: body.notifySubscribers ?? false,
       idempotencyKey,
+      ...(body.schedule === undefined ? {} : { schedule: body.schedule }),
     };
   }
 
@@ -163,6 +165,22 @@ export class HighlightPublicationCreateService {
     return { clip, rendition };
   }
 
+  /** The uploads to write, targets in job clip order. A refused schedule queues none of them. */
+  private async rows(
+    choice: HighlightPublicationChoice,
+    targets: readonly HighlightPublishTarget[],
+  ): Promise<HighlightNewPublication[]> {
+    const slots = await this.schedule.columns(
+      choice,
+      targets.map((target) => target.clip.id),
+    );
+    const rows: HighlightNewPublication[] = [];
+    for (const [index, target] of targets.entries()) {
+      rows.push({ ...(await this.checked(choice, target)), ...slots.at(index) });
+    }
+    return rows;
+  }
+
   private async checked(
     choice: HighlightPublicationChoice,
     target: HighlightPublishTarget,
@@ -185,7 +203,7 @@ export class HighlightPublicationCreateService {
     if (open + rows.length > limit) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_DAILY_LIMIT);
     }
-    const created = await this.publications.createAll(rows);
+    const created = await this.schedule.create(choice, rows);
     const stored = await this.publications.findByKey(choice.userId, choice.idempotencyKey);
     if (!created) return this.lostRace(choice, rows, stored);
     for (const row of stored) await this.events.announce(row.id);

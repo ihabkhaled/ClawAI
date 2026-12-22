@@ -267,6 +267,8 @@ export type {
   HighlightPublicationListResponse,
   HighlightPublicationView,
   HighlightPublicationVisibilityRequest,
+  HighlightPublishSchedule,
+  HighlightPublishScheduleTime,
   HighlightRetryPublicationRequest,
 } from './highlight-publication.type';
 export type {

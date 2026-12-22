@@ -194,7 +194,7 @@ export const EN_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Can ClawAI upload the clips to my YouTube channel?',
       answer:
-        'Not yet. Uploading to your own YouTube channel is not available today. Download your clips and post them yourself.',
+        'Not yet. Uploading to your own YouTube channel is not available today. Download your clips and post them yourself. When uploading opens, you will also be able to schedule your clips to go public one after another.',
     },
     {
       question: 'Do I need to own the video?',

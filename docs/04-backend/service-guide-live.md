@@ -827,6 +827,31 @@ writes only), shown on the job page with the existing "not on your channel" mess
 processed recording of the stored channel with a length is listed. A channel that cannot stream live answers an empty
 page with `liveStreamingNotEnabled: true`.
 
+**Spaced scheduled publishing
+([ADR-313](../13-adr/adr-313-highlight-spaced-scheduled-publishing.md), 2026-12-22: built and unit-tested, not deployed).**
+`POST /api/v1/highlights/clips/:id/publications` and `jobs/:id/publications` take an optional
+`schedule: { startAt, gapMinutes, times?: [{ clipId, publishAt }] }`, and every publication view carries
+`publishAt: string | null`. Migration `20261222100000_highlight_publication_schedule` (additive) adds `publish_at`,
+`schedule_gap_minutes`, `schedule_hash` and an index on `(account_id, publish_at)` to `highlight_publications`.
+
+| Refusal (400, nothing queued)      | When                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------- |
+| `HIGHLIGHT_SCHEDULE_NEEDS_PUBLIC`  | The visibility is not `PUBLIC`                                         |
+| `HIGHLIGHT_SCHEDULE_GAP_TOO_LARGE` | `gapMinutes` or a consecutive gap above `youtubeScheduleMaxGapMinutes` |
+| `HIGHLIGHT_SCHEDULE_GAP_TOO_SMALL` | Two times of the request less than a minute apart                      |
+| `HIGHLIGHT_SCHEDULE_IN_PAST`       | The earliest time is nearer than `youtubeScheduleMinLeadMinutes`       |
+| `HIGHLIGHT_SCHEDULE_TOO_FAR`       | The start or the earliest time is beyond `youtubeScheduleMaxDaysAhead` |
+| `HIGHLIGHT_SCHEDULE_TIME_TAKEN`    | A time is less than a minute from one pending on the same channel      |
+
+Optional policy settings: `youtubeScheduleMaxGapMinutes` (60, range 1 to 60), `youtubeScheduleMinLeadMinutes` (15),
+`youtubeScheduleLateLeadMinutes` (5), `youtubeScheduleMaxDaysAhead` (30). A `PUBLISHED` upload whose `publishAt` is in
+the future is uploaded and processed but not public yet. The maximum gap holds inside one request only. A waiting
+upload made `PRIVATE` or `UNLISTED` shows no `publishAt` and gets it back with `PUBLIC`. An upload that runs late moves
+behind the channel's latest time, also after its last chunk when YouTube says the upload is incomplete.
+
+**Operating it.** Rolling back to a build without ADR-313 publishes queued scheduled uploads at once: cancel them or set
+them to `PRIVATE` first. Cancelling a middle clip leaves its gap open.
+
 | Upload status     | Meaning and what happens next                                                                             |
 | ----------------- | --------------------------------------------------------------------------------------------------------- |
 | `QUEUED`          | Waiting for a slot, for a retry time, or (with `HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED`) for the user          |

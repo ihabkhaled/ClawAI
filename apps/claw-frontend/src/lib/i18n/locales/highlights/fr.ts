@@ -562,6 +562,29 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     pastEnd: 'La vidéo source se termine à {time}.',
     noOverlap: 'Le nouveau montage doit reprendre une partie de l’extrait d’origine.',
   },
+  schedule: {
+    whenLabel: 'Quand publier',
+    now: 'Publier maintenant',
+    later: 'Programmer',
+    publicNote: 'Les vidéos programmées sont publiques à l’heure prévue.',
+    uploadNote:
+      'Les vidéos sont envoyées maintenant et YouTube les publie aux heures fixées. Après l’envoi, modifiez les heures dans YouTube Studio. Si un envoi démarre en retard, son heure est repoussée.',
+    startLabel: 'La première vidéo devient publique le',
+    timeZone: 'Les heures sont dans votre fuseau horaire ({zone}).',
+    gapLabel: 'Minutes entre les vidéos',
+    gapHint: 'De 1 à {max} minutes.',
+    previewTitle: 'Heures de publication',
+    previewHint:
+      'Vous pouvez changer chaque heure. Modifier le début ou l’intervalle efface vos changements.',
+    timeLabel: 'Heure de publication de {title}',
+    submit: 'Envoyer et programmer',
+    startHint: 'Au plus tôt dans {lead} minutes, au plus tard dans {days} jours.',
+    problems: {
+      noStart: 'Choisissez la date et l’heure de début.',
+      gapInvalid: 'Saisissez l’intervalle en minutes entières, 1 ou plus.',
+      noTime: 'Donnez une date et une heure à chaque vidéo.',
+    },
+  },
   publication: {
     upload: 'Envoyer sur YouTube',
     uploadAll: 'Tout envoyer sur YouTube',
@@ -583,6 +606,10 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'Renvoyer',
     retriesAt: 'Nouvel essai le {time}',
     uploadedPercent: '{percent} % envoyés',
+    scheduled: 'Programmée',
+    scheduledFor: 'Programmée pour {time}',
+    pauseScheduleHint:
+      'Choisir Privée ou Non répertoriée met la programmation en pause. Revenir à Publique la rétablit.',
     changeVisibility: 'Changer la visibilité avant le début de l’envoi',
     automaticVisibility: 'Mise en ligne automatique : {visibility}',
     actionError: 'Impossible de modifier l’envoi.',
@@ -694,6 +721,12 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     youtubeMaxAccountsPerUser: "Chaînes YouTube qu'un utilisateur peut connecter",
     youtubeOpenPublicationsPerUser:
       "Envois vers YouTube qu'un utilisateur peut avoir en attente à la fois",
+    youtubeScheduleMaxGapMinutes: 'Envois programmés : minutes au maximum entre deux vidéos',
+    youtubeScheduleMinLeadMinutes:
+      'Envois programmés : publication au plus tôt, en minutes à partir de maintenant',
+    youtubeScheduleLateLeadMinutes:
+      'Envois programmés : décaler un envoi en retard quand son heure est aussi proche (minutes)',
+    youtubeScheduleMaxDaysAhead: 'Envois programmés : début le plus lointain, en jours',
     maxSearchesPerJob: 'Nombre maximal de recherches web par tâche',
     candidatesPerClip: 'Candidats présélectionnés par clip demandé',
     maxCandidates: 'Nombre maximal de candidats présélectionnés par tâche',
@@ -882,6 +915,15 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'Cet extrait est déjà envoyé ou en attente pour cette chaîne.',
     youtubeOutcomeUnknown: 'Envoi non confirmé. Vérifiez votre chaîne.',
     youtubeLimit: 'La limite d’envoi de YouTube est atteinte. Un nouvel essai suivra.',
+    scheduleGapTooLarge:
+      'Deux vidéos qui se suivent peuvent être espacées de 60 minutes au maximum.',
+    scheduleGapTooSmall: 'Il faut au moins une minute entre deux vidéos.',
+    scheduleInPast:
+      'Une heure de publication est passée ou trop proche. Choisissez une heure plus tard.',
+    scheduleTooFar: 'La programmation commence trop loin. Choisissez une date plus proche.',
+    scheduleNeedsPublic: 'Les vidéos programmées doivent être publiques.',
+    scheduleTimeTaken:
+      'Une autre vidéo de cette chaîne est déjà programmée à moins d’une minute de l’une de ces heures. Choisissez une autre heure.',
     youtubeRejected: 'YouTube a refusé l’envoi.',
     unknown: 'Un problème est survenu. Réessayez.',
     dailyProbeLimit: 'Vous avez vérifié trop de liens vidéo aujourd’hui. Réessayez demain.',

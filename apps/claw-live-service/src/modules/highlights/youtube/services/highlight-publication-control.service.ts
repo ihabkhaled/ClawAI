@@ -31,6 +31,7 @@ import { highlightRetryPatch } from '../utilities/highlight-publication-retry.ut
 import { isHighlightYoutubeText } from '../utilities/highlight-youtube-content.utility';
 import { HighlightPublicationAdmissionService } from './highlight-publication-admission.service';
 import { HighlightPublicationEventService } from './highlight-publication-event.service';
+import { HighlightPublicationScheduleService } from './highlight-publication-schedule.service';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import { HighlightYoutubeGateService } from './highlight-youtube-gate.service';
 
@@ -44,6 +45,7 @@ export class HighlightPublicationControlService {
     private readonly publications: HighlightPublicationRepository,
     private readonly events: HighlightPublicationEventService,
     private readonly access: HighlightAccessService,
+    private readonly schedule: HighlightPublicationScheduleService,
   ) {}
 
   /** Refused once the last chunk is on its way: YouTube may already have the video. */
@@ -82,20 +84,19 @@ export class HighlightPublicationControlService {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_OUTCOME_UNKNOWN);
     }
     await this.access.requireNewWork(userId);
-    await this.gate.requirePublishing();
+    const { policy } = await this.gate.requirePublishing();
     const account = await this.admission.requireAccount(userId, row.accountId);
     const text = await this.retryText(userId, row);
     const patch = highlightRetryPatch(text, highlightActiveKey(row.renditionId, account.id));
-    return this.apply(
-      userId,
-      row,
-      patch,
-      HighlightErrorCode.HIGHLIGHT_YOUTUBE_DUPLICATE_PUBLICATION,
-    );
+    if (!(await this.schedule.requeue(row, patch, policy))) {
+      throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_DUPLICATE_PUBLICATION);
+    }
+    return this.announced(userId, row.id);
   }
 
   /**
-   * Only before the upload starts (our scopes cannot change a video afterwards).
+   * Only before the upload starts (our scopes cannot change a video afterwards). A scheduled time
+   * stays stored: it is unused while the upload is not PUBLIC and applies again when it is.
    */
   async changeVisibility(
     userId: string,
@@ -144,11 +145,17 @@ export class HighlightPublicationControlService {
     userId: string,
     row: HighlightPublicationRow,
     patch: HighlightPublicationPatch,
-    refusal: HighlightErrorCode = HighlightErrorCode.HIGHLIGHT_INVALID_STATE,
   ): Promise<HighlightPublicationView> {
-    if (!(await this.publications.patchUnchanged(row, patch))) throw new HighlightError(refusal);
-    await this.events.announce(row.id);
-    return toHighlightPublicationView(await this.owned(userId, row.id));
+    if (!(await this.publications.patchUnchanged(row, patch))) throw this.invalidState();
+    return this.announced(userId, row.id);
+  }
+
+  private async announced(
+    userId: string,
+    publicationId: string,
+  ): Promise<HighlightPublicationView> {
+    await this.events.announce(publicationId);
+    return toHighlightPublicationView(await this.owned(userId, publicationId));
   }
 
   /** Another user's id and a missing id look the same. */

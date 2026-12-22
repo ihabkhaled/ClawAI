@@ -541,6 +541,29 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     pastEnd: 'ویدیوی اصلی در {time} تمام می‌شود.',
     noOverlap: 'برش تازه باید بخشی از کلیپ اصلی را در بر بگیرد.',
   },
+  schedule: {
+    whenLabel: 'زمان انتشار',
+    now: 'انتشار اکنون',
+    later: 'زمان‌بندی',
+    publicNote: 'ویدیوهای زمان‌بندی‌شده در زمان خود عمومی می‌شوند.',
+    uploadNote:
+      'ویدیوها اکنون بارگذاری می‌شوند و YouTube آن‌ها را در زمان‌های تعیین‌شده منتشر می‌کند. پس از بارگذاری، زمان‌ها را در YouTube Studio تغییر دهید. اگر بارگذاری دیر شروع شود، زمان آن عقب می‌افتد.',
+    startLabel: 'اولین ویدیو در این زمان عمومی می‌شود',
+    timeZone: 'زمان‌ها به وقت منطقه زمانی شما هستند ({zone}).',
+    gapLabel: 'دقیقه بین ویدیوها',
+    gapHint: 'از 1 تا {max} دقیقه.',
+    previewTitle: 'زمان‌های انتشار',
+    previewHint:
+      'می‌توانید هر زمان را تغییر دهید. تغییر شروع یا فاصله، تغییرهای شما را پاک می‌کند.',
+    timeLabel: 'زمان انتشار {title}',
+    submit: 'بارگذاری و زمان‌بندی',
+    startHint: 'دست‌کم {lead} دقیقه بعد از اکنون و حداکثر {days} روز بعد.',
+    problems: {
+      noStart: 'تاریخ و ساعت شروع را انتخاب کنید.',
+      gapInvalid: 'فاصله را به صورت عدد صحیح دقیقه، 1 یا بیشتر، وارد کنید.',
+      noTime: 'برای هر ویدیو تاریخ و ساعت تعیین کنید.',
+    },
+  },
   publication: {
     upload: 'بارگذاری در YouTube',
     uploadAll: 'بارگذاری همه در YouTube',
@@ -562,6 +585,10 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'دوباره بارگذاری',
     retriesAt: 'تلاش دوباره در {time}',
     uploadedPercent: '{percent}% بارگذاری شده',
+    scheduled: 'زمان‌بندی‌شده',
+    scheduledFor: 'زمان‌بندی‌شده برای {time}',
+    pauseScheduleHint:
+      'انتخاب «خصوصی» یا «فهرست‌نشده» زمان‌بندی را متوقف می‌کند و انتخاب دوباره «عمومی» آن را برمی‌گرداند.',
     changeVisibility: 'تغییر میزان نمایش پیش از شروع بارگذاری',
     automaticVisibility: 'بارگذاری خودکار: {visibility}',
     actionError: 'تغییر بارگذاری انجام نشد.',
@@ -668,6 +695,11 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     youtubeMaxAccountsPerUser: 'کانال‌های YouTube که هر کاربر می‌تواند وصل کند',
     youtubeOpenPublicationsPerUser:
       'بارگذاری‌های YouTube که هر کاربر می‌تواند هم‌زمان در انتظار داشته باشد',
+    youtubeScheduleMaxGapMinutes: 'بارگذاری زمان‌بندی‌شده: بیشترین دقیقه بین دو ویدیو',
+    youtubeScheduleMinLeadMinutes: 'بارگذاری زمان‌بندی‌شده: زودترین زمان انتشار، دقیقه از اکنون',
+    youtubeScheduleLateLeadMinutes:
+      'بارگذاری زمان‌بندی‌شده: وقتی زمان یک بارگذاری دیرشده این‌قدر نزدیک است آن را جابه‌جا کن (دقیقه)',
+    youtubeScheduleMaxDaysAhead: 'بارگذاری زمان‌بندی‌شده: دورترین شروع، به روز',
     maxSearchesPerJob: 'بیشترین جستجوی وب برای هر کار',
     candidatesPerClip: 'نامزدهای فهرست کوتاه برای هر کلیپ درخواستی',
     maxCandidates: 'بیشترین تعداد نامزد در فهرست کوتاه یک کار',
@@ -848,6 +880,13 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'این کلیپ برای این کانال بارگذاری شده یا در انتظار است.',
     youtubeOutcomeUnknown: 'بارگذاری تأیید نشد. کانال خود را ببینید.',
     youtubeLimit: 'به سقف بارگذاری YouTube رسیدیم. بعداً دوباره تلاش می‌شود.',
+    scheduleGapTooLarge: 'فاصله دو ویدیوی پشت سر هم حداکثر می‌تواند 60 دقیقه باشد.',
+    scheduleGapTooSmall: 'بین دو ویدیو باید دست‌کم یک دقیقه فاصله باشد.',
+    scheduleInPast: 'یکی از زمان‌ها گذشته یا خیلی نزدیک است. زمان دیرتری انتخاب کنید.',
+    scheduleTooFar: 'زمان‌بندی خیلی دور شروع می‌شود. تاریخ نزدیک‌تری انتخاب کنید.',
+    scheduleNeedsPublic: 'ویدیوهای زمان‌بندی‌شده باید عمومی باشند.',
+    scheduleTimeTaken:
+      'ویدیوی دیگری در این کانال در فاصله کمتر از یک دقیقه از یکی از این زمان‌ها زمان‌بندی شده است. زمان دیگری انتخاب کنید.',
     youtubeRejected: 'YouTube بارگذاری را نپذیرفت.',
     unknown: 'مشکلی پیش آمد. دوباره امتحان کنید.',
     dailyProbeLimit: 'امروز پیوندهای ویدیویی زیادی را بررسی کرده‌اید. فردا دوباره امتحان کنید.',

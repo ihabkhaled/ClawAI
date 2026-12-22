@@ -179,7 +179,7 @@ export const PT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'A ClawAI pode enviar os clipes para o meu canal do YouTube?',
       answer:
-        'Ainda não. O envio para o seu próprio canal do YouTube não está disponível hoje. Baixe seus clipes e publique você mesmo.',
+        'Ainda não. O envio para o seu próprio canal do YouTube não está disponível hoje. Baixe seus clipes e publique você mesmo. Quando o envio for liberado, você também poderá agendar os clipes para ficarem públicos um depois do outro.',
     },
     {
       question: 'Preciso ser dono do vídeo?',

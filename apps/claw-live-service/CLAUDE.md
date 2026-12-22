@@ -326,6 +326,25 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   unreadable success or an unknown refusal ends `OUTCOME_UNKNOWN` (never retried on its own; it keeps `active_key`).
   A new session is allowed only before that point, at most 3 per upload, each counted against the quota. If YouTube
   then says the upload is incomplete, every pre-send check runs again before more bytes go out.
+- **Spaced publishing (ADR-313, 2026-12-22).** Both publish routes take an optional
+  `schedule: { startAt, gapMinutes, times? }`; a clip's time is its override, else `startAt + index * gapMinutes` in job
+  order. `HighlightPublicationScheduleService` refuses the WHOLE request (`HIGHLIGHT_SCHEDULE_*`, 400) unless the upload
+  is PUBLIC and the sorted times are 1 minute to `youtubeScheduleMaxGapMinutes` apart (default and ceiling 60, per
+  request only), the earliest at least `youtubeScheduleMinLeadMinutes` (15) ahead and the start within
+  `youtubeScheduleMaxDaysAhead` (30). The upload goes at once as `private` + `status.publishAt`.
+  - **Every write of a time goes through `HighlightScheduleRepository`** (transaction + advisory lock per account):
+    create (`HIGHLIGHT_SCHEDULE_TIME_TAKEN` when closer than a minute to a pending time of the channel), late move and
+    retry. Never write `publish_at` elsewhere.
+  - **Read a row's time only through `highlightActivePublishAt`** (null unless PUBLIC). A hidden row keeps `publish_at`
+    and gets it back with PUBLIC. The row keeps PUBLIC while YouTube says private before that time
+    (`highlightKeptVisibility`: upload answer, processing poll and 30-day refresh).
+  - `schedule_hash` never changes and is part of the replay check. Auto-upload is never scheduled.
+  - **Late:** an upload within `youtubeScheduleLateLeadMinutes` (5) of its time, or after it, moves to the later of
+    `now + lead` and `latest of the channel + schedule_gap_minutes`, and drops its old session (it holds the old time):
+    only while the last chunk is unsent, or after it when YouTube answers 308 for fewer bytes than the file. Never on
+    any other answer.
+  - Rolling back to a build without this publishes queued scheduled rows at once. Specs:
+    `highlight-publish-schedule.spec.ts`, `highlight-youtube-schedule.spec.ts`.
 - **Fenced.** A claim bumps `generation` (global advisory lock: 2 uploads on all replicas, 1 per channel); every holder
   write names it and every cancel CAS includes `bytes_sent`, so a cancel and the last-chunk mark never both win.
 - **A YouTube-link source goes only to the channel that owns the video (ADR-258)**, checked at queue, retry,

@@ -16,6 +16,18 @@ export const HIGHLIGHT_DEFAULT_UPLOADS_PER_DAY_FLOOR = 5;
 export const HIGHLIGHT_DEFAULT_YOUTUBE_MAX_ACCOUNTS = 5;
 /** Used while a policy version carries no `youtubeOpenPublicationsPerUser`. */
 export const HIGHLIGHT_DEFAULT_OPEN_PUBLICATIONS_PER_USER = 100;
+/** Used while a policy version carries no `youtubeScheduleMaxGapMinutes` (owner: at most one hour, ADR-313). */
+// invariant(unit): the seeded default of the optional youtubeScheduleMaxGapMinutes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_SCHEDULE_MAX_GAP_MINUTES = 60;
+/** Used while a policy version carries no `youtubeScheduleMinLeadMinutes`. */
+// invariant(unit): the seeded default of the optional youtubeScheduleMinLeadMinutes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_SCHEDULE_MIN_LEAD_MINUTES = 15;
+/** Used while a policy version carries no `youtubeScheduleLateLeadMinutes`. */
+// invariant(unit): the seeded default of the optional youtubeScheduleLateLeadMinutes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_SCHEDULE_LATE_LEAD_MINUTES = 5;
+/** Used while a policy version carries no `youtubeScheduleMaxDaysAhead`. */
+// invariant(unit): the seeded default of the optional youtubeScheduleMaxDaysAhead policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_SCHEDULE_MAX_DAYS_AHEAD = 30;
 /** The searches RESEARCH itself may make: up to 8 queries (`HIGHLIGHT_RESEARCH_MAX_QUERIES`, a spec keeps them equal). */
 // invariant(math): the most queries RESEARCH plans (4, 6 or 8 by video length); the identify call makes no search.
 export const HIGHLIGHT_RESEARCH_SEARCHES_PER_JOB = 8;

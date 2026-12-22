@@ -202,6 +202,7 @@ describe('fair order', () => {
     status: 'QUEUED' as const,
     generation: 0,
     createdAt: new Date(Date.UTC(2026, 10, 29, 0, minute)),
+    publishAt: null,
   });
 
   it('serves the fewest uploads, then the longest unserved, then the oldest', () => {

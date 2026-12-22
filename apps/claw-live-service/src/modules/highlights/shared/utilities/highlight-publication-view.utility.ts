@@ -10,6 +10,7 @@ import {
 
 import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import type { HighlightPublicationRow } from '../types/highlight-publication-row.types';
+import { highlightActivePublishAt } from './highlight-active-publish-at.utility';
 import { isHighlightAutomaticUpload } from './highlight-automatic-upload.utility';
 
 function uploadPercent(row: HighlightPublicationRow): number {
@@ -43,5 +44,6 @@ export function toHighlightPublicationView(row: HighlightPublicationRow): Highli
     nextAttemptAt: row.nextAttemptAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
     publishedAt: row.publishedAt?.toISOString() ?? null,
+    publishAt: highlightActivePublishAt(row)?.toISOString() ?? null,
   };
 }

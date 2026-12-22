@@ -177,7 +177,8 @@ export const AR_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     },
     {
       question: 'هل يستطيع ClawAI رفع المقاطع إلى قناتي على YouTube؟',
-      answer: 'ليس بعد. الرفع إلى قناتك على YouTube غير متاح حاليًا. نزّل مقاطعك وانشرها بنفسك.',
+      answer:
+        'ليس بعد. الرفع إلى قناتك على YouTube غير متاح حاليًا. نزّل مقاطعك وانشرها بنفسك. وعندما يُتاح الرفع، ستتمكن أيضًا من جدولة مقاطعك لتصبح عامة واحدًا تلو الآخر.',
     },
     {
       question: 'هل يجب أن أملك الفيديو؟',

@@ -1673,6 +1673,12 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   channel and proves the video is on it, ADR-258; with none, `HighlightOwnYoutubeNote` shows one link line to
   `/highlights?panel=youtube`, `needsOwnYoutubeChannel`; `HIGHLIGHT_YOUTUBE_SOURCE_NOT_OWNED` has its own sentence). The three declarations have no default,
   visibility starts PRIVATE, the rights tick is never saved and belongs to one probe token.
+- **Spaced scheduled publishing (ADR-313).** The publish dialog offers "now" or "schedule": start time, gap (default 30,
+  max 60 minutes) and a preview where each clip time is editable (`use-highlight-publish-schedule.ts`,
+  `utilities/highlight-schedule.utility.ts`). Scheduled means Public; every previewed time is sent in `schedule.times`.
+  The server enforces the limits (`HIGHLIGHT_SCHEDULE_*`); the browser copies only the defaults. A row shows
+  "Scheduled for" only when the server returns `publishAt`. After upload, times change in YouTube Studio.
+
 - A model name is shown through `highlightModelName` (the `models/` catalog prefix is not for people). "Best first"
   sorts by `rank`; live-service ranks by score, so never re-rank in the browser.
 - Model, research and server text: text nodes with `resolveTextDirection` / `BidiPlainText`. Errors are shown by CODE

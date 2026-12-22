@@ -171,6 +171,20 @@ export type HighlightPolicyAddedSettings = {
    * further calls of that user go through the platform's own path and the reason is recorded. Admin plans never reach it.
    */
   unpaidDailyLimitMicroUsd?: number;
+  /**
+   * The most minutes between two consecutive scheduled publications of one request (ADR-313).
+   * Default 60, and never above 60.
+   */
+  youtubeScheduleMaxGapMinutes?: number;
+  /** How far ahead the earliest scheduled time of a request must be, in minutes. Default 15. */
+  youtubeScheduleMinLeadMinutes?: number;
+  /**
+   * An upload that starts when its publish time is nearer than this many minutes (or passed) is
+   * moved later. Default 5; never more than the lead above.
+   */
+  youtubeScheduleLateLeadMinutes?: number;
+  /** How many days ahead a schedule may start. Default 30. */
+  youtubeScheduleMaxDaysAhead?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;

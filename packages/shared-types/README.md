@@ -174,3 +174,8 @@ All additive.
 
 `ArchiveOperation*` enums describe what chat asks file-service to do with an archive and why it refused.
 The password-count bound they share is an `invariant(security)` constant in `archive-operation.constants.ts`.
+
+## Spaced scheduled publishing (ADR-313, 2026-12-22)
+
+Publish requests take an optional `HighlightPublishSchedule` (start, gap, per-clip times) and publication views carry
+`publishAt`. The policy adds four `youtubeSchedule*` limits and `HighlightErrorCode` six `HIGHLIGHT_SCHEDULE_*` codes.

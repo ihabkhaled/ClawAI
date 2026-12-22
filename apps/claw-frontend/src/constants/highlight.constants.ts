@@ -157,6 +157,14 @@ export const HIGHLIGHT_ACTIVE_PUBLICATION_STATUSES: ReadonlySet<HighlightPublica
     HighlightPublicationStatus.PROCESSING,
   ]);
 
+/** An upload in one of these will not go public at its set time, so no time is shown. */
+export const HIGHLIGHT_UNSCHEDULED_PUBLICATION_STATUSES: ReadonlySet<HighlightPublicationStatus> =
+  new Set([
+    HighlightPublicationStatus.FAILED,
+    HighlightPublicationStatus.CANCELLED,
+    HighlightPublicationStatus.OUTCOME_UNKNOWN,
+  ]);
+
 export const HIGHLIGHT_CANCELLABLE_PUBLICATION_STATUSES: ReadonlySet<HighlightPublicationStatus> =
   new Set([
     HighlightPublicationStatus.QUEUED,

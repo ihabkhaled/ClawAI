@@ -131,6 +131,27 @@ export const HIGHLIGHT_POLICY_ADDED_FIELDS: ReadonlyArray<
     labelKey: 'highlights.admin.youtubeOpenPublicationsPerUser',
     kind: INTEGER,
   },
+  // Spaced publishing (ADR-313). The server holds the bounds.
+  {
+    key: 'youtubeScheduleMaxGapMinutes',
+    labelKey: 'highlights.admin.youtubeScheduleMaxGapMinutes',
+    kind: INTEGER,
+  },
+  {
+    key: 'youtubeScheduleMinLeadMinutes',
+    labelKey: 'highlights.admin.youtubeScheduleMinLeadMinutes',
+    kind: INTEGER,
+  },
+  {
+    key: 'youtubeScheduleLateLeadMinutes',
+    labelKey: 'highlights.admin.youtubeScheduleLateLeadMinutes',
+    kind: INTEGER,
+  },
+  {
+    key: 'youtubeScheduleMaxDaysAhead',
+    labelKey: 'highlights.admin.youtubeScheduleMaxDaysAhead',
+    kind: INTEGER,
+  },
   { key: 'maxSearchesPerJob', labelKey: 'highlights.admin.maxSearchesPerJob', kind: INTEGER },
   // The shortlist the judges read (ADR-237, 2026-12-13): candidates per clip asked for, and the most a job keeps.
   { key: 'candidatesPerClip', labelKey: 'highlights.admin.candidatesPerClip', kind: INTEGER },

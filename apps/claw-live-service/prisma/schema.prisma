@@ -1450,6 +1450,13 @@ model HighlightPublication {
   leaseExpiresAt         DateTime? @map("lease_expires_at")
   generation             Int       @default(0)
   publishedAt            DateTime? @map("published_at")
+  /// Scheduled publishing (ADR-313): when the video goes public. Null = as soon as it is uploaded.
+  /// It moves later when the upload starts too late.
+  publishAt              DateTime? @map("publish_at")
+  /// The gap kept when `publishAt` has to move.
+  scheduleGapMinutes     Int?      @map("schedule_gap_minutes")
+  /// Fingerprint of the requested schedule, never changed: a replayed Idempotency-Key must match it.
+  scheduleHash           String?   @map("schedule_hash")
   /// Set with a final status; cleared once the finished event is sent.
   finishedEventPendingAt DateTime? @map("finished_event_pending_at")
   createdAt              DateTime  @default(now()) @map("created_at")
@@ -1465,6 +1472,7 @@ model HighlightPublication {
   @@index([jobId])
   @@index([renditionId])
   @@index([accountId, status])
+  @@index([accountId, publishAt])
   @@index([finishedEventPendingAt])
   @@map("highlight_publications")
 }

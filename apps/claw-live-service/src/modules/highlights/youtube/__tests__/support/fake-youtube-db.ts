@@ -204,6 +204,9 @@ export class FakeYoutubeDb {
       leaseExpiresAt: null,
       generation: 0,
       publishedAt: null,
+      publishAt: null,
+      scheduleGapMinutes: null,
+      scheduleHash: null,
       finishedEventPendingAt: null,
     }),
   );
@@ -251,11 +254,30 @@ export class FakeYoutubeDb {
     };
   }
 
-  $executeRaw = async (): Promise<number> => 1;
+  $executeRaw = async (..._query: unknown[]): Promise<number> => 1;
+
+  /** Who holds each advisory lock key: the promise that resolves when it is released. */
+  private readonly locks = new Map<unknown, Promise<void>>();
 
   async $transaction(work: unknown): Promise<unknown> {
-    return typeof work === 'function'
-      ? (work as (tx: this) => Promise<unknown>)(this)
-      : Promise.all(work as Promise<unknown>[]);
+    if (typeof work !== 'function') return Promise.all(work as Promise<unknown>[]);
+    const releases: (() => void)[] = [];
+    const tx = Object.create(this) as this;
+    // The only raw statement used in a transaction is `pg_advisory_xact_lock(<key>)`.
+    tx.$executeRaw = async (_text: unknown, key?: unknown): Promise<number> => {
+      const before = this.locks.get(key) ?? Promise.resolve();
+      const held = new Promise<void>((release) => releases.push(release));
+      this.locks.set(
+        key,
+        before.then(() => held),
+      );
+      await before;
+      return 1;
+    };
+    try {
+      return await (work as (tx: this) => Promise<unknown>)(tx);
+    } finally {
+      for (const release of releases) release();
+    }
   }
 }

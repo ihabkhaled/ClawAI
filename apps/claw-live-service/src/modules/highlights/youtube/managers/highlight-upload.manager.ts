@@ -29,6 +29,7 @@ import { highlightReadRange } from '../utilities/highlight-clip-bytes.utility';
 import { isHighlightFinalDispatched } from '../utilities/highlight-publication-state.utility';
 import { highlightSessionAad } from '../utilities/highlight-youtube-aad.utility';
 import { highlightUploadMetadata } from '../utilities/highlight-youtube-upload.utility';
+import { HighlightPublicationScheduleService } from '../services/highlight-publication-schedule.service';
 import { HighlightUploadCheckService } from '../services/highlight-upload-check.service';
 import { HighlightUploadOutcomeService } from '../services/highlight-upload-outcome.service';
 import { HighlightYoutubeGateService } from '../services/highlight-youtube-gate.service';
@@ -39,7 +40,9 @@ import { HighlightUploadSessionManager } from './highlight-upload-session.manage
 /**
  * One claimed upload, from its checks to its outcome. A new session is a new videos.insert call:
  * it is counted against the quota first, at most three per upload, and never opened once the last
- * chunk of an earlier one was sent.
+ * chunk of an earlier one was sent. A scheduled upload that starts too late is moved first
+ * (ADR-313); its old session holds the old time, so it is dropped with it. After a last chunk, only
+ * YouTube's own "incomplete" allows that.
  */
 @Injectable()
 export class HighlightUploadManager {
@@ -54,6 +57,7 @@ export class HighlightUploadManager {
     private readonly gate: HighlightYoutubeGateService,
     private readonly tokens: HighlightYoutubeTokenService,
     private readonly sealer: HighlightSecretSealerService,
+    private readonly schedule: HighlightPublicationScheduleService,
     @Optional()
     @Inject(HIGHLIGHT_CLIP_STORE_PORT)
     private readonly store?: ClipStorePort,
@@ -63,12 +67,13 @@ export class HighlightUploadManager {
     const dispatched = isHighlightFinalDispatched(run.row);
     // After the last chunk only YouTube is asked; nothing is sent, so nothing is re-checked.
     if (!dispatched && !(await this.checks.passes(run))) return;
+    if (!dispatched && !(await this.keepsSpacing(run))) return;
     let opened = this.storedSession(run);
     if (opened === null && dispatched) return this.outcomes.unknown(run);
     for (let attempt = 0; attempt < HIGHLIGHT_UPLOAD_MAX_SESSIONS; attempt += 1) {
       opened ??= await this.openSession(run);
       if (opened === null) return;
-      const result = await this.sessions.run(this.sessionInput(run, opened, !dispatched));
+      const result = await this.sessions.run(this.sessionInput(run, opened, dispatched));
       if (result.kind !== HighlightSessionResultKind.EXPIRED) {
         return this.outcomes.settle(run, result);
       }
@@ -76,8 +81,21 @@ export class HighlightUploadManager {
       const cleared = { uploadSessionCipher: null, bytesSent: 0n };
       if (!(await this.write(run, cleared))) return;
       run.row = { ...run.row, ...cleared };
+      if (!(await this.keepsSpacing(run))) return;
     }
     await this.outcomes.fail(run, HighlightErrorCode.HIGHLIGHT_YOUTUBE_FAILED);
+  }
+
+  /**
+   * Only while no video can exist: the last chunk unsent, or YouTube said the upload is
+   * incomplete. Then dropping the session is safe. False when the lease is lost.
+   */
+  private async keepsSpacing(run: HighlightUploadRun): Promise<boolean> {
+    if (!this.schedule.isLate(run.row, run.gate.policy, new Date())) return true;
+    const moved = await this.schedule.moveLate(run);
+    if (moved === null) return false;
+    run.row = { ...run.row, ...moved };
+    return true;
   }
 
   private storedSession(run: HighlightUploadRun): HighlightOpenedSession | null {
@@ -174,11 +192,14 @@ export class HighlightUploadManager {
   private sessionInput(
     run: HighlightUploadRun,
     session: HighlightOpenedSession,
-    alreadyChecked: boolean,
+    dispatched: boolean,
   ): HighlightUploadSessionInput {
     const totalBytes = Number(run.row.totalBytes ?? 0n);
-    let checked = alreadyChecked;
+    let checked = !dispatched;
     return {
+      // Only the stored session of a run whose last chunk was sent: a session opened now is new.
+      mustRestart: () =>
+        dispatched && session.resume && this.schedule.isLate(run.row, run.gate.policy, new Date()),
       // Asked before every chunk. The download time ends an upload at the next chunk (ADR-249);
       // a run that only had to ask checks everything before it sends again.
       maySend: async () => {

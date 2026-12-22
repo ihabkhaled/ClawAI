@@ -11,6 +11,10 @@ const RANGES = {
   uploadsPerDayFloor: [1, 100],
   maxSearchesPerJob: [1, 100],
   partialUploadRetentionHours: [1, 72],
+  youtubeScheduleMaxGapMinutes: [1, 60],
+  youtubeScheduleMinLeadMinutes: [2, 1440],
+  youtubeScheduleLateLeadMinutes: [1, 1440],
+  youtubeScheduleMaxDaysAhead: [1, 180],
 } as const;
 
 const seed = () => seededPolicy({ featureEnabled: false });

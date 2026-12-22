@@ -180,7 +180,7 @@ export const FR_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'ClawAI peut-il envoyer les clips sur ma chaîne YouTube ?',
       answer:
-        'Pas encore. L’envoi vers votre propre chaîne YouTube n’est pas disponible aujourd’hui. Téléchargez vos clips et publiez-les vous-même.',
+        'Pas encore. L’envoi vers votre propre chaîne YouTube n’est pas disponible aujourd’hui. Téléchargez vos clips et publiez-les vous-même. Quand l’envoi ouvrira, vous pourrez aussi programmer vos clips pour qu’ils deviennent publics l’un après l’autre.',
     },
     {
       question: 'Dois-je être propriétaire de la vidéo ?',

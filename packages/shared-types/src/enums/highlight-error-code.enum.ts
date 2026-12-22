@@ -138,4 +138,16 @@ export enum HighlightErrorCode {
   HIGHLIGHT_YOUTUBE_QUOTA_EXHAUSTED = 'HIGHLIGHT_YOUTUBE_QUOTA_EXHAUSTED',
   HIGHLIGHT_YOUTUBE_REJECTED = 'HIGHLIGHT_YOUTUBE_REJECTED',
   HIGHLIGHT_YOUTUBE_FAILED = 'HIGHLIGHT_YOUTUBE_FAILED',
+  /** Two publish times of one request are further apart than the policy allows (ADR-313). */
+  HIGHLIGHT_SCHEDULE_GAP_TOO_LARGE = 'HIGHLIGHT_SCHEDULE_GAP_TOO_LARGE',
+  /** Two publish times of one request are less than a minute apart. */
+  HIGHLIGHT_SCHEDULE_GAP_TOO_SMALL = 'HIGHLIGHT_SCHEDULE_GAP_TOO_SMALL',
+  /** A publish time is in the past or too close to now. */
+  HIGHLIGHT_SCHEDULE_IN_PAST = 'HIGHLIGHT_SCHEDULE_IN_PAST',
+  /** The schedule starts further ahead than the policy allows. */
+  HIGHLIGHT_SCHEDULE_TOO_FAR = 'HIGHLIGHT_SCHEDULE_TOO_FAR',
+  /** A publish time is within a minute of one already pending on the same channel. */
+  HIGHLIGHT_SCHEDULE_TIME_TAKEN = 'HIGHLIGHT_SCHEDULE_TIME_TAKEN',
+  /** Only a PUBLIC upload can be scheduled. */
+  HIGHLIGHT_SCHEDULE_NEEDS_PUBLIC = 'HIGHLIGHT_SCHEDULE_NEEDS_PUBLIC',
 }

@@ -30,6 +30,11 @@ export type HighlightUploadSessionInput = {
    */
   saveProgress: (bytesSent: number) => Promise<boolean>;
   keepGoing: () => Promise<boolean>;
+  /**
+   * Asked when YouTube says the upload is incomplete: true ends the session as expired, so a new one
+   * is opened. A scheduled upload past its time does this (ADR-313).
+   */
+  mustRestart: () => boolean;
   signal: AbortSignal;
 };
 

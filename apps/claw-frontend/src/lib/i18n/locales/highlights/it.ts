@@ -555,6 +555,29 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     pastEnd: 'Il video di origine finisce a {time}.',
     noOverlap: 'Il nuovo taglio deve includere parte della clip originale.',
   },
+  schedule: {
+    whenLabel: 'Quando pubblicare',
+    now: 'Pubblica ora',
+    later: 'Programma',
+    publicNote: 'I video programmati sono pubblici al loro orario.',
+    uploadNote:
+      'I video vengono caricati ora e YouTube li pubblica agli orari stabiliti. Dopo il caricamento, cambia gli orari in YouTube Studio. Se un caricamento parte in ritardo, il suo orario slitta.',
+    startLabel: 'Il primo video diventa pubblico il',
+    timeZone: 'Gli orari sono nel tuo fuso orario ({zone}).',
+    gapLabel: 'Minuti tra un video e l’altro',
+    gapHint: 'Da 1 a {max} minuti.',
+    previewTitle: 'Orari di pubblicazione',
+    previewHint:
+      'Puoi cambiare ogni orario. Cambiando l’inizio o l’intervallo le modifiche si azzerano.',
+    timeLabel: 'Orario di pubblicazione di {title}',
+    submit: 'Carica e programma',
+    startHint: 'Tra almeno {lead} minuti e al massimo tra {days} giorni.',
+    problems: {
+      noStart: 'Scegli data e ora di inizio.',
+      gapInvalid: 'Inserisci l’intervallo in minuti interi, 1 o più.',
+      noTime: 'Assegna data e ora a ogni video.',
+    },
+  },
   publication: {
     upload: 'Carica su YouTube',
     uploadAll: 'Carica tutto su YouTube',
@@ -575,6 +598,10 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     retryUnknownConfirm: 'Carica di nuovo',
     retriesAt: 'Nuovo tentativo il {time}',
     uploadedPercent: 'Caricato al {percent}%',
+    scheduled: 'Programmato',
+    scheduledFor: 'Programmato per {time}',
+    pauseScheduleHint:
+      'Scegliendo Privato o Non in elenco la programmazione va in pausa. Tornando a Pubblico si ripristina.',
     changeVisibility: 'Cambia la visibilità prima che inizi il caricamento',
     automaticVisibility: 'Caricamento automatico: {visibility}',
     actionError: 'Impossibile modificare il caricamento.',
@@ -685,6 +712,12 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     youtubeMaxAccountsPerUser: 'Canali YouTube che un utente può collegare',
     youtubeOpenPublicationsPerUser:
       'Caricamenti su YouTube che un utente può avere in attesa contemporaneamente',
+    youtubeScheduleMaxGapMinutes: 'Caricamenti programmati: minuti massimi tra due video',
+    youtubeScheduleMinLeadMinutes:
+      'Caricamenti programmati: pubblicazione più vicina, minuti da adesso',
+    youtubeScheduleLateLeadMinutes:
+      'Caricamenti programmati: sposta un caricamento in ritardo quando l’orario è così vicino (minuti)',
+    youtubeScheduleMaxDaysAhead: 'Caricamenti programmati: inizio più lontano, in giorni',
     maxSearchesPerJob: 'Numero massimo di ricerche web per lavoro',
     candidatesPerClip: 'Candidati in lista breve per ogni clip richiesta',
     maxCandidates: 'Numero massimo di candidati in lista breve per lavoro',
@@ -871,6 +904,14 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     youtubeDuplicate: 'Questa clip è già caricata o in attesa per questo canale.',
     youtubeOutcomeUnknown: 'Non abbiamo potuto confermare il caricamento. Controlla il canale.',
     youtubeLimit: 'Raggiunto il limite di caricamento di YouTube. Si riproverà più tardi.',
+    scheduleGapTooLarge: 'Tra due video consecutivi possono passare al massimo 60 minuti.',
+    scheduleGapTooSmall: 'Tra due video deve passare almeno un minuto.',
+    scheduleInPast:
+      'Un orario di pubblicazione è passato o troppo vicino. Scegline uno successivo.',
+    scheduleTooFar: 'La programmazione inizia troppo avanti. Scegli una data più vicina.',
+    scheduleNeedsPublic: 'I video programmati devono essere pubblici.',
+    scheduleTimeTaken:
+      'Un altro video di questo canale è già programmato a meno di un minuto da uno di questi orari. Scegli un orario diverso.',
     youtubeRejected: 'YouTube non ha accettato il caricamento.',
     unknown: 'Qualcosa è andato storto. Riprova.',
     dailyProbeLimit: 'Oggi hai controllato troppi link video. Riprova domani.',

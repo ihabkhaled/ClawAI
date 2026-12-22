@@ -28,7 +28,7 @@ export class HighlightVideoDataRepository {
       },
       orderBy: { videoCheckedAt: 'asc' },
       take,
-      select: { id: true, accountId: true, videoId: true },
+      select: { id: true, accountId: true, videoId: true, publishAt: true, visibility: true },
     });
   }
 
