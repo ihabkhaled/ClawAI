@@ -2,7 +2,7 @@
 
 Batch: archive-password-zip
 Date: 2026-12-22
-Commits: (fill in after committing)
+Commits: 2194a7919
 Verdict: PARTIAL
 
 Every lane is filled in. PASS needs the command and its real output (or a path, a count, a
