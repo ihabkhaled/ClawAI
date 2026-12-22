@@ -1,6 +1,6 @@
 {
   "name": "claw-audit-service",
-  "version": "1.323.10",
+  "version": "1.323.11",
   "private": true,
   "description": "Claw Audit Service - Audit logs and usage ledger",
   "license": "UNLICENSED",
