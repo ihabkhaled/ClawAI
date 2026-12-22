@@ -22,6 +22,8 @@ describe('CopyrightNotice', () => {
 
     expect(link).toHaveTextContent('© claw-ai.co');
     expect(link).toHaveClass('truncate-fixed', 'max-w-full');
+    // 24px is the smallest link the accessibility gate accepts beside another link.
+    expect(link).toHaveClass('min-h-6');
     expect(link).toHaveAttribute('title', '© 2026 ClawAI (claw-ai.co). common.allRightsReserved');
   });
 

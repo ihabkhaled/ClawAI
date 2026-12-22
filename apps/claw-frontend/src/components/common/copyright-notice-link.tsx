@@ -23,7 +23,7 @@ export function CopyrightNoticeLink({
       title={`${COPYRIGHT_NOTICE} ${rightsLabel}`}
       data-copyright-notice={variant}
       className={cn(
-        'text-muted-foreground hover:text-foreground focus-visible:ring-primary/40 inline-block max-w-full rounded-sm py-1 leading-4 font-normal tracking-normal normal-case outline-none focus-visible:ring-2',
+        'text-muted-foreground hover:text-foreground focus-visible:ring-primary/40 inline-block min-h-6 max-w-full rounded-sm py-1 leading-4 font-normal tracking-normal normal-case outline-none focus-visible:ring-2',
         compact ? 'touch:text-xs truncate-fixed text-[10px] max-[359px]:!text-[10px]' : 'text-xs',
         className,
       )}
