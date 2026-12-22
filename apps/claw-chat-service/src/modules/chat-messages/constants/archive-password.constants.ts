@@ -252,7 +252,7 @@ export const ARCHIVE_FILE_NAME_PATTERN =
 export const ARCHIVE_LINK_OR_MAIL_PATTERN = /^(?:https?:\/\/|www\.)|^[^\s@]+@[^\s@]+\.[a-z]{2,}$/iu;
 
 export const ARCHIVE_WRAPPER_START_PATTERN = /^[("'`«“‘[{<]+/u;
-export const ARCHIVE_WRAPPER_END_PATTERN = /[)"'`»”’\]}>.,;:،؛。，、]+$/u;
+export const ARCHIVE_WRAPPER_END_CHAR_PATTERN = /[)"'`»”’\]}>.,;:،؛。，、]/u;
 
 /** A part in quotes or brackets, after a space or the start. One group each. */
 export const ARCHIVE_QUOTED_PATTERNS: readonly RegExp[] = [
@@ -456,7 +456,7 @@ export const ARCHIVE_TOKEN_PATTERN =
   /[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}，。、：]+/gu;
 export const ARCHIVE_TOKEN_LABEL_PATTERN = /^(?:pass(?:word|code|phrase)?|pwd|pw)[:=]+/iu;
 export const ARCHIVE_QUESTION_PATTERN = /[?？؟]\s*$/u;
-export const ARCHIVE_QUESTION_END_PATTERN = /[?？؟]+$/u;
+export const ARCHIVE_QUESTION_CHAR_PATTERN = /[?？؟]/u;
 export const ARCHIVE_WORD_CHAR_PATTERN = /[\p{L}\p{N}_]/u;
 export const ARCHIVE_UNSPACED_SCRIPT_PATTERN =
   /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Hangul}]/u;

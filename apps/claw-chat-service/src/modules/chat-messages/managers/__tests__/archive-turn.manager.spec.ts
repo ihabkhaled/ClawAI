@@ -13,7 +13,7 @@ import { type ChatMessage, MessageRole } from '../../../../generated/prisma';
 import { ArchiveTurnManager } from '../archive-turn.manager';
 import { type ArchiveOperationClient } from '../../clients/archive-operation.client';
 import { type ResearchGateService } from '../../services/research-gate.service';
-import { withoutArchivePasswords } from '../../utilities/archive-history.utility';
+import { redactArchiveHistory } from '../../utilities/archive-history.utility';
 import {
   type ArchiveOperationResponse,
   type ArchiveStateResponse,
@@ -427,7 +427,7 @@ describe('ArchiveTurnManager', () => {
 
     expect(files.run).not.toHaveBeenCalled();
     expect(outcome?.reply).toBeNull();
-    expect(withoutArchivePasswords(messages)[0]?.content).toBe('password [password hidden]');
+    expect(redactArchiveHistory(messages)[0]?.content).toBe('password [password hidden]');
   });
 
   it.each(Object.values(ArchiveResultCode))('words %s without claiming a file', async (code) => {

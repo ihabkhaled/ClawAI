@@ -380,8 +380,8 @@ import { askedForAPassword, lastArchiveResult } from '../utilities/archive-turn.
 import type { SentMessageDto } from '../types/sent-message.types';
 import {
   answersPasswordQuestion,
+  redactArchiveHistory,
   withArchiveFileIds,
-  withoutArchivePasswords,
 } from '../utilities/archive-history.utility';
 import type { ArchiveTurnOutcome } from '../types/archive-turn.types';
 import type { PreModelStep } from '../types/pre-model-step.types';
@@ -632,7 +632,7 @@ export class ChatMessagesService implements OnModuleInit {
         ? {}
         : { confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd }),
       ...(dto.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: dto.budgetMicroUsd }),
-      recentTurns: withoutArchivePasswords(recent),
+      recentTurns: redactArchiveHistory(recent),
       storeUserMessage: (messageId) =>
         this.storeUserMessage(
           userId,
@@ -2456,7 +2456,7 @@ export class ChatMessagesService implements OnModuleInit {
       confirmedPaid: false,
       // Its own request key: the first job of this message must not be answered again.
       clientRequestId: randomUUID(),
-      recentTurns: withoutArchivePasswords(recent),
+      recentTurns: redactArchiveHistory(recent),
       storeUserMessage: async () => {
         await this.chatMessagesRepository.replaceContent(
           message.id,
@@ -2792,7 +2792,7 @@ export class ChatMessagesService implements OnModuleInit {
     routedMessages: ChatMessage[],
   ): Promise<PreModelStep> {
     const fileIds = this.extractFileIdsFromMessages(routedMessages);
-    const readable = withoutArchivePasswords(routedMessages);
+    const readable = redactArchiveHistory(routedMessages);
     if (thread === null) {
       return { answered: false, contextSave: null, turns: readable, fileIds };
     }
@@ -4240,7 +4240,7 @@ export class ChatMessagesService implements OnModuleInit {
       const memories = await this.researchMemories(userId, threadId, intent);
       return {
         conversation: buildResearchConversation(
-          withoutArchivePasswords([...recent].reverse()).reverse(),
+          redactArchiveHistory([...recent].reverse()).reverse(),
           intent,
           memories,
         ),

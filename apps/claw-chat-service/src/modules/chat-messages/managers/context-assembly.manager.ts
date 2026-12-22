@@ -7,7 +7,7 @@ import {
   injectResearchEvidenceIntoContext,
 } from '../utilities/research-prompt.utility';
 
-import { withoutArchivePasswords } from '../utilities/archive-history.utility';
+import { redactArchiveHistory } from '../utilities/archive-history.utility';
 import { buildResearchConversation } from '../utilities/research-conversation.utility';
 import { withQuotedContext } from '../utilities/quoted-turn.utility';
 import { withSaveTurnNote } from '../utilities/context-save-note.utility';
@@ -206,7 +206,7 @@ export class ContextAssemblyManager {
     routingMode?: RoutingMode,
   ): Promise<AssembledContext> {
     // Every lane reads history through here, so no archive password reaches a model (ADR-312).
-    const history = withoutArchivePasswords(threadMessages);
+    const history = redactArchiveHistory(threadMessages);
     const assembled = await this.prepareContextAssembly({
       userId,
       // A reply that only promised a search says nothing; its answer follows it (ADR-227).

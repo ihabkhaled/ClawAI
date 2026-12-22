@@ -33,7 +33,7 @@ export function readUserPasswords(
  * A password-shaped or confirmed value is replaced everywhere; a plain word only where it was
  * given. A chat with no file and no talk of an archive is left as it is.
  */
-export function withoutArchivePasswords(messages: ChatMessage[]): ChatMessage[] {
+export function redactArchiveHistory(messages: ChatMessage[]): ChatMessage[] {
   if (!messages.some((message) => concernsArchive(message))) {
     return messages;
   }

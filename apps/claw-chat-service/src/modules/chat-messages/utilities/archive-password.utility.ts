@@ -30,7 +30,7 @@ import {
   ARCHIVE_PASSWORD_STOPWORDS,
   ARCHIVE_PASSWORD_WINDOW_CHARS,
   ARCHIVE_PHRASE_MAX_WORDS,
-  ARCHIVE_QUESTION_END_PATTERN,
+  ARCHIVE_QUESTION_CHAR_PATTERN,
   ARCHIVE_QUESTION_PATTERN,
   ARCHIVE_QUOTED_PATTERNS,
   ARCHIVE_REPLY_LEADINS,
@@ -49,7 +49,7 @@ import {
   ARCHIVE_WORD_CHAR_PATTERN,
   ARCHIVE_WORD_PATTERN,
   ARCHIVE_WORDS_AFTER_LABEL,
-  ARCHIVE_WRAPPER_END_PATTERN,
+  ARCHIVE_WRAPPER_END_CHAR_PATTERN,
   ARCHIVE_WRAPPER_START_PATTERN,
 } from '../constants/archive-password.constants';
 import {
@@ -172,9 +172,10 @@ function mixedWords(text: string, answersQuestion: boolean): string[] {
       // Nothing longer can be tried, and trimming a huge word is quadratic.
       .filter(([token]) => token.length <= ARCHIVE_PASSWORD_WINDOW_CHARS)
       .map(([token]) =>
-        clean(token)
-          .replace(ARCHIVE_TOKEN_LABEL_PATTERN, '')
-          .replace(ARCHIVE_QUESTION_END_PATTERN, ''),
+        trimTail(
+          clean(token).replace(ARCHIVE_TOKEN_LABEL_PATTERN, ''),
+          ARCHIVE_QUESTION_CHAR_PATTERN,
+        ),
       )
       .filter(
         (word) =>
@@ -485,15 +486,24 @@ function certain(values: string[]): PasswordValues {
 }
 
 function clean(word: string): string {
-  return word
-    .replace(ARCHIVE_WRAPPER_START_PATTERN, '')
-    .replace(ARCHIVE_WRAPPER_END_PATTERN, '')
-    .replace(ARCHIVE_SENTENCE_TAIL_PATTERN, '');
+  return trimTail(
+    word.replace(ARCHIVE_WRAPPER_START_PATTERN, ''),
+    ARCHIVE_WRAPPER_END_CHAR_PATTERN,
+  ).replace(ARCHIVE_SENTENCE_TAIL_PATTERN, '');
+}
+
+// A loop, not an end-anchored "+" pattern: that one rescans a long run of marks once per position.
+function trimTail(word: string, mark: RegExp): string {
+  let end = word.length;
+  while (end > 0 && mark.test(word.charAt(end - 1))) {
+    end -= 1;
+  }
+  return word.slice(0, end);
 }
 
 function looksLikePassword(word: string): boolean {
   // "what is in report.7z?" asks about a file name, question mark and all.
-  const name = word.replace(/[?!]+$/u, '');
+  const name = trimTail(word, /[?!]/u);
   if (
     word.length < 4 ||
     ARCHIVE_NOT_PASSWORD_PATTERNS.some((pattern) => pattern.test(name)) ||

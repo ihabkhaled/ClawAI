@@ -2801,6 +2801,6 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
   to our question) may protect a new archive. A word taken for its shape is only tried and hidden, and only in a message
   that mentions a password or answers us. Only `kept` values are hidden on other turns; always whole words.
   `archive-password-messages.spec.ts` holds the sentences users really wrote: add to it, never weaken it.
-- Every history read for a model or search goes through `withoutArchivePasswords`; a single message leaving goes
+- Every history read for a model or search goes through `redactArchiveHistory`; a single message leaving goes
   through `redactArchivePasswords`. Keep that true for any new sender.
 - Only the normal send path runs it. Compare, Consensus and Escalation do not yet.

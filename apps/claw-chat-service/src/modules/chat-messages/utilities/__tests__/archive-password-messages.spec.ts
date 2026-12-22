@@ -3,7 +3,7 @@
 import { ArchiveResultCode } from '@claw/shared-types';
 import { ArchiveTurnAction } from '../../../../common/enums';
 import { type ChatMessage, MessageRole } from '../../../../generated/prisma';
-import { withoutArchivePasswords } from '../archive-history.utility';
+import { redactArchiveHistory } from '../archive-history.utility';
 import { readPasswords, redactArchivePasswords } from '../archive-password.utility';
 import { fallbackArchivePlan } from '../archive-planner.utility';
 
@@ -33,7 +33,7 @@ const asked = {
   metadata: { archiveResult: { code: ArchiveResultCode.PASSWORD_REQUIRED } },
 } as unknown as ChatMessage;
 const said = (messages: ChatMessage[]): string[] =>
-  withoutArchivePasswords(messages).map((message) => message.content);
+  redactArchiveHistory(messages).map((message) => message.content);
 
 describe('a password written in a sentence', () => {
   it.each([FIRST_MESSAGE, ARABIC_MESSAGE])('is read and hidden in "%s"', (message) => {
@@ -229,4 +229,15 @@ describe('what is done to a password is not the password', () => {
       expect(readPasswords(message).hidden).toEqual([]);
     },
   );
+});
+
+describe('long runs of punctuation in a pasted message', () => {
+  it.each(['?', '"', '!'])('are read without rescanning a run of %s', (mark) => {
+    const started = Date.now();
+
+    const reading = readPasswords(`password: Zx9!${mark.repeat(100_000)}a`, true);
+
+    expect(reading.hidden).toBeDefined();
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
 });

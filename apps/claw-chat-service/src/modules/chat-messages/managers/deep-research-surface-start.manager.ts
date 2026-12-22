@@ -33,7 +33,7 @@ import { surfaceRunModels } from '../utilities/deep-research-surface-models.util
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
 import { DeepResearchStartManager } from './deep-research-start.manager';
 import { DeepResearchSurfacePreflightManager } from './deep-research-surface-preflight.manager';
-import { withoutArchivePasswords } from '../utilities/archive-history.utility';
+import { redactArchiveHistory } from '../utilities/archive-history.utility';
 
 /**
  * The first half of Deep research on a surface (ADR-307, rule 59): ONE job per send, whatever the number of models.
@@ -77,7 +77,7 @@ export class DeepResearchSurfaceStartManager {
     const cardId = derivedId(send.userId, clientRequestId, DeepResearchIdPart.ASSISTANT);
     const marker: DeepResearchSurfaceMarker = { kind: send.kind, cardId };
     try {
-      const recent = withoutArchivePasswords(
+      const recent = redactArchiveHistory(
         (await this.messages.findRecentByThreadId(thread.id, 6)).reverse(),
       );
       const confirmedPrice = send.request['confirmedPriceMicroUsd'];

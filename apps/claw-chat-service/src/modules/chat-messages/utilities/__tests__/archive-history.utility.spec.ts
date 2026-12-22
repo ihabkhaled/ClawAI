@@ -2,7 +2,7 @@
 
 import { ArchiveResultCode } from '@claw/shared-types';
 import { type ChatMessage, MessageRole } from '../../../../generated/prisma';
-import { withoutArchivePasswords } from '../archive-history.utility';
+import { redactArchiveHistory } from '../archive-history.utility';
 
 const user = (content: string, metadata: unknown = null): ChatMessage =>
   ({ role: MessageRole.USER, content, metadata }) as unknown as ChatMessage;
@@ -14,11 +14,11 @@ const asked = (code: ArchiveResultCode): ChatMessage =>
   }) as unknown as ChatMessage;
 const filed = user('open this', { fileIds: ['f1'] });
 const said = (messages: ChatMessage[]): string =>
-  withoutArchivePasswords(messages)
+  redactArchiveHistory(messages)
     .map((message) => message.content)
     .join(' | ');
 
-describe('withoutArchivePasswords', () => {
+describe('redactArchiveHistory', () => {
   it.each(['sunshine', 'Summer 2024!', 'MyS3cret!'])(
     'hides the reply %s to the password question, on every later turn',
     (password) => {
@@ -50,12 +50,12 @@ describe('withoutArchivePasswords', () => {
       user('Why does my reset password email never arrive?'),
     ];
 
-    expect(withoutArchivePasswords(history)).toEqual(history);
+    expect(redactArchiveHistory(history)).toEqual(history);
   });
 
   it('leaves a chat about passwords with no file or archive alone', () => {
     const history = [user('is the password Abc#12345 strong?')];
 
-    expect(withoutArchivePasswords(history)).toEqual(history);
+    expect(redactArchiveHistory(history)).toEqual(history);
   });
 });
