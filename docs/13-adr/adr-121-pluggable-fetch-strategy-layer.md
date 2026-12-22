@@ -293,3 +293,5 @@ Pinned by `tools/__tests__/deploy-prod.test.mjs`. If that command fails half way
   unreachable, and the chain goes on. The refusal rules (401, 407, 451, captcha, 429, a real 404 or 410) are unchanged.
 - Firecrawl's five containers are capped at 4.6 GB together with no swap, and its browser service restarts itself when
   its Chromium has died. Values and proof: [docker guide](../08-runtime-devops/docker-guide.md).
+- Firecrawl is asked for `rawHtml` only. Its Markdown converter blocks its single API process (17 minutes for one 17 MB
+  sitemap), and our own extractor reads the HTML anyway. Its healthcheck replaces an API frozen for about 4 minutes.

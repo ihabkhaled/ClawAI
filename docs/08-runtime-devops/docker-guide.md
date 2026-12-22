@@ -471,6 +471,12 @@ healthcheck stops the container on a 503 from `/health` and `restart: unless-sto
 killed Chromium was replaced in about a minute. `init: true` is needed for that, because a stop signal sent to a Node
 process that is process 1 is ignored. Pinned by `tools/__tests__/firecrawl-limits.test.mjs`.
 
+The API can freeze too (2026-12-22, production, the first hour it was on). It is one Node process, and its Markdown
+converter runs on that process: one 17 MB sitemap kept it at full CPU for 17 minutes while every other read timed out.
+Two fixes: research-service asks for `rawHtml` only (the same file then answers in 15 s and `/` never waits more than
+11 ms), and the healthcheck kills the frozen process after six misses in a row, about 4 minutes. It uses SIGKILL on
+every process but the first, because the harness answers a stop signal by waiting for the frozen one for ever.
+
 One page cannot fill `crawl4ai` any more (2026-12-18, second fix). The first fix still left it at 1.95 of 2 GiB with host load 19:
 one 163-second-old `chrome-headless` renderer held 1.89 GB, so the problem was a single heavy page, not slow growth, and with
 swap available the cgroup thrashed at the cap instead of killing anything. Now (a) `crawl4ai` and `research-browser` have

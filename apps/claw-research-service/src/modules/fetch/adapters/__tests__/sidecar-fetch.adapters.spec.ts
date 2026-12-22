@@ -203,12 +203,13 @@ describe('sidecar fetch adapters', () => {
   });
 
   describe('FirecrawlFetchAdapter', () => {
-    it('posts to /v2/scrape and falls back to Markdown when no HTML came back', async () => {
+    it('asks /v2/scrape for raw HTML only, never the Markdown that froze its API', async () => {
       global.fetch = vi.fn().mockResolvedValue(
         jsonResponse({
           success: true,
           data: {
-            markdown: '# From Firecrawl',
+            rawHtml:
+              '<html><head><title>FC</title></head><body><p>From Firecrawl</p></body></html>',
             metadata: { title: 'FC', statusCode: 200, url: 'https://example.com/' },
           },
         }),
@@ -217,9 +218,24 @@ describe('sidecar fetch adapters', () => {
       const result = await new FirecrawlFetchAdapter().fetchPage({ url: 'https://example.com/' });
 
       expect(lastRequest().url).toBe('http://firecrawl-api:3002/v2/scrape');
-      expect(result.content).toBe('# From Firecrawl');
-      expect(result.mimeType).toBe('text/markdown');
+      expect(lastRequest().body).toMatchObject({ formats: ['rawHtml'] });
+      expect(result.content).toContain('From Firecrawl');
+      expect(result.mimeType).toBe('text/html');
       expect(result.title).toBe('FC');
+    });
+
+    it('returns an empty page, not an error, when no HTML came back', async () => {
+      global.fetch = vi.fn().mockResolvedValue(
+        jsonResponse({
+          success: true,
+          data: { metadata: { statusCode: 404, url: 'https://example.com/' } },
+        }),
+      );
+
+      const result = await new FirecrawlFetchAdapter().fetchPage({ url: 'https://example.com/' });
+
+      expect(result.httpStatus).toBe(404);
+      expect(result.content).toBe('');
     });
 
     it('throws when the sidecar answers non-2xx', async () => {

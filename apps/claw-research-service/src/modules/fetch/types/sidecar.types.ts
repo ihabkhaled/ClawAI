@@ -68,7 +68,6 @@ export type FirecrawlScrapeResponse = {
   error?: string;
   data?: {
     rawHtml?: string;
-    markdown?: string;
     metadata?: {
       title?: string;
       statusCode?: number;

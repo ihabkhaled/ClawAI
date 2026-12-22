@@ -548,7 +548,8 @@ only" only when the strategy connects to the site itself (`STRATEGIES_CONNECTING
 impersonation). From the headless browser, a sidecar, the reader or the archive the same words mean that helper is
 unreachable, so they are an `UNKNOWN_ERROR` and the chain goes on. Before this, production had `FIRECRAWL` ranked at tier 10
 while its container was stopped, and every site it touched was reported dead without a plain fetch. Keep `FIRECRAWL` at its
-default tier 60: it is the slowest and heaviest reader. Its limits are in `docs/08-runtime-devops/docker-guide.md`.
+default tier 60: it is the slowest and heaviest reader. Its limits are in `docs/08-runtime-devops/docker-guide.md`. Ask it
+for `rawHtml` only, never `markdown`: that converter froze its API for 17 minutes on one large sitemap.
 
 ## Nginx + Health + Env
 

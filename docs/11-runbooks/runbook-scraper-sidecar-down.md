@@ -46,6 +46,8 @@ Common causes, in order seen:
 3. **Out of memory.** Browsers are heavy; check `docker stats` and
    `docker inspect <container> --format '{{.State.OOMKilled}}'`. `claw-firecrawl-playwright` restarting now and then is
    its healthcheck replacing a dead Chromium (docker guide, "Firecrawl's limits"); restarting every minute is a fault.
+   `claw-firecrawl-api` at 100% CPU and not answering is frozen on one page; it is replaced after about 4 minutes. If not:
+   `docker exec claw-firecrawl-api node -e "process.kill(-1,'SIGKILL')"` (a plain `docker stop` waits for the frozen page).
 4. **An admin typed a wrong `baseUrl`.** A metadata host or non-http(s) value is
    refused and reads Down. Check the row.
 

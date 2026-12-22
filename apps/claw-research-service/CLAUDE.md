@@ -444,6 +444,8 @@ Future phases add: `/research/fetch`, `/research/evidence`, `/research/workflows
   15 s cache. health-service reads these exact keys and values (contract specs
   on both sides) — renaming one breaks its status-page row.
 - A down sidecar makes `status: 'degraded'`, never an error: keep HTTP 200.
+- Firecrawl `/v2/scrape` is asked for `rawHtml` only. `markdown` runs on its single API process and froze it for 17 minutes on
+  one 17 MB sitemap (2026-12-22); its healthcheck now kills a frozen API after six misses.
 - A new sidecar strategy: add it to `SIDECAR_HEALTH_PROBES` here AND to
   health-service `DEPENDENCY_PROBES` + `COMPONENT_MEMBERS` + the frontend
   `StatusComponent` + 13 locales.

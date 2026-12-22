@@ -9,6 +9,7 @@ import { repoPath } from '../lib/repo.mjs';
 // Firecrawl is five containers on the host that serves users. A restart of it starved that host for half an hour
 // (production, 2026-12-18), so its limits are pinned: every container is capped, none may swap, and the browser
 // service, which never relaunches a dead Chromium by itself, is stopped by its healthcheck so `restart` heals it.
+// The API is one process: a page that froze it blocked every other read until it finished (2026-12-22).
 
 const FILES = ['docker/docker-compose.dev.services.yml', 'docker/docker-compose.prod.services.yml'];
 const NAMES = ['api', 'playwright', 'redis', 'rabbitmq', 'postgres'].map((n) => `firecrawl-${n}`);
@@ -35,6 +36,14 @@ for (const file of FILES) {
       assert.ok(services[name].oom_score_adj > 0);
     }
     assert.match(services['firecrawl-api'].environment.NODE_OPTIONS, /--max-old-space-size=512$/u);
+  });
+
+  test(`${file}: a frozen API is killed after six misses in a row, not on one slow answer`, () => {
+    const api = services['firecrawl-api'];
+    const [, command] = api.healthcheck.test;
+    assert.match(command, /AbortSignal\.timeout\(8000\)/u);
+    assert.match(command, /if\(n>=6\)\{[^}]*\}\);process\.kill\(-1,'SIGKILL'\)\}/u);
+    assert.equal(api.restart, 'unless-stopped');
   });
 
   test(`${file}: a dead Chromium stops the browser service, a slow answer does not`, () => {

@@ -1724,11 +1724,13 @@ services:
         condition: service_healthy
       firecrawl-playwright:
         condition: service_started
+    # Six misses in a row (about 4 minutes) mean one page froze the API process. A stop signal is not
+    # enough: the harness waits for that process for ever. SIGKILL to all but process 1 makes it exit.
     healthcheck:
       test:
         [
           'CMD-SHELL',
-          'node -e "fetch(''http://localhost:3002/'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+          'node -e "const fs=require(''fs''),f=''/tmp/claw-stuck'';fetch(''http://localhost:3002/'',{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw r.status;fs.rmSync(f,{force:true});process.exit(0)}).catch(()=>{const n=(fs.existsSync(f)?Number(fs.readFileSync(f,''utf8'')):0)+1;fs.writeFileSync(f,String(n));if(n>=6){fs.rmSync(f,{force:true});process.kill(-1,''SIGKILL'')}process.exit(1)})"',
         ]
       interval: 30s
       timeout: 10s
