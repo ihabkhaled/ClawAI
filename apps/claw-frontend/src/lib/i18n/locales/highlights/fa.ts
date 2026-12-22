@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokFa } from './tiktok/fa';
+
 export const highlightsFa: HighlightsLocaleTranslation = {
   nav: { highlights: 'استودیوی برگزیده‌ها', adminHighlights: 'مدیریت استودیوی برگزیده‌ها' },
   list: {
@@ -633,7 +635,11 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     callbackInvalid: 'این پیوند ورود معتبر نیست. اتصال را از نو آغاز کنید.',
     callbackBack: 'بازگشت به استودیوی برگزیده‌ها',
   },
+  tiktok: highlightsTiktokFa.tiktok,
+  tiktokPrivacy: highlightsTiktokFa.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokFa.tiktokStatus,
   admin: {
+    ...highlightsTiktokFa.admin,
     title: 'مدیریت استودیوی برگزیده‌ها',
     description: 'کلیدها، سقف‌ها، قیمت‌ها، برنامهٔ Google و همهٔ کارها.',
     loading: 'در حال بارگیری…',
@@ -808,6 +814,7 @@ export const highlightsFa: HighlightsLocaleTranslation = {
     defaultPlanOff: 'طرح پیش‌فرض باید خاموش بماند.',
   },
   errors: {
+    ...highlightsTiktokFa.errors,
     featureDisabled: 'استودیوی برگزیده‌ها فعلاً خاموش است.',
     planNotAllowed: 'طرح شما کار تازه ندارد.',
     policyUnavailable: 'تنظیمات خوانده نشد. بعداً امتحان کنید.',

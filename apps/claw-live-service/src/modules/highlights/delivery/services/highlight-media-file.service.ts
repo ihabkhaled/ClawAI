@@ -1,11 +1,15 @@
 import { HighlightErrorCode, HighlightMediaDisposition } from '@claw/shared-types';
 import { contentDispositionHeader, ContentDispositionType } from '@claw/shared-utilities';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 import { AppConfig } from '../../../../app/config/app.config';
-import { HIGHLIGHT_CLIP_STORE_PORT } from '../../contracts/constants/highlight-tokens.constants';
+import {
+  HIGHLIGHT_CLIP_STORE_PORT,
+  HIGHLIGHT_PULL_MEDIA_PORT,
+} from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import type { ClipStorePort } from '../../contracts/ports/highlight-clip-store.port';
+import type { HighlightPullMediaPort } from '../../contracts/ports/highlight-pull-media.port';
 import { HIGHLIGHT_MEDIA_CONTENT_TYPES } from '../constants/highlight-delivery.constants';
 import { HighlightRangeKind } from '../enums/highlight-range-kind.enum';
 import { HighlightMediaRepository } from '../repositories/highlight-media.repository';
@@ -26,16 +30,21 @@ import { verifyHighlightMediaToken } from '../utilities/highlight-media-token.ut
 /**
  * `GET /highlights/media/:token`. The token proves who asked and for which file; every request,
  * each range included, still checks the database, so deleting or expiring a clip ends its links at
- * once. No feature or plan gate.
+ * once. No feature or plan gate. A token of another kind (TikTok's pull address) goes to its port.
  */
 @Injectable()
 export class HighlightMediaFileService {
   constructor(
     private readonly media: HighlightMediaRepository,
     @Inject(HIGHLIGHT_CLIP_STORE_PORT) private readonly store: ClipStorePort,
+    @Optional()
+    @Inject(HIGHLIGHT_PULL_MEDIA_PORT)
+    private readonly pulls?: HighlightPullMediaPort,
   ) {}
 
   async open(token: string, headers: HighlightMediaRangeHeaders): Promise<HighlightMediaResponse> {
+    const pulled = await this.pulls?.open(token, headers);
+    if (pulled !== undefined && pulled !== null) return pulled;
     const now = new Date();
     const claims = verifyHighlightMediaToken(AppConfig.jwtSecret(), token, now.getTime());
     if (claims === null) {

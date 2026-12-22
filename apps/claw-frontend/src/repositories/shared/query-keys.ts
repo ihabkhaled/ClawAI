@@ -798,6 +798,16 @@ export const queryKeys = {
       [...queryKeys.highlights.all, 'admin-jobs', pageSize, cursor] as const,
     adminPolicy: () => [...queryKeys.highlights.all, 'admin-policy'] as const,
     adminYoutubeApp: () => [...queryKeys.highlights.all, 'admin-youtube-app'] as const,
+    adminTiktokApp: () => [...queryKeys.highlights.all, 'admin-tiktok-app'] as const,
+    tiktokAccounts: () => [...queryKeys.highlights.all, 'tiktok-accounts'] as const,
+    // Asked of TikTok again every time the post form opens (TikTok's content sharing rules).
+    tiktokCreator: (accountId: string) =>
+      [...queryKeys.highlights.all, 'tiktok-creator', accountId] as const,
+    tiktokPostsRoot: () => [...queryKeys.highlights.all, 'tiktok-posts'] as const,
+    /** `jobId` '' is every post of the caller. */
+    tiktokPosts: (jobId: string) => [...queryKeys.highlights.tiktokPostsRoot(), jobId] as const,
+    tiktokOauthCallback: (state: string) =>
+      [...queryKeys.highlights.all, 'tiktok-oauth-callback', state] as const,
     adminSourceFetch: () => [...queryKeys.highlights.all, 'admin-source-fetch'] as const,
     adminUserUsage: (userId: string) =>
       [...queryKeys.highlights.all, 'admin-user-usage', userId] as const,

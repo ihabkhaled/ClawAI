@@ -10,6 +10,7 @@ import {
   HighlightSourceKind,
   HighlightStage,
   HighlightStageStatus,
+  HighlightTiktokPostStatus,
   HighlightUploadStatus,
   HighlightVisibility,
   HighlightYoutubeAccountStatus,
@@ -32,6 +33,7 @@ const PAIRS: ReadonlyArray<[string, Record<string, string>, Record<string, strin
   ['HighlightUploadStatus', HighlightUploadStatus, prismaEnums.HighlightUploadStatus],
   ['HighlightCategory', HighlightCategory, prismaEnums.HighlightCategory],
   ['HighlightClipStatus', HighlightClipStatus, prismaEnums.HighlightClipStatus],
+  ['HighlightTiktokPostStatus', HighlightTiktokPostStatus, prismaEnums.HighlightTiktokPostStatus],
   ['HighlightRenditionStatus', HighlightRenditionStatus, prismaEnums.HighlightRenditionStatus],
   [
     'HighlightPublicationStatus',

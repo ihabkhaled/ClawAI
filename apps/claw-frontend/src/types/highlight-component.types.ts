@@ -91,6 +91,20 @@ export type HighlightScheduleFieldsProps = {
   t: TranslateFunction;
 };
 
+export type HighlightSchedulePreviewProps = {
+  schedule: {
+    slots: UseHighlightPublishScheduleResult['slots'];
+    setTime: UseHighlightPublishScheduleResult['setTime'];
+  };
+  t: TranslateFunction;
+  /** Another platform's wording; the YouTube one by default. */
+  titleKey?: string;
+  hintKey?: string;
+  timeLabelKey?: string;
+  /** A line under one clip's time, or null for none. */
+  noteFor?: (clipId: string) => string | null;
+};
+
 export type HighlightRightsFieldProps = {
   id: string;
   checked: boolean;
@@ -133,6 +147,8 @@ export type HighlightClipCardProps = {
   isPlaying: boolean;
   onPlay: (clipId: string | null) => void;
   onUpload: (clipId: string) => void;
+  /** Absent when this job cannot be posted to TikTok. */
+  onPostTiktok?: (clipId: string) => void;
 };
 
 export type HighlightMaybeSectionProps = {

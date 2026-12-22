@@ -881,6 +881,45 @@ them to `PRIVATE` first. Cancelling a middle clip leaves its gap open.
   claim, the refresh lease, the one-time state, the quota counters and the double-submit key on real Postgres. A refused
   `channels.list` because the YouTube Data API is not enabled now answers `HIGHLIGHT_YOUTUBE_NOT_CONFIGURED`.
 
+**TikTok publishing ([ADR-314](../13-adr/adr-314-highlight-tiktok-publishing.md), 2026-12-22: tested on a fake
+TikTok, never run against TikTok, migration `20261222120000_highlight_tiktok_posts` applied only to a throwaway local
+Postgres, no web page, not deployed).** Setup: [runbook](../11-runbooks/runbook-tiktok-publish-setup.md).
+
+| Route (under `/api/v1/highlights`)     | What it does                                                        |
+| -------------------------------------- | ------------------------------------------------------------------- |
+| `GET tiktok/accounts`                  | The caller's accounts and whether TikTok posting is available       |
+| `POST tiktok/oauth/start`, `complete`  | Connect an account (single-use state)                               |
+| `GET tiktok/accounts/:id/creator-info` | Fresh from TikTok: nickname, privacy options, switches, limits      |
+| `DELETE tiktok/accounts/:id`           | Disconnect: cancel its waiting posts, revoke, delete the held files |
+| `POST jobs/:id/tiktok/posts`           | Queue clips with a schedule (`Idempotency-Key` required)            |
+| `GET tiktok/posts?jobId=`              | The caller's posts, latest time first, at most 200                  |
+| `POST tiktok/posts/:id/cancel`         | Cancel before TikTok is asked; later posts close the gap            |
+| `GET`, `PUT admin/tiktok-app`          | Admin: client key, write-only secret, `enabled`, `audited`          |
+| `GET media/tt.<signed>`                | Public, signed, expiring: the file TikTok downloads                 |
+
+Settings (optional policy keys): `tiktokScheduleMaxGapMinutes` (60), `tiktokDefaultGapMinutes` (30),
+`tiktokScheduleMaxHoldHours` (96), `tiktokScheduleLateGraceMinutes` (5), `tiktokDailyPostsPerAccount` (15),
+`tiktokMaxAccountsPerUser` (3), `tiktokMaxPendingPostsPerUser` (60), `tiktokMaxHeldBytes` (20 GiB),
+`tiktokPullUrlMinutes` (120), `tiktokMaxPostAttempts` (3), `tiktokProcessingTimeoutHours` (6),
+`tiktokRetryDelayMinutes` (5).
+
+| Post status       | Meaning and what happens next                                                        |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `QUEUED`          | Waiting for its time (or for the app, the account or the user's access to be usable) |
+| `POSTING`         | One replica holds a lease and is about to ask, or is asking, TikTok                  |
+| `PROCESSING`      | TikTok accepted it; status is asked every 30 s                                       |
+| `PUBLISHED`       | Done. The held file and the clip's own files are deleted                             |
+| `FAILED`          | With `errorCode` and, from TikTok, `failReason`                                      |
+| `OUTCOME_UNKNOWN` | TikTok may have it. Never sent again; the user looks in the account                  |
+| `CANCELLED`       | By the user, a disconnect, a deleted clip or job                                     |
+
+**Operating it.** Watch the disk: waiting posts keep their bytes past the result wipe (at most
+`tiktokMaxHeldBytes` a user). Deleting a clip or a job cancels its unsent posts. The daily cap and spacing come from
+`highlight_tiktok_sends` (account hash and time, 24 h), so deleting resets neither. After `PUBLISHED` only the posted
+rendition's files are deleted, and only when no TikTok post or YouTube upload (waiting or retryable) needs them. Stop
+everything with `"enabled": false` or the kill switch; the queue waits and resumes at
+the same pace. Rolling back keeps the queue and posts nothing.
+
 **Operating it.** `YouTube refused the Google app` (ERROR): the client id, secret or API enablement is wrong.
 `channel link <id>: grant not revoked, token destroyed` (ERROR): ask the user to remove the access in their Google
 account. `upload outcome unknown, not retried` (WARN): never re-queue it by hand.

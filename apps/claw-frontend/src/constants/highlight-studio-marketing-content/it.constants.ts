@@ -179,7 +179,7 @@ export const IT_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'ClawAI può caricare le clip sul mio canale YouTube?',
       answer:
-        'Non ancora. Il caricamento sul tuo canale YouTube non è disponibile al momento. Scarica le clip e pubblicale tu. Quando il caricamento sarà attivo, potrai anche programmare le clip perché diventino pubbliche una dopo l’altra.',
+        'Non ancora. Il caricamento sul tuo canale YouTube non è disponibile al momento. Scarica le clip e pubblicale tu. Quando il caricamento sarà attivo, potrai anche programmare le clip perché diventino pubbliche una dopo l’altra. Anche la pubblicazione su TikTok non è ancora disponibile.',
     },
     {
       question: 'Devo essere il proprietario del video?',

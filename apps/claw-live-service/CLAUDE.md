@@ -427,6 +427,37 @@ Owner setup (Google console, redirect address, scopes, where to paste the keys, 
   locks and conditional updates (two tests fail with the advisory locks removed). Run it after any change to a
   repository here. Google is faked only by overriding the DI token in a spec: never add a setting that can move it.
 
+## Highlight Studio TikTok posting (ADR-314, 2026-12-22: built, tested on a fake TikTok, never run against TikTok)
+
+`modules/highlights/tiktok`. Setup: [runbook](../../docs/11-runbooks/runbook-tiktok-publish-setup.md). Off until the
+Highlight feature is on AND an administrator enables a configured app (`PUT highlights/admin/tiktok-app`).
+
+- **ClawAI is the scheduler.** The publisher ticks every 15 s in the publishing role: recover dead leases, re-plan,
+  check statuses, send at most one due post per account, delete what is finished.
+- **`PULL_FROM_URL` only.** TikTok downloads `media/tt.<claims>.<hmac>` (one post, one attempt, expiring) through the
+  media route, so the token is redacted like a download token. Never log it.
+- **The held file is a hard link** `clips/.tiktok-holds/<postId>.mp4`, inside the clips volume. The row is written
+  first, then the file. Held at most `tiktokScheduleMaxHoldHours`; deleted when published, failed, cancelled,
+  disconnected, or orphaned. After `PUBLISHED` only the files of the posted rendition go, and only if it still points
+  at the held `asset_id`, no other post of it waits and no YouTube upload of it waits or can be retried. Expire the clip
+  only when no other rendition is pending or ready and no edit is running.
+- **The 60-minute rule is per TikTok account, across requests.** Times are written only under the account's advisory
+  lock and only as `planHighlightTiktokTimes` says (gap ceiling, 1 minute apart, daily cap rolls over, an outage moves
+  the whole queue later, never a burst). Never write `publish_at` elsewhere.
+- **Never twice.** Claim (lease + generation), then `markAsking` BEFORE `init`: one transaction that writes
+  `init_started_at` (fenced, clip not deleted, job not deleting) and the send history. Every CAS includes
+  `init_started_at`, so a cancel and a send never both win. No answer, 5xx or dead holder is `OUTCOME_UNKNOWN`.
+- **Daily cap and spacing read `highlight_tiktok_sends`**, never the posts (they cascade with the job). It holds a hash
+  of the TikTok account id and a time, no user or job; pruned after 24 h.
+- **Deleting a clip or a job calls `HIGHLIGHT_TIKTOK_PORT`** next to the YouTube cancel. Keep both.
+- **Take the time from the tick's clock** at each claim and call, never one `now` for a whole tick.
+- **A gate that closes mid-send holds the post** (`QUEUED`, same time); it never fails it.
+- **TikTok's audit rules are server-enforced** at queue and again at send: privacy from the creator's own options with
+  no default, switches off unless the creator allows them, disclosure, consent version, maximum duration; an app not
+  marked audited may only post `SELF_ONLY`.
+- TikTok allows one pending sign-in state per user in the shared table, so starting a TikTok sign-in drops a pending
+  YouTube one and the other way round.
+
 ## Highlight Studio retry and style request (ADR-270, 2026-12-04: tests and throwaway Postgres only)
 
 - `retryable` = `HIGHLIGHT_RETRYABLE_JOB_STATUSES`. `GET jobs/:id/retry-draft` only reads: never let it create, price

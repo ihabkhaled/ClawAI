@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokZh } from './tiktok/zh';
+
 export const highlightsZh: HighlightsLocaleTranslation = {
   nav: { highlights: '精彩片段工作室', adminHighlights: '精彩片段工作室管理' },
   list: {
@@ -600,7 +602,11 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     callbackInvalid: '此登录链接无效，请重新开始连接。',
     callbackBack: '返回精彩片段工作室',
   },
+  tiktok: highlightsTiktokZh.tiktok,
+  tiktokPrivacy: highlightsTiktokZh.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokZh.tiktokStatus,
   admin: {
+    ...highlightsTiktokZh.admin,
     title: '精彩片段工作室管理',
     description: '开关、限额、价格、Google 应用以及所有任务。',
     loading: '加载中…',
@@ -766,6 +772,7 @@ export const highlightsZh: HighlightsLocaleTranslation = {
     defaultPlanOff: '默认套餐必须保持关闭。',
   },
   errors: {
+    ...highlightsTiktokZh.errors,
     featureDisabled: '精彩片段工作室目前已关闭。',
     planNotAllowed: '你的套餐不包含新任务。',
     policyUnavailable: '无法读取设置，请稍后再试。',

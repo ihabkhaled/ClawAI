@@ -285,7 +285,7 @@ location /api/v1/highlights/ {
 }
 ```
 
-The YouTube OAuth callback page (`location ~* "^(?:/[a-z]{2})?/highlights/youtube/callback"`) has its own log format
+The YouTube and TikTok OAuth callback pages (`location ~* "^(?:/[a-z]{2})?/highlights/(?:youtube|tiktok)/callback"`) have their own log format
 (`claw_oauth`, no query and no referer), `Referrer-Policy: no-referrer` and its own 429; see
 [nginx-reference](nginx-reference.md).
 

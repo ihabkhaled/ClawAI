@@ -185,6 +185,33 @@ export type HighlightPolicyAddedSettings = {
   youtubeScheduleLateLeadMinutes?: number;
   /** How many days ahead a schedule may start. Default 30. */
   youtubeScheduleMaxDaysAhead?: number;
+  /**
+   * TikTok posting (ADR-314). The most minutes between two consecutive posts of one account, and
+   * from now (or the last waiting post) to the first. Default 60, and never above 60.
+   */
+  tiktokScheduleMaxGapMinutes?: number;
+  /** The gap the post form starts with. Default 30. */
+  tiktokDefaultGapMinutes?: number;
+  /** The longest ClawAI holds a clip waiting to be posted, in hours. Default 96. */
+  tiktokScheduleMaxHoldHours?: number;
+  /** A post later than this many minutes is a backlog: the whole queue moves later. Default 5. */
+  tiktokScheduleLateGraceMinutes?: number;
+  /** Posts per TikTok account in any 24 hours. Default 15, TikTok's own cap. */
+  tiktokDailyPostsPerAccount?: number;
+  /** TikTok accounts one user may have connected. Default 3. */
+  tiktokMaxAccountsPerUser?: number;
+  /** TikTok posts one user may have waiting or running. Default 60. */
+  tiktokMaxPendingPostsPerUser?: number;
+  /** Bytes of clip files held for one user's waiting TikTok posts. Default 20 GiB. */
+  tiktokMaxHeldBytes?: number;
+  /** How long the address TikTok downloads a clip from stays open, in minutes. Default 120. */
+  tiktokPullUrlMinutes?: number;
+  /** How many times one post is sent after a refusal or a failed download. Default 3. */
+  tiktokMaxPostAttempts?: number;
+  /** A post TikTok is still processing after this many hours is left as unknown. Default 6. */
+  tiktokProcessingTimeoutHours?: number;
+  /** Wait before a refused or failed post is tried again, in minutes. Default 5. */
+  tiktokRetryDelayMinutes?: number;
 };
 
 export type HighlightPolicyAddedNumberKey = keyof HighlightPolicyAddedSettings;

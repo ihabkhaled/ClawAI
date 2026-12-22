@@ -11,11 +11,13 @@ import { HighlightClipStatus } from '../../../../generated/prisma';
 import {
   HIGHLIGHT_CLIP_STORE_PORT,
   HIGHLIGHT_PUBLICATION_PORT,
+  HIGHLIGHT_TIKTOK_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { isHighlightResultsExpired } from '../../contracts/utilities/highlight-result-retention.utility';
 import type { ClipStorePort } from '../../contracts/ports/highlight-clip-store.port';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
+import type { HighlightTiktokPort } from '../../contracts/ports/highlight-tiktok.port';
 import { HighlightClipRepository } from '../repositories/highlight-clip.repository';
 import type {
   HighlightClipRow,
@@ -43,6 +45,9 @@ export class HighlightClipService {
     @Optional()
     @Inject(HIGHLIGHT_CLIP_STORE_PORT)
     private readonly store?: ClipStorePort,
+    @Optional()
+    @Inject(HIGHLIGHT_TIKTOK_PORT)
+    private readonly tiktok?: HighlightTiktokPort,
   ) {}
 
   async list(userId: string, jobId: string): Promise<HighlightClipListResponse> {
@@ -82,13 +87,14 @@ export class HighlightClipService {
 
   /**
    * Idempotent. The clip's uploads are stopped first: if that fails nothing is deleted, so no
-   * upload of a deleted clip keeps running. A published YouTube video stays on YouTube.
+   * upload or TikTok post of a deleted clip goes ahead. A published video stays where it is.
    */
   async remove(userId: string, clipId: string): Promise<void> {
     const row = await this.clips.findOwned(userId, clipId);
     if (row === null) throw this.notFound();
     if (row.status === HighlightClipStatus.DELETED) return;
     await this.publications?.cancelForClip(clipId);
+    await this.tiktok?.cancelForClip(clipId);
     const assets = await this.clips.markDeleted(row, new Date());
     await this.removeFiles(assets);
     await this.updates.clipUpdated(row.jobId, {

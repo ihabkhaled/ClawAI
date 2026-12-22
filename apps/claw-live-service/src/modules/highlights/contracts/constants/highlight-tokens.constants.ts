@@ -67,3 +67,7 @@ export const HIGHLIGHT_PICK_LEASE_PORT = Symbol('HIGHLIGHT_PICK_LEASE_PORT');
 export const HIGHLIGHT_SOURCE_SCAN_PORT = Symbol('HIGHLIGHT_SOURCE_SCAN_PORT');
 /** billing: HighlightPlatformChargePort, the platform steps of the quality wave charged at their real cost (ADR-303). */
 export const HIGHLIGHT_PLATFORM_CHARGE_PORT = Symbol('HIGHLIGHT_PLATFORM_CHARGE_PORT');
+/** tiktok: HighlightPullMediaPort, the held file TikTok downloads (optional dependency of delivery's media route). */
+export const HIGHLIGHT_PULL_MEDIA_PORT = Symbol('HIGHLIGHT_PULL_MEDIA_PORT');
+/** tiktok: HighlightTiktokPort (optional dependency of clip and job delete, job and user purge). */
+export const HIGHLIGHT_TIKTOK_PORT = Symbol('HIGHLIGHT_TIKTOK_PORT');

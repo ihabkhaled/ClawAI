@@ -757,6 +757,11 @@
       "route": "/highlights"
     },
     {
+      "file": "apps/claw-frontend/src/app/(portal)/highlights/tiktok/callback/page.tsx",
+      "kind": "page",
+      "route": "/highlights/tiktok/callback"
+    },
+    {
       "file": "apps/claw-frontend/src/app/(portal)/highlights/youtube/callback/page.tsx",
       "kind": "page",
       "route": "/highlights/youtube/callback"

@@ -136,4 +136,35 @@ export const HIGHLIGHT_ERROR_MESSAGES: Readonly<Record<HighlightErrorCode, Highl
     [HighlightErrorCode.HIGHLIGHT_SCHEDULE_NEEDS_PUBLIC]:
       HighlightErrorMessage.SCHEDULE_NEEDS_PUBLIC,
     [HighlightErrorCode.HIGHLIGHT_SCHEDULE_TIME_TAKEN]: HighlightErrorMessage.SCHEDULE_TIME_TAKEN,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_NOT_CONFIGURED]:
+      HighlightErrorMessage.TIKTOK_NOT_CONFIGURED,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_DISABLED]: HighlightErrorMessage.TIKTOK_DISABLED,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_ACCOUNT_NOT_FOUND]: HighlightErrorMessage.TIKTOK_RECONNECT,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_REAUTH_REQUIRED]: HighlightErrorMessage.TIKTOK_RECONNECT,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_ACCOUNT_TAKEN]: HighlightErrorMessage.TIKTOK_ACCOUNT_TAKEN,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_ACCOUNT_LIMIT]: HighlightErrorMessage.TIKTOK_ACCOUNT_LIMIT,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_OAUTH_STATE_INVALID]:
+      HighlightErrorMessage.TIKTOK_CONNECT_EXPIRED,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_OAUTH_DENIED]: HighlightErrorMessage.TIKTOK_DENIED,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_SCOPE_MISSING]: HighlightErrorMessage.TIKTOK_SCOPE_MISSING,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_UNAVAILABLE]: HighlightErrorMessage.TIKTOK_UNAVAILABLE,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_CANNOT_POST_NOW]:
+      HighlightErrorMessage.TIKTOK_CANNOT_POST_NOW,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_PRIVACY_NOT_ALLOWED]:
+      HighlightErrorMessage.TIKTOK_PRIVACY_NOT_ALLOWED,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_INTERACTION_NOT_ALLOWED]:
+      HighlightErrorMessage.TIKTOK_INTERACTION_NOT_ALLOWED,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_DISCLOSURE_INVALID]:
+      HighlightErrorMessage.TIKTOK_DISCLOSURE_INVALID,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_CONSENT_REQUIRED]:
+      HighlightErrorMessage.TIKTOK_CONSENT_REQUIRED,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_CLIP_TOO_LONG]: HighlightErrorMessage.TIKTOK_CLIP_TOO_LONG,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_UNAUDITED_PRIVATE_ONLY]:
+      HighlightErrorMessage.TIKTOK_PRIVATE_ONLY,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_DUPLICATE_POST]: HighlightErrorMessage.TIKTOK_DUPLICATE,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_PENDING_LIMIT]: HighlightErrorMessage.TIKTOK_PENDING_LIMIT,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_HOLD_EXPIRED]: HighlightErrorMessage.TIKTOK_HOLD_EXPIRED,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_OUTCOME_UNKNOWN]:
+      HighlightErrorMessage.TIKTOK_OUTCOME_UNKNOWN,
+    [HighlightErrorCode.HIGHLIGHT_TIKTOK_POST_FAILED]: HighlightErrorMessage.TIKTOK_POST_FAILED,
   };

@@ -113,6 +113,10 @@ export class HighlightPurgeRepository {
         where: { updatedBy: userId },
         data: { updatedBy: null },
       }),
+      this.prisma.highlightTiktokAppConfig.updateMany({
+        where: { updatedBy: userId },
+        data: { updatedBy: null },
+      }),
     ]);
   }
 }

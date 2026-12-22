@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import {
   HIGHLIGHT_PUBLICATION_PORT,
+  HIGHLIGHT_TIKTOK_PORT,
   HIGHLIGHT_UPLOAD_PORT,
 } from '../../contracts/constants/highlight-tokens.constants';
 import type { PublicationPort } from '../../contracts/ports/highlight-publication.port';
@@ -20,7 +21,7 @@ import { HighlightJobPurgeService } from './highlight-job-purge.service';
 /**
  * `user.deleted`, called by Live's DeletionService (the one subscriber). Every job in any status is
  * erased at once (the tombstone fences a worker still running it), then the Google grants are
- * revoked and the account's YouTube rows removed, then what the jobs leave (refunds and token
+ * revoked and the account's YouTube and TikTok rows removed, then what the jobs leave (refunds and token
  * holds deleted; rights, charge, tombstone and absorbed-cost rows kept without the user). Idempotent; it throws when something is left, so
  * the broker delivers the event again. The log never carries the account id.
  */
@@ -37,18 +38,22 @@ export class HighlightUserPurgeService implements HighlightUserPurgePort {
     @Optional()
     @Inject(HIGHLIGHT_UPLOAD_PORT)
     private readonly uploads?: HighlightUploadPort,
+    @Optional()
+    @Inject(HIGHLIGHT_TIKTOK_PORT)
+    private readonly tiktok?: HighlightUserPurgePort,
   ) {}
 
   async purgeUser(userId: string): Promise<void> {
     const jobsGone = await this.purgeJobs(userId);
-    const grantsGone = await this.purgeYoutube(userId);
+    const youtubeGone = await this.purgeYoutube(userId);
+    const tiktokGone = await this.purgeTiktok(userId);
     const uploadsGone = await this.purgeUploads(userId);
     // Always, also when a step above failed: the next delivery finishes what is left.
     await this.repository.anonymiseUserRecords(
       userId,
       `${HIGHLIGHT_DELETED_ACCOUNT_PREFIX}${randomUUID()}`,
     );
-    if (!jobsGone || !grantsGone || !uploadsGone) {
+    if (!jobsGone || !youtubeGone || !tiktokGone || !uploadsGone) {
       throw new Error('HIGHLIGHT_USER_PURGE_INCOMPLETE');
     }
   }
@@ -60,6 +65,16 @@ export class HighlightUserPurgeService implements HighlightUserPurgePort {
       return true;
     } catch {
       this.logger.error('account purge: uploaded video files were not removed');
+      return false;
+    }
+  }
+
+  private async purgeTiktok(userId: string): Promise<boolean> {
+    try {
+      await this.tiktok?.purgeUser(userId);
+      return true;
+    } catch {
+      this.logger.error('account purge: TikTok data was not removed');
       return false;
     }
   }

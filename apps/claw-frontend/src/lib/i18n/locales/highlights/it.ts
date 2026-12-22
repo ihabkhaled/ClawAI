@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokIt } from './tiktok/it';
+
 export const highlightsIt: HighlightsLocaleTranslation = {
   nav: {
     highlights: 'Studio dei momenti migliori',
@@ -647,7 +649,11 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     callbackInvalid: 'Questo link di accesso non è valido. Ricomincia il collegamento.',
     callbackBack: 'Torna allo Studio dei momenti migliori',
   },
+  tiktok: highlightsTiktokIt.tiktok,
+  tiktokPrivacy: highlightsTiktokIt.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokIt.tiktokStatus,
   admin: {
+    ...highlightsTiktokIt.admin,
     title: 'Gestione dello Studio dei momenti migliori',
     description: 'Interruttori, limiti, prezzi, app Google e tutti i lavori.',
     loading: 'Caricamento…',
@@ -828,6 +834,7 @@ export const highlightsIt: HighlightsLocaleTranslation = {
     defaultPlanOff: 'Il piano predefinito deve restare disattivato.',
   },
   errors: {
+    ...highlightsTiktokIt.errors,
     featureDisabled: 'Lo Studio dei momenti migliori è al momento disattivato.',
     planNotAllowed: 'Il tuo piano non include nuovi lavori.',
     policyUnavailable: 'Impossibile leggere le impostazioni. Riprova più tardi.',

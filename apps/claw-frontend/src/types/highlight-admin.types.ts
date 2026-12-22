@@ -1,6 +1,7 @@
 import type {
   HighlightAdminJobView,
   HighlightAdminOverview,
+  HighlightAdminTiktokAppView,
   HighlightAdminYoutubeAppView,
   HighlightYoutubeAppRequirement,
   HighlightYoutubeAppState,
@@ -130,6 +131,30 @@ export type UseAdminHighlightJobsResult = {
   confirmStop: () => void;
 };
 
+export type UseAdminHighlightTiktokResult = {
+  view: HighlightAdminTiktokAppView | null;
+  /** Null until the view is read. */
+  state: HighlightYoutubeAppState | null;
+  isConfigured: boolean;
+  missing: HighlightYoutubeAppRequirement[];
+  isLoading: boolean;
+  isError: boolean;
+  clientKey: string;
+  clientSecret: string;
+  redirectUri: string;
+  enabled: boolean;
+  /** TikTok has audited the app: posts may be public. */
+  audited: boolean;
+  needsSecret: boolean;
+  canSave: boolean;
+  isSaving: boolean;
+  setClientKey: (clientKey: string) => void;
+  setClientSecret: (clientSecret: string) => void;
+  setEnabled: (enabled: boolean) => void;
+  setAudited: (audited: boolean) => void;
+  save: () => void;
+};
+
 export type UseAdminHighlightYoutubeResult = {
   view: HighlightAdminYoutubeAppView | null;
   /** Null until the view is read. */
@@ -163,6 +188,7 @@ export type UseAdminHighlightsResult = {
   jobs: UseAdminHighlightJobsResult;
   policy: UseAdminHighlightPolicyResult;
   youtube: UseAdminHighlightYoutubeResult;
+  tiktok: UseAdminHighlightTiktokResult;
   sourceFetch: UseAdminHighlightSourceFetchResult;
 };
 
@@ -200,6 +226,12 @@ export type AdminHighlightChainProps = {
 };
 
 export type AdminHighlightYoutubeStepsProps = { t: TranslateFunction };
+
+export type AdminHighlightTiktokProps = {
+  tiktok: UseAdminHighlightTiktokResult;
+  t: TranslateFunction;
+  locale: string;
+};
 
 export type AdminHighlightYoutubeProps = {
   youtube: UseAdminHighlightYoutubeResult;

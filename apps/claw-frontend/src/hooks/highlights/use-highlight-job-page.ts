@@ -9,6 +9,7 @@ import { useHighlightConfig } from '@/hooks/highlights/use-highlight-config';
 import { useHighlightJob } from '@/hooks/highlights/use-highlight-job';
 import { useHighlightJobActions } from '@/hooks/highlights/use-highlight-job-actions';
 import { useHighlightJobDelete } from '@/hooks/highlights/use-highlight-job-delete';
+import { useHighlightTiktokEntry } from '@/hooks/highlights/use-highlight-tiktok-entry';
 import { useTranslation } from '@/lib/i18n';
 import type { HighlightPublishTarget, UseHighlightJobPageResult } from '@/types/highlight.types';
 import {
@@ -26,6 +27,10 @@ export function useHighlightJobPage(): UseHighlightJobPageResult {
   const data = useHighlightJob(jobId);
   const actions = useHighlightJobActions(jobId, data.job, config.config, t);
   const deletion = useHighlightJobDelete(t, () => router.push(ROUTES.HIGHLIGHTS));
+  const tiktok = useHighlightTiktokEntry(
+    data.job,
+    access.canCreate && config.config?.featureAvailable === true,
+  );
   const [sort, setSort] = useState(HighlightClipSort.RANK);
   const [category, setCategory] = useState<HighlightCategory | null>(null);
   const [playingClipId, setPlayingClipId] = useState<string | null>(null);
@@ -50,5 +55,6 @@ export function useHighlightJobPage(): UseHighlightJobPageResult {
     publishTarget,
     openPublish: setPublishTarget,
     closePublish: () => setPublishTarget(null),
+    tiktok,
   };
 }

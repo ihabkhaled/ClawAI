@@ -179,3 +179,11 @@ The password-count bound they share is an `invariant(security)` constant in `arc
 
 Publish requests take an optional `HighlightPublishSchedule` (start, gap, per-clip times) and publication views carry
 `publishAt`. The policy adds four `youtubeSchedule*` limits and `HighlightErrorCode` six `HIGHLIGHT_SCHEDULE_*` codes.
+
+## TikTok publishing (ADR-314, 2026-12-22)
+
+`types/highlight-tiktok.type.ts` is the whole wire contract of Highlight Studio's TikTok posting: accounts, sign-in,
+creator info with its limits, the create request, the post view and the admin app. Enums:
+`HighlightTiktokPostStatus`, `HighlightTiktokPrivacy` (no default). Constants: `HIGHLIGHT_TIKTOK_CONSENT_VERSION` and
+`HIGHLIGHT_TIKTOK_TITLE_MAX_CHARS`. The policy adds twelve `tiktok*` limits and `HighlightErrorCode` the
+`HIGHLIGHT_TIKTOK_*` codes. Account status, app state and availability reuse the `HighlightYoutube*` enums.

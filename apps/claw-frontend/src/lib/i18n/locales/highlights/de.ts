@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokDe } from './tiktok/de';
+
 export const highlightsDe: HighlightsLocaleTranslation = {
   nav: { highlights: 'Highlight-Studio', adminHighlights: 'Highlight-Studio verwalten' },
   list: {
@@ -654,7 +656,11 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     callbackInvalid: 'Dieser Anmeldelink ist ungültig. Starte die Verbindung neu.',
     callbackBack: 'Zurück zum Highlight-Studio',
   },
+  tiktok: highlightsTiktokDe.tiktok,
+  tiktokPrivacy: highlightsTiktokDe.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokDe.tiktokStatus,
   admin: {
+    ...highlightsTiktokDe.admin,
     title: 'Highlight-Studio verwalten',
     description: 'Schalter, Grenzen, Preise, die Google-App und alle Aufträge.',
     loading: 'Wird geladen…',
@@ -834,6 +840,7 @@ export const highlightsDe: HighlightsLocaleTranslation = {
     defaultPlanOff: 'Der Standardtarif muss ausgeschaltet bleiben.',
   },
   errors: {
+    ...highlightsTiktokDe.errors,
     featureDisabled: 'Das Highlight-Studio ist derzeit abgeschaltet.',
     planNotAllowed: 'Dein Tarif enthält keine neuen Highlight-Aufträge.',
     policyUnavailable: 'Die Einstellungen konnten nicht gelesen werden. Versuche es später.',

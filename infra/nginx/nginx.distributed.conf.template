@@ -306,12 +306,12 @@ http {
                           'host="$host" rlen=$request_length probe=$claw_scanner_probe limit=$limit_req_status '
                           'crawler=$claw_crawler_claimed verdict=$claw_crawler_verdict';
 
-    # --- Access log for the YouTube OAuth callback (the same log_format is in nginx.conf) ---
-    # Google sends the browser to /highlights/youtube/callback?code=...&state=..., and the frontend then 308s
+    # --- Access log for the YouTube and TikTok OAuth callbacks (the same log_format is in nginx.conf) ---
+    # Google or TikTok sends the browser to /highlights/{youtube,tiktok}/callback?code=...&state=..., and the frontend then 308s
     # it to the locale-prefixed path with the same query. claw_edge would record both lines whole. This format
     # writes a FIXED path, no query and no referer, with every other field where claw_edge has it. Only the
     # callback location and its 429 answer use it.
-    log_format claw_oauth '$remote_addr - $remote_user [$time_local] "$request_method /highlights/youtube/callback $server_protocol" '
+    log_format claw_oauth '$remote_addr - $remote_user [$time_local] "$request_method /highlights/oauth/callback $server_protocol" '
                           '$status $body_bytes_sent "-" "$http_user_agent" '
                           'rid=$request_id rt=$request_time ust="$upstream_status" uaddr="$upstream_addr" '
                           'host="$host" rlen=$request_length probe=$claw_scanner_probe limit=$limit_req_status '
@@ -750,6 +750,8 @@ http {
             limit_except GET {
                 deny all;
             }
+            # The server-wide 429 page logs the request line, and the path here is the token.
+            error_page 429 @claw_429_media;
             access_log /var/log/nginx/access.log claw_media;
             error_log /var/log/nginx/error.log crit;
             set $backend https://$origin_live;
@@ -1426,13 +1428,13 @@ http {
             return 200 '{"status":"ok","role":"edge"}';
         }
 
-        # The YouTube OAuth callback PAGE (frontend). Its query is Google's one-time code and our state, so:
+        # The YouTube and TikTok OAuth callback PAGES (frontend). Their query is a one-time code and our state, so:
         # the access log writes a FIXED path (claw_oauth, nginx.conf), Referrer-Policy no-referrer keeps the page's
         # own requests (assets, API calls) from carrying the URL into any other log line, and the error log (which
         # quotes the request line) writes only crit. Every locale prefix and none: the frontend 308s the unprefixed
         # path to the prefixed one with the query kept. An internal redirect is logged where it ENDS, so the 429
         # answer is this route's own and no other error page applies (a down frontend shows nginx's plain 502).
-        location ~* "^(?:/[a-z]{2})?/highlights/youtube/callback" {
+        location ~* "^(?:/[a-z]{2})?/highlights/(?:youtube|tiktok)/callback" {
             access_log /var/log/nginx/access.log claw_oauth;
             error_log /var/log/nginx/error.log crit;
             error_page 429 @claw_429_oauth;
@@ -1466,6 +1468,18 @@ http {
             add_header X-XSS-Protection "0" always;
             add_header Referrer-Policy "no-referrer" always;
             add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=()" always;
+        }
+
+        # The 429 of a media download: @claw_429's answer, logged with the same fixed path.
+        location @claw_429_media {
+            access_log /var/log/nginx/access.log claw_media;
+            error_log /var/log/nginx/error.log crit;
+            default_type application/json;
+            add_header Retry-After $claw_retry_after always;
+            add_header Cache-Control "no-store" always;
+            add_header X-Content-Type-Options "nosniff" always;
+            add_header Referrer-Policy "no-referrer" always;
+            return 429 '{"statusCode":429,"code":"EDGE_RATE_LIMITED","message":"Too many requests. Please slow down and try again shortly."}';
         }
 
         # The 429 of the callback: @claw_429's answer, logged with the same fixed path.

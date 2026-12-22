@@ -16,7 +16,9 @@ import type {
   HighlightScheduleClip,
   HighlightScheduleDraft,
   HighlightSchedulePlan,
+  HighlightScheduleRequest,
   HighlightScheduleSlot,
+  HighlightScheduleSlotsInput,
 } from '@/types/highlight-schedule.types';
 import { readyHighlightRenditions } from '@/utilities/highlight-clip.utility';
 
@@ -78,20 +80,26 @@ export function highlightScheduleClips(
     .map((clip) => ({ id: clip.id, title: clip.title }));
 }
 
-function parseGap(value: string): number {
+export function parseHighlightGap(value: string): number {
   return /^\d+$/u.test(value.trim()) ? Number(value) : Number.NaN;
 }
 
-function gapProblem(gap: number): HighlightScheduleProblem | null {
+export function highlightGapProblem(
+  gap: number,
+  maxGapMinutes: number,
+): HighlightScheduleProblem | null {
   if (Number.isNaN(gap) || gap < HIGHLIGHT_SCHEDULE_MIN_GAP_MINUTES) {
     return HighlightScheduleProblem.GAP_INVALID;
   }
-  return gap > HIGHLIGHT_SCHEDULE_MAX_GAP_MINUTES ? HighlightScheduleProblem.GAP_TOO_LARGE : null;
+  return gap > maxGapMinutes ? HighlightScheduleProblem.GAP_TOO_LARGE : null;
 }
 
 /** The server's rule: videos that follow each other in time are 1 to the largest gap apart. */
-function spacingProblem(slots: readonly HighlightScheduleSlot[]): HighlightScheduleProblem | null {
-  const largest = HIGHLIGHT_SCHEDULE_MAX_GAP_MINUTES * HIGHLIGHT_SCHEDULE_MS_PER_MINUTE;
+export function highlightSpacingProblem(
+  slots: readonly HighlightScheduleSlot[],
+  maxGapMinutes: number,
+): HighlightScheduleProblem | null {
+  const largest = maxGapMinutes * HIGHLIGHT_SCHEDULE_MS_PER_MINUTE;
   const ordered = slots.map((slot) => slot.at).toSorted((first, second) => first - second);
   const gaps = ordered.slice(1).map((at, index) => at - (ordered[index] ?? at));
   if (gaps.some((gap) => gap > largest)) {
@@ -100,6 +108,46 @@ function spacingProblem(slots: readonly HighlightScheduleSlot[]): HighlightSched
   return gaps.some((gap) => gap < HIGHLIGHT_SCHEDULE_MS_PER_MINUTE)
     ? HighlightScheduleProblem.GAP_TOO_SMALL
     : null;
+}
+
+/** Every clip's time: the user's own edit, else the start plus its place times the gap. */
+export function highlightScheduleSlots({
+  start,
+  gap,
+  edits,
+  clips,
+  earliest,
+}: HighlightScheduleSlotsInput): HighlightScheduleSlot[] {
+  return clips.map((clip, index): HighlightScheduleSlot => {
+    const edit = edits[clip.id];
+    const computed = start + index * gap * HIGHLIGHT_SCHEDULE_MS_PER_MINUTE;
+    const at = edit === undefined ? computed : fromHighlightLocalInput(edit);
+    const value = edit ?? (Number.isNaN(computed) ? '' : toHighlightLocalInput(computed));
+    return {
+      clipId: clip.id,
+      title: clip.title,
+      value,
+      at,
+      isInvalid: Number.isNaN(at) || at < earliest,
+    };
+  });
+}
+
+/** The `schedule` to send: all times, so what is previewed is what is published. */
+export function highlightScheduleRequest(
+  start: number,
+  gap: number,
+  slots: readonly HighlightScheduleSlot[],
+): HighlightScheduleRequest {
+  const times = slots.map((slot) => ({
+    clipId: slot.clipId,
+    publishAt: new Date(slot.at).toISOString(),
+  }));
+  return {
+    startAt: new Date(start).toISOString(),
+    gapMinutes: gap,
+    ...(times.length === 0 ? {} : { times }),
+  };
 }
 
 /** The soonest a video may be set to go public. */
@@ -116,7 +164,7 @@ function scheduleProblem(
   if (Number.isNaN(start)) {
     return HighlightScheduleProblem.NO_START;
   }
-  const badGap = gapProblem(gap);
+  const badGap = highlightGapProblem(gap, HIGHLIGHT_SCHEDULE_MAX_GAP_MINUTES);
   if (badGap !== null) {
     return badGap;
   }
@@ -130,7 +178,7 @@ function scheduleProblem(
   if (Math.max(earliest, start) > now + HIGHLIGHT_SCHEDULE_MAX_DAYS_AHEAD * HIGHLIGHT_MS_PER_DAY) {
     return HighlightScheduleProblem.TOO_FAR;
   }
-  return spacingProblem(slots);
+  return highlightSpacingProblem(slots, HIGHLIGHT_SCHEDULE_MAX_GAP_MINUTES);
 }
 
 /**
@@ -143,35 +191,18 @@ export function buildHighlightSchedulePlan(
   now: number,
 ): HighlightSchedulePlan {
   const start = fromHighlightLocalInput(draft.start);
-  const gap = parseGap(draft.gap);
-  const slots = clips.map((clip, index): HighlightScheduleSlot => {
-    const edit = draft.edits[clip.id];
-    const computed = start + index * gap * HIGHLIGHT_SCHEDULE_MS_PER_MINUTE;
-    const at = edit === undefined ? computed : fromHighlightLocalInput(edit);
-    const value = edit ?? (Number.isNaN(computed) ? '' : toHighlightLocalInput(computed));
-    return {
-      clipId: clip.id,
-      title: clip.title,
-      value,
-      at,
-      isInvalid: Number.isNaN(at) || at < earliestAllowed(now),
-    };
+  const gap = parseHighlightGap(draft.gap);
+  const slots = highlightScheduleSlots({
+    start,
+    gap,
+    edits: draft.edits,
+    clips,
+    earliest: earliestAllowed(now),
   });
   const problem = scheduleProblem(start, gap, now, slots);
-  if (problem !== null) {
-    return { slots, problem, request: null };
-  }
-  const times = slots.map((slot) => ({
-    clipId: slot.clipId,
-    publishAt: new Date(slot.at).toISOString(),
-  }));
   return {
     slots,
     problem,
-    request: {
-      startAt: new Date(start).toISOString(),
-      gapMinutes: gap,
-      ...(times.length === 0 ? {} : { times }),
-    },
+    request: problem === null ? highlightScheduleRequest(start, gap, slots) : null,
   };
 }

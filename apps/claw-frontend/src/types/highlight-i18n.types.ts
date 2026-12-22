@@ -15,6 +15,10 @@ import type {
 } from '@claw/shared-types';
 
 import type { HighlightErrorMessage } from '@/enums/highlight.enum';
+import type {
+  HighlightTiktokAdminTranslation,
+  HighlightTiktokLocaleTranslation,
+} from '@/types/highlight-tiktok-i18n.types';
 import type { PluralForms } from '@/types/plugin-qa-fixes-i18n.types';
 
 /**
@@ -514,7 +518,10 @@ export type HighlightsLocaleTranslation = {
     callbackInvalid: string;
     callbackBack: string;
   };
-  admin: {
+  tiktok: HighlightTiktokLocaleTranslation['tiktok'];
+  tiktokPrivacy: HighlightTiktokLocaleTranslation['tiktokPrivacy'];
+  tiktokStatus: HighlightTiktokLocaleTranslation['tiktokStatus'];
+  admin: HighlightTiktokAdminTranslation & {
     title: string;
     description: string;
     loading: string;

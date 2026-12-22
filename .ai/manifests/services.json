@@ -319,7 +319,7 @@
     {
       "database": "postgresql",
       "dir": "apps/claw-live-service",
-      "endpointCount": 92,
+      "endpointCount": 102,
       "internalDeps": [
         "@claw/shared-auth",
         "@claw/shared-constants",
@@ -357,6 +357,10 @@
         "HighlightSourceFetchDay",
         "HighlightSpendReservation",
         "HighlightStageRun",
+        "HighlightTiktokAccount",
+        "HighlightTiktokAppConfig",
+        "HighlightTiktokPost",
+        "HighlightTiktokSend",
         "HighlightTokenHold",
         "HighlightTombstone",
         "HighlightTranscriptSegment",
@@ -386,7 +390,7 @@
         "LiveUsageMonth",
         "LiveViewerSession"
       ],
-      "testFiles": 346,
+      "testFiles": 350,
       "testRunner": "vitest"
     },
     {

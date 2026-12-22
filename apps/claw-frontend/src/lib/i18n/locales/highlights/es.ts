@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokEs } from './tiktok/es';
+
 export const highlightsEs: HighlightsLocaleTranslation = {
   nav: {
     highlights: 'Estudio de momentos',
@@ -646,7 +648,11 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     callbackInvalid: 'Este enlace de acceso no es válido. Vuelve a iniciar la conexión.',
     callbackBack: 'Volver al Estudio de momentos',
   },
+  tiktok: highlightsTiktokEs.tiktok,
+  tiktokPrivacy: highlightsTiktokEs.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokEs.tiktokStatus,
   admin: {
+    ...highlightsTiktokEs.admin,
     title: 'Administración del Estudio de momentos',
     description: 'Interruptores, límites, precios, la aplicación de Google y todos los trabajos.',
     loading: 'Cargando…',
@@ -827,6 +833,7 @@ export const highlightsEs: HighlightsLocaleTranslation = {
     defaultPlanOff: 'El plan por defecto debe seguir desactivado.',
   },
   errors: {
+    ...highlightsTiktokEs.errors,
     featureDisabled: 'El Estudio de momentos está desactivado ahora.',
     planNotAllowed: 'Tu plan no incluye trabajos nuevos.',
     policyUnavailable: 'No se pudieron leer los ajustes. Inténtalo más tarde.',

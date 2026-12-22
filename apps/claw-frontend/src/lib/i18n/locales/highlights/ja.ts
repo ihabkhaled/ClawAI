@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokJa } from './tiktok/ja';
+
 export const highlightsJa: HighlightsLocaleTranslation = {
   nav: { highlights: 'ハイライトスタジオ', adminHighlights: 'ハイライトスタジオ管理' },
   list: {
@@ -638,7 +640,11 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     callbackInvalid: 'このサインインリンクは無効です。接続をやり直してください。',
     callbackBack: 'ハイライトスタジオに戻る',
   },
+  tiktok: highlightsTiktokJa.tiktok,
+  tiktokPrivacy: highlightsTiktokJa.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokJa.tiktokStatus,
   admin: {
+    ...highlightsTiktokJa.admin,
     title: 'ハイライトスタジオ管理',
     description: 'スイッチ、上限、料金、Google アプリ、すべてのジョブ。',
     loading: '読み込み中…',
@@ -811,6 +817,7 @@ export const highlightsJa: HighlightsLocaleTranslation = {
     defaultPlanOff: '既定プランはオフのままにする必要があります。',
   },
   errors: {
+    ...highlightsTiktokJa.errors,
     featureDisabled: '現在、ハイライトスタジオは停止中です。',
     planNotAllowed: 'ご利用のプランには新しいジョブが含まれていません。',
     policyUnavailable: '設定を読み込めませんでした。後でお試しください。',

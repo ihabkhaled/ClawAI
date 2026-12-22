@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokHi } from './tiktok/hi';
+
 export const highlightsHi: HighlightsLocaleTranslation = {
   nav: { highlights: 'हाइलाइट स्टूडियो', adminHighlights: 'हाइलाइट स्टूडियो प्रबंधन' },
   list: {
@@ -613,7 +615,11 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     callbackInvalid: 'यह साइन-इन लिंक मान्य नहीं है। जोड़ना फिर से शुरू करें।',
     callbackBack: 'हाइलाइट स्टूडियो पर लौटें',
   },
+  tiktok: highlightsTiktokHi.tiktok,
+  tiktokPrivacy: highlightsTiktokHi.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokHi.tiktokStatus,
   admin: {
+    ...highlightsTiktokHi.admin,
     title: 'हाइलाइट स्टूडियो प्रबंधन',
     description: 'स्विच, सीमाएँ, कीमतें, Google ऐप और सारे काम।',
     loading: 'लोड हो रहा है…',
@@ -785,6 +791,7 @@ export const highlightsHi: HighlightsLocaleTranslation = {
     defaultPlanOff: 'डिफ़ॉल्ट प्लान बंद ही रहना चाहिए।',
   },
   errors: {
+    ...highlightsTiktokHi.errors,
     featureDisabled: 'हाइलाइट स्टूडियो अभी बंद है।',
     planNotAllowed: 'आपके प्लान में नए काम शामिल नहीं हैं।',
     policyUnavailable: 'सेटिंग पढ़ी नहीं जा सकी। बाद में कोशिश करें।',

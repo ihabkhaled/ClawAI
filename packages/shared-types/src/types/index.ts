@@ -281,6 +281,20 @@ export type {
   HighlightYoutubeVideoView,
 } from './highlight-youtube.type';
 export type {
+  HighlightAdminTiktokAppUpdateRequest,
+  HighlightAdminTiktokAppView,
+  HighlightCreateTiktokPostsRequest,
+  HighlightTiktokAccountsResponse,
+  HighlightTiktokAccountView,
+  HighlightTiktokCreatorInfoResponse,
+  HighlightTiktokLimits,
+  HighlightTiktokOauthCompleteRequest,
+  HighlightTiktokOauthStartResponse,
+  HighlightTiktokPostClip,
+  HighlightTiktokPostListResponse,
+  HighlightTiktokPostView,
+} from './highlight-tiktok.type';
+export type {
   HighlightCategoryPackView,
   HighlightConfigResponse,
   HighlightLimitsView,

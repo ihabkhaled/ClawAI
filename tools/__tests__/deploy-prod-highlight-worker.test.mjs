@@ -681,6 +681,15 @@ for (const relative of [
     assert.doesNotMatch(body, /limit_req\s/u, 'a stream is one request');
   });
 
+  test(`${relative}: a throttled media request never logs its token either`, () => {
+    // The server-wide 429 page logs the request line, and here the path is the token.
+    assert.match(find(MEDIA), /^error_page 429 @claw_429_media;$/mu);
+    const body = find('location @claw_429_media');
+    assert.match(body, /^access_log \/var\/log\/nginx\/access\.log claw_media;$/mu);
+    assert.match(body, /^error_log \/var\/log\/nginx\/error\.log crit;$/mu);
+    assert.ok(body.includes('add_header Retry-After $claw_retry_after always;'));
+  });
+
   test(`${relative}: media is read-only, streamed with Range, never cached, and never logs its token`, () => {
     const body = find(MEDIA);
     assert.ok(text.includes(`${MEDIA} {\n`), 'the media location');

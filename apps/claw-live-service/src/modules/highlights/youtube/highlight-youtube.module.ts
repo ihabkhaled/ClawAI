@@ -120,6 +120,11 @@ import { HighlightYoutubeVideoDataService } from './services/highlight-youtube-v
     HighlightUploaderService,
     { provide: HIGHLIGHT_PUBLICATION_PORT, useExisting: HighlightPublicationPortService },
   ],
-  exports: [HIGHLIGHT_PUBLICATION_PORT],
+  // The last two are TikTok's check that a YouTube-link source is the user's own video.
+  exports: [
+    HIGHLIGHT_PUBLICATION_PORT,
+    HighlightSourceOwnershipService,
+    HighlightYoutubeAccountRepository,
+  ],
 })
 export class HighlightYoutubeModule {}

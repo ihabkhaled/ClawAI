@@ -17,6 +17,13 @@ function build() {
       steps.push('revoke');
     }),
   };
+  const tiktok = {
+    cancelForJob: vi.fn(async () => {
+      steps.push('cancel tiktok');
+    }),
+    cancelForClip: vi.fn(async () => {}),
+    purgeUser: vi.fn(async () => {}),
+  };
   const store = {
     delete: vi.fn(async (path: string) => {
       steps.push(`clip file ${path}`);
@@ -39,6 +46,8 @@ function build() {
     store as never,
     workspace as never,
     events as never,
+    undefined,
+    tiktok as never,
   );
   const users = new HighlightUserPurgeService(repository, purge, publications as never);
   const remove = prisma.highlightJob.delete;
@@ -57,7 +66,7 @@ function build() {
     prisma.highlightRightsAttestation.add({ userId, jobId: id });
   };
   const ids = (): unknown[] => prisma.highlightJob.rows.map((row) => row['id']);
-  return { prisma, publications, store, workspace, events, purge, users, steps, seed, ids };
+  return { prisma, publications, tiktok, store, workspace, events, purge, users, steps, seed, ids };
 }
 
 const lease = (jobId: string, generation = 4) => ({ jobId, generation, owner: 'worker' });
@@ -69,6 +78,7 @@ describe('HighlightJobPurgeService.purgeJob', () => {
     await world.purge.purgeJob(lease('job1'));
     expect(world.steps).toEqual([
       'cancel uploads',
+      'cancel tiktok',
       'delete rows',
       'clip file clips/job1/a.mp4',
       'job files',
@@ -112,6 +122,16 @@ describe('HighlightJobPurgeService.purgeJob', () => {
     expect(world.prisma.highlightTombstone.rows).toEqual([]);
     expect(world.store.delete).not.toHaveBeenCalled();
     expect(world.publications.cancelForJob).not.toHaveBeenCalled();
+  });
+
+  it('cancels the job’s waiting TikTok posts before its rows go', async () => {
+    const world = build();
+    world.seed('job1', 'alice', 'DELETING');
+
+    await world.purge.purgeJob(lease('job1'));
+
+    expect(world.tiktok.cancelForJob).toHaveBeenCalledWith('job1');
+    expect(world.steps.indexOf('cancel tiktok')).toBeLessThan(world.steps.indexOf('delete rows'));
   });
 
   it('still deletes the rows when uploads, files and replay all fail', async () => {

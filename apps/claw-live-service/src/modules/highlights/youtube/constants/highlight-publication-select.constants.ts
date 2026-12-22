@@ -14,6 +14,8 @@ const clipFields = {
   id: true,
   jobId: true,
   rank: true,
+  startMs: true,
+  endMs: true,
   status: true,
   title: true,
   description: true,

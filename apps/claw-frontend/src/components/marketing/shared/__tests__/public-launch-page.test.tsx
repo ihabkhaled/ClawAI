@@ -107,14 +107,14 @@ describe('PublicLaunchPage', () => {
       requestLocale.value = 'en';
     });
 
-    it('still renders the privacy page with one h1 and five sections, the new one last', async () => {
+    it('still renders the privacy page with one h1 and six sections, YouTube last', async () => {
       render(await PublicLaunchPage({ slug: PublicLaunchPageSlug.PRIVACY }));
 
       expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(5);
+      expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(6);
       const headings = screen.getAllByRole('heading', { level: 2 });
       expect(headings.at(-1)).toHaveTextContent('YouTube and Google sign-in');
-      expect(screen.getByText(/2026-12-02/)).toBeInTheDocument();
+      expect(screen.getByText(/2026-12-22/)).toBeInTheDocument();
       // The on-this-page navigation reaches the new section.
       expect(
         within(screen.getByRole('navigation', { name: 'On this page' })).getByRole('link', {

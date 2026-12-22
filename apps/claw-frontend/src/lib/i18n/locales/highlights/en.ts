@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokEn } from './tiktok/en';
+
 export const highlightsEn: HighlightsLocaleTranslation = {
   nav: { highlights: 'Highlight Studio', adminHighlights: 'Highlight Studio admin' },
   list: {
@@ -631,7 +633,11 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     callbackInvalid: 'This sign-in link is not valid. Start the connection again.',
     callbackBack: 'Back to Highlight Studio',
   },
+  tiktok: highlightsTiktokEn.tiktok,
+  tiktokPrivacy: highlightsTiktokEn.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokEn.tiktokStatus,
   admin: {
+    ...highlightsTiktokEn.admin,
     title: 'Highlight Studio admin',
     description: 'Switches, limits, prices, the Google app and every job.',
     loading: 'Loading…',
@@ -804,6 +810,7 @@ export const highlightsEn: HighlightsLocaleTranslation = {
     defaultPlanOff: 'The default plan must stay off.',
   },
   errors: {
+    ...highlightsTiktokEn.errors,
     featureDisabled: 'Highlight Studio is switched off right now.',
     planNotAllowed: 'Your plan does not include new highlight jobs.',
     policyUnavailable: 'The settings could not be read. Try again later.',

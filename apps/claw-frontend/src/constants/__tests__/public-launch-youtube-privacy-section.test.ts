@@ -34,9 +34,9 @@ describe('the YouTube section of the public privacy page', () => {
     expect(Object.values(Locale)).toHaveLength(13);
     for (const locale of Object.values(Locale)) {
       const { sections } = PUBLIC_LAUNCH_CONTENT_BY_LOCALE[locale][PublicLaunchPageSlug.PRIVACY];
-      expect(sections, locale).toHaveLength(5);
+      expect(sections, locale).toHaveLength(6);
       expect(sections.at(-1)?.id, locale).toBe(YOUTUBE_SECTION_ID);
-      expect(new Set(sections.map((section) => section.id)).size, locale).toBe(5);
+      expect(new Set(sections.map((section) => section.id)).size, locale).toBe(6);
     }
   });
 

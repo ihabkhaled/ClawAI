@@ -4,8 +4,8 @@ import { test } from 'node:test';
 
 import { repoPath } from '../lib/repo.mjs';
 
-// Google sends the browser to /highlights/youtube/callback?code=...&state=... and the frontend then
-// 308s it to the locale-prefixed path with the same query. That query must reach no log: not the
+// Google or TikTok sends the browser to /highlights/{youtube,tiktok}/callback?code=...&state=... and
+// the frontend then 308s it to the locale-prefixed path with the same query. That query must reach no log: not the
 // access log (claw_edge records the request line and the Referer), not through the 429 named
 // location, not through the Referer of the page's own requests, and not the Next dev server's log.
 // The behaviour is proved in a throwaway container by nginx-edge-docker.test.mjs.
@@ -16,10 +16,11 @@ const LOCALES = [
   ...read('packages/shared-types/src/enums/locale.enum.ts').matchAll(/= '([a-z]{2})',/gu),
 ].map((match) => match[1]);
 
-const ROUTES = [
-  '/highlights/youtube/callback',
-  ...LOCALES.map((locale) => `/${locale}/highlights/youtube/callback`),
+const routesOf = (provider) => [
+  `/highlights/${provider}/callback`,
+  ...LOCALES.map((locale) => `/${locale}/highlights/${provider}/callback`),
 ];
+const ROUTES = [...routesOf('youtube'), ...routesOf('tiktok')];
 
 /** The block that starts at the line holding `head`, braces balanced (quoted braces ignored). */
 function block(text, head) {
@@ -47,7 +48,7 @@ const EDGES = [
   },
 ];
 
-const LOCATION_HEAD = /location ~\* "([^"]*highlights\/youtube\/callback[^"]*)" \{/u;
+const LOCATION_HEAD = /location ~\* "([^"]*highlights[^"]*callback[^"]*)" \{/u;
 
 test('there are 13 locales', () => {
   assert.equal(LOCALES.length, 13);
@@ -122,7 +123,7 @@ for (const edge of EDGES) {
       'claw_crawler_claimed',
       'claw_crawler_verdict',
     ]);
-    assert.match(format, /\/highlights\/youtube\/callback \$server_protocol" '/u);
+    assert.match(format, /\/highlights\/oauth\/callback \$server_protocol" '/u);
   });
 }
 

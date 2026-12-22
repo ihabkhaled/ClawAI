@@ -179,7 +179,7 @@ export const DE_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'Kann ClawAI die Clips auf meinen YouTube-Kanal hochladen?',
       answer:
-        'Noch nicht. Das Hochladen auf deinen eigenen YouTube-Kanal ist derzeit nicht verfügbar. Lade deine Clips herunter und veröffentliche sie selbst. Sobald das Hochladen möglich ist, kannst du deine Clips auch so planen, dass sie nacheinander öffentlich werden.',
+        'Noch nicht. Das Hochladen auf deinen eigenen YouTube-Kanal ist derzeit nicht verfügbar. Lade deine Clips herunter und veröffentliche sie selbst. Sobald das Hochladen möglich ist, kannst du deine Clips auch so planen, dass sie nacheinander öffentlich werden. Auch das Posten auf TikTok ist noch nicht verfügbar.',
     },
     {
       question: 'Muss mir das Video gehören?',

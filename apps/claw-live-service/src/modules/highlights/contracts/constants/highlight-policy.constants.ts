@@ -28,6 +28,42 @@ export const HIGHLIGHT_DEFAULT_SCHEDULE_LATE_LEAD_MINUTES = 5;
 /** Used while a policy version carries no `youtubeScheduleMaxDaysAhead`. */
 // invariant(unit): the seeded default of the optional youtubeScheduleMaxDaysAhead policy setting (registry-editable); absent means this.
 export const HIGHLIGHT_DEFAULT_SCHEDULE_MAX_DAYS_AHEAD = 30;
+/** Used while a policy version carries no `tiktokScheduleMaxGapMinutes` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokScheduleMaxGapMinutes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_MAX_GAP_MINUTES = 60;
+/** Used while a policy version carries no `tiktokDefaultGapMinutes` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokDefaultGapMinutes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_GAP_MINUTES = 30;
+/** Used while a policy version carries no `tiktokScheduleMaxHoldHours` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokScheduleMaxHoldHours policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_MAX_HOLD_HOURS = 96;
+/** Used while a policy version carries no `tiktokScheduleLateGraceMinutes` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokScheduleLateGraceMinutes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_LATE_GRACE_MINUTES = 5;
+/** Used while a policy version carries no `tiktokDailyPostsPerAccount` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokDailyPostsPerAccount policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_DAILY_POSTS = 15;
+/** Used while a policy version carries no `tiktokMaxAccountsPerUser` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokMaxAccountsPerUser policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_MAX_ACCOUNTS = 3;
+/** Used while a policy version carries no `tiktokMaxPendingPostsPerUser` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokMaxPendingPostsPerUser policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_PENDING_POSTS = 60;
+/** Used while a policy version carries no `tiktokMaxHeldBytes` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokMaxHeldBytes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_HELD_BYTES = 20 * 1024 ** 3;
+/** Used while a policy version carries no `tiktokPullUrlMinutes` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokPullUrlMinutes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_PULL_URL_MINUTES = 120;
+/** Used while a policy version carries no `tiktokMaxPostAttempts` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokMaxPostAttempts policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_POST_ATTEMPTS = 3;
+/** Used while a policy version carries no `tiktokProcessingTimeoutHours` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokProcessingTimeoutHours policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_PROCESSING_HOURS = 6;
+/** Used while a policy version carries no `tiktokRetryDelayMinutes` (ADR-314). */
+// invariant(unit): the seeded default of the optional tiktokRetryDelayMinutes policy setting (registry-editable); absent means this.
+export const HIGHLIGHT_DEFAULT_TIKTOK_RETRY_MINUTES = 5;
 /** The searches RESEARCH itself may make: up to 8 queries (`HIGHLIGHT_RESEARCH_MAX_QUERIES`, a spec keeps them equal). */
 // invariant(math): the most queries RESEARCH plans (4, 6 or 8 by video length); the identify call makes no search.
 export const HIGHLIGHT_RESEARCH_SEARCHES_PER_JOB = 8;

@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokFr } from './tiktok/fr';
+
 export const highlightsFr: HighlightsLocaleTranslation = {
   nav: {
     highlights: 'Studio des temps forts',
@@ -655,7 +657,11 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     callbackInvalid: 'Ce lien de connexion n’est pas valide. Recommencez la connexion.',
     callbackBack: 'Retour au Studio des temps forts',
   },
+  tiktok: highlightsTiktokFr.tiktok,
+  tiktokPrivacy: highlightsTiktokFr.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokFr.tiktokStatus,
   admin: {
+    ...highlightsTiktokFr.admin,
     title: 'Gestion du Studio des temps forts',
     description: 'Interrupteurs, limites, tarifs, application Google et tous les traitements.',
     loading: 'Chargement…',
@@ -839,6 +845,7 @@ export const highlightsFr: HighlightsLocaleTranslation = {
     defaultPlanOff: 'Le forfait par défaut doit rester désactivé.',
   },
   errors: {
+    ...highlightsTiktokFr.errors,
     featureDisabled: 'Le Studio des temps forts est désactivé pour le moment.',
     planNotAllowed: 'Votre offre n’inclut pas de nouveaux traitements.',
     policyUnavailable: 'Impossible de lire les réglages. Réessayez plus tard.',

@@ -19,6 +19,7 @@ import { HighlightResearchModule } from '../research/highlight-research.module';
 import { HighlightRetentionModule } from '../retention/highlight-retention.module';
 import { HighlightSelectionModule } from '../selection/highlight-selection.module';
 import { HighlightSourceFetchModule } from '../source-fetch/highlight-source-fetch.module';
+import { HighlightTiktokModule } from '../tiktok/highlight-tiktok.module';
 import { HighlightTokensModule } from '../tokens/highlight-tokens.module';
 import { HighlightUploadCheckModule } from '../upload-check/highlight-upload-check.module';
 import { HighlightUploadModule } from '../upload/highlight-upload.module';
@@ -45,6 +46,7 @@ const SUB_MODULES = [
   HighlightRenderModule,
   HighlightDeliveryModule,
   HighlightYoutubeModule,
+  HighlightTiktokModule,
   HighlightSourceFetchModule,
 ];
 

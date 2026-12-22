@@ -177,7 +177,7 @@ export const ZH_HIGHLIGHT_STUDIO_MARKETING_CONTENT: HighlightStudioMarketingDict
     {
       question: 'ClawAI 能把片段上传到我的 YouTube 频道吗？',
       answer:
-        '暂时不能。上传到你自己的 YouTube 频道的功能目前尚未开放。请下载片段后自行发布。上传功能开放后，你还可以让片段按顺序定时公开。',
+        '暂时不能。上传到你自己的 YouTube 频道的功能目前尚未开放。请下载片段后自行发布。上传功能开放后，你还可以让片段按顺序定时公开。发布到 TikTok 的功能同样尚未开放。',
     },
     {
       question: '我必须拥有这个视频吗？',

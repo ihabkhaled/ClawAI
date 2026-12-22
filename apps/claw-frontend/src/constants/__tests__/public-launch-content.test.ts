@@ -34,8 +34,8 @@ describe('public launch page content', () => {
       for (const slug of LAUNCH_SLUGS) {
         const page = localePages[slug];
         expect(page.eyebrow.trim().length).toBeGreaterThan(0);
-        // Four core sections; the privacy page also carries its YouTube and Google sign-in section.
-        const expectedSections = slug === 'privacy' ? 5 : 4;
+        // Four core sections; the privacy page also carries its TikTok and YouTube sections.
+        const expectedSections = slug === 'privacy' ? 6 : 4;
         expect(page.sections).toHaveLength(expectedSections);
         // Dense scripts (zh, ja, …) say the same in far fewer characters: same floor as the commerce check.
         const minimum = DENSE_SCRIPT_LOCALES.has(locale) ? 60 : 120;

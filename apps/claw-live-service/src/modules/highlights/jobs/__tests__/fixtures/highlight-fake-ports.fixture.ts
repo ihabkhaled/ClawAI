@@ -56,6 +56,12 @@ export class FakeHighlightPorts {
     purgeUser: this.resolving(),
   };
 
+  readonly tiktok = {
+    cancelForJob: this.resolving(),
+    cancelForClip: this.resolving(),
+    purgeUser: this.resolving(),
+  };
+
   readonly store: FakeStoreSpies = { put: vi.fn(), openRange: vi.fn(), delete: this.resolving() };
 
   readonly workspace: FakeWorkspaceSpies = {

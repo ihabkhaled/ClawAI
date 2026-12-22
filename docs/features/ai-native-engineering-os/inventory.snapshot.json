@@ -2825,6 +2825,16 @@
         },
         {
           "method": "GET",
+          "route": "/highlights/admin/tiktok-app",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-app.controller.ts"
+        },
+        {
+          "method": "PUT",
+          "route": "/highlights/admin/tiktok-app",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-app.controller.ts"
+        },
+        {
+          "method": "GET",
           "route": "/highlights/admin/users/:userId/usage",
           "source": "apps/claw-live-service/src/modules/highlights/admin/controllers/highlight-admin.controller.ts"
         },
@@ -2944,6 +2954,11 @@
           "source": "apps/claw-live-service/src/modules/highlights/realtime/controllers/highlight-stream.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/highlights/jobs/:id/tiktok/posts",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-posts.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/highlights/media/:token",
           "source": "apps/claw-live-service/src/modules/highlights/delivery/controllers/highlight-media.controller.ts"
@@ -2977,6 +2992,41 @@
           "method": "POST",
           "route": "/highlights/sources/probe",
           "source": "apps/claw-live-service/src/modules/highlights/media/controllers/highlight-source-probe.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/tiktok/accounts",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+        },
+        {
+          "method": "DELETE",
+          "route": "/highlights/tiktok/accounts/:id",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/tiktok/accounts/:id/creator-info",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/tiktok/oauth/complete",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/tiktok/oauth/start",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-accounts.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/highlights/tiktok/posts",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-posts.controller.ts"
+        },
+        {
+          "method": "POST",
+          "route": "/highlights/tiktok/posts/:id/cancel",
+          "source": "apps/claw-live-service/src/modules/highlights/tiktok/controllers/highlight-tiktok-posts.controller.ts"
         },
         {
           "method": "POST",
@@ -10458,6 +10508,11 @@
         "route": "/highlights"
       },
       {
+        "file": "apps/claw-frontend/src/app/(portal)/highlights/tiktok/callback/page.tsx",
+        "kind": "page",
+        "route": "/highlights/tiktok/callback"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/highlights/youtube/callback/page.tsx",
         "kind": "page",
         "route": "/highlights/youtube/callback"
@@ -13718,6 +13773,26 @@
           {
             "confidence": "verified",
             "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightTiktokAccount"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightTiktokAppConfig"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightTiktokPost"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "value": "HighlightTiktokSend"
+          },
+          {
+            "confidence": "verified",
+            "source": "apps/claw-live-service/prisma/schema.prisma",
             "value": "HighlightTokenHold"
           },
           {
@@ -14920,7 +14995,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1469
+        "testFiles": 1475
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -14932,7 +15007,7 @@
       },
       "claw-live-service": {
         "runner": "vitest",
-        "testFiles": 346
+        "testFiles": 350
       },
       "claw-llamacpp-service": {
         "runner": "vitest",
@@ -15932,10 +16007,10 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1192,
+    "endpointCount": 1202,
     "envVarCount": 429,
     "eventCount": 200,
-    "frontendRouteCount": 225,
+    "frontendRouteCount": 226,
     "localeCount": 13,
     "nginxRouteCount": 91,
     "permissionCount": 100,
@@ -15944,7 +16019,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4853,
+    "totalTestFiles": 4863,
     "workspaceCount": 32
   }
 }

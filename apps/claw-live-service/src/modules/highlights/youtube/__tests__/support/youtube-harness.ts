@@ -121,7 +121,7 @@ export function cleanExplanation(overrides: Record<string, unknown> = {}): FakeR
 
 /** Stands in for the AuthGuard: `x-test-user` names the signed-in account. */
 @Injectable()
-class HeaderUserGuard implements CanActivate {
+export class HeaderUserGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const request = context.switchToHttp().getRequest<Request & { user?: unknown }>();
     const id = request.header('x-test-user');

@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokPt } from './tiktok/pt';
+
 export const highlightsPt: HighlightsLocaleTranslation = {
   nav: {
     highlights: 'Estúdio de destaques',
@@ -641,7 +643,11 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     callbackInvalid: 'Este link de login não é válido. Comece a conexão de novo.',
     callbackBack: 'Voltar ao Estúdio de destaques',
   },
+  tiktok: highlightsTiktokPt.tiktok,
+  tiktokPrivacy: highlightsTiktokPt.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokPt.tiktokStatus,
   admin: {
+    ...highlightsTiktokPt.admin,
     title: 'Administração do Estúdio de destaques',
     description: 'Chaves, limites, preços, o app do Google e todos os trabalhos.',
     loading: 'Carregando…',
@@ -822,6 +828,7 @@ export const highlightsPt: HighlightsLocaleTranslation = {
     defaultPlanOff: 'O plano padrão deve continuar desativado.',
   },
   errors: {
+    ...highlightsTiktokPt.errors,
     featureDisabled: 'O Estúdio de destaques está desligado no momento.',
     planNotAllowed: 'Seu plano não inclui trabalhos novos.',
     policyUnavailable: 'Não foi possível ler as configurações. Tente mais tarde.',

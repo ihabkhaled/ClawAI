@@ -212,6 +212,36 @@ export class FakeYoutubeDb {
   );
   readonly highlightYoutubeQuotaDay = new FakeDbTable('day', [['day']]);
   readonly highlightYoutubeUserQuotaDay = new FakeDbTable('userDay', [['userId', 'day']]);
+  readonly highlightTiktokAppConfig = new FakeDbTable('tiktokApp', [['id']]);
+  readonly highlightTiktokAccount = new FakeDbTable('tiktokAccount', [['openId']], () => ({
+    status: 'ACTIVE',
+    tokenVersion: 0,
+    refreshLeaseExpiresAt: null,
+  }));
+  readonly highlightTiktokPost = new FakeDbTable(
+    'tiktokPost',
+    [['activeKey'], ['userId', 'idempotencyKey', 'renditionId']],
+    () => ({
+      status: 'QUEUED',
+      activeKey: null,
+      heldAt: null,
+      releasedAt: null,
+      initStartedAt: null,
+      publishId: null,
+      postId: null,
+      pullExpiresAt: null,
+      errorCode: null,
+      failReason: null,
+      attempts: 0,
+      nextAttemptAt: null,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      generation: 0,
+      publishedAt: null,
+    }),
+  );
+  readonly highlightTiktokSend = new FakeDbTable('tiktokSend', [['id']]);
+  readonly highlightClipEdit = new FakeDbTable('clipEdit', [['activeKey']]);
   readonly highlightJob = new FakeDbTable('job');
   readonly highlightClip = new FakeDbTable('clip');
   readonly highlightRendition = new FakeDbTable('rendition');
@@ -237,6 +267,11 @@ export class FakeYoutubeDb {
         const rendition = one(this.highlightRendition, row['renditionId']);
         return { ...rendition, clip: one(this.highlightClip, rendition['clipId']) };
       },
+      job: (row) => one(this.highlightJob, row['jobId']),
+    };
+    this.highlightTiktokPost.relations = {
+      account: (row) => one(this.highlightTiktokAccount, row['accountId']),
+      clip: (row) => clip(row['clipId']),
       job: (row) => one(this.highlightJob, row['jobId']),
     };
     this.highlightClip.relations = {

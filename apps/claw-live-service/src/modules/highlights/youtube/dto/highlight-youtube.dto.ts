@@ -30,7 +30,7 @@ const declaration = z.boolean().nullable().optional();
 const instant = z.iso.datetime({ offset: true });
 
 /** The shape only; the time rules are the policy's and have their own error codes (ADR-313). */
-const scheduleSchema = z.strictObject({
+export const highlightScheduleSchema = z.strictObject({
   startAt: instant,
   gapMinutes: z.number().int().min(1),
   times: z
@@ -52,7 +52,7 @@ const publicationShape = {
   paidPromotion: declaration,
   syntheticMedia: declaration,
   notifySubscribers: z.boolean().optional(),
-  schedule: scheduleSchema.optional(),
+  schedule: highlightScheduleSchema.optional(),
 };
 
 export const highlightPublicationBodySchema = z.strictObject(publicationShape);

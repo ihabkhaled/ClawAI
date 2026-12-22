@@ -39,6 +39,7 @@ import type { SseConnectionHealth } from '@/enums/sse-connection-health.enum';
 import type { GroupedModels, ParallelModelRow, TranslateFunction } from '@/types';
 import type { FeatureAccessView } from '@/types/feature-access.types';
 import type { UseHighlightPublishScheduleResult } from '@/types/highlight-schedule.types';
+import type { UseHighlightTiktokEntryResult } from '@/types/highlight-tiktok.types';
 import type { UseHighlightUploadResult } from '@/types/highlight-upload.types';
 
 export type HighlightPublishForm = {
@@ -397,6 +398,7 @@ export type UseHighlightJobPageResult = {
   publishTarget: HighlightPublishTarget | null;
   openPublish: (target: HighlightPublishTarget) => void;
   closePublish: () => void;
+  tiktok: UseHighlightTiktokEntryResult;
 };
 
 export type UseHighlightClipEditResult = {
@@ -521,6 +523,20 @@ export type UseHighlightPublishDialogResult = {
   isSubmitting: boolean;
   error: string | null;
   submit: () => void;
+};
+
+/** One provider's sign-in callback: where it lands and how its code is exchanged. */
+export type HighlightOauthExchangeInput<T> = {
+  path: string;
+  queryKey: (state: string) => readonly string[];
+  accountsKey: readonly string[];
+  exchange: (request: { code: string; state: string }) => Promise<T>;
+};
+
+export type HighlightOauthExchangeResult<T> = {
+  state: HighlightOauthCallbackState;
+  data: T | null;
+  error: Error | null;
 };
 
 export type HighlightOauthCallback = {

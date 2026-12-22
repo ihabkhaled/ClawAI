@@ -8,6 +8,8 @@ import { HighlightClipGrid } from '@/components/highlights/highlight-clip-grid';
 import { HighlightProgress } from '@/components/highlights/highlight-progress';
 import { HighlightPublishDialog } from '@/components/highlights/highlight-publish-dialog';
 import { HighlightResultsPanel } from '@/components/highlights/highlight-results-panel';
+import { HighlightTiktokDialog } from '@/components/highlights/highlight-tiktok-dialog';
+import { HighlightTiktokPosts } from '@/components/highlights/highlight-tiktok-posts';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants/routes.constants';
 import { useHighlightJobPage } from '@/hooks/highlights/use-highlight-job-page';
@@ -59,6 +61,17 @@ export default function HighlightJobPage(): React.ReactElement {
           <HighlightProgress page={page} job={job} />
           {/* After the deadline there is nothing to show: the panel above explains why. */}
           {job.resultsExpired ? null : <HighlightClipGrid page={page} job={job} />}
+          {/* A waiting post keeps its own file, so it stays visible after the results are gone. */}
+          <HighlightTiktokPosts jobId={job.id} clips={data.clips} />
+          {page.tiktok.target === null || job.resultsExpired ? null : (
+            <HighlightTiktokDialog
+              job={job}
+              clips={data.clips}
+              target={page.tiktok.target}
+              rightsVersion={config.config?.rightsVersion ?? ''}
+              onClose={page.tiktok.close}
+            />
+          )}
           {page.publishTarget === null || job.resultsExpired ? null : (
             <HighlightPublishDialog
               job={job}

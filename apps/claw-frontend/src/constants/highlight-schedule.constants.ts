@@ -43,4 +43,6 @@ export const HIGHLIGHT_SCHEDULE_PROBLEM_KEYS: Readonly<Record<HighlightScheduleP
   [HighlightScheduleProblem.NO_TIME]: 'highlights.schedule.problems.noTime',
   [HighlightScheduleProblem.IN_PAST]: 'highlights.errors.scheduleInPast',
   [HighlightScheduleProblem.TOO_FAR]: 'highlights.errors.scheduleTooFar',
+  // Only TikTok asks this; YouTube's plan never returns it.
+  [HighlightScheduleProblem.FIRST_TOO_LATE]: 'highlights.errors.scheduleGapTooLarge',
 };

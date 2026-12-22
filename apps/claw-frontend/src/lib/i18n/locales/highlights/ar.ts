@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokAr } from './tiktok/ar';
+
 export const highlightsAr: HighlightsLocaleTranslation = {
   nav: { highlights: 'استوديو اللقطات', adminHighlights: 'إدارة استوديو اللقطات' },
   list: {
@@ -626,7 +628,11 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     callbackInvalid: 'رابط تسجيل الدخول هذا غير صالح. ابدأ الربط من جديد.',
     callbackBack: 'العودة إلى استوديو اللقطات',
   },
+  tiktok: highlightsTiktokAr.tiktok,
+  tiktokPrivacy: highlightsTiktokAr.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokAr.tiktokStatus,
   admin: {
+    ...highlightsTiktokAr.admin,
     title: 'إدارة استوديو اللقطات',
     description: 'المفاتيح والحدود والأسعار وتطبيق Google وكل المهام.',
     loading: 'جارٍ التحميل…',
@@ -800,6 +806,7 @@ export const highlightsAr: HighlightsLocaleTranslation = {
     defaultPlanOff: 'يجب أن تبقى الخطة الافتراضية متوقفة.',
   },
   errors: {
+    ...highlightsTiktokAr.errors,
     featureDisabled: 'استوديو اللقطات متوقف حاليًا.',
     planNotAllowed: 'خطتك لا تتضمن مهام لقطات جديدة.',
     policyUnavailable: 'تعذّرت قراءة الإعدادات. حاول لاحقًا.',

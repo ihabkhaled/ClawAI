@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokRu } from './tiktok/ru';
+
 export const highlightsRu: HighlightsLocaleTranslation = {
   nav: { highlights: 'Студия хайлайтов', adminHighlights: 'Управление Студией хайлайтов' },
   list: {
@@ -647,7 +649,11 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     callbackInvalid: 'Эта ссылка входа недействительна. Начните подключение заново.',
     callbackBack: 'Вернуться в Студию хайлайтов',
   },
+  tiktok: highlightsTiktokRu.tiktok,
+  tiktokPrivacy: highlightsTiktokRu.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokRu.tiktokStatus,
   admin: {
+    ...highlightsTiktokRu.admin,
     title: 'Управление Студией хайлайтов',
     description: 'Переключатели, лимиты, цены, приложение Google и все задачи.',
     loading: 'Загрузка…',
@@ -825,6 +831,7 @@ export const highlightsRu: HighlightsLocaleTranslation = {
     defaultPlanOff: 'Тариф по умолчанию должен оставаться выключенным.',
   },
   errors: {
+    ...highlightsTiktokRu.errors,
     featureDisabled: 'Студия хайлайтов сейчас отключена.',
     planNotAllowed: 'Ваш тариф не включает новые задачи.',
     policyUnavailable: 'Не удалось прочитать настройки. Повторите позже.',

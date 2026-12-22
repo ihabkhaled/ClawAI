@@ -1679,6 +1679,16 @@ and `ThreadArticleMarkdown`. A new markdown renderer must do the same and add `r
   The server enforces the limits (`HIGHLIGHT_SCHEDULE_*`); the browser copies only the defaults. A row shows
   "Scheduled for" only when the server returns `publishAt`. After upload, times change in YouTube Studio.
 
+- **TikTok posting (ADR-314).** Routes `/highlights/tiktok/callback` (posts code and state once, ignored by the dev
+  request log) and the TikTok card on `/highlights`; admin app keys on `/admin/highlights` (the secret is write-only).
+  The dialog follows TikTok's Content Sharing Guidelines: creator info is read on every open, the nickname is shown,
+  privacy has NO default, comment/duet/stitch start unchecked, the commercial toggle starts off (branded content cannot
+  be private) and nothing is sent without the consent tick. Never preselect or remember any of these. Times reuse the
+  YouTube schedule helpers; the 60-minute hold and the daily roll-over are shown as estimates, the server decides.
+  After posting, only the posted shape's files may be deleted, never promise the whole clip is. UI:
+  `components/highlights/*tiktok*`, logic `hooks/highlights/use-*tiktok*` and `utilities/highlight-tiktok*.utility.ts`,
+  words `lib/i18n/locales/highlights/tiktok/`.
+
 - A model name is shown through `highlightModelName` (the `models/` catalog prefix is not for people). "Best first"
   sorts by `rank`; live-service ranks by score, so never re-rank in the browser.
 - Model, research and server text: text nodes with `resolveTextDirection` / `BidiPlainText`. Errors are shown by CODE

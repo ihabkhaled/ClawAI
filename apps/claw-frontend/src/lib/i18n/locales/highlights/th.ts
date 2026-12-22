@@ -1,6 +1,8 @@
 import type { HighlightsLocaleTranslation } from '@/types/highlight-i18n.types';
 import { fillPluralForms } from '@/utilities/plural-forms.utility';
 
+import { highlightsTiktokTh } from './tiktok/th';
+
 export const highlightsTh: HighlightsLocaleTranslation = {
   nav: { highlights: 'สตูดิโอไฮไลต์', adminHighlights: 'จัดการสตูดิโอไฮไลต์' },
   list: {
@@ -602,7 +604,11 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     callbackInvalid: 'ลิงก์ลงชื่อเข้าใช้นี้ใช้ไม่ได้ เริ่มเชื่อมต่อใหม่',
     callbackBack: 'กลับไปที่สตูดิโอไฮไลต์',
   },
+  tiktok: highlightsTiktokTh.tiktok,
+  tiktokPrivacy: highlightsTiktokTh.tiktokPrivacy,
+  tiktokStatus: highlightsTiktokTh.tiktokStatus,
   admin: {
+    ...highlightsTiktokTh.admin,
     title: 'จัดการสตูดิโอไฮไลต์',
     description: 'สวิตช์ ขีดจำกัด ราคา แอป Google และงานทั้งหมด',
     loading: 'กำลังโหลด…',
@@ -769,6 +775,7 @@ export const highlightsTh: HighlightsLocaleTranslation = {
     defaultPlanOff: 'แพ็กเกจเริ่มต้นต้องปิดไว้',
   },
   errors: {
+    ...highlightsTiktokTh.errors,
     featureDisabled: 'ขณะนี้ปิดสตูดิโอไฮไลต์อยู่',
     planNotAllowed: 'แพ็กเกจของคุณไม่มีงานใหม่',
     policyUnavailable: 'อ่านการตั้งค่าไม่ได้ ลองใหม่ภายหลัง',

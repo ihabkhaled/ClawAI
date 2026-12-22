@@ -19,6 +19,16 @@ export type HighlightScheduleDraft = {
 /** A clip that will be uploaded, in the order the server publishes them. */
 export type HighlightScheduleClip = { id: string; title: string };
 
+/** What the preview's times are worked out from. */
+export type HighlightScheduleSlotsInput = {
+  start: number;
+  gap: number;
+  edits: Readonly<Record<string, string>>;
+  clips: readonly HighlightScheduleClip[];
+  /** A time before this is marked. */
+  earliest: number;
+};
+
 /** One line of the preview. `at` is NaN while the clip has no readable time. */
 export type HighlightScheduleSlot = {
   clipId: string;

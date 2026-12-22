@@ -685,6 +685,26 @@ describe('deleting', () => {
     );
   });
 
+  it('cancels a clip’s waiting TikTok posts, and deletes nothing when that fails', async () => {
+    const { clipId } = await aliceJobWithClip();
+    world.ports.tiktok.cancelForClip.mockRejectedValueOnce(new Error('db down'));
+    const failed = await world.call('DELETE', `/highlights/clips/${clipId}`, { user: ALICE });
+    expect(failed.status).toBe(500);
+    expect(world.prisma.highlightClip.rows[0]?.['status']).toBe('READY');
+
+    await world.call('DELETE', `/highlights/clips/${clipId}`, { user: ALICE });
+    expect(world.ports.tiktok.cancelForClip).toHaveBeenLastCalledWith(clipId);
+  });
+
+  it('cancels a job’s waiting TikTok posts when the job is deleted, also if YouTube fails', async () => {
+    const { jobId } = await aliceJobWithClip();
+    world.ports.publications.cancelForJob.mockRejectedValueOnce(new Error('youtube down'));
+
+    await world.call('DELETE', `/highlights/jobs/${jobId}`, { user: ALICE });
+
+    expect(world.ports.tiktok.cancelForJob).toHaveBeenCalledWith(jobId);
+  });
+
   it('stops a clip’s uploads before wiping its text and files', async () => {
     const { clipId } = await aliceJobWithClip();
     world.ports.publications.cancelForClip.mockRejectedValueOnce(new Error('youtube down'));
