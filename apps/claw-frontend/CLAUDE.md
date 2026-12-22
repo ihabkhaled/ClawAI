@@ -66,6 +66,14 @@ ownership to the server code (`chown -R`, `--chown`): `tools/__tests__/frontend-
 The runtime stage also runs `apt-get upgrade` and removes the bundled npm: it never runs there, and its libraries
 failed CI's image scan on 2026-11-30. Do not add a runtime step that needs `npm` or `npx`.
 
+## The copyright notice is on every surface (ADR-316)
+
+Every layout, header, footer, side navigation, drawer and error page renders `<CopyrightNotice />`
+(`components/common/copyright-notice.tsx`, `COMPACT` in headers). The text and `https://claw-ai.co`
+are constants in `@claw/shared-constants`, never a setting, env var or the site's own URL.
+`src/__tests__/copyright-notice-coverage.test.ts` fails when a surface lacks it. It must print too:
+`data-no-print` never wraps it, and `PortalShell` has a print-only line because its bars do not print.
+
 ## No token in browser storage (ADR-279, 2026-12-11)
 
 - The refresh token is an HttpOnly cookie the app never sees. The access token is in the auth store's memory

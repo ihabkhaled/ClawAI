@@ -12,6 +12,7 @@ export const JA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     footerNote:
       '本メールは、お客様の ClawAI アカウントに関する自動配信メールです。本アドレスへのご返信は確認いたしかねますので、ご返信はお控えくださいますようお願い申し上げます。',
     linkLabel: 'このリンクを開く',
+    rightsReserved: '全著作権所有。',
   },
   emails: {
     [AuthEmailKind.VERIFICATION]: {

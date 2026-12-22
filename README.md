@@ -369,4 +369,4 @@ claw/
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+ClawAI is source-available: the [licence](LICENSE) is the Apache License 2.0 with the Commons Clause License Condition v1.0 and a Copyright Notice Condition. You may use, change and self-host it free of charge; you may not sell it, and the "© 2026 ClawAI (claw-ai.co). All rights reserved." notice with its link to https://claw-ai.co must stay visible in every copy and deployment. Third-party dependencies keep their own licences, and versions released earlier under Apache-2.0 stay under it. See [NOTICE](NOTICE).

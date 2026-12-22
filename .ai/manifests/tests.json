@@ -30,7 +30,7 @@
     },
     "@claw/shared-utilities": {
       "runner": "vitest",
-      "testFiles": 70
+      "testFiles": 71
     },
     "claw-agent-service": {
       "runner": "vitest",
@@ -66,7 +66,7 @@
     },
     "claw-frontend": {
       "runner": "vitest",
-      "testFiles": 1477
+      "testFiles": 1479
     },
     "claw-health-service": {
       "runner": "vitest",
@@ -130,5 +130,5 @@
     }
   },
   "generated": true,
-  "total": 4884
+  "total": 4887
 }

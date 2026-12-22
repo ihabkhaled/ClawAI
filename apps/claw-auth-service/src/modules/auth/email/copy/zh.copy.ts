@@ -12,6 +12,7 @@ export const ZH_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     footerNote:
       '本邮件为有关您 ClawAI 账户的系统自动通知。请勿回复本邮件，发送至该地址的回复不会被查阅。',
     linkLabel: '打开此链接',
+    rightsReserved: '保留所有权利。',
   },
   emails: {
     [AuthEmailKind.VERIFICATION]: {

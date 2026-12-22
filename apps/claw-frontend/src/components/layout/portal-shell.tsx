@@ -1,5 +1,6 @@
 'use client';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { ErrorBoundary } from '@/components/common/error-boundary';
 import { LoadingSpinner } from '@/components/common/loading-spinner';
 import { FeedbackReporter } from '@/components/feedback/feedback-reporter';
@@ -37,8 +38,9 @@ export function PortalShell({ children }: { children: React.ReactNode }): React.
 
   if (!isReady) {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-4 text-center">
         <LoadingSpinner size={ComponentSize.LG} label={t('auth.authenticating')} />
+        <CopyrightNotice />
       </div>
     );
   }
@@ -86,6 +88,8 @@ export function PortalShell({ children }: { children: React.ReactNode }): React.
             <PortalContent>{children}</PortalContent>
           </ErrorBoundary>
         </main>
+        {/* Printing hides the side bar and the top bar, which carry the notice on screen. */}
+        <CopyrightNotice className="hidden print:block" />
       </div>
       <MobileBottomNav />
       <FeedbackReporter />

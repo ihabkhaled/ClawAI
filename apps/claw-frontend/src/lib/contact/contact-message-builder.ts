@@ -1,3 +1,9 @@
+import {
+  COPYRIGHT_NOTICE,
+  COPYRIGHT_RIGHTS_RESERVED_EN,
+  COPYRIGHT_URL,
+} from '@claw/shared-constants';
+
 import type { ContactConfig, ContactEmailPayload, ContactMessage } from '@/types/contact.types';
 
 import { escapeHtml, sanitizeHeaderValue, sanitizeMultilineBody } from './sanitize';
@@ -23,6 +29,8 @@ export function buildContactEmail(
     `Subject: ${safeSubject}`,
     '',
     safeBody,
+    '',
+    `${COPYRIGHT_NOTICE} ${COPYRIGHT_RIGHTS_RESERVED_EN} ${COPYRIGHT_URL}`,
   ].join('\n');
 
   const html = [
@@ -32,6 +40,7 @@ export function buildContactEmail(
     `<p><strong>Subject:</strong> ${escapeHtml(safeSubject)}</p>`,
     `<p><strong>Message:</strong></p>`,
     `<p>${escapeHtml(safeBody).replaceAll('\n', '<br>')}</p>`,
+    `<p><a href="${COPYRIGHT_URL}">${COPYRIGHT_NOTICE} ${COPYRIGHT_RIGHTS_RESERVED_EN}</a></p>`,
   ].join('');
 
   return {

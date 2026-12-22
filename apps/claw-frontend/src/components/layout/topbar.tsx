@@ -2,11 +2,13 @@
 
 import { Menu } from 'lucide-react';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { CurrencySwitcher } from '@/components/common/currency-switcher';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { TourLauncher } from '@/components/tour/tour-launcher';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
 import { useTopbarTitle } from '@/hooks/layout/use-topbar-title';
 import { useTranslation } from '@/lib/i18n';
 import { useSidebarStore } from '@/stores/sidebar.store';
@@ -57,19 +59,24 @@ export function Topbar() {
         >
           <Menu className="h-5 w-5" />
         </Button>
-        {/* By bar width, not window width: beside the sidebar a 768px tablet has a 512px bar,
-            and the crumbs cut the page title off. The sidebar still leads to the parent. */}
-        <div className="hidden min-w-0 @2xl:block" data-testid="topbar-breadcrumb">
-          <Breadcrumb />
+        <div className="flex min-w-0 flex-1 flex-col items-start justify-center">
+          <div className="flex w-full min-w-0 items-center gap-2 sm:gap-4">
+            {/* By bar width, not window width: beside the sidebar a 768px tablet has a 512px bar,
+                and the crumbs cut the page title off. The sidebar still leads to the parent. */}
+            <div className="hidden min-w-0 @2xl:block" data-testid="topbar-breadcrumb">
+              <Breadcrumb />
+            </div>
+            {title ? (
+              <h1
+                key={title}
+                className="ease-expo-out animate-in fade-in slide-in-from-left-2 truncate-fixed min-w-0 text-sm font-semibold tracking-tight duration-300 sm:text-lg"
+              >
+                {title}
+              </h1>
+            ) : null}
+          </div>
+          <CopyrightNotice variant={CopyrightNoticeVariant.COMPACT} />
         </div>
-        {title ? (
-          <h1
-            key={title}
-            className="ease-expo-out animate-in fade-in slide-in-from-left-2 truncate-fixed min-w-0 text-sm font-semibold tracking-tight duration-300 sm:text-lg"
-          >
-            {title}
-          </h1>
-        ) : null}
       </div>
       <div className="flex min-w-0 shrink-0 items-center gap-0.5 sm:gap-2">
         <GlobalSearch />

@@ -67,7 +67,6 @@ const TECHNICAL_VALUE_ALLOWLIST = new Set([
   'ROCm',
   'github_pat_…',
   'llama.cpp',
-  '© {year} ClawAI · v{version}',
   'X',
   '18',
   'https://api.example.com',

@@ -49,6 +49,8 @@ export type AuthEmailChrome = {
   footerNote: string;
   /** Label on the plain-text link that repeats the action URL. */
   linkLabel: string;
+  /** "All rights reserved.", after the ClawAI copyright line. */
+  rightsReserved: string;
 };
 
 export type AuthEmailDictionary = {

@@ -12,6 +12,7 @@ export const AR_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     footerNote:
       'هذه رسالة آلية تتعلق بحسابك لدى ClawAI. يُرجى عدم الرد عليها، إذ لا تتم قراءة الردود الواردة إلى هذا العنوان.',
     linkLabel: 'فتح هذا الرابط',
+    rightsReserved: 'جميع الحقوق محفوظة.',
   },
   emails: {
     [AuthEmailKind.VERIFICATION]: {

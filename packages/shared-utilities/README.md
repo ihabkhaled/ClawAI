@@ -124,3 +124,9 @@ from it. A dev container built before this needs the package rebuilt.
 `markdown-source` turns rows and plain lines into Markdown that renders as the same rows and lines: user text is escaped
 and building stops at the caller's cell and character limits. Never pad rows to the widest one before checking a limit.
 `prompt-echo` recognises a generated file that only repeats the request.
+
+## Copyright footer on every mail (ADR-316)
+
+`createSmtpEmailTransport` adds the ClawAI copyright line and the `https://claw-ai.co` link to any text or HTML
+body that does not already carry it. Do not add a second footer in a caller, and never send through nodemailer
+directly.

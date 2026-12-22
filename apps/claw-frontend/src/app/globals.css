@@ -1988,8 +1988,9 @@
 
 /*
  * Printing, and "Save as PDF", a Thread: keep the article, drop the chrome. The marketing header and
- * the portal top bar both carry data-top-obstacle; the footer, the share menu, the export panel
- * and the community controls carry data-no-print; the portal sidebar is an aside.
+ * the portal top bar both carry data-top-obstacle; the footer's links, the share menu, the export
+ * panel and the community controls carry data-no-print; the portal sidebar is an aside. The copyright
+ * notice always prints (ADR-316): in the marketing footer, and as a print-only line in PortalShell.
  */
 @media print {
   [data-top-obstacle],

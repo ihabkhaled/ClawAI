@@ -12,6 +12,7 @@ export const FA_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     footerNote:
       'این یک پیام خودکار درباره حساب کاربری شما در ClawAI است. لطفاً به آن پاسخ ندهید؛ پاسخ‌های ارسال‌شده به این نشانی خوانده نمی‌شوند.',
     linkLabel: 'باز کردن این پیوند',
+    rightsReserved: 'کلیه حقوق محفوظ است.',
   },
   emails: {
     [AuthEmailKind.VERIFICATION]: {

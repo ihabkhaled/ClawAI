@@ -255,12 +255,13 @@ omissions) and `repositioning-slogan-keys.test.ts` (slogan keys × 13 locales).
 `/features/threads`, `/threads/discover` and the home Threads band; a neutral "Watch the ClawAI
 Threads video in three parts" strip on `/features/threads`; "See ClawAI in action" on the home page
 (three Shorts); the two "free AI" Shorts on `/pricing`, `/supported-models` and `/model-providers`;
-one open-source Short each on `/local-first-ai`, `/how-it-works`, `/architecture` and
+one part-numbered Short each on `/local-first-ai`, `/how-it-works`, `/architecture` and
 `/integrations`. A page adds `<MarketingVideoSection placement={...} />`.
 
 What the copy may claim: we do not know what each clip narrates, so the self-hosted clips are
 described neutrally ("ClawAI Threads video, part 1 of 3") with no step story, and the Shorts show
-their YouTube title VERBATIM from the registry (never translated or paraphrased; the four
+their YouTube title from the registry, verbatim except that the words "open source" are left out
+(ClawAI is source-available, ADR-316; never translated or paraphrased otherwise; the four
 same-title Shorts get `#1` to `#4` only to tell them apart). There are no spoken-language badges,
 because the audio language is unconfirmed; the Arabic locale puts Arabic-titled Shorts first by
 the title's script, not by a claim about the audio.

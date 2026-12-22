@@ -149,6 +149,7 @@ export const fa: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'ارکستراسیون هوش مصنوعی',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'کلیه حقوق محفوظ است.',
     select: 'انتخاب کنید',
     download: 'دانلود کنید',
     noDataAvailable: 'هیچ داده ای در دسترس نیست',
@@ -6064,7 +6065,6 @@ export const fa: TranslationDictionary = {
       github: 'مخزن GitHub',
       documentation: 'مستندات',
       getStartedHeading: 'شروع کنید',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: 'لینکدین',
       socialDiscord: 'اختلاف نظر',
@@ -6282,7 +6282,7 @@ export const fa: TranslationDictionary = {
       enterprise: {
         eyebrow: 'محلی‌محور و خصوصی',
         title: 'روی سخت‌افزار خودتان اجرایش کنید',
-        body: 'ClawAI متن‌باز و تحت مجوز Apache-2.0 است و روی سرورهای خودتان اجرا می‌شود، با مدل‌های محلی که از طریق Ollama یا llama.cpp ارائه می‌شوند و حالت مسیریابی «فقط محلی» که هر درخواست را روی سخت‌افزار تحت کنترل شما نگه می‌دارد. برای سازمان‌ها، می‌توانیم یک استقرار خصوصی را با شما تعریف کنیم.',
+        body: 'استفاده و میزبانی کد منبع ClawAI رایگان است، اما فروش آن مجاز نیست، و روی سرورهای خودتان اجرا می‌شود، با مدل‌های محلی که از طریق Ollama یا llama.cpp ارائه می‌شوند و حالت مسیریابی «فقط محلی» که هر درخواست را روی سخت‌افزار تحت کنترل شما نگه می‌دارد. برای سازمان‌ها، می‌توانیم یک استقرار خصوصی را با شما تعریف کنیم.',
         point1Title: 'روی سرورهای شما اجرا می شود',
         point1Body:
           'در مرکز داده یا ابر خصوصی شما که توسط تیم شما مدیریت می شود، در پشت فایروال شما مستقر می شود.',

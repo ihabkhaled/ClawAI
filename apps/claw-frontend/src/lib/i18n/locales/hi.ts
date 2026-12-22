@@ -149,6 +149,7 @@ export const hi: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'एआई ऑर्केस्ट्रेशन',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'सर्वाधिकार सुरक्षित।',
     select: 'चुनें',
     download: 'डाउनलोड',
     noDataAvailable: 'कोई डेटा उपलब्ध नहीं',
@@ -5944,7 +5945,6 @@ export const hi: TranslationDictionary = {
       github: 'GitHub रिपॉज़िटरी',
       documentation: 'दस्तावेज़ीकरण',
       getStartedHeading: 'शुरू करें',
-      copyright: '© {year} ClawAI · संस्करण {version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: 'Discord',
@@ -6158,7 +6158,7 @@ export const hi: TranslationDictionary = {
       enterprise: {
         eyebrow: 'लोकल-फ़र्स्ट और निजी',
         title: 'इसे अपने हार्डवेयर पर चलाएँ',
-        body: 'ClawAI Apache-2.0 लाइसेंस के तहत ओपन सोर्स है और आपके अपने सर्वरों पर चलता है, Ollama या llama.cpp से चलने वाले लोकल मॉडलों और «केवल लोकल» रूटिंग मोड के साथ, जो हर अनुरोध को आपके नियंत्रण वाले हार्डवेयर पर ही रखता है। संगठनों के लिए, हम आपके साथ मिलकर एक निजी डिप्लॉयमेंट तय कर सकते हैं।',
+        body: 'ClawAI का सोर्स कोड इस्तेमाल करने और खुद होस्ट करने के लिए मुफ़्त है, पर इसे बेचा नहीं जा सकता, और यह आपके अपने सर्वरों पर चलता है, Ollama या llama.cpp से चलने वाले लोकल मॉडलों और «केवल लोकल» रूटिंग मोड के साथ, जो हर अनुरोध को आपके नियंत्रण वाले हार्डवेयर पर ही रखता है। संगठनों के लिए, हम आपके साथ मिलकर एक निजी डिप्लॉयमेंट तय कर सकते हैं।',
         point1Title: 'आपके ही सर्वर पर चलता है',
         point1Body:
           'आपके डेटा सेंटर या प्राइवेट क्लाउड में परिनियोजित, आपकी टीम द्वारा प्रबंधित, आपके फ़ायरवॉल के पीछे।',

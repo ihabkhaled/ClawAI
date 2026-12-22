@@ -28,6 +28,13 @@ covers the component/hook layer between the page and the repository.
 7. **FE type field names mirror BE DTO/Prisma names verbatim** — rename only in UI
    strings, never in the type.
 
+8. **Every new layout, header, footer and side navigation renders the copyright notice**
+   (`@/components/common/copyright-notice`, compact variant in headers), as the
+   [LICENSE](../LICENSE) requires
+   ([ADR-316](../docs/13-adr/adr-316-source-available-licence-and-visible-copyright.md)). The guard
+   `apps/claw-frontend/src/__tests__/copyright-notice-coverage.test.ts` fails for a new surface
+   that lacks it.
+
 ## Prohibited patterns
 
 - A component calling `useQuery`/`useMutation` directly (wrap in a hook).

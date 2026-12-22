@@ -26,7 +26,7 @@
   "engines": {
     "node": ">=20"
   },
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.0"
   },

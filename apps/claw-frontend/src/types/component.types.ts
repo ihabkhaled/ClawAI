@@ -37,6 +37,7 @@ import type { CodingAgentInstallFigure } from '@/enums/coding-agent-install-figu
 import type { ComposerControlVariant } from '@/enums/composer-control-variant.enum';
 import type { ConsensusConfidenceLevel } from '@/enums/consensus-confidence-level.enum';
 import type { CopyButtonVariant } from '@/enums/copy-button-variant.enum';
+import type { CopyrightNoticeVariant } from '@/enums/copyright-notice-variant.enum';
 import type { EmptyStateVariant } from '@/enums/empty-state-variant.enum';
 import type { LoadingStateVariant } from '@/enums/loading-state.enum';
 import type { Locale } from '@/enums/locale.enum';
@@ -3290,4 +3291,13 @@ export type VideoCancelledStateProps = {
   label: string;
   retryLabel: string;
   onRetry: () => void;
+};
+
+export type CopyrightNoticeProps = {
+  variant?: CopyrightNoticeVariant;
+  className?: string;
+};
+
+export type CopyrightNoticeLinkProps = CopyrightNoticeProps & {
+  rightsLabel: string;
 };

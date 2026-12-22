@@ -149,6 +149,7 @@ export const ja: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'AI オーケストレーション',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: '全著作権所有。',
     select: '選択してください',
     download: 'ダウンロード',
     noDataAvailable: '利用可能なデータがありません',
@@ -6072,7 +6073,6 @@ export const ja: TranslationDictionary = {
       github: 'GitHub リポジトリ',
       documentation: 'ドキュメント',
       getStartedHeading: '始めましょう',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: '不和',
@@ -6291,7 +6291,7 @@ export const ja: TranslationDictionary = {
       enterprise: {
         eyebrow: 'ローカルファーストでプライベート',
         title: '自前のハードウェアで動かす',
-        body: 'ClawAI は Apache-2.0 ライセンスのオープンソースで、自社のサーバー上で動作します。Ollama や llama.cpp で提供するローカルモデルと、すべてのリクエストを自分が管理するハードウェア上に留める「ローカルのみ」ルーティングモードを備えています。組織向けには、プライベート導入の範囲を一緒に決めることもできます。',
+        body: 'ClawAI のソースコードは無料で利用・セルフホストできますが、販売はできません。自社のサーバー上で動作します。Ollama や llama.cpp で提供するローカルモデルと、すべてのリクエストを自分が管理するハードウェア上に留める「ローカルのみ」ルーティングモードを備えています。組織向けには、プライベート導入の範囲を一緒に決めることもできます。',
         point1Title: 'サーバー上で実行',
         point1Body:
           'ファイアウォールの背後にあるデータ センターまたはプライベート クラウドに展開され、チームによって管理されます。',

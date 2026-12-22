@@ -149,6 +149,7 @@ export const fr: TranslationDictionary = {
     brandName: 'ClawAI',
     brandTagline: 'Orchestration IA',
     brandVersion: 'ClawAI v{version}',
+    allRightsReserved: 'Tous droits réservés.',
     select: 'Sélectionner',
     download: 'Télécharger',
     noDataAvailable: 'Aucune donnée disponible',
@@ -6195,7 +6196,6 @@ export const fr: TranslationDictionary = {
       github: 'Dépôt GitHub',
       documentation: 'Documentation',
       getStartedHeading: 'Commencer',
-      copyright: '© {year} ClawAI · v{version}',
       socialX: 'X',
       socialLinkedin: 'LinkedIn',
       socialDiscord: 'Discord',
@@ -6422,7 +6422,7 @@ export const fr: TranslationDictionary = {
       enterprise: {
         eyebrow: 'Local d’abord et privé',
         title: 'Faites-le tourner sur votre propre matériel',
-        body: 'ClawAI est open source sous licence Apache-2.0 et fonctionne sur vos propres serveurs, avec des modèles locaux servis via Ollama ou llama.cpp et un mode de routage Local uniquement qui garde chaque requête sur du matériel que vous contrôlez. Pour les organisations, nous pouvons définir avec vous un déploiement privé sur mesure.',
+        body: 'Le code source de ClawAI peut être utilisé et auto-hébergé gratuitement, mais pas vendu, et ClawAI fonctionne sur vos propres serveurs, avec des modèles locaux servis via Ollama ou llama.cpp et un mode de routage Local uniquement qui garde chaque requête sur du matériel que vous contrôlez. Pour les organisations, nous pouvons définir avec vous un déploiement privé sur mesure.',
         point1Title: 'Fonctionne sur vos serveurs',
         point1Body:
           'Déployé dans votre centre de données ou votre cloud privé, géré par votre équipe, derrière votre pare-feu.',

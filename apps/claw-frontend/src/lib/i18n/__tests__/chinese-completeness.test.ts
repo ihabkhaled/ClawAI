@@ -54,7 +54,6 @@ const LEGITIMATE_UNCHANGED_VALUES = new Set([
   'GitHub',
   // The editor's product name (the coding agent), written the same everywhere.
   'VS Code',
-  '© {year} ClawAI · v{version}',
   'X',
   '18',
   'AWS Bedrock',

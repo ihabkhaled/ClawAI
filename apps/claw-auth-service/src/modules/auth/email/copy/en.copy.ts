@@ -13,6 +13,7 @@ export const EN_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     footerNote:
       'This is an automated message about your ClawAI account. Please do not reply to it — replies to this address are not read.',
     linkLabel: 'Open this link',
+    rightsReserved: 'All rights reserved.',
   },
   emails: {
     [AuthEmailKind.VERIFICATION]: {

@@ -142,6 +142,7 @@ export type TranslationDictionary = {
     brandName: string;
     brandTagline: string;
     brandVersion: string;
+    allRightsReserved: string;
     select: string;
     download: string;
     noDataAvailable: string;
@@ -5893,7 +5894,6 @@ export type TranslationDictionary = {
       github: string;
       documentation: string;
       getStartedHeading: string;
-      copyright: string;
       socialX: string;
       socialLinkedin: string;
       socialDiscord: string;

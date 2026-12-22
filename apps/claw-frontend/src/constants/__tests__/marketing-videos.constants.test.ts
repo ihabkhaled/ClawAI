@@ -108,7 +108,7 @@ describe('MARKETING_VIDEOS registry', () => {
     });
   });
 
-  it('numbers the three part clips 1 to 3 and the four open-source Shorts 1 to 4', () => {
+  it('numbers the three part clips 1 to 3 and the four part-numbered Shorts 1 to 4', () => {
     const steps = MARKETING_VIDEOS.filter(isLocalVideo)
       .map((entry) => entry.part)
       .filter((part) => part !== undefined);
@@ -140,24 +140,24 @@ describe('MARKETING_VIDEOS registry', () => {
     }
   });
 
-  it('gives every Short its YouTube title verbatim, as plain text and not a key', () => {
+  it('gives every Short its YouTube title without "open source", as plain text and not a key', () => {
     const titles = Object.fromEntries(
       MARKETING_VIDEOS.flatMap((entry) =>
         entry.kind === MarketingVideoKind.SHORT ? [[entry.id, entry.title]] : [],
       ),
     );
-    const openSource = 'ClawAI — منصة Open Source بتشغّل وتوجّه موديلات الـ AI محليًا وعلى الكلاود';
+    const parts = 'ClawAI — منصة بتشغّل وتوجّه موديلات الـ AI محليًا وعلى الكلاود';
 
     expect(titles).toEqual({
-      ZuKqBODBH2k: 'ClawAI — Open-Source Local-First AI Orchestration Platform',
+      ZuKqBODBH2k: 'ClawAI — Local-First AI Orchestration Platform',
       CfxYCdcNibQ: 'clawai بيجمعلك موديلات ذكااء اصطناعي في مكان واحد',
       '3tsb9axusWA': 'مكان واحد في موديلات ذكاء اصطناعي كثيرة ClawAI',
       QvYbIApKT3M: 'ذكاء اصطناعي مجاني',
       m6WZLeTl80Y: 'ذكاء اصطناعي مجاني موديلات الصينية',
-      '9sECnKbvxZE': openSource,
-      zcdv4Jyo1LE: openSource,
-      apX5d9hJPQo: openSource,
-      VXdm870CELM: openSource,
+      '9sECnKbvxZE': parts,
+      zcdv4Jyo1LE: parts,
+      apX5d9hJPQo: parts,
+      VXdm870CELM: parts,
     });
   });
 

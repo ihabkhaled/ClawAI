@@ -45,6 +45,30 @@ describe('public launch page content', () => {
     }
   });
 
+  it('says on the terms page, in every locale, that the source code has its own licence', () => {
+    const forbidsSelling: Readonly<Record<Locale, string>> = {
+      [Locale.EN]: 'may not be sold',
+      [Locale.AR]: 'ولا يجوز بيعها',
+      [Locale.DE]: 'nicht verkauft werden',
+      [Locale.ES]: 'no puede venderse',
+      [Locale.FA]: 'فروش آن مجاز نیست',
+      [Locale.FR]: 'ne peut pas être vendu',
+      [Locale.HI]: 'बेचा नहीं जा सकता',
+      [Locale.IT]: 'non si può vendere',
+      [Locale.JA]: '販売はできず',
+      [Locale.PT]: 'não pode ser vendido',
+      [Locale.RU]: 'нельзя продавать',
+      [Locale.TH]: 'ห้ามนำไปขาย',
+      [Locale.ZH]: '不得出售',
+    };
+
+    for (const locale of Object.values(Locale)) {
+      const [service] = PUBLIC_LAUNCH_CONTENT_BY_LOCALE[locale].terms.sections;
+      expect(service?.id).toBe('service');
+      expect(service?.body, locale).toContain(forbidsSelling[locale]);
+    }
+  });
+
   it('keeps unsupported promises and stale model versions out of launch copy', () => {
     const serialized = JSON.stringify(PUBLIC_LAUNCH_CONTENT_BY_LOCALE);
 

@@ -188,7 +188,6 @@
     "apps/claw-frontend/src/components/admin/runtime-progress/RuntimeProbeStatusIcon.tsx": "d69826d3be67d9ac57a7ba7e810e3e7825ade1140c114137c274eb9fd442958b",
     "apps/claw-frontend/src/components/agent/connect/pairing-approval-card.tsx": "bc6ef4fd46d181a0b806e1cd559bbc231b7378a687bcd6780cfe0c33a810597b",
     "apps/claw-frontend/src/components/agent/terminal-output-block.tsx": "cc25deacdd460553eefc6c7ca4dc8aa6c21057483b8679493559c50db15dcb2c",
-    "apps/claw-frontend/src/components/auth/login-branding-panel.tsx": "6b7891dcf6391db7cdefdae90de0f7cdebf4f618e0b18d38182132fbffe14083",
     "apps/claw-frontend/src/components/automation-preferences/__tests__/automation-preference-row.test.tsx": "645256ef58fe1606637d45075c06f2ffe1518238d2d6016aa3e07dc7fa9b7f6e",
     "apps/claw-frontend/src/components/automation-preferences/automation-preference-row.tsx": "87bf969c78fd8050beda4f8f822e32d79bd5f1427f07148068354dbef558a18c",
     "apps/claw-frontend/src/components/chat/__tests__/virtualized-messages-header.test.tsx": "77ffe19ed9616152da08e290e1e5fe0912d2cae10f0477f4178b3bbb79bdcf9e",

@@ -35,9 +35,7 @@ describe('AdSense script route boundary', () => {
     expect(readLayout('(marketing)/layout.tsx')).toMatch(/AdSenseHead/u);
   });
 
-  it('the (payment) route group has no layout of its own to mount it from', () => {
-    // If this ever starts failing because a layout.tsx was added under
-    // (payment), that new file needs the same "no AdSense" assertion above.
-    expect(() => readLayout('(payment)/layout.tsx')).toThrow();
+  it('is never referenced by the (payment) layout', () => {
+    expect(readLayout('(payment)/layout.tsx')).not.toMatch(ADSENSE_REFERENCE_PATTERN);
   });
 });

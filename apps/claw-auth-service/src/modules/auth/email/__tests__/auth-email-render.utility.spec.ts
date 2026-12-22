@@ -126,4 +126,16 @@ describe('renderAuthEmail', () => {
       }
     }
   });
+
+  // ADR-316: the holder's line is fixed, translated after it, and never follows the deployment.
+  it('carries the copyright notice and the claw-ai.co link in every language', () => {
+    for (const locale of Object.values(UserLanguagePreference)) {
+      const rendered = renderAuthEmail(input({ locale, siteUrl: 'https://copy.example' }));
+      const rights = AUTH_EMAIL_DICTIONARIES[locale].chrome.rightsReserved;
+      const line = '© 2026 ClawAI (claw-ai.co).';
+      expect(rendered.text).toContain(`${line} ${rights} https://claw-ai.co`);
+      expect(rendered.html).toContain('href="https://claw-ai.co"');
+      expect(rendered.html).toContain(line);
+    }
+  });
 });

@@ -181,7 +181,7 @@ export const ES_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'service',
         title: 'Uso del servicio',
-        body: 'Estos términos regulan el acceso a la aplicación ClawAI y a sus funciones alojadas o autogestionadas. Los usuarios deben facilitar datos de cuenta exactos, proteger sus credenciales, cumplir la ley aplicable y usar solo datos, sistemas e integraciones a los que estén autorizados a acceder. Pueden aplicarse términos comerciales adicionales a un despliegue privado definido por separado.',
+        body: 'Estos términos regulan el acceso a la aplicación ClawAI y a sus funciones alojadas o autogestionadas. Los usuarios deben facilitar datos de cuenta exactos, proteger sus credenciales, cumplir la ley aplicable y usar solo datos, sistemas e integraciones a los que estén autorizados a acceder. Pueden aplicarse términos comerciales adicionales a un despliegue privado definido por separado. El código fuente de ClawAI tiene su propia licencia: puede usarse y alojarse gratis, no puede venderse y el aviso de derechos de autor de ClawAI debe seguir visible.',
       },
       {
         id: 'availability',

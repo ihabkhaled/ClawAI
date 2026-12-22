@@ -10058,6 +10058,11 @@
         "route": "/billing/payment-window"
       },
       {
+        "file": "apps/claw-frontend/src/app/(payment)/layout.tsx",
+        "kind": "layout",
+        "route": "/"
+      },
+      {
         "file": "apps/claw-frontend/src/app/(portal)/admin/ai-action-policies/page.tsx",
         "kind": "page",
         "route": "/admin/ai-action-policies"
@@ -11007,7 +11012,7 @@
           "file": "rules/04-testing-rules.md"
         },
         {
-          "bytes": 2900,
+          "bytes": 3318,
           "file": "rules/05-frontend-components-and-hooks.md"
         },
         {
@@ -14964,7 +14969,7 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 70
+        "testFiles": 71
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -15000,7 +15005,7 @@
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1477
+        "testFiles": 1479
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -16024,7 +16029,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4884,
+    "totalTestFiles": 4887,
     "workspaceCount": 32
   }
 }

@@ -176,7 +176,7 @@ export const EN_PUBLIC_LAUNCH_PAGES: PublicLaunchCorePageDictionary = {
       {
         id: 'service',
         title: 'Using the service',
-        body: 'These terms govern access to the ClawAI application and its hosted or self-managed features. Users must provide accurate account information, protect their credentials, follow applicable law, and use only data, systems, and integrations they are authorised to access. Additional commercial terms may apply to a separately scoped private deployment.',
+        body: 'These terms govern access to the ClawAI application and its hosted or self-managed features. Users must provide accurate account information, protect their credentials, follow applicable law, and use only data, systems, and integrations they are authorised to access. Additional commercial terms may apply to a separately scoped private deployment. The ClawAI source code has its own licence: it is free to use and self-host, may not be sold, and must keep the ClawAI copyright notice visible.',
       },
       {
         id: 'availability',

@@ -12,6 +12,7 @@ export const TH_AUTH_EMAIL_DICTIONARY: AuthEmailDictionary = {
     footerNote:
       'ข้อความนี้เป็นข้อความอัตโนมัติเกี่ยวกับบัญชี ClawAI ของท่าน กรุณาอย่าตอบกลับอีเมลฉบับนี้ เนื่องจากอีเมลที่ส่งมายังที่อยู่นี้จะไม่ได้รับการอ่าน',
     linkLabel: 'เปิดลิงก์นี้',
+    rightsReserved: 'สงวนลิขสิทธิ์ทั้งหมด',
   },
   emails: {
     [AuthEmailKind.VERIFICATION]: {

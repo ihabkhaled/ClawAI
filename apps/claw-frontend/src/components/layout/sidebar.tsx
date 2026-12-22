@@ -3,6 +3,7 @@
 import { X, Zap } from 'lucide-react';
 import Link from 'next/link';
 
+import { CopyrightNotice } from '@/components/common/copyright-notice';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { APP_VERSION, ROUTES } from '@/constants';
@@ -72,6 +73,7 @@ export function Sidebar() {
             <X className="h-5 w-5" />
           </Button>
         </div>
+        <CopyrightNotice className="-mt-1 px-4 pb-2 sm:px-6" />
         <Separator />
         <nav className="scroll-fade-y flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {items.map((item) => (
