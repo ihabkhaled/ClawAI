@@ -155,6 +155,27 @@ export function keepWorkspaceVersions(previousLock, nextLock) {
   return nextLock;
 }
 
+/**
+ * Every required dependency the lockfile names but does not hold. `npm ci` and `npm audit` both accept
+ * such a lockfile (a package that is not there has no advisory), and the service then fails to start.
+ */
+export function missingFromLock(lock) {
+  const packages = new Map(Object.entries(lock.packages ?? {}));
+  const isHeld = (from, name) => {
+    for (let base = from; ;) {
+      if (packages.has(`${base === '' ? '' : `${base}/`}node_modules/${name}`)) return true;
+      if (base === '') return false;
+      const parent = base.lastIndexOf('/node_modules/');
+      base = parent === -1 ? '' : base.slice(0, parent);
+    }
+  };
+  return [...packages].flatMap(([key, entry]) =>
+    Object.keys(entry.dependencies ?? {})
+      .filter((name) => !isHeld(key, name))
+      .map((name) => `${key || 'the root package'} needs ${name}`),
+  );
+}
+
 /** The allowlist entry a reviewer would write for an advisory with no patched release. */
 export function allowlistTemplate(target, today = new Date()) {
   const expires = new Date(today.getTime() + 30 * 86_400_000).toISOString().slice(0, 10);
@@ -288,20 +309,20 @@ function applyFix(target, fix) {
 function regenerateLock(targets) {
   const lockFile = repoPath('package-lock.json');
   const previous = JSON.parse(readFileSync(lockFile, 'utf8'));
-  // Forget the vulnerable resolutions so npm must resolve them again under the new pin.
-  const forget = JSON.parse(JSON.stringify(previous));
-  for (const key of Object.keys(forget.packages)) {
-    if (
-      [...targets].some(
-        (name) => key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`),
-      )
-    ) {
-      delete forget.packages[key];
-    }
-  }
-  writeFileSync(lockFile, `${JSON.stringify(forget, null, 2)}\n`);
-  runNpm(['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund']);
+  // `update` resolves the named packages again under the new pin. Deleting their entries and running
+  // `install` does not: npm trusts the parents it read from the lockfile and drops the package for good.
+  runNpm([
+    'update',
+    ...targets,
+    '--package-lock-only',
+    '--ignore-scripts',
+    '--no-audit',
+    '--no-fund',
+  ]);
   const next = keepWorkspaceVersions(previous, JSON.parse(readFileSync(lockFile, 'utf8')));
+  const known = new Set(missingFromLock(previous));
+  const lost = missingFromLock(next).filter((line) => !known.has(line));
+  if (lost.length > 0) throw new Error(`the new lockfile lost packages: ${lost.join('; ')}`);
   writeFileSync(lockFile, `${JSON.stringify(next, null, 2)}\n`);
 }
 

@@ -55,7 +55,10 @@ pushes straight to `main` with no pull request, one landing at a time (owner ord
 3. Auto-sync (`tools/gates/autosync.mjs`, [ADR-202](../docs/13-adr/adr-202-every-gate-is-satisfied-by-plain-git-commit-and-push.md)) —
    prunes format/lint baseline entries that can no longer apply, records declared
    coverage thresholds, and pins a newly advisory'd production dependency
-   (`tools/security/audit-fix.mjs`, throttled to 6 h). Each fix is staged and
+   (`tools/security/audit-fix.mjs`, throttled to 6 h). It updates the package and
+   refuses a lockfile that names a package it does not hold: `npm ci` and
+   `npm audit` both accept one, and the service then fails to start. A major bump
+   it prints still needs the dependent's own tests. Each fix is staged and
    printed as an `autosync:` line. Baselines only shrink; nothing is weakened.
 4. Knowledge layer — regenerate `.ai/**`, workspace `AGENTS.md` and the
    inventory snapshot, stage them, verify links, docs and contradictions

@@ -178,7 +178,8 @@
     },
     "eslint-plugin-react": {
       "eslint": "$eslint"
-    }
+    },
+    "domutils": "^4.1.2"
   },
   "allowScripts": {
     "argon2@0.45.1": true,

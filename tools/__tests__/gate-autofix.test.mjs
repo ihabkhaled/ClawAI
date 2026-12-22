@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -18,6 +18,7 @@ import {
   allowlistTemplate,
   chooseFix,
   keepWorkspaceVersions,
+  missingFromLock,
   remediationTargets,
   withDirectRange,
   withOverride,
@@ -225,4 +226,33 @@ test('pre-push self-heal keeps the whole first path of git status', (t) => {
   writeFileSync(path.join(repo, 'AGENTS.md'), 'two\n');
   writeFileSync(path.join(repo, 'new file.md'), 'x\n');
   assert.deepEqual(dirtyPaths({ cwd: repo, env }), ['AGENTS.md', 'new file.md']);
+});
+
+test('audit-fix: a lockfile that names a package it does not hold is caught', () => {
+  const lock = (extra) => ({
+    packages: {
+      '': { dependencies: { page: '^1.0.0' } },
+      'apps/reader': { dependencies: { page: '^1.0.0' } },
+      'node_modules/page': { version: '1.0.0', dependencies: { dom: '^2.0.0' } },
+      ...extra,
+    },
+  });
+  assert.deepEqual(missingFromLock(lock({})), ['node_modules/page needs dom']);
+  assert.deepEqual(missingFromLock(lock({ 'node_modules/dom': { version: '2.0.0' } })), []);
+  assert.deepEqual(
+    missingFromLock(lock({ 'node_modules/page/node_modules/dom': { version: '2.0.0' } })),
+    [],
+  );
+  // held only inside another package's own folder: the page reader cannot reach it
+  assert.deepEqual(
+    missingFromLock(lock({ 'node_modules/other/node_modules/dom': { version: '2.0.0' } })),
+    ['node_modules/page needs dom'],
+  );
+});
+
+test('audit-fix: the real lockfile holds everything it names', () => {
+  const lock = JSON.parse(
+    readFileSync(new URL('../../package-lock.json', import.meta.url), 'utf8'),
+  );
+  assert.deepEqual(missingFromLock(lock), []);
 });
