@@ -55,6 +55,8 @@ Controller → Service → Repository (data access)
 - Crawl4AI needs `CRAWL4AI_API_TOKEN` (AppConfig) — the same secret the
   `crawl4ai` container gets. It is sent as `Authorization: Bearer`, never
   logged; missing → `supports()` false, the tier is skipped with one warning.
+- `ENOTFOUND`/`ECONNREFUSED` is a dead page only from a tier in `STRATEGIES_CONNECTING_TO_ORIGIN`; from a sidecar, the
+  headless browser, the reader or the archive it means OUR helper is down, and the chain goes on.
 - 401/451 stop the chain; captcha/429/404/robots-unreachable → archive only;
   FlareSolverr only after a JS interstitial. ≤ 6 attempts, ≤ 60 s.
 - Any HTTP an adapter does itself goes through `followRedirectsSafely` (each

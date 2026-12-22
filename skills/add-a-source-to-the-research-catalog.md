@@ -47,6 +47,8 @@ batches. The token comes from the named environment variable and is never printe
 - **Probe job:** "Probe the catalogue" starts one run at a time (scope by country or type), runs in the worker through the
   normal polite fetch path, shows progress, can be cancelled. Numbers: `research.catalog.probeRun.*`.
 - **Nightly probe:** `research.catalog.probeNightly.*`, off by default; probes the oldest rows once a day at the set UTC hour.
+  Production runs it since 2026-12-22 with 500 sources a night (about 2 hours at concurrency 2), so about 7,170 sites are
+  refreshed every 15 nights. A release raises host load by itself: do not read a load spike during a deploy as a leak.
 - **Block a domain:** "Blocked from all reading" refuses the domain and subdomains in every reader, switches off its
   catalogue rows, purges cached pages, audited. Use it for removal requests.
 

@@ -582,6 +582,26 @@ describe('FetchStrategyOrchestratorService', () => {
     });
   });
 
+  it('goes on to the plain fetch when a stopped sidecar ranked first refuses the connection', async () => {
+    configs.listEnabledByTier.mockResolvedValue([
+      config(FetchStrategyKind.FIRECRAWL, 10),
+      config(FetchStrategyKind.HTTP_PLAIN, 10),
+    ]);
+    adapter(
+      FetchStrategyKind.FIRECRAWL,
+      new Error('fetch failed', { cause: new Error('connect ECONNREFUSED 10.213.82.3:3002') }),
+    );
+    adapter(FetchStrategyKind.HTTP_PLAIN, page());
+
+    const outcome = await orchestrator.fetchWithEscalation({ url: 'https://example.com/' });
+
+    expect(outcome.winningStrategy).toBe(FetchStrategyKind.HTTP_PLAIN);
+    expect(outcome.attempts.map((attempt) => attempt.blockSignal)).toEqual([
+      BlockSignalKind.UNKNOWN_ERROR,
+      BlockSignalKind.NONE,
+    ]);
+  });
+
   it('skips an enabled kind with no registered adapter', async () => {
     configs.listEnabledByTier.mockResolvedValue([
       config(FetchStrategyKind.CRAWL4AI, 40),

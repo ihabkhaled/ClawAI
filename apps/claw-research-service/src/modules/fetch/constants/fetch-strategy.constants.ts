@@ -155,6 +155,16 @@ export const STRATEGIES_TOUCHING_ORIGIN: ReadonlySet<FetchStrategyKind> = new Se
   FetchStrategyKind.READER_PROXY,
 ]);
 
+/**
+ * Strategies whose own connection goes to the target site. Only theirs can say that the site's name does not resolve or
+ * that it refuses connections: for every other kind the same words mean OUR sidecar, reader or archive is unreachable.
+ */
+export const STRATEGIES_CONNECTING_TO_ORIGIN: ReadonlySet<FetchStrategyKind> = new Set([
+  FetchStrategyKind.OFFICIAL_API,
+  FetchStrategyKind.HTTP_PLAIN,
+  FetchStrategyKind.HTTP_TLS_IMPERSONATE,
+]);
+
 /** Strategies that execute the page's JavaScript before extracting it. */
 export const STRATEGIES_RENDERING_JAVASCRIPT: ReadonlySet<FetchStrategyKind> = new Set([
   FetchStrategyKind.HEADLESS_BROWSER,

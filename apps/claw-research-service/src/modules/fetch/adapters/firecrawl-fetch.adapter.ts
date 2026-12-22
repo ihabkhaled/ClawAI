@@ -15,10 +15,9 @@ import type { FirecrawlScrapeResponse } from '../types/sidecar.types';
 
 /**
  * Sidecar (ADR-121, compose profile `firecrawl`, seeded DISABLED): a
- * self-hosted Firecrawl API (`POST /v2/scrape`). The heaviest option — the
- * API, its Playwright service, Redis, RabbitMQ and Postgres together want
- * 8-12 GB — so it is the last renderer before the reader proxy and only
- * exists when its profile is started. Self-hosted: no Firecrawl cloud key,
+ * self-hosted Firecrawl API (`POST /v2/scrape`). The heaviest option (five
+ * containers, capped at 4.6 GB together), so it is the last renderer before
+ * the reader proxy and only exists when its profile is started. Self-hosted: no Firecrawl cloud key,
  * no page leaves this deployment.
  */
 @Injectable()

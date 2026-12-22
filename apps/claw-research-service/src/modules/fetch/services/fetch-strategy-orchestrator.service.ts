@@ -255,7 +255,7 @@ export class FetchStrategyOrchestratorService {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
-      const blockSignal = classifyBlockSignalFromError(error);
+      const blockSignal = classifyBlockSignalFromError(error, config.kind);
       this.logger.log(
         `fetch.attempt kind=${config.kind} outcome=ERROR signal=${blockSignal} host=${hostOf(request.url)} ms=${String(Date.now() - start)} error=${message.slice(0, 160)}`,
       );

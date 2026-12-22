@@ -403,7 +403,7 @@ or any other internal payment contract.
 research-service's fetch escalation chain can use three optional sidecars,
 each behind its own compose profile in `docker-compose.{dev,prod}.services.yml`:
 `crawl4ai` (2 GB cap), `flaresolverr` (~1.5 GB) and `firecrawl` (API + Playwright
-service + private Redis/RabbitMQ/Postgres, 8-12 GB). `CLAW_SCRAPER_PROFILES`
+service + private Redis/RabbitMQ/Postgres, 4.6 GB of caps). `CLAW_SCRAPER_PROFILES`
 in `.env` (e.g. `crawl4ai,flaresolverr`) decides which exist; `scripts/claw.sh`
 adds them to `COMPOSE_PROFILES`, and `down`/`status` always include all three.
 They publish no port and have no nginx route. Each page-loading sidecar sits only
@@ -426,7 +426,7 @@ no published port, `cap_drop: ALL`, a `noexec` tmpfs, one variable (`HEADLESS_EG
 network, `research-browser-link` (`claw-research-browser-link`, 10.213.83.0/24), shared with research-service and
 `scraper-egress` only. Limits: `cpus: 1`, `mem_limit: 2g` with `memswap_limit: 2g` (no swap) and `oom_score_adj: 500`, `pids_limit: 512` (in both compose files, pinned by
 `egress-isolation-network.test.mjs`); the opt-in scraper sidecars (`crawl4ai`, `flaresolverr`, `firecrawl-*`) have a memory
-limit and no `cpus`, and run only when `CLAW_SCRAPER_PROFILES` names them (empty by default). Health: a TCP connect to its port 3300. Proof:
+limit (only `firecrawl-api` and `firecrawl-playwright` also have `cpus`), and run only when `CLAW_SCRAPER_PROFILES` names them (empty by default). Health: a TCP connect to its port 3300. Proof:
 `node --env-file=.env scripts/qa/headless-browser-isolation-proof.mjs` (dev stack up). A running
 sidecar is still unused until its tier is enabled DB-level
 (`PATCH /api/v1/research/fetch-strategies/<KIND>`); see
@@ -452,6 +452,24 @@ against the container cgroup (`memory.current / memory.max`), so it follows `mem
 start a new browser and speeds the janitor, it never kills a running one. The infra numbers are bootstrap values for a
 third-party image (rule 76), not registry settings. `infra/crawl4ai` is in `CONFIG_DIR_SERVICES`, so a change recreates
 the container on deploy. Re-diff the file against the image's `/app/config.yml` when `crawl4ai` is upgraded.
+
+Firecrawl's limits (2026-12-22). Restarting `firecrawl-api` on production once starved the host for about 30 minutes: it was
+allowed 8 GB plus 8 GB of swap on a 16 GB host, and its harness starts every worker process at once. Now:
+
+| Container              | Memory (no swap) | Other limits                                                                                           |
+| ---------------------- | ---------------- | ------------------------------------------------------------------------------------------------------ |
+| `firecrawl-api`        | 2g               | `cpus: 2`, `oom_score_adj: 500`, `NODE_OPTIONS` 512 MB heap per process, `NUQ_WORKER_COUNT: 2` (was 5) |
+| `firecrawl-playwright` | 1536m            | `cpus: 1`, `oom_score_adj: 500`, `pids_limit: 512`, 2 pages at a time (was 4), 256 MB tmpfs            |
+| `firecrawl-redis`      | 128m             |                                                                                                        |
+| `firecrawl-rabbitmq`   | 512m             |                                                                                                        |
+| `firecrawl-postgres`   | 512m             |                                                                                                        |
+
+Local proof with these values: 12 page reads, 6 at a time, peaked at 722 MiB (API) and 614 MiB (browser). A page that
+allocates forever hit the browser cap, the kernel killed that one renderer, and the next page was served in 0.3 s with no
+restart. The browser image never relaunches a Chromium that died (every page then answers 500 for good), so its
+healthcheck stops the container on a 503 from `/health` and `restart: unless-stopped` starts it with a new browser: a
+killed Chromium was replaced in about a minute. `init: true` is needed for that, because a stop signal sent to a Node
+process that is process 1 is ignored. Pinned by `tools/__tests__/firecrawl-limits.test.mjs`.
 
 One page cannot fill `crawl4ai` any more (2026-12-18, second fix). The first fix still left it at 1.95 of 2 GiB with host load 19:
 one 163-second-old `chrome-headless` renderer held 1.89 GB, so the problem was a single heavy page, not slow growth, and with
