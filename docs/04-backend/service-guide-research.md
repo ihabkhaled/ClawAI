@@ -543,6 +543,14 @@ instead of failing every fetch. The token is never logged.
 concurrent pages at 8 (reason and numbers: `docs/08-runtime-devops/docker-guide.md`). Its `/crawl` body also sends `text_mode` and `memory_saving_mode` (a 512 MB V8 heap cap per renderer; a body may not set `extra_args`), and the container has no swap, so one heavy page fails that page instead of thrashing the host. A
 `crawl4ai` container that is OOM-killed or recreated is retried by the normal fetch escalation.
 
+**A stopped helper is not a dead site (2026-12-22).** `ENOTFOUND`, `getaddrinfo` and `ECONNREFUSED` mean "dead page, archive
+only" only when the strategy connects to the site itself (`STRATEGIES_CONNECTING_TO_ORIGIN`: official API, plain fetch, TLS
+impersonation). From the headless browser, a sidecar, the reader or the archive the same words mean that helper is
+unreachable, so they are an `UNKNOWN_ERROR` and the chain goes on. Before this, production had `FIRECRAWL` ranked at tier 10
+while its container was stopped, and every site it touched was reported dead without a plain fetch. Keep `FIRECRAWL` at its
+default tier 60: it is the slowest and heaviest reader. Its limits are in `docs/08-runtime-devops/docker-guide.md`. Ask it
+for `rawHtml` only, never `markdown`: that converter froze its API for 17 minutes on one large sitemap.
+
 ## Nginx + Health + Env
 
 - Nginx: `/api/v1/research/*` → `http://research-service:4016`.

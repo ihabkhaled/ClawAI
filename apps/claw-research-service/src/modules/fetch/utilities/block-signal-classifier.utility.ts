@@ -4,8 +4,10 @@ import {
   CAPTCHA_MARKERS,
   DEAD_HOST_ERROR_MARKERS,
   JS_CHALLENGE_MARKERS,
+  STRATEGIES_CONNECTING_TO_ORIGIN,
 } from '../constants/fetch-strategy.constants';
 import { isThinContent } from './thin-content.utility';
+import type { FetchStrategyKind } from '../../../generated/prisma';
 import type { FetchResult } from '../types/fetch.types';
 
 /**
@@ -42,10 +44,19 @@ export function classifyBlockSignal(
 
 /**
  * Classifies a thrown error. A host that does not resolve or refuses the
- * connection is treated as a dead page (only the archive can help); anything
- * else is an unknown error the chain may escalate past.
+ * connection is treated as a dead page (only the archive can help), but only
+ * when `kind` connects to the site itself: a stopped sidecar answers the same
+ * ECONNREFUSED, and reading that as a dead page ended the chain for every site
+ * (production, 2026-12-18). Anything else is an unknown error the chain may
+ * escalate past.
  */
-export function classifyBlockSignalFromError(error: unknown): BlockSignalKind {
+export function classifyBlockSignalFromError(
+  error: unknown,
+  kind: FetchStrategyKind,
+): BlockSignalKind {
+  if (!STRATEGIES_CONNECTING_TO_ORIGIN.has(kind)) {
+    return BlockSignalKind.UNKNOWN_ERROR;
+  }
   const message = error instanceof Error ? error.message.toLowerCase() : '';
   const cause =
     error instanceof Error && error.cause instanceof Error ? error.cause.message.toLowerCase() : '';

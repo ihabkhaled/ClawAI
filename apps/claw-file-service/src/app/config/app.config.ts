@@ -53,15 +53,8 @@ const appConfigSchema = z.object({
   // Max number of expired files deleted per sweep tick (keeps DB locks short).
   FILE_RETENTION_SWEEP_BATCH_LIMIT: z.coerce.number().int().min(1).default(100),
 
-  // Slice C foundation 3 — ZIP archive expansion guardrails
-  // Hard cap on total uncompressed bytes (MB) extracted from a single archive.
-  ZIP_MAX_EXTRACTED_SIZE_MB: z.coerce.number().int().min(1).default(500),
-  // Hard cap on number of entries (files + directories) inside an archive.
-  ZIP_MAX_ENTRY_COUNT: z.coerce.number().int().min(1).default(10000),
-  // Max archive-inside-archive nesting depth before rejection.
-  ZIP_MAX_NESTING_DEPTH: z.coerce.number().int().min(1).default(5),
-  // Suspicious compression ratio (uncompressed / compressed). Above this = ZIP bomb.
-  ZIP_COMPRESSION_RATIO_THRESHOLD: z.coerce.number().int().min(1).default(1000),
+  // Archive expansion staging. The limits (size, entries, depth, ratio) are admin settings
+  // `file.archive.*` since ADR-312, not env vars.
   // Temporary extraction path (should be tmpfs/ramdisk in production).
   ZIP_TEMP_EXTRACTION_PATH: z.string().default('/tmp/claw-zip-extraction'),
 

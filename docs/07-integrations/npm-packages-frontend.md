@@ -110,10 +110,10 @@ Used for chat message lists to handle threads with thousands of messages efficie
 | `@testing-library/user-event` | ^14.6.1  | User interaction simulation  |
 | `@testing-library/dom`        | ^10.4.1  | DOM testing utilities        |
 | `@vitejs/plugin-react`        | ^6.0.1   | Vite React plugin for Vitest |
-| `jsdom`                       | ^31.0.1  | DOM environment for tests    |
-| `@playwright/test`            | ^1.65.1  | E2E browser testing          |
+| `jsdom`                       | ^31.3.0  | DOM environment for tests    |
+| `@playwright/test`            | ^1.66.1  | E2E browser testing          |
 | `tailwindcss`                 | ^3.4.17  | CSS utility framework        |
-| `postcss`                     | 8.5.34   | CSS processing pipeline      |
+| `postcss`                     | 8.5.35   | CSS processing pipeline      |
 | `autoprefixer`                | ^10.4.20 | CSS vendor prefix automation |
 | `prettier-plugin-tailwindcss` | ^0.6.9   | Tailwind class sorting       |
 | `oxlint`                      | 1.98.0   | Linter (the only linter)     |

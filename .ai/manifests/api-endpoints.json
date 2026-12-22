@@ -2426,6 +2426,16 @@
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
       },
       {
+        "method": "POST",
+        "route": "/internal/files/:id/archive-operation",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-archive-internal.controller.ts"
+      },
+      {
+        "method": "GET",
+        "route": "/internal/files/:id/archive-state",
+        "source": "apps/claw-file-service/src/modules/files/controllers/files-archive-internal.controller.ts"
+      },
+      {
         "method": "GET",
         "route": "/internal/files/:id/chunks",
         "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
@@ -5996,5 +6006,5 @@
     ]
   },
   "generated": true,
-  "total": 1190
+  "total": 1192
 }

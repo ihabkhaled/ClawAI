@@ -2,7 +2,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Logger } from '@nestjs/common';
 import SevenZip, { type SevenZipModule } from '7z-wasm';
+import { ArchiveFormat } from '../enums/archive-format.enum';
 import {
+  SEVEN_ZIP_AES_SWITCH,
+  SEVEN_ZIP_CREATE_7Z_SWITCHES,
+  SEVEN_ZIP_CREATE_ZIP_SWITCHES,
+  SEVEN_ZIP_HEADER_ENCRYPTION_SWITCH,
   SEVEN_ZIP_INPUT_MOUNT,
   SEVEN_ZIP_LISTFILE_PATH,
   SEVEN_ZIP_MEMORY_LIMIT_SWITCH,
@@ -10,8 +15,10 @@ import {
   SEVEN_ZIP_PASSWORD_PROMPT,
   SEVEN_ZIP_STDERR_MAX_BYTES,
   SEVEN_ZIP_WRITE_BUFFER_BYTES,
+  SEVEN_ZIP_ZIP_CRYPTO_SWITCH,
 } from '../../modules/files/constants/archive-formats.constants';
 import type {
+  SevenZipCreateRequest,
   SevenZipExtractRequest,
   SevenZipFileSink,
   SevenZipInvocation,
@@ -21,6 +28,7 @@ import type {
   SevenZipRunOutcome,
   SevenZipStreamOutcome,
   SevenZipStreamRequest,
+  SevenZipTestRequest,
   SevenZipTextCollector,
 } from '../../modules/files/types/archive-engine.types';
 
@@ -108,6 +116,70 @@ export async function extractSevenZipEntries(
 }
 
 /**
+ * Decompresses one entry and checks its CRC (or AES code) without writing it. Exit 0 means the
+ * password is right; anything else means it is not, or the entry is damaged.
+ */
+export async function testSevenZipEntry(request: SevenZipTestRequest): Promise<SevenZipRunOutcome> {
+  return runSevenZip({
+    args: [
+      't',
+      `-t${request.format}`,
+      SEVEN_ZIP_MEMORY_LIMIT_SWITCH,
+      '-spd',
+      '-scsUTF-8',
+      '-bso0',
+      '-bsp0',
+      engineArchivePath(request.archivePath),
+      `@${SEVEN_ZIP_LISTFILE_PATH}`,
+    ],
+    password: request.password,
+    mounts: [inputMount(request.archivePath)],
+    memoryFiles: [{ path: SEVEN_ZIP_LISTFILE_PATH, content: `${request.entryName}\n` }],
+    onStdout: discardByte,
+  });
+}
+
+/**
+ * Packs every file under `sourceDir` into a new ZIP or 7z. No names are passed, so a file called
+ * `-x` or `@y` is only a file. The password, like every other, goes to the in-process engine and
+ * never into a process argument list or a log line.
+ */
+export async function createSevenZipArchive(
+  request: SevenZipCreateRequest,
+): Promise<SevenZipRunOutcome> {
+  return runSevenZip({
+    args: [
+      'a',
+      ...createSwitches(request),
+      SEVEN_ZIP_MEMORY_LIMIT_SWITCH,
+      '-bso0',
+      '-bsp0',
+      path.posix.join(SEVEN_ZIP_OUTPUT_MOUNT, request.outName),
+    ],
+    password: request.password,
+    mounts: [
+      { hostDir: request.sourceDir, mountPoint: SEVEN_ZIP_INPUT_MOUNT },
+      { hostDir: request.outDir, mountPoint: SEVEN_ZIP_OUTPUT_MOUNT },
+    ],
+    memoryFiles: [],
+    onStdout: discardByte,
+    workingDir: SEVEN_ZIP_INPUT_MOUNT,
+  });
+}
+
+function createSwitches(request: SevenZipCreateRequest): string[] {
+  const isProtected = request.password !== undefined;
+  if (request.format === ArchiveFormat.SEVEN_ZIP) {
+    return [
+      ...SEVEN_ZIP_CREATE_7Z_SWITCHES,
+      ...(isProtected ? [SEVEN_ZIP_HEADER_ENCRYPTION_SWITCH] : []),
+    ];
+  }
+  const method = request.zipCrypto ? SEVEN_ZIP_ZIP_CRYPTO_SWITCH : SEVEN_ZIP_AES_SWITCH;
+  return [...SEVEN_ZIP_CREATE_ZIP_SWITCHES, ...(isProtected ? [method] : [])];
+}
+
+/**
  * Decompresses a gzip/bzip2/xz stream to `outPath` through stdout (`-so`).
  * Stream codecs carry no trustworthy size — gzip's trailer is modulo 4 GB and
  * bzip2 has none — so the byte count is enforced while writing: the byte past
@@ -153,6 +225,10 @@ async function runSevenZip(invocation: SevenZipInvocation): Promise<SevenZipRunO
   }
   for (const file of invocation.memoryFiles) {
     engine.FS.writeFile(file.path, file.content);
+  }
+
+  if (invocation.workingDir !== undefined) {
+    engine.FS.chdir(invocation.workingDir);
   }
 
   logger.debug(`runSevenZip: 7zz ${invocation.args.join(' ')}`);

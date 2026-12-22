@@ -25,7 +25,7 @@ export enum ArchiveEntryStatus {
   SKIPPED_TOO_LARGE = 'skipped-too-large',
   /** Password-protected. Password support is a later batch. */
   SKIPPED_ENCRYPTED = 'skipped-encrypted',
-  /** A nested archive at the ZIP_MAX_NESTING_DEPTH limit, so it was not opened. */
+  /** A nested archive at the `file.archive.maxNestingDepth` limit, so it was not opened. */
   SKIPPED_NESTING_DEPTH = 'skipped-nesting-depth',
   /**
    * A symbolic or hard link. Never extracted: a link is how an archive aims a

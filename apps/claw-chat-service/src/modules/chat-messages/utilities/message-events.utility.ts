@@ -4,6 +4,8 @@ import type { LlmResponse, MessageRoutedData } from '../types/execution.types';
 import type { MessageCompletedEventInput } from '../types/message-completed-event.types';
 import type { MessageCompletedOutcomeOverrides } from '../types/message-completed-outcome.types';
 import { buildFastPathMetaPart } from './answer-outcome-metadata.utility';
+import { answersPasswordQuestion } from './archive-history.utility';
+import { redactArchivePasswords } from './archive-password.utility';
 import { currentClientKind } from './client-surface.utility';
 import { hasContextSave } from './context-save-note.utility';
 import {
@@ -113,7 +115,14 @@ function buildPublishContentPart(
         content: assistantMessage.content,
         // A save turn (ADR-134) was saved on purpose; letting extraction re-mine
         // the same words would file a duplicate suggestion of what was just saved.
-        userContent: hasContextSave(assistantMessage) ? undefined : lastUserMessage?.content,
+        // Memory extraction never reads an archive password (ADR-312).
+        userContent:
+          hasContextSave(assistantMessage) || lastUserMessage === undefined
+            ? undefined
+            : redactArchivePasswords(
+                lastUserMessage.content,
+                answersPasswordQuestion(lastUserMessage.metadata),
+              ),
       };
 }
 

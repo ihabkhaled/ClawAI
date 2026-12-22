@@ -122,7 +122,16 @@ the deploy lock longer.
 early watchdog under that cap: a service build whose output does not grow for
 that long is killed and retried exactly once on a fresh BuildKit session (only
 the build client process tree is killed; the cache is never pruned). A second
-stall fails the deploy as `BUILD_STALLED`. See
+stall fails the deploy as `BUILD_STALLED`. The frontend has its own window,
+`CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS` (default 1800), because `next build`
+is silent while it compiles.
+
+Before the build, and again on every stall, the deployer prints the host's
+available memory and free swap, and warns below
+`CLAW_DEPLOY_MIN_BUILD_MEMORY_MB` (default 4096) for the two together. It also
+warns, with the command to run, about any database container that is older than
+`docker-compose.prod.databases.yml`: the deployment never recreates one. Both are
+advice and never stop a deployment. See
 [runbook-server-overloaded-by-builds.md](11-runbooks/runbook-server-overloaded-by-builds.md).
 
 Docker Compose build concurrency defaults to `2` so a broad-impact release

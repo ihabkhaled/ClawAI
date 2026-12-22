@@ -29,7 +29,7 @@ describe('file settings registry', () => {
   });
 
   it('keeps every key under the file scope with a unit, description and group', () => {
-    expect(fileSettingsRegistry.definitions).toHaveLength(17);
+    expect(fileSettingsRegistry.definitions).toHaveLength(25);
     for (const definition of fileSettingsRegistry.definitions) {
       expect(definition.key.startsWith('file.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -56,6 +56,14 @@ describe('file settings registry', () => {
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...fileSettingsRegistry.keys()].sort()).toEqual(
       [
+        'file.archive.compressionRatioThreshold',
+        'file.archive.maxEntryCount',
+        'file.archive.maxExtractedSizeMb',
+        'file.archive.maxNestingDepth',
+        'file.archive.maxPasswordCandidates',
+        'file.archive.repackMaxEntries',
+        'file.archive.repackMaxTotalMb',
+        'file.archive.replySkippedMaxNames',
         'file.chunkedUploadMaxOpenSessionsPerUser',
         'file.stt.callsPerCandidate',
         'file.stt.contextMaxChars',
@@ -75,6 +83,55 @@ describe('file settings registry', () => {
         'file.stt.riskThreshold',
       ].sort(),
     );
+  });
+
+  describe('archive keys (ADR-312)', () => {
+    it('keeps the old ZIP_* env defaults, so the deploy changes nothing', () => {
+      expect(settings.archiveMaxExtractedSizeMb.default).toBe(500);
+      expect(settings.archiveMaxEntryCount.default).toBe(10_000);
+      expect(settings.archiveMaxNestingDepth.default).toBe(5);
+      expect(settings.archiveCompressionRatioThreshold.default).toBe(1_000);
+      expect(settings.archiveReplySkippedMaxNames.default).toBe(10);
+    });
+
+    it('only lets an admin tighten the four bomb bounds', () => {
+      for (const definition of [
+        settings.archiveMaxExtractedSizeMb,
+        settings.archiveMaxEntryCount,
+        settings.archiveMaxNestingDepth,
+        settings.archiveCompressionRatioThreshold,
+      ]) {
+        expect(definition.max).toBe(definition.default);
+        expect(validateValue(definition, definition.default + 1).ok).toBe(false);
+      }
+    });
+
+    // Packing holds the copied files and the new archive in the 1 GiB staging tmpfs at once, and each
+    // file takes at least one 4 KiB page.
+    it('offers no re-pack size the staging area cannot hold', () => {
+      const mib = 1024 * 1024;
+      const peak =
+        2 * settings.archiveRepackMaxTotalMb.max * mib +
+        settings.archiveRepackMaxEntries.max * 4096;
+
+      expect(peak).toBeLessThan(1024 * mib * 0.9);
+    });
+
+    it.each([
+      ['repackMaxTotalMb', 0],
+      ['repackMaxTotalMb', 401],
+      ['repackMaxEntries', 0],
+      ['maxPasswordCandidates', 0],
+      ['maxPasswordCandidates', 11],
+      ['replySkippedMaxNames', 0],
+      ['replySkippedMaxNames', 51],
+    ])('refuses %s = %s', (name, value) => {
+      const definition = fileSettingsRegistry.get(`file.archive.${name}`);
+      expect(definition).toBeDefined();
+      if (definition !== undefined) {
+        expect(validateValue(definition, value).ok).toBe(false);
+      }
+    });
   });
 
   describe('speech to text keys (2026-12-16)', () => {

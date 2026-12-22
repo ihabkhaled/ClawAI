@@ -31,16 +31,13 @@ import type {
   ZipExtractionContext,
   ZipExtractionResult,
 } from '../../types/zip-expansion.types';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 const { dirs } = vi.hoisted(() => ({ dirs: { storage: '', staging: '' } }));
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
     get: vi.fn(() => ({
-      ZIP_MAX_EXTRACTED_SIZE_MB: 500,
-      ZIP_MAX_ENTRY_COUNT: 10_000,
-      ZIP_MAX_NESTING_DEPTH: 5,
-      ZIP_COMPRESSION_RATIO_THRESHOLD: 1000,
       ZIP_TEMP_EXTRACTION_PATH: dirs.staging,
       FILE_STORAGE_PATH: dirs.storage,
     })),
@@ -175,6 +172,7 @@ describe('ZipExpansionManager', () => {
       chunksRepo as unknown as FileChunksRepository,
       processing as unknown as FileProcessingManager,
       rabbitMQ as unknown as RabbitMQService,
+      createDefaultSettingsReader(),
     );
   });
 
@@ -585,7 +583,7 @@ describe('ZipExpansionManager', () => {
       expect(parentManifest).toContain('top level text');
     });
 
-    it('starts an uploaded archive at depth 1 with the full ZIP_MAX_EXTRACTED_SIZE_MB budget', async () => {
+    it('starts an uploaded archive at depth 1 with the full file.archive.maxExtractedSizeMb budget', async () => {
       mockedExtract.mockImplementation(extractInto([]));
 
       await manager.expandArchive(buildFile());

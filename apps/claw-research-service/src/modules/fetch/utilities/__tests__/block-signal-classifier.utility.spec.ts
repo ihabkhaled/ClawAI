@@ -1,4 +1,5 @@
 import { BlockSignalKind } from '../../../../common/enums/block-signal-kind.enum';
+import { FetchStrategyKind } from '../../../../generated/prisma';
 import {
   classifyBlockSignal,
   classifyBlockSignalFromError,
@@ -90,19 +91,43 @@ describe('classifyBlockSignal', () => {
 
 describe('classifyBlockSignalFromError', () => {
   it('reads an unresolvable host as a dead page', () => {
-    expect(classifyBlockSignalFromError(new Error('getaddrinfo ENOTFOUND gone.example'))).toBe(
-      BlockSignalKind.NOT_FOUND,
-    );
+    expect(
+      classifyBlockSignalFromError(
+        new Error('getaddrinfo ENOTFOUND gone.example'),
+        FetchStrategyKind.HTTP_PLAIN,
+      ),
+    ).toBe(BlockSignalKind.NOT_FOUND);
     const wrapped = new Error('fetch failed', {
       cause: new Error('connect ECONNREFUSED 1.2.3.4:443'),
     });
-    expect(classifyBlockSignalFromError(wrapped)).toBe(BlockSignalKind.NOT_FOUND);
+    expect(classifyBlockSignalFromError(wrapped, FetchStrategyKind.HTTP_TLS_IMPERSONATE)).toBe(
+      BlockSignalKind.NOT_FOUND,
+    );
+  });
+
+  it.each([
+    FetchStrategyKind.HEADLESS_BROWSER,
+    FetchStrategyKind.CRAWL4AI,
+    FetchStrategyKind.FLARESOLVERR,
+    FetchStrategyKind.FIRECRAWL,
+    FetchStrategyKind.READER_PROXY,
+    FetchStrategyKind.ARCHIVE_SNAPSHOT,
+  ])('never reads an unreachable %s as a dead page', (kind) => {
+    const refused = new Error('fetch failed', {
+      cause: new Error('connect ECONNREFUSED 10.213.82.3:3002'),
+    });
+    expect(classifyBlockSignalFromError(refused, kind)).toBe(BlockSignalKind.UNKNOWN_ERROR);
+    expect(
+      classifyBlockSignalFromError(new Error('getaddrinfo ENOTFOUND firecrawl-api'), kind),
+    ).toBe(BlockSignalKind.UNKNOWN_ERROR);
   });
 
   it('reads anything else as an unknown error', () => {
-    expect(classifyBlockSignalFromError(new Error('socket hang up'))).toBe(
+    expect(
+      classifyBlockSignalFromError(new Error('socket hang up'), FetchStrategyKind.HTTP_PLAIN),
+    ).toBe(BlockSignalKind.UNKNOWN_ERROR);
+    expect(classifyBlockSignalFromError('not an error', FetchStrategyKind.HTTP_PLAIN)).toBe(
       BlockSignalKind.UNKNOWN_ERROR,
     );
-    expect(classifyBlockSignalFromError('not an error')).toBe(BlockSignalKind.UNKNOWN_ERROR);
   });
 });

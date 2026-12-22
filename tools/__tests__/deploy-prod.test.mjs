@@ -137,6 +137,52 @@ test('deploy-prod.sh aborts a stalled build early and retries it exactly once', 
   assert.doesNotMatch(script, /builder prune[^\n]*stall/iu);
 });
 
+// 2026-12-21: swap was full, `next build` thrashed, printed nothing for 600 s twice and was called wedged.
+test('the frontend alone gets the wider silent-build window', () => {
+  assert.match(
+    script,
+    /FRONTEND_BUILD_STALL_SECONDS="\$\{CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS:-1800\}"/u,
+  );
+  assert.match(
+    script,
+    /\[ "\$service" != "frontend" \] \|\| BUILD_STALL_WINDOW="\$FRONTEND_BUILD_STALL_SECONDS"/u,
+  );
+  assert.match(script, /-ge "\$BUILD_STALL_WINDOW"/u);
+});
+
+test('the host memory report warns only when memory plus swap is short, and never fails', () => {
+  const report = (lines) =>
+    runBash(
+      [
+        'set -euo pipefail',
+        'log() { printf "%s\\n" "$*"; }',
+        'err() { printf "%s\\n" "$*"; }',
+        bashFunction('report_host_memory'),
+        'MEMINFO_FILE=$(mktemp)',
+        `printf '%s\\n' ${lines.map((line) => `'${line}'`).join(' ')} >"$MEMINFO_FILE"`,
+        'MIN_BUILD_MEMORY_MB=4096',
+        'report_host_memory',
+        'echo done',
+        'rm -f "$MEMINFO_FILE"',
+      ].join('\n'),
+    );
+  // The failed deployment's own figures.
+  const full = report(['MemAvailable: 3185664 kB', 'SwapTotal: 8388604 kB', 'SwapFree: 3072 kB']);
+  assert.match(full, /Host memory: 3111 MB available, 3 of 8191 MB swap free\./u);
+  assert.match(full, /WARNING: less than 4096 MB/u);
+  assert.match(full, /done/u);
+
+  const healthy = report([
+    'MemAvailable: 5242880 kB',
+    'SwapTotal: 8388604 kB',
+    'SwapFree: 4194304 kB',
+  ]);
+  assert.doesNotMatch(healthy, /WARNING/u);
+
+  const unreadable = report(['MemTotal: 1 kB']);
+  assert.equal(unreadable.trim(), 'done');
+});
+
 test('deploy-prod.sh never lets a child process inherit the deploy lock', () => {
   // bash passes open descriptors to children, so a build that outlives the
   // deployment would keep holding fd 200 — the two-day outage of 2026-08-20.
@@ -165,8 +211,9 @@ test('deploy-prod.sh never lets a child process inherit the deploy lock', () => 
     .filter((line) => !/^\s*(?:err|log|die) /u.test(line));
   // Two of the twelve are the rollback's: the image a container runs, and the
   // new containers' logs it reads for applied migrations. Two are the cache
-  // bound's: the `--help` probe for the flag and the prune itself.
-  assert.equal(dockerLines.length, 12, dockerLines.join('\n'));
+  // bound's: the `--help` probe for the flag and the prune itself. Two are the stale-database
+  // warning's: the compose definition hashes and the running container's label.
+  assert.equal(dockerLines.length, 14, dockerLines.join('\n'));
   assert.match(script, /docker inspect --format '\{\{\.Image\}\}' "\$cid" 2>\/dev\/null 200>&-/u);
   assert.match(script, /docker logs "\$cid" 2>&1 200>&-/u);
   assert.match(script, /docker image inspect[^\n]*200>&-/u);

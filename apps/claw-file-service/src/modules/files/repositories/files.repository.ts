@@ -11,6 +11,7 @@ import {
 } from '../types/files.types';
 import { type ChildExtractionState } from '../types/archive-manifest.types';
 import { type ArchiveExtractionMetadata } from '../types/zip-expansion.types';
+import { type ArchiveChildFile, type ArchiveStateRow } from '../types/archive-operation.types';
 import {
   type ArchiveChildPath,
   type ArchiveChildRow,
@@ -503,6 +504,20 @@ export class FilesRepository {
     return this.prisma.file.findUnique({ where: { id } });
   }
 
+  /** Who owns a file and whether it is an archive waiting for a password. */
+  async findArchiveState(id: string): Promise<ArchiveStateRow | null> {
+    return this.prisma.file.findUnique({
+      where: { id },
+      select: {
+        userId: true,
+        filename: true,
+        mimeType: true,
+        ingestionStatus: true,
+        extractionError: true,
+      },
+    });
+  }
+
   /** An archive's own row, without its original bytes or chunks. */
   async findArchiveParent(id: string): Promise<ArchiveParentRow | null> {
     return this.prisma.file.findUnique({
@@ -541,6 +556,20 @@ export class FilesRepository {
       where: { parentFileId, userId },
       select: { id: true, archivePath: true },
       orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /** Every file extracted from one archive with where its bytes are, in path order, capped. */
+  async findArchiveChildFiles(
+    parentFileId: string,
+    userId: string,
+    limit: number,
+  ): Promise<ArchiveChildFile[]> {
+    return this.prisma.file.findMany({
+      where: { parentFileId, userId },
+      select: { id: true, archivePath: true, filename: true, sizeBytes: true, storagePath: true },
+      orderBy: { archivePath: 'asc' },
+      take: limit,
     });
   }
 

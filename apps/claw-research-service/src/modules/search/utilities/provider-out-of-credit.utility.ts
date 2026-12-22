@@ -28,7 +28,7 @@ export function isOutOfCreditAnswer(
   bodyText: string | null,
 ): boolean {
   const rule = OUT_OF_CREDIT_RULES.get(kind);
-  if (rule === undefined || !rule.statuses.includes(status)) {
+  if (rule?.statuses.includes(status) !== true) {
     return false;
   }
   if (rule.bodyPattern === undefined) {

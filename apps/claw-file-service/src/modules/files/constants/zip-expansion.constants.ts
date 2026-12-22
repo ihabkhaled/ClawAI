@@ -6,7 +6,7 @@ import type { ZipExtractionThresholds } from '../types/zip-expansion.types';
 
 /**
  * Default ZIP-bomb thresholds, used when AppConfig is unavailable
- * (unit tests, fallback paths). Production values come from AppConfig.
+ * (unit tests, fallback paths). Production values come from the `file.archive.*` settings.
  */
 export const DEFAULT_ZIP_THRESHOLDS: ZipExtractionThresholds = {
   maxExtractedSizeMb: 500,
@@ -114,7 +114,7 @@ export const ARCHIVE_STAGING_FAILED_MESSAGE = 'The archive could not be unpacked
 export const ARCHIVE_STAGING_FAILED_ERROR_CODE = 'ARCHIVE_STAGING_FAILED';
 export const ZIP_TOO_MANY_ENTRIES_ERROR_CODE = 'ZIP_TOO_MANY_ENTRIES';
 export const ZIP_PATH_TRAVERSAL_ERROR_CODE = 'ZIP_PATH_TRAVERSAL';
-/** One entry, or the whole archive, inflates past ZIP_COMPRESSION_RATIO_THRESHOLD. */
+/** One entry, or the whole archive, inflates past `file.archive.compressionRatioThreshold`. */
 export const ZIP_BOMB_RATIO_ERROR_CODE = 'ZIP_BOMB_RATIO';
 
 /**

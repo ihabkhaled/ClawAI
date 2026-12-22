@@ -252,6 +252,22 @@ deletion the database refuses waits in `FILE_STORAGE_PATH/.pending-deletions/`.
 `DeletedAccountsRepository.record` must stay a no-op for a repeat of an open deletion and must reopen a completed one
 (`round > 0`); do not make a repeat an error. Stored names carry no owner, so a per-user disk sweep is not possible.
 
+## Opening and re-packing from chat (ADR-312, 2026-12-22)
+
+chat-service calls `GET internal/files/:id/archive-state` and `POST internal/files/:id/archive-operation`
+(`FilesArchiveInternalController`, `ServiceTokenGuard`; another user's file is 404).
+`ArchiveOperationService` answers with an `ArchiveResultCode`; `ArchiveRepackManager` copies the stored children into
+tmpfs staging (inside `archiveExpansionSlots`) and writes a ZIP (default) or a 7z, AES-256 with a password.
+Only those two are written (`ARCHIVE_OUTPUT_KINDS`); RAR and others answer `OUTPUT_FORMAT_UNSUPPORTED`.
+`windowsCompatible` makes a ZipCrypto ZIP, reported as `weakEncryption`. 7z uses `-mx=1`: packing blocks the loop.
+RAR input tests use real archives in `common/utilities/__tests__/__fixtures__/rar/` (ISC, see its LICENSE).
+
+- Passwords are engine arguments only: never logged, stored, returned or put in an event.
+- The output is not re-scanned: it holds only children that passed `runAllChecks`. Never add other bytes to it.
+- ClamAV unreachable refuses before extracting. A wrong password here does not spend the dialog's 3 attempts.
+- ZIP passwords are printable ASCII; the engine refuses others (`NEW_PASSWORD_UNSUPPORTED`). A 7z takes any.
+- All limits are `file.archive.*` settings (`file.settings.ts`), not env vars.
+
 ## An archive's text is its manifest (2026-09-23)
 
 An attached archive (`.zip`, and since A2 every format below) reaches the model through its own `extractedText`, which

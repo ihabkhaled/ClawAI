@@ -107,7 +107,10 @@ script is a warning ([rule 69](../../rules/69-security-pass-on-every-change.md))
 Deploy build guards (`scripts/deploy-prod.sh`): `CLAW_DEPLOY_BUILD_TIMEOUT` (10800 s
 whole-build cap) and `CLAW_DEPLOY_BUILD_STALL_SECONDS` (600 s without build output
 aborts that service and retries it once on a fresh BuildKit session; a second
-stall fails as `BUILD_STALLED`).
+stall fails as `BUILD_STALLED`; the frontend window is
+`CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS`, 1800 s). The deployer also prints free memory
+and swap before building and on a stall, and names database containers older than their
+compose definition (`CLAW_DEPLOY_MIN_BUILD_MEMORY_MB`, warnings only).
 
 Deploy disk clean-up (`scripts/deploy-prod.sh`, owner order 2026-12-14, production stays at about 10-20% of its disk):
 after every deployment that built, healthy or failed, once the rollout result is known and any rollback is done, the
@@ -278,3 +281,5 @@ the browser calls of the audited Thread article reach the job's fixture. It appl
 ## Local and CI cannot drift (ADR-202)
 
 `tools/gates/registry.mjs` claims every job of every workflow (and every `policy` step) with its local enforcement point and its auto-fix, or the reason a human must decide. `tools/__tests__/gate-registry.test.mjs` fails when a job is added without an entry. Plain `git commit` / `git push` repair format, generated files, ratchet baselines and dependency pins; QA evidence, the `Docs:` trailer, secrets and failing tests stay human decisions.
+
+file-service lint also checks filesystem paths in the 7-Zip utility and the archive repack manager (ADR-312, 2026-12-22).

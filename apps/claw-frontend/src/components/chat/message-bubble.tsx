@@ -13,6 +13,7 @@ import { memo } from 'react';
 import { AnswerExpandDialog } from '@/components/chat/answer-expand-dialog';
 import { AnswerExportMenu } from '@/components/chat/answer-export-menu';
 import { AnswerSegments } from '@/components/chat/answer-segments';
+import { ArchiveResultNotice } from '@/components/chat/archive-result-notice';
 import { AttachmentDeliveryChip } from '@/components/chat/attachments/attachment-delivery-chip';
 import { BidiPlainText } from '@/components/chat/bidi-plain-text';
 import { ContextReceiptButton } from '@/components/chat/context-receipt-button';
@@ -71,6 +72,7 @@ import {
   resolveFileDelivery,
 } from '@/utilities';
 import { readAnswerSegments } from '@/utilities/answer-segments.utility';
+import { readArchiveResult } from '@/utilities/archive-result.utility';
 import { resolveStoredErrorMessage } from '@/utilities/chat-stream-error.utility';
 import {
   readDeepResearchJobId,
@@ -156,7 +158,12 @@ function MessageBubbleBase({
   const fileLimit = readFileLimit(metadata);
   const planFeatureRefusal = readPlanFeatureRefusal(metadata);
   const imageMaskRefusal = readImageMaskRefusal(metadata);
-  const isNotice = fileLimit !== null || planFeatureRefusal !== null || imageMaskRefusal !== null;
+  const archiveResult = isUser ? null : readArchiveResult(metadata);
+  const isNotice =
+    fileLimit !== null ||
+    planFeatureRefusal !== null ||
+    imageMaskRefusal !== null ||
+    archiveResult !== null;
   const fileGenerationId =
     typeof metadata?.['generationId'] === 'string' && isFileGeneration
       ? metadata['generationId']
@@ -334,6 +341,7 @@ function MessageBubbleBase({
               onRegenerate={onRegenerate ? () => onRegenerate(message.id) : undefined}
             />
           ) : null}
+          {archiveResult === null ? null : <ArchiveResultNotice result={archiveResult} />}
           {!isUser && fileLimit !== null ? (
             <FileLimitNotice used={fileLimit.used} limit={fileLimit.limit} />
           ) : null}

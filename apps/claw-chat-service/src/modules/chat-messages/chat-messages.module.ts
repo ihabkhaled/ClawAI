@@ -21,6 +21,8 @@ import { GeminiFilesApiManager } from './managers/gemini-files-api.manager';
 import { ConsensusExecutionManager } from './managers/consensus-execution.manager';
 import { HarnessCouncilService } from './services/harness-council.service';
 import { ResearchGateService } from './services/research-gate.service';
+import { ArchiveOperationClient } from './clients/archive-operation.client';
+import { ArchiveTurnManager } from './managers/archive-turn.manager';
 import { NarrationService } from './services/narration.service';
 import { ResearchOrchestratorManager } from './managers/research-orchestrator.manager';
 import { SearchContinuationManager } from './managers/search-continuation.manager';
@@ -193,6 +195,9 @@ import { DeepResearchReportConsumer } from './services/deep-research-report.cons
     // Read it all, write it all (ADR-231).
     LongInputReaderManager,
     LongOutputManager,
+    // Open, extract and re-pack an uploaded archive (ADR-312).
+    ArchiveOperationClient,
+    ArchiveTurnManager,
     SurfaceLongIoManager,
     SurfacePromisedSearchManager,
     ChatMessagesService,

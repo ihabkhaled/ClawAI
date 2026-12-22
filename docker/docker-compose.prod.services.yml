@@ -222,7 +222,7 @@ services:
     # Slice C foundation 3 — ZIP archive expansion uses an in-memory tmpfs so
     # ZIP-bomb extraction can never fill the host disk and so temp files
     # disappear if the container crashes mid-extraction. Cap matches the
-    # ZIP_MAX_EXTRACTED_SIZE_MB default × 2 for headroom.
+    # file.archive.maxExtractedSizeMb setting default × 2 for headroom.
     # uid/gid: a tmpfs is root's unless the mount says otherwise, and node runs as nestjs (1001). Root-owned
     # 1700 made every archive fail on mkdir (production 2026-12-03). The dev image runs as root.
     tmpfs:
@@ -1658,7 +1658,8 @@ services:
       - scraper-flaresolverr
 
   # Firecrawl self-host: API + its Playwright service + its own Redis,
-  # RabbitMQ and Postgres. Together 8-12 GB of RAM — the heaviest profile.
+  # RabbitMQ and Postgres. The caps add up to 4.6 GB, about 1 GB is used at rest; none may swap, so a runaway
+  # scrape ends here instead of starving the host (prod 2026-12-18; numbers in docker-guide.md).
   # Images pinned by digest. A new pin must ship a Node at or above the security floor (ADR-196,
   # runbook-node-runtime-floor section 4); the API digest below is upstream's 2.11.946.
   firecrawl-api:
@@ -1674,9 +1675,17 @@ services:
       nofile:
         soft: 65535
         hard: 65535
-    mem_limit: 8g
+    mem_limit: 2g
+    memswap_limit: 2g
+    oom_score_adj: 500
+    # The harness starts every worker process at once; without this its start alone fills the host's cores.
+    cpus: 2
     environment:
       HOST: '0.0.0.0'
+      # Every process of the harness stays far under the container limit.
+      NODE_OPTIONS: --max-old-space-size=512
+      # Scrape workers, one Node process each (the image starts 5). We send single pages, never whole-site crawls.
+      NUQ_WORKER_COUNT: '2'
       PORT: '3002'
       EXTRACT_WORKER_PORT: '3004'
       WORKER_PORT: '3005'
@@ -1715,11 +1724,13 @@ services:
         condition: service_healthy
       firecrawl-playwright:
         condition: service_started
+    # Six misses in a row (about 4 minutes) mean one page froze the API process. A stop signal is not
+    # enough: the harness waits for that process for ever. SIGKILL to all but process 1 makes it exit.
     healthcheck:
       test:
         [
           'CMD-SHELL',
-          'node -e "fetch(''http://localhost:3002/'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+          'node -e "const fs=require(''fs''),f=''/tmp/claw-stuck'';fetch(''http://localhost:3002/'',{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw r.status;fs.rmSync(f,{force:true});process.exit(0)}).catch(()=>{const n=(fs.existsSync(f)?Number(fs.readFileSync(f,''utf8'')):0)+1;fs.writeFileSync(f,String(n));if(n>=6){fs.rmSync(f,{force:true});process.kill(-1,''SIGKILL'')}process.exit(1)})"',
         ]
       interval: 30s
       timeout: 10s
@@ -1740,20 +1751,38 @@ services:
     # The image's own start script, run directly: its default `pnpm start` downloads pnpm from the
     # npm registry on every start, which this network (rightly) cannot reach.
     command: ['node', 'dist/api.js']
-    mem_limit: 4g
+    # init reaps dead Chromium processes and passes on the healthcheck's stop signal.
+    init: true
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    oom_score_adj: 500
+    cpus: 1
+    pids_limit: 512
     security_opt:
       - no-new-privileges:true
     tmpfs:
-      - /tmp/.cache:noexec,nosuid,size=1g
+      - /tmp/.cache:noexec,nosuid,size=256m
     environment:
       PORT: '3000'
       BLOCK_MEDIA: 'true'
-      MAX_CONCURRENT_PAGES: '4'
+      MAX_CONCURRENT_PAGES: '2'
       PROXY_SERVER: http://scraper-egress:3128
     dns:
       - 10.213.82.2
     depends_on:
       - scraper-egress
+    # This image never relaunches a Chromium that died: /health then answers 503 for good, so a 503 stops the
+    # container and `restart` brings it back with a new browser. A slow answer only marks it unhealthy.
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'node -e "fetch(''http://localhost:3000/health'').then(r=>{if(r.status===503)process.kill(1,''SIGTERM'');process.exit(r.ok?0:1)}).catch(()=>process.exit(1))"',
+        ]
+      interval: 60s
+      timeout: 15s
+      retries: 3
+      start_period: 60s
     networks:
       - scraper-firecrawl
 
@@ -1765,6 +1794,8 @@ services:
     image: redis:7-alpine
     container_name: claw-firecrawl-redis
     restart: unless-stopped
+    mem_limit: 128m
+    memswap_limit: 128m
     # Password required (security audit 2026-11-28: it answered PONG to anyone on claw-scrapers).
     command:
       [
@@ -1798,6 +1829,8 @@ services:
     image: rabbitmq:3-management-alpine
     container_name: claw-firecrawl-rabbitmq
     restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
     # Its own user instead of the default guest (security audit 2026-11-28). RabbitMQ creates this user
     # only when its data directory is EMPTY, so an existing container needs a fresh anonymous volume
     # once (runbook-production-host-hardening, section 8); rotating the password later is
@@ -1822,6 +1855,8 @@ services:
     image: ghcr.io/firecrawl/nuq-postgres:latest@sha256:9b638af78d99873bc0ba2b57c9cbcd01df6ce96efeaa72d36cfbe0f76521e8fc
     container_name: claw-firecrawl-postgres
     restart: unless-stopped
+    mem_limit: 512m
+    memswap_limit: 512m
     environment:
       POSTGRES_USER: firecrawl
       POSTGRES_PASSWORD: ${FIRECRAWL_POSTGRES_PASSWORD:?FIRECRAWL_POSTGRES_PASSWORD is required - set a unique value with scripts/rotate-db-passwords.sh}

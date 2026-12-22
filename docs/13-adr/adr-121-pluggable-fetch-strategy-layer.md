@@ -41,7 +41,7 @@ The owner approved a set on 2026-09-25 (see "Per-tool status").
    | 30   | `HEADLESS_BROWSER`     | enabled  | Patchright Chromium (env kill switch still honoured)     |
    | 40   | `CRAWL4AI`             | disabled | sidecar, profile `crawl4ai`, ≥ 0.9.4                     |
    | 50   | `FLARESOLVERR`         | disabled | sidecar, profile `flaresolverr`, only after JS_CHALLENGE |
-   | 60   | `FIRECRAWL`            | disabled | sidecar, profile `firecrawl` (8-12 GB)                   |
+   | 60   | `FIRECRAWL`            | disabled | sidecar, profile `firecrawl` (4.6 GB of caps)            |
    | 70   | `READER_PROXY`         | enabled  | Jina Reader, public URLs only, 1 call / 3.5 s            |
    | 80   | `ARCHIVE_SNAPSHOT`     | enabled  | Wayback, labelled "Archived copy, captured <date>"       |
 
@@ -285,3 +285,13 @@ Pinned by `tools/__tests__/deploy-prod.test.mjs`. If that command fails half way
   with 429 `FETCH_HOST_BUSY` and the sentence "RATE_LIMITED: ClawAI is reading too many pages from this site right
   now. Try again in a minute.", before any job row or usage hold. A fresh cache hit takes no turn. Redis down: each
   replica spaces its own reads one second apart. The platform content reader (ADR-275) takes the same turn.
+
+## Addendum 6 (2026-12-22): only the site can be dead, and Firecrawl is capped
+
+- A connection error counts as a dead page (`NOT_FOUND`, archive only) only from a strategy that connects to the site
+  itself. The same error from the headless browser, a sidecar, the reader or the archive means that helper is
+  unreachable, and the chain goes on. The refusal rules (401, 407, 451, captcha, 429, a real 404 or 410) are unchanged.
+- Firecrawl's five containers are capped at 4.6 GB together with no swap, and its browser service restarts itself when
+  its Chromium has died. Values and proof: [docker guide](../08-runtime-devops/docker-guide.md).
+- Firecrawl is asked for `rawHtml` only. Its Markdown converter blocks its single API process (17 minutes for one 17 MB
+  sitemap), and our own extractor reads the HTML anyway. Its healthcheck replaces an API frozen for about 4 minutes.

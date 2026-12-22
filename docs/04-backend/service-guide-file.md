@@ -392,6 +392,17 @@ removal, so retries do not depend on the broker.
   and the `AccountPurgeManager` and `AccountExistenceClient` warnings; look in `.pending-deletions/`
   for deletions the database has not taken.
 
+## Archive operations from chat (ADR-312)
+
+| Method | Path                                      | Auth          | Does                                                         |
+| ------ | ----------------------------------------- | ------------- | ------------------------------------------------------------ |
+| GET    | /internal/files/:id/archive-state?userId= | service token | Is it an archive, is it locked, is it still being read       |
+| POST   | /internal/files/:id/archive-operation     | service token | Unlock, extract or re-pack for the owner; a result code back |
+
+The new archive is a ZIP (default) or a 7z; no other format is written. It is built from the stored child files,
+byte for byte, AES-256 when a password is given (ZipCrypto only for a ZIP that Windows Explorer must open), and stored as
+the user's own file. ClamAV unreachable refuses. Limits are in the table below.
+
 ## ZIP archive expansion
 
 Uploads that are an archive — ZIP, and since batch A2 also 7z, RAR (4 and 5),
@@ -415,13 +426,17 @@ error: the archive row ends `FAILED`, `extractionError` holds
 `<CODE>: <reason>`, and `FILE_FAILED` is published. The frontend has an i18n key
 `files.zip.bombRejected` in all 13 locales, but no component renders it today.
 
-| Env var                           | Default                    | Purpose                                                                                                                                               |
-| --------------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ZIP_MAX_EXTRACTED_SIZE_MB`       | `500`                      | Cap on uncompressed bytes for ONE archive, and also the budget shared by an archive and every archive nested in it.                                   |
-| `ZIP_MAX_ENTRY_COUNT`             | `10000`                    | Cap on entries (files + directories) in one archive.                                                                                                  |
-| `ZIP_MAX_NESTING_DEPTH`           | `5`                        | Deepest archive level that is opened. The uploaded archive is depth 1.                                                                                |
-| `ZIP_COMPRESSION_RATIO_THRESHOLD` | `1000`                     | Per-entry `uncompressed / compressed` ratio above which the archive is rejected as a likely ZIP bomb.                                                 |
-| `ZIP_TEMP_EXTRACTION_PATH`        | `/tmp/claw-zip-extraction` | Staging directory, a 1 GB `tmpfs` in dev + prod compose. Holds bytes only while one archive is being expanded; children are stored elsewhere (below). |
+| Env var                                  | Default                    | Purpose                                                                                                            |
+| ---------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `file.archive.maxExtractedSizeMb`        | `500`                      | Cap on uncompressed bytes for ONE archive, and the budget shared with every archive nested in it.                  |
+| `file.archive.maxEntryCount`             | `10000`                    | Cap on entries (files + directories) in one archive.                                                               |
+| `file.archive.maxNestingDepth`           | `5`                        | Deepest archive level that is opened. The uploaded archive is depth 1.                                             |
+| `file.archive.compressionRatioThreshold` | `1000`                     | Per-entry `uncompressed / compressed` ratio above which the archive is rejected as a likely ZIP bomb.              |
+| `file.archive.repackMaxTotalMb`          | `200`                      | Largest total the chat will pack into a new ZIP (at most 400).                                                     |
+| `file.archive.repackMaxEntries`          | `2000`                     | Most files the chat will pack into a new ZIP.                                                                      |
+| `file.archive.maxPasswordCandidates`     | `6`                        | Most words from the chat tried as the password in one turn.                                                        |
+| `file.archive.replySkippedMaxNames`      | `10`                       | Most left-out files a chat reply names; the rest are only counted.                                                 |
+| `ZIP_TEMP_EXTRACTION_PATH` (env)         | `/tmp/claw-zip-extraction` | Staging directory, a 1 GB `tmpfs` in dev + prod compose. Holds bytes only while one archive is expanded or packed. |
 
 **OOXML is a second archive reader, under the same policy.** `.xlsx` and `.pptx`
 are ZIP containers and are user input, but they are read in memory rather than
@@ -435,13 +450,13 @@ there is no ungated path.
 
 Checked in this order, from the central directory, before anything is written:
 
-1. **Entry count** > `ZIP_MAX_ENTRY_COUNT` → `ZIP_TOO_MANY_ENTRIES`.
+1. **Entry count** > `file.archive.maxEntryCount` → `ZIP_TOO_MANY_ENTRIES`.
 2. **Path safety**, per entry — any name containing `..`, a NUL byte, a leading
    `/` or `\`, or a drive letter → `ZIP_PATH_TRAVERSAL`. The resolved output path
    is checked again against the staging dir at write time.
 3. **Compression ratio**, per entry → `ZIP_BOMB_RATIO`.
 4. **Declared total size** of the entries that will be extracted, against the
-   smaller of `ZIP_MAX_EXTRACTED_SIZE_MB` and the remaining shared budget →
+   smaller of `file.archive.maxExtractedSizeMb` and the remaining shared budget →
    `ZIP_BOMB_RATIO` (per-archive cap) or `ZIP_CUMULATIVE_SIZE_EXCEEDED` (the
    shared budget across nesting levels was the binding limit).
 
@@ -450,14 +465,14 @@ checked again during extraction with the same codes.
 
 ### What skips a single entry (the rest is still delivered)
 
-| Status in the manifest  | Why                                                                                                      |
-| ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `skipped-encrypted`     | Password-protected and no password given. Detected from the entry flags. Code `ARCHIVE_ENCRYPTED`.       |
-| `skipped-nesting-depth` | An archive (by extension, or by its bytes) inside one already at `ZIP_MAX_NESTING_DEPTH`. Not opened.    |
-| `skipped-link`          | A symbolic or hard link (tar, 7z, RAR, or a ZIP made on Unix). Never extracted.                          |
-| `skipped-special-file`  | A device node, FIFO or socket. Never extracted.                                                          |
-| `skipped-too-large`     | Larger than a single upload may be (`MAX_FILE_SIZE`, 50 MB), by declared or real size.                   |
-| `skipped-unsafe`        | Failed `runAllChecks` (ClamAV, magic bytes, extension blocklist) — the same checks a direct upload runs. |
+| Status in the manifest  | Why                                                                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `skipped-encrypted`     | Password-protected and no password given. Detected from the entry flags. Code `ARCHIVE_ENCRYPTED`.           |
+| `skipped-nesting-depth` | An archive (by extension, or by its bytes) inside one already at `file.archive.maxNestingDepth`. Not opened. |
+| `skipped-link`          | A symbolic or hard link (tar, 7z, RAR, or a ZIP made on Unix). Never extracted.                              |
+| `skipped-special-file`  | A device node, FIFO or socket. Never extracted.                                                              |
+| `skipped-too-large`     | Larger than a single upload may be (`MAX_FILE_SIZE`, 50 MB), by declared or real size.                       |
+| `skipped-unsafe`        | Failed `runAllChecks` (ClamAV, magic bytes, extension blocklist) — the same checks a direct upload runs.     |
 
 If **every** file is encrypted, the archive ends `FAILED` with
 `extractionError = "ARCHIVE_ENCRYPTED: all N files are password-protected"` —
@@ -505,7 +520,7 @@ against the shared budget, encrypted entries skipped, nested archives at the
 depth limit skipped. The 7-Zip path adds four:
 
 1. **The listing is bounded.** `7z l -slt` output past
-   `64 KB + ZIP_MAX_ENTRY_COUNT × 4 KB` aborts the run → `ZIP_TOO_MANY_ENTRIES`.
+   `64 KB + file.archive.maxEntryCount × 4 KB` aborts the run → `ZIP_TOO_MANY_ENTRIES`.
    A listing it cannot parse strictly → `ARCHIVE_LISTING_INVALID`.
 2. **Whole-archive ratio.** A solid 7z/RAR block reports one packed size, so
    `declared total / archive bytes` is checked too → `ZIP_BOMB_RATIO`.
@@ -550,7 +565,7 @@ A nested archive of any format is expanded by `ZipExpansionManager` itself, neve
 `FileProcessingManager.processFile` — that route starts a fresh depth-1 context,
 which is how depth used to reset at every level. Each level receives
 `{ depth: parent + 1, budget }` where `budget` is the same object for the whole
-tree, so five levels cannot each spend the full `ZIP_MAX_EXTRACTED_SIZE_MB`. A
+tree, so five levels cannot each spend the full `file.archive.maxExtractedSizeMb`. A
 nested archive that fails (say, the budget ran out) is `FAILED` itself and shows
 as `unreadable` in its parent's manifest; the parent still completes.
 

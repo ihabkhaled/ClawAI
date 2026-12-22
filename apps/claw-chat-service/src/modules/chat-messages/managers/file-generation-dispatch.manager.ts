@@ -226,6 +226,11 @@ export class FileGenerationDispatchManager {
    * Assistant models), then any local file model. No hard-coded providers:
    * those failed the exposure gate whenever the admin had not exposed them.
    */
+  /** The model that would write a file now: it also reads an oversized file for a file request (ADR-312). */
+  async firstFileWriter(): Promise<FileContentCandidate | undefined> {
+    return (await this.buildFileContentProviderCandidates())[0];
+  }
+
   private async buildFileContentProviderCandidates(
     fileWriters: FileContentCandidateOptions = {},
   ): Promise<FileContentCandidate[]> {

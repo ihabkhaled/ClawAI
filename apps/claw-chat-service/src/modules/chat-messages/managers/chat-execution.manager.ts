@@ -2215,6 +2215,20 @@ export class ChatExecutionManager implements OnModuleInit {
     );
   }
 
+  /**
+   * Who reads text for a turn: the answering model, or, when the answering "model" makes a file,
+   * a video or an image, the file writer. Reading a document part through a generator made one
+   * artefact per part (ADR-312).
+   */
+  async textReaderFor(
+    provider: string,
+    model: string,
+  ): Promise<{ provider: string; model: string } | undefined> {
+    return isGenerationProvider(provider)
+      ? this.fileDispatch.firstFileWriter()
+      : { provider, model };
+  }
+
   // The providers that make a file, a video or an image rather than text:
   // each dispatches to its own service. Undefined for every other provider, so
   // the caller carries on to the text lanes.

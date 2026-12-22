@@ -265,6 +265,136 @@ const sttSettings = {
   }),
 } as const;
 
+/**
+ * Archive opening and re-packing (rule 76, ADR-312). The four opening limits were `ZIP_*` environment
+ * variables with the same defaults. Each maximum equals the old production default where raising it would
+ * loosen a bomb bound, so an admin can only make those stricter.
+ */
+const ARCHIVE_GROUP = 'Archives';
+
+const archiveSettings = {
+  archiveMaxExtractedSizeMb: defineSetting({
+    key: 'file.archive.maxExtractedSizeMb',
+    type: SettingType.Int,
+    default: 500,
+    min: 10,
+    max: 500,
+    step: 10,
+    unit: 'MB',
+    description:
+      'The most one archive may unpack to, counted across the archives nested inside it. An archive over the limit is refused. The staging area is memory, so this can only be lowered.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  archiveMaxEntryCount: defineSetting({
+    key: 'file.archive.maxEntryCount',
+    type: SettingType.Int,
+    default: 10_000,
+    min: 100,
+    max: 10_000,
+    step: 100,
+    unit: 'count',
+    description:
+      'The most entries (files and folders) one archive may list. An archive with more is refused before anything is unpacked.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  archiveMaxNestingDepth: defineSetting({
+    key: 'file.archive.maxNestingDepth',
+    type: SettingType.Int,
+    default: 5,
+    min: 1,
+    max: 5,
+    step: 1,
+    unit: 'count',
+    description:
+      'How many levels of archives inside archives are opened. The uploaded archive is level 1; a deeper one is kept unopened and reported.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  archiveCompressionRatioThreshold: defineSetting({
+    key: 'file.archive.compressionRatioThreshold',
+    type: SettingType.Int,
+    default: 1_000,
+    min: 10,
+    max: 1_000,
+    step: 10,
+    unit: 'count',
+    description:
+      'An entry, or a whole archive, that unpacks to more than this many times its packed size is refused as a zip bomb.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.NextRun,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  archiveRepackMaxTotalMb: defineSetting({
+    key: 'file.archive.repackMaxTotalMb',
+    type: SettingType.Int,
+    default: 200,
+    min: 1,
+    // Packing holds the files and the new archive together in the 1 GiB staging tmpfs.
+    max: 400,
+    step: 1,
+    unit: 'MB',
+    description:
+      'The most files (unpacked size) packed into one new ZIP from chat. Packing runs on the service itself, about 4 seconds per 100 MB, so a large value slows other requests while it runs.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  archiveRepackMaxEntries: defineSetting({
+    key: 'file.archive.repackMaxEntries',
+    type: SettingType.Int,
+    default: 2_000,
+    min: 1,
+    max: 10_000,
+    step: 1,
+    unit: 'count',
+    description: 'The most files packed into one new ZIP from chat.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+  archiveMaxPasswordCandidates: defineSetting({
+    key: 'file.archive.maxPasswordCandidates',
+    type: SettingType.Int,
+    default: 6,
+    min: 1,
+    max: 10,
+    step: 1,
+    unit: 'count',
+    description:
+      'How many possible passwords, read from the user’s own chat messages, are tried against a locked archive in one request.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.Caution,
+    failMode: SettingFailMode.Default,
+  }),
+  archiveReplySkippedMaxNames: defineSetting({
+    key: 'file.archive.replySkippedMaxNames',
+    type: SettingType.Int,
+    default: 10,
+    min: 1,
+    max: 50,
+    step: 1,
+    unit: 'count',
+    description:
+      'How many files that were left out of an archive (unsafe, locked or too deep) a chat reply names. The rest are only counted.',
+    group: ARCHIVE_GROUP,
+    appliesAt: SettingAppliesAt.Live,
+    danger: SettingDanger.None,
+    failMode: SettingFailMode.Default,
+  }),
+} as const;
+
 export const fileSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
   chunkedUploadMaxOpenSessionsPerUser: defineSetting({
     key: 'file.chunkedUploadMaxOpenSessionsPerUser',
@@ -282,4 +412,5 @@ export const fileSettingsRegistry = defineRegistry(TUNABLE_SETTINGS_SCOPE, {
     failMode: SettingFailMode.Default,
   }),
   ...sttSettings,
+  ...archiveSettings,
 });

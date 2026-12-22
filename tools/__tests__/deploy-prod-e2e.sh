@@ -97,6 +97,11 @@ cat >"$STUB_BIN/docker" <<'STUB'
 printf '%s\n' "$*" >>"$CLAW_STUB_LOG"
 case "${1:-}" in
   version) exit 0 ;;
+  ps)
+    # A database container older than its definition: it exists, and `inspect` answers with another hash.
+    if [ "${CLAW_STUB_DB_DRIFT:-0}" = "1" ]; then printf 'cid-database\n'; fi
+    exit 0
+    ;;
   image)
     # A prune that never returns, so an abort in the middle of it can be rehearsed.
     if [ "${2:-}" = "prune" ] && [ "${CLAW_STUB_PRUNE_HANG:-0}" = "1" ]; then exec sleep 120; fi
@@ -130,6 +135,10 @@ case "${1:-}" in
     done
     case "${1:-}" in
       version) exit 0 ;;
+      config)
+        if [ "${CLAW_STUB_DB_DRIFT:-0}" = "1" ]; then printf 'mongodb wanted-hash\nclamav wanted-hash\n'; fi
+        exit 0
+        ;;
       build)
         if [ "${CLAW_STUB_BUILD_FAIL:-0}" = "1" ]; then exit 1; fi
         # Stands in for a wedged BuildKit step: no output, no exit, no worker.
@@ -667,6 +676,7 @@ reset_docker_log
 rm -f "$CLAW_STUB_LOG.stalls"
 out="$(CLAW_STUB_BUILD_STALL=9 CLAW_DEPLOY_BUILD_STALL_SECONDS=2 CLAW_DEPLOY_BUILD_STALL_POLL=1 deploy "$SHA_PAYMENT")"
 assert_contains "a second stall gives the distinct error" "$out" "stalled twice"
+assert_contains "a stall says to check the host memory" "$out" "check the host memory report"
 assert_equals "a double stall builds exactly twice" "$(cat "$CLAW_STUB_LOG.stalls")" "2"
 assert_equals "a double stall leaves the recorded SHA alone" "$(deployed_sha)" "$SHA_BASE"
 assert_contains "a double stall records BUILD_STALLED" "$(cat "$PROD/.deploy/status.json")" "BUILD_STALLED"
@@ -676,6 +686,21 @@ out="$(CLAW_DEPLOY_BUILD_STALL_SECONDS=0 deploy "$SHA_PAYMENT")"
 assert_contains "rejects a stall window below one second" "$out" "CLAW_DEPLOY_BUILD_STALL_SECONDS must be at least 1 second"
 out="$(CLAW_DEPLOY_BUILD_STALL_SECONDS=soon deploy "$SHA_PAYMENT")"
 assert_contains "rejects a non-numeric stall window" "$out" "CLAW_DEPLOY_BUILD_STALL_SECONDS must be a whole number"
+out="$(CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS=0 deploy "$SHA_PAYMENT")"
+assert_contains "rejects a zero frontend stall window" "$out" "CLAW_DEPLOY_FRONTEND_BUILD_STALL_SECONDS must be a whole number"
+
+# ─── A full host and a stale database are reported before the build, never fatal ─
+# 2026-12-21: claw-mongodb had never been recreated with its cache cap, swap filled and the frontend build stalled.
+printf 'MemAvailable: 2048000 kB\nSwapTotal: 8388604 kB\nSwapFree: 1024 kB\n' >"$WORK/meminfo"
+printf '%s\n' "$SHA_BASE" >"$PROD/.deploy/deployed-sha"
+reset_docker_log
+out="$(CLAW_STUB_DB_DRIFT=1 CLAW_DEPLOY_MEMINFO="$WORK/meminfo" deploy "$SHA_PAYMENT")"
+assert_contains "a full host is warned about" "$out" "WARNING: less than 4096 MB of memory plus swap is free"
+assert_contains "a stale database is named" "$out" "WARNING: mongodb still runs an older definition"
+assert_contains "the stale database comes with its command" "$out" "up -d --no-deps mongodb"
+assert_not_contains "clamav is never called stale" "$out" "WARNING: clamav still runs"
+assert_equals "both warnings are advice, the release still deploys" "$(deployed_sha)" "$SHA_PAYMENT"
+assert_not_contains "the warning never recreates the database" "$(grep ' up ' "$CLAW_STUB_LOG" || true)" "mongodb"
 
 out="$(CLAW_DEPLOY_BUILD_TIMEOUT=0 deploy "$SHA_PAYMENT")"
 assert_contains "rejects a build timeout below one second" "$out" "must be at least 1 second"

@@ -15,11 +15,13 @@ import type { FirecrawlScrapeResponse } from '../types/sidecar.types';
 
 /**
  * Sidecar (ADR-121, compose profile `firecrawl`, seeded DISABLED): a
- * self-hosted Firecrawl API (`POST /v2/scrape`). The heaviest option — the
- * API, its Playwright service, Redis, RabbitMQ and Postgres together want
- * 8-12 GB — so it is the last renderer before the reader proxy and only
- * exists when its profile is started. Self-hosted: no Firecrawl cloud key,
+ * self-hosted Firecrawl API (`POST /v2/scrape`). The heaviest option (five
+ * containers, capped at 4.6 GB together), so it is the last renderer before
+ * the reader proxy and only exists when its profile is started. Self-hosted: no Firecrawl cloud key,
  * no page leaves this deployment.
+ *
+ * Never ask it for `markdown`: its converter runs on the API's only event loop, and one 17 MB
+ * sitemap froze that API for 17 minutes (prod 2026-12-22). We extract from the raw HTML anyway.
  */
 @Injectable()
 export class FirecrawlFetchAdapter implements FetchStrategyAdapter {
@@ -37,7 +39,7 @@ export class FirecrawlFetchAdapter implements FetchStrategyAdapter {
       '/v2/scrape',
       {
         url: target.href,
-        formats: ['rawHtml', 'markdown'],
+        formats: ['rawHtml'],
         onlyMainContent: false,
         timeout: timeoutMs,
       },
@@ -52,7 +54,7 @@ export class FirecrawlFetchAdapter implements FetchStrategyAdapter {
       finalUrl: data.metadata?.url ?? data.metadata?.sourceURL ?? target.href,
       httpStatus: data.metadata?.statusCode ?? 200,
       html: data.rawHtml ?? null,
-      markdown: data.markdown ?? null,
+      markdown: null,
       title: data.metadata?.title ?? null,
       startedAt,
     });

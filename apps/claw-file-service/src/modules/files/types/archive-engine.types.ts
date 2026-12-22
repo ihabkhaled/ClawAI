@@ -70,6 +70,29 @@ export type SevenZipInvocation = {
   mounts: SevenZipMount[];
   memoryFiles: SevenZipMemoryFile[];
   onStdout: SevenZipByteSink;
+  /** Where the run starts: `a` without names adds everything below it. */
+  workingDir?: string;
+};
+
+/** Decompress-and-check one entry, without writing it (proves a password). */
+export type SevenZipTestRequest = {
+  archivePath: string;
+  format: ArchiveFormat;
+  /** The entry's name, exactly as the listing printed it. */
+  entryName: string;
+  password: string;
+};
+
+/** A new ZIP of everything under `sourceDir`, written as `outDir/outName`. */
+export type SevenZipCreateRequest = {
+  sourceDir: string;
+  outDir: string;
+  outName: string;
+  format: ArchiveFormat;
+  /** Protects every file when set; a ZIP takes printable ASCII, at most 99 characters. */
+  password?: string;
+  /** ZIP only: ZipCrypto instead of AES-256. */
+  zipCrypto: boolean;
 };
 
 /** What a 7-Zip run left behind. */

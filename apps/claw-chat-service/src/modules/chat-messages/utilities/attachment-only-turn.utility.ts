@@ -1,3 +1,5 @@
+import { answersPasswordQuestion } from './archive-history.utility';
+import { redactArchivePasswords } from './archive-password.utility';
 import { withQuotedContext } from './quoted-turn.utility';
 import {
   ATTACHMENT_ONLY_KIND_LINES,
@@ -118,15 +120,25 @@ export function withAttachmentOnlyUserTurn<T extends { role: string; content: st
  * routes on the quoted text, which is what the turn is actually about.
  */
 export function resolveRoutingContent(content: string, metadata: unknown): string {
-  return withQuotedContext(resolveAttachmentRoutingContent(content, metadata), metadata);
+  // Routing needs the request, never an archive password written with it (ADR-312).
+  return redactArchivePasswords(
+    withQuotedContext(resolveAttachmentRoutingContent(content, metadata), metadata),
+    answersPasswordQuestion(metadata),
+  );
 }
 
-/** The attachment half of `resolveRoutingContent`: a hint for a file-only turn. */
-export function resolveAttachmentRoutingContent(content: string, metadata: unknown): string {
+/** True when a stored user row carries files. */
+export function hasAttachedFiles(metadata: unknown): boolean {
   const fileIds =
     metadata !== null && typeof metadata === 'object'
       ? (metadata as Record<string, unknown>)['fileIds']
       : undefined;
-  const hasFiles = Array.isArray(fileIds) && fileIds.length > 0;
-  return hasFiles && isTrivialUserText(content) ? ATTACHMENT_ONLY_ROUTING_HINT : content;
+  return Array.isArray(fileIds) && fileIds.length > 0;
+}
+
+/** The attachment half of `resolveRoutingContent`: a hint for a file-only turn. */
+export function resolveAttachmentRoutingContent(content: string, metadata: unknown): string {
+  return hasAttachedFiles(metadata) && isTrivialUserText(content)
+    ? ATTACHMENT_ONLY_ROUTING_HINT
+    : content;
 }

@@ -23,8 +23,8 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Port: 4006
 - Database: postgresql
 - Prisma models: DeletedAccount, File, FileChunk, PublishedArtifact, TranscriptionPlatformCost, TunableSetting, TunableSettingHistory
-- API endpoints: 41 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 160 (vitest)
+- API endpoints: 43 (see `.ai/manifests/api-endpoints.json`)
+- Test files: 161 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

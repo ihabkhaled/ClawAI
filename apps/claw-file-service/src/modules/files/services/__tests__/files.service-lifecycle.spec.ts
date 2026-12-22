@@ -113,6 +113,8 @@ const mockFilesRepository = (): Record<keyof FilesRepository, Mock> => ({
   countByOwner: vi.fn(),
   failIfUnfinished: vi.fn(),
   settleStalePending: vi.fn(),
+  findArchiveChildFiles: vi.fn(),
+  findArchiveState: vi.fn(),
   findOwnerIdsAfter: vi.fn(),
 });
 

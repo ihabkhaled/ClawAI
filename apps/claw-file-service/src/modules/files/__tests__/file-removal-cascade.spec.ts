@@ -20,6 +20,7 @@ import { type PrismaService } from '../../../infrastructure/database/prisma/pris
 import { validateAndExtractArchive } from '../../../common/utilities/archive-extraction.utility';
 import { type FileRow } from '../types/files.types';
 import { type ZipExtractionResult } from '../types/zip-expansion.types';
+import { createDefaultSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
 
 const { dirs } = vi.hoisted(() => ({ dirs: { storage: '', staging: '' } }));
 
@@ -28,10 +29,6 @@ vi.mock('../../../app/config/app.config', () => ({
     get: vi.fn(() => ({
       FILE_STORAGE_PATH: dirs.storage,
       ZIP_TEMP_EXTRACTION_PATH: dirs.staging,
-      ZIP_MAX_EXTRACTED_SIZE_MB: 500,
-      ZIP_MAX_ENTRY_COUNT: 100,
-      ZIP_MAX_NESTING_DEPTH: 5,
-      ZIP_COMPRESSION_RATIO_THRESHOLD: 1000,
       FILE_RETENTION_DAYS: 0,
       FILE_RETENTION_SWEEP_CRON: '0 2 * * *',
       FILE_RETENTION_SWEEP_BATCH_LIMIT: 100,
@@ -384,6 +381,7 @@ describe('removing a file removes everything extracted from it', () => {
       chunks as unknown as FileChunksRepository,
       processing as never,
       rabbit as unknown as RabbitMQService,
+      createDefaultSettingsReader(),
     );
 
     await expect(expansion.expandArchive(parent as unknown as FileRow)).resolves.toBeUndefined();

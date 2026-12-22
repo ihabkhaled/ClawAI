@@ -2788,3 +2788,21 @@ Both models failing delivers a sources-only PARTIAL in the chat message and writ
 ## Deep research budget on the send routes (ADR-311, 2026-12-18)
 
 `budgetMicroUsd` is a send-only field on every surface that takes Deep research (`DEEP_RESEARCH_SURFACE_SPEC`, rule 59); it is forwarded to research-service untouched and the server checks it. A CONSENT answer carries the budget terms (`budget`) so the browser can draw the picker; bad terms parse to absent (`.catch(undefined)`), never to a failed send.
+
+## The archive step (ADR-312, 2026-12-22)
+
+`ArchiveTurnManager` runs in `stepBeforeTheModel`, before any answering model, when the thread holds an archive.
+
+- The planner also names the output format (ZIP, 7z or other) and whether Windows Explorer must open it.
+- A planner model picks read / extract / re-pack / nothing; `archive-planner.utility.ts` is only the fallback.
+- It answers with a fixed reply plus `metadata.archiveResult`. Never let a model write or zip extracted bytes, and
+  never announce a file before file-service says it is stored.
+- Passwords come from the user's messages (`archive-password.utility.ts`). Only `clear` values (by a label, or the reply
+  to our question) may protect a new archive. A word taken for its shape is only tried and hidden, and only in a message
+  that mentions a password or answers us. Only `kept` values are hidden on other turns; always whole words.
+  `archive-password-messages.spec.ts` holds the sentences users really wrote: add to it, never weaken it.
+- Every history read for a model or search goes through `redactArchiveHistory`; a single message leaving goes
+  through `redactArchivePasswords`. Keep that true for any new sender.
+- The reply to the source-password question never locks the new archive, whatever the planner answered
+  (`withoutAnswerAsNewPassword`); only the interrupted request can ask for that.
+- Only the normal send path runs it. Compare, Consensus and Escalation do not yet.

@@ -24,16 +24,13 @@ import {
   ARCHIVE_ENCRYPTED_ERROR_CODE,
   ARCHIVE_WRONG_PASSWORD_ERROR_CODE,
 } from '../../constants/zip-expansion.constants';
+import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 
 const { dirs } = vi.hoisted(() => ({ dirs: { storage: '', staging: '', source: '' } }));
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
     get: vi.fn(() => ({
-      ZIP_MAX_EXTRACTED_SIZE_MB: 50,
-      ZIP_MAX_ENTRY_COUNT: 1000,
-      ZIP_MAX_NESTING_DEPTH: 3,
-      ZIP_COMPRESSION_RATIO_THRESHOLD: 1000,
       ZIP_TEMP_EXTRACTION_PATH: dirs.staging,
       FILE_STORAGE_PATH: dirs.storage,
     })),
@@ -175,6 +172,7 @@ describe.each(METHODS)('a password retry on a real ZIP encrypted with %s', (meth
         updateIngestionStatus: vi.fn(),
       } as unknown as FileProcessingManager,
       rabbitMQ as unknown as RabbitMQService,
+      createDefaultSettingsReader(),
     );
   });
 

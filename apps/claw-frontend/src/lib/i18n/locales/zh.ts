@@ -5,6 +5,7 @@ import { ADMIN_CREDIT_TRANSLATIONS } from './admin-credit-translations';
 import { ADMIN_MODEL_COSTS_TRANSLATIONS } from './admin-model-costs-translations';
 import { ADMIN_SESSIONS_TRANSLATIONS } from './admin-sessions-translations';
 import { ANTI_ABUSE_TRANSLATIONS } from './anti-abuse-translations';
+import { ARCHIVE_TRANSLATIONS } from './archive-translations';
 import { CLIENT_SURFACE_TRANSLATIONS } from './client-surface-translations';
 import { CODE_LABELS_TRANSLATIONS } from './code-labels-translations';
 import { COMPOSER_MENU_TRANSLATIONS } from './composer-menu-translations';
@@ -4891,6 +4892,7 @@ export const zh: TranslationDictionary = {
   skippedProviders: SKIPPED_PROVIDERS_TRANSLATIONS.zh,
   usageAnalytics: USAGE_ANALYTICS_TRANSLATIONS.zh,
   clientSurface: CLIENT_SURFACE_TRANSLATIONS.zh,
+  archive: ARCHIVE_TRANSLATIONS.zh,
   observabilityExplorer: OBSERVABILITY_EXPLORER_TRANSLATIONS.zh,
   observabilityPages: OBSERVABILITY_PAGES_TRANSLATIONS.zh,
   notifications: NOTIFICATIONS_TRANSLATIONS.zh,
