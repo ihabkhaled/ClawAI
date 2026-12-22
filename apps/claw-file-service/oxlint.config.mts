@@ -11,10 +11,20 @@ const FS_PATHS_CHECKED = [
   'src/common/utilities/archive-policy.utility.ts',
   'src/common/utilities/seven-zip-extraction.utility.ts',
   'src/common/utilities/zip-extraction.utility.ts',
+  // The 7-Zip engine's own sinks, and the repack staging folder (every name through
+  // resolveSafeOutputPath).
+  'src/common/utilities/seven-zip.utility.ts',
+  'src/modules/files/managers/archive-repack.manager.ts',
 ];
 
 export default backendConfig({
   overrides: [
+    // `buffer[offset] = byte` with a counter this file owns: a false positive on the engine's
+    // per-byte sinks, where a method call per byte stalls the event loop.
+    {
+      files: ['src/common/utilities/seven-zip.utility.ts'],
+      rules: { 'security/detect-object-injection': 'off' },
+    },
     { files: FS_PATHS_CHECKED, rules: { 'security/detect-non-literal-fs-filename': 'off' } },
   ],
   // Fixture builders under __tests__/__fixtures__ are test code: only specs import them.

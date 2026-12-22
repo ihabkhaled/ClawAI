@@ -169,3 +169,8 @@ All additive.
 ## Deep research budget purchase (ADR-311, 2026-12-18)
 
 `DeepResearchPlanLimits` carries `deepResearchMaxCostMicroUsdPerJob`; the admission request takes `budgetMicroUsd`, the result and snapshot carry `maxCostMicroUsd` and the picker's `DeepResearchBudgetTerms`, the settle request takes `spentMicroUsd`, and `DeepResearchAdmissionReason.BUDGET_OUT_OF_RANGE` names the refusal. All new fields are optional so an older service keeps working.
+
+## Archive operations (ADR-312, 2026-12-22)
+
+`ArchiveOperation*` enums describe what chat asks file-service to do with an archive and why it refused.
+The password-count bound they share is an `invariant(security)` constant in `archive-operation.constants.ts`.

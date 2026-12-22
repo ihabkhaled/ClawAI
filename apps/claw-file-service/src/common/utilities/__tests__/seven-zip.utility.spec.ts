@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import * as zlib from 'node:zlib';
+import { vi } from 'vitest';
 import { ArchiveFormat } from '../../enums/archive-format.enum';
 import {
   extractSevenZipEntries,
@@ -25,6 +26,27 @@ describe('seven-zip.utility', () => {
     for (const target of created.splice(0)) {
       fs.rmSync(target, { recursive: true, force: true });
     }
+  });
+
+  // A `fill` per byte is 26 times slower than an assignment and holds the event loop.
+  it('writes the engine output byte by byte without a fill per byte', async () => {
+    const data = Buffer.from(Array.from({ length: 200_000 }, (_u, index) => (index * 7) % 256));
+    const archivePath = tempArchive(zlib.gzipSync(data), 'bytes.gz');
+    const outPath = path.join(path.dirname(archivePath), 'bytes');
+    const fill = vi.spyOn(Buffer.prototype, 'fill');
+
+    const outcome = await streamSevenZipPayload({
+      archivePath,
+      format: ArchiveFormat.GZIP,
+      outPath,
+      maxBytes: 1_000_000,
+    });
+    const fills = fill.mock.calls.length;
+    fill.mockRestore();
+
+    expect(outcome.bytesWritten).toBe(data.length);
+    expect(fs.readFileSync(outPath).equals(data)).toBe(true);
+    expect(fills).toBeLessThan(1_000);
   });
 
   describe('listSevenZipArchive', () => {

@@ -12,6 +12,7 @@ import type {
   AdminSecurityTranslation,
   BotCheckAuthTranslation,
 } from '@/types/anti-abuse-i18n.types';
+import type { ArchiveLocaleTranslation } from '@/types/archive-result.types';
 import type { ClientSurfaceLocaleTranslation } from '@/types/client-surface.types';
 import type { DeepResearchChatLocaleTranslation } from '@/types/deep-research-chat-i18n.types';
 import type { DeepResearchDashboardLocaleTranslation } from '@/types/deep-research-dashboard-i18n.types';
@@ -4840,6 +4841,7 @@ export type TranslationDictionary = {
   skippedProviders: SkippedProvidersLocaleTranslation;
   usageAnalytics: UsageAnalyticsLocaleTranslation;
   clientSurface: ClientSurfaceLocaleTranslation;
+  archive: ArchiveLocaleTranslation;
   observabilityExplorer: ObservabilityExplorerLocaleTranslation;
   observabilityPages: ObservabilityPagesLocaleTranslation;
   notifications: NotificationsLocaleTranslation;

@@ -2453,6 +2453,16 @@
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
         },
         {
+          "method": "POST",
+          "route": "/internal/files/:id/archive-operation",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-archive-internal.controller.ts"
+        },
+        {
+          "method": "GET",
+          "route": "/internal/files/:id/archive-state",
+          "source": "apps/claw-file-service/src/modules/files/controllers/files-archive-internal.controller.ts"
+        },
+        {
           "method": "GET",
           "route": "/internal/files/:id/chunks",
           "source": "apps/claw-file-service/src/modules/files/controllers/files-internal.controller.ts"
@@ -8666,26 +8676,6 @@
       {
         "confidence": "verified",
         "source": ".env.example",
-        "value": "ZIP_COMPRESSION_RATIO_THRESHOLD"
-      },
-      {
-        "confidence": "verified",
-        "source": ".env.example",
-        "value": "ZIP_MAX_ENTRY_COUNT"
-      },
-      {
-        "confidence": "verified",
-        "source": ".env.example",
-        "value": "ZIP_MAX_EXTRACTED_SIZE_MB"
-      },
-      {
-        "confidence": "verified",
-        "source": ".env.example",
-        "value": "ZIP_MAX_NESTING_DEPTH"
-      },
-      {
-        "confidence": "verified",
-        "source": ".env.example",
         "value": "ZIP_TEMP_EXTRACTION_PATH"
       }
     ],
@@ -11809,7 +11799,7 @@
         "confidence": "unverified",
         "reason": "line-based key count; nested structure not fully parsed",
         "source": "apps/claw-frontend/src/lib/i18n/locales/en.ts",
-        "value": 6474
+        "value": 6475
       },
       "localeCount": 13,
       "locales": [
@@ -14910,7 +14900,7 @@
       },
       "claw-chat-service": {
         "runner": "vitest",
-        "testFiles": 542
+        "testFiles": 549
       },
       "claw-client-logs-service": {
         "runner": "vitest",
@@ -14922,15 +14912,15 @@
       },
       "claw-file-generation-service": {
         "runner": "vitest",
-        "testFiles": 26
+        "testFiles": 27
       },
       "claw-file-service": {
         "runner": "vitest",
-        "testFiles": 160
+        "testFiles": 161
       },
       "claw-frontend": {
         "runner": "vitest",
-        "testFiles": 1465
+        "testFiles": 1467
       },
       "claw-health-service": {
         "runner": "vitest",
@@ -15942,8 +15932,8 @@
     "bypassRecommendationCount": 0,
     "contradictionCount": 0,
     "dockerServiceCount": 70,
-    "endpointCount": 1190,
-    "envVarCount": 433,
+    "endpointCount": 1192,
+    "envVarCount": 429,
     "eventCount": 200,
     "frontendRouteCount": 225,
     "localeCount": 13,
@@ -15954,7 +15944,7 @@
     "serviceCount": 22,
     "sharedPackageCount": 8,
     "staleClaimCount": 0,
-    "totalTestFiles": 4838,
+    "totalTestFiles": 4849,
     "workspaceCount": 32
   }
 }

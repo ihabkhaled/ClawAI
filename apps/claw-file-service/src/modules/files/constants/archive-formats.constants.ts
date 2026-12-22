@@ -178,6 +178,25 @@ export const SEVEN_ZIP_LISTFILE_PATH = '/claw-extract-list.txt';
  */
 export const SEVEN_ZIP_MEMORY_LIMIT_SWITCH = '-smemx256m';
 
+/** Switches of a new ZIP: deflate at the normal level, UTF-8 names. */
+export const SEVEN_ZIP_CREATE_ZIP_SWITCHES: readonly string[] = ['-tzip', '-mx=5', '-mcu=on'];
+
+/** Switches of a new 7z; its own encryption is always AES-256. */
+export const SEVEN_ZIP_CREATE_7Z_SWITCHES: readonly string[] = ['-t7z', '-mx=1'];
+/** Hides a protected 7z's file names too. */
+export const SEVEN_ZIP_HEADER_ENCRYPTION_SWITCH = '-mhe=on';
+
+/** WinZip AES-256, the strongest method a ZIP has (ZipCrypto is broken). */
+export const SEVEN_ZIP_AES_SWITCH = '-mem=AES256';
+/** Only when the user needs Windows Explorer to open the ZIP. Weak. */
+export const SEVEN_ZIP_ZIP_CRYPTO_SWITCH = '-mem=ZipCrypto';
+
+/** The ZIP format's limit on an AES password, which 7-Zip enforces. */
+export const ZIP_PASSWORD_MAX_CHARS = 99; // invariant(wire-format): WinZip AES allows 99 bytes
+
+/** 7-Zip writes a ZIP password only as printable ASCII. */
+export const ZIP_PASSWORD_PATTERN = /^[\x20-\x7e]+$/;
+
 /** Printed when 7-Zip needs a password it was not given (encrypted headers). */
 export const SEVEN_ZIP_PASSWORD_PROMPT = 'Enter password';
 

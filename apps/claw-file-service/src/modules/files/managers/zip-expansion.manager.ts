@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import { forwardRef, HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { CachedSettingsReader } from '@claw/shared-settings';
 import {
   EventPattern,
   type FileArchiveExpandedPayload,
@@ -37,6 +38,7 @@ import {
   BYTES_PER_MEGABYTE,
   ZIP_EXPANSION_FAILED_ERROR_CODE,
 } from '../constants/zip-expansion.constants';
+import { fileSettingsRegistry } from '../../tunable-settings/settings/file.settings';
 import { FilesRepository } from '../repositories/files.repository';
 import { FileChunksRepository } from '../repositories/file-chunks.repository';
 import {
@@ -73,6 +75,7 @@ export class ZipExpansionManager {
     @Inject(forwardRef(() => FileProcessingManager))
     private readonly fileProcessingManager: FileProcessingContract,
     private readonly rabbitMQService: RabbitMQService,
+    private readonly settings: CachedSettingsReader,
   ) {}
 
   /**
@@ -200,10 +203,13 @@ export class ZipExpansionManager {
   }
 
   private createRootContext(): ZipExtractionContext {
-    const cfg = AppConfig.get();
     return {
       depth: ARCHIVE_ROOT_DEPTH,
-      budget: { remainingBytes: cfg.ZIP_MAX_EXTRACTED_SIZE_MB * BYTES_PER_MEGABYTE },
+      budget: {
+        remainingBytes:
+          this.settings.get(fileSettingsRegistry.settings.archiveMaxExtractedSizeMb) *
+          BYTES_PER_MEGABYTE,
+      },
     };
   }
 
@@ -243,12 +249,12 @@ export class ZipExpansionManager {
   }
 
   private readThresholds(): ZipExtractionThresholds {
-    const cfg = AppConfig.get();
+    const { settings } = fileSettingsRegistry;
     return {
-      maxExtractedSizeMb: cfg.ZIP_MAX_EXTRACTED_SIZE_MB,
-      maxEntryCount: cfg.ZIP_MAX_ENTRY_COUNT,
-      maxNestingDepth: cfg.ZIP_MAX_NESTING_DEPTH,
-      compressionRatioThreshold: cfg.ZIP_COMPRESSION_RATIO_THRESHOLD,
+      maxExtractedSizeMb: this.settings.get(settings.archiveMaxExtractedSizeMb),
+      maxEntryCount: this.settings.get(settings.archiveMaxEntryCount),
+      maxNestingDepth: this.settings.get(settings.archiveMaxNestingDepth),
+      compressionRatioThreshold: this.settings.get(settings.archiveCompressionRatioThreshold),
     };
   }
 
@@ -367,7 +373,7 @@ export class ZipExpansionManager {
 
   // A nested archive — any supported format inside any other — recurses HERE,
   // not through FileProcessingManager: that route starts a fresh root context,
-  // which is how depth used to reset at every level and ZIP_MAX_NESTING_DEPTH
+  // which is how depth used to reset at every level and the depth limit
   // was never enforced. The extractor skipped a nested archive at the depth
   // limit by its extension, and onboardSingleEntry by its bytes, so one that
   // reaches this point may be opened.

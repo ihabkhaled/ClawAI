@@ -43,6 +43,7 @@ import {
 } from '../utilities/long-input.utility';
 import { LongNotesCache } from '../utilities/long-notes-cache.utility';
 import { openStopScope } from '../utilities/stop-scope.utility';
+import { isGenerationProvider } from '../utilities/generation-provider.utility';
 import { RESEARCH_PLANNER_MIN_OUTPUT_TOKENS } from '../../../common/constants/research-gate.constants';
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import { ChatStreamService } from '../services/chat-stream.service';
@@ -85,15 +86,25 @@ export class LongInputReaderManager {
     if ((input.context.oversizedFiles ?? []).length === 0) {
       return { context: input.context, answer: null };
     }
+    const { selectedProvider, selectedModel } = input.payload;
+    // A generator answers with an artefact, so it never reads parts itself; its writer does.
+    const generates = isGenerationProvider(selectedProvider);
+    const reader = generates
+      ? await this.execution.textReaderFor(selectedProvider, selectedModel)
+      : { provider: selectedProvider, model: selectedModel };
+    if (reader === undefined) {
+      return { context: input.context, answer: null };
+    }
     const scope = openStopScope(this.cancellation, input.payload.threadId);
     try {
       return await this.readFor({
         context: input.context,
         request: input.request,
-        allowEachPart: true,
+        // Each-part mode would make the reader's text the answer, and no file.
+        allowEachPart: !generates,
         target: {
-          provider: input.payload.selectedProvider,
-          model: input.payload.selectedModel,
+          provider: reader.provider,
+          model: reader.model,
           routingMode: input.payload.routingMode,
           threadId: input.payload.threadId,
           requestKey: input.payload.messageId,

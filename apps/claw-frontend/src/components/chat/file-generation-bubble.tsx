@@ -8,6 +8,7 @@ import { useTranslation } from '@/lib/i18n';
 import { fileGenerationRepository } from '@/repositories/file-generation/file-generation.repository';
 import type { FileGenerationBubbleProps } from '@/types';
 import { getFileStatusLabel, isInProgressFileStatus } from '@/utilities';
+import { fileFailureText } from '@/utilities/file-failure.utility';
 
 /**
  * A generated file as it lives in the chat: progress, then a download that is
@@ -38,7 +39,7 @@ export function FileGenerationBubble({
       generation?.status === FileGenerationStatus.TIMED_OUT ? (
         <FileErrorState
           status={getFileStatusLabel(generation.status, t)}
-          error={generation.errorMessage}
+          error={fileFailureText(generation.errorCode, t) ?? generation.errorMessage}
           onRetry={() => void fileGenerationRepository.retry(generationId)}
         />
       ) : null}

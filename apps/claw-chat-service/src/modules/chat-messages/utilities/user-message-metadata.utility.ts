@@ -2,6 +2,7 @@ import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import type { CreateMessageDto } from '../dto/create-message.dto';
 import type { MessageQuote } from '../types/message-quote.types';
 import type { ResearchRunResponse } from '../types/research.types';
+import type { SentMessageDto } from '../types/sent-message.types';
 import type { UserMessageMetadata } from '../types/user-message-metadata.types';
 
 function nonEmptyString(value: unknown): value is string {
@@ -24,6 +25,10 @@ function attachmentFields(dto: CreateMessageDto): UserMessageMetadata {
   // A mask only means something next to the file it was drawn on.
   const withMask = maskFileId !== undefined && 'fileIds' in withFiles ? { maskFileId } : {};
   return { ...withFiles, ...withMask };
+}
+
+function archiveFields({ answersArchivePassword }: SentMessageDto): UserMessageMetadata {
+  return answersArchivePassword === true ? { answersArchivePassword } : {};
 }
 
 function presentationFields(dto: CreateMessageDto): UserMessageMetadata {
@@ -67,13 +72,14 @@ function researchField(researchRun: ResearchRunResponse | null): UserMessageMeta
  * them is present, so an ordinary message stores no metadata at all.
  */
 export function buildUserMessageMetadata(
-  dto: CreateMessageDto,
+  dto: SentMessageDto,
   researchRun: ResearchRunResponse | null,
   quotes?: MessageQuote[],
 ): UserMessageMetadata | undefined {
   const metadata: UserMessageMetadata = {
     ...quoteAndIntentFields(dto, quotes),
     ...attachmentFields(dto),
+    ...archiveFields(dto),
     ...presentationFields(dto),
     ...researchField(researchRun),
   };

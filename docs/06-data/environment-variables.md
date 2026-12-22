@@ -457,6 +457,8 @@ needs `research-browser` running (a connect failure is one failed attempt of the
 
 ## File Storage
 
+Archive limits are no longer variables: `ZIP_MAX_EXTRACTED_SIZE_MB`, `ZIP_MAX_ENTRY_COUNT`, `ZIP_MAX_NESTING_DEPTH` and `ZIP_COMPRESSION_RATIO_THRESHOLD` were removed on 2026-12-22 (ADR-312). They are the admin settings `file.archive.*`, with the same default values. `ZIP_TEMP_EXTRACTION_PATH` stays.
+
 | Variable            | Required | Default         | Description                                                                                                       |
 | ------------------- | -------- | --------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `FILE_STORAGE_PATH` | Yes      | `/data/uploads` | Absolute path where uploaded files are stored                                                                     |

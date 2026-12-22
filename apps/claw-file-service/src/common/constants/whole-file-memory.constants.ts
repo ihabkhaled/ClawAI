@@ -58,7 +58,7 @@ export const REQUEST_BODY_BYPASS_BYTES = 8 * 1024 * 1024;
 export const REQUEST_BODY_MAX_WAIT_MS = 25_000;
 
 /**
- * Archive expansion writes up to `ZIP_MAX_EXTRACTED_SIZE_MB` (500 MB) into a 1 GiB tmpfs, which is
+ * Archive expansion writes up to `file.archive.maxExtractedSizeMb` (500 MB) into a 1 GiB tmpfs, which is
  * memory. Three at once filled it: 1,000 MiB of tmpfs, and one archive failed with ENOSPC. One at a
  * time; an archive inside an archive runs in its parent's turn.
  */

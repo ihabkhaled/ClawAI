@@ -67,6 +67,13 @@ describe('chat settings registry', () => {
     ['deepResearchFollowUpEvidenceTokens', 12000],
     ['deepResearchDoneMarkerTtlMs', 604_800_000],
     ['deepResearchWriterListCacheMs', 60_000],
+    ['archiveOperationTimeoutMs', 290_000],
+    ['archiveStateTimeoutMs', 10_000],
+    ['archiveIngestionPollMs', 1_000],
+    ['archiveIngestionWaitMs', 120_000],
+    ['archiveLookupMaxFiles', 10],
+    ['archiveHistoryMessages', 6],
+    ['archivePlannerMinOutputTokens', 120],
   ] as const)('%s defaults to the value the old constant had', (name, expected) => {
     expect(settings[name].default).toBe(expected);
   });
@@ -86,6 +93,13 @@ describe('chat settings registry', () => {
     ['researchPlannerMaxPages', 1, 200, 1, 'pages'],
     ['researchMaxRounds', 1, 5, 1, 'rounds'],
     ['researchRoundsBudgetMs', 30_000, 180_000, 5_000, 'ms'],
+    ['archiveOperationTimeoutMs', 60_000, 290_000, 10_000, 'ms'],
+    ['archiveStateTimeoutMs', 1_000, 60_000, 1_000, 'ms'],
+    ['archiveIngestionPollMs', 250, 10_000, 250, 'ms'],
+    ['archiveIngestionWaitMs', 10_000, 600_000, 10_000, 'ms'],
+    ['archiveLookupMaxFiles', 1, 50, 1, 'count'],
+    ['archiveHistoryMessages', 1, 20, 1, 'count'],
+    ['archivePlannerMinOutputTokens', 60, 2_000, 20, 'tokens'],
     ['providerBreakerOpenMs', 60_000, 3_600_000, 60_000, 'ms'],
     ['deepResearchReportWords', 2000, 6000, 500, 'count'],
     ['deepResearchReportWordsLarge', 2000, 6000, 500, 'count'],
@@ -98,9 +112,14 @@ describe('chat settings registry', () => {
     expect(settings[name].unit).toBe(unit);
   });
 
+  // fetch gives up on the response headers after 300 s, whatever the caller's own timer says.
+  it('offers no archive wait the HTTP client cannot keep', () => {
+    expect(settings.archiveOperationTimeoutMs.max).toBeLessThan(300_000);
+  });
+
   it('keeps every key under the chat scope with a unit, description, group and appliesAt', () => {
     expect(chatSettingsRegistry.scope).toBe('chat');
-    expect(chatSettingsRegistry.definitions).toHaveLength(39);
+    expect(chatSettingsRegistry.definitions).toHaveLength(46);
     for (const definition of chatSettingsRegistry.definitions) {
       expect(definition.key.startsWith('chat.')).toBe(true);
       expect(definition.description.length).toBeGreaterThan(20);
@@ -219,6 +238,13 @@ describe('chat settings registry', () => {
 
   it('holds no key outside the keys a production reader exists for', () => {
     expect([...chatSettingsRegistry.keys()].sort()).toEqual([
+      'chat.archiveHistoryMessages',
+      'chat.archiveIngestionPollMs',
+      'chat.archiveIngestionWaitMs',
+      'chat.archiveLookupMaxFiles',
+      'chat.archiveOperationTimeoutMs',
+      'chat.archivePlannerMinOutputTokens',
+      'chat.archiveStateTimeoutMs',
       'chat.deepResearchBusyRetries',
       'chat.deepResearchBusyRetryDelayMs',
       'chat.deepResearchDoneMarkerTtlMs',

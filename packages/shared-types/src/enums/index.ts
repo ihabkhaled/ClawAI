@@ -17,6 +17,13 @@ export { MessageRole } from './message-role.enum';
 export { MemoryType } from './memory-type.enum';
 export { FileIngestionStatus } from './file-ingestion-status.enum';
 export { AuditAction } from './audit-action.enum';
+export {
+  ArchiveOperationAction,
+  ArchiveOutputFormat,
+  ArchiveOutputProtection,
+  ArchiveResultCode,
+} from './archive-operation.enum';
+export * from './archive-operation.constants';
 export { AuditSeverity } from './audit-severity.enum';
 export { HealthCheckStatus, ServiceStatus } from './health-status.enum';
 export { LocalModelRole } from './local-model-role.enum';

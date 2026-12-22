@@ -2256,3 +2256,9 @@ The Try panel shows a failed try's fixed sentence from the server's `reason` fie
 3. **The billing card hands its pick to `/deep-research?budget=`** (a start value only, clamped); the hold happens at job start, so there is no orphan hold.
 4. **Plan cards** show "up to $X of research per job" from `deepResearchMaxCostMicroUsdPerJob` (`PlanDeepResearchLine`, the marketing plan limits); the admin field is next to jobs per month (`deepResearchMaxCostPerJob` in dollars, sent as micro-USD).
 5. New texts: `deepResearchJobs.budget.*`, `deepResearchJobs.refusal.budgetOutOfRange`, `deepResearchPlan.line.perJobCap`, `deepResearchPlan.admin.maxCost*`, `plansPerJobCap` (marketing) and three registry setting texts, all in 13 languages.
+
+## Archive results in chat (ADR-312)
+
+A reply with `metadata.archiveResult` is rendered by `ArchiveResultNotice` from translated codes (`archive.*` in
+`archive-translations.ts`, 13 locales), not from the stored text. A failed file generation shows
+`fileFailureText(errorCode)` before the server message.

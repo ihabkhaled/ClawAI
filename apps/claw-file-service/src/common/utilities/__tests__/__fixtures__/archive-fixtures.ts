@@ -212,7 +212,8 @@ export async function buildWithSevenZip(
   }
   const previousExitCode = process.exitCode;
   const tops = [...new Set(Object.keys(files).map((name) => name.split('/')[0] ?? name))];
-  engine.callMain(['a', `-t${format}`, ...extraSwitches, '/out.bin', ...tops]);
+  // '--': a fixture name may start with a dash.
+  engine.callMain(['a', `-t${format}`, ...extraSwitches, '--', '/out.bin', ...tops]);
   process.exitCode = previousExitCode;
   return Buffer.from(engine.FS.readFile('/out.bin'));
 }

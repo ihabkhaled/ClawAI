@@ -20,6 +20,7 @@ import {
   FILE_ASSET_TTL_MS,
 } from '../constants/file-asset.constants';
 import { cleanTitle, deriveFileIdentity, filenameBase } from '../utilities/file-identity.utility';
+import { describeGenerationFailure } from '../utilities/generation-failure.utility';
 import {
   documentTitleFromFilename,
   fileAssetDownloadPath,
@@ -402,10 +403,11 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
   ): Promise<void> {
     const errorMsg = error instanceof Error ? error.message : 'Unknown error';
     this.logger.error(`file_generation.failed id=${generationId}: ${errorMsg}`);
+    const failure = describeGenerationFailure(error);
 
     await this.repository.updateStatus(generationId, FileGenerationStatus.FAILED, {
-      errorCode: 'CONVERSION_FAILURE',
-      errorMessage: 'File generation failed. Please try again.',
+      errorCode: failure.code,
+      errorMessage: failure.message,
       completedAt: new Date(),
     });
 
@@ -414,8 +416,8 @@ export class FileGenerationService implements OnModuleInit, OnModuleDestroy {
       status: 'FAILED',
       provider: generation.provider,
       model: generation.model,
-      errorCode: 'CONVERSION_FAILURE',
-      errorMessage: 'File generation failed. Please try again.',
+      errorCode: failure.code,
+      errorMessage: failure.message,
     });
   }
 

@@ -358,3 +358,51 @@ describe('LongInputReaderManager shared notes (one model, one file, one request 
     expect(askPlanner).toHaveBeenCalledTimes(2);
   });
 });
+
+// ADR-312: a file request reads its oversized file through the file writer. Reading parts through
+// the generator made one artefact per part.
+describe('LongInputReaderManager on a turn that makes a file', () => {
+  const run = async (writer: { provider: string; model: string } | undefined) => {
+    const callProvider = vi.fn(async (_provider: string, _model: string) => ({
+      content: 'noted',
+      provider: 'p',
+      model: 'm',
+      latencyMs: 1,
+      usedFallback: false,
+    }));
+    const askPlanner = vi.fn(async () => true);
+    const manager = new LongInputReaderManager(
+      {
+        callProvider,
+        textReaderFor: vi.fn(async () => writer),
+      } as unknown as ChatExecutionManager,
+      { append: vi.fn().mockResolvedValue(undefined) } as unknown as NarrationService,
+      { askPlanner } as unknown as ResearchGateService,
+      { emitContentDelta: vi.fn() } as unknown as ChatStreamService,
+    );
+    const context = contextWith(`${'alpha '.repeat(400)}\n\n${'beta '.repeat(400)}`);
+    const result = await manager.readAll({
+      context,
+      payload: { ...PAYLOAD, selectedProvider: 'FILE_GENERATION' },
+      threadSettings: SMALL_WINDOW,
+      request: 'put every line in a txt file',
+    });
+    return { result, context, callProvider, askPlanner };
+  };
+
+  it('reads the parts with the writer and leaves the answer to the file step', async () => {
+    const { result, callProvider, askPlanner } = await run({ provider: 'OPENAI', model: 'w' });
+
+    expect(callProvider).toHaveBeenCalled();
+    expect(callProvider.mock.calls.every((call) => call[0] === 'OPENAI')).toBe(true);
+    expect(askPlanner).not.toHaveBeenCalled();
+    expect(result.answer).toBeNull();
+  });
+
+  it('reads nothing when there is no writer', async () => {
+    const { result, context, callProvider } = await run(undefined);
+
+    expect(callProvider).not.toHaveBeenCalled();
+    expect(result.context).toBe(context);
+  });
+});

@@ -5,6 +5,9 @@ import { FilesInternalController } from './controllers/files-internal.controller
 import { FilesScanStreamController } from './controllers/files-scan-stream.controller';
 import { ScanStreamService } from './services/scan-stream.service';
 import { FileArchiveController } from './controllers/file-archive.controller';
+import { FilesArchiveInternalController } from './controllers/files-archive-internal.controller';
+import { ArchiveRepackManager } from './managers/archive-repack.manager';
+import { ArchiveOperationService } from './services/archive-operation.service';
 import { FilesService } from './services/files.service';
 import { ArchiveEntriesService } from './services/archive-entries.service';
 import { FilesRepository } from './repositories/files.repository';
@@ -47,6 +50,7 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     FilesController,
     FileArchiveController,
     FilesInternalController,
+    FilesArchiveInternalController,
     FilesScanStreamController,
     FilesMediaInternalController,
   ],
@@ -55,6 +59,9 @@ import { TranscriptionCostReportService } from './services/transcription-cost-re
     // ADR-262 addendum: the stream scan other services call for a recording over 15 MB.
     ScanStreamService,
     ArchiveEntriesService,
+    // ADR-312: what chat asks of an archive (open, extract, re-pack).
+    ArchiveOperationService,
+    ArchiveRepackManager,
     FilesRepository,
     FileChunksRepository,
     FileProcessingManager,

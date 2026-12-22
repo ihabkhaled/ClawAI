@@ -36,3 +36,4 @@ export { SpeechJobStatus } from './speech-job-status.enum';
 export { ImageMaskRefusalCode } from './image-mask-refusal-code.enum';
 export { ContextSaveStatus } from './context-save-status.enum';
 export { SaveContentSource } from './save-content-source.enum';
+export { ArchiveTurnAction } from './archive-turn-action.enum';

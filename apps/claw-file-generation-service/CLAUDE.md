@@ -130,3 +130,8 @@ user id, and file-service's own account purge removes them (ADR-266); an asset w
 deleted needs nothing more. Redis holds nothing per user. Nothing is kept. The same event id is re-published at +1h and
 +24h (`round` 1 and 2); the handler is idempotent and finds nothing the second time. Any failure throws, so the broker
 retries 3 times (5/10/15 s) and then dead-letters. Log lines carry the event id, round and counts, never the user id.
+
+## A failed job says why (2026-12-22)
+
+`describeGenerationFailure` (`utilities/generation-failure.utility.ts`) turns a failure into a stored code and a
+user-safe message (store timeout, store failure, conversion). Add new failure causes there, never raw error text.

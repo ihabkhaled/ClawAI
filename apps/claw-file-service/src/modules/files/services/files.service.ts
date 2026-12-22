@@ -31,7 +31,7 @@ import {
   sendStoredFile,
   writeStoredFile,
 } from '../../../common/utilities';
-import { uniqueStoredName } from '../../../common/utilities/file-storage.utility';
+import { copyIntoStorage, uniqueStoredName } from '../../../common/utilities/file-storage.utility';
 import { resolveUploadMimeType } from '../../../common/utilities/archive-format.utility';
 import {
   contentReadBudget,
@@ -947,6 +947,34 @@ export class FilesService {
       `storeGeneratedVideo: stored ${file.id} (${data.mimeType}, ${String(buffer.length)} bytes)`,
     );
     return { fileId: file.id };
+  }
+
+  /**
+   * An archive the service packed itself out of files that already passed every scan (ADR-312). Nothing is
+   * extracted from it here and no copy is kept in the row: it can be large and is only downloaded.
+   */
+  async storeArchiveOutput(data: {
+    userId: string;
+    filename: string;
+    mimeType: string;
+    stagedPath: string;
+    sizeBytes: number;
+  }): Promise<{ fileId: string; filename: string }> {
+    const safeName = this.fileSecurityManager.getSanitizedFilename(data.filename);
+    const storagePath = await copyIntoStorage(uniqueStoredName(safeName), data.stagedPath);
+    const file = await this.createRow({
+      userId: data.userId,
+      filename: safeName,
+      mimeType: data.mimeType,
+      sizeBytes: data.sizeBytes,
+      storagePath,
+      content: null,
+      retentionExpiresAt: this.computeRetentionExpiry(),
+      ingestionStatus: FileIngestionStatus.COMPLETED,
+      extractedText: null,
+    });
+    this.logger.log(`storeArchiveOutput: stored ${file.id} (${String(data.sizeBytes)} bytes)`);
+    return { fileId: file.id, filename: file.filename };
   }
 
   private validateOwnership(file: Pick<File, 'userId'>, userId: string): void {

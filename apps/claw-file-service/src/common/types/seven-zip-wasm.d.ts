@@ -7,5 +7,6 @@ import '7z-wasm';
 declare module '7z-wasm' {
   interface FileSystem {
     quit(): void;
+    chdir(path: string): void;
   }
 }

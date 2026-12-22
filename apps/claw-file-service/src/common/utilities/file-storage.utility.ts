@@ -74,6 +74,16 @@ export async function writeStoredFile(filename: string, content: Buffer): Promis
   return storagePath;
 }
 
+/** Copies a file the service itself built in staging into storage, without reading it into memory. */
+export async function copyIntoStorage(filename: string, sourcePath: string): Promise<string> {
+  const config = AppConfig.get();
+  const storagePath = path.join(config.FILE_STORAGE_PATH, sanitizeFilename(filename));
+  ensureWithinStorageRoot(storagePath, config.FILE_STORAGE_PATH);
+  await fs.promises.mkdir(path.dirname(storagePath), { recursive: true });
+  await fs.promises.copyFile(sourcePath, storagePath);
+  return storagePath;
+}
+
 /** `readFile` without blocking the event loop, for the extraction path. */
 export async function readStoredFile(storagePath: string): Promise<Buffer> {
   ensureWithinStorageRoot(storagePath, AppConfig.get().FILE_STORAGE_PATH);

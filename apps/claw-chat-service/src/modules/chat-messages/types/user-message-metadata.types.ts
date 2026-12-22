@@ -12,6 +12,8 @@ import type { StoredMediaLink } from './media-link-turn.types';
  * etc.) handled elsewhere — this type is only for the user-facing payload.
  */
 export type UserMessageMetadata = {
+  /** Sent as the answer to our archive password question: never routed, researched or remembered. */
+  answersArchivePassword?: boolean;
   clientIntent?: string;
   fileIds?: string[];
   /** File id of the PNG alpha mask drawn for an image edit (transparent = edit here). */

@@ -438,10 +438,6 @@
       "security/detect-non-literal-fs-filename": 1,
       "security/detect-object-injection": 1
     },
-    "apps/claw-file-service/src/common/utilities/seven-zip.utility.ts": {
-      "security/detect-non-literal-fs-filename": 1,
-      "security/detect-object-injection": 2
-    },
     "apps/claw-file-service/src/modules/files/repositories/__tests__/file-chunks.repository.spec.ts": {
       "sort-imports": 1
     },

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, OnModuleInit, Optional } from '@nestjs/common';
 
 import { estimateTokensFromText } from '../utilities/token-estimator.utility';
 import {
@@ -373,11 +373,27 @@ import {
   extractResearchBundle,
   extractResearchSummary,
 } from '../utilities/research-record.utility';
+import { NO_ARCHIVE_TURN } from '../constants/archive-turn.constants';
+import { ArchiveTurnManager } from '../managers/archive-turn.manager';
+import { readPasswords, redactArchivePasswords } from '../utilities/archive-password.utility';
+import { askedForAPassword, lastArchiveResult } from '../utilities/archive-turn.utility';
+import type { SentMessageDto } from '../types/sent-message.types';
+import {
+  answersPasswordQuestion,
+  withArchiveFileIds,
+  withoutArchivePasswords,
+} from '../utilities/archive-history.utility';
+import type { ArchiveTurnOutcome } from '../types/archive-turn.types';
+import type { PreModelStep } from '../types/pre-model-step.types';
 
 @Injectable()
 export class ChatMessagesService implements OnModuleInit {
   private readonly logger = new Logger(ChatMessagesService.name);
   private readonly structuredLogger: StructuredLogger;
+  // A property, not a constructor argument: specs build this service positionally.
+  @Optional()
+  @Inject(ArchiveTurnManager)
+  private readonly archiveTurn?: ArchiveTurnManager;
 
   constructor(
     private readonly chatMessagesRepository: ChatMessagesRepository,
@@ -426,8 +442,7 @@ export class ChatMessagesService implements OnModuleInit {
     @Optional() private readonly longInputReader?: LongInputReaderManager,
     // Optional for the same reason. Absent → an answer cut by the output limit stays cut.
     @Optional() private readonly longOutput?: LongOutputManager,
-    // Optional for the same reason, and last for the same reason. Absent → usage
-    // rows of routed answers name no app.
+    // Optional for the same reason. Absent → usage rows of routed answers name no app.
     @Optional() private readonly turnClients?: TurnClientStore,
     // Added after it, so it is last. Absent → pasted internal links count as no abuse signal.
     @Optional() private readonly pastedLinkAbuse?: PastedLinkAbuseService,
@@ -472,6 +487,7 @@ export class ChatMessagesService implements OnModuleInit {
     const thread = await this.getThreadForMessage(dto.threadId, userId);
     const routing = this.resolveRoutingParams(dto, thread);
     this.logResolvedRouting(dto, routing);
+    const sent = await this.markPasswordReply(dto);
 
     // Backend enforcement: reject a forbidden manually-selected model and a
     // user whose daily quota is exhausted, before any work is done. The
@@ -485,22 +501,22 @@ export class ChatMessagesService implements OnModuleInit {
       routing.forcedModel,
     );
     if (dto.researchMode === ResearchMode.DEEP_RESEARCH) {
-      return this.startDeepResearch(userId, dto, thread, routing, entitlements, zeroRetention);
+      return this.startDeepResearch(userId, sent, thread, routing, entitlements, zeroRetention);
     }
     this.reportPastedLinks(userId, dto.content, dto.researchMode);
     const quotes = await this.resolveQuotes(dto.threadId, dto.quotes);
 
     const message = await this.openTurn(
       userId,
-      dto,
+      sent,
       routing.effectiveRoutingMode,
       quotes,
       entitlements,
       zeroRetention,
     );
-    const publish = await this.buildCreatedPublisher(message, userId, dto, routing, entitlements);
+    const publish = await this.buildCreatedPublisher(message, userId, sent, routing, entitlements);
 
-    if (await this.isPlainSend(dto)) {
+    if (await this.isPlainSend(sent)) {
       publish();
       return message;
     }
@@ -508,7 +524,7 @@ export class ChatMessagesService implements OnModuleInit {
     this.launchResearchAfterReturn({
       userId,
       userToken,
-      dto,
+      dto: sent,
       message,
       quotes,
       routing,
@@ -616,7 +632,7 @@ export class ChatMessagesService implements OnModuleInit {
         ? {}
         : { confirmedPriceMicroUsd: dto.confirmedPriceMicroUsd }),
       ...(dto.budgetMicroUsd === undefined ? {} : { budgetMicroUsd: dto.budgetMicroUsd }),
-      recentTurns: recent,
+      recentTurns: withoutArchivePasswords(recent),
       storeUserMessage: (messageId) =>
         this.storeUserMessage(
           userId,
@@ -708,6 +724,22 @@ export class ChatMessagesService implements OnModuleInit {
     researchMode: ResearchMode | undefined,
   ): void {
     void this.pastedLinkAbuse?.report({ userId, content, researchMode });
+  }
+
+  /** Marks the answer to our password question, so routing and research never read it (ADR-312). */
+  private async markPasswordReply(dto: CreateMessageDto): Promise<SentMessageDto> {
+    if (readPasswords(dto.content, true).hidden.length === 0) {
+      return dto;
+    }
+    try {
+      const recent = await this.chatMessagesRepository.findRecentByThreadId(dto.threadId, 4);
+      const asked = askedForAPassword(lastArchiveResult([...(recent ?? [])].reverse()));
+      return asked ? { ...dto, answersArchivePassword: true } : dto;
+    } catch (error: unknown) {
+      // Unknown: a short message kept from the router costs less than a password sent to it.
+      this.logger.warn(`markPasswordReply: ${error instanceof Error ? error.message : 'error'}`);
+      return { ...dto, answersArchivePassword: true };
+    }
   }
 
   private logResolvedRouting(dto: CreateMessageDto, routing: ResolvedMessageRouting): void {
@@ -1170,9 +1202,10 @@ export class ChatMessagesService implements OnModuleInit {
    * The text to research: what was typed, else (research on, nothing typed) what the turn's voice note or recording
    * says, read from the same transcript the model is given. Null when there is nothing to research.
    */
-  private async researchIntentOf(userId: string, dto: CreateMessageDto): Promise<string | null> {
+  private async researchIntentOf(userId: string, dto: SentMessageDto): Promise<string | null> {
     if (!isTrivialUserText(dto.content)) {
-      return dto.content;
+      // Research writes search queries from this: an archive password never belongs in one (ADR-312).
+      return redactArchivePasswords(dto.content, dto.answersArchivePassword === true);
     }
     const info = this.attachmentInfo;
     if (!this.researchWasRequested(dto) || info === undefined || (dto.fileIds?.length ?? 0) === 0) {
@@ -2423,7 +2456,7 @@ export class ChatMessagesService implements OnModuleInit {
       confirmedPaid: false,
       // Its own request key: the first job of this message must not be answered again.
       clientRequestId: randomUUID(),
-      recentTurns: recent,
+      recentTurns: withoutArchivePasswords(recent),
       storeUserMessage: async () => {
         await this.chatMessagesRepository.replaceContent(
           message.id,
@@ -2636,31 +2669,23 @@ export class ChatMessagesService implements OnModuleInit {
     progress: MessageRoutedProgress,
   ): Promise<void> {
     const { thread, routedMessages } = progress;
-    // "Remember this / add this to my context" (ADR-134): a planner model
-    // decides and the saves run before the answer, so the answering model
-    // can confirm them. The keyword path, confirmed without a model call,
-    // runs only when no planner answers (owner feature 11, rules/57).
-    const contextSave =
-      thread === null
-        ? null
-        : await this.resolveContextSave(thread.userId, payload.threadId, routedMessages);
-    if (contextSave?.kind === 'LEGACY' && thread !== null) {
-      await this.completeSaveTurn(payload, contextSave.outcome, thread, routedMessages, startedAt);
+    const step = await this.stepBeforeTheModel(payload, startedAt, thread, routedMessages);
+    if (step.answered) {
       return;
     }
+    const { contextSave, turns, fileIds } = step;
     const threadSettings = await this.withModelContextWindow(
       this.extractThreadSettings(thread),
       payload.selectedProvider,
       payload.selectedModel,
     );
-    const fileIds = this.extractFileIdsFromMessages(routedMessages);
     const latestUserMetadata = this.extractLatestUserMetadata(routedMessages);
-    const effectivePayload = await this.applyFollowUpOverrides(payload, thread, routedMessages);
+    const effectivePayload = await this.applyFollowUpOverrides(payload, thread, turns);
     const namedContext = await this.withNoWebNote(
       await this.assembleRoutedContext(
         payload,
         thread,
-        routedMessages,
+        turns,
         threadSettings,
         fileIds,
         latestUserMetadata,
@@ -2677,10 +2702,34 @@ export class ChatMessagesService implements OnModuleInit {
       threadSettings,
       fileIds,
       thread,
-      routedMessages,
+      turns,
       latestUserMetadata,
       contextSave?.kind === 'AI' ? contextSave.record : undefined,
     );
+  }
+
+  /** The reply file-service's result wrote: stored and ended like any answer, with no model and no tokens. */
+  private async completeArchiveTurn(
+    payload: MessageRoutedData,
+    reply: NonNullable<ArchiveTurnOutcome['reply']>,
+    thread: ChatThread,
+  ): Promise<void> {
+    const assistantMessage = await this.storeAssistantResponse(
+      payload,
+      reply.response,
+      { memoryCount: 0, fileIds: [] },
+      undefined,
+      undefined,
+      reply.metadata,
+    );
+    await this.updateThreadAfterResponse(payload.threadId, reply.response);
+    this.chatStreamService.emitCompletion(
+      payload.threadId,
+      reply.response.provider,
+      reply.response.model,
+    );
+    // No user text: it may hold the archive's password, and there is nothing to remember.
+    this.publishMessageCompleted(payload, assistantMessage, reply.response, thread, []);
   }
 
   private async loadRoutedWindow(
@@ -2729,6 +2778,48 @@ export class ChatMessagesService implements OnModuleInit {
       pluginRefsFor(undefined, latestUserMetadata),
       { threadId: payload.threadId, messageId: payload.messageId },
     );
+  }
+
+  /**
+   * What happens to a turn before any answering model: a confirmed "save this" (ADR-134) or a
+   * request about an uploaded archive (ADR-312) is answered here. Otherwise the window and the
+   * files the model reads, with archive passwords taken out of the words.
+   */
+  private async stepBeforeTheModel(
+    payload: MessageRoutedData,
+    startedAt: number,
+    thread: ChatThread | null,
+    routedMessages: ChatMessage[],
+  ): Promise<PreModelStep> {
+    const fileIds = this.extractFileIdsFromMessages(routedMessages);
+    const readable = withoutArchivePasswords(routedMessages);
+    if (thread === null) {
+      return { answered: false, contextSave: null, turns: readable, fileIds };
+    }
+    // "Remember this / add this to my context" (ADR-134): a planner model decides and the saves
+    // run before the answer, so the answering model can confirm them. The keyword path, confirmed
+    // without a model call, runs only when no planner answers (owner feature 11, rules/57).
+    const contextSave = await this.resolveContextSave(thread.userId, payload.threadId, readable);
+    if (contextSave?.kind === 'LEGACY') {
+      await this.completeSaveTurn(payload, contextSave.outcome, thread, readable, startedAt);
+      return { answered: true };
+    }
+    const archive =
+      (await this.archiveTurn?.handle({
+        userId: thread.userId,
+        threadId: payload.threadId,
+        messages: routedMessages,
+      })) ?? NO_ARCHIVE_TURN;
+    if (archive.reply !== null) {
+      await this.completeArchiveTurn(payload, archive.reply, thread);
+      return { answered: true };
+    }
+    return {
+      answered: false,
+      contextSave,
+      turns: readable,
+      fileIds: withArchiveFileIds(fileIds, archive.fileIds),
+    };
   }
 
   /**
@@ -3895,7 +3986,14 @@ export class ChatMessagesService implements OnModuleInit {
     // The first row is usually the user's, but a thread can open with a system
     // row and a research run writes a placeholder before the answer.
     const firstUserMessage = opening.find((message) => message.role === MessageRole.USER);
-    return firstUserMessage === undefined ? null : deriveThreadTitle(firstUserMessage.content);
+    return firstUserMessage === undefined
+      ? null
+      : deriveThreadTitle(
+          redactArchivePasswords(
+            firstUserMessage.content,
+            answersPasswordQuestion(firstUserMessage.metadata),
+          ),
+        );
   }
 
   private logAssistantResponse(payload: MessageRoutedData, llmResponse: LlmResponse): void {
@@ -4141,7 +4239,11 @@ export class ChatMessagesService implements OnModuleInit {
       );
       const memories = await this.researchMemories(userId, threadId, intent);
       return {
-        conversation: buildResearchConversation(recent, intent, memories),
+        conversation: buildResearchConversation(
+          withoutArchivePasswords([...recent].reverse()).reverse(),
+          intent,
+          memories,
+        ),
         knownAddresses: conversationProvenance(recent),
       };
     } catch (error) {
